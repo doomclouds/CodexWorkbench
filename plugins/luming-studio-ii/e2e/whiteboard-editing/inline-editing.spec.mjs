@@ -64,8 +64,8 @@ async function linkRoundTrip(page, studio, board, object, testInfo) {
   const address = popover.getByRole("textbox", { name: "链接地址", exact: true });
   const link = editor(page).getByRole("link", { name: object.label, exact: true });
   const url = "https://example.com/plan";
-  await page.keyboard.press("Control+a");
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+k");
   await expect(address).toBeFocused();
   await address.fill(url);
   await page.keyboard.press("Enter");
@@ -77,18 +77,20 @@ async function linkRoundTrip(page, studio, board, object, testInfo) {
     await expect(link).toHaveCSS("color", "rgb(20, 53, 110)");
   }
 
-  await page.keyboard.press("Home");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await expect(address).toHaveValue(url);
   await screenshot(page, testInfo, "inline-" + object.kind + "-link-popover");
   await address.fill("https://example.com/unfinished");
   await popover.getByRole("button", { name: "取消链接编辑", exact: true }).click();
   await expect(link).toHaveAttribute("href", url);
 
-  await page.keyboard.press("Home");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("ControlOrMeta+k");
   await popover.getByRole("button", { name: "移除链接", exact: true }).click();
   await expect(editor(page)).toBeFocused();
   await expect(link).toHaveCount(0);
@@ -149,8 +151,8 @@ test("[EDIT-TEXT-01] 放大编辑形状和便签时保留选区格式入口，�
     await expect(page.getByRole("toolbar", { name: "选区格式", exact: true })).toBeVisible();
     await screenshot(page, testInfo, "inline-" + object.kind + "-edit");
     await editor(page).fill(object.label);
-    await page.keyboard.press("Control+a");
-    await page.keyboard.press("Control+b");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("ControlOrMeta+b");
     await page.keyboard.press("Escape");
     await expectSavedText(studio, board, object, "**" + object.label + "**");
     await expect(objectLabel(page, object.label)).toHaveCSS("font-weight", "700");
@@ -187,7 +189,7 @@ test("[EDIT-TEXT-02] 暂停输入与确认正文刷新期间可以直接续写",
   const draft = "abc";
   const continuation = "，不用再点一次";
   try {
-    await page.keyboard.press("Control+a");
+    await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type(draft);
     await expect(editor(page)).toHaveText(draft);
     if (gate) {

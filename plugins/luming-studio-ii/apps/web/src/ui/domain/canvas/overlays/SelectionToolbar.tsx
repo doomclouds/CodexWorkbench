@@ -203,7 +203,10 @@ export function SelectionToolbar({
         elements.flatMap(
           (element) => visibleRect(element.getBoundingClientRect(), canvasBounds) ?? [],
         );
-      const controlBounds = absolute(fixed);
+      const titleEditors = titles.flatMap((title) => [
+        ...title.querySelectorAll('[contenteditable="true"]'),
+      ]);
+      const controlBounds = absolute([...fixed, ...titleEditors]);
       const handleBounds = absolute(handles);
       const selectedTitles: CanvasRect[] = [];
       const nearbyTitles: Element[] = [];

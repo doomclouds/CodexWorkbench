@@ -207,7 +207,7 @@ test("[EDIT-DOC-01] 从欢迎区放置文档并写回标题和正文", async ({ 
   await composer(page).press("End");
   await page.keyboard.insertText("临时输入");
   await expect(composer(page)).toContainText("临时输入");
-  await composer(page).press("Control+z");
+  await composer(page).press("ControlOrMeta+z");
   await expect(composer(page)).not.toContainText("临时输入");
   await expect(composer(page)).toContainText("发布流程正文已写回。");
   await screenshot(page, testInfo, "document-writing-and-local-undo");
@@ -283,9 +283,7 @@ const bodyFormats = [
 ];
 
 async function chooseBlockFormat(page, marker, format) {
-  await composer(page).getByText(marker, { exact: true }).click();
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Shift+End");
+  await composer(page).getByText(marker, { exact: true }).selectText();
   await chooseSlashFormat(page, format);
 }
 
@@ -302,16 +300,10 @@ async function pickBlockFormat(page, format) {
   await expect(menu).toHaveCount(0);
 }
 
-async function addBlockFromToolbar(page, format) {
-  await composer(page).getByText("普通段落保留。", { exact: true }).hover();
+async function addBlockFromToolbar(page, after, format) {
+  await composer(page).getByText(after, { exact: true }).hover();
   await button(page, "添加块").click();
   await pickBlockFormat(page, format);
-}
-
-async function appendBlock(page, format) {
-  await composer(page).press("Control+End");
-  await page.keyboard.press("Enter");
-  await chooseSlashFormat(page, format);
 }
 
 test("[EDIT-DOC-03] 从斜杠菜单写入常见 BlockNote 块并重新打开", async ({
@@ -319,8 +311,9 @@ test("[EDIT-DOC-03] 从斜杠菜单写入常见 BlockNote 块并重新打开", a
   studio,
 }, testInfo) => {
   const title = "文档块格式";
+  const ordinary = "普通段落保留。";
   const board = await loadDocument(page, studio, title, [
-    paragraph("ordinary", "普通段落保留。"),
+    paragraph("ordinary", ordinary),
     ...bodyFormats.map(([marker], index) => paragraph("format-" + index, marker)),
   ]);
   let before = (await studio.readBoard(board)).revision;
@@ -332,17 +325,17 @@ test("[EDIT-DOC-03] 从斜杠菜单写入常见 BlockNote 块并重新打开", a
     await waitForVersion(studio, board, before);
     before = (await studio.readBoard(board)).revision;
   }
-  await addBlockFromToolbar(page, "表格");
+  await addBlockFromToolbar(page, ordinary, "表格");
   const cell = composer(page).getByRole("cell").first();
   await cell.click();
   await page.keyboard.insertText("表格写入");
   await expect(cell).toContainText("表格写入");
   await waitForVersion(studio, board, before);
   before = (await studio.readBoard(board)).revision;
-  await addBlockFromToolbar(page, "分隔线");
+  await addBlockFromToolbar(page, ordinary, "分隔线");
   await waitForVersion(studio, board, before);
   before = (await studio.readBoard(board)).revision;
-  await addBlockFromToolbar(page, "代码块");
+  await addBlockFromToolbar(page, ordinary, "代码块");
   await page.keyboard.insertText("const value = 42;");
   await expect(composer(page)).toContainText("const value = 42;");
   await waitForVersion(studio, board, before);
@@ -352,7 +345,7 @@ test("[EDIT-DOC-03] 从斜杠菜单写入常见 BlockNote 块并重新打开", a
   await page.reload();
   const doc = reader(page, studio, title);
   await expect(doc.getByRole("heading", { name: "架构标题", exact: true })).toBeVisible();
-  await expect(doc).toContainText("普通段落保留。");
+  await expect(doc).toContainText(ordinary);
   await expect(doc).toContainText("数字条目");
   await expect(doc).toContainText("项目条目");
   await expect(doc).toContainText("要检查的条目");
@@ -382,9 +375,7 @@ test("[EDIT-DOC-03] 从斜杠菜单写入常见 BlockNote 块并重新打开", a
 });
 
 async function activateLinkEditor(page, text, checkLayout = false) {
-  await composer(page).getByText(text, { exact: true }).click();
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Shift+End");
+  await composer(page).getByText(text, { exact: true }).selectText();
   const link = button(page, "添加链接");
   if (checkLayout) {
     const toolbar = page.getByRole("toolbar").filter({ has: link });
@@ -442,7 +433,7 @@ test("[EDIT-DOC-04] 文档内取消链接弹窗、保存链接并上传图片", 
   );
   await waitForVersion(studio, board, before);
 
-  await appendBlock(page, "图片");
+  await addBlockFromToolbar(page, linkText, "图片");
   const upload = page.getByRole("tabpanel", { name: "上传", exact: true });
   await chooseDocumentImage(page, () =>
     upload.getByRole("button", { name: /^(Choose File|选择文件)$/u }).click(),

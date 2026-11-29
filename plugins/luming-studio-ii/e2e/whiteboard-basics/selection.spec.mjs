@@ -339,7 +339,7 @@ test("[WB-SELECT-06] 文字输入的全选、删除和方向键留在输入框",
   const title = titleField(page);
   await title.fill("浏览器选择文字");
   await expect.poll(() => focused(title)).toBe(true);
-  await title.press("Control+a");
+  await title.press("ControlOrMeta+a");
   await title.press("Backspace");
   await expect(title).toHaveValue("");
   await title.press("ArrowRight");

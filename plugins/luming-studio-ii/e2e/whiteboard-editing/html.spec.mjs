@@ -660,6 +660,13 @@ async function annotateOverview(page, studio) {
   const notes = button(page, "备注");
   await notes.click();
   await expect(notes).toHaveAttribute("aria-pressed", "true");
+  if (studio.edition === "ii") {
+    const heading = embedFrame(page, previewTitle).getByRole("heading", {
+      name: "发行阶段",
+      exact: true,
+    });
+    await expect(heading).toHaveCSS("cursor", annotationCursor);
+  }
   const { objects } = await readCanvas(page, studio);
   const { box } = objects.find(({ id }) => id === previewId);
   await page.mouse.click(box.x + box.width * 0.54, box.y + box.height * 0.49);

@@ -316,7 +316,7 @@ test("[WB-OBJECT-04] 连线端点样式和分区标题从菜单真实写回", as
   await button(page, "更多操作").click();
   await page.getByRole("menuitem", { name: "重命名分区" }).click();
   await expect(editor(page)).toBeFocused();
-  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("QA", { delay: 40 });
   if (studio.edition === "ii") {
     await savedObject(studio, board, { id: section.id, text: "QA" });
@@ -368,8 +368,8 @@ test("[WB-OBJECT-05] 贴纸搜索换图并保留旧字符编辑入口", async ({
     position: { x: 850, y: 210 },
   });
   const graphic = canvas(page, studio, board).getByRole("img", { name: "火箭", exact: true });
-  const bounds = await graphic.boundingBox();
-  expect(bounds).toBeTruthy();
+  let bounds;
+  await expect.poll(async () => (bounds = await graphic.boundingBox())).toBeTruthy();
   await page.mouse.dblclick(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await expect(editor(page)).toHaveCount(0);
   await label(page, "旧版字符").dblclick();
