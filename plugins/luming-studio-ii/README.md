@@ -129,7 +129,7 @@ Canvas 管理图层、选区、手势、焦点和裁剪。对象的 `View` 接�
 pnpm --filter @codexworkbench/luming-studio-ii-contracts build
 ```
 
-该命令运行 Buf 格式、Lint、编译与二进制契约测试。仓库检查和构建入口也执行协议门禁。
+该命令运行 Buf 格式、Lint、编译、协议兼容检查与二进制契约测试。仓库检查和构建入口也执行协议兼容检查，使用已入库的 [1.0.4 协议基线](packages/contracts/compatibility/README.md)。
 
 ### 一期后端
 

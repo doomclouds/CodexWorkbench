@@ -56,8 +56,9 @@
     }
   },
   "scripts": {
-    "check": "buf format --diff --exit-code && buf lint && buf build",
-    "test": "node --test tests/whiteboard-proto.test.mjs",
+    "check": "buf format --diff --exit-code && buf lint && buf build && pnpm check:compatibility",
+    "check:compatibility": "node check-compatibility.mjs",
+    "test": "node --test tests/whiteboard-proto.test.mjs tests/compatibility.test.mjs",
     "generate": "buf generate",
     "build": "pnpm check && pnpm test && pnpm generate"
   },

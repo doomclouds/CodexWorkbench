@@ -11,6 +11,7 @@
 *.pdf binary
 *.zip binary
 *.wasm binary
+*.binpb binary
 
 # Generated bundles preserve whitespace in upstream strings and PDF fixtures.
 plugins/*/runtime/** linguist-generated=true -whitespace
