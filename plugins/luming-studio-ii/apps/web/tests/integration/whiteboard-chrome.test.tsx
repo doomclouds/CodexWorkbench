@@ -1,6 +1,10 @@
 import { act } from 'react';
 import { expect, test } from 'vitest';
-import { createWhiteboardService } from '../../src/data/whiteboard/index.js';
+import {
+  createWhiteboardService,
+  type WhiteboardObject,
+  type WhiteboardPayloadResult,
+} from '../../src/data/whiteboard/index.js';
 import {
   WhiteboardEditorSurface,
   type WhiteboardEditorFeatures,
@@ -253,3 +257,86 @@ test('leaves history and the discussion list accessible without write access', a
     fixture.dispose();
   }
 });
+
+test.each(['版本历史', '私人建议'] as const)(
+  'reads private document images in the read-only %s preview',
+  async (label) => {
+    const fixture = createControlFixture();
+    const source = '/studio-archive-assets/' + sampleBoardId + '/preview-image';
+    const document: WhiteboardObject = {
+      id: 'preview-document',
+      kind: 'document',
+      label: '预览文档',
+      geometry: { x: 0, y: 0, width: 680, height: 560, rotation: 0 },
+      geometryVersion: 1n,
+      payloadVersion: 1n,
+      locked: false,
+    };
+    const payload: WhiteboardPayloadResult = {
+      kind: 'loaded',
+      payload: {
+        id: document.id,
+        version: 1n,
+        body: {
+          kind: 'document',
+          value: {
+            title: document.label,
+            document: {
+              schemaVersion: 1,
+              blocks: [{ id: 'photo', type: 'image', props: { url: source, caption: '预览图片' } }],
+            },
+          },
+        },
+      },
+    };
+    const reads: string[] = [];
+    const features: Partial<WhiteboardEditorFeatures> = {
+      readDocumentAsset: async (url) => {
+        reads.push(url);
+
+        return { mimeType: 'image/png', content: new Uint8Array([137, 80, 78, 71]) };
+      },
+    };
+    const previews: Partial<WhiteboardEditorFeatures> =
+      label === '版本历史'
+        ? {
+            renderHistory: ({ anchor, revision, renderPreview }) =>
+              anchor &&
+              renderPreview({
+                scene: {
+                  boardId: sampleBoardId,
+                  title: '历史版次',
+                  revision,
+                  canEdit: false,
+                  objects: [document],
+                },
+                loadPayloads: () => Promise.resolve([payload]),
+                selection: [document.id],
+                onSelectionChange: () => undefined,
+              }),
+          }
+        : {
+            renderSuggestions: ({ anchor, renderPreview }) =>
+              anchor &&
+              renderPreview('preview', {
+                revision: 0n,
+                objects: [document],
+                removedIds: [],
+                order: [],
+                payloads: [payload],
+              }),
+          };
+
+    try {
+      await openChrome(fixture, { features: { ...features, ...previews } });
+      await act(async () => button(fixture.host, label).click());
+      const preview = find(fixture.host, '.whiteboard-editor__history-canvas');
+      const image = find<HTMLImageElement>(preview, 'img[alt="预览图片"]');
+      expect(image.getAttribute('src')).toBe('data:image/png;base64,iVBORw==');
+      expect(reads).toEqual([source]);
+      expect(preview.querySelector('button[aria-label="编辑文档"]')).toBeNull();
+    } finally {
+      fixture.dispose();
+    }
+  },
+);

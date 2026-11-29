@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   createBoardRoomSession,
   type BoardRoomClock,
@@ -12,6 +12,7 @@ import {
   type BoardRoomTimerCommand,
   type BoardRoomTimerReply,
 } from '../../src/data/rooms/index.js';
+import { createWhiteboardSession, type WhiteboardScene } from '../../src/data/whiteboard/index.js';
 
 const boardId = 'room-board';
 const viewId = 'owner-view';
@@ -102,6 +103,7 @@ function createRoomRig(
   overrides: Partial<BoardRoomService> = {},
   observation?: 'snapshot',
   visibility?: ReturnType<typeof createVisibility>['observe'],
+  onContentChanged?: (change: BoardRoomContentChange) => void,
 ) {
   const streams: StreamProbe[] = [];
   const updates: PresenceUpdate[] = [];
@@ -144,6 +146,7 @@ function createRoomRig(
   const close = session.open({
     onContentChanged(change) {
       contents.push(change);
+      onContentChanged?.(change);
     },
     onAccessLost() {
       lost += 1;
@@ -204,6 +207,120 @@ function deferred<Value>() {
 
   return { promise, resolve };
 }
+
+const initialScene: WhiteboardScene = {
+  boardId,
+  title: '原版白板',
+  revision: 0n,
+  canEdit: true,
+  objects: [],
+};
+const updatedScene: WhiteboardScene = { ...initialScene, title: '更新后的白板', revision: 1n };
+
+async function openRoomWhiteboard(
+  mode: 'stream' | 'snapshot',
+  firstRefresh: () => Promise<WhiteboardScene>,
+) {
+  let sceneReads = 0;
+  const responses = [() => Promise.resolve(initialScene), firstRefresh];
+  function getScene() {
+    const read = responses[sceneReads++];
+
+    return read?.() ?? Promise.resolve(updatedScene);
+  }
+  const whiteboard = createWhiteboardSession({ getScene, getPayloads: async () => [] }, boardId);
+  const closeWhiteboard = whiteboard.open();
+  const room = createRoomRig(
+    {},
+    mode === 'snapshot' ? mode : undefined,
+    undefined,
+    whiteboard.acceptRoomContent,
+  );
+  await room.advance(0);
+  room.stream().onEvent(snapshot(0n, 1n));
+  if (mode === 'snapshot') {
+    room.stream().onEvent(snapshot(1n, 2n));
+  } else {
+    room.stream().onEvent({
+      ...eventHeader(2n),
+      kind: 'contentChanged',
+      change: { revision: 1n, changedObjectIds: [], removedObjectIds: [], refreshScene: true },
+    });
+  }
+  await room.advance(0);
+
+  return {
+    sceneReads: () => sceneReads,
+    getWhiteboard: whiteboard.getSnapshot,
+    advance: room.advance,
+    async reconnect() {
+      room.stream().onDisconnect();
+      await room.advance(500);
+      room.stream(1).onEvent(snapshot(1n, 3n));
+      await room.advance(0);
+      expect(room.session.getSnapshot()).toMatchObject({ status: 'online', boardRevision: 1n });
+    },
+    close() {
+      room.close();
+      closeWhiteboard();
+    },
+  };
+}
+
+describe.each(['stream', 'snapshot'] as const)('%s room whiteboard recovery', (mode) => {
+  test('retries a failed scene load after reconnecting to the same announced revision', async () => {
+    const message = '暂时无法读取白板';
+    const board = await openRoomWhiteboard(mode, () => Promise.reject(new Error(message)));
+    try {
+      expect(board.sceneReads()).toBe(2);
+      expect(board.getWhiteboard()).toMatchObject({ scene: initialScene, sceneError: message });
+
+      await board.reconnect();
+
+      expect(board.sceneReads()).toBe(3);
+      expect(board.getWhiteboard()).toEqual({
+        kind: 'ready',
+        scene: updatedScene,
+        payloads: new Map(),
+      });
+    } finally {
+      board.close();
+    }
+  });
+
+  test('reuses the scene if it already applied the reconnecting room revision', async () => {
+    const board = await openRoomWhiteboard(mode, () => Promise.resolve(updatedScene));
+    try {
+      const updated = board.getWhiteboard();
+      expect(updated).toMatchObject({ scene: updatedScene });
+
+      await board.reconnect();
+
+      expect(board.sceneReads()).toBe(2);
+      expect(board.getWhiteboard()).toBe(updated);
+    } finally {
+      board.close();
+    }
+  });
+
+  test('shares the scene load when the reconnecting revision is already being read', async () => {
+    const refresh = deferred<WhiteboardScene>();
+    const board = await openRoomWhiteboard(mode, () => refresh.promise);
+    try {
+      await board.reconnect();
+      expect(board.sceneReads()).toBe(2);
+      expect(board.getWhiteboard()).toMatchObject({ scene: initialScene });
+
+      refresh.resolve(updatedScene);
+      await board.advance(0);
+
+      expect(board.sceneReads()).toBe(2);
+      expect(board.getWhiteboard()).toMatchObject({ scene: updatedScene });
+    } finally {
+      board.close();
+    }
+  });
+});
 
 test('coalesces visible motion, keeps a room lease alive, and leaves at a higher sequence', async () => {
   const room = createRoomRig();
@@ -319,7 +436,7 @@ test('drops old editing presence on a read-only reconnect and preserves the ordi
   room.close();
 });
 
-test('ignores repeats and reconnects on an event gap with only a changed revision of content', async () => {
+test('ignores repeated events and announces the scene revision on reconnect after a gap', async () => {
   const room = createRoomRig();
   const original = room.stream();
   original.onEvent(snapshot(4n, 10n));
@@ -349,7 +466,13 @@ test('ignores repeats and reconnects on an event gap with only a changed revisio
   expect(room.streams).toHaveLength(1);
   await room.advance(1);
   room.stream(1).onEvent(snapshot(5n, 99n));
-  expect(room.contents).toHaveLength(2);
+  expect(room.contents).toHaveLength(3);
+  expect(room.contents.at(-1)).toEqual({
+    revision: 5n,
+    changedObjectIds: [],
+    removedObjectIds: [],
+    refreshScene: true,
+  });
   expect(room.session.getSnapshot()).toMatchObject({
     status: 'online',
     boardRevision: 5n,
@@ -442,7 +565,7 @@ test.each(['stream', 'snapshot'] as const)(
     await room.advance(0);
     expect(room.session.getSnapshot().status).toBe('online');
     expect(room.updates.map(({ sequence }) => sequence)).toEqual([1n, 3n]);
-    expect(room.contents.map(({ revision }) => revision)).toEqual([5n]);
+    expect(room.contents.map(({ revision }) => revision)).toEqual([5n, 5n]);
 
     visibility.show(false);
     room.close();

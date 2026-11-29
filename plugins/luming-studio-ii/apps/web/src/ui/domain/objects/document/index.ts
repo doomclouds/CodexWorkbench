@@ -1,5 +1,6 @@
 export { DocumentObject } from './DocumentObject.js';
-export { documentExtension } from './canvas-extension.js';
+export { DocumentCanvasAssets, documentExtension } from './canvas-extension.js';
+export type { DocumentCanvasAssetAccess } from './canvas-extension.js';
 export type {
   DocumentActivity,
   DocumentBlock,

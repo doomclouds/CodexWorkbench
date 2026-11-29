@@ -70,6 +70,7 @@ const editorContent = 'src/surfaces/whiteboard-editor/use-content-edits.ts';
 const editorCommand = 'src/surfaces/whiteboard-editor/content-edit-command.ts';
 const editorMount = 'src/surfaces/whiteboard-editor/WhiteboardEditorSurface.tsx';
 const historyMount = 'src/surfaces/whiteboard-editor/HistoryCanvasView.tsx';
+const editorSession = 'src/surfaces/whiteboard-editor/session/use-whiteboard-session.ts';
 const actualPages = [
   "import { WhiteboardPage } from '../pages/whiteboard/index.js';",
   "import { WorkbenchPage } from '../pages/workbench/index.js';",
@@ -252,10 +253,13 @@ const accepted = [
   [page, "import { WhiteboardEditor } from '../../surfaces/whiteboard-editor/index.js';"],
   [page, "import type { WhiteboardClient } from '../../data/whiteboard/index.js';"],
   [
-    editorMount,
-    "import { createWhiteboardSession, type WhiteboardService } from '../../data/whiteboard/index.js';",
+    editorSession,
+    "import { createWhiteboardSession, type WhiteboardService } from '../../../data/whiteboard/index.js';",
   ],
-  [historyMount, "import { createWhiteboardSession } from '../../data/whiteboard/index.js';"],
+  [
+    'src/surfaces/whiteboard-editor/session/preview/reader.ts',
+    "import { createWhiteboardSession } from '../../../../data/whiteboard/index.js';",
+  ],
   [surface, "import { Canvas } from '@codexworkbench/luming-studio-ii-web/ui/domain/canvas';"],
   [surface, "import { Button } from '../../ui/base/index.js';"],
   [surfaceEntry, "export { WhiteboardEditor } from './Editor.js';"],
@@ -889,14 +893,44 @@ const rejected = [
     "import { createWhiteboardSession } from '../../data/whiteboard/index.js';",
   ],
   [
-    'editor mount imports an edit client alongside the session factory',
+    'the editor view constructs a session outside the session module',
     editorMount,
-    "import { createWhiteboardSession, createWhiteboardEditService } from '../../data/whiteboard/index.js';",
+    "import { createWhiteboardSession } from '../../data/whiteboard/index.js';",
   ],
   [
-    'history canvas mount imports an edit client instead of a read session',
+    'the history view constructs a session outside the session module',
     historyMount,
-    "import { createWhiteboardEditService } from '../../data/whiteboard/index.js';",
+    "import { createWhiteboardSession } from '../../data/whiteboard/index.js';",
+  ],
+  [
+    'a neighboring editor directory constructs a board session',
+    'src/surfaces/whiteboard-editor/session-extra/reader.ts',
+    "import { createWhiteboardSession } from '../../../data/whiteboard/index.js';",
+  ],
+  [
+    'another Surface session directory constructs an editor session',
+    'src/surfaces/whiteboard-history/session/reader.ts',
+    "import { createWhiteboardSession } from '../../../data/whiteboard/index.js';",
+  ],
+  [
+    'another Surface imports the private editor session module',
+    history,
+    "import { useWhiteboardSession } from '../whiteboard-editor/session/use-whiteboard-session.js';",
+  ],
+  [
+    'the editor session module imports an edit client alongside the session factory',
+    editorSession,
+    "import { createWhiteboardSession, createWhiteboardEditService } from '../../../data/whiteboard/index.js';",
+  ],
+  [
+    'the editor session module imports the private session implementation',
+    editorSession,
+    "import { createWhiteboardSession } from '../../../data/whiteboard/session.js';",
+  ],
+  [
+    'the editor session module loads data dynamically',
+    editorSession,
+    "const service = import('../../../data/whiteboard/index.js');",
   ],
   [
     'editor command imports a private edit data type',

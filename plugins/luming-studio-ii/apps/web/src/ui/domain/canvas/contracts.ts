@@ -204,11 +204,6 @@ export interface CanvasObjectFile {
   readonly content: Uint8Array;
 }
 
-export interface CanvasDocumentAsset {
-  readonly mimeType: string;
-  readonly content: Uint8Array;
-}
-
 export interface CanvasNativeSource {
   readonly artifactId?: string;
   readonly elementId: string;
@@ -266,13 +261,7 @@ export interface CanvasObjectViewProps extends CanvasObjectGeometryContext {
   readonly viewing?: boolean;
   readonly focusedReading?: boolean;
   readonly expanded?: boolean;
-  readonly readHtmlSource?: (file: File) => Promise<string>;
   readonly downloadFile?: (file: CanvasObjectFile) => void;
-  readonly readDocumentAsset?: (
-    source: string,
-    signal?: AbortSignal,
-  ) => Promise<CanvasDocumentAsset | undefined>;
-  readonly uploadDocumentImage?: (file: File) => Promise<string>;
   readonly onOpenNativeSource?: (source: CanvasNativeSource) => void;
   readonly nativeSourceLabel?: (source: CanvasNativeSource) => string | undefined;
   readonly nativeSourceRequest?: CanvasNativeSourceRequest;
@@ -441,10 +430,7 @@ export interface CanvasProps {
   readonly onObjectEditingChange?: (id: string, editing: boolean) => void;
   readonly editObjectRequest?: { readonly id: string };
   readonly formatObjectRequest?: CanvasObjectFormatRequest & { readonly id: string };
-  readonly readHtmlSource?: CanvasObjectViewProps['readHtmlSource'];
   readonly downloadFile?: CanvasObjectViewProps['downloadFile'];
-  readonly readDocumentAsset?: CanvasObjectViewProps['readDocumentAsset'];
-  readonly uploadDocumentImage?: (id: string, file: File) => Promise<string>;
   readonly onOpenNativeSource?: CanvasObjectViewProps['onOpenNativeSource'];
   readonly nativeSourceLabel?: CanvasObjectViewProps['nativeSourceLabel'];
   readonly nativeSourceRequest?: CanvasNativeSourceRequest;

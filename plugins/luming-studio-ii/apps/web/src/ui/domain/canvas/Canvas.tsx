@@ -446,10 +446,7 @@ function CanvasSession(props: CanvasProps) {
           canEditExpandedObject={props.canEditExpandedObject}
           editRequest={editRequest}
           formatObjectRequest={availableFormatRequest(props, input)}
-          readHtmlSource={props.readHtmlSource}
           downloadFile={props.downloadFile}
-          readDocumentAsset={props.readDocumentAsset}
-          uploadDocumentImage={props.uploadDocumentImage}
           onOpenNativeSource={actions.onOpenNativeSource}
           nativeSourceLabel={props.nativeSourceLabel}
           nativeSourceRequest={props.nativeSourceRequest}

@@ -1,5 +1,5 @@
 import { act, useLayoutEffect } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import {
   Canvas,
@@ -20,6 +20,13 @@ import { stickerExtension } from '../../src/ui/domain/objects/sticker/index.js';
 import { todoExtension } from '../../src/ui/domain/objects/todo/index.js';
 import { initialReceiptState, reduceReceipts } from '../fixtures/canvas/receipts.js';
 import { createControlFixture } from '../support/render-control.js';
+
+it('leaves object-specific file capabilities outside the Canvas contracts', () => {
+  type ObjectFileOptions = 'readHtmlSource' | 'readDocumentAsset' | 'uploadDocumentImage';
+  expectTypeOf<
+    Extract<keyof CanvasProps | keyof CanvasObjectViewProps, ObjectFileOptions>
+  >().toEqualTypeOf<never>();
+});
 
 const badge: CanvasObject = {
   id: 'test-badge',

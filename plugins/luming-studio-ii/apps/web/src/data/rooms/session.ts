@@ -168,7 +168,7 @@ export function createBoardRoomSession({
   }
 
   function acceptSnapshot(connection: RoomConnection, stream: RoomStream, event: SnapshotEvent) {
-    const priorRevision = state.boardRevision;
+    const recheckScene = state.status === 'reconnecting' || state.boardRevision !== event.revision;
     stream.instanceId = event.instanceId;
     stream.sequence = event.sequence;
     connection.retryDelay = initialRetryMs;
@@ -189,7 +189,7 @@ export function createBoardRoomSession({
       suggestionsUpdateKey: discussionUpdateKey(event.instanceId, event.suggestionsVersion),
     });
 
-    if (priorRevision !== event.revision) {
+    if (recheckScene) {
       connection.observer.onContentChanged?.({
         revision: event.revision,
         changedObjectIds: [],

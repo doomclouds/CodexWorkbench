@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { StatusText } from '../../../base/index.js';
 import type {
@@ -18,6 +19,15 @@ import type {
   EmbedSourceDraft,
 } from './contracts.js';
 import { isEmbedJson } from './state.js';
+
+const embedSource = createContext<EmbedObjectProps['readHtmlSource']>(undefined);
+
+export function EmbedCanvasSource({
+  readHtmlSource,
+  children,
+}: Pick<EmbedObjectProps, 'readHtmlSource'> & { readonly children: ReactNode }) {
+  return <embedSource.Provider value={readHtmlSource}>{children}</embedSource.Provider>;
+}
 
 interface EmbedProjection {
   version: number;
@@ -156,7 +166,6 @@ function CanvasEmbedView(props: CanvasObjectViewProps) {
     expanded,
     readOnly,
     editRequest,
-    readHtmlSource,
     zoom,
     request,
     onNavigation,
@@ -167,6 +176,7 @@ function CanvasEmbedView(props: CanvasObjectViewProps) {
     onAnnotateContent,
     contentTracking,
   } = props;
+  const readHtmlSource = useContext(embedSource);
   const { current, accept, retainWhileEditing } = useEmbedProjection(payload, id);
   const host = useRef<HTMLDivElement>(null);
   const revision = current?.value.sourceRevision ?? current?.value.version;
@@ -279,7 +289,7 @@ function CanvasEmbedView(props: CanvasObjectViewProps) {
         annotation={Boolean(annotationActive && onAnnotateContent)}
         editRequest={editRequest}
         useCanvasTools
-        readHtmlSource={readHtmlSource}
+        readHtmlSource={readOnly ? undefined : readHtmlSource}
         zoom={frameZoom}
         overviewSize={overviewSize}
         preserveScroll

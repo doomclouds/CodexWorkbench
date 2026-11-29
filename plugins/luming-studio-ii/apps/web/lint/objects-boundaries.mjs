@@ -28,7 +28,6 @@ const canvasExtensionTypes = new Set([
   'CanvasObjectReceipt',
   'CanvasObjectOperation',
   'CanvasObjectFile',
-  'CanvasDocumentAsset',
   'CanvasNativeSource',
   'CanvasNativeSourceRequest',
   'CanvasContentAnnotationRequest',

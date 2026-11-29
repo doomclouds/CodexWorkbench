@@ -13,7 +13,6 @@ export type {
   CanvasContentTracking,
   CanvasCreateIntent,
   CanvasCreateLink,
-  CanvasDocumentAsset,
   CanvasCustomObjectKind,
   CanvasDuplicateIntent,
   CanvasEditIntent,

@@ -198,8 +198,9 @@ function documentImages(
     uploadDocumentImage:
       readDocumentImageFile &&
       editService?.uploadDocumentImage &&
-      (async (objectId, file) => {
+      (async (objectId, file, signal) => {
         const content = await readDocumentImageFile(file);
+        signal.throwIfAborted();
         const command = { boardId, objectId, content, commandId: createCommandId() };
         const result = await editService.uploadDocumentImage?.(command);
         if (result?.receipt.kind !== 'applied' || !result.assetUrl) {

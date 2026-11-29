@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { createWhiteboardSession, type WhiteboardService } from '../../data/whiteboard/index.js';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { WhiteboardReadyState, WhiteboardService } from '../../data/whiteboard/index.js';
 import { Button, StatePanel } from '../../ui/base/index.js';
 import {
   type CanvasNativeSource,
@@ -7,7 +7,8 @@ import {
   type CanvasProps,
 } from '../../ui/domain/canvas/index.js';
 import { studioObjectExtensions } from '../../ui/domain/objects/index.js';
-import { documentExtension } from '../../ui/domain/objects/document/index.js';
+import { DocumentCanvasAssets, documentExtension } from '../../ui/domain/objects/document/index.js';
+import { EmbedCanvasSource } from '../../ui/domain/objects/embed/index.js';
 import { LinkDialog } from '../../ui/domain/objects/media/index.js';
 import { textExtension, TextSaveNoticePublisher } from '../../ui/domain/objects/text/index.js';
 import type { BoardTool } from './BoardChrome.js';
@@ -23,6 +24,7 @@ import { GeometryBoardMenu } from './geometry-controls.js';
 import { defaultInkColor } from './GeometryDrawChoices.js';
 import { clipboardTextDraft } from './geometry-commands.js';
 import { readBoardDraftCurrent } from './local-board-drafts.js';
+import { useWhiteboardSession, type WhiteboardSession } from './session/use-whiteboard-session.js';
 import { renderSuggestionPreview } from './suggestion-preview.js';
 import { boardPanelActions, useBoardPanels } from './use-board-panels.js';
 import { readFeedbackView, useWorkspaceAnnotation } from './use-workspace-annotation.js';
@@ -56,13 +58,10 @@ export interface WhiteboardEditorSurfaceProps {
   readonly features: WhiteboardEditorFeatures;
 }
 
-type WhiteboardSession = ReturnType<typeof createWhiteboardSession>;
-type WhiteboardState = ReturnType<WhiteboardSession['getSnapshot']>;
-type ReadyState = Extract<WhiteboardState, { kind: 'ready' }>;
 type SceneProjection = NonNullable<ReturnType<typeof projectScene>>;
 
 interface BoardWorkspaceProps {
-  readonly state: ReadyState;
+  readonly state: WhiteboardReadyState;
   readonly session: WhiteboardSession;
   readonly service: WhiteboardService;
   readonly projection: SceneProjection;
@@ -73,7 +72,7 @@ interface BoardWorkspaceProps {
 }
 
 interface BoardSurfaceProps {
-  readonly state: ReadyState;
+  readonly state: WhiteboardReadyState;
   readonly session: WhiteboardSession;
   readonly service: WhiteboardService;
   readonly createCommandId: () => string;
@@ -531,10 +530,7 @@ function BoardWorkspace({
           onEditIntent: handleEdit,
           canWriteObject: content.canWriteObject,
           onObjectIntent: handleObjectIntent,
-          readHtmlSource: features.readHtmlSource,
           downloadFile: features.downloadObjectFile,
-          readDocumentAsset: features.readDocumentAsset,
-          uploadDocumentImage: features.uploadDocumentImage,
           annotationActive,
           onAnnotateContent:
             renderFeedback && canComment ? annotation.onAnnotateContent : undefined,
@@ -875,17 +871,24 @@ function LoadedBoard({
     : features;
 
   return (
-    <BoardWorkspace
-      key={state.scene.trashed ? 'trashed' : 'active'}
-      state={state}
-      session={session}
-      service={service}
-      projection={projection}
-      createCommandId={createCommandId}
-      onBack={onBack}
-      renameBoard={renameBoard}
-      features={visibleFeatures}
-    />
+    <DocumentCanvasAssets
+      readAsset={visibleFeatures.readDocumentAsset}
+      uploadImage={visibleFeatures.uploadDocumentImage}
+    >
+      <EmbedCanvasSource readHtmlSource={visibleFeatures.readHtmlSource}>
+        <BoardWorkspace
+          key={state.scene.trashed ? 'trashed' : 'active'}
+          state={state}
+          session={session}
+          service={service}
+          projection={projection}
+          createCommandId={createCommandId}
+          onBack={onBack}
+          renameBoard={renameBoard}
+          features={visibleFeatures}
+        />
+      </EmbedCanvasSource>
+    </DocumentCanvasAssets>
   );
 }
 
@@ -897,10 +900,7 @@ export function WhiteboardEditorSurface({
   renameBoard,
   features,
 }: WhiteboardEditorSurfaceProps) {
-  const session = useMemo(() => createWhiteboardSession(service, boardId), [service, boardId]);
-  const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
-
-  useEffect(() => session.open(), [session]);
+  const { session, state } = useWhiteboardSession(service, boardId);
 
   return (
     <section className="whiteboard-editor" aria-label="白板编辑">

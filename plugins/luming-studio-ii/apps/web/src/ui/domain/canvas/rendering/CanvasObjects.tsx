@@ -50,10 +50,7 @@ interface CanvasObjectsProps {
   focusObjectId?: string;
   expandedObjectId?: string;
   canEditExpandedObject?: boolean;
-  readHtmlSource?: CanvasProps['readHtmlSource'];
   downloadFile?: CanvasProps['downloadFile'];
-  readDocumentAsset?: CanvasProps['readDocumentAsset'];
-  uploadDocumentImage?: CanvasProps['uploadDocumentImage'];
   onOpenNativeSource?: CanvasProps['onOpenNativeSource'];
   nativeSourceLabel?: CanvasProps['nativeSourceLabel'];
   nativeSourceRequest?: CanvasProps['nativeSourceRequest'];
@@ -95,10 +92,7 @@ interface CanvasRenderedObjectProps {
   viewing?: boolean;
   focusedReading?: boolean;
   expanded?: boolean;
-  readHtmlSource?: CanvasObjectsProps['readHtmlSource'];
   downloadFile?: CanvasObjectsProps['downloadFile'];
-  readDocumentAsset?: CanvasObjectsProps['readDocumentAsset'];
-  uploadDocumentImage?: CanvasObjectsProps['uploadDocumentImage'];
   onOpenNativeSource?: CanvasObjectsProps['onOpenNativeSource'];
   nativeSourceLabel?: CanvasObjectsProps['nativeSourceLabel'];
   nativeSourceRequest?: CanvasObjectsProps['nativeSourceRequest'];
@@ -285,10 +279,7 @@ const CanvasObjectView = memo(
     viewing,
     focusedReading,
     expanded,
-    readHtmlSource,
     downloadFile,
-    readDocumentAsset,
-    uploadDocumentImage,
     onOpenNativeSource,
     nativeSourceLabel,
     nativeSourceRequest,
@@ -352,10 +343,7 @@ const CanvasObjectView = memo(
         viewing={viewing}
         focusedReading={focusedReading}
         expanded={expanded}
-        readHtmlSource={readHtmlSource}
         downloadFile={downloadFile}
-        readDocumentAsset={readDocumentAsset}
-        uploadDocumentImage={uploadDocumentImage}
         onOpenNativeSource={onOpenNativeSource}
         nativeSourceLabel={nativeSourceLabel}
         nativeSourceRequest={nativeSourceRequest}
@@ -535,10 +523,7 @@ export const CanvasObjects = memo(
     focusObjectId,
     expandedObjectId,
     canEditExpandedObject,
-    readHtmlSource,
     downloadFile,
-    readDocumentAsset,
-    uploadDocumentImage,
     onOpenNativeSource,
     nativeSourceLabel,
     nativeSourceRequest,
@@ -565,7 +550,6 @@ export const CanvasObjects = memo(
       activeEmbedId,
       annotateEmbeds,
     };
-    const documentTools = { readDocumentAsset, uploadDocumentImage };
     const editPermissions = { canEdit, canEditExpandedObject };
     const allowManagedAnnotation = Boolean(annotationActive && hasContentEditPermission);
     const single = selection.length === 1;
@@ -619,9 +603,7 @@ export const CanvasObjects = memo(
           locked={locked || isLocked?.(id)}
           editRequest={editRequest?.id === id ? editRequest.sequence : undefined}
           formatRequest={allowedFormatRequest(formatRequest, id, extension)}
-          readHtmlSource={readHtmlSource}
           downloadFile={downloadFile}
-          {...(kind === 'document' ? documentTools : undefined)}
           onOpenNativeSource={onOpenNativeSource}
           nativeSourceLabel={nativeSourceLabel}
           nativeSourceRequest={nativeSource}

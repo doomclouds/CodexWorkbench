@@ -73,6 +73,7 @@ interface AppMockOptions extends Pick<
   | 'localDrafts'
   | 'clipboard'
   | 'downloadObjectFile'
+  | 'readDocumentImageFile'
 > {
   readonly editService?: WhiteboardEditService;
   readonly createCommandId?: () => string;
@@ -88,6 +89,7 @@ export function createAppMock(
     localDrafts,
     clipboard,
     downloadObjectFile,
+    readDocumentImageFile,
     createCommandId = () => boardCommandId,
   }: AppMockOptions = {},
 ) {
@@ -108,7 +110,7 @@ export function createAppMock(
     host: fixture.host,
     canvas,
     update,
-    async open(boardId: string, key?: string) {
+    async open(boardId: string, key?: string, editAccess?: boolean) {
       await update(() =>
         fixture.render(
           <WhiteboardApp
@@ -122,6 +124,8 @@ export function createAppMock(
             localDrafts={localDrafts}
             clipboard={clipboard}
             downloadObjectFile={downloadObjectFile}
+            readDocumentImageFile={readDocumentImageFile}
+            editAccess={editAccess}
             createCommandId={createCommandId}
           />,
         ),

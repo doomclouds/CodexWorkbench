@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import type {
   BoardEditReceipt,
   EditObjectContentCommand,
+  UploadBoardDocumentImageCommand,
   WhiteboardEditService,
   WhiteboardObject,
   WhiteboardPayload,
@@ -51,6 +52,7 @@ interface MockOptions {
   readonly recordFirstWrite?: boolean;
   readonly conflictFirstWrite?: boolean;
   readonly objectKind?: 'text' | 'note';
+  readonly uploadDocumentImage?: WhiteboardEditService['uploadDocumentImage'];
 }
 
 function nextPayload(command: EditObjectContentCommand): WhiteboardPayload {
@@ -126,6 +128,7 @@ function createContentMock(initial: WhiteboardPayload, options: MockOptions = {}
     },
   };
   const editService: WhiteboardEditService = {
+    uploadDocumentImage: options.uploadDocumentImage,
     async editContent(command) {
       commands.push(command);
       if (options.conflictFirstWrite && commands.length === 1) {
@@ -255,6 +258,81 @@ const initialTodo: WhiteboardPayload = {
   version: initialVersion,
   body: { kind: 'todo', value: { title: '工作清单', items: [task] } },
 };
+
+test.each([true, false])(
+  'continues a pending image upload only while edit access remains available (%s)',
+  async (editAccess) => {
+    const content = new Uint8Array([137, 80, 78, 71]);
+    const commands: UploadBoardDocumentImageCommand[] = [];
+    const selectedFiles: File[] = [];
+    let deliver: ((bytes: Uint8Array) => void) | undefined;
+    const source = new Promise<Uint8Array>((resolve) => {
+      deliver = resolve;
+    });
+    const document = {
+      ...initialDocument,
+      body: {
+        kind: 'document',
+        value: {
+          title: '示例文档',
+          document: {
+            schemaVersion: 1,
+            blocks: [{ id: 'picture', type: 'image', props: {} }],
+          },
+        },
+      },
+    } satisfies WhiteboardPayload;
+    const mock = createContentMock(document, {
+      async uploadDocumentImage(command) {
+        commands.push(command);
+
+        return {
+          assetUrl: archiveImage,
+          receipt: {
+            kind: 'applied',
+            boardId,
+            commandId: command.commandId,
+            revision: 0n,
+            objects: [],
+            payloads: [],
+            removedIds: [],
+            order: [],
+          },
+        };
+      },
+    });
+    const app = mountContent(mock, {
+      readDocumentImageFile(file) {
+        selectedFiles.push(file);
+
+        return source;
+      },
+    });
+
+    try {
+      await app.open(boardId, undefined, true);
+      await click(button(app.host, '编辑文档'));
+      const addImage = '[data-document-editor] .bn-add-file-button';
+      await expect.poll(() => app.host.querySelector(addImage), { timeout: 10_000 }).not.toBeNull();
+      await click(required(app.host, addImage));
+      const input = required<HTMLInputElement>(app.host, 'input[type="file"]');
+      const file = new File(['image'], 'diagram.png', { type: 'image/png' });
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+      expect(selectedFiles).toEqual([file]);
+      expect(commands).toHaveLength(0);
+
+      await app.open(boardId, undefined, editAccess);
+      await act(async () => deliver?.(content));
+      expect(commands).toEqual(
+        editAccess ? [{ boardId, objectId: document.id, content, commandId }] : [],
+      );
+    } finally {
+      app.dispose();
+    }
+  },
+  15_000,
+);
 
 test.each(['toolbar', 'keyboard'] as const)(
   'saves a document title without dropping its nested image through the %s entry',

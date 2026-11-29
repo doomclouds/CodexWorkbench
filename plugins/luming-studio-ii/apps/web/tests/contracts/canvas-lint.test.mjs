@@ -309,6 +309,20 @@ const rejected = [
     'export interface CanvasProps { onClick: (event: React.PointerEvent) => void }',
   ],
   [
+    'browser file input on the Canvas view contract',
+    canvas + 'contracts.ts',
+    'export interface CanvasObjectViewProps { importSource(file: File): Promise<string> }',
+    boundary,
+    'dom',
+  ],
+  [
+    'a raw browser blob under a named capability',
+    canvas + 'contracts.ts',
+    'type Upload = (value: globalThis.Blob) => Promise<string>; export interface CanvasProps { upload: Upload }',
+    boundary,
+    'dom',
+  ],
+  [
     'raw DOM imported under an alias',
     canvas + 'contracts.ts',
     "import type { PointerEvent as Click } from 'react';\nexport type CanvasEvent = Click;",

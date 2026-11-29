@@ -41,7 +41,7 @@ const scriptExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 const absoluteSpecifier = /^(?:[\\/]|[a-z]:[\\/]|[a-z][a-z0-9+.-]*:\/\/|file:)/iu;
 const canvasTypeName = /^Canvas[A-Z][A-Za-z0-9]*$/u;
 const domTypeName =
-  /^(?:HTML\w*Element|SVG\w*Element|Element|ElementRef|Node|Document|Window|Navigator|Event|EventTarget|DOM\w+|(?:Animation|BeforeUnload|Clipboard|Composition|Drag|Focus|Form|Input|Keyboard|Mouse|Pointer|Synthetic|Touch|Transition|UI|Wheel)Event|ComponentProps(?:WithRef|WithoutRef)?|DetailedHTMLProps|HTMLAttributes|JSX|RefObject|document|window)$/u;
+  /^(?:HTML\w*Element|SVG\w*Element|Element|ElementRef|Node|Document|Window|Navigator|Event|EventTarget|DOM\w+|Blob|File|FileList|FileReader|FormData|DataTransfer\w*|ClipboardItem|(?:Animation|BeforeUnload|Clipboard|Composition|Drag|Focus|Form|Input|Keyboard|Mouse|Pointer|Synthetic|Touch|Transition|UI|Wheel)Event|ComponentProps(?:WithRef|WithoutRef)?|DetailedHTMLProps|HTMLAttributes|JSX|RefObject|document|window)$/u;
 const publicReactTypes = new Set(['ComponentType', 'ReactNode', 'Ref']);
 const publicDeclarations = new Set(['TSInterfaceDeclaration', 'TSTypeAliasDeclaration']);
 const libraries = new Set(['react', 'react-dom', 'react/jsx-runtime']);
@@ -327,7 +327,7 @@ const contractBoundary = {
       suite: 'Keep Canvas tests within their public contract or the matching pure unit.',
       export: 'Publish Canvas and explicit, unaliased Canvas contract types only.',
       signature: 'Declare Canvas as a named function with a CanvasProps parameter.',
-      dom: 'Keep native DOM and browser events out of Canvas public contracts.',
+      dom: 'Keep native DOM, browser events and raw file I/O out of Canvas public contracts.',
       ref: 'Declare the Canvas ref as Ref<CanvasHandle>.',
       handle: 'Expose exactly focus() and fitToObjects(ids) through CanvasHandle.',
     },

@@ -21,7 +21,6 @@ interface CanvasRegisteredBodyProps extends Omit<
   | 'onEditingChange'
   | 'onOpenPresentation'
   | 'onAnnotateContent'
-  | 'uploadDocumentImage'
 > {
   readonly View: ComponentType<CanvasObjectViewProps>;
   readonly onObjectIntent?: SubmitObjectIntent;
@@ -30,7 +29,6 @@ interface CanvasRegisteredBodyProps extends Omit<
   readonly onObjectEditingChange?: CanvasProps['onObjectEditingChange'];
   readonly onOpenPresentation?: CanvasProps['onOpenPresentation'];
   readonly onAnnotateContent?: CanvasProps['onAnnotateContent'];
-  readonly uploadDocumentImage?: CanvasProps['uploadDocumentImage'];
 }
 
 interface CanvasBodyTarget {
@@ -44,7 +42,6 @@ interface CanvasBodyAuthority {
   readonly submit?: SubmitObjectIntent;
   readonly navigate?: NavigateObject;
   readonly annotate?: CanvasProps['onAnnotateContent'];
-  readonly upload?: CanvasProps['uploadDocumentImage'];
 }
 
 const unavailableReceipt: CanvasObjectReceipt = Object.freeze({
@@ -60,7 +57,6 @@ export function CanvasRegisteredBody({
   onObjectEditingChange,
   onOpenPresentation,
   onAnnotateContent,
-  uploadDocumentImage,
   ...props
 }: CanvasRegisteredBodyProps) {
   const { id, object, readOnly } = props;
@@ -114,22 +110,13 @@ export function CanvasRegisteredBody({
       submit: readOnly ? undefined : onObjectIntent,
       navigate: onObjectNavigation,
       annotate: onAnnotateContent,
-      upload: readOnly ? undefined : uploadDocumentImage,
     };
     publishRetention();
 
     return () => {
       authority.current = null;
     };
-  }, [
-    target,
-    readOnly,
-    onObjectIntent,
-    onObjectNavigation,
-    onAnnotateContent,
-    uploadDocumentImage,
-    publishRetention,
-  ]);
+  }, [target, readOnly, onObjectIntent, onObjectNavigation, onAnnotateContent, publishRetention]);
 
   const request = useCallback(
     async (operation: CanvasObjectOperation): Promise<CanvasObjectReceipt> => {
@@ -194,17 +181,6 @@ export function CanvasRegisteredBody({
     },
     [id, target],
   );
-  const upload = useCallback(
-    (file: File) => {
-      const active = authority.current;
-      if (id === undefined || active?.target !== target || !active.upload) {
-        return Promise.reject(new Error('文档当前无法上传图片。'));
-      }
-
-      return active.upload(id, file);
-    },
-    [id, target],
-  );
 
   return (
     <View
@@ -215,9 +191,6 @@ export function CanvasRegisteredBody({
       onEditingChange={id !== undefined && onObjectEditingChange ? reportEditing : undefined}
       onOpenPresentation={onOpenPresentation && id !== undefined ? openPresentation : undefined}
       onAnnotateContent={onAnnotateContent && id !== undefined ? annotate : undefined}
-      uploadDocumentImage={
-        uploadDocumentImage && !readOnly && id !== undefined ? upload : undefined
-      }
     />
   );
 }

@@ -1,4 +1,5 @@
-import { useCallback } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
+import type { ReactNode } from 'react';
 import type { CanvasObjectExtension, CanvasObjectViewProps } from '../../canvas/index.js';
 import type {
   DocumentActivity,
@@ -10,12 +11,81 @@ import type {
   DocumentNoteSource,
   DocumentValue,
 } from './contracts.js';
-import { exportDocumentFile, resolveDocumentAsset } from './document-export.js';
+import {
+  exportDocumentFile,
+  resolveDocumentAsset,
+  type DocumentAssetReader,
+} from './document-export.js';
 import { canvasDocumentPaper, defaultDocumentPaper } from './document-paper.js';
 import { DocumentContentUnavailable, DocumentObject } from './DocumentObject.js';
 import { DocumentReadIcon } from './DocumentToolbar.js';
 import { documentTreeDepth, isRecord } from './model.js';
 import './document-object.css';
+
+export interface DocumentCanvasAssetAccess {
+  readonly readAsset?: DocumentAssetReader;
+  readonly uploadImage?: (objectId: string, file: File, signal: AbortSignal) => Promise<string>;
+}
+
+const documentAssets = createContext<DocumentCanvasAssetAccess>({});
+
+export function DocumentCanvasAssets({
+  readAsset,
+  uploadImage,
+  children,
+}: DocumentCanvasAssetAccess & { readonly children: ReactNode }) {
+  const access = useMemo(() => ({ readAsset, uploadImage }), [readAsset, uploadImage]);
+
+  return <documentAssets.Provider value={access}>{children}</documentAssets.Provider>;
+}
+
+function useDocumentImageUpload(
+  id: string | undefined,
+  uploadImage: DocumentCanvasAssetAccess['uploadImage'],
+) {
+  const authority = useRef<
+    | {
+        readonly id: string;
+        readonly controller: AbortController;
+        uploadImage: NonNullable<typeof uploadImage>;
+      }
+    | undefined
+  >(undefined);
+  useLayoutEffect(() => {
+    const current = authority.current;
+    if (current && current.id === id && uploadImage) {
+      current.uploadImage = uploadImage;
+      return;
+    }
+
+    current?.controller.abort();
+    authority.current =
+      id !== undefined && uploadImage
+        ? { id, controller: new AbortController(), uploadImage }
+        : undefined;
+  }, [id, uploadImage]);
+  useLayoutEffect(
+    () => () => {
+      const current = authority.current;
+      authority.current = undefined;
+      current?.controller.abort();
+    },
+    [],
+  );
+
+  const upload = useCallback(
+    (file: File) => {
+      const active = authority.current;
+
+      return active && active.id === id
+        ? active.uploadImage(active.id, file, active.controller.signal)
+        : Promise.reject(new Error('文档当前无法上传图片。'));
+    },
+    [id],
+  );
+
+  return id !== undefined && uploadImage ? upload : undefined;
+}
 
 const blockTypes = new Set([
   'paragraph',
@@ -77,17 +147,16 @@ function DocumentCanvasView({
   annotationActive,
   nativeSourceRequest,
   downloadFile,
-  readDocumentAsset,
-  uploadDocumentImage,
   request,
   object,
   geometry,
   zoom,
 }: CanvasObjectViewProps) {
+  const { readAsset, uploadImage } = useContext(documentAssets);
+  const upload = useDocumentImageUpload(id, readOnly ? undefined : uploadImage);
   const resolveImage = useCallback(
-    (source: string, signal: AbortSignal) =>
-      resolveDocumentAsset(source, signal, readDocumentAsset),
-    [readDocumentAsset],
+    (source: string, signal: AbortSignal) => resolveDocumentAsset(source, signal, readAsset),
+    [readAsset],
   );
 
   if (id === undefined && !payload) {
@@ -155,7 +224,7 @@ function DocumentCanvasView({
   ) {
     const file = await exportDocumentFile(format, draft, {
       paper,
-      readAsset: readDocumentAsset,
+      readAsset,
       signal,
     });
 
@@ -186,8 +255,8 @@ function DocumentCanvasView({
       onCommit={handleCommit}
       onExport={downloadFile ? handleExport : undefined}
       onAnnotate={onAnnotateContent ? handleAnnotate : undefined}
-      resolveImage={readDocumentAsset ? resolveImage : undefined}
-      uploadImage={readOnly ? undefined : uploadDocumentImage}
+      resolveImage={readAsset ? resolveImage : undefined}
+      uploadImage={upload}
       onActivity={handleActivity}
     />
   );

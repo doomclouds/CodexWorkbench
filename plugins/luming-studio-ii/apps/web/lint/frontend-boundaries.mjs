@@ -72,6 +72,7 @@ const guestShell = resolve(shellRoot, 'AppShell.tsx');
 const workbenchSurface = resolve(sourceRoot, 'surfaces/workbench');
 const recycleBinSurface = resolve(sourceRoot, 'surfaces/recycle-bin');
 const editorSurface = resolve(sourceRoot, 'surfaces/whiteboard-editor');
+const editorSession = resolve(editorSurface, 'session');
 const viewingSurface = resolve(sourceRoot, 'surfaces/whiteboard-viewing');
 const exportSurface = resolve(sourceRoot, 'surfaces/whiteboard-export');
 const historySurface = resolve(sourceRoot, 'surfaces/whiteboard-history');
@@ -101,8 +102,6 @@ const iconSurfaces = new Set([
   recycleBinSurface,
 ]);
 const surfaceDataValues = new Map([
-  [resolve(editorSurface, 'WhiteboardEditorSurface.tsx'), 'createWhiteboardSession'],
-  [resolve(editorSurface, 'HistoryCanvasView.tsx'), 'createWhiteboardSession'],
   [resolve(editorSurface, 'suggestion-preview.tsx'), 'projectBoardChanges'],
   [resolve(workbenchSurface, 'WorkbenchSurface.tsx'), 'createCatalogDirectory'],
 ]);
@@ -208,7 +207,10 @@ function publicEntry(file, owner) {
 }
 
 function isSurfaceDataValueImport(file, node) {
-  const value = surfaceDataValues.get(file);
+  const value = contains(editorSession, file)
+    ? 'createWhiteboardSession'
+    : surfaceDataValues.get(file);
+
   if (!value || !importsRuntimeBinding(node)) {
     return false;
   }

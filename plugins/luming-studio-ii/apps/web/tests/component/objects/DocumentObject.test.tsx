@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
+  DocumentCanvasAssets,
   DocumentObject,
   documentExtension,
 } from '../../../src/ui/domain/objects/document/index.js';
@@ -632,19 +633,20 @@ it.each(archivedImageFixtures)(
       },
     };
     const geometry = { x: 0, y: 0, width: 680, height: 560, rotation: 0 };
-    const injected = { downloadFile, readDocumentAsset };
     fixture.render(
-      <View
-        object={{ kind: 'document', label: value.title, geometry }}
-        geometry={geometry}
-        payload={{ version: 4, value }}
-        zoom={1}
-        interactive
-        selected
-        readOnly
-        request={vi.fn()}
-        {...injected}
-      />,
+      <DocumentCanvasAssets readAsset={readDocumentAsset}>
+        <View
+          object={{ kind: 'document', label: value.title, geometry }}
+          geometry={geometry}
+          payload={{ version: 4, value }}
+          zoom={1}
+          interactive
+          selected
+          readOnly
+          request={vi.fn()}
+          downloadFile={downloadFile}
+        />
+      </DocumentCanvasAssets>,
     );
     const source = 'data:' + mimeType + ';base64,' + encoded;
     await act(() => Promise.resolve());
@@ -663,6 +665,55 @@ it.each(archivedImageFixtures)(
     expect(output).toContain('图片尚未嵌入 · 外部示意');
   },
 );
+
+it('binds document image uploads to the object id and disables them when made read-only', async () => {
+  const View = documentExtension.View;
+  const geometry = { x: 0, y: 0, width: 680, height: 560, rotation: 0 };
+  const value: DocumentValue = {
+    ...initial,
+    document: { schemaVersion: 1, blocks: [{ id: 'picture', type: 'image', props: {} }] },
+  };
+  const upload = vi
+    .fn<(objectId: string, file: File, signal: AbortSignal) => Promise<string>>()
+    .mockResolvedValue('https://example.test/picture.png');
+  const file = new File(['image'], 'diagram.png', { type: 'image/png' });
+  const request = vi.fn();
+
+  function render(readOnly: boolean) {
+    fixture.render(
+      <DocumentCanvasAssets uploadImage={upload}>
+        <View
+          id="document-with-image"
+          object={{ kind: 'document', label: value.title, geometry }}
+          geometry={geometry}
+          payload={{ version: value.version, value }}
+          zoom={1}
+          interactive
+          selected
+          readOnly={readOnly}
+          request={request}
+        />
+      </DocumentCanvasAssets>,
+    );
+  }
+
+  render(false);
+  await openEditor();
+  await act(async () => query('.bn-add-file-button').click());
+  const input = query<HTMLInputElement>('input[type="file"]');
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+  expect(upload).toHaveBeenCalledExactlyOnceWith(
+    'document-with-image',
+    file,
+    expect.any(AbortSignal),
+  );
+
+  render(true);
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+  expect(upload).toHaveBeenCalledTimes(1);
+});
 
 it('uses the original automatic white ink on a dark Canvas document fill', () => {
   const View = documentExtension.View;

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { createWhiteboardSession } from '../../data/whiteboard/index.js';
+import { useMemo } from 'react';
 import { StatePanel } from '../../ui/base/index.js';
 import { Canvas } from '../../ui/domain/canvas/index.js';
 import { studioObjectExtensions } from '../../ui/domain/objects/index.js';
 import type { BoardPreviewFrame } from './board-features.js';
 import { projectPayloads, projectScene } from './canvas-projection.js';
+import { useWhiteboardPreviewSession } from './session/use-whiteboard-session.js';
 
 function readOnly() {
   return undefined;
@@ -16,17 +16,7 @@ function HistoryCanvasView({
   selection,
   onSelectionChange,
 }: BoardPreviewFrame) {
-  const [session] = useState(() =>
-    createWhiteboardSession(
-      {
-        getScene: () => Promise.resolve(scene),
-        getPayloads: (_boardId, ids, signal) => loadPayloads(ids, signal),
-      },
-      scene.boardId,
-    ),
-  );
-  useEffect(() => session.open(), [session]);
-  const state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
+  const { state, observeVisible } = useWhiteboardPreviewSession({ scene, loadPayloads });
   const source = state.kind === 'ready' ? state.scene : undefined;
   const projection = useMemo(() => (source ? projectScene(source) : undefined), [source]);
   if (state.kind === 'loading') {
@@ -52,7 +42,7 @@ function HistoryCanvasView({
         payloadById={payloadById}
         onSelectionChange={onSelectionChange}
         onEditIntent={readOnly}
-        onVisibleObjectsChange={session.observeVisible}
+        onVisibleObjectsChange={observeVisible}
       />
       {state.payloadError && (
         <div role="status" className="whiteboard-editor__history-error">

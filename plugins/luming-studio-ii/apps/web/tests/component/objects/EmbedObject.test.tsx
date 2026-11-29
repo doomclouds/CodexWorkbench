@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import {
   chartExtension,
   diagramExtension,
+  EmbedCanvasSource,
   EmbedObject,
   htmlExtension,
 } from '../../../src/ui/domain/objects/embed/index.js';
@@ -488,6 +489,43 @@ it('loads a selected HTML file through the injected port without replacing the e
     { title: '现有图解名', html: source },
     region.sourceRevision,
   );
+});
+
+it('uses the current file reader and preserves the mounted embed when write access changes', async () => {
+  const host = mount();
+  const { document, File, Event } = host.dom.window;
+  const html = '<h1>文件图解</h1>';
+  const file = new File([html], 'diagram.html', { type: 'text/html' });
+  const read = vi.fn<(selected: File) => Promise<string>>().mockResolvedValue(html);
+  const previous = vi.fn<(selected: File) => Promise<string>>();
+  const props = { ...canvasEmbedProps(), editRequest: 1 };
+  enableModalFixture(document);
+
+  function render(readOnly: boolean, readHtmlSource = read) {
+    host.root.render(
+      <EmbedCanvasSource readHtmlSource={readHtmlSource}>
+        <CanvasEmbed {...props} readOnly={readOnly} />
+      </EmbedCanvasSource>,
+    );
+  }
+
+  await act(async () => render(false, previous));
+  const frame = document.querySelector('iframe');
+  const input = document.querySelector('input[type="file"]')!;
+  expect(input).not.toBeNull();
+  await act(async () => render(false));
+  expect(document.querySelector('input[type="file"]')).toBe(input);
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+  expect(read).toHaveBeenCalledExactlyOnceWith(file);
+  expect(previous).not.toHaveBeenCalled();
+  expect(document.querySelector('textarea')?.value).toBe(html);
+
+  await act(async () => render(true));
+  expect(document.querySelector('iframe')).toBe(frame);
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  expect(document.querySelector('textarea')?.value).toBe(html);
+  expect(document.querySelector('textarea')?.disabled).toBe(true);
 });
 
 it('forwards only current interactive-frame pointer messages and clears position when interaction ends', async () => {
