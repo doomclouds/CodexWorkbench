@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 const runFile = promisify(execFile);
 const renderer = fileURLToPath(
-  new URL("../../../.codex/skills/delivery-report/scripts/render-report.mjs", import.meta.url),
+  new URL("../../../.agents/skills/delivery-report/scripts/render-report.mjs", import.meta.url),
 );
 const title = "白板性能基准";
 const format = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });

@@ -43,6 +43,7 @@ codex plugin add agentero-library@codex-workbench
 - [Codex 官方界面与 Windows／macOS 可视化参考](docs/references/codex-plugin-ui/README.md)
 - [工程、检查与交付约定](.agents/skills/workbench-plugin-development/references/engineering.md)
 - [贡献流程](CONTRIBUTING.md)
+- [跨机移交与新机复验](docs/development-handoff.md)
 
 在 Codex 中可使用 `$workbench-plugin-development` 选择插件形式和实现方案。项目级 Skill 位于 `.agents/skills/`，可随仓库一起维护。
 
