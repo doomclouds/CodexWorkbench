@@ -1,6 +1,7 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   boardSuggestionSubmitPath,
+  createGuestWeb as createBoundGuestWeb,
   createWhiteboardHttpServer,
   createWhiteboardRequestHandler,
   type GuestHttpOptions,
@@ -56,6 +57,15 @@ import {
   type BoardContentChange,
 } from '../modules/whiteboard/application/index.js';
 import { createRoomWorkspaceScope } from './room-workspace-scope.js';
+
+type GuestWebOptions = Parameters<typeof createBoundGuestWeb>[0];
+
+export function createGuestWeb(
+  options: Omit<GuestWebOptions, 'pickPort'>,
+  pickPort: GuestWebOptions['pickPort'] = randomInt,
+) {
+  return createBoundGuestWeb({ ...options, pickPort });
+}
 
 type HttpOptions = Parameters<typeof createWhiteboardHttpServer>[0];
 type HttpServer = ReturnType<typeof createWhiteboardHttpServer>;

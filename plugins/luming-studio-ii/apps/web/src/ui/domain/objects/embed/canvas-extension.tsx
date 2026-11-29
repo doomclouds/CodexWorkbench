@@ -73,6 +73,28 @@ function preferNewer(
   return latestSource >= currentSource ? latest : current;
 }
 
+function useEmbedProjection(payload: CanvasObjectPayload | undefined, id: string | undefined) {
+  const known = useMemo(() => readProjection(payload, id), [id, payload]);
+  const [accepted, setAccepted] = useState<EmbedProjection>();
+  const [editingProjection, setEditingProjection] = useState<EmbedProjection>();
+  const retained = editingProjection?.value.id === id ? editingProjection : undefined;
+  const available = known ?? retained;
+  const current = available && preferNewer(available, accepted);
+  if (retained && current !== retained) {
+    setEditingProjection(current);
+  }
+
+  function accept(confirmed: EmbedProjection) {
+    setAccepted((previous) => preferNewer(confirmed, previous));
+  }
+
+  function retainWhileEditing(editing: boolean) {
+    setEditingProjection(editing ? current : undefined);
+  }
+
+  return { current, accept, retainWhileEditing };
+}
+
 function fraction(value: number, start: number, size: number) {
   return size > 0 ? Math.max(0, Math.min(1, (value - start) / size)) : 0.5;
 }
@@ -138,16 +160,15 @@ function CanvasEmbedView(props: CanvasObjectViewProps) {
     zoom,
     request,
     onNavigation,
+    onClosePresentation,
     onRetentionChange,
     onEditingChange,
     annotationActive,
     onAnnotateContent,
     contentTracking,
   } = props;
-  const known = useMemo(() => readProjection(payload, id), [id, payload]);
-  const [accepted, setAccepted] = useState<EmbedProjection>();
+  const { current, accept, retainWhileEditing } = useEmbedProjection(payload, id);
   const host = useRef<HTMLDivElement>(null);
-  const current = known && preferNewer(known, accepted);
   const revision = current?.value.sourceRevision ?? current?.value.version;
   const annotationLocations = useMemo(
     () => readAnnotationLocations(contentTracking, revision),
@@ -179,7 +200,7 @@ function CanvasEmbedView(props: CanvasObjectViewProps) {
       throw new Error('嵌入对象回执缺少有效正文。');
     }
 
-    setAccepted((previous) => preferNewer(confirmed, previous));
+    accept(confirmed);
 
     return confirmed.value;
   }
@@ -200,6 +221,11 @@ function CanvasEmbedView(props: CanvasObjectViewProps) {
       expectedVersion: version,
       value: { ...draft, expectedSourceRevision },
     });
+  }
+
+  function handleSourceEditing(editing: boolean) {
+    retainWhileEditing(editing);
+    onEditingChange?.(editing);
   }
 
   function handleNavigation(event: EmbedNavigationEvent) {
@@ -258,10 +284,11 @@ function CanvasEmbedView(props: CanvasObjectViewProps) {
         overviewSize={overviewSize}
         preserveScroll
         onNavigation={onNavigation ? handleNavigation : undefined}
+        onEscape={onClosePresentation}
         onSelection={onAnnotateContent ? handleContentSelection : undefined}
         annotationLocations={annotationLocations}
         onRetentionChange={onRetentionChange}
-        onSourceEditingChange={onEditingChange}
+        onSourceEditingChange={handleSourceEditing}
         onSaveState={readOnly ? undefined : saveState}
         onSaveSource={readOnly ? undefined : saveSource}
       />

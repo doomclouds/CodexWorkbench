@@ -228,7 +228,9 @@ function richRegion(
     const scripted = typeof data.html === 'string' && /<script(?:\s|>)/iu.test(data.html);
     const html = embedMarkup(data, snapshot.assets, scripted);
 
-    return { index, width, height, html, ...(scripted && { scripted }) };
+    const staticSource = !scripted && typeof data.html === 'string' ? data.html : undefined;
+
+    return { index, width, height, html, staticSource, ...(scripted && { scripted }) };
   }
 
   if (bodyKind === 'document') {

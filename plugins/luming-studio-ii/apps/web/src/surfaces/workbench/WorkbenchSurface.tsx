@@ -91,6 +91,7 @@ interface CatalogResultsProps {
 interface RenameTarget {
   readonly boardId: string;
   readonly title: string;
+  readonly entryVersion: bigint;
   readonly trigger: HTMLButtonElement;
 }
 
@@ -432,7 +433,13 @@ export function WorkbenchSurface({
 
     if (action === 'rename') {
       controls.dismiss();
-      setRename({ boardId: board.boardId, title: board.title, trigger });
+      setRename({
+        boardId: board.boardId,
+        title: board.title,
+        entryVersion: board.entryVersion,
+        trigger,
+      });
+
       return;
     }
 
@@ -452,8 +459,11 @@ export function WorkbenchSurface({
   const renamingBoard = snapshot.boards.find(({ boardId }) => boardId === rename?.boardId);
 
   function handleSaveRename(title: string) {
-    if (!createBlocked && renamingBoard?.canManage === true) {
-      controls.manage(renamingBoard, { kind: 'rename', title });
+    if (rename && !createBlocked && renamingBoard?.canManage === true) {
+      controls.manage(
+        { ...renamingBoard, entryVersion: rename.entryVersion },
+        { kind: 'rename', title },
+      );
     }
   }
 

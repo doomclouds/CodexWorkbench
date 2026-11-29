@@ -26,7 +26,7 @@ export {
   observeEmbedPayloadReads,
 } from "./embed.mjs";
 export { chooseDocumentImage, readDocumentDownload } from "./document-download.mjs";
-export { failNextDocumentSave } from "./document-failure.mjs";
+export { failNextDocumentSave, holdNextDocumentSave } from "./document-failure.mjs";
 export { holdDocumentEditorChunk, readDocumentPaper } from "./document-editor.mjs";
 export { controlNextTodoSave } from "./todo-save.mjs";
 export { readTodoPresentation } from "./todo-presentation.mjs";

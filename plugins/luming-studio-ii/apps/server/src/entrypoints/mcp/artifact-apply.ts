@@ -51,6 +51,21 @@ function editRequest(input: ArtifactApplyInput, agentId: string) {
   }
 }
 
+function requireSectionCreationDetail({ operations }: ReturnType<typeof editRequest>): void {
+  for (const [index, { edit }] of operations.entries()) {
+    if (edit.case !== 'geometry' || edit.value.operation.case !== 'create') {
+      continue;
+    }
+
+    const { object } = edit.value.operation.value;
+    if (object?.kind === 'section' && object.geometryDetail.case !== 'section') {
+      throw invalidArgument(
+        `第 ${index + 1} 项创建分区需要填写 operations[${index}].geometry.create.object.section，例如 section:{transparent:true}。`,
+      );
+    }
+  }
+}
+
 function checkStatus(status: number) {
   switch (status) {
     case 200:
@@ -104,7 +119,7 @@ export function registerArtifactApply(server: McpServer, options: ArtifactApplyO
     {
       title: '提交工作区内的白板修改',
       description:
-        '使用 artifact_activity 返回的 taskId 与 generation，原子执行实际工作范围内的有序修改。operations 每项是 II Protobuf JSON geometry 或 content 操作，内层省略白板及命令 ID。以 receipt.applied.boardRevision 确认已保存版次。detailsOmitted 表示回执精简了对象或正文细节，可在该版次回读核对。失联时先用 artifact_read 的 operation-receipt 模式和原请求查询。HTML 操作禁止新增 data: 资源。字体使用系统回退，图片复用 artifact_manage 导入返回的 asset.src。',
+        '使用 artifact_activity 返回的 taskId 与 generation，原子执行实际工作范围内的有序修改。operations 每项是 II Protobuf JSON geometry 或 content 操作，内层省略白板及命令 ID。创建 kind=section 的分区必填 geometry.create.object.section，例如 section:{transparent:true}。以 receipt.applied.boardRevision 确认已保存版次。detailsOmitted 表示回执精简了对象或正文细节，可在该版次回读核对。失联时先用 artifact_read 的 operation-receipt 模式和原请求查询。HTML 操作禁止新增 data: 资源。字体使用系统回退，图片复用 artifact_manage 导入返回的 asset.src。',
       inputSchema: artifactApplySchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
@@ -112,7 +127,9 @@ export function registerArtifactApply(server: McpServer, options: ArtifactApplyO
       try {
         signal.throwIfAborted();
         const method = applyAgentBoardEdit;
-        const body = toBinary(method.input, editRequest(input, agentId));
+        const request = editRequest(input, agentId);
+        requireSectionCreationDetail(request);
+        const body = toBinary(method.input, request);
         const bytes = await receiptBytes(await dispatch(body, signal));
         const result = fromBinary(method.output, bytes, { readUnknownFields: false });
         signal.throwIfAborted();

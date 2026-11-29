@@ -88,10 +88,29 @@ export async function chooseHtmlFile(page, action, fixture) {
   return source;
 }
 
-export function controlNextHtmlSave(page, studio, { boardId, action, mode }) {
+export async function controlNextHtmlSave(page, studio, { boardId, action, mode }) {
   if (action !== "source") {
     throw new TypeError("Select the registered HTML source save action.");
   }
 
-  return controlNextCanvasSave(page, studio, { boardId, action: "embedSource", mode });
+  const control = await controlNextCanvasSave(page, studio, {
+    boardId,
+    action: "embedSource",
+    mode,
+  });
+
+  if (mode !== "hold") {
+    return control;
+  }
+
+  const dialog = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
+  const opened = await dialog.evaluateHandle((element) => element);
+
+  return {
+    ...control,
+    sourceDialog: async () => ({
+      originalConnected: await opened.evaluate((element) => element.isConnected),
+      sameDialog: await dialog.evaluate((current, original) => current === original, opened),
+    }),
+  };
 }

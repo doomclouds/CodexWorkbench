@@ -247,6 +247,122 @@ describe('legacy Workbench creation through the Studio app', () => {
     expect(subscription?.aborted).toBe(true);
   });
 
+  it('reconfirms the catalog cursor once after a failed background read', async () => {
+    const { props } = appMock();
+    const subscriptions: {
+      cursor: string;
+      onChange: (cursor: string) => void;
+      signal: AbortSignal;
+    }[] = [];
+    let reads = 0;
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      async listBoards() {
+        reads += 1;
+        if (reads === 1) {
+          return { boards: [existingBoard], catalogCursor: 'baseline' };
+        }
+        if (reads <= 3) {
+          throw new Error('目录暂时无法读取');
+        }
+
+        return { boards: [existingBoard, secondBoard], catalogCursor: 'mutation' };
+      },
+      watchChanges(cursor, onChange, signal) {
+        subscriptions.push({ cursor, onChange, signal });
+      },
+    };
+    const fixture = createControlFixture();
+    try {
+      await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      const first = subscriptions[0];
+      expect(first?.cursor).toBe('baseline');
+      await act(async () => first?.onChange('mutation'));
+      const recovery = subscriptions[1];
+      expect(first?.signal.aborted).toBe(true);
+      expect(recovery?.cursor).toBe('');
+      expect(reads).toBe(2);
+
+      await act(async () => first?.onChange('late'));
+      expect(reads).toBe(2);
+      await act(async () => recovery?.onChange('mutation'));
+      expect(reads).toBe(3);
+      expect(subscriptions).toHaveLength(2);
+      expect(fixture.host.textContent).toContain(existingBoard.title);
+      expect(fixture.host.textContent).not.toContain('正在读取作品');
+
+      await act(async () => recovery?.onChange('mutation'));
+      expect(fixture.host.textContent).toContain(secondBoard.title);
+      await act(async () => recovery?.onChange('mutation'));
+      expect(reads).toBe(4);
+    } finally {
+      fixture.dispose();
+    }
+
+    expect(subscriptions[1]?.signal.aborted).toBe(true);
+  });
+
+  it('discards the recovering directory read after switching filters or leaving the workbench', async () => {
+    const { props, opened } = appMock();
+    type Page = Awaited<ReturnType<BoardCatalogService['listBoards']>>;
+    let resolveRecovery!: (page: Page) => void;
+    const pending = new Promise<Page>((resolve) => {
+      resolveRecovery = resolve;
+    });
+    const requests: { query: string; signal?: AbortSignal }[] = [];
+    const subscriptions: { onChange: (cursor: string) => void; signal: AbortSignal }[] = [];
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      async listBoards({ query }, signal) {
+        requests.push({ query, signal });
+        if (query) {
+          return { boards: [secondBoard], catalogCursor: 'mutation' };
+        }
+        if (requests.length === 1) {
+          return { boards: [existingBoard], catalogCursor: 'baseline' };
+        }
+        if (requests.length === 2) {
+          throw new Error('目录暂时无法读取');
+        }
+
+        return pending;
+      },
+      watchChanges(_cursor, onChange, signal) {
+        subscriptions.push({ onChange, signal });
+      },
+    };
+    const fixture = createControlFixture();
+    try {
+      await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      await act(async () => subscriptions[0]?.onChange('mutation'));
+      const recovery = subscriptions[1];
+      await act(async () => recovery?.onChange('mutation'));
+      const delayed = requests[2];
+      expect(delayed?.query).toBe('');
+
+      await click(fixture.host, '搜索作品');
+      await enterSearch(fixture.host, '复盘');
+      expect(delayed?.signal?.aborted).toBe(true);
+      expect(requests[3]?.query).toBe('复盘');
+      await act(async () =>
+        resolveRecovery({ boards: [existingBoard], catalogCursor: 'mutation' }),
+      );
+      expect(fixture.host.textContent).not.toContain(existingBoard.title);
+      expect(fixture.host.textContent).toContain(secondBoard.title);
+      await act(async () => recovery?.onChange('mutation'));
+      expect(requests).toHaveLength(4);
+
+      await click(fixture.host, '打开白板：' + secondBoard.title);
+      expect(opened).toContain(secondBoard.boardId);
+      expect(recovery?.signal.aborted).toBe(true);
+      await act(async () => recovery?.onChange('closed'));
+      expect(requests).toHaveLength(4);
+      expect(subscriptions).toHaveLength(2);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it('loads only listed thumbnail revisions and reuses them when returning to the card layout', async () => {
     const { props } = appMock();
     const visibility = observePreviewVisibility();

@@ -100,12 +100,12 @@ async function openPanel(page) {
   return panel;
 }
 
-async function exported(page, studio, panel, label, format) {
+async function exported(page, studio, panel, label, format, palette = colors) {
   const trigger = panel.getByRole("button", { name: label });
   await expect(trigger).toBeEnabled();
   const download = await downloadBoardExport(page, studio, trigger);
 
-  return inspectBoardExport(page, download, format, colors);
+  return inspectBoardExport(page, download, format, palette);
 }
 
 function expectRealImages(result) {
@@ -195,4 +195,187 @@ test("[TOPBAR-FID-02] 打开实际导出的整板网页，并核对普通 HTML �
     imageNodes: html.pictures,
     embeddedRegions: html.embedded,
   });
+});
+
+const staticCssColors = {
+  rootPaper: [29, 61, 94],
+  legendMarker: [235, 68, 132],
+  svgHtmlNode: [16, 168, 109],
+  ordinarySvg: [244, 160, 37],
+};
+const staticCssEmbed = {
+  id: "static-css-fidelity",
+  kind: "html",
+  label: "静态图解导出边界",
+  x: 100,
+  y: 110,
+  width: 440,
+  height: 340,
+  html: `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><style>
+html { background: #1d3d5e; color: white; }
+body { margin: 0; }
+.legend { margin: 12px; }
+.legend::before { content: ""; display: inline-block; width: 56px; height: 27px; background: #eb4484; margin-right: 8px; }
+svg { display: block; margin: 12px; }
+</style></head><body><main>
+<p class="legend">分层图例</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="86">
+  <rect x="10" y="10" width="55" height="55" fill="#f4a025" />
+  <foreignObject x="82" y="9" width="105" height="52">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="height:52px;background:#10a86d">HTML 节点</div>
+  </foreignObject>
+</svg>
+</main></body></html>`,
+};
+
+test("[TOPBAR-FID-03] 静态图解的纸色、图例和 SVG 内嵌节点须保留在下载里", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await openMixedBoard(page, studio, [staticCssEmbed]);
+  const panel = await openPanel(page);
+  const offline = await exported(page, studio, panel, /^整板网页/u, "html");
+  await expect
+    .soft(offline.rendered)
+    .toEqual(expect.arrayContaining([expect.stringContaining("分层图例")]));
+  await expect
+    .soft(offline.rendered)
+    .toEqual(expect.arrayContaining([expect.stringContaining("HTML 节点")]));
+
+  if (studio.edition === "ii") {
+    const png = await exported(page, studio, panel, /^PNG 图片/u, "png", staticCssColors);
+    const svg = await exported(page, studio, panel, /^SVG 图片/u, "svg", staticCssColors);
+    await observe(testInfo, "static-embed-exported-pixels", { png: png.counts, svg: svg.counts });
+    for (const [format, { counts }] of Object.entries({ png, svg })) {
+      expect(counts.ordinarySvg, format + " 的普通 SVG 对照色").toBeGreaterThan(500);
+      expect.soft(counts.rootPaper, format + " 的 HTML 根背景覆盖到边缘").toBeGreaterThan(137_000);
+      expect.soft(counts.legendMarker, format + " 的伪元素图例标记").toBeGreaterThan(500);
+      expect.soft(counts.svgHtmlNode, format + " 的 SVG 内嵌 HTML 节点").toBeGreaterThan(500);
+    }
+  }
+
+  await page.keyboard.press("Escape");
+  await screenshot(page, testInfo, "static-embed-source-appearance");
+});
+
+const historyColors = {
+  oldPlate: [211, 49, 111],
+  currentPlate: [41, 129, 96],
+  inlineAsset: [42, 173, 234],
+  neighbor: [232, 130, 31],
+};
+const historyBadge =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="82" height="42"><rect width="82" height="42" fill="#2aadea" /></svg>',
+  );
+const oldPlate = {
+  id: "historical-fidelity-plate",
+  kind: "html",
+  label: "版本图解",
+  x: 90,
+  y: 120,
+  width: 260,
+  height: 160,
+  html: `<style>body{margin:0}.paper{box-sizing:border-box;width:100%;height:160px;background:#d3316f;padding:12px}</style>
+<main class="paper"><h2>旧版源图解</h2><img alt="合法内联素材" src="${historyBadge}" /></main>`,
+};
+const historicalNeighbor = {
+  id: "historical-fidelity-neighbor",
+  kind: "shape",
+  label: "历史整板中的旁支",
+  outline: "rect",
+  fill: "#e8821f",
+  x: 425,
+  y: 128,
+  width: 210,
+  height: 130,
+};
+
+async function openHistoricalExport(page, format, scope) {
+  const preview = page.getByLabel("历史版本预览", { exact: true });
+  const trigger = preview.getByRole("button", { name: "导出历史版本", exact: true });
+  await trigger.click();
+  const menu = page.getByRole("dialog", { name: "导出历史版本", exact: true });
+  await menu.getByRole("combobox", { name: "导出范围", exact: true }).selectOption(scope);
+  const label = format === "html" ? "导出整板 HTML" : "导出 " + format.toUpperCase();
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 15_000 }),
+    menu.getByRole("button", { name: label, exact: true }).click(),
+  ]);
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  return inspectBoardExport(page, download, format, historyColors);
+}
+
+async function selectPlate(page, studio, surface = page) {
+  const canvas = await readCanvas(surface, studio);
+  const object = canvas.objects.find(({ id }) => id === oldPlate.id);
+  expect(object).toBeDefined();
+  const hit = object.titleBox || object.box;
+  await page.mouse.click(hit.x + Math.min(hit.width / 2, 24), hit.y + Math.min(hit.height / 2, 9));
+}
+
+test("[TOPBAR-FID-04] 历史下载按旧版内容保留图解内联素材并裁到实际选区", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const board = await openMixedBoard(page, studio, [oldPlate, historicalNeighbor]);
+  const baseline = await studio.readBoard(board);
+  await selectPlate(page, studio);
+  await page.getByRole("button", { name: "编辑 HTML 源码", exact: true }).click();
+  const sourceDialog = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
+  const current = oldPlate.html.replace("#d3316f", "#298160").replace("旧版源图解", "新版源图解");
+  await sourceDialog.getByRole("textbox", { name: "HTML 源码", exact: true }).fill(current);
+  await sourceDialog.getByRole("button", { name: "保存源码", exact: true }).click();
+  await expect(sourceDialog).toBeHidden();
+  await expect
+    .poll(async () => (await studio.readBoard(board)).revision)
+    .toBeGreaterThan(baseline.revision);
+  const saved = await studio.readBoard(board);
+  await page.getByRole("button", { name: "版本历史", exact: true }).click();
+  await page.getByRole("button", { name: "展开版本 " + baseline.revision, exact: true }).click();
+  await page.getByRole("button", { name: "预览版本", exact: true }).click();
+  const exit = page.getByRole("button", { name: "退出预览", exact: true });
+  await expect(exit).toBeVisible();
+
+  if (studio.edition === "ii") {
+    const wholePng = await openHistoricalExport(page, "png", "whole");
+    const preview = page.getByLabel("历史版本预览", { exact: true });
+    await selectPlate(page, studio, preview);
+    const selectionPng = await openHistoricalExport(page, "png", "selection");
+    const selectionSvg = await openHistoricalExport(page, "svg", "selection");
+    const selectionJson = await openHistoricalExport(page, "json", "selection");
+    const historicalHtml = await openHistoricalExport(page, "html", "selection");
+    await observe(testInfo, "history-export-pixels", {
+      whole: wholePng.counts,
+      selectedPng: selectionPng.counts,
+      selectedSvg: selectionSvg.counts,
+      currentRevision: saved.revision,
+      exportedRevision: selectionJson.board.revision,
+    });
+
+    for (const result of [wholePng, selectionPng, selectionSvg]) {
+      expect(result.counts.oldPlate).toBeGreaterThan(2000);
+      expect(result.counts.currentPlate).toBe(0);
+      expect(result.counts.inlineAsset).toBeGreaterThan(1000);
+    }
+
+    expect(wholePng.counts.neighbor).toBeGreaterThan(2000);
+    expect(selectionPng.counts.neighbor).toBe(0);
+    expect(selectionSvg.counts.neighbor).toBe(0);
+    expect(selectionPng.width).toBeLessThan(wholePng.width);
+    expect(selectionJson.board.revision).toBe(String(baseline.revision));
+    expect(selectionJson.objects.map(({ objectId }) => objectId)).toEqual([oldPlate.id]);
+    expect(historicalHtml.rendered).toEqual(
+      expect.arrayContaining([expect.stringContaining("旧版源图解")]),
+    );
+    expect(historicalHtml.text).toContain(historicalNeighbor.label);
+  }
+
+  await screenshot(page, testInfo, "historical-export-preview");
+  await exit.click();
+  expect((await studio.readBoard(board)).revision).toBe(saved.revision);
 });

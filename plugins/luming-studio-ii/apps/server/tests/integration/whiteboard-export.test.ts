@@ -118,6 +118,47 @@ test('keeps the world crop in the browser plan and applies scale only to output 
   });
 });
 
+test('exports a fractional world crop from the saved version after its shape has moved', async () => {
+  const cropRequest = {
+    boardId: mainBoardId,
+    scope: whole,
+    format: BoardExportFormat.PNG,
+    rectangle: { x: 33.5, y: 3.25, width: 48.5, height: 14.5 },
+    scale: 2,
+  };
+  const before = await callWhiteboard(server.address, viewerId, exportBoard, {
+    ...cropRequest,
+    expectedRevision: 0n,
+  });
+  assert.equal(before.result.case, 'file');
+
+  const moved = await callWhiteboard(server.address, editorId, moveObjects, {
+    boardId: mainBoardId,
+    commandId: 'move-before-historical-crop',
+    delta: { dx: 30, dy: 0 },
+    targets: [{ objectId: shapeId, expectedGeometryVersion: 0n }],
+  });
+  expect(moved.receipt?.outcome.case).toBe('applied');
+
+  const old = await callWhiteboard(server.address, viewerId, exportBoardVersion, {
+    ...cropRequest,
+    revision: 0n,
+  });
+  expect(old.result).toEqual(before.result);
+  const current = await callWhiteboard(server.address, viewerId, exportBoard, {
+    ...cropRequest,
+    expectedRevision: 1n,
+  });
+  assert.equal(current.result.case, 'file');
+  expect(current.result.value.revision).toBe(1n);
+  expect(current.result.value.content).not.toEqual(before.result.value.content);
+
+  for (const { content } of [before.result.value, current.result.value]) {
+    const png = new DataView(content.buffer, content.byteOffset, content.byteLength);
+    expect([png.getUint32(16), png.getUint32(20)]).toEqual([97, 29]);
+  }
+});
+
 test('exports the todo progress, checkbox shapes and task sources in SVG and renders its PNG', async () => {
   const objectId = 'todo-export-card';
   const create = await callWhiteboard(

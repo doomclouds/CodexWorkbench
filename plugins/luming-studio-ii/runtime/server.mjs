@@ -1684,10 +1684,10 @@ var require_defaults = __commonJS({
     var codegen_1 = require_codegen();
     var util_1 = require_util();
     function assignDefaults(it, ty) {
-      const { properties, items } = it.schema;
-      if (ty === "object" && properties) {
-        for (const key in properties) {
-          assignDefault(it, key, properties[key].default);
+      const { properties: properties2, items } = it.schema;
+      if (ty === "object" && properties2) {
+        for (const key in properties2) {
+          assignDefault(it, key, properties2[key].default);
         }
       } else if (ty === "array" && Array.isArray(items)) {
         items.forEach((sch, i) => assignDefault(it, i, sch.default));
@@ -1730,8 +1730,8 @@ var require_code2 = __commonJS({
       });
     }
     exports.checkReportMissingProp = checkReportMissingProp;
-    function checkMissingProp({ gen, data, it: { opts } }, properties, missing) {
-      return (0, codegen_1.or)(...properties.map((prop) => (0, codegen_1.and)(noPropertyInData(gen, data, prop, opts.ownProperties), (0, codegen_1._)`${missing} = ${prop}`)));
+    function checkMissingProp({ gen, data, it: { opts } }, properties2, missing) {
+      return (0, codegen_1.or)(...properties2.map((prop) => (0, codegen_1.and)(noPropertyInData(gen, data, prop, opts.ownProperties), (0, codegen_1._)`${missing} = ${prop}`)));
     }
     exports.checkMissingProp = checkMissingProp;
     function reportMissingProp(cxt, missing) {
@@ -2054,11 +2054,11 @@ var require_fast_deep_equal = __commonJS({
       if (a2 === b) return true;
       if (a2 && b && typeof a2 == "object" && typeof b == "object") {
         if (a2.constructor !== b.constructor) return false;
-        var length2, i, keys;
+        var length3, i, keys;
         if (Array.isArray(a2)) {
-          length2 = a2.length;
-          if (length2 != b.length) return false;
-          for (i = length2; i-- !== 0; )
+          length3 = a2.length;
+          if (length3 != b.length) return false;
+          for (i = length3; i-- !== 0; )
             if (!equal(a2[i], b[i])) return false;
           return true;
         }
@@ -2066,11 +2066,11 @@ var require_fast_deep_equal = __commonJS({
         if (a2.valueOf !== Object.prototype.valueOf) return a2.valueOf() === b.valueOf();
         if (a2.toString !== Object.prototype.toString) return a2.toString() === b.toString();
         keys = Object.keys(a2);
-        length2 = keys.length;
-        if (length2 !== Object.keys(b).length) return false;
-        for (i = length2; i-- !== 0; )
+        length3 = keys.length;
+        if (length3 !== Object.keys(b).length) return false;
+        for (i = length3; i-- !== 0; )
           if (!Object.prototype.hasOwnProperty.call(b, keys[i])) return false;
-        for (i = length2; i-- !== 0; ) {
+        for (i = length3; i-- !== 0; ) {
           var key = keys[i];
           if (!equal(a2[key], b[key])) return false;
         }
@@ -5131,11 +5131,11 @@ var require_ucs2length = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
       const len = str.length;
-      let length2 = 0;
+      let length3 = 0;
       let pos = 0;
       let value;
       while (pos < len) {
-        length2++;
+        length3++;
         value = str.charCodeAt(pos++);
         if (value >= 55296 && value <= 56319 && pos < len) {
           value = str.charCodeAt(pos);
@@ -5143,7 +5143,7 @@ var require_ucs2length = __commonJS({
             pos++;
         }
       }
-      return length2;
+      return length3;
     }
     exports.default = ucs2length;
     ucs2length.code = 'require("ajv/dist/runtime/ucs2length").default';
@@ -6077,11 +6077,11 @@ var require_properties = __commonJS({
         if (it.opts.unevaluated && allProps.length && it.props !== true) {
           it.props = util_1.mergeEvaluated.props(gen, (0, util_1.toHash)(allProps), it.props);
         }
-        const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
-        if (properties.length === 0)
+        const properties2 = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
+        if (properties2.length === 0)
           return;
         const valid = gen.name("valid");
-        for (const prop of properties) {
+        for (const prop of properties2) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
           } else {
@@ -7353,29 +7353,29 @@ var require_polyfills = __commonJS({
         })(fs.rename);
       }
       fs.read = typeof fs.read !== "function" ? fs.read : (function(fs$read) {
-        function read(fd, buffer, offset2, length2, position, callback_) {
+        function read(fd, buffer, offset2, length3, position, callback_) {
           var callback;
           if (callback_ && typeof callback_ === "function") {
             var eagCounter = 0;
             callback = function(er, _, __) {
               if (er && er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
-                return fs$read.call(fs, fd, buffer, offset2, length2, position, callback);
+                return fs$read.call(fs, fd, buffer, offset2, length3, position, callback);
               }
               callback_.apply(this, arguments);
             };
           }
-          return fs$read.call(fs, fd, buffer, offset2, length2, position, callback);
+          return fs$read.call(fs, fd, buffer, offset2, length3, position, callback);
         }
         if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
         return read;
       })(fs.read);
       fs.readSync = typeof fs.readSync !== "function" ? fs.readSync : /* @__PURE__ */ (function(fs$readSync) {
-        return function(fd, buffer, offset2, length2, position) {
+        return function(fd, buffer, offset2, length3, position) {
           var eagCounter = 0;
           while (true) {
             try {
-              return fs$readSync.call(fs, fd, buffer, offset2, length2, position);
+              return fs$readSync.call(fs, fd, buffer, offset2, length3, position);
             } catch (er) {
               if (er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
@@ -7572,7 +7572,7 @@ var require_legacy_streams = __commonJS({
         this.bufferSize = 64 * 1024;
         options = options || {};
         var keys = Object.keys(options);
-        for (var index = 0, length2 = keys.length; index < length2; index++) {
+        for (var index = 0, length3 = keys.length; index < length3; index++) {
           var key = keys[index];
           this[key] = options[key];
         }
@@ -7620,7 +7620,7 @@ var require_legacy_streams = __commonJS({
         this.bytesWritten = 0;
         options = options || {};
         var keys = Object.keys(options);
-        for (var index = 0, length2 = keys.length; index < length2; index++) {
+        for (var index = 0, length3 = keys.length; index < length3; index++) {
           var key = keys[index];
           this[key] = options[key];
         }
@@ -9332,21 +9332,21 @@ function parseInlineText(text, inherited = {}) {
     }
     if (text[index] === "*" || text[index] === "_") {
       const opening = /^(?:\*+|_+)/.exec(text.slice(index))[0];
-      const length2 = opening.length;
-      const end = length2 <= 3 ? findClosingEmphasis(text, index + length2, opening) : void 0;
+      const length3 = opening.length;
+      const end = length3 <= 3 ? findClosingEmphasis(text, index + length3, opening) : void 0;
       if (end !== void 0) {
         segments.push(
-          ...parseInlineText(text.slice(index + length2, end), {
+          ...parseInlineText(text.slice(index + length3, end), {
             ...inherited,
-            ...length2 >= 2 ? { bold: true } : {},
-            ...length2 === 1 || length2 === 3 ? { italic: true } : {}
+            ...length3 >= 2 ? { bold: true } : {},
+            ...length3 === 1 || length3 === 3 ? { italic: true } : {}
           })
         );
-        index = end + length2;
+        index = end + length3;
         continue;
       }
       push(opening);
-      index += length2;
+      index += length3;
       continue;
     }
     push(character);
@@ -9858,8 +9858,8 @@ var CHAR_REMAP = (() => {
     remap[code] = code - 60;
   return remap;
 })();
-function exactKey(text, nameStart, length2) {
-  return text.charCodeAt(nameStart) << 25 | text.charCodeAt(nameStart + 1) << 18 | text.charCodeAt(nameStart + length2 - 2) << 11 | CHAR_REMAP[text.charCodeAt(nameStart + length2 - 1)] << 5 | length2;
+function exactKey(text, nameStart, length3) {
+  return text.charCodeAt(nameStart) << 25 | text.charCodeAt(nameStart + 1) << 18 | text.charCodeAt(nameStart + length3 - 2) << 11 | CHAR_REMAP[text.charCodeAt(nameStart + length3 - 1)] << 5 | length3;
 }
 function pairIndex(c0, c12) {
   return (c0 * 3 << 3 ^ c12) & PAIR_TABLE_SIZE - 1;
@@ -9891,18 +9891,18 @@ function initDecodeData(packed) {
     const meta0 = data.charCodeAt(metaStart + 2 * index) - META_BIAS;
     const meta1 = data.charCodeAt(metaStart + 2 * index + 1) - META_BIAS;
     const prefixLength = meta0 & 31;
-    const length2 = prefixLength + (meta1 & 31);
+    const length3 = prefixLength + (meta1 & 31);
     const valueLength = (meta1 >> 5) + 1;
-    name2 = name2.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length2 - prefixLength);
-    suffixOffset += length2 - prefixLength;
-    const key = exactKey(name2, 0, length2);
+    name2 = name2.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length3 - prefixLength);
+    suffixOffset += length3 - prefixLength;
+    const key = exactKey(name2, 0, length3);
     const choice = data.charCodeAt(choicesStart + Math.floor(index / CHOICE_BITS_PER_CHAR)) - HEADER_BIAS & 1 << index % CHOICE_BITS_PER_CHAR;
     let slot = 2 * (choice === 0 ? bucketOne : bucketTwo)(key, buckets);
     if (keys[slot] !== 0)
       slot += 1;
     keys[slot] = key;
-    if (length2 > 4) {
-      const middle = name2.slice(2, length2 - 2);
+    if (length3 > 4) {
+      const middle = name2.slice(2, length3 - 2);
       const existing = middleOffsets.get(middle);
       if (existing === void 0) {
         middleOffsets.set(middle, middles.length);
@@ -9915,9 +9915,9 @@ function initDecodeData(packed) {
       }
     }
     const pair = pairIndex(name2.charCodeAt(0), name2.charCodeAt(1));
-    lengthBits[pair] |= length2 <= 16 ? 1 << length2 - 2 : 32768;
+    lengthBits[pair] |= length3 <= 16 ? 1 << length3 - 2 : 32768;
     if ((meta0 & 32) !== 0) {
-      lengthBits[pair] |= 1 << length2 - 2 + 16;
+      lengthBits[pair] |= 1 << length3 - 2 + 16;
     }
     slotValue[slot] = valueOffset << 2 | valueLength - 1 | (meta0 & 32) >> 4;
     valueOffset += valueLength;
@@ -9965,20 +9965,20 @@ var htmlLengthBits = /* @__PURE__ */ (() => htmlDecode.lengthBits)();
 var htmlMiddles = /* @__PURE__ */ (() => htmlDecode.middles)();
 var htmlSlotValue = /* @__PURE__ */ (() => htmlDecode.slotValue)();
 var htmlValues = /* @__PURE__ */ (() => htmlDecode.values)();
-function findSlotHtml(text, start, length2) {
+function findSlotHtml(text, start, length3) {
   const c0 = text.charCodeAt(start);
   const c12 = text.charCodeAt(start + 1);
-  const c2 = text.charCodeAt(start + length2 - 2);
-  const c3 = text.charCodeAt(start + length2 - 1);
+  const c2 = text.charCodeAt(start + length3 - 2);
+  const c3 = text.charCodeAt(start + length3 - 1);
   if ((c0 | c12 | c2 | c3) > 127)
     return -1;
-  const key = c0 << 25 | c12 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length2;
+  const key = c0 << 25 | c12 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length3;
   let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
   for (let attempt = 0; ; attempt++) {
-    if (htmlKeys[slot] === key && (length2 <= 4 || isMidMatchHtml(slot, text, start, length2))) {
+    if (htmlKeys[slot] === key && (length3 <= 4 || isMidMatchHtml(slot, text, start, length3))) {
       return slot;
     }
-    if (htmlKeys[slot + 1] === key && (length2 <= 4 || isMidMatchHtml(slot + 1, text, start, length2))) {
+    if (htmlKeys[slot + 1] === key && (length3 <= 4 || isMidMatchHtml(slot + 1, text, start, length3))) {
       return slot + 1;
     }
     if (attempt === 1)
@@ -9986,10 +9986,10 @@ function findSlotHtml(text, start, length2) {
     slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
   }
 }
-function isMidMatchHtml(slot, text, start, length2) {
+function isMidMatchHtml(slot, text, start, length3) {
   let wordIndex = htmlSlotMidOff[slot];
   let index = start + 2;
-  const end = start + length2 - 2;
+  const end = start + length3 - 2;
   while (index + 1 < end) {
     if ((text.charCodeAt(index) | text.charCodeAt(index + 1) << 16) !== htmlMiddles[wordIndex++])
       return false;
@@ -10023,18 +10023,18 @@ function findLegacySlot(input2, start, maxLength) {
   return -1;
 }
 function findLongClassMatch(input2, start, mode) {
-  const length2 = input2.slice(start, start + 32).indexOf(";");
-  if (length2 - 2 >>> 0 <= 29) {
-    const slot = findSlotHtml(input2, start, length2);
+  const length3 = input2.slice(start, start + 32).indexOf(";");
+  if (length3 - 2 >>> 0 <= 29) {
+    const slot = findSlotHtml(input2, start, length3);
     if (slot >= 0)
-      return slot << 6 | length2 + 1;
+      return slot << 6 | length3 + 1;
   }
   if (mode !== DecodingMode.Strict) {
     const packed = findLegacySlot(input2, start, Math.min(31, input2.length - start));
     if (packed >= 0) {
-      const length3 = packed & 7;
-      if (mode !== DecodingMode.Attribute || start + length3 >= input2.length || !isEntityInAttributeInvalidEnd(input2.charCodeAt(start + length3)))
-        return packed >> 3 << 6 | length3;
+      const length4 = packed & 7;
+      if (mode !== DecodingMode.Attribute || start + length4 >= input2.length || !isEntityInAttributeInvalidEnd(input2.charCodeAt(start + length4)))
+        return packed >> 3 << 6 | length4;
     }
   }
   return -1;
@@ -10270,10 +10270,10 @@ var HtmlEntityDecoder = class extends EntityDecoderBase {
       if ((bits & 32768) !== 0 && offset2 + 32 <= inputLength) {
         const packed = findLongClassMatch(input2, offset2, this.decodeMode);
         if (packed >= 0) {
-          const length2 = packed & 63;
-          this.consumed = length2 + 1;
+          const length3 = packed & 63;
+          this.consumed = length3 + 1;
           this.emitSlot(packed >> 6);
-          if (input2.charCodeAt(offset2 + length2 - 1) !== CHAR_SEMI) {
+          if (input2.charCodeAt(offset2 + length3 - 1) !== CHAR_SEMI) {
             this.errors?.missingSemicolonAfterCharacterReference();
           }
           return this.consumed;
@@ -10284,11 +10284,11 @@ var HtmlEntityDecoder = class extends EntityDecoderBase {
       while (probed !== 0) {
         const low = probed & -probed;
         probed ^= low;
-        const length2 = 33 - Math.clz32(low);
-        if (input2.charCodeAt(offset2 + length2) === CHAR_SEMI) {
-          const slot = findSlotHtml(input2, offset2, length2);
+        const length3 = 33 - Math.clz32(low);
+        if (input2.charCodeAt(offset2 + length3) === CHAR_SEMI) {
+          const slot = findSlotHtml(input2, offset2, length3);
           if (slot >= 0) {
-            this.consumed = length2 + 2;
+            this.consumed = length3 + 2;
             this.emitSlot(slot);
             return this.consumed;
           }
@@ -10340,11 +10340,11 @@ var HtmlEntityDecoder = class extends EntityDecoderBase {
     if (this.decodeMode !== DecodingMode.Strict && runLength >= 2) {
       const packed = findBufferedLegacySlot(this.nameBuffer, runLength);
       if (packed >= 0) {
-        const length2 = packed & 7;
-        const next = length2 < runLength ? this.nameBuffer[length2] : terminator;
+        const length3 = packed & 7;
+        const next = length3 < runLength ? this.nameBuffer[length3] : terminator;
         if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next))
           return 0;
-        this.consumed = length2 + 1;
+        this.consumed = length3 + 1;
         this.emitSlot(packed >> 3);
         this.errors?.missingSemicolonAfterCharacterReference();
         return this.consumed;
@@ -10368,23 +10368,23 @@ var HtmlEntityDecoder = class extends EntityDecoderBase {
     return this.consumed;
   }
 };
-function findBufferedHtmlSlot(buffer, length2) {
-  const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length2 - 2] << 11 | CHAR_REMAP[buffer[length2 - 1]] << 5 | length2;
+function findBufferedHtmlSlot(buffer, length3) {
+  const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length3 - 2] << 11 | CHAR_REMAP[buffer[length3 - 1]] << 5 | length3;
   let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
   for (let attempt = 0; ; attempt++) {
-    if (htmlKeys[slot] === key && (length2 <= 4 || isBufferedMiddle(slot, buffer, length2)))
+    if (htmlKeys[slot] === key && (length3 <= 4 || isBufferedMiddle(slot, buffer, length3)))
       return slot;
-    if (htmlKeys[slot + 1] === key && (length2 <= 4 || isBufferedMiddle(slot + 1, buffer, length2)))
+    if (htmlKeys[slot + 1] === key && (length3 <= 4 || isBufferedMiddle(slot + 1, buffer, length3)))
       return slot + 1;
     if (attempt === 1)
       return -1;
     slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
   }
 }
-function isBufferedMiddle(slot, buffer, length2) {
+function isBufferedMiddle(slot, buffer, length3) {
   let wordIndex = htmlSlotMidOff[slot];
   let index = 2;
-  const end = length2 - 2;
+  const end = length3 - 2;
   while (index + 1 < end) {
     if ((buffer[index] | buffer[index + 1] << 16) !== htmlMiddles[wordIndex++])
       return false;
@@ -10392,12 +10392,12 @@ function isBufferedMiddle(slot, buffer, length2) {
   }
   return index === end || buffer[index] === (htmlMiddles[wordIndex] & 65535);
 }
-function findBufferedLegacySlot(buffer, length2) {
+function findBufferedLegacySlot(buffer, length3) {
   let legacy = htmlLengthBits[pairIndex(buffer[0], buffer[1])] >>> 16 & 31;
   while (legacy !== 0) {
     const top = 31 - Math.clz32(legacy);
     legacy ^= 1 << top;
-    if (top + 2 > length2)
+    if (top + 2 > length3)
       continue;
     const slot = findBufferedHtmlSlot(buffer, top + 2);
     if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0)
@@ -13702,10 +13702,10 @@ var Tokenizer = class {
   // Character reference state
   //------------------------------------------------------------------
   _stateCharacterReference() {
-    let length2 = this.entityDecoder.write(this.preprocessor.html, this.preprocessor.pos);
-    if (length2 < 0) {
+    let length3 = this.entityDecoder.write(this.preprocessor.html, this.preprocessor.pos);
+    if (length3 < 0) {
       if (this.preprocessor.lastChunkWritten) {
-        length2 = this.entityDecoder.end();
+        length3 = this.entityDecoder.end();
       } else {
         this.active = false;
         this.preprocessor.pos = this.preprocessor.html.length - 1;
@@ -13714,7 +13714,7 @@ var Tokenizer = class {
         return;
       }
     }
-    if (length2 === 0) {
+    if (length3 === 0) {
       this.preprocessor.pos = this.entityStartPos;
       this._flushCodePointConsumedAsCharacterReference(CODE_POINTS.AMPERSAND);
       this.state = !this._isCharacterReferenceInAttribute() && isAsciiAlphaNumeric(this.preprocessor.peek(1)) ? State.AMBIGUOUS_AMPERSAND : this.returnState;
@@ -18752,7 +18752,7 @@ var INIT_MAP = 2;
 var INIT_ONEOF = 3;
 function compileCreate(desc) {
   const typeName = desc.typeName;
-  const { properties, prototype } = compileInitMessage(desc);
+  const { properties: properties2, prototype } = compileInitMessage(desc);
   return (init) => {
     let message;
     if (prototype !== void 0) {
@@ -18761,8 +18761,8 @@ function compileCreate(desc) {
     } else {
       message = { $typeName: typeName };
     }
-    for (let i = 0; i < properties.length; i++) {
-      const property = properties[i];
+    for (let i = 0; i < properties2.length; i++) {
+      const property = properties2[i];
       const name2 = property.name;
       const initValue = init === null || init === void 0 ? void 0 : init[name2];
       switch (property.kind) {
@@ -18810,13 +18810,13 @@ function compileCreate(desc) {
 }
 function compileInitMessage(desc) {
   var _a3, _b;
-  const properties = [];
+  const properties2 = [];
   const prototype = {};
   const usePrototype = needsPrototypeChain(desc);
   for (const member of desc.members) {
     const name2 = member.localName;
     if (member.kind == "oneof") {
-      properties.push({
+      properties2.push({
         name: name2,
         kind: INIT_ONEOF,
         constant: void 0,
@@ -18826,7 +18826,7 @@ function compileInitMessage(desc) {
     }
     switch (member.fieldKind) {
       case "message": {
-        properties.push({
+        properties2.push({
           name: name2,
           kind: INIT_SINGULAR,
           constant: void 0,
@@ -18835,7 +18835,7 @@ function compileInitMessage(desc) {
         break;
       }
       case "list": {
-        properties.push({
+        properties2.push({
           name: name2,
           kind: INIT_LIST,
           constant: void 0,
@@ -18844,7 +18844,7 @@ function compileInitMessage(desc) {
         break;
       }
       case "map": {
-        properties.push({
+        properties2.push({
           name: name2,
           kind: INIT_MAP,
           constant: void 0,
@@ -18854,7 +18854,7 @@ function compileInitMessage(desc) {
       }
       default: {
         const zeroValue = createZeroValue(member);
-        properties.push({
+        properties2.push({
           name: name2,
           kind: INIT_SINGULAR,
           constant: member.presence == IMPLICIT2 ? zeroValue : void 0,
@@ -18868,7 +18868,7 @@ function compileInitMessage(desc) {
     }
   }
   return {
-    properties,
+    properties: properties2,
     prototype: usePrototype ? prototype : void 0
   };
 }
@@ -21756,12 +21756,12 @@ function compileMessage(desc) {
   return compiled;
 }
 function compileMessageReader(descString, fieldReaders) {
-  return (message, reader, ctx, length2) => {
+  return (message, reader, ctx, length3) => {
     var _a3;
     if (++ctx.depth > ctx.recursionLimit) {
       throw new Error(`cannot decode ${descString} from binary: maximum recursion depth of ${ctx.recursionLimit} reached`);
     }
-    const end = reader.pos + length2;
+    const end = reader.pos + length3;
     const unknownFields = (_a3 = message.$unknown) !== null && _a3 !== void 0 ? _a3 : [];
     while (reader.pos < end) {
       const [fieldNo, wireType] = reader.tag();
@@ -28821,10 +28821,10 @@ function promiseAllObject(promisesObj) {
     return resolvedObj;
   });
 }
-function randomString(length2 = 10) {
+function randomString(length3 = 10) {
   const chars = "abcdefghijklmnopqrstuvwxyz";
   let str = "";
-  for (let i = 0; i < length2; i++) {
+  for (let i = 0; i < length3; i++) {
     str += chars[Math.floor(Math.random() * chars.length)];
   }
   return str;
@@ -29972,8 +29972,8 @@ var ulid = /^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$/;
 var xid = /^[0-9a-vA-V]{20}$/;
 var ksuid = /^[A-Za-z0-9]{27}$/;
 var nanoid = /^[a-zA-Z0-9_-]{21}$/;
-function nanoidOfLength(length2) {
-  return new RegExp(`^[a-zA-Z0-9_-]{${length2}}$`);
+function nanoidOfLength(length3) {
+  return new RegExp(`^[a-zA-Z0-9_-]{${length3}}$`);
 }
 var duration = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
 var extendedDuration = /^[-+]?P(?!$)(?:(?:[-+]?\d+Y)|(?:[-+]?\d+[.,]\d+Y$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:(?:[-+]?\d+W)|(?:[-+]?\d+[.,]\d+W$))?(?:(?:[-+]?\d+D)|(?:[-+]?\d+[.,]\d+D$))?(?:T(?=[\d+-])(?:(?:[-+]?\d+H)|(?:[-+]?\d+[.,]\d+H$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:[-+]?\d+(?:[.,]\d+)?S)?)??$/;
@@ -30051,8 +30051,8 @@ var hex = /^[0-9a-fA-F]*$/;
 function fixedBase64(bodyLength, padding) {
   return new RegExp(`^[A-Za-z0-9+/]{${bodyLength}}${padding}$`);
 }
-function fixedBase64url(length2) {
-  return new RegExp(`^[A-Za-z0-9_-]{${length2}}$`);
+function fixedBase64url(length3) {
+  return new RegExp(`^[A-Za-z0-9_-]{${length3}}$`);
 }
 var md5_hex = /^[0-9a-fA-F]{32}$/;
 var md5_base64 = /* @__PURE__ */ fixedBase64(22, "==");
@@ -30315,8 +30315,8 @@ var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (ins
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
-    const length2 = typeof input2 === "string" && units > def.maximum ? codePointLength(input2) : units;
-    if (length2 <= def.maximum)
+    const length3 = typeof input2 === "string" && units > def.maximum ? codePointLength(input2) : units;
+    if (length3 <= def.maximum)
       return;
     const origin = getLengthableOrigin(input2);
     payload.issues.push({
@@ -30337,8 +30337,8 @@ var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (ins
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
-    const length2 = typeof input2 === "string" && units >= def.minimum && units < def.minimum * 2 ? codePointLength(input2) : units;
-    if (length2 >= def.minimum)
+    const length3 = typeof input2 === "string" && units >= def.minimum && units < def.minimum * 2 ? codePointLength(input2) : units;
+    if (length3 >= def.minimum)
       return;
     const origin = getLengthableOrigin(input2);
     payload.issues.push({
@@ -30359,11 +30359,11 @@ var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals"
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
-    const length2 = typeof input2 === "string" && units >= def.length && units <= def.length * 2 ? codePointLength(input2) : units;
-    if (length2 === def.length)
+    const length3 = typeof input2 === "string" && units >= def.length && units <= def.length * 2 ? codePointLength(input2) : units;
+    if (length3 === def.length)
       return;
     const origin = getLengthableOrigin(input2);
-    const tooBig = length2 > def.length;
+    const tooBig = length3 > def.length;
     payload.issues.push({
       origin,
       ...tooBig ? { code: "too_big", maximum: def.length } : { code: "too_small", minimum: def.length },
@@ -31055,11 +31055,11 @@ var $ZodE164 = /* @__PURE__ */ $constructor("$ZodE164", (inst, def) => {
 });
 var CC_SANITIZE = /[- ]/g;
 function isLuhnAlgo(digits) {
-  let length2 = digits.length;
+  let length3 = digits.length;
   let bit = 1;
   let sum = 0;
-  while (length2) {
-    const value = digits.charCodeAt(--length2) - 48;
+  while (length3) {
+    const value = digits.charCodeAt(--length3) - 48;
     bit ^= 1;
     sum += bit ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][value] : value;
   }
@@ -43133,11 +43133,11 @@ function _minLength(minimum, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _length(length2, params) {
+function _length(length3, params) {
   return new $ZodCheckLengthEquals({
     check: "length_equals",
     ...normalizeParams(params),
-    length: length2
+    length: length3
   });
 }
 // @__NO_SIDE_EFFECTS__
@@ -43838,11 +43838,11 @@ function foldObjects(members2) {
     }
     objects.push(member);
   }
-  const properties = {};
+  const properties2 = {};
   const required4 = /* @__PURE__ */ new Set();
   for (const object3 of objects) {
     for (const key in object3.properties) {
-      if (Object.prototype.hasOwnProperty.call(properties, key))
+      if (Object.prototype.hasOwnProperty.call(properties2, key))
         continue;
       const parts = [];
       for (const other of objects) {
@@ -43853,12 +43853,12 @@ function foldObjects(members2) {
           parts.push(part);
       }
       const merged = parts.length === 1 ? parts[0] : foldObjects(parts) ?? { allOf: parts };
-      assignProp(properties, key, merged);
+      assignProp(properties2, key, merged);
     }
     for (const key of object3.required ?? [])
       required4.add(key);
   }
-  const folded = { type: "object", properties };
+  const folded = { type: "object", properties: properties2 };
   if (required4.size)
     folded.required = [...required4];
   if (objects.every((object3) => object3.additionalProperties === false)) {
@@ -47886,10 +47886,10 @@ function convertBaseSchema(schema, ctx) {
     }
     case "object": {
       const shape = {};
-      const properties = schema.properties || {};
+      const properties2 = schema.properties || {};
       const requiredSet = new Set(schema.required || []);
       const additionalSchema = typeof schema.additionalProperties === "object" ? convertSchema(schema.additionalProperties, ctx) : void 0;
-      for (const [key, propSchema] of Object.entries(properties)) {
+      for (const [key, propSchema] of Object.entries(properties2)) {
         const propZodSchema = convertSchema(propSchema, ctx);
         assignProp(shape, key, requiredSet.has(key) ? propZodSchema : propZodSchema.optional());
       }
@@ -54358,6 +54358,19 @@ function editRequest(input2, agentId) {
     });
   }
 }
+function requireSectionCreationDetail({ operations: operations3 }) {
+  for (const [index, { edit }] of operations3.entries()) {
+    if (edit.case !== "geometry" || edit.value.operation.case !== "create") {
+      continue;
+    }
+    const { object: object3 } = edit.value.operation.value;
+    if (object3?.kind === "section" && object3.geometryDetail.case !== "section") {
+      throw invalidArgument(
+        `\u7B2C ${index + 1} \u9879\u521B\u5EFA\u5206\u533A\u9700\u8981\u586B\u5199 operations[${index}].geometry.create.object.section\uFF0C\u4F8B\u5982 section:{transparent:true}\u3002`
+      );
+    }
+  }
+}
 function checkStatus(status) {
   switch (status) {
     case 200:
@@ -54403,7 +54416,7 @@ function registerArtifactApply(server2, options) {
     "artifact_apply",
     {
       title: "\u63D0\u4EA4\u5DE5\u4F5C\u533A\u5185\u7684\u767D\u677F\u4FEE\u6539",
-      description: "\u4F7F\u7528 artifact_activity \u8FD4\u56DE\u7684 taskId \u4E0E generation\uFF0C\u539F\u5B50\u6267\u884C\u5B9E\u9645\u5DE5\u4F5C\u8303\u56F4\u5185\u7684\u6709\u5E8F\u4FEE\u6539\u3002operations \u6BCF\u9879\u662F II Protobuf JSON geometry \u6216 content \u64CD\u4F5C\uFF0C\u5185\u5C42\u7701\u7565\u767D\u677F\u53CA\u547D\u4EE4 ID\u3002\u4EE5 receipt.applied.boardRevision \u786E\u8BA4\u5DF2\u4FDD\u5B58\u7248\u6B21\u3002detailsOmitted \u8868\u793A\u56DE\u6267\u7CBE\u7B80\u4E86\u5BF9\u8C61\u6216\u6B63\u6587\u7EC6\u8282\uFF0C\u53EF\u5728\u8BE5\u7248\u6B21\u56DE\u8BFB\u6838\u5BF9\u3002\u5931\u8054\u65F6\u5148\u7528 artifact_read \u7684 operation-receipt \u6A21\u5F0F\u548C\u539F\u8BF7\u6C42\u67E5\u8BE2\u3002HTML \u64CD\u4F5C\u7981\u6B62\u65B0\u589E data: \u8D44\u6E90\u3002\u5B57\u4F53\u4F7F\u7528\u7CFB\u7EDF\u56DE\u9000\uFF0C\u56FE\u7247\u590D\u7528 artifact_manage \u5BFC\u5165\u8FD4\u56DE\u7684 asset.src\u3002",
+      description: "\u4F7F\u7528 artifact_activity \u8FD4\u56DE\u7684 taskId \u4E0E generation\uFF0C\u539F\u5B50\u6267\u884C\u5B9E\u9645\u5DE5\u4F5C\u8303\u56F4\u5185\u7684\u6709\u5E8F\u4FEE\u6539\u3002operations \u6BCF\u9879\u662F II Protobuf JSON geometry \u6216 content \u64CD\u4F5C\uFF0C\u5185\u5C42\u7701\u7565\u767D\u677F\u53CA\u547D\u4EE4 ID\u3002\u521B\u5EFA kind=section \u7684\u5206\u533A\u5FC5\u586B geometry.create.object.section\uFF0C\u4F8B\u5982 section:{transparent:true}\u3002\u4EE5 receipt.applied.boardRevision \u786E\u8BA4\u5DF2\u4FDD\u5B58\u7248\u6B21\u3002detailsOmitted \u8868\u793A\u56DE\u6267\u7CBE\u7B80\u4E86\u5BF9\u8C61\u6216\u6B63\u6587\u7EC6\u8282\uFF0C\u53EF\u5728\u8BE5\u7248\u6B21\u56DE\u8BFB\u6838\u5BF9\u3002\u5931\u8054\u65F6\u5148\u7528 artifact_read \u7684 operation-receipt \u6A21\u5F0F\u548C\u539F\u8BF7\u6C42\u67E5\u8BE2\u3002HTML \u64CD\u4F5C\u7981\u6B62\u65B0\u589E data: \u8D44\u6E90\u3002\u5B57\u4F53\u4F7F\u7528\u7CFB\u7EDF\u56DE\u9000\uFF0C\u56FE\u7247\u590D\u7528 artifact_manage \u5BFC\u5165\u8FD4\u56DE\u7684 asset.src\u3002",
       inputSchema: artifactApplySchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
@@ -54411,7 +54424,9 @@ function registerArtifactApply(server2, options) {
       try {
         signal.throwIfAborted();
         const method5 = applyAgentBoardEdit2;
-        const body = toBinary(method5.input, editRequest(input2, agentId));
+        const request = editRequest(input2, agentId);
+        requireSectionCreationDetail(request);
+        const body = toBinary(method5.input, request);
         const bytes = await receiptBytes(await dispatch(body, signal));
         const result = fromBinary(method5.output, bytes, { readUnknownFields: false });
         signal.throwIfAborted();
@@ -54498,7 +54513,10 @@ function documentExcerpts(blocks, focus) {
           id: block.blockId,
           type: contextLabel(block.type),
           depth,
-          text: richText(block.content).slice(0, 240)
+          text: richText(block.content).slice(0, 240),
+          ...block.type === "checkListItem" && {
+            checked: block.props?.checked === true
+          }
         });
       }
       visit2(block.children, depth + 1);
@@ -54523,7 +54541,12 @@ function tableText(rows) {
   return rows.map((row) => row.map((cell) => String(cell ?? "").replaceAll("\n", " ")).join(" | ")).join("\n");
 }
 function documentText(outline) {
-  return outline.filter(({ text }) => Boolean(text)).map(({ type, text }) => (blockPrefixes.get(type) ?? "") + text).join("\n");
+  return outline.filter(({ text }) => Boolean(text)).map(({ type, text, checked }) => {
+    if (checked !== void 0) {
+      return `- [${checked ? "x" : " "}] ${text}`;
+    }
+    return (blockPrefixes.get(type) ?? "") + text;
+  }).join("\n");
 }
 function hiddenMarkup(node2) {
   if (!("tagName" in node2)) {
@@ -54588,11 +54611,11 @@ function payloadContent(payload, focus, includeText) {
   const { body } = payload;
   switch (body.case) {
     case "text": {
-      const { text, color, fontFamily, fontSize, bold, italic } = body.value;
+      const { text, color: color2, fontFamily, fontSize, bold, italic } = body.value;
       return {
         text,
         structure: {
-          color,
+          color: color2,
           fontFamily: fontFamily && contextLabel(fontFamily),
           fontSize,
           bold,
@@ -55342,7 +55365,7 @@ function registerArtifactContext(server2, options) {
     "artifact_context",
     {
       title: "\u8BFB\u53D6\u767D\u677F\u4E0A\u4E0B\u6587",
-      description: "\u6309\u4EFB\u52A1\u4ECE\u5DF2\u4FDD\u5B58\u7684\u767D\u677F\u8303\u56F4\u6216\u5907\u6CE8\u6765\u6E90\u8BFB\u53D6\u6982\u8981\u3001\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002\u5927\u8303\u56F4\u6309\u8FD4\u56DE\u6E38\u6807\u7EED\u8BFB\u3002",
+      description: "\u6309\u4EFB\u52A1\u4ECE\u5DF2\u4FDD\u5B58\u7684\u767D\u677F\u8303\u56F4\u6216\u5907\u6CE8\u6765\u6E90\u8BFB\u53D6\u6982\u8981\u3001\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002\u4FDD\u5B58\u6001\u56FE\u652F\u6301\u57FA\u672C\u9759\u6001 HTML \u5757\u3001\u6709\u9650 CSS \u548C\u5185\u8054 SVG\uFF0C\u5B8C\u6574\u6D4F\u89C8\u5668\u6392\u7248\u6216\u811A\u672C\u56FE\u89E3\u4F1A\u8FD4\u56DE browserRequired\u3002\u5927\u8303\u56F4\u6309\u8FD4\u56DE\u6E38\u6807\u7EED\u8BFB\u3002",
       inputSchema: contextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
@@ -56177,8 +56200,8 @@ function clip(text, max) {
     return text;
   }
   const code = text.charCodeAt(max);
-  const length2 = code >= 56320 && code <= 57343 ? max - 1 : max;
-  return text.slice(0, length2) + "\u2026";
+  const length3 = code >= 56320 && code <= 57343 ? max - 1 : max;
+  return text.slice(0, length3) + "\u2026";
 }
 function textOf(value) {
   const part = value?.kind;
@@ -59395,11 +59418,11 @@ async function createMcpSpool() {
         size += bytesWritten;
       }
     },
-    async read(start, length2) {
-      const target = new Uint8Array(length2);
+    async read(start, length3) {
+      const target = new Uint8Array(length3);
       let offset2 = 0;
-      while (offset2 < length2) {
-        const { bytesRead } = await file2.read(target, offset2, length2 - offset2, start + offset2);
+      while (offset2 < length3) {
+        const { bytesRead } = await file2.read(target, offset2, length3 - offset2, start + offset2);
         if (!bytesRead) {
           throw new Error("Studio transfer file ended earlier than expected.");
         }
@@ -59510,6 +59533,52 @@ function createMcpFileAccess(dataRoot2, archiveFileLimit) {
     }
   };
 }
+
+// src/infrastructure/platform/export-static-css.ts
+var color = /^(?:#[a-f\d]{3}|#[a-f\d]{4}|#[a-f\d]{6}|#[a-f\d]{8}|black|white|transparent|rgba?\([\d., ]+\))$/iu;
+var length2 = /^(?:0|\d{1,4}(?:\.\d{1,6})?px)$/u;
+var dimension3 = /^(?:0|\d{1,4}(?:\.\d{1,6})?(?:px|%))$/u;
+var inlineContent = /^(?:"[^"\\\r\n]{0,120}"|'[^'\\\r\n]{0,120}'|none)$/u;
+var sides = ["top", "right", "bottom", "left"];
+var properties = /* @__PURE__ */ new Map([
+  ["background", color],
+  ["background-color", color],
+  ["color", color],
+  ["display", /^(?:block|inline-block|none)$/u],
+  ["width", dimension3],
+  ["height", dimension3],
+  ["min-height", dimension3],
+  ["font-size", length2],
+  ["font-weight", /^(?:normal|bold|[1-9]00)$/u],
+  ["font-family", /^[\p{L}\p{N} ,"'-]{1,120}$/u],
+  ["line-height", /^(?:normal|\d{1,4}(?:\.\d{1,6})?(?:px)?)$/u],
+  ["text-align", /^(?:left|center|right)$/u],
+  ["content", inlineContent],
+  ["box-sizing", /^(?:border-box|content-box)$/u]
+]);
+for (const side of sides) {
+  properties.set("margin-" + side, length2);
+  properties.set("padding-" + side, length2);
+}
+
+// src/infrastructure/platform/export-static-html.ts
+var htmlBlocks = new Set(
+  "body main article section header footer div p h1 h2 h3 h4 h5 h6".split(" ")
+);
+var htmlAttributes = new Set("class id style lang title role xmlns".split(" "));
+var svgTags = new Set(
+  "svg rect circle ellipse line path polyline polygon g title desc text tspan defs clipPath marker pattern linearGradient radialGradient stop use".split(
+    " "
+  )
+);
+var svgAttributes = new Set(
+  "x y x1 x2 y1 y2 cx cy rx ry r fx fy width height viewBox preserveAspectRatio fill fill-opacity fill-rule d points stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset stroke-miterlimit stroke-linecap stroke-linejoin opacity transform font-family font-size font-weight text-anchor dominant-baseline dx dy clip-path marker-start marker-mid marker-end markerWidth markerHeight markerUnits refX refY orient gradientUnits gradientTransform patternUnits patternContentUnits patternTransform offset stop-color stop-opacity".split(
+    " "
+  )
+);
+
+// src/infrastructure/platform/png-renderer.ts
+var maxStaticMarkup = 32 * 1024 * 1024;
 
 // src/bootstrap/mcp-main.ts
 var dataRootVariable = "LUMING_STUDIO_II_DATA_ROOT";

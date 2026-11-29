@@ -112,11 +112,13 @@ export function createCatalogDirectory(
 ): CatalogDirectory {
   const listeners = new Set<() => void>();
   let snapshot = loading('', 'recent', initialPinnedOnly);
-  let owner: AbortController | undefined;
+  let owner: symbol | undefined;
   let active: AbortController | undefined;
   let scheduled: ReturnType<typeof setTimeout> | undefined;
   let catalogCursor: string | undefined;
+  let catalogWatch: AbortController | undefined;
   let refreshRequested = false;
+  let refreshRecoveryAttempted = false;
 
   function publish(next: CatalogDirectorySnapshot) {
     snapshot = next;
@@ -149,9 +151,28 @@ export function createCatalogDirectory(
   }
 
   function observedChange(cursor: string) {
-    refreshRequested ||= catalogCursor !== cursor;
+    if (catalogCursor !== cursor) {
+      refreshRequested = true;
+      refreshRecoveryAttempted = false;
+    }
+
     catalogCursor = cursor;
     refreshIfReady();
+  }
+
+  function watchCatalog(cursor: string) {
+    catalogWatch?.abort();
+    const subscription = new AbortController();
+    catalogWatch = subscription;
+    service.watchChanges?.(
+      cursor,
+      (next) => {
+        if (!subscription.signal.aborted) {
+          observedChange(next);
+        }
+      },
+      subscription.signal,
+    );
   }
 
   function recordCatalogPage(cursor: string | undefined) {
@@ -161,10 +182,11 @@ export function createCatalogDirectory(
 
     if (catalogCursor === undefined) {
       catalogCursor = cursor;
-      service.watchChanges(cursor, observedChange, owner.signal);
+      watchCatalog(cursor);
     }
     if (cursor === catalogCursor) {
       refreshRequested = false;
+      refreshRecoveryAttempted = false;
     }
   }
 
@@ -176,6 +198,11 @@ export function createCatalogDirectory(
     active = undefined;
     if (mode === 'refresh') {
       refreshRequested = true;
+      if (catalogWatch && !refreshRecoveryAttempted) {
+        refreshRecoveryAttempted = true;
+        watchCatalog('');
+      }
+
       return;
     }
 
@@ -281,10 +308,12 @@ export function createCatalogDirectory(
   }
 
   function close() {
-    owner?.abort();
+    catalogWatch?.abort();
+    catalogWatch = undefined;
     owner = undefined;
     catalogCursor = undefined;
     refreshRequested = false;
+    refreshRecoveryAttempted = false;
     cancelRead();
   }
 
@@ -299,7 +328,7 @@ export function createCatalogDirectory(
     getSnapshot: () => snapshot,
     open() {
       close();
-      const lifetime = new AbortController();
+      const lifetime = Symbol();
       owner = lifetime;
       reload();
 

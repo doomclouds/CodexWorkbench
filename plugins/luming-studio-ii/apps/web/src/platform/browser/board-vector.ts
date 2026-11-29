@@ -1,6 +1,6 @@
 import { captureVectorRegion, loadRenderResource } from './vector-region.js';
 
-type BrowserVectorRegion = Parameters<typeof captureVectorRegion>[0] & { readonly index: number };
+type BrowserVectorRegion = Parameters<typeof captureVectorRegion>[0];
 
 interface BrowserVectorSource {
   readonly width: number;

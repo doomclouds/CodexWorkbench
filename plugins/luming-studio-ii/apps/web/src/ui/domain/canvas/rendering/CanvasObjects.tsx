@@ -502,6 +502,15 @@ function objectPresentation(
   };
 }
 
+function canCloseObjectPresentation(
+  expanded: boolean,
+  focused: boolean,
+  viewing: boolean,
+  extension: CanvasObjectExtension | undefined,
+) {
+  return expanded || focused || (viewing && extension?.capabilities.content === 'embedded');
+}
+
 export const CanvasObjects = memo(
   ({
     objects,
@@ -568,6 +577,7 @@ export const CanvasObjects = memo(
       const { id, kind, locked } = object;
       const extension = registry.get(kind);
       const frame = builtInFrame(kind);
+      const objectView = objectPresentation(id, presentation);
       const expanded = id === expandedObjectId;
       const focused = id === focusObjectId;
       const selected = selectedIds.has(id);
@@ -596,7 +606,7 @@ export const CanvasObjects = memo(
           connectorRoute={connectorRoute}
           extension={extension}
           frame={frame}
-          {...objectPresentation(id, presentation)}
+          {...objectView}
           selected={selected}
           singleSelected={singleSelected}
           sectionCaptionWidth={sectionCaptionWidths?.get(id)}
@@ -620,7 +630,11 @@ export const CanvasObjects = memo(
           contentTracking={contentTracking.get(id)}
           onObjectIntent={canWriteObject(kind) ? onObjectIntent : undefined}
           onOpenPresentation={onOpenPresentation}
-          onClosePresentation={expanded || focused ? onClosePresentation : undefined}
+          onClosePresentation={
+            canCloseObjectPresentation(expanded, focused, objectView.viewing, extension)
+              ? onClosePresentation
+              : undefined
+          }
           onObjectNavigation={onObjectNavigation}
           onObjectRetentionChange={onObjectRetentionChange}
           onObjectEditingChange={onObjectEditingChange}

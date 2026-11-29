@@ -460,6 +460,123 @@ test("[WB-ORG-07] 整理选区按网格排布，重开保留对象间距", async
   await screenshot(page, testInfo, "tidy-reopened");
 });
 
+async function editSectionAtEdge(page, studio, testInfo, edge) {
+  const top = edge === "上沿";
+  const section = {
+    id: "upper-section",
+    kind: "section",
+    label: top ? "靠近视口上沿的分区" : "右侧边缘分区标题",
+    transparent: true,
+    x: 200,
+    y: 380,
+    width: 660,
+    height: 440,
+  };
+  const board = await studio.seedBasicBoard({
+    title: `靠近视口${edge}的分区标题编辑`,
+    objects: [section, shape("sizing-shape", 1220, 620, 120, 100)],
+  });
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.goto(board.url);
+  await expect(page.getByRole("textbox", { name: "白板名称", exact: true })).toHaveValue(
+    board.title,
+  );
+  const zoomButton = button(page, "缩放菜单");
+  for (const label of ["适应白板", "25%"]) {
+    await zoomButton.click();
+    await page.getByRole("menuitem", { name: label, exact: true }).click();
+  }
+  if (top) {
+    const anchor = center((await readCanvas(page, studio)).bounds);
+    await page.mouse.move(anchor.x, anchor.y);
+    await page.keyboard.down("Control");
+    try {
+      await page.mouse.wheel(0, -112);
+      await page.mouse.wheel(0, -112);
+    } finally {
+      await page.keyboard.up("Control");
+    }
+  }
+  await expect(zoomButton).toHaveText(top ? "35%" : "25%");
+
+  const viewport = await readCanvas(page, studio);
+  const canvas = viewport.bounds;
+  const upper = objectFor(viewport, section.id);
+  const right = canvas.x + canvas.width;
+  const from = top ? center(canvas, 0.87, 0.78) : center(canvas, 0.12, 0.65);
+  const to = top
+    ? { x: from.x, y: from.y + canvas.y + 30 - upper.box.y }
+    : { x: from.x + right - 130 - upper.box.x, y: from.y };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down({ button: "middle" });
+  try {
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+  } finally {
+    await page.mouse.up({ button: "middle" });
+  }
+
+  const arranged = await readCanvas(page, studio);
+  const before = objectFor(arranged, section.id);
+  const distance = top ? before.box.y - canvas.y : right - before.box.x;
+  expect(distance).toBeCloseTo(top ? 30 : 130, 0);
+  expect(before.titleBox).toBeTruthy();
+  expect(before.titleBox.y).toBeGreaterThanOrEqual(canvas.y);
+  expect(before.titleBox.x + before.titleBox.width).toBeLessThanOrEqual(right);
+  await screenshot(page, testInfo, "section-edge-before-edit");
+
+  await page.mouse.click(before.box.x + 1, before.box.y + before.box.height / 2);
+  await page.keyboard.press("F2");
+  const editor = page.getByRole("textbox", { name: "编辑文字", exact: true });
+  await expect(editor).toBeFocused();
+  const replacement = top ? "正在试输入的分区名字" : "靠近右边时也应该能看到完整输入标题";
+  await editor.fill(replacement);
+  await expect(editor).toBeFocused();
+  const field = await editor.boundingBox();
+  expect(field).toBeTruthy();
+  await screenshot(page, testInfo, "section-edge-while-editing");
+  const insideX = field.x >= canvas.x && field.x + field.width <= right;
+  const insideY = field.y >= canvas.y && field.y + field.height <= canvas.y + canvas.height;
+  if (insideX && insideY) {
+    await editor.click({ trial: true, timeout: 2_000 });
+  }
+  const during = await readCanvas(page, studio);
+  expect(during.zoom).toBe(arranged.zoom);
+  expect(during.pan).toEqual(arranged.pan);
+
+  await editor.press("Enter");
+  await expect(editor).toBeHidden();
+  await expect
+    .poll(async () => objectFor(await studio.readBoard(board), section.id).label)
+    .toBe(replacement);
+  expect(geometry(objectFor(await studio.readBoard(board), section.id))).toEqual(geometry(section));
+  await observe(testInfo, "section-edge-edit", {
+    canvas,
+    preview: before.titleBox,
+    field,
+    persisted: replacement,
+  });
+
+  return { canvas, field };
+}
+
+test("[WB-ORG-09] 35% 时编辑画布上沿分区的标题，输入区完整可见并可保存", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const { canvas, field } = await editSectionAtEdge(page, studio, testInfo, "上沿");
+  expect(field.y, "分区标题输入区应完整落在画布可视范围内").toBeGreaterThanOrEqual(canvas.y);
+});
+
+test("[WB-ORG-10] 25% 时编辑画布右沿分区的标题，输入区完整可见并可保存", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const { canvas, field } = await editSectionAtEdge(page, studio, testInfo, "右沿");
+  expect(field.x + field.width, "分区标题输入区应完整落在画布可视范围内").toBeLessThanOrEqual(
+    canvas.x + canvas.width,
+  );
+});
+
 test("[WB-ORG-08] 只读访客可选对象，但组合、层序和锁定不能更改白板", async ({
   page,
   browser,

@@ -76,6 +76,7 @@ interface BlockExcerpt {
   readonly type: string;
   readonly depth: number;
   readonly text: string;
+  readonly checked?: boolean;
 }
 
 function documentExcerpts(blocks: readonly DocumentBlock[], focus?: ContentFocus) {
@@ -96,6 +97,9 @@ function documentExcerpts(blocks: readonly DocumentBlock[], focus?: ContentFocus
           type: contextLabel(block.type),
           depth,
           text: richText(block.content).slice(0, 240),
+          ...(block.type === 'checkListItem' && {
+            checked: block.props?.checked === true,
+          }),
         });
       }
 
@@ -131,7 +135,13 @@ function tableText(rows: readonly (readonly CellValue[])[]): string {
 function documentText(outline: readonly BlockExcerpt[]) {
   return outline
     .filter(({ text }) => Boolean(text))
-    .map(({ type, text }) => (blockPrefixes.get(type) ?? '') + text)
+    .map(({ type, text, checked }) => {
+      if (checked !== undefined) {
+        return `- [${checked ? 'x' : ' '}] ${text}`;
+      }
+
+      return (blockPrefixes.get(type) ?? '') + text;
+    })
     .join('\n');
 }
 

@@ -6,6 +6,7 @@ import {
   type MessageInitShape,
 } from '@bufbuild/protobuf';
 import { FeedbackService } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
+import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import { BoardHistoryService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
 import { ObjectPayloadSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import { BoardSceneSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
@@ -15,8 +16,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Buffer } from 'node:buffer';
 import { describe, expect, test } from 'vitest';
 import { createStudioMcpServer, type LocalRequest } from '../../src/entrypoints/mcp/index.js';
-import { actorHeader } from '../support/whiteboard-client.js';
-import { mainBoardId, shapeId, viewerId } from '../support/whiteboard-database.js';
+import { actorHeader, callWhiteboard } from '../support/whiteboard-client.js';
+import { editorId, mainBoardId, shapeId, viewerId } from '../support/whiteboard-database.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const boardId = 'board-a';
@@ -335,6 +336,73 @@ test('registers model-only read and pins a bounded outline continuation to its s
   }
 });
 
+test('QA-CTX-01 retains both checked and unchecked document tasks in Context Markdown', async () => {
+  const fixture = await contextFixture();
+  try {
+    fixture.source.set('document-a', {
+      payloadVersion: 3n,
+      body: {
+        case: 'document',
+        value: {
+          title: '发布记录',
+          blocks: [
+            {
+              blockId: 'ready-task',
+              type: 'checkListItem',
+              props: { checked: true },
+              content: { kind: { case: 'stringValue', value: '核对权限' } },
+            },
+            {
+              blockId: 'remaining-task',
+              type: 'checkListItem',
+              props: { checked: false },
+              content: { kind: { case: 'stringValue', value: '验收画面' } },
+            },
+            {
+              blockId: 'legacy-task',
+              type: 'checkListItem',
+              content: { kind: { case: 'stringValue', value: '核对旧文档' } },
+            },
+          ],
+        },
+      },
+    });
+
+    const result = await fixture.call({
+      boardId,
+      scope: { kind: 'objects', objectIds: ['document-a'] },
+      include: ['text', 'structure'],
+    });
+    expect(result.structuredContent).toMatchObject({
+      ok: true,
+      data: {
+        revision: '7',
+        returned: ['text', 'structure'],
+        objects: [
+          {
+            id: 'document-a',
+            structure: {
+              blocks: [
+                { id: 'ready-task', checked: true },
+                { id: 'remaining-task', checked: false },
+                { id: 'legacy-task', checked: false },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(result.content).toMatchObject([
+      {
+        type: 'text',
+        text: expect.stringMatching(/- \[x\] 核对权限\n- \[ \] 验收画面\n- \[ \] 核对旧文档/u),
+      },
+    ]);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('reads only selected descendants and excludes a payload after its version changes', async () => {
   const fixture = await contextFixture();
   try {
@@ -546,6 +614,203 @@ test('keeps a denied primary board from proceeding to any payload or image reque
 
 describe('saved preview through the real whiteboard service', () => {
   const whiteboard = useWhiteboardTestServer();
+
+  test('QA-CTX-02 returns a PNG for a saved static HTML object', async () => {
+    const objectId = 'context-static-html';
+    const edit = await callWhiteboard(
+      whiteboard.address,
+      editorId,
+      BoardEditService.method.editBoardGeometry,
+      {
+        boardId: mainBoardId,
+        commandId: 'create-context-static-html',
+        operation: {
+          case: 'create',
+          value: {
+            object: {
+              objectId,
+              kind: 'html',
+              label: '发布预览',
+              geometry: { ...geometry, width: 250, height: 144 },
+            },
+            initialPayload: {
+              body: {
+                case: 'embed',
+                value: {
+                  title: '发布预览',
+                  html: '<main style="background:#28657c;color:white"><h1>发布预览</h1></main>',
+                },
+              },
+            },
+          },
+        },
+      },
+    );
+    expect(edit.receipt?.outcome.case).toBe('applied');
+
+    const fixture = await contextFixture((request, signal) => {
+      const headers = new Headers({ [actorHeader]: viewerId });
+      if (request.mediaType) {
+        headers.set('content-type', request.mediaType);
+      }
+
+      return fetch(new URL(request.route, whiteboard.address), {
+        method: request.method,
+        headers,
+        body: request.body instanceof Uint8Array ? Buffer.from(request.body) : request.body,
+        signal,
+      });
+    });
+
+    try {
+      const result = await fixture.call({
+        boardId: mainBoardId,
+        revision: '1',
+        scope: { kind: 'objects', objectIds: [objectId] },
+        include: ['preview'],
+      });
+      expect(result.structuredContent).toMatchObject({
+        ok: true,
+        data: { revision: '1', returned: ['preview'], missing: [], count: 1 },
+      });
+
+      if (!Array.isArray(result.content)) {
+        throw new Error('Expected the tool content array.');
+      }
+
+      const image = result.content[0];
+      expect(image).toMatchObject({ type: 'image', mimeType: 'image/png' });
+      if (image?.type !== 'image') {
+        throw new Error('Expected an image from the saved HTML preview.');
+      }
+
+      const bytes = Buffer.from(image.data, 'base64');
+      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([314, 208]);
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  test('renders static HTML in a saved section and leaves the later scripted version for the browser', async () => {
+    const sectionId = 'context-static-section';
+    const sectionGeometry = { ...geometry, x: 400, y: 100, width: 480, height: 390 };
+    const embedGeometry = { ...sectionGeometry, x: 420, y: 120, width: 440, height: 340 };
+    const regionHtml = `<!doctype html><style>
+html { background: #1d3d5e; color: white; }
+body { margin: 0; }
+.legend { margin: 12px; }
+.legend::before { content: ""; display: inline-block; width: 56px; height: 27px; background: #eb4484; margin-right: 8px; }
+svg { display: block; margin: 12px; }
+</style><main><p class="legend">分层图例</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="86">
+<rect x="10" y="10" width="55" height="55" fill="#f4a025" />
+<foreignObject x="82" y="9" width="105" height="52">
+<div xmlns="http://www.w3.org/1999/xhtml" style="height:52px;background:#10a86d">HTML 节点</div>
+</foreignObject></svg></main>`;
+    const edit = BoardEditService.method.editBoardGeometry;
+    const section = await callWhiteboard(whiteboard.address, editorId, edit, {
+      boardId: mainBoardId,
+      commandId: 'create-static-section',
+      operation: {
+        case: 'create',
+        value: {
+          object: {
+            objectId: sectionId,
+            kind: 'section',
+            label: '静态图解分区',
+            geometry: sectionGeometry,
+            geometryDetail: { case: 'section', value: { transparent: true } },
+          },
+        },
+      },
+    });
+    expect(section.receipt?.outcome.case).toBe('applied');
+
+    for (const [objectId, html] of [
+      ['static-legend', regionHtml],
+      [
+        'scripted-legend',
+        '<main>脚本样板</main><script>document.body.dataset.ready="true"</script>',
+      ],
+    ] as const) {
+      const result = await callWhiteboard(whiteboard.address, editorId, edit, {
+        boardId: mainBoardId,
+        commandId: 'create-' + objectId,
+        operation: {
+          case: 'create',
+          value: {
+            object: {
+              objectId,
+              kind: 'html',
+              label: objectId,
+              geometry: embedGeometry,
+              parentId: sectionId,
+            },
+            initialPayload: { body: { case: 'embed', value: { title: objectId, html } } },
+          },
+        },
+      });
+      expect(result.receipt?.outcome.case).toBe('applied');
+    }
+
+    const fixture = await contextFixture((request, signal) => {
+      const headers = new Headers({ [actorHeader]: viewerId });
+      if (request.mediaType) {
+        headers.set('content-type', request.mediaType);
+      }
+
+      return fetch(new URL(request.route, whiteboard.address), {
+        method: request.method,
+        headers,
+        body: request.body instanceof Uint8Array ? Buffer.from(request.body) : request.body,
+        signal,
+      });
+    });
+
+    try {
+      const request = {
+        boardId: mainBoardId,
+        scope: { kind: 'section' as const, sectionId },
+        include: ['preview'],
+      };
+      const archived = await fixture.call({ ...request, revision: '2' });
+      expect(archived.structuredContent).toMatchObject({
+        ok: true,
+        data: { revision: '2', count: 2, returned: ['preview'], missing: [] },
+      });
+
+      if (!Array.isArray(archived.content)) {
+        throw new Error('Expected the archived board preview.');
+      }
+
+      const image = archived.content[0];
+      if (image?.type !== 'image') {
+        throw new Error('Expected the static section PNG.');
+      }
+
+      const bytes = Buffer.from(image.data, 'base64');
+      expect(image.mimeType).toBe('image/png');
+      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([544, 454]);
+
+      const current = await fixture.call(request);
+      expect(current).toMatchObject({
+        content: [],
+        structuredContent: {
+          ok: true,
+          data: {
+            revision: '3',
+            count: 3,
+            returned: [],
+            missing: [{ representation: 'preview', reason: 'browserRequired' }],
+          },
+        },
+      });
+    } finally {
+      await fixture.close();
+    }
+  });
 
   test('returns the rasterized selection as a real MCP image for a viewer', async () => {
     const fixture = await contextFixture((request, signal) => {

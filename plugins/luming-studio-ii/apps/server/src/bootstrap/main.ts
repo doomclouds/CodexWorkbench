@@ -2,9 +2,8 @@ import { timingSafeEqual } from 'node:crypto';
 import { networkInterfaces, userInfo } from 'node:os';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { createGuestWeb } from '../entrypoints/http/index.js';
 import { loadGuestWebAssets } from '../infrastructure/platform/index.js';
-import { createWhiteboardServer } from './index.js';
+import { createGuestWeb, createWhiteboardServer } from './index.js';
 
 const authPrefix = 'Bearer ';
 const databaseVariable = 'LUMING_STUDIO_II_DB';

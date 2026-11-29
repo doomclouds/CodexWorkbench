@@ -35,6 +35,7 @@ export type {
   BoardBackupHistory,
   BoardBackupMetadata,
   BoardExportAsset,
+  BoardExportPngRegion,
   BoardExportRejection,
   BoardExportSnapshot,
   BoardExportStale,

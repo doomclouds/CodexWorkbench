@@ -251,6 +251,7 @@ const permitted = [
     "import { spawn } from 'node:child_process';\nimport { createInterface } from 'node:readline';\nimport process from 'node:process';\nimport lockfile from 'proper-lockfile';",
   ],
   ['src/infrastructure/platform/png-renderer.ts', "import { Resvg } from '@resvg/resvg-wasm';"],
+  ['src/infrastructure/platform/export-static-html.ts', "import { parse } from 'parse5';"],
   ['src/infrastructure/adapters/feedback/content-source.ts', "import { parse } from 'parse5';"],
   [catalogAdapter + 'thumbnail-html.ts', "import { parse } from 'parse5';"],
   [
@@ -785,6 +786,11 @@ const rejected = [
   [
     'feedback domain cannot import the HTML content parser',
     'src/modules/feedback/domain/anchor.ts',
+    "import { parse } from 'parse5';",
+  ],
+  [
+    'the static CSS reader cannot use the HTML parser dependency',
+    'src/infrastructure/platform/export-static-css.ts',
     "import { parse } from 'parse5';",
   ],
   [

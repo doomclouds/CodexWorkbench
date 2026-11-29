@@ -1,5 +1,9 @@
+import { fromBinary, type DescMethodUnary } from '@bufbuild/protobuf';
+import { BoardAgentWriteService } from '@codexworkbench/luming-studio-ii-contracts/agent-write/service';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { FeedbackService } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
+import { BoardRoomService } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
+import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -23,7 +27,7 @@ const http = useWhiteboardTestServer((request) => {
   }
 
   const authorId = request.headers['x-test-feedback-author'];
-  const model = request.headers['x-test-feedback-transport'] === 'agent';
+  const model = request.headers['x-test-agent-transport'] === 'agent';
 
   return model
     ? {
@@ -36,19 +40,25 @@ const http = useWhiteboardTestServer((request) => {
 
 let fixtureSequence = 0;
 
-async function fixture(actor = editorId, artifactId = mainBoardId) {
+async function fixture(actor = editorId, artifactId = mainBoardId, agentWrites?: Uint8Array[]) {
   const files: { filename: string; bytes: Uint8Array }[] = [];
   const connection = ++fixtureSequence;
   let next = 0;
 
-  function dispatch(request: LocalRequest, signal: AbortSignal, feedbackAuthorId?: string) {
+  function dispatch(
+    request: LocalRequest,
+    signal: AbortSignal,
+    agent?: { readonly feedbackAuthorId?: string },
+  ) {
     const headers = new Headers({ [actorHeader]: actor });
     if (request.mediaType) {
       headers.set('content-type', request.mediaType);
     }
-    if (feedbackAuthorId) {
-      headers.set('x-test-feedback-transport', 'agent');
-      headers.set('x-test-feedback-author', feedbackAuthorId);
+    if (agent) {
+      headers.set('x-test-agent-transport', 'agent');
+      if (agent.feedbackAuthorId) {
+        headers.set('x-test-feedback-author', agent.feedbackAuthorId);
+      }
     }
 
     return fetch(new URL(request.route, http.address), {
@@ -57,6 +67,12 @@ async function fixture(actor = editorId, artifactId = mainBoardId) {
       headers,
       signal,
     });
+  }
+
+  function forwardAgent(method: DescMethodUnary, body: Uint8Array, signal: AbortSignal) {
+    const route = '/' + method.parent.typeName + '/' + method.name;
+
+    return dispatch({ route, method: 'POST', mediaType: 'application/protobuf', body }, signal, {});
   }
 
   const server = createStudioMcpServer({
@@ -71,7 +87,22 @@ async function fixture(actor = editorId, artifactId = mainBoardId) {
       return 'fixture-exports/' + filename;
     },
     dispatch,
-    dispatchAgentFeedback: (agentId, request, signal) => dispatch(request, signal, agentId),
+    dispatchAgentFeedback: (feedbackAuthorId, request, signal) =>
+      dispatch(request, signal, { feedbackAuthorId }),
+    dispatchAgentActivity:
+      agentWrites &&
+      ((body, signal) => forwardAgent(BoardRoomService.method.changeAgentActivity, body, signal)),
+    dispatchAgentWrite:
+      agentWrites &&
+      ((body, signal) => {
+        agentWrites.push(body);
+
+        return forwardAgent(BoardAgentWriteService.method.applyAgentBoardEdit, body, signal);
+      }),
+    dispatchAgentReceipt:
+      agentWrites &&
+      ((body, signal) =>
+        forwardAgent(BoardAgentWriteService.method.getAgentBoardEditReceipt, body, signal)),
     onError() {},
   });
   const client = new Client({ name: 'artifact-tool-check', version: '1.0.0' });
@@ -80,6 +111,7 @@ async function fixture(actor = editorId, artifactId = mainBoardId) {
   await client.connect(clientTransport);
 
   return {
+    client,
     files,
     call: (name: string, request: Record<string, unknown>) =>
       client.callTool({ name, arguments: { artifactId, ...request } }),
@@ -93,6 +125,116 @@ async function fixture(actor = editorId, artifactId = mainBoardId) {
 
 const feedbackTool = 'artifact_feedback';
 const exportTool = 'artifact_export';
+
+function createObject(
+  kind: 'section' | 'text',
+  objectId: string,
+  section?: { transparent: boolean },
+) {
+  const object = {
+    kind,
+    objectId,
+    label: objectId,
+    geometry: { x: 500, y: 500, width: 240, height: 120 },
+  };
+
+  return { geometry: { create: { object: section ? { ...object, section } : object } } };
+}
+
+test('reports the incomplete section before writing and preserves valid Agent creates and receipts', async () => {
+  const { receipt } = await callWhiteboard(
+    http.address,
+    editorId,
+    BoardCatalogService.method.createBoard,
+    { commandId: 'section-creation-board', title: 'Agent creates sections' },
+  );
+  assert.ok(receipt?.outcome.case === 'created');
+  const { boardId } = receipt.outcome.value;
+  const taskId = 'create-sections';
+  const writes: Uint8Array[] = [];
+  const agentFixture = await fixture(editorId, boardId, writes);
+  const { client } = agentFixture;
+  try {
+    const { tools } = await agentFixture.list();
+    const tool = tools.find(({ name }) => name === 'artifact_apply');
+    expect
+      .soft(tool?.description)
+      .toContain('创建 kind=section 的分区必填 geometry.create.object.section');
+    const started = await client.callTool({
+      name: 'artifact_activity',
+      arguments: {
+        boardId,
+        taskId,
+        action: 'begin',
+        scope: { bounds: { x: 480, y: 480, width: 560, height: 360 } },
+      },
+    });
+    const frame = started.structuredContent as
+      | { readonly data?: { readonly generation?: string } }
+      | undefined;
+    assert.ok(frame?.data?.generation);
+    const { generation } = frame.data;
+    const identity = { boardId, taskId, generation };
+
+    const missing = await client.callTool({
+      name: 'artifact_apply',
+      arguments: {
+        ...identity,
+        commandId: 'missing-section-detail',
+        operations: [createObject('text', 'label'), createObject('section', 'missing')],
+      },
+    });
+    expect(missing.isError).toBe(true);
+    expect.soft(missing.structuredContent).toEqual({
+      ok: false,
+      error: {
+        code: 'INVALID_ARGUMENT',
+        message:
+          '第 2 项创建分区需要填写 operations[1].geometry.create.object.section，例如 section:{transparent:true}。',
+      },
+    });
+    expect.soft(writes).toHaveLength(0);
+    writes.length = 0;
+
+    const original = {
+      ...identity,
+      commandId: 'valid-section-details',
+      operations: [
+        createObject('section', 'transparent', { transparent: true }),
+        createObject('section', 'solid', { transparent: false }),
+      ],
+    };
+    const applied = await client.callTool({ name: 'artifact_apply', arguments: original });
+    expect(applied.structuredContent).toMatchObject({
+      ok: true,
+      data: { receipt: { applied: { boardRevision: '1' } } },
+    });
+    expect(writes).toHaveLength(1);
+    const sent = fromBinary(BoardAgentWriteService.method.applyAgentBoardEdit.input, writes[0]!);
+    const details = sent.operations.map(({ edit }) => {
+      if (edit.case !== 'geometry' || edit.value.operation.case !== 'create') {
+        throw new Error('Expected a geometry creation operation');
+      }
+
+      return edit.value.operation.value.object?.geometryDetail;
+    });
+    expect(details).toMatchObject([
+      { case: 'section', value: { transparent: true } },
+      { case: 'section', value: { transparent: false } },
+    ]);
+
+    const lookup = await client.callTool({
+      name: 'artifact_read',
+      arguments: { ...original, mode: 'operation-receipt' },
+    });
+    expect(lookup.structuredContent).toMatchObject({
+      ok: true,
+      data: { receipt: { applied: { boardRevision: '1' } } },
+    });
+  } finally {
+    await agentFixture.close();
+  }
+});
 
 interface FeedbackData {
   readonly threadId: string;

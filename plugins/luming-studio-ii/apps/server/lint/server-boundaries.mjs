@@ -350,6 +350,7 @@ const privateLibraries = new Map([
     new Set([
       feedbackAdapters + 'content-source',
       catalogAdapters + 'thumbnail-html',
+      'src/infrastructure/platform/export-static-html',
       'src/entrypoints/mcp/artifact-context-content',
       'src/entrypoints/mcp/artifact-read-search',
       whiteboard + 'domain/embed-resource-validation',

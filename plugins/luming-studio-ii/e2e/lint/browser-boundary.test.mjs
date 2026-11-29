@@ -196,6 +196,7 @@ const whiteboardScopedFixtures = [
       "readDocumentDownload",
       "failNextDocumentSave",
       "holdDocumentEditorChunk",
+      "holdNextDocumentSave",
       "readDocumentPaper",
       "workbenchLinkProbe",
     ],

@@ -4,13 +4,19 @@ import {
   BoardCatalogService,
   type WorkbenchPreferences,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import { WhiteboardService as wireService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { expect, test } from 'vitest';
-import { StudioApp } from '../../src/app/index.js';
+import { StudioApp, withMcpPayloadAssets } from '../../src/app/index.js';
 import { createWorkbenchPreferencesService } from '../../src/data/catalog/index.js';
-import type { WhiteboardObject, WhiteboardService } from '../../src/data/whiteboard/index.js';
+import {
+  createWhiteboardService,
+  type WhiteboardObject,
+  type WhiteboardService,
+} from '../../src/data/whiteboard/index.js';
 import { connectMcpApp, type McpViewContext } from '../../src/platform/mcp/index.js';
 import { WhiteboardExportSurface } from '../../src/surfaces/whiteboard-export/index.js';
 import { createControlFixture } from '../support/render-control.js';
+import { createAppMock } from '../support/whiteboard-app-mock.js';
 
 type Message = Readonly<Record<string, unknown>>;
 type Bridge = Awaited<ReturnType<typeof connectMcpApp>>;
@@ -82,6 +88,7 @@ interface HostOptions {
   readonly downloadError?: boolean | (() => boolean);
   readonly messageError?: boolean;
   readonly postWorkbenchPreferences?: (input: Message) => Uint8Array | undefined;
+  readonly respondToTool?: (input: Message) => Message | undefined;
 }
 
 function withHost({
@@ -92,6 +99,7 @@ function withHost({
   downloadError = false,
   messageError = false,
   postWorkbenchPreferences,
+  respondToTool,
 }: HostOptions = {}) {
   const recorder: Message[] = [];
   const tools: Message[] = [];
@@ -160,7 +168,9 @@ function withHost({
       const payload = postWorkbenchPreferences?.(params.arguments);
       respond(request, {
         structuredContent: { ok: true },
-        _meta: callMetadata(params.arguments.action, responseStatus, payload),
+        _meta:
+          respondToTool?.(params.arguments) ??
+          callMetadata(params.arguments.action, responseStatus, payload),
       });
     }
   };
@@ -315,6 +325,157 @@ test('retains the MCP transport across a browser page-cache round trip', async (
     expect(host.tools.some(({ action }) => action === 'close')).toBe(false);
   });
 });
+
+const archivedImageId = 'imported-photo';
+const archivedAssetId = 'asset-photo';
+const archivedImageLabel = '归档照片';
+const archivedImagePath = '/studio-archive-assets/' + boardId + '/' + archivedAssetId;
+const archivedTextId = 'archive-description';
+const archivedText = '归档说明的正文';
+const jpeg =
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwC0AdJP/9k=';
+
+const { getBoardScene, getObjectPayloads } = wireService.method;
+
+function readPayloadRequest(input: Message) {
+  const bytes = Uint8Array.from(atob(String(input.body)), (value) => value.charCodeAt(0));
+
+  return fromBinary(getObjectPayloads.input, bytes);
+}
+
+function archivedPhotoResponse(input: Message, bounded: boolean) {
+  if (input.action === 'asset') {
+    expect(input).toMatchObject({ boardId, assetId: archivedAssetId });
+
+    return {
+      response: { status: 200, size: atob(jpeg).length, contentType: 'image/jpeg', body: jpeg },
+    };
+  }
+  if (input.method === getBoardScene.name) {
+    const scene = create(getBoardScene.output, {
+      boundedPayloadRead: bounded,
+      scene: {
+        boardId,
+        title: '导入的图片白板',
+        access: { canEdit: false },
+        boardRevision: 1n,
+        objects: [
+          {
+            objectId: archivedImageId,
+            kind: 'image',
+            label: archivedImageLabel,
+            geometry: { x: 40, y: 40, width: 160, height: 100 },
+            geometryVersion: 0n,
+            payloadVersion: 1n,
+          },
+          {
+            objectId: archivedTextId,
+            kind: 'text',
+            label: '归档说明',
+            geometry: { x: 260, y: 40, width: 160, height: 100 },
+            geometryVersion: 0n,
+            payloadVersion: 1n,
+          },
+        ],
+      },
+    });
+
+    return callMetadata('request', 200, toBinary(getBoardScene.output, scene));
+  }
+  if (input.method === getObjectPayloads.name) {
+    const { objectIds } = readPayloadRequest(input);
+    const processed = bounded ? 1 : objectIds.length;
+    const page = create(getObjectPayloads.output, {
+      boardId,
+      deferredObjectIds: objectIds.slice(processed),
+      results: objectIds.slice(0, processed).map((objectId) => ({
+        objectId,
+        result: {
+          case: 'payload' as const,
+          value: {
+            payloadVersion: 1n,
+            body:
+              objectId === archivedImageId
+                ? { case: 'image' as const, value: { src: archivedImagePath } }
+                : { case: 'text' as const, value: { text: archivedText } },
+          },
+        },
+      })),
+    });
+
+    return callMetadata('request', 200, toBinary(getObjectPayloads.output, page));
+  }
+}
+
+test.each([true, false])(
+  'renders an archived JPEG when bounded payload reads are %s',
+  async (bounded) => {
+    const source = 'blob:https://studio.test/archived-photo';
+    const blobs: Blob[] = [];
+    const revoked: string[] = [];
+    const OriginalUrl = window.URL;
+    window.URL = class extends OriginalUrl {
+      static createObjectURL(blob: Blob) {
+        blobs.push(blob);
+
+        return source;
+      }
+      static revokeObjectURL(url: string) {
+        revoked.push(url);
+      }
+    };
+
+    try {
+      await withBridge(
+        async (bridge, host) => {
+          const app = createAppMock(
+            withMcpPayloadAssets(createWhiteboardService(bridge.postProtobuf), bridge.assets),
+          );
+          const picture = () =>
+            app.host.querySelector<HTMLImageElement>('img[alt="' + archivedImageLabel + '"]');
+
+          try {
+            await app.open(boardId, 'visit-one');
+            expect(picture()?.src).toBe(source);
+            expect(app.host.textContent).toContain(archivedText);
+            const reads = host.tools
+              .filter(({ method }) => method === getObjectPayloads.name)
+              .map(readPayloadRequest);
+            expect(reads.map(({ objectIds }) => objectIds)).toEqual(
+              bounded
+                ? [[archivedImageId, archivedTextId], [archivedTextId]]
+                : [[archivedImageId, archivedTextId]],
+            );
+            expect(reads.map(({ maxPayloadJsonBytes }) => Boolean(maxPayloadJsonBytes))).toEqual(
+              bounded ? [true, true] : [false],
+            );
+            expect(blobs).toHaveLength(1);
+            expect(blobs[0]?.type).toBe('image/jpeg');
+            expect(new Uint8Array(await blobs[0]!.arrayBuffer())).toEqual(
+              Uint8Array.from(atob(jpeg), (value) => value.charCodeAt(0)),
+            );
+
+            await app.open(boardId, 'visit-two');
+            const reopened = picture();
+            expect(reopened?.src).toBe(source);
+            expect(revoked).toEqual([]);
+            expect(host.tools.filter(({ action }) => action === 'asset')).toHaveLength(1);
+
+            await app.update(() => reopened!.dispatchEvent(new Event('error')));
+            expect(picture()).toBeNull();
+            expect(app.host.querySelector('[role="alert"]')?.textContent).toBe('媒体加载失败。');
+          } finally {
+            app.dispose();
+          }
+        },
+        { respondToTool: (input) => archivedPhotoResponse(input, bounded) },
+      );
+      expect(revoked).toEqual([source]);
+    } finally {
+      window.URL = OriginalUrl;
+    }
+  },
+);
 
 test('advertises its bundled icon and opens fullscreen when the conversation host offers it', async () => {
   const icon = document.createElement('link');

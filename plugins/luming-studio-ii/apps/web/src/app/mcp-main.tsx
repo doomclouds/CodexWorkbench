@@ -30,9 +30,9 @@ import {
   renderBrowserVectorExport,
 } from '../platform/browser/index.js';
 import { connectMcpApp, createMcpCommandId, observeMcpRoomEvents } from '../platform/mcp/index.js';
-import { StudioApp } from './index.js';
+import { StudioApp, withMcpPayloadAssets } from './index.js';
 import type { StudioAppProps } from './index.js';
-import { resolveMcpPayload, restoreMcpContent } from './mcp-whiteboard-assets.js';
+import { resolveMcpPayloads, restoreMcpContent } from './mcp-whiteboard-assets.js';
 
 type Bridge = Awaited<ReturnType<typeof connectMcpApp>>;
 
@@ -43,7 +43,7 @@ function services(bridge: Bridge) {
   const history = createBoardHistoryService(postProtobuf, undefined, renderBrowserVectorExport);
 
   function resolvePayloads(payloads: readonly WhiteboardPayloadResult[], signal?: AbortSignal) {
-    return Promise.all(payloads.map((item) => resolveMcpPayload(item, assets, signal)));
+    return resolveMcpPayloads(payloads, assets, signal);
   }
 
   async function resolveReceipt(
@@ -58,7 +58,7 @@ function services(bridge: Bridge) {
   }
 
   const service: StudioAppProps['service'] = {
-    ...scene,
+    ...withMcpPayloadAssets(scene, assets),
     async getScene(boardId, signal) {
       try {
         return await scene.getScene(boardId, signal);
@@ -68,9 +68,6 @@ function services(bridge: Bridge) {
         }
         throw error;
       }
-    },
-    async getPayloads(boardId, ids, signal) {
-      return resolvePayloads(await scene.getPayloads(boardId, ids, signal), signal);
     },
   };
   const editService: StudioAppProps['editService'] = {

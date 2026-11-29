@@ -205,3 +205,53 @@ test("[WB-MANAGE-04] 从工作台移入回收站并保留原作品记录", async
     await originalLink.close();
   }
 });
+
+test("[WB-MANAGE-05] 两个标签改名时旧对话框保留先提交的名称", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const [board] = await studio.seedBoards([{ title: "并发重命名原名" }]);
+  const confirmed = "另一标签提交的名称";
+  const draft = "先打开标签的旧草稿";
+  await page.goto(studio.url);
+  const first = await openRename(page, board.title);
+  await first.input.fill(draft);
+  const peer = await page.context().newPage();
+  try {
+    await peer.goto(studio.url);
+    const second = await openRename(peer, board.title);
+    await second.input.fill(confirmed);
+    await button(second.dialog, "保存").click();
+    await expect(openButton(peer, confirmed)).toBeVisible();
+    if (studio.edition === "initial") {
+      await expect(first.input).toHaveValue(draft);
+      return;
+    }
+
+    const liveRow = page.getByRole("button", {
+      name: "打开白板：" + confirmed,
+      exact: true,
+      includeHidden: true,
+    });
+    await expect(liveRow).toHaveCount(1);
+    await expect(first.input).toHaveValue(draft);
+    await screenshot(page, testInfo, "workbench-stale-rename-draft");
+    await screenshot(peer, testInfo, "workbench-first-confirmed-rename");
+
+    const save = button(first.dialog, "保存");
+    if (await save.isEnabled()) {
+      await save.click();
+      await expect
+        .poll(async () => {
+          const rejected = await first.dialog.getByRole("alert").isVisible();
+          const overwritten = await openButton(peer, draft).isVisible();
+          return rejected || overwritten;
+        })
+        .toBe(true);
+    }
+    await screenshot(peer, testInfo, "workbench-confirmed-title-after-stale-save");
+    await expect(openButton(peer, confirmed)).toBeVisible({ timeout: 1_000 });
+  } finally {
+    await peer.close();
+  }
+});

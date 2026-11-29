@@ -15,6 +15,7 @@ import type {
 } from '../../canvas/index.js';
 import { TextObject } from './TextObject.js';
 import type { TextObjectProps } from './TextObject.js';
+import { useSectionEditorViewport } from './section-editor-viewport.js';
 import { useTextAutosave } from './use-text-autosave.js';
 
 type TextBody = Pick<
@@ -329,6 +330,7 @@ function CanvasTextBody({
   const formatting = activeRequest(formatSequence, closedFormatRequest);
   const editingRequested = requested || formatting || localEdit;
   const editing = writable && editingRequested;
+  const bodyRef = useSectionEditorViewport(object.kind, editing);
   useTextRetention(editing, draft, failure, saving !== undefined, onRetentionChange);
   const reportEditing = useEffectEvent(() => {
     onEditingChange?.(true);
@@ -534,6 +536,7 @@ function CanvasTextBody({
 
   return (
     <div
+      ref={bodyRef}
       className="studio-ui-canvas-text-body"
       data-canvas-label-state={captionState}
       style={textPaintStyle(object)}

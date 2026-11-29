@@ -897,3 +897,60 @@ test("[EDIT-HTML-12] 拦截新导入的内联资源并继续渲染已保存的�
     await screenshot(page, testInfo, "inline-resource-import-accepted");
   }
 });
+
+test.describe("HTML 源码待回执", () => {
+  test("[EDIT-HTML-13] 服务端已提交但回执未返回时，Escape 保留源码对话框", async ({
+    page,
+    studio,
+  }, testInfo) => {
+    const board = await openOriginal(page, studio, "HTML 延迟回执");
+    const before = await studio.readBoard(board);
+    const opened = await editSource(page, studio);
+    await nameField(opened).fill(revisionTitle);
+    await sourceField(opened).fill(revisedSource);
+    const delayed = await controlNextHtmlSave(page, studio, {
+      boardId: board.id,
+      action: "source",
+      mode: "hold",
+    });
+
+    try {
+      const save = button(opened, "保存源码");
+      await save.click();
+      await delayed.observed;
+      await expect(opened).toBeVisible();
+      const dialogBeforeEscape = await delayed.sourceDialog();
+      const saveDisabled = await save.isDisabled();
+      await screenshot(page, testInfo, "html-receipt-held-before-escape");
+      expect.soft(dialogBeforeEscape).toEqual({ originalConnected: true, sameDialog: true });
+      expect.soft(saveDisabled).toBe(true);
+      await page.keyboard.press("Escape");
+      const staysOpen = await opened.isVisible();
+      expect.soft(staysOpen).toBe(true);
+      if (staysOpen) {
+        await expect(sourceField(opened)).toHaveValue(revisedSource);
+      }
+
+      await observe(testInfo, "html-pending-receipt", {
+        dialogBeforeEscape,
+        saveDisabled,
+        staysOpen,
+      });
+      expect(delayed.requests()).toHaveLength(1);
+      expect((await studio.readBoard(board)).revision).toBe(before.revision + 1);
+      await screenshot(page, testInfo, "html-escape-while-receipt-pending");
+
+      delayed.release();
+      await delayed.finished;
+      await expect(opened).toBeHidden();
+      await expect(headingInFrame(page, revisionTitle, revisionHeading)).toBeVisible();
+      await page.reload();
+      await expect(headingInFrame(page, revisionTitle, revisionHeading)).toBeVisible();
+      expect((await studio.readBoard(board)).revision).toBe(before.revision + 1);
+      expect(delayed.requests()).toHaveLength(1);
+      await screenshot(page, testInfo, "html-delayed-receipt-saved-once");
+    } finally {
+      delayed.release();
+    }
+  });
+});

@@ -2,6 +2,7 @@ import type {
   EditObjectContentCommand,
   WhiteboardDocumentBlock,
   WhiteboardPayloadResult,
+  WhiteboardService,
 } from '../data/whiteboard/index.js';
 
 interface AssetUrls {
@@ -43,7 +44,7 @@ async function resolveBlock(
   return { ...block, props: mapped, children };
 }
 
-export async function resolveMcpPayload(
+async function resolveMcpPayload(
   result: WhiteboardPayloadResult,
   assets: AssetUrls,
   signal?: AbortSignal,
@@ -99,6 +100,35 @@ export async function resolveMcpPayload(
   }
 
   return { kind: 'loaded', payload: { ...payload, body: { kind, value: next } } };
+}
+
+export function resolveMcpPayloads(
+  payloads: readonly WhiteboardPayloadResult[],
+  assets: AssetUrls,
+  signal?: AbortSignal,
+) {
+  return Promise.all(payloads.map((payload) => resolveMcpPayload(payload, assets, signal)));
+}
+
+export function withMcpPayloadAssets(
+  service: WhiteboardService,
+  assets: AssetUrls,
+): WhiteboardService {
+  const getPayloadPage = service.getPayloadPage?.bind(service);
+
+  return {
+    ...service,
+    async getPayloads(boardId, ids, signal) {
+      return resolveMcpPayloads(await service.getPayloads(boardId, ids, signal), assets, signal);
+    },
+    getPayloadPage:
+      getPayloadPage &&
+      (async (boardId, ids, signal) => {
+        const page = await getPayloadPage(boardId, ids, signal);
+
+        return { ...page, results: await resolveMcpPayloads(page.results, assets, signal) };
+      }),
+  };
 }
 
 function restoreBlock(block: WhiteboardDocumentBlock, assets: AssetUrls): WhiteboardDocumentBlock {

@@ -13,7 +13,6 @@ const removeElements = [
   'object',
   'embed',
   'applet',
-  'foreignObject',
   'animate',
   'animateColor',
   'animateMotion',
@@ -22,6 +21,7 @@ const removeElements = [
   'discard',
 ].join(', ');
 const htmlNamespace = 'http://www.w3.org/1999/xhtml';
+const paintMarker = 'data-studio-export-pseudo';
 const styleUrl = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/giu;
 const maxRegionNodes = 5_000;
 const activeAttributes = new Set([
@@ -115,8 +115,7 @@ function hasExternalResource(value: string): boolean {
   return false;
 }
 
-function freezeStyle(view: Window, original: Element, copy: Element) {
-  const style = view.getComputedStyle(original);
+function frozenStyle(style: CSSStyleDeclaration) {
   const rules: string[] = [];
   for (const property of style) {
     const value = style.getPropertyValue(property);
@@ -125,7 +124,13 @@ function freezeStyle(view: Window, original: Element, copy: Element) {
     }
   }
   rules.push('animation:none', 'transition:none');
-  copy.setAttribute('style', rules.join(';'));
+
+  return rules.join(';');
+}
+
+function freezeStyle(view: Window, original: Element, copy: Element) {
+  copy.setAttribute('style', frozenStyle(view.getComputedStyle(original)));
+  copy.removeAttribute(paintMarker);
 
   for (const { name, value } of [...copy.attributes]) {
     const active = activeAttributes.has(name.toLowerCase());
@@ -136,29 +141,65 @@ function freezeStyle(view: Window, original: Element, copy: Element) {
   }
 }
 
-function serializeRegion(body: HTMLElement, view: Window) {
+function freezePseudo(view: Window, original: Element, copy: Element, marker: string) {
+  const rules: string[] = [];
+  for (const pseudo of ['::before', '::after']) {
+    const style = view.getComputedStyle(original, pseudo);
+    if (style.display === 'none' || style.content === 'none' || style.content === 'normal') {
+      continue;
+    }
+
+    copy.setAttribute(paintMarker, marker);
+    rules.push(`[${paintMarker}="${marker}"]${pseudo}{${frozenStyle(style)}}`);
+  }
+
+  return rules;
+}
+
+function serializeRegion(body: HTMLElement, view: Window, region: BrowserVectorRegion) {
   const elements = body.querySelectorAll('*');
   if (elements.length > maxRegionNodes) {
     throw new Error('HTML 区域内容过多，无法导出为图片。请缩小导出范围或导出 HTML。');
   }
 
   const clone = body.cloneNode(true) as HTMLElement;
+  const originalRoot = body.ownerDocument.documentElement;
+  const root = originalRoot.cloneNode(false) as HTMLElement;
   const copies = clone.querySelectorAll('*');
+  const rules: string[] = [];
+  function freeze(original: Element, copy: Element, suffix: string | number) {
+    freezeStyle(view, original, copy);
+    rules.push(...freezePseudo(view, original, copy, `${region.index}-${suffix}`));
+  }
+
   elements.forEach((element, index) => {
     const copy = copies[index];
     if (copy) {
-      freezeStyle(view, element, copy);
+      freeze(element, copy, index);
     }
   });
-  freezeStyle(view, body, clone);
+  freeze(body, clone, 'body');
+  freeze(originalRoot, root, 'root');
   clone.querySelectorAll(removeElements).forEach((element) => element.remove());
-  clone.setAttribute('xmlns', htmlNamespace);
-  clone.setAttribute('inert', '');
+  root.setAttribute('xmlns', htmlNamespace);
+  root.setAttribute('inert', '');
+  root.style.minWidth = region.width + 'px';
+  root.style.minHeight = region.height + 'px';
+  if (root.style.display === 'block') {
+    root.style.display = 'flow-root';
+  }
+  if (rules.length) {
+    const style = body.ownerDocument.createElement('style');
+    style.textContent = rules.join('\n');
+    root.append(style);
+  }
+  root.append(clone);
 
-  return new XMLSerializer().serializeToString(clone);
+  return new XMLSerializer().serializeToString(root);
 }
 
 interface BrowserVectorRegion {
+  readonly index: number;
   readonly html: string;
   readonly width: number;
   readonly height: number;
@@ -215,7 +256,7 @@ export async function captureVectorRegion(
     }
     signal.throwIfAborted();
 
-    return serializeRegion(body, view);
+    return serializeRegion(body, view, region);
   } finally {
     frame.remove();
   }

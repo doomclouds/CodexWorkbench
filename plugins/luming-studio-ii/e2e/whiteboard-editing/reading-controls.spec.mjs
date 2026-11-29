@@ -591,3 +591,44 @@ test("[EDIT-VIEW-05] 只读访客可观看和圈画，不能改白板或共享�
     await probe.close();
   }
 });
+
+test("[EDIT-VIEW-09] HTML 正文按钮有焦点时，Esc 应退出全屏并恢复画布", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const label = "键盘退出图解";
+  const buttonName = "图解中的正文按钮";
+  const object = {
+    id: "reading-focused-html",
+    label,
+    kind: "html",
+    x: 105,
+    y: 125,
+    width: 620,
+    height: 420,
+    html:
+      '<main style="padding:36px"><h1>焦点验收</h1><button type="button">' +
+      buttonName +
+      "</button></main>",
+  };
+  const board = await studio.seedBasicBoard({ title: "HTML 正文聚焦退出", objects: [object] });
+  await openBoard(page, board);
+  const before = await readCanvas(page, studio);
+  await openViewing(page, studio, object.id);
+  const bodyButton = button(embedFrame(page, label), buttonName);
+  await bodyButton.click({ timeout: 8000 });
+  await expect(bodyButton).toBeFocused();
+  await screenshot(page, testInfo, "viewing-html-child-focus");
+  await page.keyboard.press("Escape");
+  await expect.soft(viewing(page)).toBeHidden({ timeout: 1500 });
+  const viewingRemained = await viewing(page).isVisible();
+  await observe(testInfo, "viewing-escape-with-child-focus", { viewingRemained });
+  await screenshot(page, testInfo, "viewing-html-child-escape");
+
+  if (viewingRemained) {
+    await button(page, "退出全屏观看").click();
+  }
+
+  await expectCamera(page, studio, before);
+  await expect(viewingTrigger(page)).toBeFocused();
+});

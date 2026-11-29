@@ -316,4 +316,36 @@ test.describe("工作台浏览与导航", () => {
     });
     await screenshot(page, testInfo, "workbench-accent-search");
   });
+
+  test("[WB-BROWSE-10] 外部更新后后台读取短暂失败时目录自动恢复", async ({
+    page,
+    studio,
+  }, testInfo) => {
+    const existing = "后台更新前的已加载白板";
+    await studio.seedBoards([{ title: existing }]);
+    await page.goto(studio.url);
+    await expect(board(page, existing)).toBeVisible();
+    if (studio.edition === "initial") {
+      return;
+    }
+
+    await failNextWorkbenchRead(page, studio);
+    const peer = await page.context().newPage();
+    try {
+      await peer.goto(studio.url);
+      await button(peer, "新建白板").click();
+      await expect(titleOfBoard(peer)).toHaveValue("未命名白板");
+      await button(peer, studio.workbenchBackLabel).click();
+      await expect(board(peer, "未命名白板")).toBeVisible();
+      await expect(board(page, existing)).toBeVisible();
+      await screenshot(peer, testInfo, "workbench-external-board-saved");
+      try {
+        await expect(board(page, "未命名白板")).toBeVisible({ timeout: 5_000 });
+      } finally {
+        await screenshot(page, testInfo, "workbench-after-one-refresh-failure");
+      }
+    } finally {
+      await peer.close();
+    }
+  });
 });

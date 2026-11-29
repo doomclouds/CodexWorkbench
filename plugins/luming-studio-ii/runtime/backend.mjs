@@ -127,29 +127,29 @@ var require_polyfills = __commonJS({
         })(fs.rename);
       }
       fs.read = typeof fs.read !== "function" ? fs.read : (function(fs$read) {
-        function read(fd, buffer, offset2, length, position, callback_) {
+        function read(fd, buffer, offset2, length3, position, callback_) {
           var callback;
           if (callback_ && typeof callback_ === "function") {
             var eagCounter = 0;
             callback = function(er, _, __) {
               if (er && er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
-                return fs$read.call(fs, fd, buffer, offset2, length, position, callback);
+                return fs$read.call(fs, fd, buffer, offset2, length3, position, callback);
               }
               callback_.apply(this, arguments);
             };
           }
-          return fs$read.call(fs, fd, buffer, offset2, length, position, callback);
+          return fs$read.call(fs, fd, buffer, offset2, length3, position, callback);
         }
         if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
         return read;
       })(fs.read);
       fs.readSync = typeof fs.readSync !== "function" ? fs.readSync : /* @__PURE__ */ (function(fs$readSync) {
-        return function(fd, buffer, offset2, length, position) {
+        return function(fd, buffer, offset2, length3, position) {
           var eagCounter = 0;
           while (true) {
             try {
-              return fs$readSync.call(fs, fd, buffer, offset2, length, position);
+              return fs$readSync.call(fs, fd, buffer, offset2, length3, position);
             } catch (er) {
               if (er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
@@ -346,7 +346,7 @@ var require_legacy_streams = __commonJS({
         this.bufferSize = 64 * 1024;
         options = options || {};
         var keys = Object.keys(options);
-        for (var index = 0, length = keys.length; index < length; index++) {
+        for (var index = 0, length3 = keys.length; index < length3; index++) {
           var key = keys[index];
           this[key] = options[key];
         }
@@ -394,7 +394,7 @@ var require_legacy_streams = __commonJS({
         this.bytesWritten = 0;
         options = options || {};
         var keys = Object.keys(options);
-        for (var index = 0, length = keys.length; index < length; index++) {
+        for (var index = 0, length3 = keys.length; index < length3; index++) {
           var key = keys[index];
           this[key] = options[key];
         }
@@ -1618,6296 +1618,659 @@ import { networkInterfaces, userInfo } from "node:os";
 import process2 from "node:process";
 import { fileURLToPath } from "node:url";
 
-// src/entrypoints/http/index.ts
-import {
-  createServer as createServer2
-} from "node:http";
+// src/infrastructure/platform/index.ts
+import { DatabaseSync } from "node:sqlite";
 
-// src/modules/archives/domain/index.ts
-function isArchiveIdentifier(value) {
-  return /^[A-Za-z0-9_-]{1,128}$/u.test(value);
-}
-
-// src/modules/archives/application/index.ts
-var MAX_ARCHIVE_IMPORT_BYTES = 128 * 1024 * 1024;
-var MAX_BOARD_ASSET_IMPORT_BYTES = 20 * 1024 * 1024;
-var ArchiveRequestError = class extends Error {
-};
-var BoardAssetAccessError = class extends Error {
-};
-function requireCommandId(value) {
-  if (!isArchiveIdentifier(value)) {
-    throw new ArchiveRequestError("Invalid archive command identifier.");
-  }
-  return value;
-}
-function requireAssetId(value) {
-  if (!isArchiveIdentifier(value)) {
-    throw new ArchiveRequestError("Invalid board or asset identifier.");
-  }
-}
-function requireOwnerResult(result) {
-  if (result === void 0) {
-    throw new BoardAssetAccessError("Board assets require an active board owner.");
-  }
-  return result;
-}
-function createArchiveImportApplication(port, dependencies) {
-  return {
-    importCurrent(actorId2, commandId, chunks) {
-      return port.importCurrent({
-        actorId: actorId2,
-        commandId: requireCommandId(commandId),
-        boardId: dependencies.newBoardId(),
-        updatedAtMillis: dependencies.now(),
-        chunks
-      });
-    },
-    getReceipt(actorId2, commandId) {
-      return port.getReceipt(actorId2, requireCommandId(commandId));
-    },
-    getAsset(actorId2, boardId, assetId, allowTrashedOwner = false) {
-      if (!isArchiveIdentifier(boardId) || !isArchiveIdentifier(assetId)) {
-        throw new ArchiveRequestError("Invalid imported asset identifier.");
-      }
-      return port.getAsset(actorId2, boardId, assetId, allowTrashedOwner);
-    },
-    listBoardAssets(actorId2, boardId, cursor = "", limit = 50) {
-      requireAssetId(boardId);
-      if (cursor !== "") {
-        requireAssetId(cursor);
-      }
-      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-        throw new ArchiveRequestError("Board asset page size must be between 1 and 100.");
-      }
-      return requireOwnerResult(port.listBoardAssets(actorId2, boardId, cursor, limit));
-    },
-    async importBoardAsset(actorId2, boardId, commandId, content) {
-      requireAssetId(boardId);
-      requireCommandId(commandId);
-      if (!port.isActiveBoardOwner(actorId2, boardId)) {
-        throw new BoardAssetAccessError("Board assets require an active board owner.");
-      }
-      if (content.byteLength > MAX_BOARD_ASSET_IMPORT_BYTES) {
-        return { kind: "rejected", reason: "tooLarge" };
-      }
-      const assetId = "managed-" + dependencies.digest(JSON.stringify([boardId, actorId2, commandId]));
-      const asset = await dependencies.prepareAsset(boardId, assetId, content);
-      if (!asset) {
-        return { kind: "rejected", reason: "invalidMedia" };
-      }
-      return requireOwnerResult(
-        port.importBoardAsset(actorId2, boardId, assetId, dependencies.digest(content), asset)
-      );
-    },
-    deleteBoardAsset(actorId2, boardId, assetId) {
-      requireAssetId(boardId);
-      requireAssetId(assetId);
-      return requireOwnerResult(port.deleteBoardAsset(actorId2, boardId, assetId));
-    }
-  };
-}
-
-// ../../packages/whiteboard-shared/src/stickers.ts
-var yellow = "#f5c75e";
-var orange = "#e99662";
-var red = "#e87970";
-var blue = "#8eb5dc";
-var green = "#b3c894";
-var pink = "#e9a9c7";
-var purple = "#bab0da";
-function path(d2, fill = "none") {
-  return { kind: "path", d: d2, fill };
-}
-function circle(cx, cy, r2, fill) {
-  return { kind: "circle", cx, cy, r: r2, fill };
-}
-function rect(x, y, width, height, fill, rx = 1) {
-  return { kind: "rect", x, y, width, height, rx, fill };
-}
-function sticker(id, label2, keywords, ...graphics) {
-  return { id, label: label2, keywords, graphics };
-}
-var definitions = [
-  sticker(
-    "smile",
-    "\u7B11\u8138",
-    "smile happy \u5F00\u5FC3 \u8868\u60C5",
-    circle(12, 12, 9, yellow),
-    path("M7 10q1-3 3 0m4 0q1-3 3 0M7 13h10q-1 6-5 6t-5-6Z", "#fff1be")
-  ),
-  sticker("plus", "\u52A0\u53F7", "plus add \u6DFB\u52A0 \u6B63\u5411", path("M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z", green)),
-  sticker(
-    "thumbs-up",
-    "\u8D5E\u540C",
-    "thumbs up agree good like \u8D5E \u70B9\u8D5E",
-    path("M8 10c3-1 4-4 5-7 3 0 3 3 1 6h5q3 0 2 3l-2 8H8ZM3 10h5v10H3Z", yellow),
-    path("M16 12h5m-6 4h5")
-  ),
-  sticker(
-    "thumbs-down",
-    "\u4E0D\u8D5E\u540C",
-    "thumbs down disagree \u4E0D\u540C\u610F \u53CD\u5BF9",
-    path("M8 14c3 1 4 4 5 7 3 0 3-3 1-6h5q3 0 2-3l-2-8H8ZM3 4h5v10H3Z", yellow),
-    path("M16 12h5m-6-4h5")
-  ),
-  sticker(
-    "heart",
-    "\u7231\u5FC3",
-    "heart love \u559C\u6B22 \u5173\u5FC3",
-    path("M12 21C8 18 3 14 3 9 3 3 9 2 12 7c3-5 9-4 9 2 0 5-5 9-9 12Z", red)
-  ),
-  sticker(
-    "wave",
-    "\u6325\u624B",
-    "wave hand hello \u4F60\u597D \u62DB\u547C",
-    path(
-      "m7 20-3-8q0-2 2-1l2 3-2-8q0-2 2-1l2 7V4q1-2 2 0v8l2-7q2-1 2 1l-1 7 2-4q2-1 2 1l-2 8q-3 5-10 2Z",
-      yellow
-    ),
-    path("M3 5 5 3m14 1 2 2M2 8H1")
-  ),
-  sticker(
-    "clap",
-    "\u9F13\u638C",
-    "clap applause hands \u652F\u6301 \u62CD\u624B",
-    path("M4 20V9q1-2 2 0v5-8q1-2 2 0v7-9q1-2 2 0v9-7q1-2 2 0v9l2-3q2-1 2 1l-3 7Z", yellow),
-    path("m14 20 4-7V7q2-2 2 0v13ZM5 2 4 1m10 2 1-2m6 3 1-1", "#f7d98b")
-  ),
-  sticker(
-    "handshake",
-    "\u63E1\u624B",
-    "handshake agree partnership \u5408\u4F5C \u5171\u8BC6",
-    path("m2 9 5-5 5 2 5-2 5 5-4 7-5 4-8-5Z", yellow),
-    path("m8 9 4-3 4 3q0 3-3 2l-2-1-3 3m1 4 2-2m1 4 2-2m1 0 2-2")
-  ),
-  sticker(
-    "heart-hand",
-    "\u7528\u5FC3\u652F\u6301",
-    "care heart support \u5173\u6000 \u611F\u8C22",
-    path("M11 12C7 10 5 8 5 5q2-4 6 0 4-4 6 0 1 3-6 7Z", red),
-    path("M3 15h4l4 2h6q2-1 1-3l3-1q2 4-3 7H6l-3 1Z", pink)
-  ),
-  sticker(
-    "bulb",
-    "\u60F3\u6CD5",
-    "lightbulb idea insight \u7075\u611F \u70B9\u5B50",
-    path("M8 16c0-3-4-4-3-8 1-7 13-7 14 0 1 4-3 5-3 8ZM8 17h8v4H8Z", "#f8dda0"),
-    path("m10 15-1-6 3 2 3-2-1 6M9 19h6")
-  ),
-  sticker(
-    "question",
-    "\u95EE\u9898",
-    "question help why \u7591\u95EE \u5E2E\u52A9",
-    circle(12, 12, 9, purple),
-    path("M9 8q0-4 4-3 5 2 0 6-2 1-1 4m0 3h.1")
-  ),
-  sticker(
-    "alert",
-    "\u63D0\u9192",
-    "alert warning caution \u6CE8\u610F \u98CE\u9669 \u8B66\u544A",
-    path("M12 3 22 21H2Z", yellow),
-    path("M12 8v6"),
-    circle(12, 17.5, 0.65, "#273443")
-  ),
-  sticker(
-    "check",
-    "\u5B8C\u6210",
-    "check done yes success \u6210\u529F \u901A\u8FC7 \u5BF9\u52FE",
-    rect(4, 4, 16, 16, green, 2),
-    path("m7 11 4 4L22 5")
-  ),
-  sticker(
-    "cross",
-    "\u53D6\u6D88",
-    "cross no cancel stop \u62D2\u7EDD \u9519\u8BEF \u5173\u95ED",
-    circle(12, 12, 9, red),
-    path("m8 8 8 8m0-8-8 8")
-  ),
-  sticker(
-    "flag",
-    "\u65D7\u5E1C",
-    "flag milestone mark \u91CC\u7A0B\u7891 \u6807\u8BB0",
-    path("M5 21V3m1 1h15l-4 6 4 5H6Z", red),
-    circle(5, 3, 1.5, "#f7eee7")
-  ),
-  sticker(
-    "bolt",
-    "\u95EA\u7535",
-    "bolt lightning zap fast \u5FEB\u901F \u80FD\u91CF",
-    path("m14 2-11 12h7l-1 8L22 9h-8Z", yellow)
-  ),
-  sticker(
-    "pin",
-    "\u5730\u70B9",
-    "pin location map \u5B9A\u4F4D \u4F4D\u7F6E",
-    path("M12 22C8 16 4 13 4 9a8 8 0 0 1 16 0c0 4-4 7-8 13Z", red),
-    circle(12, 9, 3, "#f4aa9f")
-  ),
-  sticker(
-    "search",
-    "\u53D1\u73B0",
-    "search find discover \u641C\u7D22 \u67E5\u627E \u653E\u5927\u955C",
-    circle(9, 9, 6.5, blue),
-    path("m14 13 8 7-3 3-7-8Z", "#b9d5ec")
-  ),
-  sticker(
-    "key",
-    "\u94A5\u5319",
-    "key access important \u5173\u952E \u6743\u9650",
-    path("M14 11a6 6 0 1 0-5 4v6h4v-3h3v-3h-3Z", yellow),
-    circle(8, 8, 2.5, "#f8e1aa")
-  ),
-  sticker(
-    "party",
-    "\u5E86\u795D",
-    "party celebrate confetti \u5F69\u5E26 \u795D\u8D3A",
-    path("M4 21 7 7l10 10Z", pink),
-    path("m11 5 2-3m4 7 4-1m-7 5 5-6m1 9 3 2M7 3l1 1"),
-    circle(18, 3, 1, yellow),
-    circle(22, 12, 1, blue)
-  ),
-  sticker(
-    "trophy",
-    "\u5956\u676F",
-    "trophy win award \u51A0\u519B \u5956\u52B1",
-    path("M7 3h10v9q-1 5-5 5t-5-5Zm3 14h4v3h-4ZM7 21h10M7 5H3q0 8 5 7M17 5h4q0 8-5 7", yellow)
-  ),
-  sticker(
-    "crown",
-    "\u7687\u51A0",
-    "crown royal best \u7B2C\u4E00 \u4F18\u79C0",
-    path("M5 20 3 7l6 5 3-9 3 9 6-5-2 13Z", yellow),
-    circle(3, 6, 1.4, "#f8e1aa"),
-    circle(12, 3, 1.4, "#f8e1aa"),
-    circle(21, 6, 1.4, "#f8e1aa")
-  ),
-  sticker(
-    "gift",
-    "\u793C\u7269",
-    "gift present thanks \u8D60\u793C \u60CA\u559C",
-    rect(4, 10, 16, 11, red),
-    rect(3, 7, 18, 4, "#f2a79b"),
-    path("M12 7v14M12 7C3 8 4 1 8 3l4 4Zm0 0c9 1 8-6 4-4Z", "#f1b1bd")
-  ),
-  sticker(
-    "clock",
-    "\u65F6\u949F",
-    "clock time deadline \u65F6\u95F4 \u622A\u6B62",
-    circle(12, 12, 9, blue),
-    path("M12 6v7h5")
-  ),
-  sticker(
-    "calendar",
-    "\u65E5\u5386",
-    "calendar date plan \u65E5\u671F \u8BA1\u5212",
-    rect(3, 5, 18, 16, red, 2),
-    path("M3 10h18M8 3v5m8-5v5M8 10v11m8-11v11M3 15h18")
-  ),
-  sticker(
-    "hourglass",
-    "\u6C99\u6F0F",
-    "hourglass wait patience \u7B49\u5F85 \u5012\u8BA1\u65F6",
-    path("M5 3h14c0 6-2 6-5 9 3 3 5 3 5 9H5c0-6 2-6 5-9-3-3-5-3-5-9Z", "#f9e8ba"),
-    path("M6 6h12l-6 5Zm0 13 6-6 6 6Z", yellow),
-    path("M4 2h16M4 22h16")
-  ),
-  sticker(
-    "messages",
-    "\u8BA8\u8BBA",
-    "messages chat discuss \u5BF9\u8BDD \u6C9F\u901A",
-    path("M14 17H7l-4 3v-7a7 7 0 1 1 11 4Z", blue),
-    path("M14 10q8-2 8 5v7l-4-2q-7 1-8-5Z", "#aecbe5")
-  ),
-  sticker(
-    "megaphone",
-    "\u516C\u544A",
-    "megaphone announce broadcast \u5BA3\u5E03 \u901A\u77E5",
-    path("m3 10 13-6v16L3 14Zm3 5 2 6h4l-2-7Z", orange),
-    path("M18 8q4 4 0 8m2-10q6 6 0 12")
-  ),
-  sticker(
-    "pencil",
-    "\u94C5\u7B14",
-    "pencil edit write \u7F16\u8F91 \u4E66\u5199",
-    path("m4 15 11-12q2-2 5 1t1 4L9 20l-7 2Z", yellow),
-    path("m14 4 6 6M4 15l5 5m-6 1 2-5"),
-    path("m3 22 5-1 4 1 3-2 4 1 3-2")
-  ),
-  sticker(
-    "chart",
-    "\u589E\u957F\u56FE\u8868",
-    "chart growth graph mountain \u6570\u636E \u8FDB\u5C55",
-    path("M3 21V4h3v14h15v3Z", purple),
-    path("m7 15 4-5 4 2 6-8v14H7Z", green),
-    path("m16 4 5-1 1 5")
-  ),
-  sticker(
-    "trending-up",
-    "\u5411\u4E0A\u8D8B\u52BF",
-    "trending up progress improve \u63D0\u5347 \u8D8B\u52BF",
-    path("M3 21V13h5v-4h5V5h6V2l4 5-4 5V9h-3v5h-5v4H7v3Z", purple)
-  ),
-  sticker(
-    "send",
-    "\u7EB8\u98DE\u673A",
-    "send paper plane launch \u53D1\u9001 \u51FA\u53D1",
-    path("M2 8 22 2l-6 20-5-8Z", blue),
-    path("m3 8 8 6L22 2M11 14l-1 7 6-5")
-  ),
-  sticker(
-    "sun",
-    "\u592A\u9633",
-    "sun bright day \u9633\u5149 \u660E\u4EAE",
-    path("m12 1 2 5 4-3-1 5 5 1-4 4 4 3-5 1 1 5-5-3-3 4-1-5-5 1 3-5-4-3 5-1-1-5 5 3Z", "#f7dc8a"),
-    circle(12, 12, 4.5, yellow)
-  ),
-  sticker(
-    "sprout",
-    "\u840C\u82BD",
-    "sprout plant grow \u65B0\u82BD \u6210\u957F",
-    path("M12 22V11M12 13C1 13 1 3 6 5c6 0 6 8 6 8Zm0-2C12 0 23 1 22 6c-1 6-10 5-10 5Z", green),
-    path("M5 22h14")
-  ),
-  sticker(
-    "flower",
-    "\u82B1\u6735",
-    "flower bloom beauty \u9C9C\u82B1 \u7EFD\u653E",
-    path("M12 22V9m0 8q-9 0-9-6 7-1 9 6Zm0 3q9-1 9-7-7-1-9 7Z", green),
-    path("M12 3q4-4 5 1 5-1 3 4 2 4-4 4-3 4-5-1-6 0-4-4-3-4 1-5Z", pink),
-    circle(13, 6.5, 2, "#f6d58a")
-  ),
-  sticker(
-    "coffee",
-    "\u5496\u5561",
-    "coffee break cup \u4F11\u606F \u5496\u5561\u676F",
-    path("M4 8h13v9q-1 4-6 4t-7-4Zm13 1h3q4 5-3 7Z", "#c8a589"),
-    path("M2 22h18M7 5q-2-2 0-4m5 4q-2-2 0-4")
-  ),
-  sticker(
-    "piggy-bank",
-    "\u50A8\u84C4\u7F50",
-    "piggy bank save money \u5B58\u94B1 \u9884\u7B97",
-    path("M6 7q-2-5 3-3l2 2q9-2 9 5l3 1v5l-4 1v4h-4v-3H9v3H5v-5Q0 15 3 10L1 8q3-2 5-1Z", pink),
-    path("M10 8h5"),
-    circle(18, 11, 0.6, "#273443")
-  ),
-  sticker(
-    "arrow-right",
-    "\u5411\u53F3",
-    "arrow right next forward \u4E0B\u4E00\u6B65 \u524D\u8FDB",
-    path("M3 9h11V3l8 9-8 9v-6H3Z", blue)
-  ),
-  sticker("arrow-up", "\u5411\u4E0A", "arrow up top \u4E0A\u5347 \u9876\u90E8", path("M9 22V11H3l9-9 9 9h-6v11Z", green)),
-  sticker(
-    "repeat",
-    "\u5FAA\u73AF",
-    "repeat loop cycle \u8FED\u4EE3 \u5FAA\u73AF",
-    path("M5 9q1-7 10-5l2-2v6h-6l2-2q-5-1-6 4ZM19 15q-1 7-10 5l-2 2v-6h6l-2 2q5 1 6-4Z", green)
-  ),
-  sticker(
-    "target",
-    "\u76EE\u6807",
-    "target aim focus \u4E13\u6CE8 \u9776\u5FC3",
-    circle(12, 12, 9, red),
-    circle(12, 12, 6, "#f9e8db"),
-    circle(12, 12, 3, red),
-    path("m12 12 9-9m-5 0h5v5")
-  ),
-  sticker(
-    "rocket",
-    "\u706B\u7BAD",
-    "rocket launch release \u53D1\u5E03 \u542F\u52A8",
-    path("M9 16 5 19l-1-7 4-3m7 6 0 5-6 1 3-4", orange),
-    path("M7 15Q7 3 21 2q1 13-11 15Z", blue),
-    circle(15, 8, 2.5, "#dcebf5"),
-    path("m7 17-4 4 5-1", yellow)
-  )
-];
-var byId = new Map(definitions.map((definition) => [definition.id, definition]));
-var stickerCatalog = definitions.map(
-  ({ id, label: label2, keywords }) => ({
-    id,
-    label: label2,
-    keywords
-  })
-);
-function stickerDefinition(id) {
-  return id === void 0 ? void 0 : byId.get(id);
-}
-function svgPrimitive(graphic) {
-  const { fill } = graphic;
-  switch (graphic.kind) {
-    case "path":
-      return `<path d="${graphic.d}" fill="${fill}"/>`;
-    case "circle":
-      return `<circle cx="${graphic.cx}" cy="${graphic.cy}" r="${graphic.r}" fill="${fill}"/>`;
-    case "rect":
-      return `<rect x="${graphic.x}" y="${graphic.y}" width="${graphic.width}" height="${graphic.height}" rx="${graphic.rx}" fill="${fill}"/>`;
-  }
-}
-function stickerSvgContent(id) {
-  const definition = stickerDefinition(id);
-  if (!definition) {
-    return void 0;
-  }
-  const graphics = definition.graphics.map(svgPrimitive).join("");
-  return `<g stroke-linecap="round" stroke-linejoin="round"><g stroke="#ffffff" stroke-width="4">${graphics}</g><g stroke="#273443" stroke-width="1.3">${graphics}</g></g>`;
-}
-
-// src/modules/catalog/domain/thumbnail-sticker.ts
-function renderThumbnailSticker(id, frame) {
-  const markup = typeof id === "string" ? stickerSvgContent(id) : void 0;
-  return markup ? `<svg ${frame} viewBox="0 0 24 24">${markup}</svg>` : void 0;
-}
-
-// src/modules/catalog/domain/thumbnail.ts
-var imageWidth = 560;
-var imageHeight = 320;
-var previewPadding = 16;
-var previewBytes = 128 * 1024;
-var labelLimit = 60;
-var paper = "#f3f4f6";
-var ink = "#2d3142";
-var muted = "#68758a";
-var colorLiteral = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
-var inlineImage = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z\d+/]+={0,2}$/iu;
-function record(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-}
-function readRecord(value) {
-  if (value !== void 0) {
-    try {
-      return record(JSON.parse(value));
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) {
-        throw error;
-      }
-    }
-  }
-}
-function color(value, fallback2) {
-  return typeof value === "string" && colorLiteral.test(value) ? value : fallback2;
-}
-function xml(value) {
-  return value.replace(new RegExp("\\p{Cc}|[\\uFFFE\\uFFFF]", "gu"), "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
-}
-function dimensions({ x, y, width, height }) {
-  return `x="${x}" y="${y}" width="${width}" height="${height}"`;
-}
-function previewShape(frame, outline, paint) {
-  const { x, y, width, height } = frame;
-  const centerX = x + width / 2;
-  const centerY = y + height / 2;
-  const right = x + width;
-  const bottom = y + height;
-  const bevel = width / 6;
-  switch (outline) {
-    case "ellipse":
-      return `<ellipse cx="${centerX}" cy="${centerY}" rx="${width / 2}" ry="${height / 2}" ${paint}/>`;
-    case "diamond":
-      return `<polygon points="${centerX},${y} ${right},${centerY} ${centerX},${bottom} ${x},${centerY}" ${paint}/>`;
-    case "hexagon":
-      return `<polygon points="${x + bevel},${y} ${right - bevel},${y} ${right},${centerY} ${right - bevel},${bottom} ${x + bevel},${bottom} ${x},${centerY}" ${paint}/>`;
-    case "parallelogram":
-      return `<polygon points="${x + bevel},${y} ${right},${y} ${right - bevel},${bottom} ${x},${bottom}" ${paint}/>`;
-    case "pill":
-      return `<rect ${dimensions(frame)} rx="${Math.min(width, height) / 2}" ${paint}/>`;
-    case "rect":
-      return `<rect ${dimensions(frame)} ${paint}/>`;
-    default:
-      return `<rect ${dimensions(frame)} rx="${Math.min(5, width / 4, height / 4)}" ${paint}/>`;
-  }
-}
-function previewLabel(label2, frame) {
-  if (frame.width < 40 || frame.height < 13) {
-    return "";
-  }
-  const count = Math.floor((frame.width - 8) / 8);
-  const display = Array.from(label2.trim()).slice(0, Math.min(count, labelLimit)).join("");
-  if (!display) {
-    return "";
-  }
-  const centerX = frame.x + frame.width / 2;
-  const centerY = frame.y + frame.height / 2 + 3;
-  return `<text x="${centerX}" y="${centerY}" text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="9">${xml(display)}</text>`;
-}
-function textValue(value) {
-  return typeof value === "string" ? value : "";
-}
-function blockText(value) {
-  if (!Array.isArray(value)) {
-    return textValue(value);
-  }
-  return value.slice(0, 120).map((run) => {
-    const entry = record(run);
-    const children = entry?.content;
-    return entry?.type === "link" && Array.isArray(children) ? children.slice(0, 24).map((item) => textValue(record(item)?.text)).join("") : textValue(entry?.text ?? run);
-  }).join("");
-}
-function documentLines(content, count) {
-  const pending = Array.isArray(content.blocks) ? content.blocks.slice(0, 48).reverse() : [];
-  const lines = [];
-  for (let visited = 0; visited < 48 && pending.length && lines.length < count; visited += 1) {
-    const block = record(pending.pop());
-    const text3 = blockText(block?.content) || textValue(record(block?.props)?.caption);
-    if (text3.trim()) {
-      lines.push(text3);
-    }
-    if (Array.isArray(block?.children)) {
-      pending.push(...block.children.slice(0, 48).reverse());
-    }
-  }
-  return lines;
-}
-function todoLines(content, count) {
-  const items = Array.isArray(content.items) ? content.items : [];
-  return items.slice(0, count).map((raw) => {
-    const item = record(raw);
-    return (item?.checked === true ? "\u2713 " : "\u25A1 ") + textValue(item?.text);
-  });
-}
-function truncateLine(text3, width, fontSize) {
-  const end2 = width / fontSize;
-  let extent = 0;
-  let result = "";
-  for (const character of text3.trim().replace(/\s+/gu, " ").slice(0, 360)) {
-    extent += character.codePointAt(0) > 255 ? 1 : 0.58;
-    if (extent > end2) {
-      return result + "\u2026";
-    }
-    result += character;
-  }
-  return result;
-}
-function previewTextContent(object3, frame, scale) {
-  const { content, kind, label: label2 } = object3;
-  if (!content || frame.width < 27 || frame.height < 12) {
-    return void 0;
-  }
-  const isCard = kind === "document" || kind === "todo";
-  const plain = textValue(content.text);
-  if (!isCard && !plain.trim()) {
-    return void 0;
-  }
-  const textSize = typeof content.fontSize === "number" ? content.fontSize : 15;
-  const fontSize = Math.min(16, Math.max(5, textSize * scale));
-  const pad2 = Math.max(2, fontSize * 0.5);
-  const step2 = fontSize * 1.35;
-  const count = Math.min(12, Math.floor((frame.height - pad2 * 2) / step2));
-  if (count < 1) {
-    return void 0;
-  }
-  const title = textValue(content.title) || label2;
-  const lines = kind === "document" ? documentLines(content, count - 1) : todoLines(content, count - 1);
-  const text3 = isCard ? [title, ...lines] : plain.split("\n", count);
-  const x = frame.x + pad2;
-  const y = frame.y + pad2 + fontSize;
-  const rows2 = text3.map((line, index) => {
-    const display = truncateLine(line, frame.width - pad2 * 2, fontSize);
-    const weight = isCard && index === 0 ? ' font-weight="bold"' : "";
-    return `<tspan x="${x}" y="${y + index * step2}"${weight}>${xml(display)}</tspan>`;
-  }).join("");
-  return rows2 ? `<text fill="${color(content.color, ink)}" font-family="sans-serif" font-size="${fontSize}">${rows2}</text>` : void 0;
-}
-function detailedContent(object3, frame, scale, shape) {
-  if (object3.kind === "sticker") {
-    const graphic = renderThumbnailSticker(object3.content?.stickerId, dimensions(frame));
-    return graphic ?? previewLabel(textValue(object3.content?.fallback) || object3.label, frame);
-  }
-  if (object3.html) {
-    const { x, y } = frame;
-    const size = `width="${object3.width}" height="${object3.height}"`;
-    return `${shape}<g transform="translate(${x} ${y}) scale(${scale})"><foreignObject ${size} style="overflow:hidden">${object3.html}</foreignObject></g>`;
-  }
-  if (object3.image && inlineImage.test(object3.image)) {
-    return shape + previewImage(object3.image, object3.content, frame);
-  }
-  const text3 = previewTextContent(object3, frame, scale);
-  return text3 === void 0 ? void 0 : shape + text3;
-}
-function finiteNumber(value, fallback2) {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback2;
-}
-function previewImage(image, data, frame) {
-  const crop = record(data?.crop);
-  const natural = record(data?.naturalSize);
-  const naturalWidth = finiteNumber(natural?.width, 0);
-  const naturalHeight = finiteNumber(natural?.height, 0);
-  const usableSize = [naturalWidth, naturalHeight].every(
-    (value) => Number.isInteger(value) && value > 0 && value <= 4294967295
-  );
-  if (!crop || !usableSize) {
-    return `<image ${dimensions(frame)} preserveAspectRatio="xMidYMid meet" href="${image}"/>`;
-  }
-  const { width, height } = frame;
-  const zoom = Math.max(1, Math.min(10, finiteNumber(crop.zoom, 1)));
-  const scale = Math.max(width / naturalWidth, height / naturalHeight) * zoom;
-  const imageWidth2 = naturalWidth * scale;
-  const imageHeight2 = naturalHeight * scale;
-  const x = (width - imageWidth2) * Math.max(0, Math.min(1, finiteNumber(crop.x, 0.5)));
-  const y = (height - imageHeight2) * Math.max(0, Math.min(1, finiteNumber(crop.y, 0.5)));
-  return `<svg ${dimensions(frame)} viewBox="0 0 ${width} ${height}" overflow="hidden"><image x="${x}" y="${y}" width="${imageWidth2}" height="${imageHeight2}" preserveAspectRatio="none" href="${image}"/></svg>`;
-}
-function point(input) {
-  const value = record(input);
-  const x = value?.x;
-  const y = value?.y;
-  const isNumeric = typeof x === "number" && typeof y === "number";
-  return isNumeric && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : void 0;
-}
-function attachedPoint(object3, port) {
-  const { x, y, width, height } = object3;
-  switch (port) {
-    case "top":
-      return { x: x + width / 2, y };
-    case "bottom":
-      return { x: x + width / 2, y: y + height };
-    case "left":
-      return { x, y: y + height / 2 };
-    case "right":
-      return { x: x + width, y: y + height / 2 };
-    default:
-      return { x: x + width / 2, y: y + height / 2 };
-  }
-}
-function previewEndpoint(endpoint2, byId3, fallback2) {
-  const value = record(endpoint2);
-  const attachment = record(value?.attachment);
-  const object3 = typeof attachment?.objectId === "string" ? byId3.get(attachment.objectId) : void 0;
-  return object3 ? attachedPoint(object3, attachment?.port) : point(value?.point) ?? fallback2;
-}
-function previewConnector(object3, projection2, stroke) {
-  const info = readRecord(object3.detail);
-  const start = previewEndpoint(info?.start, projection2.byId, object3);
-  const stop = previewEndpoint(info?.end, projection2.byId, {
-    x: object3.x + object3.width,
-    y: object3.y + object3.height
-  });
-  const bends = Array.isArray(info?.bends) ? info.bends.slice(0, 16).flatMap((bend) => point(bend) ?? []) : [];
-  const points = [start, ...bends, stop].map(projection2.project).map(({ x, y }) => `${x},${y}`).join(" ");
-  return `<polyline points="${points}" fill="none" stroke="${stroke}" stroke-width="1.1"/>`;
-}
-function appearance(object3) {
-  const style = readRecord(object3.appearance);
-  const defaultFill = object3.kind === "note" ? "#f9e391" : "#ffffff";
-  const transparent = object3.kind === "section" || object3.kind === "text";
-  const fill = color(style?.fill, transparent ? "transparent" : defaultFill);
-  const stroke = color(style?.stroke, object3.kind === "text" ? "transparent" : muted);
-  const dash = style?.dashed === true ? ' stroke-dasharray="3 2"' : "";
-  return { fill, stroke, dash };
-}
-function previewObject(object3, projection2, detailed) {
-  const { fill, stroke, dash } = appearance(object3);
-  if (object3.kind === "connector" || object3.kind === "arrow") {
-    return previewConnector(object3, projection2, stroke);
-  }
-  const position = projection2.project(object3);
-  const width = Math.max(1, Math.round(object3.width * projection2.scale * 10) / 10);
-  const height = Math.max(1, Math.round(object3.height * projection2.scale * 10) / 10);
-  const frame = { ...position, width, height };
-  const info = readRecord(object3.detail);
-  const paint = `fill="${fill}" stroke="${stroke}" stroke-width="1"${dash}`;
-  const shape = previewShape(frame, info?.outline, paint);
-  const details = detailed ? detailedContent(object3, frame, projection2.scale, shape) : void 0;
-  const content = details ?? shape + previewLabel(object3.label, frame);
-  if (object3.rotation === 0) {
-    return content;
-  }
-  return `<g transform="rotate(${object3.rotation} ${frame.x + width / 2} ${frame.y + height / 2})">${content}</g>`;
-}
-function projectScene({ objects, left, top, right, bottom }) {
-  const width = Math.max(1, right - left);
-  const height = Math.max(1, bottom - top);
-  const scale = Math.min(
-    (imageWidth - 2 * previewPadding) / width,
-    (imageHeight - 2 * previewPadding) / height
-  );
-  const offsetX = (imageWidth - width * scale) / 2;
-  const offsetY = (imageHeight - height * scale) / 2;
-  return {
-    byId: new Map(objects.map((object3) => [object3.id, object3])),
-    scale,
-    project: ({ x, y }) => ({
-      x: Math.round((offsetX + (x - left) * scale) * 10) / 10,
-      y: Math.round((offsetY + (y - top) * scale) * 10) / 10
-    })
-  };
-}
-function renderOverview(scene, projection2, detailed) {
-  const content = scene.objects.map((object3) => previewObject(object3, projection2, detailed)).join("");
-  return new TextEncoder().encode(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="${imageHeight}" viewBox="0 0 ${imageWidth} ${imageHeight}"><rect width="100%" height="100%" fill="${paper}"/>${content}</svg>`
-  );
-}
-function renderCatalogThumbnail(scene, trashed) {
-  if (scene.objects.length === 0) {
-    const trashStyle = trashed ? "<style>rect{fill:#fafafa}@media(prefers-color-scheme:dark){rect{fill:#848586}}</style>" : "";
-    const content2 = new TextEncoder().encode(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">' + trashStyle + '<rect width="100%" height="100%" fill="#f5f5f5"/></svg>'
-    );
-    return { revision: scene.revision, mimeType: "image/svg+xml", content: content2 };
-  }
-  const projection2 = projectScene(scene);
-  const detailed = renderOverview(scene, projection2, true);
-  const content = detailed.byteLength > previewBytes ? renderOverview(scene, projection2, false) : detailed;
-  return content.byteLength <= previewBytes ? { revision: scene.revision, mimeType: "image/svg+xml", content } : void 0;
-}
-
-// src/modules/catalog/domain/index.ts
-var maxTitleLength = 200;
-var defaultBoardTitle = "\u672A\u547D\u540D\u767D\u677F";
-var invalidTitleCharacters = /[\p{Cc}\p{Cs}]/u;
-function normalizeBoardTitle(title) {
-  const normalized = title.trim();
-  if (normalized.length > maxTitleLength || invalidTitleCharacters.test(normalized)) {
-    return void 0;
-  }
-  return normalized || defaultBoardTitle;
-}
-function duplicateBoardTitle(title) {
-  const suffix = " \u526F\u672C";
-  const source = title.trim().slice(0, maxTitleLength - suffix.length).replace(new RegExp("\\p{Cs}$", "u"), "");
-  return normalizeBoardTitle(source.trimEnd() + suffix);
-}
-function catalogTimestamp(now) {
-  if (!Number.isSafeInteger(now) || now < 0) {
-    throw new Error("The clock returned an invalid catalog timestamp.");
-  }
-  return BigInt(now);
-}
-
-// src/modules/catalog/application/catalog-thumbnail.ts
-var previewCacheEntries = 24;
-function keep(cache, key, thumbnail) {
-  cache.delete(key);
-  cache.set(key, thumbnail);
-  if (cache.size > previewCacheEntries) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== void 0) {
-      cache.delete(oldest);
-    }
-  }
-}
-function createCatalogThumbnailReader(repository) {
-  const cache = /* @__PURE__ */ new Map();
-  return (actorId2, request) => {
-    const { boardId, trashed } = request;
-    const key = JSON.stringify([boardId, trashed]);
-    const result = repository.readThumbnail({ ...request, actorId: actorId2 }, cache.get(key));
-    if (result.kind !== "scene") {
-      if (result.kind === "thumbnail") {
-        keep(cache, key, result.thumbnail);
-      }
-      return result;
-    }
-    const thumbnail = renderCatalogThumbnail(result.scene, trashed);
-    if (!thumbnail) {
-      return { kind: "unavailable" };
-    }
-    keep(cache, key, thumbnail);
-    return { kind: "thumbnail", thumbnail };
-  };
-}
-
-// src/modules/catalog/application/cursor.ts
-var cursorVersion = 1;
-var maxCursorLength = 4096;
-var maxTimestamp = 9223372036854775807n;
-var decimalTimestamp = /^(?:0|[1-9][0-9]{0,18})$/u;
-var CatalogQueryError = class extends Error {
-  constructor(message, options) {
-    super(message, options);
-    this.name = "CatalogQueryError";
-  }
-};
-function cursorRecord(cursor) {
-  if (cursor.length > maxCursorLength) {
-    throw new CatalogQueryError("The catalog cursor is too long.");
-  }
-  let decoded;
+// src/infrastructure/platform/guest-web-assets.ts
+import { lstat, readFile, realpath } from "node:fs/promises";
+import { extname, join } from "node:path";
+var assetTypes = /* @__PURE__ */ new Map([
+  [".css", "text/css; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".png", "image/png"],
+  [".svg", "image/svg+xml"],
+  [".wasm", "application/wasm"],
+  [".woff", "font/woff"],
+  [".woff2", "font/woff2"]
+]);
+var assetPath = /^\/assets\/([\w.-]+)$/u;
+async function readRegularFile(path3) {
   try {
-    decoded = JSON.parse(cursor);
-  } catch (cause) {
-    throw new CatalogQueryError("The catalog cursor is malformed.", { cause });
-  }
-  if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) {
-    throw new CatalogQueryError("The catalog cursor is malformed.");
-  }
-  return decoded;
-}
-function cursorTimestamp(value) {
-  if (value === void 0) {
-    return void 0;
-  }
-  if (typeof value !== "string" || !decimalTimestamp.test(value)) {
-    throw new CatalogQueryError("The catalog cursor timestamp is invalid.");
-  }
-  const timestamp2 = BigInt(value);
-  if (timestamp2 > maxTimestamp) {
-    throw new CatalogQueryError("The catalog cursor timestamp is out of range.");
-  }
-  return timestamp2;
-}
-function readCatalogCursor(cursor, scope2) {
-  const values = cursorRecord(cursor);
-  if (values.version !== cursorVersion || values.actorId !== scope2.actorId) {
-    throw new CatalogQueryError("The catalog cursor is invalid for this actor.");
-  }
-  if (values.query !== scope2.query || values.order !== scope2.order || values.view !== scope2.view) {
-    throw new CatalogQueryError("The catalog cursor belongs to another query.");
-  }
-  if (values.pinnedOnly !== (scope2.pinnedOnly ? true : void 0)) {
-    throw new CatalogQueryError("The catalog cursor belongs to another pin filter.");
-  }
-  const { boardId, title, pinned, updatedAtMillis } = values;
-  if (typeof boardId !== "string" || !boardId) {
-    throw new CatalogQueryError("The catalog cursor board id is invalid.");
-  }
-  if (typeof title !== "string" || typeof pinned !== "boolean") {
-    throw new CatalogQueryError("The catalog cursor position is invalid.");
-  }
-  const position = { boardId, title, pinned, updatedAtMillis: cursorTimestamp(updatedAtMillis) };
-  if (scope2.view !== "trash") {
-    return position;
-  }
-  const trashedAtMillis = cursorTimestamp(values.trashedAtMillis);
-  if (trashedAtMillis === void 0) {
-    throw new CatalogQueryError("The trash cursor timestamp is missing.");
-  }
-  return { ...position, trashedAtMillis };
-}
-function writeCatalogCursor(scope2, position) {
-  const { actorId: actorId2, query, order, view, pinnedOnly } = scope2;
-  const { boardId, title, pinned, updatedAtMillis, trashedAtMillis } = position;
-  return JSON.stringify({
-    version: cursorVersion,
-    actorId: actorId2,
-    query,
-    order,
-    view,
-    pinnedOnly: pinnedOnly ? true : void 0,
-    boardId,
-    title,
-    pinned,
-    updatedAtMillis: updatedAtMillis?.toString(),
-    trashedAtMillis: trashedAtMillis?.toString()
-  });
-}
-
-// src/modules/catalog/application/duplicate-board.ts
-function duplicateBoard(repository, actorId2, command, newBoard2) {
-  const { sourceBoardId, commandId } = command;
-  return repository.write((writer2) => {
-    const stored = writer2.getReceipt(actorId2, commandId);
-    if (stored) {
-      const { receipt: receipt2, duplicateSourceId } = stored;
-      return duplicateSourceId === sourceBoardId && receipt2.kind === "created" ? receipt2 : { kind: "rejected", commandId, reason: "commandIdReuse" };
+    if ((await lstat(path3)).isFile()) {
+      return await readFile(path3);
     }
-    const source = writer2.getManagedBoard(actorId2, sourceBoardId);
-    if (!source) {
-      return { kind: "rejected", commandId, reason: "forbidden" };
-    }
-    if (source.trashedAtMillis !== void 0) {
-      return { kind: "rejected", commandId, reason: "stateChanged" };
-    }
-    const title = duplicateBoardTitle(source.board.title);
-    if (title === void 0) {
-      return { kind: "rejected", commandId, reason: "invalidTitle" };
-    }
-    const receipt = newBoard2(commandId, title);
-    const rejected7 = writer2.duplicateBoard(actorId2, sourceBoardId, receipt);
-    return rejected7 ? { kind: "rejected", commandId, reason: rejected7 } : receipt;
-  });
-}
-
-// src/modules/catalog/application/management.ts
-var maxPurgeTargets = 100;
-function rejection(commandId, reason) {
-  return { kind: "rejected", commandId, reason };
-}
-function execute(repository, actorId2, commandId, signature, decide) {
-  return repository.write((writer2) => {
-    const stored = writer2.getReceipt(actorId2, commandId);
-    if (stored) {
-      const { receipt: receipt2 } = stored;
-      return stored.signature === signature && receipt2.kind !== "created" ? receipt2 : rejection(commandId, "commandIdReuse");
-    }
-    const receipt = decide(writer2);
-    writer2.saveManagementReceipt(actorId2, signature, receipt);
-    return receipt;
-  });
-}
-function validTarget(target2) {
-  return target2.boardId.trim().length > 0 && target2.expectedEntryVersion >= 0n;
-}
-function targetMismatch(managed, target2, requiresTrash) {
-  const inTrash = managed.trashedAtMillis !== void 0;
-  if (inTrash !== requiresTrash) {
-    return "stateChanged";
-  }
-  if (managed.board.entryVersion !== target2.expectedEntryVersion) {
-    return "entryVersionChanged";
-  }
-}
-function titleForChange(operation, title) {
-  if (operation.kind !== "rename") {
-    return title;
-  }
-  const requested = operation.title.trim();
-  return requested ? normalizeBoardTitle(requested) : void 0;
-}
-function manage(writer2, actorId2, command, now) {
-  const { boardId, commandId, operation } = command;
-  const managed = writer2.getManagedBoard(actorId2, boardId);
-  if (!managed) {
-    return rejection(commandId, "forbidden");
-  }
-  const mismatch = targetMismatch(managed, command, operation.kind === "restore");
-  if (mismatch) {
-    return rejection(commandId, mismatch);
-  }
-  const title = titleForChange(operation, managed.board.title);
-  if (title === void 0) {
-    return rejection(commandId, "invalidTitle");
-  }
-  const updatedAtMillis = catalogTimestamp(now());
-  const board = {
-    ...managed.board,
-    title,
-    updatedAtMillis,
-    pinned: operation.kind === "pin" ? operation.pinned : managed.board.pinned,
-    entryVersion: managed.board.entryVersion + 1n
-  };
-  const trashedAtMillis = operation.kind === "trash" ? updatedAtMillis : void 0;
-  const lifecycle = operation.kind === "trash" || operation.kind === "restore";
-  writer2.changeBoard(
-    { board, trashedAtMillis },
-    lifecycle ? { actorId: actorId2, action: operation.kind } : void 0
-  );
-  return { kind: "changed", commandId, board };
-}
-function manageSignature(command) {
-  const { operation, boardId, expectedEntryVersion } = command;
-  const signature = ["manage", boardId, expectedEntryVersion.toString(), operation.kind];
-  if (operation.kind === "rename") {
-    signature.push(operation.title.trim());
-  }
-  if (operation.kind === "pin") {
-    signature.push(String(operation.pinned));
-  }
-  return JSON.stringify(signature);
-}
-function manageBoard(repository, actorId2, command, now) {
-  if (!validTarget(command)) {
-    return rejection(command.commandId, "invalidCommand");
-  }
-  return execute(
-    repository,
-    actorId2,
-    command.commandId,
-    manageSignature(command),
-    (writer2) => manage(writer2, actorId2, command, now)
-  );
-}
-function uniqueTargets(targets2) {
-  if (targets2.length === 0 || targets2.length > maxPurgeTargets) {
-    return void 0;
-  }
-  const byId3 = /* @__PURE__ */ new Map();
-  for (const target2 of targets2) {
-    if (!validTarget(target2)) {
-      return void 0;
-    }
-    const existing = byId3.get(target2.boardId);
-    if (existing && existing.expectedEntryVersion !== target2.expectedEntryVersion) {
-      return void 0;
-    }
-    byId3.set(target2.boardId, target2);
-  }
-  return [...byId3.values()];
-}
-function purgeOne(writer2, actorId2, target2) {
-  const { boardId } = target2;
-  const managed = writer2.getManagedBoard(actorId2, boardId);
-  if (!managed) {
-    return { boardId, deleted: false, reason: "forbidden" };
-  }
-  const mismatch = targetMismatch(managed, target2, true);
-  if (mismatch) {
-    return { boardId, deleted: false, reason: mismatch };
-  }
-  writer2.deleteBoard(boardId);
-  return { boardId, deleted: true };
-}
-function purgeSignature(targets2) {
-  const entries = targets2.map(
-    ({ boardId, expectedEntryVersion }) => JSON.stringify([boardId, expectedEntryVersion.toString()])
-  );
-  return JSON.stringify(["purge", entries.sort()]);
-}
-function purgeBoards(repository, actorId2, command) {
-  const { commandId } = command;
-  const targets2 = uniqueTargets(command.targets);
-  if (!targets2) {
-    return rejection(commandId, "invalidCommand");
-  }
-  return execute(repository, actorId2, commandId, purgeSignature(targets2), (writer2) => ({
-    kind: "purged",
-    commandId,
-    items: targets2.map((target2) => purgeOne(writer2, actorId2, target2))
-  }));
-}
-
-// src/modules/catalog/application/change-events.ts
-function createCatalogChangeEvents(epoch) {
-  const waiting = /* @__PURE__ */ new Set();
-  let revision = 0n;
-  let closed = false;
-  function notify() {
-    for (const listener2 of waiting) {
-      waiting.delete(listener2);
-      listener2();
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+      throw error;
     }
   }
-  return {
-    get cursor() {
-      return epoch + ":" + revision;
-    },
-    get closed() {
-      return closed;
-    },
-    subscribe(listener2) {
-      waiting.add(listener2);
-      return () => {
-        waiting.delete(listener2);
+}
+async function loadGuestWebAssets(directory) {
+  const root = await realpath(directory);
+  const index = join(root, "index.html");
+  if (!(await lstat(index)).isFile()) {
+    throw new Error("The Studio Web entry must be a regular file.");
+  }
+  const bundled = join(root, "assets");
+  if (!(await lstat(bundled)).isDirectory()) {
+    throw new Error("The Studio Web asset directory must be a regular directory.");
+  }
+  return async (pathname) => {
+    if (pathname === "/") {
+      const bytes2 = await readRegularFile(index);
+      return bytes2 && {
+        contentType: "text/html; charset=utf-8",
+        bytes: Buffer.from(
+          bytes2.toString("utf8").replace(/<html(?=[\s>])/iu, '<html data-studio-guest-entry="true"')
+        )
       };
-    },
-    publish() {
-      revision++;
-      notify();
-    },
-    close() {
-      closed = true;
-      notify();
     }
+    const filename = assetPath.exec(pathname)?.[1];
+    const contentType = filename && assetTypes.get(extname(filename));
+    if (!filename || !contentType) {
+      return void 0;
+    }
+    const bytes = await readRegularFile(join(bundled, filename));
+    return bytes && { contentType, bytes };
   };
 }
 
-// src/modules/catalog/application/index.ts
-var maxQueryLength = 512;
-var maxPageSize = 100;
-var maxOffset = 4294967295;
-var initialEntryVersion = 1n;
-function catalogLookup(actor, request, view) {
-  const { order, pageSize, cursor, offset: offset2 } = request;
-  const query = request.query.trim();
-  if (query.length > maxQueryLength) {
-    throw new CatalogQueryError("The catalog search query is too long.");
-  }
-  if (order !== "recent" && order !== "title") {
-    throw new CatalogQueryError("The catalog sort order is invalid.");
-  }
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxPageSize) {
-    throw new CatalogQueryError("The catalog page size is out of range.");
-  }
-  const invalidOffset = offset2 !== void 0 && (offset2 < 0 || offset2 > maxOffset);
-  if (invalidOffset || offset2 !== void 0 && !Number.isInteger(offset2)) {
-    throw new CatalogQueryError("The catalog offset is out of range.");
-  }
-  if (offset2 !== void 0 && cursor !== void 0) {
-    throw new CatalogQueryError("The catalog offset and cursor are mutually exclusive.");
-  }
-  const scope2 = { actorId: actor.id, query, order, view };
-  const pinnedScope = request.pinnedOnly ? { ...scope2, pinnedOnly: true } : scope2;
-  const after = cursor === void 0 ? void 0 : readCatalogCursor(cursor, pinnedScope);
-  return { ...pinnedScope, limit: pageSize + 1, after, offset: offset2 };
-}
-function listBoards(repository, actor, request) {
-  const { pageSize } = request;
-  const lookup = catalogLookup(actor, request);
-  const found = repository.listBoards(lookup);
-  const boards = found.slice(0, pageSize);
-  const lastBoard = boards.at(-1);
-  const nextCursor = lastBoard && found.length > pageSize ? writeCatalogCursor(lookup, lastBoard) : void 0;
-  return { boards, nextCursor };
-}
-function listTrashedBoards(repository, actor, request) {
-  const { pageSize } = request;
-  const lookup = catalogLookup(actor, request, "trash");
-  const found = repository.listTrashedBoards(lookup);
-  const boards = found.slice(0, pageSize);
-  const lastBoard = boards.at(-1);
-  const nextCursor = lastBoard && found.length > pageSize ? writeCatalogCursor(lookup, {
-    ...lastBoard.board,
-    trashedAtMillis: lastBoard.trashedAtMillis
-  }) : void 0;
-  return { boards, nextCursor };
-}
-function newBoard(services, commandId, title) {
-  return {
-    kind: "created",
-    commandId,
-    board: {
-      boardId: services.newBoardId(),
-      title,
-      updatedAtMillis: catalogTimestamp(services.now()),
-      pinned: false,
-      entryVersion: initialEntryVersion,
-      canManage: true
-    }
-  };
-}
-function createBoard(repository, services, actor, command) {
-  const { commandId } = command;
-  const title = normalizeBoardTitle(command.title);
-  return repository.write((creation) => {
-    const stored = creation.getReceipt(actor.id, commandId);
-    if (stored) {
-      const { receipt, duplicateSourceId } = stored;
-      return duplicateSourceId === void 0 && receipt.kind === "created" && receipt.board.title === title ? receipt : { kind: "rejected", commandId, reason: "commandIdReuse" };
-    }
-    if (title === void 0) {
-      return { kind: "rejected", commandId, reason: "invalidTitle" };
-    }
-    const created = newBoard(services, commandId, title);
-    creation.saveBoard(actor.id, created, actor.creationAuthorId);
-    return created;
-  });
-}
-function createCatalogApplication(repository, services) {
-  const readThumbnail = createCatalogThumbnailReader(repository);
-  return {
-    listBoards: (actor, request) => listBoards(repository, actor, request),
-    listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
-    getBoardThumbnail: (actor, request) => readThumbnail(actor.id, request),
-    createBoard: (actor, command) => createBoard(repository, services, actor, command),
-    duplicateBoard: (actor, command) => duplicateBoard(
-      repository,
-      actor.id,
-      command,
-      (commandId, title) => newBoard(services, commandId, title)
-    ),
-    manageBoard: (actor, command) => manageBoard(repository, actor.id, command, services.now),
-    purgeBoards: (actor, command) => purgeBoards(repository, actor.id, command),
-    getReceipt: (actor, commandId) => repository.getReceipt(actor.id, commandId),
-    readPreferences: (actor) => repository.readPreferences(actor.id),
-    updatePreferences: (actor, changes) => repository.updatePreferences(actor.id, changes)
-  };
-}
+// src/infrastructure/platform/mcp-runtime.ts
+var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
+var agentFeedbackRoutes = new Set(
+  ["ListThreads", "GetThread", "ApplyFeedback", "GetFeedbackReceipt"].map(
+    (method5) => "/luming.studio.v1.FeedbackService/" + method5
+  )
+);
 
-// src/modules/feedback/domain/content.ts
-var maximumUnits = 64;
-var maximumUnitIdLength = 192;
-var maximumExcerpt = 512;
-var maximumBlockNodes = 2e4;
-var maximumInlineDepth = 12;
-var control = new RegExp("\\p{Cc}", "u");
-function record2(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value : void 0;
+// src/infrastructure/platform/mcp-files.ts
+import { constants } from "node:fs";
+import { platform } from "node:os";
+var assetFileLimit = 20 * 1024 * 1024;
+var windows = platform() === "win32";
+var readFlags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+
+// src/infrastructure/platform/png-renderer.ts
+import { readFile as readFile2 } from "node:fs/promises";
+import { join as join2 } from "node:path";
+
+// ../../../../node_modules/.pnpm/@resvg+resvg-wasm@2.6.2/node_modules/@resvg/resvg-wasm/index.mjs
+var wasm;
+var heap = new Array(128).fill(void 0);
+heap.push(void 0, null, true, false);
+var heap_next = heap.length;
+function addHeapObject(obj) {
+  if (heap_next === heap.length)
+    heap.push(heap.length + 1);
+  const idx = heap_next;
+  heap_next = heap[idx];
+  heap[idx] = obj;
+  return idx;
 }
-function validId(id) {
-  return id.length <= maximumUnitIdLength && Boolean(id.trim()) && !control.test(id);
+function getObject(idx) {
+  return heap[idx];
 }
-function validIds(ids) {
-  return ids.length > 0 && ids.length <= maximumUnits && new Set(ids).size === ids.length && ids.every(validId);
+function dropObject(idx) {
+  if (idx < 132)
+    return;
+  heap[idx] = heap_next;
+  heap_next = idx;
 }
-function validFeedbackContentUnit(unit) {
-  switch (unit.kind) {
-    case "document":
-      return validIds(unit.blockIds);
-    case "todo":
-      return validId(unit.itemId);
-    case "html":
-      return unit.sourceRevision >= 0n && validIds(unit.nodeIds);
-  }
+function takeObject(idx) {
+  const ret = getObject(idx);
+  dropObject(idx);
+  return ret;
 }
-function excerpt(value, maximum = maximumExcerpt, depth = 0) {
-  if (depth > maximumInlineDepth || maximum <= 0) {
-    return "";
+var WASM_VECTOR_LEN = 0;
+var cachedUint8Memory0 = null;
+function getUint8Memory0() {
+  if (cachedUint8Memory0 === null || cachedUint8Memory0.byteLength === 0) {
+    cachedUint8Memory0 = new Uint8Array(wasm.memory.buffer);
   }
-  if (typeof value === "string") {
-    return value.slice(0, maximum);
+  return cachedUint8Memory0;
+}
+var cachedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder("utf-8") : { encode: () => {
+  throw Error("TextEncoder not available");
+} };
+var encodeString = typeof cachedTextEncoder.encodeInto === "function" ? function(arg, view) {
+  return cachedTextEncoder.encodeInto(arg, view);
+} : function(arg, view) {
+  const buf = cachedTextEncoder.encode(arg);
+  view.set(buf);
+  return {
+    read: arg.length,
+    written: buf.length
+  };
+};
+function passStringToWasm0(arg, malloc, realloc) {
+  if (realloc === void 0) {
+    const buf = cachedTextEncoder.encode(arg);
+    const ptr2 = malloc(buf.length, 1) >>> 0;
+    getUint8Memory0().subarray(ptr2, ptr2 + buf.length).set(buf);
+    WASM_VECTOR_LEN = buf.length;
+    return ptr2;
   }
-  if (!Array.isArray(value)) {
-    const part = record2(value);
-    return part ? excerpt(part.text ?? part.content, maximum, depth + 1) : "";
-  }
-  let text3 = "";
-  for (const item of value) {
-    text3 += excerpt(item, maximum - text3.length, depth + 1);
-    if (text3.length >= maximum) {
+  let len = arg.length;
+  let ptr = malloc(len, 1) >>> 0;
+  const mem = getUint8Memory0();
+  let offset2 = 0;
+  for (; offset2 < len; offset2++) {
+    const code = arg.charCodeAt(offset2);
+    if (code > 127)
       break;
+    mem[ptr + offset2] = code;
+  }
+  if (offset2 !== len) {
+    if (offset2 !== 0) {
+      arg = arg.slice(offset2);
     }
+    ptr = realloc(ptr, len, len = offset2 + arg.length * 3, 1) >>> 0;
+    const view = getUint8Memory0().subarray(ptr + offset2, ptr + len);
+    const ret = encodeString(arg, view);
+    offset2 += ret.written;
+    ptr = realloc(ptr, len, offset2, 1) >>> 0;
   }
-  return text3;
+  WASM_VECTOR_LEN = offset2;
+  return ptr;
 }
-function documentUnits(data, ids) {
-  if (data.schemaVersion !== 1 || !Array.isArray(data.blocks)) {
-    return void 0;
-  }
-  const targets2 = new Set(ids);
-  const found = /* @__PURE__ */ new Map();
-  const blocks = [...data.blocks];
-  for (let index = 0; index < blocks.length && index < maximumBlockNodes; index += 1) {
-    const block = record2(blocks[index]);
-    if (!block) {
-      continue;
-    }
-    if (typeof block.blockId === "string" && targets2.has(block.blockId)) {
-      found.set(block.blockId, excerpt(block.content).trim());
-    }
-    if (Array.isArray(block.children)) {
-      for (const child3 of block.children) {
-        blocks.push(child3);
-      }
-    }
-  }
-  return found.size === targets2.size ? ids.map((id) => found.get(id)).filter(Boolean).join("\n").slice(0, maximumExcerpt) : void 0;
+function isLikeNone(x) {
+  return x === void 0 || x === null;
 }
-function todoUnit(data, itemId) {
-  if (!Array.isArray(data.items)) {
-    return void 0;
+var cachedInt32Memory0 = null;
+function getInt32Memory0() {
+  if (cachedInt32Memory0 === null || cachedInt32Memory0.byteLength === 0) {
+    cachedInt32Memory0 = new Int32Array(wasm.memory.buffer);
   }
-  for (const raw of data.items) {
-    const item = record2(raw);
-    if (item?.itemId === itemId && typeof item.text === "string") {
-      return excerpt(item.text).trim();
-    }
-  }
+  return cachedInt32Memory0;
 }
-function storedSourceRevision(value) {
-  if (value === void 0) {
-    return 0n;
+var cachedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }) : { decode: () => {
+  throw Error("TextDecoder not available");
+} };
+if (typeof TextDecoder !== "undefined") {
+  cachedTextDecoder.decode();
+}
+function getStringFromWasm0(ptr, len) {
+  ptr = ptr >>> 0;
+  return cachedTextDecoder.decode(getUint8Memory0().subarray(ptr, ptr + len));
+}
+function _assertClass(instance, klass) {
+  if (!(instance instanceof klass)) {
+    throw new Error(`expected instance of ${klass.name}`);
   }
-  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
-    return BigInt(value);
-  }
-  if (typeof value === "string" && /^\d{1,20}$/u.test(value)) {
-    return BigInt(value);
+  return instance.ptr;
+}
+function handleError(f, args) {
+  try {
+    return f.apply(this, args);
+  } catch (e2) {
+    wasm.__wbindgen_exn_store(addHeapObject(e2));
   }
 }
-function contentExcerpt(unit, source) {
-  const data = record2(source.data);
-  if (!data) {
-    return void 0;
+var BBoxFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+}, unregister: () => {
+} } : new FinalizationRegistry((ptr) => wasm.__wbg_bbox_free(ptr >>> 0));
+var BBox = class _BBox {
+  static __wrap(ptr) {
+    ptr = ptr >>> 0;
+    const obj = Object.create(_BBox.prototype);
+    obj.__wbg_ptr = ptr;
+    BBoxFinalization.register(obj, obj.__wbg_ptr, obj);
+    return obj;
   }
-  switch (unit.kind) {
-    case "document":
-      return source.kind === "document" ? documentUnits(data, unit.blockIds) : void 0;
-    case "todo":
-      return source.kind === "todo" ? todoUnit(data, unit.itemId) : void 0;
-    case "html": {
-      const sameSource = source.kind === "embed" && storedSourceRevision(data.sourceRevision) === unit.sourceRevision;
-      const nodes = new Set(source.htmlNodeIds);
-      return sameSource && unit.nodeIds.every((id) => nodes.has(id)) ? "" : void 0;
-    }
+  __destroy_into_raw() {
+    const ptr = this.__wbg_ptr;
+    this.__wbg_ptr = 0;
+    BBoxFinalization.unregister(this);
+    return ptr;
   }
-}
-function hasFeedbackContent(unit, source) {
-  return contentExcerpt(unit, source) !== void 0;
-}
-function freezeFeedbackContent(target2, objectKind, source) {
-  if (!validFeedbackContentUnit(target2.content)) {
-    return { kind: "rejected", reason: "invalidAnchor" };
+  free() {
+    const ptr = this.__destroy_into_raw();
+    wasm.__wbg_bbox_free(ptr);
   }
-  if (source?.payloadVersion !== target2.payloadVersion) {
-    return { kind: "rejected", reason: "targetChanged", currentVersion: source?.payloadVersion };
+  /**
+  * @returns {number}
+  */
+  get x() {
+    const ret = wasm.__wbg_get_bbox_x(this.__wbg_ptr);
+    return ret;
   }
-  const compatible = target2.content.kind === "html" ? htmlObjectKinds.has(objectKind) : objectKind === target2.content.kind;
-  if (!compatible) {
-    return { kind: "rejected", reason: "invalidAnchor" };
+  /**
+  * @param {number} arg0
+  */
+  set x(arg0) {
+    wasm.__wbg_set_bbox_x(this.__wbg_ptr, arg0);
   }
-  const text3 = contentExcerpt(target2.content, source);
-  return text3 === void 0 ? { kind: "rejected", reason: "targetChanged", currentVersion: source.payloadVersion } : { frozenExcerpt: text3 || void 0 };
-}
-var htmlObjectKinds = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
-
-// src/modules/feedback/domain/anchor.ts
-var maximumBoardCoordinate = 1e9;
-function validCoordinate(value) {
-  return Number.isFinite(value) && Math.abs(value) <= maximumBoardCoordinate;
-}
-function validPoint(point3) {
-  return validCoordinate(point3.x) && validCoordinate(point3.y);
-}
-function inUnitInterval(value) {
-  return Number.isFinite(value) && value >= 0 && value <= 1;
-}
-function projectObjectPoint(object3, u2, v) {
-  const radians = object3.rotation * Math.PI / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
-  const localX = (u2 - 0.5) * object3.width;
-  const localY = (v - 0.5) * object3.height;
-  return {
-    x: object3.x + object3.width / 2 + localX * cos - localY * sin,
-    y: object3.y + object3.height / 2 + localX * sin + localY * cos
-  };
-}
-function freezeFeedbackAnchor(sourceBoardRevision, target2, object3, contentSource) {
-  if (target2.kind === "board") {
-    return validPoint(target2.point) ? { target: target2, sourceBoardRevision, frozenPoint: target2.point, targetMissing: false } : { kind: "rejected", reason: "invalidAnchor" };
+  /**
+  * @returns {number}
+  */
+  get y() {
+    const ret = wasm.__wbg_get_bbox_y(this.__wbg_ptr);
+    return ret;
   }
-  if (!inUnitInterval(target2.u) || !inUnitInterval(target2.v)) {
-    return { kind: "rejected", reason: "invalidAnchor" };
+  /**
+  * @param {number} arg0
+  */
+  set y(arg0) {
+    wasm.__wbg_set_bbox_y(this.__wbg_ptr, arg0);
   }
-  if (!object3 || object3.objectId !== target2.objectId) {
-    return { kind: "rejected", reason: "targetChanged" };
+  /**
+  * @returns {number}
+  */
+  get width() {
+    const ret = wasm.__wbg_get_bbox_width(this.__wbg_ptr);
+    return ret;
   }
-  if (object3.geometryVersion !== target2.geometryVersion) {
-    return { kind: "rejected", reason: "targetChanged", currentVersion: object3.geometryVersion };
+  /**
+  * @param {number} arg0
+  */
+  set width(arg0) {
+    wasm.__wbg_set_bbox_width(this.__wbg_ptr, arg0);
   }
-  const frozenPoint = projectObjectPoint(object3, target2.u, target2.v);
-  if (!validPoint(frozenPoint)) {
-    return { kind: "rejected", reason: "invalidAnchor" };
+  /**
+  * @returns {number}
+  */
+  get height() {
+    const ret = wasm.__wbg_get_bbox_height(this.__wbg_ptr);
+    return ret;
   }
-  const { kind, label: label2, x, y, width, height, rotation } = object3;
-  const content = target2.kind === "content" ? freezeFeedbackContent(target2, kind, contentSource) : {};
-  if ("kind" in content) {
-    return content;
-  }
-  return {
-    target: target2,
-    sourceBoardRevision,
-    frozenPoint,
-    frozenObject: { kind, label: label2, x, y, width, height, rotation },
-    ...content,
-    targetMissing: false
-  };
-}
-function validSelection(target2) {
-  const { point: point3, bounds: bounds2, objects } = target2;
-  const ids = new Set(objects.map(({ objectId }) => objectId));
-  const validBounds2 = !bounds2 || validPoint(bounds2) && validCoordinate(bounds2.x + bounds2.width) && validCoordinate(bounds2.y + bounds2.height) && bounds2.width > 0 && bounds2.height > 0;
-  return validPoint(point3) && validBounds2 && Boolean(bounds2 || objects.length) && objects.length <= 120 && ids.size === objects.length;
-}
-function freezeFeedbackSelection(revision, target2, objects) {
-  if (!validSelection(target2)) {
-    return { kind: "rejected", reason: "invalidAnchor" };
-  }
-  if (target2.expectedBoardRevision !== revision || objects.some((object3, index) => {
-    const reference2 = target2.objects[index];
-    return !object3 || object3.objectId !== reference2?.objectId || object3.geometryVersion !== reference2.geometryVersion || object3.payloadVersion !== reference2.payloadVersion;
-  })) {
-    return { kind: "rejected", reason: "targetChanged" };
-  }
-  return {
-    target: target2,
-    sourceBoardRevision: revision,
-    frozenPoint: target2.point,
-    frozenTargets: objects.flatMap((object3) => {
-      if (!object3) {
-        return [];
-      }
-      const { objectId, geometryVersion, payloadVersion, ...geometry } = object3;
-      return [{ reference: { objectId, geometryVersion, payloadVersion }, object: geometry }];
-    }),
-    targetMissing: false
-  };
-}
-
-// src/modules/feedback/application/errors.ts
-var FeedbackAccessError = class extends Error {
-  constructor() {
-    super("This actor cannot access the requested feedback.");
+  /**
+  * @param {number} arg0
+  */
+  set height(arg0) {
+    wasm.__wbg_set_bbox_height(this.__wbg_ptr, arg0);
   }
 };
-var FeedbackThreadNotFoundError = class extends Error {
-  constructor() {
-    super("Feedback thread was not found.");
-  }
-};
-var FeedbackQueryError = class extends Error {
-  constructor(message) {
-    super(message);
-  }
-};
-
-// src/modules/feedback/application/access.ts
-function permitsFeedback(access) {
-  return access.canComment ?? access.canEdit;
-}
-function requireAccess(reader2, actor, boardId) {
-  const principalId = actor.kind === "agent" ? actor.principalId ?? actor.id : actor.id;
-  const access = reader2.getAccess(boardId, principalId);
-  if (!access) {
-    throw new FeedbackAccessError();
-  }
-  return access;
-}
-function requireWriteAccess(reader2, actor, boardId) {
-  const access = requireAccess(reader2, actor, boardId);
-  if (!permitsFeedback(access)) {
-    throw new FeedbackAccessError();
-  }
-  return access;
-}
-function canDeleteThread(actor, access, thread) {
-  return permitsFeedback(access) && (access.isOwner || thread.first.authorActorId === actor.id);
-}
-function viewMessage(actor, access, message, legacyNames) {
-  const authoredByViewer = message.authorActorId === actor.id;
-  return {
-    ...message,
-    authorName: message.authorName ?? legacyNames?.(message.authorActorId),
-    authoredByViewer,
-    canEdit: permitsFeedback(access) && authoredByViewer
-  };
-}
-function viewThread(actor, access, thread, legacyNames) {
-  const { attachment } = thread;
-  return {
-    ...thread,
-    attachment: attachment && {
-      requestId: attachment.requestId,
-      state: attachment.state,
-      threadVersion: attachment.threadVersion
-    },
-    first: viewMessage(actor, access, thread.first, legacyNames),
-    canResolve: permitsFeedback(access),
-    canDelete: canDeleteThread(actor, access, thread)
-  };
-}
-
-// src/modules/feedback/application/attachments.ts
-var claimRecoveryDelay = 120000n;
-function applyAttachment(writer2, actor, owner, boardId, thread, operation, commandId, now) {
-  const current = thread.attachment;
-  const applied2 = {
-    kind: "applied",
-    threadId: thread.threadId,
-    threadVersion: thread.version,
-    deleted: false
-  };
-  function store(attachment) {
-    writer2.updateThread(boardId, { ...thread, attachment });
-    return applied2;
-  }
-  if (actor.kind === "agent") {
-    return { kind: "rejected", reason: "forbidden" };
-  }
-  if (operation.kind === "requestAttachment") {
-    if (operation.expectedThreadVersion !== thread.version) {
-      return { kind: "rejected", reason: "versionChanged", currentVersion: thread.version };
-    }
-    if (current?.threadVersion === thread.version) {
-      return applied2;
-    }
-    if (current?.state === "claimed") {
-      return { kind: "rejected", reason: "attachmentClaimed" };
-    }
-    return store({
-      requestId: writer2.allocateId(),
-      state: "pending",
-      threadVersion: thread.version
-    });
-  }
-  if (!owner) {
-    return { kind: "rejected", reason: "forbidden" };
-  }
-  if (!current || current.requestId !== operation.requestId) {
-    return { kind: "rejected", reason: "notFound" };
-  }
-  if (operation.kind === "claimAttachment") {
-    if (current.state !== "pending") {
-      return { kind: "rejected", reason: "attachmentClaimed" };
-    }
-    if (current.threadVersion !== thread.version) {
-      return { kind: "rejected", reason: "versionChanged", currentVersion: thread.version };
-    }
-    return store({ ...current, state: "claimed", claimId: commandId, claimedAtMillis: now });
-  }
-  if (operation.kind === "resetAttachmentClaim") {
-    const abandoned = current.state === "claimed" && (current.claimedAtMillis === void 0 || now - current.claimedAtMillis >= claimRecoveryDelay);
-    return abandoned ? store({ requestId: writer2.allocateId(), state: "pending", threadVersion: thread.version }) : { kind: "rejected", reason: "attachmentClaimed" };
-  }
-  if (current.state !== "claimed" || current.claimId !== operation.claimId) {
-    return { kind: "rejected", reason: "attachmentClaimed" };
-  }
-  return store({ ...current, state: "attached", claimId: void 0, claimedAtMillis: void 0 });
-}
-
-// src/modules/feedback/application/commands.ts
-var maximumTextLength = 16e3;
-function normalizedText(text3) {
-  const content = text3.trim();
-  const validLength = content.length <= maximumTextLength;
-  return validLength && !content.includes("\0") ? content : "";
-}
-function timestamp(now, previous = 0n) {
-  const current = now();
-  if (!Number.isSafeInteger(current) || current < 0) {
-    throw new Error("Feedback clock returned an invalid timestamp.");
-  }
-  const millis2 = BigInt(current);
-  return millis2 > previous ? millis2 : previous;
-}
-function anchorSignature(target2) {
-  if (target2.kind === "board") {
-    return [target2.kind, String(target2.point.x), String(target2.point.y)];
-  }
-  if (target2.kind === "selection") {
-    const { point: point3, bounds: bounds2, objects, expectedBoardRevision } = target2;
-    return [
-      target2.kind,
-      point3,
-      bounds2,
-      expectedBoardRevision.toString(),
-      objects.map(({ objectId, geometryVersion, payloadVersion }) => [
-        objectId,
-        geometryVersion.toString(),
-        payloadVersion?.toString()
-      ])
-    ];
-  }
-  if (target2.kind === "content") {
-    const unit = target2.content;
-    const value = unit.kind === "html" ? { ...unit, sourceRevision: unit.sourceRevision.toString() } : unit;
-    return [
-      target2.kind,
-      target2.objectId,
-      String(target2.u),
-      String(target2.v),
-      target2.geometryVersion.toString(),
-      target2.payloadVersion.toString(),
-      value
-    ];
-  }
-  return [
-    target2.kind,
-    target2.objectId,
-    String(target2.u),
-    String(target2.v),
-    target2.geometryVersion.toString()
-  ];
-}
-function commandSignature(operation) {
-  switch (operation.kind) {
-    case "create":
-      return JSON.stringify([
-        operation.kind,
-        anchorSignature(operation.anchor),
-        operation.text.trim()
-      ]);
-    case "reply":
-      return JSON.stringify([operation.kind, operation.threadId, operation.text.trim()]);
-    case "edit":
-      return JSON.stringify([
-        operation.kind,
-        operation.threadId,
-        operation.messageId,
-        operation.expectedMessageVersion.toString(),
-        operation.text.trim()
-      ]);
-    case "resolve":
-    case "reopen":
-    case "delete":
-    case "requestAttachment":
-      return JSON.stringify([
-        operation.kind,
-        operation.threadId,
-        operation.expectedThreadVersion.toString()
-      ]);
-    case "claimAttachment":
-    case "resetAttachmentClaim":
-      return JSON.stringify([operation.kind, operation.threadId, operation.requestId]);
-    case "confirmAttachment":
-      return JSON.stringify([
-        operation.kind,
-        operation.threadId,
-        operation.requestId,
-        operation.claimId
-      ]);
-  }
-}
-function makeMessage(context, messageId, text3, updatedAtMillis) {
-  return {
-    messageId,
-    authorActorId: context.actor.id,
-    authorName: context.authorName,
-    text: text3,
-    version: 1n,
-    createdAtMillis: updatedAtMillis,
-    updatedAtMillis
-  };
-}
-function applied(thread, message) {
-  return {
-    kind: "applied",
-    threadId: thread.threadId,
-    threadVersion: thread.version,
-    messageId: message?.messageId,
-    messageVersion: message?.version,
-    deleted: false
-  };
-}
-function freezeThreadAnchor({ writer: writer2, boardId }, target2) {
-  const revision = writer2.getBoardRevision(boardId);
-  if (target2.kind === "selection") {
-    const objects = target2.objects.length <= 120 ? target2.objects.map(({ objectId }) => writer2.getObject(boardId, objectId)) : [];
-    return freezeFeedbackSelection(revision, target2, objects);
-  }
-  if (target2.kind === "content" && !validFeedbackContentUnit(target2.content)) {
-    return { kind: "rejected", reason: "invalidAnchor" };
-  }
-  const object3 = target2.kind === "board" ? void 0 : writer2.getObject(boardId, target2.objectId);
-  const content = target2.kind === "content" && object3 ? writer2.getContentSource(boardId, target2) : void 0;
-  return freezeFeedbackAnchor(revision, target2, object3, content);
-}
-function createThread(context, operation) {
-  const text3 = normalizedText(operation.text);
-  if (!text3) {
-    return { kind: "rejected", reason: "invalidText" };
-  }
-  const { writer: writer2, boardId, now } = context;
-  const anchor2 = freezeThreadAnchor(context, operation.anchor);
-  if ("kind" in anchor2) {
-    return anchor2;
-  }
-  const threadId = writer2.allocateId();
-  const updatedAtMillis = timestamp(now);
-  const first = makeMessage(context, threadId, text3, updatedAtMillis);
-  const thread = {
-    threadId,
-    anchor: anchor2,
-    status: "open",
-    first,
-    updatedAtMillis,
-    version: 1n,
-    replyCount: 0
-  };
-  writer2.insertThread(boardId, thread);
-  return applied(thread, first);
-}
-function replyToThread(context, thread, operation) {
-  const text3 = normalizedText(operation.text);
-  if (!text3) {
-    return { kind: "rejected", reason: "invalidText" };
-  }
-  const { writer: writer2, boardId, now } = context;
-  const updatedAtMillis = timestamp(now, thread.updatedAtMillis);
-  const reply = makeMessage(context, writer2.allocateId(), text3, updatedAtMillis);
-  const updated = {
-    ...thread,
-    status: "open",
-    updatedAtMillis,
-    version: thread.version + 1n,
-    replyCount: thread.replyCount + 1
-  };
-  writer2.insertReply(boardId, thread.threadId, updated.replyCount, reply);
-  writer2.updateThread(boardId, updated);
-  return applied(updated, reply);
-}
-function editMessage(context, thread, operation) {
-  const { actor, writer: writer2, boardId, now } = context;
-  const previous = writer2.getMessage(boardId, thread.threadId, operation.messageId);
-  if (!previous) {
-    return { kind: "rejected", reason: "notFound" };
-  }
-  if (previous.authorActorId !== actor.id) {
-    return { kind: "rejected", reason: "forbidden" };
-  }
-  if (previous.version !== operation.expectedMessageVersion) {
-    return { kind: "rejected", reason: "versionChanged", currentVersion: previous.version };
-  }
-  const text3 = normalizedText(operation.text);
-  if (!text3) {
-    return { kind: "rejected", reason: "invalidText" };
-  }
-  if (text3 === previous.text) {
-    return applied(thread, previous);
-  }
-  const updatedAtMillis = timestamp(now, thread.updatedAtMillis);
-  const message = { ...previous, text: text3, updatedAtMillis, version: previous.version + 1n };
-  const updated = { ...thread, updatedAtMillis, version: thread.version + 1n };
-  writer2.updateMessage(boardId, thread.threadId, message);
-  writer2.updateThread(boardId, updated);
-  return applied(updated, message);
-}
-function changeThread(context, thread, operation) {
-  const { actor, access, writer: writer2, boardId, now } = context;
-  if (operation.kind === "delete" && !canDeleteThread(actor, access, thread)) {
-    return { kind: "rejected", reason: "forbidden" };
-  }
-  if (thread.version !== operation.expectedThreadVersion) {
-    return { kind: "rejected", reason: "versionChanged", currentVersion: thread.version };
-  }
-  if (operation.kind === "delete") {
-    writer2.deleteThread(boardId, thread.threadId);
-    return { ...applied(thread), deleted: true };
-  }
-  const status = operation.kind === "resolve" ? "resolved" : "open";
-  if (thread.status === status) {
-    return applied(thread);
-  }
-  const updated = {
-    ...thread,
-    status,
-    updatedAtMillis: timestamp(now, thread.updatedAtMillis),
-    version: thread.version + 1n
-  };
-  writer2.updateThread(boardId, updated);
-  return applied(updated);
-}
-function executeCommand(context, operation) {
-  if (operation.kind === "create") {
-    return createThread(context, operation);
-  }
-  const thread = context.writer.getThread(context.boardId, operation.threadId);
-  if (!thread) {
-    return { kind: "rejected", reason: "notFound" };
-  }
-  switch (operation.kind) {
-    case "reply":
-      return replyToThread(context, thread, operation);
-    case "edit":
-      return editMessage(context, thread, operation);
-    case "delete":
-    case "resolve":
-    case "reopen":
-      return changeThread(context, thread, operation);
-    case "requestAttachment":
-    case "claimAttachment":
-    case "confirmAttachment":
-    case "resetAttachmentClaim":
-      return applyAttachment(
-        context.writer,
-        context.actor,
-        context.access.isOwner,
-        context.boardId,
-        thread,
-        operation,
-        context.commandId,
-        timestamp(context.now)
-      );
-  }
-}
-function applyFeedback(repository, services, actor, command) {
-  const { boardId, commandId, operation } = command;
-  let changed = false;
-  const receipt = repository.write((writer2) => {
-    const access = requireWriteAccess(writer2, actor, boardId);
-    const signature = services.digest(commandSignature(operation));
-    const previous = writer2.getReceipt(boardId, actor.id, commandId);
-    if (previous) {
-      if (previous.signature === signature) {
-        return previous.receipt;
-      }
-      return { boardId, commandId, outcome: { kind: "rejected", reason: "commandIdReuse" } };
-    }
-    const principalName = access.isOwner ? services.ownerDisplayName : access.name;
-    const authorName = actor.kind === "agent" ? "Codex \xB7 " + actor.id.slice(-8) : principalName;
-    const outcome = executeCommand(
-      {
-        writer: writer2,
-        actor,
-        access,
-        boardId,
-        commandId,
-        now: services.now,
-        authorName
-      },
-      operation
-    );
-    const receipt2 = { boardId, commandId, outcome };
-    writer2.saveReceipt(actor.id, { signature, receipt: receipt2 });
-    changed = outcome.kind === "applied";
-    return receipt2;
-  });
-  if (changed) {
-    services.onChanged?.(boardId);
-  }
-  return receipt;
-}
-
-// src/modules/feedback/application/pagination.ts
-var defaultPageSize = 20;
-var maximumPageSize = 50;
-var maximumReplyPosition = 4294967295;
-var maximumSqliteInteger = 9223372036854775807n;
-var threadPositionPattern = /^(0|[1-9][0-9]{0,18}):([a-f0-9]{32})$/u;
-var replyPositionPattern = /^(?:0|[1-9][0-9]{0,9})$/u;
-function pageLimit(pageSize) {
-  if (!Number.isSafeInteger(pageSize) || pageSize < 0) {
-    throw new FeedbackQueryError("Feedback page size is invalid.");
-  }
-  return Math.min(maximumPageSize, pageSize || defaultPageSize);
-}
-function readThreadPosition(cursor) {
-  if (cursor === void 0) {
-    return void 0;
-  }
-  const match = threadPositionPattern.exec(cursor);
-  if (!match) {
-    throw new FeedbackQueryError("Feedback thread cursor is invalid.");
-  }
-  const [, time, threadId] = match;
-  if (!time || !threadId) {
-    throw new FeedbackQueryError("Feedback thread cursor is invalid.");
-  }
-  const updatedAtMillis = BigInt(time);
-  if (updatedAtMillis > maximumSqliteInteger) {
-    throw new FeedbackQueryError("Feedback thread cursor is invalid.");
-  }
-  return { updatedAtMillis, threadId };
-}
-function writeThreadPosition(position) {
-  return `${position.updatedAtMillis}:${position.threadId}`;
-}
-function readReplyPosition(cursor) {
-  if (cursor === void 0) {
-    return 0;
-  }
-  if (!replyPositionPattern.test(cursor)) {
-    throw new FeedbackQueryError("Feedback reply cursor is invalid.");
-  }
-  const position = Number(cursor);
-  if (position > maximumReplyPosition) {
-    throw new FeedbackQueryError("Feedback reply cursor is invalid.");
-  }
-  return position;
-}
-
-// src/modules/feedback/application/index.ts
-function currentThread(reader2, boardId, thread) {
-  const { anchor: anchor2 } = thread;
-  const { target: target2 } = anchor2;
-  if (target2.kind !== "content" || anchor2.targetMissing) {
-    return thread;
-  }
-  const source = reader2.getContentSource(boardId, target2);
-  return source && hasFeedbackContent(target2.content, source) ? thread : { ...thread, anchor: { ...anchor2, targetMissing: true } };
-}
-function createFeedbackApplication(repository, services) {
-  function legacyNames(reader2, boardId) {
-    const names = /* @__PURE__ */ new Map();
-    return (authorId) => {
-      if (!names.has(authorId)) {
-        const access = reader2.getAccess(boardId, authorId);
-        names.set(authorId, access?.isOwner ? services.ownerDisplayName : access?.name);
-      }
-      return names.get(authorId);
-    };
-  }
-  return {
-    listThreads: (actor, boardId, query) => repository.read((reader2) => {
-      const access = requireAccess(reader2, actor, boardId);
-      const { cursor, status, authorActorId, pendingAttachment } = query;
-      const limit = pageLimit(query.pageSize);
-      const position = readThreadPosition(cursor);
-      const rows2 = reader2.listThreads({
-        boardId,
-        limit: limit + 1,
-        position,
-        status,
-        authorActorId,
-        pendingAttachment
-      });
-      const page = rows2.slice(0, limit);
-      const last = page.at(-1);
-      const names = legacyNames(reader2, boardId);
-      return {
-        threads: page.map(
-          (thread) => viewThread(actor, access, currentThread(reader2, boardId, thread), names)
-        ),
-        nextCursor: last && rows2.length > limit ? writeThreadPosition(last) : void 0,
-        canWrite: permitsFeedback(access)
-      };
-    }),
-    getThread: (actor, boardId, threadId, query) => repository.read((reader2) => {
-      const access = requireAccess(reader2, actor, boardId);
-      const thread = reader2.getThread(boardId, threadId);
-      if (!thread) {
-        throw new FeedbackThreadNotFoundError();
-      }
-      const limit = pageLimit(query.pageSize);
-      const position = readReplyPosition(query.cursor);
-      const replies = reader2.listReplies(boardId, threadId, position, limit + 1);
-      const names = legacyNames(reader2, boardId);
-      return {
-        thread: viewThread(actor, access, currentThread(reader2, boardId, thread), names),
-        replies: replies.slice(0, limit).map((reply) => viewMessage(actor, access, reply, names)),
-        nextCursor: replies.length > limit ? String(position + limit) : void 0,
-        canWrite: permitsFeedback(access)
-      };
-    }),
-    applyFeedback: (actor, command) => applyFeedback(repository, services, actor, command),
-    getReceipt: (actor, boardId, commandId) => repository.read((reader2) => {
-      requireWriteAccess(reader2, actor, boardId);
-      return reader2.getReceipt(boardId, actor.id, commandId)?.receipt;
-    })
-  };
-}
-
-// src/modules/rooms/domain/agent-activity.ts
-var maxAgentActivityObjects = 24;
-var declaredAreaId = "@area";
-var coordinateLimit = 1e7;
-var identifier = /^[A-Za-z0-9_.:-]{1,160}$/u;
-var phases = /* @__PURE__ */ new Set(["preparing", "writing", "verifying"]);
-function validAgentActivityId(value) {
-  return identifier.test(value);
-}
-function insideWorld(value) {
-  return Number.isFinite(value) && Math.abs(value) <= coordinateLimit;
-}
-function validBounds({ x, y, width, height }) {
-  const withinLimits = [x, y, width, height, x + width, y + height].every(insideWorld);
-  return withinLimits && width > 0 && height > 0;
-}
-function validActivityObjectIds(ids) {
-  const bounded2 = ids.length <= maxAgentActivityObjects;
-  const unique2 = new Set(ids).size === ids.length;
-  return bounded2 && unique2 && ids.every(validAgentActivityId);
-}
-function validActivityPhase(phase) {
-  return phases.has(phase);
-}
-function normalizedActivityScope(scope2) {
-  if (scope2.kind === "area") {
-    return validBounds(scope2.bounds) ? { kind: "area", bounds: { ...scope2.bounds } } : void 0;
-  }
-  if (scope2.objectIds.length && validActivityObjectIds(scope2.objectIds)) {
-    return { kind: "objects", objectIds: [...scope2.objectIds].sort() };
-  }
-}
-function sameBounds(left, right) {
-  const sameOrigin = left.x === right.x && left.y === right.y;
-  const sameSize = left.width === right.width && left.height === right.height;
-  return sameOrigin && sameSize;
-}
-function sameActivityScope(left, right) {
-  if (left.kind === "area" && right.kind === "area") {
-    return sameBounds(left.bounds, right.bounds);
-  }
-  if (left.kind !== "objects" || right.kind !== "objects") {
-    return false;
-  }
-  return left.objectIds.length === right.objectIds.length && left.objectIds.every((id, index) => id === right.objectIds[index]);
-}
-function contains(outer, inner) {
-  const insideX = inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width;
-  const insideY = inner.y >= outer.y && inner.y + inner.height <= outer.y + outer.height;
-  return insideX && insideY;
-}
-function intersects(left, right) {
-  const overlapsX = left.x < right.x + right.width && right.x < left.x + left.width;
-  const overlapsY = left.y < right.y + right.height && right.y < left.y + left.height;
-  return overlapsX && overlapsY;
-}
-function projectedActivityAreas(scope2, metadata) {
-  const ids = metadata.map(({ id }) => id);
-  const validGeometry2 = metadata.every(({ bounds: bounds2 }) => validBounds(bounds2));
-  if (!validGeometry2 || !validActivityObjectIds(ids)) {
-    return void 0;
-  }
-  const expected = scope2.kind === "objects" ? new Set(scope2.objectIds) : void 0;
-  const missingTargets = expected && (ids.length !== expected.size || ids.some((id) => !expected.has(id)));
-  if (missingTargets) {
-    return void 0;
-  }
-  const areas = metadata.map(({ id, bounds: bounds2 }) => ({ id, bounds: { ...bounds2 }, active: false }));
-  if (scope2.kind === "area") {
-    const withinScope = areas.filter(({ bounds: bounds2 }) => contains(scope2.bounds, bounds2));
-    return [{ id: declaredAreaId, bounds: scope2.bounds, active: false }, ...withinScope];
-  }
-  return areas;
-}
-function overlappingWorkspaces(left, right) {
-  return left.some(
-    (area) => right.some((other) => {
-      const sameObject2 = area.id !== declaredAreaId && area.id === other.id;
-      return sameObject2 || intersects(area.bounds, other.bounds);
-    })
-  );
-}
-
-// src/modules/rooms/domain/presence.ts
-var boardLimit = 1e7;
-var maximumScreenDimension = 2e4;
-var maximumZoom = 32;
-var viewIdPattern = /^[A-Za-z0-9_-]{1,120}$/u;
-var maxGestureObjects = 32;
-var maxGestureObjectIdLength = 160;
-var maxGeometryVersion = BigInt(Number.MAX_SAFE_INTEGER);
-var maxEditingObjectIds = 4;
-var maxEditingIdentifierUnits = 160;
-var editingObjectId = /^[\p{L}\p{N}][\p{L}\p{N}_.:-]*$/u;
-function validViewId(id) {
-  return viewIdPattern.test(id);
-}
-function withinWorld(value) {
-  return Number.isFinite(value) && Math.abs(value) <= boardLimit;
-}
-function validCursor(point3) {
-  return point3 === void 0 || [point3.x, point3.y].every(withinWorld);
-}
-function validViewport(viewport) {
-  if (!viewport) {
-    return true;
-  }
-  const { centerX, centerY, zoom, width, height } = viewport;
-  const center2 = [centerX, centerY].every(withinWorld);
-  const magnification = Number.isFinite(zoom) && zoom >= 1e-3 && zoom <= maximumZoom;
-  const dimensions3 = [width, height].every(
-    (value) => Number.isFinite(value) && value > 0 && value <= maximumScreenDimension
-  );
-  return center2 && magnification && dimensions3;
-}
-function validPresence(input) {
-  const freshIdentity = validViewId(input.viewId) && input.sequence > 0n;
-  const validView = validCursor(input.cursor) && validViewport(input.viewport);
-  const validActivity = validGesture(input.gesture) && validEditingObjects(input.editingObjectIds);
-  return freshIdentity && validView && validActivity;
-}
-function validEditingObjects(ids) {
-  if (!ids) {
-    return true;
-  }
-  if (ids.length > maxEditingObjectIds) {
-    return false;
-  }
-  const unique2 = [...new Set(ids)];
-  const length = unique2.reduce((total, id) => total + id.length, 0);
-  return length <= maxEditingIdentifierUnits && unique2.every((id) => editingObjectId.test(id));
-}
-function validGestureChange({ objectId, expectedGeometryVersion, geometry }) {
-  const validId3 = objectId.trim().length > 0 && objectId.length <= maxGestureObjectIdLength;
-  const validVersion2 = expectedGeometryVersion >= 0n && expectedGeometryVersion <= maxGeometryVersion;
-  const { x, y, width, height, rotation } = geometry;
-  const coordinatesFit = [x, y, width, height, rotation].every(withinWorld);
-  const positiveSize = width > 0 && height > 0;
-  return validId3 && validVersion2 && coordinatesFit && positiveSize;
-}
-function validGesture(gesture) {
-  if (!gesture) {
-    return true;
-  }
-  const { changes } = gesture;
-  const bounded2 = changes.length > 0 && changes.length <= maxGestureObjects;
-  const unique2 = new Set(changes.map(({ objectId }) => objectId)).size === changes.length;
-  return bounded2 && unique2 && changes.every(validGestureChange);
-}
-
-// src/modules/rooms/domain/timer.ts
-var defaultDuration = 3e5;
-var minimumDuration = 1e3;
-var maximumDuration = 5999e3;
-var adjustStep = 6e4;
-var endGraceMs = 2400;
-var maximumVersion = (1n << 63n) - 1n;
-var initialTimer = Object.freeze({
-  version: 0n,
-  durationMs: defaultDuration
-});
-function validDuration(milliseconds) {
-  const inRange = milliseconds >= minimumDuration && milliseconds <= maximumDuration;
-  return Number.isInteger(milliseconds) && inRange;
-}
-function timerView(state, now) {
-  const { version: version3, durationMs, deadlineUnixMs, pausedRemainingMs } = state;
-  const base = { version: version3, durationMs };
-  if (pausedRemainingMs !== void 0) {
-    return { ...base, phase: "paused", remainingMs: pausedRemainingMs };
-  }
-  if (deadlineUnixMs === void 0 || deadlineUnixMs + endGraceMs <= now) {
-    return { ...base, phase: "idle", remainingMs: durationMs };
-  }
-  const remainingMs = Math.max(0, deadlineUnixMs - now);
-  const phase = remainingMs > 0 ? "running" : "ended";
-  return { ...base, phase, deadlineUnixMs, remainingMs };
-}
-function alterRemaining(state, current, now, delta2) {
-  if (delta2 !== adjustStep && delta2 !== -adjustStep) {
-    return void 0;
-  }
-  const remaining = current.remainingMs + delta2;
-  if (!validDuration(remaining)) {
-    return void 0;
-  }
-  if (current.phase === "running") {
-    return { ...state, deadlineUnixMs: now + remaining };
-  }
-  if (current.phase === "paused") {
-    return { ...state, pausedRemainingMs: remaining };
-  }
-  return { version: state.version, durationMs: remaining };
-}
-function transition(state, action, now) {
-  const current = timerView(state, now);
-  const initial = { version: state.version, durationMs: state.durationMs };
-  switch (action.kind) {
-    case "start": {
-      const starting = current.phase === "idle" || current.phase === "ended";
-      return starting ? { ...initial, deadlineUnixMs: now + state.durationMs } : void 0;
-    }
-    case "pause":
-      return current.phase === "running" ? { ...initial, pausedRemainingMs: current.remainingMs } : void 0;
-    case "resume":
-      return current.phase === "paused" ? { ...initial, deadlineUnixMs: now + current.remainingMs } : void 0;
-    case "reset":
-      return initial;
-    case "setDuration": {
-      const allowed = current.phase !== "running" && validDuration(action.milliseconds);
-      return allowed ? { ...initial, durationMs: action.milliseconds } : void 0;
-    }
-    case "adjustDuration":
-      return alterRemaining(state, current, now, action.milliseconds);
-  }
-}
-function changeTimer(current, action, now) {
-  if (current.version >= maximumVersion) {
-    return void 0;
-  }
-  const state = transition(current, action, now);
-  return state && { ...state, version: current.version + 1n };
-}
-
-// src/modules/rooms/application/agent-activity.ts
-var leaseMs = 10 * 6e4;
-var idleMs = 2e4;
-var readPresenceMs = 12e4;
-var maxReads = 128;
-var terminalDisplayMs = 4e3;
-var maxBoardWorkspaces = 12;
-var maxAgentWorkspaces = 6;
-var maxBoardHistory = 256;
-var maxStored = 8192;
-var maxLabelLength = 120;
-var invalidLabel = new RegExp("\\p{Cc}", "u");
-var emptyWorkspaces = [];
-function taskKey({ ownerId, agentId }, taskId) {
-  return JSON.stringify([ownerId, agentId, taskId]);
-}
-function validPrincipal({ boardId, ownerId, agentId }) {
-  const distinct = ownerId !== agentId;
-  return distinct && [boardId, ownerId, agentId].every(validAgentActivityId);
-}
-function rejected(reason) {
-  return { kind: "rejected", reason };
-}
-function resultOf(record8) {
-  if (record8.kind === "active") {
-    return { kind: "active", workspace: record8.workspace };
-  }
-  return { kind: "ended", generation: record8.generation, reason: record8.reason };
-}
-function retire({ ownerId, workspace }, reason, endedAtUnixMs) {
-  return {
-    kind: "ended",
-    generation: workspace.generation,
-    reason,
-    display: { ...workspace, endedAtUnixMs, endReason: reason },
-    presence: { ownerId, agentId: workspace.agentId, idleUntil: endedAtUnixMs + idleMs }
-  };
-}
-function currentRecord(board, key, now) {
-  const record8 = board.get(key);
-  const expired = record8?.kind === "active" && record8.workspace.expiresAtUnixMs <= now;
-  if (!expired) {
-    return record8;
-  }
-  const retired = retire(record8, "expired", record8.workspace.expiresAtUnixMs);
-  board.set(key, retired);
-  return retired;
-}
-function liveWorkspaces(board, now, ownerId) {
-  if (!board) {
-    return emptyWorkspaces;
-  }
-  const workspaces = [];
-  for (const record8 of board.values()) {
-    if (record8.kind !== "active" || record8.workspace.expiresAtUnixMs <= now) {
-      continue;
-    }
-    if (ownerId === void 0 || record8.ownerId === ownerId) {
-      workspaces.push(record8.workspace);
-    }
-  }
-  return workspaces.length ? workspaces : emptyWorkspaces;
-}
-function visibleWorkspaces(board, now) {
-  if (!board) {
-    return emptyWorkspaces;
-  }
-  const active = liveWorkspaces(board, now);
-  const ended = [];
-  for (const key of board.keys()) {
-    const record8 = currentRecord(board, key, now);
-    if (record8?.kind !== "ended" || !record8.display) {
-      continue;
-    }
-    const { display, ...receipt } = record8;
-    if ((display.endedAtUnixMs ?? 0) + terminalDisplayMs > now) {
-      ended.push(display);
-    } else {
-      board.set(key, receipt);
-    }
-  }
-  if (!ended.length) {
-    return active;
-  }
-  ended.sort((a2, b) => (b.endedAtUnixMs ?? 0) - (a2.endedAtUnixMs ?? 0));
-  return [...active, ...ended.slice(0, Math.max(0, maxBoardWorkspaces - active.length))];
-}
-function onlineAgentIds(board, now) {
-  const agents = /* @__PURE__ */ new Set();
-  for (const key of board?.keys() ?? []) {
-    const record8 = board && currentRecord(board, key, now);
-    if (record8?.kind === "active") {
-      agents.add(record8.workspace.agentId);
-    } else if (record8?.presence && record8.presence.idleUntil > now) {
-      agents.add(record8.presence.agentId);
-    }
-  }
-  return [...agents].sort();
-}
-function priorBegin(record8, input, scope2) {
-  const priorGeneration = input.previousGeneration;
-  if (!record8) {
-    return priorGeneration === void 0 ? void 0 : rejected("generationChanged");
-  }
-  if (record8.kind === "ended") {
-    if (record8.reason === "released") {
-      return rejected("workspaceReleased");
-    }
-    return record8.generation === priorGeneration ? void 0 : rejected("generationChanged");
-  }
-  const alreadyActive = priorGeneration === void 0 || record8.workspace.generation === priorGeneration;
-  const repeatsRenewal = record8.precedingGeneration === priorGeneration;
-  if (!alreadyActive && !repeatsRenewal) {
-    return rejected("generationChanged");
-  }
-  return sameActivityScope(record8.workspace.scope, scope2) ? resultOf(record8) : rejected("invalid");
-}
-function labelOf(raw) {
-  const label2 = raw.trim();
-  if (label2.length > maxLabelLength || invalidLabel.test(label2)) {
-    return void 0;
-  }
-  return label2 || "Agent";
-}
-function sameFocus(workspace, focused) {
-  const active = workspace.areas.filter(({ active: selected }) => selected);
-  return active.length === focused.size && active.every(({ id }) => focused.has(id));
-}
-function focusedAreas(areas, focused) {
-  const next = areas.map((area) => ({ ...area, active: focused.has(area.id) }));
-  return next.filter(({ active }) => active).length === focused.size ? next : void 0;
-}
-function createAgentActivity(options) {
-  const boards = /* @__PURE__ */ new Map();
-  const disconnected = /* @__PURE__ */ new Map();
-  const reads = /* @__PURE__ */ new Map();
-  let stored = 0;
-  function boardFor(boardId) {
-    const known = boards.get(boardId);
-    if (known) {
-      return known;
-    }
-    const board = /* @__PURE__ */ new Map();
-    boards.set(boardId, board);
-    return board;
-  }
-  function resolve(principal, scope2, focus = []) {
-    const { boardId, ownerId } = principal;
-    const metadataScope = scope2.kind === "area" && focus.length ? { kind: "objects", objectIds: focus } : scope2;
-    const metadata = options.resolveScope(boardId, ownerId, metadataScope);
-    return metadata && projectedActivityAreas(scope2, metadata);
-  }
-  function begin(principal, input, now) {
-    const scope2 = normalizedActivityScope(input.scope);
-    const label2 = labelOf(input.label);
-    if (!scope2 || label2 === void 0) {
-      return rejected("invalid");
-    }
-    const key = taskKey(principal, input.taskId);
-    const known = boards.get(principal.boardId);
-    const record8 = known && currentRecord(known, key, now);
-    const existing = priorBegin(record8, input, scope2);
-    if (existing) {
-      return existing;
-    }
-    const capacity = stored < maxStored && (known?.size ?? 0) < maxBoardHistory;
-    if (!record8 && !capacity) {
-      return rejected("capacity");
-    }
-    const active = liveWorkspaces(known, now, principal.ownerId);
-    const own = active.filter(({ agentId }) => agentId === principal.agentId);
-    if (active.length >= maxBoardWorkspaces || own.length >= maxAgentWorkspaces) {
-      return rejected("capacity");
-    }
-    const areas = resolve(principal, scope2);
-    if (!areas) {
-      return rejected("invalid");
-    }
-    if (active.some((workspace2) => overlappingWorkspaces(workspace2.areas, areas))) {
-      return rejected("overlap");
-    }
-    const board = boardFor(principal.boardId);
-    const workspace = {
-      agentId: principal.agentId,
-      taskId: input.taskId,
-      generation: options.mintGeneration(),
-      label: label2,
-      scope: scope2,
-      phase: "preparing",
-      areas,
-      expiresAtUnixMs: now + leaseMs,
-      lastProgressAtUnixMs: now
-    };
-    board.set(key, {
-      kind: "active",
-      ownerId: principal.ownerId,
-      precedingGeneration: input.previousGeneration,
-      workspace
-    });
-    if (!record8) {
-      stored += 1;
-    }
-    return { kind: "active", workspace };
-  }
-  function update2(principal, board, record8, input, now) {
-    const { workspace } = record8;
-    const { phase, activeObjectIds } = input;
-    if (!validActivityPhase(phase) || !validActivityObjectIds(activeObjectIds)) {
-      return rejected("invalid");
-    }
-    const focused = new Set(activeObjectIds);
-    if (phase === workspace.phase && sameFocus(workspace, focused)) {
-      return resultOf(record8);
-    }
-    const resolved = resolve(principal, workspace.scope, activeObjectIds);
-    const areas = resolved && focusedAreas(resolved, focused);
-    if (!areas) {
-      return rejected("invalid");
-    }
-    const others = liveWorkspaces(board, now, principal.ownerId).filter(
-      (other) => other !== workspace
-    );
-    if (others.some((other) => overlappingWorkspaces(other.areas, areas))) {
-      return rejected("overlap");
-    }
-    const changed = {
-      ...workspace,
-      phase,
-      areas,
-      expiresAtUnixMs: now + leaseMs,
-      lastProgressAtUnixMs: now
-    };
-    board.set(taskKey(principal, input.taskId), { ...record8, workspace: changed });
-    return { kind: "active", workspace: changed };
-  }
-  function close(board, record8, key, reason, now) {
-    const terminal2 = retire(record8, reason, now);
-    board.set(key, terminal2);
-    return resultOf(terminal2);
-  }
-  function change(principal, operation) {
-    const { taskId } = operation;
-    if (!validPrincipal(principal) || !validAgentActivityId(taskId)) {
-      return rejected("invalid");
-    }
-    const now = options.now();
-    if (isDisconnected(principal, now)) {
-      return rejected("workspaceReleased");
-    }
-    if (operation.kind === "begin") {
-      return begin(principal, operation, now);
-    }
-    const board = boards.get(principal.boardId);
-    const key = taskKey(principal, taskId);
-    const record8 = board && currentRecord(board, key, now);
-    if (!board || !record8) {
-      return rejected("notFound");
-    }
-    if (operation.kind === "status") {
-      return resultOf(record8);
-    }
-    const generation = record8.kind === "active" ? record8.workspace.generation : record8.generation;
-    if (generation !== operation.generation) {
-      return rejected("generationChanged");
-    }
-    if (record8.kind === "ended") {
-      return operation.kind === "end" ? resultOf(record8) : rejected("generationChanged");
-    }
-    if (operation.kind === "end") {
-      return close(board, record8, key, "completed", now);
-    }
-    return update2(principal, board, record8, operation, now);
-  }
-  function release(request) {
-    const { boardId, taskId, generation } = request;
-    if (!validPrincipal(request) || !validAgentActivityId(taskId)) {
-      return rejected("invalid");
-    }
-    const board = boards.get(boardId);
-    const key = taskKey(request, taskId);
-    const now = options.now();
-    const record8 = board && currentRecord(board, key, now);
-    if (!board || !record8) {
-      return rejected("notFound");
-    }
-    if (record8.kind === "ended") {
-      return record8.generation === generation ? resultOf(record8) : rejected("generationChanged");
-    }
-    if (record8.workspace.generation !== generation) {
-      return rejected("generationChanged");
-    }
-    return close(board, record8, key, "released", now);
-  }
-  function withdraw({ ownerId, agentId }) {
-    const now = options.now();
-    rememberDisconnect(ownerId, agentId, now);
-    const affected = /* @__PURE__ */ new Set();
-    for (const [key, read] of reads) {
-      if (read.ownerId === ownerId && read.agentId === agentId) {
-        reads.delete(key);
-        affected.add(read.boardId);
-      }
-    }
-    for (const [boardId, board] of boards) {
-      for (const key of board.keys()) {
-        const record8 = currentRecord(board, key, now);
-        const ended = disconnectWorkspace(record8, ownerId, agentId, now);
-        if (ended) {
-          const { presence: _presence, ...receipt } = ended;
-          board.set(key, receipt);
-          affected.add(boardId);
-        }
-      }
-    }
-    return [...affected];
-  }
-  function isDisconnected({ ownerId, agentId }, now) {
-    return (disconnected.get(JSON.stringify([ownerId, agentId])) ?? 0) > now;
-  }
-  function setReadPresence(principal, activityId, reading) {
-    const now = options.now();
-    if (!validPrincipal(principal) || !validAgentActivityId(activityId)) {
-      return;
-    }
-    if (isDisconnected(principal, now)) {
-      return;
-    }
-    for (const [id, read] of reads) {
-      if (read.expiresAt <= now) {
-        reads.delete(id);
-      }
-    }
-    const { boardId, ownerId, agentId } = principal;
-    const key = JSON.stringify([boardId, ownerId, agentId, activityId]);
-    const previous = reads.get(key);
-    const starting = reading && !previous && reads.size < maxReads;
-    const finishing = !reading && previous?.reading;
-    if (starting || finishing) {
-      reads.set(key, {
-        ...principal,
-        reading,
-        expiresAt: now + (reading ? readPresenceMs : idleMs)
-      });
-    }
-  }
-  function readAgentIds(boardId, now, readingOnly = false) {
-    const ids = /* @__PURE__ */ new Set();
-    for (const read of reads.values()) {
-      const active = read.boardId === boardId && read.expiresAt > now;
-      if (active && (!readingOnly || read.reading)) {
-        ids.add(read.agentId);
-      }
-    }
-    return ids;
-  }
-  function roster(boardId) {
-    const now = options.now();
-    const present = readAgentIds(boardId, now);
-    for (const agentId of onlineAgentIds(boards.get(boardId), now)) {
-      present.add(agentId);
-    }
-    return [...present].sort();
-  }
-  function rememberDisconnect(ownerId, agentId, now) {
-    for (const [id, deadline] of disconnected) {
-      if (deadline <= now) {
-        disconnected.delete(id);
-      }
-    }
-    disconnected.set(JSON.stringify([ownerId, agentId]), now + leaseMs);
-    if (disconnected.size > maxStored) {
-      const earliest = disconnected.keys().next().value;
-      if (earliest !== void 0) {
-        disconnected.delete(earliest);
-      }
-    }
-  }
-  return {
-    change,
-    release,
-    snapshot: (boardId, ownerId) => liveWorkspaces(boards.get(boardId), options.now(), ownerId),
-    visibleSnapshot: (boardId) => visibleWorkspaces(boards.get(boardId), options.now()),
-    onlineAgentIds: roster,
-    readingAgentIds: (boardId) => [...readAgentIds(boardId, options.now(), true)].sort(),
-    setReadPresence,
-    withdraw
-  };
-}
-function disconnectWorkspace(workspace, ownerId, agentId, now) {
-  if (workspace?.kind === "active") {
-    return workspace.ownerId === ownerId && workspace.workspace.agentId === agentId ? retire(workspace, "released", now) : void 0;
-  }
-  const presence = workspace?.presence;
-  return presence?.ownerId === ownerId && presence.agentId === agentId ? workspace : void 0;
-}
-
-// src/modules/rooms/application/room-event-journal.ts
-var maxReplayEvents = 32;
-var maxReplayContentBytes = 256 * 1024;
-function contentBytes(event) {
-  const { payload } = event;
-  if (payload.kind !== "contentChanged") {
-    return 0;
-  }
-  const { changedObjects, changedObjectIds: changedObjectIds2, removedObjectIds } = payload.change;
-  const metadata = changedObjects?.reduce((sum, value) => sum + value.byteLength, 0) ?? 0;
-  const changedIds = changedObjectIds2?.reduce((sum, id) => sum + id.length * 2, 0) ?? 0;
-  const removedIds = removedObjectIds?.reduce((sum, id) => sum + id.length * 2, 0) ?? 0;
-  return metadata + changedIds + removedIds;
-}
-var RoomEventJournal = class {
-  entries = [];
-  bytes = 0;
-  append(event) {
-    const bytes = contentBytes(event);
-    this.entries.push({ event, bytes });
-    this.bytes += bytes;
-    while (this.entries.length > maxReplayEvents || this.bytes > maxReplayContentBytes) {
-      this.bytes -= this.entries.shift()?.bytes ?? 0;
-    }
-  }
-  after(cursor, head2) {
-    if (cursor.roomInstanceId !== head2.roomInstanceId || cursor.sequence > head2.sequence) {
-      return;
-    }
-    if (cursor.sequence === head2.sequence) {
-      return [];
-    }
-    const start = this.entries.findIndex(({ event }) => event.sequence === cursor.sequence + 1n);
-    if (start !== -1) {
-      return this.entries.slice(start).map(({ event }) => event);
-    }
-  }
-};
-
-// src/modules/rooms/application/room-memory.ts
-var maxParticipants = 64;
-var maxPresenceSlots = 256;
-var maxSubscriptions = 64;
-var presenceTtlMs = 18e3;
-var gestureTtlMs = 1200;
-var snapshotGestureBudget = 128;
-var tombstoneTtlMs = 3e4;
-var minimumUpdateGapMs = 40;
-function moved(previous, next) {
-  const cursor = previous.cursor;
-  const view = previous.viewport;
-  return cursor?.x !== next.cursor?.x || cursor?.y !== next.cursor?.y || view?.centerX !== next.viewport?.centerX || view?.centerY !== next.viewport?.centerY || view?.zoom !== next.viewport?.zoom || previous.following !== next.following;
-}
-function peerKey({ actorId: actorId2, viewId }) {
-  return JSON.stringify([actorId2, viewId]);
-}
-function absent(old, now, sequence3 = old.sequence) {
-  return {
-    key: old.key,
-    sequence: sequence3,
-    updatedAt: now,
-    releaseAt: now + tombstoneTtlMs,
-    streamCount: old.streamCount
-  };
-}
-function acceptUpdate(previous, sequence3, now) {
-  const throttled = previous.participant !== void 0 && now - previous.updatedAt < minimumUpdateGapMs;
-  return previous.sequence < sequence3 && !throttled;
-}
-var RoomMemory = class {
-  constructor(boardId, roomInstanceId, baselineRevision) {
-    this.boardId = boardId;
-    this.roomInstanceId = roomInstanceId;
-    this.baselineRevision = baselineRevision;
-  }
-  boardId;
-  roomInstanceId;
-  slots = /* @__PURE__ */ new Map();
-  listeners = /* @__PURE__ */ new Map();
-  pending = [];
-  ownerJournal = new RoomEventJournal();
-  publicJournal = new RoomEventJournal();
-  delivering = false;
-  sequence = 0n;
-  publicSequence = 0n;
-  baselineRevision;
-  agentWorkspaces = [];
-  onlineAgentIds = [];
-  readingAgentIds = [];
-  feedbackVersion = 0n;
-  suggestionsVersion = 0n;
-  get active() {
-    return this.listeners.size > 0 || this.slots.size > 0;
-  }
-  snapshot() {
-    const participants = [];
-    for (const slot of this.slots.values()) {
-      if (slot.participant) {
-        participants.push(slot.participant);
-      }
-    }
-    return participants;
-  }
-  currentParticipants(now) {
-    let budget = snapshotGestureBudget;
-    return this.snapshot().map((participant) => {
-      const { gesture, gestureExpiresAtUnixMs } = participant;
-      if (!gesture || gestureExpiresAtUnixMs === void 0) {
-        return participant;
-      }
-      if (gestureExpiresAtUnixMs <= now || gesture.changes.length > budget) {
-        return { ...participant, gesture: void 0, gestureExpiresAtUnixMs: void 0 };
-      }
-      budget -= gesture.changes.length;
-      return participant;
-    });
-  }
-  cursor(owner) {
-    return {
-      roomInstanceId: this.roomInstanceId + (owner ? ":owner" : ":member"),
-      sequence: owner ? this.sequence : this.publicSequence
-    };
-  }
-  event(payload, now, owner = true) {
-    return {
-      boardId: this.boardId,
-      ...this.cursor(owner),
-      serverTimeUnixMs: now,
-      payload
-    };
-  }
-  replay(cursor, owner) {
-    const journal = owner ? this.ownerJournal : this.publicJournal;
-    return journal.after(cursor, this.cursor(owner));
-  }
-  publish(payload, now) {
-    this.sequence++;
-    const ownerEvent = this.event(payload, now);
-    this.ownerJournal.append(ownerEvent);
-    let publicEvent;
-    if (payload.kind !== "suggestionsChanged") {
-      this.publicSequence++;
-      publicEvent = this.event(payload, now, false);
-      this.publicJournal.append(publicEvent);
-    }
-    this.pending.push({ ownerEvent, publicEvent });
-    if (this.delivering) {
-      return;
-    }
-    this.delivering = true;
+var RenderedImageFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+}, unregister: () => {
+} } : new FinalizationRegistry((ptr) => wasm.__wbg_renderedimage_free(ptr >>> 0));
+var RenderedImage = class _RenderedImage {
+  static __wrap(ptr) {
+    ptr = ptr >>> 0;
+    const obj = Object.create(_RenderedImage.prototype);
+    obj.__wbg_ptr = ptr;
+    RenderedImageFinalization.register(obj, obj.__wbg_ptr, obj);
+    return obj;
+  }
+  __destroy_into_raw() {
+    const ptr = this.__wbg_ptr;
+    this.__wbg_ptr = 0;
+    RenderedImageFinalization.unregister(this);
+    return ptr;
+  }
+  free() {
+    const ptr = this.__destroy_into_raw();
+    wasm.__wbg_renderedimage_free(ptr);
+  }
+  /**
+  * Get the PNG width
+  * @returns {number}
+  */
+  get width() {
+    const ret = wasm.renderedimage_width(this.__wbg_ptr);
+    return ret >>> 0;
+  }
+  /**
+  * Get the PNG height
+  * @returns {number}
+  */
+  get height() {
+    const ret = wasm.renderedimage_height(this.__wbg_ptr);
+    return ret >>> 0;
+  }
+  /**
+  * Write the image data to Uint8Array
+  * @returns {Uint8Array}
+  */
+  asPng() {
     try {
-      for (const publication of this.pending) {
-        [...this.listeners].forEach(([listener2, owner]) => {
-          const event = owner ? publication.ownerEvent : publication.publicEvent;
-          if (event) {
-            listener2.deliver(event);
-          }
-        });
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      wasm.renderedimage_asPng(retptr, this.__wbg_ptr);
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      var r2 = getInt32Memory0()[retptr / 4 + 2];
+      if (r2) {
+        throw takeObject(r1);
+      }
+      return takeObject(r0);
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+  /**
+  * Get the RGBA pixels of the image
+  * @returns {Uint8Array}
+  */
+  get pixels() {
+    const ret = wasm.renderedimage_pixels(this.__wbg_ptr);
+    return takeObject(ret);
+  }
+};
+var ResvgFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+}, unregister: () => {
+} } : new FinalizationRegistry((ptr) => wasm.__wbg_resvg_free(ptr >>> 0));
+var Resvg = class {
+  __destroy_into_raw() {
+    const ptr = this.__wbg_ptr;
+    this.__wbg_ptr = 0;
+    ResvgFinalization.unregister(this);
+    return ptr;
+  }
+  free() {
+    const ptr = this.__destroy_into_raw();
+    wasm.__wbg_resvg_free(ptr);
+  }
+  /**
+  * @param {Uint8Array | string} svg
+  * @param {string | undefined} [options]
+  * @param {Array<any> | undefined} [custom_font_buffers]
+  */
+  constructor(svg, options, custom_font_buffers) {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      var ptr0 = isLikeNone(options) ? 0 : passStringToWasm0(options, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len0 = WASM_VECTOR_LEN;
+      wasm.resvg_new(retptr, addHeapObject(svg), ptr0, len0, isLikeNone(custom_font_buffers) ? 0 : addHeapObject(custom_font_buffers));
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      var r2 = getInt32Memory0()[retptr / 4 + 2];
+      if (r2) {
+        throw takeObject(r1);
+      }
+      this.__wbg_ptr = r0 >>> 0;
+      return this;
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+  /**
+  * Get the SVG width
+  * @returns {number}
+  */
+  get width() {
+    const ret = wasm.resvg_width(this.__wbg_ptr);
+    return ret;
+  }
+  /**
+  * Get the SVG height
+  * @returns {number}
+  */
+  get height() {
+    const ret = wasm.resvg_height(this.__wbg_ptr);
+    return ret;
+  }
+  /**
+  * Renders an SVG in Wasm
+  * @returns {RenderedImage}
+  */
+  render() {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      wasm.resvg_render(retptr, this.__wbg_ptr);
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      var r2 = getInt32Memory0()[retptr / 4 + 2];
+      if (r2) {
+        throw takeObject(r1);
+      }
+      return RenderedImage.__wrap(r0);
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+  /**
+  * Output usvg-simplified SVG string
+  * @returns {string}
+  */
+  toString() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      wasm.resvg_toString(retptr, this.__wbg_ptr);
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      deferred1_0 = r0;
+      deferred1_1 = r1;
+      return getStringFromWasm0(r0, r1);
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+      wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+  }
+  /**
+  * Calculate a maximum bounding box of all visible elements in this SVG.
+  *
+  * Note: path bounding box are approx values.
+  * @returns {BBox | undefined}
+  */
+  innerBBox() {
+    const ret = wasm.resvg_innerBBox(this.__wbg_ptr);
+    return ret === 0 ? void 0 : BBox.__wrap(ret);
+  }
+  /**
+  * Calculate a maximum bounding box of all visible elements in this SVG.
+  * This will first apply transform.
+  * Similar to `SVGGraphicsElement.getBBox()` DOM API.
+  * @returns {BBox | undefined}
+  */
+  getBBox() {
+    const ret = wasm.resvg_getBBox(this.__wbg_ptr);
+    return ret === 0 ? void 0 : BBox.__wrap(ret);
+  }
+  /**
+  * Use a given `BBox` to crop the svg. Currently this method simply changes
+  * the viewbox/size of the svg and do not move the elements for simplicity
+  * @param {BBox} bbox
+  */
+  cropByBBox(bbox) {
+    _assertClass(bbox, BBox);
+    wasm.resvg_cropByBBox(this.__wbg_ptr, bbox.__wbg_ptr);
+  }
+  /**
+  * @returns {Array<any>}
+  */
+  imagesToResolve() {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      wasm.resvg_imagesToResolve(retptr, this.__wbg_ptr);
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      var r2 = getInt32Memory0()[retptr / 4 + 2];
+      if (r2) {
+        throw takeObject(r1);
+      }
+      return takeObject(r0);
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+  /**
+  * @param {string} href
+  * @param {Uint8Array} buffer
+  */
+  resolveImage(href, buffer) {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      const ptr0 = passStringToWasm0(href, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      wasm.resvg_resolveImage(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(buffer));
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      if (r1) {
+        throw takeObject(r0);
       }
     } finally {
-      this.delivering = false;
-      this.pending.length = 0;
-    }
-  }
-  retainStream(key, now) {
-    const id = peerKey(key);
-    const previous = this.slots.get(id);
-    if (!previous && this.slots.size >= maxPresenceSlots) {
-      return false;
-    }
-    const slot = previous ?? { key, sequence: 0n, updatedAt: now, releaseAt: now };
-    this.slots.set(id, { ...slot, streamCount: (slot.streamCount ?? 0) + 1 });
-    return true;
-  }
-  releaseStream(key, now) {
-    const id = peerKey(key);
-    const previous = this.slots.get(id);
-    if (!previous?.streamCount) {
-      return;
-    }
-    if (previous.streamCount > 1) {
-      this.slots.set(id, { ...previous, streamCount: previous.streamCount - 1 });
-      return;
-    }
-    this.slots.set(id, { ...absent(previous, now), streamCount: 0 });
-    if (previous.participant) {
-      this.change({ upserts: [], removals: [key] }, now);
-    }
-  }
-  listen(listener2, owner = true, connection) {
-    if (this.listeners.size >= maxSubscriptions) {
-      return void 0;
-    }
-    if (connection && !this.retainStream(connection.key, connection.now())) {
-      return void 0;
-    }
-    this.listeners.set(listener2, owner);
-    return () => {
-      if (this.listeners.delete(listener2) && connection) {
-        this.releaseStream(connection.key, connection.now());
-      }
-    };
-  }
-  close() {
-    const listeners = [...this.listeners.keys()];
-    this.listeners.clear();
-    for (const listener2 of listeners) {
-      listener2.close();
-    }
-    this.slots.clear();
-    this.pending.length = 0;
-  }
-  recheck() {
-    for (const listener2 of [...this.listeners.keys()]) {
-      listener2.recheck?.();
-    }
-  }
-  change(changes, now) {
-    this.publish({ kind: "participants", changes }, now);
-  }
-  sweep(now) {
-    const removals = [];
-    for (const [id, slot] of this.slots) {
-      if (slot.participant) {
-        if (slot.participant.expiresAtUnixMs <= now) {
-          this.slots.set(id, absent(slot, now));
-          removals.push(slot.key);
-        }
-      } else if (!slot.streamCount && slot.releaseAt <= now) {
-        this.slots.delete(id);
-      }
-    }
-    if (removals.length) {
-      this.change({ upserts: [], removals }, now);
-    }
-  }
-  update(actorId2, input, access, now) {
-    this.sweep(now);
-    const key = { actorId: actorId2, viewId: input.viewId };
-    const id = peerKey(key);
-    const previous = this.slots.get(id);
-    if (previous?.streamCount === 0) {
-      return false;
-    }
-    if (previous && !acceptUpdate(previous, input.sequence, now)) {
-      return false;
-    }
-    if (!previous && this.slots.size >= maxPresenceSlots) {
-      return false;
-    }
-    if (!previous?.participant && this.snapshot().length >= maxParticipants) {
-      return false;
-    }
-    const prior = previous?.participant;
-    const editingObjectIds = input.editingObjectIds?.length ? [...new Set(input.editingObjectIds)].sort() : void 0;
-    const participant = {
-      key,
-      displayName: access.displayName,
-      role: access.role,
-      sequence: input.sequence,
-      expiresAtUnixMs: now + presenceTtlMs,
-      activityAtUnixMs: prior && !moved(prior, input) ? prior.activityAtUnixMs ?? now : now,
-      cursor: input.cursor,
-      viewport: input.viewport,
-      following: input.following,
-      gesture: input.gesture,
-      gestureExpiresAtUnixMs: input.gesture && now + gestureTtlMs,
-      editingObjectIds
-    };
-    this.slots.set(id, {
-      key,
-      sequence: participant.sequence,
-      updatedAt: now,
-      releaseAt: participant.expiresAtUnixMs + tombstoneTtlMs,
-      participant,
-      streamCount: previous?.streamCount
-    });
-    this.change({ upserts: [participant], removals: [] }, now);
-    return true;
-  }
-  leave(key, sequence3, now) {
-    this.sweep(now);
-    const id = peerKey(key);
-    const previous = this.slots.get(id);
-    if (previous && previous.sequence >= sequence3) {
-      return false;
-    }
-    if (!previous && this.slots.size >= maxPresenceSlots) {
-      return false;
-    }
-    const next = previous ? absent(previous, now, sequence3) : { key, sequence: sequence3, updatedAt: now, releaseAt: now + tombstoneTtlMs };
-    this.slots.set(id, next);
-    if (previous?.participant) {
-      this.change({ upserts: [], removals: [key] }, now);
-    }
-    return true;
-  }
-  revoke(key, now) {
-    const id = peerKey(key);
-    const slot = this.slots.get(id);
-    if (slot?.participant) {
-      this.slots.set(id, absent(slot, now));
-      this.change({ upserts: [], removals: [key] }, now);
+      wasm.__wbindgen_add_to_stack_pointer(16);
     }
   }
 };
-
-// src/modules/rooms/application/timer-commands.ts
-function rejected2(key, reason) {
-  return { changed: false, receipt: { ...key, outcome: { kind: "rejected", reason } } };
-}
-function executeTimerChange(repository, actorId2, command, now) {
-  const { boardId, commandId, expectedVersion, action } = command;
-  const key = { boardId, commandId };
-  const signature = JSON.stringify([expectedVersion.toString(), action]);
-  return repository.write((writer2) => {
-    if (!writer2.access(boardId, actorId2)?.canEdit) {
-      return rejected2(key, "forbidden");
-    }
-    const stored = writer2.receipt(actorId2, key);
-    if (stored) {
-      return stored.signature === signature ? { changed: false, receipt: stored.receipt } : rejected2(key, "commandIdReuse");
-    }
-    const current = writer2.timer(boardId) ?? initialTimer;
-    if (current.version !== expectedVersion) {
-      const outcome2 = { kind: "conflict", timer: timerView(current, now) };
-      return { changed: false, receipt: { ...key, outcome: outcome2 } };
-    }
-    const next = changeTimer(current, action, now);
-    if (!next) {
-      return rejected2(key, "invalidAction");
-    }
-    const outcome = { kind: "applied", timer: timerView(next, now) };
-    const receipt = { ...key, outcome };
-    writer2.saveTimer(boardId, next);
-    writer2.saveReceipt(actorId2, { signature, receipt });
-    return { changed: true, receipt };
-  });
-}
-
-// src/modules/rooms/application/index.ts
-var maxRooms = 128;
-var maxChangedIds = 512;
-var maxChangedMetadataBytes = 48 * 1024;
-var RoomAccessError = class extends Error {
-};
-var RoomInputError = class extends Error {
-};
-var RoomCapacityError = class extends Error {
-};
-function requireAccess2(access) {
-  if (!access) {
-    throw new RoomAccessError("Room access is unavailable");
-  }
-  return access;
-}
-function sameItems(previous, incoming) {
-  return previous.length === incoming.length && previous.every((entry, index) => entry === incoming[index]);
-}
-function limitedChange(change) {
-  const {
-    boardId,
-    boardRevision,
-    changedObjectIds: changedObjectIds2 = [],
-    removedObjectIds = [],
-    changedObjects = []
-  } = change;
-  const changedBytes = changedObjects.reduce((sum, value) => sum + value.byteLength, 0);
-  const tooManyIds = changedObjectIds2.length + removedObjectIds.length > maxChangedIds;
-  const incomplete = changedObjectIds2.length !== changedObjects.length;
-  const tooLarge = changedBytes > maxChangedMetadataBytes || tooManyIds;
-  const refreshScene = change.refreshScene || tooLarge || incomplete;
-  return refreshScene ? { boardId, boardRevision, refreshScene: true } : { boardId, boardRevision, changedObjectIds: changedObjectIds2, removedObjectIds, changedObjects };
-}
-function createRoomsApplication(repository, clock, instanceId, activityOptions) {
-  const rooms = /* @__PURE__ */ new Map();
-  const agentActivity = activityOptions && createAgentActivity({ ...activityOptions, now: () => clock.nowMillis() });
-  let instances = 0;
-  function roomFor(boardId, revision, now) {
-    const existing = rooms.get(boardId);
-    if (existing) {
-      return existing;
-    }
-    if (rooms.size >= maxRooms) {
-      for (const [id, room2] of rooms) {
-        room2.sweep(now);
-        if (!room2.active) {
-          rooms.delete(id);
+async function __wbg_load(module, imports) {
+  if (typeof Response === "function" && module instanceof Response) {
+    if (typeof WebAssembly.instantiateStreaming === "function") {
+      try {
+        return await WebAssembly.instantiateStreaming(module, imports);
+      } catch (e2) {
+        if (module.headers.get("Content-Type") != "application/wasm") {
+          console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e2);
+        } else {
+          throw e2;
         }
       }
     }
-    if (rooms.size >= maxRooms) {
-      throw new RoomCapacityError("Too many active board rooms");
-    }
-    const room = new RoomMemory(boardId, instanceId + ":" + ++instances, revision);
-    rooms.set(boardId, room);
-    return room;
-  }
-  function access(boardId, actorId2) {
-    return repository.read((reader2) => reader2.access(boardId, actorId2));
-  }
-  function syncAgentWorkspaces(boardId, room, now) {
-    if (!agentActivity) {
-      return;
-    }
-    const workspaces = agentActivity.visibleSnapshot(boardId);
-    const onlineAgentIds2 = agentActivity.onlineAgentIds(boardId);
-    const readingAgentIds = agentActivity.readingAgentIds(boardId);
-    const samePresence = sameItems(room.onlineAgentIds, onlineAgentIds2) && sameItems(room.readingAgentIds, readingAgentIds);
-    if (!samePresence || !sameItems(room.agentWorkspaces, workspaces)) {
-      room.agentWorkspaces = workspaces;
-      room.onlineAgentIds = onlineAgentIds2;
-      room.readingAgentIds = readingAgentIds;
-      room.publish({ kind: "agentWorkspaces", workspaces, onlineAgentIds: onlineAgentIds2, readingAgentIds }, now);
-    }
-  }
-  function authorizeAgentActivity(boardId, ownerId) {
-    if (!agentActivity || access(boardId, ownerId)?.role !== "owner") {
-      throw new RoomAccessError("Agent workspaces require current board ownership.");
-    }
-    return agentActivity;
-  }
-  function publishAgentWorkspaces(boardId) {
-    const room = rooms.get(boardId);
-    if (room) {
-      syncAgentWorkspaces(boardId, room, clock.nowMillis());
-    }
-  }
-  function readSnapshot2(boardId, actorId2, now) {
-    const stored = repository.read((reader2) => ({
-      access: requireAccess2(reader2.access(boardId, actorId2)),
-      timer: reader2.timer(boardId) ?? initialTimer
-    }));
-    const room = roomFor(boardId, stored.access.boardRevision, now);
-    room.sweep(now);
-    syncAgentWorkspaces(boardId, room, now);
-    const owner = stored.access.role === "owner";
-    const event = room.event(
-      {
-        kind: "snapshot",
-        snapshot: {
-          actorId: actorId2,
-          canEdit: stored.access.canEdit,
-          boardRevision: stored.access.boardRevision,
-          participants: room.currentParticipants(now),
-          timer: timerView(stored.timer, now),
-          agentWorkspaces: room.agentWorkspaces,
-          onlineAgentIds: agentActivity ? room.onlineAgentIds : void 0,
-          readingAgentIds: agentActivity ? room.readingAgentIds : void 0,
-          canReleaseAgentActivity: agentActivity !== void 0 && stored.access.role === "owner",
-          feedbackVersion: room.feedbackVersion,
-          suggestionsVersion: owner ? room.suggestionsVersion : void 0
-        }
-      },
-      now,
-      owner
-    );
-    return { room, event, access: stored.access };
-  }
-  function publishContentChange(change) {
-    const room = rooms.get(change.boardId);
-    if (!room || change.boardRevision <= room.baselineRevision) {
-      return;
-    }
-    room.baselineRevision = change.boardRevision;
-    room.publish({ kind: "contentChanged", change: limitedChange(change) }, clock.nowMillis());
-  }
-  function listen(room, listener2, access2, streamView) {
-    const presence = streamView && { key: streamView, now: () => clock.nowMillis() };
-    const release = room.listen(listener2, access2.role === "owner", presence);
-    if (!release) {
-      throw new RoomCapacityError("Too many room connections");
-    }
-    return release;
-  }
-  return {
-    snapshot: (boardId, actorId2) => readSnapshot2(boardId, actorId2, clock.nowMillis()).event,
-    onlineActorIds(boardId) {
-      const now = clock.nowMillis();
-      const participants = rooms.get(boardId)?.snapshot() ?? [];
-      const live = participants.filter(({ expiresAtUnixMs }) => expiresAtUnixMs > now);
-      return new Set(live.map(({ key }) => key.actorId));
-    },
-    access,
-    publishPresence(boardId, actorId2, input) {
-      const authorized = requireAccess2(access(boardId, actorId2));
-      const editingActivity = input.gesture || input.editingObjectIds?.length;
-      if (editingActivity && !authorized.canEdit) {
-        throw new RoomAccessError("Editing presence requires editing access");
-      }
-      if (!validPresence(input)) {
-        throw new RoomInputError("Invalid room presence");
-      }
-      const now = clock.nowMillis();
-      const room = roomFor(boardId, authorized.boardRevision, now);
-      return room.update(actorId2, input, authorized, now);
-    },
-    leavePresence(boardId, key, sequence3) {
-      const authorized = requireAccess2(access(boardId, key.actorId));
-      if (!validViewId(key.viewId) || sequence3 <= 0n) {
-        throw new RoomInputError("Invalid room presence identity");
-      }
-      const now = clock.nowMillis();
-      return roomFor(boardId, authorized.boardRevision, now).leave(key, sequence3, now);
-    },
-    subscribe(boardId, key, listener2) {
-      if (!validViewId(key.viewId)) {
-        throw new RoomInputError("Invalid room presence identity");
-      }
-      const { room, event, access: access2 } = readSnapshot2(boardId, key.actorId, clock.nowMillis());
-      return { initial: event, access: access2, release: listen(room, listener2, access2) };
-    },
-    subscribeAfter(boardId, key, cursor, listener2, connection) {
-      if (!validViewId(key.viewId)) {
-        throw new RoomInputError("Invalid room presence identity");
-      }
-      const now = clock.nowMillis();
-      const currentAccess = requireAccess2(access(boardId, key.actorId));
-      const room = roomFor(boardId, currentAccess.boardRevision, now);
-      room.sweep(now);
-      syncAgentWorkspaces(boardId, room, now);
-      publishContentChange({
-        boardId,
-        boardRevision: currentAccess.boardRevision,
-        refreshScene: true
-      });
-      const replay = cursor && room.replay(cursor, currentAccess.role === "owner");
-      const events = replay ?? [readSnapshot2(boardId, key.actorId, now).event];
-      const streamView = connection === "stream" ? key : void 0;
-      return {
-        events,
-        access: currentAccess,
-        release: listen(room, listener2, currentAccess, streamView)
-      };
-    },
-    tick(boardId, boardRevision) {
-      rooms.get(boardId)?.sweep(clock.nowMillis());
-      publishAgentWorkspaces(boardId);
-      publishContentChange({ boardId, boardRevision, refreshScene: true });
-    },
-    notifyAccessChanged(boardId) {
-      rooms.get(boardId)?.recheck();
-    },
-    revokeView(boardId, key) {
-      rooms.get(boardId)?.revoke(key, clock.nowMillis());
-    },
-    changeTimer(actorId2, command) {
-      const now = clock.nowMillis();
-      const { changed, receipt } = executeTimerChange(repository, actorId2, command, now);
-      if (changed && receipt.outcome.kind === "applied") {
-        rooms.get(command.boardId)?.publish({ kind: "timer", timer: receipt.outcome.timer }, now);
-      }
-      return { receipt, serverTimeUnixMs: now };
-    },
-    timerReceipt(actorId2, key) {
-      const receipt = repository.read((reader2) => {
-        const current = requireAccess2(reader2.access(key.boardId, actorId2));
-        return current.canEdit ? reader2.receipt(actorId2, key)?.receipt : void 0;
-      });
-      return { receipt, serverTimeUnixMs: clock.nowMillis() };
-    },
-    changeAgentActivity(principal, operation) {
-      const { boardId, ownerId } = principal;
-      const activity = authorizeAgentActivity(boardId, ownerId);
-      const result = activity.change(principal, operation);
-      publishAgentWorkspaces(boardId);
-      return result;
-    },
-    agentWriteWorkspaces(boardId, ownerId) {
-      return agentActivity?.snapshot(boardId, ownerId) ?? [];
-    },
-    releaseAgentActivity(request) {
-      const { boardId, ownerId } = request;
-      const activity = authorizeAgentActivity(boardId, ownerId);
-      const result = activity.release(request);
-      publishAgentWorkspaces(boardId);
-      return result;
-    },
-    disconnectAgent(ownerId, agentId) {
-      for (const boardId of agentActivity?.withdraw({ ownerId, agentId }) ?? []) {
-        publishAgentWorkspaces(boardId);
-      }
-    },
-    setAgentReadPresence(principal, activityId, reading) {
-      const { boardId, ownerId } = principal;
-      authorizeAgentActivity(boardId, ownerId).setReadPresence(principal, activityId, reading);
-      publishAgentWorkspaces(boardId);
-    },
-    publishContentChange,
-    publishDiscussionChange(boardId, kind) {
-      const room = rooms.get(boardId);
-      if (room) {
-        const version3 = kind === "feedbackChanged" ? ++room.feedbackVersion : ++room.suggestionsVersion;
-        room.publish({ kind, version: version3 }, clock.nowMillis());
-      }
-    },
-    close() {
-      for (const room of rooms.values()) {
-        room.close();
-      }
-      rooms.clear();
-    }
-  };
-}
-
-// src/modules/whiteboard/application/board-content-changes.ts
-function publishBoardContentChange(receipt, publication) {
-  const { boardId, outcome } = receipt;
-  if (!publication || outcome.kind !== "applied") {
-    return receipt;
-  }
-  const { boardRevision, objects } = outcome;
-  const orderChanged = "order" in outcome && Boolean(outcome.order);
-  const expired = "detailsExpired" in outcome && outcome.detailsExpired;
-  const colorsChanged = "customColors" in outcome && outcome.customColors !== void 0;
-  const refresh = orderChanged || expired || colorsChanged || objects.length > 64;
-  try {
-    publication.publish(
-      refresh ? { kind: "refresh", boardId, boardRevision } : {
-        kind: "delta",
-        boardId,
-        boardRevision,
-        changedObjects: objects,
-        removedObjectIds: "removedObjectIds" in outcome ? outcome.removedObjectIds : []
-      }
-    );
-  } catch (error) {
-    publication.onError(error);
-  }
-  return receipt;
-}
-
-// src/modules/whiteboard/domain/export-types.ts
-var maxExportFileBytes = 32 * 1024 * 1024;
-var maxBoardBackupBytes = 128 * 1024 * 1024;
-var maxBoardBackupAssetBytes = 20 * 1024 * 1024;
-
-// ../../packages/whiteboard-shared/src/connector-route.ts
-var normals = {
-  top: { x: 0, y: -1 },
-  right: { x: 1, y: 0 },
-  bottom: { x: 0, y: 1 },
-  left: { x: -1, y: 0 }
-};
-var epsilon = 1e-7;
-var clearance = 18;
-var objectPadding = 8;
-var cornerRadius = 8;
-var maximumRelativeBends = 12;
-var connectorArrowHalfWidthRatio = 2.5;
-function finite({ x, y }) {
-  return Number.isFinite(x) && Number.isFinite(y);
-}
-function center({ x, y, width, height }) {
-  return { x: x + width / 2, y: y + height / 2 };
-}
-function delta(from, to) {
-  return { x: to.x - from.x, y: to.y - from.y };
-}
-function magnitude({ x, y }) {
-  return Math.hypot(x, y);
-}
-function dot(left, right) {
-  return left.x * right.x + left.y * right.y;
-}
-function rotate({ x, y }, degrees) {
-  const radians = degrees % 360 * Math.PI / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
-  const rx = x * cos - y * sin;
-  const ry = x * sin + y * cos;
-  return { x: Math.abs(rx) < epsilon ? 0 : rx, y: Math.abs(ry) < epsilon ? 0 : ry };
-}
-function offset(point3, direction, distance) {
-  return { x: point3.x + direction.x * distance, y: point3.y + direction.y * distance };
-}
-function connectorPortPoint(geometry, port, along = 0) {
-  const normal = rotate(normals[port], geometry.rotation);
-  const half = normals[port].x ? geometry.width / 2 : geometry.height / 2;
-  return offset(center(geometry), normal, half + along);
-}
-function facingCenter(target2) {
-  const position = target2.geometry && center(target2.geometry);
-  return position && finite(position) ? position : target2.fallback;
-}
-function facingPort(geometry, other) {
-  const { x, y } = rotate(delta(center(geometry), other), -geometry.rotation);
-  if (Math.abs(x) > Math.abs(y)) {
-    return x >= 0 ? "right" : "left";
-  }
-  return y >= 0 ? "bottom" : "top";
-}
-function terminal(target2, other) {
-  const { fallback: fallback2, geometry } = target2;
-  if (!geometry) {
-    return { point: fallback2 };
-  }
-  const port = target2.port ?? facingPort(geometry, other);
-  const point3 = connectorPortPoint(geometry, port);
-  return finite(point3) ? { point: point3, normal: rotate(normals[port], geometry.rotation) } : { point: fallback2 };
-}
-function horizontal(normal) {
-  return normal && Math.abs(normal.x) >= Math.abs(normal.y);
-}
-function orthogonal(from, to, alongX, lane) {
-  return alongX ? [from, { x: lane, y: from.y }, { x: lane, y: to.y }, to] : [from, { x: from.x, y: lane }, { x: to.x, y: lane }, to];
-}
-function originalRoute(start, end2) {
-  const from = start.point;
-  const to = end2.point;
-  const { x, y } = delta(from, to);
-  if (Math.abs(x) < 1 || Math.abs(y) < 1) {
-    return [from, to];
-  }
-  const alongX = horizontal(start.normal) ?? horizontal(end2.normal) ?? Math.abs(x) >= Math.abs(y);
-  return orthogonal(from, to, alongX, alongX ? (from.x + to.x) / 2 : (from.y + to.y) / 2);
-}
-function boundsFor(target2, padding) {
-  const { geometry } = target2;
-  if (!geometry) {
-    return [];
-  }
-  const axis = rotate({ x: 1, y: 0 }, geometry.rotation);
-  const x = center(geometry);
-  const halfWidth = (Math.abs(axis.x) * geometry.width + Math.abs(axis.y) * geometry.height) / 2;
-  const halfHeight = (Math.abs(axis.y) * geometry.width + Math.abs(axis.x) * geometry.height) / 2;
-  return [
-    {
-      left: x.x - halfWidth - padding,
-      top: x.y - halfHeight - padding,
-      right: x.x + halfWidth + padding,
-      bottom: x.y + halfHeight + padding
-    }
-  ];
-}
-function inside(point3, bounds2) {
-  return point3.x > bounds2.left + epsilon && point3.x < bounds2.right - epsilon && point3.y > bounds2.top + epsilon && point3.y < bounds2.bottom - epsilon;
-}
-function range(a2, b, minimum, maximum) {
-  const change = b - a2;
-  if (Math.abs(change) < epsilon) {
-    return a2 > minimum + epsilon && a2 < maximum - epsilon ? [0, 1] : void 0;
-  }
-  const first = (minimum + epsilon - a2) / change;
-  const last = (maximum - epsilon - a2) / change;
-  return [Math.min(first, last), Math.max(first, last)];
-}
-function crosses(from, to, bounds2) {
-  const x = range(from.x, to.x, bounds2.left, bounds2.right);
-  const y = range(from.y, to.y, bounds2.top, bounds2.bottom);
-  return x && y && Math.max(0, x[0], y[0]) + epsilon < Math.min(1, x[1], y[1]);
-}
-function clear(points, obstacles) {
-  return points.every((point3, index) => {
-    const before = points[index - 1];
-    return !before || obstacles.every((bounds2) => !crosses(before, point3, bounds2));
-  });
-}
-function unique(points) {
-  return points.filter((point3, index) => {
-    const before = points[index - 1];
-    return !before || magnitude(delta(before, point3)) > epsilon;
-  });
-}
-function pointsOut(terminal2, other) {
-  if (!terminal2.normal) {
-    return true;
-  }
-  if (!other) {
-    return false;
-  }
-  const vector = delta(terminal2.point, other);
-  return dot(vector, terminal2.normal) > (1 - epsilon) * magnitude(vector);
-}
-function traceExit(point3, normal, bounds2) {
-  const x = normal.x ? ((normal.x > 0 ? bounds2.right : bounds2.left) - point3.x) / normal.x : Infinity;
-  const y = normal.y ? ((normal.y > 0 ? bounds2.bottom : bounds2.top) - point3.y) / normal.y : Infinity;
-  return Math.max(0, Math.min(x, y));
-}
-function lead({ point: point3, normal }, obstacles) {
-  if (!normal) {
-    return point3;
-  }
-  let distance = clearance;
-  for (let pass = 0; pass < obstacles.length; pass += 1) {
-    const insideBox = obstacles.find((bounds2) => inside(offset(point3, normal, distance), bounds2));
-    if (!insideBox) {
-      break;
-    }
-    distance = traceExit(point3, normal, insideBox) + objectPadding;
-  }
-  return offset(point3, normal, distance);
-}
-function bridgeChoices(from, to, obstacles) {
-  const outer = {
-    left: Math.min(from.x, to.x, ...obstacles.map(({ left }) => left)) - objectPadding,
-    right: Math.max(from.x, to.x, ...obstacles.map(({ right }) => right)) + objectPadding,
-    top: Math.min(from.y, to.y, ...obstacles.map(({ top }) => top)) - objectPadding,
-    bottom: Math.max(from.y, to.y, ...obstacles.map(({ bottom }) => bottom)) + objectPadding
-  };
-  const xs = [(from.x + to.x) / 2, outer.left, outer.right];
-  const ys = [(from.y + to.y) / 2, outer.top, outer.bottom];
-  const choices = [
-    [from, { x: to.x, y: from.y }, to],
-    [from, { x: from.x, y: to.y }, to],
-    ...xs.map((x) => orthogonal(from, to, true, x)),
-    ...ys.map((y) => orthogonal(from, to, false, y))
-  ];
-  for (const x of xs) {
-    for (const y of ys) {
-      choices.push(
-        [from, { x: from.x, y }, { x, y }, { x, y: to.y }, to],
-        [from, { x, y: from.y }, { x, y }, { x: to.x, y }, to]
-      );
-    }
-  }
-  const spanX = [outer.left, outer.right];
-  const spanY = [outer.top, outer.bottom];
-  for (const x of spanX) {
-    for (const y of spanY) {
-      const farX = x === outer.left ? outer.right : outer.left;
-      const farY = y === outer.top ? outer.bottom : outer.top;
-      choices.push(
-        [from, { x, y: from.y }, { x, y }, { x: farX, y }, { x: farX, y: to.y }, to],
-        [from, { x: from.x, y }, { x, y }, { x, y: farY }, { x: to.x, y: farY }, to]
-      );
-    }
-  }
-  return choices;
-}
-function continues(normal, start, next) {
-  return !normal || next !== void 0 && dot(normal, delta(start, next)) >= -epsilon;
-}
-function bridge(from, to, start, end2, obstacles) {
-  let best;
-  let alternative;
-  let bestScore = Infinity;
-  let fallbackScore = Infinity;
-  for (const candidate of bridgeChoices(from, to, obstacles)) {
-    const route = unique(candidate);
-    if (route.length < 2 || !clear(route, obstacles)) {
-      continue;
-    }
-    const length = route.slice(1).reduce((sum, point3, index) => sum + magnitude(delta(route[index], point3)), 0);
-    const score = length + (route.length - 2) * objectPadding;
-    if (score < fallbackScore) {
-      fallbackScore = score;
-      alternative = route;
-    }
-    if (score < bestScore && continues(start.normal, from, route[1]) && continues(end2.normal, to, route.at(-2))) {
-      bestScore = score;
-      best = route;
-    }
-  }
-  return best ?? alternative ?? [from, { x: to.x, y: from.y }, to];
-}
-function automatic(start, end2, from, to) {
-  const original = unique(originalRoute(start, end2));
-  if (pointsOut(start, original[1]) && pointsOut(end2, original.at(-2)) && clear(original, [...boundsFor(from, 0), ...boundsFor(to, 0)])) {
-    return original;
-  }
-  const obstacles = [...boundsFor(from, objectPadding), ...boundsFor(to, objectPadding)];
-  const first = lead(start, obstacles);
-  const last = lead(end2, obstacles);
-  return unique([start.point, ...bridge(first, last, start, end2, obstacles), end2.point]);
-}
-function step(point3, coordinate2, alongX) {
-  return alongX ? { x: coordinate2, y: point3.y } : { x: point3.x, y: coordinate2 };
-}
-function relativeRoute({ firstAxis, offsets }, from, to) {
-  if (!offsets.length || offsets.length > maximumRelativeBends || !offsets.every(Number.isFinite)) {
-    return void 0;
-  }
-  const fromCenter = facingCenter(from);
-  const toCenter = facingCenter(to);
-  const firstX = firstAxis === "horizontal";
-  const lastX = firstX === (offsets.length % 2 === 0);
-  const split = Math.ceil(offsets.length / 2);
-  const coordinates = offsets.map((amount, index) => {
-    const origin = index < split ? fromCenter : toCenter;
-    return amount + (firstX === (index % 2 === 0) ? origin.x : origin.y);
-  });
-  const start = terminal(from, step(fromCenter, coordinates[0], firstX));
-  const end2 = terminal(to, step(toCenter, coordinates.at(-1), !lastX));
-  const points = [start.point];
-  let cursor = start.point;
-  coordinates.forEach((coordinate2, index) => {
-    cursor = step(cursor, coordinate2, firstX === (index % 2 === 0));
-    points.push(cursor);
-  });
-  points.push(step(cursor, lastX ? end2.point.x : end2.point.y, lastX), end2.point);
-  const clears = (tip, neighbor) => !tip.normal || neighbor !== void 0 && dot(tip.normal, delta(tip.point, neighbor)) > 0;
-  return clears(start, points[1]) && clears(end2, points.at(-2)) && points.every(finite) ? unique(points) : void 0;
-}
-function resolveConnectorRoute(from, to, bends, relative) {
-  const adjusted = relative && relativeRoute(relative, from, to);
-  if (adjusted) {
-    return adjusted;
-  }
-  const start = terminal(from, facingCenter(to));
-  const end2 = terminal(to, facingCenter(from));
-  if (!finite(start.point) || !finite(end2.point)) {
-    return [];
-  }
-  return bends?.length && bends.every(finite) ? unique([start.point, ...bends, end2.point]) : automatic(start, end2, from, to);
-}
-function interpolate(before, after, amount) {
-  return offset(before, delta(before, after), amount);
-}
-function corner(before, turn, after) {
-  const near = magnitude(delta(turn, before));
-  const far = magnitude(delta(turn, after));
-  const radius = Math.min(cornerRadius, near / 2, far / 2);
-  return {
-    start: interpolate(turn, before, near ? radius / near : 0),
-    turn,
-    end: interpolate(turn, after, far ? radius / far : 0)
-  };
-}
-function terminalRun(points, step2, index, direction) {
-  const tip = points[index];
-  for (index += step2; index > 0 && index < points.length - 1; index += step2) {
-    const turn = points[index];
-    const next = points[index + step2];
-    const onward = delta(turn, next);
-    if (dot(direction, onward) < (1 - epsilon) * magnitude(onward)) {
-      const { start } = corner(points[index - step2], turn, next);
-      return { length: magnitude(delta(tip, start)), hasTurn: true };
-    }
-  }
-  return { length: magnitude(delta(tip, points[index])), hasTurn: false };
-}
-function connectorArrowPoints(points, atStart, strokeWidth) {
-  if (points.length < 2 || strokeWidth <= 0) {
-    return void 0;
-  }
-  const step2 = atStart ? 1 : -1;
-  const index = atStart ? 0 : points.length - 1;
-  const tip = points[index];
-  const vector = delta(tip, points[index + step2]);
-  const distance = magnitude(vector);
-  if (distance <= epsilon) {
-    return void 0;
-  }
-  const direction = { x: vector.x / distance, y: vector.y / distance };
-  const { length, hasTurn } = terminalRun(points, step2, index, direction);
-  const clearance2 = hasTurn ? Math.min(strokeWidth / 2, length / 4) : 0;
-  const back = Math.min(2 * connectorArrowHalfWidthRatio * strokeWidth, length - clearance2);
-  const center2 = offset(tip, direction, back);
-  const side = { x: -direction.y, y: direction.x };
-  return [offset(center2, side, back / 2), tip, offset(center2, side, -back / 2)];
-}
-function roundedConnectorSegments(points) {
-  const first = points[0];
-  const last = points.at(-1);
-  if (!first || !last) {
-    return [];
-  }
-  const segments = [];
-  let cursor = first;
-  for (let index = 1; index < points.length - 1; index += 1) {
-    const arc = corner(points[index - 1], points[index], points[index + 1]);
-    segments.push({ start: cursor, end: arc.start }, arc);
-    cursor = arc.end;
-  }
-  segments.push({ start: cursor, end: last });
-  return segments;
-}
-function connectionPathData(points) {
-  const first = points[0];
-  if (!first) {
-    return "";
-  }
-  const parts = roundedConnectorSegments(points).map(
-    ({ turn, end: end2 }) => turn ? `Q ${turn.x} ${turn.y} ${end2.x} ${end2.y}` : `L ${end2.x} ${end2.y}`
-  );
-  return `M ${first.x} ${first.y} ${parts.join(" ")}`;
-}
-
-// src/modules/whiteboard/domain/export-geometry.ts
-var maxCoordinate = 1e9;
-function finitePoint({ x, y }) {
-  return Math.abs(x) <= maxCoordinate && Math.abs(y) <= maxCoordinate;
-}
-function rotatePoint({ x, y }, rotation) {
-  const angle = rotation % 360 * Math.PI / 180;
-  const cosine = Math.cos(angle);
-  const sine = Math.sin(angle);
-  return { x: x * cosine - y * sine, y: x * sine + y * cosine };
-}
-function geometryCenter({ x, y, width, height }) {
-  return { x: x + width / 2, y: y + height / 2 };
-}
-function geometryCorners(geometry) {
-  const center2 = geometryCenter(geometry);
-  const horizontal2 = geometry.width / 2;
-  const vertical = geometry.height / 2;
-  return [
-    { x: -horizontal2, y: -vertical },
-    { x: horizontal2, y: -vertical },
-    { x: horizontal2, y: vertical },
-    { x: -horizontal2, y: vertical }
-  ].map((point3) => {
-    const rotated = rotatePoint(point3, geometry.rotation);
-    return { x: center2.x + rotated.x, y: center2.y + rotated.y };
-  });
-}
-function target(endpoint2, geometry) {
-  const { attachment, point: point3 } = endpoint2;
-  const object3 = attachment && geometry.get(attachment.objectId);
-  return { fallback: point3, geometry: object3?.geometry, port: attachment?.port };
-}
-function exportConnector(detail, geometry) {
-  const points = resolveConnectorRoute(
-    target(detail.start, geometry),
-    target(detail.end, geometry),
-    detail.bends,
-    detail.relativeBends
-  );
-  const middle = Math.floor((points.length - 1) / 2);
-  const first = points[middle];
-  if (!first || !points.every(finitePoint)) {
-    return void 0;
-  }
-  const second = points[middle + 1] ?? first;
-  const label2 = {
-    x: (first.x + second.x) / 2 + (detail.labelOffset?.x ?? 0),
-    y: (first.y + second.y) / 2 + (detail.labelOffset?.y ?? 0)
-  };
-  return finitePoint(label2) ? { points, label: label2 } : void 0;
-}
-
-// src/modules/whiteboard/domain/section.ts
-var radiansPerDegree = Math.PI / 180;
-var degreesPerTurn = 360;
-function rotationOf({ rotation }) {
-  const angle = rotation % degreesPerTurn * radiansPerDegree;
-  return { cosine: Math.cos(angle), sine: Math.sin(angle) };
-}
-function corners(geometry) {
-  const { x, y, width, height } = geometry;
-  const halfWidth = width / 2;
-  const halfHeight = height / 2;
-  const { cosine, sine } = rotationOf(geometry);
-  const offsets = [
-    { x: -halfWidth, y: -halfHeight },
-    { x: halfWidth, y: -halfHeight },
-    { x: halfWidth, y: halfHeight },
-    { x: -halfWidth, y: halfHeight }
-  ];
-  return offsets.map(({ x: dx, y: dy }) => ({
-    x: x + halfWidth + dx * cosine - dy * sine,
-    y: y + halfHeight + dx * sine + dy * cosine
-  }));
-}
-function sectionContains(section, candidate) {
-  const halfWidth = section.width / 2;
-  const halfHeight = section.height / 2;
-  const { cosine, sine } = rotationOf(section);
-  const tolerance = Number.EPSILON * Math.max(halfWidth, halfHeight);
-  return corners(candidate).every(({ x, y }) => {
-    const dx = x - section.x - halfWidth;
-    const dy = y - section.y - halfHeight;
-    const localX = dx * cosine + dy * sine;
-    const localY = -dx * sine + dy * cosine;
-    return Math.abs(localX) <= halfWidth + tolerance && Math.abs(localY) <= halfHeight + tolerance;
-  });
-}
-
-// src/modules/whiteboard/domain/export-scope.ts
-var maxContainmentChecks = 1e6;
-function indexByRelation(objects, field) {
-  const index = /* @__PURE__ */ new Map();
-  for (const object3 of objects) {
-    const relation = object3[field];
-    if (relation === void 0) {
-      continue;
-    }
-    const bucket = index.get(relation);
-    if (bucket) {
-      bucket.push(object3);
+    const bytes = await module.arrayBuffer();
+    return await WebAssembly.instantiate(bytes, imports);
+  } else {
+    const instance = await WebAssembly.instantiate(module, imports);
+    if (instance instanceof WebAssembly.Instance) {
+      return { instance, module };
     } else {
-      index.set(relation, [object3]);
-    }
-  }
-  return index;
-}
-function addObjects(ids, objects) {
-  for (const { objectId } of objects ?? []) {
-    ids.add(objectId);
-  }
-}
-function includeWithinSection(ids, objects, section) {
-  for (const object3 of objects) {
-    if (!ids.has(object3.objectId) && sectionContains(section.geometry, object3.geometry)) {
-      ids.add(object3.objectId);
+      return instance;
     }
   }
 }
-function expandSelection(ids, objects, byId3) {
-  const byParent = indexByRelation(objects, "parentId");
-  const byGroup = indexByRelation(objects, "groupId");
-  const groups = /* @__PURE__ */ new Set();
-  let checks = 0;
-  for (const id of ids) {
-    const entry = byId3.get(id);
-    if (!entry) {
-      return { kind: "rejected", reason: "invalidSelection" };
+function __wbg_get_imports() {
+  const imports = {};
+  imports.wbg = {};
+  imports.wbg.__wbg_new_28c511d9baebfa89 = function(arg0, arg1) {
+    const ret = new Error(getStringFromWasm0(arg0, arg1));
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbindgen_memory = function() {
+    const ret = wasm.memory;
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_buffer_12d079cc21e14bdb = function(arg0) {
+    const ret = getObject(arg0).buffer;
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_newwithbyteoffsetandlength_aa4a17c33a06e5cb = function(arg0, arg1, arg2) {
+    const ret = new Uint8Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbindgen_object_drop_ref = function(arg0) {
+    takeObject(arg0);
+  };
+  imports.wbg.__wbg_new_63b92bc8671ed464 = function(arg0) {
+    const ret = new Uint8Array(getObject(arg0));
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_values_839f3396d5aac002 = function(arg0) {
+    const ret = getObject(arg0).values();
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_next_196c84450b364254 = function() {
+    return handleError(function(arg0) {
+      const ret = getObject(arg0).next();
+      return addHeapObject(ret);
+    }, arguments);
+  };
+  imports.wbg.__wbg_done_298b57d23c0fc80c = function(arg0) {
+    const ret = getObject(arg0).done;
+    return ret;
+  };
+  imports.wbg.__wbg_value_d93c65011f51a456 = function(arg0) {
+    const ret = getObject(arg0).value;
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_instanceof_Uint8Array_2b3bbecd033d19f6 = function(arg0) {
+    let result;
+    try {
+      result = getObject(arg0) instanceof Uint8Array;
+    } catch (_) {
+      result = false;
     }
-    addObjects(ids, byParent.get(id));
-    if (entry.groupId !== void 0 && !groups.has(entry.groupId)) {
-      groups.add(entry.groupId);
-      addObjects(ids, byGroup.get(entry.groupId));
-    }
-    if (entry.kind === "section") {
-      checks += objects.length;
-      if (checks > maxContainmentChecks) {
-        return { kind: "rejected", reason: "tooLarge" };
-      }
-      includeWithinSection(ids, objects, entry);
-    }
-  }
+    const ret = result;
+    return ret;
+  };
+  imports.wbg.__wbindgen_string_get = function(arg0, arg1) {
+    const obj = getObject(arg1);
+    const ret = typeof obj === "string" ? obj : void 0;
+    var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    getInt32Memory0()[arg0 / 4 + 1] = len1;
+    getInt32Memory0()[arg0 / 4 + 0] = ptr1;
+  };
+  imports.wbg.__wbg_new_16b304a2cfa7ff4a = function() {
+    const ret = new Array();
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbindgen_string_new = function(arg0, arg1) {
+    const ret = getStringFromWasm0(arg0, arg1);
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_push_a5b05aedc7234f9f = function(arg0, arg1) {
+    const ret = getObject(arg0).push(getObject(arg1));
+    return ret;
+  };
+  imports.wbg.__wbg_length_c20a40f15020d68a = function(arg0) {
+    const ret = getObject(arg0).length;
+    return ret;
+  };
+  imports.wbg.__wbg_set_a47bac70306a19a7 = function(arg0, arg1, arg2) {
+    getObject(arg0).set(getObject(arg1), arg2 >>> 0);
+  };
+  imports.wbg.__wbindgen_throw = function(arg0, arg1) {
+    throw new Error(getStringFromWasm0(arg0, arg1));
+  };
+  return imports;
 }
-function selectExportObjects(objects, byId3, scope2) {
-  if (scope2.kind === "whole") {
-    return objects;
-  }
-  if (scope2.objectIds.length === 0) {
-    return { kind: "rejected", reason: "invalidSelection" };
-  }
-  const ids = new Set(scope2.objectIds);
-  const expansionFailure = expandSelection(ids, objects, byId3);
-  if (expansionFailure) {
-    return expansionFailure;
-  }
-  return objects.filter(({ objectId }) => ids.has(objectId));
+function __wbg_init_memory(imports, maybe_memory) {
 }
-function selectExportRectangle(objects, byId3, { x, y, width, height }) {
-  const right = x + width;
-  const bottom = y + height;
-  const selected = objects.filter((object3) => {
-    const route = object3.detail?.kind === "connector" && exportConnector(object3.detail, byId3);
-    const points = route ? [...route.points, route.label] : geometryCorners(object3.geometry);
-    const overlapsWidth = points.some((point3) => point3.x < right) && points.some((point3) => point3.x > x);
-    const overlapsHeight = points.some((point3) => point3.y < bottom) && points.some((point3) => point3.y > y);
-    return overlapsWidth && overlapsHeight;
-  });
-  return selected.length ? selected : { kind: "rejected", reason: "invalidSelection" };
+function __wbg_finalize_init(instance, module) {
+  wasm = instance.exports;
+  __wbg_init.__wbindgen_wasm_module = module;
+  cachedInt32Memory0 = null;
+  cachedUint8Memory0 = null;
+  return wasm;
 }
-
-// ../../packages/whiteboard-shared/src/rich-text.ts
-function safeHttpLink(href) {
-  try {
-    const url = new URL(href ?? "");
-    return ["http:", "https:"].includes(url.protocol) ? url.href : void 0;
-  } catch (error) {
-    if (error instanceof TypeError) {
-      return void 0;
-    }
-    throw error;
+async function __wbg_init(input) {
+  if (wasm !== void 0)
+    return wasm;
+  if (typeof input === "undefined") {
+    input = new URL("index_bg.wasm", void 0);
   }
+  const imports = __wbg_get_imports();
+  if (typeof input === "string" || typeof Request === "function" && input instanceof Request || typeof URL === "function" && input instanceof URL) {
+    input = fetch(input);
+  }
+  __wbg_init_memory(imports);
+  const { instance, module } = await __wbg_load(await input, imports);
+  return __wbg_finalize_init(instance, module);
 }
-function segmentType(style, code) {
-  if (style.href) {
-    return "link";
+var dist_default = __wbg_init;
+var initialized = false;
+var initWasm = async (module_or_path) => {
+  if (initialized) {
+    throw new Error("Already initialized. The `initWasm()` function can be used only once.");
   }
-  if (code) {
-    return "code";
-  }
-  if (style.bold) {
-    return "bold";
-  }
-  return style.italic ? "italic" : "text";
-}
-function sameSegmentFormat(previous, next) {
-  return previous.type === next.type && previous.href === next.href && previous.bold === next.bold && previous.italic === next.italic && previous.code === next.code;
-}
-function readLink(text3, index) {
-  let labelEnd = index + 1;
-  while (labelEnd < text3.length) {
-    if (text3[labelEnd] === "\\") {
-      labelEnd += 2;
-      continue;
-    }
-    if (text3[labelEnd] === "]") {
-      break;
-    }
-    labelEnd++;
-  }
-  if (text3[labelEnd + 1] !== "(") {
-    return;
-  }
-  const end2 = text3.indexOf(")", labelEnd + 2);
-  if (end2 > labelEnd + 2) {
-    return { labelEnd, end: end2, href: safeHttpLink(text3.slice(labelEnd + 2, end2)) };
-  }
-}
-function isEscaped(text3, index) {
-  let escapes = 0;
-  for (let at = index - 1; at >= 0 && text3[at] === "\\"; at--) {
-    escapes++;
-  }
-  return escapes % 2 !== 0;
-}
-function findClosingEmphasis(text3, start, opening) {
-  const runs = opening[0] === "_" ? /_+/g : /\*+/g;
-  runs.lastIndex = start;
-  let closing;
-  while (closing = runs.exec(text3)) {
-    if (text3.slice(start, closing.index).includes("\n")) {
-      return;
-    }
-    if (closing[0].length !== opening.length || isEscaped(text3, closing.index)) {
-      continue;
-    }
-    if (closing.index > start) {
-      return closing.index;
-    }
-  }
-}
-function parseInlineText(text3, inherited = {}) {
-  const segments = [];
-  const push = (value, code = false) => {
-    const type = segmentType(inherited, code);
-    const next = {
-      type,
-      text: value,
-      ...inherited.href ? { href: inherited.href } : {},
-      ...inherited.bold && type !== "bold" ? { bold: true } : {},
-      ...inherited.italic && type !== "italic" ? { italic: true } : {},
-      ...code && type !== "code" ? { code: true } : {}
-    };
-    const previous = segments.at(-1);
-    if (previous && sameSegmentFormat(previous, next)) {
-      previous.text += value;
+  await dist_default(await module_or_path);
+  initialized = true;
+};
+var Resvg2 = class extends Resvg {
+  /**
+   * @param {Uint8Array | string} svg
+   * @param {ResvgRenderOptions | undefined} options
+   */
+  constructor(svg, options) {
+    if (!initialized)
+      throw new Error("Wasm has not been initialized. Call `initWasm()` function.");
+    const font = options?.font;
+    if (!!font && isCustomFontsOptions(font)) {
+      const serializableOptions = {
+        ...options,
+        font: {
+          ...font,
+          fontBuffers: void 0
+        }
+      };
+      super(svg, JSON.stringify(serializableOptions), font.fontBuffers);
     } else {
-      segments.push(next);
+      super(svg, JSON.stringify(options));
     }
-  };
-  let index = 0;
-  while (index < text3.length) {
-    const character = text3.charAt(index);
-    const following = text3.charAt(index + 1);
-    if (character === "\\" && /[\\*_`[\]]/.test(following)) {
-      push(following);
-      index += 2;
-      continue;
-    }
-    if (text3[index] === "`") {
-      const end2 = text3.indexOf("`", index + 1);
-      if (end2 > index + 1 && !text3.slice(index, end2).includes("\n")) {
-        push(text3.slice(index + 1, end2), true);
-        index = end2 + 1;
-        continue;
-      }
-    }
-    const link = text3[index] === "[" ? readLink(text3, index) : void 0;
-    if (link) {
-      if (link.href) {
-        segments.push(
-          ...parseInlineText(text3.slice(index + 1, link.labelEnd), {
-            ...inherited,
-            href: link.href
-          })
-        );
-      } else {
-        push(text3.slice(index, link.end + 1));
-      }
-      index = link.end + 1;
-      continue;
-    }
-    if (text3[index] === "*" || text3[index] === "_") {
-      const opening = /^(?:\*+|_+)/.exec(text3.slice(index))[0];
-      const length = opening.length;
-      const end2 = length <= 3 ? findClosingEmphasis(text3, index + length, opening) : void 0;
-      if (end2 !== void 0) {
-        segments.push(
-          ...parseInlineText(text3.slice(index + length, end2), {
-            ...inherited,
-            ...length >= 2 ? { bold: true } : {},
-            ...length === 1 || length === 3 ? { italic: true } : {}
-          })
-        );
-        index = end2 + length;
-        continue;
-      }
-      push(opening);
-      index += length;
-      continue;
-    }
-    push(character);
-    index++;
-  }
-  if (!segments.length) {
-    push("");
-  }
-  return segments;
-}
-function parseRichText(text3) {
-  return text3.split(/\r?\n/).map((line) => {
-    const list = /^(\s*)(- |(\d+)\. )(.*)$/.exec(line);
-    const indent = list?.[1]?.length ?? 0;
-    return list ? {
-      type: list[3] ? "ordered" : "bullet",
-      marker: list[3] ? `${list[3]}.` : "\u2022",
-      ...indent ? { indent: Math.floor(indent / 2) } : {},
-      segments: parseInlineText(list[4])
-    } : { type: "paragraph", segments: parseInlineText(line) };
-  });
-}
-
-// src/modules/whiteboard/domain/export-svg-shapes.ts
-var palette = /* @__PURE__ */ new Map([
-  ["paper", "#f5f5f5"],
-  ["paper-2", "#ececec"],
-  ["ink", "#2d3142"],
-  ["muted", "#4f5d75"],
-  ["accent", "#eb6c36"],
-  ["link", "#2e5aa8"],
-  ["soft", "#68738a"],
-  ["rule", "#bfc0c0"],
-  ["ink-strong", "#111111"],
-  ["white", "#ffffff"],
-  ["black", "#000000"],
-  ["transparent", "transparent"],
-  ["yellow", "#f6e39c"],
-  ["peach", "#f4c3a4"],
-  ["pink", "#edbdd5"],
-  ["green", "#bcd6be"],
-  ["blue", "#b8d2ed"],
-  ["purple", "#d0c0e5"],
-  ["terracotta", "#b64e2a"],
-  ["none", "none"]
-]);
-var colorLiteral2 = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|rgba?\([-\d., %/]+\))$/iu;
-var canvasTint = /^color-mix\(in srgb, *canvas (100|[1-9]?\d)%, *(#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8}))\)$/iu;
-var defaultStrokeWidth = 1.4;
-var maximumStrokeWidth = 256;
-function svgColor(value, fallback2) {
-  const color2 = value?.trim().toLowerCase() ?? "";
-  const tint = canvasTint.exec(color2);
-  if (tint) {
-    return `color-mix(in srgb, #f5f5f5 ${tint[1]}%, ${tint[2]})`;
-  }
-  return palette.get(color2) ?? (colorLiteral2.test(color2) ? color2 : fallback2);
-}
-function svgStrokeWidth(value, fallback2 = defaultStrokeWidth) {
-  return value !== void 0 && value >= 0 && value <= maximumStrokeWidth ? value : fallback2;
-}
-function databaseShape(width, height) {
-  const top = Math.min(18, height / 4);
-  const lower = height - top;
-  const rim = top * 4 / 3;
-  return `<path d="M 0 ${top} C 0 ${top - rim} ${width} ${top - rim} ${width} ${top} V ${lower} C ${width} ${lower + rim} 0 ${lower + rim} 0 ${lower} Z M 0 ${top} C 0 ${top + rim} ${width} ${top + rim} ${width} ${top}"/>`;
-}
-function documentShape(width, height) {
-  const fold = Math.min(15, height / 3);
-  return `<path d="M 0 0 H ${width} V ${height - fold} Q ${width * 0.75} ${height - fold * 2} ${width / 2} ${height - fold} Q ${width * 0.25} ${height + fold / 3} 0 ${height - fold} Z"/>`;
-}
-function personShape(width, height) {
-  const radius = Math.min(width * 0.19, height * 0.16);
-  const center2 = width / 2;
-  const y = height * 0.17;
-  const left = width * 0.12;
-  const right = width - left;
-  const shoulder = height * 0.55;
-  return `<circle cx="${center2}" cy="${y}" r="${radius}"/><path d="M ${left} ${height} V ${shoulder} C ${left} ${height * 0.3} ${right} ${height * 0.3} ${right} ${shoulder} V ${height} Z"/>`;
-}
-function cloudShape(width, height) {
-  const edge = height * 0.8;
-  return `<path d="M ${width * 0.2} ${edge} C ${width * -0.08} ${edge} ${width * -0.03} ${height * 0.25} ${width * 0.25} ${height * 0.28} C ${width * 0.27} ${height * -0.03} ${width * 0.7} ${height * -0.03} ${width * 0.75} ${height * 0.3} C ${width * 1.07} ${height * 0.25} ${width * 1.09} ${edge} ${width * 0.8} ${edge} Z"/>`;
-}
-function shapeOutline(shape, width, height) {
-  switch (shape) {
-    case "rect":
-      return `<rect width="${width}" height="${height}"/>`;
-    case "rounded":
-      return `<rect width="${width}" height="${height}" rx="${Math.min(7, width / 2, height / 2)}"/>`;
-    case "pill":
-      return `<rect width="${width}" height="${height}" rx="${Math.min(width, height) / 2}"/>`;
-    case "ellipse":
-      return `<ellipse cx="${width / 2}" cy="${height / 2}" rx="${width / 2}" ry="${height / 2}"/>`;
-    case "diamond":
-      return `<path d="M ${width / 2} 0 L ${width} ${height / 2} L ${width / 2} ${height} L 0 ${height / 2} Z"/>`;
-    case "hexagon": {
-      const inset = width * 0.18;
-      return `<path d="M ${inset} 0 H ${width - inset} L ${width} ${height / 2} L ${width - inset} ${height} H ${inset} L 0 ${height / 2} Z"/>`;
-    }
-    case "parallelogram":
-      return `<path d="M ${width * 0.18} 0 H ${width} L ${width * 0.82} ${height} H 0 Z"/>`;
-    case "database":
-      return databaseShape(width, height);
-    case "queue": {
-      const inset = Math.min(14, width / 3);
-      return `<rect width="${width}" height="${height}"/><path d="M ${inset} 0 V ${height} M ${width - inset} 0 V ${height}" fill="none"/>`;
-    }
-    case "document":
-      return documentShape(width, height);
-    case "person":
-      return personShape(width, height);
-    case "cloud":
-      return cloudShape(width, height);
-    default:
-      return void 0;
-  }
-}
-function svgShape(shape, width, height, appearance3) {
-  const outline = shapeOutline(shape, width, height);
-  if (outline === void 0) {
-    return void 0;
-  }
-  const fill = appearance3?.hollow ? "none" : svgColor(appearance3?.fill, "#ececec");
-  const stroke = svgColor(appearance3?.stroke, "#68738a");
-  const strokeWidth = svgStrokeWidth(appearance3?.strokeWidth);
-  const dashed = appearance3?.dashed ? ' stroke-dasharray="6 5"' : "";
-  return `<g fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"${dashed}>${outline}</g>`;
-}
-
-// src/modules/whiteboard/domain/export-svg-content.ts
-var rasterMimeTypes = /* @__PURE__ */ new Set([
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-  "image/avif",
-  "image/bmp"
-]);
-var embeddedRaster = /^data:(image\/[A-Za-z]+);base64,([A-Za-z0-9+/]+={0,2})$/u;
-var maxRows = 12;
-var rowHeight = 20;
-var xmlWhitespace = /* @__PURE__ */ new Set(["	", "\n", "\r"]);
-function escapeXml(value) {
-  return value.replace(
-    new RegExp("\\p{Cc}", "gu"),
-    (character) => character >= " " || xmlWhitespace.has(character) ? character : ""
-  ).replace(/[\p{Cs}\ufffe\uffff]/gu, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
-}
-function record3(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-}
-function stringValue(value) {
-  return typeof value === "string" ? value : "";
-}
-function bounded(value, minimum, maximum, fallback2) {
-  return typeof value === "number" && Number.isFinite(value) ? Math.max(minimum, Math.min(maximum, value)) : fallback2;
-}
-function compactLines(label2, width, fontSize, count) {
-  const columns = Math.max(1, Math.floor(width / (fontSize * 0.67)));
-  return label2.split(/\r?\n/u).slice(0, count).map((line) => line.length > columns ? line.slice(0, columns) + "\u2026" : line);
-}
-function svgTextRun(segment2, text3) {
-  const bold = segment2.bold || segment2.type === "bold" ? ' font-weight="700"' : "";
-  const italic = segment2.italic || segment2.type === "italic" ? ' font-style="italic"' : "";
-  const code = segment2.code || segment2.type === "code" ? ' font-family="monospace"' : "";
-  const link = segment2.href ? ' fill="#385f9d" text-decoration="underline"' : "";
-  const style = bold + italic + code + link;
-  const value = escapeXml(text3);
-  return style ? `<tspan${style}>${value}</tspan>` : value;
-}
-function svgTextLine(line, width, fontSize) {
-  const marker = line.marker ? line.marker + " " : "";
-  const columns = Math.max(1, Math.floor(width / (fontSize * 0.67)));
-  const indent = Math.min(line.indent ?? 0, Math.floor(columns / 4));
-  let remaining = Math.max(1, columns - marker.length - indent * 2);
-  let output = escapeXml(" ".repeat(indent * 2) + marker);
-  for (const segment2 of line.segments) {
-    const text3 = Array.from(segment2.text);
-    if (text3.length > remaining) {
-      const part = remaining ? svgTextRun(segment2, text3.slice(0, remaining).join("")) : "";
-      return output + part + "\u2026";
-    }
-    output += svgTextRun(segment2, segment2.text);
-    remaining -= text3.length;
-  }
-  return output;
-}
-function svgCaption(value, width, fontSize) {
-  const [line] = parseRichText(value.split(/\r?\n/u, 1)[0] ?? "");
-  return line ? svgTextLine(line, width, fontSize) : "";
-}
-function svgLabel(label2, width, height, data, centered, mode = "rich") {
-  const fontSize = bounded(data.fontSize, 8, 72, 14);
-  const fill = svgColor(stringValue(data.color), "#2d3142");
-  const count = Math.max(1, Math.min(maxRows, Math.floor(height / rowHeight)));
-  const lines = mode === "rich" ? parseRichText(label2).slice(0, count).map((line) => svgTextLine(line, width, fontSize)) : compactLines(label2, width, fontSize, count).map(escapeXml);
-  const right = data.align === "TEXT_ALIGNMENT_RIGHT";
-  const center2 = centered || data.align === "TEXT_ALIGNMENT_CENTER";
-  const alignedX = center2 ? width / 2 : 0;
-  const x = right ? width : alignedX;
-  const y = centered ? Math.max(fontSize, (height - lines.length * rowHeight) / 2 + fontSize) : fontSize;
-  const alignedAnchor = center2 ? "middle" : "start";
-  const anchor2 = right ? "end" : alignedAnchor;
-  const body = lines.map((line) => `<tspan x="${x}" dy="${rowHeight}">${line}</tspan>`).join("");
-  const fontFamily = typeof data.fontFamily === "string" ? ` font-family="${escapeXml(data.fontFamily)}"` : "";
-  const weight = data.bold === true ? ' font-weight="700"' : "";
-  const italic = data.italic === true ? ' font-style="italic"' : "";
-  return `<text y="${y - rowHeight}" font-size="${fontSize}" text-anchor="${anchor2}" fill="${fill}" xml:space="preserve"${fontFamily}${weight}${italic}>${body}</text>`;
-}
-function todoSourceAttribute(source) {
-  if (!source || typeof source.objectId !== "string") {
-    return "";
-  }
-  const { objectId, boardId, blockId, itemId, version: version3 } = source;
-  const numericVersion2 = typeof version3 === "string" ? Number(version3) : version3;
-  const exportedVersion = Number.isSafeInteger(numericVersion2) ? numericVersion2 : version3;
-  const reference2 = {
-    elementId: objectId,
-    artifactId: boardId,
-    blockId,
-    itemId,
-    version: exportedVersion
-  };
-  return ` data-source-ref="${escapeXml(JSON.stringify(reference2))}"`;
-}
-function todoCard(object3, data) {
-  const { width, height } = object3.geometry;
-  const items = Array.isArray(data.items) ? data.items : [];
-  const rows2 = items.map(record3).filter((row) => row !== void 0);
-  const count = rows2.filter(({ checked }) => checked === true).length;
-  const paper2 = svgColor(object3.appearance?.fill, "#ffffff");
-  const line = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  const ink2 = svgColor(stringValue(data.color), "#2d3142");
-  const muted2 = "#4f5d75";
-  const accent = "#7657c6";
-  const title = stringValue(data.title) || object3.label || "\u4EFB\u52A1\u6E05\u5355";
-  const progress = rows2.length ? Math.max(width - 24, 0) * count / rows2.length : 0;
-  const heading = `<svg x="12" width="${Math.max(1, width - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink2}" font-size="17" font-weight="600">${escapeXml(title)}</text></svg><text x="${width - 12}" y="25" fill="${muted2}" font-size="12" text-anchor="end">${count}/${rows2.length}</text>`;
-  const bar = `<rect x="12" y="32" width="${Math.max(width - 24, 0)}" height="3" rx="1.5" fill="${line}"/><rect x="12" y="32" width="${progress}" height="3" rx="1.5" fill="${accent}"/>`;
-  const content = rows2.map((row, index) => {
-    const checked = row.checked === true;
-    const taskId = escapeXml(stringValue(row.itemId));
-    const source = todoSourceAttribute(record3(row.sourceRef));
-    const check = checked ? `<path d="M17 16l3 3 5-6" fill="none" stroke="${paper2}" stroke-width="1.5"/>` : "";
-    const text3 = stringValue(row.text).replace(/\s+/gu, " ");
-    const caption = svgCaption(text3, Math.max(0, width - (source ? 72 : 48)), 14);
-    const sourceIcon = source ? `<g transform="translate(${width - 24} 10)" fill="none" stroke="${accent}" stroke-width="1.4" stroke-linecap="round"><title>\u4EFB\u52A1\u6765\u6E90</title><path d="M5 8l4-4M4 5l-2 2a2.8 2.8 0 0 0 4 4l2-2M6 4l2-2a2.8 2.8 0 0 1 4 4l-2 2"/></g>` : "";
-    return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source}><title>${escapeXml(text3)}</title><path d="M0 0H${width}" stroke="${line}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent : paper2}" stroke="${checked ? accent : line}"/>${check}<text x="38" y="21" fill="${checked ? muted2 : ink2}" font-size="14">${caption}</text>${sourceIcon}</g>`;
-  });
-  return `<rect width="${width}" height="${height}" rx="7" fill="${paper2}" stroke="${line}"/>${heading}${bar}${content.join("")}`;
-}
-function svgNote(object3, data) {
-  const { width, height } = object3.geometry;
-  const text3 = stringValue(data.text ?? data.title) || object3.label;
-  const fill = svgColor(object3.appearance?.fill, "#f6e39c");
-  const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  const caption = svgLabel(text3, Math.max(0, width - 20), height, data, false);
-  return `<rect width="${width}" height="${height}" rx="4" fill="${fill}" stroke="${stroke}"/><g transform="translate(10 8)">${caption}</g>`;
-}
-function svgSticker(object3, data) {
-  const { width, height } = object3.geometry;
-  const graphic = stickerSvgContent(stringValue(data.stickerId));
-  if (graphic) {
-    return `<svg width="${width}" height="${height}" viewBox="0 0 24 24" overflow="visible">${graphic}</svg>`;
-  }
-  const fallback2 = stringValue(data.fallback) || object3.label;
-  return svgLabel(
-    fallback2,
-    width,
-    height,
-    { fontSize: Math.min(width, height) * 0.8 },
-    true,
-    "literal"
-  );
-}
-function svgLink(object3, data) {
-  const { width, height } = object3.geometry;
-  const textWidth = Math.max(0, width - 54);
-  const title = svgLabel(object3.label, textWidth, 22, { bold: true }, false, "literal");
-  const address = stringValue(data.href);
-  const href = svgLabel(
-    address,
-    textWidth,
-    20,
-    { fontSize: 12, color: "#526179" },
-    false,
-    "literal"
-  );
-  const centerY = Math.max(0, (height - 42) / 2);
-  const icon = '<path d="m10 13 4-4m-6 7-1 1a3.5 3.5 0 1 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 7a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 1 0-5-5l-1 1" fill="none" stroke="#526179" stroke-width="2" stroke-linecap="round"/>';
-  const fill = svgColor(object3.appearance?.fill, "#ffffff");
-  const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  return `<title>${escapeXml(address || object3.label)}</title><rect width="${width}" height="${height}" rx="7" fill="${fill}" stroke="${stroke}"/><g transform="translate(12 ${centerY + 8})">${icon}</g><g transform="translate(43 ${centerY})">${title}<g transform="translate(0 22)">${href}</g></g>`;
-}
-function imageUri(source, assets) {
-  if (typeof source !== "string") {
-    return void 0;
-  }
-  const captured = assets.get(source);
-  if (captured && (rasterMimeTypes.has(captured.mimeType) || captured.mimeType === "image/svg+xml")) {
-    return `data:${captured.mimeType};base64,${captured.base64}`;
-  }
-  const match = embeddedRaster.exec(source);
-  return match?.[1] && rasterMimeTypes.has(match[1].toLowerCase()) ? source : void 0;
-}
-function imageExtent(width, height, data) {
-  const crop = record3(data.crop);
-  if (!crop) {
-    return { x: 0, y: 0, width, height, aspect: "xMidYMid meet" };
-  }
-  const zoom = bounded(crop.zoom, 1, 10, 1);
-  const x = bounded(crop.x, 0, 1, 0.5);
-  const y = bounded(crop.y, 0, 1, 0.5);
-  const naturalSize2 = record3(data.naturalSize);
-  const naturalWidth = bounded(naturalSize2?.width, 0, 4294967295, 0);
-  const naturalHeight = bounded(naturalSize2?.height, 0, 4294967295, 0);
-  if (naturalWidth === 0 || naturalHeight === 0) {
-    return {
-      x: (1 - zoom) * width * x,
-      y: (1 - zoom) * height * y,
-      width: width * zoom,
-      height: height * zoom,
-      aspect: "xMidYMid slice"
-    };
-  }
-  const scale = Math.max(width / naturalWidth, height / naturalHeight) * zoom;
-  const scaledWidth = naturalWidth * scale;
-  const scaledHeight = naturalHeight * scale;
-  return {
-    x: (width - scaledWidth) * x,
-    y: (height - scaledHeight) * y,
-    width: scaledWidth,
-    height: scaledHeight,
-    aspect: "none"
-  };
-}
-function svgImage(object3, data, assets) {
-  const source = object3.kind === "video" ? data.poster : data.src;
-  if (!source) {
-    return void 0;
-  }
-  const uri = imageUri(source, assets);
-  if (!uri) {
-    return void 0;
-  }
-  const { width, height } = object3.geometry;
-  const rect2 = imageExtent(width, height, data);
-  return `<image x="${rect2.x}" y="${rect2.y}" width="${rect2.width}" height="${rect2.height}" preserveAspectRatio="${rect2.aspect}" href="${uri}"/>`;
-}
-function svgInk(object3, data) {
-  if (!Array.isArray(data.points)) {
-    return void 0;
-  }
-  const { width, height } = object3.geometry;
-  const points = data.points.map((point3) => {
-    const entry = record3(point3);
-    if (typeof entry?.x !== "number" || typeof entry.y !== "number") {
-      return void 0;
-    }
-    return `${entry.x * width},${entry.y * height}`;
-  });
-  if (points.includes(void 0)) {
-    return void 0;
-  }
-  const color2 = svgColor(object3.appearance?.stroke, "#2d3142");
-  const inkWidth = object3.detail?.kind === "ink" ? object3.detail.width : void 0;
-  const strokeWidth = svgStrokeWidth(inkWidth ?? object3.appearance?.strokeWidth, 3);
-  return `<polyline points="${points.join(" ")}" fill="none" stroke="${color2}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
-}
-function svgContent(object3, payload, assets) {
-  const data = payload?.data ?? {};
-  const { width, height } = object3.geometry;
-  switch (object3.kind) {
-    case "image":
-    case "video":
-      return svgImage(object3, data, assets);
-    case "ink":
-      return svgInk(object3, data);
-    case "text":
-      return svgLabel(stringValue(data.text) || object3.label, width, height, data, false);
-    case "sticker":
-      return svgSticker(object3, data);
-    case "link":
-      return svgLink(object3, data);
-    case "note":
-      return svgNote(object3, data);
-    case "todo":
-      return todoCard(object3, data);
-    default:
-      return void 0;
-  }
-}
-
-// src/modules/whiteboard/domain/export-html-content.ts
-var assetUri = /^data:(?:image|video)\/[a-z\d.+-]+;base64,[a-z\d+/]+={0,2}$/iu;
-var markupAsset = /(?:\b(?:src|href|poster)\s*=\s*["']|\burl\(\s*["']?)(\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=["'\s)])/gu;
-var csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-var boardTableCss = ".board-export-table{box-sizing:border-box;width:100%;height:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font:17px/1.4 system-ui,sans-serif;background:#f5f5f5;color:#2d3142;border:1px solid #cdd0d5;border-radius:5px}.board-export-table :is(th,td){padding:11px 13px;text-align:start;white-space:pre-wrap;overflow-wrap:anywhere;border-inline-end:1px solid #e1e2e5;border-block-end:1px solid #e1e2e5}.board-export-table :is(th,td):last-child{border-inline-end:0}.board-export-table tr:last-child :is(th,td){border-block-end:0}.board-export-table th{background:var(--board-export-table-head,#eff0f1)}";
-function offlineAsset(value, assets) {
-  if (typeof value !== "string") {
-    return void 0;
-  }
-  const captured = assets.get(value);
-  const embedded = captured ? `data:${captured.mimeType};base64,${captured.base64}` : value;
-  return assetUri.test(embedded) ? embedded : void 0;
-}
-function object(value) {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    return value;
-  }
-}
-function text(value) {
-  return typeof value === "string" ? escapeXml(value) : "";
-}
-var formatTags = [
-  ["bold", "strong"],
-  ["italic", "em"],
-  ["underline", "u"],
-  ["strike", "s"],
-  ["code", "code"]
-];
-var documentColors = /* @__PURE__ */ new Map([
-  ["gray", "#62666d"],
-  ["brown", "#825747"],
-  ["red", "#9e303b"],
-  ["orange", "#ac571c"],
-  ["yellow", "#805d13"],
-  ["green", "#22674c"],
-  ["blue", "#31687f"],
-  ["purple", "#634997"],
-  ["pink", "#9b497a"]
-]);
-var linkTarget = /^(?:https?:\/\/|mailto:)[^\p{Cc}]+$/iu;
-function exportLink(value) {
-  return typeof value === "string" && linkTarget.test(value) ? escapeXml(value) : void 0;
-}
-function richSegment(segment2) {
-  let rendered = escapeXml(segment2.text);
-  if (segment2.code || segment2.type === "code") {
-    rendered = `<code>${rendered}</code>`;
-  }
-  if (segment2.italic || segment2.type === "italic") {
-    rendered = `<em>${rendered}</em>`;
-  }
-  if (segment2.bold || segment2.type === "bold") {
-    rendered = `<strong>${rendered}</strong>`;
-  }
-  const href = exportLink(segment2.href);
-  return href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${rendered}</a>` : rendered;
-}
-function richTextMarkup(value) {
-  return parseRichText(value).map((line) => {
-    const text3 = line.segments.map(richSegment).join("");
-    const marker = line.marker ? `<span aria-hidden="true">${escapeXml(line.marker)} </span>` : "";
-    const indent = line.indent ? ` style="padding-inline-start:${line.indent * 1.5}em"` : "";
-    return `<div class="board-rich-line"${indent}>${marker}${text3}</div>`;
-  }).join("");
-}
-function inline(value, depth = 0) {
-  if (depth >= 64) {
-    return "";
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => inline(item, depth + 1)).join("");
-  }
-  const run = object(value);
-  if (!run) {
-    return text(value).replaceAll("\n", "<br>");
-  }
-  if (run.type === "link") {
-    const href = exportLink(run.href);
-    const label2 = inline(run.content, depth + 1);
-    return href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${label2}</a>` : label2;
-  }
-  if (typeof run.text !== "string") {
-    return inline(run.content, depth + 1);
-  }
-  const styles = object(run.styles);
-  const formatted = formatTags.reduce(
-    (content, [property, tag2]) => styles?.[property] ? `<${tag2}>${content}</${tag2}>` : content,
-    text(run.text).replaceAll("\n", "<br>")
-  );
-  const ink2 = documentColor(styles?.textColor);
-  const background = documentColor(styles?.backgroundColor);
-  const style = (ink2 ? "color:" + ink2 + ";" : "") + (background ? "background-color:color-mix(in srgb," + background + " 20%,transparent);" : "");
-  return style ? `<span style="${style}">${formatted}</span>` : formatted;
-}
-function documentColor(value) {
-  return typeof value === "string" ? documentColors.get(value) : void 0;
-}
-function sequence(value) {
-  return Array.isArray(value) ? value : [];
-}
-function tableSpan(props, name) {
-  const value = props?.[name];
-  const safe = typeof value === "number" && Number.isInteger(value);
-  return safe && value > 1 && value <= 100 ? ` ${name}="${value}"` : "";
-}
-function tableMarkup(value) {
-  const table = object(value);
-  const headerCount = typeof table?.headerRows === "number" ? table.headerRows : 0;
-  const rows2 = sequence(table?.rows).map((row, index) => {
-    const tag2 = index < headerCount ? "th" : "td";
-    const cells = sequence(object(row)?.cells).map((cell2) => {
-      const props = object(object(cell2)?.props);
-      return `<${tag2}${tableSpan(props, "colspan")}${tableSpan(props, "rowspan")}>${inline(cell2)}</${tag2}>`;
-    });
-    return `<tr>${cells.join("")}</tr>`;
-  });
-  return `<table><tbody>${rows2.join("")}</tbody></table>`;
-}
-function boardCell(cell2) {
-  const data = object(cell2);
-  if (typeof data?.number === "number") {
-    return String(data.number);
-  }
-  if (typeof data?.boolValue === "boolean") {
-    return String(data.boolValue);
-  }
-  return typeof data?.text === "string" ? data.text : "";
-}
-function boardTableRows(data) {
-  const rows2 = sequence(object(data.grid)?.rows);
-  if (rows2.length) {
-    return rows2.map((row) => sequence(object(row)?.cells).map(boardCell));
-  }
-  const source = typeof data.text === "string" ? data.text : "";
-  return source.replace(/\r\n?/gu, "\n").replace(/\n$/u, "").split("\n").map((row) => row.split("	"));
-}
-function tableColumns(value, count) {
-  const widths = sequence(value).filter(
-    (width) => typeof width === "number" && Number.isFinite(width) && width > 0
-  );
-  if (widths.length !== count) {
-    return "";
-  }
-  const total = widths.reduce((sum, width) => sum + width, 0);
-  const columns = widths.map((width) => `<col style="width:${100 * width / total}%">`);
-  return `<colgroup>${columns.join("")}</colgroup>`;
-}
-function boardTableMarkup(data, fill) {
-  const grid = object(data.grid);
-  const rows2 = boardTableRows(data);
-  const count = rows2.reduce((width, row) => Math.max(width, row.length), 1);
-  const contents = rows2.map((row, index) => {
-    const cell2 = index === 0 && grid?.head !== false ? "th" : "td";
-    const cells = Array.from(
-      { length: count },
-      (_, column) => `<${cell2}>${richTextMarkup(row[column] ?? "")}</${cell2}>`
-    );
-    return `<tr>${cells.join("")}</tr>`;
-  });
-  const header = svgColor(fill, "#eff0f1");
-  const columns = tableColumns(grid?.columnWidths, count);
-  return `<table class="board-export-table" style="--board-export-table-head:${header}">${columns}<tbody>${contents.join("")}</tbody></table>`;
-}
-function documentAssetsAvailable(value, assets, depth = 0) {
-  if (depth >= 64) {
-    return false;
-  }
-  return sequence(value).every((entry) => {
-    const block = object(entry);
-    const url = object(block?.props)?.url;
-    const image = block?.type === "image" && typeof url === "string" && url;
-    const source = image ? offlineAsset(url, assets) : void 0;
-    const valid = !image || source?.startsWith("data:image/");
-    return Boolean(valid) && documentAssetsAvailable(block?.children, assets, depth + 1);
-  });
-}
-function blockMarkup(block, assets) {
-  const content = inline(block.content);
-  const props = object(block.props);
-  const type = typeof block.type === "string" ? block.type : "";
-  const align2 = props?.textAlignment;
-  const style = typeof align2 === "string" && /^(?:left|center|right|justify)$/u.test(align2) ? ` style="text-align:${align2}"` : "";
-  switch (type) {
-    case "heading": {
-      const chosen = props?.level;
-      const level = typeof chosen === "number" && Number.isInteger(chosen) ? Math.max(1, Math.min(6, chosen)) : 1;
-      return `<h${level}${style}>${content}</h${level}>`;
-    }
-    case "quote":
-      return `<blockquote>${content}</blockquote>`;
-    case "codeBlock":
-      return `<pre><code>${content}</code></pre>`;
-    case "divider":
-      return "<hr>";
-    case "table":
-      return tableMarkup(block.content);
-    case "image": {
-      const source = offlineAsset(props?.url, assets);
-      const width = props?.previewWidth;
-      const size = typeof width === "number" && Number.isFinite(width) && width > 0 ? ` width="${Math.min(width, 1e4)}"` : "";
-      const label2 = text(props?.caption || props?.name);
-      const caption = props?.caption ? `<figcaption>${text(props.caption)}</figcaption>` : "";
-      return source ? `<figure><img src="${escapeXml(source)}" alt="${label2}"${size}>${caption}</figure>` : `<figure aria-label="\u672A\u6DFB\u52A0\u56FE\u7247">${caption}</figure>`;
-    }
-    default:
-      return `<p${style}>${content}</p>`;
-  }
-}
-var documentLists = /* @__PURE__ */ new Set(["bulletListItem", "numberedListItem", "checkListItem"]);
-function listOrdinal(block) {
-  const start = object(block.props)?.start;
-  return typeof start === "number" && Number.isSafeInteger(start) && start > 0 ? start : void 0;
-}
-function listMarkup(blocks, assets, depth) {
-  const first = blocks[0];
-  const ordered = first.type === "numberedListItem";
-  const task = first.type === "checkListItem";
-  const tag2 = ordered ? "ol" : "ul";
-  const start = ordered && listOrdinal(first);
-  const ordinalStart = start ? ` start="${start}"` : "";
-  const className = task ? ' class="task-list"' : "";
-  const rows2 = blocks.map((block, index) => {
-    const number = ordered && index > 0 && listOrdinal(block);
-    const ordinal = number ? ` value="${number}"` : "";
-    const checked = object(block.props)?.checked === true ? " checked" : "";
-    const marker = task ? `<input type="checkbox" disabled${checked}> ` : "";
-    return `<li${ordinal}>${marker}${inline(block.content)}${documentMarkup(block.children, assets, depth + 1)}</li>`;
-  });
-  return `<${tag2}${ordinalStart}${className}>${rows2.join("")}</${tag2}>`;
-}
-function documentMarkup(value, assets, depth = 0) {
-  if (!Array.isArray(value) || depth >= 64) {
-    return "";
-  }
-  const blocks = value.map(object).filter((block) => block !== void 0);
-  const markup = [];
-  for (let index = 0; index < blocks.length; index++) {
-    const block = blocks[index];
-    if (block.type === void 0 || !documentLists.has(block.type)) {
-      markup.push(blockMarkup(block, assets) + documentMarkup(block.children, assets, depth + 1));
-      continue;
-    }
-    const group = [block];
-    let next = blocks[index + 1];
-    while (next?.type === block.type) {
-      group.push(next);
-      index++;
-      next = blocks[index + 1];
-    }
-    markup.push(listMarkup(group, assets, depth));
-  }
-  return markup.join("");
-}
-function todoMarkup(value) {
-  if (!Array.isArray(value)) {
-    return "";
-  }
-  const rows2 = value.map((entry) => {
-    const item = object(entry);
-    return `<li><label><input disabled type="checkbox"${item?.checked ? " checked" : ""}>${text(item?.text)}</label></li>`;
-  });
-  return `<ul class="board-tasks">${rows2.join("")}</ul>`;
-}
-function bridge2(seed) {
-  const state = JSON.stringify(seed ?? null).replaceAll("<", "\\u003c");
-  return `<script>(()=>{let state=${state};const listeners=new Set();const load=()=>structuredClone(state);const save=(value)=>{const json=JSON.stringify(value);if(!value||typeof value!=='object'||Array.isArray(value)||!json||new TextEncoder().encode(json).length>65536)throw new TypeError('Invalid Studio state');state=JSON.parse(json);for(const listener of listeners)listener(load());};const onLoad=(listener)=>{listeners.add(listener);return()=>listeners.delete(listener);};Object.defineProperty(window,'studioEmbed',{value:Object.freeze({load,save,onLoad})});})()</script>`;
-}
-function embedMarkup(data, assets, interactive = true) {
-  const html = typeof data.html === "string" ? data.html : "";
-  const source = html.replaceAll(markupAsset, (match, previous) => {
-    const embedded = offlineAsset(previous, assets);
-    return embedded ? match.replace(previous, embedded) : match;
-  });
-  const body = source.replace(/^\s*<!doctype[^>]*>/iu, "");
-  const policy = interactive ? csp : csp.replace("script-src 'unsafe-inline'", "script-src 'none'");
-  const state = interactive ? bridge2(data.state) : "";
-  return '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' + state + body;
-}
-
-// src/modules/whiteboard/domain/export-svg.ts
-var pad = 32;
-function frameFrom(points) {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const { x, y } of points) {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x);
-    bottom = Math.max(bottom, y);
-  }
-  return { left, top, right, bottom };
-}
-function expandFrame(frame, points) {
-  const bounds2 = frameFrom(points);
-  if (!frame) {
-    return bounds2;
-  }
-  return {
-    left: Math.min(frame.left, bounds2.left),
-    top: Math.min(frame.top, bounds2.top),
-    right: Math.max(frame.right, bounds2.right),
-    bottom: Math.max(frame.bottom, bounds2.bottom)
-  };
-}
-function arrowHead(head2, points, atStart, stroke, width) {
-  if (!head2 || head2 === "none" || points.length < 2) {
-    return "";
-  }
-  if (head2 === "circle") {
-    const tip2 = atStart ? points[0] : points.at(-1);
-    return `<circle cx="${tip2.x}" cy="${tip2.y}" r="${2 * width}" fill="${stroke}"/>`;
-  }
-  const arrow = connectorArrowPoints(points, atStart, width);
-  if (!arrow) {
-    return "";
-  }
-  const [left, tip, right] = arrow;
-  return `<path d="M ${tip.x} ${tip.y} L ${left.x} ${left.y} L ${right.x} ${right.y} Z" fill="${stroke}"/>`;
-}
-function connectorMarkup(object3, geometry) {
-  const detail = object3.detail;
-  if (detail?.kind !== "connector") {
-    return void 0;
-  }
-  const route = exportConnector(detail, geometry);
-  if (!route) {
-    return void 0;
-  }
-  const { points, label: label2 } = route;
-  const stroke = svgColor(object3.appearance?.stroke, "#4f5d75");
-  const width = svgStrokeWidth(object3.appearance?.strokeWidth, 2);
-  const dash = object3.appearance?.dashed ? ' stroke-dasharray="6 5"' : "";
-  const start = arrowHead(detail.startHead, points, true, stroke, width);
-  const end2 = arrowHead(detail.endHead ?? "arrow", points, false, stroke, width);
-  const caption = svgCaption(object3.label, 200, 13);
-  const text3 = caption ? `<text x="${label2.x}" y="${label2.y - 4}" text-anchor="middle" font-size="13" fill="#2d3142">${caption}</text>` : "";
-  const line = `<path d="${connectionPathData(points)}" fill="none" stroke-linecap="round" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`;
-  return { value: line + start + end2 + text3, bounds: [...points, label2] };
-}
-function sectionMarkup(object3) {
-  const transparent = object3.detail?.kind === "section" && object3.detail.transparent;
-  const fill = transparent ? "none" : svgColor(object3.appearance?.fill, "#ececec");
-  const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  const { width, height } = object3.geometry;
-  const caption = svgCaption(object3.label, Math.max(0, width - 16), 13);
-  return `<rect width="${width}" height="${height}" fill="${fill}" stroke="${stroke}" stroke-dasharray="6 5"/><text x="8" y="17" font-size="13" fill="#4f5d75">${caption}</text>`;
-}
-function objectMarkup(object3, payload, assets) {
-  if (object3.kind === "section") {
-    return sectionMarkup(object3);
-  }
-  if (object3.kind === "shape") {
-    const { width, height } = object3.geometry;
-    const outline = object3.detail?.kind === "shape" ? object3.detail.outline : "rounded";
-    const shape = svgShape(outline, width, height, object3.appearance);
-    const data = payload?.data ?? {};
-    const label2 = typeof data.text === "string" ? data.text : object3.label;
-    const text3 = svgLabel(label2, width, height, data, true);
-    return shape === void 0 ? void 0 : shape + text3;
-  }
-  return svgContent(object3, payload, assets);
-}
-function positionedSvgMarkup(object3, index, snapshot, payload, richMarkup2) {
-  if (object3.kind === "connector") {
-    return connectorMarkup(object3, snapshot.geometry);
-  }
-  const points = geometryCorners(object3.geometry);
-  if (!points.every(finitePoint)) {
-    return void 0;
-  }
-  const markup = richMarkup2 ?? objectMarkup(object3, payload, snapshot.assets);
-  if (markup === void 0) {
-    return void 0;
-  }
-  const { x, y, width, height, rotation } = object3.geometry;
-  const transform = `translate(${x} ${y}) rotate(${rotation % 360} ${width / 2} ${height / 2})`;
-  const id = "board-object-" + index;
-  const clip = object3.kind === "image" || object3.kind === "video" ? `<clipPath id="${id}"><rect width="${width}" height="${height}" rx="4"/></clipPath>` : `<clipPath id="${id}"><rect width="${width}" height="${height}"/></clipPath>`;
-  const body = `<g clip-path="url(#${id})">${markup}</g>`;
-  return { value: `<g transform="${transform}">${clip}${body}</g>`, bounds: points };
-}
-function exportViewport(frame) {
-  const x = (frame?.left ?? 0) - pad;
-  const y = (frame?.top ?? 0) - pad;
-  const width = (frame ? frame.right - frame.left : 1) + pad * 2;
-  const height = (frame ? frame.bottom - frame.top : 1) + pad * 2;
-  return { x, y, width, height };
-}
-function svgDocument(snapshot, viewBox, viewport, body, exactCrop) {
-  const { x, y, width, height } = viewBox;
-  const title = escapeXml(snapshot.board.title);
-  const revision = snapshot.board.revision.toString();
-  const description = `\u767D\u677F\u7248\u672C ${revision}\uFF0C\u5305\u542B ${snapshot.objects.length} \u4E2A\u5BF9\u8C61\u3002`;
-  const aspectRatio = exactCrop ? ' preserveAspectRatio="none"' : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${viewport.width}" height="${viewport.height}" viewBox="${x} ${y} ${width} ${height}"${aspectRatio} role="img" font-family="sans-serif"><title>${title}</title><desc>${description}</desc><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#f5f5f5"/>${body}</svg>
-`;
-}
-function richRegion(object3, index, payload, snapshot) {
-  const { width, height } = object3.geometry;
-  if (!payload || !(width > 0 && height > 0)) {
-    return void 0;
-  }
-  const { bodyKind, data } = payload;
-  if (bodyKind === "embed") {
-    const scripted = typeof data.html === "string" && /<script(?:\s|>)/iu.test(data.html);
-    const html = embedMarkup(data, snapshot.assets, scripted);
-    return { index, width, height, html, ...scripted && { scripted } };
-  }
-  if (bodyKind === "document") {
-    if (!documentAssetsAvailable(data.blocks, snapshot.assets)) {
-      return void 0;
-    }
-    const title = typeof data.title === "string" ? data.title : object3.label;
-    const content = documentMarkup(data.blocks, snapshot.assets);
-    const html = `<style>body{margin:0;background:#fff;color:#2d3142;font:14px/1.5 system-ui,sans-serif}header,main{box-sizing:border-box;padding:10px 14px;overflow-wrap:anywhere}header{font-weight:600;border-bottom:1px solid #dedee3}main :first-child{margin-top:0}h1,h2,h3,p,blockquote,pre,figure{margin:.6em 0}pre{white-space:pre-wrap}blockquote{padding-left:8px;border-left:3px solid #bfc0c0}.list-item{display:list-item;margin-left:1.25em}.numbered{list-style:decimal}table{border-collapse:collapse}th,td{border:1px solid #dedee3;padding:3px 5px}img{display:block;max-width:100%;height:auto}figcaption{font-size:.85em}</style><header>${escapeXml(title)}</header><main>${content}</main>`;
-    return { index, width, height, html };
-  }
-  if (bodyKind === "table") {
-    const table = boardTableMarkup(data, object3.appearance?.fill);
-    const html = `<style>body{margin:0;overflow:hidden}${boardTableCss}</style>${table}`;
-    return { index, width, height, html };
-  }
-  const source = bodyKind === "video" && !data.poster && offlineAsset(data.src, snapshot.assets);
-  if (source && source.startsWith("data:video/")) {
-    const html = `<style>body{margin:0}video,img{display:block;width:100vw;height:100vh;object-fit:contain;background:#111}</style><video data-studio-export-video src="${escapeXml(source)}" preload="none" playsinline></video>`;
-    return { index, width, height, html };
-  }
-}
-function richMarkup({ index, width, height, scripted }) {
-  if (scripted) {
-    return `<g data-studio-png-region="${index}"></g>`;
-  }
-  return `<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" data-studio-png-region="${index}"></div></foreignObject>`;
-}
-function renderExportSvg(snapshot, options) {
-  const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
-  const layers = [];
-  const regions = [];
-  const utf82 = new TextEncoder();
-  let length = 0;
-  let frame;
-  for (const [index, object3] of snapshot.objects.entries()) {
-    const payload = payloads.get(object3.objectId);
-    const region = richRegion(object3, index, payload, snapshot);
-    const markup = positionedSvgMarkup(
-      object3,
-      index,
-      snapshot,
-      payload,
-      region && richMarkup(region)
-    );
-    if (!markup) {
-      return { kind: "rejected", reason: "unsupported" };
-    }
-    length += utf82.encode(markup.value).byteLength;
-    if (region) {
-      regions.push(region);
-      length += utf82.encode(region.html).byteLength;
-    }
-    if (length > maxExportFileBytes) {
-      return { kind: "rejected", reason: "tooLarge" };
-    }
-    layers.push(markup.value);
-    if (!options?.rectangle) {
-      frame = expandFrame(frame, markup.bounds);
-    }
-  }
-  const viewBox = options?.rectangle ?? exportViewport(frame);
-  const scale = options?.scale ?? 1;
-  const exactCrop = options?.rectangle !== void 0;
-  const viewport = exactCrop || scale !== 1 ? {
-    width: Math.max(1, Math.floor(viewBox.width * scale)),
-    height: Math.max(1, Math.floor(viewBox.height * scale))
-  } : viewBox;
-  return {
-    svg: svgDocument(snapshot, viewBox, viewport, layers.join(""), exactCrop),
-    regions,
-    viewport
-  };
-}
-
-// src/modules/whiteboard/domain/export-html.ts
-var head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<style>
-body{margin:0;background:#f5f5f5;color:#2d3142;font:16px/1.5 system-ui,sans-serif}
-main{position:relative;overflow:hidden;margin:auto}.world{position:absolute;inset:0}
-iframe,svg,video{display:block;border:0}iframe{background:transparent}
-.native-card{box-sizing:border-box;overflow:auto;background:#fff;border:1px solid #bfc0c0;border-radius:4px;padding:.7em 1em}
-.board-table-frame{overflow:auto}.board-document table{width:100%;border-collapse:collapse}.board-document :is(th,td){border:1px solid #bfc0c0;padding:6px 10px}.board-document th{background:#ececec}
-.native-link{display:flex;flex-direction:column;justify-content:center;gap:4px;text-decoration:none;overflow-wrap:anywhere}.native-link strong{text-decoration:underline}.native-link small{color:#4f5d75}
-.board-rich-text{box-sizing:border-box;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.board-rich-line{min-height:1.45em}.board-shape-label{display:flex;align-items:center;width:100%;height:100%;pointer-events:none}.board-shape-label>div{width:100%}.board-shape-label a{pointer-events:auto}
-h1{margin:.05em 0 .5em;font-size:1.1em}h2,h3{margin:.8em 0 .35em}p,pre,figure,blockquote{margin:.5em 0;overflow-wrap:anywhere}pre{white-space:pre-wrap}
-a{color:#2e5aa8}img{max-width:100%;height:auto}figcaption{font-size:.85em}video{background:#111;object-fit:contain}
-.board-tasks,.task-list{list-style:none;padding:0;margin:0}.board-tasks li{padding:.3em 0;border-top:1px solid #e6e6e6}li input{vertical-align:middle;margin-right:.5em}
-@media print{main{margin:0}}
-${boardTableCss}</style>`;
-var nativePayloadKinds = /* @__PURE__ */ new Set([
-  "document",
-  "todo",
-  "table",
-  "html",
-  "chart",
-  "diagram",
-  "video",
-  "link"
-]);
-function positioned({ x, y, width, height, rotation }) {
-  return `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px;transform:rotate(${rotation % 360}deg)`;
-}
-function textStyle(data, centered) {
-  const color2 = svgColor(typeof data.color === "string" ? data.color : void 0, "#2d3142");
-  const size = typeof data.fontSize === "number" && Number.isFinite(data.fontSize) ? Math.max(8, Math.min(400, data.fontSize)) : 16;
-  const family = typeof data.fontFamily === "string" && /^[\p{L}\p{N} ,_-]{1,80}$/u.test(data.fontFamily) ? data.fontFamily : "system-ui,sans-serif";
-  const fallbackAlign = centered || data.align === "TEXT_ALIGNMENT_CENTER" ? "center" : "left";
-  const align2 = data.align === "TEXT_ALIGNMENT_RIGHT" ? "right" : fallbackAlign;
-  const weight = data.bold === true ? 700 : 400;
-  const slant = data.italic === true ? "italic" : "normal";
-  return `;color:${color2};font:${slant} ${weight} ${size}px/1.45 ${family};text-align:${align2}`;
-}
-function objectText(object3, data) {
-  return richTextMarkup(typeof data.text === "string" ? data.text : object3.label);
-}
-function textCard(object3, data) {
-  const note = object3.kind === "note";
-  const fill = svgColor(object3.appearance?.fill, "#f6e39c");
-  const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  const decoration = note ? `;background:${fill};border:1px solid ${stroke};border-radius:4px;padding:12px` : "";
-  const style = positioned(object3.geometry) + textStyle(data, note) + decoration;
-  return `<div class="board-rich-text" style="${style}">${objectText(object3, data)}</div>`;
-}
-function shapeMarkup(object3, data) {
-  const { width, height } = object3.geometry;
-  const outline = object3.detail?.kind === "shape" ? object3.detail.outline : "rounded";
-  const shape = svgShape(outline, width, height, object3.appearance);
-  if (shape === void 0) {
-    return void 0;
-  }
-  const style = textStyle(data, true);
-  return `${shape}<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" class="board-rich-text board-shape-label" style="${style}"><div>${objectText(object3, data)}</div></div></foreignObject>`;
-}
-function nativeLayer(object3, payload, snapshot) {
-  if (object3.kind === "text" || object3.kind === "note") {
-    return textCard(object3, payload?.data ?? {});
-  }
-  if (!payload) {
-    return void 0;
-  }
-  const label2 = escapeXml(object3.label);
-  const position = positioned(object3.geometry);
-  const { data } = payload;
-  switch (payload.bodyKind) {
-    case "document":
-      return documentAssetsAvailable(data.blocks, snapshot.assets) ? `<section class="native-card board-document" style="${position}" aria-label="${label2}"><h1>${label2}</h1>${documentMarkup(data.blocks, snapshot.assets)}</section>` : false;
-    case "todo":
-      return `<section class="native-card" style="${position}" aria-label="${label2}"><h1>${label2}</h1>${todoMarkup(data.items)}</section>`;
-    case "table":
-      return `<section class="board-table-frame" style="${position}" aria-label="${label2}">${boardTableMarkup(data, object3.appearance?.fill)}</section>`;
-    case "link": {
-      const href = exportLink(data.href);
-      return href ? `<a class="native-card native-link" style="${position}" href="${href}" target="_blank" rel="noopener noreferrer"><strong>${label2}</strong><small>${href}</small></a>` : void 0;
-    }
-    case "embed":
-      return `<iframe title="${label2}" sandbox="allow-scripts" style="${position}" srcdoc="${escapeXml(embedMarkup(data, snapshot.assets))}"></iframe>`;
-    case "video": {
-      const source = offlineAsset(data.src, snapshot.assets);
-      if (!source?.startsWith("data:video/")) {
-        return false;
-      }
-      const poster = offlineAsset(data.poster, snapshot.assets);
-      const posterAttribute = poster?.startsWith("data:image/") ? ` poster="${escapeXml(poster)}"` : "";
-      return `<video controls playsinline preload="metadata" style="${position}" src="${escapeXml(source)}"${posterAttribute}></video>`;
-    }
-  }
-}
-function vectorLayer(object3, index, payload, snapshot) {
-  const richShape = object3.kind === "shape" ? shapeMarkup(object3, payload?.data ?? {}) : void 0;
-  const shape = positionedSvgMarkup(object3, index, snapshot, payload, richShape);
-  if (!shape) {
-    return void 0;
-  }
-  const frame = expandFrame(void 0, shape.bounds);
-  const { left, top, right, bottom } = frame;
-  const width = Math.max(1, right - left + 4);
-  const height = Math.max(1, bottom - top + 4);
-  const x = left - 2;
-  const y = top - 2;
-  const style = `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
-  const value = `<svg xmlns="http://www.w3.org/2000/svg" style="${style}" viewBox="${x} ${y} ${width} ${height}">${shape.value}</svg>`;
-  return { value, bounds: shape.bounds };
-}
-function objectLayer(object3, index, snapshot, payload) {
-  const native = nativeLayer(object3, payload, snapshot);
-  if (native === false) {
-    return { kind: "rejected", reason: "assetUnavailable" };
-  }
-  if (native === void 0) {
-    return nativePayloadKinds.has(object3.kind) ? void 0 : vectorLayer(object3, index, payload, snapshot);
-  }
-  const bounds2 = geometryCorners(object3.geometry);
-  return bounds2.every(finitePoint) ? { value: native, bounds: bounds2 } : void 0;
-}
-function renderExportHtmlSource(snapshot) {
-  const [payload] = snapshot.payloads;
-  if (payload?.bodyKind === "embed" && typeof payload.data.html === "string") {
-    return payload.data.html;
-  }
-  return { kind: "rejected", reason: "unsupported" };
-}
-function renderExportHtml(snapshot) {
-  const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
-  const layers = [];
-  const utf82 = new TextEncoder();
-  let bytes = 0;
-  let frame;
-  for (const [index, object3] of snapshot.objects.entries()) {
-    const layer = objectLayer(object3, index, snapshot, payloads.get(object3.objectId));
-    if (!layer) {
-      return { kind: "rejected", reason: "unsupported" };
-    }
-    if ("kind" in layer) {
-      return layer;
-    }
-    bytes += utf82.encode(layer.value).byteLength;
-    if (bytes > maxExportFileBytes) {
-      return { kind: "rejected", reason: "tooLarge" };
-    }
-    frame = expandFrame(frame, layer.bounds);
-    layers.push(layer.value);
-  }
-  const { x, y, width, height } = exportViewport(frame);
-  const title = escapeXml(snapshot.board.title);
-  return `<!doctype html>
-<html lang="zh-CN"><head>${head}<title>${title}</title></head><body><main aria-label="${title}" style="width:${width}px;height:${height}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${layers.join("")}</div></main></body></html>
-`;
-}
-
-// src/modules/whiteboard/domain/export-file.ts
-var reservedFilename = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
-function exportFilename(title, extension) {
-  const name = Array.from(title).slice(0, 100).join("").replace(/[\p{Cc}<>:"/\\|?*]/gu, "-").trim().replace(/[. ]+$/u, "");
-  const filename = reservedFilename.test(name) ? "\u767D\u677F-" + name : name || "\u767D\u677F";
-  return filename + "." + extension;
-}
-function isOutside(endpoint2, selected) {
-  return endpoint2.attachment !== void 0 && !selected.has(endpoint2.attachment.objectId);
-}
-function standaloneObject(object3, selected, geometry) {
-  const { detail } = object3;
-  if (detail?.kind !== "connector") {
-    return object3;
-  }
-  const outsideStart = isOutside(detail.start, selected);
-  const outsideEnd = isOutside(detail.end, selected);
-  if (!outsideStart && !outsideEnd) {
-    return object3;
-  }
-  const route = exportConnector(detail, geometry);
-  const startPoint = route?.points[0] ?? detail.start.point;
-  const endPoint2 = route?.points.at(-1) ?? detail.end.point;
-  return {
-    ...object3,
-    detail: {
-      ...detail,
-      start: outsideStart ? { point: startPoint } : detail.start,
-      end: outsideEnd ? { point: endPoint2 } : detail.end,
-      bends: route?.points.slice(1, -1) ?? detail.bends,
-      relativeBends: void 0
-    }
-  };
-}
-function jsonExport(snapshot) {
-  const selected = new Set(snapshot.objects.map(({ objectId }) => objectId));
-  const assets = [...snapshot.assets].map(([source, asset]) => ({ source, ...asset }));
-  const data = {
-    schemaVersion: 1,
-    board: snapshot.board,
-    objects: snapshot.objects.map(
-      (object3) => standaloneObject(object3, selected, snapshot.geometry)
-    ),
-    payloads: snapshot.payloads,
-    assets
-  };
-  const json = JSON.stringify(
-    data,
-    (_key, value) => typeof value === "bigint" ? value.toString() : value
-  );
-  return json + "\n";
-}
-function encodeFile(snapshot, data, extension, mimeType, title = snapshot.board.title) {
-  if (typeof data !== "string") {
-    return data;
-  }
-  const content = new TextEncoder().encode(data);
-  if (content.byteLength > maxExportFileBytes) {
-    return { kind: "rejected", reason: "tooLarge" };
-  }
-  return {
-    kind: "file",
-    filename: exportFilename(title, extension),
-    mimeType,
-    revision: snapshot.board.revision,
-    content
-  };
-}
-function renderVectorFile(snapshot, format, options) {
-  const scene = renderExportSvg(snapshot, options);
-  if (scene.kind === "rejected") {
-    return scene;
-  }
-  const { width, height } = scene.viewport;
-  if (format === "png" || scene.regions.length) {
-    const dimensions3 = width <= 16384 && height <= 16384;
-    if (!dimensions3 || Math.ceil(width) * Math.ceil(height) > 32e6) {
-      return { kind: "rejected", reason: "tooLarge" };
-    }
-  }
-  if (scene.regions.length) {
-    return {
-      kind: "browserPng",
-      filename: exportFilename(snapshot.board.title, format),
-      revision: snapshot.board.revision,
-      width,
-      height,
-      svgTemplate: scene.svg,
-      regions: scene.regions
-    };
-  }
-  return encodeFile(snapshot, scene.svg, "svg", "image/svg+xml");
-}
-function renderExportFile(snapshot, command) {
-  const { format } = command;
-  switch (format) {
-    case "svg":
-      return renderVectorFile(snapshot, format);
-    case "png":
-      return renderVectorFile(snapshot, format, command);
-    case "html":
-      return encodeFile(snapshot, renderExportHtml(snapshot), "html", "text/html");
-    case "html-source":
-      return encodeFile(
-        snapshot,
-        renderExportHtmlSource(snapshot),
-        "html",
-        "text/html",
-        snapshot.objects[0]?.label || snapshot.board.title
-      );
-    case "json":
-      return encodeFile(snapshot, jsonExport(snapshot), "json", "application/json");
-  }
-}
-
-// src/modules/whiteboard/domain/backup-elements.ts
-var BackupElementError = class extends Error {
-  constructor(reason) {
-    super("The v4 archive cannot represent this object.");
-    this.reason = reason;
-  }
-  reason;
-};
-var supported = /* @__PURE__ */ new Set([
-  "shape",
-  "section",
-  "connector",
-  "ink",
-  "text",
-  "note",
-  "document",
-  "todo",
-  "table",
-  "image",
-  "video",
-  "html",
-  "diagram",
-  "chart",
-  "link",
-  "sticker"
-]);
-var legacyType = /* @__PURE__ */ new Map([
-  ["section", "container"],
-  ["connector", "arrow"],
-  ["ink", "stroke"],
-  ["video", "image"]
-]);
-var alignments = /* @__PURE__ */ new Map([
-  ["TEXT_ALIGNMENT_LEFT", "left"],
-  ["TEXT_ALIGNMENT_CENTER", "center"],
-  ["TEXT_ALIGNMENT_RIGHT", "right"]
-]);
-var attachmentSource = /(?<![\w/:.])\/studio-archive-assets\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?![\w./%-])/gu;
-var maxLegacyVersion = BigInt(Number.MAX_SAFE_INTEGER);
-function object2(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-function array(value) {
-  return Array.isArray(value) ? value : [];
-}
-function rewrite(value, source) {
-  return typeof value === "string" ? value.replaceAll(attachmentSource, source) : value;
-}
-function portableData(value, source) {
-  if (typeof value === "string") {
-    return value.replaceAll(attachmentSource, source);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => portableData(item, source));
-  }
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, portableData(item, source)])
-    );
-  }
-  return value;
-}
-function legacyVersion(value) {
-  if (value === void 0) {
-    return void 0;
-  }
-  const revision = Number(value);
-  if (!Number.isSafeInteger(revision) || revision < 0) {
-    throw new BackupElementError("unsupported");
-  }
-  return revision;
-}
-function documentBlock(value, source, depth) {
-  if (depth >= 64) {
-    throw new BackupElementError("tooLarge");
-  }
-  const { blockId, type, props, content, children } = object2(value);
-  const fields2 = object2(props);
-  return {
-    id: blockId,
-    type,
-    props: { ...fields2, url: rewrite(fields2.url, source) },
-    content,
-    children: array(children).map((child3) => documentBlock(child3, source, depth + 1))
-  };
-}
-function todoItem(value) {
-  const { itemId, text: text3, checked, sourceRef } = object2(value);
-  const source = object2(sourceRef);
-  return {
-    id: itemId,
-    text: text3,
-    checked,
-    sourceRef: sourceRef === void 0 ? void 0 : {
-      artifactId: source.boardId,
-      elementId: source.objectId,
-      blockId: source.blockId,
-      itemId: source.itemId,
-      version: source.version === void 0 ? void 0 : Math.max(1, legacyVersion(source.version) ?? 1)
-    }
-  };
-}
-function tableCell(value) {
-  const { text: text3, number, boolValue } = object2(value);
-  return text3 ?? number ?? boolValue ?? null;
-}
-function imageFields(data, source) {
-  const size = object2(data.naturalSize);
-  return {
-    src: rewrite(data.src, source),
-    href: rewrite(data.href, source),
-    crop: data.crop,
-    data: { naturalWidth: size.width, naturalHeight: size.height }
-  };
-}
-function contentFields(element, payload, source) {
-  const data = payload?.data ?? {};
-  switch (element.kind) {
-    case "document":
-      return {
-        document: {
-          schemaVersion: 1,
-          blocks: array(data.blocks).map((value) => documentBlock(value, source, 0))
-        }
-      };
-    case "todo":
-      return { data: { items: array(data.items).map(todoItem) } };
-    case "table": {
-      const { rows: rows2, ...fields2 } = object2(data.grid);
-      return {
-        data: {
-          ...fields2,
-          rows: array(rows2).map((row) => array(object2(row).cells).map(tableCell))
-        }
-      };
-    }
-    case "image":
-      return imageFields(data, source);
-    case "video":
-      return { video: rewrite(data.src, source), src: rewrite(data.poster, source) };
-    case "html":
-    case "diagram":
-    case "chart":
-      return {
-        html: rewrite(data.html, source),
-        sourceRevision: legacyVersion(data.sourceRevision),
-        state: data.state
-      };
-    case "sticker":
-      return { data: { stickerIconId: data.stickerId } };
-    case "link":
-      return { href: rewrite(data.href, source) };
-    case "ink":
-      return {
-        points: array(data.points).flatMap((value) => {
-          const point3 = object2(value);
-          return [
-            Number(point3.x) * (element.geometry.width || 1),
-            Number(point3.y) * (element.geometry.height || 1)
-          ];
-        })
-      };
-    default:
-      return {
-        color: data.color,
-        fontFamily: data.fontFamily,
-        fontSize: data.fontSize,
-        bold: data.bold,
-        italic: data.italic,
-        textAlign: typeof data.align === "string" ? alignments.get(data.align) : void 0
-      };
-  }
-}
-function endPoint({ attachment, point: point3 }) {
-  return attachment?.objectId ?? [point3.x, point3.y];
-}
-function connectorFields(detail) {
-  const { start, end: end2, bends, relativeBends, startHead, endHead, labelOffset } = detail;
-  return {
-    from: endPoint(start),
-    fromSide: start.attachment?.port,
-    to: endPoint(end2),
-    toSide: end2.attachment?.port,
-    labelOffset,
-    heads: [startHead ?? "none", endHead ?? "arrow"],
-    bends: relativeBends ? [relativeBends.firstAxis === "horizontal" ? "h" : "v", ...relativeBends.offsets] : bends.flatMap(({ x, y }) => [x, y])
-  };
-}
-function legacyAppearance({ appearance: appearance3, detail }) {
-  return {
-    kind: detail?.kind === "shape" ? detail.outline : void 0,
-    fill: appearance3?.fill,
-    stroke: appearance3?.stroke,
-    strokeWidth: detail?.kind === "ink" ? detail.width : appearance3?.strokeWidth,
-    dash: appearance3?.dashed,
-    hollow: detail?.kind === "section" ? detail.transparent : appearance3?.hollow
-  };
-}
-function backupElement(element, payload, source) {
-  const { objectId, kind, label: label2, geometry, locked, parentId, groupId, appearance: appearance3, detail } = element;
-  if (!supported.has(kind)) {
-    return void 0;
-  }
-  const { width, height, x, y, rotation } = geometry;
-  const { geometryVersion, payloadVersion } = element;
-  const version3 = geometryVersion > (payloadVersion ?? 0n) ? geometryVersion : payloadVersion ?? 0n;
-  return {
-    id: objectId,
-    type: legacyType.get(kind) ?? kind,
-    version: Number(version3 < maxLegacyVersion ? version3 + 1n : maxLegacyVersion),
-    x,
-    y,
-    w: width,
-    h: height,
-    rotation,
-    text: label2,
-    label: kind === "connector" ? label2 : void 0,
-    locked,
-    parentId,
-    groupId,
-    ...legacyAppearance(element),
-    ...contentFields(element, payload, source),
-    ...detail?.kind === "connector" ? connectorFields(detail) : void 0,
-    studioII: {
-      kind,
-      geometryVersion: String(geometryVersion),
-      payloadVersion: payloadVersion?.toString(),
-      appearance: appearance3,
-      detail,
-      bodyKind: payload?.bodyKind,
-      data: payload && portableData(payload.data, source)
-    }
-  };
-}
-
-// src/modules/whiteboard/domain/backup-feedback.ts
-function anchor(thread, content, elementVersion) {
-  const { object_id: objectId, object_u: u2, object_v: v, frozen_x: x, frozen_y: y } = thread;
-  const pin = { coordinateSpace: "board", x, y };
-  const validPin = Math.abs(Number(x)) <= 1e7 && Math.abs(Number(y)) <= 1e7;
-  const boardPin = validPin ? pin : void 0;
-  if (typeof objectId !== "string") {
-    return { coordinateSpace: "board", x, y, pin: boardPin };
-  }
-  const element = {
-    coordinateSpace: "element",
-    elementIds: [objectId],
-    x: u2,
-    y: v,
-    pin: boardPin
-  };
-  if (typeof content?.unit_json !== "string") {
-    return element;
-  }
-  const unit = JSON.parse(content.unit_json);
-  const excerpt2 = content.frozen_excerpt ?? void 0;
-  const sourceVersion = elementVersion ?? Math.max(1, Number(content.payload_version) + 1);
-  if (unit.kind === "document") {
-    return {
-      ...element,
-      coordinateSpace: "document",
-      blockIds: unit.blockIds,
-      sourceVersion,
-      excerpt: excerpt2
-    };
-  }
-  if (unit.kind === "todo") {
-    return {
-      ...element,
-      coordinateSpace: "todo",
-      itemId: unit.itemId,
-      sourceVersion,
-      excerpt: excerpt2
-    };
-  }
-  if (unit.kind === "html") {
-    return {
-      ...element,
-      coordinateSpace: "html",
-      regionId: objectId,
-      targetIds: unit.nodeIds,
-      sourceRevision: Math.max(1, Number(unit.sourceRevision)),
-      excerpt: excerpt2
-    };
-  }
-  return element;
-}
-function frozenElement(thread) {
-  const {
-    object_id: id,
-    object_label: text3,
-    object_x: x,
-    object_y: y,
-    object_width: w,
-    object_height: h,
-    object_rotation: rotation,
-    object_geometry_version: version3
-  } = thread;
-  return { id, type: "shape", text: text3, x, y, w, h, rotation, version: Number(version3) + 1 };
-}
-function legacyBackupFeedback(boardId, { threads, messages, contentAnchors }, actorFor, formatTime, findTarget) {
-  const messagesByThread = /* @__PURE__ */ new Map();
-  for (const message of messages) {
-    const id = String(message.thread_id);
-    const list = messagesByThread.get(id) ?? [];
-    list.push(message);
-    messagesByThread.set(id, list);
-  }
-  const anchors = new Map(contentAnchors.map((item) => [item.thread_id, item]));
-  const sources = {};
-  const feedback = threads.flatMap((thread) => {
-    const id = String(thread.thread_id);
-    const [first, ...replies] = messagesByThread.get(id) ?? [];
-    if (!first) {
-      return [];
-    }
-    function portableMessage(message) {
-      const authorName = typeof message.author_name === "string" ? message.author_name : void 0;
-      return {
-        id: message.message_id,
-        author: actorFor(String(message.author_actor_id), authorName),
-        text: message.text,
-        createdAt: formatTime(Number(message.created_at_millis))
-      };
-    }
-    const objectId = thread.object_id;
-    const revision = String(thread.source_board_revision);
-    const element = typeof objectId === "string" ? findTarget(revision, objectId) : void 0;
-    const elementVersion = typeof element?.version === "number" ? element.version : void 0;
-    const target2 = anchor(thread, anchors.get(id), elementVersion);
-    if (typeof objectId === "string") {
-      const snapshot = element ?? frozenElement(thread);
-      const source = {
-        version: snapshot.version,
-        artifactId: boardId,
-        feedbackId: id,
-        element: snapshot
-      };
-      sources[id] = [
-        target2.coordinateSpace === "html" && typeof snapshot.html === "string" ? {
-          ...source,
-          html: snapshot.html,
-          regionId: objectId,
-          sourceRevision: target2.sourceRevision
-        } : { ...source, elementId: objectId }
-      ];
-    }
-    return [
-      {
-        ...portableMessage(first),
-        id,
-        artifactId: boardId,
-        type: "comment",
-        status: thread.status,
-        anchor: target2,
-        updatedAt: formatTime(Number(thread.updated_at_millis)),
-        replies: replies.map(portableMessage)
-      }
-    ];
-  });
-  return { feedback, sources };
-}
-
-// src/modules/whiteboard/domain/movement.ts
-var maxStoredVersion = (1n << 63n) - 1n;
-function validVersion(version3) {
-  return version3 >= 0n && version3 <= maxStoredVersion;
-}
-function canAdvanceVersion(version3) {
-  return validVersion(version3) && version3 < maxStoredVersion;
-}
-function commandSignature2({ delta: delta2, targets: targets2 }) {
-  const targetKeys = targets2.map(
-    ({ objectId, expectedGeometryVersion }) => JSON.stringify([objectId, expectedGeometryVersion.toString()])
-  );
-  return JSON.stringify([delta2.dx.toString(), delta2.dy.toString(), targetKeys.sort()]);
-}
-function hasValidMoveInput({ commandId, delta: delta2, targets: targets2 }) {
-  if (!commandId.trim() || !targets2.length) {
-    return false;
-  }
-  if (![delta2.dx, delta2.dy].every(Number.isFinite) || delta2.dx === 0 && delta2.dy === 0) {
-    return false;
-  }
-  const ids = /* @__PURE__ */ new Set();
-  for (const { objectId, expectedGeometryVersion } of targets2) {
-    if (!objectId.trim() || ids.has(objectId) || !validVersion(expectedGeometryVersion)) {
-      return false;
-    }
-    ids.add(objectId);
-  }
-  return true;
-}
-function canTranslate({ detail }) {
-  if (detail?.kind !== "connector") {
-    return true;
-  }
-  return !detail.start.attachment || !detail.end.attachment || detail.bends.length > 0;
-}
-function translatePoint({ x, y }, { dx, dy }) {
-  return { x: x + dx, y: y + dy };
-}
-function translateEndpoint(endpoint2, delta2) {
-  return endpoint2.attachment ? endpoint2 : { point: translatePoint(endpoint2.point, delta2) };
-}
-function translateConnector(detail, delta2) {
-  const start = translateEndpoint(detail.start, delta2);
-  const end2 = translateEndpoint(detail.end, delta2);
-  const bends = detail.bends.map((point3) => translatePoint(point3, delta2));
-  if (![start.point, end2.point, ...bends].every(
-    ({ x, y }) => Number.isFinite(x) && Number.isFinite(y)
-  )) {
-    return void 0;
-  }
-  return { ...detail, start, end: end2, bends };
-}
-function hasFiniteGeometry({ x, y, width, height, rotation }) {
-  const coordinates = [x, y, width, height, rotation, x + width, y + height];
-  return coordinates.every(Number.isFinite) && Math.min(width, height) >= 0;
-}
-function translateObject(object3, delta2) {
-  const geometry = { ...object3.geometry, ...translatePoint(object3.geometry, delta2) };
-  if (!hasFiniteGeometry(geometry) || !canAdvanceVersion(object3.geometryVersion)) {
-    return void 0;
-  }
-  const translated = { ...object3, geometry, geometryVersion: object3.geometryVersion + 1n };
-  if (object3.detail?.kind !== "connector") {
-    return translated;
-  }
-  const detail = translateConnector(object3.detail, delta2);
-  return detail && { ...translated, detail };
-}
-
-// src/modules/whiteboard/domain/payload.ts
-var payloadKinds = /* @__PURE__ */ new Set([
-  "text",
-  "document",
-  "embed",
-  "todo",
-  "table",
-  "image",
-  "video",
-  "link",
-  "sticker",
-  "ink",
-  "extension"
-]);
-function isSupportedPayload(bodyKind) {
-  return payloadKinds.has(bodyKind);
-}
-
-// src/modules/whiteboard/domain/geometry-edits.ts
-var worldLimit = 1e7;
-var rotationLimit = 360;
-var maximumLabelLength = 4096;
-var maximumPaths = 64;
-var maximumInkSamples = 2e4;
-var minimumInkWidth = 0.1;
-var maximumInkWidth = 100;
-var shapes = /* @__PURE__ */ new Set([
-  "rounded",
-  "rect",
-  "ellipse",
-  "diamond",
-  "pill",
-  "hexagon",
-  "parallelogram",
-  "database",
-  "queue",
-  "document",
-  "cloud",
-  "person"
-]);
-var fixedOrientationKinds = /* @__PURE__ */ new Set([
-  "section",
-  "document",
-  "todo",
-  "table",
-  "html",
-  "diagram",
-  "chart"
-]);
-var colorLiteral3 = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
-function inWorld(value) {
-  return Number.isFinite(value) && Math.abs(value) <= worldLimit;
-}
-function pointInWorld({ x, y }) {
-  return inWorld(x) && inWorld(y);
-}
-function validGeometry({ x, y, width, height, rotation }) {
-  return [x, y, width, height, x + width, y + height].every(inWorld) && width >= 0 && height >= 0 && Number.isFinite(rotation) && Math.abs(rotation) <= rotationLimit;
-}
-function validAppearance({ appearance: appearance3 }) {
-  if (!appearance3) {
-    return true;
-  }
-  const { fill, stroke, strokeWidth } = appearance3;
-  return [fill, stroke].every((value) => value === void 0 || colorLiteral3.test(value)) && (strokeWidth === void 0 || strokeWidth >= 0 && strokeWidth <= maximumInkWidth);
-}
-function validInkWidth(width) {
-  return width >= minimumInkWidth && width <= maximumInkWidth;
-}
-function hasValidEditInk(points) {
-  return points.length > 0 && points.length <= maximumInkSamples && points.every(({ x, y }) => x >= 0 && x <= 1 && y >= 0 && y <= 1);
-}
-function connectorAttachmentIds(detail) {
-  const { start, end: end2 } = detail;
-  const ids = [start.attachment?.objectId, end2.attachment?.objectId];
-  return [...new Set(ids.filter((id) => id !== void 0))];
-}
-function validEndpoint({ point: point3, attachment }) {
-  return pointInWorld(point3) && (!attachment || validNewObjectId(attachment.objectId));
-}
-function hasValidConnectorGeometry(detail) {
-  const { start, end: end2, bends, relativeBends, labelOffset } = detail;
-  const validRelative = !relativeBends || relativeBends.offsets.length <= maximumPaths && relativeBends.offsets.every(inWorld);
-  return validEndpoint(start) && validEndpoint(end2) && bends.length <= maximumPaths && bends.every(pointInWorld) && validRelative && (!labelOffset || pointInWorld(labelOffset));
-}
-function validNewObjectId(id) {
-  return id.length <= 160 && /^[\p{L}\p{N}][\p{L}\p{N}_.:-]*$/u.test(id);
-}
-function validDetail({ kind, detail }) {
-  switch (kind) {
-    case "shape":
-      return detail?.kind === "shape" && shapes.has(detail.outline);
-    case "section":
-      return detail?.kind === "section";
-    case "ink":
-      return detail?.kind === "ink" && validInkWidth(detail.width);
-    case "connector":
-      return detail?.kind === "connector" && hasValidConnectorGeometry(detail);
-    default:
-      return detail === void 0;
-  }
-}
-function validateCreatedObject(object3) {
-  const { objectId, label: label2, geometryVersion, payloadVersion, locked, groupId, geometry } = object3;
-  const validVersion2 = geometryVersion === 0n && (payloadVersion === void 0 || payloadVersion === 0n);
-  const hasArea = object3.kind === "connector" || geometry.width > 0 && geometry.height > 0;
-  return validNewObjectId(objectId) && label2.length <= maximumLabelLength && validVersion2 && !locked && groupId === void 0 && hasArea && validGeometry(geometry) && validAppearance(object3) && validDetail(object3);
-}
-function scaleInkWidth(width, before, after) {
-  const scaleX = before.width > 0 ? after.width / before.width : 1;
-  const scaleY = before.height > 0 ? after.height / before.height : 1;
-  const averageScale = (scaleX + scaleY) / 2;
-  return Math.min(maximumInkWidth, Math.max(minimumInkWidth, width * averageScale));
-}
-function nextDetail(object3, { geometry, connector: connector2 }, transform) {
-  if (connector2) {
-    return connector2;
-  }
-  const { detail } = object3;
-  if (transform === "resize" && detail?.kind === "ink") {
-    return { ...detail, width: scaleInkWidth(detail.width, object3.geometry, geometry) };
-  }
-  return detail;
-}
-function preservesAttachment(before, after) {
-  const { attachment, point: point3 } = before;
-  const next = after.attachment;
-  const sameTarget = attachment?.objectId === next?.objectId && attachment?.port === next?.port;
-  const samePoint = point3.x === after.point.x && point3.y === after.point.y;
-  return sameTarget && (!attachment || samePoint);
-}
-function preservesConnectorBinding(before, after) {
-  const sameHeads = before.startHead === after.startHead && before.endHead === after.endHead;
-  return sameHeads && preservesAttachment(before.start, after.start) && preservesAttachment(before.end, after.end);
-}
-function validConnectorTransform(previous, connector2, transform) {
-  if (!connector2 || !hasValidConnectorGeometry(connector2)) {
-    return false;
-  }
-  return transform === "connect" || transform === "rotate" && preservesConnectorBinding(previous, connector2);
-}
-function validTransformFields(object3, { geometry, connector: connector2, ink: ink2 }, transform) {
-  const { detail, geometry: previous } = object3;
-  if (detail?.kind === "connector") {
-    return !ink2 && geometry.rotation === previous.rotation && validConnectorTransform(detail, connector2, transform);
-  }
-  if (connector2 || transform === "connect") {
-    return false;
-  }
-  const invalidPoints = ink2 !== void 0 && ink2.length > 0 && !hasValidEditInk(ink2);
-  if (ink2 && (detail?.kind !== "ink" || invalidPoints)) {
-    return false;
-  }
-  if (transform === "resize") {
-    return geometry.rotation === previous.rotation && geometry.width > 0 && geometry.height > 0;
-  }
-  return !fixedOrientationKinds.has(object3.kind) && geometry.width === previous.width && geometry.height === previous.height;
-}
-function advanceGeometry(object3, change, transform) {
-  if (!canAdvanceVersion(object3.geometryVersion) || !validGeometry(change.geometry) || !validTransformFields(object3, change, transform)) {
-    return void 0;
-  }
-  return {
-    ...object3,
-    geometry: change.geometry,
-    geometryVersion: object3.geometryVersion + 1n,
-    detail: nextDetail(object3, change, transform)
-  };
-}
-function geometryInWorld(geometry) {
-  return validGeometry(geometry);
-}
-
-// src/modules/whiteboard/domain/object-content-edits.ts
-var contentTitleLimit = 200;
-var contentIdentifier = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
-var maximumContentBytes = 1024 * 1024;
-var encoder = new TextEncoder();
-function contentRecord(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-}
-function contentFits(data) {
-  const json = JSON.stringify(data);
-  return json.length <= maximumContentBytes && encoder.encode(json).byteLength <= maximumContentBytes;
-}
-
-// src/modules/whiteboard/domain/link-content.ts
-var maximumLinkLength = 4096;
-var controlCharacter = new RegExp("\\p{Cc}", "u");
-function readLink2(value) {
-  if (typeof value !== "string" || value.length > maximumLinkLength || controlCharacter.test(value)) {
-    return void 0;
-  }
-  const url = URL.parse(value.trim());
-  if (!url || url.username || url.password) {
-    return void 0;
-  }
-  if (url.protocol === "https:" || url.protocol === "http:") {
-    return url;
-  }
-}
-function editLinkContent(title, href) {
-  const url = readLink2(href);
-  if (!url || title.length > contentTitleLimit || controlCharacter.test(title)) {
-    return { kind: "rejected", reason: "invalidEdit" };
-  }
-  return { kind: "updated", label: title.trim() || url.hostname, data: { href: url.href } };
-}
-
-// src/modules/whiteboard/domain/object-content-edits-table.ts
-var maxRows2 = 1e3;
-var maxColumns = 256;
-var maxCells = 2e4;
-var maxAxisIdLength = 192;
-var maxTableWidth = 1e7;
-var minimumRowHeight = 50;
-var widthTolerance = 1e-6;
-var controlCharacter2 = new RegExp("\\p{Cc}", "u");
-function validAxisId(value) {
-  return typeof value === "string" && value.length <= maxAxisIdLength && Boolean(value.trim()) && !controlCharacter2.test(value);
-}
-function validAxis(value, count) {
-  if (!Array.isArray(value) || value.length !== count) {
-    return false;
-  }
-  return value.every(validAxisId) && new Set(value).size === count;
-}
-function cellValueValid(raw) {
-  const cell2 = contentRecord(raw);
-  if (!cell2 || Object.keys(cell2).length !== 1) {
-    return false;
-  }
-  if (typeof cell2.text === "string" || typeof cell2.boolValue === "boolean") {
-    return true;
-  }
-  if (typeof cell2.number === "number") {
-    return Number.isFinite(cell2.number);
-  }
-  return cell2.nullValue === null || cell2.nullValue === "NULL_VALUE";
-}
-function validRow(raw, columns) {
-  const cells = contentRecord(raw)?.cells;
-  return Array.isArray(cells) && cells.length === columns && cells.every(cellValueValid);
-}
-function validWidths(value, columns) {
-  return Array.isArray(value) && value.length === columns && value.every((width) => typeof width === "number" && Number.isFinite(width) && width > 0);
-}
-function widthsAllowed(value, columns) {
-  return value === void 0 || validWidths(value, columns) || Array.isArray(value) && value.length === 0;
-}
-function tableContentIssue(data) {
-  const grid = contentRecord(data.grid);
-  const rows2 = grid?.rows;
-  const columns = Array.isArray(grid?.columnIds) ? grid.columnIds.length : 0;
-  if (!grid || !Array.isArray(rows2) || !rows2.length) {
-    return "invalidEdit";
-  }
-  if (rows2.length > maxRows2 || columns > maxColumns || rows2.length * columns > maxCells) {
-    return "tooLarge";
-  }
-  const axes = columns > 0 && validAxis(grid.rowIds, rows2.length) && validAxis(grid.columnIds, columns);
-  const widths = widthsAllowed(grid.columnWidths, columns);
-  const header = grid.head === void 0 || typeof grid.head === "boolean";
-  if (!axes || !widths || !header) {
-    return "invalidEdit";
-  }
-  if (data.text !== void 0 && typeof data.text !== "string") {
-    return "invalidEdit";
-  }
-  if (!rows2.every((row) => validRow(row, columns))) {
-    return "invalidEdit";
-  }
-  if (!contentFits(data)) {
-    return "tooLarge";
-  }
-}
-function textRows(data) {
-  const text3 = typeof data.text === "string" ? data.text : "";
-  return text3.replace(/\r\n?/gu, "\n").replace(/\n$/u, "").split("\n");
-}
-function existingColumns(data, grid) {
-  if (Array.isArray(grid?.rows) && grid.rows.length > 0) {
-    return grid.rows.reduce((count, row) => {
-      const cells = contentRecord(row)?.cells;
-      return Array.isArray(cells) ? Math.max(count, cells.length) : count;
-    }, 1);
-  }
-  return textRows(data).reduce((columns, row) => Math.max(columns, row.split("	").length), 1);
-}
-function rowCount(data) {
-  const rows2 = contentRecord(data.grid)?.rows;
-  return Array.isArray(rows2) && rows2.length ? rows2.length : textRows(data).length;
-}
-function tableHeight(frameHeight, current, data, locked) {
-  const before = rowCount(current);
-  const after = rowCount(data);
-  if (locked || before === after) {
-    return void 0;
-  }
-  const height = Math.max(minimumRowHeight, frameHeight / before) * after;
-  return height === frameHeight ? void 0 : height;
-}
-function columnShares(widths) {
-  const scale = widths.reduce((maximum, width) => Math.max(maximum, width), 0);
-  const total = widths.reduce((sum, width) => sum + width / scale, 0);
-  return widths.map((width) => width / scale / total);
-}
-function sharedColumnsResized(priorWidths, ids, widths) {
-  const prior = [];
-  const next = [];
-  for (const [index, id] of ids.entries()) {
-    const before = priorWidths.get(id);
-    if (before !== void 0) {
-      prior.push(before);
-      next.push(widths[index] ?? 1);
-    }
-  }
-  const oldShares = columnShares(prior);
-  const newShares = columnShares(next);
-  return newShares.some(
-    (width, index) => Math.abs(width - (oldShares[index] ?? 0)) > widthTolerance
-  );
-}
-function layoutChanges(objectId, current, next) {
-  const before = contentRecord(current.grid);
-  const after = contentRecord(next.grid);
-  const columns = existingColumns(current, before);
-  const rawIds = before?.columnIds;
-  const priorIds = Array.isArray(rawIds) && validAxis(rawIds, columns) ? rawIds : Array.from({ length: columns }, (_, index) => objectId + ":col:" + index);
-  const nextIds = Array.isArray(after?.columnIds) ? after.columnIds : [];
-  const prior = before?.columnWidths;
-  const updated = after?.columnWidths;
-  const validPrior = validWidths(prior, columns) ? prior : [];
-  const validUpdated = validWidths(updated, nextIds.length) ? updated : [];
-  const priorById = new Map(priorIds.map((id, index) => [id, validPrior[index] ?? 1]));
-  return {
-    axesChanged: columns !== nextIds.length || nextIds.some((id, index) => priorIds[index] !== id),
-    columnsResized: sharedColumnsResized(priorById, nextIds, validUpdated)
-  };
-}
-function validWidth(width) {
-  return Number.isFinite(width) && width > 0 && width <= maxTableWidth;
-}
-function editTableContent(object3, current, { data, widthChange }, locked) {
-  const issue = tableContentIssue(data);
-  if (issue) {
-    return { kind: "rejected", reason: issue };
-  }
-  const { axesChanged, columnsResized } = layoutChanges(object3.objectId, current, data);
-  const changesLayout = axesChanged || columnsResized;
-  if (widthChange && ![widthChange.width, widthChange.expectedWidth].every(validWidth)) {
-    return { kind: "rejected", reason: "invalidEdit" };
-  }
-  if (widthChange && widthChange.expectedWidth !== object3.geometry.width) {
-    return { kind: "conflict" };
-  }
-  if (changesLayout && !widthChange) {
-    return { kind: "rejected", reason: "invalidEdit" };
-  }
-  const width = widthChange?.width ?? object3.geometry.width;
-  const resizedFrame = width !== object3.geometry.width;
-  const geometryChanged = changesLayout || resizedFrame;
-  const height = tableHeight(object3.geometry.height, current, data, locked);
-  const label2 = typeof data.text === "string" ? data.text : object3.label;
-  return {
-    kind: "updated",
-    label: label2,
-    data,
-    geometryWidth: geometryChanged ? width : void 0,
-    geometryHeight: height,
-    requiresGeometryUnlock: columnsResized || resizedFrame
-  };
-}
-
-// src/modules/whiteboard/domain/geometry-edit-payloads.ts
-var initialBodyKinds = /* @__PURE__ */ new Map([
-  ["text", "text"],
-  ["note", "text"],
-  ["shape", "text"],
-  ["section", "text"],
-  ["connector", "text"],
-  ["sticker", "sticker"],
-  ["ink", "ink"],
-  ["document", "document"],
-  ["todo", "todo"],
-  ["table", "table"],
-  ["html", "embed"],
-  ["link", "link"]
-]);
-var maxTextLength = 64 * 1024;
-var maxTitleLength2 = 4096;
-var maxStyleStringLength = 128;
-var maxFontSize = 512;
-var defaultTableRows = [
-  ["\u540D\u79F0", "\u8BF4\u660E", "\u72B6\u6001"],
-  ["\u9879\u76EE A", "\u53CC\u51FB\u7F16\u8F91\u8868\u683C", "\u8FDB\u884C\u4E2D"],
-  ["\u9879\u76EE B", "\u5F85\u8865\u5145", "\u5F85\u5904\u7406"]
-];
-var defaultTableColumnCount = defaultTableRows[0].length;
-var alignments2 = /* @__PURE__ */ new Set([
-  "TEXT_ALIGNMENT_UNSPECIFIED",
-  "TEXT_ALIGNMENT_LEFT",
-  "TEXT_ALIGNMENT_CENTER",
-  "TEXT_ALIGNMENT_RIGHT"
-]);
-function supportsGeometryCreation(kind) {
-  return initialBodyKinds.has(kind);
-}
-function defaultTableData({ objectId, label: label2, geometry }) {
-  const rows2 = defaultTableRows.map((row) => ({ cells: row.map((text3) => ({ text: text3 })) }));
-  const rowIds = rows2.map((_row, index) => objectId + ":row:" + index);
-  const columnIds = Array.from(
-    { length: defaultTableColumnCount },
-    (_, index) => objectId + ":col:" + index
-  );
-  const columnWidths = columnIds.map(() => geometry.width / defaultTableColumnCount);
-  return { text: label2, grid: { rows: rows2, rowIds, columnIds, columnWidths, head: true } };
-}
-function defaultInitialData(kind, object3) {
-  const { label: label2 } = object3;
-  switch (kind) {
-    case "text":
-      return { text: "" };
-    case "sticker":
-      return { stickerId: "heart" };
-    case "ink":
-      return void 0;
-    case "document":
-      return { title: label2, schemaVersion: 1, blocks: [] };
-    case "todo":
-      return { title: label2, items: [] };
-    case "table":
-      return defaultTableData(object3);
-  }
-}
-function optionalString(value, maximum) {
-  return value === void 0 || typeof value === "string" && value.length <= maximum;
-}
-function emptyList(value) {
-  return value === void 0 || Array.isArray(value) && value.length === 0;
-}
-function readInkPoint(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return void 0;
-  }
-  const { x = 0, y = 0 } = value;
-  if (Object.keys(value).every((key) => key === "x" || key === "y")) {
-    return typeof x === "number" && typeof y === "number" ? { x, y } : void 0;
-  }
-}
-function validInkPoints(points) {
-  if (!Array.isArray(points)) {
-    return false;
-  }
-  const path3 = [];
-  for (const value of points) {
-    const point3 = readInkPoint(value);
-    if (!point3) {
-      return false;
-    }
-    path3.push(point3);
-  }
-  return hasValidEditInk(path3);
-}
-function validInitialText({ text: text3, color: color2, fontFamily, fontSize, align: align2 }) {
-  const validFont = fontSize === void 0 || typeof fontSize === "number" && fontSize > 0 && fontSize <= maxFontSize;
-  return optionalString(text3, maxTextLength) && optionalString(color2, maxStyleStringLength) && optionalString(fontFamily, maxStyleStringLength) && validFont && (align2 === void 0 || typeof align2 === "string" && alignments2.has(align2));
-}
-function validInitialData(kind, data) {
-  switch (kind) {
-    case "text":
-      return validInitialText(data);
-    case "sticker":
-      return optionalString(data.stickerId, maxStyleStringLength) && optionalString(data.fallback, maxStyleStringLength);
-    case "ink":
-      return validInkPoints(data.points);
-    case "document":
-      return optionalString(data.title, maxTitleLength2) && data.schemaVersion === 1 && emptyList(data.blocks);
-    case "todo":
-      return optionalString(data.title, maxTitleLength2) && emptyList(data.items);
-    case "table":
-      return tableContentIssue(data) === void 0;
-  }
-}
-function initialEmbedData({ label: label2 }, payload) {
-  const { title, html, sourceRevision, state } = payload;
-  const validTitle = label2.length <= contentTitleLimit && (title === void 0 || title === label2);
-  const startsAtZero = sourceRevision === void 0 || sourceRevision === "0";
-  if (!validTitle || !startsAtZero || state !== void 0) {
-    return void 0;
-  }
-  if (typeof html !== "string" || !html.trim()) {
-    return void 0;
-  }
-  const data = { title: label2, html, sourceRevision: "0" };
-  return contentFits(data) ? data : void 0;
-}
-function initialGeometryPayload(object3, payload) {
-  const bodyKind = initialBodyKinds.get(object3.kind);
-  if (!bodyKind) {
-    return void 0;
-  }
-  const { objectId } = object3;
-  if (!payload) {
-    const needsContent = bodyKind === "embed" || bodyKind === "link";
-    const data = needsContent ? void 0 : defaultInitialData(bodyKind, object3);
-    return data && { objectId, bodyKind, payloadVersion: 0n, data };
-  }
-  if (payload.objectId !== objectId || payload.payloadVersion !== 0n || payload.bodyKind !== bodyKind) {
-    return void 0;
-  }
-  if (bodyKind === "embed") {
-    const data = initialEmbedData(object3, payload.data);
-    return data && { ...payload, data };
-  }
-  if (bodyKind === "link") {
-    const { href } = payload.data;
-    if (typeof href !== "string") {
-      return void 0;
-    }
-    const link = editLinkContent(object3.label, href);
-    return link.kind === "updated" && link.label === object3.label ? { ...payload, data: link.data } : void 0;
-  }
-  return validInitialData(bodyKind, payload.data) ? payload : void 0;
-}
-
-// ../../../../node_modules/.pnpm/@csstools+css-tokenizer@4.0.2/node_modules/@csstools/css-tokenizer/dist/index.mjs
-var ParseError = class extends Error {
-  sourceStart;
-  sourceEnd;
-  parserState;
-  constructor(e2, n2, t2, o2) {
-    super(e2), this.name = "ParseError", this.sourceStart = n2, this.sourceEnd = t2, this.parserState = o2;
   }
 };
-var ParseErrorWithToken = class extends ParseError {
-  token;
-  constructor(e2, n2, t2, o2, r2) {
-    super(e2, n2, t2, o2), this.token = r2;
-  }
-};
-var e = { UnexpectedNewLineInString: "Unexpected newline while consuming a string token.", UnexpectedEOFInString: "Unexpected EOF while consuming a string token.", UnexpectedEOFInComment: "Unexpected EOF while consuming a comment.", UnexpectedEOFInURL: "Unexpected EOF while consuming a url token.", UnexpectedEOFInEscapedCodePoint: "Unexpected EOF while consuming an escaped code point.", UnexpectedCharacterInURL: "Unexpected character while consuming a url token.", InvalidEscapeSequenceInURL: "Invalid escape sequence while consuming a url token.", InvalidEscapeSequenceAfterBackslash: 'Invalid escape sequence after "\\"' };
-var n = "undefined" != typeof globalThis && "structuredClone" in globalThis;
-var t = 13;
-var o = 45;
-var r = 10;
-var i = 43;
-var c = 65533;
-var s = 92;
-var u;
-var a;
-var d;
-function isHexDigitCodePoint(e2) {
-  return e2 >= 48 && e2 <= 57 || e2 >= 97 && e2 <= 102 || e2 >= 65 && e2 <= 70;
-}
-function isIdentStartCodePoint(e2) {
-  return e2 >= 97 && e2 <= 122 || e2 >= 65 && e2 <= 90 || 95 === e2 || isNonASCII_IdentCodePoint(e2);
-}
-function isNonASCII_IdentCodePoint(e2) {
-  return e2 < 183 ? 0 === e2 : 183 === e2 || 8204 === e2 || 8205 === e2 || 8255 === e2 || 8256 === e2 || 8204 === e2 || (192 <= e2 && e2 <= 214 || 216 <= e2 && e2 <= 246 || 248 <= e2 && e2 <= 893 || 895 <= e2 && e2 <= 8191 || 8304 <= e2 && e2 <= 8591 || 11264 <= e2 && e2 <= 12271 || 12289 <= e2 && e2 <= 55295 || 63744 <= e2 && e2 <= 64975 || 65008 <= e2 && e2 <= 65533 || (0 === e2 || (e2 >= 55296 && e2 <= 57343 || e2 >= 65536)));
-}
-function isNonPrintableCodePoint(e2) {
-  return 11 === e2 || 127 === e2 || 0 <= e2 && e2 <= 8 || 14 <= e2 && e2 <= 31;
-}
-function isNewLine(e2) {
-  return e2 === r || e2 === t || 12 === e2;
-}
-function isWhitespace(e2) {
-  return 32 === e2 || e2 === r || 9 === e2 || e2 === t || 12 === e2;
-}
-function isSurrogate(e2) {
-  return e2 >= 55296 && e2 <= 57343;
-}
-function tokenize(e2, n2) {
-  const t2 = tokenizer(e2, n2), o2 = [];
-  for (; !t2.endOfFile(); ) o2.push(t2.nextToken());
-  return o2.push(t2.nextToken()), o2;
-}
-function tokenizer(n2, l2) {
-  const C = n2.css.valueOf(), f = n2.unicodeRangesAllowed ?? false;
-  let m = 0, h = 0, k = -1, P = false;
-  const p = l2?.onParseError ?? noop;
-  function consumeIdentSequence() {
-    const e2 = m;
-    for (; ; ) {
-      const e3 = C.charCodeAt(m);
-      if (e3 >= 65 && e3 <= 90 || e3 >= 97 && e3 <= 122 || e3 >= 48 && e3 <= 57 || e3 === o || 95 === e3) {
-        m += 1;
-        continue;
-      }
-      const n4 = C.codePointAt(m) ?? -1;
-      if (0 === n4 || n4 >= 55296 && n4 <= 57343 || n4 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) break;
-      if (!isNonASCII_IdentCodePoint(n4)) break;
-      m += +(n4 > 65535) + 1;
-    }
-    const n3 = C.codePointAt(m) ?? -1;
-    if (0 !== n3 && !(n3 >= 55296 && n3 <= 57343) && (n3 !== s || isNewLine(C.codePointAt(m + 1) ?? -1))) return P = true, k = m - 1, C.slice(e2, m);
-    P = false, m = e2, k = -1;
-    let t2 = "";
-    for (; ; ) {
-      const e3 = C.codePointAt(m) ?? -1;
-      if (0 === e3 || isSurrogate(e3)) t2 += String.fromCharCode(c), m += +(e3 > 65535) + 1, k = m - 1;
-      else if (e3 >= 65 && e3 <= 90 || e3 >= 97 && e3 <= 122 || e3 >= 48 && e3 <= 57 || e3 === o || 95 === e3 || isNonASCII_IdentCodePoint(e3)) t2 += e3 > 65535 ? String.fromCodePoint(e3) : String.fromCharCode(e3), m += +(e3 > 65535) + 1, k = m - 1;
-      else {
-        if (C.codePointAt(m) !== s || isNewLine(C.codePointAt(m + 1) ?? -1)) return t2;
-        m += 1, k = m - 1, t2 += String.fromCodePoint(consumeEscapedCodePoint());
-      }
-    }
-  }
-  function consumeEscapedCodePoint() {
-    const n3 = C.codePointAt(m);
-    if (void 0 === n3) return p(new ParseError(e.UnexpectedEOFInEscapedCodePoint, h, k, ["4.3.7. Consume an escaped code point", "Unexpected EOF"])), c;
-    if (m += +(n3 > 65535) + 1, k = m - 1, isHexDigitCodePoint(n3)) {
-      const e2 = [n3];
-      let o2;
-      for (; void 0 !== (o2 = C.codePointAt(m)) && isHexDigitCodePoint(o2) && e2.length < 6; ) e2.push(o2), m += 1, k = m - 1;
-      isWhitespace(C.codePointAt(m) ?? -1) && (C.codePointAt(m) === t && C.codePointAt(m + 1) === r && (m += 1), m += 1, k = m - 1);
-      const i2 = parseInt(String.fromCodePoint(...e2), 16);
-      return 0 === i2 || isSurrogate(i2) || i2 > 1114111 ? c : i2;
-    }
-    return 0 === n3 || isSurrogate(n3) ? c : n3;
-  }
-  function consumeBadURL() {
-    for (; ; ) {
-      const e2 = C.codePointAt(m);
-      if (void 0 === e2) return;
-      if (41 === e2) return m += 1, void (k = m - 1);
-      e2 !== s || isNewLine(C.codePointAt(m + 1) ?? -1) ? (m += 1, k = m - 1) : (m += 1, k = m - 1, consumeEscapedCodePoint());
-    }
-  }
-  function consumeComment() {
-    for (m += 2, k = m - 1; ; ) {
-      const n3 = C.codePointAt(m);
-      if (void 0 === n3) {
-        const n4 = [u.Comment, C.slice(h, k + 1), h, k, void 0];
-        return p(new ParseErrorWithToken(e.UnexpectedEOFInComment, h, k, ["4.3.2. Consume comments", "Unexpected EOF"], n4)), n4;
-      }
-      if (m += 1, k = m - 1, 42 === n3 && void 0 !== C.codePointAt(m) && 47 === C.codePointAt(m)) {
-        m += 1, k = m - 1;
-        break;
-      }
-    }
-    return [u.Comment, C.slice(h, k + 1), h, k, void 0];
-  }
-  function consumeStringToken() {
-    let n3 = "";
-    const o2 = C.codePointAt(m);
-    for (m += 1, k = m - 1; ; ) {
-      const i2 = C.charCodeAt(m);
-      if (m >= C.length) {
-        const t2 = [u.String, C.slice(h, k + 1), h, k, { value: n3 }];
-        return p(new ParseErrorWithToken(e.UnexpectedEOFInString, h, k, ["4.3.5. Consume a string token", "Unexpected EOF"], t2)), t2;
-      }
-      if (m += 1, k = m - 1, isNewLine(i2)) {
-        m -= 1, k = m - 1;
-        const n4 = [u.BadString, C.slice(h, k + 1), h, k, void 0];
-        return p(new ParseErrorWithToken(e.UnexpectedNewLineInString, h, C.codePointAt(m) === t && C.codePointAt(m + 1) === r ? k + 2 : k + 1, ["4.3.5. Consume a string token", "Unexpected newline"], n4)), n4;
-      }
-      if (i2 === o2) return [u.String, C.slice(h, k + 1), h, k, { value: n3 }];
-      if (i2 !== s) if (0 !== i2) if (i2 < 128) n3 += String.fromCharCode(i2);
-      else {
-        if (i2 >= 55296 && i2 <= 57343) {
-          const e2 = C.codePointAt(m - 1) ?? -1;
-          e2 >= 65536 ? (n3 += String.fromCodePoint(e2), m += 1, k = m - 1) : n3 += String.fromCharCode(c);
-          continue;
-        }
-        n3 += String.fromCharCode(i2);
-      }
-      else n3 += String.fromCharCode(c);
-      else {
-        if (void 0 === C.codePointAt(m)) continue;
-        if (isNewLine(C.codePointAt(m) ?? -1)) {
-          C.codePointAt(m) === t && C.codePointAt(m + 1) === r && (m += 1), m += 1, k = m - 1;
-          continue;
-        }
-        n3 += String.fromCodePoint(consumeEscapedCodePoint());
-      }
-    }
-  }
-  function consumeUnicodeRangeToken() {
-    m += 2, k = m - 1;
-    const e2 = [], n3 = [];
-    let t2;
-    for (; void 0 !== (t2 = C.codePointAt(m)) && e2.length < 6 && isHexDigitCodePoint(t2); ) e2.push(t2), m += 1, k = m - 1;
-    for (; void 0 !== (t2 = C.codePointAt(m)) && e2.length < 6 && 63 === t2; ) 0 === n3.length && n3.push(...e2), e2.push(48), n3.push(70), m += 1, k = m - 1;
-    if (!n3.length && C.codePointAt(m) === o && isHexDigitCodePoint(C.codePointAt(m + 1) ?? -1)) for (m += 1, k = m - 1; void 0 !== (t2 = C.codePointAt(m)) && n3.length < 6 && isHexDigitCodePoint(t2); ) n3.push(t2), m += 1, k = m - 1;
-    if (!n3.length) {
-      const n4 = parseInt(String.fromCodePoint(...e2), 16);
-      return [u.UnicodeRange, C.slice(h, k + 1), h, k, { startOfRange: n4, endOfRange: n4 }];
-    }
-    const r2 = parseInt(String.fromCodePoint(...e2), 16), i2 = parseInt(String.fromCodePoint(...n3), 16);
-    return [u.UnicodeRange, C.slice(h, k + 1), h, k, { startOfRange: r2, endOfRange: i2 }];
-  }
-  function consumeUrlToken() {
-    for (; isWhitespace(C.codePointAt(m) ?? -1); ) m += 1, k = m - 1;
-    let n3 = "";
-    for (; ; ) {
-      if (void 0 === C.codePointAt(m)) {
-        const t3 = [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
-        return p(new ParseErrorWithToken(e.UnexpectedEOFInURL, h, k, ["4.3.6. Consume a url token", "Unexpected EOF"], t3)), t3;
-      }
-      if (41 === C.codePointAt(m)) return m += 1, k = m - 1, [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
-      if (isWhitespace(C.codePointAt(m) ?? -1)) {
-        for (m += 1, k = m - 1; isWhitespace(C.codePointAt(m) ?? -1); ) m += 1, k = m - 1;
-        if (void 0 === C.codePointAt(m)) {
-          const t3 = [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
-          return p(new ParseErrorWithToken(e.UnexpectedEOFInURL, h, k, ["4.3.6. Consume a url token", "Consume as much whitespace as possible", "Unexpected EOF"], t3)), t3;
-        }
-        return 41 === C.codePointAt(m) ? (m += 1, k = m - 1, [u.URL, C.slice(h, k + 1), h, k, { value: n3 }]) : (consumeBadURL(), [u.BadURL, C.slice(h, k + 1), h, k, void 0]);
-      }
-      const t2 = C.codePointAt(m);
-      if (34 === t2 || 39 === t2 || 40 === t2 || isNonPrintableCodePoint(t2 ?? -1)) {
-        consumeBadURL();
-        const n4 = [u.BadURL, C.slice(h, k + 1), h, k, void 0];
-        return p(new ParseErrorWithToken(e.UnexpectedCharacterInURL, h, k, ["4.3.6. Consume a url token", `Unexpected U+0022 QUOTATION MARK ("), U+0027 APOSTROPHE ('), U+0028 LEFT PARENTHESIS (() or non-printable code point`], n4)), n4;
-      }
-      if (t2 === s) {
-        if (t2 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) {
-          m += 1, k = m - 1, n3 += String.fromCodePoint(consumeEscapedCodePoint());
-          continue;
-        }
-        consumeBadURL();
-        const o2 = [u.BadURL, C.slice(h, k + 1), h, k, void 0];
-        return p(new ParseErrorWithToken(e.InvalidEscapeSequenceInURL, h, k, ["4.3.6. Consume a url token", "U+005C REVERSE SOLIDUS (\\)", "The input stream does not start with a valid escape sequence"], o2)), o2;
-      }
-      0 === t2 || isSurrogate(t2 ?? -1) ? (n3 += String.fromCharCode(c), m += 1, k = m - 1) : (n3 += String.fromCodePoint(t2 ?? c), m += +((t2 ?? -1) > 65535) + 1, k = m - 1);
-    }
-  }
-  function consumeNumericToken() {
-    let e2;
-    {
-      const n4 = C.charCodeAt(m);
-      n4 === o ? e2 = "-" : n4 === i && (e2 = "+");
-    }
-    let n3 = a.Integer;
-    const t2 = C.charCodeAt(m);
-    t2 !== i && t2 !== o || (m += 1);
-    let r2 = C.charCodeAt(m);
-    for (; r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
-    if (46 === C.charCodeAt(m) && C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57) for (m += 2, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
-    const c2 = C.charCodeAt(m);
-    if (101 === c2 || 69 === c2) {
-      const e3 = C.charCodeAt(m + 1);
-      if (e3 >= 48 && e3 <= 57) for (m += 2, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
-      else if ((e3 === o || e3 === i) && C.charCodeAt(m + 2) >= 48 && C.charCodeAt(m + 2) <= 57) for (m += 3, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
-    }
-    k = m - 1;
-    const s2 = parseFloat(C.slice(h, k + 1));
-    if (checkIfThreeCodePointsWouldStartAnIdentSequence()) {
-      const t3 = consumeIdentSequence();
-      return [u.Dimension, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2, type: n3, unit: t3 }];
-    }
-    return 37 === C.charCodeAt(m) ? (m += 1, k = m - 1, [u.Percentage, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2 }]) : [u.Number, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2, type: n3 }];
-  }
-  function consumeIdentLikeToken() {
-    const e2 = consumeIdentSequence();
-    if (40 !== C.charCodeAt(m)) return [u.Ident, P ? e2 : C.slice(h, k + 1), h, k, { value: e2 }];
-    if (!(3 !== e2.length || 117 !== e2.charCodeAt(0) && 85 !== e2.charCodeAt(0) || 114 !== e2.charCodeAt(1) && 82 !== e2.charCodeAt(1) || 108 !== e2.charCodeAt(2) && 76 !== e2.charCodeAt(2))) {
-      m += 1, k = m - 1;
-      let n3 = 0;
-      for (; isWhitespace(C.charCodeAt(m)); ) n3 += 1, m += 1, k = m - 1;
-      const t2 = C.charCodeAt(m);
-      return 34 === t2 || 39 === t2 ? (n3 > 0 && (m -= n3, k = m - 1), [u.Function, C.slice(h, k + 1), h, k, { value: e2 }]) : consumeUrlToken();
-    }
-    return m += 1, k = m - 1, [u.Function, C.slice(h, k + 1), h, k, { value: e2 }];
-  }
-  function consumeHashToken() {
-    m += 1, k = m - 1;
-    const e2 = C.charCodeAt(m);
-    if (e2 >= 65 && e2 <= 90 || e2 >= 97 && e2 <= 122 || e2 >= 48 && e2 <= 57 || e2 === o || 95 === e2 || isNonASCII_IdentCodePoint(e2) || e2 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) {
-      let e3 = d.Unrestricted;
-      checkIfThreeCodePointsWouldStartAnIdentSequence() && (e3 = d.ID);
-      const n3 = consumeIdentSequence();
-      return [u.Hash, C.slice(h, k + 1), h, k, { value: n3, type: e3 }];
-    }
-    return [u.Delim, "#", h, k, { value: "#" }];
-  }
-  function consumeAtKeywordToken() {
-    if (m += 1, k = m - 1, checkIfThreeCodePointsWouldStartAnIdentSequence()) {
-      const e2 = consumeIdentSequence();
-      return [u.AtKeyword, C.slice(h, k + 1), h, k, { value: e2 }];
-    }
-    return [u.Delim, "@", h, k, { value: "@" }];
-  }
-  function consumeInvalidEscapeToken() {
-    m += 1, k = m - 1;
-    const n3 = [u.Delim, "\\", h, k, { value: "\\" }];
-    return p(new ParseErrorWithToken(e.InvalidEscapeSequenceAfterBackslash, h, k, ["4.3.1. Consume a token", "U+005C REVERSE SOLIDUS (\\)", "The input stream does not start with a valid escape sequence"], n3)), n3;
-  }
-  function checkIfThreeCodePointsWouldStartAnIdentSequence(e2) {
-    const n3 = void 0 === e2 ? C.charCodeAt(m) : e2;
-    return n3 === o ? C.charCodeAt(m + 1) === o || (!!isIdentStartCodePoint(C.charCodeAt(m + 1)) || C.charCodeAt(m + 1) === s && !isNewLine(C.charCodeAt(m + 2))) : !!isIdentStartCodePoint(n3) || C.charCodeAt(m) === s && !isNewLine(C.charCodeAt(m + 1));
-  }
-  function checkIfThreeCodePointsWouldStartANumber(e2) {
-    return e2 === i || e2 === o ? C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57 || 46 === C.charCodeAt(m + 1) && (C.charCodeAt(m + 2) >= 48 && C.charCodeAt(m + 2) <= 57) : 46 === e2 ? C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57 : e2 >= 48 && e2 <= 57;
-  }
-  return { nextToken: function nextToken() {
-    if (h = m, k = -1, m >= C.length) return [u.EOF, "", -1, -1, void 0];
-    const e2 = C.charCodeAt(m);
-    if (47 === e2 && 42 === C.charCodeAt(m + 1)) return consumeComment();
-    if (f && (117 === e2 || 85 === e2) && C.codePointAt(m + 1) === i && (63 === C.codePointAt(m + 2) || isHexDigitCodePoint(C.codePointAt(m + 2) ?? -1))) return consumeUnicodeRangeToken();
-    if (isIdentStartCodePoint(e2)) return consumeIdentLikeToken();
-    if ((n3 = e2) >= 48 && n3 <= 57) return consumeNumericToken();
-    switch (e2) {
-      case 44:
-        return m += 1, k = m - 1, [u.Comma, ",", h, k, void 0];
-      case 58:
-        return m += 1, k = m - 1, [u.Colon, ":", h, k, void 0];
-      case 59:
-        return m += 1, k = m - 1, [u.Semicolon, ";", h, k, void 0];
-      case 40:
-        return m += 1, k = m - 1, [u.OpenParen, "(", h, k, void 0];
-      case 41:
-        return m += 1, k = m - 1, [u.CloseParen, ")", h, k, void 0];
-      case 91:
-        return m += 1, k = m - 1, [u.OpenSquare, "[", h, k, void 0];
-      case 93:
-        return m += 1, k = m - 1, [u.CloseSquare, "]", h, k, void 0];
-      case 123:
-        return m += 1, k = m - 1, [u.OpenCurly, "{", h, k, void 0];
-      case 125:
-        return m += 1, k = m - 1, [u.CloseCurly, "}", h, k, void 0];
-      case 39:
-      case 34:
-        return consumeStringToken();
-      case 35:
-        return consumeHashToken();
-      case i:
-      case 46:
-        return checkIfThreeCodePointsWouldStartANumber(e2) ? consumeNumericToken() : (m += 1, k = m - 1, [u.Delim, C[h], h, k, { value: C[h] }]);
-      case r:
-      case t:
-      case 12:
-      case 9:
-      case 32:
-        {
-          let e3 = C.charCodeAt(m);
-          for (; 32 === e3 || e3 === r || 9 === e3 || e3 === t || 12 === e3; ) m += 1, e3 = C.charCodeAt(m);
-          k = m - 1;
-        }
-        return [u.Whitespace, C.slice(h, k + 1), h, k, void 0];
-      case o:
-        return checkIfThreeCodePointsWouldStartANumber(e2) ? consumeNumericToken() : C.charCodeAt(m + 1) === o && 62 === C.charCodeAt(m + 2) ? (m += 3, k = m - 1, [u.CDC, "-->", h, k, void 0]) : checkIfThreeCodePointsWouldStartAnIdentSequence(e2) ? consumeIdentLikeToken() : (m += 1, k = m - 1, [u.Delim, "-", h, k, { value: "-" }]);
-      case 60:
-        return 33 === C.charCodeAt(m + 1) && C.charCodeAt(m + 2) === o && C.charCodeAt(m + 3) === o ? (m += 4, k = m - 1, [u.CDO, "<!--", h, k, void 0]) : (m += 1, k = m - 1, [u.Delim, "<", h, k, { value: "<" }]);
-      case 64:
-        return consumeAtKeywordToken();
-      case s:
-        return e2 !== s || isNewLine(C.charCodeAt(m + 1)) ? consumeInvalidEscapeToken() : consumeIdentLikeToken();
-      default:
-        return m += 1, k = m - 1, [u.Delim, C[h], h, k, { value: C[h] }];
-    }
-    var n3;
-  }, endOfFile: function endOfFile() {
-    return m >= C.length;
-  } };
-}
-function noop() {
-}
-!(function(e2) {
-  e2.Comment = "comment", e2.AtKeyword = "at-keyword-token", e2.BadString = "bad-string-token", e2.BadURL = "bad-url-token", e2.CDC = "CDC-token", e2.CDO = "CDO-token", e2.Colon = "colon-token", e2.Comma = "comma-token", e2.Delim = "delim-token", e2.Dimension = "dimension-token", e2.EOF = "EOF-token", e2.Function = "function-token", e2.Hash = "hash-token", e2.Ident = "ident-token", e2.Number = "number-token", e2.Percentage = "percentage-token", e2.Semicolon = "semicolon-token", e2.String = "string-token", e2.URL = "url-token", e2.Whitespace = "whitespace-token", e2.OpenParen = "(-token", e2.CloseParen = ")-token", e2.OpenSquare = "[-token", e2.CloseSquare = "]-token", e2.OpenCurly = "{-token", e2.CloseCurly = "}-token", e2.UnicodeRange = "unicode-range-token";
-})(u || (u = {})), (function(e2) {
-  e2.Integer = "integer", e2.Number = "number";
-})(a || (a = {})), (function(e2) {
-  e2.Unrestricted = "unrestricted", e2.ID = "id";
-})(d || (d = {}));
-var l = Object.values(u);
-function isTokenAtKeyword(e2) {
-  return !!e2 && e2[0] === u.AtKeyword;
-}
-function isTokenFunction(e2) {
-  return !!e2 && e2[0] === u.Function;
-}
-function isTokenString(e2) {
-  return !!e2 && e2[0] === u.String;
-}
-function isTokenURL(e2) {
-  return !!e2 && e2[0] === u.URL;
+function isCustomFontsOptions(value) {
+  return Object.prototype.hasOwnProperty.call(value, "fontBuffers");
 }
 
 // ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/unicode.js
@@ -7985,7 +2348,7 @@ var SEQUENCES = {
   PUBLIC: "public",
   SYSTEM: "system"
 };
-function isSurrogate2(cp) {
+function isSurrogate(cp) {
   return cp >= 55296 && cp <= 57343;
 }
 function isSurrogatePair(cp) {
@@ -8098,13 +2461,13 @@ var Preprocessor = class {
     return this.droppedBufferSize + this.codePointStart;
   }
   getError(code, cpOffset) {
-    const { line, col, offset: offset2 } = this;
+    const { line: line2, col, offset: offset2 } = this;
     const startCol = col + cpOffset;
     const startOffset = offset2 + cpOffset;
     return {
       code,
-      startLine: line,
-      endLine: line,
+      startLine: line2,
+      endLine: line2,
       startCol,
       endCol: startCol,
       startOffset,
@@ -8221,7 +2584,7 @@ var Preprocessor = class {
       }
     }
     this.skipNextNewLine = false;
-    if (isSurrogate2(cp)) {
+    if (isSurrogate(cp)) {
       cp = this._processSurrogate(cp);
     }
     const isCommonValidRange = this.handler.onParseError === null || cp > 31 && cp < 127 || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.CARRIAGE_RETURN || cp > 159 && cp < 64976;
@@ -8338,8 +2701,8 @@ var CHAR_REMAP = (() => {
     remap[code] = code - 60;
   return remap;
 })();
-function exactKey(text3, nameStart, length) {
-  return text3.charCodeAt(nameStart) << 25 | text3.charCodeAt(nameStart + 1) << 18 | text3.charCodeAt(nameStart + length - 2) << 11 | CHAR_REMAP[text3.charCodeAt(nameStart + length - 1)] << 5 | length;
+function exactKey(text3, nameStart, length3) {
+  return text3.charCodeAt(nameStart) << 25 | text3.charCodeAt(nameStart + 1) << 18 | text3.charCodeAt(nameStart + length3 - 2) << 11 | CHAR_REMAP[text3.charCodeAt(nameStart + length3 - 1)] << 5 | length3;
 }
 function pairIndex(c0, c12) {
   return (c0 * 3 << 3 ^ c12) & PAIR_TABLE_SIZE - 1;
@@ -8351,7 +2714,7 @@ function bucketTwo(key, buckets) {
   return (Math.imul(key, BUCKET_HASH_2) >>> 16) * buckets >>> 16;
 }
 function initDecodeData(packed) {
-  const [data, values] = packed;
+  const [data, values2] = packed;
   const nameCount = data.charCodeAt(0) - HEADER_BIAS << 6 | data.charCodeAt(1) - HEADER_BIAS;
   const suffixesLength = data.charCodeAt(2) - HEADER_BIAS << 6 | data.charCodeAt(3) - HEADER_BIAS;
   const buckets = data.charCodeAt(4) - HEADER_BIAS << 6 | data.charCodeAt(5) - HEADER_BIAS;
@@ -8371,18 +2734,18 @@ function initDecodeData(packed) {
     const meta0 = data.charCodeAt(metaStart + 2 * index) - META_BIAS;
     const meta1 = data.charCodeAt(metaStart + 2 * index + 1) - META_BIAS;
     const prefixLength = meta0 & 31;
-    const length = prefixLength + (meta1 & 31);
+    const length3 = prefixLength + (meta1 & 31);
     const valueLength = (meta1 >> 5) + 1;
-    name = name.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length - prefixLength);
-    suffixOffset += length - prefixLength;
-    const key = exactKey(name, 0, length);
+    name = name.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length3 - prefixLength);
+    suffixOffset += length3 - prefixLength;
+    const key = exactKey(name, 0, length3);
     const choice = data.charCodeAt(choicesStart + Math.floor(index / CHOICE_BITS_PER_CHAR)) - HEADER_BIAS & 1 << index % CHOICE_BITS_PER_CHAR;
     let slot = 2 * (choice === 0 ? bucketOne : bucketTwo)(key, buckets);
     if (keys[slot] !== 0)
       slot += 1;
     keys[slot] = key;
-    if (length > 4) {
-      const middle = name.slice(2, length - 2);
+    if (length3 > 4) {
+      const middle = name.slice(2, length3 - 2);
       const existing = middleOffsets.get(middle);
       if (existing === void 0) {
         middleOffsets.set(middle, middles.length);
@@ -8395,9 +2758,9 @@ function initDecodeData(packed) {
       }
     }
     const pair = pairIndex(name.charCodeAt(0), name.charCodeAt(1));
-    lengthBits[pair] |= length <= 16 ? 1 << length - 2 : 32768;
+    lengthBits[pair] |= length3 <= 16 ? 1 << length3 - 2 : 32768;
     if ((meta0 & 32) !== 0) {
-      lengthBits[pair] |= 1 << length - 2 + 16;
+      lengthBits[pair] |= 1 << length3 - 2 + 16;
     }
     slotValue[slot] = valueOffset << 2 | valueLength - 1 | (meta0 & 32) >> 4;
     valueOffset += valueLength;
@@ -8407,7 +2770,7 @@ function initDecodeData(packed) {
     buckets,
     slotMidOff,
     slotValue,
-    values,
+    values: values2,
     lengthBits,
     middles: new Uint32Array(middles)
   };
@@ -8445,20 +2808,20 @@ var htmlLengthBits = /* @__PURE__ */ (() => htmlDecode.lengthBits)();
 var htmlMiddles = /* @__PURE__ */ (() => htmlDecode.middles)();
 var htmlSlotValue = /* @__PURE__ */ (() => htmlDecode.slotValue)();
 var htmlValues = /* @__PURE__ */ (() => htmlDecode.values)();
-function findSlotHtml(text3, start, length) {
+function findSlotHtml(text3, start, length3) {
   const c0 = text3.charCodeAt(start);
   const c12 = text3.charCodeAt(start + 1);
-  const c2 = text3.charCodeAt(start + length - 2);
-  const c3 = text3.charCodeAt(start + length - 1);
+  const c2 = text3.charCodeAt(start + length3 - 2);
+  const c3 = text3.charCodeAt(start + length3 - 1);
   if ((c0 | c12 | c2 | c3) > 127)
     return -1;
-  const key = c0 << 25 | c12 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length;
+  const key = c0 << 25 | c12 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length3;
   let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
   for (let attempt = 0; ; attempt++) {
-    if (htmlKeys[slot] === key && (length <= 4 || isMidMatchHtml(slot, text3, start, length))) {
+    if (htmlKeys[slot] === key && (length3 <= 4 || isMidMatchHtml(slot, text3, start, length3))) {
       return slot;
     }
-    if (htmlKeys[slot + 1] === key && (length <= 4 || isMidMatchHtml(slot + 1, text3, start, length))) {
+    if (htmlKeys[slot + 1] === key && (length3 <= 4 || isMidMatchHtml(slot + 1, text3, start, length3))) {
       return slot + 1;
     }
     if (attempt === 1)
@@ -8466,10 +2829,10 @@ function findSlotHtml(text3, start, length) {
     slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
   }
 }
-function isMidMatchHtml(slot, text3, start, length) {
+function isMidMatchHtml(slot, text3, start, length3) {
   let wordIndex = htmlSlotMidOff[slot];
   let index = start + 2;
-  const end2 = start + length - 2;
+  const end2 = start + length3 - 2;
   while (index + 1 < end2) {
     if ((text3.charCodeAt(index) | text3.charCodeAt(index + 1) << 16) !== htmlMiddles[wordIndex++])
       return false;
@@ -8503,18 +2866,18 @@ function findLegacySlot(input, start, maxLength) {
   return -1;
 }
 function findLongClassMatch(input, start, mode) {
-  const length = input.slice(start, start + 32).indexOf(";");
-  if (length - 2 >>> 0 <= 29) {
-    const slot = findSlotHtml(input, start, length);
+  const length3 = input.slice(start, start + 32).indexOf(";");
+  if (length3 - 2 >>> 0 <= 29) {
+    const slot = findSlotHtml(input, start, length3);
     if (slot >= 0)
-      return slot << 6 | length + 1;
+      return slot << 6 | length3 + 1;
   }
   if (mode !== DecodingMode.Strict) {
     const packed = findLegacySlot(input, start, Math.min(31, input.length - start));
     if (packed >= 0) {
-      const length2 = packed & 7;
-      if (mode !== DecodingMode.Attribute || start + length2 >= input.length || !isEntityInAttributeInvalidEnd(input.charCodeAt(start + length2)))
-        return packed >> 3 << 6 | length2;
+      const length4 = packed & 7;
+      if (mode !== DecodingMode.Attribute || start + length4 >= input.length || !isEntityInAttributeInvalidEnd(input.charCodeAt(start + length4)))
+        return packed >> 3 << 6 | length4;
     }
   }
   return -1;
@@ -8750,10 +3113,10 @@ var HtmlEntityDecoder = class extends EntityDecoderBase {
       if ((bits & 32768) !== 0 && offset2 + 32 <= inputLength) {
         const packed = findLongClassMatch(input, offset2, this.decodeMode);
         if (packed >= 0) {
-          const length = packed & 63;
-          this.consumed = length + 1;
+          const length3 = packed & 63;
+          this.consumed = length3 + 1;
           this.emitSlot(packed >> 6);
-          if (input.charCodeAt(offset2 + length - 1) !== CHAR_SEMI) {
+          if (input.charCodeAt(offset2 + length3 - 1) !== CHAR_SEMI) {
             this.errors?.missingSemicolonAfterCharacterReference();
           }
           return this.consumed;
@@ -8764,11 +3127,11 @@ var HtmlEntityDecoder = class extends EntityDecoderBase {
       while (probed !== 0) {
         const low = probed & -probed;
         probed ^= low;
-        const length = 33 - Math.clz32(low);
-        if (input.charCodeAt(offset2 + length) === CHAR_SEMI) {
-          const slot = findSlotHtml(input, offset2, length);
+        const length3 = 33 - Math.clz32(low);
+        if (input.charCodeAt(offset2 + length3) === CHAR_SEMI) {
+          const slot = findSlotHtml(input, offset2, length3);
           if (slot >= 0) {
-            this.consumed = length + 2;
+            this.consumed = length3 + 2;
             this.emitSlot(slot);
             return this.consumed;
           }
@@ -8820,11 +3183,11 @@ var HtmlEntityDecoder = class extends EntityDecoderBase {
     if (this.decodeMode !== DecodingMode.Strict && runLength >= 2) {
       const packed = findBufferedLegacySlot(this.nameBuffer, runLength);
       if (packed >= 0) {
-        const length = packed & 7;
-        const next = length < runLength ? this.nameBuffer[length] : terminator;
+        const length3 = packed & 7;
+        const next = length3 < runLength ? this.nameBuffer[length3] : terminator;
         if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next))
           return 0;
-        this.consumed = length + 1;
+        this.consumed = length3 + 1;
         this.emitSlot(packed >> 3);
         this.errors?.missingSemicolonAfterCharacterReference();
         return this.consumed;
@@ -8848,23 +3211,23 @@ var HtmlEntityDecoder = class extends EntityDecoderBase {
     return this.consumed;
   }
 };
-function findBufferedHtmlSlot(buffer, length) {
-  const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length - 2] << 11 | CHAR_REMAP[buffer[length - 1]] << 5 | length;
+function findBufferedHtmlSlot(buffer, length3) {
+  const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length3 - 2] << 11 | CHAR_REMAP[buffer[length3 - 1]] << 5 | length3;
   let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
   for (let attempt = 0; ; attempt++) {
-    if (htmlKeys[slot] === key && (length <= 4 || isBufferedMiddle(slot, buffer, length)))
+    if (htmlKeys[slot] === key && (length3 <= 4 || isBufferedMiddle(slot, buffer, length3)))
       return slot;
-    if (htmlKeys[slot + 1] === key && (length <= 4 || isBufferedMiddle(slot + 1, buffer, length)))
+    if (htmlKeys[slot + 1] === key && (length3 <= 4 || isBufferedMiddle(slot + 1, buffer, length3)))
       return slot + 1;
     if (attempt === 1)
       return -1;
     slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
   }
 }
-function isBufferedMiddle(slot, buffer, length) {
+function isBufferedMiddle(slot, buffer, length3) {
   let wordIndex = htmlSlotMidOff[slot];
   let index = 2;
-  const end2 = length - 2;
+  const end2 = length3 - 2;
   while (index + 1 < end2) {
     if ((buffer[index] | buffer[index + 1] << 16) !== htmlMiddles[wordIndex++])
       return false;
@@ -8872,12 +3235,12 @@ function isBufferedMiddle(slot, buffer, length) {
   }
   return index === end2 || buffer[index] === (htmlMiddles[wordIndex] & 65535);
 }
-function findBufferedLegacySlot(buffer, length) {
+function findBufferedLegacySlot(buffer, length3) {
   let legacy = htmlLengthBits[pairIndex(buffer[0], buffer[1])] >>> 16 & 31;
   while (legacy !== 0) {
     const top = 31 - Math.clz32(legacy);
     legacy ^= 1 << top;
-    if (top + 2 > length)
+    if (top + 2 > length3)
       continue;
     const slot = findBufferedHtmlSlot(buffer, top + 2);
     if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0)
@@ -9501,18 +3864,18 @@ function isAsciiAlphaNumeric(cp) {
 function toAsciiLower(cp) {
   return cp + 32;
 }
-function isWhitespace2(cp) {
+function isWhitespace(cp) {
   return cp === CODE_POINTS.SPACE || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.TABULATION || cp === CODE_POINTS.FORM_FEED || cp === CODE_POINTS.CARRIAGE_RETURN;
 }
 function isScriptDataDoubleEscapeSequenceEnd(cp) {
-  return isWhitespace2(cp) || cp === CODE_POINTS.SOLIDUS || cp === CODE_POINTS.GREATER_THAN_SIGN;
+  return isWhitespace(cp) || cp === CODE_POINTS.SOLIDUS || cp === CODE_POINTS.GREATER_THAN_SIGN;
 }
 function getErrorForNumericCharacterReference(code) {
   if (code === CODE_POINTS.NULL) {
     return ERR.nullCharacterReference;
   } else if (code > 1114111) {
     return ERR.characterReferenceOutsideUnicodeRange;
-  } else if (isSurrogate2(code)) {
+  } else if (isSurrogate(code)) {
     return ERR.surrogateCharacterReference;
   } else if (isUndefinedCodePoint(code)) {
     return ERR.noncharacterCharacterReference;
@@ -9546,7 +3909,7 @@ var Tokenizer = class {
     this.entityDecoder = new HtmlEntityDecoder((cp, consumed) => {
       this.preprocessor.pos = this.entityStartPos + consumed - 1;
       if (!this._isCharacterReferenceInAttribute()) {
-        this._ensureCharacterToken(isWhitespace2(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER);
+        this._ensureCharacterToken(isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER);
       }
       this._extendRunWith(String.fromCodePoint(cp), 0);
       this.entityStartPos = this.preprocessor.pos - consumed + 1;
@@ -9620,20 +3983,20 @@ var Tokenizer = class {
   getCharacterTokenEndLocation(location) {
     const endOffset = this.getCharacterTokenEndOffset();
     const html = this.preprocessor.html.slice(location.startOffset - this.preprocessor.droppedBufferSize, endOffset - this.preprocessor.droppedBufferSize);
-    let line = location.startLine;
+    let line2 = location.startLine;
     let lastLineBreak = -1;
     for (let i2 = html.indexOf("\n"); i2 !== -1; i2 = html.indexOf("\n", i2 + 1)) {
-      line++;
+      line2++;
       lastLineBreak = i2;
     }
     for (let i2 = html.indexOf("\r"); i2 !== -1; i2 = html.indexOf("\r", i2 + 1)) {
       if (html.charCodeAt(i2 + 1) !== CODE_POINTS.LINE_FEED) {
-        line++;
+        line2++;
         lastLineBreak = Math.max(lastLineBreak, i2);
       }
     }
     return {
-      startLine: line,
+      startLine: line2,
       startCol: lastLineBreak === -1 ? location.startCol + html.length : html.length - lastLineBreak,
       startOffset: endOffset,
       endLine: -1,
@@ -10009,7 +4372,7 @@ var Tokenizer = class {
   }
   /** Emit the current input code point, read as `cp`. */
   _emitCodePoint(cp) {
-    const type = isWhitespace2(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER;
+    const type = isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER;
     const token2 = this.currentCharacterToken;
     if (token2 === null || token2.type !== type) {
       this._ensureCharacterToken(type);
@@ -12182,10 +6545,10 @@ var Tokenizer = class {
   // Character reference state
   //------------------------------------------------------------------
   _stateCharacterReference() {
-    let length = this.entityDecoder.write(this.preprocessor.html, this.preprocessor.pos);
-    if (length < 0) {
+    let length3 = this.entityDecoder.write(this.preprocessor.html, this.preprocessor.pos);
+    if (length3 < 0) {
       if (this.preprocessor.lastChunkWritten) {
-        length = this.entityDecoder.end();
+        length3 = this.entityDecoder.end();
       } else {
         this.active = false;
         this.preprocessor.pos = this.preprocessor.html.length - 1;
@@ -12194,7 +6557,7 @@ var Tokenizer = class {
         return;
       }
     }
-    if (length === 0) {
+    if (length3 === 0) {
       this.preprocessor.pos = this.entityStartPos;
       this._flushCodePointConsumedAsCharacterReference(CODE_POINTS.AMPERSAND);
       this.state = !this._isCharacterReferenceInAttribute() && isAsciiAlphaNumeric(this.preprocessor.peek(1)) ? State.AMBIGUOUS_AMPERSAND : this.returnState;
@@ -13294,8 +7657,8 @@ var LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES = [
   "-//w3c//dtd html 4.01 frameset//",
   "-//w3c//dtd html 4.01 transitional//"
 ];
-function hasPrefix(publicId, prefixes) {
-  return prefixes.some((prefix) => publicId.startsWith(prefix));
+function hasPrefix(publicId, prefixes2) {
+  return prefixes2.some((prefix) => publicId.startsWith(prefix));
 }
 function isConforming(token2) {
   return token2.name === VALID_DOCTYPE_NAME && token2.publicId === null && (token2.systemId === null || token2.systemId === VALID_SYSTEM_ID);
@@ -13314,12 +7677,12 @@ function getDocumentMode(token2) {
     if (QUIRKS_MODE_PUBLIC_IDS.has(publicId)) {
       return DOCUMENT_MODE.QUIRKS;
     }
-    let prefixes = systemId === null ? QUIRKS_MODE_NO_SYSTEM_ID_PUBLIC_ID_PREFIXES : QUIRKS_MODE_PUBLIC_ID_PREFIXES;
-    if (hasPrefix(publicId, prefixes)) {
+    let prefixes2 = systemId === null ? QUIRKS_MODE_NO_SYSTEM_ID_PUBLIC_ID_PREFIXES : QUIRKS_MODE_PUBLIC_ID_PREFIXES;
+    if (hasPrefix(publicId, prefixes2)) {
       return DOCUMENT_MODE.QUIRKS;
     }
-    prefixes = systemId === null ? LIMITED_QUIRKS_PUBLIC_ID_PREFIXES : LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES;
-    if (hasPrefix(publicId, prefixes)) {
+    prefixes2 = systemId === null ? LIMITED_QUIRKS_PUBLIC_ID_PREFIXES : LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES;
+    if (hasPrefix(publicId, prefixes2)) {
       return DOCUMENT_MODE.LIMITED_QUIRKS;
     }
   }
@@ -16642,6 +11005,6991 @@ function parse(html, options) {
   return Parser.parse(html, options);
 }
 
+// src/infrastructure/platform/export-static-css.ts
+var color = /^(?:#[a-f\d]{3}|#[a-f\d]{4}|#[a-f\d]{6}|#[a-f\d]{8}|black|white|transparent|rgba?\([\d., ]+\))$/iu;
+var length = /^(?:0|\d{1,4}(?:\.\d{1,6})?px)$/u;
+var dimension = /^(?:0|\d{1,4}(?:\.\d{1,6})?(?:px|%))$/u;
+var inlineContent = /^(?:"[^"\\\r\n]{0,120}"|'[^'\\\r\n]{0,120}'|none)$/u;
+var sides = ["top", "right", "bottom", "left"];
+var priority = { tag: 0, root: 1, class: 1, id: 2 };
+var prefixes = { "#": "id", ".": "class" };
+var properties = /* @__PURE__ */ new Map([
+  ["background", color],
+  ["background-color", color],
+  ["color", color],
+  ["display", /^(?:block|inline-block|none)$/u],
+  ["width", dimension],
+  ["height", dimension],
+  ["min-height", dimension],
+  ["font-size", length],
+  ["font-weight", /^(?:normal|bold|[1-9]00)$/u],
+  ["font-family", /^[\p{L}\p{N} ,"'-]{1,120}$/u],
+  ["line-height", /^(?:normal|\d{1,4}(?:\.\d{1,6})?(?:px)?)$/u],
+  ["text-align", /^(?:left|center|right)$/u],
+  ["content", inlineContent],
+  ["box-sizing", /^(?:border-box|content-box)$/u]
+]);
+for (const side of sides) {
+  properties.set("margin-" + side, length);
+  properties.set("padding-" + side, length);
+}
+function staticAttribute(element, name) {
+  return element.attrs.find((attribute2) => attribute2.name === name)?.value;
+}
+function setSpacing(styles, name, value) {
+  const tokens2 = value.split(/\s+/u);
+  const [top] = tokens2;
+  if (top === void 0 || tokens2.length > 4 || tokens2.some((token2) => !length.test(token2))) {
+    return false;
+  }
+  const right = tokens2[1] ?? top;
+  const bottom = tokens2[2] ?? top;
+  const left = tokens2[3] ?? right;
+  for (const [index, size] of [top, right, bottom, left].entries()) {
+    styles.set(name + "-" + sides[index], size);
+  }
+  return true;
+}
+function declarations(source) {
+  const styles = /* @__PURE__ */ new Map();
+  for (const rule of source.split(";")) {
+    if (!rule.trim()) {
+      continue;
+    }
+    const split = rule.indexOf(":");
+    const name = rule.slice(0, split).trim().toLowerCase();
+    const value = rule.slice(split + 1).trim();
+    if (name === "margin" || name === "padding") {
+      if (!setSpacing(styles, name, value)) {
+        return void 0;
+      }
+    } else if (split >= 0 && properties.get(name)?.test(value)) {
+      styles.set(name === "background" ? "background-color" : name, value);
+    } else {
+      return void 0;
+    }
+  }
+  return styles;
+}
+function selectorOf(source) {
+  const matched = /^(?:(:root)|([.#]?)([a-z][\w-]*))(?:::(before|after))?$/iu.exec(source.trim());
+  if (!matched) {
+    return void 0;
+  }
+  const [, root, prefix, name = "html", pseudo] = matched;
+  const kind = prefixes[prefix ?? ""] ?? "tag";
+  return { kind: root ? "root" : kind, name, pseudo };
+}
+function readStaticStylesheet(source) {
+  const css = source.replace(/\/\*[\s\S]*?\*\//gu, "");
+  const rules = [];
+  let offset2 = 0;
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+    const [entry, selectors = "", body = ""] = match;
+    if (css.slice(offset2, match.index).trim() || rules.length > 48) {
+      return void 0;
+    }
+    offset2 = match.index + entry.length;
+    const parsed2 = declarations(body);
+    if (!parsed2) {
+      return void 0;
+    }
+    for (const source2 of selectors.split(",")) {
+      const selector = selectorOf(source2);
+      if (!selector) {
+        return void 0;
+      }
+      rules.push({ selector, declarations: parsed2 });
+    }
+  }
+  return css.slice(offset2).trim() ? void 0 : rules;
+}
+function selects(element, selector) {
+  switch (selector.kind) {
+    case "root":
+      return element.tagName === "html";
+    case "tag":
+      return element.tagName === selector.name.toLowerCase();
+    case "class":
+      return staticAttribute(element, "class")?.split(/\s+/u).includes(selector.name);
+    case "id":
+      return staticAttribute(element, "id") === selector.name;
+  }
+}
+function staticElementStyle(element, rules, pseudo) {
+  const inline2 = pseudo ? /* @__PURE__ */ new Map() : declarations(staticAttribute(element, "style") ?? "");
+  if (!inline2) {
+    return void 0;
+  }
+  const matched = rules.filter(({ selector }) => selector.pseudo === pseudo && selects(element, selector)).sort((a2, b) => priority[a2.selector.kind] - priority[b.selector.kind]);
+  return new Map([...matched.flatMap(({ declarations: declarations2 }) => [...declarations2]), ...inline2]);
+}
+
+// src/infrastructure/platform/export-static-html.ts
+var htmlNamespace = "http://www.w3.org/1999/xhtml";
+var svgNamespace = "http://www.w3.org/2000/svg";
+var htmlBlocks = new Set(
+  "body main article section header footer div p h1 h2 h3 h4 h5 h6".split(" ")
+);
+var htmlAttributes = new Set("class id style lang title role xmlns".split(" "));
+var headingScale = [2, 1.5, 1.17, 1, 0.83, 0.67];
+var headingMargins = [0.67, 0.83, 1, 1.33, 1.67, 2.33];
+var alignmentOffsets = { center: 0.5, right: 1 };
+var svgTags = new Set(
+  "svg rect circle ellipse line path polyline polygon g title desc text tspan defs clipPath marker pattern linearGradient radialGradient stop use".split(
+    " "
+  )
+);
+var svgAttributes = new Set(
+  "x y x1 x2 y1 y2 cx cy rx ry r fx fy width height viewBox preserveAspectRatio fill fill-opacity fill-rule d points stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset stroke-miterlimit stroke-linecap stroke-linejoin opacity transform font-family font-size font-weight text-anchor dominant-baseline dx dy clip-path marker-start marker-mid marker-end markerWidth markerHeight markerUnits refX refY orient gradientUnits gradientTransform patternUnits patternContentUnits patternTransform offset stop-color stop-opacity".split(
+    " "
+  )
+);
+var svgReference = /^url\(\s*#([\w:-]{1,128})\s*\)$/u;
+var validId = /^[\w:-]{1,128}$/u;
+var svgValue = /^[\w .,#+%()-]{1,4096}$/u;
+var values = { top: 0, right: 0, bottom: 0, left: 0 };
+var defaultFont = {
+  size: 16,
+  family: "Arial, sans-serif",
+  weight: "normal",
+  color: "#2d3142",
+  lineHeight: 1.2,
+  alignment: "left"
+};
+function escapeXml(text3) {
+  return text3.replace(/[\p{Cc}\p{Cs}\ufffe\uffff]/gu, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+function isElement(node) {
+  return "tagName" in node;
+}
+function nodesOf(element) {
+  return element.childNodes.filter(
+    (node) => isElement(node) || "value" in node && node.value.trim()
+  );
+}
+function childOf(nodes, name) {
+  return nodes.find((node) => isElement(node) && node.tagName === name);
+}
+function textOf(nodes) {
+  return nodes.map((node) => "value" in node ? node.value : "").join("");
+}
+function htmlAttributeAllowed({ name, value }) {
+  if (name === "xmlns") {
+    return value === htmlNamespace;
+  }
+  return htmlAttributes.has(name) || name.startsWith("aria-") || name.startsWith("data-");
+}
+function length2(value, fallback2 = 0) {
+  return value === void 0 ? fallback2 : Number.parseFloat(value);
+}
+function widthOf(value, basis) {
+  return value?.endsWith("%") ? length2(value) * basis / 100 : length2(value, basis);
+}
+function spacing(style, property, vertical = 0) {
+  return {
+    top: length2(style.get(property + "-top"), vertical),
+    right: length2(style.get(property + "-right")),
+    bottom: length2(style.get(property + "-bottom"), vertical),
+    left: length2(style.get(property + "-left"))
+  };
+}
+function styledFont(inherited, style, heading) {
+  const size = length2(style.get("font-size"), inherited.size * (headingScale[heading] ?? 1));
+  const chosenLineHeight = style.get("line-height");
+  const lineHeight = chosenLineHeight?.endsWith("px") ? length2(chosenLineHeight) / size : length2(chosenLineHeight === "normal" ? void 0 : chosenLineHeight, inherited.lineHeight);
+  return {
+    size,
+    color: style.get("color") ?? inherited.color,
+    family: style.get("font-family") ?? inherited.family,
+    weight: style.get("font-weight") ?? (heading >= 0 ? "bold" : inherited.weight),
+    alignment: style.get("text-align") ?? inherited.alignment,
+    lineHeight
+  };
+}
+function rect(width, height, fill) {
+  return fill && fill !== "transparent" ? `<rect width="${width}" height="${height}" fill="${fill}"/>` : "";
+}
+function reposition(markup, x, y) {
+  return x || y ? `<g transform="translate(${x} ${y})">${markup}</g>` : markup;
+}
+function paintText(value, font, x, y) {
+  return `<text x="${x}" y="${y}" fill="${font.color}" font-size="${font.size}" font-family="${escapeXml(font.family)}" font-weight="${font.weight}" xml:space="preserve">${escapeXml(value)}</text>`;
+}
+function textWidth(text3, size) {
+  return Array.from(text3).reduce(
+    (width, char) => width + (char.codePointAt(0) > 255 ? size : size * 0.65),
+    0
+  );
+}
+function decoration(element, side, font, context) {
+  const style = staticElementStyle(element, context.rules, side);
+  const content = style.get("content");
+  if (!content || content === "none" || style.get("display") === "none") {
+    return { width: 0, height: 0, markup: "" };
+  }
+  if (style.get("display") !== "inline-block" || [...style.values()].some((value) => value.endsWith("%"))) {
+    return void 0;
+  }
+  const localFont = styledFont(font, style, -1);
+  const text3 = content.slice(1, -1);
+  const width = length2(style.get("width"), textWidth(text3, localFont.size));
+  const height = length2(style.get("height"), localFont.size * localFont.lineHeight);
+  const pad2 = spacing(style, "padding");
+  const margin = spacing(style, "margin");
+  const outerWidth = width + pad2.left + pad2.right;
+  const outerHeight = height + pad2.top + pad2.bottom;
+  const letters = text3 ? paintText(text3, localFont, pad2.left, pad2.top + localFont.size) : "";
+  const markup = rect(outerWidth, outerHeight, style.get("background-color")) + letters;
+  return {
+    width: outerWidth + margin.left + margin.right,
+    height: outerHeight + margin.top + margin.bottom,
+    markup: reposition(markup, margin.left, margin.top)
+  };
+}
+function line(element, text3, width, font, context) {
+  const before = decoration(element, "before", font, context);
+  const after = decoration(element, "after", font, context);
+  if (!before || !after) {
+    return void 0;
+  }
+  const textExtent = textWidth(text3, font.size);
+  const extent = textExtent + before.width + after.width;
+  if (extent > width || !Number.isFinite(font.lineHeight) || font.size > 96) {
+    return void 0;
+  }
+  const lineHeight = text3 ? font.size * font.lineHeight : 0;
+  const height = Math.max(lineHeight, before.height, after.height);
+  const baseline2 = Math.max((height + font.size) / 2 - 2, before.height, after.height);
+  const x = (width - extent) * (alignmentOffsets[font.alignment] ?? 0);
+  const letters = text3 ? paintText(text3, font, x + before.width, baseline2) : "";
+  const marker = reposition(before.markup, x, Math.max(0, baseline2 - before.height));
+  const tail = reposition(
+    after.markup,
+    x + before.width + textExtent,
+    Math.max(0, baseline2 - after.height)
+  );
+  return { height, markup: marker + letters + tail };
+}
+function hasGeneratedContent(element, rules) {
+  return ["before", "after"].some((side) => {
+    const style = staticElementStyle(element, rules, side);
+    const content = style?.get("content");
+    return content && content !== "none" && style?.get("display") !== "none";
+  });
+}
+function stack(elements2, width, font, context, depth) {
+  const layers = [];
+  let y = 0;
+  let previous = 0;
+  for (const element of elements2) {
+    const child3 = block(element, width, font, context, depth + 1);
+    if (!child3) {
+      return void 0;
+    }
+    y += Math.max(previous, child3.margin.top);
+    if (child3.markup) {
+      layers.push(reposition(child3.markup, child3.margin.left, y));
+    }
+    y += child3.height;
+    previous = child3.margin.bottom;
+  }
+  return { height: y + previous, markup: layers.join("") };
+}
+function svgAttribute({ name, value }, prefix) {
+  if (name === "id" && validId.test(value)) {
+    return ` id="${prefix}${value}"`;
+  }
+  if (name === "href" && value.startsWith("#") && validId.test(value.slice(1))) {
+    return ` href="#${prefix}${value.slice(1)}"`;
+  }
+  if (name === "xmlns" && value === svgNamespace) {
+    return "";
+  }
+  if (name.startsWith("aria-") || name.startsWith("data-") || name === "role") {
+    return "";
+  }
+  if (!svgAttributes.has(name)) {
+    return void 0;
+  }
+  const reference2 = svgReference.exec(value)?.[1];
+  if (reference2) {
+    return ` ${name}="url(#${prefix}${reference2})"`;
+  }
+  return svgValue.test(value) && !/url\s*\(/iu.test(value) ? ` ${name}="${escapeXml(value)}"` : void 0;
+}
+function embeddedHtmlSvg(element, font, context, depth) {
+  const {
+    x = "0",
+    y = "0",
+    width = "",
+    height = ""
+  } = Object.fromEntries(element.attrs.map(({ name, value }) => [name, value]));
+  if (element.attrs.some(({ name }) => !["x", "y", "width", "height"].includes(name))) {
+    return void 0;
+  }
+  if (![x, y, width, height].every((number) => /^\d+(?:\.\d+)?$/u.test(number))) {
+    return void 0;
+  }
+  const children = nodesOf(element);
+  const placed = children.every(isElement) && stack(children, Number(width), font, context, depth);
+  return placed ? `<svg x="${x}" y="${y}" width="${width}" height="${height}" overflow="hidden">${placed.markup}</svg>` : void 0;
+}
+function staticSvg(element, font, context, depth, size) {
+  if (depth > 16 || context.remaining-- <= 0) {
+    return void 0;
+  }
+  if (element.tagName === "foreignObject") {
+    return embeddedHtmlSvg(element, font, context, depth);
+  }
+  if (!svgTags.has(element.tagName) || element.namespaceURI !== svgNamespace) {
+    return void 0;
+  }
+  const attrs = size ? element.attrs.filter(({ name }) => !["width", "height", "style"].includes(name)) : element.attrs;
+  const attributes2 = attrs.map((attribute2) => svgAttribute(attribute2, context.prefix));
+  if (attributes2.includes(void 0)) {
+    return void 0;
+  }
+  const nodes = nodesOf(element);
+  const layers = nodes.map(
+    (node) => isElement(node) ? staticSvg(node, font, context, depth + 1) : escapeXml(textOf([node]))
+  );
+  if (layers.includes(void 0)) {
+    return void 0;
+  }
+  const { tagName } = element;
+  const extents = size ? ` width="${size.width}" height="${size.height}"` : "";
+  return `<${tagName}${extents}${attributes2.join("")}>${layers.join("")}</${tagName}>`;
+}
+function svgBox(element, available, font, context, depth) {
+  const style = staticElementStyle(element, context.rules);
+  if (!style || [...style.keys()].some(
+    (name) => !/^(?:width|height|display|margin-(?:top|right|bottom|left))$/u.test(name)
+  )) {
+    return void 0;
+  }
+  if (style.get("display") === "none") {
+    return { markup: "", height: 0, margin: values };
+  }
+  const margin = spacing(style, "margin");
+  const basis = available - margin.left - margin.right;
+  const declaredWidth = style.get("width") ?? staticAttribute(element, "width");
+  const declaredHeight = style.get("height") ?? staticAttribute(element, "height");
+  if (!declaredWidth || !declaredHeight || declaredHeight.endsWith("%")) {
+    return void 0;
+  }
+  const width = widthOf(declaredWidth, basis);
+  const height = length2(declaredHeight, NaN);
+  const validWidth2 = width > 0 && width <= 4096;
+  const validHeight = height > 0 && height <= 4096;
+  if (!validWidth2 || !validHeight) {
+    return void 0;
+  }
+  const markup = staticSvg(element, font, context, depth, { width, height });
+  return markup === void 0 ? void 0 : { markup, height, margin };
+}
+function htmlContent(element, width, font, context, depth) {
+  const children = nodesOf(element).filter(
+    (node) => !isElement(node) || element.tagName !== "body" || node.tagName !== "style"
+  );
+  if (children.every(isElement) && children.length) {
+    return hasGeneratedContent(element, context.rules) ? void 0 : stack(children, width, font, context, depth);
+  }
+  if (children.some(isElement)) {
+    return void 0;
+  }
+  return line(element, textOf(children).replace(/\s+/gu, " ").trim(), width, font, context);
+}
+function bodyWidth(style, available, margin, padding) {
+  const horizontalPadding = padding.left + padding.right;
+  const basis = available - margin.left - margin.right;
+  const declaredWidth = style.get("width");
+  const width = widthOf(declaredWidth, basis);
+  const borderBox = style.get("box-sizing") !== "content-box" || declaredWidth === void 0;
+  return borderBox ? width - horizontalPadding : width;
+}
+function bodyHeight(style, padding, contentHeight) {
+  const verticalPadding = padding.top + padding.bottom;
+  const specifiedHeight = style.get("height");
+  const minHeight = style.get("min-height");
+  if (specifiedHeight?.endsWith("%") || minHeight?.endsWith("%")) {
+    return void 0;
+  }
+  const verticalAdjustment = style.get("box-sizing") === "content-box" ? verticalPadding : 0;
+  const fixedHeight = specifiedHeight ? length2(specifiedHeight) + verticalAdjustment : contentHeight + verticalPadding;
+  const minimum = minHeight ? length2(minHeight) + verticalAdjustment : 0;
+  return Math.max(fixedHeight, minimum);
+}
+function block(element, available, inherited, context, depth) {
+  if (depth > 16 || context.remaining-- <= 0) {
+    return void 0;
+  }
+  if (element.tagName === "svg" && element.namespaceURI === svgNamespace) {
+    return svgBox(element, available, inherited, context, depth);
+  }
+  if (!htmlBlocks.has(element.tagName) || !element.attrs.every(htmlAttributeAllowed)) {
+    return void 0;
+  }
+  const style = staticElementStyle(element, context.rules);
+  if (!style || style.get("display") === "inline-block" || style.has("content")) {
+    return void 0;
+  }
+  if (style.get("display") === "none") {
+    return { markup: "", height: 0, margin: values };
+  }
+  const heading = /^h[1-6]$/u.test(element.tagName) ? Number(element.tagName[1]) - 1 : -1;
+  const font = styledFont(inherited, style, heading);
+  const uaMargin = element.tagName === "p" ? font.size : (headingMargins[heading] ?? 0) * font.size;
+  const margin = spacing(style, "margin", uaMargin);
+  const padding = spacing(style, "padding");
+  const innerWidth = bodyWidth(style, available, margin, padding);
+  if (innerWidth <= 0) {
+    return void 0;
+  }
+  const content = htmlContent(element, innerWidth, font, context, depth);
+  if (!content) {
+    return void 0;
+  }
+  const height = bodyHeight(style, padding, content.height);
+  if (height === void 0) {
+    return void 0;
+  }
+  const boxWidth = innerWidth + padding.left + padding.right;
+  const paper2 = rect(boxWidth, height, style.get("background-color"));
+  return { markup: paper2 + reposition(content.markup, padding.left, padding.top), height, margin };
+}
+function documentRules(head2, body) {
+  const nodes = [
+    ...head2 ? nodesOf(head2) : [],
+    ...nodesOf(body).filter((node) => isElement(node) && node.tagName === "style")
+  ];
+  const rules = [];
+  for (const node of nodes) {
+    if (!isElement(node)) {
+      return void 0;
+    }
+    if (node.tagName === "title" || node.tagName === "meta" && staticAttribute(node, "http-equiv") === void 0) {
+      continue;
+    }
+    const parsed2 = node.tagName === "style" && readStaticStylesheet(textOf(node.childNodes));
+    if (!parsed2) {
+      return void 0;
+    }
+    rules.push(...parsed2);
+  }
+  return rules.length <= 48 ? rules : void 0;
+}
+function staticEmbedVector(source, width, height, index) {
+  const validSize2 = width > 0 && height > 0 && Math.max(width, height) <= 4096;
+  if (!validSize2 || !source.length || source.length > 48e3) {
+    return void 0;
+  }
+  if (/<script(?:\s|[/>])/iu.test(source)) {
+    return void 0;
+  }
+  const document = parse(source);
+  const html = childOf(document.childNodes, "html");
+  const head2 = html && childOf(html.childNodes, "head");
+  const body = html && childOf(html.childNodes, "body");
+  if (!html || !body || !html.attrs.every(htmlAttributeAllowed)) {
+    return void 0;
+  }
+  const rules = documentRules(head2, body);
+  const style = rules && staticElementStyle(html, rules);
+  if (!rules || !style || [...style.keys()].some(
+    (name) => !/^(?:background-color|color|font-size|font-family|font-weight|line-height|text-align)$/u.test(
+      name
+    )
+  )) {
+    return void 0;
+  }
+  if (hasGeneratedContent(html, rules)) {
+    return void 0;
+  }
+  const context = { rules, prefix: `export-html-${index}-`, remaining: 250 };
+  const content = block(body, width, styledFont(defaultFont, style, -1), context, 0);
+  if (!content) {
+    return void 0;
+  }
+  const background = rect(width, height, style.get("background-color") ?? "#f5f5f5");
+  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="hidden">${background}${reposition(content.markup, content.margin.left, content.margin.top)}</svg>`;
+}
+
+// src/infrastructure/platform/png-renderer.ts
+var maxSide = 16384;
+var maxPixels = 32e6;
+var maxStaticMarkup = 32 * 1024 * 1024;
+var regionMarker = /<foreignObject width="[^"<>]+" height="[^"<>]+"><div xmlns="http:\/\/www\.w3\.org\/1999\/xhtml" data-studio-png-region="(\d+)"><\/div><\/foreignObject>/gu;
+var renderer;
+var fonts;
+function fileMissing(error) {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+async function readOptional(path3) {
+  try {
+    return await readFile2(path3);
+  } catch (error) {
+    if (!fileMissing(error)) {
+      throw error;
+    }
+    return void 0;
+  }
+}
+async function initialize() {
+  const bundled = await readOptional(new URL("./resvg.wasm", import.meta.url));
+  const source = bundled ?? await readFile2(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")));
+  await initWasm(source);
+}
+function fontConfiguration() {
+  if (process.platform === "win32") {
+    const directory = join2(process.env.WINDIR ?? "C:\\Windows", "Fonts");
+    const paths3 = ["msyh.ttc", "segoeui.ttf", "consola.ttf"].map((name) => join2(directory, name));
+    return { paths: paths3, defaultFontFamily: "Microsoft YaHei" };
+  }
+  if (process.platform === "darwin") {
+    const paths3 = [
+      "/System/Library/Fonts/PingFang.ttc",
+      "/System/Library/Fonts/Supplemental/Arial.ttf"
+    ];
+    return { paths: paths3, defaultFontFamily: "PingFang SC" };
+  }
+  const paths2 = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+  ];
+  return { paths: paths2, defaultFontFamily: "DejaVu Sans" };
+}
+async function readFonts() {
+  const files = await Promise.all(fontConfiguration().paths.map(readOptional));
+  return files.flatMap((bytes) => bytes ? [bytes] : []);
+}
+function validImageSize(width, height) {
+  const validWidth2 = width > 0 && width <= maxSide;
+  const validHeight = height > 0 && height <= maxSide;
+  return validWidth2 && validHeight && width * height <= maxPixels;
+}
+function withinCanvasLimit(svg) {
+  const dimensions3 = /^<svg [^>]*\bwidth="([^"]+)" height="([^"]+)"/u.exec(svg);
+  const width = Number(dimensions3?.[1]);
+  const height = Number(dimensions3?.[2]);
+  return validImageSize(Math.ceil(width), Math.ceil(height));
+}
+async function openSvg(svg, requireFont) {
+  if (!withinCanvasLimit(svg)) {
+    return void 0;
+  }
+  renderer ??= initialize();
+  fonts ??= readFonts();
+  const [fontBuffers] = await Promise.all([fonts, renderer]);
+  if (requireFont && fontBuffers.length === 0 && /<text\b/u.test(svg)) {
+    throw new Error("PNG export requires a readable system font for its text.");
+  }
+  const { defaultFontFamily } = fontConfiguration();
+  return new Resvg2(svg, { font: { fontBuffers, defaultFontFamily } });
+}
+function replaceStaticRegions(svg, regions) {
+  const markup = /* @__PURE__ */ new Map();
+  for (const { index, width, height, scripted, staticSource } of regions) {
+    if (scripted || !staticSource || markup.has(index)) {
+      return void 0;
+    }
+    const vector = staticEmbedVector(staticSource, width, height, index);
+    if (vector === void 0) {
+      return void 0;
+    }
+    markup.set(index, vector);
+  }
+  let matched = true;
+  const output = svg.replaceAll(regionMarker, (marker, index) => {
+    const key = Number(index);
+    const vector = markup.get(key);
+    matched &&= vector !== void 0;
+    markup.delete(key);
+    return vector ?? marker;
+  });
+  const complete = matched && markup.size === 0;
+  return complete && output.length <= maxStaticMarkup ? output : void 0;
+}
+async function renderSvgPng(svg, regions) {
+  const source = regions ? replaceStaticRegions(svg, regions) : svg;
+  if (!source) {
+    return void 0;
+  }
+  const resvg = await openSvg(source, true);
+  if (!resvg) {
+    return void 0;
+  }
+  try {
+    if (!validImageSize(resvg.width, resvg.height)) {
+      return void 0;
+    }
+    const image = resvg.render();
+    try {
+      return Uint8Array.from(image.asPng());
+    } finally {
+      image.free();
+    }
+  } finally {
+    resvg.free();
+  }
+}
+async function validateSvgUpload(svg) {
+  try {
+    const resvg = await openSvg(svg, false);
+    if (!resvg) {
+      return false;
+    }
+    try {
+      return validImageSize(resvg.width, resvg.height);
+    } finally {
+      resvg.free();
+    }
+  } catch (error) {
+    if (!(error instanceof Error && error.message.startsWith("SVG data parsing failed"))) {
+      throw error;
+    }
+    return false;
+  }
+}
+
+// src/infrastructure/platform/index.ts
+function rollback(connection, error) {
+  if (!connection.isTransaction) {
+    throw error;
+  }
+  try {
+    connection.exec("ROLLBACK");
+  } catch (rollbackError) {
+    throw new AggregateError(
+      [error, rollbackError],
+      "Failed to roll back the SQLite transaction.",
+      {
+        cause: rollbackError
+      }
+    );
+  }
+  throw error;
+}
+function transaction(connection, begin, work) {
+  connection.exec(begin);
+  try {
+    const result = work(connection);
+    connection.exec("COMMIT");
+    return result;
+  } catch (error) {
+    return rollback(connection, error);
+  }
+}
+function openSqliteDatabase(filename) {
+  const connection = new DatabaseSync(filename, { enableForeignKeyConstraints: true });
+  connection.function(
+    "studio_unicode_lower",
+    { deterministic: true, directOnly: true },
+    (value) => typeof value === "string" ? value.toLocaleLowerCase() : null
+  );
+  return {
+    read: (work) => transaction(connection, "BEGIN", work),
+    write: (work) => transaction(connection, "BEGIN IMMEDIATE", work),
+    close: () => connection.close()
+  };
+}
+
+// src/bootstrap/index.ts
+import { createHash as createHash2, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+
+// src/entrypoints/http/index.ts
+import {
+  createServer as createServer2
+} from "node:http";
+
+// src/modules/archives/domain/index.ts
+function isArchiveIdentifier(value) {
+  return /^[A-Za-z0-9_-]{1,128}$/u.test(value);
+}
+
+// src/modules/archives/application/index.ts
+var MAX_ARCHIVE_IMPORT_BYTES = 128 * 1024 * 1024;
+var MAX_BOARD_ASSET_IMPORT_BYTES = 20 * 1024 * 1024;
+var ArchiveRequestError = class extends Error {
+};
+var BoardAssetAccessError = class extends Error {
+};
+function requireCommandId(value) {
+  if (!isArchiveIdentifier(value)) {
+    throw new ArchiveRequestError("Invalid archive command identifier.");
+  }
+  return value;
+}
+function requireAssetId(value) {
+  if (!isArchiveIdentifier(value)) {
+    throw new ArchiveRequestError("Invalid board or asset identifier.");
+  }
+}
+function requireOwnerResult(result) {
+  if (result === void 0) {
+    throw new BoardAssetAccessError("Board assets require an active board owner.");
+  }
+  return result;
+}
+function createArchiveImportApplication(port, dependencies) {
+  return {
+    importCurrent(actorId2, commandId, chunks) {
+      return port.importCurrent({
+        actorId: actorId2,
+        commandId: requireCommandId(commandId),
+        boardId: dependencies.newBoardId(),
+        updatedAtMillis: dependencies.now(),
+        chunks
+      });
+    },
+    getReceipt(actorId2, commandId) {
+      return port.getReceipt(actorId2, requireCommandId(commandId));
+    },
+    getAsset(actorId2, boardId, assetId, allowTrashedOwner = false) {
+      if (!isArchiveIdentifier(boardId) || !isArchiveIdentifier(assetId)) {
+        throw new ArchiveRequestError("Invalid imported asset identifier.");
+      }
+      return port.getAsset(actorId2, boardId, assetId, allowTrashedOwner);
+    },
+    listBoardAssets(actorId2, boardId, cursor = "", limit = 50) {
+      requireAssetId(boardId);
+      if (cursor !== "") {
+        requireAssetId(cursor);
+      }
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        throw new ArchiveRequestError("Board asset page size must be between 1 and 100.");
+      }
+      return requireOwnerResult(port.listBoardAssets(actorId2, boardId, cursor, limit));
+    },
+    async importBoardAsset(actorId2, boardId, commandId, content) {
+      requireAssetId(boardId);
+      requireCommandId(commandId);
+      if (!port.isActiveBoardOwner(actorId2, boardId)) {
+        throw new BoardAssetAccessError("Board assets require an active board owner.");
+      }
+      if (content.byteLength > MAX_BOARD_ASSET_IMPORT_BYTES) {
+        return { kind: "rejected", reason: "tooLarge" };
+      }
+      const assetId = "managed-" + dependencies.digest(JSON.stringify([boardId, actorId2, commandId]));
+      const asset = await dependencies.prepareAsset(boardId, assetId, content);
+      if (!asset) {
+        return { kind: "rejected", reason: "invalidMedia" };
+      }
+      return requireOwnerResult(
+        port.importBoardAsset(actorId2, boardId, assetId, dependencies.digest(content), asset)
+      );
+    },
+    deleteBoardAsset(actorId2, boardId, assetId) {
+      requireAssetId(boardId);
+      requireAssetId(assetId);
+      return requireOwnerResult(port.deleteBoardAsset(actorId2, boardId, assetId));
+    }
+  };
+}
+
+// ../../packages/whiteboard-shared/src/stickers.ts
+var yellow = "#f5c75e";
+var orange = "#e99662";
+var red = "#e87970";
+var blue = "#8eb5dc";
+var green = "#b3c894";
+var pink = "#e9a9c7";
+var purple = "#bab0da";
+function path(d2, fill = "none") {
+  return { kind: "path", d: d2, fill };
+}
+function circle(cx, cy, r2, fill) {
+  return { kind: "circle", cx, cy, r: r2, fill };
+}
+function rect2(x, y, width, height, fill, rx = 1) {
+  return { kind: "rect", x, y, width, height, rx, fill };
+}
+function sticker(id, label2, keywords, ...graphics) {
+  return { id, label: label2, keywords, graphics };
+}
+var definitions = [
+  sticker(
+    "smile",
+    "\u7B11\u8138",
+    "smile happy \u5F00\u5FC3 \u8868\u60C5",
+    circle(12, 12, 9, yellow),
+    path("M7 10q1-3 3 0m4 0q1-3 3 0M7 13h10q-1 6-5 6t-5-6Z", "#fff1be")
+  ),
+  sticker("plus", "\u52A0\u53F7", "plus add \u6DFB\u52A0 \u6B63\u5411", path("M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z", green)),
+  sticker(
+    "thumbs-up",
+    "\u8D5E\u540C",
+    "thumbs up agree good like \u8D5E \u70B9\u8D5E",
+    path("M8 10c3-1 4-4 5-7 3 0 3 3 1 6h5q3 0 2 3l-2 8H8ZM3 10h5v10H3Z", yellow),
+    path("M16 12h5m-6 4h5")
+  ),
+  sticker(
+    "thumbs-down",
+    "\u4E0D\u8D5E\u540C",
+    "thumbs down disagree \u4E0D\u540C\u610F \u53CD\u5BF9",
+    path("M8 14c3 1 4 4 5 7 3 0 3-3 1-6h5q3 0 2-3l-2-8H8ZM3 4h5v10H3Z", yellow),
+    path("M16 12h5m-6-4h5")
+  ),
+  sticker(
+    "heart",
+    "\u7231\u5FC3",
+    "heart love \u559C\u6B22 \u5173\u5FC3",
+    path("M12 21C8 18 3 14 3 9 3 3 9 2 12 7c3-5 9-4 9 2 0 5-5 9-9 12Z", red)
+  ),
+  sticker(
+    "wave",
+    "\u6325\u624B",
+    "wave hand hello \u4F60\u597D \u62DB\u547C",
+    path(
+      "m7 20-3-8q0-2 2-1l2 3-2-8q0-2 2-1l2 7V4q1-2 2 0v8l2-7q2-1 2 1l-1 7 2-4q2-1 2 1l-2 8q-3 5-10 2Z",
+      yellow
+    ),
+    path("M3 5 5 3m14 1 2 2M2 8H1")
+  ),
+  sticker(
+    "clap",
+    "\u9F13\u638C",
+    "clap applause hands \u652F\u6301 \u62CD\u624B",
+    path("M4 20V9q1-2 2 0v5-8q1-2 2 0v7-9q1-2 2 0v9-7q1-2 2 0v9l2-3q2-1 2 1l-3 7Z", yellow),
+    path("m14 20 4-7V7q2-2 2 0v13ZM5 2 4 1m10 2 1-2m6 3 1-1", "#f7d98b")
+  ),
+  sticker(
+    "handshake",
+    "\u63E1\u624B",
+    "handshake agree partnership \u5408\u4F5C \u5171\u8BC6",
+    path("m2 9 5-5 5 2 5-2 5 5-4 7-5 4-8-5Z", yellow),
+    path("m8 9 4-3 4 3q0 3-3 2l-2-1-3 3m1 4 2-2m1 4 2-2m1 0 2-2")
+  ),
+  sticker(
+    "heart-hand",
+    "\u7528\u5FC3\u652F\u6301",
+    "care heart support \u5173\u6000 \u611F\u8C22",
+    path("M11 12C7 10 5 8 5 5q2-4 6 0 4-4 6 0 1 3-6 7Z", red),
+    path("M3 15h4l4 2h6q2-1 1-3l3-1q2 4-3 7H6l-3 1Z", pink)
+  ),
+  sticker(
+    "bulb",
+    "\u60F3\u6CD5",
+    "lightbulb idea insight \u7075\u611F \u70B9\u5B50",
+    path("M8 16c0-3-4-4-3-8 1-7 13-7 14 0 1 4-3 5-3 8ZM8 17h8v4H8Z", "#f8dda0"),
+    path("m10 15-1-6 3 2 3-2-1 6M9 19h6")
+  ),
+  sticker(
+    "question",
+    "\u95EE\u9898",
+    "question help why \u7591\u95EE \u5E2E\u52A9",
+    circle(12, 12, 9, purple),
+    path("M9 8q0-4 4-3 5 2 0 6-2 1-1 4m0 3h.1")
+  ),
+  sticker(
+    "alert",
+    "\u63D0\u9192",
+    "alert warning caution \u6CE8\u610F \u98CE\u9669 \u8B66\u544A",
+    path("M12 3 22 21H2Z", yellow),
+    path("M12 8v6"),
+    circle(12, 17.5, 0.65, "#273443")
+  ),
+  sticker(
+    "check",
+    "\u5B8C\u6210",
+    "check done yes success \u6210\u529F \u901A\u8FC7 \u5BF9\u52FE",
+    rect2(4, 4, 16, 16, green, 2),
+    path("m7 11 4 4L22 5")
+  ),
+  sticker(
+    "cross",
+    "\u53D6\u6D88",
+    "cross no cancel stop \u62D2\u7EDD \u9519\u8BEF \u5173\u95ED",
+    circle(12, 12, 9, red),
+    path("m8 8 8 8m0-8-8 8")
+  ),
+  sticker(
+    "flag",
+    "\u65D7\u5E1C",
+    "flag milestone mark \u91CC\u7A0B\u7891 \u6807\u8BB0",
+    path("M5 21V3m1 1h15l-4 6 4 5H6Z", red),
+    circle(5, 3, 1.5, "#f7eee7")
+  ),
+  sticker(
+    "bolt",
+    "\u95EA\u7535",
+    "bolt lightning zap fast \u5FEB\u901F \u80FD\u91CF",
+    path("m14 2-11 12h7l-1 8L22 9h-8Z", yellow)
+  ),
+  sticker(
+    "pin",
+    "\u5730\u70B9",
+    "pin location map \u5B9A\u4F4D \u4F4D\u7F6E",
+    path("M12 22C8 16 4 13 4 9a8 8 0 0 1 16 0c0 4-4 7-8 13Z", red),
+    circle(12, 9, 3, "#f4aa9f")
+  ),
+  sticker(
+    "search",
+    "\u53D1\u73B0",
+    "search find discover \u641C\u7D22 \u67E5\u627E \u653E\u5927\u955C",
+    circle(9, 9, 6.5, blue),
+    path("m14 13 8 7-3 3-7-8Z", "#b9d5ec")
+  ),
+  sticker(
+    "key",
+    "\u94A5\u5319",
+    "key access important \u5173\u952E \u6743\u9650",
+    path("M14 11a6 6 0 1 0-5 4v6h4v-3h3v-3h-3Z", yellow),
+    circle(8, 8, 2.5, "#f8e1aa")
+  ),
+  sticker(
+    "party",
+    "\u5E86\u795D",
+    "party celebrate confetti \u5F69\u5E26 \u795D\u8D3A",
+    path("M4 21 7 7l10 10Z", pink),
+    path("m11 5 2-3m4 7 4-1m-7 5 5-6m1 9 3 2M7 3l1 1"),
+    circle(18, 3, 1, yellow),
+    circle(22, 12, 1, blue)
+  ),
+  sticker(
+    "trophy",
+    "\u5956\u676F",
+    "trophy win award \u51A0\u519B \u5956\u52B1",
+    path("M7 3h10v9q-1 5-5 5t-5-5Zm3 14h4v3h-4ZM7 21h10M7 5H3q0 8 5 7M17 5h4q0 8-5 7", yellow)
+  ),
+  sticker(
+    "crown",
+    "\u7687\u51A0",
+    "crown royal best \u7B2C\u4E00 \u4F18\u79C0",
+    path("M5 20 3 7l6 5 3-9 3 9 6-5-2 13Z", yellow),
+    circle(3, 6, 1.4, "#f8e1aa"),
+    circle(12, 3, 1.4, "#f8e1aa"),
+    circle(21, 6, 1.4, "#f8e1aa")
+  ),
+  sticker(
+    "gift",
+    "\u793C\u7269",
+    "gift present thanks \u8D60\u793C \u60CA\u559C",
+    rect2(4, 10, 16, 11, red),
+    rect2(3, 7, 18, 4, "#f2a79b"),
+    path("M12 7v14M12 7C3 8 4 1 8 3l4 4Zm0 0c9 1 8-6 4-4Z", "#f1b1bd")
+  ),
+  sticker(
+    "clock",
+    "\u65F6\u949F",
+    "clock time deadline \u65F6\u95F4 \u622A\u6B62",
+    circle(12, 12, 9, blue),
+    path("M12 6v7h5")
+  ),
+  sticker(
+    "calendar",
+    "\u65E5\u5386",
+    "calendar date plan \u65E5\u671F \u8BA1\u5212",
+    rect2(3, 5, 18, 16, red, 2),
+    path("M3 10h18M8 3v5m8-5v5M8 10v11m8-11v11M3 15h18")
+  ),
+  sticker(
+    "hourglass",
+    "\u6C99\u6F0F",
+    "hourglass wait patience \u7B49\u5F85 \u5012\u8BA1\u65F6",
+    path("M5 3h14c0 6-2 6-5 9 3 3 5 3 5 9H5c0-6 2-6 5-9-3-3-5-3-5-9Z", "#f9e8ba"),
+    path("M6 6h12l-6 5Zm0 13 6-6 6 6Z", yellow),
+    path("M4 2h16M4 22h16")
+  ),
+  sticker(
+    "messages",
+    "\u8BA8\u8BBA",
+    "messages chat discuss \u5BF9\u8BDD \u6C9F\u901A",
+    path("M14 17H7l-4 3v-7a7 7 0 1 1 11 4Z", blue),
+    path("M14 10q8-2 8 5v7l-4-2q-7 1-8-5Z", "#aecbe5")
+  ),
+  sticker(
+    "megaphone",
+    "\u516C\u544A",
+    "megaphone announce broadcast \u5BA3\u5E03 \u901A\u77E5",
+    path("m3 10 13-6v16L3 14Zm3 5 2 6h4l-2-7Z", orange),
+    path("M18 8q4 4 0 8m2-10q6 6 0 12")
+  ),
+  sticker(
+    "pencil",
+    "\u94C5\u7B14",
+    "pencil edit write \u7F16\u8F91 \u4E66\u5199",
+    path("m4 15 11-12q2-2 5 1t1 4L9 20l-7 2Z", yellow),
+    path("m14 4 6 6M4 15l5 5m-6 1 2-5"),
+    path("m3 22 5-1 4 1 3-2 4 1 3-2")
+  ),
+  sticker(
+    "chart",
+    "\u589E\u957F\u56FE\u8868",
+    "chart growth graph mountain \u6570\u636E \u8FDB\u5C55",
+    path("M3 21V4h3v14h15v3Z", purple),
+    path("m7 15 4-5 4 2 6-8v14H7Z", green),
+    path("m16 4 5-1 1 5")
+  ),
+  sticker(
+    "trending-up",
+    "\u5411\u4E0A\u8D8B\u52BF",
+    "trending up progress improve \u63D0\u5347 \u8D8B\u52BF",
+    path("M3 21V13h5v-4h5V5h6V2l4 5-4 5V9h-3v5h-5v4H7v3Z", purple)
+  ),
+  sticker(
+    "send",
+    "\u7EB8\u98DE\u673A",
+    "send paper plane launch \u53D1\u9001 \u51FA\u53D1",
+    path("M2 8 22 2l-6 20-5-8Z", blue),
+    path("m3 8 8 6L22 2M11 14l-1 7 6-5")
+  ),
+  sticker(
+    "sun",
+    "\u592A\u9633",
+    "sun bright day \u9633\u5149 \u660E\u4EAE",
+    path("m12 1 2 5 4-3-1 5 5 1-4 4 4 3-5 1 1 5-5-3-3 4-1-5-5 1 3-5-4-3 5-1-1-5 5 3Z", "#f7dc8a"),
+    circle(12, 12, 4.5, yellow)
+  ),
+  sticker(
+    "sprout",
+    "\u840C\u82BD",
+    "sprout plant grow \u65B0\u82BD \u6210\u957F",
+    path("M12 22V11M12 13C1 13 1 3 6 5c6 0 6 8 6 8Zm0-2C12 0 23 1 22 6c-1 6-10 5-10 5Z", green),
+    path("M5 22h14")
+  ),
+  sticker(
+    "flower",
+    "\u82B1\u6735",
+    "flower bloom beauty \u9C9C\u82B1 \u7EFD\u653E",
+    path("M12 22V9m0 8q-9 0-9-6 7-1 9 6Zm0 3q9-1 9-7-7-1-9 7Z", green),
+    path("M12 3q4-4 5 1 5-1 3 4 2 4-4 4-3 4-5-1-6 0-4-4-3-4 1-5Z", pink),
+    circle(13, 6.5, 2, "#f6d58a")
+  ),
+  sticker(
+    "coffee",
+    "\u5496\u5561",
+    "coffee break cup \u4F11\u606F \u5496\u5561\u676F",
+    path("M4 8h13v9q-1 4-6 4t-7-4Zm13 1h3q4 5-3 7Z", "#c8a589"),
+    path("M2 22h18M7 5q-2-2 0-4m5 4q-2-2 0-4")
+  ),
+  sticker(
+    "piggy-bank",
+    "\u50A8\u84C4\u7F50",
+    "piggy bank save money \u5B58\u94B1 \u9884\u7B97",
+    path("M6 7q-2-5 3-3l2 2q9-2 9 5l3 1v5l-4 1v4h-4v-3H9v3H5v-5Q0 15 3 10L1 8q3-2 5-1Z", pink),
+    path("M10 8h5"),
+    circle(18, 11, 0.6, "#273443")
+  ),
+  sticker(
+    "arrow-right",
+    "\u5411\u53F3",
+    "arrow right next forward \u4E0B\u4E00\u6B65 \u524D\u8FDB",
+    path("M3 9h11V3l8 9-8 9v-6H3Z", blue)
+  ),
+  sticker("arrow-up", "\u5411\u4E0A", "arrow up top \u4E0A\u5347 \u9876\u90E8", path("M9 22V11H3l9-9 9 9h-6v11Z", green)),
+  sticker(
+    "repeat",
+    "\u5FAA\u73AF",
+    "repeat loop cycle \u8FED\u4EE3 \u5FAA\u73AF",
+    path("M5 9q1-7 10-5l2-2v6h-6l2-2q-5-1-6 4ZM19 15q-1 7-10 5l-2 2v-6h6l-2 2q5 1 6-4Z", green)
+  ),
+  sticker(
+    "target",
+    "\u76EE\u6807",
+    "target aim focus \u4E13\u6CE8 \u9776\u5FC3",
+    circle(12, 12, 9, red),
+    circle(12, 12, 6, "#f9e8db"),
+    circle(12, 12, 3, red),
+    path("m12 12 9-9m-5 0h5v5")
+  ),
+  sticker(
+    "rocket",
+    "\u706B\u7BAD",
+    "rocket launch release \u53D1\u5E03 \u542F\u52A8",
+    path("M9 16 5 19l-1-7 4-3m7 6 0 5-6 1 3-4", orange),
+    path("M7 15Q7 3 21 2q1 13-11 15Z", blue),
+    circle(15, 8, 2.5, "#dcebf5"),
+    path("m7 17-4 4 5-1", yellow)
+  )
+];
+var byId = new Map(definitions.map((definition) => [definition.id, definition]));
+var stickerCatalog = definitions.map(
+  ({ id, label: label2, keywords }) => ({
+    id,
+    label: label2,
+    keywords
+  })
+);
+function stickerDefinition(id) {
+  return id === void 0 ? void 0 : byId.get(id);
+}
+function svgPrimitive(graphic) {
+  const { fill } = graphic;
+  switch (graphic.kind) {
+    case "path":
+      return `<path d="${graphic.d}" fill="${fill}"/>`;
+    case "circle":
+      return `<circle cx="${graphic.cx}" cy="${graphic.cy}" r="${graphic.r}" fill="${fill}"/>`;
+    case "rect":
+      return `<rect x="${graphic.x}" y="${graphic.y}" width="${graphic.width}" height="${graphic.height}" rx="${graphic.rx}" fill="${fill}"/>`;
+  }
+}
+function stickerSvgContent(id) {
+  const definition = stickerDefinition(id);
+  if (!definition) {
+    return void 0;
+  }
+  const graphics = definition.graphics.map(svgPrimitive).join("");
+  return `<g stroke-linecap="round" stroke-linejoin="round"><g stroke="#ffffff" stroke-width="4">${graphics}</g><g stroke="#273443" stroke-width="1.3">${graphics}</g></g>`;
+}
+
+// src/modules/catalog/domain/thumbnail-sticker.ts
+function renderThumbnailSticker(id, frame) {
+  const markup = typeof id === "string" ? stickerSvgContent(id) : void 0;
+  return markup ? `<svg ${frame} viewBox="0 0 24 24">${markup}</svg>` : void 0;
+}
+
+// src/modules/catalog/domain/thumbnail.ts
+var imageWidth = 560;
+var imageHeight = 320;
+var previewPadding = 16;
+var previewBytes = 128 * 1024;
+var labelLimit = 60;
+var paper = "#f3f4f6";
+var ink = "#2d3142";
+var muted = "#68758a";
+var colorLiteral = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
+var inlineImage = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z\d+/]+={0,2}$/iu;
+function record(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+}
+function readRecord(value) {
+  if (value !== void 0) {
+    try {
+      return record(JSON.parse(value));
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {
+        throw error;
+      }
+    }
+  }
+}
+function color2(value, fallback2) {
+  return typeof value === "string" && colorLiteral.test(value) ? value : fallback2;
+}
+function xml(value) {
+  return value.replace(new RegExp("\\p{Cc}|[\\uFFFE\\uFFFF]", "gu"), "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+function dimensions({ x, y, width, height }) {
+  return `x="${x}" y="${y}" width="${width}" height="${height}"`;
+}
+function previewShape(frame, outline, paint) {
+  const { x, y, width, height } = frame;
+  const centerX = x + width / 2;
+  const centerY = y + height / 2;
+  const right = x + width;
+  const bottom = y + height;
+  const bevel = width / 6;
+  switch (outline) {
+    case "ellipse":
+      return `<ellipse cx="${centerX}" cy="${centerY}" rx="${width / 2}" ry="${height / 2}" ${paint}/>`;
+    case "diamond":
+      return `<polygon points="${centerX},${y} ${right},${centerY} ${centerX},${bottom} ${x},${centerY}" ${paint}/>`;
+    case "hexagon":
+      return `<polygon points="${x + bevel},${y} ${right - bevel},${y} ${right},${centerY} ${right - bevel},${bottom} ${x + bevel},${bottom} ${x},${centerY}" ${paint}/>`;
+    case "parallelogram":
+      return `<polygon points="${x + bevel},${y} ${right},${y} ${right - bevel},${bottom} ${x},${bottom}" ${paint}/>`;
+    case "pill":
+      return `<rect ${dimensions(frame)} rx="${Math.min(width, height) / 2}" ${paint}/>`;
+    case "rect":
+      return `<rect ${dimensions(frame)} ${paint}/>`;
+    default:
+      return `<rect ${dimensions(frame)} rx="${Math.min(5, width / 4, height / 4)}" ${paint}/>`;
+  }
+}
+function previewLabel(label2, frame) {
+  if (frame.width < 40 || frame.height < 13) {
+    return "";
+  }
+  const count = Math.floor((frame.width - 8) / 8);
+  const display = Array.from(label2.trim()).slice(0, Math.min(count, labelLimit)).join("");
+  if (!display) {
+    return "";
+  }
+  const centerX = frame.x + frame.width / 2;
+  const centerY = frame.y + frame.height / 2 + 3;
+  return `<text x="${centerX}" y="${centerY}" text-anchor="middle" fill="${ink}" font-family="sans-serif" font-size="9">${xml(display)}</text>`;
+}
+function textValue(value) {
+  return typeof value === "string" ? value : "";
+}
+function blockText(value) {
+  if (!Array.isArray(value)) {
+    return textValue(value);
+  }
+  return value.slice(0, 120).map((run) => {
+    const entry = record(run);
+    const children = entry?.content;
+    return entry?.type === "link" && Array.isArray(children) ? children.slice(0, 24).map((item) => textValue(record(item)?.text)).join("") : textValue(entry?.text ?? run);
+  }).join("");
+}
+function documentLines(content, count) {
+  const pending = Array.isArray(content.blocks) ? content.blocks.slice(0, 48).reverse() : [];
+  const lines = [];
+  for (let visited = 0; visited < 48 && pending.length && lines.length < count; visited += 1) {
+    const block2 = record(pending.pop());
+    const text3 = blockText(block2?.content) || textValue(record(block2?.props)?.caption);
+    if (text3.trim()) {
+      lines.push(text3);
+    }
+    if (Array.isArray(block2?.children)) {
+      pending.push(...block2.children.slice(0, 48).reverse());
+    }
+  }
+  return lines;
+}
+function todoLines(content, count) {
+  const items = Array.isArray(content.items) ? content.items : [];
+  return items.slice(0, count).map((raw) => {
+    const item = record(raw);
+    return (item?.checked === true ? "\u2713 " : "\u25A1 ") + textValue(item?.text);
+  });
+}
+function truncateLine(text3, width, fontSize) {
+  const end2 = width / fontSize;
+  let extent = 0;
+  let result = "";
+  for (const character of text3.trim().replace(/\s+/gu, " ").slice(0, 360)) {
+    extent += character.codePointAt(0) > 255 ? 1 : 0.58;
+    if (extent > end2) {
+      return result + "\u2026";
+    }
+    result += character;
+  }
+  return result;
+}
+function previewTextContent(object3, frame, scale) {
+  const { content, kind, label: label2 } = object3;
+  if (!content || frame.width < 27 || frame.height < 12) {
+    return void 0;
+  }
+  const isCard = kind === "document" || kind === "todo";
+  const plain = textValue(content.text);
+  if (!isCard && !plain.trim()) {
+    return void 0;
+  }
+  const textSize = typeof content.fontSize === "number" ? content.fontSize : 15;
+  const fontSize = Math.min(16, Math.max(5, textSize * scale));
+  const pad2 = Math.max(2, fontSize * 0.5);
+  const step2 = fontSize * 1.35;
+  const count = Math.min(12, Math.floor((frame.height - pad2 * 2) / step2));
+  if (count < 1) {
+    return void 0;
+  }
+  const title = textValue(content.title) || label2;
+  const lines = kind === "document" ? documentLines(content, count - 1) : todoLines(content, count - 1);
+  const text3 = isCard ? [title, ...lines] : plain.split("\n", count);
+  const x = frame.x + pad2;
+  const y = frame.y + pad2 + fontSize;
+  const rows2 = text3.map((line2, index) => {
+    const display = truncateLine(line2, frame.width - pad2 * 2, fontSize);
+    const weight = isCard && index === 0 ? ' font-weight="bold"' : "";
+    return `<tspan x="${x}" y="${y + index * step2}"${weight}>${xml(display)}</tspan>`;
+  }).join("");
+  return rows2 ? `<text fill="${color2(content.color, ink)}" font-family="sans-serif" font-size="${fontSize}">${rows2}</text>` : void 0;
+}
+function detailedContent(object3, frame, scale, shape) {
+  if (object3.kind === "sticker") {
+    const graphic = renderThumbnailSticker(object3.content?.stickerId, dimensions(frame));
+    return graphic ?? previewLabel(textValue(object3.content?.fallback) || object3.label, frame);
+  }
+  if (object3.html) {
+    const { x, y } = frame;
+    const size = `width="${object3.width}" height="${object3.height}"`;
+    return `${shape}<g transform="translate(${x} ${y}) scale(${scale})"><foreignObject ${size} style="overflow:hidden">${object3.html}</foreignObject></g>`;
+  }
+  if (object3.image && inlineImage.test(object3.image)) {
+    return shape + previewImage(object3.image, object3.content, frame);
+  }
+  const text3 = previewTextContent(object3, frame, scale);
+  return text3 === void 0 ? void 0 : shape + text3;
+}
+function finiteNumber(value, fallback2) {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback2;
+}
+function previewImage(image, data, frame) {
+  const crop = record(data?.crop);
+  const natural = record(data?.naturalSize);
+  const naturalWidth = finiteNumber(natural?.width, 0);
+  const naturalHeight = finiteNumber(natural?.height, 0);
+  const usableSize = [naturalWidth, naturalHeight].every(
+    (value) => Number.isInteger(value) && value > 0 && value <= 4294967295
+  );
+  if (!crop || !usableSize) {
+    return `<image ${dimensions(frame)} preserveAspectRatio="xMidYMid meet" href="${image}"/>`;
+  }
+  const { width, height } = frame;
+  const zoom = Math.max(1, Math.min(10, finiteNumber(crop.zoom, 1)));
+  const scale = Math.max(width / naturalWidth, height / naturalHeight) * zoom;
+  const imageWidth2 = naturalWidth * scale;
+  const imageHeight2 = naturalHeight * scale;
+  const x = (width - imageWidth2) * Math.max(0, Math.min(1, finiteNumber(crop.x, 0.5)));
+  const y = (height - imageHeight2) * Math.max(0, Math.min(1, finiteNumber(crop.y, 0.5)));
+  return `<svg ${dimensions(frame)} viewBox="0 0 ${width} ${height}" overflow="hidden"><image x="${x}" y="${y}" width="${imageWidth2}" height="${imageHeight2}" preserveAspectRatio="none" href="${image}"/></svg>`;
+}
+function point(input) {
+  const value = record(input);
+  const x = value?.x;
+  const y = value?.y;
+  const isNumeric = typeof x === "number" && typeof y === "number";
+  return isNumeric && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : void 0;
+}
+function attachedPoint(object3, port) {
+  const { x, y, width, height } = object3;
+  switch (port) {
+    case "top":
+      return { x: x + width / 2, y };
+    case "bottom":
+      return { x: x + width / 2, y: y + height };
+    case "left":
+      return { x, y: y + height / 2 };
+    case "right":
+      return { x: x + width, y: y + height / 2 };
+    default:
+      return { x: x + width / 2, y: y + height / 2 };
+  }
+}
+function previewEndpoint(endpoint2, byId3, fallback2) {
+  const value = record(endpoint2);
+  const attachment = record(value?.attachment);
+  const object3 = typeof attachment?.objectId === "string" ? byId3.get(attachment.objectId) : void 0;
+  return object3 ? attachedPoint(object3, attachment?.port) : point(value?.point) ?? fallback2;
+}
+function previewConnector(object3, projection2, stroke) {
+  const info = readRecord(object3.detail);
+  const start = previewEndpoint(info?.start, projection2.byId, object3);
+  const stop = previewEndpoint(info?.end, projection2.byId, {
+    x: object3.x + object3.width,
+    y: object3.y + object3.height
+  });
+  const bends = Array.isArray(info?.bends) ? info.bends.slice(0, 16).flatMap((bend) => point(bend) ?? []) : [];
+  const points = [start, ...bends, stop].map(projection2.project).map(({ x, y }) => `${x},${y}`).join(" ");
+  return `<polyline points="${points}" fill="none" stroke="${stroke}" stroke-width="1.1"/>`;
+}
+function appearance(object3) {
+  const style = readRecord(object3.appearance);
+  const defaultFill = object3.kind === "note" ? "#f9e391" : "#ffffff";
+  const transparent = object3.kind === "section" || object3.kind === "text";
+  const fill = color2(style?.fill, transparent ? "transparent" : defaultFill);
+  const stroke = color2(style?.stroke, object3.kind === "text" ? "transparent" : muted);
+  const dash = style?.dashed === true ? ' stroke-dasharray="3 2"' : "";
+  return { fill, stroke, dash };
+}
+function previewObject(object3, projection2, detailed) {
+  const { fill, stroke, dash } = appearance(object3);
+  if (object3.kind === "connector" || object3.kind === "arrow") {
+    return previewConnector(object3, projection2, stroke);
+  }
+  const position = projection2.project(object3);
+  const width = Math.max(1, Math.round(object3.width * projection2.scale * 10) / 10);
+  const height = Math.max(1, Math.round(object3.height * projection2.scale * 10) / 10);
+  const frame = { ...position, width, height };
+  const info = readRecord(object3.detail);
+  const paint = `fill="${fill}" stroke="${stroke}" stroke-width="1"${dash}`;
+  const shape = previewShape(frame, info?.outline, paint);
+  const details = detailed ? detailedContent(object3, frame, projection2.scale, shape) : void 0;
+  const content = details ?? shape + previewLabel(object3.label, frame);
+  if (object3.rotation === 0) {
+    return content;
+  }
+  return `<g transform="rotate(${object3.rotation} ${frame.x + width / 2} ${frame.y + height / 2})">${content}</g>`;
+}
+function projectScene({ objects, left, top, right, bottom }) {
+  const width = Math.max(1, right - left);
+  const height = Math.max(1, bottom - top);
+  const scale = Math.min(
+    (imageWidth - 2 * previewPadding) / width,
+    (imageHeight - 2 * previewPadding) / height
+  );
+  const offsetX = (imageWidth - width * scale) / 2;
+  const offsetY = (imageHeight - height * scale) / 2;
+  return {
+    byId: new Map(objects.map((object3) => [object3.id, object3])),
+    scale,
+    project: ({ x, y }) => ({
+      x: Math.round((offsetX + (x - left) * scale) * 10) / 10,
+      y: Math.round((offsetY + (y - top) * scale) * 10) / 10
+    })
+  };
+}
+function renderOverview(scene, projection2, detailed) {
+  const content = scene.objects.map((object3) => previewObject(object3, projection2, detailed)).join("");
+  return new TextEncoder().encode(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="${imageHeight}" viewBox="0 0 ${imageWidth} ${imageHeight}"><rect width="100%" height="100%" fill="${paper}"/>${content}</svg>`
+  );
+}
+function renderCatalogThumbnail(scene, trashed) {
+  if (scene.objects.length === 0) {
+    const trashStyle = trashed ? "<style>rect{fill:#fafafa}@media(prefers-color-scheme:dark){rect{fill:#848586}}</style>" : "";
+    const content2 = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">' + trashStyle + '<rect width="100%" height="100%" fill="#f5f5f5"/></svg>'
+    );
+    return { revision: scene.revision, mimeType: "image/svg+xml", content: content2 };
+  }
+  const projection2 = projectScene(scene);
+  const detailed = renderOverview(scene, projection2, true);
+  const content = detailed.byteLength > previewBytes ? renderOverview(scene, projection2, false) : detailed;
+  return content.byteLength <= previewBytes ? { revision: scene.revision, mimeType: "image/svg+xml", content } : void 0;
+}
+
+// src/modules/catalog/domain/index.ts
+var maxTitleLength = 200;
+var defaultBoardTitle = "\u672A\u547D\u540D\u767D\u677F";
+var invalidTitleCharacters = /[\p{Cc}\p{Cs}]/u;
+function normalizeBoardTitle(title) {
+  const normalized = title.trim();
+  if (normalized.length > maxTitleLength || invalidTitleCharacters.test(normalized)) {
+    return void 0;
+  }
+  return normalized || defaultBoardTitle;
+}
+function duplicateBoardTitle(title) {
+  const suffix = " \u526F\u672C";
+  const source = title.trim().slice(0, maxTitleLength - suffix.length).replace(new RegExp("\\p{Cs}$", "u"), "");
+  return normalizeBoardTitle(source.trimEnd() + suffix);
+}
+function catalogTimestamp(now) {
+  if (!Number.isSafeInteger(now) || now < 0) {
+    throw new Error("The clock returned an invalid catalog timestamp.");
+  }
+  return BigInt(now);
+}
+
+// src/modules/catalog/application/catalog-thumbnail.ts
+var previewCacheEntries = 24;
+function keep(cache, key, thumbnail) {
+  cache.delete(key);
+  cache.set(key, thumbnail);
+  if (cache.size > previewCacheEntries) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== void 0) {
+      cache.delete(oldest);
+    }
+  }
+}
+function createCatalogThumbnailReader(repository) {
+  const cache = /* @__PURE__ */ new Map();
+  return (actorId2, request) => {
+    const { boardId, trashed } = request;
+    const key = JSON.stringify([boardId, trashed]);
+    const result = repository.readThumbnail({ ...request, actorId: actorId2 }, cache.get(key));
+    if (result.kind !== "scene") {
+      if (result.kind === "thumbnail") {
+        keep(cache, key, result.thumbnail);
+      }
+      return result;
+    }
+    const thumbnail = renderCatalogThumbnail(result.scene, trashed);
+    if (!thumbnail) {
+      return { kind: "unavailable" };
+    }
+    keep(cache, key, thumbnail);
+    return { kind: "thumbnail", thumbnail };
+  };
+}
+
+// src/modules/catalog/application/cursor.ts
+var cursorVersion = 1;
+var maxCursorLength = 4096;
+var maxTimestamp = 9223372036854775807n;
+var decimalTimestamp = /^(?:0|[1-9][0-9]{0,18})$/u;
+var CatalogQueryError = class extends Error {
+  constructor(message, options) {
+    super(message, options);
+    this.name = "CatalogQueryError";
+  }
+};
+function cursorRecord(cursor) {
+  if (cursor.length > maxCursorLength) {
+    throw new CatalogQueryError("The catalog cursor is too long.");
+  }
+  let decoded;
+  try {
+    decoded = JSON.parse(cursor);
+  } catch (cause) {
+    throw new CatalogQueryError("The catalog cursor is malformed.", { cause });
+  }
+  if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) {
+    throw new CatalogQueryError("The catalog cursor is malformed.");
+  }
+  return decoded;
+}
+function cursorTimestamp(value) {
+  if (value === void 0) {
+    return void 0;
+  }
+  if (typeof value !== "string" || !decimalTimestamp.test(value)) {
+    throw new CatalogQueryError("The catalog cursor timestamp is invalid.");
+  }
+  const timestamp2 = BigInt(value);
+  if (timestamp2 > maxTimestamp) {
+    throw new CatalogQueryError("The catalog cursor timestamp is out of range.");
+  }
+  return timestamp2;
+}
+function readCatalogCursor(cursor, scope2) {
+  const values2 = cursorRecord(cursor);
+  if (values2.version !== cursorVersion || values2.actorId !== scope2.actorId) {
+    throw new CatalogQueryError("The catalog cursor is invalid for this actor.");
+  }
+  if (values2.query !== scope2.query || values2.order !== scope2.order || values2.view !== scope2.view) {
+    throw new CatalogQueryError("The catalog cursor belongs to another query.");
+  }
+  if (values2.pinnedOnly !== (scope2.pinnedOnly ? true : void 0)) {
+    throw new CatalogQueryError("The catalog cursor belongs to another pin filter.");
+  }
+  const { boardId, title, pinned, updatedAtMillis } = values2;
+  if (typeof boardId !== "string" || !boardId) {
+    throw new CatalogQueryError("The catalog cursor board id is invalid.");
+  }
+  if (typeof title !== "string" || typeof pinned !== "boolean") {
+    throw new CatalogQueryError("The catalog cursor position is invalid.");
+  }
+  const position = { boardId, title, pinned, updatedAtMillis: cursorTimestamp(updatedAtMillis) };
+  if (scope2.view !== "trash") {
+    return position;
+  }
+  const trashedAtMillis = cursorTimestamp(values2.trashedAtMillis);
+  if (trashedAtMillis === void 0) {
+    throw new CatalogQueryError("The trash cursor timestamp is missing.");
+  }
+  return { ...position, trashedAtMillis };
+}
+function writeCatalogCursor(scope2, position) {
+  const { actorId: actorId2, query, order, view, pinnedOnly } = scope2;
+  const { boardId, title, pinned, updatedAtMillis, trashedAtMillis } = position;
+  return JSON.stringify({
+    version: cursorVersion,
+    actorId: actorId2,
+    query,
+    order,
+    view,
+    pinnedOnly: pinnedOnly ? true : void 0,
+    boardId,
+    title,
+    pinned,
+    updatedAtMillis: updatedAtMillis?.toString(),
+    trashedAtMillis: trashedAtMillis?.toString()
+  });
+}
+
+// src/modules/catalog/application/duplicate-board.ts
+function duplicateBoard(repository, actorId2, command, newBoard2) {
+  const { sourceBoardId, commandId } = command;
+  return repository.write((writer2) => {
+    const stored = writer2.getReceipt(actorId2, commandId);
+    if (stored) {
+      const { receipt: receipt2, duplicateSourceId } = stored;
+      return duplicateSourceId === sourceBoardId && receipt2.kind === "created" ? receipt2 : { kind: "rejected", commandId, reason: "commandIdReuse" };
+    }
+    const source = writer2.getManagedBoard(actorId2, sourceBoardId);
+    if (!source) {
+      return { kind: "rejected", commandId, reason: "forbidden" };
+    }
+    if (source.trashedAtMillis !== void 0) {
+      return { kind: "rejected", commandId, reason: "stateChanged" };
+    }
+    const title = duplicateBoardTitle(source.board.title);
+    if (title === void 0) {
+      return { kind: "rejected", commandId, reason: "invalidTitle" };
+    }
+    const receipt = newBoard2(commandId, title);
+    const rejected7 = writer2.duplicateBoard(actorId2, sourceBoardId, receipt);
+    return rejected7 ? { kind: "rejected", commandId, reason: rejected7 } : receipt;
+  });
+}
+
+// src/modules/catalog/application/management.ts
+var maxPurgeTargets = 100;
+function rejection(commandId, reason) {
+  return { kind: "rejected", commandId, reason };
+}
+function execute(repository, actorId2, commandId, signature, decide) {
+  return repository.write((writer2) => {
+    const stored = writer2.getReceipt(actorId2, commandId);
+    if (stored) {
+      const { receipt: receipt2 } = stored;
+      return stored.signature === signature && receipt2.kind !== "created" ? receipt2 : rejection(commandId, "commandIdReuse");
+    }
+    const receipt = decide(writer2);
+    writer2.saveManagementReceipt(actorId2, signature, receipt);
+    return receipt;
+  });
+}
+function validTarget(target2) {
+  return target2.boardId.trim().length > 0 && target2.expectedEntryVersion >= 0n;
+}
+function targetMismatch(managed, target2, requiresTrash) {
+  const inTrash = managed.trashedAtMillis !== void 0;
+  if (inTrash !== requiresTrash) {
+    return "stateChanged";
+  }
+  if (managed.board.entryVersion !== target2.expectedEntryVersion) {
+    return "entryVersionChanged";
+  }
+}
+function titleForChange(operation, title) {
+  if (operation.kind !== "rename") {
+    return title;
+  }
+  const requested = operation.title.trim();
+  return requested ? normalizeBoardTitle(requested) : void 0;
+}
+function manage(writer2, actorId2, command, now) {
+  const { boardId, commandId, operation } = command;
+  const managed = writer2.getManagedBoard(actorId2, boardId);
+  if (!managed) {
+    return rejection(commandId, "forbidden");
+  }
+  const mismatch = targetMismatch(managed, command, operation.kind === "restore");
+  if (mismatch) {
+    return rejection(commandId, mismatch);
+  }
+  const title = titleForChange(operation, managed.board.title);
+  if (title === void 0) {
+    return rejection(commandId, "invalidTitle");
+  }
+  const updatedAtMillis = catalogTimestamp(now());
+  const board = {
+    ...managed.board,
+    title,
+    updatedAtMillis,
+    pinned: operation.kind === "pin" ? operation.pinned : managed.board.pinned,
+    entryVersion: managed.board.entryVersion + 1n
+  };
+  const trashedAtMillis = operation.kind === "trash" ? updatedAtMillis : void 0;
+  const lifecycle = operation.kind === "trash" || operation.kind === "restore";
+  writer2.changeBoard(
+    { board, trashedAtMillis },
+    lifecycle ? { actorId: actorId2, action: operation.kind } : void 0
+  );
+  return { kind: "changed", commandId, board };
+}
+function manageSignature(command) {
+  const { operation, boardId, expectedEntryVersion } = command;
+  const signature = ["manage", boardId, expectedEntryVersion.toString(), operation.kind];
+  if (operation.kind === "rename") {
+    signature.push(operation.title.trim());
+  }
+  if (operation.kind === "pin") {
+    signature.push(String(operation.pinned));
+  }
+  return JSON.stringify(signature);
+}
+function manageBoard(repository, actorId2, command, now) {
+  if (!validTarget(command)) {
+    return rejection(command.commandId, "invalidCommand");
+  }
+  return execute(
+    repository,
+    actorId2,
+    command.commandId,
+    manageSignature(command),
+    (writer2) => manage(writer2, actorId2, command, now)
+  );
+}
+function uniqueTargets(targets2) {
+  if (targets2.length === 0 || targets2.length > maxPurgeTargets) {
+    return void 0;
+  }
+  const byId3 = /* @__PURE__ */ new Map();
+  for (const target2 of targets2) {
+    if (!validTarget(target2)) {
+      return void 0;
+    }
+    const existing = byId3.get(target2.boardId);
+    if (existing && existing.expectedEntryVersion !== target2.expectedEntryVersion) {
+      return void 0;
+    }
+    byId3.set(target2.boardId, target2);
+  }
+  return [...byId3.values()];
+}
+function purgeOne(writer2, actorId2, target2) {
+  const { boardId } = target2;
+  const managed = writer2.getManagedBoard(actorId2, boardId);
+  if (!managed) {
+    return { boardId, deleted: false, reason: "forbidden" };
+  }
+  const mismatch = targetMismatch(managed, target2, true);
+  if (mismatch) {
+    return { boardId, deleted: false, reason: mismatch };
+  }
+  writer2.deleteBoard(boardId);
+  return { boardId, deleted: true };
+}
+function purgeSignature(targets2) {
+  const entries = targets2.map(
+    ({ boardId, expectedEntryVersion }) => JSON.stringify([boardId, expectedEntryVersion.toString()])
+  );
+  return JSON.stringify(["purge", entries.sort()]);
+}
+function purgeBoards(repository, actorId2, command) {
+  const { commandId } = command;
+  const targets2 = uniqueTargets(command.targets);
+  if (!targets2) {
+    return rejection(commandId, "invalidCommand");
+  }
+  return execute(repository, actorId2, commandId, purgeSignature(targets2), (writer2) => ({
+    kind: "purged",
+    commandId,
+    items: targets2.map((target2) => purgeOne(writer2, actorId2, target2))
+  }));
+}
+
+// src/modules/catalog/application/change-events.ts
+function createCatalogChangeEvents(epoch) {
+  const waiting = /* @__PURE__ */ new Set();
+  let revision = 0n;
+  let closed = false;
+  function notify() {
+    for (const listener2 of waiting) {
+      waiting.delete(listener2);
+      listener2();
+    }
+  }
+  return {
+    get cursor() {
+      return epoch + ":" + revision;
+    },
+    get closed() {
+      return closed;
+    },
+    subscribe(listener2) {
+      waiting.add(listener2);
+      return () => {
+        waiting.delete(listener2);
+      };
+    },
+    publish() {
+      revision++;
+      notify();
+    },
+    close() {
+      closed = true;
+      notify();
+    }
+  };
+}
+
+// src/modules/catalog/application/index.ts
+var maxQueryLength = 512;
+var maxPageSize = 100;
+var maxOffset = 4294967295;
+var initialEntryVersion = 1n;
+function catalogLookup(actor, request, view) {
+  const { order, pageSize, cursor, offset: offset2 } = request;
+  const query = request.query.trim();
+  if (query.length > maxQueryLength) {
+    throw new CatalogQueryError("The catalog search query is too long.");
+  }
+  if (order !== "recent" && order !== "title") {
+    throw new CatalogQueryError("The catalog sort order is invalid.");
+  }
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxPageSize) {
+    throw new CatalogQueryError("The catalog page size is out of range.");
+  }
+  const invalidOffset = offset2 !== void 0 && (offset2 < 0 || offset2 > maxOffset);
+  if (invalidOffset || offset2 !== void 0 && !Number.isInteger(offset2)) {
+    throw new CatalogQueryError("The catalog offset is out of range.");
+  }
+  if (offset2 !== void 0 && cursor !== void 0) {
+    throw new CatalogQueryError("The catalog offset and cursor are mutually exclusive.");
+  }
+  const scope2 = { actorId: actor.id, query, order, view };
+  const pinnedScope = request.pinnedOnly ? { ...scope2, pinnedOnly: true } : scope2;
+  const after = cursor === void 0 ? void 0 : readCatalogCursor(cursor, pinnedScope);
+  return { ...pinnedScope, limit: pageSize + 1, after, offset: offset2 };
+}
+function listBoards(repository, actor, request) {
+  const { pageSize } = request;
+  const lookup = catalogLookup(actor, request);
+  const found = repository.listBoards(lookup);
+  const boards = found.slice(0, pageSize);
+  const lastBoard = boards.at(-1);
+  const nextCursor = lastBoard && found.length > pageSize ? writeCatalogCursor(lookup, lastBoard) : void 0;
+  return { boards, nextCursor };
+}
+function listTrashedBoards(repository, actor, request) {
+  const { pageSize } = request;
+  const lookup = catalogLookup(actor, request, "trash");
+  const found = repository.listTrashedBoards(lookup);
+  const boards = found.slice(0, pageSize);
+  const lastBoard = boards.at(-1);
+  const nextCursor = lastBoard && found.length > pageSize ? writeCatalogCursor(lookup, {
+    ...lastBoard.board,
+    trashedAtMillis: lastBoard.trashedAtMillis
+  }) : void 0;
+  return { boards, nextCursor };
+}
+function newBoard(services, commandId, title) {
+  return {
+    kind: "created",
+    commandId,
+    board: {
+      boardId: services.newBoardId(),
+      title,
+      updatedAtMillis: catalogTimestamp(services.now()),
+      pinned: false,
+      entryVersion: initialEntryVersion,
+      canManage: true
+    }
+  };
+}
+function createBoard(repository, services, actor, command) {
+  const { commandId } = command;
+  const title = normalizeBoardTitle(command.title);
+  return repository.write((creation) => {
+    const stored = creation.getReceipt(actor.id, commandId);
+    if (stored) {
+      const { receipt, duplicateSourceId } = stored;
+      return duplicateSourceId === void 0 && receipt.kind === "created" && receipt.board.title === title ? receipt : { kind: "rejected", commandId, reason: "commandIdReuse" };
+    }
+    if (title === void 0) {
+      return { kind: "rejected", commandId, reason: "invalidTitle" };
+    }
+    const created = newBoard(services, commandId, title);
+    creation.saveBoard(actor.id, created, actor.creationAuthorId);
+    return created;
+  });
+}
+function createCatalogApplication(repository, services) {
+  const readThumbnail = createCatalogThumbnailReader(repository);
+  return {
+    listBoards: (actor, request) => listBoards(repository, actor, request),
+    listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
+    getBoardThumbnail: (actor, request) => readThumbnail(actor.id, request),
+    createBoard: (actor, command) => createBoard(repository, services, actor, command),
+    duplicateBoard: (actor, command) => duplicateBoard(
+      repository,
+      actor.id,
+      command,
+      (commandId, title) => newBoard(services, commandId, title)
+    ),
+    manageBoard: (actor, command) => manageBoard(repository, actor.id, command, services.now),
+    purgeBoards: (actor, command) => purgeBoards(repository, actor.id, command),
+    getReceipt: (actor, commandId) => repository.getReceipt(actor.id, commandId),
+    readPreferences: (actor) => repository.readPreferences(actor.id),
+    updatePreferences: (actor, changes) => repository.updatePreferences(actor.id, changes)
+  };
+}
+
+// src/modules/feedback/domain/content.ts
+var maximumUnits = 64;
+var maximumUnitIdLength = 192;
+var maximumExcerpt = 512;
+var maximumBlockNodes = 2e4;
+var maximumInlineDepth = 12;
+var control = new RegExp("\\p{Cc}", "u");
+function record2(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value : void 0;
+}
+function validId2(id) {
+  return id.length <= maximumUnitIdLength && Boolean(id.trim()) && !control.test(id);
+}
+function validIds(ids) {
+  return ids.length > 0 && ids.length <= maximumUnits && new Set(ids).size === ids.length && ids.every(validId2);
+}
+function validFeedbackContentUnit(unit) {
+  switch (unit.kind) {
+    case "document":
+      return validIds(unit.blockIds);
+    case "todo":
+      return validId2(unit.itemId);
+    case "html":
+      return unit.sourceRevision >= 0n && validIds(unit.nodeIds);
+  }
+}
+function excerpt(value, maximum = maximumExcerpt, depth = 0) {
+  if (depth > maximumInlineDepth || maximum <= 0) {
+    return "";
+  }
+  if (typeof value === "string") {
+    return value.slice(0, maximum);
+  }
+  if (!Array.isArray(value)) {
+    const part = record2(value);
+    return part ? excerpt(part.text ?? part.content, maximum, depth + 1) : "";
+  }
+  let text3 = "";
+  for (const item of value) {
+    text3 += excerpt(item, maximum - text3.length, depth + 1);
+    if (text3.length >= maximum) {
+      break;
+    }
+  }
+  return text3;
+}
+function documentUnits(data, ids) {
+  if (data.schemaVersion !== 1 || !Array.isArray(data.blocks)) {
+    return void 0;
+  }
+  const targets2 = new Set(ids);
+  const found = /* @__PURE__ */ new Map();
+  const blocks = [...data.blocks];
+  for (let index = 0; index < blocks.length && index < maximumBlockNodes; index += 1) {
+    const block2 = record2(blocks[index]);
+    if (!block2) {
+      continue;
+    }
+    if (typeof block2.blockId === "string" && targets2.has(block2.blockId)) {
+      found.set(block2.blockId, excerpt(block2.content).trim());
+    }
+    if (Array.isArray(block2.children)) {
+      for (const child3 of block2.children) {
+        blocks.push(child3);
+      }
+    }
+  }
+  return found.size === targets2.size ? ids.map((id) => found.get(id)).filter(Boolean).join("\n").slice(0, maximumExcerpt) : void 0;
+}
+function todoUnit(data, itemId) {
+  if (!Array.isArray(data.items)) {
+    return void 0;
+  }
+  for (const raw of data.items) {
+    const item = record2(raw);
+    if (item?.itemId === itemId && typeof item.text === "string") {
+      return excerpt(item.text).trim();
+    }
+  }
+}
+function storedSourceRevision(value) {
+  if (value === void 0) {
+    return 0n;
+  }
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return BigInt(value);
+  }
+  if (typeof value === "string" && /^\d{1,20}$/u.test(value)) {
+    return BigInt(value);
+  }
+}
+function contentExcerpt(unit, source) {
+  const data = record2(source.data);
+  if (!data) {
+    return void 0;
+  }
+  switch (unit.kind) {
+    case "document":
+      return source.kind === "document" ? documentUnits(data, unit.blockIds) : void 0;
+    case "todo":
+      return source.kind === "todo" ? todoUnit(data, unit.itemId) : void 0;
+    case "html": {
+      const sameSource = source.kind === "embed" && storedSourceRevision(data.sourceRevision) === unit.sourceRevision;
+      const nodes = new Set(source.htmlNodeIds);
+      return sameSource && unit.nodeIds.every((id) => nodes.has(id)) ? "" : void 0;
+    }
+  }
+}
+function hasFeedbackContent(unit, source) {
+  return contentExcerpt(unit, source) !== void 0;
+}
+function freezeFeedbackContent(target2, objectKind, source) {
+  if (!validFeedbackContentUnit(target2.content)) {
+    return { kind: "rejected", reason: "invalidAnchor" };
+  }
+  if (source?.payloadVersion !== target2.payloadVersion) {
+    return { kind: "rejected", reason: "targetChanged", currentVersion: source?.payloadVersion };
+  }
+  const compatible = target2.content.kind === "html" ? htmlObjectKinds.has(objectKind) : objectKind === target2.content.kind;
+  if (!compatible) {
+    return { kind: "rejected", reason: "invalidAnchor" };
+  }
+  const text3 = contentExcerpt(target2.content, source);
+  return text3 === void 0 ? { kind: "rejected", reason: "targetChanged", currentVersion: source.payloadVersion } : { frozenExcerpt: text3 || void 0 };
+}
+var htmlObjectKinds = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
+
+// src/modules/feedback/domain/anchor.ts
+var maximumBoardCoordinate = 1e9;
+function validCoordinate(value) {
+  return Number.isFinite(value) && Math.abs(value) <= maximumBoardCoordinate;
+}
+function validPoint(point3) {
+  return validCoordinate(point3.x) && validCoordinate(point3.y);
+}
+function inUnitInterval(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 1;
+}
+function projectObjectPoint(object3, u2, v) {
+  const radians = object3.rotation * Math.PI / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const localX = (u2 - 0.5) * object3.width;
+  const localY = (v - 0.5) * object3.height;
+  return {
+    x: object3.x + object3.width / 2 + localX * cos - localY * sin,
+    y: object3.y + object3.height / 2 + localX * sin + localY * cos
+  };
+}
+function freezeFeedbackAnchor(sourceBoardRevision, target2, object3, contentSource) {
+  if (target2.kind === "board") {
+    return validPoint(target2.point) ? { target: target2, sourceBoardRevision, frozenPoint: target2.point, targetMissing: false } : { kind: "rejected", reason: "invalidAnchor" };
+  }
+  if (!inUnitInterval(target2.u) || !inUnitInterval(target2.v)) {
+    return { kind: "rejected", reason: "invalidAnchor" };
+  }
+  if (!object3 || object3.objectId !== target2.objectId) {
+    return { kind: "rejected", reason: "targetChanged" };
+  }
+  if (object3.geometryVersion !== target2.geometryVersion) {
+    return { kind: "rejected", reason: "targetChanged", currentVersion: object3.geometryVersion };
+  }
+  const frozenPoint = projectObjectPoint(object3, target2.u, target2.v);
+  if (!validPoint(frozenPoint)) {
+    return { kind: "rejected", reason: "invalidAnchor" };
+  }
+  const { kind, label: label2, x, y, width, height, rotation } = object3;
+  const content = target2.kind === "content" ? freezeFeedbackContent(target2, kind, contentSource) : {};
+  if ("kind" in content) {
+    return content;
+  }
+  return {
+    target: target2,
+    sourceBoardRevision,
+    frozenPoint,
+    frozenObject: { kind, label: label2, x, y, width, height, rotation },
+    ...content,
+    targetMissing: false
+  };
+}
+function validSelection(target2) {
+  const { point: point3, bounds: bounds2, objects } = target2;
+  const ids = new Set(objects.map(({ objectId }) => objectId));
+  const validBounds2 = !bounds2 || validPoint(bounds2) && validCoordinate(bounds2.x + bounds2.width) && validCoordinate(bounds2.y + bounds2.height) && bounds2.width > 0 && bounds2.height > 0;
+  return validPoint(point3) && validBounds2 && Boolean(bounds2 || objects.length) && objects.length <= 120 && ids.size === objects.length;
+}
+function freezeFeedbackSelection(revision, target2, objects) {
+  if (!validSelection(target2)) {
+    return { kind: "rejected", reason: "invalidAnchor" };
+  }
+  if (target2.expectedBoardRevision !== revision || objects.some((object3, index) => {
+    const reference2 = target2.objects[index];
+    return !object3 || object3.objectId !== reference2?.objectId || object3.geometryVersion !== reference2.geometryVersion || object3.payloadVersion !== reference2.payloadVersion;
+  })) {
+    return { kind: "rejected", reason: "targetChanged" };
+  }
+  return {
+    target: target2,
+    sourceBoardRevision: revision,
+    frozenPoint: target2.point,
+    frozenTargets: objects.flatMap((object3) => {
+      if (!object3) {
+        return [];
+      }
+      const { objectId, geometryVersion, payloadVersion, ...geometry } = object3;
+      return [{ reference: { objectId, geometryVersion, payloadVersion }, object: geometry }];
+    }),
+    targetMissing: false
+  };
+}
+
+// src/modules/feedback/application/errors.ts
+var FeedbackAccessError = class extends Error {
+  constructor() {
+    super("This actor cannot access the requested feedback.");
+  }
+};
+var FeedbackThreadNotFoundError = class extends Error {
+  constructor() {
+    super("Feedback thread was not found.");
+  }
+};
+var FeedbackQueryError = class extends Error {
+  constructor(message) {
+    super(message);
+  }
+};
+
+// src/modules/feedback/application/access.ts
+function permitsFeedback(access) {
+  return access.canComment ?? access.canEdit;
+}
+function requireAccess(reader2, actor, boardId) {
+  const principalId = actor.kind === "agent" ? actor.principalId ?? actor.id : actor.id;
+  const access = reader2.getAccess(boardId, principalId);
+  if (!access) {
+    throw new FeedbackAccessError();
+  }
+  return access;
+}
+function requireWriteAccess(reader2, actor, boardId) {
+  const access = requireAccess(reader2, actor, boardId);
+  if (!permitsFeedback(access)) {
+    throw new FeedbackAccessError();
+  }
+  return access;
+}
+function canDeleteThread(actor, access, thread) {
+  return permitsFeedback(access) && (access.isOwner || thread.first.authorActorId === actor.id);
+}
+function viewMessage(actor, access, message, legacyNames) {
+  const authoredByViewer = message.authorActorId === actor.id;
+  return {
+    ...message,
+    authorName: message.authorName ?? legacyNames?.(message.authorActorId),
+    authoredByViewer,
+    canEdit: permitsFeedback(access) && authoredByViewer
+  };
+}
+function viewThread(actor, access, thread, legacyNames) {
+  const { attachment } = thread;
+  return {
+    ...thread,
+    attachment: attachment && {
+      requestId: attachment.requestId,
+      state: attachment.state,
+      threadVersion: attachment.threadVersion
+    },
+    first: viewMessage(actor, access, thread.first, legacyNames),
+    canResolve: permitsFeedback(access),
+    canDelete: canDeleteThread(actor, access, thread)
+  };
+}
+
+// src/modules/feedback/application/attachments.ts
+var claimRecoveryDelay = 120000n;
+function applyAttachment(writer2, actor, owner, boardId, thread, operation, commandId, now) {
+  const current = thread.attachment;
+  const applied2 = {
+    kind: "applied",
+    threadId: thread.threadId,
+    threadVersion: thread.version,
+    deleted: false
+  };
+  function store(attachment) {
+    writer2.updateThread(boardId, { ...thread, attachment });
+    return applied2;
+  }
+  if (actor.kind === "agent") {
+    return { kind: "rejected", reason: "forbidden" };
+  }
+  if (operation.kind === "requestAttachment") {
+    if (operation.expectedThreadVersion !== thread.version) {
+      return { kind: "rejected", reason: "versionChanged", currentVersion: thread.version };
+    }
+    if (current?.threadVersion === thread.version) {
+      return applied2;
+    }
+    if (current?.state === "claimed") {
+      return { kind: "rejected", reason: "attachmentClaimed" };
+    }
+    return store({
+      requestId: writer2.allocateId(),
+      state: "pending",
+      threadVersion: thread.version
+    });
+  }
+  if (!owner) {
+    return { kind: "rejected", reason: "forbidden" };
+  }
+  if (!current || current.requestId !== operation.requestId) {
+    return { kind: "rejected", reason: "notFound" };
+  }
+  if (operation.kind === "claimAttachment") {
+    if (current.state !== "pending") {
+      return { kind: "rejected", reason: "attachmentClaimed" };
+    }
+    if (current.threadVersion !== thread.version) {
+      return { kind: "rejected", reason: "versionChanged", currentVersion: thread.version };
+    }
+    return store({ ...current, state: "claimed", claimId: commandId, claimedAtMillis: now });
+  }
+  if (operation.kind === "resetAttachmentClaim") {
+    const abandoned = current.state === "claimed" && (current.claimedAtMillis === void 0 || now - current.claimedAtMillis >= claimRecoveryDelay);
+    return abandoned ? store({ requestId: writer2.allocateId(), state: "pending", threadVersion: thread.version }) : { kind: "rejected", reason: "attachmentClaimed" };
+  }
+  if (current.state !== "claimed" || current.claimId !== operation.claimId) {
+    return { kind: "rejected", reason: "attachmentClaimed" };
+  }
+  return store({ ...current, state: "attached", claimId: void 0, claimedAtMillis: void 0 });
+}
+
+// src/modules/feedback/application/commands.ts
+var maximumTextLength = 16e3;
+function normalizedText(text3) {
+  const content = text3.trim();
+  const validLength = content.length <= maximumTextLength;
+  return validLength && !content.includes("\0") ? content : "";
+}
+function timestamp(now, previous = 0n) {
+  const current = now();
+  if (!Number.isSafeInteger(current) || current < 0) {
+    throw new Error("Feedback clock returned an invalid timestamp.");
+  }
+  const millis2 = BigInt(current);
+  return millis2 > previous ? millis2 : previous;
+}
+function anchorSignature(target2) {
+  if (target2.kind === "board") {
+    return [target2.kind, String(target2.point.x), String(target2.point.y)];
+  }
+  if (target2.kind === "selection") {
+    const { point: point3, bounds: bounds2, objects, expectedBoardRevision } = target2;
+    return [
+      target2.kind,
+      point3,
+      bounds2,
+      expectedBoardRevision.toString(),
+      objects.map(({ objectId, geometryVersion, payloadVersion }) => [
+        objectId,
+        geometryVersion.toString(),
+        payloadVersion?.toString()
+      ])
+    ];
+  }
+  if (target2.kind === "content") {
+    const unit = target2.content;
+    const value = unit.kind === "html" ? { ...unit, sourceRevision: unit.sourceRevision.toString() } : unit;
+    return [
+      target2.kind,
+      target2.objectId,
+      String(target2.u),
+      String(target2.v),
+      target2.geometryVersion.toString(),
+      target2.payloadVersion.toString(),
+      value
+    ];
+  }
+  return [
+    target2.kind,
+    target2.objectId,
+    String(target2.u),
+    String(target2.v),
+    target2.geometryVersion.toString()
+  ];
+}
+function commandSignature(operation) {
+  switch (operation.kind) {
+    case "create":
+      return JSON.stringify([
+        operation.kind,
+        anchorSignature(operation.anchor),
+        operation.text.trim()
+      ]);
+    case "reply":
+      return JSON.stringify([operation.kind, operation.threadId, operation.text.trim()]);
+    case "edit":
+      return JSON.stringify([
+        operation.kind,
+        operation.threadId,
+        operation.messageId,
+        operation.expectedMessageVersion.toString(),
+        operation.text.trim()
+      ]);
+    case "resolve":
+    case "reopen":
+    case "delete":
+    case "requestAttachment":
+      return JSON.stringify([
+        operation.kind,
+        operation.threadId,
+        operation.expectedThreadVersion.toString()
+      ]);
+    case "claimAttachment":
+    case "resetAttachmentClaim":
+      return JSON.stringify([operation.kind, operation.threadId, operation.requestId]);
+    case "confirmAttachment":
+      return JSON.stringify([
+        operation.kind,
+        operation.threadId,
+        operation.requestId,
+        operation.claimId
+      ]);
+  }
+}
+function makeMessage(context, messageId, text3, updatedAtMillis) {
+  return {
+    messageId,
+    authorActorId: context.actor.id,
+    authorName: context.authorName,
+    text: text3,
+    version: 1n,
+    createdAtMillis: updatedAtMillis,
+    updatedAtMillis
+  };
+}
+function applied(thread, message) {
+  return {
+    kind: "applied",
+    threadId: thread.threadId,
+    threadVersion: thread.version,
+    messageId: message?.messageId,
+    messageVersion: message?.version,
+    deleted: false
+  };
+}
+function freezeThreadAnchor({ writer: writer2, boardId }, target2) {
+  const revision = writer2.getBoardRevision(boardId);
+  if (target2.kind === "selection") {
+    const objects = target2.objects.length <= 120 ? target2.objects.map(({ objectId }) => writer2.getObject(boardId, objectId)) : [];
+    return freezeFeedbackSelection(revision, target2, objects);
+  }
+  if (target2.kind === "content" && !validFeedbackContentUnit(target2.content)) {
+    return { kind: "rejected", reason: "invalidAnchor" };
+  }
+  const object3 = target2.kind === "board" ? void 0 : writer2.getObject(boardId, target2.objectId);
+  const content = target2.kind === "content" && object3 ? writer2.getContentSource(boardId, target2) : void 0;
+  return freezeFeedbackAnchor(revision, target2, object3, content);
+}
+function createThread(context, operation) {
+  const text3 = normalizedText(operation.text);
+  if (!text3) {
+    return { kind: "rejected", reason: "invalidText" };
+  }
+  const { writer: writer2, boardId, now } = context;
+  const anchor2 = freezeThreadAnchor(context, operation.anchor);
+  if ("kind" in anchor2) {
+    return anchor2;
+  }
+  const threadId = writer2.allocateId();
+  const updatedAtMillis = timestamp(now);
+  const first = makeMessage(context, threadId, text3, updatedAtMillis);
+  const thread = {
+    threadId,
+    anchor: anchor2,
+    status: "open",
+    first,
+    updatedAtMillis,
+    version: 1n,
+    replyCount: 0
+  };
+  writer2.insertThread(boardId, thread);
+  return applied(thread, first);
+}
+function replyToThread(context, thread, operation) {
+  const text3 = normalizedText(operation.text);
+  if (!text3) {
+    return { kind: "rejected", reason: "invalidText" };
+  }
+  const { writer: writer2, boardId, now } = context;
+  const updatedAtMillis = timestamp(now, thread.updatedAtMillis);
+  const reply = makeMessage(context, writer2.allocateId(), text3, updatedAtMillis);
+  const updated = {
+    ...thread,
+    status: "open",
+    updatedAtMillis,
+    version: thread.version + 1n,
+    replyCount: thread.replyCount + 1
+  };
+  writer2.insertReply(boardId, thread.threadId, updated.replyCount, reply);
+  writer2.updateThread(boardId, updated);
+  return applied(updated, reply);
+}
+function editMessage(context, thread, operation) {
+  const { actor, writer: writer2, boardId, now } = context;
+  const previous = writer2.getMessage(boardId, thread.threadId, operation.messageId);
+  if (!previous) {
+    return { kind: "rejected", reason: "notFound" };
+  }
+  if (previous.authorActorId !== actor.id) {
+    return { kind: "rejected", reason: "forbidden" };
+  }
+  if (previous.version !== operation.expectedMessageVersion) {
+    return { kind: "rejected", reason: "versionChanged", currentVersion: previous.version };
+  }
+  const text3 = normalizedText(operation.text);
+  if (!text3) {
+    return { kind: "rejected", reason: "invalidText" };
+  }
+  if (text3 === previous.text) {
+    return applied(thread, previous);
+  }
+  const updatedAtMillis = timestamp(now, thread.updatedAtMillis);
+  const message = { ...previous, text: text3, updatedAtMillis, version: previous.version + 1n };
+  const updated = { ...thread, updatedAtMillis, version: thread.version + 1n };
+  writer2.updateMessage(boardId, thread.threadId, message);
+  writer2.updateThread(boardId, updated);
+  return applied(updated, message);
+}
+function changeThread(context, thread, operation) {
+  const { actor, access, writer: writer2, boardId, now } = context;
+  if (operation.kind === "delete" && !canDeleteThread(actor, access, thread)) {
+    return { kind: "rejected", reason: "forbidden" };
+  }
+  if (thread.version !== operation.expectedThreadVersion) {
+    return { kind: "rejected", reason: "versionChanged", currentVersion: thread.version };
+  }
+  if (operation.kind === "delete") {
+    writer2.deleteThread(boardId, thread.threadId);
+    return { ...applied(thread), deleted: true };
+  }
+  const status = operation.kind === "resolve" ? "resolved" : "open";
+  if (thread.status === status) {
+    return applied(thread);
+  }
+  const updated = {
+    ...thread,
+    status,
+    updatedAtMillis: timestamp(now, thread.updatedAtMillis),
+    version: thread.version + 1n
+  };
+  writer2.updateThread(boardId, updated);
+  return applied(updated);
+}
+function executeCommand(context, operation) {
+  if (operation.kind === "create") {
+    return createThread(context, operation);
+  }
+  const thread = context.writer.getThread(context.boardId, operation.threadId);
+  if (!thread) {
+    return { kind: "rejected", reason: "notFound" };
+  }
+  switch (operation.kind) {
+    case "reply":
+      return replyToThread(context, thread, operation);
+    case "edit":
+      return editMessage(context, thread, operation);
+    case "delete":
+    case "resolve":
+    case "reopen":
+      return changeThread(context, thread, operation);
+    case "requestAttachment":
+    case "claimAttachment":
+    case "confirmAttachment":
+    case "resetAttachmentClaim":
+      return applyAttachment(
+        context.writer,
+        context.actor,
+        context.access.isOwner,
+        context.boardId,
+        thread,
+        operation,
+        context.commandId,
+        timestamp(context.now)
+      );
+  }
+}
+function applyFeedback(repository, services, actor, command) {
+  const { boardId, commandId, operation } = command;
+  let changed = false;
+  const receipt = repository.write((writer2) => {
+    const access = requireWriteAccess(writer2, actor, boardId);
+    const signature = services.digest(commandSignature(operation));
+    const previous = writer2.getReceipt(boardId, actor.id, commandId);
+    if (previous) {
+      if (previous.signature === signature) {
+        return previous.receipt;
+      }
+      return { boardId, commandId, outcome: { kind: "rejected", reason: "commandIdReuse" } };
+    }
+    const principalName = access.isOwner ? services.ownerDisplayName : access.name;
+    const authorName = actor.kind === "agent" ? "Codex \xB7 " + actor.id.slice(-8) : principalName;
+    const outcome = executeCommand(
+      {
+        writer: writer2,
+        actor,
+        access,
+        boardId,
+        commandId,
+        now: services.now,
+        authorName
+      },
+      operation
+    );
+    const receipt2 = { boardId, commandId, outcome };
+    writer2.saveReceipt(actor.id, { signature, receipt: receipt2 });
+    changed = outcome.kind === "applied";
+    return receipt2;
+  });
+  if (changed) {
+    services.onChanged?.(boardId);
+  }
+  return receipt;
+}
+
+// src/modules/feedback/application/pagination.ts
+var defaultPageSize = 20;
+var maximumPageSize = 50;
+var maximumReplyPosition = 4294967295;
+var maximumSqliteInteger = 9223372036854775807n;
+var threadPositionPattern = /^(0|[1-9][0-9]{0,18}):([a-f0-9]{32})$/u;
+var replyPositionPattern = /^(?:0|[1-9][0-9]{0,9})$/u;
+function pageLimit(pageSize) {
+  if (!Number.isSafeInteger(pageSize) || pageSize < 0) {
+    throw new FeedbackQueryError("Feedback page size is invalid.");
+  }
+  return Math.min(maximumPageSize, pageSize || defaultPageSize);
+}
+function readThreadPosition(cursor) {
+  if (cursor === void 0) {
+    return void 0;
+  }
+  const match = threadPositionPattern.exec(cursor);
+  if (!match) {
+    throw new FeedbackQueryError("Feedback thread cursor is invalid.");
+  }
+  const [, time, threadId] = match;
+  if (!time || !threadId) {
+    throw new FeedbackQueryError("Feedback thread cursor is invalid.");
+  }
+  const updatedAtMillis = BigInt(time);
+  if (updatedAtMillis > maximumSqliteInteger) {
+    throw new FeedbackQueryError("Feedback thread cursor is invalid.");
+  }
+  return { updatedAtMillis, threadId };
+}
+function writeThreadPosition(position) {
+  return `${position.updatedAtMillis}:${position.threadId}`;
+}
+function readReplyPosition(cursor) {
+  if (cursor === void 0) {
+    return 0;
+  }
+  if (!replyPositionPattern.test(cursor)) {
+    throw new FeedbackQueryError("Feedback reply cursor is invalid.");
+  }
+  const position = Number(cursor);
+  if (position > maximumReplyPosition) {
+    throw new FeedbackQueryError("Feedback reply cursor is invalid.");
+  }
+  return position;
+}
+
+// src/modules/feedback/application/index.ts
+function currentThread(reader2, boardId, thread) {
+  const { anchor: anchor2 } = thread;
+  const { target: target2 } = anchor2;
+  if (target2.kind !== "content" || anchor2.targetMissing) {
+    return thread;
+  }
+  const source = reader2.getContentSource(boardId, target2);
+  return source && hasFeedbackContent(target2.content, source) ? thread : { ...thread, anchor: { ...anchor2, targetMissing: true } };
+}
+function createFeedbackApplication(repository, services) {
+  function legacyNames(reader2, boardId) {
+    const names = /* @__PURE__ */ new Map();
+    return (authorId) => {
+      if (!names.has(authorId)) {
+        const access = reader2.getAccess(boardId, authorId);
+        names.set(authorId, access?.isOwner ? services.ownerDisplayName : access?.name);
+      }
+      return names.get(authorId);
+    };
+  }
+  return {
+    listThreads: (actor, boardId, query) => repository.read((reader2) => {
+      const access = requireAccess(reader2, actor, boardId);
+      const { cursor, status, authorActorId, pendingAttachment } = query;
+      const limit = pageLimit(query.pageSize);
+      const position = readThreadPosition(cursor);
+      const rows2 = reader2.listThreads({
+        boardId,
+        limit: limit + 1,
+        position,
+        status,
+        authorActorId,
+        pendingAttachment
+      });
+      const page = rows2.slice(0, limit);
+      const last = page.at(-1);
+      const names = legacyNames(reader2, boardId);
+      return {
+        threads: page.map(
+          (thread) => viewThread(actor, access, currentThread(reader2, boardId, thread), names)
+        ),
+        nextCursor: last && rows2.length > limit ? writeThreadPosition(last) : void 0,
+        canWrite: permitsFeedback(access)
+      };
+    }),
+    getThread: (actor, boardId, threadId, query) => repository.read((reader2) => {
+      const access = requireAccess(reader2, actor, boardId);
+      const thread = reader2.getThread(boardId, threadId);
+      if (!thread) {
+        throw new FeedbackThreadNotFoundError();
+      }
+      const limit = pageLimit(query.pageSize);
+      const position = readReplyPosition(query.cursor);
+      const replies = reader2.listReplies(boardId, threadId, position, limit + 1);
+      const names = legacyNames(reader2, boardId);
+      return {
+        thread: viewThread(actor, access, currentThread(reader2, boardId, thread), names),
+        replies: replies.slice(0, limit).map((reply) => viewMessage(actor, access, reply, names)),
+        nextCursor: replies.length > limit ? String(position + limit) : void 0,
+        canWrite: permitsFeedback(access)
+      };
+    }),
+    applyFeedback: (actor, command) => applyFeedback(repository, services, actor, command),
+    getReceipt: (actor, boardId, commandId) => repository.read((reader2) => {
+      requireWriteAccess(reader2, actor, boardId);
+      return reader2.getReceipt(boardId, actor.id, commandId)?.receipt;
+    })
+  };
+}
+
+// src/modules/rooms/domain/agent-activity.ts
+var maxAgentActivityObjects = 24;
+var declaredAreaId = "@area";
+var coordinateLimit = 1e7;
+var identifier = /^[A-Za-z0-9_.:-]{1,160}$/u;
+var phases = /* @__PURE__ */ new Set(["preparing", "writing", "verifying"]);
+function validAgentActivityId(value) {
+  return identifier.test(value);
+}
+function insideWorld(value) {
+  return Number.isFinite(value) && Math.abs(value) <= coordinateLimit;
+}
+function validBounds({ x, y, width, height }) {
+  const withinLimits = [x, y, width, height, x + width, y + height].every(insideWorld);
+  return withinLimits && width > 0 && height > 0;
+}
+function validActivityObjectIds(ids) {
+  const bounded2 = ids.length <= maxAgentActivityObjects;
+  const unique2 = new Set(ids).size === ids.length;
+  return bounded2 && unique2 && ids.every(validAgentActivityId);
+}
+function validActivityPhase(phase) {
+  return phases.has(phase);
+}
+function normalizedActivityScope(scope2) {
+  if (scope2.kind === "area") {
+    return validBounds(scope2.bounds) ? { kind: "area", bounds: { ...scope2.bounds } } : void 0;
+  }
+  if (scope2.objectIds.length && validActivityObjectIds(scope2.objectIds)) {
+    return { kind: "objects", objectIds: [...scope2.objectIds].sort() };
+  }
+}
+function sameBounds(left, right) {
+  const sameOrigin = left.x === right.x && left.y === right.y;
+  const sameSize = left.width === right.width && left.height === right.height;
+  return sameOrigin && sameSize;
+}
+function sameActivityScope(left, right) {
+  if (left.kind === "area" && right.kind === "area") {
+    return sameBounds(left.bounds, right.bounds);
+  }
+  if (left.kind !== "objects" || right.kind !== "objects") {
+    return false;
+  }
+  return left.objectIds.length === right.objectIds.length && left.objectIds.every((id, index) => id === right.objectIds[index]);
+}
+function contains(outer, inner) {
+  const insideX = inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width;
+  const insideY = inner.y >= outer.y && inner.y + inner.height <= outer.y + outer.height;
+  return insideX && insideY;
+}
+function intersects(left, right) {
+  const overlapsX = left.x < right.x + right.width && right.x < left.x + left.width;
+  const overlapsY = left.y < right.y + right.height && right.y < left.y + left.height;
+  return overlapsX && overlapsY;
+}
+function projectedActivityAreas(scope2, metadata) {
+  const ids = metadata.map(({ id }) => id);
+  const validGeometry2 = metadata.every(({ bounds: bounds2 }) => validBounds(bounds2));
+  if (!validGeometry2 || !validActivityObjectIds(ids)) {
+    return void 0;
+  }
+  const expected = scope2.kind === "objects" ? new Set(scope2.objectIds) : void 0;
+  const missingTargets = expected && (ids.length !== expected.size || ids.some((id) => !expected.has(id)));
+  if (missingTargets) {
+    return void 0;
+  }
+  const areas = metadata.map(({ id, bounds: bounds2 }) => ({ id, bounds: { ...bounds2 }, active: false }));
+  if (scope2.kind === "area") {
+    const withinScope = areas.filter(({ bounds: bounds2 }) => contains(scope2.bounds, bounds2));
+    return [{ id: declaredAreaId, bounds: scope2.bounds, active: false }, ...withinScope];
+  }
+  return areas;
+}
+function overlappingWorkspaces(left, right) {
+  return left.some(
+    (area) => right.some((other) => {
+      const sameObject2 = area.id !== declaredAreaId && area.id === other.id;
+      return sameObject2 || intersects(area.bounds, other.bounds);
+    })
+  );
+}
+
+// src/modules/rooms/domain/presence.ts
+var boardLimit = 1e7;
+var maximumScreenDimension = 2e4;
+var maximumZoom = 32;
+var viewIdPattern = /^[A-Za-z0-9_-]{1,120}$/u;
+var maxGestureObjects = 32;
+var maxGestureObjectIdLength = 160;
+var maxGeometryVersion = BigInt(Number.MAX_SAFE_INTEGER);
+var maxEditingObjectIds = 4;
+var maxEditingIdentifierUnits = 160;
+var editingObjectId = /^[\p{L}\p{N}][\p{L}\p{N}_.:-]*$/u;
+function validViewId(id) {
+  return viewIdPattern.test(id);
+}
+function withinWorld(value) {
+  return Number.isFinite(value) && Math.abs(value) <= boardLimit;
+}
+function validCursor(point3) {
+  return point3 === void 0 || [point3.x, point3.y].every(withinWorld);
+}
+function validViewport(viewport) {
+  if (!viewport) {
+    return true;
+  }
+  const { centerX, centerY, zoom, width, height } = viewport;
+  const center2 = [centerX, centerY].every(withinWorld);
+  const magnification = Number.isFinite(zoom) && zoom >= 1e-3 && zoom <= maximumZoom;
+  const dimensions3 = [width, height].every(
+    (value) => Number.isFinite(value) && value > 0 && value <= maximumScreenDimension
+  );
+  return center2 && magnification && dimensions3;
+}
+function validPresence(input) {
+  const freshIdentity = validViewId(input.viewId) && input.sequence > 0n;
+  const validView = validCursor(input.cursor) && validViewport(input.viewport);
+  const validActivity = validGesture(input.gesture) && validEditingObjects(input.editingObjectIds);
+  return freshIdentity && validView && validActivity;
+}
+function validEditingObjects(ids) {
+  if (!ids) {
+    return true;
+  }
+  if (ids.length > maxEditingObjectIds) {
+    return false;
+  }
+  const unique2 = [...new Set(ids)];
+  const length3 = unique2.reduce((total, id) => total + id.length, 0);
+  return length3 <= maxEditingIdentifierUnits && unique2.every((id) => editingObjectId.test(id));
+}
+function validGestureChange({ objectId, expectedGeometryVersion, geometry }) {
+  const validId4 = objectId.trim().length > 0 && objectId.length <= maxGestureObjectIdLength;
+  const validVersion2 = expectedGeometryVersion >= 0n && expectedGeometryVersion <= maxGeometryVersion;
+  const { x, y, width, height, rotation } = geometry;
+  const coordinatesFit = [x, y, width, height, rotation].every(withinWorld);
+  const positiveSize = width > 0 && height > 0;
+  return validId4 && validVersion2 && coordinatesFit && positiveSize;
+}
+function validGesture(gesture) {
+  if (!gesture) {
+    return true;
+  }
+  const { changes } = gesture;
+  const bounded2 = changes.length > 0 && changes.length <= maxGestureObjects;
+  const unique2 = new Set(changes.map(({ objectId }) => objectId)).size === changes.length;
+  return bounded2 && unique2 && changes.every(validGestureChange);
+}
+
+// src/modules/rooms/domain/timer.ts
+var defaultDuration = 3e5;
+var minimumDuration = 1e3;
+var maximumDuration = 5999e3;
+var adjustStep = 6e4;
+var endGraceMs = 2400;
+var maximumVersion = (1n << 63n) - 1n;
+var initialTimer = Object.freeze({
+  version: 0n,
+  durationMs: defaultDuration
+});
+function validDuration(milliseconds) {
+  const inRange = milliseconds >= minimumDuration && milliseconds <= maximumDuration;
+  return Number.isInteger(milliseconds) && inRange;
+}
+function timerView(state, now) {
+  const { version: version3, durationMs, deadlineUnixMs, pausedRemainingMs } = state;
+  const base = { version: version3, durationMs };
+  if (pausedRemainingMs !== void 0) {
+    return { ...base, phase: "paused", remainingMs: pausedRemainingMs };
+  }
+  if (deadlineUnixMs === void 0 || deadlineUnixMs + endGraceMs <= now) {
+    return { ...base, phase: "idle", remainingMs: durationMs };
+  }
+  const remainingMs = Math.max(0, deadlineUnixMs - now);
+  const phase = remainingMs > 0 ? "running" : "ended";
+  return { ...base, phase, deadlineUnixMs, remainingMs };
+}
+function alterRemaining(state, current, now, delta2) {
+  if (delta2 !== adjustStep && delta2 !== -adjustStep) {
+    return void 0;
+  }
+  const remaining = current.remainingMs + delta2;
+  if (!validDuration(remaining)) {
+    return void 0;
+  }
+  if (current.phase === "running") {
+    return { ...state, deadlineUnixMs: now + remaining };
+  }
+  if (current.phase === "paused") {
+    return { ...state, pausedRemainingMs: remaining };
+  }
+  return { version: state.version, durationMs: remaining };
+}
+function transition(state, action, now) {
+  const current = timerView(state, now);
+  const initial = { version: state.version, durationMs: state.durationMs };
+  switch (action.kind) {
+    case "start": {
+      const starting = current.phase === "idle" || current.phase === "ended";
+      return starting ? { ...initial, deadlineUnixMs: now + state.durationMs } : void 0;
+    }
+    case "pause":
+      return current.phase === "running" ? { ...initial, pausedRemainingMs: current.remainingMs } : void 0;
+    case "resume":
+      return current.phase === "paused" ? { ...initial, deadlineUnixMs: now + current.remainingMs } : void 0;
+    case "reset":
+      return initial;
+    case "setDuration": {
+      const allowed = current.phase !== "running" && validDuration(action.milliseconds);
+      return allowed ? { ...initial, durationMs: action.milliseconds } : void 0;
+    }
+    case "adjustDuration":
+      return alterRemaining(state, current, now, action.milliseconds);
+  }
+}
+function changeTimer(current, action, now) {
+  if (current.version >= maximumVersion) {
+    return void 0;
+  }
+  const state = transition(current, action, now);
+  return state && { ...state, version: current.version + 1n };
+}
+
+// src/modules/rooms/application/agent-activity.ts
+var leaseMs = 10 * 6e4;
+var idleMs = 2e4;
+var readPresenceMs = 12e4;
+var maxReads = 128;
+var terminalDisplayMs = 4e3;
+var maxBoardWorkspaces = 12;
+var maxAgentWorkspaces = 6;
+var maxBoardHistory = 256;
+var maxStored = 8192;
+var maxLabelLength = 120;
+var invalidLabel = new RegExp("\\p{Cc}", "u");
+var emptyWorkspaces = [];
+function taskKey({ ownerId, agentId }, taskId) {
+  return JSON.stringify([ownerId, agentId, taskId]);
+}
+function validPrincipal({ boardId, ownerId, agentId }) {
+  const distinct = ownerId !== agentId;
+  return distinct && [boardId, ownerId, agentId].every(validAgentActivityId);
+}
+function rejected(reason) {
+  return { kind: "rejected", reason };
+}
+function resultOf(record8) {
+  if (record8.kind === "active") {
+    return { kind: "active", workspace: record8.workspace };
+  }
+  return { kind: "ended", generation: record8.generation, reason: record8.reason };
+}
+function retire({ ownerId, workspace }, reason, endedAtUnixMs) {
+  return {
+    kind: "ended",
+    generation: workspace.generation,
+    reason,
+    display: { ...workspace, endedAtUnixMs, endReason: reason },
+    presence: { ownerId, agentId: workspace.agentId, idleUntil: endedAtUnixMs + idleMs }
+  };
+}
+function currentRecord(board, key, now) {
+  const record8 = board.get(key);
+  const expired = record8?.kind === "active" && record8.workspace.expiresAtUnixMs <= now;
+  if (!expired) {
+    return record8;
+  }
+  const retired = retire(record8, "expired", record8.workspace.expiresAtUnixMs);
+  board.set(key, retired);
+  return retired;
+}
+function liveWorkspaces(board, now, ownerId) {
+  if (!board) {
+    return emptyWorkspaces;
+  }
+  const workspaces = [];
+  for (const record8 of board.values()) {
+    if (record8.kind !== "active" || record8.workspace.expiresAtUnixMs <= now) {
+      continue;
+    }
+    if (ownerId === void 0 || record8.ownerId === ownerId) {
+      workspaces.push(record8.workspace);
+    }
+  }
+  return workspaces.length ? workspaces : emptyWorkspaces;
+}
+function visibleWorkspaces(board, now) {
+  if (!board) {
+    return emptyWorkspaces;
+  }
+  const active = liveWorkspaces(board, now);
+  const ended = [];
+  for (const key of board.keys()) {
+    const record8 = currentRecord(board, key, now);
+    if (record8?.kind !== "ended" || !record8.display) {
+      continue;
+    }
+    const { display, ...receipt } = record8;
+    if ((display.endedAtUnixMs ?? 0) + terminalDisplayMs > now) {
+      ended.push(display);
+    } else {
+      board.set(key, receipt);
+    }
+  }
+  if (!ended.length) {
+    return active;
+  }
+  ended.sort((a2, b) => (b.endedAtUnixMs ?? 0) - (a2.endedAtUnixMs ?? 0));
+  return [...active, ...ended.slice(0, Math.max(0, maxBoardWorkspaces - active.length))];
+}
+function onlineAgentIds(board, now) {
+  const agents = /* @__PURE__ */ new Set();
+  for (const key of board?.keys() ?? []) {
+    const record8 = board && currentRecord(board, key, now);
+    if (record8?.kind === "active") {
+      agents.add(record8.workspace.agentId);
+    } else if (record8?.presence && record8.presence.idleUntil > now) {
+      agents.add(record8.presence.agentId);
+    }
+  }
+  return [...agents].sort();
+}
+function priorBegin(record8, input, scope2) {
+  const priorGeneration = input.previousGeneration;
+  if (!record8) {
+    return priorGeneration === void 0 ? void 0 : rejected("generationChanged");
+  }
+  if (record8.kind === "ended") {
+    if (record8.reason === "released") {
+      return rejected("workspaceReleased");
+    }
+    return record8.generation === priorGeneration ? void 0 : rejected("generationChanged");
+  }
+  const alreadyActive = priorGeneration === void 0 || record8.workspace.generation === priorGeneration;
+  const repeatsRenewal = record8.precedingGeneration === priorGeneration;
+  if (!alreadyActive && !repeatsRenewal) {
+    return rejected("generationChanged");
+  }
+  return sameActivityScope(record8.workspace.scope, scope2) ? resultOf(record8) : rejected("invalid");
+}
+function labelOf(raw) {
+  const label2 = raw.trim();
+  if (label2.length > maxLabelLength || invalidLabel.test(label2)) {
+    return void 0;
+  }
+  return label2 || "Agent";
+}
+function sameFocus(workspace, focused) {
+  const active = workspace.areas.filter(({ active: selected }) => selected);
+  return active.length === focused.size && active.every(({ id }) => focused.has(id));
+}
+function focusedAreas(areas, focused) {
+  const next = areas.map((area) => ({ ...area, active: focused.has(area.id) }));
+  return next.filter(({ active }) => active).length === focused.size ? next : void 0;
+}
+function createAgentActivity(options) {
+  const boards = /* @__PURE__ */ new Map();
+  const disconnected = /* @__PURE__ */ new Map();
+  const reads = /* @__PURE__ */ new Map();
+  let stored = 0;
+  function boardFor(boardId) {
+    const known = boards.get(boardId);
+    if (known) {
+      return known;
+    }
+    const board = /* @__PURE__ */ new Map();
+    boards.set(boardId, board);
+    return board;
+  }
+  function resolve(principal, scope2, focus = []) {
+    const { boardId, ownerId } = principal;
+    const metadataScope = scope2.kind === "area" && focus.length ? { kind: "objects", objectIds: focus } : scope2;
+    const metadata = options.resolveScope(boardId, ownerId, metadataScope);
+    return metadata && projectedActivityAreas(scope2, metadata);
+  }
+  function begin(principal, input, now) {
+    const scope2 = normalizedActivityScope(input.scope);
+    const label2 = labelOf(input.label);
+    if (!scope2 || label2 === void 0) {
+      return rejected("invalid");
+    }
+    const key = taskKey(principal, input.taskId);
+    const known = boards.get(principal.boardId);
+    const record8 = known && currentRecord(known, key, now);
+    const existing = priorBegin(record8, input, scope2);
+    if (existing) {
+      return existing;
+    }
+    const capacity = stored < maxStored && (known?.size ?? 0) < maxBoardHistory;
+    if (!record8 && !capacity) {
+      return rejected("capacity");
+    }
+    const active = liveWorkspaces(known, now, principal.ownerId);
+    const own = active.filter(({ agentId }) => agentId === principal.agentId);
+    if (active.length >= maxBoardWorkspaces || own.length >= maxAgentWorkspaces) {
+      return rejected("capacity");
+    }
+    const areas = resolve(principal, scope2);
+    if (!areas) {
+      return rejected("invalid");
+    }
+    if (active.some((workspace2) => overlappingWorkspaces(workspace2.areas, areas))) {
+      return rejected("overlap");
+    }
+    const board = boardFor(principal.boardId);
+    const workspace = {
+      agentId: principal.agentId,
+      taskId: input.taskId,
+      generation: options.mintGeneration(),
+      label: label2,
+      scope: scope2,
+      phase: "preparing",
+      areas,
+      expiresAtUnixMs: now + leaseMs,
+      lastProgressAtUnixMs: now
+    };
+    board.set(key, {
+      kind: "active",
+      ownerId: principal.ownerId,
+      precedingGeneration: input.previousGeneration,
+      workspace
+    });
+    if (!record8) {
+      stored += 1;
+    }
+    return { kind: "active", workspace };
+  }
+  function update2(principal, board, record8, input, now) {
+    const { workspace } = record8;
+    const { phase, activeObjectIds } = input;
+    if (!validActivityPhase(phase) || !validActivityObjectIds(activeObjectIds)) {
+      return rejected("invalid");
+    }
+    const focused = new Set(activeObjectIds);
+    if (phase === workspace.phase && sameFocus(workspace, focused)) {
+      return resultOf(record8);
+    }
+    const resolved = resolve(principal, workspace.scope, activeObjectIds);
+    const areas = resolved && focusedAreas(resolved, focused);
+    if (!areas) {
+      return rejected("invalid");
+    }
+    const others = liveWorkspaces(board, now, principal.ownerId).filter(
+      (other) => other !== workspace
+    );
+    if (others.some((other) => overlappingWorkspaces(other.areas, areas))) {
+      return rejected("overlap");
+    }
+    const changed = {
+      ...workspace,
+      phase,
+      areas,
+      expiresAtUnixMs: now + leaseMs,
+      lastProgressAtUnixMs: now
+    };
+    board.set(taskKey(principal, input.taskId), { ...record8, workspace: changed });
+    return { kind: "active", workspace: changed };
+  }
+  function close(board, record8, key, reason, now) {
+    const terminal2 = retire(record8, reason, now);
+    board.set(key, terminal2);
+    return resultOf(terminal2);
+  }
+  function change(principal, operation) {
+    const { taskId } = operation;
+    if (!validPrincipal(principal) || !validAgentActivityId(taskId)) {
+      return rejected("invalid");
+    }
+    const now = options.now();
+    if (isDisconnected(principal, now)) {
+      return rejected("workspaceReleased");
+    }
+    if (operation.kind === "begin") {
+      return begin(principal, operation, now);
+    }
+    const board = boards.get(principal.boardId);
+    const key = taskKey(principal, taskId);
+    const record8 = board && currentRecord(board, key, now);
+    if (!board || !record8) {
+      return rejected("notFound");
+    }
+    if (operation.kind === "status") {
+      return resultOf(record8);
+    }
+    const generation = record8.kind === "active" ? record8.workspace.generation : record8.generation;
+    if (generation !== operation.generation) {
+      return rejected("generationChanged");
+    }
+    if (record8.kind === "ended") {
+      return operation.kind === "end" ? resultOf(record8) : rejected("generationChanged");
+    }
+    if (operation.kind === "end") {
+      return close(board, record8, key, "completed", now);
+    }
+    return update2(principal, board, record8, operation, now);
+  }
+  function release(request) {
+    const { boardId, taskId, generation } = request;
+    if (!validPrincipal(request) || !validAgentActivityId(taskId)) {
+      return rejected("invalid");
+    }
+    const board = boards.get(boardId);
+    const key = taskKey(request, taskId);
+    const now = options.now();
+    const record8 = board && currentRecord(board, key, now);
+    if (!board || !record8) {
+      return rejected("notFound");
+    }
+    if (record8.kind === "ended") {
+      return record8.generation === generation ? resultOf(record8) : rejected("generationChanged");
+    }
+    if (record8.workspace.generation !== generation) {
+      return rejected("generationChanged");
+    }
+    return close(board, record8, key, "released", now);
+  }
+  function withdraw({ ownerId, agentId }) {
+    const now = options.now();
+    rememberDisconnect(ownerId, agentId, now);
+    const affected = /* @__PURE__ */ new Set();
+    for (const [key, read] of reads) {
+      if (read.ownerId === ownerId && read.agentId === agentId) {
+        reads.delete(key);
+        affected.add(read.boardId);
+      }
+    }
+    for (const [boardId, board] of boards) {
+      for (const key of board.keys()) {
+        const record8 = currentRecord(board, key, now);
+        const ended = disconnectWorkspace(record8, ownerId, agentId, now);
+        if (ended) {
+          const { presence: _presence, ...receipt } = ended;
+          board.set(key, receipt);
+          affected.add(boardId);
+        }
+      }
+    }
+    return [...affected];
+  }
+  function isDisconnected({ ownerId, agentId }, now) {
+    return (disconnected.get(JSON.stringify([ownerId, agentId])) ?? 0) > now;
+  }
+  function setReadPresence(principal, activityId, reading) {
+    const now = options.now();
+    if (!validPrincipal(principal) || !validAgentActivityId(activityId)) {
+      return;
+    }
+    if (isDisconnected(principal, now)) {
+      return;
+    }
+    for (const [id, read] of reads) {
+      if (read.expiresAt <= now) {
+        reads.delete(id);
+      }
+    }
+    const { boardId, ownerId, agentId } = principal;
+    const key = JSON.stringify([boardId, ownerId, agentId, activityId]);
+    const previous = reads.get(key);
+    const starting = reading && !previous && reads.size < maxReads;
+    const finishing = !reading && previous?.reading;
+    if (starting || finishing) {
+      reads.set(key, {
+        ...principal,
+        reading,
+        expiresAt: now + (reading ? readPresenceMs : idleMs)
+      });
+    }
+  }
+  function readAgentIds(boardId, now, readingOnly = false) {
+    const ids = /* @__PURE__ */ new Set();
+    for (const read of reads.values()) {
+      const active = read.boardId === boardId && read.expiresAt > now;
+      if (active && (!readingOnly || read.reading)) {
+        ids.add(read.agentId);
+      }
+    }
+    return ids;
+  }
+  function roster(boardId) {
+    const now = options.now();
+    const present = readAgentIds(boardId, now);
+    for (const agentId of onlineAgentIds(boards.get(boardId), now)) {
+      present.add(agentId);
+    }
+    return [...present].sort();
+  }
+  function rememberDisconnect(ownerId, agentId, now) {
+    for (const [id, deadline] of disconnected) {
+      if (deadline <= now) {
+        disconnected.delete(id);
+      }
+    }
+    disconnected.set(JSON.stringify([ownerId, agentId]), now + leaseMs);
+    if (disconnected.size > maxStored) {
+      const earliest = disconnected.keys().next().value;
+      if (earliest !== void 0) {
+        disconnected.delete(earliest);
+      }
+    }
+  }
+  return {
+    change,
+    release,
+    snapshot: (boardId, ownerId) => liveWorkspaces(boards.get(boardId), options.now(), ownerId),
+    visibleSnapshot: (boardId) => visibleWorkspaces(boards.get(boardId), options.now()),
+    onlineAgentIds: roster,
+    readingAgentIds: (boardId) => [...readAgentIds(boardId, options.now(), true)].sort(),
+    setReadPresence,
+    withdraw
+  };
+}
+function disconnectWorkspace(workspace, ownerId, agentId, now) {
+  if (workspace?.kind === "active") {
+    return workspace.ownerId === ownerId && workspace.workspace.agentId === agentId ? retire(workspace, "released", now) : void 0;
+  }
+  const presence = workspace?.presence;
+  return presence?.ownerId === ownerId && presence.agentId === agentId ? workspace : void 0;
+}
+
+// src/modules/rooms/application/room-event-journal.ts
+var maxReplayEvents = 32;
+var maxReplayContentBytes = 256 * 1024;
+function contentBytes(event) {
+  const { payload } = event;
+  if (payload.kind !== "contentChanged") {
+    return 0;
+  }
+  const { changedObjects, changedObjectIds: changedObjectIds2, removedObjectIds } = payload.change;
+  const metadata = changedObjects?.reduce((sum, value) => sum + value.byteLength, 0) ?? 0;
+  const changedIds = changedObjectIds2?.reduce((sum, id) => sum + id.length * 2, 0) ?? 0;
+  const removedIds = removedObjectIds?.reduce((sum, id) => sum + id.length * 2, 0) ?? 0;
+  return metadata + changedIds + removedIds;
+}
+var RoomEventJournal = class {
+  entries = [];
+  bytes = 0;
+  append(event) {
+    const bytes = contentBytes(event);
+    this.entries.push({ event, bytes });
+    this.bytes += bytes;
+    while (this.entries.length > maxReplayEvents || this.bytes > maxReplayContentBytes) {
+      this.bytes -= this.entries.shift()?.bytes ?? 0;
+    }
+  }
+  after(cursor, head2) {
+    if (cursor.roomInstanceId !== head2.roomInstanceId || cursor.sequence > head2.sequence) {
+      return;
+    }
+    if (cursor.sequence === head2.sequence) {
+      return [];
+    }
+    const start = this.entries.findIndex(({ event }) => event.sequence === cursor.sequence + 1n);
+    if (start !== -1) {
+      return this.entries.slice(start).map(({ event }) => event);
+    }
+  }
+};
+
+// src/modules/rooms/application/room-memory.ts
+var maxParticipants = 64;
+var maxPresenceSlots = 256;
+var maxSubscriptions = 64;
+var presenceTtlMs = 18e3;
+var gestureTtlMs = 1200;
+var snapshotGestureBudget = 128;
+var tombstoneTtlMs = 3e4;
+var minimumUpdateGapMs = 40;
+function moved(previous, next) {
+  const cursor = previous.cursor;
+  const view = previous.viewport;
+  return cursor?.x !== next.cursor?.x || cursor?.y !== next.cursor?.y || view?.centerX !== next.viewport?.centerX || view?.centerY !== next.viewport?.centerY || view?.zoom !== next.viewport?.zoom || previous.following !== next.following;
+}
+function peerKey({ actorId: actorId2, viewId }) {
+  return JSON.stringify([actorId2, viewId]);
+}
+function absent(old, now, sequence3 = old.sequence) {
+  return {
+    key: old.key,
+    sequence: sequence3,
+    updatedAt: now,
+    releaseAt: now + tombstoneTtlMs,
+    streamCount: old.streamCount
+  };
+}
+function acceptUpdate(previous, sequence3, now) {
+  const throttled = previous.participant !== void 0 && now - previous.updatedAt < minimumUpdateGapMs;
+  return previous.sequence < sequence3 && !throttled;
+}
+var RoomMemory = class {
+  constructor(boardId, roomInstanceId, baselineRevision) {
+    this.boardId = boardId;
+    this.roomInstanceId = roomInstanceId;
+    this.baselineRevision = baselineRevision;
+  }
+  boardId;
+  roomInstanceId;
+  slots = /* @__PURE__ */ new Map();
+  listeners = /* @__PURE__ */ new Map();
+  pending = [];
+  ownerJournal = new RoomEventJournal();
+  publicJournal = new RoomEventJournal();
+  delivering = false;
+  sequence = 0n;
+  publicSequence = 0n;
+  baselineRevision;
+  agentWorkspaces = [];
+  onlineAgentIds = [];
+  readingAgentIds = [];
+  feedbackVersion = 0n;
+  suggestionsVersion = 0n;
+  get active() {
+    return this.listeners.size > 0 || this.slots.size > 0;
+  }
+  snapshot() {
+    const participants = [];
+    for (const slot of this.slots.values()) {
+      if (slot.participant) {
+        participants.push(slot.participant);
+      }
+    }
+    return participants;
+  }
+  currentParticipants(now) {
+    let budget = snapshotGestureBudget;
+    return this.snapshot().map((participant) => {
+      const { gesture, gestureExpiresAtUnixMs } = participant;
+      if (!gesture || gestureExpiresAtUnixMs === void 0) {
+        return participant;
+      }
+      if (gestureExpiresAtUnixMs <= now || gesture.changes.length > budget) {
+        return { ...participant, gesture: void 0, gestureExpiresAtUnixMs: void 0 };
+      }
+      budget -= gesture.changes.length;
+      return participant;
+    });
+  }
+  cursor(owner) {
+    return {
+      roomInstanceId: this.roomInstanceId + (owner ? ":owner" : ":member"),
+      sequence: owner ? this.sequence : this.publicSequence
+    };
+  }
+  event(payload, now, owner = true) {
+    return {
+      boardId: this.boardId,
+      ...this.cursor(owner),
+      serverTimeUnixMs: now,
+      payload
+    };
+  }
+  replay(cursor, owner) {
+    const journal = owner ? this.ownerJournal : this.publicJournal;
+    return journal.after(cursor, this.cursor(owner));
+  }
+  publish(payload, now) {
+    this.sequence++;
+    const ownerEvent = this.event(payload, now);
+    this.ownerJournal.append(ownerEvent);
+    let publicEvent;
+    if (payload.kind !== "suggestionsChanged") {
+      this.publicSequence++;
+      publicEvent = this.event(payload, now, false);
+      this.publicJournal.append(publicEvent);
+    }
+    this.pending.push({ ownerEvent, publicEvent });
+    if (this.delivering) {
+      return;
+    }
+    this.delivering = true;
+    try {
+      for (const publication of this.pending) {
+        [...this.listeners].forEach(([listener2, owner]) => {
+          const event = owner ? publication.ownerEvent : publication.publicEvent;
+          if (event) {
+            listener2.deliver(event);
+          }
+        });
+      }
+    } finally {
+      this.delivering = false;
+      this.pending.length = 0;
+    }
+  }
+  retainStream(key, now) {
+    const id = peerKey(key);
+    const previous = this.slots.get(id);
+    if (!previous && this.slots.size >= maxPresenceSlots) {
+      return false;
+    }
+    const slot = previous ?? { key, sequence: 0n, updatedAt: now, releaseAt: now };
+    this.slots.set(id, { ...slot, streamCount: (slot.streamCount ?? 0) + 1 });
+    return true;
+  }
+  releaseStream(key, now) {
+    const id = peerKey(key);
+    const previous = this.slots.get(id);
+    if (!previous?.streamCount) {
+      return;
+    }
+    if (previous.streamCount > 1) {
+      this.slots.set(id, { ...previous, streamCount: previous.streamCount - 1 });
+      return;
+    }
+    this.slots.set(id, { ...absent(previous, now), streamCount: 0 });
+    if (previous.participant) {
+      this.change({ upserts: [], removals: [key] }, now);
+    }
+  }
+  listen(listener2, owner = true, connection) {
+    if (this.listeners.size >= maxSubscriptions) {
+      return void 0;
+    }
+    if (connection && !this.retainStream(connection.key, connection.now())) {
+      return void 0;
+    }
+    this.listeners.set(listener2, owner);
+    return () => {
+      if (this.listeners.delete(listener2) && connection) {
+        this.releaseStream(connection.key, connection.now());
+      }
+    };
+  }
+  close() {
+    const listeners = [...this.listeners.keys()];
+    this.listeners.clear();
+    for (const listener2 of listeners) {
+      listener2.close();
+    }
+    this.slots.clear();
+    this.pending.length = 0;
+  }
+  recheck() {
+    for (const listener2 of [...this.listeners.keys()]) {
+      listener2.recheck?.();
+    }
+  }
+  change(changes, now) {
+    this.publish({ kind: "participants", changes }, now);
+  }
+  sweep(now) {
+    const removals = [];
+    for (const [id, slot] of this.slots) {
+      if (slot.participant) {
+        if (slot.participant.expiresAtUnixMs <= now) {
+          this.slots.set(id, absent(slot, now));
+          removals.push(slot.key);
+        }
+      } else if (!slot.streamCount && slot.releaseAt <= now) {
+        this.slots.delete(id);
+      }
+    }
+    if (removals.length) {
+      this.change({ upserts: [], removals }, now);
+    }
+  }
+  update(actorId2, input, access, now) {
+    this.sweep(now);
+    const key = { actorId: actorId2, viewId: input.viewId };
+    const id = peerKey(key);
+    const previous = this.slots.get(id);
+    if (previous?.streamCount === 0) {
+      return false;
+    }
+    if (previous && !acceptUpdate(previous, input.sequence, now)) {
+      return false;
+    }
+    if (!previous && this.slots.size >= maxPresenceSlots) {
+      return false;
+    }
+    if (!previous?.participant && this.snapshot().length >= maxParticipants) {
+      return false;
+    }
+    const prior = previous?.participant;
+    const editingObjectIds = input.editingObjectIds?.length ? [...new Set(input.editingObjectIds)].sort() : void 0;
+    const participant = {
+      key,
+      displayName: access.displayName,
+      role: access.role,
+      sequence: input.sequence,
+      expiresAtUnixMs: now + presenceTtlMs,
+      activityAtUnixMs: prior && !moved(prior, input) ? prior.activityAtUnixMs ?? now : now,
+      cursor: input.cursor,
+      viewport: input.viewport,
+      following: input.following,
+      gesture: input.gesture,
+      gestureExpiresAtUnixMs: input.gesture && now + gestureTtlMs,
+      editingObjectIds
+    };
+    this.slots.set(id, {
+      key,
+      sequence: participant.sequence,
+      updatedAt: now,
+      releaseAt: participant.expiresAtUnixMs + tombstoneTtlMs,
+      participant,
+      streamCount: previous?.streamCount
+    });
+    this.change({ upserts: [participant], removals: [] }, now);
+    return true;
+  }
+  leave(key, sequence3, now) {
+    this.sweep(now);
+    const id = peerKey(key);
+    const previous = this.slots.get(id);
+    if (previous && previous.sequence >= sequence3) {
+      return false;
+    }
+    if (!previous && this.slots.size >= maxPresenceSlots) {
+      return false;
+    }
+    const next = previous ? absent(previous, now, sequence3) : { key, sequence: sequence3, updatedAt: now, releaseAt: now + tombstoneTtlMs };
+    this.slots.set(id, next);
+    if (previous?.participant) {
+      this.change({ upserts: [], removals: [key] }, now);
+    }
+    return true;
+  }
+  revoke(key, now) {
+    const id = peerKey(key);
+    const slot = this.slots.get(id);
+    if (slot?.participant) {
+      this.slots.set(id, absent(slot, now));
+      this.change({ upserts: [], removals: [key] }, now);
+    }
+  }
+};
+
+// src/modules/rooms/application/timer-commands.ts
+function rejected2(key, reason) {
+  return { changed: false, receipt: { ...key, outcome: { kind: "rejected", reason } } };
+}
+function executeTimerChange(repository, actorId2, command, now) {
+  const { boardId, commandId, expectedVersion, action } = command;
+  const key = { boardId, commandId };
+  const signature = JSON.stringify([expectedVersion.toString(), action]);
+  return repository.write((writer2) => {
+    if (!writer2.access(boardId, actorId2)?.canEdit) {
+      return rejected2(key, "forbidden");
+    }
+    const stored = writer2.receipt(actorId2, key);
+    if (stored) {
+      return stored.signature === signature ? { changed: false, receipt: stored.receipt } : rejected2(key, "commandIdReuse");
+    }
+    const current = writer2.timer(boardId) ?? initialTimer;
+    if (current.version !== expectedVersion) {
+      const outcome2 = { kind: "conflict", timer: timerView(current, now) };
+      return { changed: false, receipt: { ...key, outcome: outcome2 } };
+    }
+    const next = changeTimer(current, action, now);
+    if (!next) {
+      return rejected2(key, "invalidAction");
+    }
+    const outcome = { kind: "applied", timer: timerView(next, now) };
+    const receipt = { ...key, outcome };
+    writer2.saveTimer(boardId, next);
+    writer2.saveReceipt(actorId2, { signature, receipt });
+    return { changed: true, receipt };
+  });
+}
+
+// src/modules/rooms/application/index.ts
+var maxRooms = 128;
+var maxChangedIds = 512;
+var maxChangedMetadataBytes = 48 * 1024;
+var RoomAccessError = class extends Error {
+};
+var RoomInputError = class extends Error {
+};
+var RoomCapacityError = class extends Error {
+};
+function requireAccess2(access) {
+  if (!access) {
+    throw new RoomAccessError("Room access is unavailable");
+  }
+  return access;
+}
+function sameItems(previous, incoming) {
+  return previous.length === incoming.length && previous.every((entry, index) => entry === incoming[index]);
+}
+function limitedChange(change) {
+  const {
+    boardId,
+    boardRevision,
+    changedObjectIds: changedObjectIds2 = [],
+    removedObjectIds = [],
+    changedObjects = []
+  } = change;
+  const changedBytes = changedObjects.reduce((sum, value) => sum + value.byteLength, 0);
+  const tooManyIds = changedObjectIds2.length + removedObjectIds.length > maxChangedIds;
+  const incomplete = changedObjectIds2.length !== changedObjects.length;
+  const tooLarge = changedBytes > maxChangedMetadataBytes || tooManyIds;
+  const refreshScene = change.refreshScene || tooLarge || incomplete;
+  return refreshScene ? { boardId, boardRevision, refreshScene: true } : { boardId, boardRevision, changedObjectIds: changedObjectIds2, removedObjectIds, changedObjects };
+}
+function createRoomsApplication(repository, clock, instanceId, activityOptions) {
+  const rooms = /* @__PURE__ */ new Map();
+  const agentActivity = activityOptions && createAgentActivity({ ...activityOptions, now: () => clock.nowMillis() });
+  let instances = 0;
+  function roomFor(boardId, revision, now) {
+    const existing = rooms.get(boardId);
+    if (existing) {
+      return existing;
+    }
+    if (rooms.size >= maxRooms) {
+      for (const [id, room2] of rooms) {
+        room2.sweep(now);
+        if (!room2.active) {
+          rooms.delete(id);
+        }
+      }
+    }
+    if (rooms.size >= maxRooms) {
+      throw new RoomCapacityError("Too many active board rooms");
+    }
+    const room = new RoomMemory(boardId, instanceId + ":" + ++instances, revision);
+    rooms.set(boardId, room);
+    return room;
+  }
+  function access(boardId, actorId2) {
+    return repository.read((reader2) => reader2.access(boardId, actorId2));
+  }
+  function syncAgentWorkspaces(boardId, room, now) {
+    if (!agentActivity) {
+      return;
+    }
+    const workspaces = agentActivity.visibleSnapshot(boardId);
+    const onlineAgentIds2 = agentActivity.onlineAgentIds(boardId);
+    const readingAgentIds = agentActivity.readingAgentIds(boardId);
+    const samePresence = sameItems(room.onlineAgentIds, onlineAgentIds2) && sameItems(room.readingAgentIds, readingAgentIds);
+    if (!samePresence || !sameItems(room.agentWorkspaces, workspaces)) {
+      room.agentWorkspaces = workspaces;
+      room.onlineAgentIds = onlineAgentIds2;
+      room.readingAgentIds = readingAgentIds;
+      room.publish({ kind: "agentWorkspaces", workspaces, onlineAgentIds: onlineAgentIds2, readingAgentIds }, now);
+    }
+  }
+  function authorizeAgentActivity(boardId, ownerId) {
+    if (!agentActivity || access(boardId, ownerId)?.role !== "owner") {
+      throw new RoomAccessError("Agent workspaces require current board ownership.");
+    }
+    return agentActivity;
+  }
+  function publishAgentWorkspaces(boardId) {
+    const room = rooms.get(boardId);
+    if (room) {
+      syncAgentWorkspaces(boardId, room, clock.nowMillis());
+    }
+  }
+  function readSnapshot2(boardId, actorId2, now) {
+    const stored = repository.read((reader2) => ({
+      access: requireAccess2(reader2.access(boardId, actorId2)),
+      timer: reader2.timer(boardId) ?? initialTimer
+    }));
+    const room = roomFor(boardId, stored.access.boardRevision, now);
+    room.sweep(now);
+    syncAgentWorkspaces(boardId, room, now);
+    const owner = stored.access.role === "owner";
+    const event = room.event(
+      {
+        kind: "snapshot",
+        snapshot: {
+          actorId: actorId2,
+          canEdit: stored.access.canEdit,
+          boardRevision: stored.access.boardRevision,
+          participants: room.currentParticipants(now),
+          timer: timerView(stored.timer, now),
+          agentWorkspaces: room.agentWorkspaces,
+          onlineAgentIds: agentActivity ? room.onlineAgentIds : void 0,
+          readingAgentIds: agentActivity ? room.readingAgentIds : void 0,
+          canReleaseAgentActivity: agentActivity !== void 0 && stored.access.role === "owner",
+          feedbackVersion: room.feedbackVersion,
+          suggestionsVersion: owner ? room.suggestionsVersion : void 0
+        }
+      },
+      now,
+      owner
+    );
+    return { room, event, access: stored.access };
+  }
+  function publishContentChange(change) {
+    const room = rooms.get(change.boardId);
+    if (!room || change.boardRevision <= room.baselineRevision) {
+      return;
+    }
+    room.baselineRevision = change.boardRevision;
+    room.publish({ kind: "contentChanged", change: limitedChange(change) }, clock.nowMillis());
+  }
+  function listen2(room, listener2, access2, streamView) {
+    const presence = streamView && { key: streamView, now: () => clock.nowMillis() };
+    const release = room.listen(listener2, access2.role === "owner", presence);
+    if (!release) {
+      throw new RoomCapacityError("Too many room connections");
+    }
+    return release;
+  }
+  return {
+    snapshot: (boardId, actorId2) => readSnapshot2(boardId, actorId2, clock.nowMillis()).event,
+    onlineActorIds(boardId) {
+      const now = clock.nowMillis();
+      const participants = rooms.get(boardId)?.snapshot() ?? [];
+      const live = participants.filter(({ expiresAtUnixMs }) => expiresAtUnixMs > now);
+      return new Set(live.map(({ key }) => key.actorId));
+    },
+    access,
+    publishPresence(boardId, actorId2, input) {
+      const authorized = requireAccess2(access(boardId, actorId2));
+      const editingActivity = input.gesture || input.editingObjectIds?.length;
+      if (editingActivity && !authorized.canEdit) {
+        throw new RoomAccessError("Editing presence requires editing access");
+      }
+      if (!validPresence(input)) {
+        throw new RoomInputError("Invalid room presence");
+      }
+      const now = clock.nowMillis();
+      const room = roomFor(boardId, authorized.boardRevision, now);
+      return room.update(actorId2, input, authorized, now);
+    },
+    leavePresence(boardId, key, sequence3) {
+      const authorized = requireAccess2(access(boardId, key.actorId));
+      if (!validViewId(key.viewId) || sequence3 <= 0n) {
+        throw new RoomInputError("Invalid room presence identity");
+      }
+      const now = clock.nowMillis();
+      return roomFor(boardId, authorized.boardRevision, now).leave(key, sequence3, now);
+    },
+    subscribe(boardId, key, listener2) {
+      if (!validViewId(key.viewId)) {
+        throw new RoomInputError("Invalid room presence identity");
+      }
+      const { room, event, access: access2 } = readSnapshot2(boardId, key.actorId, clock.nowMillis());
+      return { initial: event, access: access2, release: listen2(room, listener2, access2) };
+    },
+    subscribeAfter(boardId, key, cursor, listener2, connection) {
+      if (!validViewId(key.viewId)) {
+        throw new RoomInputError("Invalid room presence identity");
+      }
+      const now = clock.nowMillis();
+      const currentAccess = requireAccess2(access(boardId, key.actorId));
+      const room = roomFor(boardId, currentAccess.boardRevision, now);
+      room.sweep(now);
+      syncAgentWorkspaces(boardId, room, now);
+      publishContentChange({
+        boardId,
+        boardRevision: currentAccess.boardRevision,
+        refreshScene: true
+      });
+      const replay = cursor && room.replay(cursor, currentAccess.role === "owner");
+      const events = replay ?? [readSnapshot2(boardId, key.actorId, now).event];
+      const streamView = connection === "stream" ? key : void 0;
+      return {
+        events,
+        access: currentAccess,
+        release: listen2(room, listener2, currentAccess, streamView)
+      };
+    },
+    tick(boardId, boardRevision) {
+      rooms.get(boardId)?.sweep(clock.nowMillis());
+      publishAgentWorkspaces(boardId);
+      publishContentChange({ boardId, boardRevision, refreshScene: true });
+    },
+    notifyAccessChanged(boardId) {
+      rooms.get(boardId)?.recheck();
+    },
+    revokeView(boardId, key) {
+      rooms.get(boardId)?.revoke(key, clock.nowMillis());
+    },
+    changeTimer(actorId2, command) {
+      const now = clock.nowMillis();
+      const { changed, receipt } = executeTimerChange(repository, actorId2, command, now);
+      if (changed && receipt.outcome.kind === "applied") {
+        rooms.get(command.boardId)?.publish({ kind: "timer", timer: receipt.outcome.timer }, now);
+      }
+      return { receipt, serverTimeUnixMs: now };
+    },
+    timerReceipt(actorId2, key) {
+      const receipt = repository.read((reader2) => {
+        const current = requireAccess2(reader2.access(key.boardId, actorId2));
+        return current.canEdit ? reader2.receipt(actorId2, key)?.receipt : void 0;
+      });
+      return { receipt, serverTimeUnixMs: clock.nowMillis() };
+    },
+    changeAgentActivity(principal, operation) {
+      const { boardId, ownerId } = principal;
+      const activity = authorizeAgentActivity(boardId, ownerId);
+      const result = activity.change(principal, operation);
+      publishAgentWorkspaces(boardId);
+      return result;
+    },
+    agentWriteWorkspaces(boardId, ownerId) {
+      return agentActivity?.snapshot(boardId, ownerId) ?? [];
+    },
+    releaseAgentActivity(request) {
+      const { boardId, ownerId } = request;
+      const activity = authorizeAgentActivity(boardId, ownerId);
+      const result = activity.release(request);
+      publishAgentWorkspaces(boardId);
+      return result;
+    },
+    disconnectAgent(ownerId, agentId) {
+      for (const boardId of agentActivity?.withdraw({ ownerId, agentId }) ?? []) {
+        publishAgentWorkspaces(boardId);
+      }
+    },
+    setAgentReadPresence(principal, activityId, reading) {
+      const { boardId, ownerId } = principal;
+      authorizeAgentActivity(boardId, ownerId).setReadPresence(principal, activityId, reading);
+      publishAgentWorkspaces(boardId);
+    },
+    publishContentChange,
+    publishDiscussionChange(boardId, kind) {
+      const room = rooms.get(boardId);
+      if (room) {
+        const version3 = kind === "feedbackChanged" ? ++room.feedbackVersion : ++room.suggestionsVersion;
+        room.publish({ kind, version: version3 }, clock.nowMillis());
+      }
+    },
+    close() {
+      for (const room of rooms.values()) {
+        room.close();
+      }
+      rooms.clear();
+    }
+  };
+}
+
+// src/modules/whiteboard/application/board-content-changes.ts
+function publishBoardContentChange(receipt, publication) {
+  const { boardId, outcome } = receipt;
+  if (!publication || outcome.kind !== "applied") {
+    return receipt;
+  }
+  const { boardRevision, objects } = outcome;
+  const orderChanged = "order" in outcome && Boolean(outcome.order);
+  const expired = "detailsExpired" in outcome && outcome.detailsExpired;
+  const colorsChanged = "customColors" in outcome && outcome.customColors !== void 0;
+  const refresh = orderChanged || expired || colorsChanged || objects.length > 64;
+  try {
+    publication.publish(
+      refresh ? { kind: "refresh", boardId, boardRevision } : {
+        kind: "delta",
+        boardId,
+        boardRevision,
+        changedObjects: objects,
+        removedObjectIds: "removedObjectIds" in outcome ? outcome.removedObjectIds : []
+      }
+    );
+  } catch (error) {
+    publication.onError(error);
+  }
+  return receipt;
+}
+
+// src/modules/whiteboard/domain/export-types.ts
+var maxExportFileBytes = 32 * 1024 * 1024;
+var maxBoardBackupBytes = 128 * 1024 * 1024;
+var maxBoardBackupAssetBytes = 20 * 1024 * 1024;
+
+// ../../packages/whiteboard-shared/src/connector-route.ts
+var normals = {
+  top: { x: 0, y: -1 },
+  right: { x: 1, y: 0 },
+  bottom: { x: 0, y: 1 },
+  left: { x: -1, y: 0 }
+};
+var epsilon = 1e-7;
+var clearance = 18;
+var objectPadding = 8;
+var cornerRadius = 8;
+var maximumRelativeBends = 12;
+var connectorArrowHalfWidthRatio = 2.5;
+function finite({ x, y }) {
+  return Number.isFinite(x) && Number.isFinite(y);
+}
+function center({ x, y, width, height }) {
+  return { x: x + width / 2, y: y + height / 2 };
+}
+function delta(from, to) {
+  return { x: to.x - from.x, y: to.y - from.y };
+}
+function magnitude({ x, y }) {
+  return Math.hypot(x, y);
+}
+function dot(left, right) {
+  return left.x * right.x + left.y * right.y;
+}
+function rotate({ x, y }, degrees) {
+  const radians = degrees % 360 * Math.PI / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const rx = x * cos - y * sin;
+  const ry = x * sin + y * cos;
+  return { x: Math.abs(rx) < epsilon ? 0 : rx, y: Math.abs(ry) < epsilon ? 0 : ry };
+}
+function offset(point3, direction, distance) {
+  return { x: point3.x + direction.x * distance, y: point3.y + direction.y * distance };
+}
+function connectorPortPoint(geometry, port, along = 0) {
+  const normal = rotate(normals[port], geometry.rotation);
+  const half = normals[port].x ? geometry.width / 2 : geometry.height / 2;
+  return offset(center(geometry), normal, half + along);
+}
+function facingCenter(target2) {
+  const position = target2.geometry && center(target2.geometry);
+  return position && finite(position) ? position : target2.fallback;
+}
+function facingPort(geometry, other) {
+  const { x, y } = rotate(delta(center(geometry), other), -geometry.rotation);
+  if (Math.abs(x) > Math.abs(y)) {
+    return x >= 0 ? "right" : "left";
+  }
+  return y >= 0 ? "bottom" : "top";
+}
+function terminal(target2, other) {
+  const { fallback: fallback2, geometry } = target2;
+  if (!geometry) {
+    return { point: fallback2 };
+  }
+  const port = target2.port ?? facingPort(geometry, other);
+  const point3 = connectorPortPoint(geometry, port);
+  return finite(point3) ? { point: point3, normal: rotate(normals[port], geometry.rotation) } : { point: fallback2 };
+}
+function horizontal(normal) {
+  return normal && Math.abs(normal.x) >= Math.abs(normal.y);
+}
+function orthogonal(from, to, alongX, lane) {
+  return alongX ? [from, { x: lane, y: from.y }, { x: lane, y: to.y }, to] : [from, { x: from.x, y: lane }, { x: to.x, y: lane }, to];
+}
+function originalRoute(start, end2) {
+  const from = start.point;
+  const to = end2.point;
+  const { x, y } = delta(from, to);
+  if (Math.abs(x) < 1 || Math.abs(y) < 1) {
+    return [from, to];
+  }
+  const alongX = horizontal(start.normal) ?? horizontal(end2.normal) ?? Math.abs(x) >= Math.abs(y);
+  return orthogonal(from, to, alongX, alongX ? (from.x + to.x) / 2 : (from.y + to.y) / 2);
+}
+function boundsFor(target2, padding) {
+  const { geometry } = target2;
+  if (!geometry) {
+    return [];
+  }
+  const axis = rotate({ x: 1, y: 0 }, geometry.rotation);
+  const x = center(geometry);
+  const halfWidth = (Math.abs(axis.x) * geometry.width + Math.abs(axis.y) * geometry.height) / 2;
+  const halfHeight = (Math.abs(axis.y) * geometry.width + Math.abs(axis.x) * geometry.height) / 2;
+  return [
+    {
+      left: x.x - halfWidth - padding,
+      top: x.y - halfHeight - padding,
+      right: x.x + halfWidth + padding,
+      bottom: x.y + halfHeight + padding
+    }
+  ];
+}
+function inside(point3, bounds2) {
+  return point3.x > bounds2.left + epsilon && point3.x < bounds2.right - epsilon && point3.y > bounds2.top + epsilon && point3.y < bounds2.bottom - epsilon;
+}
+function range(a2, b, minimum, maximum) {
+  const change = b - a2;
+  if (Math.abs(change) < epsilon) {
+    return a2 > minimum + epsilon && a2 < maximum - epsilon ? [0, 1] : void 0;
+  }
+  const first = (minimum + epsilon - a2) / change;
+  const last = (maximum - epsilon - a2) / change;
+  return [Math.min(first, last), Math.max(first, last)];
+}
+function crosses(from, to, bounds2) {
+  const x = range(from.x, to.x, bounds2.left, bounds2.right);
+  const y = range(from.y, to.y, bounds2.top, bounds2.bottom);
+  return x && y && Math.max(0, x[0], y[0]) + epsilon < Math.min(1, x[1], y[1]);
+}
+function clear(points, obstacles) {
+  return points.every((point3, index) => {
+    const before = points[index - 1];
+    return !before || obstacles.every((bounds2) => !crosses(before, point3, bounds2));
+  });
+}
+function unique(points) {
+  return points.filter((point3, index) => {
+    const before = points[index - 1];
+    return !before || magnitude(delta(before, point3)) > epsilon;
+  });
+}
+function pointsOut(terminal2, other) {
+  if (!terminal2.normal) {
+    return true;
+  }
+  if (!other) {
+    return false;
+  }
+  const vector = delta(terminal2.point, other);
+  return dot(vector, terminal2.normal) > (1 - epsilon) * magnitude(vector);
+}
+function traceExit(point3, normal, bounds2) {
+  const x = normal.x ? ((normal.x > 0 ? bounds2.right : bounds2.left) - point3.x) / normal.x : Infinity;
+  const y = normal.y ? ((normal.y > 0 ? bounds2.bottom : bounds2.top) - point3.y) / normal.y : Infinity;
+  return Math.max(0, Math.min(x, y));
+}
+function lead({ point: point3, normal }, obstacles) {
+  if (!normal) {
+    return point3;
+  }
+  let distance = clearance;
+  for (let pass = 0; pass < obstacles.length; pass += 1) {
+    const insideBox = obstacles.find((bounds2) => inside(offset(point3, normal, distance), bounds2));
+    if (!insideBox) {
+      break;
+    }
+    distance = traceExit(point3, normal, insideBox) + objectPadding;
+  }
+  return offset(point3, normal, distance);
+}
+function bridgeChoices(from, to, obstacles) {
+  const outer = {
+    left: Math.min(from.x, to.x, ...obstacles.map(({ left }) => left)) - objectPadding,
+    right: Math.max(from.x, to.x, ...obstacles.map(({ right }) => right)) + objectPadding,
+    top: Math.min(from.y, to.y, ...obstacles.map(({ top }) => top)) - objectPadding,
+    bottom: Math.max(from.y, to.y, ...obstacles.map(({ bottom }) => bottom)) + objectPadding
+  };
+  const xs = [(from.x + to.x) / 2, outer.left, outer.right];
+  const ys = [(from.y + to.y) / 2, outer.top, outer.bottom];
+  const choices = [
+    [from, { x: to.x, y: from.y }, to],
+    [from, { x: from.x, y: to.y }, to],
+    ...xs.map((x) => orthogonal(from, to, true, x)),
+    ...ys.map((y) => orthogonal(from, to, false, y))
+  ];
+  for (const x of xs) {
+    for (const y of ys) {
+      choices.push(
+        [from, { x: from.x, y }, { x, y }, { x, y: to.y }, to],
+        [from, { x, y: from.y }, { x, y }, { x: to.x, y }, to]
+      );
+    }
+  }
+  const spanX = [outer.left, outer.right];
+  const spanY = [outer.top, outer.bottom];
+  for (const x of spanX) {
+    for (const y of spanY) {
+      const farX = x === outer.left ? outer.right : outer.left;
+      const farY = y === outer.top ? outer.bottom : outer.top;
+      choices.push(
+        [from, { x, y: from.y }, { x, y }, { x: farX, y }, { x: farX, y: to.y }, to],
+        [from, { x: from.x, y }, { x, y }, { x, y: farY }, { x: to.x, y: farY }, to]
+      );
+    }
+  }
+  return choices;
+}
+function continues(normal, start, next) {
+  return !normal || next !== void 0 && dot(normal, delta(start, next)) >= -epsilon;
+}
+function bridge(from, to, start, end2, obstacles) {
+  let best;
+  let alternative;
+  let bestScore = Infinity;
+  let fallbackScore = Infinity;
+  for (const candidate of bridgeChoices(from, to, obstacles)) {
+    const route = unique(candidate);
+    if (route.length < 2 || !clear(route, obstacles)) {
+      continue;
+    }
+    const length3 = route.slice(1).reduce((sum, point3, index) => sum + magnitude(delta(route[index], point3)), 0);
+    const score = length3 + (route.length - 2) * objectPadding;
+    if (score < fallbackScore) {
+      fallbackScore = score;
+      alternative = route;
+    }
+    if (score < bestScore && continues(start.normal, from, route[1]) && continues(end2.normal, to, route.at(-2))) {
+      bestScore = score;
+      best = route;
+    }
+  }
+  return best ?? alternative ?? [from, { x: to.x, y: from.y }, to];
+}
+function automatic(start, end2, from, to) {
+  const original = unique(originalRoute(start, end2));
+  if (pointsOut(start, original[1]) && pointsOut(end2, original.at(-2)) && clear(original, [...boundsFor(from, 0), ...boundsFor(to, 0)])) {
+    return original;
+  }
+  const obstacles = [...boundsFor(from, objectPadding), ...boundsFor(to, objectPadding)];
+  const first = lead(start, obstacles);
+  const last = lead(end2, obstacles);
+  return unique([start.point, ...bridge(first, last, start, end2, obstacles), end2.point]);
+}
+function step(point3, coordinate2, alongX) {
+  return alongX ? { x: coordinate2, y: point3.y } : { x: point3.x, y: coordinate2 };
+}
+function relativeRoute({ firstAxis, offsets }, from, to) {
+  if (!offsets.length || offsets.length > maximumRelativeBends || !offsets.every(Number.isFinite)) {
+    return void 0;
+  }
+  const fromCenter = facingCenter(from);
+  const toCenter = facingCenter(to);
+  const firstX = firstAxis === "horizontal";
+  const lastX = firstX === (offsets.length % 2 === 0);
+  const split = Math.ceil(offsets.length / 2);
+  const coordinates = offsets.map((amount, index) => {
+    const origin = index < split ? fromCenter : toCenter;
+    return amount + (firstX === (index % 2 === 0) ? origin.x : origin.y);
+  });
+  const start = terminal(from, step(fromCenter, coordinates[0], firstX));
+  const end2 = terminal(to, step(toCenter, coordinates.at(-1), !lastX));
+  const points = [start.point];
+  let cursor = start.point;
+  coordinates.forEach((coordinate2, index) => {
+    cursor = step(cursor, coordinate2, firstX === (index % 2 === 0));
+    points.push(cursor);
+  });
+  points.push(step(cursor, lastX ? end2.point.x : end2.point.y, lastX), end2.point);
+  const clears = (tip, neighbor) => !tip.normal || neighbor !== void 0 && dot(tip.normal, delta(tip.point, neighbor)) > 0;
+  return clears(start, points[1]) && clears(end2, points.at(-2)) && points.every(finite) ? unique(points) : void 0;
+}
+function resolveConnectorRoute(from, to, bends, relative) {
+  const adjusted = relative && relativeRoute(relative, from, to);
+  if (adjusted) {
+    return adjusted;
+  }
+  const start = terminal(from, facingCenter(to));
+  const end2 = terminal(to, facingCenter(from));
+  if (!finite(start.point) || !finite(end2.point)) {
+    return [];
+  }
+  return bends?.length && bends.every(finite) ? unique([start.point, ...bends, end2.point]) : automatic(start, end2, from, to);
+}
+function interpolate(before, after, amount) {
+  return offset(before, delta(before, after), amount);
+}
+function corner(before, turn, after) {
+  const near = magnitude(delta(turn, before));
+  const far = magnitude(delta(turn, after));
+  const radius = Math.min(cornerRadius, near / 2, far / 2);
+  return {
+    start: interpolate(turn, before, near ? radius / near : 0),
+    turn,
+    end: interpolate(turn, after, far ? radius / far : 0)
+  };
+}
+function terminalRun(points, step2, index, direction) {
+  const tip = points[index];
+  for (index += step2; index > 0 && index < points.length - 1; index += step2) {
+    const turn = points[index];
+    const next = points[index + step2];
+    const onward = delta(turn, next);
+    if (dot(direction, onward) < (1 - epsilon) * magnitude(onward)) {
+      const { start } = corner(points[index - step2], turn, next);
+      return { length: magnitude(delta(tip, start)), hasTurn: true };
+    }
+  }
+  return { length: magnitude(delta(tip, points[index])), hasTurn: false };
+}
+function connectorArrowPoints(points, atStart, strokeWidth) {
+  if (points.length < 2 || strokeWidth <= 0) {
+    return void 0;
+  }
+  const step2 = atStart ? 1 : -1;
+  const index = atStart ? 0 : points.length - 1;
+  const tip = points[index];
+  const vector = delta(tip, points[index + step2]);
+  const distance = magnitude(vector);
+  if (distance <= epsilon) {
+    return void 0;
+  }
+  const direction = { x: vector.x / distance, y: vector.y / distance };
+  const { length: length3, hasTurn } = terminalRun(points, step2, index, direction);
+  const clearance2 = hasTurn ? Math.min(strokeWidth / 2, length3 / 4) : 0;
+  const back = Math.min(2 * connectorArrowHalfWidthRatio * strokeWidth, length3 - clearance2);
+  const center2 = offset(tip, direction, back);
+  const side = { x: -direction.y, y: direction.x };
+  return [offset(center2, side, back / 2), tip, offset(center2, side, -back / 2)];
+}
+function roundedConnectorSegments(points) {
+  const first = points[0];
+  const last = points.at(-1);
+  if (!first || !last) {
+    return [];
+  }
+  const segments = [];
+  let cursor = first;
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const arc = corner(points[index - 1], points[index], points[index + 1]);
+    segments.push({ start: cursor, end: arc.start }, arc);
+    cursor = arc.end;
+  }
+  segments.push({ start: cursor, end: last });
+  return segments;
+}
+function connectionPathData(points) {
+  const first = points[0];
+  if (!first) {
+    return "";
+  }
+  const parts = roundedConnectorSegments(points).map(
+    ({ turn, end: end2 }) => turn ? `Q ${turn.x} ${turn.y} ${end2.x} ${end2.y}` : `L ${end2.x} ${end2.y}`
+  );
+  return `M ${first.x} ${first.y} ${parts.join(" ")}`;
+}
+
+// src/modules/whiteboard/domain/export-geometry.ts
+var maxCoordinate = 1e9;
+function finitePoint({ x, y }) {
+  return Math.abs(x) <= maxCoordinate && Math.abs(y) <= maxCoordinate;
+}
+function rotatePoint({ x, y }, rotation) {
+  const angle = rotation % 360 * Math.PI / 180;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  return { x: x * cosine - y * sine, y: x * sine + y * cosine };
+}
+function geometryCenter({ x, y, width, height }) {
+  return { x: x + width / 2, y: y + height / 2 };
+}
+function geometryCorners(geometry) {
+  const center2 = geometryCenter(geometry);
+  const horizontal2 = geometry.width / 2;
+  const vertical = geometry.height / 2;
+  return [
+    { x: -horizontal2, y: -vertical },
+    { x: horizontal2, y: -vertical },
+    { x: horizontal2, y: vertical },
+    { x: -horizontal2, y: vertical }
+  ].map((point3) => {
+    const rotated = rotatePoint(point3, geometry.rotation);
+    return { x: center2.x + rotated.x, y: center2.y + rotated.y };
+  });
+}
+function target(endpoint2, geometry) {
+  const { attachment, point: point3 } = endpoint2;
+  const object3 = attachment && geometry.get(attachment.objectId);
+  return { fallback: point3, geometry: object3?.geometry, port: attachment?.port };
+}
+function exportConnector(detail, geometry) {
+  const points = resolveConnectorRoute(
+    target(detail.start, geometry),
+    target(detail.end, geometry),
+    detail.bends,
+    detail.relativeBends
+  );
+  const middle = Math.floor((points.length - 1) / 2);
+  const first = points[middle];
+  if (!first || !points.every(finitePoint)) {
+    return void 0;
+  }
+  const second = points[middle + 1] ?? first;
+  const label2 = {
+    x: (first.x + second.x) / 2 + (detail.labelOffset?.x ?? 0),
+    y: (first.y + second.y) / 2 + (detail.labelOffset?.y ?? 0)
+  };
+  return finitePoint(label2) ? { points, label: label2 } : void 0;
+}
+
+// src/modules/whiteboard/domain/section.ts
+var radiansPerDegree = Math.PI / 180;
+var degreesPerTurn = 360;
+function rotationOf({ rotation }) {
+  const angle = rotation % degreesPerTurn * radiansPerDegree;
+  return { cosine: Math.cos(angle), sine: Math.sin(angle) };
+}
+function corners(geometry) {
+  const { x, y, width, height } = geometry;
+  const halfWidth = width / 2;
+  const halfHeight = height / 2;
+  const { cosine, sine } = rotationOf(geometry);
+  const offsets = [
+    { x: -halfWidth, y: -halfHeight },
+    { x: halfWidth, y: -halfHeight },
+    { x: halfWidth, y: halfHeight },
+    { x: -halfWidth, y: halfHeight }
+  ];
+  return offsets.map(({ x: dx, y: dy }) => ({
+    x: x + halfWidth + dx * cosine - dy * sine,
+    y: y + halfHeight + dx * sine + dy * cosine
+  }));
+}
+function sectionContains(section, candidate) {
+  const halfWidth = section.width / 2;
+  const halfHeight = section.height / 2;
+  const { cosine, sine } = rotationOf(section);
+  const tolerance = Number.EPSILON * Math.max(halfWidth, halfHeight);
+  return corners(candidate).every(({ x, y }) => {
+    const dx = x - section.x - halfWidth;
+    const dy = y - section.y - halfHeight;
+    const localX = dx * cosine + dy * sine;
+    const localY = -dx * sine + dy * cosine;
+    return Math.abs(localX) <= halfWidth + tolerance && Math.abs(localY) <= halfHeight + tolerance;
+  });
+}
+
+// src/modules/whiteboard/domain/export-scope.ts
+var maxContainmentChecks = 1e6;
+function indexByRelation(objects, field) {
+  const index = /* @__PURE__ */ new Map();
+  for (const object3 of objects) {
+    const relation = object3[field];
+    if (relation === void 0) {
+      continue;
+    }
+    const bucket = index.get(relation);
+    if (bucket) {
+      bucket.push(object3);
+    } else {
+      index.set(relation, [object3]);
+    }
+  }
+  return index;
+}
+function addObjects(ids, objects) {
+  for (const { objectId } of objects ?? []) {
+    ids.add(objectId);
+  }
+}
+function includeWithinSection(ids, objects, section) {
+  for (const object3 of objects) {
+    if (!ids.has(object3.objectId) && sectionContains(section.geometry, object3.geometry)) {
+      ids.add(object3.objectId);
+    }
+  }
+}
+function expandSelection(ids, objects, byId3) {
+  const byParent = indexByRelation(objects, "parentId");
+  const byGroup = indexByRelation(objects, "groupId");
+  const groups = /* @__PURE__ */ new Set();
+  let checks = 0;
+  for (const id of ids) {
+    const entry = byId3.get(id);
+    if (!entry) {
+      return { kind: "rejected", reason: "invalidSelection" };
+    }
+    addObjects(ids, byParent.get(id));
+    if (entry.groupId !== void 0 && !groups.has(entry.groupId)) {
+      groups.add(entry.groupId);
+      addObjects(ids, byGroup.get(entry.groupId));
+    }
+    if (entry.kind === "section") {
+      checks += objects.length;
+      if (checks > maxContainmentChecks) {
+        return { kind: "rejected", reason: "tooLarge" };
+      }
+      includeWithinSection(ids, objects, entry);
+    }
+  }
+}
+function selectExportObjects(objects, byId3, scope2) {
+  if (scope2.kind === "whole") {
+    return objects;
+  }
+  if (scope2.objectIds.length === 0) {
+    return { kind: "rejected", reason: "invalidSelection" };
+  }
+  const ids = new Set(scope2.objectIds);
+  const expansionFailure = expandSelection(ids, objects, byId3);
+  if (expansionFailure) {
+    return expansionFailure;
+  }
+  return objects.filter(({ objectId }) => ids.has(objectId));
+}
+function selectExportRectangle(objects, byId3, { x, y, width, height }) {
+  const right = x + width;
+  const bottom = y + height;
+  const selected = objects.filter((object3) => {
+    const route = object3.detail?.kind === "connector" && exportConnector(object3.detail, byId3);
+    const points = route ? [...route.points, route.label] : geometryCorners(object3.geometry);
+    const overlapsWidth = points.some((point3) => point3.x < right) && points.some((point3) => point3.x > x);
+    const overlapsHeight = points.some((point3) => point3.y < bottom) && points.some((point3) => point3.y > y);
+    return overlapsWidth && overlapsHeight;
+  });
+  return selected.length ? selected : { kind: "rejected", reason: "invalidSelection" };
+}
+
+// ../../packages/whiteboard-shared/src/rich-text.ts
+function safeHttpLink(href) {
+  try {
+    const url = new URL(href ?? "");
+    return ["http:", "https:"].includes(url.protocol) ? url.href : void 0;
+  } catch (error) {
+    if (error instanceof TypeError) {
+      return void 0;
+    }
+    throw error;
+  }
+}
+function segmentType(style, code) {
+  if (style.href) {
+    return "link";
+  }
+  if (code) {
+    return "code";
+  }
+  if (style.bold) {
+    return "bold";
+  }
+  return style.italic ? "italic" : "text";
+}
+function sameSegmentFormat(previous, next) {
+  return previous.type === next.type && previous.href === next.href && previous.bold === next.bold && previous.italic === next.italic && previous.code === next.code;
+}
+function readLink(text3, index) {
+  let labelEnd = index + 1;
+  while (labelEnd < text3.length) {
+    if (text3[labelEnd] === "\\") {
+      labelEnd += 2;
+      continue;
+    }
+    if (text3[labelEnd] === "]") {
+      break;
+    }
+    labelEnd++;
+  }
+  if (text3[labelEnd + 1] !== "(") {
+    return;
+  }
+  const end2 = text3.indexOf(")", labelEnd + 2);
+  if (end2 > labelEnd + 2) {
+    return { labelEnd, end: end2, href: safeHttpLink(text3.slice(labelEnd + 2, end2)) };
+  }
+}
+function isEscaped(text3, index) {
+  let escapes = 0;
+  for (let at = index - 1; at >= 0 && text3[at] === "\\"; at--) {
+    escapes++;
+  }
+  return escapes % 2 !== 0;
+}
+function findClosingEmphasis(text3, start, opening) {
+  const runs = opening[0] === "_" ? /_+/g : /\*+/g;
+  runs.lastIndex = start;
+  let closing;
+  while (closing = runs.exec(text3)) {
+    if (text3.slice(start, closing.index).includes("\n")) {
+      return;
+    }
+    if (closing[0].length !== opening.length || isEscaped(text3, closing.index)) {
+      continue;
+    }
+    if (closing.index > start) {
+      return closing.index;
+    }
+  }
+}
+function parseInlineText(text3, inherited = {}) {
+  const segments = [];
+  const push = (value, code = false) => {
+    const type = segmentType(inherited, code);
+    const next = {
+      type,
+      text: value,
+      ...inherited.href ? { href: inherited.href } : {},
+      ...inherited.bold && type !== "bold" ? { bold: true } : {},
+      ...inherited.italic && type !== "italic" ? { italic: true } : {},
+      ...code && type !== "code" ? { code: true } : {}
+    };
+    const previous = segments.at(-1);
+    if (previous && sameSegmentFormat(previous, next)) {
+      previous.text += value;
+    } else {
+      segments.push(next);
+    }
+  };
+  let index = 0;
+  while (index < text3.length) {
+    const character = text3.charAt(index);
+    const following = text3.charAt(index + 1);
+    if (character === "\\" && /[\\*_`[\]]/.test(following)) {
+      push(following);
+      index += 2;
+      continue;
+    }
+    if (text3[index] === "`") {
+      const end2 = text3.indexOf("`", index + 1);
+      if (end2 > index + 1 && !text3.slice(index, end2).includes("\n")) {
+        push(text3.slice(index + 1, end2), true);
+        index = end2 + 1;
+        continue;
+      }
+    }
+    const link = text3[index] === "[" ? readLink(text3, index) : void 0;
+    if (link) {
+      if (link.href) {
+        segments.push(
+          ...parseInlineText(text3.slice(index + 1, link.labelEnd), {
+            ...inherited,
+            href: link.href
+          })
+        );
+      } else {
+        push(text3.slice(index, link.end + 1));
+      }
+      index = link.end + 1;
+      continue;
+    }
+    if (text3[index] === "*" || text3[index] === "_") {
+      const opening = /^(?:\*+|_+)/.exec(text3.slice(index))[0];
+      const length3 = opening.length;
+      const end2 = length3 <= 3 ? findClosingEmphasis(text3, index + length3, opening) : void 0;
+      if (end2 !== void 0) {
+        segments.push(
+          ...parseInlineText(text3.slice(index + length3, end2), {
+            ...inherited,
+            ...length3 >= 2 ? { bold: true } : {},
+            ...length3 === 1 || length3 === 3 ? { italic: true } : {}
+          })
+        );
+        index = end2 + length3;
+        continue;
+      }
+      push(opening);
+      index += length3;
+      continue;
+    }
+    push(character);
+    index++;
+  }
+  if (!segments.length) {
+    push("");
+  }
+  return segments;
+}
+function parseRichText(text3) {
+  return text3.split(/\r?\n/).map((line2) => {
+    const list = /^(\s*)(- |(\d+)\. )(.*)$/.exec(line2);
+    const indent = list?.[1]?.length ?? 0;
+    return list ? {
+      type: list[3] ? "ordered" : "bullet",
+      marker: list[3] ? `${list[3]}.` : "\u2022",
+      ...indent ? { indent: Math.floor(indent / 2) } : {},
+      segments: parseInlineText(list[4])
+    } : { type: "paragraph", segments: parseInlineText(line2) };
+  });
+}
+
+// src/modules/whiteboard/domain/export-svg-shapes.ts
+var palette = /* @__PURE__ */ new Map([
+  ["paper", "#f5f5f5"],
+  ["paper-2", "#ececec"],
+  ["ink", "#2d3142"],
+  ["muted", "#4f5d75"],
+  ["accent", "#eb6c36"],
+  ["link", "#2e5aa8"],
+  ["soft", "#68738a"],
+  ["rule", "#bfc0c0"],
+  ["ink-strong", "#111111"],
+  ["white", "#ffffff"],
+  ["black", "#000000"],
+  ["transparent", "transparent"],
+  ["yellow", "#f6e39c"],
+  ["peach", "#f4c3a4"],
+  ["pink", "#edbdd5"],
+  ["green", "#bcd6be"],
+  ["blue", "#b8d2ed"],
+  ["purple", "#d0c0e5"],
+  ["terracotta", "#b64e2a"],
+  ["none", "none"]
+]);
+var colorLiteral2 = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|rgba?\([-\d., %/]+\))$/iu;
+var canvasTint = /^color-mix\(in srgb, *canvas (100|[1-9]?\d)%, *(#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8}))\)$/iu;
+var defaultStrokeWidth = 1.4;
+var maximumStrokeWidth = 256;
+function svgColor(value, fallback2) {
+  const color3 = value?.trim().toLowerCase() ?? "";
+  const tint = canvasTint.exec(color3);
+  if (tint) {
+    return `color-mix(in srgb, #f5f5f5 ${tint[1]}%, ${tint[2]})`;
+  }
+  return palette.get(color3) ?? (colorLiteral2.test(color3) ? color3 : fallback2);
+}
+function svgStrokeWidth(value, fallback2 = defaultStrokeWidth) {
+  return value !== void 0 && value >= 0 && value <= maximumStrokeWidth ? value : fallback2;
+}
+function databaseShape(width, height) {
+  const top = Math.min(18, height / 4);
+  const lower = height - top;
+  const rim = top * 4 / 3;
+  return `<path d="M 0 ${top} C 0 ${top - rim} ${width} ${top - rim} ${width} ${top} V ${lower} C ${width} ${lower + rim} 0 ${lower + rim} 0 ${lower} Z M 0 ${top} C 0 ${top + rim} ${width} ${top + rim} ${width} ${top}"/>`;
+}
+function documentShape(width, height) {
+  const fold = Math.min(15, height / 3);
+  return `<path d="M 0 0 H ${width} V ${height - fold} Q ${width * 0.75} ${height - fold * 2} ${width / 2} ${height - fold} Q ${width * 0.25} ${height + fold / 3} 0 ${height - fold} Z"/>`;
+}
+function personShape(width, height) {
+  const radius = Math.min(width * 0.19, height * 0.16);
+  const center2 = width / 2;
+  const y = height * 0.17;
+  const left = width * 0.12;
+  const right = width - left;
+  const shoulder = height * 0.55;
+  return `<circle cx="${center2}" cy="${y}" r="${radius}"/><path d="M ${left} ${height} V ${shoulder} C ${left} ${height * 0.3} ${right} ${height * 0.3} ${right} ${shoulder} V ${height} Z"/>`;
+}
+function cloudShape(width, height) {
+  const edge = height * 0.8;
+  return `<path d="M ${width * 0.2} ${edge} C ${width * -0.08} ${edge} ${width * -0.03} ${height * 0.25} ${width * 0.25} ${height * 0.28} C ${width * 0.27} ${height * -0.03} ${width * 0.7} ${height * -0.03} ${width * 0.75} ${height * 0.3} C ${width * 1.07} ${height * 0.25} ${width * 1.09} ${edge} ${width * 0.8} ${edge} Z"/>`;
+}
+function shapeOutline(shape, width, height) {
+  switch (shape) {
+    case "rect":
+      return `<rect width="${width}" height="${height}"/>`;
+    case "rounded":
+      return `<rect width="${width}" height="${height}" rx="${Math.min(7, width / 2, height / 2)}"/>`;
+    case "pill":
+      return `<rect width="${width}" height="${height}" rx="${Math.min(width, height) / 2}"/>`;
+    case "ellipse":
+      return `<ellipse cx="${width / 2}" cy="${height / 2}" rx="${width / 2}" ry="${height / 2}"/>`;
+    case "diamond":
+      return `<path d="M ${width / 2} 0 L ${width} ${height / 2} L ${width / 2} ${height} L 0 ${height / 2} Z"/>`;
+    case "hexagon": {
+      const inset = width * 0.18;
+      return `<path d="M ${inset} 0 H ${width - inset} L ${width} ${height / 2} L ${width - inset} ${height} H ${inset} L 0 ${height / 2} Z"/>`;
+    }
+    case "parallelogram":
+      return `<path d="M ${width * 0.18} 0 H ${width} L ${width * 0.82} ${height} H 0 Z"/>`;
+    case "database":
+      return databaseShape(width, height);
+    case "queue": {
+      const inset = Math.min(14, width / 3);
+      return `<rect width="${width}" height="${height}"/><path d="M ${inset} 0 V ${height} M ${width - inset} 0 V ${height}" fill="none"/>`;
+    }
+    case "document":
+      return documentShape(width, height);
+    case "person":
+      return personShape(width, height);
+    case "cloud":
+      return cloudShape(width, height);
+    default:
+      return void 0;
+  }
+}
+function svgShape(shape, width, height, appearance3) {
+  const outline = shapeOutline(shape, width, height);
+  if (outline === void 0) {
+    return void 0;
+  }
+  const fill = appearance3?.hollow ? "none" : svgColor(appearance3?.fill, "#ececec");
+  const stroke = svgColor(appearance3?.stroke, "#68738a");
+  const strokeWidth = svgStrokeWidth(appearance3?.strokeWidth);
+  const dashed = appearance3?.dashed ? ' stroke-dasharray="6 5"' : "";
+  return `<g fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"${dashed}>${outline}</g>`;
+}
+
+// src/modules/whiteboard/domain/export-svg-content.ts
+var rasterMimeTypes = /* @__PURE__ */ new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/bmp"
+]);
+var embeddedRaster = /^data:(image\/[A-Za-z]+);base64,([A-Za-z0-9+/]+={0,2})$/u;
+var maxRows = 12;
+var rowHeight = 20;
+var xmlWhitespace = /* @__PURE__ */ new Set(["	", "\n", "\r"]);
+function escapeXml2(value) {
+  return value.replace(
+    new RegExp("\\p{Cc}", "gu"),
+    (character) => character >= " " || xmlWhitespace.has(character) ? character : ""
+  ).replace(/[\p{Cs}\ufffe\uffff]/gu, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+function record3(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+}
+function stringValue(value) {
+  return typeof value === "string" ? value : "";
+}
+function bounded(value, minimum, maximum, fallback2) {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(minimum, Math.min(maximum, value)) : fallback2;
+}
+function compactLines(label2, width, fontSize, count) {
+  const columns = Math.max(1, Math.floor(width / (fontSize * 0.67)));
+  return label2.split(/\r?\n/u).slice(0, count).map((line2) => line2.length > columns ? line2.slice(0, columns) + "\u2026" : line2);
+}
+function svgTextRun(segment2, text3) {
+  const bold = segment2.bold || segment2.type === "bold" ? ' font-weight="700"' : "";
+  const italic = segment2.italic || segment2.type === "italic" ? ' font-style="italic"' : "";
+  const code = segment2.code || segment2.type === "code" ? ' font-family="monospace"' : "";
+  const link = segment2.href ? ' fill="#385f9d" text-decoration="underline"' : "";
+  const style = bold + italic + code + link;
+  const value = escapeXml2(text3);
+  return style ? `<tspan${style}>${value}</tspan>` : value;
+}
+function svgTextLine(line2, width, fontSize) {
+  const marker = line2.marker ? line2.marker + " " : "";
+  const columns = Math.max(1, Math.floor(width / (fontSize * 0.67)));
+  const indent = Math.min(line2.indent ?? 0, Math.floor(columns / 4));
+  let remaining = Math.max(1, columns - marker.length - indent * 2);
+  let output = escapeXml2(" ".repeat(indent * 2) + marker);
+  for (const segment2 of line2.segments) {
+    const text3 = Array.from(segment2.text);
+    if (text3.length > remaining) {
+      const part = remaining ? svgTextRun(segment2, text3.slice(0, remaining).join("")) : "";
+      return output + part + "\u2026";
+    }
+    output += svgTextRun(segment2, segment2.text);
+    remaining -= text3.length;
+  }
+  return output;
+}
+function svgCaption(value, width, fontSize) {
+  const [line2] = parseRichText(value.split(/\r?\n/u, 1)[0] ?? "");
+  return line2 ? svgTextLine(line2, width, fontSize) : "";
+}
+function svgLabel(label2, width, height, data, centered, mode = "rich") {
+  const fontSize = bounded(data.fontSize, 8, 72, 14);
+  const fill = svgColor(stringValue(data.color), "#2d3142");
+  const count = Math.max(1, Math.min(maxRows, Math.floor(height / rowHeight)));
+  const lines = mode === "rich" ? parseRichText(label2).slice(0, count).map((line2) => svgTextLine(line2, width, fontSize)) : compactLines(label2, width, fontSize, count).map(escapeXml2);
+  const right = data.align === "TEXT_ALIGNMENT_RIGHT";
+  const center2 = centered || data.align === "TEXT_ALIGNMENT_CENTER";
+  const alignedX = center2 ? width / 2 : 0;
+  const x = right ? width : alignedX;
+  const y = centered ? Math.max(fontSize, (height - lines.length * rowHeight) / 2 + fontSize) : fontSize;
+  const alignedAnchor = center2 ? "middle" : "start";
+  const anchor2 = right ? "end" : alignedAnchor;
+  const body = lines.map((line2) => `<tspan x="${x}" dy="${rowHeight}">${line2}</tspan>`).join("");
+  const fontFamily = typeof data.fontFamily === "string" ? ` font-family="${escapeXml2(data.fontFamily)}"` : "";
+  const weight = data.bold === true ? ' font-weight="700"' : "";
+  const italic = data.italic === true ? ' font-style="italic"' : "";
+  return `<text y="${y - rowHeight}" font-size="${fontSize}" text-anchor="${anchor2}" fill="${fill}" xml:space="preserve"${fontFamily}${weight}${italic}>${body}</text>`;
+}
+function todoSourceAttribute(source) {
+  if (!source || typeof source.objectId !== "string") {
+    return "";
+  }
+  const { objectId, boardId, blockId, itemId, version: version3 } = source;
+  const numericVersion2 = typeof version3 === "string" ? Number(version3) : version3;
+  const exportedVersion = Number.isSafeInteger(numericVersion2) ? numericVersion2 : version3;
+  const reference2 = {
+    elementId: objectId,
+    artifactId: boardId,
+    blockId,
+    itemId,
+    version: exportedVersion
+  };
+  return ` data-source-ref="${escapeXml2(JSON.stringify(reference2))}"`;
+}
+function todoCard(object3, data) {
+  const { width, height } = object3.geometry;
+  const items = Array.isArray(data.items) ? data.items : [];
+  const rows2 = items.map(record3).filter((row) => row !== void 0);
+  const count = rows2.filter(({ checked }) => checked === true).length;
+  const paper2 = svgColor(object3.appearance?.fill, "#ffffff");
+  const line2 = svgColor(object3.appearance?.stroke, "#bfc0c0");
+  const ink2 = svgColor(stringValue(data.color), "#2d3142");
+  const muted2 = "#4f5d75";
+  const accent = "#7657c6";
+  const title = stringValue(data.title) || object3.label || "\u4EFB\u52A1\u6E05\u5355";
+  const progress = rows2.length ? Math.max(width - 24, 0) * count / rows2.length : 0;
+  const heading = `<svg x="12" width="${Math.max(1, width - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink2}" font-size="17" font-weight="600">${escapeXml2(title)}</text></svg><text x="${width - 12}" y="25" fill="${muted2}" font-size="12" text-anchor="end">${count}/${rows2.length}</text>`;
+  const bar = `<rect x="12" y="32" width="${Math.max(width - 24, 0)}" height="3" rx="1.5" fill="${line2}"/><rect x="12" y="32" width="${progress}" height="3" rx="1.5" fill="${accent}"/>`;
+  const content = rows2.map((row, index) => {
+    const checked = row.checked === true;
+    const taskId = escapeXml2(stringValue(row.itemId));
+    const source = todoSourceAttribute(record3(row.sourceRef));
+    const check = checked ? `<path d="M17 16l3 3 5-6" fill="none" stroke="${paper2}" stroke-width="1.5"/>` : "";
+    const text3 = stringValue(row.text).replace(/\s+/gu, " ");
+    const caption = svgCaption(text3, Math.max(0, width - (source ? 72 : 48)), 14);
+    const sourceIcon = source ? `<g transform="translate(${width - 24} 10)" fill="none" stroke="${accent}" stroke-width="1.4" stroke-linecap="round"><title>\u4EFB\u52A1\u6765\u6E90</title><path d="M5 8l4-4M4 5l-2 2a2.8 2.8 0 0 0 4 4l2-2M6 4l2-2a2.8 2.8 0 0 1 4 4l-2 2"/></g>` : "";
+    return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source}><title>${escapeXml2(text3)}</title><path d="M0 0H${width}" stroke="${line2}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent : paper2}" stroke="${checked ? accent : line2}"/>${check}<text x="38" y="21" fill="${checked ? muted2 : ink2}" font-size="14">${caption}</text>${sourceIcon}</g>`;
+  });
+  return `<rect width="${width}" height="${height}" rx="7" fill="${paper2}" stroke="${line2}"/>${heading}${bar}${content.join("")}`;
+}
+function svgNote(object3, data) {
+  const { width, height } = object3.geometry;
+  const text3 = stringValue(data.text ?? data.title) || object3.label;
+  const fill = svgColor(object3.appearance?.fill, "#f6e39c");
+  const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
+  const caption = svgLabel(text3, Math.max(0, width - 20), height, data, false);
+  return `<rect width="${width}" height="${height}" rx="4" fill="${fill}" stroke="${stroke}"/><g transform="translate(10 8)">${caption}</g>`;
+}
+function svgSticker(object3, data) {
+  const { width, height } = object3.geometry;
+  const graphic = stickerSvgContent(stringValue(data.stickerId));
+  if (graphic) {
+    return `<svg width="${width}" height="${height}" viewBox="0 0 24 24" overflow="visible">${graphic}</svg>`;
+  }
+  const fallback2 = stringValue(data.fallback) || object3.label;
+  return svgLabel(
+    fallback2,
+    width,
+    height,
+    { fontSize: Math.min(width, height) * 0.8 },
+    true,
+    "literal"
+  );
+}
+function svgLink(object3, data) {
+  const { width, height } = object3.geometry;
+  const textWidth2 = Math.max(0, width - 54);
+  const title = svgLabel(object3.label, textWidth2, 22, { bold: true }, false, "literal");
+  const address = stringValue(data.href);
+  const href = svgLabel(
+    address,
+    textWidth2,
+    20,
+    { fontSize: 12, color: "#526179" },
+    false,
+    "literal"
+  );
+  const centerY = Math.max(0, (height - 42) / 2);
+  const icon = '<path d="m10 13 4-4m-6 7-1 1a3.5 3.5 0 1 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 7a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 1 0-5-5l-1 1" fill="none" stroke="#526179" stroke-width="2" stroke-linecap="round"/>';
+  const fill = svgColor(object3.appearance?.fill, "#ffffff");
+  const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
+  return `<title>${escapeXml2(address || object3.label)}</title><rect width="${width}" height="${height}" rx="7" fill="${fill}" stroke="${stroke}"/><g transform="translate(12 ${centerY + 8})">${icon}</g><g transform="translate(43 ${centerY})">${title}<g transform="translate(0 22)">${href}</g></g>`;
+}
+function imageUri(source, assets) {
+  if (typeof source !== "string") {
+    return void 0;
+  }
+  const captured = assets.get(source);
+  if (captured && (rasterMimeTypes.has(captured.mimeType) || captured.mimeType === "image/svg+xml")) {
+    return `data:${captured.mimeType};base64,${captured.base64}`;
+  }
+  const match = embeddedRaster.exec(source);
+  return match?.[1] && rasterMimeTypes.has(match[1].toLowerCase()) ? source : void 0;
+}
+function imageExtent(width, height, data) {
+  const crop = record3(data.crop);
+  if (!crop) {
+    return { x: 0, y: 0, width, height, aspect: "xMidYMid meet" };
+  }
+  const zoom = bounded(crop.zoom, 1, 10, 1);
+  const x = bounded(crop.x, 0, 1, 0.5);
+  const y = bounded(crop.y, 0, 1, 0.5);
+  const naturalSize2 = record3(data.naturalSize);
+  const naturalWidth = bounded(naturalSize2?.width, 0, 4294967295, 0);
+  const naturalHeight = bounded(naturalSize2?.height, 0, 4294967295, 0);
+  if (naturalWidth === 0 || naturalHeight === 0) {
+    return {
+      x: (1 - zoom) * width * x,
+      y: (1 - zoom) * height * y,
+      width: width * zoom,
+      height: height * zoom,
+      aspect: "xMidYMid slice"
+    };
+  }
+  const scale = Math.max(width / naturalWidth, height / naturalHeight) * zoom;
+  const scaledWidth = naturalWidth * scale;
+  const scaledHeight = naturalHeight * scale;
+  return {
+    x: (width - scaledWidth) * x,
+    y: (height - scaledHeight) * y,
+    width: scaledWidth,
+    height: scaledHeight,
+    aspect: "none"
+  };
+}
+function svgImage(object3, data, assets) {
+  const source = object3.kind === "video" ? data.poster : data.src;
+  if (!source) {
+    return void 0;
+  }
+  const uri = imageUri(source, assets);
+  if (!uri) {
+    return void 0;
+  }
+  const { width, height } = object3.geometry;
+  const rect3 = imageExtent(width, height, data);
+  return `<image x="${rect3.x}" y="${rect3.y}" width="${rect3.width}" height="${rect3.height}" preserveAspectRatio="${rect3.aspect}" href="${uri}"/>`;
+}
+function svgInk(object3, data) {
+  if (!Array.isArray(data.points)) {
+    return void 0;
+  }
+  const { width, height } = object3.geometry;
+  const points = data.points.map((point3) => {
+    const entry = record3(point3);
+    if (typeof entry?.x !== "number" || typeof entry.y !== "number") {
+      return void 0;
+    }
+    return `${entry.x * width},${entry.y * height}`;
+  });
+  if (points.includes(void 0)) {
+    return void 0;
+  }
+  const color3 = svgColor(object3.appearance?.stroke, "#2d3142");
+  const inkWidth = object3.detail?.kind === "ink" ? object3.detail.width : void 0;
+  const strokeWidth = svgStrokeWidth(inkWidth ?? object3.appearance?.strokeWidth, 3);
+  return `<polyline points="${points.join(" ")}" fill="none" stroke="${color3}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function svgContent(object3, payload, assets) {
+  const data = payload?.data ?? {};
+  const { width, height } = object3.geometry;
+  switch (object3.kind) {
+    case "image":
+    case "video":
+      return svgImage(object3, data, assets);
+    case "ink":
+      return svgInk(object3, data);
+    case "text":
+      return svgLabel(stringValue(data.text) || object3.label, width, height, data, false);
+    case "sticker":
+      return svgSticker(object3, data);
+    case "link":
+      return svgLink(object3, data);
+    case "note":
+      return svgNote(object3, data);
+    case "todo":
+      return todoCard(object3, data);
+    default:
+      return void 0;
+  }
+}
+
+// src/modules/whiteboard/domain/export-html-content.ts
+var assetUri = /^data:(?:image|video)\/[a-z\d.+-]+;base64,[a-z\d+/]+={0,2}$/iu;
+var markupAsset = /(?:\b(?:src|href|poster)\s*=\s*["']|\burl\(\s*["']?)(\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=["'\s)])/gu;
+var csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+var boardTableCss = ".board-export-table{box-sizing:border-box;width:100%;height:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font:17px/1.4 system-ui,sans-serif;background:#f5f5f5;color:#2d3142;border:1px solid #cdd0d5;border-radius:5px}.board-export-table :is(th,td){padding:11px 13px;text-align:start;white-space:pre-wrap;overflow-wrap:anywhere;border-inline-end:1px solid #e1e2e5;border-block-end:1px solid #e1e2e5}.board-export-table :is(th,td):last-child{border-inline-end:0}.board-export-table tr:last-child :is(th,td){border-block-end:0}.board-export-table th{background:var(--board-export-table-head,#eff0f1)}";
+function offlineAsset(value, assets) {
+  if (typeof value !== "string") {
+    return void 0;
+  }
+  const captured = assets.get(value);
+  const embedded = captured ? `data:${captured.mimeType};base64,${captured.base64}` : value;
+  return assetUri.test(embedded) ? embedded : void 0;
+}
+function object(value) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value;
+  }
+}
+function text(value) {
+  return typeof value === "string" ? escapeXml2(value) : "";
+}
+var formatTags = [
+  ["bold", "strong"],
+  ["italic", "em"],
+  ["underline", "u"],
+  ["strike", "s"],
+  ["code", "code"]
+];
+var documentColors = /* @__PURE__ */ new Map([
+  ["gray", "#62666d"],
+  ["brown", "#825747"],
+  ["red", "#9e303b"],
+  ["orange", "#ac571c"],
+  ["yellow", "#805d13"],
+  ["green", "#22674c"],
+  ["blue", "#31687f"],
+  ["purple", "#634997"],
+  ["pink", "#9b497a"]
+]);
+var linkTarget = /^(?:https?:\/\/|mailto:)[^\p{Cc}]+$/iu;
+function exportLink(value) {
+  return typeof value === "string" && linkTarget.test(value) ? escapeXml2(value) : void 0;
+}
+function richSegment(segment2) {
+  let rendered = escapeXml2(segment2.text);
+  if (segment2.code || segment2.type === "code") {
+    rendered = `<code>${rendered}</code>`;
+  }
+  if (segment2.italic || segment2.type === "italic") {
+    rendered = `<em>${rendered}</em>`;
+  }
+  if (segment2.bold || segment2.type === "bold") {
+    rendered = `<strong>${rendered}</strong>`;
+  }
+  const href = exportLink(segment2.href);
+  return href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${rendered}</a>` : rendered;
+}
+function richTextMarkup(value) {
+  return parseRichText(value).map((line2) => {
+    const text3 = line2.segments.map(richSegment).join("");
+    const marker = line2.marker ? `<span aria-hidden="true">${escapeXml2(line2.marker)} </span>` : "";
+    const indent = line2.indent ? ` style="padding-inline-start:${line2.indent * 1.5}em"` : "";
+    return `<div class="board-rich-line"${indent}>${marker}${text3}</div>`;
+  }).join("");
+}
+function inline(value, depth = 0) {
+  if (depth >= 64) {
+    return "";
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => inline(item, depth + 1)).join("");
+  }
+  const run = object(value);
+  if (!run) {
+    return text(value).replaceAll("\n", "<br>");
+  }
+  if (run.type === "link") {
+    const href = exportLink(run.href);
+    const label2 = inline(run.content, depth + 1);
+    return href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${label2}</a>` : label2;
+  }
+  if (typeof run.text !== "string") {
+    return inline(run.content, depth + 1);
+  }
+  const styles = object(run.styles);
+  const formatted = formatTags.reduce(
+    (content, [property, tag2]) => styles?.[property] ? `<${tag2}>${content}</${tag2}>` : content,
+    text(run.text).replaceAll("\n", "<br>")
+  );
+  const ink2 = documentColor(styles?.textColor);
+  const background = documentColor(styles?.backgroundColor);
+  const style = (ink2 ? "color:" + ink2 + ";" : "") + (background ? "background-color:color-mix(in srgb," + background + " 20%,transparent);" : "");
+  return style ? `<span style="${style}">${formatted}</span>` : formatted;
+}
+function documentColor(value) {
+  return typeof value === "string" ? documentColors.get(value) : void 0;
+}
+function sequence(value) {
+  return Array.isArray(value) ? value : [];
+}
+function tableSpan(props, name) {
+  const value = props?.[name];
+  const safe = typeof value === "number" && Number.isInteger(value);
+  return safe && value > 1 && value <= 100 ? ` ${name}="${value}"` : "";
+}
+function tableMarkup(value) {
+  const table = object(value);
+  const headerCount = typeof table?.headerRows === "number" ? table.headerRows : 0;
+  const rows2 = sequence(table?.rows).map((row, index) => {
+    const tag2 = index < headerCount ? "th" : "td";
+    const cells = sequence(object(row)?.cells).map((cell2) => {
+      const props = object(object(cell2)?.props);
+      return `<${tag2}${tableSpan(props, "colspan")}${tableSpan(props, "rowspan")}>${inline(cell2)}</${tag2}>`;
+    });
+    return `<tr>${cells.join("")}</tr>`;
+  });
+  return `<table><tbody>${rows2.join("")}</tbody></table>`;
+}
+function boardCell(cell2) {
+  const data = object(cell2);
+  if (typeof data?.number === "number") {
+    return String(data.number);
+  }
+  if (typeof data?.boolValue === "boolean") {
+    return String(data.boolValue);
+  }
+  return typeof data?.text === "string" ? data.text : "";
+}
+function boardTableRows(data) {
+  const rows2 = sequence(object(data.grid)?.rows);
+  if (rows2.length) {
+    return rows2.map((row) => sequence(object(row)?.cells).map(boardCell));
+  }
+  const source = typeof data.text === "string" ? data.text : "";
+  return source.replace(/\r\n?/gu, "\n").replace(/\n$/u, "").split("\n").map((row) => row.split("	"));
+}
+function tableColumns(value, count) {
+  const widths = sequence(value).filter(
+    (width) => typeof width === "number" && Number.isFinite(width) && width > 0
+  );
+  if (widths.length !== count) {
+    return "";
+  }
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  const columns = widths.map((width) => `<col style="width:${100 * width / total}%">`);
+  return `<colgroup>${columns.join("")}</colgroup>`;
+}
+function boardTableMarkup(data, fill) {
+  const grid = object(data.grid);
+  const rows2 = boardTableRows(data);
+  const count = rows2.reduce((width, row) => Math.max(width, row.length), 1);
+  const contents = rows2.map((row, index) => {
+    const cell2 = index === 0 && grid?.head !== false ? "th" : "td";
+    const cells = Array.from(
+      { length: count },
+      (_, column) => `<${cell2}>${richTextMarkup(row[column] ?? "")}</${cell2}>`
+    );
+    return `<tr>${cells.join("")}</tr>`;
+  });
+  const header = svgColor(fill, "#eff0f1");
+  const columns = tableColumns(grid?.columnWidths, count);
+  return `<table class="board-export-table" style="--board-export-table-head:${header}">${columns}<tbody>${contents.join("")}</tbody></table>`;
+}
+function documentAssetsAvailable(value, assets, depth = 0) {
+  if (depth >= 64) {
+    return false;
+  }
+  return sequence(value).every((entry) => {
+    const block2 = object(entry);
+    const url = object(block2?.props)?.url;
+    const image = block2?.type === "image" && typeof url === "string" && url;
+    const source = image ? offlineAsset(url, assets) : void 0;
+    const valid = !image || source?.startsWith("data:image/");
+    return Boolean(valid) && documentAssetsAvailable(block2?.children, assets, depth + 1);
+  });
+}
+function blockMarkup(block2, assets) {
+  const content = inline(block2.content);
+  const props = object(block2.props);
+  const type = typeof block2.type === "string" ? block2.type : "";
+  const align2 = props?.textAlignment;
+  const style = typeof align2 === "string" && /^(?:left|center|right|justify)$/u.test(align2) ? ` style="text-align:${align2}"` : "";
+  switch (type) {
+    case "heading": {
+      const chosen = props?.level;
+      const level = typeof chosen === "number" && Number.isInteger(chosen) ? Math.max(1, Math.min(6, chosen)) : 1;
+      return `<h${level}${style}>${content}</h${level}>`;
+    }
+    case "quote":
+      return `<blockquote>${content}</blockquote>`;
+    case "codeBlock":
+      return `<pre><code>${content}</code></pre>`;
+    case "divider":
+      return "<hr>";
+    case "table":
+      return tableMarkup(block2.content);
+    case "image": {
+      const source = offlineAsset(props?.url, assets);
+      const width = props?.previewWidth;
+      const size = typeof width === "number" && Number.isFinite(width) && width > 0 ? ` width="${Math.min(width, 1e4)}"` : "";
+      const label2 = text(props?.caption || props?.name);
+      const caption = props?.caption ? `<figcaption>${text(props.caption)}</figcaption>` : "";
+      return source ? `<figure><img src="${escapeXml2(source)}" alt="${label2}"${size}>${caption}</figure>` : `<figure aria-label="\u672A\u6DFB\u52A0\u56FE\u7247">${caption}</figure>`;
+    }
+    default:
+      return `<p${style}>${content}</p>`;
+  }
+}
+var documentLists = /* @__PURE__ */ new Set(["bulletListItem", "numberedListItem", "checkListItem"]);
+function listOrdinal(block2) {
+  const start = object(block2.props)?.start;
+  return typeof start === "number" && Number.isSafeInteger(start) && start > 0 ? start : void 0;
+}
+function listMarkup(blocks, assets, depth) {
+  const first = blocks[0];
+  const ordered = first.type === "numberedListItem";
+  const task = first.type === "checkListItem";
+  const tag2 = ordered ? "ol" : "ul";
+  const start = ordered && listOrdinal(first);
+  const ordinalStart = start ? ` start="${start}"` : "";
+  const className = task ? ' class="task-list"' : "";
+  const rows2 = blocks.map((block2, index) => {
+    const number = ordered && index > 0 && listOrdinal(block2);
+    const ordinal = number ? ` value="${number}"` : "";
+    const checked = object(block2.props)?.checked === true ? " checked" : "";
+    const marker = task ? `<input type="checkbox" disabled${checked}> ` : "";
+    return `<li${ordinal}>${marker}${inline(block2.content)}${documentMarkup(block2.children, assets, depth + 1)}</li>`;
+  });
+  return `<${tag2}${ordinalStart}${className}>${rows2.join("")}</${tag2}>`;
+}
+function documentMarkup(value, assets, depth = 0) {
+  if (!Array.isArray(value) || depth >= 64) {
+    return "";
+  }
+  const blocks = value.map(object).filter((block2) => block2 !== void 0);
+  const markup = [];
+  for (let index = 0; index < blocks.length; index++) {
+    const block2 = blocks[index];
+    if (block2.type === void 0 || !documentLists.has(block2.type)) {
+      markup.push(blockMarkup(block2, assets) + documentMarkup(block2.children, assets, depth + 1));
+      continue;
+    }
+    const group = [block2];
+    let next = blocks[index + 1];
+    while (next?.type === block2.type) {
+      group.push(next);
+      index++;
+      next = blocks[index + 1];
+    }
+    markup.push(listMarkup(group, assets, depth));
+  }
+  return markup.join("");
+}
+function todoMarkup(value) {
+  if (!Array.isArray(value)) {
+    return "";
+  }
+  const rows2 = value.map((entry) => {
+    const item = object(entry);
+    return `<li><label><input disabled type="checkbox"${item?.checked ? " checked" : ""}>${text(item?.text)}</label></li>`;
+  });
+  return `<ul class="board-tasks">${rows2.join("")}</ul>`;
+}
+function bridge2(seed) {
+  const state = JSON.stringify(seed ?? null).replaceAll("<", "\\u003c");
+  return `<script>(()=>{let state=${state};const listeners=new Set();const load=()=>structuredClone(state);const save=(value)=>{const json=JSON.stringify(value);if(!value||typeof value!=='object'||Array.isArray(value)||!json||new TextEncoder().encode(json).length>65536)throw new TypeError('Invalid Studio state');state=JSON.parse(json);for(const listener of listeners)listener(load());};const onLoad=(listener)=>{listeners.add(listener);return()=>listeners.delete(listener);};Object.defineProperty(window,'studioEmbed',{value:Object.freeze({load,save,onLoad})});})()</script>`;
+}
+function embedMarkup(data, assets, interactive = true) {
+  const html = typeof data.html === "string" ? data.html : "";
+  const source = html.replaceAll(markupAsset, (match, previous) => {
+    const embedded = offlineAsset(previous, assets);
+    return embedded ? match.replace(previous, embedded) : match;
+  });
+  const body = source.replace(/^\s*<!doctype[^>]*>/iu, "");
+  const policy = interactive ? csp : csp.replace("script-src 'unsafe-inline'", "script-src 'none'");
+  const state = interactive ? bridge2(data.state) : "";
+  return '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' + state + body;
+}
+
+// src/modules/whiteboard/domain/export-svg.ts
+var pad = 32;
+function frameFrom(points) {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const { x, y } of points) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x);
+    bottom = Math.max(bottom, y);
+  }
+  return { left, top, right, bottom };
+}
+function expandFrame(frame, points) {
+  const bounds2 = frameFrom(points);
+  if (!frame) {
+    return bounds2;
+  }
+  return {
+    left: Math.min(frame.left, bounds2.left),
+    top: Math.min(frame.top, bounds2.top),
+    right: Math.max(frame.right, bounds2.right),
+    bottom: Math.max(frame.bottom, bounds2.bottom)
+  };
+}
+function arrowHead(head2, points, atStart, stroke, width) {
+  if (!head2 || head2 === "none" || points.length < 2) {
+    return "";
+  }
+  if (head2 === "circle") {
+    const tip2 = atStart ? points[0] : points.at(-1);
+    return `<circle cx="${tip2.x}" cy="${tip2.y}" r="${2 * width}" fill="${stroke}"/>`;
+  }
+  const arrow = connectorArrowPoints(points, atStart, width);
+  if (!arrow) {
+    return "";
+  }
+  const [left, tip, right] = arrow;
+  return `<path d="M ${tip.x} ${tip.y} L ${left.x} ${left.y} L ${right.x} ${right.y} Z" fill="${stroke}"/>`;
+}
+function connectorMarkup(object3, geometry) {
+  const detail = object3.detail;
+  if (detail?.kind !== "connector") {
+    return void 0;
+  }
+  const route = exportConnector(detail, geometry);
+  if (!route) {
+    return void 0;
+  }
+  const { points, label: label2 } = route;
+  const stroke = svgColor(object3.appearance?.stroke, "#4f5d75");
+  const width = svgStrokeWidth(object3.appearance?.strokeWidth, 2);
+  const dash = object3.appearance?.dashed ? ' stroke-dasharray="6 5"' : "";
+  const start = arrowHead(detail.startHead, points, true, stroke, width);
+  const end2 = arrowHead(detail.endHead ?? "arrow", points, false, stroke, width);
+  const caption = svgCaption(object3.label, 200, 13);
+  const text3 = caption ? `<text x="${label2.x}" y="${label2.y - 4}" text-anchor="middle" font-size="13" fill="#2d3142">${caption}</text>` : "";
+  const line2 = `<path d="${connectionPathData(points)}" fill="none" stroke-linecap="round" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`;
+  return { value: line2 + start + end2 + text3, bounds: [...points, label2] };
+}
+function sectionMarkup(object3) {
+  const transparent = object3.detail?.kind === "section" && object3.detail.transparent;
+  const fill = transparent ? "none" : svgColor(object3.appearance?.fill, "#ececec");
+  const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
+  const { width, height } = object3.geometry;
+  const caption = svgCaption(object3.label, Math.max(0, width - 16), 13);
+  return `<rect width="${width}" height="${height}" fill="${fill}" stroke="${stroke}" stroke-dasharray="6 5"/><text x="8" y="17" font-size="13" fill="#4f5d75">${caption}</text>`;
+}
+function objectMarkup(object3, payload, assets) {
+  if (object3.kind === "section") {
+    return sectionMarkup(object3);
+  }
+  if (object3.kind === "shape") {
+    const { width, height } = object3.geometry;
+    const outline = object3.detail?.kind === "shape" ? object3.detail.outline : "rounded";
+    const shape = svgShape(outline, width, height, object3.appearance);
+    const data = payload?.data ?? {};
+    const label2 = typeof data.text === "string" ? data.text : object3.label;
+    const text3 = svgLabel(label2, width, height, data, true);
+    return shape === void 0 ? void 0 : shape + text3;
+  }
+  return svgContent(object3, payload, assets);
+}
+function positionedSvgMarkup(object3, index, snapshot, payload, richMarkup2) {
+  if (object3.kind === "connector") {
+    return connectorMarkup(object3, snapshot.geometry);
+  }
+  const points = geometryCorners(object3.geometry);
+  if (!points.every(finitePoint)) {
+    return void 0;
+  }
+  const markup = richMarkup2 ?? objectMarkup(object3, payload, snapshot.assets);
+  if (markup === void 0) {
+    return void 0;
+  }
+  const { x, y, width, height, rotation } = object3.geometry;
+  const transform = `translate(${x} ${y}) rotate(${rotation % 360} ${width / 2} ${height / 2})`;
+  const id = "board-object-" + index;
+  const clip = object3.kind === "image" || object3.kind === "video" ? `<clipPath id="${id}"><rect width="${width}" height="${height}" rx="4"/></clipPath>` : `<clipPath id="${id}"><rect width="${width}" height="${height}"/></clipPath>`;
+  const body = `<g clip-path="url(#${id})">${markup}</g>`;
+  return { value: `<g transform="${transform}">${clip}${body}</g>`, bounds: points };
+}
+function exportViewport(frame) {
+  const x = (frame?.left ?? 0) - pad;
+  const y = (frame?.top ?? 0) - pad;
+  const width = (frame ? frame.right - frame.left : 1) + pad * 2;
+  const height = (frame ? frame.bottom - frame.top : 1) + pad * 2;
+  return { x, y, width, height };
+}
+function svgDocument(snapshot, viewBox, viewport, body, exactCrop) {
+  const { x, y, width, height } = viewBox;
+  const title = escapeXml2(snapshot.board.title);
+  const revision = snapshot.board.revision.toString();
+  const description = `\u767D\u677F\u7248\u672C ${revision}\uFF0C\u5305\u542B ${snapshot.objects.length} \u4E2A\u5BF9\u8C61\u3002`;
+  const aspectRatio = exactCrop ? ' preserveAspectRatio="none"' : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${viewport.width}" height="${viewport.height}" viewBox="${x} ${y} ${width} ${height}"${aspectRatio} role="img" font-family="sans-serif"><title>${title}</title><desc>${description}</desc><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#f5f5f5"/>${body}</svg>
+`;
+}
+function richRegion(object3, index, payload, snapshot) {
+  const { width, height } = object3.geometry;
+  if (!payload || !(width > 0 && height > 0)) {
+    return void 0;
+  }
+  const { bodyKind, data } = payload;
+  if (bodyKind === "embed") {
+    const scripted = typeof data.html === "string" && /<script(?:\s|>)/iu.test(data.html);
+    const html = embedMarkup(data, snapshot.assets, scripted);
+    const staticSource = !scripted && typeof data.html === "string" ? data.html : void 0;
+    return { index, width, height, html, staticSource, ...scripted && { scripted } };
+  }
+  if (bodyKind === "document") {
+    if (!documentAssetsAvailable(data.blocks, snapshot.assets)) {
+      return void 0;
+    }
+    const title = typeof data.title === "string" ? data.title : object3.label;
+    const content = documentMarkup(data.blocks, snapshot.assets);
+    const html = `<style>body{margin:0;background:#fff;color:#2d3142;font:14px/1.5 system-ui,sans-serif}header,main{box-sizing:border-box;padding:10px 14px;overflow-wrap:anywhere}header{font-weight:600;border-bottom:1px solid #dedee3}main :first-child{margin-top:0}h1,h2,h3,p,blockquote,pre,figure{margin:.6em 0}pre{white-space:pre-wrap}blockquote{padding-left:8px;border-left:3px solid #bfc0c0}.list-item{display:list-item;margin-left:1.25em}.numbered{list-style:decimal}table{border-collapse:collapse}th,td{border:1px solid #dedee3;padding:3px 5px}img{display:block;max-width:100%;height:auto}figcaption{font-size:.85em}</style><header>${escapeXml2(title)}</header><main>${content}</main>`;
+    return { index, width, height, html };
+  }
+  if (bodyKind === "table") {
+    const table = boardTableMarkup(data, object3.appearance?.fill);
+    const html = `<style>body{margin:0;overflow:hidden}${boardTableCss}</style>${table}`;
+    return { index, width, height, html };
+  }
+  const source = bodyKind === "video" && !data.poster && offlineAsset(data.src, snapshot.assets);
+  if (source && source.startsWith("data:video/")) {
+    const html = `<style>body{margin:0}video,img{display:block;width:100vw;height:100vh;object-fit:contain;background:#111}</style><video data-studio-export-video src="${escapeXml2(source)}" preload="none" playsinline></video>`;
+    return { index, width, height, html };
+  }
+}
+function richMarkup({ index, width, height, scripted }) {
+  if (scripted) {
+    return `<g data-studio-png-region="${index}"></g>`;
+  }
+  return `<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" data-studio-png-region="${index}"></div></foreignObject>`;
+}
+function renderExportSvg(snapshot, options) {
+  const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
+  const layers = [];
+  const regions = [];
+  const utf82 = new TextEncoder();
+  let length3 = 0;
+  let frame;
+  for (const [index, object3] of snapshot.objects.entries()) {
+    const payload = payloads.get(object3.objectId);
+    const region = richRegion(object3, index, payload, snapshot);
+    const markup = positionedSvgMarkup(
+      object3,
+      index,
+      snapshot,
+      payload,
+      region && richMarkup(region)
+    );
+    if (!markup) {
+      return { kind: "rejected", reason: "unsupported" };
+    }
+    length3 += utf82.encode(markup.value).byteLength;
+    if (region) {
+      regions.push(region);
+      length3 += utf82.encode(region.html).byteLength;
+    }
+    if (length3 > maxExportFileBytes) {
+      return { kind: "rejected", reason: "tooLarge" };
+    }
+    layers.push(markup.value);
+    if (!options?.rectangle) {
+      frame = expandFrame(frame, markup.bounds);
+    }
+  }
+  const viewBox = options?.rectangle ?? exportViewport(frame);
+  const scale = options?.scale ?? 1;
+  const exactCrop = options?.rectangle !== void 0;
+  const viewport = exactCrop || scale !== 1 ? {
+    width: Math.max(1, Math.floor(viewBox.width * scale)),
+    height: Math.max(1, Math.floor(viewBox.height * scale))
+  } : viewBox;
+  return {
+    svg: svgDocument(snapshot, viewBox, viewport, layers.join(""), exactCrop),
+    regions,
+    viewport
+  };
+}
+
+// src/modules/whiteboard/domain/export-html.ts
+var head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<style>
+body{margin:0;background:#f5f5f5;color:#2d3142;font:16px/1.5 system-ui,sans-serif}
+main{position:relative;overflow:hidden;margin:auto}.world{position:absolute;inset:0}
+iframe,svg,video{display:block;border:0}iframe{background:transparent}
+.native-card{box-sizing:border-box;overflow:auto;background:#fff;border:1px solid #bfc0c0;border-radius:4px;padding:.7em 1em}
+.board-table-frame{overflow:auto}.board-document table{width:100%;border-collapse:collapse}.board-document :is(th,td){border:1px solid #bfc0c0;padding:6px 10px}.board-document th{background:#ececec}
+.native-link{display:flex;flex-direction:column;justify-content:center;gap:4px;text-decoration:none;overflow-wrap:anywhere}.native-link strong{text-decoration:underline}.native-link small{color:#4f5d75}
+.board-rich-text{box-sizing:border-box;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.board-rich-line{min-height:1.45em}.board-shape-label{display:flex;align-items:center;width:100%;height:100%;pointer-events:none}.board-shape-label>div{width:100%}.board-shape-label a{pointer-events:auto}
+h1{margin:.05em 0 .5em;font-size:1.1em}h2,h3{margin:.8em 0 .35em}p,pre,figure,blockquote{margin:.5em 0;overflow-wrap:anywhere}pre{white-space:pre-wrap}
+a{color:#2e5aa8}img{max-width:100%;height:auto}figcaption{font-size:.85em}video{background:#111;object-fit:contain}
+.board-tasks,.task-list{list-style:none;padding:0;margin:0}.board-tasks li{padding:.3em 0;border-top:1px solid #e6e6e6}li input{vertical-align:middle;margin-right:.5em}
+@media print{main{margin:0}}
+${boardTableCss}</style>`;
+var nativePayloadKinds = /* @__PURE__ */ new Set([
+  "document",
+  "todo",
+  "table",
+  "html",
+  "chart",
+  "diagram",
+  "video",
+  "link"
+]);
+function positioned({ x, y, width, height, rotation }) {
+  return `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px;transform:rotate(${rotation % 360}deg)`;
+}
+function textStyle(data, centered) {
+  const color3 = svgColor(typeof data.color === "string" ? data.color : void 0, "#2d3142");
+  const size = typeof data.fontSize === "number" && Number.isFinite(data.fontSize) ? Math.max(8, Math.min(400, data.fontSize)) : 16;
+  const family = typeof data.fontFamily === "string" && /^[\p{L}\p{N} ,_-]{1,80}$/u.test(data.fontFamily) ? data.fontFamily : "system-ui,sans-serif";
+  const fallbackAlign = centered || data.align === "TEXT_ALIGNMENT_CENTER" ? "center" : "left";
+  const align2 = data.align === "TEXT_ALIGNMENT_RIGHT" ? "right" : fallbackAlign;
+  const weight = data.bold === true ? 700 : 400;
+  const slant = data.italic === true ? "italic" : "normal";
+  return `;color:${color3};font:${slant} ${weight} ${size}px/1.45 ${family};text-align:${align2}`;
+}
+function objectText(object3, data) {
+  return richTextMarkup(typeof data.text === "string" ? data.text : object3.label);
+}
+function textCard(object3, data) {
+  const note = object3.kind === "note";
+  const fill = svgColor(object3.appearance?.fill, "#f6e39c");
+  const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
+  const decoration2 = note ? `;background:${fill};border:1px solid ${stroke};border-radius:4px;padding:12px` : "";
+  const style = positioned(object3.geometry) + textStyle(data, note) + decoration2;
+  return `<div class="board-rich-text" style="${style}">${objectText(object3, data)}</div>`;
+}
+function shapeMarkup(object3, data) {
+  const { width, height } = object3.geometry;
+  const outline = object3.detail?.kind === "shape" ? object3.detail.outline : "rounded";
+  const shape = svgShape(outline, width, height, object3.appearance);
+  if (shape === void 0) {
+    return void 0;
+  }
+  const style = textStyle(data, true);
+  return `${shape}<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" class="board-rich-text board-shape-label" style="${style}"><div>${objectText(object3, data)}</div></div></foreignObject>`;
+}
+function nativeLayer(object3, payload, snapshot) {
+  if (object3.kind === "text" || object3.kind === "note") {
+    return textCard(object3, payload?.data ?? {});
+  }
+  if (!payload) {
+    return void 0;
+  }
+  const label2 = escapeXml2(object3.label);
+  const position = positioned(object3.geometry);
+  const { data } = payload;
+  switch (payload.bodyKind) {
+    case "document":
+      return documentAssetsAvailable(data.blocks, snapshot.assets) ? `<section class="native-card board-document" style="${position}" aria-label="${label2}"><h1>${label2}</h1>${documentMarkup(data.blocks, snapshot.assets)}</section>` : false;
+    case "todo":
+      return `<section class="native-card" style="${position}" aria-label="${label2}"><h1>${label2}</h1>${todoMarkup(data.items)}</section>`;
+    case "table":
+      return `<section class="board-table-frame" style="${position}" aria-label="${label2}">${boardTableMarkup(data, object3.appearance?.fill)}</section>`;
+    case "link": {
+      const href = exportLink(data.href);
+      return href ? `<a class="native-card native-link" style="${position}" href="${href}" target="_blank" rel="noopener noreferrer"><strong>${label2}</strong><small>${href}</small></a>` : void 0;
+    }
+    case "embed":
+      return `<iframe title="${label2}" sandbox="allow-scripts" style="${position}" srcdoc="${escapeXml2(embedMarkup(data, snapshot.assets))}"></iframe>`;
+    case "video": {
+      const source = offlineAsset(data.src, snapshot.assets);
+      if (!source?.startsWith("data:video/")) {
+        return false;
+      }
+      const poster = offlineAsset(data.poster, snapshot.assets);
+      const posterAttribute = poster?.startsWith("data:image/") ? ` poster="${escapeXml2(poster)}"` : "";
+      return `<video controls playsinline preload="metadata" style="${position}" src="${escapeXml2(source)}"${posterAttribute}></video>`;
+    }
+  }
+}
+function vectorLayer(object3, index, payload, snapshot) {
+  const richShape = object3.kind === "shape" ? shapeMarkup(object3, payload?.data ?? {}) : void 0;
+  const shape = positionedSvgMarkup(object3, index, snapshot, payload, richShape);
+  if (!shape) {
+    return void 0;
+  }
+  const frame = expandFrame(void 0, shape.bounds);
+  const { left, top, right, bottom } = frame;
+  const width = Math.max(1, right - left + 4);
+  const height = Math.max(1, bottom - top + 4);
+  const x = left - 2;
+  const y = top - 2;
+  const style = `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+  const value = `<svg xmlns="http://www.w3.org/2000/svg" style="${style}" viewBox="${x} ${y} ${width} ${height}">${shape.value}</svg>`;
+  return { value, bounds: shape.bounds };
+}
+function objectLayer(object3, index, snapshot, payload) {
+  const native = nativeLayer(object3, payload, snapshot);
+  if (native === false) {
+    return { kind: "rejected", reason: "assetUnavailable" };
+  }
+  if (native === void 0) {
+    return nativePayloadKinds.has(object3.kind) ? void 0 : vectorLayer(object3, index, payload, snapshot);
+  }
+  const bounds2 = geometryCorners(object3.geometry);
+  return bounds2.every(finitePoint) ? { value: native, bounds: bounds2 } : void 0;
+}
+function renderExportHtmlSource(snapshot) {
+  const [payload] = snapshot.payloads;
+  if (payload?.bodyKind === "embed" && typeof payload.data.html === "string") {
+    return payload.data.html;
+  }
+  return { kind: "rejected", reason: "unsupported" };
+}
+function renderExportHtml(snapshot) {
+  const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
+  const layers = [];
+  const utf82 = new TextEncoder();
+  let bytes = 0;
+  let frame;
+  for (const [index, object3] of snapshot.objects.entries()) {
+    const layer = objectLayer(object3, index, snapshot, payloads.get(object3.objectId));
+    if (!layer) {
+      return { kind: "rejected", reason: "unsupported" };
+    }
+    if ("kind" in layer) {
+      return layer;
+    }
+    bytes += utf82.encode(layer.value).byteLength;
+    if (bytes > maxExportFileBytes) {
+      return { kind: "rejected", reason: "tooLarge" };
+    }
+    frame = expandFrame(frame, layer.bounds);
+    layers.push(layer.value);
+  }
+  const { x, y, width, height } = exportViewport(frame);
+  const title = escapeXml2(snapshot.board.title);
+  return `<!doctype html>
+<html lang="zh-CN"><head>${head}<title>${title}</title></head><body><main aria-label="${title}" style="width:${width}px;height:${height}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${layers.join("")}</div></main></body></html>
+`;
+}
+
+// src/modules/whiteboard/domain/export-file.ts
+var reservedFilename = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
+function exportFilename(title, extension) {
+  const name = Array.from(title).slice(0, 100).join("").replace(/[\p{Cc}<>:"/\\|?*]/gu, "-").trim().replace(/[. ]+$/u, "");
+  const filename = reservedFilename.test(name) ? "\u767D\u677F-" + name : name || "\u767D\u677F";
+  return filename + "." + extension;
+}
+function isOutside(endpoint2, selected) {
+  return endpoint2.attachment !== void 0 && !selected.has(endpoint2.attachment.objectId);
+}
+function standaloneObject(object3, selected, geometry) {
+  const { detail } = object3;
+  if (detail?.kind !== "connector") {
+    return object3;
+  }
+  const outsideStart = isOutside(detail.start, selected);
+  const outsideEnd = isOutside(detail.end, selected);
+  if (!outsideStart && !outsideEnd) {
+    return object3;
+  }
+  const route = exportConnector(detail, geometry);
+  const startPoint = route?.points[0] ?? detail.start.point;
+  const endPoint2 = route?.points.at(-1) ?? detail.end.point;
+  return {
+    ...object3,
+    detail: {
+      ...detail,
+      start: outsideStart ? { point: startPoint } : detail.start,
+      end: outsideEnd ? { point: endPoint2 } : detail.end,
+      bends: route?.points.slice(1, -1) ?? detail.bends,
+      relativeBends: void 0
+    }
+  };
+}
+function jsonExport(snapshot) {
+  const selected = new Set(snapshot.objects.map(({ objectId }) => objectId));
+  const assets = [...snapshot.assets].map(([source, asset]) => ({ source, ...asset }));
+  const data = {
+    schemaVersion: 1,
+    board: snapshot.board,
+    objects: snapshot.objects.map(
+      (object3) => standaloneObject(object3, selected, snapshot.geometry)
+    ),
+    payloads: snapshot.payloads,
+    assets
+  };
+  const json = JSON.stringify(
+    data,
+    (_key, value) => typeof value === "bigint" ? value.toString() : value
+  );
+  return json + "\n";
+}
+function encodeFile(snapshot, data, extension, mimeType, title = snapshot.board.title) {
+  if (typeof data !== "string") {
+    return data;
+  }
+  const content = new TextEncoder().encode(data);
+  if (content.byteLength > maxExportFileBytes) {
+    return { kind: "rejected", reason: "tooLarge" };
+  }
+  return {
+    kind: "file",
+    filename: exportFilename(title, extension),
+    mimeType,
+    revision: snapshot.board.revision,
+    content
+  };
+}
+function renderVectorFile(snapshot, format, options) {
+  const scene = renderExportSvg(snapshot, options);
+  if (scene.kind === "rejected") {
+    return scene;
+  }
+  const { width, height } = scene.viewport;
+  if (format === "png" || scene.regions.length) {
+    const dimensions3 = width <= 16384 && height <= 16384;
+    if (!dimensions3 || Math.ceil(width) * Math.ceil(height) > 32e6) {
+      return { kind: "rejected", reason: "tooLarge" };
+    }
+  }
+  if (scene.regions.length) {
+    return {
+      kind: "browserPng",
+      filename: exportFilename(snapshot.board.title, format),
+      revision: snapshot.board.revision,
+      width,
+      height,
+      svgTemplate: scene.svg,
+      regions: scene.regions
+    };
+  }
+  return encodeFile(snapshot, scene.svg, "svg", "image/svg+xml");
+}
+function renderExportFile(snapshot, command) {
+  const { format } = command;
+  switch (format) {
+    case "svg":
+      return renderVectorFile(snapshot, format);
+    case "png":
+      return renderVectorFile(snapshot, format, command);
+    case "html":
+      return encodeFile(snapshot, renderExportHtml(snapshot), "html", "text/html");
+    case "html-source":
+      return encodeFile(
+        snapshot,
+        renderExportHtmlSource(snapshot),
+        "html",
+        "text/html",
+        snapshot.objects[0]?.label || snapshot.board.title
+      );
+    case "json":
+      return encodeFile(snapshot, jsonExport(snapshot), "json", "application/json");
+  }
+}
+
+// src/modules/whiteboard/domain/backup-elements.ts
+var BackupElementError = class extends Error {
+  constructor(reason) {
+    super("The v4 archive cannot represent this object.");
+    this.reason = reason;
+  }
+  reason;
+};
+var supported = /* @__PURE__ */ new Set([
+  "shape",
+  "section",
+  "connector",
+  "ink",
+  "text",
+  "note",
+  "document",
+  "todo",
+  "table",
+  "image",
+  "video",
+  "html",
+  "diagram",
+  "chart",
+  "link",
+  "sticker"
+]);
+var legacyType = /* @__PURE__ */ new Map([
+  ["section", "container"],
+  ["connector", "arrow"],
+  ["ink", "stroke"],
+  ["video", "image"]
+]);
+var alignments = /* @__PURE__ */ new Map([
+  ["TEXT_ALIGNMENT_LEFT", "left"],
+  ["TEXT_ALIGNMENT_CENTER", "center"],
+  ["TEXT_ALIGNMENT_RIGHT", "right"]
+]);
+var attachmentSource = /(?<![\w/:.])\/studio-archive-assets\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?![\w./%-])/gu;
+var maxLegacyVersion = BigInt(Number.MAX_SAFE_INTEGER);
+function object2(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function array(value) {
+  return Array.isArray(value) ? value : [];
+}
+function rewrite(value, source) {
+  return typeof value === "string" ? value.replaceAll(attachmentSource, source) : value;
+}
+function portableData(value, source) {
+  if (typeof value === "string") {
+    return value.replaceAll(attachmentSource, source);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => portableData(item, source));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, portableData(item, source)])
+    );
+  }
+  return value;
+}
+function legacyVersion(value) {
+  if (value === void 0) {
+    return void 0;
+  }
+  const revision = Number(value);
+  if (!Number.isSafeInteger(revision) || revision < 0) {
+    throw new BackupElementError("unsupported");
+  }
+  return revision;
+}
+function documentBlock(value, source, depth) {
+  if (depth >= 64) {
+    throw new BackupElementError("tooLarge");
+  }
+  const { blockId, type, props, content, children } = object2(value);
+  const fields2 = object2(props);
+  return {
+    id: blockId,
+    type,
+    props: { ...fields2, url: rewrite(fields2.url, source) },
+    content,
+    children: array(children).map((child3) => documentBlock(child3, source, depth + 1))
+  };
+}
+function todoItem(value) {
+  const { itemId, text: text3, checked, sourceRef } = object2(value);
+  const source = object2(sourceRef);
+  return {
+    id: itemId,
+    text: text3,
+    checked,
+    sourceRef: sourceRef === void 0 ? void 0 : {
+      artifactId: source.boardId,
+      elementId: source.objectId,
+      blockId: source.blockId,
+      itemId: source.itemId,
+      version: source.version === void 0 ? void 0 : Math.max(1, legacyVersion(source.version) ?? 1)
+    }
+  };
+}
+function tableCell(value) {
+  const { text: text3, number, boolValue } = object2(value);
+  return text3 ?? number ?? boolValue ?? null;
+}
+function imageFields(data, source) {
+  const size = object2(data.naturalSize);
+  return {
+    src: rewrite(data.src, source),
+    href: rewrite(data.href, source),
+    crop: data.crop,
+    data: { naturalWidth: size.width, naturalHeight: size.height }
+  };
+}
+function contentFields(element, payload, source) {
+  const data = payload?.data ?? {};
+  switch (element.kind) {
+    case "document":
+      return {
+        document: {
+          schemaVersion: 1,
+          blocks: array(data.blocks).map((value) => documentBlock(value, source, 0))
+        }
+      };
+    case "todo":
+      return { data: { items: array(data.items).map(todoItem) } };
+    case "table": {
+      const { rows: rows2, ...fields2 } = object2(data.grid);
+      return {
+        data: {
+          ...fields2,
+          rows: array(rows2).map((row) => array(object2(row).cells).map(tableCell))
+        }
+      };
+    }
+    case "image":
+      return imageFields(data, source);
+    case "video":
+      return { video: rewrite(data.src, source), src: rewrite(data.poster, source) };
+    case "html":
+    case "diagram":
+    case "chart":
+      return {
+        html: rewrite(data.html, source),
+        sourceRevision: legacyVersion(data.sourceRevision),
+        state: data.state
+      };
+    case "sticker":
+      return { data: { stickerIconId: data.stickerId } };
+    case "link":
+      return { href: rewrite(data.href, source) };
+    case "ink":
+      return {
+        points: array(data.points).flatMap((value) => {
+          const point3 = object2(value);
+          return [
+            Number(point3.x) * (element.geometry.width || 1),
+            Number(point3.y) * (element.geometry.height || 1)
+          ];
+        })
+      };
+    default:
+      return {
+        color: data.color,
+        fontFamily: data.fontFamily,
+        fontSize: data.fontSize,
+        bold: data.bold,
+        italic: data.italic,
+        textAlign: typeof data.align === "string" ? alignments.get(data.align) : void 0
+      };
+  }
+}
+function endPoint({ attachment, point: point3 }) {
+  return attachment?.objectId ?? [point3.x, point3.y];
+}
+function connectorFields(detail) {
+  const { start, end: end2, bends, relativeBends, startHead, endHead, labelOffset } = detail;
+  return {
+    from: endPoint(start),
+    fromSide: start.attachment?.port,
+    to: endPoint(end2),
+    toSide: end2.attachment?.port,
+    labelOffset,
+    heads: [startHead ?? "none", endHead ?? "arrow"],
+    bends: relativeBends ? [relativeBends.firstAxis === "horizontal" ? "h" : "v", ...relativeBends.offsets] : bends.flatMap(({ x, y }) => [x, y])
+  };
+}
+function legacyAppearance({ appearance: appearance3, detail }) {
+  return {
+    kind: detail?.kind === "shape" ? detail.outline : void 0,
+    fill: appearance3?.fill,
+    stroke: appearance3?.stroke,
+    strokeWidth: detail?.kind === "ink" ? detail.width : appearance3?.strokeWidth,
+    dash: appearance3?.dashed,
+    hollow: detail?.kind === "section" ? detail.transparent : appearance3?.hollow
+  };
+}
+function backupElement(element, payload, source) {
+  const { objectId, kind, label: label2, geometry, locked, parentId, groupId, appearance: appearance3, detail } = element;
+  if (!supported.has(kind)) {
+    return void 0;
+  }
+  const { width, height, x, y, rotation } = geometry;
+  const { geometryVersion, payloadVersion } = element;
+  const version3 = geometryVersion > (payloadVersion ?? 0n) ? geometryVersion : payloadVersion ?? 0n;
+  return {
+    id: objectId,
+    type: legacyType.get(kind) ?? kind,
+    version: Number(version3 < maxLegacyVersion ? version3 + 1n : maxLegacyVersion),
+    x,
+    y,
+    w: width,
+    h: height,
+    rotation,
+    text: label2,
+    label: kind === "connector" ? label2 : void 0,
+    locked,
+    parentId,
+    groupId,
+    ...legacyAppearance(element),
+    ...contentFields(element, payload, source),
+    ...detail?.kind === "connector" ? connectorFields(detail) : void 0,
+    studioII: {
+      kind,
+      geometryVersion: String(geometryVersion),
+      payloadVersion: payloadVersion?.toString(),
+      appearance: appearance3,
+      detail,
+      bodyKind: payload?.bodyKind,
+      data: payload && portableData(payload.data, source)
+    }
+  };
+}
+
+// src/modules/whiteboard/domain/backup-feedback.ts
+function anchor(thread, content, elementVersion) {
+  const { object_id: objectId, object_u: u2, object_v: v, frozen_x: x, frozen_y: y } = thread;
+  const pin = { coordinateSpace: "board", x, y };
+  const validPin = Math.abs(Number(x)) <= 1e7 && Math.abs(Number(y)) <= 1e7;
+  const boardPin = validPin ? pin : void 0;
+  if (typeof objectId !== "string") {
+    return { coordinateSpace: "board", x, y, pin: boardPin };
+  }
+  const element = {
+    coordinateSpace: "element",
+    elementIds: [objectId],
+    x: u2,
+    y: v,
+    pin: boardPin
+  };
+  if (typeof content?.unit_json !== "string") {
+    return element;
+  }
+  const unit = JSON.parse(content.unit_json);
+  const excerpt2 = content.frozen_excerpt ?? void 0;
+  const sourceVersion = elementVersion ?? Math.max(1, Number(content.payload_version) + 1);
+  if (unit.kind === "document") {
+    return {
+      ...element,
+      coordinateSpace: "document",
+      blockIds: unit.blockIds,
+      sourceVersion,
+      excerpt: excerpt2
+    };
+  }
+  if (unit.kind === "todo") {
+    return {
+      ...element,
+      coordinateSpace: "todo",
+      itemId: unit.itemId,
+      sourceVersion,
+      excerpt: excerpt2
+    };
+  }
+  if (unit.kind === "html") {
+    return {
+      ...element,
+      coordinateSpace: "html",
+      regionId: objectId,
+      targetIds: unit.nodeIds,
+      sourceRevision: Math.max(1, Number(unit.sourceRevision)),
+      excerpt: excerpt2
+    };
+  }
+  return element;
+}
+function frozenElement(thread) {
+  const {
+    object_id: id,
+    object_label: text3,
+    object_x: x,
+    object_y: y,
+    object_width: w,
+    object_height: h,
+    object_rotation: rotation,
+    object_geometry_version: version3
+  } = thread;
+  return { id, type: "shape", text: text3, x, y, w, h, rotation, version: Number(version3) + 1 };
+}
+function legacyBackupFeedback(boardId, { threads, messages, contentAnchors }, actorFor, formatTime, findTarget) {
+  const messagesByThread = /* @__PURE__ */ new Map();
+  for (const message of messages) {
+    const id = String(message.thread_id);
+    const list = messagesByThread.get(id) ?? [];
+    list.push(message);
+    messagesByThread.set(id, list);
+  }
+  const anchors = new Map(contentAnchors.map((item) => [item.thread_id, item]));
+  const sources = {};
+  const feedback = threads.flatMap((thread) => {
+    const id = String(thread.thread_id);
+    const [first, ...replies] = messagesByThread.get(id) ?? [];
+    if (!first) {
+      return [];
+    }
+    function portableMessage(message) {
+      const authorName = typeof message.author_name === "string" ? message.author_name : void 0;
+      return {
+        id: message.message_id,
+        author: actorFor(String(message.author_actor_id), authorName),
+        text: message.text,
+        createdAt: formatTime(Number(message.created_at_millis))
+      };
+    }
+    const objectId = thread.object_id;
+    const revision = String(thread.source_board_revision);
+    const element = typeof objectId === "string" ? findTarget(revision, objectId) : void 0;
+    const elementVersion = typeof element?.version === "number" ? element.version : void 0;
+    const target2 = anchor(thread, anchors.get(id), elementVersion);
+    if (typeof objectId === "string") {
+      const snapshot = element ?? frozenElement(thread);
+      const source = {
+        version: snapshot.version,
+        artifactId: boardId,
+        feedbackId: id,
+        element: snapshot
+      };
+      sources[id] = [
+        target2.coordinateSpace === "html" && typeof snapshot.html === "string" ? {
+          ...source,
+          html: snapshot.html,
+          regionId: objectId,
+          sourceRevision: target2.sourceRevision
+        } : { ...source, elementId: objectId }
+      ];
+    }
+    return [
+      {
+        ...portableMessage(first),
+        id,
+        artifactId: boardId,
+        type: "comment",
+        status: thread.status,
+        anchor: target2,
+        updatedAt: formatTime(Number(thread.updated_at_millis)),
+        replies: replies.map(portableMessage)
+      }
+    ];
+  });
+  return { feedback, sources };
+}
+
+// src/modules/whiteboard/domain/movement.ts
+var maxStoredVersion = (1n << 63n) - 1n;
+function validVersion(version3) {
+  return version3 >= 0n && version3 <= maxStoredVersion;
+}
+function canAdvanceVersion(version3) {
+  return validVersion(version3) && version3 < maxStoredVersion;
+}
+function commandSignature2({ delta: delta2, targets: targets2 }) {
+  const targetKeys = targets2.map(
+    ({ objectId, expectedGeometryVersion }) => JSON.stringify([objectId, expectedGeometryVersion.toString()])
+  );
+  return JSON.stringify([delta2.dx.toString(), delta2.dy.toString(), targetKeys.sort()]);
+}
+function hasValidMoveInput({ commandId, delta: delta2, targets: targets2 }) {
+  if (!commandId.trim() || !targets2.length) {
+    return false;
+  }
+  if (![delta2.dx, delta2.dy].every(Number.isFinite) || delta2.dx === 0 && delta2.dy === 0) {
+    return false;
+  }
+  const ids = /* @__PURE__ */ new Set();
+  for (const { objectId, expectedGeometryVersion } of targets2) {
+    if (!objectId.trim() || ids.has(objectId) || !validVersion(expectedGeometryVersion)) {
+      return false;
+    }
+    ids.add(objectId);
+  }
+  return true;
+}
+function canTranslate({ detail }) {
+  if (detail?.kind !== "connector") {
+    return true;
+  }
+  return !detail.start.attachment || !detail.end.attachment || detail.bends.length > 0;
+}
+function translatePoint({ x, y }, { dx, dy }) {
+  return { x: x + dx, y: y + dy };
+}
+function translateEndpoint(endpoint2, delta2) {
+  return endpoint2.attachment ? endpoint2 : { point: translatePoint(endpoint2.point, delta2) };
+}
+function translateConnector(detail, delta2) {
+  const start = translateEndpoint(detail.start, delta2);
+  const end2 = translateEndpoint(detail.end, delta2);
+  const bends = detail.bends.map((point3) => translatePoint(point3, delta2));
+  if (![start.point, end2.point, ...bends].every(
+    ({ x, y }) => Number.isFinite(x) && Number.isFinite(y)
+  )) {
+    return void 0;
+  }
+  return { ...detail, start, end: end2, bends };
+}
+function hasFiniteGeometry({ x, y, width, height, rotation }) {
+  const coordinates = [x, y, width, height, rotation, x + width, y + height];
+  return coordinates.every(Number.isFinite) && Math.min(width, height) >= 0;
+}
+function translateObject(object3, delta2) {
+  const geometry = { ...object3.geometry, ...translatePoint(object3.geometry, delta2) };
+  if (!hasFiniteGeometry(geometry) || !canAdvanceVersion(object3.geometryVersion)) {
+    return void 0;
+  }
+  const translated = { ...object3, geometry, geometryVersion: object3.geometryVersion + 1n };
+  if (object3.detail?.kind !== "connector") {
+    return translated;
+  }
+  const detail = translateConnector(object3.detail, delta2);
+  return detail && { ...translated, detail };
+}
+
+// src/modules/whiteboard/domain/payload.ts
+var payloadKinds = /* @__PURE__ */ new Set([
+  "text",
+  "document",
+  "embed",
+  "todo",
+  "table",
+  "image",
+  "video",
+  "link",
+  "sticker",
+  "ink",
+  "extension"
+]);
+function isSupportedPayload(bodyKind) {
+  return payloadKinds.has(bodyKind);
+}
+
+// src/modules/whiteboard/domain/geometry-edits.ts
+var worldLimit = 1e7;
+var rotationLimit = 360;
+var maximumLabelLength = 4096;
+var maximumPaths = 64;
+var maximumInkSamples = 2e4;
+var minimumInkWidth = 0.1;
+var maximumInkWidth = 100;
+var shapes = /* @__PURE__ */ new Set([
+  "rounded",
+  "rect",
+  "ellipse",
+  "diamond",
+  "pill",
+  "hexagon",
+  "parallelogram",
+  "database",
+  "queue",
+  "document",
+  "cloud",
+  "person"
+]);
+var fixedOrientationKinds = /* @__PURE__ */ new Set([
+  "section",
+  "document",
+  "todo",
+  "table",
+  "html",
+  "diagram",
+  "chart"
+]);
+var colorLiteral3 = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
+function inWorld(value) {
+  return Number.isFinite(value) && Math.abs(value) <= worldLimit;
+}
+function pointInWorld({ x, y }) {
+  return inWorld(x) && inWorld(y);
+}
+function validGeometry({ x, y, width, height, rotation }) {
+  return [x, y, width, height, x + width, y + height].every(inWorld) && width >= 0 && height >= 0 && Number.isFinite(rotation) && Math.abs(rotation) <= rotationLimit;
+}
+function validAppearance({ appearance: appearance3 }) {
+  if (!appearance3) {
+    return true;
+  }
+  const { fill, stroke, strokeWidth } = appearance3;
+  return [fill, stroke].every((value) => value === void 0 || colorLiteral3.test(value)) && (strokeWidth === void 0 || strokeWidth >= 0 && strokeWidth <= maximumInkWidth);
+}
+function validInkWidth(width) {
+  return width >= minimumInkWidth && width <= maximumInkWidth;
+}
+function hasValidEditInk(points) {
+  return points.length > 0 && points.length <= maximumInkSamples && points.every(({ x, y }) => x >= 0 && x <= 1 && y >= 0 && y <= 1);
+}
+function connectorAttachmentIds(detail) {
+  const { start, end: end2 } = detail;
+  const ids = [start.attachment?.objectId, end2.attachment?.objectId];
+  return [...new Set(ids.filter((id) => id !== void 0))];
+}
+function validEndpoint({ point: point3, attachment }) {
+  return pointInWorld(point3) && (!attachment || validNewObjectId(attachment.objectId));
+}
+function hasValidConnectorGeometry(detail) {
+  const { start, end: end2, bends, relativeBends, labelOffset } = detail;
+  const validRelative = !relativeBends || relativeBends.offsets.length <= maximumPaths && relativeBends.offsets.every(inWorld);
+  return validEndpoint(start) && validEndpoint(end2) && bends.length <= maximumPaths && bends.every(pointInWorld) && validRelative && (!labelOffset || pointInWorld(labelOffset));
+}
+function validNewObjectId(id) {
+  return id.length <= 160 && /^[\p{L}\p{N}][\p{L}\p{N}_.:-]*$/u.test(id);
+}
+function validDetail({ kind, detail }) {
+  switch (kind) {
+    case "shape":
+      return detail?.kind === "shape" && shapes.has(detail.outline);
+    case "section":
+      return detail?.kind === "section";
+    case "ink":
+      return detail?.kind === "ink" && validInkWidth(detail.width);
+    case "connector":
+      return detail?.kind === "connector" && hasValidConnectorGeometry(detail);
+    default:
+      return detail === void 0;
+  }
+}
+function validateCreatedObject(object3) {
+  const { objectId, label: label2, geometryVersion, payloadVersion, locked, groupId, geometry } = object3;
+  const validVersion2 = geometryVersion === 0n && (payloadVersion === void 0 || payloadVersion === 0n);
+  const hasArea = object3.kind === "connector" || geometry.width > 0 && geometry.height > 0;
+  return validNewObjectId(objectId) && label2.length <= maximumLabelLength && validVersion2 && !locked && groupId === void 0 && hasArea && validGeometry(geometry) && validAppearance(object3) && validDetail(object3);
+}
+function scaleInkWidth(width, before, after) {
+  const scaleX = before.width > 0 ? after.width / before.width : 1;
+  const scaleY = before.height > 0 ? after.height / before.height : 1;
+  const averageScale = (scaleX + scaleY) / 2;
+  return Math.min(maximumInkWidth, Math.max(minimumInkWidth, width * averageScale));
+}
+function nextDetail(object3, { geometry, connector: connector2 }, transform) {
+  if (connector2) {
+    return connector2;
+  }
+  const { detail } = object3;
+  if (transform === "resize" && detail?.kind === "ink") {
+    return { ...detail, width: scaleInkWidth(detail.width, object3.geometry, geometry) };
+  }
+  return detail;
+}
+function preservesAttachment(before, after) {
+  const { attachment, point: point3 } = before;
+  const next = after.attachment;
+  const sameTarget = attachment?.objectId === next?.objectId && attachment?.port === next?.port;
+  const samePoint = point3.x === after.point.x && point3.y === after.point.y;
+  return sameTarget && (!attachment || samePoint);
+}
+function preservesConnectorBinding(before, after) {
+  const sameHeads = before.startHead === after.startHead && before.endHead === after.endHead;
+  return sameHeads && preservesAttachment(before.start, after.start) && preservesAttachment(before.end, after.end);
+}
+function validConnectorTransform(previous, connector2, transform) {
+  if (!connector2 || !hasValidConnectorGeometry(connector2)) {
+    return false;
+  }
+  return transform === "connect" || transform === "rotate" && preservesConnectorBinding(previous, connector2);
+}
+function validTransformFields(object3, { geometry, connector: connector2, ink: ink2 }, transform) {
+  const { detail, geometry: previous } = object3;
+  if (detail?.kind === "connector") {
+    return !ink2 && geometry.rotation === previous.rotation && validConnectorTransform(detail, connector2, transform);
+  }
+  if (connector2 || transform === "connect") {
+    return false;
+  }
+  const invalidPoints = ink2 !== void 0 && ink2.length > 0 && !hasValidEditInk(ink2);
+  if (ink2 && (detail?.kind !== "ink" || invalidPoints)) {
+    return false;
+  }
+  if (transform === "resize") {
+    return geometry.rotation === previous.rotation && geometry.width > 0 && geometry.height > 0;
+  }
+  return !fixedOrientationKinds.has(object3.kind) && geometry.width === previous.width && geometry.height === previous.height;
+}
+function advanceGeometry(object3, change, transform) {
+  if (!canAdvanceVersion(object3.geometryVersion) || !validGeometry(change.geometry) || !validTransformFields(object3, change, transform)) {
+    return void 0;
+  }
+  return {
+    ...object3,
+    geometry: change.geometry,
+    geometryVersion: object3.geometryVersion + 1n,
+    detail: nextDetail(object3, change, transform)
+  };
+}
+function geometryInWorld(geometry) {
+  return validGeometry(geometry);
+}
+
+// src/modules/whiteboard/domain/object-content-edits.ts
+var contentTitleLimit = 200;
+var contentIdentifier = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
+var maximumContentBytes = 1024 * 1024;
+var encoder = new TextEncoder();
+function contentRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+}
+function contentFits(data) {
+  const json = JSON.stringify(data);
+  return json.length <= maximumContentBytes && encoder.encode(json).byteLength <= maximumContentBytes;
+}
+
+// src/modules/whiteboard/domain/link-content.ts
+var maximumLinkLength = 4096;
+var controlCharacter = new RegExp("\\p{Cc}", "u");
+function readLink2(value) {
+  if (typeof value !== "string" || value.length > maximumLinkLength || controlCharacter.test(value)) {
+    return void 0;
+  }
+  const url = URL.parse(value.trim());
+  if (!url || url.username || url.password) {
+    return void 0;
+  }
+  if (url.protocol === "https:" || url.protocol === "http:") {
+    return url;
+  }
+}
+function editLinkContent(title, href) {
+  const url = readLink2(href);
+  if (!url || title.length > contentTitleLimit || controlCharacter.test(title)) {
+    return { kind: "rejected", reason: "invalidEdit" };
+  }
+  return { kind: "updated", label: title.trim() || url.hostname, data: { href: url.href } };
+}
+
+// src/modules/whiteboard/domain/object-content-edits-table.ts
+var maxRows2 = 1e3;
+var maxColumns = 256;
+var maxCells = 2e4;
+var maxAxisIdLength = 192;
+var maxTableWidth = 1e7;
+var minimumRowHeight = 50;
+var widthTolerance = 1e-6;
+var controlCharacter2 = new RegExp("\\p{Cc}", "u");
+function validAxisId(value) {
+  return typeof value === "string" && value.length <= maxAxisIdLength && Boolean(value.trim()) && !controlCharacter2.test(value);
+}
+function validAxis(value, count) {
+  if (!Array.isArray(value) || value.length !== count) {
+    return false;
+  }
+  return value.every(validAxisId) && new Set(value).size === count;
+}
+function cellValueValid(raw) {
+  const cell2 = contentRecord(raw);
+  if (!cell2 || Object.keys(cell2).length !== 1) {
+    return false;
+  }
+  if (typeof cell2.text === "string" || typeof cell2.boolValue === "boolean") {
+    return true;
+  }
+  if (typeof cell2.number === "number") {
+    return Number.isFinite(cell2.number);
+  }
+  return cell2.nullValue === null || cell2.nullValue === "NULL_VALUE";
+}
+function validRow(raw, columns) {
+  const cells = contentRecord(raw)?.cells;
+  return Array.isArray(cells) && cells.length === columns && cells.every(cellValueValid);
+}
+function validWidths(value, columns) {
+  return Array.isArray(value) && value.length === columns && value.every((width) => typeof width === "number" && Number.isFinite(width) && width > 0);
+}
+function widthsAllowed(value, columns) {
+  return value === void 0 || validWidths(value, columns) || Array.isArray(value) && value.length === 0;
+}
+function tableContentIssue(data) {
+  const grid = contentRecord(data.grid);
+  const rows2 = grid?.rows;
+  const columns = Array.isArray(grid?.columnIds) ? grid.columnIds.length : 0;
+  if (!grid || !Array.isArray(rows2) || !rows2.length) {
+    return "invalidEdit";
+  }
+  if (rows2.length > maxRows2 || columns > maxColumns || rows2.length * columns > maxCells) {
+    return "tooLarge";
+  }
+  const axes = columns > 0 && validAxis(grid.rowIds, rows2.length) && validAxis(grid.columnIds, columns);
+  const widths = widthsAllowed(grid.columnWidths, columns);
+  const header = grid.head === void 0 || typeof grid.head === "boolean";
+  if (!axes || !widths || !header) {
+    return "invalidEdit";
+  }
+  if (data.text !== void 0 && typeof data.text !== "string") {
+    return "invalidEdit";
+  }
+  if (!rows2.every((row) => validRow(row, columns))) {
+    return "invalidEdit";
+  }
+  if (!contentFits(data)) {
+    return "tooLarge";
+  }
+}
+function textRows(data) {
+  const text3 = typeof data.text === "string" ? data.text : "";
+  return text3.replace(/\r\n?/gu, "\n").replace(/\n$/u, "").split("\n");
+}
+function existingColumns(data, grid) {
+  if (Array.isArray(grid?.rows) && grid.rows.length > 0) {
+    return grid.rows.reduce((count, row) => {
+      const cells = contentRecord(row)?.cells;
+      return Array.isArray(cells) ? Math.max(count, cells.length) : count;
+    }, 1);
+  }
+  return textRows(data).reduce((columns, row) => Math.max(columns, row.split("	").length), 1);
+}
+function rowCount(data) {
+  const rows2 = contentRecord(data.grid)?.rows;
+  return Array.isArray(rows2) && rows2.length ? rows2.length : textRows(data).length;
+}
+function tableHeight(frameHeight, current, data, locked) {
+  const before = rowCount(current);
+  const after = rowCount(data);
+  if (locked || before === after) {
+    return void 0;
+  }
+  const height = Math.max(minimumRowHeight, frameHeight / before) * after;
+  return height === frameHeight ? void 0 : height;
+}
+function columnShares(widths) {
+  const scale = widths.reduce((maximum, width) => Math.max(maximum, width), 0);
+  const total = widths.reduce((sum, width) => sum + width / scale, 0);
+  return widths.map((width) => width / scale / total);
+}
+function sharedColumnsResized(priorWidths, ids, widths) {
+  const prior = [];
+  const next = [];
+  for (const [index, id] of ids.entries()) {
+    const before = priorWidths.get(id);
+    if (before !== void 0) {
+      prior.push(before);
+      next.push(widths[index] ?? 1);
+    }
+  }
+  const oldShares = columnShares(prior);
+  const newShares = columnShares(next);
+  return newShares.some(
+    (width, index) => Math.abs(width - (oldShares[index] ?? 0)) > widthTolerance
+  );
+}
+function layoutChanges(objectId, current, next) {
+  const before = contentRecord(current.grid);
+  const after = contentRecord(next.grid);
+  const columns = existingColumns(current, before);
+  const rawIds = before?.columnIds;
+  const priorIds = Array.isArray(rawIds) && validAxis(rawIds, columns) ? rawIds : Array.from({ length: columns }, (_, index) => objectId + ":col:" + index);
+  const nextIds = Array.isArray(after?.columnIds) ? after.columnIds : [];
+  const prior = before?.columnWidths;
+  const updated = after?.columnWidths;
+  const validPrior = validWidths(prior, columns) ? prior : [];
+  const validUpdated = validWidths(updated, nextIds.length) ? updated : [];
+  const priorById = new Map(priorIds.map((id, index) => [id, validPrior[index] ?? 1]));
+  return {
+    axesChanged: columns !== nextIds.length || nextIds.some((id, index) => priorIds[index] !== id),
+    columnsResized: sharedColumnsResized(priorById, nextIds, validUpdated)
+  };
+}
+function validWidth(width) {
+  return Number.isFinite(width) && width > 0 && width <= maxTableWidth;
+}
+function editTableContent(object3, current, { data, widthChange }, locked) {
+  const issue = tableContentIssue(data);
+  if (issue) {
+    return { kind: "rejected", reason: issue };
+  }
+  const { axesChanged, columnsResized } = layoutChanges(object3.objectId, current, data);
+  const changesLayout = axesChanged || columnsResized;
+  if (widthChange && ![widthChange.width, widthChange.expectedWidth].every(validWidth)) {
+    return { kind: "rejected", reason: "invalidEdit" };
+  }
+  if (widthChange && widthChange.expectedWidth !== object3.geometry.width) {
+    return { kind: "conflict" };
+  }
+  if (changesLayout && !widthChange) {
+    return { kind: "rejected", reason: "invalidEdit" };
+  }
+  const width = widthChange?.width ?? object3.geometry.width;
+  const resizedFrame = width !== object3.geometry.width;
+  const geometryChanged = changesLayout || resizedFrame;
+  const height = tableHeight(object3.geometry.height, current, data, locked);
+  const label2 = typeof data.text === "string" ? data.text : object3.label;
+  return {
+    kind: "updated",
+    label: label2,
+    data,
+    geometryWidth: geometryChanged ? width : void 0,
+    geometryHeight: height,
+    requiresGeometryUnlock: columnsResized || resizedFrame
+  };
+}
+
+// src/modules/whiteboard/domain/geometry-edit-payloads.ts
+var initialBodyKinds = /* @__PURE__ */ new Map([
+  ["text", "text"],
+  ["note", "text"],
+  ["shape", "text"],
+  ["section", "text"],
+  ["connector", "text"],
+  ["sticker", "sticker"],
+  ["ink", "ink"],
+  ["document", "document"],
+  ["todo", "todo"],
+  ["table", "table"],
+  ["html", "embed"],
+  ["link", "link"]
+]);
+var maxTextLength = 64 * 1024;
+var maxTitleLength2 = 4096;
+var maxStyleStringLength = 128;
+var maxFontSize = 512;
+var defaultTableRows = [
+  ["\u540D\u79F0", "\u8BF4\u660E", "\u72B6\u6001"],
+  ["\u9879\u76EE A", "\u53CC\u51FB\u7F16\u8F91\u8868\u683C", "\u8FDB\u884C\u4E2D"],
+  ["\u9879\u76EE B", "\u5F85\u8865\u5145", "\u5F85\u5904\u7406"]
+];
+var defaultTableColumnCount = defaultTableRows[0].length;
+var alignments2 = /* @__PURE__ */ new Set([
+  "TEXT_ALIGNMENT_UNSPECIFIED",
+  "TEXT_ALIGNMENT_LEFT",
+  "TEXT_ALIGNMENT_CENTER",
+  "TEXT_ALIGNMENT_RIGHT"
+]);
+function supportsGeometryCreation(kind) {
+  return initialBodyKinds.has(kind);
+}
+function defaultTableData({ objectId, label: label2, geometry }) {
+  const rows2 = defaultTableRows.map((row) => ({ cells: row.map((text3) => ({ text: text3 })) }));
+  const rowIds = rows2.map((_row, index) => objectId + ":row:" + index);
+  const columnIds = Array.from(
+    { length: defaultTableColumnCount },
+    (_, index) => objectId + ":col:" + index
+  );
+  const columnWidths = columnIds.map(() => geometry.width / defaultTableColumnCount);
+  return { text: label2, grid: { rows: rows2, rowIds, columnIds, columnWidths, head: true } };
+}
+function defaultInitialData(kind, object3) {
+  const { label: label2 } = object3;
+  switch (kind) {
+    case "text":
+      return { text: "" };
+    case "sticker":
+      return { stickerId: "heart" };
+    case "ink":
+      return void 0;
+    case "document":
+      return { title: label2, schemaVersion: 1, blocks: [] };
+    case "todo":
+      return { title: label2, items: [] };
+    case "table":
+      return defaultTableData(object3);
+  }
+}
+function optionalString(value, maximum) {
+  return value === void 0 || typeof value === "string" && value.length <= maximum;
+}
+function emptyList(value) {
+  return value === void 0 || Array.isArray(value) && value.length === 0;
+}
+function readInkPoint(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return void 0;
+  }
+  const { x = 0, y = 0 } = value;
+  if (Object.keys(value).every((key) => key === "x" || key === "y")) {
+    return typeof x === "number" && typeof y === "number" ? { x, y } : void 0;
+  }
+}
+function validInkPoints(points) {
+  if (!Array.isArray(points)) {
+    return false;
+  }
+  const path3 = [];
+  for (const value of points) {
+    const point3 = readInkPoint(value);
+    if (!point3) {
+      return false;
+    }
+    path3.push(point3);
+  }
+  return hasValidEditInk(path3);
+}
+function validInitialText({ text: text3, color: color3, fontFamily, fontSize, align: align2 }) {
+  const validFont = fontSize === void 0 || typeof fontSize === "number" && fontSize > 0 && fontSize <= maxFontSize;
+  return optionalString(text3, maxTextLength) && optionalString(color3, maxStyleStringLength) && optionalString(fontFamily, maxStyleStringLength) && validFont && (align2 === void 0 || typeof align2 === "string" && alignments2.has(align2));
+}
+function validInitialData(kind, data) {
+  switch (kind) {
+    case "text":
+      return validInitialText(data);
+    case "sticker":
+      return optionalString(data.stickerId, maxStyleStringLength) && optionalString(data.fallback, maxStyleStringLength);
+    case "ink":
+      return validInkPoints(data.points);
+    case "document":
+      return optionalString(data.title, maxTitleLength2) && data.schemaVersion === 1 && emptyList(data.blocks);
+    case "todo":
+      return optionalString(data.title, maxTitleLength2) && emptyList(data.items);
+    case "table":
+      return tableContentIssue(data) === void 0;
+  }
+}
+function initialEmbedData({ label: label2 }, payload) {
+  const { title, html, sourceRevision, state } = payload;
+  const validTitle = label2.length <= contentTitleLimit && (title === void 0 || title === label2);
+  const startsAtZero = sourceRevision === void 0 || sourceRevision === "0";
+  if (!validTitle || !startsAtZero || state !== void 0) {
+    return void 0;
+  }
+  if (typeof html !== "string" || !html.trim()) {
+    return void 0;
+  }
+  const data = { title: label2, html, sourceRevision: "0" };
+  return contentFits(data) ? data : void 0;
+}
+function initialGeometryPayload(object3, payload) {
+  const bodyKind = initialBodyKinds.get(object3.kind);
+  if (!bodyKind) {
+    return void 0;
+  }
+  const { objectId } = object3;
+  if (!payload) {
+    const needsContent = bodyKind === "embed" || bodyKind === "link";
+    const data = needsContent ? void 0 : defaultInitialData(bodyKind, object3);
+    return data && { objectId, bodyKind, payloadVersion: 0n, data };
+  }
+  if (payload.objectId !== objectId || payload.payloadVersion !== 0n || payload.bodyKind !== bodyKind) {
+    return void 0;
+  }
+  if (bodyKind === "embed") {
+    const data = initialEmbedData(object3, payload.data);
+    return data && { ...payload, data };
+  }
+  if (bodyKind === "link") {
+    const { href } = payload.data;
+    if (typeof href !== "string") {
+      return void 0;
+    }
+    const link = editLinkContent(object3.label, href);
+    return link.kind === "updated" && link.label === object3.label ? { ...payload, data: link.data } : void 0;
+  }
+  return validInitialData(bodyKind, payload.data) ? payload : void 0;
+}
+
+// ../../../../node_modules/.pnpm/@csstools+css-tokenizer@4.0.2/node_modules/@csstools/css-tokenizer/dist/index.mjs
+var ParseError = class extends Error {
+  sourceStart;
+  sourceEnd;
+  parserState;
+  constructor(e2, n2, t2, o2) {
+    super(e2), this.name = "ParseError", this.sourceStart = n2, this.sourceEnd = t2, this.parserState = o2;
+  }
+};
+var ParseErrorWithToken = class extends ParseError {
+  token;
+  constructor(e2, n2, t2, o2, r2) {
+    super(e2, n2, t2, o2), this.token = r2;
+  }
+};
+var e = { UnexpectedNewLineInString: "Unexpected newline while consuming a string token.", UnexpectedEOFInString: "Unexpected EOF while consuming a string token.", UnexpectedEOFInComment: "Unexpected EOF while consuming a comment.", UnexpectedEOFInURL: "Unexpected EOF while consuming a url token.", UnexpectedEOFInEscapedCodePoint: "Unexpected EOF while consuming an escaped code point.", UnexpectedCharacterInURL: "Unexpected character while consuming a url token.", InvalidEscapeSequenceInURL: "Invalid escape sequence while consuming a url token.", InvalidEscapeSequenceAfterBackslash: 'Invalid escape sequence after "\\"' };
+var n = "undefined" != typeof globalThis && "structuredClone" in globalThis;
+var t = 13;
+var o = 45;
+var r = 10;
+var i = 43;
+var c = 65533;
+var s = 92;
+var u;
+var a;
+var d;
+function isHexDigitCodePoint(e2) {
+  return e2 >= 48 && e2 <= 57 || e2 >= 97 && e2 <= 102 || e2 >= 65 && e2 <= 70;
+}
+function isIdentStartCodePoint(e2) {
+  return e2 >= 97 && e2 <= 122 || e2 >= 65 && e2 <= 90 || 95 === e2 || isNonASCII_IdentCodePoint(e2);
+}
+function isNonASCII_IdentCodePoint(e2) {
+  return e2 < 183 ? 0 === e2 : 183 === e2 || 8204 === e2 || 8205 === e2 || 8255 === e2 || 8256 === e2 || 8204 === e2 || (192 <= e2 && e2 <= 214 || 216 <= e2 && e2 <= 246 || 248 <= e2 && e2 <= 893 || 895 <= e2 && e2 <= 8191 || 8304 <= e2 && e2 <= 8591 || 11264 <= e2 && e2 <= 12271 || 12289 <= e2 && e2 <= 55295 || 63744 <= e2 && e2 <= 64975 || 65008 <= e2 && e2 <= 65533 || (0 === e2 || (e2 >= 55296 && e2 <= 57343 || e2 >= 65536)));
+}
+function isNonPrintableCodePoint(e2) {
+  return 11 === e2 || 127 === e2 || 0 <= e2 && e2 <= 8 || 14 <= e2 && e2 <= 31;
+}
+function isNewLine(e2) {
+  return e2 === r || e2 === t || 12 === e2;
+}
+function isWhitespace2(e2) {
+  return 32 === e2 || e2 === r || 9 === e2 || e2 === t || 12 === e2;
+}
+function isSurrogate2(e2) {
+  return e2 >= 55296 && e2 <= 57343;
+}
+function tokenize(e2, n2) {
+  const t2 = tokenizer(e2, n2), o2 = [];
+  for (; !t2.endOfFile(); ) o2.push(t2.nextToken());
+  return o2.push(t2.nextToken()), o2;
+}
+function tokenizer(n2, l2) {
+  const C = n2.css.valueOf(), f = n2.unicodeRangesAllowed ?? false;
+  let m = 0, h = 0, k = -1, P = false;
+  const p = l2?.onParseError ?? noop;
+  function consumeIdentSequence() {
+    const e2 = m;
+    for (; ; ) {
+      const e3 = C.charCodeAt(m);
+      if (e3 >= 65 && e3 <= 90 || e3 >= 97 && e3 <= 122 || e3 >= 48 && e3 <= 57 || e3 === o || 95 === e3) {
+        m += 1;
+        continue;
+      }
+      const n4 = C.codePointAt(m) ?? -1;
+      if (0 === n4 || n4 >= 55296 && n4 <= 57343 || n4 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) break;
+      if (!isNonASCII_IdentCodePoint(n4)) break;
+      m += +(n4 > 65535) + 1;
+    }
+    const n3 = C.codePointAt(m) ?? -1;
+    if (0 !== n3 && !(n3 >= 55296 && n3 <= 57343) && (n3 !== s || isNewLine(C.codePointAt(m + 1) ?? -1))) return P = true, k = m - 1, C.slice(e2, m);
+    P = false, m = e2, k = -1;
+    let t2 = "";
+    for (; ; ) {
+      const e3 = C.codePointAt(m) ?? -1;
+      if (0 === e3 || isSurrogate2(e3)) t2 += String.fromCharCode(c), m += +(e3 > 65535) + 1, k = m - 1;
+      else if (e3 >= 65 && e3 <= 90 || e3 >= 97 && e3 <= 122 || e3 >= 48 && e3 <= 57 || e3 === o || 95 === e3 || isNonASCII_IdentCodePoint(e3)) t2 += e3 > 65535 ? String.fromCodePoint(e3) : String.fromCharCode(e3), m += +(e3 > 65535) + 1, k = m - 1;
+      else {
+        if (C.codePointAt(m) !== s || isNewLine(C.codePointAt(m + 1) ?? -1)) return t2;
+        m += 1, k = m - 1, t2 += String.fromCodePoint(consumeEscapedCodePoint());
+      }
+    }
+  }
+  function consumeEscapedCodePoint() {
+    const n3 = C.codePointAt(m);
+    if (void 0 === n3) return p(new ParseError(e.UnexpectedEOFInEscapedCodePoint, h, k, ["4.3.7. Consume an escaped code point", "Unexpected EOF"])), c;
+    if (m += +(n3 > 65535) + 1, k = m - 1, isHexDigitCodePoint(n3)) {
+      const e2 = [n3];
+      let o2;
+      for (; void 0 !== (o2 = C.codePointAt(m)) && isHexDigitCodePoint(o2) && e2.length < 6; ) e2.push(o2), m += 1, k = m - 1;
+      isWhitespace2(C.codePointAt(m) ?? -1) && (C.codePointAt(m) === t && C.codePointAt(m + 1) === r && (m += 1), m += 1, k = m - 1);
+      const i2 = parseInt(String.fromCodePoint(...e2), 16);
+      return 0 === i2 || isSurrogate2(i2) || i2 > 1114111 ? c : i2;
+    }
+    return 0 === n3 || isSurrogate2(n3) ? c : n3;
+  }
+  function consumeBadURL() {
+    for (; ; ) {
+      const e2 = C.codePointAt(m);
+      if (void 0 === e2) return;
+      if (41 === e2) return m += 1, void (k = m - 1);
+      e2 !== s || isNewLine(C.codePointAt(m + 1) ?? -1) ? (m += 1, k = m - 1) : (m += 1, k = m - 1, consumeEscapedCodePoint());
+    }
+  }
+  function consumeComment() {
+    for (m += 2, k = m - 1; ; ) {
+      const n3 = C.codePointAt(m);
+      if (void 0 === n3) {
+        const n4 = [u.Comment, C.slice(h, k + 1), h, k, void 0];
+        return p(new ParseErrorWithToken(e.UnexpectedEOFInComment, h, k, ["4.3.2. Consume comments", "Unexpected EOF"], n4)), n4;
+      }
+      if (m += 1, k = m - 1, 42 === n3 && void 0 !== C.codePointAt(m) && 47 === C.codePointAt(m)) {
+        m += 1, k = m - 1;
+        break;
+      }
+    }
+    return [u.Comment, C.slice(h, k + 1), h, k, void 0];
+  }
+  function consumeStringToken() {
+    let n3 = "";
+    const o2 = C.codePointAt(m);
+    for (m += 1, k = m - 1; ; ) {
+      const i2 = C.charCodeAt(m);
+      if (m >= C.length) {
+        const t2 = [u.String, C.slice(h, k + 1), h, k, { value: n3 }];
+        return p(new ParseErrorWithToken(e.UnexpectedEOFInString, h, k, ["4.3.5. Consume a string token", "Unexpected EOF"], t2)), t2;
+      }
+      if (m += 1, k = m - 1, isNewLine(i2)) {
+        m -= 1, k = m - 1;
+        const n4 = [u.BadString, C.slice(h, k + 1), h, k, void 0];
+        return p(new ParseErrorWithToken(e.UnexpectedNewLineInString, h, C.codePointAt(m) === t && C.codePointAt(m + 1) === r ? k + 2 : k + 1, ["4.3.5. Consume a string token", "Unexpected newline"], n4)), n4;
+      }
+      if (i2 === o2) return [u.String, C.slice(h, k + 1), h, k, { value: n3 }];
+      if (i2 !== s) if (0 !== i2) if (i2 < 128) n3 += String.fromCharCode(i2);
+      else {
+        if (i2 >= 55296 && i2 <= 57343) {
+          const e2 = C.codePointAt(m - 1) ?? -1;
+          e2 >= 65536 ? (n3 += String.fromCodePoint(e2), m += 1, k = m - 1) : n3 += String.fromCharCode(c);
+          continue;
+        }
+        n3 += String.fromCharCode(i2);
+      }
+      else n3 += String.fromCharCode(c);
+      else {
+        if (void 0 === C.codePointAt(m)) continue;
+        if (isNewLine(C.codePointAt(m) ?? -1)) {
+          C.codePointAt(m) === t && C.codePointAt(m + 1) === r && (m += 1), m += 1, k = m - 1;
+          continue;
+        }
+        n3 += String.fromCodePoint(consumeEscapedCodePoint());
+      }
+    }
+  }
+  function consumeUnicodeRangeToken() {
+    m += 2, k = m - 1;
+    const e2 = [], n3 = [];
+    let t2;
+    for (; void 0 !== (t2 = C.codePointAt(m)) && e2.length < 6 && isHexDigitCodePoint(t2); ) e2.push(t2), m += 1, k = m - 1;
+    for (; void 0 !== (t2 = C.codePointAt(m)) && e2.length < 6 && 63 === t2; ) 0 === n3.length && n3.push(...e2), e2.push(48), n3.push(70), m += 1, k = m - 1;
+    if (!n3.length && C.codePointAt(m) === o && isHexDigitCodePoint(C.codePointAt(m + 1) ?? -1)) for (m += 1, k = m - 1; void 0 !== (t2 = C.codePointAt(m)) && n3.length < 6 && isHexDigitCodePoint(t2); ) n3.push(t2), m += 1, k = m - 1;
+    if (!n3.length) {
+      const n4 = parseInt(String.fromCodePoint(...e2), 16);
+      return [u.UnicodeRange, C.slice(h, k + 1), h, k, { startOfRange: n4, endOfRange: n4 }];
+    }
+    const r2 = parseInt(String.fromCodePoint(...e2), 16), i2 = parseInt(String.fromCodePoint(...n3), 16);
+    return [u.UnicodeRange, C.slice(h, k + 1), h, k, { startOfRange: r2, endOfRange: i2 }];
+  }
+  function consumeUrlToken() {
+    for (; isWhitespace2(C.codePointAt(m) ?? -1); ) m += 1, k = m - 1;
+    let n3 = "";
+    for (; ; ) {
+      if (void 0 === C.codePointAt(m)) {
+        const t3 = [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
+        return p(new ParseErrorWithToken(e.UnexpectedEOFInURL, h, k, ["4.3.6. Consume a url token", "Unexpected EOF"], t3)), t3;
+      }
+      if (41 === C.codePointAt(m)) return m += 1, k = m - 1, [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
+      if (isWhitespace2(C.codePointAt(m) ?? -1)) {
+        for (m += 1, k = m - 1; isWhitespace2(C.codePointAt(m) ?? -1); ) m += 1, k = m - 1;
+        if (void 0 === C.codePointAt(m)) {
+          const t3 = [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
+          return p(new ParseErrorWithToken(e.UnexpectedEOFInURL, h, k, ["4.3.6. Consume a url token", "Consume as much whitespace as possible", "Unexpected EOF"], t3)), t3;
+        }
+        return 41 === C.codePointAt(m) ? (m += 1, k = m - 1, [u.URL, C.slice(h, k + 1), h, k, { value: n3 }]) : (consumeBadURL(), [u.BadURL, C.slice(h, k + 1), h, k, void 0]);
+      }
+      const t2 = C.codePointAt(m);
+      if (34 === t2 || 39 === t2 || 40 === t2 || isNonPrintableCodePoint(t2 ?? -1)) {
+        consumeBadURL();
+        const n4 = [u.BadURL, C.slice(h, k + 1), h, k, void 0];
+        return p(new ParseErrorWithToken(e.UnexpectedCharacterInURL, h, k, ["4.3.6. Consume a url token", `Unexpected U+0022 QUOTATION MARK ("), U+0027 APOSTROPHE ('), U+0028 LEFT PARENTHESIS (() or non-printable code point`], n4)), n4;
+      }
+      if (t2 === s) {
+        if (t2 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) {
+          m += 1, k = m - 1, n3 += String.fromCodePoint(consumeEscapedCodePoint());
+          continue;
+        }
+        consumeBadURL();
+        const o2 = [u.BadURL, C.slice(h, k + 1), h, k, void 0];
+        return p(new ParseErrorWithToken(e.InvalidEscapeSequenceInURL, h, k, ["4.3.6. Consume a url token", "U+005C REVERSE SOLIDUS (\\)", "The input stream does not start with a valid escape sequence"], o2)), o2;
+      }
+      0 === t2 || isSurrogate2(t2 ?? -1) ? (n3 += String.fromCharCode(c), m += 1, k = m - 1) : (n3 += String.fromCodePoint(t2 ?? c), m += +((t2 ?? -1) > 65535) + 1, k = m - 1);
+    }
+  }
+  function consumeNumericToken() {
+    let e2;
+    {
+      const n4 = C.charCodeAt(m);
+      n4 === o ? e2 = "-" : n4 === i && (e2 = "+");
+    }
+    let n3 = a.Integer;
+    const t2 = C.charCodeAt(m);
+    t2 !== i && t2 !== o || (m += 1);
+    let r2 = C.charCodeAt(m);
+    for (; r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
+    if (46 === C.charCodeAt(m) && C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57) for (m += 2, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
+    const c2 = C.charCodeAt(m);
+    if (101 === c2 || 69 === c2) {
+      const e3 = C.charCodeAt(m + 1);
+      if (e3 >= 48 && e3 <= 57) for (m += 2, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
+      else if ((e3 === o || e3 === i) && C.charCodeAt(m + 2) >= 48 && C.charCodeAt(m + 2) <= 57) for (m += 3, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
+    }
+    k = m - 1;
+    const s2 = parseFloat(C.slice(h, k + 1));
+    if (checkIfThreeCodePointsWouldStartAnIdentSequence()) {
+      const t3 = consumeIdentSequence();
+      return [u.Dimension, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2, type: n3, unit: t3 }];
+    }
+    return 37 === C.charCodeAt(m) ? (m += 1, k = m - 1, [u.Percentage, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2 }]) : [u.Number, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2, type: n3 }];
+  }
+  function consumeIdentLikeToken() {
+    const e2 = consumeIdentSequence();
+    if (40 !== C.charCodeAt(m)) return [u.Ident, P ? e2 : C.slice(h, k + 1), h, k, { value: e2 }];
+    if (!(3 !== e2.length || 117 !== e2.charCodeAt(0) && 85 !== e2.charCodeAt(0) || 114 !== e2.charCodeAt(1) && 82 !== e2.charCodeAt(1) || 108 !== e2.charCodeAt(2) && 76 !== e2.charCodeAt(2))) {
+      m += 1, k = m - 1;
+      let n3 = 0;
+      for (; isWhitespace2(C.charCodeAt(m)); ) n3 += 1, m += 1, k = m - 1;
+      const t2 = C.charCodeAt(m);
+      return 34 === t2 || 39 === t2 ? (n3 > 0 && (m -= n3, k = m - 1), [u.Function, C.slice(h, k + 1), h, k, { value: e2 }]) : consumeUrlToken();
+    }
+    return m += 1, k = m - 1, [u.Function, C.slice(h, k + 1), h, k, { value: e2 }];
+  }
+  function consumeHashToken() {
+    m += 1, k = m - 1;
+    const e2 = C.charCodeAt(m);
+    if (e2 >= 65 && e2 <= 90 || e2 >= 97 && e2 <= 122 || e2 >= 48 && e2 <= 57 || e2 === o || 95 === e2 || isNonASCII_IdentCodePoint(e2) || e2 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) {
+      let e3 = d.Unrestricted;
+      checkIfThreeCodePointsWouldStartAnIdentSequence() && (e3 = d.ID);
+      const n3 = consumeIdentSequence();
+      return [u.Hash, C.slice(h, k + 1), h, k, { value: n3, type: e3 }];
+    }
+    return [u.Delim, "#", h, k, { value: "#" }];
+  }
+  function consumeAtKeywordToken() {
+    if (m += 1, k = m - 1, checkIfThreeCodePointsWouldStartAnIdentSequence()) {
+      const e2 = consumeIdentSequence();
+      return [u.AtKeyword, C.slice(h, k + 1), h, k, { value: e2 }];
+    }
+    return [u.Delim, "@", h, k, { value: "@" }];
+  }
+  function consumeInvalidEscapeToken() {
+    m += 1, k = m - 1;
+    const n3 = [u.Delim, "\\", h, k, { value: "\\" }];
+    return p(new ParseErrorWithToken(e.InvalidEscapeSequenceAfterBackslash, h, k, ["4.3.1. Consume a token", "U+005C REVERSE SOLIDUS (\\)", "The input stream does not start with a valid escape sequence"], n3)), n3;
+  }
+  function checkIfThreeCodePointsWouldStartAnIdentSequence(e2) {
+    const n3 = void 0 === e2 ? C.charCodeAt(m) : e2;
+    return n3 === o ? C.charCodeAt(m + 1) === o || (!!isIdentStartCodePoint(C.charCodeAt(m + 1)) || C.charCodeAt(m + 1) === s && !isNewLine(C.charCodeAt(m + 2))) : !!isIdentStartCodePoint(n3) || C.charCodeAt(m) === s && !isNewLine(C.charCodeAt(m + 1));
+  }
+  function checkIfThreeCodePointsWouldStartANumber(e2) {
+    return e2 === i || e2 === o ? C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57 || 46 === C.charCodeAt(m + 1) && (C.charCodeAt(m + 2) >= 48 && C.charCodeAt(m + 2) <= 57) : 46 === e2 ? C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57 : e2 >= 48 && e2 <= 57;
+  }
+  return { nextToken: function nextToken() {
+    if (h = m, k = -1, m >= C.length) return [u.EOF, "", -1, -1, void 0];
+    const e2 = C.charCodeAt(m);
+    if (47 === e2 && 42 === C.charCodeAt(m + 1)) return consumeComment();
+    if (f && (117 === e2 || 85 === e2) && C.codePointAt(m + 1) === i && (63 === C.codePointAt(m + 2) || isHexDigitCodePoint(C.codePointAt(m + 2) ?? -1))) return consumeUnicodeRangeToken();
+    if (isIdentStartCodePoint(e2)) return consumeIdentLikeToken();
+    if ((n3 = e2) >= 48 && n3 <= 57) return consumeNumericToken();
+    switch (e2) {
+      case 44:
+        return m += 1, k = m - 1, [u.Comma, ",", h, k, void 0];
+      case 58:
+        return m += 1, k = m - 1, [u.Colon, ":", h, k, void 0];
+      case 59:
+        return m += 1, k = m - 1, [u.Semicolon, ";", h, k, void 0];
+      case 40:
+        return m += 1, k = m - 1, [u.OpenParen, "(", h, k, void 0];
+      case 41:
+        return m += 1, k = m - 1, [u.CloseParen, ")", h, k, void 0];
+      case 91:
+        return m += 1, k = m - 1, [u.OpenSquare, "[", h, k, void 0];
+      case 93:
+        return m += 1, k = m - 1, [u.CloseSquare, "]", h, k, void 0];
+      case 123:
+        return m += 1, k = m - 1, [u.OpenCurly, "{", h, k, void 0];
+      case 125:
+        return m += 1, k = m - 1, [u.CloseCurly, "}", h, k, void 0];
+      case 39:
+      case 34:
+        return consumeStringToken();
+      case 35:
+        return consumeHashToken();
+      case i:
+      case 46:
+        return checkIfThreeCodePointsWouldStartANumber(e2) ? consumeNumericToken() : (m += 1, k = m - 1, [u.Delim, C[h], h, k, { value: C[h] }]);
+      case r:
+      case t:
+      case 12:
+      case 9:
+      case 32:
+        {
+          let e3 = C.charCodeAt(m);
+          for (; 32 === e3 || e3 === r || 9 === e3 || e3 === t || 12 === e3; ) m += 1, e3 = C.charCodeAt(m);
+          k = m - 1;
+        }
+        return [u.Whitespace, C.slice(h, k + 1), h, k, void 0];
+      case o:
+        return checkIfThreeCodePointsWouldStartANumber(e2) ? consumeNumericToken() : C.charCodeAt(m + 1) === o && 62 === C.charCodeAt(m + 2) ? (m += 3, k = m - 1, [u.CDC, "-->", h, k, void 0]) : checkIfThreeCodePointsWouldStartAnIdentSequence(e2) ? consumeIdentLikeToken() : (m += 1, k = m - 1, [u.Delim, "-", h, k, { value: "-" }]);
+      case 60:
+        return 33 === C.charCodeAt(m + 1) && C.charCodeAt(m + 2) === o && C.charCodeAt(m + 3) === o ? (m += 4, k = m - 1, [u.CDO, "<!--", h, k, void 0]) : (m += 1, k = m - 1, [u.Delim, "<", h, k, { value: "<" }]);
+      case 64:
+        return consumeAtKeywordToken();
+      case s:
+        return e2 !== s || isNewLine(C.charCodeAt(m + 1)) ? consumeInvalidEscapeToken() : consumeIdentLikeToken();
+      default:
+        return m += 1, k = m - 1, [u.Delim, C[h], h, k, { value: C[h] }];
+    }
+    var n3;
+  }, endOfFile: function endOfFile() {
+    return m >= C.length;
+  } };
+}
+function noop() {
+}
+!(function(e2) {
+  e2.Comment = "comment", e2.AtKeyword = "at-keyword-token", e2.BadString = "bad-string-token", e2.BadURL = "bad-url-token", e2.CDC = "CDC-token", e2.CDO = "CDO-token", e2.Colon = "colon-token", e2.Comma = "comma-token", e2.Delim = "delim-token", e2.Dimension = "dimension-token", e2.EOF = "EOF-token", e2.Function = "function-token", e2.Hash = "hash-token", e2.Ident = "ident-token", e2.Number = "number-token", e2.Percentage = "percentage-token", e2.Semicolon = "semicolon-token", e2.String = "string-token", e2.URL = "url-token", e2.Whitespace = "whitespace-token", e2.OpenParen = "(-token", e2.CloseParen = ")-token", e2.OpenSquare = "[-token", e2.CloseSquare = "]-token", e2.OpenCurly = "{-token", e2.CloseCurly = "}-token", e2.UnicodeRange = "unicode-range-token";
+})(u || (u = {})), (function(e2) {
+  e2.Integer = "integer", e2.Number = "number";
+})(a || (a = {})), (function(e2) {
+  e2.Unrestricted = "unrestricted", e2.ID = "id";
+})(d || (d = {}));
+var l = Object.values(u);
+function isTokenAtKeyword(e2) {
+  return !!e2 && e2[0] === u.AtKeyword;
+}
+function isTokenFunction(e2) {
+  return !!e2 && e2[0] === u.Function;
+}
+function isTokenString(e2) {
+  return !!e2 && e2[0] === u.String;
+}
+function isTokenURL(e2) {
+  return !!e2 && e2[0] === u.URL;
+}
+
 // src/modules/whiteboard/domain/embed-resource-validation.ts
 var urlAttributes = /* @__PURE__ */ new Set(["src", "href", "poster", "background", "data"]);
 var sourceSetAttributes = /* @__PURE__ */ new Set(["srcset", "imagesrcset"]);
@@ -16834,7 +18182,7 @@ var documentSchema = 1;
 var maximumDepth = 64;
 var maximumBlocks = 5e3;
 var untitledDocument = "\u672A\u547D\u540D\u6587\u6863";
-var assetPath = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
+var assetPath2 = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
 var localHost = /^(?:localhost$|.*\.localhost$|127\.|0\.0\.0\.0$|\[::(?:1|ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4})?\]$)/iu;
 var blockTypes = /* @__PURE__ */ new Set([
   "paragraph",
@@ -16852,13 +18200,13 @@ function knownImages(current) {
   const sources = /* @__PURE__ */ new Set();
   const pending = Array.isArray(current.blocks) ? [...current.blocks] : [];
   while (pending.length) {
-    const block = contentRecord(pending.pop());
-    const source = contentRecord(block?.props)?.url;
-    if (block?.type === "image" && typeof source === "string") {
+    const block2 = contentRecord(pending.pop());
+    const source = contentRecord(block2?.props)?.url;
+    if (block2?.type === "image" && typeof source === "string") {
       sources.add(source);
     }
-    if (Array.isArray(block?.children)) {
-      for (const child3 of block.children) {
+    if (Array.isArray(block2?.children)) {
+      for (const child3 of block2.children) {
         pending.push(child3);
       }
     }
@@ -16888,15 +18236,15 @@ function validImage(source, assets, known) {
   if (typeof source !== "string") {
     return false;
   }
-  const match = assetPath.exec(source);
+  const match = assetPath2.exec(source);
   if (match) {
     const [, boardId, assetId] = match;
     return boardId === assets.boardId && assetId !== void 0 && assets.hasAsset(assetId);
   }
   return preservedImage(source, known);
 }
-function validBlock(block, assets, known) {
-  const { type, children, props: rawProps } = block;
+function validBlock(block2, assets, known) {
+  const { type, children, props: rawProps } = block2;
   const props = rawProps === void 0 ? {} : contentRecord(rawProps);
   const validType = typeof type === "string" && blockTypes.has(type);
   const validChildren = children === void 0 || Array.isArray(children);
@@ -16906,7 +18254,7 @@ function validBlock(block, assets, known) {
   return type !== "image" || validImage(props.url, assets, known);
 }
 function checkBlocks(blocks, assets, known) {
-  const pending = blocks.map((block) => ({ block, depth: 0 }));
+  const pending = blocks.map((block2) => ({ block: block2, depth: 0 }));
   const ids = /* @__PURE__ */ new Set();
   while (pending.length) {
     if (pending.length + ids.size > maximumBlocks) {
@@ -16916,18 +18264,18 @@ function checkBlocks(blocks, assets, known) {
     if (!entry || entry.depth >= maximumDepth) {
       return "tooLarge";
     }
-    const block = contentRecord(entry.block);
-    const id = block?.blockId;
-    const validId3 = typeof id === "string" && contentIdentifier.test(id);
-    if (!block || !validId3) {
+    const block2 = contentRecord(entry.block);
+    const id = block2?.blockId;
+    const validId4 = typeof id === "string" && contentIdentifier.test(id);
+    if (!block2 || !validId4) {
       return "invalidEdit";
     }
-    if (ids.has(id) || !validBlock(block, assets, known)) {
+    if (ids.has(id) || !validBlock(block2, assets, known)) {
       return "invalidEdit";
     }
     ids.add(id);
-    if (Array.isArray(block.children)) {
-      for (const child3 of block.children) {
+    if (Array.isArray(block2.children)) {
+      for (const child3 of block2.children) {
         pending.push({ block: child3, depth: entry.depth + 1 });
       }
     }
@@ -16967,8 +18315,8 @@ function validAlignment(value) {
   return value === void 0 || typeof value === "string" && alignment.has(value);
 }
 function editTextContent(edit, current) {
-  const { text: text3, color: color2, fontFamily, fontSize, align: align2, bold, italic } = edit;
-  const validFormatting = validStyle(color2) && validStyle(fontFamily) && validSize(fontSize);
+  const { text: text3, color: color3, fontFamily, fontSize, align: align2, bold, italic } = edit;
+  const validFormatting = validStyle(color3) && validStyle(fontFamily) && validSize(fontSize);
   const flags = [bold, italic].every((value) => value === void 0 || typeof value === "boolean");
   const validTextStyle = validAlignment(align2) && flags;
   if (typeof text3 !== "string" || !validFormatting || !validTextStyle) {
@@ -17019,8 +18367,8 @@ function readRows(value) {
   for (const raw of value) {
     const row = contentRecord(raw);
     const id = row?.itemId;
-    const validId3 = typeof id === "string" && contentIdentifier.test(id);
-    if (!row || !validId3 || ids.has(id)) {
+    const validId4 = typeof id === "string" && contentIdentifier.test(id);
+    if (!row || !validId4 || ids.has(id)) {
       return;
     }
     if (typeof row.text !== "string" || typeof row.checked !== "boolean") {
@@ -17216,7 +18564,7 @@ function editEmbedState(current, label2, state) {
 }
 
 // src/modules/whiteboard/domain/object-content-edits-media.ts
-var assetPath2 = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
+var assetPath3 = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
 var maxNaturalSize = 4294967295;
 var maxCropZoom = 10;
 var maxStickerFallbackLength = 64 * 1024;
@@ -17287,7 +18635,7 @@ function hasLocalSource(src, assets) {
   if (typeof src !== "string") {
     return false;
   }
-  const [, boardId, assetId] = assetPath2.exec(src) ?? [];
+  const [, boardId, assetId] = assetPath3.exec(src) ?? [];
   return boardId === assets.boardId && assetId !== void 0 && assets.hasAsset(assetId);
 }
 function fittedCoordinate(value) {
@@ -17523,7 +18871,7 @@ function safeText(text3, parent) {
   }).includes("&");
 }
 function readSvgRoot(source) {
-  const stack = [];
+  const stack2 = [];
   const token2 = /<(\/?)([A-Za-z][\w:-]*)([^<>]*)>/gu;
   let offset2 = 0;
   let elements2 = 0;
@@ -17533,12 +18881,12 @@ function readSvgRoot(source) {
     if (!name || tail === void 0 || !svgElements.has(name)) {
       return void 0;
     }
-    if (!safeText(source.slice(offset2, match.index), stack.at(-1))) {
+    if (!safeText(source.slice(offset2, match.index), stack2.at(-1))) {
       return void 0;
     }
     offset2 = match.index + markup.length;
     if (closing) {
-      if (!/^[\t\n\r ]*$/u.test(tail) || stack.pop() !== name) {
+      if (!/^[\t\n\r ]*$/u.test(tail) || stack2.pop() !== name) {
         return void 0;
       }
       continue;
@@ -17546,20 +18894,20 @@ function readSvgRoot(source) {
     const empty = tail.endsWith("/");
     const parameters = readAttributes(empty ? tail.slice(0, -1) : tail);
     elements2 += 1;
-    if (!parameters || elements2 > maximumElements || stack.length >= maximumDepth2) {
+    if (!parameters || elements2 > maximumElements || stack2.length >= maximumDepth2) {
       return void 0;
     }
-    if (stack.length === 0) {
+    if (stack2.length === 0) {
       if (root || name !== "svg") {
         return void 0;
       }
       root = { attributes: parameters, end: offset2, empty };
     }
     if (!empty) {
-      stack.push(name);
+      stack2.push(name);
     }
   }
-  return stack.length === 0 && safeText(source.slice(offset2), void 0) ? root : void 0;
+  return stack2.length === 0 && safeText(source.slice(offset2), void 0) ? root : void 0;
 }
 function dimensions2(attributes2) {
   const viewBox = attributes2.get("viewBox")?.trim().split(/[\s,]+/u).map(Number);
@@ -17662,7 +19010,7 @@ function fourCc(view, offset2) {
 }
 function validDimensions({ width, height }) {
   const withinDimensions = [width, height].every(
-    (dimension) => dimension > 0 && dimension <= maximumDimension
+    (dimension2) => dimension2 > 0 && dimension2 <= maximumDimension
   );
   return withinDimensions && width * height <= maximumPixels2;
 }
@@ -17683,20 +19031,20 @@ function hasCompletePngData(view) {
   let hasPalette = false;
   let imageDataClosed = false;
   for (let offset2 = pngFirstDataOffset; offset2 + pngChunkOverhead <= view.byteLength; ) {
-    const length = view.getUint32(offset2);
+    const length3 = view.getUint32(offset2);
     const type = fourCc(view, offset2 + 4);
-    const end2 = offset2 + pngChunkOverhead + length;
+    const end2 = offset2 + pngChunkOverhead + length3;
     if (end2 > view.byteLength || type === "IHDR" || type === "acTL") {
       return false;
     }
     if (type === "IEND") {
-      return hasImageData && length === 0 && end2 === view.byteLength;
+      return hasImageData && length3 === 0 && end2 === view.byteLength;
     }
     if (type === "PLTE") {
-      if (hasPalette || hasImageData || length === 0) {
+      if (hasPalette || hasImageData || length3 === 0) {
         return false;
       }
-      hasPalette = length <= 768 && length % 3 === 0;
+      hasPalette = length3 <= 768 && length3 % 3 === 0;
       if (!hasPalette) {
         return false;
       }
@@ -17706,7 +19054,7 @@ function hasCompletePngData(view) {
       if (imageDataClosed || paletteMissing) {
         return false;
       }
-      hasImageData ||= length > 0;
+      hasImageData ||= length3 > 0;
     } else {
       imageDataClosed ||= hasImageData;
     }
@@ -17746,23 +19094,23 @@ function findJpegScanEnd(bytes, start) {
   }
   return -1;
 }
-function readJpegFrame(view, segment2, length) {
-  if (length < 8 || view.getUint8(segment2 + 2) !== 8) {
+function readJpegFrame(view, segment2, length3) {
+  if (length3 < 8 || view.getUint8(segment2 + 2) !== 8) {
     return void 0;
   }
   const components = view.getUint8(segment2 + 7);
-  if (![1, 3, 4].includes(components) || length !== 8 + 3 * components) {
+  if (![1, 3, 4].includes(components) || length3 !== 8 + 3 * components) {
     return void 0;
   }
   const size = { width: view.getUint16(segment2 + 5), height: view.getUint16(segment2 + 3) };
   return validDimensions(size) ? size : void 0;
 }
-function validJpegScanHeader(view, segment2, length) {
-  if (length < 6) {
+function validJpegScanHeader(view, segment2, length3) {
+  if (length3 < 6) {
     return false;
   }
   const components = view.getUint8(segment2 + 2);
-  return components > 0 && components <= 4 && length === 6 + 2 * components;
+  return components > 0 && components <= 4 && length3 === 6 + 2 * components;
 }
 function readJpegSize(view, bytes) {
   let size;
@@ -17778,16 +19126,16 @@ function readJpegSize(view, bytes) {
     if (markerOutOfRange || isRestartMarker(marker) || segment2 + 2 > view.byteLength) {
       return void 0;
     }
-    const length = view.getUint16(segment2);
-    const end2 = segment2 + length;
-    if (length < 2 || end2 > view.byteLength) {
+    const length3 = view.getUint16(segment2);
+    const end2 = segment2 + length3;
+    if (length3 < 2 || end2 > view.byteLength) {
       return void 0;
     }
     if (jpegFrameMarkers.has(marker)) {
       if (size) {
         return void 0;
       }
-      size = readJpegFrame(view, segment2, length);
+      size = readJpegFrame(view, segment2, length3);
       if (!size) {
         return void 0;
       }
@@ -17796,7 +19144,7 @@ function readJpegSize(view, bytes) {
       offset2 = end2;
       continue;
     }
-    if (!size || !validJpegScanHeader(view, segment2, length)) {
+    if (!size || !validJpegScanHeader(view, segment2, length3)) {
       return void 0;
     }
     offset2 = findJpegScanEnd(bytes, end2);
@@ -17810,8 +19158,8 @@ function readJpegSize(view, bytes) {
 function uint24le(view, offset2) {
   return view.getUint16(offset2, true) + view.getUint8(offset2 + 2) * 65536;
 }
-function readWebpCanvas(view, offset2, length) {
-  if (length !== 10 || (view.getUint32(offset2, true) & 4294967235) !== 0) {
+function readWebpCanvas(view, offset2, length3) {
+  if (length3 !== 10 || (view.getUint32(offset2, true) & 4294967235) !== 0) {
     return void 0;
   }
   const width = uint24le(view, offset2 + 4) + 1;
@@ -17819,14 +19167,14 @@ function readWebpCanvas(view, offset2, length) {
   const size = { width, height };
   return validDimensions(size) ? size : void 0;
 }
-function readVp8Size(view, offset2, length) {
-  if (length <= vp8HeaderSize) {
+function readVp8Size(view, offset2, length3) {
+  if (length3 <= vp8HeaderSize) {
     return void 0;
   }
   const frameTag = uint24le(view, offset2);
   const partitionSize = frameTag >>> 5;
   const startCode = view.getUint32(offset2 + 2) & 16777215;
-  const invalidPartition = partitionSize === 0 || partitionSize > length - vp8HeaderSize;
+  const invalidPartition = partitionSize === 0 || partitionSize > length3 - vp8HeaderSize;
   if ((frameTag & 1) !== 0 || invalidPartition || startCode !== vp8StartCode) {
     return void 0;
   }
@@ -17835,8 +19183,8 @@ function readVp8Size(view, offset2, length) {
     height: view.getUint16(offset2 + 8, true) & vp8DimensionMask
   };
 }
-function readVp8LosslessSize(view, offset2, length) {
-  if (length <= 5 || view.getUint8(offset2) !== 47) {
+function readVp8LosslessSize(view, offset2, length3) {
+  if (length3 <= 5 || view.getUint8(offset2) !== 47) {
     return void 0;
   }
   const header = view.getUint32(offset2 + 1, true);
@@ -17856,17 +19204,17 @@ function hasWebpSignature(view) {
 }
 function readWebpChunk(view, offset2) {
   const type = fourCc(view, offset2);
-  const length = view.getUint32(offset2 + 4, true);
+  const length3 = view.getUint32(offset2 + 4, true);
   const start = offset2 + riffChunkHeaderSize;
-  const end2 = start + length + length % 2;
+  const end2 = start + length3 + length3 % 2;
   const animation = type === "ANIM" || type === "ANMF";
   if (end2 > view.byteLength || animation) {
     return void 0;
   }
-  if (length % 2 === 1 && view.getUint8(end2 - 1) !== 0) {
+  if (length3 % 2 === 1 && view.getUint8(end2 - 1) !== 0) {
     return void 0;
   }
-  return { type, length, start, end: end2 };
+  return { type, length: length3, start, end: end2 };
 }
 function readWebpSize(view) {
   if (view.getUint32(4, true) !== view.byteLength - 8) {
@@ -17880,9 +19228,9 @@ function readWebpSize(view) {
     if (!chunk) {
       return void 0;
     }
-    const { type, length, start, end: end2 } = chunk;
+    const { type, length: length3, start, end: end2 } = chunk;
     if (type === "VP8X") {
-      canvas = readWebpCanvas(view, start, length);
+      canvas = readWebpCanvas(view, start, length3);
       if (offset2 !== riffHeaderSize || !canvas) {
         return void 0;
       }
@@ -17890,7 +19238,7 @@ function readWebpSize(view) {
       if (size) {
         return void 0;
       }
-      size = type === "VP8 " ? readVp8Size(view, start, length) : readVp8LosslessSize(view, start, length);
+      size = type === "VP8 " ? readVp8Size(view, start, length3) : readVp8LosslessSize(view, start, length3);
       if (!size || !validDimensions(size)) {
         return void 0;
       }
@@ -18617,12 +19965,12 @@ function readObject(value) {
 function documentAssets(sources, blocks) {
   const pending = Array.isArray(blocks) ? [...blocks] : [];
   for (const entry of pending) {
-    const block = readObject(entry);
-    if (block?.type === "image") {
-      addAssetSource(sources, readObject(block.props)?.url);
+    const block2 = readObject(entry);
+    if (block2?.type === "image") {
+      addAssetSource(sources, readObject(block2.props)?.url);
     }
-    if (Array.isArray(block?.children)) {
-      for (const child3 of block.children) {
+    if (Array.isArray(block2?.children)) {
+      for (const child3 of block2.children) {
         pending.push(child3);
       }
     }
@@ -18773,6 +20121,23 @@ function executeBoardExport(repository, actor, command, requireAccess4, readBoar
 
 // src/modules/whiteboard/application/export-png.ts
 async function renderExportPng(source, render, assertAccess) {
+  if (source.kind === "browserPng") {
+    if (!render || source.regions.some((region) => !region.staticSource || region.scripted)) {
+      return source;
+    }
+    const content2 = await render(source.svgTemplate, source.regions);
+    assertAccess();
+    if (!content2?.byteLength || content2.byteLength > maxExportFileBytes) {
+      return source;
+    }
+    return {
+      kind: "file",
+      filename: source.filename,
+      revision: source.revision,
+      mimeType: "image/png",
+      content: content2
+    };
+  }
   if (source.kind !== "file") {
     return source;
   }
@@ -19204,7 +20569,7 @@ function capture(reader2, actor, command, formatTime, ownerName) {
       { id, filename: id, size: asset.bytes.byteLength, mimeType: asset.mimeType }
     ])
   );
-  const properties = {
+  const properties2 = {
     schemaVersion: 2,
     artifact: artifact(board, metadata, formatTime),
     ...legacyFeedback,
@@ -19221,12 +20586,12 @@ function capture(reader2, actor, command, formatTime, ownerName) {
       reviewSources: details?.reviewSources ?? { sources: [], targetSnapshots: [] }
     }
   };
-  const nativeInks = reader2.getBoardCustomColors(boardId).map((color2) => color2.slice(1)).join(",");
+  const nativeInks = reader2.getBoardCustomColors(boardId).map((color3) => color3.slice(1)).join(",");
   return {
     board,
     archive: {
       boardId,
-      properties,
+      properties: properties2,
       contentFields: { style: { ...legacyStyle, ...nativeInks && { nativeInks } } },
       elements: elements2,
       history,
@@ -19535,13 +20900,13 @@ function rememberedColor(scope2, { patch, rememberColor }) {
   if (rememberColor === void 0) {
     return { kind: "changes" };
   }
-  const color2 = normalizeBoardCustomColor(rememberColor);
+  const color3 = normalizeBoardCustomColor(rememberColor);
   const inks = [patch.stroke?.toUpperCase(), patch.textColor?.toUpperCase()];
-  if (!color2 || !inks.includes(color2)) {
+  if (!color3 || !inks.includes(color3)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
   const current = scope2.writer.getBoardCustomColors(scope2.board.boardId);
-  const customColors = current.includes(color2) ? void 0 : [...current, color2].slice(-maximumBoardCustomColors);
+  const customColors = current.includes(color3) ? void 0 : [...current, color3].slice(-maximumBoardCustomColors);
   return { kind: "changes", customColors };
 }
 function textPayloads(scope2, objects, { targets: targets2, patch }) {
@@ -20269,12 +21634,12 @@ function planGeometryEdit(writer2, board, operation) {
     case "style":
       return planSelectionEdit(scope2, operation);
     case "removeCustomColor": {
-      const color2 = normalizeBoardCustomColor(operation.color);
-      if (!color2) {
+      const color3 = normalizeBoardCustomColor(operation.color);
+      if (!color3) {
         return reject("invalidEdit");
       }
       const current = writer2.getBoardCustomColors(board.boardId);
-      const customColors = current.includes(color2) ? current.filter((entry) => entry !== color2) : void 0;
+      const customColors = current.includes(color3) ? current.filter((entry) => entry !== color3) : void 0;
       return { kind: "changes", customColors };
     }
     case "paste":
@@ -20292,15 +21657,15 @@ function isRecord(value) {
 function hasBlock(blocks, blockId) {
   const pending = Array.isArray(blocks) ? [...blocks] : [];
   while (pending.length) {
-    const block = pending.pop();
-    if (!isRecord(block)) {
+    const block2 = pending.pop();
+    if (!isRecord(block2)) {
       continue;
     }
-    if (block.blockId === blockId) {
+    if (block2.blockId === blockId) {
       return true;
     }
-    if (Array.isArray(block.children)) {
-      for (const child3 of block.children) {
+    if (Array.isArray(block2.children)) {
+      for (const child3 of block2.children) {
         pending.push(child3);
       }
     }
@@ -20848,7 +22213,7 @@ function agentOwnsChanges(reader2, boardId, scope2, changes) {
     )
   );
   const connectors = moved2.length ? reader2.listRelatedConnectors(boardId, moved2) : [];
-  if (connectors.some((line) => !ownsObject(scope2, line))) {
+  if (connectors.some((line2) => !ownsObject(scope2, line2))) {
     return false;
   }
   return affected.every((id) => {
@@ -22669,7 +24034,7 @@ function readReverseOrder(reader2, boardId, source, current, next) {
   return order && new Set(order).size === next.size ? order : void 0;
 }
 function samePalette(current, expected) {
-  return current.length === expected.length && current.every((color2, index) => color2 === expected[index]);
+  return current.length === expected.length && current.every((color3, index) => color3 === expected[index]);
 }
 function planBoardReverse(reader2, board, actor, command) {
   const { boardId } = board;
@@ -23287,7 +24652,7 @@ var visitUpdateInterval = 3e4;
 function validBrowserCredential(value) {
   return isBrowserCredential(value);
 }
-function join(writer2, services, request) {
+function join3(writer2, services, request) {
   const { boardId, invitationToken, name: rawName, scope: scope2, browserToken } = request;
   const match = readInvitation(writer2, services, boardId, invitationToken, scope2);
   if ("rejection" in match) {
@@ -23364,7 +24729,7 @@ function createSharingApplication(repository, services) {
       const result = readInvitation(reader2, services, boardId, invitationToken, scope2);
       return "value" in result ? { value: result.value.view } : result;
     }),
-    joinInvitation: (request) => repository.write((writer2) => join(writer2, services, request)),
+    joinInvitation: (request) => repository.write((writer2) => join3(writer2, services, request)),
     browserActor: (token2) => {
       const expires = readBrowser(token2);
       return expires && expires.expiresAt > services.now() ? expires.actorId : void 0;
@@ -23915,7 +25280,7 @@ var INIT_MAP = 2;
 var INIT_ONEOF = 3;
 function compileCreate(desc) {
   const typeName = desc.typeName;
-  const { properties, prototype } = compileInitMessage(desc);
+  const { properties: properties2, prototype } = compileInitMessage(desc);
   return (init) => {
     let message;
     if (prototype !== void 0) {
@@ -23924,8 +25289,8 @@ function compileCreate(desc) {
     } else {
       message = { $typeName: typeName };
     }
-    for (let i2 = 0; i2 < properties.length; i2++) {
-      const property = properties[i2];
+    for (let i2 = 0; i2 < properties2.length; i2++) {
+      const property = properties2[i2];
       const name = property.name;
       const initValue = init === null || init === void 0 ? void 0 : init[name];
       switch (property.kind) {
@@ -23973,13 +25338,13 @@ function compileCreate(desc) {
 }
 function compileInitMessage(desc) {
   var _a, _b;
-  const properties = [];
+  const properties2 = [];
   const prototype = {};
   const usePrototype = needsPrototypeChain(desc);
   for (const member of desc.members) {
     const name = member.localName;
     if (member.kind == "oneof") {
-      properties.push({
+      properties2.push({
         name,
         kind: INIT_ONEOF,
         constant: void 0,
@@ -23989,7 +25354,7 @@ function compileInitMessage(desc) {
     }
     switch (member.fieldKind) {
       case "message": {
-        properties.push({
+        properties2.push({
           name,
           kind: INIT_SINGULAR,
           constant: void 0,
@@ -23998,7 +25363,7 @@ function compileInitMessage(desc) {
         break;
       }
       case "list": {
-        properties.push({
+        properties2.push({
           name,
           kind: INIT_LIST,
           constant: void 0,
@@ -24007,7 +25372,7 @@ function compileInitMessage(desc) {
         break;
       }
       case "map": {
-        properties.push({
+        properties2.push({
           name,
           kind: INIT_MAP,
           constant: void 0,
@@ -24017,7 +25382,7 @@ function compileInitMessage(desc) {
       }
       default: {
         const zeroValue = createZeroValue(member);
-        properties.push({
+        properties2.push({
           name,
           kind: INIT_SINGULAR,
           constant: member.presence == IMPLICIT2 ? zeroValue : void 0,
@@ -24031,7 +25396,7 @@ function compileInitMessage(desc) {
     }
   }
   return {
-    properties,
+    properties: properties2,
     prototype: usePrototype ? prototype : void 0
   };
 }
@@ -26469,9 +27834,9 @@ function findFileDependencies(proto, reg) {
     return dep;
   });
 }
-function findEnumSharedPrefix(enumName, values) {
+function findEnumSharedPrefix(enumName, values2) {
   const prefix = camelToSnakeCase(enumName) + "_";
-  for (const value of values) {
+  for (const value of values2) {
     if (!value.name.toLowerCase().startsWith(prefix)) {
       return void 0;
     }
@@ -26919,12 +28284,12 @@ function compileMessage(desc) {
   return compiled;
 }
 function compileMessageReader(descString, fieldReaders) {
-  return (message, reader2, ctx, length) => {
+  return (message, reader2, ctx, length3) => {
     var _a;
     if (++ctx.depth > ctx.recursionLimit) {
       throw new Error(`cannot decode ${descString} from binary: maximum recursion depth of ${ctx.recursionLimit} reached`);
     }
-    const end2 = reader2.pos + length;
+    const end2 = reader2.pos + length3;
     const unknownFields = (_a = message.$unknown) !== null && _a !== void 0 ? _a : [];
     while (reader2.pos < end2) {
       const [fieldNo, wireType] = reader2.tag();
@@ -27024,12 +28389,12 @@ function compileEnumFieldReader(field) {
       message[localName] = reader2.int32();
     };
   }
-  const values = field.enum.values;
+  const values2 = field.enum.values;
   const fieldNo = field.number;
   return (message, reader2, ctx, wireType) => {
     var _a2;
     const val = reader2.int32();
-    if (values.some((v) => v.number === val)) {
+    if (values2.some((v) => v.number === val)) {
       if (oneofLocalName !== void 0) {
         message[oneofLocalName] = { case: localName, value: val };
       } else {
@@ -28676,8 +30041,8 @@ function compileEnumCheck(desc) {
   if (desc.open) {
     return checkScalarValue(ScalarType.INT32);
   }
-  const values = desc.values;
-  return (value) => values.some((v) => v.number === value);
+  const values2 = desc.values;
+  return (value) => values2.some((v) => v.number === value);
 }
 function compileScalarConverter(field) {
   const parseScalar = compileScalarParse(field);
@@ -28839,29 +30204,29 @@ function parseJsonString(jsonString, typeName) {
   return json;
 }
 function checkDuplicateKeys(jsonString, typeName) {
-  const stack = [];
+  const stack2 = [];
   let expectKey = false;
   let i2 = 0;
   while (i2 < jsonString.length) {
     switch (jsonString[i2]) {
       case "{":
-        stack.push(/* @__PURE__ */ new Set());
+        stack2.push(/* @__PURE__ */ new Set());
         expectKey = true;
         i2++;
         break;
       case "[":
-        stack.push(null);
+        stack2.push(null);
         expectKey = false;
         i2++;
         break;
       case "}":
       case "]":
-        stack.pop();
+        stack2.pop();
         expectKey = false;
         i2++;
         break;
       case ",":
-        expectKey = stack[stack.length - 1] != null;
+        expectKey = stack2[stack2.length - 1] != null;
         i2++;
         break;
       case ":":
@@ -28883,7 +30248,7 @@ function checkDuplicateKeys(jsonString, typeName) {
           i2++;
         }
         const close = i2++;
-        const seen = stack[stack.length - 1];
+        const seen = stack2[stack2.length - 1];
         if (expectKey && seen) {
           const name = escaped ? JSON.parse(jsonString.substring(open2, close + 1)) : jsonString.substring(open2 + 1, close);
           if (seen.has(name)) {
@@ -32101,7 +33466,7 @@ async function handleGuestInvitation(request, response, options, guest) {
 }
 
 // src/entrypoints/http/mcp-panel-view.ts
-var validId2 = /^[A-Za-z0-9_-]{1,128}$/u;
+var validId3 = /^[A-Za-z0-9_-]{1,128}$/u;
 var validSession = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu;
 var leaseLifetime = 30 * 6e4;
 var viewLifetime = 6e4;
@@ -32125,9 +33490,9 @@ function cameraValid(camera) {
 function validateState(state) {
   const { boardId, selectedIds, selectedCount, viewport, focusedObjectId, returnViewport } = state;
   const validSelection2 = selectedIds.length <= maximumSelectedIds && selectedCount >= selectedIds.length && new Set(selectedIds).size === selectedIds.length;
-  const validFocus = focusedObjectId === void 0 || validId2.test(focusedObjectId);
+  const validFocus = focusedObjectId === void 0 || validId3.test(focusedObjectId);
   const validReturn = !returnViewport || Boolean(focusedObjectId && cameraValid(returnViewport));
-  if (!validId2.test(boardId) || !validSelection2 || !selectedIds.every((id) => validId2.test(id))) {
+  if (!validId3.test(boardId) || !validSelection2 || !selectedIds.every((id) => validId3.test(id))) {
     throw new HttpRequestError(400, "Invalid panel board or selection.");
   }
   if (!cameraValid(viewport) || !validFocus || !validReturn) {
@@ -32135,7 +33500,7 @@ function validateState(state) {
   }
 }
 function entryKey(actor, viewId) {
-  if (!validId2.test(viewId)) {
+  if (!validId3.test(viewId)) {
     throw new HttpRequestError(400, "Invalid panel view identity.");
   }
   return JSON.stringify([actor.id, viewId]);
@@ -32458,11 +33823,11 @@ var EnvelopeDecoderImpl = class {
       return void 0;
     }
     const flags = this.headerView.getUint8(0);
-    const length = this.headerView.getUint32(1);
-    assertReadMaxBytes(this.readMaxBytes, length, true);
+    const length3 = this.headerView.getUint32(1);
+    assertReadMaxBytes(this.readMaxBytes, length3, true);
     return {
       flags,
-      data: new Uint8Array(length)
+      data: new Uint8Array(length3)
     };
   }
   // consume from buffer, fill target
@@ -33174,14 +34539,14 @@ var trailerFlag = 128;
 function trailerParse(data) {
   const headers3 = new Headers();
   const lines = new TextDecoder().decode(data).split("\r\n");
-  for (const line of lines) {
-    if (line === "") {
+  for (const line2 of lines) {
+    if (line2 === "") {
       continue;
     }
-    const i2 = line.indexOf(":");
+    const i2 = line2.indexOf(":");
     if (i2 > 0) {
-      const name = line.substring(0, i2).trim();
-      const value = line.substring(i2 + 1).trim();
+      const name = line2.substring(0, i2).trim();
+      const value = line2.substring(i2 + 1).trim();
       headers3.append(name, value);
     }
   }
@@ -34098,11 +35463,11 @@ function endStreamFromJson(data) {
     if (typeof jsonValue.metadata != "object" || jsonValue.metadata == null || Array.isArray(jsonValue.metadata)) {
       throw parseErr;
     }
-    for (const [key, values] of Object.entries(jsonValue.metadata)) {
-      if (!Array.isArray(values) || values.some((value) => typeof value != "string")) {
+    for (const [key, values2] of Object.entries(jsonValue.metadata)) {
+      if (!Array.isArray(values2) || values2.some((value) => typeof value != "string")) {
         throw parseErr;
       }
-      for (const value of values) {
+      for (const value of values2) {
         metadata.append(key, value);
       }
     }
@@ -35821,6 +37186,10 @@ import {
 } from "node:http";
 var loopback = "127.0.0.1";
 var originProtocol = "http://";
+var firstDynamicPort = 49152;
+var lastDynamicPort = 65535;
+var dynamicBindAttempts = 16;
+var retryableBindErrors = /* @__PURE__ */ new Set(["EADDRINUSE", "EACCES"]);
 async function sendAsset(read, path3, request, response) {
   const asset = await read(path3);
   if (!asset) {
@@ -35851,6 +37220,47 @@ function listener(read, guest, onError) {
     guest(request, response);
   };
 }
+function listen(server, port, host) {
+  return new Promise((resolve, reject2) => {
+    function listening() {
+      server.removeListener("error", failed);
+      resolve();
+    }
+    function failed(error) {
+      server.removeListener("error", failed);
+      server.removeListener("listening", listening);
+      reject2(error);
+    }
+    server.once("error", failed);
+    try {
+      server.listen(port, host, listening);
+    } catch (error) {
+      failed(error);
+    }
+  });
+}
+async function bindGuestListener(server, port, host, pickPort) {
+  if (port !== 0) {
+    await listen(server, port, host);
+    return;
+  }
+  let lastError;
+  for (let attempt = 0; attempt < dynamicBindAttempts; attempt++) {
+    try {
+      await listen(server, pickPort(firstDynamicPort, lastDynamicPort + 1), host);
+      return;
+    } catch (error) {
+      const code = error instanceof Error && "code" in error ? String(error.code) : "";
+      if (!retryableBindErrors.has(code)) {
+        throw error;
+      }
+      lastError = error;
+    }
+  }
+  throw new Error("Studio sharing could not bind a browser-compatible dynamic port.", {
+    cause: lastError
+  });
+}
 async function startGuestListener(options, scope2) {
   const host = scope2 === "local" ? loopback : options.lanHost();
   const port = scope2 === "lan" ? options.lanPort ?? 0 : 0;
@@ -35858,13 +37268,7 @@ async function startGuestListener(options, scope2) {
   const listenerState = {};
   const guest = options.createHandler(scope2, () => listenerState.origin);
   const server = createServer(listener(read, guest, options.onError));
-  await new Promise((resolve, reject2) => {
-    server.once("error", reject2);
-    server.listen(port, host, () => {
-      server.removeListener("error", reject2);
-      resolve();
-    });
-  });
+  await bindGuestListener(server, port, host, options.pickPort);
   const address = server.address();
   if (!address || typeof address === "string") {
     server.close();
@@ -36026,7 +37430,7 @@ function eventWaitRoute(path3, { catalogChanges, features, resolveActor }) {
     return (request, response, actor) => serveCatalogChangeWait(catalogChanges, request, response, actor);
   }
 }
-function handleError(response, error, onError) {
+function handleError2(response, error, onError) {
   const canRespond = !response.destroyed && !response.headersSent;
   const invalidRequest = error instanceof CatalogQueryError || error instanceof ArchiveRequestError || error instanceof FeedbackQueryError;
   const routeError = error instanceof HttpRequestError || error instanceof BoardSuggestionError;
@@ -36117,820 +37521,12 @@ function createWhiteboardRequestHandler(options, guest) {
   };
   return (request, response) => {
     const pending = guest ? handleGuestRequest(request, response, routes, options, guest) : handleRequest(request, response, routes, options);
-    pending.catch((error) => handleError(response, error, onError));
+    pending.catch((error) => handleError2(response, error, onError));
   };
 }
 function createWhiteboardHttpServer(options) {
   return createServer2(createWhiteboardRequestHandler(options));
 }
-
-// src/infrastructure/platform/index.ts
-import { DatabaseSync } from "node:sqlite";
-
-// src/infrastructure/platform/guest-web-assets.ts
-import { lstat, readFile, realpath } from "node:fs/promises";
-import { extname, join as join2 } from "node:path";
-var assetTypes = /* @__PURE__ */ new Map([
-  [".css", "text/css; charset=utf-8"],
-  [".js", "text/javascript; charset=utf-8"],
-  [".png", "image/png"],
-  [".svg", "image/svg+xml"],
-  [".wasm", "application/wasm"],
-  [".woff", "font/woff"],
-  [".woff2", "font/woff2"]
-]);
-var assetPath3 = /^\/assets\/([\w.-]+)$/u;
-async function readRegularFile(path3) {
-  try {
-    if ((await lstat(path3)).isFile()) {
-      return await readFile(path3);
-    }
-  } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
-      throw error;
-    }
-  }
-}
-async function loadGuestWebAssets(directory) {
-  const root = await realpath(directory);
-  const index = join2(root, "index.html");
-  if (!(await lstat(index)).isFile()) {
-    throw new Error("The Studio Web entry must be a regular file.");
-  }
-  const bundled = join2(root, "assets");
-  if (!(await lstat(bundled)).isDirectory()) {
-    throw new Error("The Studio Web asset directory must be a regular directory.");
-  }
-  return async (pathname) => {
-    if (pathname === "/") {
-      const bytes2 = await readRegularFile(index);
-      return bytes2 && {
-        contentType: "text/html; charset=utf-8",
-        bytes: Buffer.from(
-          bytes2.toString("utf8").replace(/<html(?=[\s>])/iu, '<html data-studio-guest-entry="true"')
-        )
-      };
-    }
-    const filename = assetPath3.exec(pathname)?.[1];
-    const contentType = filename && assetTypes.get(extname(filename));
-    if (!filename || !contentType) {
-      return void 0;
-    }
-    const bytes = await readRegularFile(join2(bundled, filename));
-    return bytes && { contentType, bytes };
-  };
-}
-
-// src/infrastructure/platform/mcp-runtime.ts
-var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
-var agentFeedbackRoutes = new Set(
-  ["ListThreads", "GetThread", "ApplyFeedback", "GetFeedbackReceipt"].map(
-    (method5) => "/luming.studio.v1.FeedbackService/" + method5
-  )
-);
-
-// src/infrastructure/platform/mcp-files.ts
-import { constants as constants2 } from "node:fs";
-import { platform } from "node:os";
-var assetFileLimit = 20 * 1024 * 1024;
-var windows = platform() === "win32";
-var readFlags = constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0);
-
-// src/infrastructure/platform/png-renderer.ts
-import { readFile as readFile2 } from "node:fs/promises";
-import { join as join3 } from "node:path";
-
-// ../../../../node_modules/.pnpm/@resvg+resvg-wasm@2.6.2/node_modules/@resvg/resvg-wasm/index.mjs
-var wasm;
-var heap = new Array(128).fill(void 0);
-heap.push(void 0, null, true, false);
-var heap_next = heap.length;
-function addHeapObject(obj) {
-  if (heap_next === heap.length)
-    heap.push(heap.length + 1);
-  const idx = heap_next;
-  heap_next = heap[idx];
-  heap[idx] = obj;
-  return idx;
-}
-function getObject(idx) {
-  return heap[idx];
-}
-function dropObject(idx) {
-  if (idx < 132)
-    return;
-  heap[idx] = heap_next;
-  heap_next = idx;
-}
-function takeObject(idx) {
-  const ret = getObject(idx);
-  dropObject(idx);
-  return ret;
-}
-var WASM_VECTOR_LEN = 0;
-var cachedUint8Memory0 = null;
-function getUint8Memory0() {
-  if (cachedUint8Memory0 === null || cachedUint8Memory0.byteLength === 0) {
-    cachedUint8Memory0 = new Uint8Array(wasm.memory.buffer);
-  }
-  return cachedUint8Memory0;
-}
-var cachedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder("utf-8") : { encode: () => {
-  throw Error("TextEncoder not available");
-} };
-var encodeString = typeof cachedTextEncoder.encodeInto === "function" ? function(arg, view) {
-  return cachedTextEncoder.encodeInto(arg, view);
-} : function(arg, view) {
-  const buf = cachedTextEncoder.encode(arg);
-  view.set(buf);
-  return {
-    read: arg.length,
-    written: buf.length
-  };
-};
-function passStringToWasm0(arg, malloc, realloc) {
-  if (realloc === void 0) {
-    const buf = cachedTextEncoder.encode(arg);
-    const ptr2 = malloc(buf.length, 1) >>> 0;
-    getUint8Memory0().subarray(ptr2, ptr2 + buf.length).set(buf);
-    WASM_VECTOR_LEN = buf.length;
-    return ptr2;
-  }
-  let len = arg.length;
-  let ptr = malloc(len, 1) >>> 0;
-  const mem = getUint8Memory0();
-  let offset2 = 0;
-  for (; offset2 < len; offset2++) {
-    const code = arg.charCodeAt(offset2);
-    if (code > 127)
-      break;
-    mem[ptr + offset2] = code;
-  }
-  if (offset2 !== len) {
-    if (offset2 !== 0) {
-      arg = arg.slice(offset2);
-    }
-    ptr = realloc(ptr, len, len = offset2 + arg.length * 3, 1) >>> 0;
-    const view = getUint8Memory0().subarray(ptr + offset2, ptr + len);
-    const ret = encodeString(arg, view);
-    offset2 += ret.written;
-    ptr = realloc(ptr, len, offset2, 1) >>> 0;
-  }
-  WASM_VECTOR_LEN = offset2;
-  return ptr;
-}
-function isLikeNone(x) {
-  return x === void 0 || x === null;
-}
-var cachedInt32Memory0 = null;
-function getInt32Memory0() {
-  if (cachedInt32Memory0 === null || cachedInt32Memory0.byteLength === 0) {
-    cachedInt32Memory0 = new Int32Array(wasm.memory.buffer);
-  }
-  return cachedInt32Memory0;
-}
-var cachedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }) : { decode: () => {
-  throw Error("TextDecoder not available");
-} };
-if (typeof TextDecoder !== "undefined") {
-  cachedTextDecoder.decode();
-}
-function getStringFromWasm0(ptr, len) {
-  ptr = ptr >>> 0;
-  return cachedTextDecoder.decode(getUint8Memory0().subarray(ptr, ptr + len));
-}
-function _assertClass(instance, klass) {
-  if (!(instance instanceof klass)) {
-    throw new Error(`expected instance of ${klass.name}`);
-  }
-  return instance.ptr;
-}
-function handleError2(f, args) {
-  try {
-    return f.apply(this, args);
-  } catch (e2) {
-    wasm.__wbindgen_exn_store(addHeapObject(e2));
-  }
-}
-var BBoxFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
-}, unregister: () => {
-} } : new FinalizationRegistry((ptr) => wasm.__wbg_bbox_free(ptr >>> 0));
-var BBox = class _BBox {
-  static __wrap(ptr) {
-    ptr = ptr >>> 0;
-    const obj = Object.create(_BBox.prototype);
-    obj.__wbg_ptr = ptr;
-    BBoxFinalization.register(obj, obj.__wbg_ptr, obj);
-    return obj;
-  }
-  __destroy_into_raw() {
-    const ptr = this.__wbg_ptr;
-    this.__wbg_ptr = 0;
-    BBoxFinalization.unregister(this);
-    return ptr;
-  }
-  free() {
-    const ptr = this.__destroy_into_raw();
-    wasm.__wbg_bbox_free(ptr);
-  }
-  /**
-  * @returns {number}
-  */
-  get x() {
-    const ret = wasm.__wbg_get_bbox_x(this.__wbg_ptr);
-    return ret;
-  }
-  /**
-  * @param {number} arg0
-  */
-  set x(arg0) {
-    wasm.__wbg_set_bbox_x(this.__wbg_ptr, arg0);
-  }
-  /**
-  * @returns {number}
-  */
-  get y() {
-    const ret = wasm.__wbg_get_bbox_y(this.__wbg_ptr);
-    return ret;
-  }
-  /**
-  * @param {number} arg0
-  */
-  set y(arg0) {
-    wasm.__wbg_set_bbox_y(this.__wbg_ptr, arg0);
-  }
-  /**
-  * @returns {number}
-  */
-  get width() {
-    const ret = wasm.__wbg_get_bbox_width(this.__wbg_ptr);
-    return ret;
-  }
-  /**
-  * @param {number} arg0
-  */
-  set width(arg0) {
-    wasm.__wbg_set_bbox_width(this.__wbg_ptr, arg0);
-  }
-  /**
-  * @returns {number}
-  */
-  get height() {
-    const ret = wasm.__wbg_get_bbox_height(this.__wbg_ptr);
-    return ret;
-  }
-  /**
-  * @param {number} arg0
-  */
-  set height(arg0) {
-    wasm.__wbg_set_bbox_height(this.__wbg_ptr, arg0);
-  }
-};
-var RenderedImageFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
-}, unregister: () => {
-} } : new FinalizationRegistry((ptr) => wasm.__wbg_renderedimage_free(ptr >>> 0));
-var RenderedImage = class _RenderedImage {
-  static __wrap(ptr) {
-    ptr = ptr >>> 0;
-    const obj = Object.create(_RenderedImage.prototype);
-    obj.__wbg_ptr = ptr;
-    RenderedImageFinalization.register(obj, obj.__wbg_ptr, obj);
-    return obj;
-  }
-  __destroy_into_raw() {
-    const ptr = this.__wbg_ptr;
-    this.__wbg_ptr = 0;
-    RenderedImageFinalization.unregister(this);
-    return ptr;
-  }
-  free() {
-    const ptr = this.__destroy_into_raw();
-    wasm.__wbg_renderedimage_free(ptr);
-  }
-  /**
-  * Get the PNG width
-  * @returns {number}
-  */
-  get width() {
-    const ret = wasm.renderedimage_width(this.__wbg_ptr);
-    return ret >>> 0;
-  }
-  /**
-  * Get the PNG height
-  * @returns {number}
-  */
-  get height() {
-    const ret = wasm.renderedimage_height(this.__wbg_ptr);
-    return ret >>> 0;
-  }
-  /**
-  * Write the image data to Uint8Array
-  * @returns {Uint8Array}
-  */
-  asPng() {
-    try {
-      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-      wasm.renderedimage_asPng(retptr, this.__wbg_ptr);
-      var r0 = getInt32Memory0()[retptr / 4 + 0];
-      var r1 = getInt32Memory0()[retptr / 4 + 1];
-      var r2 = getInt32Memory0()[retptr / 4 + 2];
-      if (r2) {
-        throw takeObject(r1);
-      }
-      return takeObject(r0);
-    } finally {
-      wasm.__wbindgen_add_to_stack_pointer(16);
-    }
-  }
-  /**
-  * Get the RGBA pixels of the image
-  * @returns {Uint8Array}
-  */
-  get pixels() {
-    const ret = wasm.renderedimage_pixels(this.__wbg_ptr);
-    return takeObject(ret);
-  }
-};
-var ResvgFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
-}, unregister: () => {
-} } : new FinalizationRegistry((ptr) => wasm.__wbg_resvg_free(ptr >>> 0));
-var Resvg = class {
-  __destroy_into_raw() {
-    const ptr = this.__wbg_ptr;
-    this.__wbg_ptr = 0;
-    ResvgFinalization.unregister(this);
-    return ptr;
-  }
-  free() {
-    const ptr = this.__destroy_into_raw();
-    wasm.__wbg_resvg_free(ptr);
-  }
-  /**
-  * @param {Uint8Array | string} svg
-  * @param {string | undefined} [options]
-  * @param {Array<any> | undefined} [custom_font_buffers]
-  */
-  constructor(svg, options, custom_font_buffers) {
-    try {
-      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-      var ptr0 = isLikeNone(options) ? 0 : passStringToWasm0(options, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      wasm.resvg_new(retptr, addHeapObject(svg), ptr0, len0, isLikeNone(custom_font_buffers) ? 0 : addHeapObject(custom_font_buffers));
-      var r0 = getInt32Memory0()[retptr / 4 + 0];
-      var r1 = getInt32Memory0()[retptr / 4 + 1];
-      var r2 = getInt32Memory0()[retptr / 4 + 2];
-      if (r2) {
-        throw takeObject(r1);
-      }
-      this.__wbg_ptr = r0 >>> 0;
-      return this;
-    } finally {
-      wasm.__wbindgen_add_to_stack_pointer(16);
-    }
-  }
-  /**
-  * Get the SVG width
-  * @returns {number}
-  */
-  get width() {
-    const ret = wasm.resvg_width(this.__wbg_ptr);
-    return ret;
-  }
-  /**
-  * Get the SVG height
-  * @returns {number}
-  */
-  get height() {
-    const ret = wasm.resvg_height(this.__wbg_ptr);
-    return ret;
-  }
-  /**
-  * Renders an SVG in Wasm
-  * @returns {RenderedImage}
-  */
-  render() {
-    try {
-      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-      wasm.resvg_render(retptr, this.__wbg_ptr);
-      var r0 = getInt32Memory0()[retptr / 4 + 0];
-      var r1 = getInt32Memory0()[retptr / 4 + 1];
-      var r2 = getInt32Memory0()[retptr / 4 + 2];
-      if (r2) {
-        throw takeObject(r1);
-      }
-      return RenderedImage.__wrap(r0);
-    } finally {
-      wasm.__wbindgen_add_to_stack_pointer(16);
-    }
-  }
-  /**
-  * Output usvg-simplified SVG string
-  * @returns {string}
-  */
-  toString() {
-    let deferred1_0;
-    let deferred1_1;
-    try {
-      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-      wasm.resvg_toString(retptr, this.__wbg_ptr);
-      var r0 = getInt32Memory0()[retptr / 4 + 0];
-      var r1 = getInt32Memory0()[retptr / 4 + 1];
-      deferred1_0 = r0;
-      deferred1_1 = r1;
-      return getStringFromWasm0(r0, r1);
-    } finally {
-      wasm.__wbindgen_add_to_stack_pointer(16);
-      wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
-    }
-  }
-  /**
-  * Calculate a maximum bounding box of all visible elements in this SVG.
-  *
-  * Note: path bounding box are approx values.
-  * @returns {BBox | undefined}
-  */
-  innerBBox() {
-    const ret = wasm.resvg_innerBBox(this.__wbg_ptr);
-    return ret === 0 ? void 0 : BBox.__wrap(ret);
-  }
-  /**
-  * Calculate a maximum bounding box of all visible elements in this SVG.
-  * This will first apply transform.
-  * Similar to `SVGGraphicsElement.getBBox()` DOM API.
-  * @returns {BBox | undefined}
-  */
-  getBBox() {
-    const ret = wasm.resvg_getBBox(this.__wbg_ptr);
-    return ret === 0 ? void 0 : BBox.__wrap(ret);
-  }
-  /**
-  * Use a given `BBox` to crop the svg. Currently this method simply changes
-  * the viewbox/size of the svg and do not move the elements for simplicity
-  * @param {BBox} bbox
-  */
-  cropByBBox(bbox) {
-    _assertClass(bbox, BBox);
-    wasm.resvg_cropByBBox(this.__wbg_ptr, bbox.__wbg_ptr);
-  }
-  /**
-  * @returns {Array<any>}
-  */
-  imagesToResolve() {
-    try {
-      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-      wasm.resvg_imagesToResolve(retptr, this.__wbg_ptr);
-      var r0 = getInt32Memory0()[retptr / 4 + 0];
-      var r1 = getInt32Memory0()[retptr / 4 + 1];
-      var r2 = getInt32Memory0()[retptr / 4 + 2];
-      if (r2) {
-        throw takeObject(r1);
-      }
-      return takeObject(r0);
-    } finally {
-      wasm.__wbindgen_add_to_stack_pointer(16);
-    }
-  }
-  /**
-  * @param {string} href
-  * @param {Uint8Array} buffer
-  */
-  resolveImage(href, buffer) {
-    try {
-      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-      const ptr0 = passStringToWasm0(href, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      wasm.resvg_resolveImage(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(buffer));
-      var r0 = getInt32Memory0()[retptr / 4 + 0];
-      var r1 = getInt32Memory0()[retptr / 4 + 1];
-      if (r1) {
-        throw takeObject(r0);
-      }
-    } finally {
-      wasm.__wbindgen_add_to_stack_pointer(16);
-    }
-  }
-};
-async function __wbg_load(module, imports) {
-  if (typeof Response === "function" && module instanceof Response) {
-    if (typeof WebAssembly.instantiateStreaming === "function") {
-      try {
-        return await WebAssembly.instantiateStreaming(module, imports);
-      } catch (e2) {
-        if (module.headers.get("Content-Type") != "application/wasm") {
-          console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e2);
-        } else {
-          throw e2;
-        }
-      }
-    }
-    const bytes = await module.arrayBuffer();
-    return await WebAssembly.instantiate(bytes, imports);
-  } else {
-    const instance = await WebAssembly.instantiate(module, imports);
-    if (instance instanceof WebAssembly.Instance) {
-      return { instance, module };
-    } else {
-      return instance;
-    }
-  }
-}
-function __wbg_get_imports() {
-  const imports = {};
-  imports.wbg = {};
-  imports.wbg.__wbg_new_28c511d9baebfa89 = function(arg0, arg1) {
-    const ret = new Error(getStringFromWasm0(arg0, arg1));
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbindgen_memory = function() {
-    const ret = wasm.memory;
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbg_buffer_12d079cc21e14bdb = function(arg0) {
-    const ret = getObject(arg0).buffer;
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbg_newwithbyteoffsetandlength_aa4a17c33a06e5cb = function(arg0, arg1, arg2) {
-    const ret = new Uint8Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbindgen_object_drop_ref = function(arg0) {
-    takeObject(arg0);
-  };
-  imports.wbg.__wbg_new_63b92bc8671ed464 = function(arg0) {
-    const ret = new Uint8Array(getObject(arg0));
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbg_values_839f3396d5aac002 = function(arg0) {
-    const ret = getObject(arg0).values();
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbg_next_196c84450b364254 = function() {
-    return handleError2(function(arg0) {
-      const ret = getObject(arg0).next();
-      return addHeapObject(ret);
-    }, arguments);
-  };
-  imports.wbg.__wbg_done_298b57d23c0fc80c = function(arg0) {
-    const ret = getObject(arg0).done;
-    return ret;
-  };
-  imports.wbg.__wbg_value_d93c65011f51a456 = function(arg0) {
-    const ret = getObject(arg0).value;
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbg_instanceof_Uint8Array_2b3bbecd033d19f6 = function(arg0) {
-    let result;
-    try {
-      result = getObject(arg0) instanceof Uint8Array;
-    } catch (_) {
-      result = false;
-    }
-    const ret = result;
-    return ret;
-  };
-  imports.wbg.__wbindgen_string_get = function(arg0, arg1) {
-    const obj = getObject(arg1);
-    const ret = typeof obj === "string" ? obj : void 0;
-    var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    getInt32Memory0()[arg0 / 4 + 1] = len1;
-    getInt32Memory0()[arg0 / 4 + 0] = ptr1;
-  };
-  imports.wbg.__wbg_new_16b304a2cfa7ff4a = function() {
-    const ret = new Array();
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbindgen_string_new = function(arg0, arg1) {
-    const ret = getStringFromWasm0(arg0, arg1);
-    return addHeapObject(ret);
-  };
-  imports.wbg.__wbg_push_a5b05aedc7234f9f = function(arg0, arg1) {
-    const ret = getObject(arg0).push(getObject(arg1));
-    return ret;
-  };
-  imports.wbg.__wbg_length_c20a40f15020d68a = function(arg0) {
-    const ret = getObject(arg0).length;
-    return ret;
-  };
-  imports.wbg.__wbg_set_a47bac70306a19a7 = function(arg0, arg1, arg2) {
-    getObject(arg0).set(getObject(arg1), arg2 >>> 0);
-  };
-  imports.wbg.__wbindgen_throw = function(arg0, arg1) {
-    throw new Error(getStringFromWasm0(arg0, arg1));
-  };
-  return imports;
-}
-function __wbg_init_memory(imports, maybe_memory) {
-}
-function __wbg_finalize_init(instance, module) {
-  wasm = instance.exports;
-  __wbg_init.__wbindgen_wasm_module = module;
-  cachedInt32Memory0 = null;
-  cachedUint8Memory0 = null;
-  return wasm;
-}
-async function __wbg_init(input) {
-  if (wasm !== void 0)
-    return wasm;
-  if (typeof input === "undefined") {
-    input = new URL("index_bg.wasm", void 0);
-  }
-  const imports = __wbg_get_imports();
-  if (typeof input === "string" || typeof Request === "function" && input instanceof Request || typeof URL === "function" && input instanceof URL) {
-    input = fetch(input);
-  }
-  __wbg_init_memory(imports);
-  const { instance, module } = await __wbg_load(await input, imports);
-  return __wbg_finalize_init(instance, module);
-}
-var dist_default = __wbg_init;
-var initialized = false;
-var initWasm = async (module_or_path) => {
-  if (initialized) {
-    throw new Error("Already initialized. The `initWasm()` function can be used only once.");
-  }
-  await dist_default(await module_or_path);
-  initialized = true;
-};
-var Resvg2 = class extends Resvg {
-  /**
-   * @param {Uint8Array | string} svg
-   * @param {ResvgRenderOptions | undefined} options
-   */
-  constructor(svg, options) {
-    if (!initialized)
-      throw new Error("Wasm has not been initialized. Call `initWasm()` function.");
-    const font = options?.font;
-    if (!!font && isCustomFontsOptions(font)) {
-      const serializableOptions = {
-        ...options,
-        font: {
-          ...font,
-          fontBuffers: void 0
-        }
-      };
-      super(svg, JSON.stringify(serializableOptions), font.fontBuffers);
-    } else {
-      super(svg, JSON.stringify(options));
-    }
-  }
-};
-function isCustomFontsOptions(value) {
-  return Object.prototype.hasOwnProperty.call(value, "fontBuffers");
-}
-
-// src/infrastructure/platform/png-renderer.ts
-var maxSide = 16384;
-var maxPixels = 32e6;
-var renderer;
-var fonts;
-function fileMissing(error) {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
-async function readOptional(path3) {
-  try {
-    return await readFile2(path3);
-  } catch (error) {
-    if (!fileMissing(error)) {
-      throw error;
-    }
-    return void 0;
-  }
-}
-async function initialize() {
-  const bundled = await readOptional(new URL("./resvg.wasm", import.meta.url));
-  const source = bundled ?? await readFile2(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")));
-  await initWasm(source);
-}
-function fontConfiguration() {
-  if (process.platform === "win32") {
-    const directory = join3(process.env.WINDIR ?? "C:\\Windows", "Fonts");
-    const paths3 = ["msyh.ttc", "segoeui.ttf", "consola.ttf"].map((name) => join3(directory, name));
-    return { paths: paths3, defaultFontFamily: "Microsoft YaHei" };
-  }
-  if (process.platform === "darwin") {
-    const paths3 = [
-      "/System/Library/Fonts/PingFang.ttc",
-      "/System/Library/Fonts/Supplemental/Arial.ttf"
-    ];
-    return { paths: paths3, defaultFontFamily: "PingFang SC" };
-  }
-  const paths2 = [
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-  ];
-  return { paths: paths2, defaultFontFamily: "DejaVu Sans" };
-}
-async function readFonts() {
-  const files = await Promise.all(fontConfiguration().paths.map(readOptional));
-  return files.flatMap((bytes) => bytes ? [bytes] : []);
-}
-function validImageSize(width, height) {
-  const validWidth2 = width > 0 && width <= maxSide;
-  const validHeight = height > 0 && height <= maxSide;
-  return validWidth2 && validHeight && width * height <= maxPixels;
-}
-function withinCanvasLimit(svg) {
-  const dimensions3 = /^<svg [^>]*\bwidth="([^"]+)" height="([^"]+)"/u.exec(svg);
-  const width = Number(dimensions3?.[1]);
-  const height = Number(dimensions3?.[2]);
-  return validImageSize(Math.ceil(width), Math.ceil(height));
-}
-async function openSvg(svg, requireFont) {
-  if (!withinCanvasLimit(svg)) {
-    return void 0;
-  }
-  renderer ??= initialize();
-  fonts ??= readFonts();
-  const [fontBuffers] = await Promise.all([fonts, renderer]);
-  if (requireFont && fontBuffers.length === 0 && /<text\b/u.test(svg)) {
-    throw new Error("PNG export requires a readable system font for its text.");
-  }
-  const { defaultFontFamily } = fontConfiguration();
-  return new Resvg2(svg, { font: { fontBuffers, defaultFontFamily } });
-}
-async function renderSvgPng(svg) {
-  const resvg = await openSvg(svg, true);
-  if (!resvg) {
-    return void 0;
-  }
-  try {
-    if (!validImageSize(resvg.width, resvg.height)) {
-      return void 0;
-    }
-    const image = resvg.render();
-    try {
-      return Uint8Array.from(image.asPng());
-    } finally {
-      image.free();
-    }
-  } finally {
-    resvg.free();
-  }
-}
-async function validateSvgUpload(svg) {
-  try {
-    const resvg = await openSvg(svg, false);
-    if (!resvg) {
-      return false;
-    }
-    try {
-      return validImageSize(resvg.width, resvg.height);
-    } finally {
-      resvg.free();
-    }
-  } catch (error) {
-    if (!(error instanceof Error && error.message.startsWith("SVG data parsing failed"))) {
-      throw error;
-    }
-    return false;
-  }
-}
-
-// src/infrastructure/platform/index.ts
-function rollback(connection, error) {
-  if (!connection.isTransaction) {
-    throw error;
-  }
-  try {
-    connection.exec("ROLLBACK");
-  } catch (rollbackError) {
-    throw new AggregateError(
-      [error, rollbackError],
-      "Failed to roll back the SQLite transaction.",
-      {
-        cause: rollbackError
-      }
-    );
-  }
-  throw error;
-}
-function transaction(connection, begin, work) {
-  connection.exec(begin);
-  try {
-    const result = work(connection);
-    connection.exec("COMMIT");
-    return result;
-  } catch (error) {
-    return rollback(connection, error);
-  }
-}
-function openSqliteDatabase(filename) {
-  const connection = new DatabaseSync(filename, { enableForeignKeyConstraints: true });
-  connection.function(
-    "studio_unicode_lower",
-    { deterministic: true, directOnly: true },
-    (value) => typeof value === "string" ? value.toLocaleLowerCase() : null
-  );
-  return {
-    read: (work) => transaction(connection, "BEGIN", work),
-    write: (work) => transaction(connection, "BEGIN IMMEDIATE", work),
-    close: () => connection.close()
-  };
-}
-
-// src/bootstrap/index.ts
-import { createHash as createHash2, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 
 // src/infrastructure/platform/archives/archive-read-error.ts
 var ArchiveReadError = class extends Error {
@@ -37148,27 +37744,27 @@ var StateRecordReader = class {
   lines;
   structure = 0;
   async read() {
-    const line = await this.lines.next();
-    if (line.done) {
+    const line2 = await this.lines.next();
+    if (line2.done) {
       throw invalidArchive("Archive state is missing a record");
     }
-    this.structure += jsonStructure(line.value);
+    this.structure += jsonStructure(line2.value);
     if (this.structure > MAX_JSON_STRUCTURE) {
       throw archiveTooLarge();
     }
     try {
-      return JSON.parse(line.value);
+      return JSON.parse(line2.value);
     } catch (error) {
       throw invalidArchive("Invalid archive state JSON", { cause: error });
     }
   }
-  async section(length, maximum) {
-    const count = archiveIndex(length, maximum + 1);
-    const values = [];
+  async section(length3, maximum) {
+    const count = archiveIndex(length3, maximum + 1);
+    const values2 = [];
     for (let index = 0; index < count; index++) {
-      values.push(await this.read());
+      values2.push(await this.read());
     }
-    return values;
+    return values2;
   }
 };
 function restoreUnits(encoded, prior, payloadCount) {
@@ -37176,16 +37772,16 @@ function restoreUnits(encoded, prior, payloadCount) {
   if (!base || typeof base === "number") {
     throw invalidArchive("Archive delta has an invalid base");
   }
-  const length = archiveIndex(encoded.length, MAX_UNITS + 1);
+  const length3 = archiveIndex(encoded.length, MAX_UNITS + 1);
   const changes = archiveArray(encoded.changes);
-  if (changes.length > length) {
+  if (changes.length > length3) {
     throw invalidArchive("Archive delta contains too many changes");
   }
-  const restored = Array.from({ length }, (_, ordinal) => base.units[ordinal]);
+  const restored = Array.from({ length: length3 }, (_, ordinal) => base.units[ordinal]);
   let previousOrdinal = -1;
   for (const change of changes) {
     const pair = archiveArray(change);
-    const ordinal = archiveIndex(pair[0], length);
+    const ordinal = archiveIndex(pair[0], length3);
     if (pair.length !== 2 || previousOrdinal >= ordinal) {
       throw invalidArchive("Archive delta changes are out of order");
     }
@@ -37299,12 +37895,12 @@ function legacyStudioBackup(current, board, history, reader2, budget) {
   });
 }
 function projectState(header, contents, reader2, artifactId, history) {
-  const properties = archiveFields(header.properties);
-  if (properties.size > MAX_PROPERTIES) {
+  const properties2 = archiveFields(header.properties);
+  if (properties2.size > MAX_PROPERTIES) {
     throw archiveTooLarge();
   }
   const budget = { maximum: MAX_ARCHIVE_STATE_BYTES, bytes: 0, nodes: 0 };
-  const board = archiveRecord(reader2.payload(properties.get("artifact"), budget));
+  const board = archiveRecord(reader2.payload(properties2.get("artifact"), budget));
   const { title } = board;
   if (board.id !== artifactId) {
     throw invalidArchive("Archive manifest does not match the board identifier");
@@ -37320,8 +37916,8 @@ function projectState(header, contents, reader2, artifactId, history) {
   if (current === void 0) {
     throw invalidArchive("Archive contains no current board");
   }
-  const assets = archiveRecord(reader2.payload(properties.get("assets"), budget));
-  const marker = properties.get("studioII");
+  const assets = archiveRecord(reader2.payload(properties2.get("assets"), budget));
+  const marker = properties2.get("studioII");
   const details = marker === void 0 ? void 0 : archiveRecord(reader2.payload(marker, budget));
   const restore = details || legacyStudioBackup(current, board, history, reader2, budget);
   if (!restore) {
@@ -37479,12 +38075,12 @@ var ArchiveRecords = class {
       return retained;
     }
     const index = this.contents.length;
-    let length = 2 + elements2.length;
+    let length3 = 2 + elements2.length;
     const units = elements2.map((element) => {
       const bytes = this.elementBytes.get(element) ?? Buffer5.byteLength(JSON.stringify(element));
       this.elementBytes.set(element, bytes);
-      length += bytes;
-      if (length > MAX_ARCHIVE_BOARD_BYTES) {
+      length3 += bytes;
+      if (length3 > MAX_ARCHIVE_BOARD_BYTES) {
         throw new BackupLimit();
       }
       return this.payload(element);
@@ -37502,7 +38098,7 @@ var ArchiveRecords = class {
       this.content(elements2, fields2)
     ]);
     const current = this.content(state.elements, fields2);
-    const properties = Object.entries(state.properties).map(([field, value]) => [
+    const properties2 = Object.entries(state.properties).map(([field, value]) => [
       field,
       this.payload(value)
     ]);
@@ -37510,7 +38106,7 @@ var ArchiveRecords = class {
       version: 2,
       history,
       current,
-      properties,
+      properties: properties2,
       lengths: [this.texts.length, this.payloads.length, this.contents.length]
     });
     return Buffer5.from([header, ...this.texts, ...this.payloads, ...this.contents, ""].join("\n"));
@@ -37589,11 +38185,11 @@ async function readBytes(file, size, offset2) {
   const buffer = Buffer6.allocUnsafe(size);
   let read = 0;
   while (read < size) {
-    const block = await file.read(buffer, read, size - read, offset2 + read);
-    if (!block.bytesRead) {
+    const block2 = await file.read(buffer, read, size - read, offset2 + read);
+    if (!block2.bytesRead) {
       throw invalidZip();
     }
-    read += block.bytesRead;
+    read += block2.bytesRead;
   }
   return buffer;
 }
@@ -37602,14 +38198,14 @@ async function locateDirectory(file) {
   if (size > MAX_ARCHIVE_BYTES) {
     throw tooLargeZip();
   }
-  const length = Math.min(size, CENTRAL_END_LENGTH + MAX_ZIP_COMMENT);
-  const tail = await readBytes(file, length, size - length);
-  for (let index = length - CENTRAL_END_LENGTH; index >= 0; index--) {
+  const length3 = Math.min(size, CENTRAL_END_LENGTH + MAX_ZIP_COMMENT);
+  const tail = await readBytes(file, length3, size - length3);
+  for (let index = length3 - CENTRAL_END_LENGTH; index >= 0; index--) {
     if (tail.readUInt32LE(index) !== CENTRAL_END) {
       continue;
     }
     const recordLength = CENTRAL_END_LENGTH + tail.readUInt16LE(index + 20);
-    if (index + recordLength !== length) {
+    if (index + recordLength !== length3) {
       continue;
     }
     const count = tail.readUInt16LE(index + 10);
@@ -37619,7 +38215,7 @@ async function locateDirectory(file) {
       throw invalidZip("Invalid ZIP directory");
     }
     const offset2 = tail.readUInt32LE(index + 16);
-    const end2 = size - length + index;
+    const end2 = size - length3 + index;
     if (offset2 + tail.readUInt32LE(index + 12) !== end2) {
       throw invalidZip("Invalid ZIP directory");
     }
@@ -38267,8 +38863,8 @@ function historyWriter(connection, boardId) {
       );
     },
     object(revision, objectId, before) {
-      const values = before ? objectValues(before) : absentObject;
-      insertObject.run(boardId, revision, objectId, ...values);
+      const values2 = before ? objectValues(before) : absentObject;
+      insertObject.run(boardId, revision, objectId, ...values2);
     },
     payload(revision, objectId, before) {
       insertPayload.run(
@@ -38450,13 +39046,13 @@ function endpoint(value, side, fallback2, ids) {
     point: { x: numberValue(coords[0], "endpoint x"), y: numberValue(coords[1], "endpoint y") }
   };
 }
-function coordinatePairs(values, field) {
-  if (values.length % 2 !== 0) {
+function coordinatePairs(values2, field) {
+  if (values2.length % 2 !== 0) {
     throw new ArchiveObjectError(`Invalid archived ${field} coordinates.`);
   }
   const points = [];
-  for (let index = 0; index < values.length; index += 2) {
-    points.push({ x: numberValue(values[index], field), y: numberValue(values[index + 1], field) });
+  for (let index = 0; index < values2.length; index += 2) {
+    points.push({ x: numberValue(values2[index], field), y: numberValue(values2[index + 1], field) });
   }
   return points;
 }
@@ -38532,8 +39128,8 @@ function geometryDetail(element, geometry, ids) {
   }
 }
 function inkPoints(element, { width, height }) {
-  const values = element.points === void 0 ? [] : sequence2(element.points, "ink points");
-  return coordinatePairs(values, "ink point").map(({ x, y }) => ({
+  const values2 = element.points === void 0 ? [] : sequence2(element.points, "ink points");
+  return coordinatePairs(values2, "ink point").map(({ x, y }) => ({
     x: width === 0 ? x : x / width,
     y: height === 0 ? y : y / height
   }));
@@ -38561,14 +39157,14 @@ function textPayload(element, label2) {
   };
 }
 function documentBlock2(value, resolveSource) {
-  const block = record4(value, "document block");
-  const children = block.children === void 0 ? [] : sequence2(block.children, "child blocks");
-  const props = block.props === void 0 ? {} : record4(block.props, "document block props");
+  const block2 = record4(value, "document block");
+  const children = block2.children === void 0 ? [] : sequence2(block2.children, "child blocks");
+  const props = block2.props === void 0 ? {} : record4(block2.props, "document block props");
   return {
-    blockId: requiredId(block.id, "document block identifier"),
-    type: stringValue2(block.type, "document block type"),
+    blockId: requiredId(block2.id, "document block identifier"),
+    type: stringValue2(block2.type, "document block type"),
     props: remapContent(props, resolveSource),
-    content: remapContent(block.content, resolveSource),
+    content: remapContent(block2.content, resolveSource),
     children: children.map((child3) => documentBlock2(child3, resolveSource))
   };
 }
@@ -38581,7 +39177,7 @@ function documentPayload(value, title, resolveSource) {
   return {
     title,
     schemaVersion: 1,
-    blocks: blocks.map((block) => documentBlock2(block, resolveSource))
+    blocks: blocks.map((block2) => documentBlock2(block2, resolveSource))
   };
 }
 function todoSource2(value, origin) {
@@ -38786,9 +39382,9 @@ function prepareArchiveObject(objectId, element, ids, resolveSource, origin) {
     payload: payloadFor(element, { geometry, kind, label: label2, resolveSource, origin })
   };
 }
-function indexArchiveObjects(values) {
+function indexArchiveObjects(values2) {
   const ids = /* @__PURE__ */ new Set();
-  const objectsById = values.map((value) => {
+  const objectsById = values2.map((value) => {
     const element = record4(value, "object");
     const id = requiredId(element.id, "object identifier");
     if (!objectIdentifier.test(id)) {
@@ -39124,7 +39720,7 @@ function readVersions(restoration, revision, sourceBoardId, objects, scene) {
   }
   return history;
 }
-function prepareArchiveScene(values, resolveSource, origin, validate, restoration) {
+function prepareArchiveScene(values2, resolveSource, origin, validate, restoration) {
   const metadata = boardMetadata(restoration);
   const sceneCache = /* @__PURE__ */ new Map();
   const readScene2 = restoration?.details ? nativeSceneReader(resolveSource, origin, validate) : legacySceneReader(resolveSource, origin);
@@ -39137,7 +39733,7 @@ function prepareArchiveScene(values, resolveSource, origin, validate, restoratio
     sceneCache.set(raw, objects2);
     return objects2;
   }
-  const objects = scene(values);
+  const objects = scene(values2);
   const history = restoration ? readVersions(restoration, metadata.revision, origin.sourceBoardId, objects, scene) : [];
   return {
     ...metadata,
@@ -39154,10 +39750,10 @@ var maximumDate = 8640000000000000n;
 function nullable(reader2) {
   return (value, name) => value === null ? null : reader2(value, name);
 }
-function oneOf(values) {
+function oneOf(values2) {
   return (value, name) => {
     const entry = stringValue2(value, name);
-    if (!values.has(entry)) {
+    if (!values2.has(entry)) {
       throw new ArchiveObjectError(`Invalid archived ${name}.`);
     }
     return entry;
@@ -39328,8 +39924,8 @@ var actorColumns = {
   role: oneOf(roles)
 };
 function rows(value, name, columns) {
-  const values = value === void 0 ? [] : sequence2(value, name);
-  return values.map((value2) => {
+  const values2 = value === void 0 ? [] : sequence2(value, name);
+  return values2.map((value2) => {
     const row = record4(value2, name);
     return Object.fromEntries(
       Object.entries(columns).map(([key, read]) => [key, read(row[key], key)])
@@ -39337,8 +39933,8 @@ function rows(value, name, columns) {
   });
 }
 function actorRows(value) {
-  const values = value === void 0 ? [] : sequence2(value, "actors");
-  const translated = values.map((entry) => {
+  const values2 = value === void 0 ? [] : sequence2(value, "actors");
+  const translated = values2.map((entry) => {
     const actor = record4(entry, "actor");
     return { actor_id: actor.id, name: actor.name, kind: actor.kind, role: actor.role };
   });
@@ -39347,9 +39943,9 @@ function actorRows(value) {
 function optionalRecord(value, name) {
   return value === void 0 ? {} : record4(value, name);
 }
-function uniqueIds(values, key, name) {
-  const ids = new Set(values.map(key));
-  if (ids.size !== values.length) {
+function uniqueIds(values2, key, name) {
+  const ids = new Set(values2.map(key));
+  if (ids.size !== values2.length) {
     throw new ArchiveObjectError(`Duplicate archived ${name}.`);
   }
   return ids;
@@ -39433,15 +40029,15 @@ function prepareRestoredMetadata(details, ownerActorId) {
     actors
   };
 }
-function writeRows(connection, boardId, table, columns, values) {
-  if (!values.length) {
+function writeRows(connection, boardId, table, columns, values2) {
+  if (!values2.length) {
     return;
   }
   const keys = Object.keys(columns);
   const insert = connection.prepare(
     `INSERT INTO ${table} (board_id, ${keys.join(", ")}) VALUES (?, ${keys.map(() => "?").join(", ")})`
   );
-  for (const row of values) {
+  for (const row of values2) {
     insert.run(boardId, ...keys.map((key) => row[key] ?? null));
   }
 }
@@ -40051,17 +40647,17 @@ function rewriteDocument(body, replace) {
       continue;
     }
     for (const value of children) {
-      const block = record5(value);
-      if (!block) {
+      const block2 = record5(value);
+      if (!block2) {
         continue;
       }
-      if ("props" in block) {
-        block.props = rewriteState(block.props, rewriteText);
+      if ("props" in block2) {
+        block2.props = rewriteState(block2.props, rewriteText);
       }
-      if ("content" in block) {
-        block.content = rewriteState(block.content, rewriteText);
+      if ("content" in block2) {
+        block2.content = rewriteState(block2.content, rewriteText);
       }
-      pending.push(block.children);
+      pending.push(block2.children);
     }
   }
 }
@@ -40469,13 +41065,13 @@ var catalogSchema = `
 `;
 
 // src/infrastructure/adapters/catalog/thumbnail-html.ts
-var svgNamespace = "http://www.w3.org/2000/svg";
+var svgNamespace2 = "http://www.w3.org/2000/svg";
 var htmlTags = new Set(
   "article aside b blockquote br caption code dd div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hr i li main ol p pre section small span strong sub sup table tbody td th thead tr u ul".split(
     " "
   )
 );
-var svgTags = new Set(
+var svgTags2 = new Set(
   "svg g path circle rect ellipse line polyline polygon text tspan defs clipPath marker linearGradient radialGradient stop".split(
     " "
   )
@@ -40485,7 +41081,7 @@ var excludedTags = new Set(
     " "
   )
 );
-var svgAttributes = new Set(
+var svgAttributes2 = new Set(
   "viewBox preserveAspectRatio width height x y x1 y1 x2 y2 cx cy r rx ry d points transform fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin opacity text-anchor dominant-baseline font-family font-size font-weight dx dy markerHeight markerWidth markerUnits orient refX refY gradientTransform gradientUnits offset stop-color stop-opacity".split(
     " "
   )
@@ -40561,28 +41157,28 @@ function safeSelectors(value, scope2) {
 function safeStylesheet(value, scope2) {
   const rules = value.slice(0, 12e3).replace(/\/\*[\s\S]*?\*\//gu, "").split("}");
   return rules.map((rule) => {
-    const [selectors, declarations, nesting] = rule.split("{");
-    if (!selectors || !declarations || nesting !== void 0) {
+    const [selectors, declarations2, nesting] = rule.split("{");
+    if (!selectors || !declarations2 || nesting !== void 0) {
       return "";
     }
     const scoped = safeSelectors(selectors, scope2);
-    const style = safeDeclarations(declarations);
+    const style = safeDeclarations(declarations2);
     return scoped.length && style ? scoped.join(",") + "{" + style + "}" : "";
   }).join("");
 }
-function isElement(node) {
+function isElement2(node) {
   return "tagName" in node;
 }
 function attribute(node, name) {
   return node.attrs.find((value) => value.name === name && !value.namespace)?.value;
 }
-function svgAttribute(name, value, id) {
+function svgAttribute2(name, value, id) {
   const local = svgReferenceAttributes.has(name) ? localSvgReference.exec(value)?.[1] : void 0;
   if (local) {
     return [" " + name + '="url(#' + id + "-" + local + ')"'];
   }
   const literal = value.length <= 4096 && safeSvgValue.test(value) && !/url\s*\(/iu.test(value);
-  return svgAttributes.has(name) && literal ? [" " + name + '="' + xml2(value) + '"'] : [];
+  return svgAttributes2.has(name) && literal ? [" " + name + '="' + xml2(value) + '"'] : [];
 }
 function safeAttributes(node, svg, id) {
   return node.attrs.flatMap(({ name, value, namespace: namespace2 }) => {
@@ -40599,7 +41195,7 @@ function safeAttributes(node, svg, id) {
     if (name === "id" && safeId.test(value)) {
       return [' id="' + id + "-" + value + '"'];
     }
-    return svg ? svgAttribute(name, value, id) : [];
+    return svg ? svgAttribute2(name, value, id) : [];
   }).join("");
 }
 function staticMarkup(node, budget, depth) {
@@ -40612,25 +41208,25 @@ function staticMarkup(node, budget, depth) {
     budget.characters -= text3.length;
     return xml2(text3);
   }
-  if (!isElement(node) || excludedTags.has(node.tagName)) {
+  if (!isElement2(node) || excludedTags.has(node.tagName)) {
     return "";
   }
   if (attribute(node, "hidden") !== void 0 || attribute(node, "aria-hidden") === "true") {
     return "";
   }
   const { tagName } = node;
-  const svg = node.namespaceURI === svgNamespace;
+  const svg = node.namespaceURI === svgNamespace2;
   const content = node.childNodes.map((child3) => staticMarkup(child3, budget, depth + 1)).join("");
-  if (!(svg ? svgTags : htmlTags).has(tagName)) {
+  if (!(svg ? svgTags2 : htmlTags).has(tagName)) {
     return content;
   }
   const attributes2 = safeAttributes(node, svg, budget.id);
-  const ns = tagName === "svg" ? ' xmlns="' + svgNamespace + '"' : "";
+  const ns = tagName === "svg" ? ' xmlns="' + svgNamespace2 + '"' : "";
   return tagName === "br" || tagName === "hr" ? "<" + tagName + attributes2 + "/>" : "<" + tagName + ns + attributes2 + ">" + content + "</" + tagName + ">";
 }
 function childElement(node, tag2) {
   return node?.childNodes.find(
-    (child3) => isElement(child3) && child3.tagName === tag2
+    (child3) => isElement2(child3) && child3.tagName === tag2
   );
 }
 function sanitizeThumbnailHtml(source, index) {
@@ -40648,7 +41244,7 @@ function sanitizeThumbnailHtml(source, index) {
   }
   const styles = [childElement(html, "head"), body].flatMap(
     (root) => root?.childNodes.filter(
-      (child3) => isElement(child3) && child3.tagName === "style"
+      (child3) => isElement2(child3) && child3.tagName === "style"
     ) ?? []
   );
   const css = styles.slice(0, 4).flatMap((style) => style.childNodes.map((child3) => "value" in child3 ? child3.value : "")).join("\n");
@@ -40977,7 +41573,7 @@ function listRows(connection, lookup, condition, ordering) {
   const titleFilter = query ? "AND instr(studio_unicode_lower(b.title), ?) > 0" : "";
   const search = query ? [query.toLocaleLowerCase()] : [];
   const boundary = after ? `WHERE (${ordering.columns}) > (${ordering.parameters})` : "";
-  const values = after ? ordering.values(after) : [];
+  const values2 = after ? ordering.values(after) : [];
   const statement = connection.prepare(`
     WITH visible AS (
       SELECT ${catalogColumns}, b.revision AS preview_revision
@@ -40992,7 +41588,7 @@ function listRows(connection, lookup, condition, ordering) {
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
-  return statement.all(actorId2, ...search, ...values, limit, offset2);
+  return statement.all(actorId2, ...search, ...values2, limit, offset2);
 }
 function listBoards2(connection, lookup) {
   const condition = lookup.pinnedOnly ? activePinnedBoards : activeBoards;
@@ -42120,7 +42716,7 @@ function decodePayload(text3) {
 var storedColor = /^#[0-9A-F]{6}$/u;
 function validateBoardCustomColors(colors) {
   const bounded2 = colors.length <= 64;
-  const canonical = colors.every((color2) => storedColor.test(color2));
+  const canonical = colors.every((color3) => storedColor.test(color3));
   if (!bounded2 || !canonical || new Set(colors).size !== colors.length) {
     throw new Error("Invalid board custom colors.");
   }
@@ -44549,6 +45145,9 @@ function createRoomWorkspaceScope(repository) {
 }
 
 // src/bootstrap/index.ts
+function createGuestWeb2(options, pickPort = randomInt) {
+  return createGuestWeb({ ...options, pickPort });
+}
 var loopback2 = "127.0.0.1";
 var maxPort = 65535;
 function digest(value) {
@@ -44737,7 +45336,7 @@ function createWhiteboardServer(options) {
   }
   let starting;
   let closing;
-  function listen(port = 0) {
+  function listen2(port = 0) {
     if (closing) {
       return Promise.reject(new Error("The whiteboard service is closed."));
     }
@@ -44764,7 +45363,7 @@ function createWhiteboardServer(options) {
     return closing;
   }
   return {
-    listen,
+    listen: listen2,
     close,
     activeSharingScopes: () => sharing.activeSharingScopes(),
     createGuestHandler: (guest) => createWhiteboardRequestHandler(httpOptions, guest)
@@ -44828,7 +45427,7 @@ function readOwnerDisplayName() {
     return void 0;
   }
 }
-var guestWeb = createGuestWeb({
+var guestWeb = createGuestWeb2({
   loadAssets: () => loadGuestWebAssets(
     process2.env[webRootVariable] ?? fileURLToPath(new URL("../../../web/dist/app/", import.meta.url))
   ),

@@ -447,3 +447,41 @@ test("[EDIT-TODO-07] 35% 缩放下待办标题、任务和操作清晰可用", a
   await expect.poll(() => savedTexts(studio, board)).toContain("保存新任务");
   await observe(testInfo, "todo-inputs-at-35", { titleInput, taskInput, addInput });
 });
+
+test.describe("待办文字失焦与保存", () => {
+  test("[EDIT-TODO-08] Tab 失焦提交被拒后，保留文字与焦点并只重试一次", async ({
+    page,
+    studio,
+  }, testInfo) => {
+    const board = await studio.seedBasicBoard(checklistSeed("任务失焦回归"));
+    await page.goto(board.url);
+    const scope = await expand(page, taskTitle);
+    const before = await studio.readBoard(board);
+    const fault = await controlNextTodoSave(page, studio, { boardId: board.id, mode: "reject" });
+    const replacement = "从 Tab 失焦保留的配图说明";
+    await button(scope, "编辑任务：复核配图").click();
+    const editor = textbox(scope, "任务文字");
+    await editor.fill(replacement);
+    await expect(editor).toBeFocused();
+    await editor.press("Tab");
+    await fault.observed;
+    await fault.finished;
+    const retry = button(scope, "重试保存");
+    await expect(retry).toBeEnabled();
+    await expect(editor).toHaveValue(replacement);
+    await expect(editor).not.toBeFocused();
+    expect(await studio.readBoard(board)).toEqual(before);
+    await screenshot(page, testInfo, "todo-tab-draft-retained");
+
+    await retry.click();
+    await expect
+      .poll(() => savedTexts(studio, board))
+      .toEqual(items.map((item) => (item.id === "review" ? replacement : item.text)));
+    await expect(retry).toBeHidden();
+    expect((await studio.readBoard(board)).revision).toBe(before.revision + 1);
+    await page.reload();
+    const reopened = await expand(page, taskTitle);
+    await expect(taskText(reopened, replacement)).toBeVisible();
+    await screenshot(page, testInfo, "todo-tab-retried-once");
+  });
+});

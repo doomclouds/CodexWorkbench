@@ -87,6 +87,7 @@ const scopedFixtureImports = new Map(
         "readDocumentDownload",
         "failNextDocumentSave",
         "holdDocumentEditorChunk",
+        "holdNextDocumentSave",
         "readDocumentPaper",
         "workbenchLinkProbe",
       ],

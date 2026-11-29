@@ -2,6 +2,7 @@ import {
   createServer,
   type IncomingMessage,
   type RequestListener,
+  type Server,
   type ServerResponse,
 } from 'node:http';
 
@@ -18,6 +19,7 @@ export interface GuestWebOptions {
   readonly loadAssets: () => Promise<GuestWebAssets>;
   readonly lanHost: () => string;
   readonly lanPort?: number;
+  readonly pickPort: (minimum: number, exclusiveMaximum: number) => number;
   readonly createHandler: (
     scope: GuestWebScope,
     origin: () => string | undefined,
@@ -27,6 +29,10 @@ export interface GuestWebOptions {
 
 const loopback = '127.0.0.1';
 const originProtocol = 'http://';
+const firstDynamicPort = 49_152;
+const lastDynamicPort = 65_535;
+const dynamicBindAttempts = 16;
+const retryableBindErrors = new Set(['EADDRINUSE', 'EACCES']);
 
 async function sendAsset(
   read: GuestWebAssets,
@@ -76,6 +82,59 @@ function listener(
 
 type GuestListener = Awaited<ReturnType<typeof startGuestListener>>;
 
+function listen(server: Server, port: number, host: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    function listening() {
+      server.removeListener('error', failed);
+      resolve();
+    }
+
+    function failed(error: unknown) {
+      server.removeListener('error', failed);
+      server.removeListener('listening', listening);
+      reject(error);
+    }
+
+    server.once('error', failed);
+    try {
+      server.listen(port, host, listening);
+    } catch (error) {
+      failed(error);
+    }
+  });
+}
+
+async function bindGuestListener(
+  server: Server,
+  port: number,
+  host: string,
+  pickPort: GuestWebOptions['pickPort'],
+) {
+  if (port !== 0) {
+    await listen(server, port, host);
+    return;
+  }
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < dynamicBindAttempts; attempt++) {
+    try {
+      await listen(server, pickPort(firstDynamicPort, lastDynamicPort + 1), host);
+      return;
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String(error.code) : '';
+      if (!retryableBindErrors.has(code)) {
+        throw error;
+      }
+
+      lastError = error;
+    }
+  }
+
+  throw new Error('Studio sharing could not bind a browser-compatible dynamic port.', {
+    cause: lastError,
+  });
+}
+
 async function startGuestListener(options: GuestWebOptions, scope: GuestWebScope) {
   const host = scope === 'local' ? loopback : options.lanHost();
   const port = scope === 'lan' ? (options.lanPort ?? 0) : 0;
@@ -83,13 +142,7 @@ async function startGuestListener(options: GuestWebOptions, scope: GuestWebScope
   const listenerState: { origin?: string } = {};
   const guest = options.createHandler(scope, () => listenerState.origin);
   const server = createServer(listener(read, guest, options.onError));
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(port, host, () => {
-      server.removeListener('error', reject);
-      resolve();
-    });
-  });
+  await bindGuestListener(server, port, host, options.pickPort);
 
   const address = server.address();
   if (!address || typeof address === 'string') {

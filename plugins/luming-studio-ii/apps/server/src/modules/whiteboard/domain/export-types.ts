@@ -65,6 +65,7 @@ export interface BoardExportPngRegion {
   readonly width: number;
   readonly height: number;
   readonly scripted?: boolean;
+  readonly staticSource?: string;
 }
 
 export interface BoardExportBrowserPng {

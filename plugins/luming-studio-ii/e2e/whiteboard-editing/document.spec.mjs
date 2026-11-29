@@ -3,6 +3,7 @@ import {
   expect,
   failNextDocumentSave,
   holdDocumentEditorChunk,
+  holdNextDocumentSave,
   observe,
   readDocumentDownload,
   readDocumentPaper,
@@ -898,5 +899,119 @@ test("[EDIT-DOC-10] 展开文档在备注模式保留未提交的正文", async 
     shortcutStayedInEditor: true,
     titleWritePaused: true,
     draftPreservedAndSaved: true,
+  });
+});
+
+test.describe("编辑过渡与工作台切换", () => {
+  test("[EDIT-DOC-14] 第一笔文档回执延迟时返回，等最新草稿保存后才退出", async ({
+    page,
+    studio,
+  }, testInfo) => {
+    const title = "文档延迟回执";
+    const first = "先发出的甲内容。";
+    const second = "首笔回执前追加的乙内容。";
+    const board = await loadDocument(page, studio, title, [paragraph("seed", "原始正文。")]);
+    const before = await studio.readBoard(board);
+    await beginEditing(page);
+    const delayed = await holdNextDocumentSave(page, studio, board);
+    try {
+      const editor = composer(page);
+      await editor.press("End");
+      await page.keyboard.insertText(first);
+      await delayed.arrived;
+      await page.keyboard.insertText(second);
+      await expect(editor).toContainText(first + second);
+      await button(page, "返回画板").click();
+      await expect(editor).toContainText(first + second);
+      expect((await studio.readBoard(board)).revision).toBe(before.revision);
+      await screenshot(page, testInfo, "document-exit-waits-before-server-commit");
+
+      delayed.allowApply();
+      await delayed.applied;
+      const firstSaved = await studio.readBoard(board);
+      expect(firstSaved.revision).toBe(before.revision + 1);
+      expect(JSON.stringify(firstSaved.objects)).toContain(first);
+      expect(JSON.stringify(firstSaved.objects)).not.toContain(second);
+      expect(delayed.commands()).toHaveLength(1);
+      await expect(editor).toContainText(first + second);
+      await screenshot(page, testInfo, "document-newer-draft-while-first-reply-held");
+
+      delayed.allowReply();
+      await expect(editor).toHaveCount(0);
+      await expect(button(page, "返回画板")).toBeHidden();
+      const confirmed = await studio.readBoard(board);
+      expect(confirmed.revision).toBe(before.revision + 2);
+      expect(JSON.stringify(confirmed.objects)).toContain(first + second);
+      expect(delayed.commands()).toHaveLength(2);
+      expect(new Set(delayed.commands()).size).toBe(2);
+      await page.reload();
+      await expect(reader(page, studio, title)).toContainText(first + second);
+      await screenshot(page, testInfo, "document-latest-draft-retained-after-reload");
+    } finally {
+      delayed.allowApply();
+      delayed.allowReply();
+    }
+  });
+
+  test("[EDIT-DOC-13] 退出待加载文档后切换白板，迟到模块不抢焦点", async ({
+    page,
+    studio,
+  }, testInfo) => {
+    const nextTitle = "留在阅读的乙文档";
+    const nextBody = "乙文档原来的正文";
+    const next = await studio.seedBasicBoard({
+      title: "第二块白板",
+      objects: [
+        {
+          id: "document-second",
+          kind: "document",
+          label: nextTitle,
+          x: 90,
+          y: 80,
+          width: 820,
+          height: 480,
+          document: { schemaVersion: 1, blocks: [paragraph("second", nextBody)] },
+        },
+      ],
+    });
+    const gate = studio.edition === "ii" ? await holdDocumentEditorChunk(page, studio) : undefined;
+    try {
+      const firstTitle = "开始打开后离开的甲文档";
+      const firstBody = "甲文档原来的正文";
+      const first = await loadDocument(page, studio, firstTitle, [paragraph("first", firstBody)]);
+      const firstRevision = (await studio.readBoard(first)).revision;
+      const nextRevision = (await studio.readBoard(next)).revision;
+      await button(page, "编辑文档").click();
+      if (gate) {
+        await gate.started;
+        await expect(page.getByText("正在打开文档编辑器", { exact: true })).toBeVisible();
+        await expect(reader(page, studio, firstTitle)).toContainText(firstBody);
+        await screenshot(page, testInfo, "before-leaving-pending-editor");
+      } else {
+        await expect(composer(page)).toBeFocused();
+      }
+
+      await button(page, "返回画板").click();
+      await expect(composer(page)).toHaveCount(0);
+      await button(page, studio.workbenchBackLabel).click();
+      await button(page, "打开白板：" + next.title).click();
+      const secondReader = reader(page, studio, nextTitle);
+      await expect(secondReader).toContainText(nextBody);
+      gate?.release();
+      await expect(composer(page)).toHaveCount(0);
+      await expect(secondReader).not.toContainText(firstBody);
+      await screenshot(page, testInfo, "second-board-remains-reading");
+
+      await documentTitle(page).click();
+      await beginEditing(page);
+      await expect(composer(page)).toBeFocused();
+      await expect(composer(page)).toContainText(nextBody);
+      await expect(composer(page)).not.toContainText(firstBody);
+      expect((await studio.readBoard(first)).revision).toBe(firstRevision);
+      expect((await studio.readBoard(next)).revision).toBe(nextRevision);
+      await screenshot(page, testInfo, "only-second-editor-is-focused");
+    } finally {
+      gate?.release();
+    }
   });
 });
