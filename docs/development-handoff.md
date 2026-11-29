@@ -22,11 +22,10 @@ pnpm --filter @codexworkbench/luming-studio-ii-contracts generate
 pnpm check
 pnpm test
 pnpm --filter @codexworkbench/luming-studio-ii build:runtime
-git diff --exit-code -- plugins/luming-studio-ii/runtime
-git status --short -- plugins/luming-studio-ii/runtime
+node tooling/check-marketplace-runtime.mjs
 ```
 
-构建包含从独立运行目录启动 MCP 和 Web 的检查。两条 Git 命令共同检查运行目录的改动和新增文件。看到差异时，先核对 Node、pnpm、源码提交和构建平台，再确认要交付的包。
+构建包含从独立运行目录启动 MCP 和 Web 的检查。运行包检查会比较 Git 提交与当前目录，检测已跟踪文件的改动、删除和新增的未跟踪资源。本地核对已暂存的候选时，传入 `--index`。看到差异时，先核对 Node、pnpm、源码提交和构建平台，再确认要交付的包。
 
 浏览器先复验工作台跨窗口更新、瞬断补读和并发改名。通过报告技能设置本次日志、JSON、HTML 与附件目录。
 

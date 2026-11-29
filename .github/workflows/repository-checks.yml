@@ -39,7 +39,7 @@ jobs:
         run: pnpm test
       - name: Check repository and types
         run: pnpm check
-      - name: Verify marketplace runtime matches source
-        run: |
-          pnpm build
-          git diff --exit-code -- plugins/agentero-library/runtime
+      - name: Build marketplace runtimes
+        run: pnpm build
+      - name: Verify marketplace runtimes match source
+        run: node tooling/check-marketplace-runtime.mjs
