@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LibraryError } from '../src/contracts/errors.js';
 import { LibraryService } from '../src/core/library-service.js';
@@ -11,7 +11,8 @@ import { TRASH_REL } from '../src/infrastructure/trash-reader.js';
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => { for (const action of cleanup.splice(0).reverse()) await action(); });
 async function temporary() {
-  const parent = resolve(tmpdir()), root = await mkdtemp(join(parent, 'codex-trash-owned-'));
+  const parent = await realpath(tmpdir());
+  const root = await mkdtemp(join(parent, 'codex-trash-owned-'));
   cleanup.push(async () => { expect(dirname(root)).toBe(parent); expect(basename(root).startsWith('codex-trash-owned-')).toBe(true); await rm(root, { recursive: true, force: true }); });
   return root;
 }

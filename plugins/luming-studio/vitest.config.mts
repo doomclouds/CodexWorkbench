@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 const jsdomSuites = {
@@ -66,6 +68,8 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
+          // Use real paths for fixtures that exercise the server's symlink checks.
+          env: { [process.platform === 'win32' ? 'TEMP' : 'TMPDIR']: realpathSync(tmpdir()) },
           include: studioTests,
           exclude: [...configDefaults.exclude, ...jsdomTests],
         },

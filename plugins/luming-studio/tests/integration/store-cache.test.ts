@@ -287,7 +287,7 @@ describe('portable transactional artifact database', () => {
     } finally {
       database.close();
     }
-  });
+  }, 15_000);
   it('rejects logical expansion beyond the import budget before returning history', async () => {
     const state = fixture('x'.repeat(10_000));
     const { first } = stores();

@@ -1,5 +1,5 @@
 import { deepEqual, equal } from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 
 const serverRoot = fileURLToPath(new URL('../../', import.meta.url));
-const fixture = mkdtempSync(join(tmpdir(), 'luming-server-boundary-'));
+const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'luming-server-boundary-'));
 const whiteboard = 'src/modules/whiteboard/';
 const catalog = 'src/modules/catalog/';
 const archives = 'src/modules/archives/';
