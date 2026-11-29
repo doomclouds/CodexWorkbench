@@ -8,9 +8,9 @@ import type {
   BoardSuggestionQueries,
   BoardSuggestionWriter,
   StoredBoardSuggestion,
-} from '../../modules/whiteboard/ports/index.js';
-import type { SqliteConnection, SqliteRow } from '../platform/index.js';
-import { readBoardAccess } from './authorization/index.js';
+} from '../../../modules/whiteboard/ports/index.js';
+import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
+import { readBoardAccess } from '../authorization/index.js';
 import {
   decodeSuggestionReview,
   encodeSuggestionReview,

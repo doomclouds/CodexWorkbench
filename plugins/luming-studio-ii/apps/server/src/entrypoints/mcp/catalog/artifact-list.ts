@@ -4,8 +4,8 @@ import {
   type BoardSummary,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { z } from 'zod';
-import { BridgeError, invalidArgument } from './errors.js';
-import { callModelRpc, type ModelToolOptions } from './model-tool.js';
+import { BridgeError, invalidArgument } from '../errors.js';
+import { callModelRpc, type ModelToolOptions } from '../model-tool.js';
 
 const maxResponseBytes = 16 * 1024;
 const defaultPageSize = 10;

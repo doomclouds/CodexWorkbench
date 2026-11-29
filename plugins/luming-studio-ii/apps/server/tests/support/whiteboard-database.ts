@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createWhiteboardRepository } from '../../src/infrastructure/adapters/index.js';
+import { createWhiteboardRepository } from '../../src/infrastructure/adapters/whiteboard/index.js';
 import { openSqliteDatabase } from '../../src/infrastructure/platform/index.js';
 
 export const mainBoardId = 'architecture-board';

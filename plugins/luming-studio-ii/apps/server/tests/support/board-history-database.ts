@@ -1,4 +1,4 @@
-import { createWhiteboardRepository } from '../../src/infrastructure/adapters/index.js';
+import { createWhiteboardRepository } from '../../src/infrastructure/adapters/whiteboard/index.js';
 import { openSqliteDatabase } from '../../src/infrastructure/platform/index.js';
 
 export function openHistoryStorage(path: string) {

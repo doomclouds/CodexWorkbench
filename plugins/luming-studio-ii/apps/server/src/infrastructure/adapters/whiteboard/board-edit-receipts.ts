@@ -2,8 +2,8 @@ import type {
   BoardEditApplied,
   PayloadRecord,
   StoredBoardEditReceipt,
-} from '../../modules/whiteboard/ports/index.js';
-import type { SqliteConnection } from '../platform/index.js';
+} from '../../../modules/whiteboard/ports/index.js';
+import type { SqliteConnection } from '../../platform/index.js';
 import { decodeBoardCustomColors } from './board-custom-colors.js';
 import { readVersionObjects, readVersionPayloads } from './board-history-storage.js';
 import { decodeReceiptObject } from './board-object-storage.js';

@@ -1,4 +1,4 @@
-import type { SqliteConnection } from '../platform/index.js';
+import type { SqliteConnection } from '../../platform/index.js';
 import { decodeJson, storedArray, storedText } from './stored-values.js';
 
 const storedColor = /^#[0-9A-F]{6}$/u;

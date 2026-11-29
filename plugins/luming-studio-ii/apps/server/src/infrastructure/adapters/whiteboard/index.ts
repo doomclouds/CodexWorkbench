@@ -9,9 +9,9 @@ import type {
   ExportAssetRead,
   PayloadRecord,
   StoredReceipt,
-} from '../../modules/whiteboard/ports/index.js';
-import type { SqliteConnection, SqliteDatabase } from '../platform/index.js';
-import { isTrashedBoardOwner, readBoardAccess } from './authorization/index.js';
+} from '../../../modules/whiteboard/ports/index.js';
+import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
+import { isTrashedBoardOwner, readBoardAccess } from '../authorization/index.js';
 import { readBackupDetails, readBackupMetadata } from './board-backup-metadata.js';
 import { readBoardCustomColors } from './board-custom-colors.js';
 import {
@@ -32,7 +32,7 @@ import {
   recordObjectHistory,
 } from './board-history-storage.js';
 import { decodeReceiptObject, decodeSceneObject } from './board-object-storage.js';
-import { parseStoredObjectPayload } from './payload-codec/index.js';
+import { parseStoredObjectPayload } from '../payload-codec/index.js';
 import {
   decodeJson,
   decodePayload,

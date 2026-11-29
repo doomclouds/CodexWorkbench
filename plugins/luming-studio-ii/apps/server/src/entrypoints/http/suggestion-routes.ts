@@ -123,7 +123,7 @@ function encodeEdit({ edit }: Pick<BoardSuggestionOptionInput, 'edit'>): BoardSu
   }
 }
 
-function decodeEdit(edit: BoardSuggestionEdit) {
+export function decodeBoardSuggestionEdit(edit: BoardSuggestionEdit) {
   if (edit.kind === 'geometry') {
     const request = decodeRequest(editBoardGeometry.input, edit.bytes);
     requireInternalEditIdentity(request);
@@ -230,19 +230,14 @@ export function createBoardSuggestionRoutes(
     })),
     unaryRoute(submitBoardSuggestion, (actor, request) => ({
       suggestion: toSuggestion(
-        application.submit(
-          reviewActor(actor),
-          {
-            boardId: requireId(request.boardId),
-            commandId: requireId(request.commandId),
-            sourceId: requireId(request.sourceId),
-            observation: request.observation,
-            options: request.options.map((option) => readOption(option, digest)),
-            signature:
-              'suggestion-submit:' + digest(toBinary(submitBoardSuggestion.input, request)),
-          },
-          decodeEdit,
-        ),
+        application.submit(reviewActor(actor), {
+          boardId: requireId(request.boardId),
+          commandId: requireId(request.commandId),
+          sourceId: requireId(request.sourceId),
+          observation: request.observation,
+          options: request.options.map((option) => readOption(option, digest)),
+          signature: 'suggestion-submit:' + digest(toBinary(submitBoardSuggestion.input, request)),
+        }),
       ),
     })),
     unaryRoute(listBoardSuggestions, (actor, { boardId, limit, beforeProposalId }) => {
@@ -259,33 +254,25 @@ export function createBoardSuggestionRoutes(
     }),
     unaryRoute(previewBoardSuggestion, (actor, request) => {
       const { boardId, proposalId, optionId, expectedProposalVersion } = request;
-      const preview = application.preview(
-        reviewActor(actor),
-        {
-          boardId: requireId(boardId),
-          proposalId: requireId(proposalId),
-          optionId: requireId(optionId),
-          expectedProposalVersion: compareVersion(expectedProposalVersion),
-        },
-        decodeEdit,
-      );
+      const preview = application.preview(reviewActor(actor), {
+        boardId: requireId(boardId),
+        proposalId: requireId(proposalId),
+        optionId: requireId(optionId),
+        expectedProposalVersion: compareVersion(expectedProposalVersion),
+      });
 
       return toPreview(boardId, proposalId, preview);
     }),
     unaryRoute(acceptBoardSuggestion, (actor, request) => {
       const { boardId, commandId, proposalId, optionId, expectedProposalVersion } = request;
-      const receipt = application.accept(
-        reviewActor(actor),
-        {
-          boardId: requireId(boardId),
-          commandId: requireId(commandId),
-          proposalId: requireId(proposalId),
-          optionId: requireId(optionId),
-          expectedProposalVersion: compareVersion(expectedProposalVersion),
-          signature: 'suggestion-accept:' + digest(toBinary(acceptBoardSuggestion.input, request)),
-        },
-        decodeEdit,
-      );
+      const receipt = application.accept(reviewActor(actor), {
+        boardId: requireId(boardId),
+        commandId: requireId(commandId),
+        proposalId: requireId(proposalId),
+        optionId: requireId(optionId),
+        expectedProposalVersion: compareVersion(expectedProposalVersion),
+        signature: 'suggestion-accept:' + digest(toBinary(acceptBoardSuggestion.input, request)),
+      });
 
       return { receipt: toBoardEditReceipt(receipt) };
     }),
@@ -308,23 +295,18 @@ export function createBoardSuggestionRoutes(
         throw new HttpRequestError(400, 'A current Agent suggestion workspace is required.');
       }
 
-      const receipt = application.acceptAgent(
-        reviewActor(actor),
-        {
-          boardId: requireId(boardId),
-          commandId: requireId(commandId),
-          proposalId: requireId(proposalId),
-          optionId: requireId(optionId),
-          expectedProposalVersion: compareVersion(expectedProposalVersion),
-          agentId,
-          taskId,
-          generation,
-          signature:
-            'agent-suggestion-choose:' +
-            digest(toBinary(chooseAgentBoardSuggestion.input, request)),
-        },
-        decodeEdit,
-      );
+      const receipt = application.acceptAgent(reviewActor(actor), {
+        boardId: requireId(boardId),
+        commandId: requireId(commandId),
+        proposalId: requireId(proposalId),
+        optionId: requireId(optionId),
+        expectedProposalVersion: compareVersion(expectedProposalVersion),
+        agentId,
+        taskId,
+        generation,
+        signature:
+          'agent-suggestion-choose:' + digest(toBinary(chooseAgentBoardSuggestion.input, request)),
+      });
 
       return { receipt: toAgentChoiceReceipt(receipt) };
     }),

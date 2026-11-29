@@ -57,6 +57,7 @@ interface FrozenFeedbackSource {
 }
 
 interface BoardSuggestionDependencies {
+  readonly decodeEdit: DecodeBoardSuggestionEdit;
   readonly now: () => number;
   readonly newId: () => string;
   readonly digest: (input: string) => string;
@@ -92,27 +93,11 @@ interface ListBoardSuggestions {
 
 export interface BoardSuggestionApplication {
   createSource(actor: BoardReviewActor, request: CreateBoardReviewSource): BoardReviewSource;
-  submit(
-    actor: BoardReviewActor,
-    request: SubmitBoardSuggestion,
-    decodeEdit: DecodeBoardSuggestionEdit,
-  ): BoardSuggestion;
+  submit(actor: BoardReviewActor, request: SubmitBoardSuggestion): BoardSuggestion;
   list(actor: BoardReviewActor, request: ListBoardSuggestions): BoardSuggestionList;
-  preview(
-    actor: BoardReviewActor,
-    choice: BoardSuggestionChoice,
-    decodeEdit: DecodeBoardSuggestionEdit,
-  ): BoardSuggestionPreview;
-  accept(
-    actor: BoardReviewActor,
-    request: AcceptBoardSuggestion,
-    decodeEdit: DecodeBoardSuggestionEdit,
-  ): BoardEditReceipt;
-  acceptAgent(
-    actor: BoardReviewActor,
-    request: AgentSuggestionChoice,
-    decodeEdit: DecodeBoardSuggestionEdit,
-  ): BoardEditReceipt;
+  preview(actor: BoardReviewActor, choice: BoardSuggestionChoice): BoardSuggestionPreview;
+  accept(actor: BoardReviewActor, request: AcceptBoardSuggestion): BoardEditReceipt;
+  acceptAgent(actor: BoardReviewActor, request: AgentSuggestionChoice): BoardEditReceipt;
   reject(actor: BoardReviewActor, request: RejectBoardSuggestion): BoardSuggestion;
 }
 
@@ -426,6 +411,7 @@ function acceptPending(
 export function createBoardSuggestionApplication(
   repository: BoardSuggestionRepository,
   {
+    decodeEdit,
     now,
     newId,
     digest,
@@ -446,7 +432,6 @@ export function createBoardSuggestionApplication(
   function choose(
     actor: BoardReviewActor,
     request: AcceptBoardSuggestion,
-    decodeEdit: DecodeBoardSuggestionEdit,
     agent?: AgentDecisionAuthorization,
   ) {
     const { receipt, changed } = repository.write((writer) =>
@@ -478,7 +463,7 @@ export function createBoardSuggestionApplication(
         return source;
       });
     },
-    submit(actor, request, decodeEdit) {
+    submit(actor, request) {
       let changed = false;
       const result = repository.write((writer) => {
         const board = requireOwner(writer, actor, request.boardId, 'agent');
@@ -549,7 +534,7 @@ export function createBoardSuggestionApplication(
         };
       });
     },
-    preview(actor, choice, decodeEdit) {
+    preview(actor, choice) {
       return repository.read((reader) => {
         const board = requireOwner(reader, actor, choice.boardId, 'human');
         const proposal = reader.getSuggestion(board.boardId, choice.proposalId);
@@ -561,11 +546,11 @@ export function createBoardSuggestionApplication(
         };
       });
     },
-    accept(actor, request, decodeEdit) {
-      return choose(actor, request, decodeEdit);
+    accept(actor, request) {
+      return choose(actor, request);
     },
-    acceptAgent(actor, request, decodeEdit) {
-      return choose(actor, request, decodeEdit, {
+    acceptAgent(actor, request) {
+      return choose(actor, request, {
         agentId: request.agentId,
         authorize: (reader) =>
           authorizeAgentChoice(

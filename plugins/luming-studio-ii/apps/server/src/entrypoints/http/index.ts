@@ -87,7 +87,7 @@ import {
 export type { GuestHttpOptions } from './guest-sharing.js';
 export { createGuestWeb } from './guest-web.js';
 export { createModelSuggestionSubmitter } from './model-suggestion.js';
-export { boardSuggestionSubmitPath } from './suggestion-routes.js';
+export { boardSuggestionSubmitPath, decodeBoardSuggestionEdit } from './suggestion-routes.js';
 
 const REQUEST_METHOD = 'POST';
 

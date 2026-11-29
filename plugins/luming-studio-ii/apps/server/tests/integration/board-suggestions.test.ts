@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import type { MessageInitShape } from '@bufbuild/protobuf';
+import { create, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { BoardRoomService } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import {
@@ -21,7 +21,10 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, test } from 'vitest';
 import { createWhiteboardServer } from '../../src/bootstrap/index.js';
 import { createStudioMcpServer } from '../../src/entrypoints/mcp/index.js';
-import { interruptSuggestionAcceptance } from '../support/board-suggestion-database.js';
+import {
+  interruptSuggestionAcceptance,
+  readSuggestionOperationEncoding,
+} from '../support/board-suggestion-database.js';
 import {
   actorHeader,
   callWhiteboard,
@@ -574,20 +577,48 @@ function textOperation(text: string, id = objectId) {
   } as const;
 }
 
-test('previews and commits ordered geometry plus content as one revision and replays both changes', async () => {
+test('reloads the existing ordered operation encoding, previews and commits it as one revision', async () => {
   const boardId = await boardWithText();
+  const geometryEdit = { operation: widthChange(315) };
+  const contentEdit = textOperation('复合方案');
   const proposal = await privateProposal(boardId, [
     {
       optionId: 'compound',
       label: '同时扩大和修改文字',
       operations: [
-        { edit: { case: 'geometry', value: { operation: widthChange(315) } } },
-        { edit: { case: 'content', value: textOperation('复合方案') } },
+        { edit: { case: 'geometry', value: geometryEdit } },
+        { edit: { case: 'content', value: contentEdit } },
       ],
     },
     ...suggestionOptions().slice(1),
   ]);
   const choice = { ...chooseWidth(boardId, proposal.proposalId), optionId: 'compound' };
+  const stored = readSuggestionOperationEncoding(
+    server.databasePath,
+    boardId,
+    proposal.proposalId,
+    choice.optionId,
+  );
+  assert.equal(stored?.edit_kind, 'geometry');
+  assert.deepEqual(
+    stored.edit_bytes,
+    toBinary(editBoardGeometry.input, create(editBoardGeometry.input, geometryEdit)),
+  );
+  const encodedContent = toBinary(
+    editObjectContent.input,
+    create(editObjectContent.input, contentEdit),
+  );
+  assert.equal(
+    stored.additional_edits,
+    JSON.stringify([{ kind: 'content', bytes: Buffer.from(encodedContent).toString('base64') }]),
+  );
+
+  await server.restart();
+  const stale = await callWhiteboard(server.address, owner, previewBoardSuggestion, {
+    ...choice,
+    expectedProposalVersion: 1n,
+  });
+  assert.equal(stale.result.case, 'conflict');
   const preview = await callWhiteboard(server.address, owner, previewBoardSuggestion, choice);
   assert.equal(preview.result.case, 'preview');
   assert.equal(preview.result.value.changedObjects[0]?.geometry?.width, 315);

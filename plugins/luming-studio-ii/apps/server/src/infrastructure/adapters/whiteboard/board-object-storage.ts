@@ -2,8 +2,8 @@ import type {
   Appearance,
   BoardObject,
   GeometryDetail,
-} from '../../modules/whiteboard/ports/index.js';
-import type { SqliteRow } from '../platform/index.js';
+} from '../../../modules/whiteboard/ports/index.js';
+import type { SqliteRow } from '../../platform/index.js';
 import {
   decodeJson,
   storedArray,

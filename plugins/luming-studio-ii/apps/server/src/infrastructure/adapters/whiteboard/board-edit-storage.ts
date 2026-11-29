@@ -5,8 +5,8 @@ import type {
   BoardVersionCommit,
   BoardHeader,
   PayloadRecord,
-} from '../../modules/whiteboard/ports/index.js';
-import type { SqliteConnection } from '../platform/index.js';
+} from '../../../modules/whiteboard/ports/index.js';
+import type { SqliteConnection } from '../../platform/index.js';
 import { readBoardCustomColors, writeBoardCustomColors } from './board-custom-colors.js';
 import {
   publishBoardVersion,

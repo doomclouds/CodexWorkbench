@@ -55386,7 +55386,7 @@ function registerArtifactContext(server2, options) {
   );
 }
 
-// src/entrypoints/mcp/artifact-list.ts
+// src/entrypoints/mcp/catalog/artifact-list.ts
 var maxResponseBytes2 = 16 * 1024;
 var defaultPageSize = 10;
 var pageSize = external_exports.number().int().min(1).max(20).optional();

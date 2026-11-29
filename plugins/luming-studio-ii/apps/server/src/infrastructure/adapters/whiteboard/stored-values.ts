@@ -1,4 +1,4 @@
-import type { JsonObject } from '../../modules/whiteboard/ports/index.js';
+import type { JsonObject } from '../../../modules/whiteboard/ports/index.js';
 
 const maxSqliteInteger = 9_223_372_036_854_775_807n;
 const versionPattern = /^(?:0|[1-9][0-9]{0,18})$/u;

@@ -14,6 +14,7 @@ const archives = 'src/modules/archives/';
 const feedback = 'src/modules/feedback/';
 const sharing = 'src/modules/sharing/';
 const rooms = 'src/modules/rooms/';
+const whiteboardAdapter = 'src/infrastructure/adapters/whiteboard/';
 const catalogAdapter = 'src/infrastructure/adapters/catalog/';
 const archivesAdapter = 'src/infrastructure/adapters/archives/';
 const feedbackAdapter = 'src/infrastructure/adapters/feedback/';
@@ -23,6 +24,7 @@ const authorizationAdapter = 'src/infrastructure/adapters/authorization/';
 const archivesPlatform = 'src/infrastructure/platform/archives/';
 const payloadCodec = 'src/infrastructure/adapters/payload-codec/';
 const sceneCodec = 'src/infrastructure/adapters/scene-codec/';
+const searchAdapter = 'src/infrastructure/adapters/search/';
 const sceneProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
 const payloadProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 const protocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
@@ -100,10 +102,11 @@ const fixtureFiles = [
   payloadCodec + 'private.ts',
   sceneCodec + 'index.ts',
   sceneCodec + 'private.ts',
-  'src/infrastructure/adapters/index.ts',
-  'src/infrastructure/adapters/board-edit-storage.ts',
-  'src/infrastructure/adapters/board-custom-colors.ts',
-  'src/infrastructure/adapters/private.ts',
+  whiteboardAdapter + 'private.ts',
+  searchAdapter + 'private.ts',
+  whiteboardAdapter + 'index.ts',
+  whiteboardAdapter + 'board-edit-storage.ts',
+  whiteboardAdapter + 'board-custom-colors.ts',
   'src/infrastructure/platform/index.ts',
   'src/infrastructure/platform/png-renderer.ts',
   'tests/fixtures/board.ts',
@@ -147,6 +150,76 @@ async function inspect(filePath, code) {
   return result.messages.map(({ ruleId, messageId }) => ({ ruleId, messageId }));
 }
 
+test('rejects an unregistered adapter owner and imports into it', async () => {
+  deepEqual(
+    await inspect(
+      searchAdapter + 'repository.ts',
+      "import type { Repository } from '@board/ports/index.js';",
+    ),
+    [{ ruleId: boundaryRule, messageId: 'location' }],
+  );
+  deepEqual(
+    await inspect(
+      whiteboardAdapter + 'repository.ts',
+      "import { read } from '../search/private.js';",
+    ),
+    [{ ruleId: boundaryRule, messageId: 'dependency' }],
+  );
+});
+
+test('keeps adapter permissions with their registered owner across file moves', async () => {
+  const whiteboardPorts = "import type { Repository } from '@board/ports/index.js';";
+  const catalogPorts = "import type { Repository } from '@catalog/ports/index.js';";
+  deepEqual(await inspect(whiteboardAdapter + 'repository.ts', whiteboardPorts), []);
+  deepEqual(
+    await inspect(
+      whiteboardAdapter + 'queries/repository.ts',
+      whiteboardPorts +
+        "\nimport { read } from '../private.js';\nimport { parseStoredObjectPayload } from '../../payload-codec/index.js';",
+    ),
+    [],
+  );
+  deepEqual(await inspect(catalogAdapter + 'repository.ts', catalogPorts), []);
+  deepEqual(
+    await inspect(
+      catalogAdapter + 'queries/repository.ts',
+      catalogPorts + "\nimport { read } from '../private.js';",
+    ),
+    [],
+  );
+  const dependency = [{ ruleId: boundaryRule, messageId: 'dependency' }];
+  deepEqual(await inspect(whiteboardAdapter + 'queries/repository.ts', catalogPorts), dependency);
+  deepEqual(await inspect(catalogAdapter + 'queries/repository.ts', whiteboardPorts), dependency);
+  deepEqual(
+    await inspect(catalogAdapter + 'index.ts', "import { read } from '../whiteboard/private.js';"),
+    dependency,
+  );
+  deepEqual(
+    await inspect(
+      'src/bootstrap/index.ts',
+      "import { read } from '../infrastructure/adapters/whiteboard/private.js';",
+    ),
+    dependency,
+  );
+});
+
+test('limits the MCP catalog contract to the catalog module across file changes', async () => {
+  const catalogService = `import { BoardCatalogService } from '${catalogProtocol}';`;
+  for (const file of ['artifact-list.ts', 'list-boards.ts', 'queries/page.ts']) {
+    deepEqual(await inspect('src/entrypoints/mcp/catalog/' + file, catalogService), []);
+  }
+  deepEqual(await inspect('src/entrypoints/mcp/list-boards.ts', catalogService), [
+    { ruleId: boundaryRule, messageId: 'dependency' },
+  ]);
+  deepEqual(
+    await inspect(
+      'src/entrypoints/mcp/catalog/list-boards.ts',
+      `import { BoardRoomService } from '${roomsProtocol}';`,
+    ),
+    [{ ruleId: boundaryRule, messageId: 'dependency' }],
+  );
+});
+
 const permitted = [
   [
     sceneCodec + 'index.ts',
@@ -169,8 +242,8 @@ const permitted = [
     "import { parseStoredObjectPayload } from '../../infrastructure/adapters/payload-codec/index.js';",
   ],
   [
-    'src/infrastructure/adapters/index.ts',
-    "import { parseStoredObjectPayload } from './payload-codec/index.js';",
+    whiteboardAdapter + 'index.ts',
+    "import { parseStoredObjectPayload } from '../payload-codec/index.js';",
   ],
   [
     'src/entrypoints/http/index.ts',
@@ -184,8 +257,8 @@ const permitted = [
     `import { routeConnector, type ConnectorRouteInput } from '${connectorRoute}';`,
   ],
   [
-    'src/infrastructure/adapters/board-custom-colors.ts',
-    "import type { SqliteConnection } from '../platform/index.js';",
+    whiteboardAdapter + 'board-custom-colors.ts',
+    "import type { SqliteConnection } from '../../platform/index.js';",
   ],
   [
     'src/entrypoints/http/room-event-stream.ts',
@@ -204,15 +277,15 @@ const permitted = [
     "import { planSuggestion } from '../domain/index.js';\nimport type { BoardEditWriter } from '../ports/index.js';",
   ],
   [
-    'src/infrastructure/adapters/board-suggestions.ts',
-    "import type { BoardEditWriter } from '@board/ports/index.js';\nimport type { SqliteDatabase } from '../platform/index.js';",
+    whiteboardAdapter + 'board-suggestions.ts',
+    "import type { BoardEditWriter } from '@board/ports/index.js';\nimport type { SqliteDatabase } from '../../platform/index.js';",
   ],
   [
     'tests/integration/board-suggestions.test.ts',
     `import { BoardSuggestionService } from '${suggestionsProtocol}';\nimport { createWhiteboardServer } from '../../src/bootstrap/index.js';`,
   ],
   [
-    'src/entrypoints/mcp/artifact-list.ts',
+    'src/entrypoints/mcp/catalog/artifact-list.ts',
     `import { BoardCatalogService, BoardSortOrder } from '${catalogProtocol}';`,
   ],
   ['src/entrypoints/mcp/agent-activity.ts', `import { BoardRoomService } from '${roomsProtocol}';`],
@@ -396,7 +469,7 @@ const permitted = [
   [whiteboard + 'ports/index.ts', "import type { Scene } from '../domain/index.js';"],
   [whiteboard + 'domain/index.ts', "export { move } from './private.js';"],
   [
-    'src/infrastructure/adapters/index.ts',
+    whiteboardAdapter + 'index.ts',
     "import type { Ports } from '@board/ports/index.js';\nimport { open } from '@platform/index.js';",
   ],
   ['src/infrastructure/platform/index.ts', "import { DatabaseSync } from 'node:sqlite';"],
@@ -497,10 +570,7 @@ const permitted = [
     authorizationAdapter + 'index.ts',
     "import type { SqliteConnection } from '../../platform/index.js';",
   ],
-  [
-    'src/infrastructure/adapters/index.ts',
-    "import { readBoardAccess } from './authorization/index.js';",
-  ],
+  [whiteboardAdapter + 'index.ts', "import { readBoardAccess } from '../authorization/index.js';"],
   [
     'src/bootstrap/index.ts',
     "import { createFeedback } from '../modules/feedback/application/index.js';\nimport { createRepository } from '../infrastructure/adapters/feedback/index.js';",
@@ -676,7 +746,7 @@ const rejected = [
   [
     'whiteboard HTTP reaches palette persistence directly',
     'src/entrypoints/http/geometry-edits.ts',
-    "import { writeBoardCustomColors } from '../../infrastructure/adapters/board-custom-colors.js';",
+    "import { writeBoardCustomColors } from '../../infrastructure/adapters/whiteboard/board-custom-colors.js';",
   ],
   [
     'whiteboard ports re-export palette domain runtime values',
@@ -700,7 +770,7 @@ const rejected = [
   ],
   [
     'suggestion persistence imports wire messages',
-    'src/infrastructure/adapters/board-suggestions.ts',
+    whiteboardAdapter + 'board-suggestions.ts',
     `import type { Suggestion } from '${suggestionsProtocol}';`,
   ],
   [
@@ -851,7 +921,7 @@ const rejected = [
   [
     'MCP entrypoint bypasses injected operations and reads object persistence',
     'src/entrypoints/mcp/thread-operations.ts',
-    "import { createWhiteboardRepository } from '../../infrastructure/adapters/index.js';",
+    "import { createWhiteboardRepository } from '../../infrastructure/adapters/whiteboard/index.js';",
   ],
   [
     'MCP entrypoint reuses visitor cookie resolution',
@@ -1158,7 +1228,7 @@ const rejected = [
   [
     'copy adapter imports the private whiteboard persistence implementation',
     catalogAdapter + 'duplicate-board.ts',
-    "import { applyBoardChanges } from '../board-edit-storage.js';",
+    "import { applyBoardChanges } from '../whiteboard/board-edit-storage.js';",
   ],
   [
     'copy adapter opens the host database outside platform',
@@ -1199,7 +1269,7 @@ const rejected = [
   [
     'video HTTP bypasses application and accesses asset storage',
     'src/entrypoints/http/video-edits.ts',
-    "import { applyBoardChanges } from '../../infrastructure/adapters/board-edit-storage.js';",
+    "import { applyBoardChanges } from '../../infrastructure/adapters/whiteboard/board-edit-storage.js';",
   ],
   [
     'embed content domain uses a generated codec',
@@ -1214,12 +1284,12 @@ const rejected = [
   [
     'content application takes the object table adapter',
     whiteboard + 'application/edit-content.ts',
-    "import { applyBoardChanges } from '../../../infrastructure/adapters/board-edit-storage.js';",
+    "import { applyBoardChanges } from '../../../infrastructure/adapters/whiteboard/board-edit-storage.js';",
   ],
   [
     'content HTTP bypasses the application and accesses the object table adapter',
     'src/entrypoints/http/content-edits.ts',
-    "import { applyBoardChanges } from '../../infrastructure/adapters/board-edit-storage.js';",
+    "import { applyBoardChanges } from '../../infrastructure/adapters/whiteboard/board-edit-storage.js';",
   ],
   [
     'content HTTP opens SQLite directly',
@@ -1326,7 +1396,7 @@ const rejected = [
   ],
   [
     'media adapters access the file system directly',
-    'src/infrastructure/adapters/media.ts',
+    whiteboardAdapter + 'media.ts',
     "import { readFile } from 'node:fs/promises';",
   ],
   [
@@ -1500,7 +1570,7 @@ const rejected = [
   [
     'a re-export bypasses the application',
     'src/entrypoints/http/index.ts',
-    "export * from '../../infrastructure/adapters/index.js';",
+    "export * from '../../infrastructure/adapters/whiteboard/index.js';",
   ],
   [
     'a public entry publishes all private exports',
@@ -1609,12 +1679,12 @@ const rejected = [
   ],
   [
     'SQLite driver in an adapter',
-    'src/infrastructure/adapters/index.ts',
+    whiteboardAdapter + 'index.ts',
     "import { DatabaseSync } from 'node:sqlite';",
   ],
   [
     'adapter calls the application backwards',
-    'src/infrastructure/adapters/index.ts',
+    whiteboardAdapter + 'index.ts',
     "import { open } from '@board-app';",
   ],
   [
@@ -1625,7 +1695,7 @@ const rejected = [
   [
     'bootstrap bypasses an adapter public entry',
     'src/bootstrap/index.ts',
-    "import { repository } from '../infrastructure/adapters/private.js';",
+    "import { repository } from '../infrastructure/adapters/whiteboard/private.js';",
   ],
   [
     'an internal protocol package subpath',
@@ -1635,7 +1705,7 @@ const rejected = [
   [
     'integration bypasses public bootstrap',
     'tests/integration/whiteboard.test.ts',
-    "import { open } from '../../src/infrastructure/adapters/index.js';",
+    "import { open } from '../../src/infrastructure/adapters/whiteboard/index.js';",
   ],
   [
     'integration imports a unit double',
@@ -1723,12 +1793,12 @@ const rejected = [
   [
     'catalog adapter reaches whiteboard adapter internals',
     catalogAdapter + 'index.ts',
-    "import { sql } from '../private.js';",
+    "import { sql } from '../whiteboard/private.js';",
   ],
   [
     'whiteboard adapters import catalog adapters',
-    'src/infrastructure/adapters/index.ts',
-    "import { repository } from './catalog/index.js';",
+    whiteboardAdapter + 'index.ts',
+    "import { repository } from '../catalog/index.js';",
   ],
   [
     'catalog adapter imports another context port',

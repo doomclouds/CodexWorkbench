@@ -12,28 +12,26 @@ const archives = 'src/modules/archives/';
 const feedback = 'src/modules/feedback/';
 const sharing = 'src/modules/sharing/';
 const rooms = 'src/modules/rooms/';
-const catalogAdapters = 'src/infrastructure/adapters/catalog/';
-const archivesAdapters = 'src/infrastructure/adapters/archives/';
-const feedbackAdapters = 'src/infrastructure/adapters/feedback/';
-const sharingAdapters = 'src/infrastructure/adapters/sharing/';
-const roomsAdapters = 'src/infrastructure/adapters/rooms/';
-const authorizationAdapters = 'src/infrastructure/adapters/authorization/';
+const adapterRoot = 'src/infrastructure/adapters/';
+const adapterLayers = [
+  ['whiteboard', 'whiteboard-adapters'],
+  ['catalog', 'catalog-adapters'],
+  ['archives', 'archives-adapters'],
+  ['feedback', 'feedback-adapters'],
+  ['sharing', 'sharing-adapters'],
+  ['rooms', 'rooms-adapters'],
+  ['authorization', 'authorization-adapters'],
+  ['payload-codec', 'payload-codec'],
+  ['scene-codec', 'scene-codec'],
+].map(([owner, layer]) => [adapterRoot + owner + '/', layer]);
 const archivesPlatform = 'src/infrastructure/platform/archives/';
-const payloadCodec = 'src/infrastructure/adapters/payload-codec/';
-const sceneCodec = 'src/infrastructure/adapters/scene-codec/';
 const httpPayload = 'src/entrypoints/http/payload';
-const codecConsumers = new Map([
-  ['payload-codec', new Set([httpPayload, 'src/infrastructure/adapters/index'])],
-  [
-    'scene-codec',
-    new Set([
-      'src/bootstrap/index',
-      'src/entrypoints/http/board-edit-receipt',
-      'src/entrypoints/http/receipt',
-      'src/entrypoints/http/scene',
-      'src/entrypoints/http/suggestion-routes',
-    ]),
-  ],
+const sceneCodecConsumers = new Set([
+  'src/bootstrap/index',
+  'src/entrypoints/http/board-edit-receipt',
+  'src/entrypoints/http/receipt',
+  'src/entrypoints/http/scene',
+  'src/entrypoints/http/suggestion-routes',
 ]);
 const layers = new Map([
   ['src/bootstrap/', 'bootstrap'],
@@ -58,15 +56,7 @@ const layers = new Map([
   [rooms + 'application/', 'rooms-application'],
   [rooms + 'domain/', 'rooms-domain'],
   [rooms + 'ports/', 'rooms-ports'],
-  [catalogAdapters, 'catalog-adapters'],
-  [archivesAdapters, 'archives-adapters'],
-  [feedbackAdapters, 'feedback-adapters'],
-  [sharingAdapters, 'sharing-adapters'],
-  [roomsAdapters, 'rooms-adapters'],
-  [authorizationAdapters, 'authorization-adapters'],
-  [payloadCodec, 'payload-codec'],
-  [sceneCodec, 'scene-codec'],
-  ['src/infrastructure/adapters/', 'adapters'],
+  ...adapterLayers,
   [archivesPlatform, 'archives-platform'],
   ['src/infrastructure/platform/', 'platform'],
   ['tests/contracts/', 'contracts'],
@@ -86,7 +76,6 @@ const entries = new Map([
   ['catalog-application', catalog + 'application/index'],
   ['catalog-domain', catalog + 'domain/index'],
   ['catalog-ports', catalog + 'ports/index'],
-  ['catalog-adapters', catalogAdapters + 'index'],
   ['archives-application', archives + 'application/index'],
   ['archives-domain', archives + 'domain/index'],
   ['archives-ports', archives + 'ports/index'],
@@ -99,15 +88,8 @@ const entries = new Map([
   ['rooms-application', rooms + 'application/index'],
   ['rooms-domain', rooms + 'domain/index'],
   ['rooms-ports', rooms + 'ports/index'],
-  ['archives-adapters', archivesAdapters + 'index'],
-  ['feedback-adapters', feedbackAdapters + 'index'],
-  ['sharing-adapters', sharingAdapters + 'index'],
-  ['rooms-adapters', roomsAdapters + 'index'],
-  ['authorization-adapters', authorizationAdapters + 'index'],
-  ['payload-codec', payloadCodec + 'index'],
-  ['scene-codec', sceneCodec + 'index'],
+  ...adapterLayers.map(([directory, layer]) => [layer, directory + 'index']),
   ['archives-platform', archivesPlatform + 'index'],
-  ['adapters', 'src/infrastructure/adapters/index'],
   ['platform', 'src/infrastructure/platform/index'],
 ]);
 const dependencies = new Map([
@@ -122,7 +104,7 @@ const dependencies = new Map([
       'feedback-application',
       'sharing-application',
       'rooms-application',
-      'adapters',
+      'whiteboard-adapters',
       'catalog-adapters',
       'archives-adapters',
       'feedback-adapters',
@@ -146,7 +128,7 @@ const dependencies = new Map([
   ['workflows', ['application']],
   ['application', ['domain', 'ports']],
   ['ports', ['domain']],
-  ['adapters', ['ports', 'platform', 'authorization-adapters']],
+  ['whiteboard-adapters', ['ports', 'platform', 'authorization-adapters', 'payload-codec']],
   ['catalog-application', ['catalog-domain', 'catalog-ports']],
   ['catalog-ports', ['catalog-domain']],
   ['catalog-adapters', ['catalog-ports', 'platform']],
@@ -197,7 +179,7 @@ const dependencies = new Map([
     'support',
     [
       'platform',
-      'adapters',
+      'whiteboard-adapters',
       'catalog-adapters',
       'archives-adapters',
       'feedback-adapters',
@@ -259,8 +241,8 @@ const archiveProtocol = '@codexworkbench/luming-studio-ii-contracts/archives/ser
 const sharingProtocol = '@codexworkbench/luming-studio-ii-contracts/sharing/service';
 const suggestionProtocol = '@codexworkbench/luming-studio-ii-contracts/suggestions/service';
 const agentWriteProtocol = '@codexworkbench/luming-studio-ii-contracts/agent-write/service';
+const mcpCatalog = 'src/entrypoints/mcp/catalog/';
 const mcpOperationProtocols = new Map([
-  ['src/entrypoints/mcp/artifact-list', new Set([catalogProtocol])],
   [mcpActivity, new Set([roomsProtocol])],
   ['src/entrypoints/mcp/panel-view', new Set([roomsProtocol])],
   [mcpContext, new Set([historyProtocol, feedbackProtocol])],
@@ -348,8 +330,8 @@ const privateLibraries = new Map([
   [
     'parse5',
     new Set([
-      feedbackAdapters + 'content-source',
-      catalogAdapters + 'thumbnail-html',
+      adapterRoot + 'feedback/content-source',
+      adapterRoot + 'catalog/thumbnail-html',
       'src/infrastructure/platform/export-static-html',
       'src/entrypoints/mcp/artifact-context-content',
       'src/entrypoints/mcp/artifact-read-search',
@@ -380,13 +362,14 @@ function allowsLocal(sourceLayer, targetPath, typeOnly, from) {
   if (!targetLayer) {
     return false;
   }
-
-  const consumers = codecConsumers.get(targetLayer);
-  if (consumers && sourceLayer !== targetLayer) {
-    return targetPath === entries.get(targetLayer) && consumers.has(from);
-  }
   if (sourceLayer === targetLayer) {
     return true;
+  }
+  if (targetLayer === 'scene-codec') {
+    return targetPath === entries.get(targetLayer) && sceneCodecConsumers.has(from);
+  }
+  if (targetLayer === 'payload-codec' && from === httpPayload) {
+    return targetPath === entries.get(targetLayer);
   }
   if (sourceLayer === 'scene-codec') {
     return (
@@ -439,6 +422,9 @@ function allowsLibrary(layer, specifier, from, node) {
   }
   if (mcpLibraries.has(specifier)) {
     return layer === 'mcp';
+  }
+  if (specifier === catalogProtocol && layer === 'mcp' && from.startsWith(mcpCatalog)) {
+    return true;
   }
   if (httpProtocols.has(specifier)) {
     return layer === 'mcp'

@@ -22019,12 +22019,12 @@ function changeFingerprint(changes, digest2) {
     )
   );
 }
-function planSuggestionOption(reader2, board, option, sourceIds, decodeEdit2, authorizeChanges) {
+function planSuggestionOption(reader2, board, option, sourceIds, decodeEdit, authorizeChanges) {
   if (!option.additionalEdits?.length) {
     return planScopedSuggestion(
       reader2,
       board,
-      decodeEdit2(option.edit),
+      decodeEdit(option.edit),
       sourceIds,
       authorizeChanges
     );
@@ -22034,7 +22034,7 @@ function planSuggestionOption(reader2, board, option, sourceIds, decodeEdit2, au
     const decision = planScopedSuggestion(
       staged.reader,
       board,
-      decodeEdit2(edit),
+      decodeEdit(edit),
       sourceIds,
       authorizeChanges
     );
@@ -22075,9 +22075,9 @@ function firstSubmission(proposal) {
     activeOptionIds: []
   };
 }
-function planDraftOptions(reader2, board, options, sourceIds, decodeEdit2, digest2) {
+function planDraftOptions(reader2, board, options, sourceIds, decodeEdit, digest2) {
   return options.map((option) => {
-    const decision = planSuggestionOption(reader2, board, option, sourceIds, decodeEdit2);
+    const decision = planSuggestionOption(reader2, board, option, sourceIds, decodeEdit);
     if (decision.kind === "rejected" && decision.reason === "forbidden") {
       throw new BoardSuggestionError(403, "\u5EFA\u8BAE\u64CD\u4F5C\u8D85\u51FA\u5DF2\u9644\u52A0\u7684\u767D\u677F\u5BF9\u8C61\u3002");
     }
@@ -22496,7 +22496,7 @@ function prepareSuggestionDecision({
   board,
   proposal,
   choice,
-  decodeEdit: decodeEdit2,
+  decodeEdit,
   digest: digest2,
   applying,
   authorizeChanges
@@ -22516,7 +22516,7 @@ function prepareSuggestionDecision({
     return { decision: { kind: "rejected", reason: "forbidden" } };
   }
   return prepareFromSource(
-    { reader: reader2, board, proposal, choice, decodeEdit: decodeEdit2, digest: digest2, applying, authorizeChanges },
+    { reader: reader2, board, proposal, choice, decodeEdit, digest: digest2, applying, authorizeChanges },
     new Set(source.objectIds),
     option
   );
@@ -22526,7 +22526,7 @@ function prepareFromSource({
   board,
   proposal,
   choice,
-  decodeEdit: decodeEdit2,
+  decodeEdit,
   digest: digest2,
   applying,
   authorizeChanges
@@ -22577,20 +22577,20 @@ function prepareFromSource({
     };
   }
   return prepareCandidate(
-    { reader: reader2, board, proposal, choice, decodeEdit: decodeEdit2, digest: digest2, applying, authorizeChanges },
+    { reader: reader2, board, proposal, choice, decodeEdit, digest: digest2, applying, authorizeChanges },
     sourceIds,
     option,
     { working, state, reversed, logicalRevision, restored }
   );
 }
-function prepareCandidate({ reader: reader2, board, choice, decodeEdit: decodeEdit2, digest: digest2, authorizeChanges }, sourceIds, option, { working, state, reversed, logicalRevision, restored }) {
+function prepareCandidate({ reader: reader2, board, choice, decodeEdit, digest: digest2, authorizeChanges }, sourceIds, option, { working, state, reversed, logicalRevision, restored }) {
   const logicalBoard = { ...board, revision: logicalRevision };
   const decision = planSuggestionOption(
     working.reader,
     logicalBoard,
     option,
     sourceIds,
-    decodeEdit2,
+    decodeEdit,
     authorizeChanges
   );
   if (decision.kind !== "changes") {
@@ -22801,7 +22801,7 @@ function rejectPending(writer2, request, now) {
   }
   return { ...proposal, proposalVersion: proposal.proposalVersion + 1n, rejected: true };
 }
-function reviewChoice(reader2, board, proposed, choice, decodeEdit2, time, digest2, applying, authorizeChanges) {
+function reviewChoice(reader2, board, proposed, choice, decodeEdit, time, digest2, applying, authorizeChanges) {
   if (!proposed || proposed.expiresAtMillis <= BigInt(time)) {
     return { decision: { kind: "rejected", reason: "versionUnavailable" } };
   }
@@ -22810,7 +22810,7 @@ function reviewChoice(reader2, board, proposed, choice, decodeEdit2, time, diges
     board,
     proposal: proposed,
     choice,
-    decodeEdit: decodeEdit2,
+    decodeEdit,
     digest: digest2,
     applying,
     authorizeChanges
@@ -22832,7 +22832,7 @@ function authorizeAgentChoice(reader2, { boardId, agentId, generation, taskId },
     return agentWorkspacesDisjoint(projected.reader, boardId, active, workspaces);
   };
 }
-function acceptPending(writer2, actor, request, decodeEdit2, timeMillis, digest2, agent) {
+function acceptPending(writer2, actor, request, decodeEdit, timeMillis, digest2, agent) {
   const board = requireOwner2(writer2, actor, request.boardId, agent ? "agent" : "human");
   const { boardId, commandId, signature, proposalId, optionId } = request;
   const proposal = writer2.getSuggestion(boardId, proposalId);
@@ -22858,7 +22858,7 @@ function acceptPending(writer2, actor, request, decodeEdit2, timeMillis, digest2
         board,
         proposal,
         request,
-        decodeEdit2,
+        decodeEdit,
         timeMillis,
         digest2,
         true,
@@ -22891,6 +22891,7 @@ function acceptPending(writer2, actor, request, decodeEdit2, timeMillis, digest2
   return { receipt: edit, changed: review !== void 0 && edit.outcome.kind === "applied" };
 }
 function createBoardSuggestionApplication(repository, {
+  decodeEdit,
   now,
   newId,
   digest: digest2,
@@ -22906,9 +22907,9 @@ function createBoardSuggestionApplication(repository, {
       boardChanges?.onError(error);
     }
   }
-  function choose(actor, request, decodeEdit2, agent) {
+  function choose(actor, request, agent) {
     const { receipt, changed } = repository.write(
-      (writer2) => acceptPending(writer2, actor, request, decodeEdit2, now(), digest2, agent)
+      (writer2) => acceptPending(writer2, actor, request, decodeEdit, now(), digest2, agent)
     );
     if (changed) {
       notifySuggestionChange(request.boardId);
@@ -22930,7 +22931,7 @@ function createBoardSuggestionApplication(repository, {
         return source;
       });
     },
-    submit(actor, request, decodeEdit2) {
+    submit(actor, request) {
       let changed = false;
       const result = repository.write((writer2) => {
         const board = requireOwner2(writer2, actor, request.boardId, "agent");
@@ -22951,7 +22952,7 @@ function createBoardSuggestionApplication(repository, {
           board,
           normalizeOptions(request.options),
           new Set(source.objectIds),
-          decodeEdit2,
+          decodeEdit,
           digest2
         );
         const createdAtMillis = BigInt(now());
@@ -22993,21 +22994,21 @@ function createBoardSuggestionApplication(repository, {
         };
       });
     },
-    preview(actor, choice, decodeEdit2) {
+    preview(actor, choice) {
       return repository.read((reader2) => {
         const board = requireOwner2(reader2, actor, choice.boardId, "human");
         const proposal = reader2.getSuggestion(board.boardId, choice.proposalId);
         return {
           boardRevision: board.revision,
-          decision: reviewChoice(reader2, board, proposal, choice, decodeEdit2, now(), digest2, false).decision
+          decision: reviewChoice(reader2, board, proposal, choice, decodeEdit, now(), digest2, false).decision
         };
       });
     },
-    accept(actor, request, decodeEdit2) {
-      return choose(actor, request, decodeEdit2);
+    accept(actor, request) {
+      return choose(actor, request);
     },
-    acceptAgent(actor, request, decodeEdit2) {
-      return choose(actor, request, decodeEdit2, {
+    acceptAgent(actor, request) {
+      return choose(actor, request, {
         agentId: request.agentId,
         authorize: (reader2) => authorizeAgentChoice(
           reader2,
@@ -36968,7 +36969,7 @@ function encodeEdit({ edit }) {
       throw new HttpRequestError(400, "A typed suggestion edit is required.");
   }
 }
-function decodeEdit(edit) {
+function decodeBoardSuggestionEdit(edit) {
   if (edit.kind === "geometry") {
     const request2 = decodeRequest(editBoardGeometry2.input, edit.bytes);
     requireInternalEditIdentity(request2);
@@ -37045,18 +37046,14 @@ function createBoardSuggestionRoutes(application, digest2) {
     })),
     unaryRoute(submitBoardSuggestion, (actor, request) => ({
       suggestion: toSuggestion(
-        application.submit(
-          reviewActor(actor),
-          {
-            boardId: requireId(request.boardId),
-            commandId: requireId(request.commandId),
-            sourceId: requireId(request.sourceId),
-            observation: request.observation,
-            options: request.options.map((option) => readOption(option, digest2)),
-            signature: "suggestion-submit:" + digest2(toBinary(submitBoardSuggestion.input, request))
-          },
-          decodeEdit
-        )
+        application.submit(reviewActor(actor), {
+          boardId: requireId(request.boardId),
+          commandId: requireId(request.commandId),
+          sourceId: requireId(request.sourceId),
+          observation: request.observation,
+          options: request.options.map((option) => readOption(option, digest2)),
+          signature: "suggestion-submit:" + digest2(toBinary(submitBoardSuggestion.input, request))
+        })
       )
     })),
     unaryRoute(listBoardSuggestions, (actor, { boardId, limit, beforeProposalId }) => {
@@ -37072,32 +37069,24 @@ function createBoardSuggestionRoutes(application, digest2) {
     }),
     unaryRoute(previewBoardSuggestion, (actor, request) => {
       const { boardId, proposalId, optionId, expectedProposalVersion } = request;
-      const preview = application.preview(
-        reviewActor(actor),
-        {
-          boardId: requireId(boardId),
-          proposalId: requireId(proposalId),
-          optionId: requireId(optionId),
-          expectedProposalVersion: compareVersion(expectedProposalVersion)
-        },
-        decodeEdit
-      );
+      const preview = application.preview(reviewActor(actor), {
+        boardId: requireId(boardId),
+        proposalId: requireId(proposalId),
+        optionId: requireId(optionId),
+        expectedProposalVersion: compareVersion(expectedProposalVersion)
+      });
       return toPreview(boardId, proposalId, preview);
     }),
     unaryRoute(acceptBoardSuggestion, (actor, request) => {
       const { boardId, commandId, proposalId, optionId, expectedProposalVersion } = request;
-      const receipt = application.accept(
-        reviewActor(actor),
-        {
-          boardId: requireId(boardId),
-          commandId: requireId(commandId),
-          proposalId: requireId(proposalId),
-          optionId: requireId(optionId),
-          expectedProposalVersion: compareVersion(expectedProposalVersion),
-          signature: "suggestion-accept:" + digest2(toBinary(acceptBoardSuggestion.input, request))
-        },
-        decodeEdit
-      );
+      const receipt = application.accept(reviewActor(actor), {
+        boardId: requireId(boardId),
+        commandId: requireId(commandId),
+        proposalId: requireId(proposalId),
+        optionId: requireId(optionId),
+        expectedProposalVersion: compareVersion(expectedProposalVersion),
+        signature: "suggestion-accept:" + digest2(toBinary(acceptBoardSuggestion.input, request))
+      });
       return { receipt: toBoardEditReceipt(receipt) };
     }),
     unaryRoute(chooseAgentBoardSuggestion, (actor, request) => {
@@ -37117,21 +37106,17 @@ function createBoardSuggestionRoutes(application, digest2) {
       if (!validBinding || !agentId.startsWith("agent-") || agentId === actor.id) {
         throw new HttpRequestError(400, "A current Agent suggestion workspace is required.");
       }
-      const receipt = application.acceptAgent(
-        reviewActor(actor),
-        {
-          boardId: requireId(boardId),
-          commandId: requireId(commandId),
-          proposalId: requireId(proposalId),
-          optionId: requireId(optionId),
-          expectedProposalVersion: compareVersion(expectedProposalVersion),
-          agentId,
-          taskId,
-          generation,
-          signature: "agent-suggestion-choose:" + digest2(toBinary(chooseAgentBoardSuggestion.input, request))
-        },
-        decodeEdit
-      );
+      const receipt = application.acceptAgent(reviewActor(actor), {
+        boardId: requireId(boardId),
+        commandId: requireId(commandId),
+        proposalId: requireId(proposalId),
+        optionId: requireId(optionId),
+        expectedProposalVersion: compareVersion(expectedProposalVersion),
+        agentId,
+        taskId,
+        generation,
+        signature: "agent-suggestion-choose:" + digest2(toBinary(chooseAgentBoardSuggestion.input, request))
+      });
       return { receipt: toAgentChoiceReceipt(receipt) };
     }),
     unaryRoute(rejectBoardSuggestion, (actor, request) => ({
@@ -42491,7 +42476,7 @@ function createFeedbackRepository(database) {
   };
 }
 
-// src/infrastructure/adapters/board-backup-metadata.ts
+// src/infrastructure/adapters/whiteboard/board-backup-metadata.ts
 function millis(value) {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
     throw new Error("Invalid board catalog timestamp.");
@@ -42650,7 +42635,7 @@ function readBackupDetails(connection, boardId) {
   };
 }
 
-// src/infrastructure/adapters/stored-values.ts
+// src/infrastructure/adapters/whiteboard/stored-values.ts
 var maxSqliteInteger = 9223372036854775807n;
 var versionPattern = /^(?:0|[1-9][0-9]{0,18})$/u;
 function storedText(value, field) {
@@ -42712,7 +42697,7 @@ function decodePayload(text3) {
   return storedRecord(decodeJson(text3, "body_json"), "body_json");
 }
 
-// src/infrastructure/adapters/board-custom-colors.ts
+// src/infrastructure/adapters/whiteboard/board-custom-colors.ts
 var storedColor = /^#[0-9A-F]{6}$/u;
 function validateBoardCustomColors(colors) {
   const bounded2 = colors.length <= 64;
@@ -42742,7 +42727,7 @@ function writeBoardCustomColors(connection, boardId, colors) {
     `).run(boardId, JSON.stringify(colors));
 }
 
-// src/infrastructure/adapters/board-object-storage.ts
+// src/infrastructure/adapters/whiteboard/board-object-storage.ts
 function decodePoint(value) {
   const { x, y } = storedRecord(value, "point");
   return { x: storedNumber(x, "x"), y: storedNumber(y, "y") };
@@ -42872,7 +42857,7 @@ function decodeReceiptObject(value) {
   };
 }
 
-// src/infrastructure/adapters/board-history-storage.ts
+// src/infrastructure/adapters/whiteboard/board-history-storage.ts
 var retainedVersions = 200;
 var defaultPageSize3 = 50;
 var lifecycleColumn = `lifecycle_kind TEXT CHECK (
@@ -43251,7 +43236,7 @@ function readVersionPayloadByteSize(connection, boardId, revision, objectIds) {
   return storedVersion(row?.byte_size, "byte_size");
 }
 
-// src/infrastructure/adapters/board-edit-storage.ts
+// src/infrastructure/adapters/whiteboard/board-edit-storage.ts
 var minimumLayerRank = -(1n << 63n);
 var maximumLayerRank = (1n << 63n) - 1n;
 var layerSpacing = 1024n;
@@ -43565,7 +43550,7 @@ function applyBoardChanges(connection, board, changes, commit, getObjects) {
   };
 }
 
-// src/infrastructure/adapters/board-edit-receipts.ts
+// src/infrastructure/adapters/whiteboard/board-edit-receipts.ts
 function payloadReference(raw) {
   const value = storedRecord(raw, "receipt payload reference");
   return {
@@ -43692,7 +43677,7 @@ function saveEditReceipt(connection, actorId2, { signature, receipt, advancedRev
   `).run(boardId, actorId2, commandId, signature, snapshot);
 }
 
-// src/infrastructure/adapters/whiteboard-schema.ts
+// src/infrastructure/adapters/whiteboard/whiteboard-schema.ts
 var whiteboardSchema = `
   CREATE TABLE IF NOT EXISTS boards (
     board_id TEXT PRIMARY KEY,
@@ -43782,7 +43767,7 @@ var whiteboardSchema = `
   ) STRICT;
 `;
 
-// src/infrastructure/adapters/board-suggestion-review-storage.ts
+// src/infrastructure/adapters/whiteboard/board-suggestion-review-storage.ts
 function storedIds2(value, field) {
   return value === void 0 ? void 0 : storedArray(value, field).map((id) => storedText(id, field));
 }
@@ -43870,7 +43855,7 @@ function encodeSuggestionReview(review) {
   );
 }
 
-// src/infrastructure/adapters/board-suggestions.ts
+// src/infrastructure/adapters/whiteboard/board-suggestions.ts
 var boardSuggestionsSchema = `
   CREATE TABLE IF NOT EXISTS board_review_sources (
     board_id TEXT NOT NULL REFERENCES boards (board_id) ON DELETE CASCADE,
@@ -44288,7 +44273,7 @@ function createSuggestionMutations(connection) {
   };
 }
 
-// src/infrastructure/adapters/index.ts
+// src/infrastructure/adapters/whiteboard/index.ts
 var sceneFields = `
   SELECT o.object_id, o.kind, o.label, o.x, o.y, o.width, o.height, o.rotation,
          o.geometry_version, p.payload_version, o.locked, o.parent_id, o.group_id,
@@ -45251,6 +45236,7 @@ function createWhiteboardServer(options) {
     const suggestions = createBoardSuggestionApplication(
       createBoardSuggestionRepository(database, catalogChanges.publish),
       {
+        decodeEdit: decodeBoardSuggestionEdit,
         now: Date.now,
         newId: randomUUID,
         digest,

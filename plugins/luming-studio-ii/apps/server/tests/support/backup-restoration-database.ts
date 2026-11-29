@@ -1,5 +1,5 @@
 import { packWhiteboardBackup } from '../../src/infrastructure/adapters/archives/index.js';
-import { createBoardSuggestionRepository } from '../../src/infrastructure/adapters/index.js';
+import { createBoardSuggestionRepository } from '../../src/infrastructure/adapters/whiteboard/index.js';
 import { openSqliteDatabase } from '../../src/infrastructure/platform/index.js';
 
 export function readRestoredReviewSource(path: string, boardId: string, sourceId: string) {

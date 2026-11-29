@@ -4,6 +4,7 @@ import {
   createGuestWeb as createBoundGuestWeb,
   createWhiteboardHttpServer,
   createWhiteboardRequestHandler,
+  decodeBoardSuggestionEdit,
   type GuestHttpOptions,
 } from '../entrypoints/http/index.js';
 import {
@@ -19,7 +20,7 @@ import {
   recordAgentBoardCreationVersion,
   recordBoardLifecycleVersion,
   validateImportedObject,
-} from '../infrastructure/adapters/index.js';
+} from '../infrastructure/adapters/whiteboard/index.js';
 import { createRoomsRepository } from '../infrastructure/adapters/rooms/index.js';
 import { toRoomContentChange } from '../infrastructure/adapters/scene-codec/index.js';
 import { createSharingRepository } from '../infrastructure/adapters/sharing/index.js';
@@ -204,6 +205,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
     const suggestions = createBoardSuggestionApplication(
       createBoardSuggestionRepository(database, catalogChanges.publish),
       {
+        decodeEdit: decodeBoardSuggestionEdit,
         now: Date.now,
         newId: randomUUID,
         digest,

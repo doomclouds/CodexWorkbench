@@ -1,4 +1,4 @@
-import type { createWhiteboardRepository } from '../infrastructure/adapters/index.js';
+import type { createWhiteboardRepository } from '../infrastructure/adapters/whiteboard/index.js';
 import type { AgentActivityOptions } from '../modules/rooms/application/index.js';
 import { agentWriteBounds } from '../modules/whiteboard/application/index.js';
 

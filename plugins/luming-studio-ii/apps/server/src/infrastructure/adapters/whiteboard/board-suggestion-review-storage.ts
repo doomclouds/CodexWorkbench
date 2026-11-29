@@ -5,7 +5,7 @@ import type {
   BoardSuggestionObjectClocks,
   BoardSuggestionReviewState,
   PayloadRecord,
-} from '../../modules/whiteboard/ports/index.js';
+} from '../../../modules/whiteboard/ports/index.js';
 import { decodeReceiptObject } from './board-object-storage.js';
 import {
   decodeJson,

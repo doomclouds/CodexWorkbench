@@ -5,7 +5,7 @@ import { Buffer } from 'node:buffer';
 import { registerAgentActivity } from './agent-activity.js';
 import { createAgentReceiptLookup, registerArtifactApply } from './artifact-apply.js';
 import { registerArtifactContext } from './artifact-context.js';
-import { artifactListSchema, listArtifacts } from './artifact-list.js';
+import { artifactListSchema, listArtifacts } from './catalog/artifact-list.js';
 import { registerArtifactRead } from './artifact-read.js';
 import { registerArtifactTools } from './artifact-tools.js';
 import { studioMcpIcon } from './branding.js';
