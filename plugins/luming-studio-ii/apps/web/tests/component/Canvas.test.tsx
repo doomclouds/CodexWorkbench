@@ -474,6 +474,7 @@ describe('Canvas', () => {
 
   it('drives the decorative section outline from the camera without changing its hit region', async () => {
     const zoom = 0.38;
+    const stroke = '--studio-ui-section-overview-min-stroke';
     const section: CanvasScene['objects'][number] = {
       id: 'overview-section',
       kind: 'section',
@@ -486,20 +487,30 @@ describe('Canvas', () => {
       version: 1,
     };
     const noOutline = { ...section, id: 'section-with-zero-stroke', strokeWidth: 0 };
-    const framed: CanvasScene = { ...scene, objects: [section, noOutline] };
+    const framed: CanvasScene = { ...scene, objects: [...scene.objects, section, noOutline] };
     const projection = { x: 110.625, y: 65.125, zoom };
     const { root } = renderCanvas({ scene: framed, initialViewport: projection });
     const frame = root.querySelector('[data-canvas-object="overview-section"]');
-    const outline = frame?.querySelector('.studio-ui-canvas-section-outline');
+    const outline = frame?.querySelector<SVGSVGElement>('.studio-ui-canvas-section-outline');
     const world = root.querySelector<HTMLElement>('.studio-canvas__world');
-    const width = world?.style.getPropertyValue('--studio-ui-section-overview-min-stroke');
-    expect(world?.hasAttribute('data-canvas-section-overview')).toBe(true);
-    expect(Number.parseFloat(width ?? '') * zoom).toBeCloseTo(1);
-    expect(outline?.hasAttribute('data-canvas-section-outline-dashed')).toBe(true);
-    expect(outline?.querySelector('rect')).not.toBeNull();
-    expect(frame?.querySelector('[data-canvas-section-edge]')?.getAttribute('x')).toBeNull();
+    const shape = world?.querySelector<HTMLElement>('[data-canvas-object="back"]');
     const zeroStroke = root.querySelector('[data-canvas-object="section-with-zero-stroke"]');
-    expect(zeroStroke?.querySelector('.studio-ui-canvas-section-outline')).toBeNull();
+    if (!frame || !outline || !zeroStroke) {
+      throw new Error('Expected both section frames and the first decorative outline.');
+    }
+    if (!world || !shape) {
+      throw new Error('Expected the canvas world and an ordinary shape.');
+    }
+
+    const width = outline.style.getPropertyValue(stroke);
+    expect(world.hasAttribute('data-canvas-section-overview')).toBe(true);
+    expect(world.style.getPropertyValue(stroke)).toBe('');
+    expect(shape.style.getPropertyValue(stroke)).toBe('');
+    expect(Number.parseFloat(width) * zoom).toBeCloseTo(1);
+    expect(outline.hasAttribute('data-canvas-section-outline-dashed')).toBe(true);
+    expect(outline.querySelector('rect')).not.toBeNull();
+    expect(frame.querySelector('[data-canvas-section-edge]')?.getAttribute('x')).toBeNull();
+    expect(zeroStroke.querySelector('.studio-ui-canvas-section-outline')).toBeNull();
 
     const intermediateZoom = 0.51;
     renderCanvas({
@@ -510,19 +521,34 @@ describe('Canvas', () => {
       },
     });
     await act(flushFrame);
-    const intermediateWidth = world?.style.getPropertyValue(
-      '--studio-ui-section-overview-min-stroke',
-    );
-    expect(world?.hasAttribute('data-canvas-section-overview')).toBe(true);
-    expect(Number.parseFloat(intermediateWidth ?? '') * intermediateZoom).toBeCloseTo(1);
+    const intermediateWidth = outline.style.getPropertyValue(stroke);
+    expect(world.hasAttribute('data-canvas-section-overview')).toBe(true);
+    expect(world.style.getPropertyValue(stroke)).toBe('');
+    expect(Number.parseFloat(intermediateWidth) * intermediateZoom).toBeCloseTo(1);
+
+    const bothOutlines: CanvasScene = {
+      ...framed,
+      objects: [...scene.objects, section, { ...noOutline, strokeWidth: 1 }],
+    };
+    renderCanvas({ scene: bothOutlines });
+    const newOutline = zeroStroke.querySelector<SVGSVGElement>('.studio-ui-canvas-section-outline');
+    expect(newOutline?.style.getPropertyValue(stroke)).toBe(intermediateWidth);
 
     renderCanvas({
-      scene: framed,
+      scene: bothOutlines,
+      presentation: { objectIds: [section.id], focusObjectId: section.id },
+    });
+    expect(world.hasAttribute('data-canvas-section-overview')).toBe(false);
+    expect(outline.style.getPropertyValue(stroke)).toBe('');
+
+    renderCanvas({
+      scene: bothOutlines,
       viewportRequest: { requestId: 'regular', viewport: { ...projection, zoom: 1 } },
     });
     await act(flushFrame);
-    expect(world?.hasAttribute('data-canvas-section-overview')).toBe(false);
-    expect(frame?.querySelector('[data-canvas-section-edge]')).not.toBeNull();
+    expect(world.hasAttribute('data-canvas-section-overview')).toBe(false);
+    expect(outline.style.getPropertyValue(stroke)).toBe('');
+    expect(frame.querySelector('[data-canvas-section-edge]')).not.toBeNull();
   });
 
   it('uses the same snapped geometry for the preview and the committed move', async () => {

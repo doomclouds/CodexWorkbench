@@ -546,7 +546,7 @@ function BoardWorkspace({
           onClosePresentation: exit,
           onViewportChange: setViewport,
           onViewportSizeChange: setViewportSize,
-          onViewportNavigation: viewOnly ? undefined : detachFollow,
+          onViewportNavigation: viewOnly ? undefined : room?.onStopFollowing,
           onWorldPointerChange: viewOnly ? undefined : room?.onCursorChange,
           onGesturePreviewChange: room?.onGesturePreviewChange,
           onObjectEditingChange: room ? handleObjectEditing : undefined,

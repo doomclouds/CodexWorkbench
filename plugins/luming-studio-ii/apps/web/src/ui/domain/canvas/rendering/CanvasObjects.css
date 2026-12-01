@@ -13,6 +13,20 @@
   display: none;
 }
 
+.studio-ui-canvas-raster-geometry {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  color: var(--studio-ui-canvas-ink, light-dark(#2d3142, #f5f5f5));
+  border-top-color: var(--studio-ui-canvas-paper-secondary, light-dark(#ececec, #393e53));
+  border-right-color: var(--studio-ui-canvas-muted, light-dark(#4f5d75, #bfc0c0));
+  border-bottom-color: var(--studio-ui-surface, Canvas);
+}
+
+.studio-ui-canvas-raster-hit {
+  position: absolute;
+}
+
 .studio-canvas[data-tool='select']
   > .studio-canvas__world
   > [data-canvas-object]:not(

@@ -162,6 +162,8 @@ function DocumentCanvasView({
     (source: string, signal: AbortSignal) => resolveDocumentAsset(source, signal, readAsset),
     [readAsset],
   );
+  const sourceValue = payload?.value;
+  const value = useMemo(() => readDocument(sourceValue), [sourceValue]);
 
   if (id === undefined && !payload) {
     return (
@@ -176,7 +178,6 @@ function DocumentCanvasView({
     );
   }
 
-  const value = readDocument(payload?.value);
   const paper = canvasDocumentPaper(object.fill);
   const canvas = { width: geometry.width, height: geometry.height, zoom };
   if (!value) {

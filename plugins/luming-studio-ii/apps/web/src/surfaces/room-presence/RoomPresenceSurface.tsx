@@ -41,6 +41,7 @@ export interface RoomPresenceSlot {
   readonly feedbackUpdateKey?: string;
   readonly viewerActorId?: string;
   readonly suggestionsUpdateKey?: string;
+  readonly onStopFollowing?: () => void;
   readonly onCursorChange: (point: BoardRoomPoint | undefined) => void;
   readonly onGesturePreviewChange: (gesture: BoardRoomGesturePreview | undefined) => void;
   readonly remoteGesturePreviews?: readonly BoardRoomGesturePreview[];
@@ -402,6 +403,7 @@ export function RoomPresenceSurface(props: RoomPresenceSurfaceProps) {
     feedbackUpdateKey: snapshot.feedbackUpdateKey,
     viewerActorId: snapshot.actorId,
     suggestionsUpdateKey: snapshot.suggestionsUpdateKey,
+    onStopFollowing: follow.target ? follow.stop : undefined,
     ...follow.publish,
     remoteGesturePreviews: paused ? undefined : remoteGestures,
     participants: status !== 'accessLost' && (

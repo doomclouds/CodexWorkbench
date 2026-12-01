@@ -477,6 +477,27 @@ test('follows a larger peer viewport, publishes world pointer coordinates and de
     });
     expect(app.host.textContent).toContain('正在跟随 作者');
 
+    await act(async () => {
+      canvas?.dispatchEvent(
+        new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: true,
+          deltaY: -16,
+          clientX: 225,
+          clientY: 137.5,
+        }),
+      );
+      await new Promise<void>((done) => {
+        requestAnimationFrame(() => done());
+      });
+    });
+    expect(app.host.textContent).not.toContain('正在跟随 作者');
+    expect(app.room.updates.at(-1)).toMatchObject({ following: false });
+
+    await click('此刻在这里');
+    await click('跟随 作者');
+    expect(app.host.textContent).toContain('正在跟随 作者');
     act(() => {
       canvas?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
     });

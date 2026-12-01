@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { builtInFrame, CanvasObjectContent } from '../adapters/index.js';
@@ -17,8 +17,10 @@ import type {
 } from '../contracts.js';
 import type { ProjectedCanvasObject } from '../scene/index.js';
 import { CanvasRegisteredBody } from './CanvasRegisteredBody.js';
+import { RasterGeometryBatch } from './RasterGeometryBatch.js';
 import type { CanvasObjectStore } from './object-store.js';
 import { useContentTracking } from './native-content-locations.js';
+import { planRasterBatches } from './raster-batches.js';
 import './CanvasObjects.css';
 
 interface CanvasDraftView {
@@ -35,6 +37,9 @@ interface CanvasObjectsProps {
   canEdit: boolean;
   contentById?: ReadonlyMap<string, ReactNode>;
   payloads: CanvasObjectStore<CanvasObjectPayload>;
+  paintedPayloads?: CanvasProps['payloadById'];
+  projectedMove?: ReadonlyMap<string, ProjectedCanvasObject>;
+  nativeGeometryScene?: boolean;
   drafts?: readonly CanvasDraftView[];
   zoom?: number;
   sectionCaptionWidths?: ReadonlyMap<string, number>;
@@ -109,6 +114,82 @@ interface CanvasRenderedObjectProps {
 }
 
 const emptyContentTracking: NonNullable<CanvasProps['contentTracking']> = new Map();
+const minimumRasterZoomQuality = 0.25;
+
+const RasterHitTarget = memo(
+  ({ entry, locked }: { entry: ProjectedCanvasObject; locked: boolean }) => {
+    const { object, geometry } = entry;
+
+    return (
+      <div
+        className={'studio-ui-canvas-raster-hit studio-ui-canvas-object--' + object.kind}
+        data-canvas-object={object.id}
+        data-canvas-locked={locked || undefined}
+        style={{
+          left: geometry.x,
+          top: geometry.y,
+          width: geometry.width,
+          height: geometry.height,
+        }}
+      />
+    );
+  },
+);
+
+const RasterHitTargets = memo(
+  ({
+    entries,
+    isLocked,
+  }: {
+    entries: readonly ProjectedCanvasObject[];
+    isLocked?: CanvasObjectsProps['isLocked'];
+  }) =>
+    entries.map((entry) => {
+      const { id, locked } = entry.object;
+
+      return <RasterHitTarget key={id} entry={entry} locked={Boolean(locked || isLocked?.(id))} />;
+    }),
+);
+
+function renderProjectedObjects({
+  objects,
+  rasterBatches,
+  renderObject,
+  zoom,
+  disableRaster,
+  isLocked,
+}: {
+  objects: readonly ProjectedCanvasObject[];
+  rasterBatches: ReadonlyMap<number, readonly ProjectedCanvasObject[]>;
+  renderObject: (entry: ProjectedCanvasObject) => ReactNode;
+  zoom: number;
+  disableRaster: () => void;
+  isLocked?: CanvasObjectsProps['isLocked'];
+}) {
+  const projected: ReactNode[] = [];
+  for (let index = 0; index < objects.length; index++) {
+    const entry = objects[index];
+    const batch = rasterBatches.get(index);
+    if (batch && entry) {
+      const rasterZoom =
+        entry.object.kind === 'shape' ? Math.max(minimumRasterZoomQuality, zoom) : zoom;
+      projected.push(
+        <RasterGeometryBatch
+          key={'raster-' + entry.object.id}
+          entries={batch}
+          zoom={rasterZoom}
+          onUnavailable={disableRaster}
+        />,
+        <RasterHitTargets key={'hits-' + entry.object.id} entries={batch} isLocked={isLocked} />,
+      );
+      index += batch.length - 1;
+    } else if (entry) {
+      projected.push(renderObject(entry));
+    }
+  }
+
+  return projected;
+}
 
 interface CanvasObjectStyle extends CSSProperties {
   '--studio-ui-canvas-object-fill'?: string;
@@ -503,6 +584,9 @@ export const CanvasObjects = memo(
     canEdit,
     contentById,
     payloads,
+    paintedPayloads,
+    projectedMove,
+    nativeGeometryScene,
     drafts,
     zoom = 1,
     sectionCaptionWidths,
@@ -535,7 +619,44 @@ export const CanvasObjects = memo(
     onObjectRetentionChange,
     onObjectEditingChange,
   }: CanvasObjectsProps) => {
+    const [rasterAvailable, setRasterAvailable] = useState(true);
+    const disableRaster = useCallback(() => setRasterAvailable(false), []);
     const selectedIds = useMemo(() => new Set(selection), [selection]);
+    const standardView = !viewing && !annotationActive;
+    const rasterEnabled = rasterAvailable && Boolean(nativeGeometryScene) && standardView;
+    const editId = editRequest?.id;
+    const nativeSourceId = nativeSourceRequest?.source.elementId;
+    const rasterBatches = useMemo(
+      () =>
+        planRasterBatches({
+          enabled: rasterEnabled,
+          objects,
+          registry,
+          zoom,
+          selectedIds,
+          activeZoomIds,
+          projectedMove,
+          contentById,
+          contentTracking,
+          payloads: paintedPayloads,
+          editId,
+          nativeSourceId,
+        }),
+      [
+        rasterEnabled,
+        objects,
+        registry,
+        zoom,
+        selectedIds,
+        activeZoomIds,
+        projectedMove,
+        contentById,
+        contentTracking,
+        paintedPayloads,
+        editId,
+        nativeSourceId,
+      ],
+    );
     const annotateEmbeds = Boolean(annotationActive && onAnnotateContent);
     const presentation = {
       presentationIds,
@@ -552,7 +673,7 @@ export const CanvasObjects = memo(
       selection.length === 1 && selectedIds.has(formatObjectRequest?.id ?? '')
         ? formatObjectRequest
         : undefined;
-    const projected = objects.map(({ object, geometry, connectorRoute }) => {
+    const renderObject = ({ object, geometry, connectorRoute }: ProjectedCanvasObject) => {
       const { id, kind, locked } = object;
       const extension = registry.get(kind);
       const frame = builtInFrame(kind);
@@ -574,7 +695,7 @@ export const CanvasObjects = memo(
 
       return (
         <SubscribedCanvasObject
-          key={id}
+          key={'object-' + id}
           object={object}
           id={id}
           movePreview={movePreview}
@@ -617,6 +738,14 @@ export const CanvasObjects = memo(
           onObjectEditingChange={onObjectEditingChange}
         />
       );
+    };
+    const projected = renderProjectedObjects({
+      objects,
+      rasterBatches,
+      renderObject,
+      zoom,
+      disableRaster,
+      isLocked,
     });
     const previews = drafts?.map(({ key, object, connectorRoute }) => {
       const extension = registry.get(object.kind);

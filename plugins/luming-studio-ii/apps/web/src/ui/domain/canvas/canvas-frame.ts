@@ -47,6 +47,7 @@ export function useCanvasFrame(
   root: CanvasRoot,
   initialViewport: CanvasViewport | undefined,
   present: (viewport: CanvasViewport) => void,
+  onViewportChange?: (viewport: CanvasViewport) => void,
 ) {
   const [snapshot, setSnapshot] = useState<{ frame: CanvasFrame; viewportRequestId?: string }>(
     () => ({
@@ -57,8 +58,25 @@ export function useCanvasFrame(
   const current = useRef(frame);
   const appliedRequest = useRef<string | undefined>(undefined);
   const committed = useRef(frame);
+  const viewportObserver = useRef(onViewportChange);
+  const reportedViewport = useRef<CanvasViewport | undefined>(undefined);
   const scheduled = useRef<ScheduledFrame | null>(null);
   const drawing = useRef<(() => CanvasFrame) | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    viewportObserver.current = onViewportChange;
+  }, [onViewportChange]);
+
+  const reportViewport = useCallback((viewport: CanvasViewport) => {
+    if (reportedViewport.current !== viewport) {
+      reportedViewport.current = viewport;
+      viewportObserver.current?.(viewport);
+    }
+  }, []);
+
+  useEffect(() => {
+    reportViewport(committed.current.viewport);
+  }, [reportViewport]);
 
   const clearSchedule = useCallback(() => {
     const pending = scheduled.current;
@@ -90,7 +108,8 @@ export function useCanvasFrame(
         ? previous
         : { frame, viewportRequestId },
     );
-  }, [present]);
+    reportViewport(frame.viewport);
+  }, [present, reportViewport]);
 
   const schedule = useCallback(() => {
     const view = root.current?.ownerDocument.defaultView;

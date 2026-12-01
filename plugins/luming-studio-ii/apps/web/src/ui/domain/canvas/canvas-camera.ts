@@ -4,6 +4,7 @@ import type { CanvasObject, CanvasProps, CanvasViewport } from './contracts.js';
 import { createCanvasObjectStore } from './rendering/object-store.js';
 
 const cameraSettleMs = 100;
+const sectionStrokeProperty = '--studio-ui-section-overview-min-stroke';
 
 function gridSpacing(zoom: number) {
   const spacing = 24 * zoom;
@@ -11,16 +12,47 @@ function gridSpacing(zoom: number) {
   return spacing >= 8 ? spacing : spacing * 2 ** Math.ceil(Math.log2(8 / spacing));
 }
 
-function presentSectionOutline(layer: HTMLDivElement, zoom: number) {
-  const overview = zoom < 1;
-  const property = '--studio-ui-section-overview-min-stroke';
-  const width = overview ? `${1 / zoom}px` : '';
-  if (layer.hasAttribute('data-canvas-section-overview') !== overview) {
-    layer.toggleAttribute('data-canvas-section-overview', overview);
+function createSectionOutlines() {
+  let layer: HTMLDivElement | undefined;
+  let outlines: HTMLCollectionOf<SVGSVGElement> | undefined;
+  let width = '';
+
+  function apply() {
+    for (const { style } of outlines ?? []) {
+      if (style.getPropertyValue(sectionStrokeProperty) !== width) {
+        style.setProperty(sectionStrokeProperty, width);
+      }
+    }
   }
-  if (layer.style.getPropertyValue(property) !== width) {
-    layer.style.setProperty(property, width);
+
+  function update(nextLayer: HTMLDivElement, zoom: number) {
+    const layerChanged = nextLayer !== layer;
+    if (layerChanged) {
+      layer = nextLayer;
+      outlines = nextLayer.getElementsByClassName(
+        'studio-ui-canvas-section-outline',
+      ) as HTMLCollectionOf<SVGSVGElement>;
+    }
+
+    const overview = zoom < 1;
+    if (nextLayer.hasAttribute('data-canvas-section-overview') !== overview) {
+      nextLayer.toggleAttribute('data-canvas-section-overview', overview);
+    }
+
+    const nextWidth = overview ? `${1 / zoom}px` : '';
+    if (layerChanged || nextWidth !== width) {
+      width = nextWidth;
+      apply();
+    }
   }
+
+  function syncMounted() {
+    if (width) {
+      apply();
+    }
+  }
+
+  return { update, syncMounted };
 }
 
 interface RasterSchedule {
@@ -127,6 +159,8 @@ export function useCanvasCamera() {
   const grid = useRef<HTMLDivElement>(null);
   const applied = useRef<CameraTransform | undefined>(undefined);
   const updateRaster = useCanvasRaster();
+  const [sectionOutlines] = useState(createSectionOutlines);
+  useLayoutEffect(() => sectionOutlines.syncMounted());
   const present = useCallback(
     ({ x, y, zoom }: CanvasViewport) => {
       const layer = world.current;
@@ -142,7 +176,7 @@ export function useCanvasCamera() {
           applied.current = { layer, transform };
         }
 
-        presentSectionOutline(layer, transform ? zoom : 1);
+        sectionOutlines.update(layer, transform ? zoom : 1);
       }
 
       const background = grid.current;
@@ -152,7 +186,7 @@ export function useCanvasCamera() {
         background.style.backgroundSize = `${spacing}px ${spacing}px`;
       }
     },
-    [updateRaster],
+    [sectionOutlines, updateRaster],
   );
 
   return { world, grid, present };

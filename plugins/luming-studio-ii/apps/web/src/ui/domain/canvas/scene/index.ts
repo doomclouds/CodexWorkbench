@@ -212,6 +212,12 @@ export function projectedObjectBounds({
   return object.kind === 'ink' ? inkBounds(object.ink, geometry) : getObjectBounds(geometry);
 }
 
+export function sceneObjectBounds(index: SceneIndex, projected: ProjectedCanvasObject): CanvasRect {
+  const indexed = index.getEntry(projected.object.id);
+
+  return indexed?.projected === projected ? indexed.bounds : projectedObjectBounds(projected);
+}
+
 export function createSceneIndex(
   source: readonly CanvasObject[],
   registry?: CanvasObjectRegistry,

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ScrollRegionHandle, ScrollRegionPosition } from '../../../base/index.js';
 import type {
@@ -123,11 +123,14 @@ export function useDocumentViewport(
   const [index, setIndex] = useState(0);
   const [headingId, setHeadingId] = useState<string>();
   const headingJump = useRef<number | undefined>(undefined);
-  const blocks = flattenBlocks(value.blocks);
-  const headings = blocks.filter((block) => block.type === 'heading');
+  const { blocks, headings } = useMemo(() => {
+    const blocks = flattenBlocks(value.blocks);
+
+    return { blocks, headings: blocks.filter((block) => block.type === 'heading') };
+  }, [value.blocks]);
   const currentHeadingId =
     headings.find((heading) => heading.id === headingId)?.id ?? headings[0]?.id;
-  const matches = blockSearch(blocks, find);
+  const matches = useMemo(() => blockSearch(blocks, find), [blocks, find]);
   const selected = matches.at(index % Math.max(1, matches.length));
   const currentId = selected?.id;
   const expanded = mode !== 'inline';

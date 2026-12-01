@@ -1,4 +1,4 @@
-import { createElement, Fragment } from 'react';
+import { createElement, Fragment, memo } from 'react';
 import type { ReactNode } from 'react';
 import type { DocumentBlock, DocumentContent, DocumentObjectProps } from './contracts.js';
 import { DocumentImage } from './DocumentImage.js';
@@ -281,10 +281,8 @@ function ReadBlocks({
   });
 }
 
-export function DocumentReadView({ value, ...options }: DocumentReadViewProps) {
-  return (
-    <article className="studio-document-reading">
-      <ReadBlocks blocks={value.blocks} options={options} />
-    </article>
-  );
-}
+export const DocumentReadView = memo(({ value, ...options }: DocumentReadViewProps) => (
+  <article className="studio-document-reading">
+    <ReadBlocks blocks={value.blocks} options={options} />
+  </article>
+));

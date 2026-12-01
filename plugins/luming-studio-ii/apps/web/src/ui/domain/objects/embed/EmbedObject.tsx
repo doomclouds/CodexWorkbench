@@ -109,12 +109,8 @@ function useLiveFrame(
       return;
     }
 
-    const view = host.current?.ownerDocument.defaultView;
-    if (!view) {
-      return;
-    }
-
-    return requestFrameAdmission(view, () => setAdmitted(true));
+    const element = host.current;
+    return element ? requestFrameAdmission(element, () => setAdmitted(true)) : undefined;
   }, [host, pending, source]);
 
   return requested && (immediate || admitted);

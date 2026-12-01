@@ -324,6 +324,51 @@ it('strengthens small inline document glyphs without replacing or styling the ex
   expect(glyphShadow()).toBe('');
 });
 
+it('reuses the reader body through viewport changes and renders updated document content', () => {
+  const readParagraph = vi.fn(() => first);
+  const value: DocumentValue = {
+    ...initial,
+    document: {
+      schemaVersion: 1,
+      blocks: [
+        {
+          id: 'paragraph',
+          type: 'paragraph',
+          props: {},
+          get content() {
+            return readParagraph();
+          },
+        },
+      ],
+    },
+  };
+  const canvas = { width: 900, height: 580, zoom: 0.6 };
+  render({ value, canvas });
+  const reader = query('.studio-document-reading', fixture.host);
+  const firstRenderReads = readParagraph.mock.calls.length;
+  expect(firstRenderReads).toBeGreaterThan(0);
+  expect(reader.textContent).toBe(first);
+
+  for (const zoom of [0.05, 0.22, 0.6, 1]) {
+    render({ value, canvas: { ...canvas, zoom } });
+  }
+  expect(query('.studio-document-reading', fixture.host)).toBe(reader);
+  expect(readParagraph).toHaveBeenCalledTimes(firstRenderReads);
+
+  render({
+    canvas,
+    value: {
+      ...value,
+      version: value.version + 1,
+      document: {
+        schemaVersion: 1,
+        blocks: [{ id: 'paragraph', type: 'paragraph', props: {}, content: second }],
+      },
+    },
+  });
+  expect(reader.textContent).toBe(second);
+});
+
 it('keeps explicit paper ink and a transparent paper backdrop independent from the UI theme', () => {
   const paper = {
     fill: 'transparent',

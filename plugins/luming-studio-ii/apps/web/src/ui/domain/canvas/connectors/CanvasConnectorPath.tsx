@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import type { CanvasConnection, CanvasConnectorHead, CanvasPoint } from '../contracts.js';
 import type { ResolvedConnection } from './geometry.js';
 import {
@@ -30,7 +31,7 @@ const overviewZoom = 0.5;
 const minimumOverviewStroke = 0.7;
 export const connectorLabelLift = 28;
 
-function ConnectorHead({ head, points, atStart = false, strokeWidth }: ConnectorHeadProps) {
+const ConnectorHead = memo(({ head, points, atStart = false, strokeWidth }: ConnectorHeadProps) => {
   const tip = atStart ? points[0] : points.at(-1);
   if (!tip || head === 'none') {
     return null;
@@ -64,45 +65,32 @@ function ConnectorHead({ head, points, atStart = false, strokeWidth }: Connector
       strokeLinejoin="round"
     />
   );
-}
+});
 
-export function CanvasConnectorPath({
-  route,
-  connection,
-  zoom,
-  label,
-  preview = false,
-  stroke,
-  dashed,
-}: CanvasConnectorPathProps) {
-  const { geometry, points, strokeWidth, labelPosition } = route;
-  const start = points[0];
-  const end = points.at(-1);
-  if (!start || !end) {
-    return null;
-  }
-
-  const { x, y, width, height } = geometry;
-  const renderedStrokeWidth =
-    zoom > 0 && zoom < overviewZoom
-      ? Math.max(strokeWidth, minimumOverviewStroke / zoom)
-      : strokeWidth;
-  const separatePaint = renderedStrokeWidth > strokeWidth;
-  const pathData = connectionPathData(points);
-  const dashPattern = dashed ? connectorDashPattern : undefined;
-
-  return (
-    <>
-      <svg
-        className="studio-ui-canvas-connector"
-        data-canvas-connector-preview={preview || undefined}
-        data-canvas-stroke={stroke}
-        style={{
-          color: stroke === undefined ? undefined : `var(--studio-ui-canvas-stroke, ${stroke})`,
-        }}
-        viewBox={`${x} ${y} ${width} ${height}`}
-        aria-hidden="true"
-      >
+export const CanvasConnectorPath = memo(
+  ({
+    route,
+    connection,
+    zoom,
+    label,
+    preview = false,
+    stroke,
+    dashed,
+  }: CanvasConnectorPathProps) => {
+    const { geometry, points, strokeWidth, labelPosition } = route;
+    const hasRoute = Boolean(points[0] && points.at(-1));
+    const pathData = useMemo(
+      () => (hasRoute ? connectionPathData(points) : ''),
+      [hasRoute, points],
+    );
+    const renderedStrokeWidth =
+      zoom > 0 && zoom < overviewZoom
+        ? Math.max(strokeWidth, minimumOverviewStroke / zoom)
+        : strokeWidth;
+    const separatePaint = renderedStrokeWidth > strokeWidth;
+    const dashPattern = dashed ? connectorDashPattern : undefined;
+    const hitPath = useMemo(
+      () => (
         <path
           d={pathData}
           data-canvas-geometry-hit=""
@@ -112,37 +100,61 @@ export function CanvasConnectorPath({
           strokeDasharray={dashPattern}
           strokeLinecap="round"
         />
-        {separatePaint && (
-          <path
-            d={pathData}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={renderedStrokeWidth}
-            strokeDasharray={dashPattern}
-            strokeLinecap="round"
-            pointerEvents="none"
-          />
-        )}
-        <ConnectorHead
-          head={connection.startHead ?? 'none'}
-          points={points}
-          atStart
-          strokeWidth={strokeWidth}
-        />
-        <ConnectorHead
-          head={connection.endHead ?? 'arrow'}
-          points={points}
-          strokeWidth={strokeWidth}
-        />
-      </svg>
-      {label && labelPosition && (
-        <div
-          className="studio-ui-canvas-connector-label"
-          style={{ left: labelPosition.x - x, top: labelPosition.y - y - connectorLabelLift }}
+      ),
+      [dashPattern, pathData, separatePaint, strokeWidth],
+    );
+
+    if (!hasRoute) {
+      return null;
+    }
+
+    const { x, y, width, height } = geometry;
+
+    return (
+      <>
+        <svg
+          className="studio-ui-canvas-connector"
+          data-canvas-connector-preview={preview || undefined}
+          data-canvas-stroke={stroke}
+          style={{
+            color: stroke === undefined ? undefined : `var(--studio-ui-canvas-stroke, ${stroke})`,
+          }}
+          viewBox={`${x} ${y} ${width} ${height}`}
+          aria-hidden="true"
         >
-          {label}
-        </div>
-      )}
-    </>
-  );
-}
+          {hitPath}
+          {separatePaint && (
+            <path
+              d={pathData}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={renderedStrokeWidth}
+              strokeDasharray={dashPattern}
+              strokeLinecap="round"
+              pointerEvents="none"
+            />
+          )}
+          <ConnectorHead
+            head={connection.startHead ?? 'none'}
+            points={points}
+            atStart
+            strokeWidth={strokeWidth}
+          />
+          <ConnectorHead
+            head={connection.endHead ?? 'arrow'}
+            points={points}
+            strokeWidth={strokeWidth}
+          />
+        </svg>
+        {label && labelPosition && (
+          <div
+            className="studio-ui-canvas-connector-label"
+            style={{ left: labelPosition.x - x, top: labelPosition.y - y - connectorLabelLift }}
+          >
+            {label}
+          </div>
+        )}
+      </>
+    );
+  },
+);

@@ -77,10 +77,12 @@ export function useObjectNavigation(
     if (factor !== 1) {
       onViewportNavigation?.('zoom');
     }
-    frame.update({
-      viewport: zoomViewport(frame.read().viewport, anchor, factor),
-      continuousZoom: true,
-    });
+
+    const { viewport } = frame.read();
+    const nextViewport = zoomViewport(viewport, anchor, factor);
+    if (nextViewport !== viewport) {
+      frame.update({ viewport: nextViewport, continuousZoom: true });
+    }
   }
 
   function navigate(id: string, event: CanvasObjectNavigation) {

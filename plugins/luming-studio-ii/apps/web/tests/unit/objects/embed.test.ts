@@ -25,12 +25,18 @@ afterEach(() => {
 });
 
 describe('overview HTML image', () => {
-  function overview(source: string) {
+  function previewEnvironment() {
     const dom = new JSDOM();
     windows.push(dom);
     vi.stubGlobal('document', dom.window.document);
     vi.stubGlobal('DOMParser', dom.window.DOMParser);
     vi.stubGlobal('XMLSerializer', dom.window.XMLSerializer);
+
+    return dom.window;
+  }
+
+  function overview(source: string) {
+    previewEnvironment();
 
     return embedOverviewPreview(source, { width: 420, height: 200 });
   }
@@ -70,6 +76,28 @@ describe('overview HTML image', () => {
     expect(markup).toContain('html { --paper:#edf4ff }');
     expect(markup).toContain('marker-end="url(#arrow)"');
     expect(markup).not.toContain('<meta');
+  });
+
+  it('reuses the overview images when returning to a board with 40 HTML objects', () => {
+    const window = previewEnvironment();
+    const parse = vi.spyOn(window.DOMParser.prototype, 'parseFromString');
+    try {
+      const sources = Array.from(
+        { length: 40 },
+        (_, index) => `<style>p{color:#369}</style><p>Repeated overview ${index}</p>`,
+      );
+      const size = { width: 420, height: 200 };
+      const images = sources.map((source) => embedOverviewPreview(source, size));
+      expect(images.every((image) => image?.startsWith('data:image/svg+xml'))).toBe(true);
+      expect(parse).toHaveBeenCalledTimes(40);
+
+      expect(sources.map((source) => embedOverviewPreview(source, size))).toEqual(images);
+      expect(parse).toHaveBeenCalledTimes(40);
+      expect(embedOverviewPreview(sources[0], { ...size, height: 250 })).not.toBe(images[0]);
+      expect(parse).toHaveBeenCalledTimes(41);
+    } finally {
+      parse.mockRestore();
+    }
   });
 
   it.each([
