@@ -109,6 +109,45 @@
   content: '';
 }
 
+.studio-canvas__world[data-canvas-section-overview] > .studio-ui-canvas-object--section::before {
+  content: none;
+}
+
+.studio-ui-canvas-section-outline {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+}
+
+.studio-canvas__world[data-canvas-section-overview]
+  > .studio-ui-canvas-object--section
+  > .studio-ui-canvas-section-outline {
+  display: block;
+}
+
+.studio-ui-canvas-section-outline > rect {
+  --studio-ui-section-outline-width: min(
+    var(--studio-ui-section-outline-limit),
+    max(
+      var(--studio-ui-canvas-object-stroke-width, 1px),
+      var(--studio-ui-section-overview-min-stroke, 1px)
+    )
+  );
+  --studio-ui-section-outline-inset: calc(var(--studio-ui-section-outline-width) / 2);
+  x: var(--studio-ui-section-outline-inset);
+  y: var(--studio-ui-section-outline-inset);
+  width: calc(100% - var(--studio-ui-section-outline-width));
+  height: calc(100% - var(--studio-ui-section-outline-width));
+  rx: max(0px, calc(8px - var(--studio-ui-section-outline-inset)));
+  stroke: var(--studio-ui-canvas-object-stroke, #bfc0c0);
+  stroke-width: var(--studio-ui-section-outline-width);
+}
+
+.studio-ui-canvas-section-outline[data-canvas-section-outline-dashed] > rect {
+  stroke-dasharray: calc(3 * var(--studio-ui-section-outline-width));
+}
+
 .studio-ui-canvas-object--section:has(
   > .studio-ui-canvas-section-title .studio-ui-inline-text-editor
 ) {

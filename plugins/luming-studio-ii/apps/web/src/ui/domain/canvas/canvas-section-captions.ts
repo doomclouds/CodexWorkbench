@@ -2,6 +2,7 @@ import {
   embedCaptionGap,
   embedCaptionHeight,
   hasEmbedCaption,
+  minimumEmbedBodyHeight,
   sectionOverview,
   usesSectionOverview,
   type EmbedCaptionPlacement,
@@ -94,7 +95,7 @@ function sectionWidth(index: SceneIndex, section: ProjectedCanvasObject, zoom: n
 }
 
 function embedBands({ geometry }: ProjectedCanvasObject, zoom: number) {
-  const height = embedCaptionHeight(zoom) / zoom;
+  const height = embedCaptionHeight / zoom;
   const gap = embedCaptionGap / zoom;
   const { x, y, width } = geometry;
 
@@ -143,7 +144,9 @@ function embedPlacement(
     return 'above';
   }
 
-  return blocked(bands.inside, false) ? undefined : 'inside';
+  const bodyFits = embedded.geometry.height * zoom >= embedCaptionHeight + minimumEmbedBodyHeight;
+
+  return bodyFits && !blocked(bands.inside, false) ? 'inside' : undefined;
 }
 
 function sectionCaptionWidths(

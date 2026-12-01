@@ -297,6 +297,11 @@ test.describe("白板入口与视口", () => {
     const resized = sampleBox(after);
     expect(resized.x + u * resized.width).toBeCloseTo(pointer.x, 0);
     expect(resized.y + v * resized.height).toBeCloseTo(pointer.y, 0);
+    if (studio.edition === "ii") {
+      await expect
+        .poll(async () => (await readCanvas(page, studio)).worldTransformHint)
+        .toBe(false);
+    }
     await screenshot(page, testInfo, "whiteboard-wheel-anchor");
   });
 

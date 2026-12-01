@@ -235,6 +235,7 @@ describe('Canvas selection chrome', () => {
         item('chart', 'chart', 200, 0, 1440, 800),
         item('diagram', 'diagram', 200, 880, 1440, 780),
         item('html', 'html', 2200, 900, 1440, 800),
+        item('short-html', 'html', 2200, 1724, 1440, 420),
         item('tiny-html', 'html', 3900, 900, 400, 400),
         item('document', 'document', 3900, 1500, 400, 400),
         item('todo', 'todo', 3900, 2100, 400, 400),
@@ -273,7 +274,8 @@ describe('Canvas selection chrome', () => {
       expect(caption(id)?.textContent).toBe(id);
     }
     expect(caption('tiny-html')).toBeNull();
-    for (const id of ['tiny-html', 'document', 'todo']) {
+    expect(caption('short-html')).toBeNull();
+    for (const id of ['tiny-html', 'short-html', 'document', 'todo']) {
       expect(frame(id)?.getAttribute('title')).toBe(id);
     }
     const outerTitle = frame('outer')?.querySelector<HTMLElement>('[data-canvas-section-title]');

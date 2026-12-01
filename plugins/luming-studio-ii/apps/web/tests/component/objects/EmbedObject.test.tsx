@@ -1166,6 +1166,68 @@ it('removes annotation mode buttons and converts iframe client points through it
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
 });
 
+it.each([
+  { kind: 'static HTML', scripted: false },
+  { kind: 'scripted HTML', scripted: true },
+])(
+  'holds the same rendering mode through repeated 24%–26% zooms for $kind',
+  async ({ scripted }) => {
+    const { dom, root } = mount();
+    const page = dom.window.document;
+    const title = '固定的缩放图解';
+    const html = '<h1>固定 HTML</h1>' + (scripted ? '<script>window.loaded = 1;</script>' : '');
+    const value = { ...region, title, html };
+    const size = { width: 500, height: 320 };
+    const render = (zoom: number, annotation = false) =>
+      root.render(
+        <EmbedObject
+          kind="html"
+          value={value}
+          zoom={zoom}
+          annotation={annotation}
+          interactive={false}
+          overviewSize={size}
+        />,
+      );
+
+    await act(async () => render(0.59));
+    const frame = page.querySelector('iframe');
+    expect(frame).not.toBeNull();
+    const { srcdoc } = frame!;
+    for (const zoom of [0.63, 0.5, 0.49, 0.3, 0.26, 0.25, 0.24, 0.26, 0.24, 0.26]) {
+      await act(async () => render(zoom));
+      expect(page.querySelector('iframe') === frame).toBe(true);
+      expect(frame?.srcdoc).toBe(srcdoc);
+    }
+
+    await act(async () => render(0.22));
+    if (scripted) {
+      expect(page.querySelector('iframe')).toBe(frame);
+      expect(frame?.srcdoc).toBe(srcdoc);
+      return;
+    }
+
+    const preview = page.querySelector('img');
+    expect(preview?.alt).toBe(title);
+    expect(page.querySelector('iframe')).toBeNull();
+    for (const zoom of [0.24, 0.26, 0.24, 0.26]) {
+      await act(async () => render(zoom));
+      expect(page.querySelector('img')).toBe(preview);
+      expect(page.querySelector('iframe')).toBeNull();
+    }
+
+    await act(async () => render(0.28));
+    const restored = page.querySelector('iframe');
+    expect(restored?.title).toBe(title);
+    expect(restored).not.toBe(frame);
+    await act(async () => render(0.22));
+    expect(page.querySelector('img')?.alt).toBe(title);
+    await act(async () => render(0.24, true));
+    expect(page.querySelector('iframe')?.title).toBe(title);
+    expect(page.querySelector('img')).toBeNull();
+  },
+);
+
 it('keeps a scrolled static frame in overview until it returns to the beginning', async () => {
   const { dom, root, send, messages } = mount();
   const props = canvasEmbedProps();

@@ -168,6 +168,48 @@ describe('Canvas', () => {
     };
   }
 
+  it('releases the camera raster hint after wheel movement stops or the canvas unmounts', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { root } = renderCanvas();
+      const world = root.querySelector<HTMLElement>('.studio-canvas__world');
+      if (!world) {
+        throw new Error('Expected the canvas world.');
+      }
+
+      expect(world.style.willChange).toBe('');
+      const zoom = async () => {
+        act(() => {
+          wheel(root, { deltaY: -70, ctrlKey: true, clientX: 110, clientY: 90 });
+        });
+        await flushFrame();
+      };
+      const advance = (ms: number) => {
+        act(() => {
+          vi.advanceTimersByTime(ms);
+        });
+      };
+
+      await zoom();
+      expect(world.style.willChange).toBe('transform');
+      advance(75);
+      await zoom();
+      advance(30);
+      expect(world.style.willChange).toBe('transform');
+      advance(70);
+      expect(world.style.willChange).toBe('');
+
+      await zoom();
+      expect(world.style.willChange).toBe('transform');
+      fixture.render(<></>);
+      expect(world.style.willChange).toBe('');
+      advance(100);
+      expect(world.style.willChange).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('emits only temporary geometry while dragging then clears it on cancel', async () => {
     const preview = vi.fn<(gesture: CanvasGesturePreview | undefined) => void>();
     const { root, onEditIntent } = renderCanvas({ onGesturePreviewChange: preview });
@@ -424,6 +466,59 @@ describe('Canvas', () => {
     drag(title, titlePoint, titlePoint);
     expect(onSelectionChange).toHaveBeenLastCalledWith(['inner-section']);
     expect(onEditIntent).not.toHaveBeenCalled();
+  });
+
+  it('drives the decorative section outline from the camera without changing its hit region', async () => {
+    const zoom = 0.38;
+    const section: CanvasScene['objects'][number] = {
+      id: 'overview-section',
+      kind: 'section',
+      label: '在低倍率下保持四条边',
+      geometry: { x: 25.375, y: 29.625, width: 815.375, height: 691.125, rotation: 0 },
+      stroke: '#ff3366',
+      strokeWidth: 1,
+      dashed: true,
+      transparent: true,
+      version: 1,
+    };
+    const noOutline = { ...section, id: 'section-with-zero-stroke', strokeWidth: 0 };
+    const framed: CanvasScene = { ...scene, objects: [section, noOutline] };
+    const projection = { x: 110.625, y: 65.125, zoom };
+    const { root } = renderCanvas({ scene: framed, initialViewport: projection });
+    const frame = root.querySelector('[data-canvas-object="overview-section"]');
+    const outline = frame?.querySelector('.studio-ui-canvas-section-outline');
+    const world = root.querySelector<HTMLElement>('.studio-canvas__world');
+    const width = world?.style.getPropertyValue('--studio-ui-section-overview-min-stroke');
+    expect(world?.hasAttribute('data-canvas-section-overview')).toBe(true);
+    expect(Number.parseFloat(width ?? '') * zoom).toBeCloseTo(1);
+    expect(outline?.hasAttribute('data-canvas-section-outline-dashed')).toBe(true);
+    expect(outline?.querySelector('rect')).not.toBeNull();
+    expect(frame?.querySelector('[data-canvas-section-edge]')?.getAttribute('x')).toBeNull();
+    const zeroStroke = root.querySelector('[data-canvas-object="section-with-zero-stroke"]');
+    expect(zeroStroke?.querySelector('.studio-ui-canvas-section-outline')).toBeNull();
+
+    const intermediateZoom = 0.51;
+    renderCanvas({
+      scene: framed,
+      viewportRequest: {
+        requestId: 'intermediate',
+        viewport: { ...projection, zoom: intermediateZoom },
+      },
+    });
+    await act(flushFrame);
+    const intermediateWidth = world?.style.getPropertyValue(
+      '--studio-ui-section-overview-min-stroke',
+    );
+    expect(world?.hasAttribute('data-canvas-section-overview')).toBe(true);
+    expect(Number.parseFloat(intermediateWidth ?? '') * intermediateZoom).toBeCloseTo(1);
+
+    renderCanvas({
+      scene: framed,
+      viewportRequest: { requestId: 'regular', viewport: { ...projection, zoom: 1 } },
+    });
+    await act(flushFrame);
+    expect(world?.hasAttribute('data-canvas-section-overview')).toBe(false);
+    expect(frame?.querySelector('[data-canvas-section-edge]')).not.toBeNull();
   });
 
   it('uses the same snapped geometry for the preview and the committed move', async () => {

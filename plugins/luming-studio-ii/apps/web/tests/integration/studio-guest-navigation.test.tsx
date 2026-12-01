@@ -397,7 +397,9 @@ test('uses the saved camera ahead of fitting on a remounted guest board', async 
     await act(async () => enterName(app.host, guestName));
     await act(async () => guestButton(app.host, '打开白板').click());
     await afterCameraFrame();
-    expect(readCamera(app.host)).toBe('translate(80px, 35px) scale(0.55)');
+    expect(readCamera(app.host)?.replace(/ translateZ\(0px\)$/u, '')).toBe(
+      'translate(80px, 35px) scale(0.55)',
+    );
 
     await resetCameraZoom(app.host);
     const manualCamera = readCamera(app.host);

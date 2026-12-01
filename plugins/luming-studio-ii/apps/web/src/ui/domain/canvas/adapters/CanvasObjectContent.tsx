@@ -41,17 +41,21 @@ function FrameDragCaption({
   zoom,
   canEdit,
   locked,
-}: Pick<CanvasObjectContentProps, 'object' | 'zoom' | 'canEdit' | 'locked'>) {
+  embedCaption,
+}: Pick<CanvasObjectContentProps, 'object' | 'zoom' | 'canEdit' | 'locked' | 'embedCaption'>) {
   const scale = 1 / zoom;
   const name = namedFrames.get(object.kind) ?? '嵌入对象';
+  const inside = embedCaption === 'inside';
 
   return (
     <div
       className="studio-ui-canvas-embedded-title"
-      data-canvas-external-title=""
+      data-canvas-external-title={inside ? undefined : ''}
       style={{
-        bottom: `calc(100% + ${embedCaptionGap * scale}px)`,
+        insetBlockEnd: inside ? undefined : `calc(100% + ${embedCaptionGap * scale}px)`,
+        insetBlockStart: inside ? 0 : undefined,
         transform: `scale(${scale})`,
+        transformOrigin: inside ? 'left top' : undefined,
       }}
     >
       <button
@@ -61,6 +65,7 @@ function FrameDragCaption({
         aria-label={`移动 ${name}`}
         title={locked ? `${name}位置已锁定` : `拖动把手移动 ${name}`}
         disabled={!canEdit || locked}
+        style={{ inlineSize: embedCaptionHeight, blockSize: embedCaptionHeight }}
       >
         <svg
           viewBox="0 0 24 24"
@@ -94,7 +99,7 @@ function EmbedCaption({
 }) {
   const above = placement === 'above';
   const gap = embedCaptionGap / zoom;
-  const height = embedCaptionHeight(zoom) / zoom;
+  const height = embedCaptionHeight / zoom;
 
   return (
     <strong
@@ -105,8 +110,8 @@ function EmbedCaption({
         fontSize: embedCaptionFont(zoom) / zoom,
         lineHeight: `${height}px`,
         insetBlockEnd: above ? `calc(100% + ${gap}px)` : undefined,
-        insetInlineStart: above && grip ? 30 / zoom : 0,
-        paddingInline: above ? 0 : 4 / zoom,
+        paddingInlineStart: (grip ? embedCaptionHeight + 6 : 4) / zoom,
+        paddingInlineEnd: 4 / zoom,
       }}
       title={label}
     >
@@ -159,6 +164,9 @@ export function CanvasObjectContent({
     <>
       {primitive}
       {!ownsFrame && <div className="studio-ui-canvas-native-title">{object.label}</div>}
+      {embedCaption && ownsFrame && (
+        <EmbedCaption label={object.label} placement={embedCaption} zoom={zoom} grip={hasGrip} />
+      )}
       <div
         className="studio-ui-canvas-native-content"
         data-canvas-native={interactive ? '' : undefined}
@@ -169,10 +177,13 @@ export function CanvasObjectContent({
         {content}
       </div>
       {hasGrip && (
-        <FrameDragCaption object={object} zoom={zoom} canEdit={canEdit} locked={locked} />
-      )}
-      {embedCaption && ownsFrame && (
-        <EmbedCaption label={object.label} placement={embedCaption} zoom={zoom} grip={hasGrip} />
+        <FrameDragCaption
+          object={object}
+          zoom={zoom}
+          canEdit={canEdit}
+          locked={locked}
+          embedCaption={embedCaption}
+        />
       )}
     </>
   );
