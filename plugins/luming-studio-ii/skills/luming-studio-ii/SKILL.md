@@ -37,6 +37,8 @@ description: "在鹿鸣 · Luming Studio II 创建、查找、理解或编辑白
 
 新建或扩展成套图解时，按[章节、图组与组内顺序](references/whiteboard-craft.md#章节图组与组内顺序)先读原板、列出图组和阅读顺序。提交前核对计划坐标。保存后回读分区归属和世界坐标，再查看整板概览。用户指定的排布优先。
 
+采用多 Agent 绘图时，按[分区派工与验收](references/whiteboard-craft.md#分区派工与验收)分派互不重叠的区域。子 Agent 使用当前可用的工具直接保存到各自分区并回读，主 Agent 核对历史作者和整板呈现。
+
 新建、导入或编辑 HTML 区域时禁止引入任何 `data:` 资源，包括 Base64 和其他编码的字体、图片。用系统回退字体和已导入的白板素材。提交前检查 HTML、CSS 与 SVG 资源引用，细则见 [HTML 资源检查](references/html-feedback.md#html-资源检查)。
 
 ## 提交可审阅的建议
