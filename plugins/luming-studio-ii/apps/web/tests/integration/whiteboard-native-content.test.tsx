@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { expect, test } from 'vitest';
 import type {
   BoardEditReceipt,
@@ -383,7 +384,17 @@ test('opens and saves the source of an imported diagram through its selection co
     });
     expect(app.host.querySelector('dialog[open]')).toBeNull();
     await app.open(boardId, 'reopened');
-    expect(required<HTMLIFrameElement>(app.host, 'iframe').srcdoc).toContain(html);
+    await expect
+      .poll(async () => {
+        await act(async () => {
+          await new Promise<void>((resolve) => {
+            window.requestAnimationFrame(() => resolve());
+          });
+        });
+
+        return app.host.querySelector('iframe')?.srcdoc;
+      })
+      .toContain(html);
   } finally {
     app.dispose();
   }
