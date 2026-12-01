@@ -287,6 +287,7 @@ test("[WB-ORG-03] 从选区建立分区，改名并拖动标题保留内部对�
   await expect
     .poll(async () => sectionOf(await studio.readBoard(board)).label)
     .toBe("已经确认的分区");
+  await expect(titleEntry).toHaveCount(0);
   const renamed = await studio.readBoard(board);
   await page.keyboard.press("Escape");
   await drag(page, await titlePoint(), { x: 62, y: 42 });

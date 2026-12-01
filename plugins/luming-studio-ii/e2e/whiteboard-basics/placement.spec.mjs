@@ -314,6 +314,7 @@ test("[WB-PLACE-05] 画笔只提供预设墨色，重开后已保存笔迹仍保
 
   await canvas.press("1");
   await expect(palette).toBeHidden();
+  await expect(tool(page, "画笔")).toBeEnabled();
   await canvas.press("6");
   await expect(terracotta).toHaveAttribute("aria-pressed", "true");
 
