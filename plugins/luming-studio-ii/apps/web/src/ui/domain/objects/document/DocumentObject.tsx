@@ -31,6 +31,9 @@ function panelPresentation(
   const color = paper?.ink ?? (scheme === 'dark' ? '#f7f4ed' : readingInk);
   const inline = expanded ? undefined : canvas;
   const layout = inline && documentLayout(inline);
+  const edgeOpacity = inline
+    ? Math.round(Math.min(40, (inline.zoom - 0.45) * 400, (0.875 - inline.zoom) * 145))
+    : 0;
   const shell = { backgroundColor, color, colorScheme: scheme };
   const surface = {
     ...shell,
@@ -38,6 +41,10 @@ function panelPresentation(
     '--studio-document-paper': backgroundColor,
     '--document-ui-scale': inline && Math.min(1 / inline.zoom, 1.5),
     '--document-canvas-scale': inline?.zoom,
+    '--document-reading-shadow':
+      edgeOpacity > 0
+        ? `0 0 0 color-mix(in srgb, currentColor ${edgeOpacity}%, transparent)`
+        : undefined,
   } as CSSProperties;
 
   return { layout, shell, surface };

@@ -272,6 +272,11 @@
 
 .studio-document-surface[data-document-layout] .studio-document-reading {
   line-height: 1.7;
+  text-shadow: var(--document-reading-shadow, none);
+}
+
+.studio-document-surface[data-document-layout] .studio-document-reading :is(a, span[style]) {
+  text-shadow: var(--document-reading-shadow, none);
 }
 
 .studio-document-surface[data-document-layout] .studio-document-reading h2 {

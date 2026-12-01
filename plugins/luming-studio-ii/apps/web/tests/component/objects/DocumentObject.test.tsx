@@ -299,6 +299,31 @@ it.each([0, 1])(
   },
 );
 
+it('strengthens small inline document glyphs without replacing or styling the expanded reader', () => {
+  const canvas = { width: 900, height: 580, zoom: 0.6 };
+  const glyphShadow = () =>
+    query('.studio-document-surface', fixture.host).style.getPropertyValue(
+      '--document-reading-shadow',
+    );
+
+  render({ canvas: { ...canvas, zoom: 0.22 } });
+  expect(glyphShadow()).toBe('');
+  render({ canvas: { ...canvas, zoom: 0.5 } });
+  expect(glyphShadow()).toContain('currentColor 20%');
+  const reading = readRegion(fixture.host);
+
+  render({ canvas });
+  expect(glyphShadow()).toContain('currentColor 40%');
+  expect(readRegion(fixture.host)).toBe(reading);
+  render({ canvas: { ...canvas, zoom: 0.85 } });
+  expect(glyphShadow()).toContain('currentColor 4%');
+
+  render({ canvas: { ...canvas, zoom: 1 } });
+  expect(glyphShadow()).toBe('');
+  render({ canvas, focusedReading: true });
+  expect(glyphShadow()).toBe('');
+});
+
 it('keeps explicit paper ink and a transparent paper backdrop independent from the UI theme', () => {
   const paper = {
     fill: 'transparent',
