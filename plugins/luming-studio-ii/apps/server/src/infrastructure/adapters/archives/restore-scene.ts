@@ -1,3 +1,4 @@
+import { rewritePayloadAssetReferences } from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
 import type { ArchiveRestoration } from '../../platform/archives/index.js';
 import type { ArchiveHistoryObject, ArchiveHistorySnapshot } from './history.js';
 import type { ArchiveSceneOrigin } from './scene-content.js';
@@ -8,7 +9,6 @@ import {
   optionalNumber,
   optionalString,
   record,
-  remapMarkup,
   requiredId,
   stringValue,
   unsignedInteger,
@@ -150,43 +150,19 @@ function legacySceneReader(resolveSource: SourceResolver, origin: ArchiveSceneOr
   };
 }
 
-function rewriteNative(
-  value: unknown,
-  resolveSource: SourceResolver,
-  assetPrefix: string,
-  field?: string,
-): unknown {
-  if (typeof value === 'string') {
-    const sourceField = field === 'src' || field === 'poster' || field === 'url';
-    if (sourceField && value.startsWith(assetPrefix)) {
-      return resolveSource(value, 'reference');
-    }
-
-    return remapMarkup(value, resolveSource);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item: unknown) => rewriteNative(item, resolveSource, assetPrefix));
-  }
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        rewriteNative(item, resolveSource, assetPrefix, key),
-      ]),
-    );
-  }
-
-  return value;
-}
-
 function nativePayloadData(
   value: unknown,
   kind: string,
   resolveSource: SourceResolver,
   origin: ArchiveSceneOrigin,
 ) {
-  const assetPrefix = '/assets/' + origin.sourceBoardId + '/';
-  const data = record(rewriteNative(value, resolveSource, assetPrefix), 'object content');
+  const prefix = '/assets/' + origin.sourceBoardId + '/';
+  const data = rewritePayloadAssetReferences(
+    kind,
+    record(value, 'object content'),
+    (source, type) => resolveSource(source, source.startsWith(prefix) ? type : 'text'),
+  );
+
   if (kind !== 'todo' || !Array.isArray(data.items)) {
     return data;
   }

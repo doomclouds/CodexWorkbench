@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
-import { BoardSharingService } from '@codexworkbench/luming-studio-ii-contracts/sharing/service';
+import {
+  BoardSharingService,
+  SharingListenerFailure,
+} from '@codexworkbench/luming-studio-ii-contracts/sharing/service';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, test } from 'vitest';
@@ -14,10 +17,10 @@ const runtime = useSharingTestServer();
 const owner = 'mcp-share-owner';
 const other = 'mcp-share-unrelated';
 const mediaType = 'application/protobuf';
-const { inspectBoardInvitation, joinBoardInvitation } = BoardSharingService.method;
+const { getBoardSharing, inspectBoardInvitation, joinBoardInvitation } = BoardSharingService.method;
 
 type McpOptions = Parameters<typeof createStudioMcpServer>[0];
-type Fault = 'write-reply-lost' | 'lookup-unreachable';
+type Fault = 'write-reply-lost' | 'lookup-unreachable' | 'listener-port-in-use';
 
 async function board() {
   const { receipt } = await callWhiteboard(
@@ -34,8 +37,30 @@ async function board() {
   return receipt.outcome.value.boardId;
 }
 
+async function unavailableListener(response: Response) {
+  const { output } = getBoardSharing;
+  const { sharing } = fromBinary(output, new Uint8Array(await response.arrayBuffer()));
+  assert.ok(sharing);
+  return new Response(
+    Buffer.from(
+      toBinary(
+        output,
+        create(output, {
+          sharing: {
+            ...sharing,
+            memberUrl: '',
+            links: sharing.links.map((link) => ({ ...link, url: '' })),
+            listenerFailure: SharingListenerFailure.PORT_IN_USE,
+          },
+        }),
+      ),
+    ),
+    { headers: response.headers, status: response.status },
+  );
+}
+
 function dispatchFor(actor: string, fault: Fault | undefined): McpOptions['dispatch'] {
-  let loseWrite = fault !== undefined;
+  let loseWrite = fault === 'write-reply-lost' || fault === 'lookup-unreachable';
 
   return async (request, signal) => {
     if (fault === 'lookup-unreachable' && request.route.endsWith('/GetBoardSharingReceipt')) {
@@ -59,6 +84,13 @@ function dispatchFor(actor: string, fault: Fault | undefined): McpOptions['dispa
       await response.body?.cancel();
 
       throw new Error('The write arrived but the transport lost its reply.');
+    }
+    if (
+      fault === 'listener-port-in-use' &&
+      response.ok &&
+      request.route.endsWith('/GetBoardSharing')
+    ) {
+      return unavailableListener(response);
     }
 
     return response;
@@ -157,6 +189,34 @@ async function join(boardId: string, href: string) {
 
   return session.actorId;
 }
+
+test('explains an unavailable owner listener alongside unchanged sharing settings', async () => {
+  const boardId = await board();
+  const ready = await fixture();
+  const unavailable = await fixture(owner, 'listener-port-in-use');
+  try {
+    await ready.call({ boardId, action: 'start', access: 'lan' });
+    const query = { boardId, action: 'status', role: 'viewer' };
+    const original = await ready.call(query);
+    expect(original?.data).toMatchObject({
+      access: 'lan',
+      enabled: true,
+      version: '1',
+      invitation: { role: 'viewer', url: expect.any(String) },
+    });
+    expect(original?.data).not.toHaveProperty('listenerFailure');
+    const blocked = await unavailable.call(query);
+    expect(blocked?.data).toMatchObject({
+      access: 'lan',
+      enabled: true,
+      version: '1',
+      invitation: undefined,
+      listenerFailure: { code: 'portInUse', message: expect.stringContaining('相同 access') },
+    });
+  } finally {
+    await Promise.all([ready.close(), unavailable.close()]);
+  }
+});
 
 test('opens local sharing by default, exposes one requested invite, and rotates all roles', async () => {
   const boardId = await board();

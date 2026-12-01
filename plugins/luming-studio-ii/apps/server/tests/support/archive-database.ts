@@ -80,6 +80,7 @@ export function archiveRowCounts(path: string) {
         .prepare(
           `SELECT (SELECT count(*) FROM boards) AS boards,
                   (SELECT count(*) FROM board_members) AS members,
+                  (SELECT count(*) FROM board_lifecycle) AS lifecycle,
                   (SELECT count(*) FROM catalog_entries) AS catalog,
                   (SELECT count(*) FROM board_objects) AS objects,
                   (SELECT count(*) FROM object_payloads) AS payloads,

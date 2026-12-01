@@ -5,7 +5,6 @@ import { ESLint } from 'eslint';
 
 const eslint = new ESLint({ cwd: fileURLToPath(new URL('../../', import.meta.url)) });
 const boundary = 'canvas/contract-boundary';
-const gestureFrameBoundary = 'canvas/gesture-frame-boundary';
 const formatBoundary = 'canvas/object-format-boundary';
 const cameraOwner = 'canvas/camera-transform-owner';
 const canvas = 'src/ui/domain/canvas/';
@@ -27,18 +26,11 @@ const readonlyExports = [
 
 const rejected = [
   [
-    'a gesture frame querying the whole visible scene',
-    canvas + 'canvas-gesture-frame.ts',
-    "import { queryScene as queryBounds } from './scene/index.js';",
-    gestureFrameBoundary,
-    'sceneQuery',
-  ],
-  [
-    'a gesture frame obtaining a namespace for whole-scene queries',
-    canvas + 'canvas-gesture-frame.ts',
-    "import * as scene from './scene/index.js';",
-    gestureFrameBoundary,
-    'sceneQuery',
+    'an unrelated Canvas unit test reaches the gesture frame',
+    'tests/unit/canvas/gestures.test.ts',
+    "import { gestureFrame } from '../../../src/ui/domain/canvas/canvas-gesture-frame.js';",
+    boundary,
+    'suite',
   ],
   [
     'a canvas input handler bypassing the camera for world transform',

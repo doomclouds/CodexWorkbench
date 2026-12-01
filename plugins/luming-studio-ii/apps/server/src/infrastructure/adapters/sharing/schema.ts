@@ -1,4 +1,10 @@
 export const sharingSchema = `
+  CREATE TABLE IF NOT EXISTS sharing_listener_bindings (
+    scope TEXT PRIMARY KEY CHECK (scope IN ('local', 'lan')),
+    host TEXT NOT NULL,
+    port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535)
+  ) STRICT;
+
   CREATE TABLE IF NOT EXISTS board_sharing (
     board_id TEXT PRIMARY KEY REFERENCES boards (board_id) ON DELETE CASCADE,
     enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),

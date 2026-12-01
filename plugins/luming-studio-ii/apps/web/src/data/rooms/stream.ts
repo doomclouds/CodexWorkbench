@@ -1,7 +1,7 @@
 import { Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
 import { BoardRoomService as roomProtocol } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import type { BoardRoomService, BoardRoomStreamObserver } from './contracts.js';
-import { readRoomEvent } from './room-message.js';
+import { readRoomEvent } from './decoding/room-message.js';
 
 function disconnectReason(error: unknown) {
   if (error instanceof ConnectError) {

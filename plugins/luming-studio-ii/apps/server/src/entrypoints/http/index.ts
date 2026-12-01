@@ -111,6 +111,12 @@ export interface WhiteboardHttpOptions {
   readonly agentSuggestionPath?: string;
   readonly resolveActor: (request: IncomingMessage) => HttpActor | undefined;
   readonly onError: (error: unknown) => void;
+  readonly serviceLifecycle?: (
+    request: IncomingMessage,
+    response: ServerResponse,
+    guest: boolean,
+    run: () => Promise<void>,
+  ) => Promise<void>;
 }
 
 interface Routes {
@@ -342,8 +348,15 @@ export function createWhiteboardRequestHandler(
   options: WhiteboardHttpOptions,
   guest?: GuestHttpOptions,
 ): RequestListener {
-  const { application, catalogApplication, archiveApplication, features, sharing, onError } =
-    options;
+  const {
+    application,
+    catalogApplication,
+    archiveApplication,
+    features,
+    sharing,
+    onError,
+    serviceLifecycle,
+  } = options;
   const studioRoutes = features
     ? [
         ...createBoardEditRoutes(features.editor, features.digest),
@@ -374,10 +387,23 @@ export function createWhiteboardRequestHandler(
   };
 
   return (request, response) => {
-    const pending = guest
-      ? handleGuestRequest(request, response, routes, options, guest)
-      : handleRequest(request, response, routes, options);
-    pending.catch((error: unknown) => handleError(response, error, onError));
+    function report(error: unknown) {
+      handleError(response, error, onError);
+    }
+
+    function run() {
+      return guest
+        ? handleGuestRequest(request, response, routes, options, guest)
+        : handleRequest(request, response, routes, options);
+    }
+
+    if (serviceLifecycle) {
+      serviceLifecycle(request, response, guest !== undefined, () => run().catch(report)).catch(
+        report,
+      );
+    } else {
+      run().catch(report);
+    }
   };
 }
 

@@ -24,7 +24,7 @@ import {
   readModelBytes,
   type ModelToolOptions,
 } from './model-tool.js';
-import { archiveMediaType, protobufMediaType } from './operations.js';
+import { archiveMediaType, protobufMediaType } from './media-types.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 const version = z.union([

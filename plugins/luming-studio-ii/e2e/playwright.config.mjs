@@ -14,7 +14,10 @@ const groupRoot = scoped ? join(artifacts, group) : artifacts;
 const run = join(groupRoot, "run");
 const projects = [{ name: "ii" }];
 if (process.env[initialRootVariable]) {
-  projects.unshift({ name: "initial" });
+  projects.unshift({
+    name: "initial",
+    testIgnore: ["**/sharing-recovery.spec.mjs", "**/document-recovery.spec.mjs"],
+  });
 }
 
 export default defineConfig({

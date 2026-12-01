@@ -596,7 +596,8 @@ it('forwards only current visible annotation-frame numeric shortcuts', async () 
     );
   await act(async () => render(true));
   const frame = host.dom.window.document.querySelector('iframe')!;
-  const { identity } = await host.messages(frame);
+  expect(frame.tabIndex).toBe(-1);
+  const { identity } = await connectRuntime(host, frame);
   expect(frame.tabIndex).toBe(0);
   const message = { type: 'studio-html-tool-shortcut', ...identity, key: '2' };
   host.send(frame, { ...message, channel: 'stale' });
@@ -643,6 +644,51 @@ it('routes only a current visible frame Escape into one parent layer', async () 
   frame.hidden = true;
   host.send(frame, message);
   expect(close).toHaveBeenCalledOnce();
+});
+
+it('keeps pointer input on the parent until the iframe acknowledges the current note mode', async () => {
+  const host = mount();
+  const render = (annotation: boolean) =>
+    host.root.render(
+      <EmbedObject kind="html" value={region} annotation={annotation} interactive={false} />,
+    );
+  await act(async () => render(false));
+  const frame = host.dom.window.document.querySelector('iframe')!;
+  const { post, identity } = await host.messages(frame);
+  await act(async () => {
+    host.send(frame, { type: 'studio-html-ready', ...identity });
+  });
+  const lastMode = () =>
+    post.mock.calls.filter(([message]) => message.type === 'studio-html-mode').at(-1)?.[0] as {
+      enabled: boolean;
+      annotationSequence: number;
+    };
+
+  await act(async () => render(true));
+  expect(frame.style.pointerEvents).toBe('none');
+  const firstMode = lastMode();
+  const firstAck = { ...identity, ...firstMode, type: 'studio-html-mode-applied' };
+  await act(async () => {
+    host.send(frame, firstAck, null);
+  });
+  expect(frame.style.pointerEvents).toBe('none');
+  await act(async () => {
+    host.send(frame, firstAck);
+  });
+  expect(frame.style.pointerEvents).toBe('auto');
+
+  await act(async () => render(false));
+  await act(async () => render(true));
+  const currentMode = lastMode();
+  expect(currentMode.annotationSequence).toBeGreaterThan(firstMode.annotationSequence);
+  await act(async () => {
+    host.send(frame, firstAck);
+  });
+  expect(frame.style.pointerEvents).toBe('none');
+  await act(async () => {
+    host.send(frame, { ...identity, ...currentMode, type: 'studio-html-mode-applied' });
+  });
+  expect(frame.style.pointerEvents).toBe('auto');
 });
 
 function mount() {

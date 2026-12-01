@@ -381,19 +381,27 @@ it('publishes an edited block through the real editor and keeps vendor document 
 
 it('publishes a completed IME input once and skips a cancelled composition', async () => {
   const onChange = vi.fn();
-  render({ onChange });
+  const onDraftChange = vi.fn();
+  render({ onChange, onDraftChange });
   await openEditor();
   const target = editorParagraph('beta');
   sendComposition(target, 'compositionstart');
   sendComposition(target, 'compositionend');
   await completeFrame();
   expect(onChange).not.toHaveBeenCalled();
+  expect(onDraftChange).not.toHaveBeenCalled();
   sendComposition(target, 'compositionstart');
   await typeBody(target, '中文输入');
   expect(onChange).not.toHaveBeenCalled();
+  expect(onDraftChange).not.toHaveBeenCalled();
   sendComposition(editorParagraph('beta'), 'compositionend');
   await completeFrame();
   expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onDraftChange).toHaveBeenCalledExactlyOnceWith({
+    ...onChange.mock.calls[0]?.[0],
+    expectedVersion: initial.version,
+    overwrite: false,
+  });
 });
 
 it('navigates the reader from the first search result and exposes the real heading outline', () => {

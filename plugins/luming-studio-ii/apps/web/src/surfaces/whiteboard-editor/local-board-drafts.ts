@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { WhiteboardService } from '../../data/whiteboard/index.js';
+import type { WhiteboardDocumentContent, WhiteboardService } from '../../data/whiteboard/index.js';
 import type {
   CanvasObjectIntent,
   CanvasObjectKind,
@@ -14,6 +14,7 @@ export interface LocalBoardDraftEntry {
 
 export interface LocalBoardDraftStorage {
   readonly createId: () => string;
+  readonly read: (scope: string, id: string) => string | null;
   readonly list: (scope: string) => readonly LocalBoardDraftEntry[];
   readonly write: (scope: string, id: string, data: string) => void;
   readonly remove: (scope: string, id: string) => void;
@@ -22,12 +23,12 @@ export interface LocalBoardDraftStorage {
 export interface LocalBoardDraftConfig {
   readonly actorId: string;
   readonly storage: LocalBoardDraftStorage;
+  readonly normalizeDocument?: (document: WhiteboardDocumentContent) => WhiteboardDocumentContent;
 }
 
-export interface LocalBoardDraft {
-  readonly id: string;
-  readonly data: string;
+export interface LocalBoardDraft extends LocalBoardDraftEntry {
   readonly intent: CanvasObjectIntent;
+  readonly commandId?: string;
 }
 
 interface ScopedDraft {
@@ -35,9 +36,7 @@ interface ScopedDraft {
   readonly storage: LocalBoardDraftStorage;
 }
 
-export interface CapturedDraft extends ScopedDraft {
-  readonly id: string;
-}
+export interface CapturedDraft extends ScopedDraft, LocalBoardDraftEntry {}
 
 interface MemoryDraft {
   readonly scope: string;
@@ -63,10 +62,12 @@ export interface LocalDraftAccess {
   readonly storageError: string;
   readonly active: () => boolean;
   readonly list: () => readonly LocalBoardDraft[];
-  readonly remove: (id: string) => void;
+  readonly remove: (draft: LocalBoardDraftEntry) => boolean;
 }
 
 export interface BoardDraftAccess extends LocalDraftAccess {
+  readonly receiptError?: string;
+  readonly confirmReceipt: (draft: LocalBoardDraft, signal: AbortSignal) => Promise<boolean>;
   readonly restore: (draft: LocalBoardDraft) => Promise<CanvasObjectReceipt>;
 }
 
@@ -118,18 +119,22 @@ function unpackEntry(entry: LocalBoardDraftEntry): LocalBoardDraft | undefined {
   }
 
   const raw = parsed as Record<string, unknown>;
-  const { objectId, kind, expectedVersion, name, value } = raw;
+  const { objectId, kind, expectedVersion, name, value, commandId } = raw;
   const identityValid = typeof objectId === 'string' && Boolean(objectId.trim());
   if (!identityValid || !draftKind(kind) || !draftVersion(expectedVersion)) {
     return undefined;
   }
-  if (typeof name !== 'string') {
+
+  const validCommand =
+    commandId === undefined || (typeof commandId === 'string' && commandId.trim());
+
+  if (typeof name !== 'string' || !validCommand) {
     return undefined;
   }
 
   const intent = { objectId, kind, expectedVersion, name, value };
 
-  return readContentEdit(intent) ? { ...entry, intent } : undefined;
+  return readContentEdit(intent) ? { ...entry, intent, commandId } : undefined;
 }
 
 function errorText(error: unknown): string {
@@ -178,6 +183,19 @@ function localEntries(
   return result;
 }
 
+function normalizeDraft(
+  intent: CanvasObjectIntent,
+  normalizeDocument: LocalBoardDraftConfig['normalizeDocument'],
+) {
+  if (!normalizeDocument || intent.kind !== 'document') {
+    return intent;
+  }
+
+  const edit = readContentEdit(intent);
+
+  return edit?.kind === 'document' ? { ...intent, value: normalizeDocument(edit.value) } : intent;
+}
+
 export function useLocalBoardDrafts(
   config: LocalBoardDraftConfig | undefined,
   boardId: string,
@@ -192,6 +210,7 @@ export function useLocalBoardDrafts(
   const enabled = Boolean(storage && key && editable && unavailable !== key);
   const live = useRef<ScopedDraft | undefined>(undefined);
   const memory = useRef(new Map<string, MemoryDraft>());
+  const staged = useRef(new Map<string, CapturedDraft>());
 
   useLayoutEffect(() => {
     live.current = enabled && key && storage ? { scope: key, storage } : undefined;
@@ -209,21 +228,26 @@ export function useLocalBoardDrafts(
     setPresence((current) => ({ ...current, scope, message }));
   }
 
-  function remember(intent: CanvasObjectIntent, existingId?: string): CapturedDraft | undefined {
+  function remember(
+    intent: CanvasObjectIntent,
+    options: { readonly previous?: LocalBoardDraftEntry; readonly commandId?: string } = {},
+  ): CapturedDraft | undefined {
     const source = live.current;
     if (!source) {
       return undefined;
-    }
-    if (existingId !== undefined) {
-      return { ...source, id: existingId };
     }
 
     const { scope, storage } = source;
     let data: string;
     let id: string;
     try {
-      data = JSON.stringify(intent);
-      id = storage.createId();
+      data = JSON.stringify({
+        ...normalizeDraft(intent, config?.normalizeDocument),
+        commandId: options.commandId,
+      });
+      const { previous } = options;
+      const replace = previous && matches(source, previous);
+      id = replace ? previous.id : storage.createId();
       if (data.length > maxDraftCharacters) {
         note(scope, '草稿超过本机保存范围。关闭前请在编辑器中复制。');
 
@@ -235,24 +259,42 @@ export function useLocalBoardDrafts(
       return undefined;
     }
 
+    const memoryKey = keyOf(scope, id);
     try {
       storage.write(scope, id, data);
+      memory.current.delete(memoryKey);
     } catch (error) {
-      if (memory.current.size < maxMemoryDrafts) {
-        memory.current.set(keyOf(scope, id), { scope, entry: { id, data } });
+      if (memory.current.has(memoryKey) || memory.current.size < maxMemoryDrafts) {
+        memory.current.set(memoryKey, { scope, entry: { id, data } });
         note(scope, '本机草稿未能保存。关闭前请复制或下载当前草稿。' + errorText(error));
       } else {
         note(scope, '本机草稿未能保存。关闭前请在编辑器中复制。' + errorText(error));
       }
     }
 
-    return { ...source, id };
+    return { ...source, id, data };
   }
 
-  function remove({ scope, id, storage }: CapturedDraft): void {
-    if (!memory.current.delete(keyOf(scope, id))) {
+  function matches({ scope, storage }: ScopedDraft, { id, data }: LocalBoardDraftEntry) {
+    const buffered = memory.current.get(keyOf(scope, id))?.entry.data;
+
+    return (buffered ?? storage.read(scope, id)) === data;
+  }
+
+  function remove({ scope, id, data, storage }: CapturedDraft): boolean {
+    const memoryKey = keyOf(scope, id);
+    const buffered = memory.current.get(memoryKey)?.entry.data;
+    const persisted = storage.read(scope, id);
+    if ((buffered ?? persisted) !== data) {
+      return false;
+    }
+
+    if (persisted === data) {
       storage.remove(scope, id);
     }
+
+    memory.current.delete(memoryKey);
+    return true;
   }
 
   function confirm(draft: CapturedDraft | undefined): void {
@@ -270,6 +312,36 @@ export function useLocalBoardDrafts(
         note(draft.scope, '无法清理本机草稿。' + errorText(error));
       }
     }
+  }
+
+  function findStaged(objectId: string) {
+    const draft = staged.current.get(objectId);
+
+    return draft && active(draft.scope, draft.storage) ? draft : undefined;
+  }
+
+  function stage(objectId: string, intent: CanvasObjectIntent | undefined) {
+    const current = findStaged(objectId);
+    if (!intent) {
+      staged.current.delete(objectId);
+      confirm(current);
+      return;
+    }
+
+    const draft = remember(intent, { previous: current });
+    if (draft) {
+      staged.current.set(objectId, draft);
+    }
+  }
+
+  function capture(intent: CanvasObjectIntent, commandId: string, restored?: LocalBoardDraftEntry) {
+    const current = restored === undefined ? findStaged(intent.objectId) : undefined;
+    const draft = remember(intent, { commandId, previous: restored ?? current });
+    if (current && draft) {
+      staged.current.delete(intent.objectId);
+    }
+
+    return draft;
   }
 
   function revoke(): void {
@@ -292,7 +364,14 @@ export function useLocalBoardDrafts(
       note(scope, '不能读取本机保存的草稿。' + errorText(error));
     }
 
-    const entries = localEntries(persisted, scope, memory.current);
+    const stagedData = new Map(
+      [...staged.current.values()]
+        .filter((draft) => draft.scope === scope)
+        .map(({ id, data }) => [id, data]),
+    );
+    const entries = localEntries(persisted, scope, memory.current).filter(
+      ({ id, data }) => stagedData.get(id) !== data,
+    );
     const hasEntries = entries.length > 0;
     setPresence((current) =>
       current.scope === scope && current.hasEntries === hasEntries
@@ -315,16 +394,14 @@ export function useLocalBoardDrafts(
       hasEntries: presence.scope === scope && Boolean(presence.hasEntries),
       active: () => active(scope, vault),
       list: () => read(scope, vault),
-      remove: (id) => {
-        if (active(scope, vault)) {
-          remove({ scope, storage: vault, id });
-        }
-      },
+      remove: (draft) => active(scope, vault) && remove({ scope, storage: vault, ...draft }),
       storageError: presence.scope === scope ? (presence.message ?? '') : '',
     };
   }
 
   return {
+    stage,
+    capture,
     remember,
     confirm,
     retain,

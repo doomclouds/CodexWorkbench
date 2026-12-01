@@ -23,7 +23,10 @@ import {
 } from '../infrastructure/adapters/whiteboard/index.js';
 import { createRoomsRepository } from '../infrastructure/adapters/rooms/index.js';
 import { toRoomContentChange } from '../infrastructure/adapters/scene-codec/index.js';
-import { createSharingRepository } from '../infrastructure/adapters/sharing/index.js';
+import {
+  createSharingListenerBindings,
+  createSharingRepository,
+} from '../infrastructure/adapters/sharing/index.js';
 import {
   openSqliteDatabase,
   renderSvgPng,
@@ -54,6 +57,7 @@ import {
   createBoardHistoryApplication,
   createBoardSuggestionApplication,
   createWhiteboardApplication,
+  hasBoardSuggestionAssetReference,
   prepareBoardAsset,
   type BoardContentChange,
 } from '../modules/whiteboard/application/index.js';
@@ -75,9 +79,11 @@ export interface WhiteboardServerOptions {
   readonly databasePath: string;
   readonly resolveActor: HttpOptions['resolveActor'];
   readonly onError: HttpOptions['onError'];
+  readonly serviceLifecycle?: HttpOptions['serviceLifecycle'];
   readonly sharing?: {
     readonly inviteOrigin: (scope: SharingScope) => string | undefined;
     readonly activateScope?: (scope: SharingScope) => Promise<void>;
+    readonly listenerFailure?: ReturnType<typeof createGuestWeb>['failure'];
     readonly ownerDisplayName?: string;
   };
 }
@@ -86,6 +92,7 @@ export interface WhiteboardServer {
   listen(port?: number): Promise<URL>;
   createGuestHandler(guest: GuestHttpOptions): ReturnType<typeof createWhiteboardRequestHandler>;
   activeSharingScopes(): readonly SharingScope[];
+  readonly sharingListenerBindings: ReturnType<typeof createSharingListenerBindings>;
   close(): Promise<void>;
 }
 
@@ -176,6 +183,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
     const archives = createArchiveImportRepository(
       database,
       validateImportedObject,
+      (edit, source) => hasBoardSuggestionAssetReference(decodeBoardSuggestionEdit(edit), source),
       catalogChanges.publish,
     );
     const catalog = createCatalogRepository(
@@ -279,6 +287,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       sharing: {
         application: sharing,
         activateScope: options.sharing?.activateScope,
+        listenerFailure: options.sharing?.listenerFailure,
         onlineActorIds: (boardId) => rooms.onlineActorIds(boardId),
         ownerDisplayName,
         newBrowserToken: () => randomBytes(32).toString('base64url'),
@@ -286,6 +295,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
         onAccessChanged: (boardId) => rooms.notifyAccessChanged(boardId),
       },
       resolveActor: options.resolveActor,
+      serviceLifecycle: options.serviceLifecycle,
       agentSuggestionPath: boardSuggestionSubmitPath,
       onError: options.onError,
     };
@@ -334,6 +344,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
     listen,
     close,
     activeSharingScopes: () => sharing.activeSharingScopes(),
+    sharingListenerBindings: createSharingListenerBindings(database),
     createGuestHandler: (guest) => createWhiteboardRequestHandler(httpOptions, guest),
   };
 }

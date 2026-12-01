@@ -7,6 +7,9 @@ function draftPrefix(scope: string): string {
 export function createBoardDraftStorage(createId: () => string) {
   return {
     createId,
+    read(scope: string, id: string): string | null {
+      return window.localStorage.getItem(draftPrefix(scope) + id);
+    },
     list(scope: string): readonly { id: string; data: string }[] {
       const storage = window.localStorage;
       const prefix = draftPrefix(scope);

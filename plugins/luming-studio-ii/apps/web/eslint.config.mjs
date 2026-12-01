@@ -62,37 +62,6 @@ const applicationGlobals = [
   })),
 ];
 
-function fileReadSyntax(methods, message) {
-  return [
-    {
-      selector: `MemberExpression:matches([property.name=${methods}], [property.value=${methods}])`,
-      message,
-    },
-    {
-      selector: `ObjectPattern > Property:matches([key.name=${methods}], [key.value=${methods}])`,
-      message,
-    },
-  ];
-}
-
-const archiveReadMethods = '/^(arrayBuffer|bytes|stream|text)$/';
-const archiveReads = fileReadSyntax(
-  archiveReadMethods,
-  'Pass the archive body to the platform upload capability.',
-);
-const fileReadMessage = 'Read selected files through an injected platform capability.';
-const streamReadMethods = '/^(bytes|stream|text)$/';
-const surfaceFileReads = [
-  ...fileReadSyntax('/^arrayBuffer$/', fileReadMessage),
-  {
-    selector: `CallExpression[callee.type="MemberExpression"]:matches([callee.property.name=${streamReadMethods}], [callee.property.value=${streamReadMethods}])`,
-    message: fileReadMessage,
-  },
-];
-const mediaFileAliases = {
-  selector: `ObjectPattern > Property:matches([key.name=${streamReadMethods}], [key.value=${streamReadMethods}])`,
-  message: fileReadMessage,
-};
 const moduleMockNames = '/^(mock|doMock|importMock|spyOn|stubGlobal)$/';
 const applicationMockSyntax = [
   {
@@ -147,7 +116,6 @@ export default defineConfig([
     rules: {
       'base/contract-boundary': 'error',
       'canvas/contract-boundary': 'error',
-      'canvas/gesture-frame-boundary': 'error',
       'canvas/object-format-boundary': 'error',
       'canvas/camera-transform-owner': 'error',
       'frontend/contract-boundary': 'error',
@@ -243,40 +211,12 @@ export default defineConfig([
         'error',
         { globals: ['require', ...applicationGlobals, browserResponse], checkGlobalObject: true },
       ],
-      'no-restricted-syntax': [
-        'error',
-        ...errorHandlingSyntax,
-        ...indirectImports,
-        ...surfaceFileReads,
-      ],
+      'base/no-file-reads': 'error',
     },
   },
   {
-    files: [
-      'src/app/workflows/archive-import/' + scripts,
-      'src/surfaces/workbench/' + scripts,
-      'src/data/archive-import/' + scripts,
-    ],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...errorHandlingSyntax,
-        ...indirectImports,
-        ...archiveReads,
-      ],
-    },
-  },
-  {
-    files: ['src/surfaces/whiteboard-media/' + scripts],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...errorHandlingSyntax,
-        ...indirectImports,
-        ...surfaceFileReads,
-        mediaFileAliases,
-      ],
-    },
+    files: ['src/app/workflows/archive-import/' + scripts, 'src/data/archive-import/' + scripts],
+    rules: { 'base/no-file-reads': 'error' },
   },
   {
     files: ['src/platform/' + scripts],

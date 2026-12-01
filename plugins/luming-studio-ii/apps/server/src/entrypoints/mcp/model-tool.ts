@@ -10,7 +10,7 @@ import {
 import { Buffer } from 'node:buffer';
 import { BridgeError, tooLarge } from './errors.js';
 import type { DispatchLocalRequest } from './local-request.js';
-import { protobufMediaType } from './operations.js';
+import { protobufMediaType } from './media-types.js';
 
 export interface ModelToolOptions {
   readonly dispatch: DispatchLocalRequest;

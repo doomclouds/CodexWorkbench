@@ -10,17 +10,17 @@ import {
   documentMarkup,
   embedMarkup,
   offlineAsset,
-} from './export-html-content.js';
-import { escapeXml, svgCaption, svgContent, svgLabel } from './export-svg-content.js';
-import { svgColor, svgShape, svgStrokeWidth } from './export-svg-shapes.js';
+} from '../export-html-content.js';
+import { escapeXml, svgCaption, svgContent, svgLabel } from '../export-svg-content.js';
+import { svgColor, svgShape, svgStrokeWidth } from '../export-svg-shapes.js';
 import {
   maxExportFileBytes,
   type BoardExportPngRegion,
   type BoardExportRejection,
   type BoardExportSnapshot,
   type PngExportOptions,
-} from './export-types.js';
-import type { BoardObject, ConnectorHead, PayloadRecord, Point } from './model.js';
+} from '../export-types.js';
+import type { BoardObject, ConnectorHead, PayloadRecord, Point } from '../model.js';
 
 interface Markup {
   readonly value: string;

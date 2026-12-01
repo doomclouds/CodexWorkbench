@@ -1,3 +1,8 @@
+import {
+  readBoardAssetSource,
+  rewritePayloadAssetReferences,
+  type ResolveAssetReference,
+} from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
 import type {
   BoardEditAsset,
   BoardEditRejection,
@@ -22,11 +27,6 @@ interface CopiedPayloads {
 }
 
 const assetPrefix = '/studio-archive-assets/';
-const assetPattern =
-  /(?<![\w:/-])\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})(?![A-Za-z0-9_-])/gu;
-const assetKinds = new Set(['image', 'video', 'link', 'document', 'embed']);
-const maxDepth = 80;
-const uriFields = new Set(['src', 'href', 'url', 'poster']);
 
 class ClipboardDataError extends Error {
   constructor(readonly reason: BoardEditRejection) {
@@ -42,101 +42,51 @@ function makeAssetResolver(scope: ClipboardResources) {
   const mapped = new Map<string, BoardEditAsset>();
   let budget = scope.availableBytes;
 
-  function resolve(value: string): string {
-    return value.replace(assetPattern, (_path, boardId: string, sourceId: string) => {
-      if (boardId !== scope.sourceBoardId) {
-        throw new ClipboardDataError('invalidEdit');
+  const resolve: ResolveAssetReference = (source, kind) => {
+    const reference = readBoardAssetSource(source);
+    if (!reference) {
+      return source;
+    }
+
+    const { boardId, assetId: sourceId } = reference;
+    if (boardId !== scope.sourceBoardId) {
+      if (kind === 'text') {
+        return source;
       }
 
-      const found = mapped.get(sourceId);
-      if (found) {
-        return assetPrefix + scope.destinationBoardId + '/' + found.assetId;
+      throw new ClipboardDataError('invalidEdit');
+    }
+
+    const found = mapped.get(sourceId);
+    if (found) {
+      return assetPrefix + scope.destinationBoardId + '/' + found.assetId;
+    }
+
+    const read = scope.writer.getExportAsset?.(boardId, sourceId, budget);
+    if (!read) {
+      if (kind === 'text') {
+        return source;
       }
 
-      const read = scope.writer.getExportAsset?.(boardId, sourceId, budget);
-      if (!read) {
-        throw new ClipboardDataError('objectNotFound');
-      }
-      if (read.kind === 'tooLarge') {
-        throw new ClipboardDataError('tooLarge');
-      }
+      throw new ClipboardDataError('objectNotFound');
+    }
+    if (read.kind === 'tooLarge') {
+      throw new ClipboardDataError('tooLarge');
+    }
 
-      const assetId = 'paste-' + scope.assetNamespace + '-' + mapped.size;
-      const bytes = Uint8Array.from(atob(read.asset.base64), (value) => value.charCodeAt(0));
-      if (bytes.byteLength !== read.asset.byteLength || bytes.byteLength > budget) {
-        throw new ClipboardDataError('tooLarge');
-      }
+    const assetId = 'paste-' + scope.assetNamespace + '-' + mapped.size;
+    const bytes = Uint8Array.from(atob(read.asset.base64), (value) => value.charCodeAt(0));
+    if (bytes.byteLength !== read.asset.byteLength || bytes.byteLength > budget) {
+      throw new ClipboardDataError('tooLarge');
+    }
 
-      budget -= bytes.byteLength;
-      mapped.set(sourceId, { assetId, mimeType: read.asset.mimeType, bytes });
+    budget -= bytes.byteLength;
+    mapped.set(sourceId, { assetId, mimeType: read.asset.mimeType, bytes });
 
-      return assetPrefix + scope.destinationBoardId + '/' + assetId;
-    });
-  }
+    return assetPrefix + scope.destinationBoardId + '/' + assetId;
+  };
 
   return { resolve, assets: () => [...mapped.values()] };
-}
-
-function rebindAssets(value: JsonValue, resolve: (value: string) => string, depth = 0): JsonValue {
-  if (depth >= maxDepth) {
-    throw new ClipboardDataError('tooLarge');
-  }
-  if (typeof value === 'string') {
-    return resolve(value);
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => rebindAssets(entry, resolve, depth + 1));
-  }
-
-  const record = propertyValue(value);
-
-  return record
-    ? Object.fromEntries(
-        Object.entries(record).map(([key, child]) => [
-          key,
-          rebindAssets(child, resolve, depth + 1),
-        ]),
-      )
-    : value;
-}
-
-function rebindMediaFields(
-  value: JsonValue,
-  resolve: (value: string) => string,
-  depth = 0,
-): JsonValue {
-  if (depth >= maxDepth) {
-    throw new ClipboardDataError('tooLarge');
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => rebindMediaFields(entry, resolve, depth + 1));
-  }
-
-  const record = propertyValue(value);
-  if (!record) {
-    return value;
-  }
-
-  return Object.fromEntries(
-    Object.entries(record).map(([key, child]) => {
-      const reference =
-        typeof child === 'string' && uriFields.has(key) && child.startsWith(assetPrefix);
-
-      return [key, reference ? resolve(child) : rebindMediaFields(child, resolve, depth + 1)];
-    }),
-  );
-}
-
-function rebindEmbed(data: JsonObject, resolve: (value: string) => string): JsonObject {
-  const copy = { ...data };
-  if (typeof data.html === 'string') {
-    copy.html = resolve(data.html);
-  }
-  if (data.state !== undefined) {
-    copy.state = rebindAssets(data.state, resolve);
-  }
-
-  return copy;
 }
 
 function todoSource(source: JsonObject, scope: ClipboardResources): JsonObject {
@@ -171,25 +121,16 @@ function rebindTodos(data: JsonObject, scope: ClipboardResources): JsonObject {
 function payloadData(
   payload: PayloadRecord,
   scope: ClipboardResources,
-  resolve: (value: string) => string,
+  resolve: ResolveAssetReference,
 ): JsonObject {
   const { data, bodyKind } = payload;
   if (bodyKind === 'todo') {
     return rebindTodos(data, scope);
   }
-  if (!assetKinds.has(bodyKind) || scope.sourceBoardId === scope.destinationBoardId) {
-    return data;
-  }
-  if (bodyKind === 'embed') {
-    return rebindEmbed(data, resolve);
-  }
 
-  const resolved = propertyValue(rebindMediaFields(data, resolve));
-  if (!resolved) {
-    throw new ClipboardDataError('invalidEdit');
-  }
-
-  return resolved;
+  return scope.sourceBoardId === scope.destinationBoardId
+    ? data
+    : rewritePayloadAssetReferences(bodyKind, data, resolve);
 }
 
 export function clipboardPayloads(

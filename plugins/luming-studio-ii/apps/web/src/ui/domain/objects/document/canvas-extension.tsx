@@ -28,6 +28,9 @@ export interface DocumentCanvasAssetAccess {
 }
 
 const documentAssets = createContext<DocumentCanvasAssetAccess>({});
+export const DocumentCanvasDraftPublisher = createContext<
+  ((objectId: string, draft: DocumentCommit | undefined) => void) | undefined
+>(undefined);
 
 export function DocumentCanvasAssets({
   readAsset,
@@ -153,6 +156,7 @@ function DocumentCanvasView({
   zoom,
 }: CanvasObjectViewProps) {
   const { readAsset, uploadImage } = useContext(documentAssets);
+  const publishDraft = useContext(DocumentCanvasDraftPublisher);
   const upload = useDocumentImageUpload(id, readOnly ? undefined : uploadImage);
   const resolveImage = useCallback(
     (source: string, signal: AbortSignal) => resolveDocumentAsset(source, signal, readAsset),
@@ -253,6 +257,7 @@ function DocumentCanvasView({
       onOpenPresentation={onOpenPresentation}
       onClosePresentation={onClosePresentation}
       onCommit={handleCommit}
+      onDraftChange={id && publishDraft ? (draft) => publishDraft(id, draft) : undefined}
       onExport={downloadFile ? handleExport : undefined}
       onAnnotate={onAnnotateContent ? handleAnnotate : undefined}
       resolveImage={readAsset ? resolveImage : undefined}

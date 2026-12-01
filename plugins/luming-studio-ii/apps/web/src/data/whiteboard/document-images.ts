@@ -10,9 +10,9 @@ import { request } from './protocol/index.js';
 const archiveAssets = '/studio-archive-assets/';
 const documentAsset = /^document-image-[0-9a-f]{64}$/u;
 
-function validatedAssetUrl(url: string | undefined, boardId: string): string {
+function validatedAssetUrl(url: string, boardId: string): string {
   const prefix = archiveAssets + boardId + '/';
-  if (!url?.startsWith(prefix) || !documentAsset.test(url.slice(prefix.length))) {
+  if (!url.startsWith(prefix) || !documentAsset.test(url.slice(prefix.length))) {
     throw new Error('The saved document image does not have a board-scoped asset URL.');
   }
 
@@ -48,6 +48,9 @@ export function createDocumentImageUpload(post: WhiteboardPost) {
 
     if (boardChanges !== 0) {
       throw new Error('A document image upload changed the board directly.');
+    }
+    if (response.assetUrl === undefined) {
+      throw new Error('该图片已被清理，请重新选择图片上传。');
     }
 
     return { receipt, assetUrl: validatedAssetUrl(response.assetUrl, boardId) };

@@ -176,6 +176,9 @@ export function useSharingTestServer() {
     failActivation() {
       failActivation = true;
     },
+    allowActivation() {
+      failActivation = false;
+    },
     async restart() {
       await server.stop();
       await open();

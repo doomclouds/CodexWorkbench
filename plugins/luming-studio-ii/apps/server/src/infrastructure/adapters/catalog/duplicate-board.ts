@@ -46,12 +46,29 @@ function inspectCopy(
   }
 
   const assetIds = new Set<string>();
+  const present = connection.prepare(
+    'SELECT 1 FROM board_archive_assets WHERE board_id = ? AND asset_id = ?',
+  );
   const changedPayloadIds: string[] = [];
   const scope: CopyPayloadScope = {
     sourceBoardId,
     destinationBoardId,
-    onAsset(assetId) {
+    includeAsset(assetId, required) {
+      if (assetIds.has(assetId)) {
+        return true;
+      }
+
+      if (present.get(sourceBoardId, assetId) === undefined) {
+        if (required) {
+          throw new CopyPayloadError();
+        }
+
+        return false;
+      }
+
       assetIds.add(assetId);
+
+      return true;
     },
   };
   const candidates = connection.prepare(
@@ -72,16 +89,6 @@ function inspectCopy(
     }
 
     throw error;
-  }
-
-  const present = connection.prepare(
-    'SELECT 1 FROM board_archive_assets WHERE board_id = ? AND asset_id = ?',
-  );
-
-  for (const id of assetIds) {
-    if (present.get(sourceBoardId, id) === undefined) {
-      return 'stateChanged';
-    }
   }
 
   return { scope, changedPayloadIds, assetIds: [...assetIds] };

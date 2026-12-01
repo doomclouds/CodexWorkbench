@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type {
   BoardEditReceipt,
   EditObjectContentCommand,
@@ -9,6 +9,7 @@ import type {
   CanvasObjectKind,
   CanvasObjectReceipt,
 } from '../../ui/domain/canvas/index.js';
+import type { DocumentCommit } from '../../ui/domain/objects/document/index.js';
 import { projectEditablePayload } from './canvas-projection.js';
 import { isWritableContentKind, readContentEdit } from './content-edit-command.js';
 import { record } from './content-edit-value.js';
@@ -30,6 +31,7 @@ interface ContentEditOptions {
   readonly canEdit?: boolean;
   readonly createCommandId: () => string;
   readonly onApplied: (receipt: AppliedReceipt) => void;
+  readonly onRecovered: (receipt: AppliedReceipt) => void;
   readonly onConflict?: (receipt: ConflictReceipt) => void;
   readonly localDrafts?: LocalBoardDraftConfig;
 }
@@ -37,7 +39,8 @@ interface ContentEditOptions {
 interface PendingContentEdit {
   readonly service: ContentEditPort;
   readonly signature: string;
-  readonly draft?: CapturedDraft;
+  draft?: CapturedDraft;
+  intent: CanvasObjectIntent;
   command: EditObjectContentCommand;
   textBase?: string;
   controller?: AbortController;
@@ -73,7 +76,10 @@ function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : '请求失败。';
 }
 
-function validateReceipt(receipt: BoardEditReceipt, command: EditObjectContentCommand) {
+function validateReceipt(
+  receipt: BoardEditReceipt,
+  command: Pick<EditObjectContentCommand, 'boardId' | 'commandId'>,
+) {
   if (receipt.boardId !== command.boardId || receipt.commandId !== command.commandId) {
     throw new Error('保存回执与本次操作不符。');
   }
@@ -151,7 +157,9 @@ function compatibleTextVersion(request: PendingContentEdit, attempt: ContentAtte
     if (result.kind === 'loaded') {
       const { id, version, body } = result.payload;
       if (id === command.objectId && body.kind === 'text' && body.value.text === textBase) {
-        return version > command.expectedPayloadVersion ? version : undefined;
+        return version > command.expectedPayloadVersion && Number.isSafeInteger(Number(version))
+          ? version
+          : undefined;
       }
     }
   }
@@ -225,12 +233,17 @@ export function useContentEdits({
   canEdit = true,
   createCommandId,
   onApplied,
+  onRecovered,
   onConflict,
   localDrafts,
 }: ContentEditOptions) {
   const pending = useRef(new Map<string, PendingContentEdit>());
   const [unknownReceipts, setUnknownReceipts] = useState<readonly UnknownContentReceipt[]>([]);
+  const [receiptError, setReceiptError] = useState<string>();
   const vault = useLocalBoardDrafts(localDrafts, boardId, canEdit);
+  const checkedScope = useRef<
+    { readonly scope: string; readonly service?: ContentEditPort } | undefined
+  >(undefined);
 
   useLayoutEffect(() => {
     const requests = pending.current;
@@ -277,7 +290,6 @@ export function useContentEdits({
       vault.retain(request.draft);
       onConflict?.(receipt);
     } else if (receipt.reason === 'forbidden') {
-      vault.confirm(request.draft);
       vault.revoke();
     } else {
       vault.retain(request.draft);
@@ -310,6 +322,12 @@ export function useContentEdits({
           commandId: createCommandId(),
         };
         request.textBase = undefined;
+        request.intent = { ...request.intent, expectedVersion: Number(version) };
+        request.draft =
+          vault.remember(request.intent, {
+            commandId: request.command.commandId,
+            previous: request.draft,
+          }) ?? request.draft;
         attempt = await submitContent(request, false, controller.signal);
       }
 
@@ -327,7 +345,7 @@ export function useContentEdits({
 
   async function handleObjectIntent(
     intent: CanvasObjectIntent,
-    localDraftId?: string,
+    restored?: LocalBoardDraft,
   ): Promise<CanvasObjectReceipt> {
     if (!service || !canWriteObject(intent.kind)) {
       return rejection(editUnavailable);
@@ -352,7 +370,7 @@ export function useContentEdits({
 
     let commandId: string;
     try {
-      commandId = createCommandId();
+      commandId = restored?.commandId ?? createCommandId();
     } catch (error) {
       return rejection(errorMessage(error));
     }
@@ -368,12 +386,50 @@ export function useContentEdits({
       service,
       command,
       signature,
-      draft: vault.remember(intent, localDraftId),
+      intent,
+      draft: vault.capture(intent, commandId, restored),
       textBase: originalText(intent),
     };
     pending.current.set(objectId, request);
 
-    return run(request, false);
+    return run(request, restored?.commandId !== undefined);
+  }
+
+  function stageDocumentDraft(objectId: string, draft: DocumentCommit | undefined) {
+    vault.stage(
+      objectId,
+      draft && {
+        objectId,
+        kind: 'document',
+        name: 'document.commit',
+        expectedVersion: draft.expectedVersion,
+        value: draft,
+      },
+    );
+  }
+
+  async function confirmDraftReceipt(draft: LocalBoardDraft, signal: AbortSignal) {
+    const { commandId } = draft;
+    const access = vault.access;
+    const recoverable = commandId !== undefined && !pending.current.has(draft.intent.objectId);
+    if (!access?.active() || !service || !recoverable) {
+      return false;
+    }
+
+    const receipt = await service.getReceipt(boardId, commandId, signal);
+    if (!receipt || signal.aborted || !access.active()) {
+      return false;
+    }
+
+    validateReceipt(receipt, { boardId, commandId });
+    if (receipt.kind !== 'applied' || !access.remove(draft)) {
+      return false;
+    }
+
+    access.list();
+    setReceiptError(undefined);
+    onRecovered(receipt);
+    return true;
   }
 
   function restoreDraft(draft: LocalBoardDraft): Promise<CanvasObjectReceipt> {
@@ -381,8 +437,53 @@ export function useContentEdits({
       return Promise.resolve(rejection('请先处理该对象的当前保存，再恢复本机草稿。'));
     }
 
-    return handleObjectIntent(draft.intent, draft.id);
+    return handleObjectIntent(draft.intent, draft);
   }
+
+  function reportRecoveryFailure(error: unknown, signal: AbortSignal) {
+    if (!signal.aborted) {
+      setReceiptError('启动时未能核对原保存，请打开本机草稿重试。' + errorMessage(error));
+    }
+  }
+
+  const checkSavedDrafts = useEffectEvent(async (signal: AbortSignal) => {
+    for (const draft of vault.access?.list() ?? []) {
+      if (signal.aborted) {
+        return;
+      }
+
+      if (draft.commandId !== undefined) {
+        try {
+          await confirmDraftReceipt(draft, signal);
+        } catch (error) {
+          reportRecoveryFailure(error, signal);
+        }
+      }
+    }
+  });
+  const scope = vault.access?.scope;
+
+  useEffect(() => {
+    if (scope === undefined) {
+      return;
+    }
+
+    const checked = checkedScope.current;
+    if (checked?.scope === scope && checked.service === service) {
+      return;
+    }
+
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      const { signal } = controller;
+      if (!signal.aborted) {
+        checkedScope.current = { scope, service };
+        checkSavedDrafts(signal).catch((error: unknown) => reportRecoveryFailure(error, signal));
+      }
+    });
+
+    return () => controller.abort();
+  }, [scope, service]);
 
   function getNotice(isCovered: (objectId: string) => boolean) {
     const waiting = unknownReceipts.find(
@@ -406,8 +507,8 @@ export function useContentEdits({
   }
 
   const draftAccess: BoardDraftAccess | undefined = vault.access
-    ? { ...vault.access, restore: restoreDraft }
+    ? { ...vault.access, receiptError, restore: restoreDraft, confirmReceipt: confirmDraftReceipt }
     : undefined;
 
-  return { canWriteObject, handleObjectIntent, getNotice, draftAccess };
+  return { canWriteObject, handleObjectIntent, getNotice, draftAccess, stageDocumentDraft };
 }

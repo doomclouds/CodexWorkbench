@@ -555,9 +555,10 @@ export async function launchStudio(edition, { agentSuggestions = false } = {}) {
     throw error;
   }
 
-  async function replaceChild() {
+  async function replaceChild(whileStopped) {
     await stopChild(service);
     service = undefined;
+    await whileStopped?.();
     service = await startChild(edition, directory, agentSuggestions);
   }
 
@@ -600,12 +601,12 @@ export async function launchStudio(edition, { agentSuggestions = false } = {}) {
     openAgentWorkspace(body) {
       return postAgent("/luming.studio.v1.BoardRoomService/ChangeAgentActivity", body);
     },
-    restart() {
+    restart(whileStopped) {
       if (closing) {
         return Promise.reject(new Error("The isolated Studio service has closed."));
       }
 
-      restarting ??= replaceChild().finally(() => {
+      restarting ??= replaceChild(whileStopped).finally(() => {
         restarting = undefined;
       });
 

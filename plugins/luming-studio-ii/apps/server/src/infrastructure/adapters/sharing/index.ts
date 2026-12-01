@@ -1,4 +1,8 @@
-import type { SharingRepository, SharingWriter } from '../../../modules/sharing/ports/index.js';
+import type {
+  SharingListenerBindings,
+  SharingRepository,
+  SharingWriter,
+} from '../../../modules/sharing/ports/index.js';
 import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
 import { createSharingReader } from './reader.js';
 import { sharingSchema } from './schema.js';
@@ -99,5 +103,34 @@ export function createSharingRepository(database: SqliteDatabase): SharingReposi
   return {
     read: (work) => database.read((connection) => work(createSharingReader(connection))),
     write: (work) => database.write((connection) => work(createSharingWriter(connection))),
+  };
+}
+
+export function createSharingListenerBindings(database: SqliteDatabase): SharingListenerBindings {
+  return {
+    read: (scope) =>
+      database.read((connection) => {
+        const row = connection
+          .prepare('SELECT host, port FROM sharing_listener_bindings WHERE scope = ?')
+          .get(scope);
+
+        if (!row) {
+          return undefined;
+        }
+
+        const { host, port } = row;
+
+        if (typeof host !== 'string' || !host || typeof port !== 'number') {
+          throw new Error('Invalid Studio sharing listener binding.');
+        }
+
+        return { host, port };
+      }),
+    write: (scope, { host, port }) =>
+      database.write((connection) => {
+        connection
+          .prepare('INSERT INTO sharing_listener_bindings (scope, host, port) VALUES (?, ?, ?)')
+          .run(scope, host, port);
+      }),
   };
 }

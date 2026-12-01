@@ -22,7 +22,7 @@ import type {
   BoardRoomTimerAction,
 } from './contracts.js';
 import { writeRoomGesture } from './room-gesture.js';
-import { readRoomEvent, readServerTime, readTimerReceipt } from './room-message.js';
+import { readRoomEvent, readServerTime, readTimerReceipt } from './decoding/room-message.js';
 
 interface EventCursor {
   readonly instanceId: string;

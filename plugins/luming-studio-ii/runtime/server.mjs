@@ -3917,50 +3917,50 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize2(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative, options, skipNormalization) {
+    function resolveComponent(base, relative2, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
         base = parse4(serialize2(base, options), options);
-        relative = parse4(serialize2(relative, options), options);
+        relative2 = parse4(serialize2(relative2, options), options);
       }
       options = options || {};
-      if (!options.tolerant && relative.scheme) {
-        target.scheme = relative.scheme;
-        target.userinfo = relative.userinfo;
-        target.host = relative.host;
-        target.port = relative.port;
-        target.path = removeDotSegments(relative.path || "");
-        target.query = relative.query;
+      if (!options.tolerant && relative2.scheme) {
+        target.scheme = relative2.scheme;
+        target.userinfo = relative2.userinfo;
+        target.host = relative2.host;
+        target.port = relative2.port;
+        target.path = removeDotSegments(relative2.path || "");
+        target.query = relative2.query;
       } else {
-        if (relative.userinfo !== void 0 || relative.host !== void 0 || relative.port !== void 0) {
-          target.userinfo = relative.userinfo;
-          target.host = relative.host;
-          target.port = relative.port;
-          target.path = removeDotSegments(relative.path || "");
-          target.query = relative.query;
+        if (relative2.userinfo !== void 0 || relative2.host !== void 0 || relative2.port !== void 0) {
+          target.userinfo = relative2.userinfo;
+          target.host = relative2.host;
+          target.port = relative2.port;
+          target.path = removeDotSegments(relative2.path || "");
+          target.query = relative2.query;
         } else {
-          if (!relative.path) {
+          if (!relative2.path) {
             target.path = base.path;
-            if (relative.query !== void 0) {
-              target.query = relative.query;
+            if (relative2.query !== void 0) {
+              target.query = relative2.query;
             } else {
               target.query = base.query;
             }
           } else {
-            if (relative.path[0] === "/") {
-              target.path = removeDotSegments(relative.path);
+            if (relative2.path[0] === "/") {
+              target.path = removeDotSegments(relative2.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target.path = "/" + relative.path;
+                target.path = "/" + relative2.path;
               } else if (!base.path) {
-                target.path = relative.path;
+                target.path = relative2.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative.path;
+                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
               }
               target.path = base.scheme === void 0 && !baseHasAuthority && target.path[0] !== "/" ? removeDotSegmentsRelative(target.path) : removeDotSegments(target.path);
             }
-            target.query = relative.query;
+            target.query = relative2.query;
           }
           target.userinfo = base.userinfo;
           target.host = base.host;
@@ -3968,7 +3968,7 @@ var require_fast_uri = __commonJS({
         }
         target.scheme = base.scheme;
       }
-      target.fragment = relative.fragment;
+      target.fragment = relative2.fragment;
       return target;
     }
     function equal(uriA, uriB, options) {
@@ -7753,8 +7753,8 @@ var require_graceful_fs = __commonJS({
       fs2.createReadStream = createReadStream;
       fs2.createWriteStream = createWriteStream;
       var fs$readFile = fs2.readFile;
-      fs2.readFile = readFile2;
-      function readFile2(path3, options, cb) {
+      fs2.readFile = readFile3;
+      function readFile3(path3, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         return go$readFile(path3, options, cb);
@@ -7825,9 +7825,9 @@ var require_graceful_fs = __commonJS({
         }
       }
       var fs$readdir = fs2.readdir;
-      fs2.readdir = readdir;
+      fs2.readdir = readdir2;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir(path3, options, cb) {
+      function readdir2(path3, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path4, options2, cb2, startTime) {
@@ -8463,7 +8463,7 @@ var require_mtime_precision = __commonJS({
   "../../../../node_modules/.pnpm/proper-lockfile@4.1.2/node_modules/proper-lockfile/lib/mtime-precision.js"(exports, module) {
     "use strict";
     var cacheSymbol = /* @__PURE__ */ Symbol();
-    function probe2(file2, fs, callback) {
+    function probe(file2, fs, callback) {
       const cachedPrecision = fs[cacheSymbol];
       if (cachedPrecision) {
         return fs.stat(file2, (err, stat) => {
@@ -8495,7 +8495,7 @@ var require_mtime_precision = __commonJS({
       }
       return new Date(now);
     }
-    module.exports.probe = probe2;
+    module.exports.probe = probe;
     module.exports.getMtime = getMtime;
   }
 });
@@ -8841,7 +8841,7 @@ var require_proper_lockfile = __commonJS({
 // src/bootstrap/mcp-main.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
 import { homedir } from "node:os";
-import { join as join4 } from "node:path";
+import { join as join6 } from "node:path";
 import process4 from "node:process";
 import { fileURLToPath } from "node:url";
 
@@ -24084,12 +24084,14 @@ var BoardRoomService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_r
 var McpPanelViewService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_room_service, 1);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_sharing_service_pb.js
-var file_luming_studio_v1_board_sharing_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3NoYXJpbmdfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSIqChZHZXRCb2FyZFNoYXJpbmdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJIkoKF0dldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEi8KB3NoYXJpbmcYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2hhcmluZyKCAwoMQm9hcmRTaGFyaW5nEhAKCGJvYXJkX2lkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgSLQoFc2NvcGUYAyABKA4yHi5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdTY29wZRIUCgd2ZXJzaW9uGAQgASgESACIAQESKwoEcm9sZRgFIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSEAoIY2FuX2VkaXQYBiABKAgSEwoLY2FuX2NvbW1lbnQYByABKAgSLAoFbGlua3MYCCADKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdMaW5rEjAKB21lbWJlcnMYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdNZW1iZXISEgoKbWVtYmVyX3VybBgKIAEoCRIfChJvd25lcl9kaXNwbGF5X25hbWUYCyABKAlIAYgBAUIKCghfdmVyc2lvbkIVChNfb3duZXJfZGlzcGxheV9uYW1lIlgKC1NoYXJpbmdMaW5rEisKBHJvbGUYASABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEg8KB2VuYWJsZWQYAiABKAgSCwoDdXJsGAMgASgJItcBCg1TaGFyaW5nTWVtYmVyEhAKCGFjdG9yX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSKwoEcm9sZRgDIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSDwoHcmVtb3ZlZBgEIAEoCBIOCgZhY3RpdmUYBSABKAgSEwoGb25saW5lGAYgASgISACIAQESIAoTbGFzdF9zZWVuX2F0X21pbGxpcxgHIAEoBEgBiAEBQgkKB19vbmxpbmVCFgoUX2xhc3Rfc2Vlbl9hdF9taWxsaXMihAUKGVVwZGF0ZUJvYXJkU2hhcmluZ1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIdChBleHBlY3RlZF92ZXJzaW9uGAMgASgESAGIAQESNgoJc2V0X3Njb3BlGAQgASgLMiEubHVtaW5nLnN0dWRpby52MS5TZXRTaGFyaW5nU2NvcGVIABIyCgRzdG9wGAUgASgLMiIubHVtaW5nLnN0dWRpby52MS5TdG9wQm9hcmRTaGFyaW5nSAASQAoOc2V0X2ludml0YXRpb24YBiABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLlNldFNoYXJpbmdJbnZpdGF0aW9uSAASRAoQcmVzZXRfaW52aXRhdGlvbhgHIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuUmVzZXRTaGFyaW5nSW52aXRhdGlvbkgAEkcKEmNoYW5nZV9tZW1iZXJfcm9sZRgIIAEoCzIpLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlU2hhcmluZ01lbWJlclJvbGVIABI+Cg1yZW1vdmVfbWVtYmVyGAkgASgLMiUubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nTWVtYmVyVGFyZ2V0SAASQwoOcmVzdG9yZV9tZW1iZXIYCiABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZVNoYXJpbmdNZW1iZXJSb2xlSAASPgoNZm9yZ2V0X21lbWJlchgLIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ01lbWJlclRhcmdldEgAQgsKCW9wZXJhdGlvbkITChFfZXhwZWN0ZWRfdmVyc2lvbiJACg9TZXRTaGFyaW5nU2NvcGUSLQoFc2NvcGUYASABKA4yHi5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdTY29wZSISChBTdG9wQm9hcmRTaGFyaW5nIlQKFFNldFNoYXJpbmdJbnZpdGF0aW9uEisKBHJvbGUYASABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEg8KB2VuYWJsZWQYAiABKAgiRQoWUmVzZXRTaGFyaW5nSW52aXRhdGlvbhIrCgRyb2xlGAEgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZSJYChdDaGFuZ2VTaGFyaW5nTWVtYmVyUm9sZRIQCghhY3Rvcl9pZBgBIAEoCRIrCgRyb2xlGAIgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZSInChNTaGFyaW5nTWVtYmVyVGFyZ2V0EhAKCGFjdG9yX2lkGAEgASgJIlYKGlVwZGF0ZUJvYXJkU2hhcmluZ1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdDb21tYW5kUmVjZWlwdCJFCh1HZXRCb2FyZFNoYXJpbmdSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIloKHkdldEJvYXJkU2hhcmluZ1JlY2VpcHRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZFJlY2VpcHQiwgEKFVNoYXJpbmdDb21tYW5kUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjoKB2FwcGxpZWQYAyABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdDb21tYW5kQXBwbGllZEgAEjwKCHJlamVjdGVkGAQgASgLMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZFJlamVjdGVkSABCCQoHb3V0Y29tZSI5ChVTaGFyaW5nQ29tbWFuZEFwcGxpZWQSFAoHdmVyc2lvbhgBIAEoBEgAiAEBQgoKCF92ZXJzaW9uIlIKFlNoYXJpbmdDb21tYW5kUmVqZWN0ZWQSOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUmVqZWN0aW9uUmVhc29uIksKHUluc3BlY3RCb2FyZEludml0YXRpb25SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhgKEGludml0YXRpb25fdG9rZW4YAiABKAkizAEKHkluc3BlY3RCb2FyZEludml0YXRpb25SZXNwb25zZRI1CgppbnZpdGF0aW9uGAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5Cb2FyZEludml0YXRpb24SOwoJcmVqZWN0aW9uGAIgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUmVqZWN0aW9uUmVhc29uEjYKB3Nlc3Npb24YAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdHdWVzdFNlc3Npb24iXwoPQm9hcmRJbnZpdGF0aW9uEhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEisKBHJvbGUYAyABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlIlYKGkpvaW5Cb2FyZEludml0YXRpb25SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhgKEGludml0YXRpb25fdG9rZW4YAiABKAkSDAoEbmFtZRgDIAEoCSKSAQobSm9pbkJvYXJkSW52aXRhdGlvblJlc3BvbnNlEjYKB3Nlc3Npb24YASABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdHdWVzdFNlc3Npb24SOwoJcmVqZWN0aW9uGAIgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUmVqZWN0aW9uUmVhc29uIr0BChNTaGFyaW5nR3Vlc3RTZXNzaW9uEhAKCGJvYXJkX2lkGAEgASgJEhAKCGFjdG9yX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSKwoEcm9sZRgEIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSFAoHdmVyc2lvbhgFIAEoBEgAiAEBEhAKCGNhbl9lZGl0GAYgASgIEhMKC2Nhbl9jb21tZW50GAcgASgIQgoKCF92ZXJzaW9uKpEBCgtTaGFyaW5nUm9sZRIcChhTSEFSSU5HX1JPTEVfVU5TUEVDSUZJRUQQABIWChJTSEFSSU5HX1JPTEVfT1dORVIQARIXChNTSEFSSU5HX1JPTEVfRURJVE9SEAISGgoWU0hBUklOR19ST0xFX0NPTU1FTlRFUhADEhcKE1NIQVJJTkdfUk9MRV9WSUVXRVIQBCpdCgxTaGFyaW5nU2NvcGUSHQoZU0hBUklOR19TQ09QRV9VTlNQRUNJRklFRBAAEhcKE1NIQVJJTkdfU0NPUEVfTE9DQUwQARIVChFTSEFSSU5HX1NDT1BFX0xBThACKt4DChZTaGFyaW5nUmVqZWN0aW9uUmVhc29uEigKJFNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiYKIlNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fVkVSU0lPTl9DSEFOR0VEEAISLQopU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAxIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAQSLAooU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0xBTl9VTkFWQUlMQUJMRRAFEjMKL1NIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9JTlZJVEFUSU9OX1VOQVZBSUxBQkxFEAYSJwojU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX05BTUVfVEFLRU4QBxIvCitTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fTUVNQkVSX1VOQVZBSUxBQkxFEAgSKgomU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX1JPTEVfRElTQUJMRUQQCTLcBAoTQm9hcmRTaGFyaW5nU2VydmljZRJmCg9HZXRCb2FyZFNoYXJpbmcSKC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEm8KElVwZGF0ZUJvYXJkU2hhcmluZxIrLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVzcG9uc2USewoWR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdBIvLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdFJlcXVlc3QaMC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlY2VpcHRSZXNwb25zZRJ7ChZJbnNwZWN0Qm9hcmRJbnZpdGF0aW9uEi8ubHVtaW5nLnN0dWRpby52MS5JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVxdWVzdBowLmx1bWluZy5zdHVkaW8udjEuSW5zcGVjdEJvYXJkSW52aXRhdGlvblJlc3BvbnNlEnIKE0pvaW5Cb2FyZEludml0YXRpb24SLC5sdW1pbmcuc3R1ZGlvLnYxLkpvaW5Cb2FyZEludml0YXRpb25SZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5Kb2luQm9hcmRJbnZpdGF0aW9uUmVzcG9uc2ViBnByb3RvMw");
+var file_luming_studio_v1_board_sharing_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3NoYXJpbmdfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSIqChZHZXRCb2FyZFNoYXJpbmdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJIkoKF0dldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEi8KB3NoYXJpbmcYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2hhcmluZyLgAwoMQm9hcmRTaGFyaW5nEhAKCGJvYXJkX2lkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgSLQoFc2NvcGUYAyABKA4yHi5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdTY29wZRIUCgd2ZXJzaW9uGAQgASgESACIAQESKwoEcm9sZRgFIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSEAoIY2FuX2VkaXQYBiABKAgSEwoLY2FuX2NvbW1lbnQYByABKAgSLAoFbGlua3MYCCADKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdMaW5rEjAKB21lbWJlcnMYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdNZW1iZXISEgoKbWVtYmVyX3VybBgKIAEoCRIfChJvd25lcl9kaXNwbGF5X25hbWUYCyABKAlIAYgBARJHChBsaXN0ZW5lcl9mYWlsdXJlGAwgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nTGlzdGVuZXJGYWlsdXJlSAKIAQFCCgoIX3ZlcnNpb25CFQoTX293bmVyX2Rpc3BsYXlfbmFtZUITChFfbGlzdGVuZXJfZmFpbHVyZSJYCgtTaGFyaW5nTGluaxIrCgRyb2xlGAEgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZRIPCgdlbmFibGVkGAIgASgIEgsKA3VybBgDIAEoCSLXAQoNU2hhcmluZ01lbWJlchIQCghhY3Rvcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEisKBHJvbGUYAyABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEg8KB3JlbW92ZWQYBCABKAgSDgoGYWN0aXZlGAUgASgIEhMKBm9ubGluZRgGIAEoCEgAiAEBEiAKE2xhc3Rfc2Vlbl9hdF9taWxsaXMYByABKARIAYgBAUIJCgdfb25saW5lQhYKFF9sYXN0X3NlZW5fYXRfbWlsbGlzIoQFChlVcGRhdGVCb2FyZFNoYXJpbmdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSHQoQZXhwZWN0ZWRfdmVyc2lvbhgDIAEoBEgBiAEBEjYKCXNldF9zY29wZRgEIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2V0U2hhcmluZ1Njb3BlSAASMgoEc3RvcBgFIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU3RvcEJvYXJkU2hhcmluZ0gAEkAKDnNldF9pbnZpdGF0aW9uGAYgASgLMiYubHVtaW5nLnN0dWRpby52MS5TZXRTaGFyaW5nSW52aXRhdGlvbkgAEkQKEHJlc2V0X2ludml0YXRpb24YByABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlc2V0U2hhcmluZ0ludml0YXRpb25IABJHChJjaGFuZ2VfbWVtYmVyX3JvbGUYCCABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZVNoYXJpbmdNZW1iZXJSb2xlSAASPgoNcmVtb3ZlX21lbWJlchgJIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ01lbWJlclRhcmdldEgAEkMKDnJlc3RvcmVfbWVtYmVyGAogASgLMikubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VTaGFyaW5nTWVtYmVyUm9sZUgAEj4KDWZvcmdldF9tZW1iZXIYCyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdNZW1iZXJUYXJnZXRIAEILCglvcGVyYXRpb25CEwoRX2V4cGVjdGVkX3ZlcnNpb24iQAoPU2V0U2hhcmluZ1Njb3BlEi0KBXNjb3BlGAEgASgOMh4ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nU2NvcGUiEgoQU3RvcEJvYXJkU2hhcmluZyJUChRTZXRTaGFyaW5nSW52aXRhdGlvbhIrCgRyb2xlGAEgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZRIPCgdlbmFibGVkGAIgASgIIkUKFlJlc2V0U2hhcmluZ0ludml0YXRpb24SKwoEcm9sZRgBIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUiWAoXQ2hhbmdlU2hhcmluZ01lbWJlclJvbGUSEAoIYWN0b3JfaWQYASABKAkSKwoEcm9sZRgCIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUiJwoTU2hhcmluZ01lbWJlclRhcmdldBIQCghhY3Rvcl9pZBgBIAEoCSJWChpVcGRhdGVCb2FyZFNoYXJpbmdSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZFJlY2VpcHQiRQodR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSJaCh5HZXRCb2FyZFNoYXJpbmdSZWNlaXB0UmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ0NvbW1hbmRSZWNlaXB0IsIBChVTaGFyaW5nQ29tbWFuZFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI6CgdhcHBsaWVkGAMgASgLMicubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZEFwcGxpZWRIABI8CghyZWplY3RlZBgEIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ0NvbW1hbmRSZWplY3RlZEgAQgkKB291dGNvbWUiOQoVU2hhcmluZ0NvbW1hbmRBcHBsaWVkEhQKB3ZlcnNpb24YASABKARIAIgBAUIKCghfdmVyc2lvbiJSChZTaGFyaW5nQ29tbWFuZFJlamVjdGVkEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbiJLCh1JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIYChBpbnZpdGF0aW9uX3Rva2VuGAIgASgJIswBCh5JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVzcG9uc2USNQoKaW52aXRhdGlvbhgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuQm9hcmRJbnZpdGF0aW9uEjsKCXJlamVjdGlvbhgCIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbhI2CgdzZXNzaW9uGAMgASgLMiUubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nR3Vlc3RTZXNzaW9uIl8KD0JvYXJkSW52aXRhdGlvbhIQCghib2FyZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIrCgRyb2xlGAMgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZSJWChpKb2luQm9hcmRJbnZpdGF0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIYChBpbnZpdGF0aW9uX3Rva2VuGAIgASgJEgwKBG5hbWUYAyABKAkikgEKG0pvaW5Cb2FyZEludml0YXRpb25SZXNwb25zZRI2CgdzZXNzaW9uGAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nR3Vlc3RTZXNzaW9uEjsKCXJlamVjdGlvbhgCIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbiK9AQoTU2hhcmluZ0d1ZXN0U2Vzc2lvbhIQCghib2FyZF9pZBgBIAEoCRIQCghhY3Rvcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEisKBHJvbGUYBCABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEhQKB3ZlcnNpb24YBSABKARIAIgBARIQCghjYW5fZWRpdBgGIAEoCBITCgtjYW5fY29tbWVudBgHIAEoCEIKCghfdmVyc2lvbiqRAQoLU2hhcmluZ1JvbGUSHAoYU0hBUklOR19ST0xFX1VOU1BFQ0lGSUVEEAASFgoSU0hBUklOR19ST0xFX09XTkVSEAESFwoTU0hBUklOR19ST0xFX0VESVRPUhACEhoKFlNIQVJJTkdfUk9MRV9DT01NRU5URVIQAxIXChNTSEFSSU5HX1JPTEVfVklFV0VSEAQqXQoMU2hhcmluZ1Njb3BlEh0KGVNIQVJJTkdfU0NPUEVfVU5TUEVDSUZJRUQQABIXChNTSEFSSU5HX1NDT1BFX0xPQ0FMEAESFQoRU0hBUklOR19TQ09QRV9MQU4QAir7AQoWU2hhcmluZ0xpc3RlbmVyRmFpbHVyZRIoCiRTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfVU5TUEVDSUZJRUQQABIoCiRTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfUE9SVF9JTl9VU0UQARIwCixTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfQUREUkVTU19VTkFWQUlMQUJMRRACEi4KKlNIQVJJTkdfTElTVEVORVJfRkFJTFVSRV9QRVJNSVNTSU9OX0RFTklFRBADEisKJ1NIQVJJTkdfTElTVEVORVJfRkFJTFVSRV9TVEFSVFVQX0ZBSUxFRBAEKt4DChZTaGFyaW5nUmVqZWN0aW9uUmVhc29uEigKJFNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiYKIlNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fVkVSU0lPTl9DSEFOR0VEEAISLQopU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAxIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAQSLAooU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0xBTl9VTkFWQUlMQUJMRRAFEjMKL1NIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9JTlZJVEFUSU9OX1VOQVZBSUxBQkxFEAYSJwojU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX05BTUVfVEFLRU4QBxIvCitTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fTUVNQkVSX1VOQVZBSUxBQkxFEAgSKgomU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX1JPTEVfRElTQUJMRUQQCTLcBAoTQm9hcmRTaGFyaW5nU2VydmljZRJmCg9HZXRCb2FyZFNoYXJpbmcSKC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEm8KElVwZGF0ZUJvYXJkU2hhcmluZxIrLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVzcG9uc2USewoWR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdBIvLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdFJlcXVlc3QaMC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlY2VpcHRSZXNwb25zZRJ7ChZJbnNwZWN0Qm9hcmRJbnZpdGF0aW9uEi8ubHVtaW5nLnN0dWRpby52MS5JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVxdWVzdBowLmx1bWluZy5zdHVkaW8udjEuSW5zcGVjdEJvYXJkSW52aXRhdGlvblJlc3BvbnNlEnIKE0pvaW5Cb2FyZEludml0YXRpb24SLC5sdW1pbmcuc3R1ZGlvLnYxLkpvaW5Cb2FyZEludml0YXRpb25SZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5Kb2luQm9hcmRJbnZpdGF0aW9uUmVzcG9uc2ViBnByb3RvMw");
 var SharingRoleSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 0);
 var SharingRole = /* @__PURE__ */ tsEnum(SharingRoleSchema);
 var SharingScopeSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 1);
 var SharingScope = /* @__PURE__ */ tsEnum(SharingScopeSchema);
-var SharingRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 2);
+var SharingListenerFailureSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 2);
+var SharingListenerFailure = /* @__PURE__ */ tsEnum(SharingListenerFailureSchema);
+var SharingRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 3);
 var SharingRejectionReason = /* @__PURE__ */ tsEnum(SharingRejectionReasonSchema);
 var BoardSharingService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_sharing_service, 0);
 
@@ -24163,6 +24165,12 @@ var wireRoles = {
   editor: SharingRole.EDITOR,
   commenter: SharingRole.COMMENTER,
   viewer: SharingRole.VIEWER
+};
+var wireListenerFailures = {
+  portInUse: SharingListenerFailure.PORT_IN_USE,
+  addressUnavailable: SharingListenerFailure.ADDRESS_UNAVAILABLE,
+  permissionDenied: SharingListenerFailure.PERMISSION_DENIED,
+  startupFailed: SharingListenerFailure.STARTUP_FAILED
 };
 var wireRejection = {
   forbidden: SharingRejectionReason.FORBIDDEN,
@@ -54052,191 +54060,9 @@ import { Buffer as Buffer3 } from "node:buffer";
 // src/entrypoints/mcp/model-tool.ts
 import { Buffer as Buffer2 } from "node:buffer";
 
-// src/entrypoints/mcp/schema.ts
-var bridgeChunkBytes = 128 * 1024;
-var bridgeMaximumBytes = 128 * 1024 * 1024;
-var bridgeMaximumResponseBytes = bridgeMaximumBytes + 32 * 1024;
-var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var base64Chunk = external_exports.string().max(Math.ceil(bridgeChunkBytes / 3) * 4);
-var offset = external_exports.number().int().min(0);
-var version2 = external_exports.literal(1);
-var sessionId = external_exports.uuid();
-var coordinate = external_exports.number().min(-1e9).max(1e9);
-var panelCamera = external_exports.strictObject({
-  x: coordinate,
-  y: coordinate,
-  zoom: external_exports.number().min(0.05).max(8)
-});
-var panelState = external_exports.strictObject({
-  boardId: id,
-  selectedIds: external_exports.array(id).max(40),
-  selectedCount: external_exports.number().int().min(0).max(4294967295),
-  viewport: panelCamera,
-  focusedObjectId: id.optional(),
-  returnViewport: panelCamera.optional()
-});
-var openSchema = external_exports.object({ boardId: id.optional() }).strict();
-var bridgeSchema = external_exports.discriminatedUnion("action", [
-  external_exports.object({ version: version2, action: external_exports.literal("connect"), boardId: id.optional() }).strict(),
-  external_exports.strictObject({
-    version: version2,
-    action: external_exports.literal("view"),
-    sessionId,
-    viewId: id,
-    sequence: external_exports.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    state: panelState.optional()
-  }),
-  external_exports.object({
-    version: version2,
-    action: external_exports.literal("request"),
-    sessionId,
-    service: external_exports.string().max(80),
-    method: external_exports.string().max(50),
-    body: base64Chunk.optional(),
-    uploadId: external_exports.uuid().optional(),
-    commandId: id.optional()
-  }).strict(),
-  external_exports.object({
-    version: version2,
-    action: external_exports.literal("asset"),
-    sessionId,
-    boardId: id,
-    assetId: id
-  }).strict(),
-  external_exports.object({
-    version: version2,
-    action: external_exports.literal("upload"),
-    sessionId,
-    transferId: external_exports.uuid().optional(),
-    offset: offset.max(bridgeMaximumBytes),
-    size: external_exports.number().int().min(1).max(bridgeMaximumBytes),
-    data: base64Chunk
-  }).strict(),
-  external_exports.object({
-    version: version2,
-    action: external_exports.literal("download"),
-    sessionId,
-    transferId: external_exports.uuid(),
-    offset: offset.max(bridgeMaximumResponseBytes)
-  }).strict(),
-  external_exports.object({
-    version: version2,
-    action: external_exports.literal("release"),
-    sessionId,
-    transferId: external_exports.uuid()
-  }).strict(),
-  external_exports.object({ version: version2, action: external_exports.literal("close"), sessionId }).strict()
-]);
-
-// src/entrypoints/mcp/operations.ts
+// src/entrypoints/mcp/media-types.ts
 var protobufMediaType = "application/protobuf";
 var archiveMediaType = "application/zip";
-var normalRequestBytes = 1024 * 1024;
-var activityRequestBytes = 32 * 1024;
-var imageRequestBytes = 20 * 1024 * 1024 + 32 * 1024;
-var videoRequestBytes = 20 * 1024 * 1024 + 32 * 1024;
-var largeEditRequests = /* @__PURE__ */ new Map([
-  ["AttachBoardImage", imageRequestBytes],
-  ["UploadBoardDocumentImage", imageRequestBytes],
-  ["AttachBoardVideo", videoRequestBytes]
-]);
-var namespace = "luming.studio.v1.";
-var boardMethods = [
-  [
-    "WhiteboardService",
-    ["GetBoardScene", "GetObjectPayloads", "MoveObjects", "GetCommandReceipt", "ExportBoard"]
-  ],
-  [
-    "BoardEditService",
-    [
-      "EditBoardGeometry",
-      "EditObjectContent",
-      "AttachBoardImage",
-      "AttachBoardVideo",
-      "UploadBoardDocumentImage",
-      "ReverseBoardEdit",
-      "GetBoardEditReceipt"
-    ]
-  ],
-  [
-    "BoardHistoryService",
-    [
-      "ListBoardVersions",
-      "GetBoardVersionScene",
-      "GetBoardVersionPayloads",
-      "RestoreBoardVersion",
-      "ExportBoardVersion"
-    ]
-  ],
-  ["FeedbackService", ["ListThreads", "GetThread", "ApplyFeedback", "GetFeedbackReceipt"]],
-  ["BoardSharingService", ["GetBoardSharing", "UpdateBoardSharing", "GetBoardSharingReceipt"]],
-  [
-    "BoardSuggestionService",
-    [
-      "CreateBoardReviewSource",
-      "ListBoardSuggestions",
-      "PreviewBoardSuggestion",
-      "AcceptBoardSuggestion",
-      "RejectBoardSuggestion"
-    ]
-  ],
-  [
-    "BoardRoomService",
-    [
-      "GetBoardRoom",
-      "WaitBoardRoomEvents",
-      "UpdateBoardPresence",
-      "LeaveBoardPresence",
-      "ChangeBoardTimer",
-      "GetBoardTimerReceipt",
-      "ChangeAgentActivity"
-    ]
-  ]
-];
-var libraryMethods = [
-  [
-    "BoardCatalogService",
-    [
-      "ListBoards",
-      "WaitForBoardCatalogChange",
-      "ListTrashedBoards",
-      "GetBoardThumbnail",
-      "CreateBoard",
-      "DuplicateBoard",
-      "ManageBoard",
-      "PurgeBoards",
-      "GetCatalogCommandReceipt",
-      "GetWorkbenchPreferences",
-      "UpdateWorkbenchPreferences"
-    ]
-  ],
-  ["BoardArchiveService", ["GetArchiveImportReceipt"]]
-];
-var archiveOperation = namespace + "BoardArchiveService/ImportBoardArchive";
-var operations2 = /* @__PURE__ */ new Map();
-function registerMethods(methods2, boardField) {
-  for (const [service, names] of methods2) {
-    for (const name2 of names) {
-      const key = namespace + service + "/" + name2;
-      operations2.set(key, {
-        route: "/" + key,
-        mediaType: protobufMediaType,
-        maximumBytes: name2 === "ChangeAgentActivity" ? activityRequestBytes : largeEditRequests.get(name2) ?? normalRequestBytes,
-        boardField
-      });
-    }
-  }
-}
-registerMethods(boardMethods, 1);
-registerMethods(libraryMethods);
-operations2.set(archiveOperation, {
-  route: "/" + archiveOperation,
-  mediaType: archiveMediaType,
-  maximumBytes: bridgeMaximumBytes
-});
-function appOperation(service, method5) {
-  return operations2.get(service + "/" + method5);
-}
 
 // src/entrypoints/mcp/model-tool.ts
 var modelResponseBytes = 4 * 1024 * 1024;
@@ -54820,23 +54646,23 @@ async function readContextImage(options, boardId3, payload, signal) {
 
 // src/entrypoints/mcp/artifact-context-scope.ts
 import { Buffer as Buffer5 } from "node:buffer";
-var id2 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var uint642 = /^(?:0|[1-9]\d{0,19})$/u;
 var maximumRevision = 18446744073709551615n;
 var revision = external_exports.string().refine((value) => uint642.test(value) && BigInt(value) <= maximumRevision);
-var coordinate2 = external_exports.number().min(-1e6).max(1e6);
+var coordinate = external_exports.number().min(-1e6).max(1e6);
 var dimension = external_exports.number().positive().max(1e6);
-var region = external_exports.object({ x: coordinate2, y: coordinate2, width: dimension, height: dimension }).strict();
+var region = external_exports.object({ x: coordinate, y: coordinate, width: dimension, height: dimension }).strict();
 var scope2 = external_exports.discriminatedUnion("kind", [
   external_exports.object({ kind: external_exports.literal("board") }).strict(),
-  external_exports.object({ kind: external_exports.literal("objects"), objectIds: external_exports.array(id2).min(1).max(50) }).strict(),
-  external_exports.object({ kind: external_exports.literal("section"), sectionId: id2 }).strict(),
+  external_exports.object({ kind: external_exports.literal("objects"), objectIds: external_exports.array(id).min(1).max(50) }).strict(),
+  external_exports.object({ kind: external_exports.literal("section"), sectionId: id }).strict(),
   external_exports.object({ kind: external_exports.literal("region"), bounds: region }).strict()
 ]);
 var sourceRef = external_exports.object({
   kind: external_exports.literal("feedback"),
-  boardId: id2,
-  feedbackThreadId: id2
+  boardId: id,
+  feedbackThreadId: id
 }).strict();
 var cursorSchema = external_exports.object({
   key: external_exports.string().max(12e3),
@@ -54844,7 +54670,7 @@ var cursorSchema = external_exports.object({
   offset: external_exports.number().int().positive().max(1e5)
 }).strict();
 var contextSchema = external_exports.object({
-  boardId: id2.optional().describe("\u767D\u677F ID\u3002\u4F7F\u7528\u5907\u6CE8 sourceRef \u65F6\u53EF\u4EE5\u7701\u7565\u3002"),
+  boardId: id.optional().describe("\u767D\u677F ID\u3002\u4F7F\u7528\u5907\u6CE8 sourceRef \u65F6\u53EF\u4EE5\u7701\u7565\u3002"),
   scope: scope2.optional().describe("\u8303\u56F4\u9ED8\u8BA4\u4E3A\u6574\u677F\uFF0C\u6240\u9009\u5BF9\u8C61\u53EA\u53D6\u6307\u5B9A ID\u3002"),
   sourceRef: sourceRef.optional().describe("\u5907\u6CE8\u9644\u4EF6\u63D0\u4F9B\u7684\u6765\u6E90\u5F15\u7528\uFF0C\u6309\u5907\u6CE8\u8BB0\u5F55\u7684\u4FDD\u5B58\u7248\u6B21\u548C\u76EE\u6807\u8BFB\u53D6\u3002"),
   revision: revision.optional().describe("\u6307\u5B9A\u5DF2\u4FDD\u5B58\u7248\u6B21\uFF0C\u4F7F\u7528\u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u3002"),
@@ -55526,9 +55352,9 @@ var identifier3 = artifactIdentifier;
 var identifiers = external_exports.array(identifier3).min(1).max(maxIds);
 var revision2 = artifactVersion;
 var versionId = external_exports.union([revision2, external_exports.string().regex(/^revision-(0|[1-9]\d{0,19})$/u)]);
-var coordinate3 = external_exports.number().min(-scopeLimit).max(scopeLimit);
+var coordinate2 = external_exports.number().min(-scopeLimit).max(scopeLimit);
 var dimension2 = external_exports.number().positive().max(scopeLimit);
-var rect2 = external_exports.strictObject({ x: coordinate3, y: coordinate3, w: dimension2, h: dimension2 });
+var rect2 = external_exports.strictObject({ x: coordinate2, y: coordinate2, w: dimension2, h: dimension2 });
 var modes = [
   "summary",
   "search",
@@ -56724,9 +56550,96 @@ function registerArtifactRead(server2, options, lookupReceipt) {
   );
 }
 
+// ../../packages/contracts/src/mcp-panel.ts
+var panelChunkBytes = 128 * 1024;
+var panelMaximumBytes = 128 * 1024 * 1024;
+var panelMaximumResponseBytes = panelMaximumBytes + 32 * 1024;
+var panelProtocolVersion = 1;
+var normalRequestBytes = 1024 * 1024;
+var activityRequestBytes = 32 * 1024;
+var mediaRequestBytes = 20 * 1024 * 1024 + 32 * 1024;
+function protobufOperation(descriptor, maximumBytes2 = normalRequestBytes) {
+  const service = descriptor.parent.typeName;
+  const method5 = descriptor.name;
+  return {
+    service,
+    method: method5,
+    route: "/" + service + "/" + method5,
+    kind: "protobuf",
+    maximumBytes: maximumBytes2
+  };
+}
+function boardOperation(descriptor, maximumBytes2) {
+  return { ...protobufOperation(descriptor, maximumBytes2), boardInput: descriptor.input };
+}
+var archiveService = BoardArchiveService.typeName;
+var archiveMethod = "ImportBoardArchive";
+var panelArchiveImportPath = "/" + archiveService + "/" + archiveMethod;
+var allowedPanelOperations = [
+  boardOperation(WhiteboardService.method.getBoardScene),
+  boardOperation(WhiteboardService.method.getObjectPayloads),
+  boardOperation(WhiteboardService.method.moveObjects),
+  boardOperation(WhiteboardService.method.getCommandReceipt),
+  boardOperation(WhiteboardService.method.exportBoard),
+  boardOperation(BoardEditService.method.editBoardGeometry),
+  boardOperation(BoardEditService.method.editObjectContent),
+  boardOperation(BoardEditService.method.attachBoardImage, mediaRequestBytes),
+  boardOperation(BoardEditService.method.attachBoardVideo, mediaRequestBytes),
+  boardOperation(BoardEditService.method.uploadBoardDocumentImage, mediaRequestBytes),
+  boardOperation(BoardEditService.method.reverseBoardEdit),
+  boardOperation(BoardEditService.method.getBoardEditReceipt),
+  boardOperation(BoardHistoryService.method.listBoardVersions),
+  boardOperation(BoardHistoryService.method.getBoardVersionScene),
+  boardOperation(BoardHistoryService.method.getBoardVersionPayloads),
+  boardOperation(BoardHistoryService.method.restoreBoardVersion),
+  boardOperation(BoardHistoryService.method.exportBoardVersion),
+  boardOperation(FeedbackService.method.listThreads),
+  boardOperation(FeedbackService.method.getThread),
+  boardOperation(FeedbackService.method.applyFeedback),
+  boardOperation(FeedbackService.method.getFeedbackReceipt),
+  boardOperation(BoardSharingService.method.getBoardSharing),
+  boardOperation(BoardSharingService.method.updateBoardSharing),
+  boardOperation(BoardSharingService.method.getBoardSharingReceipt),
+  boardOperation(BoardSuggestionService.method.createBoardReviewSource),
+  boardOperation(BoardSuggestionService.method.listBoardSuggestions),
+  boardOperation(BoardSuggestionService.method.previewBoardSuggestion),
+  boardOperation(BoardSuggestionService.method.acceptBoardSuggestion),
+  boardOperation(BoardSuggestionService.method.rejectBoardSuggestion),
+  boardOperation(BoardRoomService.method.getBoardRoom),
+  boardOperation(BoardRoomService.method.waitBoardRoomEvents),
+  boardOperation(BoardRoomService.method.updateBoardPresence),
+  boardOperation(BoardRoomService.method.leaveBoardPresence),
+  boardOperation(BoardRoomService.method.changeBoardTimer),
+  boardOperation(BoardRoomService.method.getBoardTimerReceipt),
+  boardOperation(BoardRoomService.method.changeAgentActivity, activityRequestBytes),
+  protobufOperation(BoardCatalogService.method.listBoards),
+  protobufOperation(BoardCatalogService.method.waitForBoardCatalogChange),
+  protobufOperation(BoardCatalogService.method.listTrashedBoards),
+  protobufOperation(BoardCatalogService.method.getBoardThumbnail),
+  protobufOperation(BoardCatalogService.method.createBoard),
+  protobufOperation(BoardCatalogService.method.duplicateBoard),
+  protobufOperation(BoardCatalogService.method.manageBoard),
+  protobufOperation(BoardCatalogService.method.purgeBoards),
+  protobufOperation(BoardCatalogService.method.getCatalogCommandReceipt),
+  protobufOperation(BoardCatalogService.method.getWorkbenchPreferences),
+  protobufOperation(BoardCatalogService.method.updateWorkbenchPreferences),
+  protobufOperation(BoardArchiveService.method.getArchiveImportReceipt),
+  {
+    service: archiveService,
+    method: archiveMethod,
+    route: panelArchiveImportPath,
+    kind: "archive",
+    maximumBytes: panelMaximumBytes
+  }
+];
+var operations2 = new Map(allowedPanelOperations.map((entry) => [entry.route, entry]));
+function panelOperation(route) {
+  return operations2.get(route);
+}
+
 // src/entrypoints/mcp/artifact-export-tool.ts
 import { Buffer as Buffer8 } from "node:buffer";
-var coordinate4 = external_exports.number().min(-1e7).max(1e7);
+var coordinate3 = external_exports.number().min(-1e7).max(1e7);
 var extent = external_exports.number().positive().max(1e7);
 var exportSchema = external_exports.object({
   artifactId: artifactIdentifier.optional(),
@@ -56736,7 +56649,7 @@ var exportSchema = external_exports.object({
   ids: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
   atRevision: artifactVersion.optional(),
   expectedRevision: artifactVersion.optional(),
-  rect: external_exports.object({ x: coordinate4, y: coordinate4, w: extent, h: extent }).strict().optional(),
+  rect: external_exports.object({ x: coordinate3, y: coordinate3, w: extent, h: extent }).strict().optional(),
   viewId: artifactIdentifier.optional(),
   includeImage: external_exports.boolean().optional(),
   scale: external_exports.number().min(0.1).max(4).optional()
@@ -56815,7 +56728,7 @@ async function requestExport(options, input2, boardId3, scope3, revision3, signa
       BoardHistoryService.method.exportBoardVersion,
       { ...request, revision: revision3 },
       signal,
-      bridgeMaximumResponseBytes
+      panelMaximumResponseBytes
     );
     return result2.result;
   }
@@ -56824,7 +56737,7 @@ async function requestExport(options, input2, boardId3, scope3, revision3, signa
     WhiteboardService.method.exportBoard,
     { ...request, expectedRevision: revision3 },
     signal,
-    bridgeMaximumResponseBytes
+    panelMaximumResponseBytes
   );
   return result.result;
 }
@@ -56947,7 +56860,7 @@ function registerArtifactExportTool(server2, options) {
 
 // src/entrypoints/mcp/artifact-feedback-input.ts
 var normalized2 = external_exports.number().min(0).max(1);
-var coordinate5 = external_exports.number().min(-1e7).max(1e7);
+var coordinate4 = external_exports.number().min(-1e7).max(1e7);
 var feedbackAnchor = external_exports.object({
   coordinateSpace: external_exports.enum(["board", "element", "html", "document", "todo", "selection"]).optional(),
   objectId: artifactIdentifier.optional(),
@@ -56958,8 +56871,8 @@ var feedbackAnchor = external_exports.object({
   sourceVersion: artifactVersion.optional(),
   sourceRevision: artifactVersion.optional(),
   expectedBoardRevision: artifactVersion.optional(),
-  x: coordinate5.optional(),
-  y: coordinate5.optional(),
+  x: coordinate4.optional(),
+  y: coordinate4.optional(),
   width: external_exports.number().positive().max(1e7).optional(),
   height: external_exports.number().positive().max(1e7).optional(),
   u: normalized2.optional(),
@@ -57589,8 +57502,8 @@ function registerArtifactFeedbackTool(server2, options) {
 }
 
 // src/entrypoints/mcp/artifact-manage-tool.ts
-var id3 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var version3 = external_exports.union([
+var id2 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var version2 = external_exports.union([
   external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   external_exports.string().regex(/^(?:0|[1-9]\d{0,19})$/u)
 ]);
@@ -57609,22 +57522,22 @@ var inputSchema2 = external_exports.strictObject({
     "asset-list",
     "asset-delete"
   ]),
-  artifactId: id3.optional(),
-  boardId: id3.optional(),
-  artifactIds: external_exports.array(id3).min(1).max(100).optional(),
+  artifactId: id2.optional(),
+  boardId: id2.optional(),
+  artifactIds: external_exports.array(id2).min(1).max(100).optional(),
   type: external_exports.literal("whiteboard").optional(),
   title: external_exports.string().trim().max(200).optional(),
   pinned: external_exports.boolean().optional(),
-  commandId: id3.optional().describe("\u7A33\u5B9A\u547D\u4EE4 ID\u3002\u5199\u5165\u548C receipt \u67E5\u8BE2\u4F7F\u7528\u540C\u4E00\u4E2A ID\u3002"),
-  operationId: id3.optional().describe("commandId \u7684\u521D\u4EE3\u522B\u540D\u3002"),
-  expectedEntryVersion: version3.optional().describe("\u76EE\u6807\u76EE\u5F55\u9879\u7684 entryVersion\u3002"),
-  entryVersion: version3.optional(),
-  expectedEntryVersions: external_exports.record(id3, version3).optional().describe("\u6279\u91CF purge \u7684\u5404\u76EE\u6807\u76EE\u5F55\u9879\u7248\u672C\u3002"),
+  commandId: id2.optional().describe("\u7A33\u5B9A\u547D\u4EE4 ID\u3002\u5199\u5165\u548C receipt \u67E5\u8BE2\u4F7F\u7528\u540C\u4E00\u4E2A ID\u3002"),
+  operationId: id2.optional().describe("commandId \u7684\u521D\u4EE3\u522B\u540D\u3002"),
+  expectedEntryVersion: version2.optional().describe("\u76EE\u6807\u76EE\u5F55\u9879\u7684 entryVersion\u3002"),
+  entryVersion: version2.optional(),
+  expectedEntryVersions: external_exports.record(id2, version2).optional().describe("\u6279\u91CF purge \u7684\u5404\u76EE\u6807\u76EE\u5F55\u9879\u7248\u672C\u3002"),
   archivePath: external_exports.string().max(4096).optional(),
   receiptKind: external_exports.enum(["catalog", "archive"]).optional(),
   assetPath: external_exports.string().max(4096).optional(),
-  assetId: id3.optional(),
-  assetCursor: id3.optional(),
+  assetId: id2.optional(),
+  assetCursor: id2.optional(),
   assetLimit: external_exports.number().int().min(1).max(100).optional()
 });
 var routes = BoardCatalogService.method;
@@ -58150,10 +58063,10 @@ function registerArtifactManageTool(server2, options) {
 }
 
 // src/entrypoints/mcp/artifact-share-tool.ts
-var id4 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var id3 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var inputSchema3 = external_exports.object({
-  artifactId: id4.optional(),
-  boardId: id4.optional(),
+  artifactId: id3.optional(),
+  boardId: id3.optional(),
   action: external_exports.enum([
     "status",
     "start",
@@ -58169,9 +58082,9 @@ var inputSchema3 = external_exports.object({
   access: external_exports.enum(["local", "lan"]).optional().describe("\u5F00\u59CB\u5206\u4EAB\u65F6\u7701\u7565\u4E3A\u4EC5\u672C\u673A\u3002\u663E\u5F0F\u9009\u62E9 lan \u624D\u5141\u8BB8\u5C40\u57DF\u7F51\u3002"),
   role: external_exports.enum(["editor", "commenter", "viewer", "all"]).optional(),
   on: external_exports.boolean().optional(),
-  memberId: id4.optional(),
-  commandId: id4.optional(),
-  operationId: id4.optional(),
+  memberId: id3.optional(),
+  commandId: id3.optional(),
+  operationId: id3.optional(),
   expectedVersion: artifactVersion.optional().describe("\u5206\u4EAB\u914D\u7F6E\u7248\u672C\u3002\u8C03\u7528\u65B9\u63D0\u4F9B commandId \u65F6\u540C\u65F6\u586B\u5199\uFF0C\u91CD\u8BD5\u6CBF\u7528\u539F\u503C\u3002")
 }).strict();
 var methods = BoardSharingService.method;
@@ -58190,6 +58103,12 @@ var scopeName = /* @__PURE__ */ new Map([
   [SharingScope.LOCAL, "local"],
   [SharingScope.LAN, "lan"]
 ]);
+var listenerFailures = /* @__PURE__ */ new Map([
+  [SharingListenerFailure.PORT_IN_USE, ["portInUse", "\u539F\u5206\u4EAB\u7AEF\u53E3\u88AB\u5360\u7528\u3002"]],
+  [SharingListenerFailure.ADDRESS_UNAVAILABLE, ["addressUnavailable", "\u539F\u5206\u4EAB\u5730\u5740\u5F53\u524D\u4E0D\u53EF\u7528\u3002"]],
+  [SharingListenerFailure.PERMISSION_DENIED, ["permissionDenied", "\u7CFB\u7EDF\u62D2\u7EDD\u7ED1\u5B9A\u539F\u5206\u4EAB\u7AEF\u53E3\u3002"]],
+  [SharingListenerFailure.STARTUP_FAILED, ["startupFailed", "\u5206\u4EAB\u76D1\u542C\u6682\u65F6\u65E0\u6CD5\u542F\u52A8\u3002"]]
+]);
 var rejection2 = /* @__PURE__ */ new Map([
   [SharingRejectionReason.FORBIDDEN, ["FORBIDDEN", "\u53EA\u6709\u767D\u677F\u6240\u6709\u8005\u53EF\u4EE5\u66F4\u6539\u5206\u4EAB\u8BBE\u7F6E\u3002"]],
   [SharingRejectionReason.VERSION_CHANGED, ["CONFLICT", "\u5206\u4EAB\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u72B6\u6001\u540E\u64CD\u4F5C\u3002"]],
@@ -58198,7 +58117,7 @@ var rejection2 = /* @__PURE__ */ new Map([
     ["COMMAND_ID_REUSE", "\u6B64\u547D\u4EE4 ID \u5DF2\u7528\u4E8E\u4E0D\u540C\u7684\u5206\u4EAB\u8BF7\u6C42\u3002"]
   ],
   [SharingRejectionReason.INVALID_COMMAND, ["INVALID_ARGUMENT", "\u5F53\u524D\u5206\u4EAB\u72B6\u6001\u4E0D\u5141\u8BB8\u6B64\u64CD\u4F5C\u3002"]],
-  [SharingRejectionReason.LAN_UNAVAILABLE, ["LAN_UNAVAILABLE", "\u5C40\u57DF\u7F51\u5206\u4EAB\u670D\u52A1\u5F53\u524D\u65E0\u6CD5\u542F\u52A8\u3002"]],
+  [SharingRejectionReason.LAN_UNAVAILABLE, ["LAN_UNAVAILABLE", "\u5206\u4EAB\u76D1\u542C\u5F53\u524D\u65E0\u6CD5\u542F\u52A8\u3002"]],
   [SharingRejectionReason.INVITATION_UNAVAILABLE, ["INVITATION_UNAVAILABLE", "\u9080\u8BF7\u5F53\u524D\u4E0D\u53EF\u7528\u3002"]],
   [SharingRejectionReason.NAME_TAKEN, ["NAME_TAKEN", "\u6210\u5458\u540D\u79F0\u5DF2\u88AB\u4F7F\u7528\u3002"]],
   [SharingRejectionReason.MEMBER_UNAVAILABLE, ["MEMBER_UNAVAILABLE", "\u6210\u5458\u8BB0\u5F55\u5F53\u524D\u4E0D\u53EF\u7528\u3002"]],
@@ -58290,6 +58209,11 @@ async function readState(options, boardId3, signal) {
 function presentState(sharing, invitationRole) {
   const requested = invitationRole && sharing.links.find(({ role }) => role === wireRole[invitationRole]);
   const invitation = requested && requested.enabled && requested.url ? { role: invitationRole, url: requested.url } : void 0;
+  const failure3 = sharing.role === SharingRole.OWNER && sharing.enabled && sharing.listenerFailure !== void 0 ? listenerFailures.get(sharing.listenerFailure) : void 0;
+  const listenerFailure = failure3 && {
+    code: failure3[0],
+    message: failure3[1] + " \u6392\u9664\u6545\u969C\u540E\uFF0C\u7528\u76F8\u540C access \u6267\u884C start \u91CD\u8BD5\u3002"
+  };
   return {
     artifactId: sharing.boardId,
     boardId: sharing.boardId,
@@ -58311,7 +58235,8 @@ function presentState(sharing, invitationRole) {
         lastSeenAtMillis: lastSeenAtMillis?.toString()
       })
     ),
-    invitation
+    invitation,
+    ...listenerFailure ? { listenerFailure } : {}
   };
 }
 async function readReceipt2(options, boardId3, commandId, signal) {
@@ -58435,7 +58360,7 @@ function registerArtifactShareTool(server2, options) {
     "artifact_share",
     {
       title: "\u7BA1\u7406\u767D\u677F\u5206\u4EAB",
-      description: "\u67E5\u8BE2\u72B6\u6001\u3001\u5F00\u542F\u6216\u505C\u6B62\u5206\u4EAB\u3001\u91CD\u7F6E\u9080\u8BF7\u3001\u542F\u7528\u6216\u5173\u95ED\u89D2\u8272\u94FE\u63A5\u3001\u4FEE\u6539\u6216\u79FB\u9664\u6210\u5458\uFF0C\u4EE5\u53CA\u6062\u590D\u8BBF\u95EE\u6216\u5220\u9664\u5DF2\u79FB\u9664\u6210\u5458\u8BB0\u5F55\u3002status \u6307\u5B9A role \u53EF\u8BFB\u53D6\u8BE5\u9080\u8BF7\u94FE\u63A5\u3002start \u7F3A\u7701\u4EC5\u672C\u673A\uFF0C\u53EA\u6709\u6307\u5B9A access=lan \u624D\u5F00\u542F\u5C40\u57DF\u7F51\u3002reset \u4E0D\u6307\u5B9A role \u65F6\u91CD\u7F6E\u5168\u90E8\u9080\u8BF7\u3002\u5199\u64CD\u4F5C\u987B\u7531\u6240\u6709\u8005\u8C03\u7528\u3002\u53EF\u7528 receipt \u548C\u539F\u547D\u4EE4 ID \u67E5\u8BE2\u56DE\u6267\u3002",
+      description: "\u67E5\u8BE2\u72B6\u6001\u3001\u5F00\u542F\u6216\u505C\u6B62\u5206\u4EAB\u3001\u91CD\u7F6E\u9080\u8BF7\u3001\u542F\u7528\u6216\u5173\u95ED\u89D2\u8272\u94FE\u63A5\u3001\u4FEE\u6539\u6216\u79FB\u9664\u6210\u5458\uFF0C\u4EE5\u53CA\u6062\u590D\u8BBF\u95EE\u6216\u5220\u9664\u5DF2\u79FB\u9664\u6210\u5458\u8BB0\u5F55\u3002status \u6307\u5B9A role \u53EF\u8BFB\u53D6\u8BE5\u9080\u8BF7\u94FE\u63A5\u3002\u82E5\u8FD4\u56DE listenerFailure\uFF0C\u6392\u9664\u6545\u969C\u540E\u7528\u76F8\u540C access \u6267\u884C start \u91CD\u8BD5\u3002start \u7F3A\u7701\u4EC5\u672C\u673A\uFF0C\u53EA\u6709\u6307\u5B9A access=lan \u624D\u5F00\u542F\u5C40\u57DF\u7F51\u3002reset \u4E0D\u6307\u5B9A role \u65F6\u91CD\u7F6E\u5168\u90E8\u9080\u8BF7\u3002\u5199\u64CD\u4F5C\u987B\u7531\u6240\u6709\u8005\u8C03\u7528\u3002\u53EF\u7528 receipt \u548C\u539F\u547D\u4EE4 ID \u67E5\u8BE2\u56DE\u6267\u3002",
       inputSchema: inputSchema3,
       annotations: {
         readOnlyHint: false,
@@ -58473,10 +58398,10 @@ var studioMcpIcon = {
 // src/entrypoints/mcp/transfers.ts
 import { Buffer as Buffer9 } from "node:buffer";
 var maxTransfers = 8;
-var maxBudget = bridgeMaximumResponseBytes * 2;
+var maxBudget = panelMaximumResponseBytes * 2;
 function decodeChunk(data) {
   const bytes = Buffer9.from(data, "base64");
-  if (bytes.byteLength > bridgeChunkBytes || bytes.toString("base64") !== data) {
+  if (bytes.byteLength > panelChunkBytes || bytes.toString("base64") !== data) {
     throw invalidArgument("\u6587\u4EF6\u5206\u5757\u5FC5\u987B\u4E3A\u89C4\u8303 Base64\u3002");
   }
   return bytes;
@@ -58491,7 +58416,7 @@ async function declaredLength(response, body) {
     await body.cancel();
     throw invalidArgument("\u672C\u673A\u670D\u52A1\u8FD4\u56DE\u7684\u6587\u4EF6\u957F\u5EA6\u65E0\u6548\u3002");
   }
-  if (size > bridgeMaximumResponseBytes) {
+  if (size > panelMaximumResponseBytes) {
     await body.cancel();
     throw tooLarge("\u672C\u673A\u670D\u52A1\u54CD\u5E94\u8D85\u8FC7\u9762\u677F\u4F20\u8F93\u9650\u5236\u3002");
   }
@@ -58610,7 +58535,7 @@ function createTransfers(allocateId, createFile) {
     if (offset2 >= transfer.offset) {
       throw invalidArgument("\u4E0B\u8F7D\u5206\u5757\u7684\u4F4D\u7F6E\u8D85\u51FA\u6587\u4EF6\u957F\u5EA6\u3002");
     }
-    const end = Math.min(offset2 + bridgeChunkBytes, transfer.offset);
+    const end = Math.min(offset2 + panelChunkBytes, transfer.offset);
     const bytes = await use(transfer, (file2) => file2.read(offset2, end - offset2));
     return {
       data: Buffer9.from(bytes).toString("base64"),
@@ -58626,7 +58551,7 @@ function createTransfers(allocateId, createFile) {
     }
     const declared = await declaredLength(response, body);
     const reader = body.getReader();
-    const inline = new Uint8Array(bridgeChunkBytes);
+    const inline = new Uint8Array(panelChunkBytes);
     let size = 0;
     let transfer;
     try {
@@ -58637,7 +58562,7 @@ function createTransfers(allocateId, createFile) {
           break;
         }
         const next = size + value.byteLength;
-        if (next > bridgeMaximumResponseBytes) {
+        if (next > panelMaximumResponseBytes) {
           throw tooLarge("\u672C\u673A\u670D\u52A1\u54CD\u5E94\u8D85\u8FC7\u9762\u677F\u4F20\u8F93\u9650\u5236\u3002");
         }
         if (declared !== void 0 && next > declared) {
@@ -58645,8 +58570,8 @@ function createTransfers(allocateId, createFile) {
         }
         if (transfer) {
           await use(transfer, (file2) => file2.append(value));
-        } else if (next > bridgeChunkBytes) {
-          transfer = reserve(sessionId2, "download", declared || bridgeMaximumResponseBytes);
+        } else if (next > panelChunkBytes) {
+          transfer = reserve(sessionId2, "download", declared || panelMaximumResponseBytes);
           const prefix = inline.subarray(0, size);
           await use(transfer, async (file2) => {
             await file2.append(prefix);
@@ -58701,21 +58626,21 @@ function createTransfers(allocateId, createFile) {
 // src/entrypoints/mcp/bridge.ts
 var maximumSessions = 32;
 var sessionLifetimeMillis = 30 * 6e4;
-function boardFromMessage(bytes) {
+function boardFromMessage(schema, bytes) {
   try {
-    return fromBinary(WhiteboardService.method.getBoardScene.input, bytes, {
+    return fromBinary(schema, bytes, {
       readUnknownFields: false
     }).boardId;
   } catch (error62) {
     throw new BridgeError("INVALID_ARGUMENT", "\u9762\u677F\u8BF7\u6C42\u5305\u542B\u65E0\u6548\u7684\u767D\u677F\u6D88\u606F\u3002", { cause: error62 });
   }
 }
-async function validateBoard(boardId3, boardField, body) {
-  if (!boardId3 || boardField === void 0) {
+async function validateBoard(boardId3, schema, body) {
+  if (!boardId3 || !schema) {
     return;
   }
   const bytes = body instanceof Blob ? new Uint8Array(await body.arrayBuffer()) : body;
-  if (!bytes || boardFromMessage(bytes) !== boardId3) {
+  if (!bytes || boardFromMessage(schema, bytes) !== boardId3) {
     throw invalidArgument("\u8BF7\u6C42\u767D\u677F\u4E0D\u5C5E\u4E8E\u5F53\u524D\u9762\u677F\u3002");
   }
 }
@@ -58725,9 +58650,13 @@ function createAppBridge(options) {
   const panelViews = createPanelViewBridge(options);
   async function closeSession(id5) {
     sessions.delete(id5);
-    await Promise.all([transfers.closeSession(id5), panelViews.close(id5)]);
+    try {
+      await Promise.all([transfers.closeSession(id5), panelViews.close(id5)]);
+    } finally {
+      await options.closePanelSession?.(id5);
+    }
   }
-  async function connect(boardId3) {
+  async function connect(boardId3, signal) {
     const now = options.now();
     const expired = [...sessions.values()].filter((session) => session.expiresAtMillis <= now);
     await Promise.all(expired.map(({ id: id6 }) => closeSession(id6)));
@@ -58737,6 +58666,14 @@ function createAppBridge(options) {
     const id5 = options.allocateId();
     const expiresAtMillis = now + sessionLifetimeMillis;
     sessions.set(id5, { id: id5, expiresAtMillis, boardId: boardId3 });
+    try {
+      await options.openPanelSession?.(id5, expiresAtMillis, signal);
+      signal.throwIfAborted();
+      await readSession(id5);
+    } catch (error62) {
+      await closeSession(id5);
+      throw error62;
+    }
     return { id: id5, expiresAtMillis };
   }
   async function readSession(id5) {
@@ -58748,15 +58685,15 @@ function createAppBridge(options) {
     return session;
   }
   async function request(session, input2, signal) {
-    const operation3 = appOperation(input2.service, input2.method);
+    const operation3 = panelOperation("/" + input2.service + "/" + input2.method);
     if (!operation3) {
       throw invalidArgument("\u8BE5\u4E1A\u52A1\u64CD\u4F5C\u672A\u5F00\u653E\u7ED9 Studio \u9762\u677F\u3002");
     }
-    const { route, mediaType: mediaType2, maximumBytes: maximumBytes2, boardField } = operation3;
+    const { route, kind, maximumBytes: maximumBytes2, boardInput } = operation3;
     if (input2.body !== void 0 && input2.uploadId !== void 0) {
       throw invalidArgument("\u5185\u8054\u5185\u5BB9\u548C\u5206\u5757\u4E0A\u4F20\u53EA\u80FD\u4F7F\u7528\u4E00\u79CD\u3002");
     }
-    const requiresCommand = mediaType2 === archiveMediaType;
+    const requiresCommand = kind === "archive";
     if (requiresCommand !== (input2.commandId !== void 0)) {
       throw invalidArgument("\u5F52\u6863\u5BFC\u5165\u5FC5\u987B\u643A\u5E26\u539F\u547D\u4EE4 ID\u3002");
     }
@@ -58764,12 +58701,12 @@ function createAppBridge(options) {
       throw invalidArgument("\u7F3A\u5C11\u9700\u8981\u5BFC\u5165\u7684\u5F52\u6863\u6587\u4EF6\u3002");
     }
     async function dispatch(body) {
-      await validateBoard(session.boardId, boardField, body);
+      await validateBoard(session.boardId, boardInput, body);
       signal.throwIfAborted();
       await readSession(session.id);
       const local = {
         route,
-        mediaType: mediaType2,
+        mediaType: requiresCommand ? archiveMediaType : protobufMediaType,
         commandId: input2.commandId,
         method: "POST",
         body
@@ -58784,7 +58721,7 @@ function createAppBridge(options) {
   async function execute(input2, signal) {
     signal.throwIfAborted();
     if (input2.action === "connect") {
-      return { session: await connect(input2.boardId) };
+      return { session: await connect(input2.boardId, signal) };
     }
     const session = await readSession(input2.sessionId);
     switch (input2.action) {
@@ -58820,6 +58757,79 @@ function createAppBridge(options) {
   }
   return { connect, execute, close };
 }
+
+// src/entrypoints/mcp/schema.ts
+var id4 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var base64Chunk = external_exports.string().max(Math.ceil(panelChunkBytes / 3) * 4);
+var offset = external_exports.number().int().min(0);
+var version3 = external_exports.literal(panelProtocolVersion);
+var sessionId = external_exports.uuid();
+var coordinate5 = external_exports.number().min(-1e9).max(1e9);
+var panelCamera = external_exports.strictObject({
+  x: coordinate5,
+  y: coordinate5,
+  zoom: external_exports.number().min(0.05).max(8)
+});
+var panelState = external_exports.strictObject({
+  boardId: id4,
+  selectedIds: external_exports.array(id4).max(40),
+  selectedCount: external_exports.number().int().min(0).max(4294967295),
+  viewport: panelCamera,
+  focusedObjectId: id4.optional(),
+  returnViewport: panelCamera.optional()
+});
+var openSchema = external_exports.object({ boardId: id4.optional() }).strict();
+var bridgeSchema = external_exports.discriminatedUnion("action", [
+  external_exports.object({ version: version3, action: external_exports.literal("connect"), boardId: id4.optional() }).strict(),
+  external_exports.strictObject({
+    version: version3,
+    action: external_exports.literal("view"),
+    sessionId,
+    viewId: id4,
+    sequence: external_exports.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    state: panelState.optional()
+  }),
+  external_exports.object({
+    version: version3,
+    action: external_exports.literal("request"),
+    sessionId,
+    service: external_exports.string().max(80),
+    method: external_exports.string().max(50),
+    body: base64Chunk.optional(),
+    uploadId: external_exports.uuid().optional(),
+    commandId: id4.optional()
+  }).strict(),
+  external_exports.object({
+    version: version3,
+    action: external_exports.literal("asset"),
+    sessionId,
+    boardId: id4,
+    assetId: id4
+  }).strict(),
+  external_exports.object({
+    version: version3,
+    action: external_exports.literal("upload"),
+    sessionId,
+    transferId: external_exports.uuid().optional(),
+    offset: offset.max(panelMaximumBytes),
+    size: external_exports.number().int().min(1).max(panelMaximumBytes),
+    data: base64Chunk
+  }).strict(),
+  external_exports.object({
+    version: version3,
+    action: external_exports.literal("download"),
+    sessionId,
+    transferId: external_exports.uuid(),
+    offset: offset.max(panelMaximumResponseBytes)
+  }).strict(),
+  external_exports.object({
+    version: version3,
+    action: external_exports.literal("release"),
+    sessionId,
+    transferId: external_exports.uuid()
+  }).strict(),
+  external_exports.object({ version: version3, action: external_exports.literal("close"), sessionId }).strict()
+]);
 
 // src/entrypoints/mcp/index.ts
 var appUri = "ui://luming-studio-ii/app";
@@ -58936,7 +58946,7 @@ function createStudioMcpServer(options) {
     async ({ boardId: boardId3 }, { signal }) => {
       try {
         signal.throwIfAborted();
-        const session = await bridge.connect(boardId3);
+        const session = await bridge.connect(boardId3, signal);
         return {
           content: [],
           structuredContent: { ok: true, data: { boardId: boardId3 } },
@@ -59056,19 +59066,147 @@ async function connectStudioMcpServer(options) {
 // src/infrastructure/platform/index.ts
 import { DatabaseSync } from "node:sqlite";
 
+// src/infrastructure/platform/guest-web-assets.ts
+import { extname, join } from "node:path";
+var assetTypes = /* @__PURE__ */ new Map([
+  [".css", "text/css; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".png", "image/png"],
+  [".svg", "image/svg+xml"],
+  [".wasm", "application/wasm"],
+  [".woff", "font/woff"],
+  [".woff2", "font/woff2"]
+]);
+var assetPath2 = /^\/assets\/([\w.-]+)$/u;
+var entryName = "index.html";
+function isBundledAsset(name2) {
+  const filename = assetPath2.exec("/" + name2)?.[1];
+  return filename !== void 0 && assetTypes.has(extname(filename));
+}
+function isGuestWebFile(name2) {
+  return name2 === entryName || isBundledAsset(name2);
+}
+function guestWebReader(read) {
+  return async (pathname) => {
+    if (pathname === "/") {
+      const bytes2 = await read(entryName);
+      return bytes2 && {
+        contentType: "text/html; charset=utf-8",
+        bytes: Buffer.from(
+          bytes2.toString("utf8").replace(/<html(?=[\s>])/iu, '<html data-studio-guest-entry="true"')
+        )
+      };
+    }
+    const filename = assetPath2.exec(pathname)?.[1];
+    const contentType = filename && assetTypes.get(extname(filename));
+    if (!filename || !contentType) {
+      return void 0;
+    }
+    const bytes = await read("assets/" + filename);
+    return bytes && { contentType, bytes };
+  };
+}
+function snapshotGuestWebAssets(files) {
+  if (!files.has(entryName)) {
+    throw new Error("The managed Studio Web entry must be a regular file.");
+  }
+  return guestWebReader((name2) => Promise.resolve(files.get(name2)));
+}
+
 // src/infrastructure/platform/mcp-runtime.ts
 var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, open as open2, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, open as open2, readFile as readFile2, realpath, rename, unlink, writeFile } from "node:fs/promises";
+import { join as join3 } from "node:path";
 import process3 from "node:process";
 import { createInterface } from "node:readline";
+
+// src/infrastructure/platform/managed-service-protocol.ts
+import { createHash } from "node:crypto";
+import { lstat, readFile, readdir } from "node:fs/promises";
+import { join as join2, relative, sep } from "node:path";
+var identityRoute = "/studio-private/runtime";
+var panelRoute = identityRoute + "/panel";
+var handoffRoute = identityRoute + "/handoff";
+var instanceHeader = "x-studio-runtime-instance";
+var panelHeader = "x-studio-panel-id";
+var expiresHeader = "x-studio-panel-expires";
+var runtimeProtocol = 1;
+var instanceVariable = "LUMING_STUDIO_II_SERVICE_INSTANCE";
+var versionVariable = "LUMING_STUDIO_II_SERVICE_VERSION";
+var instancePattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
+var buildPattern = /^[0-9a-f]{64}$/u;
+var versionPattern = /^[0-9A-Za-z.+-]{1,96}$/u;
+function validInstanceId(value) {
+  return typeof value === "string" && instancePattern.test(value);
+}
+function validReleaseVersion(value) {
+  return typeof value === "string" && versionPattern.test(value);
+}
+function readIdentity(value) {
+  if (!value || typeof value !== "object") {
+    return void 0;
+  }
+  const { protocol, instanceId, build, version: version4, actorId, pid } = value;
+  if (protocol !== runtimeProtocol || !validInstanceId(instanceId)) {
+    return void 0;
+  }
+  const validBuild = typeof build === "string" && buildPattern.test(build);
+  const validProcess = typeof pid === "number" && Number.isSafeInteger(pid) && pid > 0;
+  const validRelease = typeof actorId === "string" && validReleaseVersion(version4);
+  if (!validBuild || !validProcess || !validRelease) {
+    return void 0;
+  }
+  return { protocol, instanceId, build, version: version4, actorId, pid };
+}
+function sameServiceIdentity(left, right) {
+  return left.protocol === right.protocol && left.instanceId === right.instanceId && left.build === right.build && left.version === right.version && left.actorId === right.actorId && left.pid === right.pid;
+}
+async function readServiceBuild(directory, retainWeb = false) {
+  const webDirectory = join2(directory, "web");
+  if (!(await lstat(webDirectory)).isDirectory()) {
+    throw new Error("The managed Studio Web root must be a regular directory.");
+  }
+  const web = await readdir(webDirectory, { recursive: true, withFileTypes: true });
+  if (web.some((entry) => entry.isSymbolicLink())) {
+    throw new Error("The managed Studio Web build must contain regular files.");
+  }
+  const files = [
+    "app.html",
+    "backend.mjs",
+    "resvg.wasm",
+    "server.mjs",
+    ...web.filter((entry) => entry.isFile()).map((entry) => relative(directory, join2(entry.parentPath, entry.name)).split(sep).join("/"))
+  ].sort();
+  const build = createHash("sha256");
+  const html = await readFile(join2(directory, "app.html"));
+  const webSnapshot = /* @__PURE__ */ new Map();
+  for (const path3 of files) {
+    const content = path3 === "app.html" ? html : await readFile(join2(directory, path3));
+    build.update(path3).update("\0").update(createHash("sha256").update(content).digest());
+    if (retainWeb && path3.startsWith("web/")) {
+      const name2 = path3.slice("web/".length);
+      if (isGuestWebFile(name2)) {
+        webSnapshot.set(name2, content);
+      }
+    }
+  }
+  return {
+    build: build.digest("hex"),
+    html,
+    guestAssets: retainWeb ? snapshotGuestWebAssets(webSnapshot) : void 0
+  };
+}
+
+// src/infrastructure/platform/mcp-runtime.ts
 var readyTimeoutMillis = 15e3;
 var requestTimeoutMillis = 9e4;
+var managementTimeoutMillis = 3e3;
+var handoffTimeoutMillis = 8e3;
 var privateToken = /^[A-Za-z0-9_-]{43}$/u;
 var loopbackOrigin = /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/u;
-var healthRoute = "/luming.studio.v1.WhiteboardService/GetBoardScene";
+var releaseKeyPattern = /^[0-9A-Za-z.+-]{1,96}:[0-9a-f]{64}$/u;
 var suggestionAgentRoute = "/luming.studio.v1.BoardSuggestionService/SubmitBoardSuggestion";
 var choiceAgentRoute = "/luming.studio.v1.BoardSuggestionService/ChooseAgentBoardSuggestion";
 var activityAgentRoute = "/luming.studio.v1.BoardRoomService/ChangeAgentActivity";
@@ -59103,15 +59241,41 @@ function readVersion(value) {
   if (!isRecord(value) || value.name !== "luming-studio-ii") {
     throw new Error("The Studio runtime plugin manifest is missing or incompatible.");
   }
-  if (typeof value.version !== "string" || !value.version) {
-    throw new Error("The Studio plugin manifest has no version.");
+  if (!validReleaseVersion(value.version)) {
+    throw new Error("The Studio plugin manifest has no valid version.");
   }
   return value.version;
+}
+function releaseKey(release) {
+  return release.version + ":" + release.build;
+}
+function readSuperseded(value) {
+  if (value === void 0) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    throw new Error("Invalid Studio service build history.");
+  }
+  return value.map((key) => {
+    if (typeof key !== "string" || !releaseKeyPattern.test(key)) {
+      throw new Error("Invalid Studio service build history.");
+    }
+    return key;
+  });
+}
+function supersededBuilds(existing, release) {
+  const keys = new Set(existing?.superseded);
+  const running = existing?.identity;
+  if (running) {
+    keys.add(releaseKey(running));
+  }
+  keys.delete(releaseKey(release));
+  return [...keys];
 }
 async function readService(path3) {
   let value;
   try {
-    value = JSON.parse(await readFile(path3, "utf8"));
+    value = JSON.parse(await readFile2(path3, "utf8"));
   } catch (error62) {
     if (systemCode(error62) === "ENOENT") {
       return void 0;
@@ -59123,7 +59287,7 @@ async function readService(path3) {
   }
   const { token, agentToken, pid, actorId, version: version4 } = value;
   const validProcess = typeof pid === "number" && Number.isSafeInteger(pid) && pid > 0;
-  const validIdentity = typeof actorId === "string" && typeof version4 === "string";
+  const validIdentity = typeof actorId === "string" && validReleaseVersion(version4);
   if (!validProcess || !validIdentity || typeof token !== "string") {
     throw new Error("Invalid Studio service record.");
   }
@@ -59133,7 +59297,16 @@ async function readService(path3) {
   if (!privateToken.test(agentToken) || agentToken === token) {
     throw new Error("Invalid Studio service credential.");
   }
-  return { origin: validateOrigin(value.origin), token, agentToken, pid, actorId, version: version4 };
+  return {
+    origin: validateOrigin(value.origin),
+    token,
+    agentToken,
+    pid,
+    actorId,
+    version: version4,
+    identity: readIdentity(value),
+    superseded: readSuperseded(value.superseded)
+  };
 }
 function isAlive(pid) {
   try {
@@ -59149,19 +59322,71 @@ function isAlive(pid) {
     throw error62;
   }
 }
-async function probe(service) {
-  const response = await fetch(new URL(healthRoute, service.origin), {
-    method: "POST",
+function managementRequest(service, route, method5, headers = {}, signal) {
+  const timeout = AbortSignal.timeout(managementTimeoutMillis);
+  return fetch(new URL(route, service.origin), {
+    method: method5,
     headers: {
+      ...headers,
       authorization: "Bearer " + service.token,
-      "content-type": "application/protobuf"
+      [instanceHeader]: service.identity.instanceId
     },
     redirect: "error",
-    signal: AbortSignal.timeout(3e3)
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout
   });
+}
+async function verifyService(service) {
+  const response = await managementRequest(service, identityRoute, "GET");
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error("The Studio service did not authenticate its instance.");
+  }
+  const actual = readIdentity(await response.json());
+  if (!actual || !sameServiceIdentity(actual, service.identity)) {
+    throw new Error("The Studio service identity did not match its service record.");
+  }
+}
+function handoffBlockers(value) {
+  if (!isRecord(value)) {
+    return "";
+  }
+  const descriptions = [];
+  if (typeof value.panels === "number" && Number.isSafeInteger(value.panels) && value.panels > 0) {
+    descriptions.push("\u6709\u6253\u5F00\u7684 Studio \u9762\u677F");
+  }
+  if (typeof value.requests === "number" && Number.isSafeInteger(value.requests) && value.requests > 0) {
+    descriptions.push("\u6709\u6B63\u5728\u5904\u7406\u7684\u8BF7\u6C42");
+  }
+  if (value.recentGuest === true) {
+    descriptions.push("\u6700\u8FD1\u6709\u8BBF\u5BA2\u6D3B\u52A8");
+  }
+  return descriptions.join("\u3001");
+}
+async function requestHandoff(service, unavailable) {
+  let response;
+  try {
+    response = await managementRequest(service, handoffRoute, "POST");
+  } catch (cause) {
+    throw unavailable("\u65E0\u6CD5\u8054\u7CFB\u73B0\u6709 Studio \u540E\u53F0\u8FDB\u884C\u4EA4\u63A5\uFF0C\u8BF7\u91CD\u8BD5\u3002", cause);
+  }
+  if (response.status === 409) {
+    const detail = handoffBlockers(await response.json());
+    throw unavailable(
+      detail ? "\u73B0\u6709 Studio \u540E\u53F0" + detail + "\u3002\u5173\u95ED\u76F8\u5173\u9762\u677F\u6216\u7B49\u5F85\u534F\u4F5C\u7ED3\u675F\u540E\u518D\u91CD\u8BD5\u3002" : "\u73B0\u6709 Studio \u540E\u53F0\u4ECD\u5728\u4F7F\u7528\u3002\u7B49\u5F85\u534F\u4F5C\u7ED3\u675F\u540E\u518D\u91CD\u8BD5\u3002"
+    );
+  }
   await response.body?.cancel();
-  if (response.status !== 400) {
-    throw new Error("The existing Studio service did not confirm its loopback connection.");
+  if (response.status !== 202) {
+    throw unavailable("\u73B0\u6709 Studio \u540E\u53F0\u672A\u63A5\u53D7\u4EA4\u63A5\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+  }
+  const until = Date.now() + handoffTimeoutMillis;
+  while (isAlive(service.pid) && Date.now() < until) {
+    await new Promise((resolve2) => {
+      setTimeout(resolve2, 100);
+    });
+  }
+  if (isAlive(service.pid)) {
+    throw unavailable("\u73B0\u6709 Studio \u540E\u53F0\u6B63\u5728\u9000\u51FA\uFF0C\u8BF7\u7A0D\u540E\u91CD\u65B0\u8FDE\u63A5\u3002");
   }
 }
 async function releaseFile(path3) {
@@ -59176,7 +59401,11 @@ async function releaseFile(path3) {
 async function writeService(path3, record2) {
   const temp = path3 + "." + randomUUID();
   try {
-    await writeFile(temp, JSON.stringify(record2), { flag: "wx", mode: 384 });
+    const { identity, ...connection } = record2;
+    await writeFile(temp, JSON.stringify({ ...connection, ...identity }), {
+      flag: "wx",
+      mode: 384
+    });
     await rename(temp, path3);
   } finally {
     await releaseFile(temp);
@@ -59221,23 +59450,26 @@ function waitForOrigin(child) {
     reader.once("line", handleLine);
   });
 }
-async function startBackend(options, version4, servicePath, log) {
+async function startBackend(options, release, superseded, servicePath, log) {
   const { dataRoot: dataRoot2, runtimeDirectory, actorId } = options;
   const token = randomBytes(32).toString("base64url");
   const agentToken = randomBytes(32).toString("base64url");
-  const child = spawn(process3.execPath, [join(runtimeDirectory, "backend.mjs")], {
+  const instanceId = randomUUID();
+  const child = spawn(process3.execPath, [join3(runtimeDirectory, "backend.mjs")], {
     cwd: runtimeDirectory,
     detached: true,
     windowsHide: true,
     stdio: ["ignore", "pipe", log],
     env: {
       ...process3.env,
-      LUMING_STUDIO_II_DB: join(dataRoot2, "studio.sqlite"),
+      LUMING_STUDIO_II_DB: join3(dataRoot2, "studio.sqlite"),
       LUMING_STUDIO_II_ACTOR: actorId,
       LUMING_STUDIO_II_TOKEN: token,
       LUMING_STUDIO_II_AGENT_TOKEN: agentToken,
       LUMING_STUDIO_II_PORT: "0",
-      LUMING_STUDIO_II_WEB_ROOT: join(runtimeDirectory, "web")
+      LUMING_STUDIO_II_WEB_ROOT: join3(runtimeDirectory, "web"),
+      [instanceVariable]: instanceId,
+      [versionVariable]: release.version
     }
   });
   try {
@@ -59245,8 +59477,15 @@ async function startBackend(options, version4, servicePath, log) {
     if (child.pid === void 0) {
       throw new Error("Studio background service has no process identity.");
     }
-    const record2 = { origin, token, agentToken, pid: child.pid, actorId, version: version4 };
-    await probe(record2);
+    const identity = {
+      ...release,
+      protocol: runtimeProtocol,
+      instanceId,
+      pid: child.pid,
+      actorId
+    };
+    const record2 = { origin, token, agentToken, ...identity, identity, superseded };
+    await verifyService(record2);
     await writeService(servicePath, record2);
     return record2;
   } catch (error62) {
@@ -59257,32 +59496,50 @@ async function startBackend(options, version4, servicePath, log) {
     child.unref();
   }
 }
-async function launch(options, version4, servicePath) {
-  const log = await open2(join(options.dataRoot, "backend.log"), "a", 384);
+async function launch(options, release, superseded, servicePath) {
+  const log = await open2(join3(options.dataRoot, "backend.log"), "a", 384);
   try {
-    return await startBackend(options, version4, servicePath, log.fd);
+    return await startBackend(options, release, superseded, servicePath, log.fd);
   } finally {
     await log.close();
   }
 }
-async function acquireService(options, version4) {
-  const { dataRoot: dataRoot2, actorId } = options;
-  const state = join(dataRoot2, "service.json");
+async function acquireService(options, release, allowHandoff) {
+  const { dataRoot: dataRoot2, actorId, unavailable } = options;
+  const state = join3(dataRoot2, "service.json");
   const unlock = await import_proper_lockfile.default.lock(dataRoot2, {
     realpath: false,
-    lockfilePath: join(dataRoot2, "service-start.lock"),
-    retries: { retries: 110, factor: 1, minTimeout: 150, maxTimeout: 150 }
+    lockfilePath: join3(dataRoot2, "service-start.lock"),
+    retries: { retries: 185, factor: 1, minTimeout: 150, maxTimeout: 150 }
   });
   try {
-    const existing = await readService(state);
+    const existing = await readService(state).catch((cause) => {
+      throw unavailable("\u65E0\u6CD5\u8BFB\u53D6 Studio \u540E\u53F0\u72B6\u6001\uFF0C\u65E0\u6CD5\u786E\u8BA4\u8BE5\u6570\u636E\u76EE\u5F55\u662F\u5426\u5DF2\u5728\u4F7F\u7528\u3002", cause);
+    });
     if (existing && isAlive(existing.pid)) {
-      if (existing.actorId !== actorId || existing.version !== version4) {
-        throw new Error("The selected data root already serves another Studio version or owner.");
+      if (existing.actorId !== actorId) {
+        throw unavailable("\u6B64\u6570\u636E\u76EE\u5F55\u6B63\u5728\u7531\u53E6\u4E00\u4E2A Studio \u8EAB\u4EFD\u4F7F\u7528\u3002");
       }
-      await probe(existing);
-      return existing;
+      if (!existing.identity) {
+        throw unavailable(
+          "\u6B64\u6570\u636E\u76EE\u5F55\u4E2D\u7684\u65E7\u7248 Studio \u540E\u53F0\u4E0D\u652F\u6301\u5B89\u5168\u4EA4\u63A5\u3002\u4FDD\u5B58\u5E76\u5173\u95ED\u534F\u4F5C\u540E\uFF0C\u9000\u51FA\u65E7\u540E\u53F0\u518D\u91CD\u8BD5\u3002"
+        );
+      }
+      const managed = { ...existing, identity: existing.identity };
+      try {
+        await verifyService(managed);
+      } catch (cause) {
+        throw unavailable("\u65E0\u6CD5\u6838\u5B9E\u73B0\u6709 Studio \u540E\u53F0\u7684\u8FD0\u884C\u8EAB\u4EFD\u3002\u8BF7\u68C0\u67E5\u8BE5\u540E\u53F0\u540E\u91CD\u8BD5\u3002", cause);
+      }
+      if (existing.version === release.version && existing.identity.build === release.build) {
+        return managed;
+      }
+      if (!allowHandoff || existing.superseded.includes(releaseKey(release))) {
+        throw unavailable("Studio \u540E\u53F0\u5DF2\u5207\u6362\u5230\u53E6\u4E00\u6784\u5EFA\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00 Studio \u63D2\u4EF6\u3002");
+      }
+      await requestHandoff(managed, unavailable);
     }
-    return await launch(options, version4, state);
+    return await launch(options, release, supersededBuilds(existing, release), state);
   } finally {
     await unlock();
   }
@@ -59290,23 +59547,103 @@ async function acquireService(options, version4) {
 async function loadMcpRuntime(input2) {
   await mkdir(input2.dataRoot, { recursive: true, mode: 448 });
   const options = { ...input2, dataRoot: await realpath(input2.dataRoot) };
-  const [html, manifest] = await Promise.all([
-    readFile(join(options.runtimeDirectory, "app.html"), "utf8"),
-    readFile(join(options.runtimeDirectory, "..", "plugin.json"), "utf8")
+  const [manifest, { build, html }] = await Promise.all([
+    readFile2(join3(options.runtimeDirectory, "..", "plugin.json"), "utf8"),
+    readServiceBuild(options.runtimeDirectory)
   ]);
   const pluginVersion = readVersion(JSON.parse(manifest));
   let pending;
+  let acquired = false;
+  const panelLeases = /* @__PURE__ */ new Map();
+  function localService() {
+    pending ??= acquireService(options, { version: pluginVersion, build }, !acquired).then(
+      (service) => {
+        acquired = true;
+        return service;
+      }
+    );
+    return pending;
+  }
+  function invalidate(acquisition) {
+    if (pending === acquisition) {
+      pending = void 0;
+    }
+  }
+  async function openPanelSession(id5, expiresAtMillis, signal) {
+    signal.throwIfAborted();
+    const acquisition = localService();
+    let service;
+    const registering = async () => {
+      service = await acquisition;
+      signal.throwIfAborted();
+      const response = await managementRequest(
+        service,
+        panelRoute,
+        "POST",
+        {
+          [panelHeader]: id5,
+          [expiresHeader]: String(expiresAtMillis)
+        },
+        signal
+      );
+      await response.body?.cancel();
+      if (response.status !== 204) {
+        throw options.unavailable("\u65E0\u6CD5\u6253\u5F00 Studio \u9762\u677F\u3002\u540E\u53F0\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+      }
+    };
+    const registration = registering();
+    panelLeases.set(
+      id5,
+      registration.then(
+        () => service,
+        (error62) => {
+          if (service && error62 !== signal.reason) {
+            options.reportFailure(error62);
+          }
+          return service;
+        }
+      )
+    );
+    try {
+      await registration;
+    } catch (error62) {
+      if (!signal.aborted || error62 !== signal.reason) {
+        invalidate(acquisition);
+      }
+      throw error62;
+    }
+  }
+  async function closePanelSession(id5) {
+    const lease = panelLeases.get(id5);
+    panelLeases.delete(id5);
+    const service = await lease;
+    if (!service) {
+      return;
+    }
+    try {
+      const response = await managementRequest(service, panelRoute, "DELETE", {
+        [panelHeader]: id5
+      });
+      await response.body?.cancel();
+    } catch (error62) {
+      options.reportFailure(error62);
+    }
+  }
   async function forward(request, signal, role, author) {
     signal.throwIfAborted();
+    const acquisition = localService();
     try {
-      const service = await (pending ??= acquireService(options, pluginVersion));
+      const service = await acquisition;
       signal.throwIfAborted();
       const endpoint = new URL(request.route, service.origin);
       if (endpoint.origin !== service.origin) {
         throw new Error("Invalid Studio loopback operation.");
       }
       const credential = role === "agent" ? service.agentToken : service.token;
-      const headers = new Headers({ authorization: "Bearer " + credential });
+      const headers = new Headers({
+        authorization: "Bearer " + credential,
+        [instanceHeader]: service.identity.instanceId
+      });
       if (request.mediaType) {
         headers.set("content-type", request.mediaType);
       }
@@ -59325,12 +59662,12 @@ async function loadMcpRuntime(input2) {
         signal: AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMillis)])
       });
       if (response.status === 401) {
-        pending = void 0;
+        invalidate(acquisition);
       }
       return response;
     } catch (error62) {
       if (!signal.aborted || error62 !== signal.reason) {
-        pending = void 0;
+        invalidate(acquisition);
       }
       throw error62;
     }
@@ -59343,8 +59680,10 @@ async function loadMcpRuntime(input2) {
     );
   }
   return {
-    html,
+    html: html.toString("utf8"),
     pluginVersion,
+    openPanelSession,
+    closePanelSession,
     dispatch: (request, signal) => forward(request, signal, "owner"),
     dispatchAgentSuggestion: (body, signal) => forwardAgent(suggestionAgentRoute, body, signal),
     dispatchAgentChoice: (body, signal) => forwardAgent(choiceAgentRoute, body, signal),
@@ -59370,7 +59709,7 @@ async function loadMcpRuntime(input2) {
 import { openAsBlob } from "node:fs";
 import { mkdtemp, open as open3, rmdir, unlink as unlink2 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join as join2 } from "node:path";
+import { join as join4 } from "node:path";
 function isMissing(error62) {
   return error62 instanceof Error && "code" in error62 && error62.code === "ENOENT";
 }
@@ -59384,8 +59723,8 @@ async function removeOwnedFile(path3, remove) {
   }
 }
 async function createMcpSpool() {
-  const folder = await mkdtemp(join2(tmpdir(), "luming-ii-transfer-"));
-  const path3 = join2(folder, "content");
+  const folder = await mkdtemp(join4(tmpdir(), "luming-ii-transfer-"));
+  const path3 = join4(folder, "content");
   const file2 = await open3(path3, "wx+", 384).catch(async (error62) => {
     try {
       await removeOwnedFile(folder, rmdir);
@@ -59437,9 +59776,9 @@ async function createMcpSpool() {
 
 // src/infrastructure/platform/mcp-files.ts
 import { constants } from "node:fs";
-import { lstat, mkdir as mkdir2, mkdtemp as mkdtemp2, open as open4, realpath as realpath2, writeFile as writeFile2 } from "node:fs/promises";
+import { lstat as lstat2, mkdir as mkdir2, mkdtemp as mkdtemp2, open as open4, realpath as realpath2, writeFile as writeFile2 } from "node:fs/promises";
 import { platform } from "node:os";
-import { basename, dirname, extname, isAbsolute, join as join3, resolve } from "node:path";
+import { basename, dirname, extname as extname2, isAbsolute, join as join5, resolve } from "node:path";
 var assetFileLimit = 20 * 1024 * 1024;
 var windows = platform() === "win32";
 var readFlags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
@@ -59458,7 +59797,7 @@ async function readLocalFile(path3, maximumBytes2, signal) {
   if (!isLocalAbsolutePath(path3)) {
     throw new TypeError("\u8BF7\u63D0\u4F9B\u672C\u673A\u6587\u4EF6\u7684\u7EDD\u5BF9\u8DEF\u5F84\u3002");
   }
-  const before = await lstat(path3);
+  const before = await lstat2(path3);
   const canonical = await realpath2(path3);
   if (before.isSymbolicLink() || !samePath(canonical, resolve(path3))) {
     throw new TypeError("\u8BF7\u9009\u62E9\u6587\u4EF6\u7684\u771F\u5B9E\u8DEF\u5F84\uFF0C\u4E0D\u80FD\u901A\u8FC7\u7B26\u53F7\u94FE\u63A5\u5BFC\u5165\u3002");
@@ -59499,7 +59838,7 @@ async function readLocalFile(path3, maximumBytes2, signal) {
 function createMcpFileAccess(dataRoot2, archiveFileLimit) {
   return {
     readArchiveFile(path3, signal) {
-      if (extname(path3).toLowerCase() !== ".zip") {
+      if (extname2(path3).toLowerCase() !== ".zip") {
         throw new TypeError("\u8BF7\u9009\u62E9 Studio ZIP \u5F52\u6863\u3002");
       }
       return readLocalFile(path3, archiveFileLimit, signal);
@@ -59515,19 +59854,19 @@ function createMcpFileAccess(dataRoot2, archiveFileLimit) {
         throw new TypeError("\u5BFC\u51FA\u6587\u4EF6\u540D\u79F0\u65E0\u6548\u3002");
       }
       const root2 = await realpath2(dataRoot2);
-      const folder = join3(root2, "exports");
+      const folder = join5(root2, "exports");
       await mkdir2(folder, { recursive: true, mode: 448 });
       const exportsRoot = await realpath2(folder);
       if (!samePath(exportsRoot, folder)) {
         throw new Error("\u5BFC\u51FA\u76EE\u5F55\u4E0D\u5728 Studio \u6570\u636E\u6839\u5185\u3002");
       }
       signal.throwIfAborted();
-      const directory = await mkdtemp2(join3(exportsRoot, "board-"));
+      const directory = await mkdtemp2(join5(exportsRoot, "board-"));
       const actualDirectory = await realpath2(directory);
       if (!samePath(actualDirectory, directory) || !samePath(dirname(actualDirectory), exportsRoot)) {
         throw new Error("\u5BFC\u51FA\u76EE\u5F55\u4E0D\u5728 Studio \u6570\u636E\u6839\u5185\u3002");
       }
-      const path3 = join3(actualDirectory, name2);
+      const path3 = join5(actualDirectory, name2);
       await writeFile2(path3, bytes, { mode: 384, flag: "wx", signal });
       return path3;
     }
@@ -59577,7 +59916,7 @@ var svgAttributes = new Set(
   )
 );
 
-// src/infrastructure/platform/png-renderer.ts
+// src/infrastructure/platform/png-renderer/index.ts
 var maxStaticMarkup = 32 * 1024 * 1024;
 
 // src/bootstrap/mcp-main.ts
@@ -59592,7 +59931,7 @@ function dataRoot() {
     }
     return directory;
   }
-  return process4.env[dataRootVariable] ?? join4(homedir(), ".codexworkbench", "luming-studio-ii");
+  return process4.env[dataRootVariable] ?? join6(homedir(), ".codexworkbench", "luming-studio-ii");
 }
 function reportFailure(error62) {
   const name2 = error62 instanceof Error ? error62.name : "UnknownError";
@@ -59602,7 +59941,9 @@ var root = dataRoot();
 var { dispatchAgentActivity, ...runtime } = await loadMcpRuntime({
   runtimeDirectory: fileURLToPath(new URL(".", import.meta.url)),
   dataRoot: root,
-  actorId: process4.env[actorVariable] ?? "local"
+  actorId: process4.env[actorVariable] ?? "local",
+  unavailable: (message, cause) => new BridgeError("UNAVAILABLE", message, { cause }),
+  reportFailure
 });
 var server = await connectStudioMcpServer({
   ...runtime,

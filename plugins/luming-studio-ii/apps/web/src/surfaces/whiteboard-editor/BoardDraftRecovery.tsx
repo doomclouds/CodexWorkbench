@@ -239,10 +239,16 @@ export function BoardDraftRecovery({
   }
 
   const actions: RecoveryCommands = {
-    choose: (draft) => inspect(draft),
+    choose: (draft) =>
+      inspect(draft, async (access, _current, signal) => {
+        if (await access.confirmReceipt(draft, signal)) {
+          refresh(access);
+          setMessage('已确认原保存，已清理这份本机草稿。');
+        }
+      }),
     discard: (draft) =>
       inspect(draft, (access) => {
-        access.remove(draft.id);
+        access.remove(draft);
         refresh(access);
       }),
     apply: (draft) =>
@@ -261,14 +267,16 @@ export function BoardDraftRecovery({
           }
         }
       }),
-    copy: copyText ? (draft) => inspect(draft, () => copyText(draft.data)) : undefined,
+    copy: copyText
+      ? (draft) => inspect(draft, () => copyText(JSON.stringify(draft.intent)))
+      : undefined,
     download: downloadFile
       ? (draft) =>
           inspect(draft, () => {
             downloadFile({
               filename: '白板草稿-' + draft.id + '.json',
               mimeType: 'application/json',
-              content: new TextEncoder().encode(draft.data),
+              content: new TextEncoder().encode(JSON.stringify(draft.intent)),
             });
           })
       : undefined,
@@ -280,7 +288,8 @@ export function BoardDraftRecovery({
 
   const visible = picker?.scope === scope ? picker : undefined;
   const comparison = visible?.comparison;
-  const statusMessage = draftAccess.storageError || message;
+  const warning = draftAccess.storageError || draftAccess.receiptError;
+  const statusMessage = warning || message;
 
   return (
     <>
@@ -298,7 +307,7 @@ export function BoardDraftRecovery({
       >
         {visible && (
           <div className="studio-board-draft">
-            {draftAccess.storageError && <p role="status">{draftAccess.storageError}</p>}
+            {warning && <p role="status">{warning}</p>}
             {message && <p role="status">{message}</p>}
             {visible.entries.length > 0 ? (
               <ul className="studio-board-draft__list" aria-label="上次未确认的草稿">

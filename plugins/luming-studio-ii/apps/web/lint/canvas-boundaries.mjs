@@ -2,7 +2,6 @@ import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { isErasedModuleReference } from '../../../../../tooling/studio-lint/module-reference.mjs';
 import manifest from '../package.json' with { type: 'json' };
 import { allowsConnectorRoute, connectorRoute } from './connector-route-boundary.mjs';
-import gestureFrameBoundary from './gesture-frame-boundary.mjs';
 import {
   aliasTargets,
   baseRoot,
@@ -257,6 +256,11 @@ function allowedCanvasDependency(file, target) {
 
 function allowedUnitDependency(file, target) {
   const subject = unitSubject(file);
+  if (subject === 'gesture-frame') {
+    return ['canvas-gesture-frame', 'scene/index', 'contracts'].some(
+      (entry) => stem(target) === resolve(canvasRoot, entry),
+    );
+  }
 
   return (
     stem(target) === canvasContracts ||
@@ -676,7 +680,6 @@ export default {
   meta: { name: 'luming-canvas' },
   rules: {
     'contract-boundary': contractBoundary,
-    'gesture-frame-boundary': gestureFrameBoundary,
     'no-test-replacement': noTestReplacement,
     'object-format-boundary': objectFormatBoundary,
     'camera-transform-owner': cameraTransformOwner,

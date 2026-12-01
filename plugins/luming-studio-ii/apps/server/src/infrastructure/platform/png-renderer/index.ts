@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
-import { staticEmbedVector } from './export-static-html.js';
+import { staticEmbedVector } from '../export-static-html.js';
 
 const maxSide = 16_384;
 const maxPixels = 32_000_000;

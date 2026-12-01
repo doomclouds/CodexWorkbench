@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import noBrowserIo from './browser-capabilities.mjs';
+import fileReads from './file-reads.mjs';
 import {
   aliasTargets,
   baseRoot,
@@ -365,6 +366,7 @@ export default {
   rules: {
     'contract-boundary': contractBoundary,
     'no-browser-io': noBrowserIo,
+    'no-file-reads': fileReads,
     'test-contract': testContract,
   },
 };

@@ -16,6 +16,7 @@ import {
   importBoardAsset,
   isActiveBoardOwner,
   listBoardAssets,
+  type SuggestionAssetReferenceCheck,
 } from './board-assets.js';
 import {
   preparePublication,
@@ -205,6 +206,7 @@ async function importCurrent(
 export function createArchiveImportRepository(
   database: SqliteDatabase,
   validate: ValidateNativeObject,
+  checkSuggestionAsset: SuggestionAssetReferenceCheck,
   onChanged?: () => void,
 ): ArchiveImportPort {
   database.write((connection) => connection.exec(archiveSchema));
@@ -226,6 +228,8 @@ export function createArchiveImportRepository(
         importBoardAsset(connection, actorId, boardId, assetId, signature, asset),
       ),
     deleteBoardAsset: (actorId, boardId, assetId) =>
-      database.write((connection) => deleteBoardAsset(connection, actorId, boardId, assetId)),
+      database.write((connection) =>
+        deleteBoardAsset(connection, actorId, boardId, assetId, checkSuggestionAsset),
+      ),
   };
 }

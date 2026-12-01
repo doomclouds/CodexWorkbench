@@ -26,6 +26,7 @@ export function catalogRowCounts(path: string) {
         .prepare(
           `SELECT (SELECT count(*) FROM boards) AS boards,
                   (SELECT count(*) FROM board_members) AS members,
+                  (SELECT count(*) FROM board_lifecycle) AS lifecycle,
                   (SELECT count(*) FROM catalog_entries) AS entries,
                   (SELECT count(*) FROM catalog_create_receipts) AS receipts`,
         )

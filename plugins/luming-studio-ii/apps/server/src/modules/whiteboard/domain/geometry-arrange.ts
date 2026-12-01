@@ -1,4 +1,4 @@
-import { exportConnector, geometryCorners } from './export-geometry.js';
+import { exportConnector, geometryCorners } from './vector-geometry/export-geometry.js';
 import type { BoardArrange } from './geometry-parity.js';
 import type { BoardObject, Geometry, MoveDelta, Point } from './model.js';
 import { sectionContains } from './section.js';

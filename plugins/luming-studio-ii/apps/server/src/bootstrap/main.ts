@@ -2,7 +2,15 @@ import { timingSafeEqual } from 'node:crypto';
 import { networkInterfaces, userInfo } from 'node:os';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { loadGuestWebAssets } from '../infrastructure/platform/index.js';
+import {
+  createServiceLifecycle,
+  instanceVariable,
+  loadGuestWebAssets,
+  readIdentity,
+  readServiceBuild,
+  runtimeProtocol,
+  versionVariable,
+} from '../infrastructure/platform/index.js';
 import { createGuestWeb, createWhiteboardServer } from './index.js';
 
 const authPrefix = 'Bearer ';
@@ -38,7 +46,9 @@ function lanHost() {
   );
 
   if (!available) {
-    throw new Error('No local network address is available for Studio sharing.');
+    throw Object.assign(new Error('No local network address is available for Studio sharing.'), {
+      code: 'EADDRNOTAVAIL',
+    });
   }
 
   return available.address;
@@ -57,6 +67,12 @@ function matchesToken(supplied: Uint8Array, expected: Uint8Array | undefined) {
   );
 }
 
+function suppliedToken(value: string | undefined) {
+  if (value?.startsWith(authPrefix)) {
+    return Buffer.from(value.slice(authPrefix.length), 'utf8');
+  }
+}
+
 function agentAuthor(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' && /^agent-[A-Za-z0-9_-]{1,128}$/u.test(value)
     ? value
@@ -65,6 +81,33 @@ function agentAuthor(value: string | string[] | undefined): string | undefined {
 
 if (matchesToken(token, agentToken)) {
   throw new Error('Studio App and Agent credentials must be distinct.');
+}
+
+async function managedRuntime() {
+  const instanceId = process.env[instanceVariable];
+  const version = process.env[versionVariable];
+  if (instanceId === undefined && version === undefined) {
+    return undefined;
+  }
+
+  const { build, guestAssets } = await readServiceBuild(
+    fileURLToPath(new URL('.', import.meta.url)),
+    true,
+  );
+  const identity = readIdentity({
+    protocol: runtimeProtocol,
+    instanceId,
+    version,
+    build,
+    actorId,
+    pid: process.pid,
+  });
+
+  if (!identity || !guestAssets) {
+    throw new Error('Invalid managed Studio service identity.');
+  }
+
+  return { identity, guestAssets };
 }
 
 function reportFailure(error: unknown) {
@@ -81,27 +124,49 @@ function readOwnerDisplayName() {
   }
 }
 
+const managed = await managedRuntime();
+const lifecycle =
+  managed &&
+  createServiceLifecycle({
+    identity: managed.identity,
+    authorizeOwner(request) {
+      const supplied = suppliedToken(request.headers.authorization);
+
+      return supplied !== undefined && matchesToken(supplied, token);
+    },
+    requestShutdown: handleShutdown,
+    now: Date.now,
+  });
+let shuttingDown: Promise<void> | undefined;
+
 const guestWeb = createGuestWeb({
-  loadAssets: () =>
-    loadGuestWebAssets(
+  loadAssets() {
+    if (managed) {
+      return Promise.resolve(managed.guestAssets);
+    }
+
+    return loadGuestWebAssets(
       process.env[webRootVariable] ??
         fileURLToPath(new URL('../../../web/dist/app/', import.meta.url)),
-    ),
+    );
+  },
   lanHost,
   lanPort: Number(process.env[lanPortVariable] ?? '0'),
+  bindings: {
+    read: (scope) => runtime.sharingListenerBindings.read(scope),
+    write: (scope, binding) => runtime.sharingListenerBindings.write(scope, binding),
+  },
   createHandler: (scope, origin) => runtime.createGuestHandler({ scope, origin }),
   onError: reportFailure,
 });
 const runtime: ReturnType<typeof createWhiteboardServer> = createWhiteboardServer({
   databasePath: readSetting(databaseVariable),
+  serviceLifecycle: lifecycle?.handle,
   resolveActor(request) {
-    const header = request.headers.authorization;
-    if (!header?.startsWith(authPrefix)) {
+    const supplied = suppliedToken(request.headers.authorization);
+    if (!supplied) {
       return undefined;
     }
-
-    const supplied = Buffer.from(header.slice(authPrefix.length), 'utf8');
-
     if (matchesToken(supplied, token)) {
       return { id: actorId, kind: 'human' as const };
     }
@@ -120,6 +185,7 @@ const runtime: ReturnType<typeof createWhiteboardServer> = createWhiteboardServe
   sharing: {
     inviteOrigin: guestWeb.origin,
     activateScope: guestWeb.activate,
+    listenerFailure: guestWeb.failure,
     ownerDisplayName: readOwnerDisplayName(),
   },
 });
@@ -136,6 +202,7 @@ try {
 }
 
 async function shutdown() {
+  lifecycle?.stopAcceptingRequests();
   try {
     await guestWeb.close();
   } catch (error) {
@@ -147,7 +214,7 @@ async function shutdown() {
 }
 
 function handleShutdown() {
-  shutdown().catch((error: unknown) => {
+  shuttingDown ??= shutdown().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write('Could not stop the whiteboard service. ' + message + '\n');
     process.exitCode = 1;

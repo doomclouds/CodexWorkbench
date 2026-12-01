@@ -20,7 +20,7 @@ const browserGlobals = new Set(['globalThis', 'window', 'self']);
 const frameMessageMembers = new Set(['parent', 'postMessage']);
 const restrictedMembers = new Map([
   ['window', new Set([...browserCapabilities, 'parent', 'top', 'location', 'openai'])],
-  ['navigator', new Set(['clipboard'])],
+  ['navigator', new Set(['clipboard', 'sendBeacon', 'serviceWorker'])],
   ['document', new Set(['cookie', 'location', 'URL', 'documentURI', 'baseURI', 'referrer'])],
   ['URL', new Set(['createObjectURL', 'revokeObjectURL'])],
 ]);

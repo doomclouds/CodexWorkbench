@@ -1,11 +1,8 @@
 import { resolve } from 'node:path';
-import { sourceRoot } from './project-paths.mjs';
+import { contains, sourceRoot } from './project-paths.mjs';
 
 export const connectorRoute = '@codexworkbench/luming-studio-ii-whiteboard-shared/connector-route';
-const connectorFiles = new Set([
-  resolve(sourceRoot, 'ui/domain/canvas/connectors/geometry.ts'),
-  resolve(sourceRoot, 'ui/domain/canvas/connectors/path.ts'),
-]);
+const connectorRoot = resolve(sourceRoot, 'ui/domain/canvas/connectors');
 
 export function allowsConnectorRoute(file, node) {
   const namedImport =
@@ -13,5 +10,5 @@ export function allowsConnectorRoute(file, node) {
     node.specifiers.length > 0 &&
     node.specifiers.every(({ type }) => type === 'ImportSpecifier');
 
-  return connectorFiles.has(file) && namedImport;
+  return contains(connectorRoot, file) && !/\.[jt]sx$/u.test(file) && namedImport;
 }

@@ -15,16 +15,51 @@ export function grantCatalogEditor(path: string, boardId: string, actorId: strin
   }
 }
 
-export function clearLifecycleRows(path: string, boardIds: readonly string[]): void {
+export function installLegacyOwnerSchema(path: string, boardIds: readonly string[]): void {
   const database = openSqliteDatabase(path);
   try {
     database.write((connection) => {
+      connection.exec(`
+        CREATE TRIGGER IF NOT EXISTS catalog_record_created_owner
+        AFTER INSERT ON catalog_create_receipts
+        BEGIN
+          INSERT INTO board_lifecycle (board_id, owner_actor_id)
+          VALUES (NEW.board_id, NEW.actor_id);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS catalog_record_imported_owner
+        AFTER INSERT ON archive_import_receipts
+        WHEN NEW.board_id IS NOT NULL
+        BEGIN
+          INSERT INTO board_lifecycle (board_id, owner_actor_id)
+          VALUES (NEW.board_id, NEW.actor_id);
+        END;
+      `);
       const erase = connection.prepare('DELETE FROM board_lifecycle WHERE board_id = ?');
 
       for (const boardId of boardIds) {
         erase.run(boardId);
       }
     });
+  } finally {
+    database.close();
+  }
+}
+
+export function legacyOwnerTriggers(path: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    return database.read((connection) =>
+      connection
+        .prepare(`
+          SELECT name FROM sqlite_schema
+          WHERE type = 'trigger'
+            AND name IN ('catalog_record_created_owner', 'catalog_record_imported_owner')
+          ORDER BY name
+        `)
+        .all()
+        .map(({ name }) => name),
+    );
   } finally {
     database.close();
   }

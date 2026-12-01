@@ -138,8 +138,61 @@ function appFixture(
   return { ...fixture, mount, open, copied, downloads };
 }
 
+test('shows why an enabled listener is unavailable and retries before copying the original link', async () => {
+  const link = { ...viewerLink, url: localLink.replace('127.0.0.1', '192.168.1.18') };
+  let sharing: BoardSharingState = {
+    ...owner,
+    enabled: true,
+    scope: 'lan',
+    version: 4n,
+    links: [{ ...link, url: undefined }],
+    listenerFailure: 'portInUse',
+  };
+  const updates: SharingCommand[] = [];
+  const app = appFixture(
+    fixtureService({
+      getBoardSharing: async () => sharing,
+      updateBoardSharing: async (command) => {
+        updates.push(command);
+        sharing = {
+          ...sharing,
+          links: [link],
+          memberUrl: link.url.split('#')[0],
+          listenerFailure: undefined,
+        };
+
+        return {
+          kind: 'applied',
+          boardId: command.boardId,
+          commandId: command.commandId,
+          version: 4n,
+        };
+      },
+    }),
+  );
+
+  try {
+    const share = await app.open();
+    const copy = button(app.host, '复制仅查看链接');
+    expect(copy.disabled).toBe(true);
+    expect(share.hasAttribute('aria-description')).toBe(false);
+    expect(app.host.textContent).toContain('原分享端口被占用');
+    await click(button(app.host, '重试分享监听'));
+    expect(updates).toMatchObject([
+      { expectedVersion: 4n, operation: { kind: 'setScope', scope: 'lan' } },
+    ]);
+    expect(share.getAttribute('aria-description')).toBe('局域网共享已开启');
+    expect(app.host.textContent).not.toContain('原分享端口被占用');
+    await click(button(app.host, '复制仅查看链接'));
+    expect(app.copied).toEqual([link.url]);
+  } finally {
+    app.dispose();
+  }
+});
+
 test('shows the current LAN scope before opening share and after changing it', async () => {
-  let sharing: BoardSharingState = { ...owner, enabled: true, scope: 'lan' };
+  const lanAddress = 'http://192.168.1.18:8123/?board=' + sampleBoardId;
+  let sharing: BoardSharingState = { ...owner, enabled: true, scope: 'lan', memberUrl: lanAddress };
   const app = appFixture(
     fixtureService({
       getBoardSharing: async () => sharing,

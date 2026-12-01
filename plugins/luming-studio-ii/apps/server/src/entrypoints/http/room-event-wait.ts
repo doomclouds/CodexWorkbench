@@ -10,7 +10,6 @@ import {
   RoomAccessError,
   RoomCapacityError,
   type ParticipantKey,
-  type RoomAccess,
   type RoomEvent,
   type RoomEventCursor,
   type RoomsApplication,
@@ -70,10 +69,9 @@ interface WaitOptions {
 
 function waitForEvents({ application, boardId, key, cursor, response, authorize }: WaitOptions) {
   return new Promise<readonly RoomEvent[] | undefined>((resolve, reject) => {
-    let release: (() => void) | undefined;
+    let subscription: ReturnType<RoomsApplication['subscribeAfter']> | undefined;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let interval: ReturnType<typeof setInterval> | undefined;
-    let baseline: RoomAccess;
     let finished = false;
 
     function stop() {
@@ -81,7 +79,7 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
       clearTimeout(timeout);
       clearInterval(interval);
       response.off('close', cancel);
-      release?.();
+      subscription?.release();
     }
 
     function cancel() {
@@ -102,19 +100,14 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
       }
     }
 
-    function currentAccess(): RoomAccess {
+    function currentAccess() {
       const actor = authorize();
-      if (actor?.id !== key.actorId) {
+      if (actor?.id !== key.actorId || !subscription) {
         throw new RoomAccessError('Room access has changed');
       }
 
       actor.authorizeRead?.(boardId);
-      const access = application.access(boardId, key.actorId);
-      if (!access || access.canEdit !== baseline.canEdit || access.role !== baseline.role) {
-        throw new RoomAccessError('Room access has changed');
-      }
-
-      return access;
+      return subscription.currentAccess();
     }
 
     function complete(events: readonly RoomEvent[]) {
@@ -129,7 +122,7 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
         return;
       }
 
-      const subscription = application.subscribeAfter(boardId, key, cursor, {
+      subscription = application.subscribeAfter(boardId, key, cursor, {
         deliver: (event) => run(() => complete([event])),
         recheck: () =>
           run(() => {
@@ -140,8 +133,7 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
             throw new RoomCapacityError('Room event subscription closed');
           }),
       });
-      baseline = subscription.access;
-      release = subscription.release;
+
       if (subscription.events.length > 0) {
         complete(subscription.events);
         return;

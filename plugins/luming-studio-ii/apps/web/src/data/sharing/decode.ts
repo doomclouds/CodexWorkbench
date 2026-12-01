@@ -1,4 +1,5 @@
 import {
+  SharingListenerFailure as WireListenerFailure,
   SharingRejectionReason as WireRejection,
   SharingRole as WireRole,
   SharingScope as WireScope,
@@ -16,6 +17,7 @@ import type {
   GuestJoinResult,
   InvitationRole,
   SharingLink,
+  SharingListenerFailure,
   SharingMember,
   SharingReceipt,
   SharingRejection,
@@ -33,6 +35,13 @@ const roles = new Map<WireRole, SharingRole>([
 const scopes = new Map<WireScope, SharingScope>([
   [WireScope.LOCAL, 'local'],
   [WireScope.LAN, 'lan'],
+]);
+
+const listenerFailures = new Map<WireListenerFailure, SharingListenerFailure>([
+  [WireListenerFailure.PORT_IN_USE, 'portInUse'],
+  [WireListenerFailure.ADDRESS_UNAVAILABLE, 'addressUnavailable'],
+  [WireListenerFailure.PERMISSION_DENIED, 'permissionDenied'],
+  [WireListenerFailure.STARTUP_FAILED, 'startupFailed'],
 ]);
 
 const reasons = new Map<WireRejection, SharingRejection>([
@@ -199,6 +208,10 @@ export function readBoardSharing(
     members: role === 'owner' ? readMembers(value.members) : [],
     memberUrl: readMemberUrl(value.memberUrl, boardId),
     ownerDisplayName: role === 'owner' ? value.ownerDisplayName?.trim() || undefined : undefined,
+    listenerFailure:
+      role === 'owner' && value.listenerFailure !== undefined
+        ? listenerFailures.get(value.listenerFailure)
+        : undefined,
   };
 }
 

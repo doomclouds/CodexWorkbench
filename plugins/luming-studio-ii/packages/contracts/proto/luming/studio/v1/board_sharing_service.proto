@@ -24,6 +24,14 @@ enum SharingScope {
   SHARING_SCOPE_LAN = 2;
 }
 
+enum SharingListenerFailure {
+  SHARING_LISTENER_FAILURE_UNSPECIFIED = 0;
+  SHARING_LISTENER_FAILURE_PORT_IN_USE = 1;
+  SHARING_LISTENER_FAILURE_ADDRESS_UNAVAILABLE = 2;
+  SHARING_LISTENER_FAILURE_PERMISSION_DENIED = 3;
+  SHARING_LISTENER_FAILURE_STARTUP_FAILED = 4;
+}
+
 enum SharingRejectionReason {
   SHARING_REJECTION_REASON_UNSPECIFIED = 0;
   SHARING_REJECTION_REASON_FORBIDDEN = 1;
@@ -57,6 +65,7 @@ message BoardSharing {
   repeated SharingMember members = 9;
   string member_url = 10;
   optional string owner_display_name = 11;
+  optional SharingListenerFailure listener_failure = 12;
 }
 
 message SharingLink {

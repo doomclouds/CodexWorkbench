@@ -64,15 +64,12 @@ const maxChangedIds = 512;
 const maxChangedMetadataBytes = 48 * 1024;
 
 interface RoomSubscription {
-  readonly initial: RoomEvent;
-  readonly access: RoomAccess;
+  readonly currentAccess: () => RoomAccess;
   readonly release: () => void;
 }
 
-interface RoomEventSubscription {
+interface RoomEventSubscription extends RoomSubscription {
   readonly events: readonly RoomEvent[];
-  readonly access: RoomAccess;
-  readonly release: () => void;
 }
 
 interface RoomTimerReply {
@@ -83,10 +80,13 @@ interface RoomTimerReply {
 export interface RoomsApplication {
   snapshot(boardId: string, actorId: string): RoomEvent;
   onlineActorIds(boardId: string): ReadonlySet<string>;
-  access(boardId: string, actorId: string): RoomAccess | undefined;
   publishPresence(boardId: string, actorId: string, input: PresenceInput): boolean;
   leavePresence(boardId: string, key: ParticipantKey, sequence: bigint): boolean;
-  subscribe(boardId: string, key: ParticipantKey, listener: RoomListener): RoomSubscription;
+  subscribe(
+    boardId: string,
+    key: ParticipantKey,
+    listener: RoomListener,
+  ): RoomSubscription & { readonly initial: RoomEvent };
   subscribeAfter(
     boardId: string,
     key: ParticipantKey,
@@ -117,6 +117,8 @@ export interface RoomsApplication {
 }
 
 export class RoomAccessError extends Error {}
+
+export class RoomRoleChangedError extends RoomAccessError {}
 
 export class RoomInputError extends Error {}
 
@@ -277,17 +279,29 @@ export function createRoomsApplication(
 
   function listen(
     room: RoomMemory,
+    boardId: string,
+    key: ParticipantKey,
     listener: RoomListener,
-    access: RoomAccess,
-    streamView?: ParticipantKey,
-  ): () => void {
-    const presence = streamView && { key: streamView, now: () => clock.nowMillis() };
-    const release = room.listen(listener, access.role === 'owner', presence);
+    baseline: RoomAccess,
+    connection?: 'stream',
+  ): RoomSubscription {
+    const presence = connection && { key, now: () => clock.nowMillis() };
+    const release = room.listen(listener, baseline.role === 'owner', presence);
     if (!release) {
       throw new RoomCapacityError('Too many room connections');
     }
 
-    return release;
+    return {
+      release,
+      currentAccess() {
+        const live = requireAccess(access(boardId, key.actorId));
+        if (live.role !== baseline.role || live.canEdit !== baseline.canEdit) {
+          throw new RoomRoleChangedError('Room permissions have changed');
+        }
+
+        return live;
+      },
+    };
   }
 
   return {
@@ -299,7 +313,6 @@ export function createRoomsApplication(
 
       return new Set(live.map(({ key }) => key.actorId));
     },
-    access,
     publishPresence(boardId, actorId, input) {
       const authorized = requireAccess(access(boardId, actorId));
       const editingActivity = input.gesture || input.editingObjectIds?.length;
@@ -331,7 +344,7 @@ export function createRoomsApplication(
       }
 
       const { room, event, access } = readSnapshot(boardId, key.actorId, clock.nowMillis());
-      return { initial: event, access, release: listen(room, listener, access) };
+      return { initial: event, ...listen(room, boardId, key, listener, access) };
     },
     subscribeAfter(boardId, key, cursor, listener, connection) {
       if (!validViewId(key.viewId)) {
@@ -352,11 +365,9 @@ export function createRoomsApplication(
       const replay = cursor && room.replay(cursor, currentAccess.role === 'owner');
       const events = replay ?? [readSnapshot(boardId, key.actorId, now).event];
 
-      const streamView = connection === 'stream' ? key : undefined;
       return {
         events,
-        access: currentAccess,
-        release: listen(room, listener, currentAccess, streamView),
+        ...listen(room, boardId, key, listener, currentAccess, connection),
       };
     },
     tick(boardId, boardRevision) {

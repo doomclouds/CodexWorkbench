@@ -21,6 +21,7 @@ const adapterLayers = [
   ['sharing', 'sharing-adapters'],
   ['rooms', 'rooms-adapters'],
   ['authorization', 'authorization-adapters'],
+  ['board-registration', 'board-registration'],
   ['payload-codec', 'payload-codec'],
   ['scene-codec', 'scene-codec'],
 ].map(([owner, layer]) => [adapterRoot + owner + '/', layer]);
@@ -131,12 +132,18 @@ const dependencies = new Map([
   ['whiteboard-adapters', ['ports', 'platform', 'authorization-adapters', 'payload-codec']],
   ['catalog-application', ['catalog-domain', 'catalog-ports']],
   ['catalog-ports', ['catalog-domain']],
-  ['catalog-adapters', ['catalog-ports', 'platform']],
+  ['catalog-adapters', ['catalog-ports', 'platform', 'board-registration']],
   ['archives-application', ['archives-domain', 'archives-ports']],
   ['archives-ports', ['archives-domain']],
   [
     'archives-adapters',
-    ['archives-ports', 'platform', 'archives-platform', 'authorization-adapters'],
+    [
+      'archives-ports',
+      'platform',
+      'archives-platform',
+      'authorization-adapters',
+      'board-registration',
+    ],
   ],
   ['feedback-application', ['feedback-domain', 'feedback-ports']],
   ['feedback-ports', ['feedback-domain']],
@@ -148,6 +155,7 @@ const dependencies = new Map([
   ['rooms-ports', ['rooms-domain']],
   ['rooms-adapters', ['rooms-ports', 'platform']],
   ['authorization-adapters', ['platform']],
+  ['board-registration', ['platform']],
   ['contracts', ['bootstrap', 'support', 'fixtures']],
   [
     'unit',
@@ -200,9 +208,18 @@ const portLayers = new Set([
 const protocolPrefix = '@codexworkbench/luming-studio-ii-contracts/whiteboard/';
 const sharedPrefix = '@codexworkbench/luming-studio-ii-whiteboard-shared/';
 const connectorRoute = sharedPrefix + 'connector-route';
-const connectorRouteSources = new Set([
-  whiteboard + 'domain/export-geometry',
-  whiteboard + 'domain/export-svg',
+const assetReferences = sharedPrefix + 'asset-references';
+const assetReferenceOwners = new Set([
+  'application',
+  'domain',
+  'archives-adapters',
+  'catalog-adapters',
+]);
+const vectorGeometryRoot = whiteboard + 'domain/vector-geometry/';
+const pngRendererRoot = 'src/infrastructure/platform/png-renderer/';
+const ownerLibraries = new Map([
+  [assetReferences, (layer) => assetReferenceOwners.has(layer)],
+  ['@resvg/resvg-wasm', (_, from) => from.startsWith(pngRendererRoot)],
 ]);
 const catalogProtocol = '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 const roomsProtocol = '@codexworkbench/luming-studio-ii-contracts/rooms/service';
@@ -228,6 +245,7 @@ const mcpTestLibraries = new Set([
 ]);
 const mcpRuntime = 'src/infrastructure/platform/mcp-runtime';
 const mcpRuntimeBuiltins = new Set(['child_process', 'readline', 'process']);
+const serviceLifecycle = 'src/infrastructure/platform/service-lifecycle';
 const protocols = new Set([
   protocolPrefix + 'scene',
   protocolPrefix + 'payload',
@@ -325,7 +343,6 @@ const privateLibraries = new Map([
   ['@connectrpc/connect', new Set([roomStreamRoute, roomStreamTest])],
   ['@connectrpc/connect-node', new Set([roomStreamRoute, roomStreamTest])],
   ['proper-lockfile', new Set([mcpRuntime])],
-  ['@resvg/resvg-wasm', new Set(['src/infrastructure/platform/png-renderer'])],
   ['@csstools/css-tokenizer', new Set([whiteboard + 'domain/embed-resource-validation'])],
   [
     'parse5',
@@ -406,11 +423,21 @@ function allowsBuiltin(layer, name, from, node) {
   if (from === mcpRuntime && mcpRuntimeBuiltins.has(name)) {
     return true;
   }
+  if (from === serviceLifecycle && name === 'http') {
+    return true;
+  }
 
   return builtins.get(layer)?.has(name) || (testLayers.has(layer) && testBuiltins.has(name));
 }
 
 function allowsLibrary(layer, specifier, from, node) {
+  const allowsOwner = ownerLibraries.get(specifier);
+  if (allowsOwner) {
+    return allowsOwner(layer, from);
+  }
+  if (specifier === '@codexworkbench/luming-studio-ii-contracts/mcp/panel') {
+    return layer === 'mcp';
+  }
   if (layer === 'payload-codec') {
     return specifier === '@bufbuild/protobuf' || specifier === protocolPrefix + 'payload';
   }
@@ -452,7 +479,7 @@ function allowsConnectorRoute(node, from, file) {
     node.specifiers.length > 0 &&
     node.specifiers.every(({ type }) => type === 'ImportSpecifier');
 
-  return connectorRouteSources.has(from) && extname(file) === '.ts' && namedImport;
+  return from.startsWith(vectorGeometryRoot) && extname(file) === '.ts' && namedImport;
 }
 
 function importBinding(sourceCode, identifier) {

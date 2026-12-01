@@ -9,6 +9,7 @@ import {
 } from '../../platform/archives/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
 import { isTrashedBoardOwner, readBoardAccess } from '../authorization/index.js';
+import { registerBoard } from '../board-registration/index.js';
 import {
   writeArchiveHistory,
   type ArchiveHistoryObject,
@@ -87,7 +88,7 @@ export function preparePublication(
     archive.restoration,
   );
   const details = archive.restoration?.details ?? legacyVersionAuthors(scene.history);
-  const metadata = details ? prepareRestoredMetadata(details, actorId) : undefined;
+  const metadata = details ? prepareRestoredMetadata(details, actorId, resolveSource) : undefined;
 
   return { ...scene, assetIds, metadata };
 }
@@ -99,18 +100,15 @@ function writeBoard(
   { revision, pinned, createdAtMillis, updatedAtMillis }: ArchivePublication,
 ): void {
   const { actorId, boardId } = command;
-  connection
-    .prepare('INSERT INTO boards (board_id, title, revision) VALUES (?, ?, ?)')
-    .run(boardId, title, revision);
-  connection
-    .prepare('INSERT INTO board_members (board_id, actor_id, can_edit) VALUES (?, ?, 1)')
-    .run(boardId, actorId);
-  connection
-    .prepare(`
-      INSERT INTO catalog_entries (board_id, updated_at_millis, pinned, entry_version)
-      VALUES (?, ?, ?, 0)
-    `)
-    .run(boardId, updatedAtMillis ?? command.updatedAtMillis, Number(pinned));
+  registerBoard(connection, {
+    boardId,
+    ownerId: actorId,
+    title,
+    revision,
+    updatedAtMillis: updatedAtMillis ?? command.updatedAtMillis,
+    pinned,
+    entryVersion: 0n,
+  });
 
   if (createdAtMillis !== undefined) {
     connection

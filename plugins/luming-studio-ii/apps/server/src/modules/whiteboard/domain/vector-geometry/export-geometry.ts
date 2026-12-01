@@ -2,7 +2,7 @@ import {
   resolveConnectorRoute,
   type ConnectorTarget,
 } from '@codexworkbench/luming-studio-ii-whiteboard-shared/connector-route';
-import type { BoardObject, ConnectorDetail, ConnectorEndpoint, Geometry, Point } from './model.js';
+import type { BoardObject, ConnectorDetail, ConnectorEndpoint, Geometry, Point } from '../model.js';
 
 export interface ExportConnector {
   readonly points: readonly Point[];

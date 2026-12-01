@@ -2,6 +2,7 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import type { DescMessage, MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardSharingService,
+  SharingListenerFailure as WireListenerFailure,
   SharingRejectionReason as WireRejection,
   SharingRole as WireRole,
   SharingScope as WireScope,
@@ -86,6 +87,25 @@ test('reads the owner status through the real wire and preserves large access re
       { actorId: 'visitor', role: 'viewer', name: '访客', removed: true, active: false },
     ],
     memberUrl,
+  });
+});
+
+test('decodes an unavailable owner listener without changing stored sharing permissions', async () => {
+  const sharing = {
+    ...ownerState,
+    memberUrl: '',
+    links: [{ role: WireRole.VIEWER, enabled: true }],
+    listenerFailure: WireListenerFailure.PORT_IN_USE,
+  };
+  const service = createBoardSharingService(() => reply(getBoardSharing.output, { sharing }));
+
+  await expect(service.getBoardSharing(boardId)).resolves.toMatchObject({
+    enabled: true,
+    scope: 'lan',
+    version: ownerVersion,
+    listenerFailure: 'portInUse',
+    memberUrl: undefined,
+    links: [{ role: 'viewer', enabled: true, url: undefined }],
   });
 });
 

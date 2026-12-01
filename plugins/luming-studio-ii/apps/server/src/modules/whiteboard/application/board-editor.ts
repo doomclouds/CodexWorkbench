@@ -90,13 +90,17 @@ export function createBoardEditorApplication(
     },
     async uploadDocumentImage(actor, command) {
       const receipt = await editImage(actor, command, planDocumentImageUpload);
+      const {
+        boardId,
+        operation: { assetId },
+      } = command;
+      const available =
+        receipt.outcome.kind === 'applied' &&
+        repository.read((reader) => reader.getExportAsset?.(boardId, assetId, 0) !== undefined);
 
       return {
         receipt,
-        assetUrl:
-          receipt.outcome.kind === 'applied'
-            ? archiveImageSource(command.boardId, command.operation.assetId)
-            : undefined,
+        assetUrl: available ? archiveImageSource(boardId, assetId) : undefined,
       };
     },
     reverseEdit(actor, { operation, signature, boardId, commandId }) {

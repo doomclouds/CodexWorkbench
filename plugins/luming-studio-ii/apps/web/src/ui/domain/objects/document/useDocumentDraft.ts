@@ -17,7 +17,9 @@ interface DraftState {
   readonly failure?: string;
 }
 
-type DraftOptions = Pick<DocumentObjectProps, 'value' | 'onChange' | 'onCommit'> & {
+type DraftCallbacks = Pick<DocumentObjectProps, 'onChange' | 'onDraftChange' | 'onCommit'>;
+type DraftOptions = DraftCallbacks & {
+  readonly value: DocumentValue;
   readonly readOnly: boolean;
   readonly composing: boolean;
 };
@@ -66,28 +68,24 @@ function mergeCommit(
   if (sameDraft(state.draft, authored)) {
     return { ...next, base: confirmed, draft: confirmed };
   }
-
-  if (!sameDraft(authored, submitted)) {
-    try {
-      const draft = replayDocumentDraft(authored, state.draft, value);
-
-      return { ...next, base: value, draft };
-    } catch (error) {
-      return { ...next, failure: error instanceof Error ? error.message : genericError };
-    }
-  }
-  if (sameDraft(submitted, value)) {
+  if (sameDraft(authored, submitted) && sameDraft(submitted, value)) {
     return { ...next, base: value };
   }
 
-  return next;
+  try {
+    const draft = replayDocumentDraft(authored, state.draft, value);
+
+    return { ...next, base: value, draft };
+  } catch (error) {
+    return { ...next, failure: error instanceof Error ? error.message : genericError };
+  }
 }
 
 export function useDocumentDraft(options: DraftOptions) {
-  const { value, readOnly, composing, onCommit, onChange } = options;
+  const { value, readOnly, composing, onCommit, onChange, onDraftChange } = options;
   const [state, setState] = useState(() => initialize(value));
   const latest = useRef(state);
-  const capabilities = useRef({ readOnly, composing, onCommit, onChange });
+  const capabilities = useRef({ readOnly, composing, onCommit, onChange, onDraftChange });
   const activeSave = useRef<Promise<boolean> | undefined>(undefined);
   const mounted = useRef(false);
 
@@ -99,8 +97,8 @@ export function useDocumentDraft(options: DraftOptions) {
     latest.current = state;
   }, [state]);
   useLayoutEffect(() => {
-    capabilities.current = { readOnly, composing, onCommit, onChange };
-  }, [readOnly, composing, onCommit, onChange]);
+    capabilities.current = { readOnly, composing, onCommit, onChange, onDraftChange };
+  }, [readOnly, composing, onCommit, onChange, onDraftChange]);
   useLayoutEffect(() => {
     mounted.current = true;
 
@@ -121,6 +119,16 @@ export function useDocumentDraft(options: DraftOptions) {
     update({ ...latest.current, saving: false, failure });
   }
 
+  function publishDraft(next: DraftState) {
+    const controls = capabilities.current;
+    if (mounted.current && !controls.readOnly && controls.onDraftChange) {
+      const draft = dirty(next)
+        ? { ...next.draft, expectedVersion: next.base.version, overwrite: false }
+        : undefined;
+      controls.onDraftChange(draft);
+    }
+  }
+
   function change(patch: Partial<DocumentDraft>) {
     const current = latest.current;
     const draft = { ...current.draft, ...patch };
@@ -128,7 +136,9 @@ export function useDocumentDraft(options: DraftOptions) {
       return;
     }
 
-    update({ ...current, draft });
+    const next = { ...current, draft };
+    update(next);
+    publishDraft(next);
     capabilities.current.onChange?.(draft);
   }
 
@@ -154,7 +164,11 @@ export function useDocumentDraft(options: DraftOptions) {
       result = { ok: false, message };
     }
 
-    update(mergeCommit(latest.current, authored, submitted, result));
+    const next = mergeCommit(latest.current, authored, submitted, result);
+    update(next);
+    if (result.ok) {
+      publishDraft(next);
+    }
 
     return result.ok;
   }
@@ -206,7 +220,9 @@ export function useDocumentDraft(options: DraftOptions) {
   function useCurrent() {
     const current = latest.current;
     const value = current.confirmed;
-    update({ ...current, base: value, draft: value, failure: undefined });
+    const next = { ...current, base: value, draft: value, failure: undefined };
+    update(next);
+    publishDraft(next);
     capabilities.current.onChange?.(value);
   }
 

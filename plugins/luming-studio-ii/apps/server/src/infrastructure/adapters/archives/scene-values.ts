@@ -1,9 +1,12 @@
+import {
+  rewriteAssetMarkup,
+  rewriteAssetTextValues,
+} from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
+
 export type ArchiveData = Readonly<Record<string, unknown>>;
 export type SourceResolver = (source: string, kind: 'reference' | 'text') => string;
 
 export class ArchiveObjectError extends Error {}
-
-const assetPath = /(?<![\w/:.])\/assets\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?![\w./%-])/gu;
 
 export function record(value: unknown, name: string): ArchiveData {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -81,21 +84,9 @@ export function remapSource(value: unknown, name: string, resolveSource: SourceR
 }
 
 export function remapMarkup(text: string, resolveSource: SourceResolver): string {
-  return text.replace(assetPath, (source) => resolveSource(source, 'text'));
+  return rewriteAssetMarkup(text, (source) => resolveSource(source, 'text'));
 }
 
 export function remapContent(value: unknown, resolveSource: SourceResolver): unknown {
-  if (typeof value === 'string') {
-    return remapMarkup(value, resolveSource);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item: unknown) => remapContent(item, resolveSource));
-  }
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, remapContent(item, resolveSource)]),
-    );
-  }
-
-  return value;
+  return rewriteAssetTextValues(value, resolveSource);
 }

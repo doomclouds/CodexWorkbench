@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { create, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
+import {
+  BoardArchiveService,
+  BoardAssetRejection,
+} from '@codexworkbench/luming-studio-ii-contracts/archives/service';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { BoardRoomService } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import {
@@ -15,12 +19,14 @@ import {
   BoardVersionActorKind,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
 import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
+import type { DocumentPayloadSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import { ConnectorPort } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, test } from 'vitest';
 import { createWhiteboardServer } from '../../src/bootstrap/index.js';
 import { createStudioMcpServer } from '../../src/entrypoints/mcp/index.js';
+import { pngImage } from '../fixtures/board-image-bytes.js';
 import {
   interruptSuggestionAcceptance,
   readSuggestionOperationEncoding,
@@ -125,7 +131,7 @@ async function beginSuggestionWorkspace(boardId: string, objectIds: string[]) {
   return { agentId: suggestionAgentId, taskId, generation: result.value.generation };
 }
 
-async function boardWithText(commandId = 'create-proposal-board') {
+async function boardWithText(commandId = 'create-proposal-board', kind = 'text') {
   const { receipt } = await callWhiteboard(server.address, owner, createBoard, {
     title: '私有建议验收',
     commandId,
@@ -140,7 +146,7 @@ async function boardWithText(commandId = 'create-proposal-board') {
       value: {
         object: {
           objectId,
-          kind: 'text',
+          kind,
           geometry,
           label: '范围对象',
         },
@@ -154,6 +160,7 @@ async function boardWithText(commandId = 'create-proposal-board') {
 
 type GeometryInput = MessageInitShape<typeof editBoardGeometry.input>;
 type SuggestionInput = MessageInitShape<typeof submitBoardSuggestion.input>;
+type DocumentInput = MessageInitShape<typeof DocumentPayloadSchema>;
 
 function widthChange(width: number, id = objectId): NonNullable<GeometryInput['operation']> {
   return {
@@ -266,6 +273,73 @@ async function privateProposal(boardId: string, options = suggestionOptions()) {
 
   return suggestion;
 }
+
+test('protects an image link in a saved additional suggestion edit and allows removal of a plain example', async () => {
+  const boardId = await boardWithText('create-asset-suggestion-board', 'document');
+  const { importBoardAsset, deleteBoardAsset } = BoardArchiveService.method;
+  async function addAsset(commandId: string) {
+    const { result } = await callWhiteboard(server.address, owner, importBoardAsset, {
+      boardId,
+      commandId,
+      content: pngImage,
+    });
+    assert.equal(result.case, 'asset');
+    return result.value;
+  }
+
+  const image = await addAsset('needed-in-suggestion');
+  const example = await addAsset('used-as-example');
+  function optionEdit(blocks: DocumentInput['blocks']) {
+    return {
+      edit: {
+        case: 'content',
+        value: {
+          objectId,
+          expectedPayloadVersion: 0n,
+          edit: { case: 'document', value: { title: '文档', schemaVersion: 1, blocks } },
+        },
+      },
+    } as const;
+  }
+
+  await privateProposal(boardId, [
+    {
+      optionId: 'picture',
+      label: '扩大并插入图片',
+      operations: [
+        { edit: { case: 'geometry', value: { operation: widthChange(210) } } },
+        optionEdit([{ blockId: 'image', type: 'image', props: { url: image.src } }]),
+      ],
+    },
+    {
+      optionId: 'example',
+      label: '写入纯文本示例',
+      ...optionEdit([
+        {
+          blockId: 'text',
+          type: 'paragraph',
+          content: { kind: { case: 'stringValue', value: example.src } },
+        },
+      ]),
+    },
+  ]);
+  await server.restart();
+
+  const imageRemoval = await callWhiteboard(server.address, owner, deleteBoardAsset, {
+    boardId,
+    assetId: image.assetId,
+  });
+  assert.deepEqual(imageRemoval.result, {
+    case: 'rejected',
+    value: BoardAssetRejection.REFERENCE_IN_USE,
+  });
+  const exampleRemoval = await callWhiteboard(server.address, owner, deleteBoardAsset, {
+    boardId,
+    assetId: example.assetId,
+  });
+  assert.deepEqual(exampleRemoval.result, { case: 'removed', value: example.assetId });
+  assert.equal((await currentBoard(boardId)).boardRevision, 1n);
+});
 
 function chooseWidth(boardId: string, proposalId: string) {
   return {

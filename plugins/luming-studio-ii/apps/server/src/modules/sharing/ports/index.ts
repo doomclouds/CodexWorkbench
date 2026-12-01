@@ -55,3 +55,13 @@ export interface SharingRepository {
   read<T>(work: (reader: SharingReader) => T): T;
   write<T>(work: (writer: SharingWriter) => T): T;
 }
+
+export interface SharingListenerBinding {
+  readonly host: string;
+  readonly port: number;
+}
+
+export interface SharingListenerBindings {
+  read(scope: SharingScope): SharingListenerBinding | undefined;
+  write(scope: SharingScope, binding: SharingListenerBinding): void;
+}

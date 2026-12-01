@@ -6,6 +6,7 @@
   "description": "Luming Studio II cross-language protocol contracts",
   "license": "MIT",
   "exports": {
+    "./mcp/panel": "./src/mcp-panel.ts",
     "./whiteboard/scene": {
       "types": "./dist/proto/luming/studio/v1/whiteboard_scene_pb.d.ts",
       "default": "./dist/proto/luming/studio/v1/whiteboard_scene_pb.js"

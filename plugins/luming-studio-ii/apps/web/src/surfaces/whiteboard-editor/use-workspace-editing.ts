@@ -149,6 +149,7 @@ export function useWorkspaceEditing({
     canEdit: !undo.hasPendingEdit && mayEditContent,
     createCommandId,
     onApplied: handleEditApplied,
+    onRecovered: session.acceptEdit,
     onConflict: session.acceptConflict,
   });
   const { historyReady, canEdit, canInsert, canDraw, canChooseTools } = geometryAvailability(

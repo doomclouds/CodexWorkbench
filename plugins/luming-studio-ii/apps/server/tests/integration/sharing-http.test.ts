@@ -214,6 +214,24 @@ test('publishes only a versioned owner-authorized sharing change and replays its
   expect(server.errors).toEqual([]);
 });
 
+test('retries the current listener without issuing new links or advancing the sharing version', async () => {
+  const boardId = await board('Restore listener');
+  const operation = scopeOperation(SharingScope.LAN);
+  await update(boardId, 'enable', 0n, operation);
+  const original = await view(boardId);
+
+  server.failActivation();
+  const failed = await update(boardId, 'recover', 1n, operation);
+  expect(failed.outcome.value).toMatchObject({ reason: SharingRejectionReason.LAN_UNAVAILABLE });
+  expect(await view(boardId)).toEqual(original);
+  server.allowActivation();
+  const receipt = await update(boardId, 'recover', 1n, operation);
+  expect(receipt.outcome).toMatchObject({ case: 'applied', value: { version: 1n } });
+  expect(await view(boardId)).toEqual(original);
+  expect(await update(boardId, 'recover', 1n, operation)).toEqual(receipt);
+  expect(server.activated).toEqual(['lan', 'lan', 'lan']);
+});
+
 test('keeps invitations local until the owner opens LAN, and denies catalog and owner credentials on the guest listener', async () => {
   const boardId = await board('Local only');
   const localOnly = await update(boardId, 'local', 0n, scopeOperation(SharingScope.LOCAL));

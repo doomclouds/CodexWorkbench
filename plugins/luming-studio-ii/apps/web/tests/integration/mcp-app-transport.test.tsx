@@ -70,7 +70,13 @@ test('permits human review and keeps proposal submission off the app-only bridge
 
   await expect(
     client.postProtobuf(service + 'SubmitBoardSuggestion', new Uint8Array()),
-  ).rejects.toThrow('建议评审操作');
+  ).rejects.toThrow('已声明的 Protobuf 服务');
+  await expect(
+    client.postProtobuf(
+      '/luming.studio.v1.BoardRoomService/StreamBoardRoomEvents',
+      new Uint8Array(),
+    ),
+  ).rejects.toThrow('已声明的 Protobuf 服务');
   await client.postProtobuf(service + 'PreviewBoardSuggestion', new Uint8Array());
   expect(frames).toEqual([
     expect.objectContaining({

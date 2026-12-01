@@ -35,6 +35,12 @@ export interface SharingMember {
   readonly lastSeenAtMillis?: number;
 }
 
+export type SharingListenerFailure =
+  | 'portInUse'
+  | 'addressUnavailable'
+  | 'permissionDenied'
+  | 'startupFailed';
+
 export interface BoardSharingState {
   readonly boardId: string;
   readonly enabled: boolean;
@@ -47,6 +53,7 @@ export interface BoardSharingState {
   readonly members: readonly SharingMember[];
   readonly memberUrl?: string;
   readonly ownerDisplayName?: string;
+  readonly listenerFailure?: SharingListenerFailure;
 }
 
 export type SharingOperation =

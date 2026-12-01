@@ -1,3 +1,7 @@
+import {
+  hasAssetTextReference,
+  hasPayloadAssetReference,
+} from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
 import type {
   BoardAssetImport,
   BoardAssetPage,
@@ -8,6 +12,11 @@ import type {
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
 import { readBoardAccess } from '../authorization/index.js';
 import { publicMimeType } from './publication.js';
+
+export type SuggestionAssetReferenceCheck = (
+  edit: { readonly kind: 'content' | 'geometry'; readonly bytes: Uint8Array },
+  source: string,
+) => boolean;
 
 function assetSource(boardId: string, assetId: string): string {
   return '/studio-archive-assets/' + boardId + '/' + assetId;
@@ -129,41 +138,76 @@ export function importBoardAsset(
     : { kind: 'rejected', reason: 'notFound' };
 }
 
-function hasReference(connection: SqliteConnection, boardId: string, assetId: string): boolean {
-  const src = assetSource(boardId, assetId);
-  const match = connection
-    .prepare(`
-    SELECT 1 FROM object_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+function hasSuggestionReference(
+  connection: SqliteConnection,
+  boardId: string,
+  source: string,
+  check: SuggestionAssetReferenceCheck,
+): boolean {
+  const query = connection.prepare(`
+    SELECT edit_kind AS kind, edit_bytes AS bytes
+    FROM board_suggestion_options
+    WHERE board_id = ?1 AND instr(edit_bytes, CAST(?2 AS BLOB)) > 0
     UNION ALL
-    SELECT 1 FROM board_history_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_objects
-      WHERE board_id = ?1 AND (instr(label, ?2) > 0 OR instr(appearance_json, ?2) > 0 OR instr(detail_json, ?2) > 0)
-    UNION ALL
-    SELECT 1 FROM board_history_objects
-      WHERE board_id = ?1 AND (instr(label, ?2) > 0 OR instr(appearance_json, ?2) > 0 OR instr(detail_json, ?2) > 0)
-    UNION ALL
-    SELECT 1 FROM feedback_threads
-      WHERE board_id = ?1 AND (instr(object_label, ?2) > 0 OR instr(selection_json, ?2) > 0)
-    UNION ALL
-    SELECT 1 FROM feedback_content_anchors
-      WHERE board_id = ?1 AND (instr(unit_json, ?2) > 0 OR instr(frozen_excerpt, ?2) > 0)
-    UNION ALL
-    SELECT 1 FROM feedback_messages WHERE board_id = ?1 AND instr(text, ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_review_target_snapshots WHERE board_id = ?1 AND instr(targets_json, ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_suggestion_options
-      WHERE board_id = ?1 AND instr(CAST(edit_bytes AS TEXT), ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_suggestion_option_plans WHERE board_id = ?1 AND instr(plan_json, ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_edit_receipts WHERE board_id = ?1 AND instr(receipt_json, ?2) > 0
-    LIMIT 1
-  `)
-    .get(boardId, src);
+    SELECT json_extract(edit.value, '$.kind'), json_extract(edit.value, '$.bytes')
+    FROM board_suggestion_option_plans AS plan
+    CROSS JOIN json_each(plan.plan_json, '$.additionalEdits') AS edit
+    WHERE plan.board_id = ?1
+  `);
 
-  return match !== undefined;
+  for (const { kind, bytes: storedBytes } of query.iterate(boardId, source)) {
+    if (kind !== 'geometry' && kind !== 'content') {
+      throw new Error('Invalid saved suggestion edit kind.');
+    }
+
+    const bytes =
+      typeof storedBytes === 'string'
+        ? Uint8Array.from(atob(storedBytes), (byte) => byte.charCodeAt(0))
+        : storedBytes;
+
+    if (!(bytes instanceof Uint8Array)) {
+      throw new Error('Invalid saved suggestion edit bytes.');
+    }
+    if (check({ kind, bytes }, source)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function hasReference(connection: SqliteConnection, boardId: string, source: string): boolean {
+  const payloads = connection.prepare(`
+    SELECT body_kind, body_json FROM object_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+    UNION ALL
+    SELECT body_kind, body_json FROM board_history_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+  `);
+
+  for (const { body_kind: kind, body_json: json } of payloads.iterate(boardId, source)) {
+    if (typeof kind !== 'string' || typeof json !== 'string') {
+      throw new Error('Invalid stored board payload.');
+    }
+
+    const value: unknown = JSON.parse(json);
+    if (hasPayloadAssetReference(kind, value, source)) {
+      return true;
+    }
+  }
+
+  const messages = connection.prepare(`
+    SELECT text FROM feedback_messages WHERE board_id = ?1 AND instr(text, ?2) > 0
+  `);
+
+  for (const { text } of messages.iterate(boardId, source)) {
+    if (typeof text !== 'string') {
+      throw new Error('Invalid stored feedback text.');
+    }
+    if (hasAssetTextReference(text, source)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function deleteBoardAsset(
@@ -171,6 +215,7 @@ export function deleteBoardAsset(
   actorId: string,
   boardId: string,
   assetId: string,
+  checkSuggestionAsset: SuggestionAssetReferenceCheck,
 ): BoardAssetRemoval | undefined {
   if (!isActiveBoardOwner(connection, actorId, boardId)) {
     return undefined;
@@ -187,7 +232,12 @@ export function deleteBoardAsset(
       ? { kind: 'removed', assetId }
       : { kind: 'rejected', reason: 'notFound' };
   }
-  if (hasReference(connection, boardId, assetId)) {
+
+  const source = assetSource(boardId, assetId);
+  if (
+    hasReference(connection, boardId, source) ||
+    hasSuggestionReference(connection, boardId, source, checkSuggestionAsset)
+  ) {
     return { kind: 'rejected', reason: 'referenceInUse' };
   }
 

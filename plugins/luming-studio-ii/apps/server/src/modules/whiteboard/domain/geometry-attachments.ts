@@ -1,4 +1,4 @@
-import { exportConnector, geometryCenter } from './export-geometry.js';
+import { exportConnector, geometryCenter } from './vector-geometry/export-geometry.js';
 import type { BoardObject, ConnectorDetail, ConnectorPort, MoveTarget } from './model.js';
 
 export interface BoardCreationAttachment {

@@ -1,4 +1,4 @@
-import type { WhiteboardObject } from '../whiteboard/index.js';
+import type { WhiteboardObject } from '../whiteboard/scene-reader/index.js';
 import type { BoardRoomAgentWorkspace, BoardRoomAgentWorkspaceTarget } from './agent-workspaces.js';
 
 export interface BoardRoomPoint {

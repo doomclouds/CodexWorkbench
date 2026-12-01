@@ -72,6 +72,5 @@ export type {
 } from './history.js';
 export { createWhiteboardService } from './protocol/index.js';
 export { readBoardEditChanges, readBoardEditReceipt } from './protocol/edit-receipt.js';
-export { readObjects } from './protocol/scene.js';
 export { createWhiteboardSession } from './session.js';
 export type { WhiteboardReadyState, WhiteboardSnapshot } from './session.js';

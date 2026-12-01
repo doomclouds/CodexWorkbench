@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { createServer } from "node:net";
 
 const runtimes = new WeakMap();
 const requireServer = createRequire(new URL("../../apps/server/package.json", import.meta.url));
@@ -106,6 +107,7 @@ export async function workbenchLinkProbe({ page, browser, studio }) {
   assert.ok(runtime, "An isolated Studio fixture is required");
   const copies = [];
   const contexts = new Set();
+  let portBlocker;
   await page.exposeBinding(clipboardBinding, ({ frame }, value) => {
     if (frame === page.mainFrame() && typeof value === "string" && value.length <= 4096) {
       copies.push(value);
@@ -124,6 +126,15 @@ export async function workbenchLinkProbe({ page, browser, studio }) {
       : readCurrentSharing(runtime, board.id);
   }
 
+  async function releaseGuestPort() {
+    if (portBlocker?.listening) {
+      await new Promise((resolve, reject) => {
+        portBlocker.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+    portBlocker = undefined;
+  }
+
   return {
     copyCount: () => copies.length,
     async sharingState(board) {
@@ -137,6 +148,25 @@ export async function workbenchLinkProbe({ page, browser, studio }) {
 
       return { scope: state.scope, role, sameAsFirst: copied === copies[0] };
     },
+    async restartWithOccupiedGuestPort(board, role = "viewer") {
+      assert.equal(studio.edition, "ii", "Sharing restart uses a Studio II fixture");
+      assert.equal(portBlocker, undefined, "Release the previous port blocker");
+      const state = await readSharing(board);
+      const invite = verifiedGuestLink(copies.at(-1), state, board.id, studio.edition, role);
+      const blocker = createServer((socket) => socket.destroy());
+      portBlocker = blocker;
+      await runtime.restart(
+        () =>
+          new Promise((resolve, reject) => {
+            blocker.once("error", reject);
+            blocker.listen(Number(invite.port), invite.hostname, () => {
+              blocker.off("error", reject);
+              resolve();
+            });
+          }),
+      );
+    },
+    releaseGuestPort,
     async openGuest(board, { role = "viewer", viewport } = {}) {
       const state = await readSharing(board);
       const invite = verifiedGuestLink(copies.at(-1), state, board.id, studio.edition, role);
@@ -178,6 +208,7 @@ export async function workbenchLinkProbe({ page, browser, studio }) {
     },
     async close() {
       copies.length = 0;
+      await releaseGuestPort();
       await Promise.all([...contexts].map((guestContext) => guestContext.close()));
     },
   };

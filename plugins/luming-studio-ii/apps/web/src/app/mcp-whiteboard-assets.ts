@@ -1,6 +1,6 @@
 import type {
-  EditObjectContentCommand,
   WhiteboardDocumentBlock,
+  WhiteboardDocumentContent,
   WhiteboardPayloadResult,
   WhiteboardService,
 } from '../data/whiteboard/index.js';
@@ -131,7 +131,12 @@ export function withMcpPayloadAssets(
   };
 }
 
-function restoreBlock(block: WhiteboardDocumentBlock, assets: AssetUrls): WhiteboardDocumentBlock {
+type AssetRestorer = Pick<AssetUrls, 'restore'>;
+
+function restoreBlock(
+  block: WhiteboardDocumentBlock,
+  assets: AssetRestorer,
+): WhiteboardDocumentBlock {
   const { type, props, children } = block;
   const next =
     type === 'image' && typeof props.url === 'string'
@@ -141,28 +146,14 @@ function restoreBlock(block: WhiteboardDocumentBlock, assets: AssetUrls): Whiteb
   return { ...block, props: next, children: children?.map((child) => restoreBlock(child, assets)) };
 }
 
-export function restoreMcpContent(
-  command: EditObjectContentCommand,
-  assets: AssetUrls,
-): EditObjectContentCommand {
-  const { edit } = command;
-  if (edit.kind !== 'document') {
-    return command;
-  }
-
-  const { value } = edit;
+export function restoreMcpDocument(
+  value: WhiteboardDocumentContent,
+  assets: AssetRestorer,
+): WhiteboardDocumentContent {
   const { document } = value;
+
   return {
-    ...command,
-    edit: {
-      kind: 'document',
-      value: {
-        ...value,
-        document: {
-          ...document,
-          blocks: document.blocks.map((block) => restoreBlock(block, assets)),
-        },
-      },
-    },
+    ...value,
+    document: { ...document, blocks: document.blocks.map((block) => restoreBlock(block, assets)) },
   };
 }

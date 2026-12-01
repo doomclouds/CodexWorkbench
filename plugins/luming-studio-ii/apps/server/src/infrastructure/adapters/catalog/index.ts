@@ -12,6 +12,7 @@ import type {
   StoredCatalogReceipt,
 } from '../../../modules/catalog/ports/index.js';
 import type { SqliteConnection, SqliteDatabase, SqliteRow } from '../../platform/index.js';
+import { registerBoard } from '../board-registration/index.js';
 import { duplicateBoard } from './duplicate-board.js';
 import { getManagementReceipt, saveManagementReceipt } from './management-receipts.js';
 import { catalogSchema } from './schema.js';
@@ -302,19 +303,15 @@ function saveBoard(
     throw new Error('New catalog entries require an update timestamp.');
   }
 
-  const pinValue = Number(pinned);
-  connection
-    .prepare('INSERT INTO boards (board_id, title, revision) VALUES (?, ?, 0)')
-    .run(boardId, title);
-  connection
-    .prepare('INSERT INTO board_members (board_id, actor_id, can_edit) VALUES (?, ?, 1)')
-    .run(boardId, actorId);
-  connection
-    .prepare(`
-    INSERT INTO catalog_entries (board_id, updated_at_millis, pinned, entry_version)
-    VALUES (?, ?, ?, ?)
-  `)
-    .run(boardId, updatedAtMillis, pinValue, entryVersion);
+  registerBoard(connection, {
+    boardId,
+    ownerId: actorId,
+    title,
+    revision: 0n,
+    updatedAtMillis,
+    pinned,
+    entryVersion,
+  });
   connection
     .prepare(`
     INSERT INTO catalog_create_receipts (
@@ -322,7 +319,7 @@ function saveBoard(
     )
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `)
-    .run(actorId, commandId, boardId, title, updatedAtMillis, pinValue, entryVersion);
+    .run(actorId, commandId, boardId, title, updatedAtMillis, Number(pinned), entryVersion);
 
   return Number(updatedAtMillis);
 }

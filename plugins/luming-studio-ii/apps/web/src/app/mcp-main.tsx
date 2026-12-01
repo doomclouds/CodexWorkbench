@@ -15,7 +15,11 @@ import {
   createWhiteboardExportService,
   createWhiteboardService,
 } from '../data/whiteboard/index.js';
-import type { BoardEditReceipt, WhiteboardPayloadResult } from '../data/whiteboard/index.js';
+import type {
+  BoardEditReceipt,
+  WhiteboardDocumentContent,
+  WhiteboardPayloadResult,
+} from '../data/whiteboard/index.js';
 import {
   boardRoomClock,
   copyShareLink,
@@ -32,7 +36,7 @@ import {
 import { connectMcpApp, createMcpCommandId, observeMcpRoomEvents } from '../platform/mcp/index.js';
 import { StudioApp, withMcpPayloadAssets } from './index.js';
 import type { StudioAppProps } from './index.js';
-import { resolveMcpPayloads, restoreMcpContent } from './mcp-whiteboard-assets.js';
+import { resolveMcpPayloads, restoreMcpDocument } from './mcp-whiteboard-assets.js';
 
 type Bridge = Awaited<ReturnType<typeof connectMcpApp>>;
 
@@ -41,6 +45,7 @@ function services(bridge: Bridge) {
   const scene = createWhiteboardService(postProtobuf);
   const edits = createWhiteboardEditService(postProtobuf);
   const history = createBoardHistoryService(postProtobuf, undefined, renderBrowserVectorExport);
+  const normalizeDocument = (value: WhiteboardDocumentContent) => restoreMcpDocument(value, assets);
 
   function resolvePayloads(payloads: readonly WhiteboardPayloadResult[], signal?: AbortSignal) {
     return resolveMcpPayloads(payloads, assets, signal);
@@ -82,10 +87,13 @@ function services(bridge: Bridge) {
       return resolveReceipt(await edits.editGeometry(command, signal), signal);
     },
     async editContent(command, signal) {
-      return resolveReceipt(
-        await edits.editContent(restoreMcpContent(command, assets), signal),
-        signal,
-      );
+      const { edit } = command;
+      const stable =
+        edit.kind === 'document'
+          ? { ...command, edit: { ...edit, value: normalizeDocument(edit.value) } }
+          : command;
+
+      return resolveReceipt(await edits.editContent(stable, signal), signal);
     },
     async reverseEdit(command, signal) {
       if (!edits.reverseEdit) {
@@ -144,7 +152,13 @@ function services(bridge: Bridge) {
     },
   };
 
-  return { service, editService, historyService, suggestions };
+  const localDrafts = {
+    actorId: 'mcp-owner',
+    storage: createBoardDraftStorage(createMcpCommandId),
+    normalizeDocument,
+  };
+
+  return { service, editService, historyService, suggestions, localDrafts };
 }
 
 async function mount(bridge: Bridge) {
@@ -180,7 +194,6 @@ async function mount(bridge: Bridge) {
       downloadExport={bridge.downloadFile}
       downloadObjectFile={downloadBoardFile}
       clipboard={{ writeText: copyShareLink, readText: readCanvasClipboard }}
-      localDrafts={{ actorId: 'mcp-owner', storage: createBoardDraftStorage(createMcpCommandId) }}
       readDocumentAsset={(boardId, source, signal) =>
         bridge.assets.readImage(boardId, source, signal)
       }
