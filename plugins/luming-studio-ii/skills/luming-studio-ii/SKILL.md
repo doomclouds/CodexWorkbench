@@ -33,9 +33,9 @@ description: "在鹿鸣 · Luming Studio II 创建、查找、理解或编辑白
 | 按嵌入图解内的目标或备注修改保存的 HTML | [HTML 区域与反馈](references/html-feedback.md) |
 | 编辑文档区域的指定段落、表格块或标题，保留稳定块 ID | [文档区域与段落修改](references/document-regions.md) |
 
-需要绘制专门图解时，可在当前会话有 Diagram Design 的情况下读取与图种对应的参考，再使用白板工具交付到用户指定的区域。用户提供的现有 HTML 以保存源码和明确目标为修改依据。写入只涉及任务确定的对象以及确实需要联动的内容。
+新建专业 HTML 图解时，按[默认样式与图种规则](references/appearance.md#新建专业-html-图解的默认样式)选择本次风格，再使用白板工具交付到用户指定的区域。编辑或导入已有 HTML 时沿用保存源码和用户指定的目标与风格。写入只涉及任务确定的对象以及确实需要联动的内容。
 
-新建或扩展成套图解时，按[章节、图组与组内顺序](references/whiteboard-craft.md#章节图组与组内顺序)先列章节、组和阅读顺序，写入后核对实际白板。
+新建或扩展成套图解时，按[章节、图组与组内顺序](references/whiteboard-craft.md#章节图组与组内顺序)先读原板、列出图组和阅读顺序。提交前核对计划坐标。保存后回读分区归属和世界坐标，再查看整板概览。用户指定的排布优先。
 
 新建、导入或编辑 HTML 区域时禁止引入任何 `data:` 资源，包括 Base64 和其他编码的字体、图片。用系统回退字体和已导入的白板素材。提交前检查 HTML、CSS 与 SVG 资源引用，细则见 [HTML 资源检查](references/html-feedback.md#html-资源检查)。
 
