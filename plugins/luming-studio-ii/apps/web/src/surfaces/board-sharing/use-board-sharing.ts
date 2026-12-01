@@ -75,7 +75,7 @@ export function useBoardSharing({
       const next = await service.getBoardSharing(boardId, signal);
       if (!signal.aborted && request === readNumber.current) {
         setSnapshot(next);
-        onLanSharingChange?.(next.enabled && next.scope === 'lan');
+        onLanSharingChange?.(next.enabled && next.scope === 'lan' && Boolean(next.memberUrl));
         return next;
       }
     } catch (error) {
@@ -175,7 +175,6 @@ export function useBoardSharing({
 
   async function applyReceipt(
     receipt: SharingReceipt,
-    operation: SharingOperation,
     deferredCopy: CopyOnApply | undefined,
     signal: AbortSignal,
   ) {
@@ -187,9 +186,6 @@ export function useBoardSharing({
       return false;
     }
 
-    if (operation.kind === 'setScope' || operation.kind === 'stop') {
-      onLanSharingChange?.(operation.kind === 'setScope' && operation.scope === 'lan');
-    }
     const current = await refresh(signal);
     if (current && deferredCopy) {
       const url = current.links.find(
@@ -219,10 +215,7 @@ export function useBoardSharing({
         ? await service.retryBoardSharing(entry.command, signal)
         : await service.updateBoardSharing(entry.command, signal);
 
-      return (
-        !signal.aborted &&
-        (await applyReceipt(receipt, entry.command.operation, entry.copy, signal))
-      );
+      return !signal.aborted && (await applyReceipt(receipt, entry.copy, signal));
     } catch (error) {
       if (signal.aborted) {
         return false;

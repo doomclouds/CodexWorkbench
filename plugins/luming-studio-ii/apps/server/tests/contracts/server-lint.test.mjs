@@ -21,6 +21,7 @@ const feedbackAdapter = 'src/infrastructure/adapters/feedback/';
 const sharingAdapter = 'src/infrastructure/adapters/sharing/';
 const roomsAdapter = 'src/infrastructure/adapters/rooms/';
 const authorizationAdapter = 'src/infrastructure/adapters/authorization/';
+const boardRegistration = 'src/infrastructure/adapters/board-registration/';
 const archivesPlatform = 'src/infrastructure/platform/archives/';
 const payloadCodec = 'src/infrastructure/adapters/payload-codec/';
 const sceneCodec = 'src/infrastructure/adapters/scene-codec/';
@@ -29,8 +30,9 @@ const sceneProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/sce
 const payloadProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 const protocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 const connectorRoute = '@codexworkbench/luming-studio-ii-whiteboard-shared/connector-route';
-const connectorGeometry = whiteboard + 'domain/export-geometry.ts';
-const connectorVector = whiteboard + 'domain/export-svg.ts';
+const assetReferences = '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
+const connectorGeometry = whiteboard + 'domain/vector-geometry/export-geometry.ts';
+const connectorVector = whiteboard + 'domain/vector-geometry/export-svg.ts';
 const catalogProtocol = '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 const archivesProtocol = '@codexworkbench/luming-studio-ii-contracts/archives/service';
 const editingProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
@@ -39,6 +41,7 @@ const feedbackProtocol = '@codexworkbench/luming-studio-ii-contracts/feedback/se
 const sharingProtocol = '@codexworkbench/luming-studio-ii-contracts/sharing/service';
 const roomsProtocol = '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 const suggestionsProtocol = '@codexworkbench/luming-studio-ii-contracts/suggestions/service';
+const panelProtocol = '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 const mcpServerSdk = '@modelcontextprotocol/sdk/server/mcp.js';
 const mcpStdioSdk = '@modelcontextprotocol/sdk/server/stdio.js';
 const mcpAppServerSdk = '@modelcontextprotocol/ext-apps/server';
@@ -98,6 +101,8 @@ const fixtureFiles = [
   roomsAdapter + 'private.ts',
   authorizationAdapter + 'index.ts',
   authorizationAdapter + 'private.ts',
+  boardRegistration + 'index.ts',
+  boardRegistration + 'private.ts',
   payloadCodec + 'index.ts',
   payloadCodec + 'private.ts',
   sceneCodec + 'index.ts',
@@ -108,7 +113,7 @@ const fixtureFiles = [
   whiteboardAdapter + 'board-edit-storage.ts',
   whiteboardAdapter + 'board-custom-colors.ts',
   'src/infrastructure/platform/index.ts',
-  'src/infrastructure/platform/png-renderer.ts',
+  'src/infrastructure/platform/png-renderer/index.ts',
   'tests/fixtures/board.ts',
   'tests/support/server.ts',
   'tests/unit/double.ts',
@@ -150,6 +155,14 @@ async function inspect(filePath, code) {
   return result.messages.map(({ ruleId, messageId }) => ({ ruleId, messageId }));
 }
 
+test('keeps the panel operation contract in the MCP entrypoint', async () => {
+  const panel = `import { panelOperation } from '${panelProtocol}';`;
+  const denied = [{ messageId: 'dependency', ruleId: boundaryRule }];
+  deepEqual(await inspect('src/entrypoints/mcp/panel-request.ts', panel), []);
+  deepEqual(await inspect('src/entrypoints/http/index.ts', panel), denied);
+  deepEqual(await inspect(whiteboard + 'application/index.ts', panel), denied);
+});
+
 test('rejects an unregistered adapter owner and imports into it', async () => {
   deepEqual(
     await inspect(
@@ -163,6 +176,19 @@ test('rejects an unregistered adapter owner and imports into it', async () => {
       whiteboardAdapter + 'repository.ts',
       "import { read } from '../search/private.js';",
     ),
+    [{ ruleId: boundaryRule, messageId: 'dependency' }],
+  );
+});
+
+test('allows only catalog and archive adapters to use the public board registration entry', async () => {
+  const registration = "import { registerBoard } from '../board-registration/index.js';";
+  deepEqual(await inspect(catalogAdapter + 'creation.ts', registration), []);
+  deepEqual(await inspect(archivesAdapter + 'publication.ts', registration), []);
+  deepEqual(await inspect(sharingAdapter + 'repository.ts', registration), [
+    { ruleId: boundaryRule, messageId: 'dependency' },
+  ]);
+  deepEqual(
+    await inspect(catalogAdapter + 'creation.ts', registration.replace('index', 'private')),
     [{ ruleId: boundaryRule, messageId: 'dependency' }],
   );
 });
@@ -221,6 +247,30 @@ test('limits the MCP catalog contract to the catalog module across file changes'
 });
 
 const permitted = [
+  [
+    whiteboard + 'domain/backup-elements.ts',
+    `import { rewritePayloadAssetReferences } from '${assetReferences}';`,
+  ],
+  [
+    whiteboard + 'application/export-backup.ts',
+    `import { readBoardAssetSource } from '${assetReferences}';`,
+  ],
+  [
+    archivesAdapter + 'restore-scene.ts',
+    `import { rewritePayloadAssetReferences } from '${assetReferences}';`,
+  ],
+  [
+    catalogAdapter + 'duplicate-payload.ts',
+    `import { rewritePayloadAssetReferences } from '${assetReferences}';`,
+  ],
+  [
+    whiteboard + 'domain/vector-geometry/route-input.ts',
+    `import { routeConnector } from '${connectorRoute}';`,
+  ],
+  [
+    'src/infrastructure/platform/png-renderer/renderer-core.ts',
+    "import { Resvg } from '@resvg/resvg-wasm';",
+  ],
   [
     sceneCodec + 'index.ts',
     `import { create, toBinary } from '@bufbuild/protobuf';\nimport { ObjectMetadataSchema } from '${sceneProtocol}';\nimport type { RoomContentChange } from '../../../modules/rooms/application/index.js';\nimport type { BoardContentChange } from '../../../modules/whiteboard/application/index.js';`,
@@ -323,7 +373,10 @@ const permitted = [
     'src/infrastructure/platform/mcp-runtime.ts',
     "import { spawn } from 'node:child_process';\nimport { createInterface } from 'node:readline';\nimport process from 'node:process';\nimport lockfile from 'proper-lockfile';",
   ],
-  ['src/infrastructure/platform/png-renderer.ts', "import { Resvg } from '@resvg/resvg-wasm';"],
+  [
+    'src/infrastructure/platform/png-renderer/index.ts',
+    "import { Resvg } from '@resvg/resvg-wasm';",
+  ],
   ['src/infrastructure/platform/export-static-html.ts', "import { parse } from 'parse5';"],
   ['src/infrastructure/adapters/feedback/content-source.ts', "import { parse } from 'parse5';"],
   [catalogAdapter + 'thumbnail-html.ts', "import { parse } from 'parse5';"],
@@ -851,6 +904,23 @@ const rejected = [
   [
     'the application cannot import the platform PNG renderer dependency',
     whiteboard + 'application/export-board.ts',
+    "import { Resvg } from '@resvg/resvg-wasm';",
+  ],
+  [
+    'room infrastructure cannot import whiteboard archive asset handling',
+    roomsAdapter + 'scene-values.ts',
+    `import { rewritePayloadAssetReferences } from '${assetReferences}';`,
+  ],
+  [
+    'an archive adapter cannot publish its asset-processing dependency',
+    archivesAdapter + 'index.ts',
+    `export { rewritePayloadAssetReferences } from '${assetReferences}';`,
+    boundaryRule,
+    'reexport',
+  ],
+  [
+    'an adjacent platform module cannot import the PNG renderer dependency',
+    'src/infrastructure/platform/preview/renderer-core.ts',
     "import { Resvg } from '@resvg/resvg-wasm';",
   ],
   [

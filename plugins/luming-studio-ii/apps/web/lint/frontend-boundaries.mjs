@@ -44,11 +44,13 @@ const testLibraries = new Set([
 const contractPackage = '@codexworkbench/luming-studio-ii-contracts';
 const protocolRuntimes = new Set(['@bufbuild/protobuf', '@bufbuild/protobuf/wkt']);
 const whiteboardData = resolve(sourceRoot, 'data/whiteboard');
+const whiteboardSceneReader = resolve(whiteboardData, 'scene-reader/index');
 const catalogData = resolve(sourceRoot, 'data/catalog');
 const archiveImportData = resolve(sourceRoot, 'data/archive-import');
 const feedbackData = resolve(sourceRoot, 'data/feedback');
 const sharingData = resolve(sourceRoot, 'data/sharing');
 const roomsData = resolve(sourceRoot, 'data/rooms');
+const roomDecoding = resolve(roomsData, 'decoding');
 const roomStreamImports = new Map([
   [
     '@connectrpc/connect',
@@ -106,8 +108,6 @@ const surfaceDataValues = new Map([
   [resolve(workbenchSurface, 'WorkbenchSurface.tsx'), 'createCatalogDirectory'],
 ]);
 const whiteboardDecoderImports = new Map([
-  [resolve(roomsData, 'room-message.ts'), { values: new Set(['readObjects']) }],
-  [resolve(roomsData, 'contracts.ts'), { types: new Set(['WhiteboardObject']) }],
   [
     resolve(suggestionsData, 'client.ts'),
     {
@@ -117,6 +117,8 @@ const whiteboardDecoderImports = new Map([
   ],
   [resolve(suggestionsData, 'contracts.ts'), { types: new Set(['BoardEditReceipt']) }],
 ]);
+const sceneReaderImports = { types: new Set(['WhiteboardObject']) };
+const roomDecoderImports = { ...sceneReaderImports, values: new Set(['readObjects']) };
 const injectedSurfacePorts = new Map([
   [workbenchSurface, catalogData],
   [recycleBinSurface, catalogData],
@@ -132,6 +134,7 @@ const injectedSurfacePorts = new Map([
   [sharedTimerSurface, roomsData],
 ]);
 const protocolOwners = new Map([
+  [contractPackage + '/mcp/panel', mcpPlatform],
   [contractPackage + '/whiteboard/scene', whiteboardData],
   [contractPackage + '/whiteboard/payload', whiteboardData],
   [contractPackage + '/whiteboard/service', whiteboardData],
@@ -260,6 +263,31 @@ function allowedNavigationImport(owner, target, targetOwner, typeOnly) {
   return consumer && typeOnly && publicEntry(target, targetOwner);
 }
 
+function allowedRoomSceneReader(owner, file, node) {
+  if (owner.root !== roomsData) {
+    return false;
+  }
+
+  const imports = contains(roomDecoding, file) ? roomDecoderImports : sceneReaderImports;
+
+  return isNamedImportAllowed(node, imports);
+}
+
+function whiteboardDataDependency(owner, target, targetOwner, file, node) {
+  if (targetOwner.root !== whiteboardData) {
+    return undefined;
+  }
+  if (stem(target) === whiteboardSceneReader) {
+    return allowedRoomSceneReader(owner, file, node);
+  }
+
+  const decoderImports = whiteboardDecoderImports.get(file);
+
+  return (
+    decoderImports && publicEntry(target, targetOwner) && isNamedImportAllowed(node, decoderImports)
+  );
+}
+
 function allowedLocal(owner, target, targetOwner, file, node) {
   if (!targetOwner) {
     return false;
@@ -268,9 +296,9 @@ function allowedLocal(owner, target, targetOwner, file, node) {
     return true;
   }
 
-  const decoderImports = whiteboardDecoderImports.get(file);
-  if (decoderImports && targetOwner.root === whiteboardData) {
-    return publicEntry(target, targetOwner) && isNamedImportAllowed(node, decoderImports);
+  const whiteboardAccess = whiteboardDataDependency(owner, target, targetOwner, file, node);
+  if (whiteboardAccess !== undefined) {
+    return whiteboardAccess;
   }
 
   const typeOnly = isErasedModuleReference(node);

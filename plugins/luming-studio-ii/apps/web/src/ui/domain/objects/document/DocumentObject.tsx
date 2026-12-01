@@ -190,6 +190,7 @@ export function DocumentObject({
   onClosePresentation,
   editRequest,
   onChange,
+  onDraftChange,
   onCommit,
   onActivity,
   onExport,
@@ -219,7 +220,14 @@ export function DocumentObject({
     annotationActive,
     onOpen: onOpenPresentation,
   });
-  const draft = useDocumentDraft({ value, readOnly: writesPaused, composing, onCommit, onChange });
+  const draft = useDocumentDraft({
+    value,
+    readOnly: writesPaused,
+    composing,
+    onCommit,
+    onChange,
+    onDraftChange,
+  });
   const { dirty, saving } = draft;
   const viewport = useDocumentViewport(
     phase,

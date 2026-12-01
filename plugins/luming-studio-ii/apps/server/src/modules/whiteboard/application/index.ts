@@ -31,6 +31,7 @@ export {
 } from './agent-board-write.js';
 
 export { BoardSuggestionError, createBoardSuggestionApplication } from './board-suggestions.js';
+export { hasBoardSuggestionAssetReference } from './suggestion-asset-references.js';
 export type { BoardContentChange } from './board-content-changes.js';
 export type { BoardSuggestionApplication } from './board-suggestions.js';
 export type {

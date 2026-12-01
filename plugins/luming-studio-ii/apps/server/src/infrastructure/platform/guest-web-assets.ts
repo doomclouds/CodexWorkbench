@@ -19,6 +19,7 @@ const assetTypes = new Map([
 ]);
 
 const assetPath = /^\/assets\/([\w.-]+)$/u;
+const entryName = 'index.html';
 
 async function readRegularFile(path: string) {
   try {
@@ -32,21 +33,19 @@ async function readRegularFile(path: string) {
   }
 }
 
-export async function loadGuestWebAssets(directory: string): Promise<GuestWebAssets> {
-  const root = await realpath(directory);
-  const index = join(root, 'index.html');
-  if (!(await lstat(index)).isFile()) {
-    throw new Error('The Studio Web entry must be a regular file.');
-  }
+function isBundledAsset(name: string) {
+  const filename = assetPath.exec('/' + name)?.[1];
+  return filename !== undefined && assetTypes.has(extname(filename));
+}
 
-  const bundled = join(root, 'assets');
-  if (!(await lstat(bundled)).isDirectory()) {
-    throw new Error('The Studio Web asset directory must be a regular directory.');
-  }
+export function isGuestWebFile(name: string) {
+  return name === entryName || isBundledAsset(name);
+}
 
+function guestWebReader(read: (name: string) => Promise<Buffer | undefined>): GuestWebAssets {
   return async (pathname) => {
     if (pathname === '/') {
-      const bytes = await readRegularFile(index);
+      const bytes = await read(entryName);
       return (
         bytes && {
           contentType: 'text/html; charset=utf-8',
@@ -65,7 +64,27 @@ export async function loadGuestWebAssets(directory: string): Promise<GuestWebAss
       return undefined;
     }
 
-    const bytes = await readRegularFile(join(bundled, filename));
+    const bytes = await read('assets/' + filename);
     return bytes && { contentType, bytes };
   };
+}
+
+export async function loadGuestWebAssets(directory: string): Promise<GuestWebAssets> {
+  const root = await realpath(directory);
+  if (!(await lstat(join(root, entryName))).isFile()) {
+    throw new Error('The Studio Web entry must be a regular file.');
+  }
+  if (!(await lstat(join(root, 'assets'))).isDirectory()) {
+    throw new Error('The Studio Web asset directory must be a regular directory.');
+  }
+
+  return guestWebReader((name) => readRegularFile(join(root, name)));
+}
+
+export function snapshotGuestWebAssets(files: ReadonlyMap<string, Buffer>) {
+  if (!files.has(entryName)) {
+    throw new Error('The managed Studio Web entry must be a regular file.');
+  }
+
+  return guestWebReader((name) => Promise.resolve(files.get(name)));
 }

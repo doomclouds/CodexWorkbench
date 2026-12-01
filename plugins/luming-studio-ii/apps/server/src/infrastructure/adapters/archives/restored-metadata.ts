@@ -1,3 +1,7 @@
+import {
+  rewriteAssetText,
+  type ResolveAssetReference,
+} from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
 import type { SqliteConnection } from '../../platform/index.js';
 import { unsigned } from './restore-scene.js';
 import {
@@ -317,7 +321,11 @@ function checkThreads(
   }
 }
 
-export function prepareRestoredMetadata(details: ArchiveData, ownerActorId: string) {
+export function prepareRestoredMetadata(
+  details: ArchiveData,
+  ownerActorId: string,
+  resolveSource: ResolveAssetReference,
+) {
   const feedback = optionalRecord(details.feedback, 'feedback details');
   const threads = rows(feedback.threads, 'threads', threadColumns);
   const messages = rows(feedback.messages, 'feedback messages', messageColumns);
@@ -342,6 +350,10 @@ export function prepareRestoredMetadata(details: ArchiveData, ownerActorId: stri
     messages: messages.map((message) => ({
       ...message,
       author_name: message.author_name ?? names.get(message.author_actor_id) ?? null,
+      text:
+        typeof message.text === 'string'
+          ? rewriteAssetText(message.text, resolveSource)
+          : message.text,
     })),
     anchors,
     sources: sources.map((source) => ({

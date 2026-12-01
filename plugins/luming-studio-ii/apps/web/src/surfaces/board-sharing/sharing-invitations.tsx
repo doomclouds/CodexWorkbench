@@ -66,11 +66,7 @@ export function GeneralAccess({
           >
             {scopeLabels[scope]} <ChevronDown size={14} />
           </SharingMenu>
-          <small>
-            {scope === 'local'
-              ? '只有这台电脑能够打开；邀请链接仍可复制。'
-              : '同一局域网中的人可使用邀请链接访问。'}
-          </small>
+          <small>{scope === 'local' ? '分享仅限这台电脑。' : '分享限同一局域网。'}</small>
         </span>
       </div>
     </section>

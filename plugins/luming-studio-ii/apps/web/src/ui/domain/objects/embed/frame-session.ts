@@ -93,6 +93,7 @@ interface EmbedFrameOptions {
   setSaveView: (view: SaveView | null) => void;
   scrollPosition: FrameScroll;
   onScrollActivity: (scrolled: boolean) => void;
+  onAnnotationReady: (ready: boolean) => void;
 }
 
 export function attachEmbedFrame({
@@ -103,6 +104,7 @@ export function attachEmbedFrame({
   setSaveView,
   scrollPosition,
   onScrollActivity,
+  onAnnotationReady,
 }: EmbedFrameOptions): FrameSession {
   const { regionId, sourceRevision, html } = source;
   const identity = { channel: createFrameChannel(), regionId, sourceRevision };
@@ -116,6 +118,8 @@ export function attachEmbedFrame({
     error: null,
   };
   let ready = false;
+  let annotationEnabled = false;
+  let annotationSequence = 0;
   let pointerInside = false;
   let navigationPan: Extract<HtmlNavigationEvent, { kind: 'pan' }> | null = null;
   let navigationSpace = false;
@@ -147,11 +151,19 @@ export function attachEmbedFrame({
   };
   const postMode = () => {
     const current = readProps();
+    const enabled = Boolean(current.annotation);
+    if (enabled !== annotationEnabled) {
+      annotationEnabled = enabled;
+      annotationSequence++;
+      onAnnotationReady(false);
+    }
+
     iframe.contentWindow?.postMessage(
       {
         type: 'studio-html-mode',
         ...identity,
-        enabled: Boolean(current.annotation),
+        enabled,
+        annotationSequence,
         writable: Boolean(current.onSaveState),
         preserveScroll: Boolean(current.preserveScroll),
         panMode: Boolean(current.panMode),
@@ -361,6 +373,14 @@ export function attachEmbedFrame({
       case 'studio-html-ready':
         initializeReadyFrame(current);
         return true;
+      case 'studio-html-mode-applied': {
+        const currentSequence = ready && data.annotationSequence === annotationSequence;
+        const confirmed = annotationEnabled && data.enabled === true;
+        if (currentSequence && confirmed && current.annotation) {
+          onAnnotationReady(true);
+        }
+        return true;
+      }
       default:
         return false;
     }

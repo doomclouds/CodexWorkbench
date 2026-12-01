@@ -8,8 +8,8 @@ import {
   type BoardRoomViewport as WireViewport,
   type BoardTimerReceipt as WireTimerReceipt,
 } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
-import { readObjects } from '../whiteboard/index.js';
-import { readAgentWorkspaces, readOnlineAgentIds } from './agent-workspaces.js';
+import { readObjects } from '../../whiteboard/scene-reader/index.js';
+import { readAgentWorkspaces, readOnlineAgentIds } from '../agent-workspaces.js';
 import type {
   BoardRoomEvent,
   BoardRoomParticipant,
@@ -18,8 +18,8 @@ import type {
   BoardRoomTimer,
   BoardRoomTimerReceipt,
   BoardRoomViewport,
-} from './contracts.js';
-import { readRoomGesture } from './room-gesture.js';
+} from '../contracts.js';
+import { readRoomGesture } from '../room-gesture.js';
 
 const timerPhases = new Map<BoardRoomTimerPhase, BoardRoomTimer['phase']>([
   [BoardRoomTimerPhase.IDLE, 'idle'],

@@ -1,7 +1,23 @@
+import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
+import { fromBinary } from '@bufbuild/protobuf';
+import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import {
+  BoardSharingService,
+  SharingListenerFailure,
+  SharingRejectionReason,
+  SharingRole,
+  SharingScope,
+} from '@codexworkbench/luming-studio-ii-contracts/sharing/service';
 import { expect, test } from 'vitest';
-import { createGuestWeb } from '../../src/bootstrap/index.js';
+import { createGuestWeb, createWhiteboardServer } from '../../src/bootstrap/index.js';
+import {
+  actorHeader,
+  callWhiteboard,
+  sendWhiteboardRequest,
+} from '../support/whiteboard-client.js';
+import { createTemporaryDatabase } from '../support/whiteboard-database.js';
 
 type GuestWebArguments = Parameters<typeof createGuestWeb>;
 type GuestWebOptions = GuestWebArguments[0] & {
@@ -9,6 +25,8 @@ type GuestWebOptions = GuestWebArguments[0] & {
 };
 
 const loopback = '127.0.0.1';
+const owner = 'sharing-owner';
+const sharingMethods = BoardSharingService.method;
 const loadAssets: GuestWebOptions['loadAssets'] = async () => async () => ({
   bytes: Buffer.from('Studio guest'),
   contentType: 'text/html; charset=utf-8',
@@ -65,6 +83,143 @@ async function checkScope(origin: URL, scope: 'local' | 'lan') {
   expect(response.ok).toBe(true);
   expect(await response.json()).toEqual({ scope, origin: origin.origin });
 }
+
+async function sharingRuntime(databasePath: string, pickPort?: GuestWebOptions['pickPort']) {
+  const guestWeb = createGuestWeb(
+    {
+      loadAssets,
+      lanHost: () => loopback,
+      createHandler: (scope, origin) => runtime.createGuestHandler({ scope, origin }),
+      bindings: {
+        read: (scope) => runtime.sharingListenerBindings.read(scope),
+        write: (scope, binding) => runtime.sharingListenerBindings.write(scope, binding),
+      },
+    },
+    pickPort,
+  );
+  const runtime: ReturnType<typeof createWhiteboardServer> = createWhiteboardServer({
+    databasePath,
+    resolveActor: (request) => (request.headers[actorHeader] === owner ? { id: owner } : undefined),
+    onError: () => {},
+    sharing: {
+      inviteOrigin: guestWeb.origin,
+      activateScope: guestWeb.activate,
+      listenerFailure: guestWeb.failure,
+    },
+  });
+  const address = await runtime.listen();
+  await Promise.allSettled(runtime.activeSharingScopes().map(guestWeb.activate));
+  return {
+    address,
+    async stop() {
+      await guestWeb.close();
+      await runtime.close();
+    },
+  };
+}
+
+async function readSharing(address: URL, boardId: string) {
+  const { sharing } = await callWhiteboard(address, owner, sharingMethods.getBoardSharing, {
+    boardId,
+  });
+  assert.ok(sharing);
+
+  return sharing;
+}
+
+async function inspectOriginalInvitation(link: string, boardId: string) {
+  const original = new URL(link);
+  const invitationToken = new URLSearchParams(original.hash.slice(1)).get('invite');
+  assert.ok(invitationToken);
+  const response = await sendWhiteboardRequest(
+    original,
+    undefined,
+    sharingMethods.inspectBoardInvitation,
+    { boardId, invitationToken },
+  );
+  expect(response.status).toBe(200);
+  const viewed = fromBinary(
+    sharingMethods.inspectBoardInvitation.output,
+    new Uint8Array(await response.arrayBuffer()),
+  );
+  expect(viewed.invitation).toMatchObject({ boardId, role: SharingRole.VIEWER });
+}
+
+test.each([SharingScope.LOCAL, SharingScope.LAN])(
+  'restores the original sharing address for scope %s after restart and an occupied port',
+  async (scope) => {
+    const database = createTemporaryDatabase();
+    const occupied = createServer();
+    let runtime = await sharingRuntime(database.path);
+    try {
+      const { receipt } = await callWhiteboard(
+        runtime.address,
+        owner,
+        BoardCatalogService.method.createBoard,
+        {
+          commandId: 'new-board',
+          title: 'Stable sharing address',
+        },
+      );
+      assert.ok(receipt?.outcome.case === 'created');
+      const { boardId } = receipt.outcome.value;
+      const command = {
+        boardId,
+        commandId: 'enable',
+        expectedVersion: 0n,
+        operation: { case: 'setScope', value: { scope } },
+      } as const;
+      const first = await callWhiteboard(
+        runtime.address,
+        owner,
+        sharingMethods.updateBoardSharing,
+        command,
+      );
+      expect(first.receipt?.outcome.value).toMatchObject({ version: 1n });
+      const sharing = await readSharing(runtime.address, boardId);
+      const original = sharing.links.find(({ role }) => role === SharingRole.VIEWER)?.url;
+      assert.ok(original);
+      await inspectOriginalInvitation(original, boardId);
+
+      await runtime.stop();
+      const preventReplacement = () => {
+        throw new Error('A saved sharing port must never pick a replacement.');
+      };
+      runtime = await sharingRuntime(database.path, preventReplacement);
+      expect(await readSharing(runtime.address, boardId)).toEqual(sharing);
+      await inspectOriginalInvitation(original, boardId);
+
+      await runtime.stop();
+      await listen(occupied, Number(new URL(original).port));
+      runtime = await sharingRuntime(database.path, preventReplacement);
+      expect(await readSharing(runtime.address, boardId)).toMatchObject({
+        enabled: true,
+        version: 1n,
+        listenerFailure: SharingListenerFailure.PORT_IN_USE,
+        memberUrl: '',
+      });
+      const recover = async () =>
+        callWhiteboard(runtime.address, owner, sharingMethods.updateBoardSharing, {
+          ...command,
+          expectedVersion: 1n,
+          commandId: 'recover',
+        });
+      expect((await recover()).receipt?.outcome.value).toMatchObject({
+        reason: SharingRejectionReason.LAN_UNAVAILABLE,
+      });
+      await close(occupied);
+      const restored = await recover();
+      expect(restored.receipt?.outcome.value).toMatchObject({ version: 1n });
+      expect(await recover()).toEqual(restored);
+      expect(await readSharing(runtime.address, boardId)).toEqual(sharing);
+      await inspectOriginalInvitation(original, boardId);
+    } finally {
+      await runtime.stop();
+      await close(occupied);
+      database.dispose();
+    }
+  },
+);
 
 test('retries an occupied port and keeps one browser-ready listener per sharing scope', async () => {
   const occupied = createServer();
@@ -164,6 +319,44 @@ test('bounds repeated conflicts and permits a fresh activation after a rejected 
   } finally {
     await guest.close();
     await close(occupied);
+  }
+});
+
+test('keeps an address unavailable if recording its binding fails and releases the port', async () => {
+  let chosen: number | undefined;
+  let failWrite = true;
+  const guest = fixture({
+    pickPort(minimum, maximum) {
+      chosen = randomPort(minimum, maximum);
+
+      return chosen;
+    },
+    bindings: {
+      read: () => undefined,
+      write(_scope, binding) {
+        expect(binding).toMatchObject({ host: loopback, port: chosen });
+        if (failWrite) {
+          throw new Error('Binding storage unavailable.');
+        }
+      },
+    },
+  });
+  const check = createServer();
+  try {
+    await expect(guest.activate('lan')).rejects.toThrow('Binding storage unavailable.');
+    expect(guest.origin('lan')).toBeUndefined();
+    expect(guest.failure('lan')).toBe('startupFailed');
+    assert.ok(chosen);
+    expect(await listen(check, chosen)).toBe(chosen);
+    await close(check);
+
+    failWrite = false;
+    await guest.activate('lan');
+    await checkScope(originFor(guest, 'lan'), 'lan');
+    expect(guest.failure('lan')).toBeUndefined();
+  } finally {
+    await close(check);
+    await guest.close();
   }
 });
 

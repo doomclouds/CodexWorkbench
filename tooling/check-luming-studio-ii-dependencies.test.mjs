@@ -81,7 +81,7 @@ test('scans app and shared source and resolves exported workspace modules', () =
   );
   assert.ok(
     hasEdge(
-      '/apps/server/src/modules/whiteboard/domain/export-geometry.ts',
+      '/apps/server/src/modules/whiteboard/domain/vector-geometry/export-geometry.ts',
       '/whiteboard-shared/src/connector-route.ts',
     ),
   );

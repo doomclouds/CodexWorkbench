@@ -13,7 +13,7 @@ const command = {
 const assetId = 'document-image-' + 'a'.repeat(64);
 const source = '/studio-archive-assets/' + command.boardId + '/' + assetId;
 
-function client(assetUrl: string) {
+function client(assetUrl?: string) {
   const service = createWhiteboardEditService(async (path, bytes) => {
     expect(path).toBe('/luming.studio.v1.BoardEditService/UploadBoardDocumentImage');
     expect(fromBinary(method.input, bytes)).toMatchObject(command);
@@ -51,4 +51,9 @@ test('preserves the durable upload URL and an asset-only receipt', async () => {
 test('rejects image URLs from another board before returning to the document editor', async () => {
   const upload = client('/studio-archive-assets/other-board/' + assetId);
   await expect(upload(command)).rejects.toThrow('board-scoped asset URL');
+});
+
+test('asks the user to select the image again when a successful upload no longer has an asset URL', async () => {
+  const upload = client();
+  await expect(upload(command)).rejects.toThrow('该图片已被清理，请重新选择图片上传。');
 });

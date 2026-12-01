@@ -1,4 +1,5 @@
 import type { MessageInitShape } from '@bufbuild/protobuf';
+import { panelMaximumResponseBytes } from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import {
   BoardHistoryService,
   type ExportBoardVersionResponse,
@@ -23,7 +24,6 @@ import {
 } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
-import { bridgeMaximumResponseBytes } from './schema.js';
 
 const coordinate = z.number().min(-10_000_000).max(10_000_000);
 const extent = z.number().positive().max(10_000_000);
@@ -139,7 +139,7 @@ async function requestExport(
       BoardHistoryService.method.exportBoardVersion,
       { ...request, revision },
       signal,
-      bridgeMaximumResponseBytes,
+      panelMaximumResponseBytes,
     );
 
     return result.result;
@@ -149,7 +149,7 @@ async function requestExport(
     WhiteboardService.method.exportBoard,
     { ...request, expectedRevision: revision },
     signal,
-    bridgeMaximumResponseBytes,
+    panelMaximumResponseBytes,
   );
 
   return result.result;

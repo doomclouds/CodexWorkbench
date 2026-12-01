@@ -16,6 +16,7 @@ import type { ModelToolOptions } from './model-tool.js';
 import { bridgeSchema, openSchema } from './schema.js';
 
 export type { AppBridgeOptions } from './bridge.js';
+export { BridgeError } from './errors.js';
 export type { LocalRequest } from './local-request.js';
 export type { TransferFile } from './transfers.js';
 
@@ -179,7 +180,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
     async ({ boardId }, { signal }) => {
       try {
         signal.throwIfAborted();
-        const session = await bridge.connect(boardId);
+        const session = await bridge.connect(boardId, signal);
 
         return {
           content: [],

@@ -192,7 +192,11 @@ export function SharingMembers({
       <section className="board-sharing__section">
         <h3>加入的人</h3>
         {joined.length === 0 && (
-          <p className="board-sharing__muted">还没有人加入。把下面的链接发给对方。</p>
+          <p className="board-sharing__muted">
+            {state.enabled && !state.memberUrl
+              ? '还没有人加入。'
+              : '还没有人加入。把下面的链接发给对方。'}
+          </p>
         )}
         {joined.map((member) => (
           <MemberRow key={member.actorId} member={member} links={links} actions={actions} />

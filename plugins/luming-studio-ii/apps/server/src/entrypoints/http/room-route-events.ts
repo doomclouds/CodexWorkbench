@@ -50,8 +50,7 @@ interface StreamOptions {
 
 class RoomStream {
   private interval?: ReturnType<typeof setInterval>;
-  private release?: () => void;
-  private baseline?: RoomAccess;
+  private subscription?: ReturnType<RoomsApplication['subscribe']>;
   private last?: RoomEvent;
   private stopped = false;
   private backpressured = false;
@@ -65,11 +64,10 @@ class RoomStream {
       close: () => this.end(),
       recheck: () =>
         this.run(() => {
-          this.checkAccess();
+          this.currentAccess();
         }),
     });
-    this.release = subscription.release;
-    this.baseline = subscription.access;
+    this.subscription = subscription;
     this.last = subscription.initial;
     response.once('close', () => this.stop());
     response.on('drain', () => {
@@ -83,43 +81,24 @@ class RoomStream {
     }
   }
 
-  private currentAccess(): RoomAccess | undefined {
-    const { application, boardId, key, authorize } = this.options;
+  private currentAccess(): RoomAccess {
+    const { boardId, key, authorize } = this.options;
     const actor = authorize();
-    if (actor?.id !== key.actorId || !authorizedBoard(actor, boardId)) {
-      return undefined;
+    if (actor?.id !== key.actorId || !authorizedBoard(actor, boardId) || !this.subscription) {
+      throw new RoomAccessError('Room stream authorization has changed');
     }
 
-    const live = application.access(boardId, key.actorId);
-    const baseline = this.baseline;
-    if (live?.canEdit === baseline?.canEdit && live?.role === baseline?.role) {
-      return live;
-    }
-  }
-
-  private checkAccess(): RoomAccess | undefined {
-    const access = this.currentAccess();
-    if (!access) {
-      this.accessLost();
-    }
-
-    return access;
+    return this.subscription.currentAccess();
   }
 
   private deliver(event: RoomEvent): void {
-    if (!this.checkAccess()) {
-      return;
-    }
-
+    this.currentAccess();
     this.last = event;
     this.write(eventFrame(event));
   }
 
   private tick(): void {
-    const access = this.checkAccess();
-    if (!access) {
-      return;
-    }
+    const access = this.currentAccess();
 
     this.options.application.tick(this.options.boardId, access.boardRevision);
     if (!this.backpressured) {
@@ -167,6 +146,10 @@ class RoomStream {
     try {
       action();
     } catch (error) {
+      if (error instanceof RoomAccessError) {
+        this.accessLost();
+        return;
+      }
       this.end();
       this.options.reportError(error);
     }
@@ -179,7 +162,7 @@ class RoomStream {
 
     this.stopped = true;
     clearInterval(this.interval);
-    this.release?.();
+    this.subscription?.release();
   }
 
   private end(frame?: string): void {

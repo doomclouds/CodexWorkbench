@@ -1,6 +1,10 @@
+import {
+  panelChunkBytes,
+  panelMaximumResponseBytes,
+} from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import { Buffer } from 'node:buffer';
 import { invalidArgument, tooLarge } from './errors.js';
-import { bridgeChunkBytes, bridgeMaximumResponseBytes, type BridgeInput } from './schema.js';
+import type { BridgeInput } from './schema.js';
 
 export interface TransferFile {
   append(bytes: Uint8Array): Promise<void>;
@@ -32,11 +36,11 @@ interface Transfer {
 }
 
 const maxTransfers = 8;
-const maxBudget = bridgeMaximumResponseBytes * 2;
+const maxBudget = panelMaximumResponseBytes * 2;
 
 export function decodeChunk(data: string): Uint8Array {
   const bytes = Buffer.from(data, 'base64');
-  if (bytes.byteLength > bridgeChunkBytes || bytes.toString('base64') !== data) {
+  if (bytes.byteLength > panelChunkBytes || bytes.toString('base64') !== data) {
     throw invalidArgument('文件分块必须为规范 Base64。');
   }
 
@@ -54,7 +58,7 @@ async function declaredLength(response: Response, body: ReadableStream<Uint8Arra
     await body.cancel();
     throw invalidArgument('本机服务返回的文件长度无效。');
   }
-  if (size > bridgeMaximumResponseBytes) {
+  if (size > panelMaximumResponseBytes) {
     await body.cancel();
     throw tooLarge('本机服务响应超过面板传输限制。');
   }
@@ -203,7 +207,7 @@ export function createTransfers(allocateId: () => string, createFile: () => Prom
       throw invalidArgument('下载分块的位置超出文件长度。');
     }
 
-    const end = Math.min(offset + bridgeChunkBytes, transfer.offset);
+    const end = Math.min(offset + panelChunkBytes, transfer.offset);
     const bytes = await use(transfer, (file) => file.read(offset, end - offset));
 
     return {
@@ -226,7 +230,7 @@ export function createTransfers(allocateId: () => string, createFile: () => Prom
 
     const declared = await declaredLength(response, body);
     const reader = body.getReader();
-    const inline = new Uint8Array(bridgeChunkBytes);
+    const inline = new Uint8Array(panelChunkBytes);
     let size = 0;
     let transfer: Transfer | undefined;
 
@@ -239,7 +243,7 @@ export function createTransfers(allocateId: () => string, createFile: () => Prom
         }
 
         const next = size + value.byteLength;
-        if (next > bridgeMaximumResponseBytes) {
+        if (next > panelMaximumResponseBytes) {
           throw tooLarge('本机服务响应超过面板传输限制。');
         }
         if (declared !== undefined && next > declared) {
@@ -248,8 +252,8 @@ export function createTransfers(allocateId: () => string, createFile: () => Prom
 
         if (transfer) {
           await use(transfer, (file) => file.append(value));
-        } else if (next > bridgeChunkBytes) {
-          transfer = reserve(sessionId, 'download', declared || bridgeMaximumResponseBytes);
+        } else if (next > panelChunkBytes) {
+          transfer = reserve(sessionId, 'download', declared || panelMaximumResponseBytes);
           const prefix = inline.subarray(0, size);
           await use(transfer, async (file) => {
             await file.append(prefix);

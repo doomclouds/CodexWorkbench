@@ -1,5 +1,6 @@
+import { panelProtocolVersion } from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import { reportMcpWarning } from './diagnostics.js';
-import { decodeSession, parseToolResult, protocolVersion } from './protocol.js';
+import { decodeSession, parseToolResult } from './protocol.js';
 import type { AppSession, HostExchange } from './protocol.js';
 
 interface SessionOptions {
@@ -25,7 +26,7 @@ export function createMcpSessions({ call, boardId, lifetime }: SessionOptions) {
   async function release({ id }: AppSession) {
     try {
       const result = await call(
-        { version: protocolVersion, action: 'close', sessionId: id },
+        { version: panelProtocolVersion, action: 'close', sessionId: id },
         AbortSignal.timeout(1_000),
       );
       parseToolResult(result);
@@ -70,8 +71,8 @@ export function createMcpSessions({ call, boardId, lifetime }: SessionOptions) {
   function open(scope: string | undefined): PendingSession {
     const request =
       scope === undefined
-        ? { version: protocolVersion, action: 'connect' }
-        : { version: protocolVersion, action: 'connect', boardId: scope };
+        ? { version: panelProtocolVersion, action: 'connect' }
+        : { version: panelProtocolVersion, action: 'connect', boardId: scope };
     const attempt: PendingSession = {
       boardId: scope,
       promise: call(request, lifetime).then((result) => {

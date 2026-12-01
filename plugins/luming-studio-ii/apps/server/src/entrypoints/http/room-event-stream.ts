@@ -12,6 +12,7 @@ import {
   RoomAccessError,
   RoomCapacityError,
   RoomInputError,
+  RoomRoleChangedError,
   type ParticipantKey,
   type RoomEvent,
   type RoomEventCursor,
@@ -84,6 +85,9 @@ function streamError(error: unknown, reportError: ErrorReporter): ConnectError {
   }
   if (error instanceof RoomInputError) {
     return new ConnectError(error.message, Code.InvalidArgument);
+  }
+  if (error instanceof RoomRoleChangedError) {
+    return new ConnectError(error.message, Code.Unavailable);
   }
   if (error instanceof RoomAccessError || error instanceof SharingAccessError) {
     return new ConnectError('Room access is unavailable', Code.PermissionDenied);
@@ -177,23 +181,18 @@ class RoomEventStream {
   }
 
   private checkAccess() {
-    const { application, boardId, key, authorize } = this.options;
+    const { boardId, key, authorize } = this.options;
     const actor = authorize();
     if (!actor || actor.id !== key.actorId || actor.kind === 'agent') {
       throw new RoomAccessError('Room stream authorization has changed');
     }
 
     authorizeBoardRead(actor, boardId);
-    const access = application.access(boardId, key.actorId);
-    const baseline = this.subscription?.access;
-    if (!access) {
+    if (!this.subscription) {
       throw new RoomAccessError('Room stream authorization has changed');
     }
-    if (access.role !== baseline?.role || access.canEdit !== baseline.canEdit) {
-      throw new ConnectError('Room role changed', Code.Unavailable);
-    }
 
-    return access;
+    return this.subscription.currentAccess();
   }
 
   private refreshGuestAccess() {

@@ -1,4 +1,4 @@
-import { exportConnector } from './export-geometry.js';
+import { exportConnector } from './vector-geometry/export-geometry.js';
 import { geometryInWorld, hasValidConnectorGeometry } from './geometry-edits.js';
 import type { BoardObject, ConnectorEndpoint, MoveDelta, Point } from './model.js';
 import { translateObject } from './movement.js';

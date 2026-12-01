@@ -91,13 +91,21 @@ function decodeFrame(result, key) {
   return frame;
 }
 
-async function privateHttpStatus(service, token, method, body) {
+async function privateHttpStatus(service, token, method, body, instanceId = service.instanceId) {
   const endpoint = new URL('/' + method.parent.typeName + '/' + method.name, service.origin);
   assert.equal(endpoint.hostname, '127.0.0.1');
+  const headers = new Headers({
+    authorization: 'Bearer ' + token,
+    'content-type': 'application/protobuf',
+  });
+
+  if (instanceId) {
+    headers.set('x-studio-runtime-instance', instanceId);
+  }
   const response = await fetch(endpoint, {
     method: 'POST',
     body,
-    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/protobuf' },
+    headers,
     signal: AbortSignal.timeout(5000),
   });
   await response.body?.cancel();
@@ -509,11 +517,16 @@ async function verifySuggestionRoundtrip(client, sessionId, rpc, reviewBoard, da
   );
 }
 
-async function verifyGuestAssetRefresh(rpc, boardId, install) {
+async function verifyManagedGuestAssetSnapshot(rpc, boardId, install) {
+  const { create, fromBinary, toBinary } = requireServer('@bufbuild/protobuf');
   const { BoardSharingService, SharingScope } = requireServer(
     '@codexworkbench/luming-studio-ii-contracts/sharing/service',
   );
-  const { getBoardSharing, updateBoardSharing } = BoardSharingService.method;
+  const { WhiteboardService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/whiteboard/service',
+  );
+  const { getBoardSharing, updateBoardSharing, inspectBoardInvitation, joinBoardInvitation } =
+    BoardSharingService.method;
   const current = await rpc(BoardSharingService, getBoardSharing, { boardId });
   await rpc(BoardSharingService, updateBoardSharing, {
     boardId,
@@ -525,29 +538,69 @@ async function verifyGuestAssetRefresh(rpc, boardId, install) {
   const invite = new URL(next.sharing.links.find(({ enabled, url }) => enabled && url)?.url);
   assert.equal(invite.protocol, 'http:');
   assert.equal(invite.hostname, '127.0.0.1');
+  const invitationToken = new URLSearchParams(invite.hash.slice(1)).get('invite');
+  assert.ok(invitationToken);
+
+  function guestRpc(method, input, cookie) {
+    const headers = new Headers({ 'content-type': 'application/protobuf' });
+    if (cookie) {
+      headers.set('cookie', cookie);
+    }
+    return fetch(new URL('/' + method.parent.typeName + '/' + method.name, invite), {
+      method: 'POST',
+      headers,
+      body: Buffer.from(toBinary(method.input, create(method.input, input))),
+      signal: AbortSignal.timeout(5000),
+    });
+  }
+
+  const staged = await guestRpc(inspectBoardInvitation, { boardId, invitationToken });
+  assert.equal(staged.status, 200);
+  const cookie = staged.headers.get('set-cookie')?.split(';')[0];
+  assert.ok(cookie);
+  await staged.body?.cancel();
+  const joined = await guestRpc(
+    joinBoardInvitation,
+    { boardId, invitationToken, name: 'Managed Web bundle guest' },
+    cookie,
+  );
+  assert.equal(joined.status, 200);
+  const member = fromBinary(joinBoardInvitation.output, new Uint8Array(await joined.arrayBuffer()));
+  assert.equal(member.session?.boardId, boardId);
 
   const entry = new URL('/', invite);
   const filename = 'runtime-refresh-probe.js';
   const asset = new URL('/assets/' + filename, invite);
   const load = (url) => fetch(url, { signal: AbortSignal.timeout(5000) });
-  assert.equal((await load(entry)).status, 200);
+  const initial = await load(entry);
+  assert.equal(initial.status, 200);
+  const originalHtml = await initial.text();
+  assert.match(originalHtml, /data-studio-guest-entry="true"/u);
   assert.equal((await load(asset)).status, 404);
 
   const web = join(install, 'runtime', 'web');
+  const indexPath = join(web, 'index.html');
+  const assetPath = join(web, 'assets', filename);
+  const originalIndex = await readFile(indexPath);
   const javascript = 'export const refreshed = true;\n';
-  await writeFile(join(web, 'assets', filename), javascript);
-  await writeFile(
-    join(web, 'index.html'),
-    `<html><script src="/assets/${filename}"></script></html>`,
-  );
-  const replaced = await load(entry);
-  assert.equal(replaced.status, 200);
-  const html = await replaced.text();
-  assert.ok(html.includes('data-studio-guest-entry="true"') && html.includes(filename));
-  const updated = await load(asset);
-  assert.equal(updated.status, 200);
-  assert.match(updated.headers.get('content-type') ?? '', /^text\/javascript/u);
-  assert.equal(await updated.text(), javascript);
+  try {
+    await writeFile(assetPath, javascript);
+    await writeFile(indexPath, `<html><script src="/assets/${filename}"></script></html>`);
+    const stillServing = await load(entry);
+    assert.equal(stillServing.status, 200);
+    assert.equal(await stillServing.text(), originalHtml);
+    assert.equal((await load(asset)).status, 404);
+    const stillAuthorized = await guestRpc(
+      WhiteboardService.method.getBoardScene,
+      { boardId },
+      cookie,
+    );
+    assert.equal(stillAuthorized.status, 200);
+    await stillAuthorized.body?.cancel();
+  } finally {
+    await writeFile(indexPath, originalIndex);
+    await rm(assetPath, { force: true });
+  }
 }
 
 async function verifyLivePanelReading(invoke, boardId, objectId) {
@@ -672,7 +725,7 @@ async function protocolSmoke(client, dataRoot, install) {
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
   await verifySuggestionRoundtrip(client, sessionId, rpc, reviewBoard, dataRoot);
   await verifyModelReadingAndWriting(client, rpc, reviewBoard);
-  await verifyGuestAssetRefresh(rpc, boardId, install);
+  await verifyManagedGuestAssetSnapshot(rpc, boardId, install);
   await client.callTool({
     name: 'studio_app_request',
     arguments: { version: 1, action: 'close', sessionId },
@@ -699,13 +752,26 @@ async function closeProbeBackend(dataRoot) {
   assert.ok(Number.isInteger(record.pid) && record.pid > 0);
 
   try {
-    const endpoint = new URL('/luming.studio.v1.WhiteboardService/GetBoardScene', origin);
+    process.kill(record.pid, 0);
+    const endpoint = new URL('/studio-private/runtime', origin);
     const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { authorization: 'Bearer ' + record.token, 'content-type': 'application/protobuf' },
+      headers: {
+        authorization: 'Bearer ' + record.token,
+        'x-studio-runtime-instance': record.instanceId,
+      },
       signal: AbortSignal.timeout(1500),
     });
-    assert.equal(response.status, 400);
+    assert.equal(response.status, 200);
+    const identity = await response.json();
+    const { protocol, pid, actorId, instanceId, version: runningVersion, build } = record;
+    assert.deepEqual(identity, {
+      protocol,
+      pid,
+      actorId,
+      instanceId,
+      version: runningVersion,
+      build,
+    });
     process.kill(record.pid, 'SIGTERM');
   } catch (error) {
     if (error instanceof Error && error.code === 'ESRCH') {
@@ -730,6 +796,147 @@ async function closeProbeBackend(dataRoot) {
   throw new Error('The isolated Studio verification process has not exited.');
 }
 
+async function verifyRuntimeHandoff(install, scratch, createClient, transport) {
+  const successor = join(scratch, 'successor');
+  const data = join(scratch, 'handoff-data');
+  const servicePath = join(data, 'service.json');
+  const incumbent = createClient('luming-ii-handoff-incumbent');
+  const peer = createClient('luming-ii-handoff-peer');
+  const incoming = createClient('luming-ii-handoff-successor');
+  const resumed = createClient('luming-ii-handoff-reopened-incumbent');
+  const { BoardCatalogService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/catalog/service',
+  );
+  const { BoardSharingService, SharingScope } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/sharing/service',
+  );
+  const { WhiteboardService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/whiteboard/service',
+  );
+  const listBoards = (client) =>
+    client.callTool({ name: 'artifact_list', arguments: { query: 'handoff' } });
+
+  function closePanel(client, sessionId) {
+    return client.callTool({
+      name: 'studio_app_request',
+      arguments: { version: 1, action: 'close', sessionId },
+    });
+  }
+
+  async function assertHandoffBlocked(message) {
+    const unavailable = await listBoards(incoming);
+    assert.equal(unavailable.isError, true);
+    assert.equal(unavailable.structuredContent.error.code, 'UNAVAILABLE');
+    assert.match(unavailable.structuredContent.error.message, message);
+  }
+
+  try {
+    await cp(install, successor, { recursive: true });
+    const successorWeb = join(successor, 'runtime', 'web', 'index.html');
+    const marker = '<meta name="studio-handoff-fixture" content="successor">';
+    const candidateHtml = (await readFile(successorWeb, 'utf8')).replace(
+      '</head>',
+      marker + '</head>',
+    );
+    assert.ok(candidateHtml.includes(marker));
+    await writeFile(successorWeb, candidateHtml);
+    await Promise.all([
+      incumbent.connect(transport(install, data)),
+      peer.connect(transport(install, data)),
+      incoming.connect(transport(successor, data)),
+    ]);
+    const [first, second] = await Promise.all([openWorkbench(incumbent), openWorkbench(peer)]);
+    const rpc = createAppRpc(incumbent, first);
+    const { receipt } = await rpc(BoardCatalogService, BoardCatalogService.method.createBoard, {
+      commandId: 'verify-runtime-handoff',
+      title: 'Runtime handoff fixture',
+    });
+    assert.equal(receipt.outcome.case, 'created');
+
+    const recordText = await readFile(servicePath, 'utf8');
+    const record = JSON.parse(recordText);
+    assert.equal(record.protocol, 1);
+    assert.match(record.build, /^[0-9a-f]{64}$/u);
+    const { getBoardScene } = WhiteboardService.method;
+    assert.equal(
+      await privateHttpStatus(record, record.token, getBoardScene, new Uint8Array()),
+      400,
+    );
+    assert.equal(
+      await privateHttpStatus(record, record.token, getBoardScene, new Uint8Array(), null),
+      401,
+    );
+    assert.equal(
+      await privateHttpStatus(
+        record,
+        record.token,
+        getBoardScene,
+        new Uint8Array(),
+        'stale-instance',
+      ),
+      401,
+    );
+    await assertHandoffBlocked(/打开的 Studio 面板/u);
+    assert.ok(!(await closePanel(incumbent, first)).isError);
+    await assertHandoffBlocked(/打开的 Studio 面板/u);
+    assert.ok(!(await closePanel(peer, second)).isError);
+    assert.equal(JSON.parse(await readFile(servicePath, 'utf8')).pid, record.pid);
+
+    const legacyRecord = {
+      origin: record.origin,
+      token: record.token,
+      agentToken: record.agentToken,
+      actorId: record.actorId,
+      version: record.version,
+      pid: record.pid,
+    };
+
+    try {
+      await writeFile(servicePath, JSON.stringify(legacyRecord));
+      await assertHandoffBlocked(/旧版 Studio 后台不支持安全交接/u);
+      assert.equal(JSON.parse(await readFile(servicePath, 'utf8')).pid, record.pid);
+    } finally {
+      await writeFile(servicePath, recordText);
+    }
+
+    const transferred = await listBoards(incoming);
+    assert.equal(
+      transferred.structuredContent.data.artifacts[0]?.id,
+      receipt.outcome.value.boardId,
+    );
+    const replacement = JSON.parse(await readFile(servicePath, 'utf8'));
+    assert.equal(replacement.version, record.version);
+    assert.notEqual(replacement.instanceId, record.instanceId);
+    assert.notEqual(replacement.build, record.build);
+    assert.equal((await listBoards(incumbent)).isError, true);
+    const superseded = await listBoards(incumbent);
+    assert.match(superseded.structuredContent.error.message, /已切换到另一构建/u);
+    await resumed.connect(transport(install, data));
+    const reopened = await listBoards(resumed);
+    assert.match(reopened.structuredContent.error.message, /已切换到另一构建/u);
+    assert.equal(JSON.parse(await readFile(servicePath, 'utf8')).pid, replacement.pid);
+
+    const activeSession = await openWorkbench(incoming);
+    const nextRpc = createAppRpc(incoming, activeSession);
+    const { getBoardSharing, updateBoardSharing } = BoardSharingService.method;
+    const { boardId } = receipt.outcome.value;
+    await nextRpc(BoardSharingService, updateBoardSharing, {
+      boardId,
+      commandId: 'verify-handoff-successor-sharing',
+      expectedVersion: 0n,
+      operation: { case: 'setScope', value: { scope: SharingScope.LOCAL } },
+    });
+    const { sharing } = await nextRpc(BoardSharingService, getBoardSharing, { boardId });
+    const guestPage = await fetch(sharing.memberUrl, { signal: AbortSignal.timeout(5000) });
+    assert.equal(guestPage.status, 200);
+    assert.ok((await guestPage.text()).includes(marker));
+    assert.ok(!(await closePanel(incoming, activeSession)).isError);
+  } finally {
+    await Promise.all([incumbent.close(), peer.close(), incoming.close(), resumed.close()]);
+    await closeProbeBackend(data);
+  }
+}
+
 async function verifyRuntime() {
   const temp = await realpath(tmpdir());
   const scratch = await mkdtemp(join(temp, 'luming-ii-runtime-check-'));
@@ -737,13 +944,14 @@ async function verifyRuntime() {
   const data = join(scratch, 'data');
   const { Client } = requireServer('@modelcontextprotocol/sdk/client/index.js');
   const { StdioClientTransport } = requireServer('@modelcontextprotocol/sdk/client/stdio.js');
-  const client = new Client({ name: 'luming-ii-runtime-smoke', version });
-  const companion = new Client({ name: 'luming-ii-runtime-companion', version });
-  function transport() {
+  const createClient = (name) => new Client({ name, version });
+  const client = createClient('luming-ii-runtime-smoke');
+  const companion = createClient('luming-ii-runtime-companion');
+  function transport(root, dataRoot) {
     return new StdioClientTransport({
       command: process.execPath,
-      args: [join(install, 'runtime', 'server.mjs'), '--data-root', data],
-      cwd: install,
+      args: [join(root, 'runtime', 'server.mjs'), '--data-root', dataRoot],
+      cwd: root,
       stderr: 'inherit',
     });
   }
@@ -755,20 +963,21 @@ async function verifyRuntime() {
     await cp(join(pluginRoot, 'skills'), join(install, 'skills'), { recursive: true });
     await copyFile(join(pluginRoot, 'plugin.json'), join(install, 'plugin.json'));
     await copyFile(join(pluginRoot, 'mcp.json'), join(install, 'mcp.json'));
-    await client.connect(transport());
+    await client.connect(transport(install, data));
     assert.equal(client.getServerVersion()?.name, 'luming-studio-ii');
     assert.equal(client.getServerVersion()?.version, version);
     const boardId = await protocolSmoke(client, data, install);
     assert.ok(boardId);
     const servicePath = join(data, 'service.json');
     const { pid } = JSON.parse(await readFile(servicePath, 'utf8'));
-    await companion.connect(transport());
+    await companion.connect(transport(install, data));
     const existing = await companion.callTool({
       name: 'artifact_list',
       arguments: { query: 'runtime' },
     });
     assert.equal(existing.structuredContent.data.artifacts[0]?.id, boardId);
     assert.equal(JSON.parse(await readFile(servicePath, 'utf8')).pid, pid);
+    await verifyRuntimeHandoff(install, scratch, createClient, transport);
   } finally {
     try {
       await Promise.all([client.close(), companion.close()]);

@@ -1,8 +1,11 @@
 import { fromBinary } from '@bufbuild/protobuf';
-import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
+import {
+  panelOperation,
+  type BoardPanelInput,
+} from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import { BridgeError, invalidArgument, tooLarge } from './errors.js';
 import type { DispatchLocalRequest, LocalRequest } from './local-request.js';
-import { appOperation, archiveMediaType } from './operations.js';
+import { archiveMediaType, protobufMediaType } from './media-types.js';
 import { createPanelViewBridge } from './panel-view.js';
 import type { BridgeInput } from './schema.js';
 import { createTransfers, decodeChunk, type TransferFile } from './transfers.js';
@@ -12,6 +15,12 @@ export interface AppBridgeOptions {
   readonly allocateId: () => string;
   readonly createFile: () => Promise<TransferFile>;
   readonly dispatch: DispatchLocalRequest;
+  readonly openPanelSession?: (
+    id: string,
+    expiresAtMillis: number,
+    signal: AbortSignal,
+  ) => Promise<void>;
+  readonly closePanelSession?: (id: string) => Promise<void>;
 }
 
 interface Session {
@@ -25,9 +34,9 @@ type Request = Extract<BridgeInput, { action: 'request' }>;
 const maximumSessions = 32;
 const sessionLifetimeMillis = 30 * 60_000;
 
-function boardFromMessage(bytes: Uint8Array): string {
+function boardFromMessage(schema: BoardPanelInput, bytes: Uint8Array): string {
   try {
-    return fromBinary(WhiteboardService.method.getBoardScene.input, bytes, {
+    return fromBinary(schema, bytes, {
       readUnknownFields: false,
     }).boardId;
   } catch (error) {
@@ -37,15 +46,15 @@ function boardFromMessage(bytes: Uint8Array): string {
 
 async function validateBoard(
   boardId: string | undefined,
-  boardField: number | undefined,
+  schema: BoardPanelInput | undefined,
   body: Uint8Array | Blob | undefined,
 ): Promise<void> {
-  if (!boardId || boardField === undefined) {
+  if (!boardId || !schema) {
     return;
   }
 
   const bytes = body instanceof Blob ? new Uint8Array(await body.arrayBuffer()) : body;
-  if (!bytes || boardFromMessage(bytes) !== boardId) {
+  if (!bytes || boardFromMessage(schema, bytes) !== boardId) {
     throw invalidArgument('请求白板不属于当前面板。');
   }
 }
@@ -57,10 +66,14 @@ export function createAppBridge(options: AppBridgeOptions) {
 
   async function closeSession(id: string) {
     sessions.delete(id);
-    await Promise.all([transfers.closeSession(id), panelViews.close(id)]);
+    try {
+      await Promise.all([transfers.closeSession(id), panelViews.close(id)]);
+    } finally {
+      await options.closePanelSession?.(id);
+    }
   }
 
-  async function connect(boardId?: string) {
+  async function connect(boardId: string | undefined, signal: AbortSignal) {
     const now = options.now();
     const expired = [...sessions.values()].filter((session) => session.expiresAtMillis <= now);
     await Promise.all(expired.map(({ id }) => closeSession(id)));
@@ -71,6 +84,14 @@ export function createAppBridge(options: AppBridgeOptions) {
     const id = options.allocateId();
     const expiresAtMillis = now + sessionLifetimeMillis;
     sessions.set(id, { id, expiresAtMillis, boardId });
+    try {
+      await options.openPanelSession?.(id, expiresAtMillis, signal);
+      signal.throwIfAborted();
+      await readSession(id);
+    } catch (error) {
+      await closeSession(id);
+      throw error;
+    }
 
     return { id, expiresAtMillis };
   }
@@ -86,17 +107,17 @@ export function createAppBridge(options: AppBridgeOptions) {
   }
 
   async function request(session: Session, input: Request, signal: AbortSignal) {
-    const operation = appOperation(input.service, input.method);
+    const operation = panelOperation('/' + input.service + '/' + input.method);
     if (!operation) {
       throw invalidArgument('该业务操作未开放给 Studio 面板。');
     }
 
-    const { route, mediaType, maximumBytes, boardField } = operation;
+    const { route, kind, maximumBytes, boardInput } = operation;
     if (input.body !== undefined && input.uploadId !== undefined) {
       throw invalidArgument('内联内容和分块上传只能使用一种。');
     }
 
-    const requiresCommand = mediaType === archiveMediaType;
+    const requiresCommand = kind === 'archive';
     if (requiresCommand !== (input.commandId !== undefined)) {
       throw invalidArgument('归档导入必须携带原命令 ID。');
     }
@@ -105,12 +126,12 @@ export function createAppBridge(options: AppBridgeOptions) {
     }
 
     async function dispatch(body: Uint8Array | Blob | undefined) {
-      await validateBoard(session.boardId, boardField, body);
+      await validateBoard(session.boardId, boardInput, body);
       signal.throwIfAborted();
       await readSession(session.id);
       const local: LocalRequest = {
         route,
-        mediaType,
+        mediaType: requiresCommand ? archiveMediaType : protobufMediaType,
         commandId: input.commandId,
         method: 'POST',
         body,
@@ -133,7 +154,7 @@ export function createAppBridge(options: AppBridgeOptions) {
   ): Promise<Record<string, unknown>> {
     signal.throwIfAborted();
     if (input.action === 'connect') {
-      return { session: await connect(input.boardId) };
+      return { session: await connect(input.boardId, signal) };
     }
 
     const session = await readSession(input.sessionId);

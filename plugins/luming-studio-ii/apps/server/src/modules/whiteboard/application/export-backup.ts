@@ -1,4 +1,9 @@
 import {
+  readBoardAssetSource,
+  rewriteAssetText,
+  type ResolveAssetReference,
+} from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
+import {
   backupElement,
   BackupElementError,
   exportFilename,
@@ -35,7 +40,6 @@ const maxVersions = 200;
 const maxObjects = 4_000;
 const maxStoredPayload = 64n * 1024n * 1024n;
 const portableId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
-const assetPrefix = '/studio-archive-assets/';
 
 const legacyStyle = {
   name: 'Diagram',
@@ -141,10 +145,18 @@ class BackupCapture {
     private readonly boardId: string,
   ) {}
 
-  private readAsset(source: string): string {
-    const prefix = assetPrefix + this.boardId + '/';
-    const assetId = source.slice(prefix.length);
-    if (!source.startsWith(prefix) || !portableId.test(assetId)) {
+  readonly resolveAsset: ResolveAssetReference = (source, kind) => {
+    const asset = readBoardAssetSource(source);
+    if (!asset) {
+      return source;
+    }
+
+    const { boardId, assetId } = asset;
+    if (boardId !== this.boardId || !portableId.test(assetId)) {
+      if (kind === 'text') {
+        return source;
+      }
+
       throw new BackupError('assetUnavailable');
     }
 
@@ -152,6 +164,10 @@ class BackupCapture {
       const limit = Math.min(maxBoardBackupAssetBytes, this.remainingAssets);
       const media = this.reader.getBackupAsset?.(this.boardId, assetId, limit);
       if (!media) {
+        if (kind === 'text') {
+          return source;
+        }
+
         throw new BackupError('assetUnavailable');
       }
       if (media.kind === 'tooLarge' || media.asset.bytes.byteLength > limit) {
@@ -163,7 +179,7 @@ class BackupCapture {
     }
 
     return '/assets/' + this.boardId + '/' + assetId;
-  }
+  };
 
   private readPayloads(objects: readonly BoardObject[], revision?: bigint) {
     const missing = objects.flatMap(({ objectId, payloadVersion }) => {
@@ -214,7 +230,7 @@ class BackupCapture {
       throw new BackupError('unsupported');
     }
 
-    const element = backupElement(object, payload, (source) => this.readAsset(source));
+    const element = backupElement(object, payload, this.resolveAsset);
     if (!element) {
       throw new BackupError('unsupported');
     }
@@ -329,7 +345,16 @@ function capture(
       elements: scene,
     };
   });
-  const feedback = details?.feedback ?? { threads: [], messages: [], contentAnchors: [] };
+  const feedback = {
+    threads: details?.feedback.threads ?? [],
+    messages:
+      details?.feedback.messages.map((message) =>
+        typeof message.text === 'string'
+          ? { ...message, text: rewriteAssetText(message.text, builder.resolveAsset) }
+          : message,
+      ) ?? [],
+    contentAnchors: details?.feedback.contentAnchors ?? [],
+  };
   const historyElements = new Map(
     history.map((version) => [String(version.entry.revision), version.elements]),
   );

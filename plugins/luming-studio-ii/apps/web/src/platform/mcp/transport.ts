@@ -1,12 +1,15 @@
+import {
+  panelArchiveImportPath,
+  panelChunkBytes,
+  panelMaximumBytes,
+  panelProtocolVersion,
+} from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import { reportMcpWarning } from './diagnostics.js';
 import type { McpViewContext } from './context.js';
 import {
-  chunkBytes,
   encodeChunk,
   isIdentifier,
-  maximumBytes,
   protobufContentType,
-  protocolVersion,
   parseToolResult,
   readDownloadResult,
   readResponse,
@@ -51,8 +54,6 @@ interface BinaryResult {
   readonly mimeType: string;
 }
 
-const archivePath = '/luming.studio.v1.BoardArchiveService/ImportBoardArchive';
-
 function inMemorySource(bytes: Uint8Array): SourceBytes {
   return { size: bytes.length, slice: async (offset, end) => bytes.subarray(offset, end) };
 }
@@ -88,7 +89,7 @@ export function createMcpTransport({
   ) {
     signal.throwIfAborted();
     try {
-      const result = await call({ version: protocolVersion, sessionId: id, ...input }, signal);
+      const result = await call({ version: panelProtocolVersion, sessionId: id, ...input }, signal);
       signal.throwIfAborted();
       return parseToolResult(result);
     } catch (error) {
@@ -116,9 +117,9 @@ export function createMcpTransport({
   async function upload(id: string, source: SourceBytes, signal: AbortSignal): Promise<string> {
     let transferId: string | undefined;
     try {
-      for (let offset = 0; offset < source.size; offset += chunkBytes) {
+      for (let offset = 0; offset < source.size; offset += panelChunkBytes) {
         signal.throwIfAborted();
-        const nextOffset = Math.min(offset + chunkBytes, source.size);
+        const nextOffset = Math.min(offset + panelChunkBytes, source.size);
         const bytes = await source.slice(offset, nextOffset);
         if (bytes.length !== nextOffset - offset) {
           throw new Error('无法读取完整的白板文件片段。');
@@ -157,8 +158,8 @@ export function createMcpTransport({
     const transferId = body.id;
     const bytes = new Uint8Array(size);
     try {
-      for (let offset = 0; offset < size; offset += chunkBytes) {
-        const length = Math.min(chunkBytes, size - offset);
+      for (let offset = 0; offset < size; offset += panelChunkBytes) {
+        const length = Math.min(panelChunkBytes, size - offset);
         const result = await exchange(id, { action: 'download', transferId, offset }, signal);
         bytes.set(readDownloadResult(result, offset, length, size), offset);
       }
@@ -188,14 +189,14 @@ export function createMcpTransport({
     source: SourceBytes,
     requestedSignal?: AbortSignal,
   ) {
-    if (source.size > maximumBytes) {
+    if (source.size > panelMaximumBytes) {
       throw new StudioMcpError('TOO_LARGE', '白板文件超过允许的大小。');
     }
 
     const signal = requestSignal(requestedSignal);
     signal.throwIfAborted();
     const { id } = await session(signal);
-    const inline = source.size <= chunkBytes;
+    const inline = source.size <= panelChunkBytes;
     const uploadId = inline ? undefined : await upload(id, source, signal);
     try {
       const body = inline ? encodeChunk(await source.slice(0, source.size)) : undefined;
@@ -208,15 +209,15 @@ export function createMcpTransport({
   }
 
   async function postProtobuf(path: string, bytes: Uint8Array, signal?: AbortSignal) {
-    return protobuf(await request(readRoute(path), inMemorySource(bytes), signal));
+    return protobuf(await request(readRoute(path, 'protobuf'), inMemorySource(bytes), signal));
   }
 
   async function postArchive(path: string, file: File, commandId: string, signal?: AbortSignal) {
-    if (path !== archivePath || !isIdentifier(commandId)) {
+    if (path !== panelArchiveImportPath || !isIdentifier(commandId)) {
       throw new Error('作品备份导入请求无效。');
     }
 
-    const target = { ...readRoute(path), commandId };
+    const target = { ...readRoute(path, 'archive'), commandId };
     try {
       return protobuf(await request(target, fileSource(file), signal));
     } catch (error) {

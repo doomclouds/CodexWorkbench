@@ -1,4 +1,4 @@
-import { finitePoint, geometryCorners } from './export-geometry.js';
+import { finitePoint, geometryCorners } from './vector-geometry/export-geometry.js';
 import {
   boardTableCss,
   boardTableMarkup,
@@ -17,7 +17,7 @@ import {
   exportViewport,
   positionedSvgMarkup,
   type ExportFrame,
-} from './export-svg.js';
+} from './vector-geometry/export-svg.js';
 import {
   maxExportFileBytes,
   type BoardExportRejection,

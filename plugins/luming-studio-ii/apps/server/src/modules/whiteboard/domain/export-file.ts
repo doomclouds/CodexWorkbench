@@ -1,6 +1,6 @@
-import { exportConnector } from './export-geometry.js';
+import { exportConnector } from './vector-geometry/export-geometry.js';
 import { renderExportHtml, renderExportHtmlSource } from './export-html.js';
-import { renderExportSvg } from './export-svg.js';
+import { renderExportSvg } from './vector-geometry/export-svg.js';
 import {
   maxExportFileBytes,
   type BoardExportSnapshot,

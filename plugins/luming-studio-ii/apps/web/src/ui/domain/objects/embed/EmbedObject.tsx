@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -6,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type PointerEvent,
 } from 'react';
 import { Disclosure, OperationNotice } from '../../../base/index.js';
 import type { EmbedJson as Json, EmbedObjectProps, EmbedObjectValue } from './contracts.js';
@@ -15,7 +17,7 @@ import {
   frameSource,
   permissionChanged,
 } from './frame-session.js';
-import type { FrameSession, SaveView } from './frame-session.js';
+import type { FrameSession, FrameSource, SaveView } from './frame-session.js';
 import { EmbedSourceEditor } from './EmbedSourceEditor.js';
 import { embedOverviewPreview } from './overview-preview.js';
 import './EmbedObject.css';
@@ -64,6 +66,28 @@ export function EmbedObject(props: EmbedObjectProps) {
   return <EmbedHtmlBody {...props} />;
 }
 
+function useAnnotationHandoff(
+  source: FrameSource,
+  annotation: boolean,
+  interactive: boolean | undefined,
+) {
+  const [readyFor, setReadyFor] = useState<FrameSource>();
+  const pending = annotation && readyFor !== source;
+  const needsInput = annotation || interactive;
+  const receivesInput = needsInput && !pending;
+  const acknowledge = useCallback(
+    (ready: boolean) => setReadyFor(ready ? source : undefined),
+    [source],
+  );
+  function handleAnnotationPointer(event: PointerEvent<HTMLDivElement>) {
+    if (pending && event.button === 0 && !event.shiftKey) {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+  }
+
+  return { needsInput, receivesInput, acknowledge, handleAnnotationPointer };
+}
+
 function EmbedHtmlBody(props: EmbedObjectProps) {
   const {
     value: element,
@@ -85,10 +109,10 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
   const [scrolledRegion, setScrolledRegion] = useState<string>();
   const writable = Boolean(onSaveState);
   const { source, activeSave, setSaveView } = useFrameSaveView(element, writable);
+  const handoff = useAnnotationHandoff(source, annotation, interactive);
   const saved = committedState ?? element;
   const shouldRetain = activeSave !== null || editingRegion === element.id;
-  const receivesInput = annotation || interactive;
-  const needsFrame = receivesInput || shouldRetain || props.editRequest !== undefined;
+  const needsFrame = handoff.needsInput || shouldRetain || props.editRequest !== undefined;
   const { image, failImage } = useOverviewImage(props, needsFrame, scrolledRegion === element.id);
   const observeRetention = useEffectEvent((retain: boolean) => props.onRetentionChange?.(retain));
 
@@ -130,6 +154,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       setSaveView,
       scrollPosition,
       onScrollActivity: (scrolled) => setScrolledRegion(scrolled ? source.regionId : undefined),
+      onAnnotationReady: handoff.acknowledge,
     });
     session.current = frameSession;
 
@@ -137,7 +162,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       session.current = null;
       frameSession.close();
     };
-  }, [source, setSaveView, image]);
+  }, [source, setSaveView, image, handoff.acknowledge]);
 
   useLayoutEffect(() => {
     if (!writable) {
@@ -154,7 +179,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       session.current?.clearInteraction();
     }
   }, [annotation, interactive]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     session.current?.postMode();
   }, [annotation, source, writable, preserveScroll, panMode]);
   useEffect(() => {
@@ -172,6 +197,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       className="studio-ui-embed"
       data-kind={props.kind}
       data-annotating={annotation || undefined}
+      onPointerDown={handoff.handleAnnotationPointer}
     >
       {image ? (
         <img
@@ -188,7 +214,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'"
-          tabIndex={receivesInput ? 0 : -1}
+          tabIndex={handoff.receivesInput ? 0 : -1}
           onLoad={() => session.current?.postMode()}
           style={{
             width: String(rasterZoom * 100) + '%',
@@ -196,7 +222,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
             zoom: rasterZoom,
             transform: displayRaster ? 'scale(' + 1 / zoom + ')' : undefined,
             transformOrigin: '0 0',
-            pointerEvents: receivesInput ? 'auto' : 'none',
+            pointerEvents: handoff.receivesInput ? 'auto' : 'none',
           }}
         />
       )}

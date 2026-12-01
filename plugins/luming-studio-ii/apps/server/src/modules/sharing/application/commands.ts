@@ -169,11 +169,13 @@ function perform(
       return 'lanUnavailable';
     }
 
-    startSharing(writer, services, boardId, current, {
-      enabled: true,
-      scope: operation.scope,
-      version,
-    });
+    if (version !== current.version) {
+      startSharing(writer, services, boardId, current, {
+        enabled: true,
+        scope: operation.scope,
+        version,
+      });
+    }
 
     return;
   }
@@ -210,9 +212,11 @@ export function applySharing(
     return prior;
   }
 
-  const { boardId, commandId } = command;
+  const { boardId, commandId, operation } = command;
   const current = getSettings(writer, boardId);
-  const version = nextSharingVersion(current.version);
+  const sameScope =
+    operation.kind === 'setScope' && current.enabled && current.scope === operation.scope;
+  const version = sameScope ? current.version : nextSharingVersion(current.version);
   if (version === undefined) {
     return rejected(command, 'invalidCommand');
   }

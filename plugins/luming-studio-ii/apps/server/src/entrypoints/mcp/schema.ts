@@ -1,13 +1,15 @@
+import {
+  panelChunkBytes,
+  panelMaximumBytes,
+  panelMaximumResponseBytes,
+  panelProtocolVersion,
+} from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import { z } from 'zod';
 
-export const bridgeChunkBytes = 128 * 1024;
-export const bridgeMaximumBytes = 128 * 1024 * 1024;
-export const bridgeMaximumResponseBytes = bridgeMaximumBytes + 32 * 1024;
-
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-const base64Chunk = z.string().max(Math.ceil(bridgeChunkBytes / 3) * 4);
+const base64Chunk = z.string().max(Math.ceil(panelChunkBytes / 3) * 4);
 const offset = z.number().int().min(0);
-const version = z.literal(1);
+const version = z.literal(panelProtocolVersion);
 const sessionId = z.uuid();
 const coordinate = z.number().min(-1_000_000_000).max(1_000_000_000);
 const panelCamera = z.strictObject({
@@ -63,8 +65,8 @@ export const bridgeSchema = z.discriminatedUnion('action', [
       action: z.literal('upload'),
       sessionId,
       transferId: z.uuid().optional(),
-      offset: offset.max(bridgeMaximumBytes),
-      size: z.number().int().min(1).max(bridgeMaximumBytes),
+      offset: offset.max(panelMaximumBytes),
+      size: z.number().int().min(1).max(panelMaximumBytes),
       data: base64Chunk,
     })
     .strict(),
@@ -74,7 +76,7 @@ export const bridgeSchema = z.discriminatedUnion('action', [
       action: z.literal('download'),
       sessionId,
       transferId: z.uuid(),
-      offset: offset.max(bridgeMaximumResponseBytes),
+      offset: offset.max(panelMaximumResponseBytes),
     })
     .strict(),
   z

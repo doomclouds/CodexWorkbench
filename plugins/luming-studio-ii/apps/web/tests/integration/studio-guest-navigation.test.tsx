@@ -15,6 +15,8 @@ import type {
 import { createBoardSharingService } from '../../src/data/sharing/index.js';
 import { createWhiteboardService } from '../../src/data/whiteboard/index.js';
 import {
+  createBoardDraftStorage,
+  createCommandId,
   isGuestAccessDenied,
   readStudioGuestEntry,
   readStudioLocation,
@@ -138,7 +140,7 @@ function createGuestSharingMock() {
 
 type ViewReader = NonNullable<StudioAppProps['navigation']['readBoardView']>;
 
-function guestRoomMock() {
+function guestRoomMock(actorId?: string) {
   const listeners = new Set<() => void>();
   let state: BoardRoomState = {
     status: 'connecting',
@@ -161,7 +163,7 @@ function guestRoomMock() {
   };
 
   function update(status: BoardRoomState['status']) {
-    state = { ...state, status };
+    state = { ...state, status, actorId, canEdit: status === 'online' && Boolean(actorId) };
     for (const listener of listeners) {
       listener();
     }
@@ -174,6 +176,7 @@ function createGuestAppMock(
   url: string,
   createRoomSession?: NonNullable<StudioAppProps['guest']>['createRoomSession'],
   initialBoardView?: ReturnType<ViewReader>,
+  localDrafts?: StudioAppProps['localDrafts'],
 ) {
   const previousUrl = window.location.href;
   const previousState: unknown = window.history.state;
@@ -181,7 +184,7 @@ function createGuestAppMock(
   const guestBoard = createWhiteboardRpcMock();
   const ownerBoard = createWhiteboardRpcMock();
   const sharing = createGuestSharingMock();
-  const room = guestRoomMock();
+  const room = guestRoomMock(localDrafts && 'confirmed-visitor');
   let catalogReads = 0;
   let savedView = initialBoardView;
   const props: StudioAppProps = {
@@ -216,6 +219,7 @@ function createGuestAppMock(
       rememberTheme: () => undefined,
     },
     createCommandId: () => 'guest-command',
+    localDrafts,
     copyShareLink: () => Promise.resolve(),
     guest: {
       service: createWhiteboardService(guestBoard.post),
@@ -658,6 +662,60 @@ test('rechecks a terminated guest room and mounts a new view when access is stil
     expect(app.host.querySelector('[aria-label="备注"]')).toHaveProperty('disabled', false);
   } finally {
     app.dispose();
+  }
+});
+
+test('opens only the confirmed guest draft scope and hides it after an access downgrade', async () => {
+  const storage = createBoardDraftStorage(createCommandId);
+  const ownerScope = JSON.stringify(['owner', sampleBoardId]);
+  const guestScope = JSON.stringify(['guest:confirmed-visitor', sampleBoardId]);
+  const draft = {
+    kind: 'text',
+    name: 'text.commit',
+    expectedVersion: 0,
+    value: { text: '独立的本机草稿' },
+  };
+  storage.write(ownerScope, 'owner-draft', JSON.stringify({ ...draft, objectId: 'owner-object' }));
+  const draftReads: string[] = [];
+  const app = createGuestAppMock(boardUrl + '#invite=' + invitationToken, undefined, undefined, {
+    actorId: 'owner',
+    storage: {
+      ...storage,
+      list(scope) {
+        draftReads.push(scope);
+
+        return storage.list(scope);
+      },
+    },
+  });
+  const draftButtons = () =>
+    [...app.host.querySelectorAll('button')].filter((button) => button.textContent === '本机草稿');
+
+  try {
+    app.sharing.allowEditing();
+    await app.open('invited-with-drafts');
+    await act(async () => enterName(app.host, guestName));
+    await act(async () => guestButton(app.host, '打开白板').click());
+    expect(draftButtons()).toHaveLength(0);
+    await app.announceOnline();
+    expect(draftReads).toEqual([guestScope]);
+    expect(draftButtons()).toHaveLength(0);
+    storage.write(
+      guestScope,
+      'guest-draft',
+      JSON.stringify({ ...draft, objectId: 'guest-object' }),
+    );
+    await app.open('reopened-guest-drafts');
+    expect(guestButton(app.host, '本机草稿')).not.toBeNull();
+
+    app.sharing.limitToViewing();
+    await app.refresh();
+    expect(draftButtons()).toHaveLength(0);
+    expect(storage.list(guestScope)).toHaveLength(1);
+  } finally {
+    app.dispose();
+    storage.remove(ownerScope, 'owner-draft');
+    storage.remove(guestScope, 'guest-draft');
   }
 });
 

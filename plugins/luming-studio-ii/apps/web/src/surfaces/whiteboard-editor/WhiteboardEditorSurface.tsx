@@ -7,7 +7,11 @@ import {
   type CanvasProps,
 } from '../../ui/domain/canvas/index.js';
 import { studioObjectExtensions } from '../../ui/domain/objects/index.js';
-import { DocumentCanvasAssets, documentExtension } from '../../ui/domain/objects/document/index.js';
+import {
+  DocumentCanvasAssets,
+  DocumentCanvasDraftPublisher,
+  documentExtension,
+} from '../../ui/domain/objects/document/index.js';
 import { EmbedCanvasSource } from '../../ui/domain/objects/embed/index.js';
 import { LinkDialog } from '../../ui/domain/objects/media/index.js';
 import { textExtension, TextSaveNoticePublisher } from '../../ui/domain/objects/text/index.js';
@@ -656,7 +660,9 @@ function BoardWorkspace({
               onCanvasFocus={focusCanvas}
             >
               <TextSaveNoticePublisher.Provider value={publishTextSaveIssue}>
-                {renderCanvas(room)}
+                <DocumentCanvasDraftPublisher.Provider value={content.stageDocumentDraft}>
+                  {renderCanvas(room)}
+                </DocumentCanvasDraftPublisher.Provider>
               </TextSaveNoticePublisher.Provider>
             </Viewing>
             {annotationRange.marquee && (

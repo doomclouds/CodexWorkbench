@@ -23,6 +23,7 @@ export type {
   SharingCommand,
   SharingGuestSession,
   SharingLink,
+  SharingListenerFailure,
   SharingMember,
   SharingOperation,
   SharingPost,

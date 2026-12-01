@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./asset-references": "./src/asset-references.ts",
     "./connector-route": "./src/connector-route.ts",
     "./rich-text": "./src/rich-text.ts",
     "./stickers": "./src/stickers.ts"

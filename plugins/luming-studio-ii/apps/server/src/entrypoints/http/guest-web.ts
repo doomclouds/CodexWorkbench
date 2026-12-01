@@ -8,6 +8,17 @@ import {
 
 export type GuestWebScope = 'local' | 'lan';
 
+export type GuestWebFailure =
+  | 'portInUse'
+  | 'addressUnavailable'
+  | 'permissionDenied'
+  | 'startupFailed';
+
+interface ListenerBinding {
+  readonly host: string;
+  readonly port: number;
+}
+
 interface WebAsset {
   readonly bytes: Uint8Array;
   readonly contentType: string;
@@ -19,6 +30,10 @@ export interface GuestWebOptions {
   readonly loadAssets: () => Promise<GuestWebAssets>;
   readonly lanHost: () => string;
   readonly lanPort?: number;
+  readonly bindings?: {
+    readonly read: (scope: GuestWebScope) => ListenerBinding | undefined;
+    readonly write: (scope: GuestWebScope, binding: ListenerBinding) => void;
+  };
   readonly pickPort: (minimum: number, exclusiveMaximum: number) => number;
   readonly createHandler: (
     scope: GuestWebScope,
@@ -33,6 +48,22 @@ const firstDynamicPort = 49_152;
 const lastDynamicPort = 65_535;
 const dynamicBindAttempts = 16;
 const retryableBindErrors = new Set(['EADDRINUSE', 'EACCES']);
+const bindingFailures = new Map<string, GuestWebFailure>([
+  ['EADDRINUSE', 'portInUse'],
+  ['EADDRNOTAVAIL', 'addressUnavailable'],
+  ['ENOTFOUND', 'addressUnavailable'],
+  ['EACCES', 'permissionDenied'],
+]);
+
+function errorCode(error: unknown) {
+  return error instanceof Error && 'code' in error ? String(error.code) : '';
+}
+
+function bindingFailure(error: unknown): GuestWebFailure {
+  const cause = error instanceof Error ? error.cause : undefined;
+
+  return bindingFailures.get(errorCode(error) || errorCode(cause)) ?? 'startupFailed';
+}
 
 async function sendAsset(
   read: GuestWebAssets,
@@ -121,8 +152,7 @@ async function bindGuestListener(
       await listen(server, pickPort(firstDynamicPort, lastDynamicPort + 1), host);
       return;
     } catch (error) {
-      const code = error instanceof Error && 'code' in error ? String(error.code) : '';
-      if (!retryableBindErrors.has(code)) {
+      if (!retryableBindErrors.has(errorCode(error))) {
         throw error;
       }
 
@@ -136,8 +166,9 @@ async function bindGuestListener(
 }
 
 async function startGuestListener(options: GuestWebOptions, scope: GuestWebScope) {
-  const host = scope === 'local' ? loopback : options.lanHost();
-  const port = scope === 'lan' ? (options.lanPort ?? 0) : 0;
+  const binding = options.bindings?.read(scope);
+  const host = binding?.host ?? (scope === 'local' ? loopback : options.lanHost());
+  const port = binding?.port ?? (scope === 'lan' ? (options.lanPort ?? 0) : 0);
   const read = await options.loadAssets();
   const listenerState: { origin?: string } = {};
   const guest = options.createHandler(scope, () => listenerState.origin);
@@ -150,9 +181,6 @@ async function startGuestListener(options: GuestWebOptions, scope: GuestWebScope
     throw new Error('Studio sharing did not get an HTTP address.');
   }
 
-  const hostname = address.family === 'IPv6' ? '[' + address.address + ']' : address.address;
-  const origin = originProtocol + hostname + ':' + address.port;
-  listenerState.origin = origin;
   function close() {
     return new Promise<void>((resolve, reject) => {
       server.close((error) => {
@@ -166,12 +194,26 @@ async function startGuestListener(options: GuestWebOptions, scope: GuestWebScope
     });
   }
 
+  try {
+    if (!binding) {
+      options.bindings?.write(scope, { host: address.address, port: address.port });
+    }
+  } catch (error) {
+    await close();
+    throw error;
+  }
+
+  const hostname = address.family === 'IPv6' ? '[' + address.address + ']' : address.address;
+  const origin = originProtocol + hostname + ':' + address.port;
+  listenerState.origin = origin;
+
   return { origin, close };
 }
 
 export function createGuestWeb(options: GuestWebOptions) {
   const starts = new Map<GuestWebScope, Promise<GuestListener>>();
   const available = new Map<GuestWebScope, GuestListener>();
+  const failures = new Map<GuestWebScope, GuestWebFailure>();
   let closing = false;
   let shutdown: Promise<void> | undefined;
 
@@ -182,6 +224,7 @@ export function createGuestWeb(options: GuestWebOptions) {
 
     const starting = starts.get(scope) ?? startGuestListener(options, scope);
     starts.set(scope, starting);
+    failures.delete(scope);
     try {
       const listener = await starting;
       if (!closing) {
@@ -190,6 +233,7 @@ export function createGuestWeb(options: GuestWebOptions) {
     } catch (error) {
       if (starts.get(scope) === starting) {
         starts.delete(scope);
+        failures.set(scope, bindingFailure(error));
       }
       throw error;
     }
@@ -200,6 +244,7 @@ export function createGuestWeb(options: GuestWebOptions) {
     const started = await Promise.allSettled(starts.values());
     starts.clear();
     available.clear();
+    failures.clear();
     const listeners = started.filter((entry) => entry.status === 'fulfilled');
     await Promise.all(listeners.map(({ value }) => value.close()));
   }
@@ -210,5 +255,10 @@ export function createGuestWeb(options: GuestWebOptions) {
     return shutdown;
   }
 
-  return { activate, origin: (scope: GuestWebScope) => available.get(scope)?.origin, close };
+  return {
+    activate,
+    origin: (scope: GuestWebScope) => available.get(scope)?.origin,
+    failure: (scope: GuestWebScope) => failures.get(scope),
+    close,
+  };
 }

@@ -25,9 +25,10 @@ import {
 import { expect, test } from 'vitest';
 import { archiveRowCounts, retainedArchiveChunks } from '../support/archive-database.js';
 import {
-  clearLifecycleRows,
   grantCatalogEditor,
   installLegacyBoardVersions,
+  installLegacyOwnerSchema,
+  legacyOwnerTriggers,
   managementReceiptWriteFailure,
   readLegacyBoardVersionKinds,
   rejectCatalogManagementReceiptInserts,
@@ -43,6 +44,7 @@ import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 const server = useWhiteboardTestServer();
 const {
   createBoard,
+  duplicateBoard,
   getCatalogCommandReceipt,
   listBoards,
   listTrashedBoards,
@@ -219,13 +221,18 @@ test('proves catalog ownership and replays the same management receipt after res
   expect(await activeBoards()).toEqual([{ ...receipt.outcome.value, previewRevision: 0n }]);
 });
 
-test('adopts existing ownership from Stage 3 create and import receipts on restart', async () => {
+test('replaces legacy receipt triggers and backfills confirmed ownership on restart', async () => {
   const created = await addBoard('previous-create', 'Previously created');
   const imported = await importBoard('previous-import');
-  clearLifecycleRows(server.databasePath, [created.boardId, imported.boardId]);
+  installLegacyOwnerSchema(server.databasePath, [created.boardId, imported.boardId]);
+  expect(legacyOwnerTriggers(server.databasePath)).toEqual([
+    'catalog_record_created_owner',
+    'catalog_record_imported_owner',
+  ]);
 
   await server.restart();
 
+  expect(legacyOwnerTriggers(server.databasePath)).toEqual([]);
   const boards = await activeBoards();
   expect(boards).toHaveLength(2);
   expect(boards).toEqual(expect.arrayContaining([{ ...created, previewRevision: 0n }, imported]));
@@ -238,6 +245,38 @@ test('adopts existing ownership from Stage 3 create and import receipts on resta
     { boardId: created.boardId, canManage: true, pinned: true },
     { boardId: imported.boardId, canManage: true, pinned: true },
   ]);
+});
+
+test('registers the owner on creation, copy and import and replays each receipt on restart', async () => {
+  const created = await addBoard('register-create', 'New catalog entry');
+  const imported = await importBoard('register-import');
+  const copy = () =>
+    callProtobuf(server.address, ownerId, duplicateBoard, {
+      commandId: 'register-copy',
+      sourceBoardId: imported.boardId,
+    });
+  const { receipt } = await copy();
+  assert.ok(receipt?.outcome.case === 'created');
+  const copied = receipt.outcome.value;
+  const registered = [created, imported, copied].map(({ boardId, title }) => ({
+    boardId,
+    title,
+    canManage: true,
+  }));
+  const owners = async () =>
+    (await activeBoards()).map(({ boardId, title, canManage }) => ({ boardId, title, canManage }));
+
+  expect(legacyOwnerTriggers(server.databasePath)).toEqual([]);
+  expect(await owners()).toEqual(expect.arrayContaining(registered));
+
+  await server.restart();
+
+  expect(await addBoard('register-create', 'New catalog entry')).toEqual(created);
+  expect(await importBoard('register-import')).toEqual(imported);
+  expect((await copy()).receipt).toEqual(receipt);
+  const reloaded = await owners();
+  expect(reloaded).toHaveLength(registered.length);
+  expect(reloaded).toEqual(expect.arrayContaining(registered));
 });
 
 test('lets only the owner preview a trashed archive and restores its original scene and media', async () => {

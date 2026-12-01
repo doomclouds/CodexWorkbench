@@ -1,6 +1,7 @@
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardSharingService,
+  SharingListenerFailure,
   SharingRejectionReason,
   SharingRole,
   SharingScope,
@@ -76,6 +77,12 @@ const scopeName = new Map([
   [SharingScope.LOCAL, 'local'],
   [SharingScope.LAN, 'lan'],
 ]);
+const listenerFailures = new Map<SharingListenerFailure, Rejection>([
+  [SharingListenerFailure.PORT_IN_USE, ['portInUse', '原分享端口被占用。']],
+  [SharingListenerFailure.ADDRESS_UNAVAILABLE, ['addressUnavailable', '原分享地址当前不可用。']],
+  [SharingListenerFailure.PERMISSION_DENIED, ['permissionDenied', '系统拒绝绑定原分享端口。']],
+  [SharingListenerFailure.STARTUP_FAILED, ['startupFailed', '分享监听暂时无法启动。']],
+]);
 const rejection = new Map<SharingRejectionReason, Rejection>([
   [SharingRejectionReason.FORBIDDEN, ['FORBIDDEN', '只有白板所有者可以更改分享设置。']],
   [SharingRejectionReason.VERSION_CHANGED, ['CONFLICT', '分享配置已变化，请重新读取状态后操作。']],
@@ -84,7 +91,7 @@ const rejection = new Map<SharingRejectionReason, Rejection>([
     ['COMMAND_ID_REUSE', '此命令 ID 已用于不同的分享请求。'],
   ],
   [SharingRejectionReason.INVALID_COMMAND, ['INVALID_ARGUMENT', '当前分享状态不允许此操作。']],
-  [SharingRejectionReason.LAN_UNAVAILABLE, ['LAN_UNAVAILABLE', '局域网分享服务当前无法启动。']],
+  [SharingRejectionReason.LAN_UNAVAILABLE, ['LAN_UNAVAILABLE', '分享监听当前无法启动。']],
   [SharingRejectionReason.INVITATION_UNAVAILABLE, ['INVITATION_UNAVAILABLE', '邀请当前不可用。']],
   [SharingRejectionReason.NAME_TAKEN, ['NAME_TAKEN', '成员名称已被使用。']],
   [SharingRejectionReason.MEMBER_UNAVAILABLE, ['MEMBER_UNAVAILABLE', '成员记录当前不可用。']],
@@ -193,6 +200,14 @@ function presentState(sharing: BoardSharing, invitationRole?: GuestRole) {
     requested && requested.enabled && requested.url
       ? { role: invitationRole, url: requested.url }
       : undefined;
+  const failure =
+    sharing.role === SharingRole.OWNER && sharing.enabled && sharing.listenerFailure !== undefined
+      ? listenerFailures.get(sharing.listenerFailure)
+      : undefined;
+  const listenerFailure = failure && {
+    code: failure[0],
+    message: failure[1] + ' 排除故障后，用相同 access 执行 start 重试。',
+  };
 
   return {
     artifactId: sharing.boardId,
@@ -216,6 +231,7 @@ function presentState(sharing: BoardSharing, invitationRole?: GuestRole) {
       }),
     ),
     invitation,
+    ...(listenerFailure ? { listenerFailure } : {}),
   };
 }
 
@@ -374,7 +390,7 @@ export function registerArtifactShareTool(server: McpServer, options: ModelToolO
     {
       title: '管理白板分享',
       description:
-        '查询状态、开启或停止分享、重置邀请、启用或关闭角色链接、修改或移除成员，以及恢复访问或删除已移除成员记录。status 指定 role 可读取该邀请链接。start 缺省仅本机，只有指定 access=lan 才开启局域网。reset 不指定 role 时重置全部邀请。写操作须由所有者调用。可用 receipt 和原命令 ID 查询回执。',
+        '查询状态、开启或停止分享、重置邀请、启用或关闭角色链接、修改或移除成员，以及恢复访问或删除已移除成员记录。status 指定 role 可读取该邀请链接。若返回 listenerFailure，排除故障后用相同 access 执行 start 重试。start 缺省仅本机，只有指定 access=lan 才开启局域网。reset 不指定 role 时重置全部邀请。写操作须由所有者调用。可用 receipt 和原命令 ID 查询回执。',
       inputSchema,
       annotations: {
         readOnlyHint: false,

@@ -10,6 +10,7 @@ import {
 import type { ArchiveImportService } from '../data/archive-import/index.js';
 import type { BoardCatalogService, CatalogManagementService } from '../data/catalog/index.js';
 import { createCatalogBoardRename, createCatalogDirectory } from '../data/catalog/index.js';
+import type { BoardRoomSession } from '../data/rooms/index.js';
 import type { BoardSharingService } from '../data/sharing/index.js';
 import type {
   ExportBoard,
@@ -112,6 +113,10 @@ function GuestWhiteboard({
   ...props
 }: GuestWhiteboardProps) {
   const room = useMemo(() => createRoomSession?.(boardId), [boardId, createRoomSession]);
+  const [draftIdentity, setDraftIdentity] = useState<{
+    readonly room: BoardRoomSession;
+    readonly actorId: string;
+  }>();
   const checkAccess = useEffectEvent(onConnected);
   useEffect(() => {
     if (!room) {
@@ -120,10 +125,19 @@ function GuestWhiteboard({
 
     const session = room;
     let wasOnline = false;
+    let knownActor: string | undefined;
     function observeConnection() {
-      const online = session.getSnapshot().status === 'online';
+      const state = session.getSnapshot();
+      const online = state.status === 'online';
       const connected = online && !wasOnline;
       wasOnline = online;
+      if (online || state.status === 'accessLost') {
+        const actor = state.canEdit ? state.actorId : undefined;
+        if (knownActor !== actor) {
+          knownActor = actor;
+          setDraftIdentity(actor ? { room: session, actorId: 'guest:' + actor } : undefined);
+        }
+      }
       if (connected) {
         checkAccess();
       }
@@ -134,13 +148,21 @@ function GuestWhiteboard({
     return unsubscribe;
   }, [room]);
 
+  const draftActor = draftIdentity?.room === room ? draftIdentity?.actorId : undefined;
+  const localDrafts =
+    access.canEdit && props.localDrafts && draftActor
+      ? { ...props.localDrafts, actorId: draftActor }
+      : undefined;
+  const readyToEdit = !props.localDrafts || !room || draftActor !== undefined;
+
   return (
     <RoomWhiteboard
       {...props}
       boardId={boardId}
       room={room}
-      editAccess={access.canEdit}
+      editAccess={access.canEdit && readyToEdit}
       commentAccess={access.canComment}
+      localDrafts={localDrafts}
     />
   );
 }
@@ -405,6 +427,7 @@ export function StudioApp({
         downloadExport={downloadExport}
         downloadObjectFile={downloadObjectFile}
         clipboard={clipboard}
+        localDrafts={localDrafts}
         readDocumentAsset={readDocumentAsset}
         readDocumentImageFile={access.canEdit ? readDocumentImageFile : undefined}
         editService={access.canEdit ? guest.editService : undefined}

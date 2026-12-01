@@ -89,6 +89,7 @@ export interface DocumentObjectProps {
   readonly onClosePresentation?: () => void;
   readonly editRequest?: number;
   readonly onChange?: (draft: DocumentDraft) => void;
+  readonly onDraftChange?: (draft: DocumentCommit | undefined) => void;
   readonly onCommit?: (commit: DocumentCommit) => Promise<DocumentCommitResult>;
   readonly onActivity?: (activity: DocumentActivity) => void;
   readonly onExport?: (

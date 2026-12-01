@@ -44,20 +44,8 @@ export const catalogSchema = `
   CREATE INDEX IF NOT EXISTS catalog_members_by_actor
     ON board_members (actor_id, board_id);
 
-  CREATE TRIGGER IF NOT EXISTS catalog_record_created_owner
-  AFTER INSERT ON catalog_create_receipts
-  BEGIN
-    INSERT INTO board_lifecycle (board_id, owner_actor_id)
-    VALUES (NEW.board_id, NEW.actor_id);
-  END;
-
-  CREATE TRIGGER IF NOT EXISTS catalog_record_imported_owner
-  AFTER INSERT ON archive_import_receipts
-  WHEN NEW.board_id IS NOT NULL
-  BEGIN
-    INSERT INTO board_lifecycle (board_id, owner_actor_id)
-    VALUES (NEW.board_id, NEW.actor_id);
-  END;
+  DROP TRIGGER IF EXISTS catalog_record_created_owner;
+  DROP TRIGGER IF EXISTS catalog_record_imported_owner;
 
   CREATE TRIGGER IF NOT EXISTS catalog_track_board_edit
   AFTER UPDATE OF revision ON boards

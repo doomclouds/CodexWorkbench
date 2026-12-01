@@ -224,6 +224,36 @@ test('rejects read-only actors, non-documents, unsafe formats and reuse with dif
   expect(reused.assetUrl).toBeUndefined();
 });
 
+test('returns the original upload receipt without an asset URL after the unused image was removed', async () => {
+  const boardId = await createDocumentBoard();
+  const uploaded = await submitImage(boardId, ownedDocumentId, owner);
+  assert.ok(uploaded.assetUrl);
+  const assetId = uploaded.assetUrl.split('/').at(-1);
+  assert.ok(assetId);
+  const removed = await callWhiteboard(
+    server.address,
+    owner,
+    BoardArchiveService.method.deleteBoardAsset,
+    { boardId, assetId },
+  );
+  expect(removed.result).toEqual({ case: 'removed', value: assetId });
+  await server.restart();
+
+  const replay = await submitImage(boardId, ownedDocumentId, owner);
+  expect(replay.receipt).toEqual(uploaded.receipt);
+  expect(replay.assetUrl).toBeUndefined();
+  expect((await fetchImage(uploaded.assetUrl, owner)).status).toBe(404);
+  const newUpload = await callWhiteboard(server.address, owner, uploadBoardDocumentImage, {
+    boardId,
+    objectId: ownedDocumentId,
+    commandId: 'new-document-image-upload',
+    content: pngImage,
+  });
+  assert.ok(newUpload.assetUrl);
+  expect(newUpload.assetUrl).not.toBe(uploaded.assetUrl);
+  await assertStoredImage(newUpload.assetUrl);
+});
+
 test('stores, backs up and serves a 20 MiB SVG attached to a document', async () => {
   const boardId = await createDocumentBoard();
   const size = 20 * 1024 * 1024;

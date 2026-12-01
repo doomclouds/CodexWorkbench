@@ -1135,6 +1135,17 @@ export function selectionRuntime(
           config.preserveScroll = data.preserveScroll === true;
           externalPanMode = data.panMode === true;
           setAnnotation();
+          window.parent.postMessage(
+            {
+              type: 'studio-html-mode-applied',
+              channel: config.channel,
+              regionId: config.regionId,
+              sourceRevision: config.sourceRevision,
+              annotationSequence: data.annotationSequence,
+              enabled,
+            },
+            '*',
+          );
         }
     }
   });

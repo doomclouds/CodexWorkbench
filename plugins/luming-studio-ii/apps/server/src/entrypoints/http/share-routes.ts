@@ -1,6 +1,7 @@
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardSharingService,
+  SharingListenerFailure,
   SharingRejectionReason,
   SharingRole as WireRole,
   SharingScope as WireScope,
@@ -19,12 +20,14 @@ import type {
   SharingRole,
   SharingScope,
 } from '../../modules/sharing/application/index.js';
+import type { GuestWebFailure } from './guest-web.js';
 import { HttpRequestError, requireId } from './request.js';
 import { asyncUnaryRoute, unaryRoute, type RouteEntry } from './unary-route.js';
 
 export interface SharingRoutesOptions {
   readonly application: SharingApplication;
   readonly activateScope?: (scope: SharingScope) => Promise<void>;
+  readonly listenerFailure?: (scope: SharingScope) => GuestWebFailure | undefined;
   readonly onlineActorIds?: (boardId: string) => ReadonlySet<string>;
   readonly ownerDisplayName?: string;
   readonly newBrowserToken: () => string;
@@ -37,6 +40,13 @@ export const wireRoles: Readonly<Record<SharingRole, WireRole>> = {
   editor: WireRole.EDITOR,
   commenter: WireRole.COMMENTER,
   viewer: WireRole.VIEWER,
+};
+
+const wireListenerFailures: Readonly<Record<GuestWebFailure, SharingListenerFailure>> = {
+  portInUse: SharingListenerFailure.PORT_IN_USE,
+  addressUnavailable: SharingListenerFailure.ADDRESS_UNAVAILABLE,
+  permissionDenied: SharingListenerFailure.PERMISSION_DENIED,
+  startupFailed: SharingListenerFailure.STARTUP_FAILED,
 };
 
 export const wireRejection: Readonly<Record<SharingRejection, SharingRejectionReason>> = {
@@ -133,6 +143,7 @@ function writeSharing(
 ): MessageInitShape<typeof BoardSharingSchema> {
   const owner = sharing.role === 'owner';
   const online = owner ? options.onlineActorIds?.(sharing.boardId) : undefined;
+  const failure = owner && sharing.enabled ? options.listenerFailure?.(sharing.scope) : undefined;
   return {
     ...sharing,
     scope: sharing.scope === 'local' ? WireScope.LOCAL : WireScope.LAN,
@@ -146,6 +157,7 @@ function writeSharing(
       online: online && member.active && online.has(member.actorId),
     })),
     ownerDisplayName: owner ? options.ownerDisplayName?.trim() || undefined : undefined,
+    listenerFailure: failure === undefined ? undefined : wireListenerFailures[failure],
   };
 }
 
@@ -186,7 +198,7 @@ async function update(options: SharingRoutesOptions, actorId: string, command: S
   }
 
   const receipt = application.update(actorId, command);
-  if (receipt.outcome.kind === 'applied') {
+  if (receipt.outcome.kind === 'applied' && receipt.outcome.version !== command.expectedVersion) {
     options.onAccessChanged?.(command.boardId);
   }
 

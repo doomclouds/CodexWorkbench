@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { fromBinary } from '@bufbuild/protobuf';
 import {
   BoardArchiveService,
   BoardAssetRejection,
+  ImportBoardArchiveResponseSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/archives/service';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { FeedbackService } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
 import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
+import { BoardHistoryService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
+import {
+  BoardExportFormat,
+  WhiteboardService,
+  type ObjectPayloadResult,
+} from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { expect, test } from 'vitest';
 import { pngImage, svgImage } from '../fixtures/board-image-bytes.js';
 import { rejectArchiveAssetDeletion, removedArchiveAsset } from '../support/archive-database.js';
@@ -34,6 +42,28 @@ async function board(actorId: string, commandId: string) {
   assert.equal(receipt?.outcome.case, 'created');
 
   return receipt.outcome.value.boardId;
+}
+
+async function createDocument(boardId: string, objectId: string) {
+  const { receipt } = await callWhiteboard(server.address, owner, editBoardGeometry, {
+    boardId,
+    commandId: 'create-document',
+    operation: {
+      case: 'create',
+      value: {
+        object: {
+          objectId,
+          kind: 'document',
+          label: 'Document',
+          geometry: { x: 10, y: 10, width: 320, height: 240, rotation: 0 },
+        },
+        initialPayload: {
+          body: { case: 'document', value: { title: 'Document', schemaVersion: 1, blocks: [] } },
+        },
+      },
+    },
+  });
+  assert.equal(receipt?.outcome.case, 'applied');
 }
 
 async function addAsset(boardId: string, commandId: string, actorId = owner) {
@@ -210,25 +240,7 @@ test('preserves active document, historical document and feedback references', a
   const boardId = await board(owner, 'retained-references');
   const objectId = 'document-object';
   const asset = await addAsset(boardId, 'document-media');
-  const { receipt: created } = await callWhiteboard(server.address, owner, editBoardGeometry, {
-    boardId,
-    commandId: 'create-document',
-    operation: {
-      case: 'create',
-      value: {
-        object: {
-          objectId,
-          kind: 'document',
-          label: 'Document',
-          geometry: { x: 10, y: 10, width: 320, height: 240, rotation: 0 },
-        },
-        initialPayload: {
-          body: { case: 'document', value: { title: 'Document', schemaVersion: 1, blocks: [] } },
-        },
-      },
-    },
-  });
-  assert.equal(created?.outcome.case, 'applied');
+  await createDocument(boardId, objectId);
   const { receipt } = await callWhiteboard(server.address, owner, editObjectContent, {
     boardId,
     objectId,
@@ -284,4 +296,267 @@ test('preserves active document, historical document and feedback references', a
   });
   expect((await readAsset(asset.src)).status).toBe(200);
   expect((await readAsset(feedback.src)).status).toBe(200);
+});
+
+test('preserves a longer URL-like example through copy and backup without retaining the shorter asset', async () => {
+  const boardId = await board(owner, 'asset-in-example');
+  const objectId = 'document-object';
+  const original = await addAsset(boardId, 'shorter-asset');
+  const example = original.src + '-example';
+  await createDocument(boardId, objectId);
+  const { receipt } = await callWhiteboard(server.address, owner, editObjectContent, {
+    boardId,
+    objectId,
+    commandId: 'write-example',
+    expectedPayloadVersion: 0n,
+    edit: {
+      case: 'document',
+      value: {
+        title: 'Document',
+        schemaVersion: 1,
+        blocks: [
+          {
+            blockId: 'longer-link',
+            type: 'paragraph',
+            content: { kind: { case: 'stringValue', value: example } },
+          },
+          {
+            blockId: 'literal-link',
+            type: 'codeBlock',
+            content: { kind: { case: 'stringValue', value: original.src } },
+          },
+          {
+            blockId: 'plain-link',
+            type: 'paragraph',
+            content: { kind: { case: 'stringValue', value: original.src } },
+          },
+        ],
+      },
+    },
+  });
+  assert.equal(receipt?.outcome.case, 'applied');
+
+  const copy = await callWhiteboard(
+    server.address,
+    owner,
+    BoardCatalogService.method.duplicateBoard,
+    {
+      sourceBoardId: boardId,
+      commandId: 'copy-example',
+    },
+  );
+  const copied = copy.receipt?.outcome;
+  assert.equal(copied?.case, 'created');
+  const copiedId = copied.value.boardId;
+  const examples = [example, original.src, original.src];
+  await assertExamples(copiedId, objectId, examples);
+  const paste = await callWhiteboard(server.address, owner, editBoardGeometry, {
+    boardId: copiedId,
+    commandId: 'paste-example',
+    operation: {
+      case: 'paste',
+      value: {
+        sourceBoardId: boardId,
+        sourceRevision: 2n,
+        targets: [{ sourceObjectId: objectId, objectId: 'pasted-example' }],
+        delta: { dx: 10, dy: 10 },
+      },
+    },
+  });
+  assert.equal(paste.receipt?.outcome.case, 'applied');
+  await assertExamples(copiedId, 'pasted-example', examples);
+
+  const { receipt: feedback } = await callWhiteboard(
+    server.address,
+    owner,
+    FeedbackService.method.applyFeedback,
+    {
+      boardId,
+      commandId: 'review-the-example',
+      operation: {
+        case: 'create',
+        value: {
+          text: 'Check this example.',
+          anchor: {
+            target: {
+              case: 'contentPoint',
+              value: {
+                objectId,
+                u: 0.5,
+                v: 0.5,
+                geometryVersion: 0n,
+                payloadVersion: 1n,
+                content: { case: 'document', value: { blockIds: ['plain-link'] } },
+              },
+            },
+          },
+        },
+      },
+    },
+  );
+  assert.equal(feedback?.outcome.case, 'applied');
+
+  const restoredWithLiveAsset = await backupAndImport(boardId, 2n, 'restore-with-live-asset');
+  await assertExamples(restoredWithLiveAsset, objectId, examples);
+  expect((await list(restoredWithLiveAsset)).assets).toEqual([]);
+
+  const cleared = await callWhiteboard(server.address, owner, editObjectContent, {
+    boardId,
+    objectId,
+    commandId: 'clear-examples',
+    expectedPayloadVersion: 1n,
+    edit: { case: 'document', value: { title: 'Document', schemaVersion: 1, blocks: [] } },
+  });
+  assert.equal(cleared.receipt?.outcome.case, 'applied');
+
+  expect((await remove(boardId, original.assetId)).result).toEqual({
+    case: 'removed',
+    value: original.assetId,
+  });
+  const restored = await backupAndImport(boardId, 3n, 'restore-example');
+  const { results } = await callWhiteboard(
+    server.address,
+    owner,
+    BoardHistoryService.method.getBoardVersionPayloads,
+    { boardId: restored, objectIds: [objectId], revision: 2n },
+  );
+  assertExampleBlocks(results[0]?.result, examples);
+  const { threads } = await callWhiteboard(
+    server.address,
+    owner,
+    FeedbackService.method.listThreads,
+    {
+      boardId: restored,
+    },
+  );
+  expect(threads[0]?.anchor?.frozenExcerpt).toBe(original.src);
+});
+
+async function backupAndImport(boardId: string, revision: bigint, commandId: string) {
+  const backup = await callWhiteboard(server.address, owner, WhiteboardService.method.exportBoard, {
+    boardId,
+    expectedRevision: revision,
+    format: BoardExportFormat.ZIP,
+    scope: { case: 'whole', value: {} },
+  });
+  assert.equal(backup.result.case, 'file');
+  const response = await fetch(
+    new URL('/' + BoardArchiveService.typeName + '/ImportBoardArchive', server.address),
+    {
+      method: 'POST',
+      headers: {
+        [actorHeader]: owner,
+        'content-type': 'application/zip',
+        'x-studio-command-id': commandId,
+      },
+      body: new Uint8Array(backup.result.value.content),
+      signal: AbortSignal.timeout(5_000),
+    },
+  );
+  assert.equal(response.status, 200);
+  const restored = fromBinary(
+    ImportBoardArchiveResponseSchema,
+    new Uint8Array(await response.arrayBuffer()),
+  ).receipt?.outcome;
+  assert.equal(restored?.case, 'imported');
+  return restored.value.boardId;
+}
+
+async function assertExamples(boardId: string, objectId: string, examples: readonly string[]) {
+  const { results } = await callWhiteboard(
+    server.address,
+    owner,
+    WhiteboardService.method.getObjectPayloads,
+    {
+      boardId,
+      objectIds: [objectId],
+    },
+  );
+  assertExampleBlocks(results[0]?.result, examples);
+}
+
+function assertExampleBlocks(
+  result: ObjectPayloadResult['result'] | undefined,
+  examples: readonly string[],
+) {
+  assert.ok(result?.case === 'payload' && result.value.body.case === 'document');
+  expect(result.value.body.value.blocks.map((block) => block.content?.kind)).toEqual(
+    examples.map((value) => ({ case: 'stringValue', value })),
+  );
+}
+
+test('carries live HTML resources and feedback links through a complete backup without changing examples', async () => {
+  const boardId = await board(owner, 'markup-and-feedback');
+  const objectId = 'markup';
+  const htmlAsset = await addAsset(boardId, 'for-markup');
+  const feedbackAsset = await addAsset(boardId, 'for-feedback');
+  const example = htmlAsset.src + '-example';
+  const external = 'https://example.test/?next=' + example;
+  const markup = (src: string) =>
+    `<p>${example}</p><a href="${external}">External</a><a href="/assets/docs/manual">Manual</a><img src=${src} srcset="${src} 1x,${src} 2x"><style>.bg{background:url(${src})}</style><script>const asset = '${src}';</script>`;
+
+  const title = 'HTML';
+  const { receipt } = await callWhiteboard(server.address, owner, editBoardGeometry, {
+    boardId,
+    commandId: 'create-markup',
+    operation: {
+      case: 'create',
+      value: {
+        object: { objectId, kind: 'html', label: title, geometry: { width: 320, height: 240 } },
+        initialPayload: { body: { case: 'embed', value: { title, html: markup(htmlAsset.src) } } },
+      },
+    },
+  });
+  assert.equal(receipt?.outcome.case, 'applied');
+  const feedbackText = (src: string) => `See ${src} or ${example}.`;
+  const { receipt: feedback } = await callWhiteboard(
+    server.address,
+    owner,
+    FeedbackService.method.applyFeedback,
+    {
+      boardId,
+      commandId: 'feedback-with-asset',
+      operation: {
+        case: 'create',
+        value: {
+          text: feedbackText(feedbackAsset.src),
+          anchor: { target: { case: 'boardPoint', value: { x: 5, y: 5 } } },
+        },
+      },
+    },
+  );
+  assert.equal(feedback?.outcome.case, 'applied');
+  for (const asset of [htmlAsset, feedbackAsset]) {
+    expect((await remove(boardId, asset.assetId)).result).toEqual({
+      case: 'rejected',
+      value: BoardAssetRejection.REFERENCE_IN_USE,
+    });
+  }
+
+  const restored = await backupAndImport(boardId, 1n, 'restore-html-and-feedback');
+  const { results } = await callWhiteboard(
+    server.address,
+    owner,
+    WhiteboardService.method.getObjectPayloads,
+    {
+      boardId: restored,
+      objectIds: [objectId],
+    },
+  );
+  const restoredHtml = results[0]?.result;
+  assert.ok(restoredHtml?.case === 'payload' && restoredHtml.value.body.case === 'embed');
+  const restoredSource = (assetId: string) => `/studio-archive-assets/${restored}/${assetId}`;
+  expect(restoredHtml.value.body.value.html).toBe(markup(restoredSource(htmlAsset.assetId)));
+  const { threads } = await callWhiteboard(
+    server.address,
+    owner,
+    FeedbackService.method.listThreads,
+    {
+      boardId: restored,
+    },
+  );
+  expect(threads[0]?.first?.text).toBe(feedbackText(restoredSource(feedbackAsset.assetId)));
+  for (const asset of [htmlAsset, feedbackAsset]) {
+    expect((await readAsset(restoredSource(asset.assetId))).status).toBe(200);
+  }
 });

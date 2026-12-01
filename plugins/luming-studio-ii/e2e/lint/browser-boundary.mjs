@@ -17,6 +17,7 @@ const whiteboardFixtureSpecs = new Set(
     "whiteboard-basics/persistence",
     "whiteboard-editing/html",
     "whiteboard-editing/document",
+    "whiteboard-editing/document-recovery",
     "whiteboard-editing/todo",
     "whiteboard-editing/rich-gestures",
     "whiteboard-editing/organization",
@@ -32,6 +33,7 @@ const whiteboardFixtureSpecs = new Set(
     "whiteboard-topbar/history-author",
     "whiteboard-topbar/export",
     "whiteboard-topbar/sharing-feedback",
+    "whiteboard-topbar/sharing-recovery",
     "whiteboard-topbar/overlays",
     "whiteboard-topbar/export-fidelity",
     "whiteboard-topbar/scripted-export",
@@ -92,6 +94,7 @@ const scopedFixtureImports = new Map(
         "workbenchLinkProbe",
       ],
     ],
+    ["whiteboard-editing/document-recovery", ["holdNextDocumentSave"]],
     [
       "whiteboard-editing/todo",
       ["controlNextTodoSave", "readTodoPresentation", "workbenchLinkProbe"],
@@ -121,6 +124,7 @@ const scopedFixtureImports = new Map(
     ["whiteboard-topbar/chrome", ["controlNextCanvasSave"]],
     ["whiteboard-topbar/history", ["failNextOlderVersions", "readBoardDownload"]],
     ["whiteboard-topbar/history-author", ["readHistoryAuthorPresentation", "workbenchLinkProbe"]],
+    ["whiteboard-topbar/sharing-recovery", ["workbenchLinkProbe"]],
     [
       "whiteboard-topbar/export",
       ["downloadBoardExport", "readBoardDownload", "failNextBoardExport"],

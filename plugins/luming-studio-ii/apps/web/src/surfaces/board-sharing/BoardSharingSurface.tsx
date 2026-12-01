@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { BoardSharingService, InvitationRole } from '../../data/sharing/index.js';
 import { AnchoredPopover, Button, Dialog, Tabs, type ButtonHandle } from '../../ui/base/index.js';
 import { GeneralAccess, SharingInvitations } from './sharing-invitations.js';
+import { listenerFailureMessages } from './sharing-labels.js';
 import { SharingMembers, type SharingConfirmation } from './sharing-members.js';
 import { useBoardSharing } from './use-board-sharing.js';
 import './board-sharing.css';
@@ -46,6 +47,7 @@ function ShareBody({
     retry,
   } = sharing;
   const owner = snapshot?.role === 'owner';
+  const listenerUnavailable = owner && snapshot.enabled && !snapshot.memberUrl;
   const actions = {
     locked: loading || busy || Boolean(pending),
     onUpdate: requestUpdate,
@@ -93,6 +95,18 @@ function ShareBody({
               locked={actions.locked}
               onUpdate={actions.onUpdate}
             />
+          ) : null}
+          {listenerUnavailable ? (
+            <div className="board-sharing__section">
+              <p className="board-sharing__notice" role="status">
+                {listenerFailureMessages[snapshot.listenerFailure ?? 'startupFailed']}
+              </p>
+              <Button
+                label="重试分享监听"
+                disabled={actions.locked}
+                onActivate={() => requestUpdate({ kind: 'setScope', scope: snapshot.scope })}
+              />
+            </div>
           ) : null}
           <SharingInvitations
             state={snapshot}

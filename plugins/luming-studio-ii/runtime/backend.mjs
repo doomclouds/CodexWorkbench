@@ -527,8 +527,8 @@ var require_graceful_fs = __commonJS({
       fs2.createReadStream = createReadStream3;
       fs2.createWriteStream = createWriteStream2;
       var fs$readFile = fs2.readFile;
-      fs2.readFile = readFile4;
-      function readFile4(path3, options, cb) {
+      fs2.readFile = readFile5;
+      function readFile5(path3, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         return go$readFile(path3, options, cb);
@@ -599,9 +599,9 @@ var require_graceful_fs = __commonJS({
         }
       }
       var fs$readdir = fs2.readdir;
-      fs2.readdir = readdir;
+      fs2.readdir = readdir2;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir(path3, options, cb) {
+      function readdir2(path3, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path4, options2, cb2, startTime) {
@@ -1634,6 +1634,7 @@ var assetTypes = /* @__PURE__ */ new Map([
   [".woff2", "font/woff2"]
 ]);
 var assetPath = /^\/assets\/([\w.-]+)$/u;
+var entryName = "index.html";
 async function readRegularFile(path3) {
   try {
     if ((await lstat(path3)).isFile()) {
@@ -1645,19 +1646,17 @@ async function readRegularFile(path3) {
     }
   }
 }
-async function loadGuestWebAssets(directory) {
-  const root = await realpath(directory);
-  const index = join(root, "index.html");
-  if (!(await lstat(index)).isFile()) {
-    throw new Error("The Studio Web entry must be a regular file.");
-  }
-  const bundled = join(root, "assets");
-  if (!(await lstat(bundled)).isDirectory()) {
-    throw new Error("The Studio Web asset directory must be a regular directory.");
-  }
+function isBundledAsset(name) {
+  const filename = assetPath.exec("/" + name)?.[1];
+  return filename !== void 0 && assetTypes.has(extname(filename));
+}
+function isGuestWebFile(name) {
+  return name === entryName || isBundledAsset(name);
+}
+function guestWebReader(read) {
   return async (pathname) => {
     if (pathname === "/") {
-      const bytes2 = await readRegularFile(index);
+      const bytes2 = await read(entryName);
       return bytes2 && {
         contentType: "text/html; charset=utf-8",
         bytes: Buffer.from(
@@ -1670,18 +1669,228 @@ async function loadGuestWebAssets(directory) {
     if (!filename || !contentType) {
       return void 0;
     }
-    const bytes = await readRegularFile(join(bundled, filename));
+    const bytes = await read("assets/" + filename);
     return bytes && { contentType, bytes };
   };
+}
+async function loadGuestWebAssets(directory) {
+  const root = await realpath(directory);
+  if (!(await lstat(join(root, entryName))).isFile()) {
+    throw new Error("The Studio Web entry must be a regular file.");
+  }
+  if (!(await lstat(join(root, "assets"))).isDirectory()) {
+    throw new Error("The Studio Web asset directory must be a regular directory.");
+  }
+  return guestWebReader((name) => readRegularFile(join(root, name)));
+}
+function snapshotGuestWebAssets(files) {
+  if (!files.has(entryName)) {
+    throw new Error("The managed Studio Web entry must be a regular file.");
+  }
+  return guestWebReader((name) => Promise.resolve(files.get(name)));
 }
 
 // src/infrastructure/platform/mcp-runtime.ts
 var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
+
+// src/infrastructure/platform/managed-service-protocol.ts
+import { createHash } from "node:crypto";
+import { lstat as lstat2, readFile as readFile2, readdir } from "node:fs/promises";
+import { join as join2, relative, sep } from "node:path";
+var identityRoute = "/studio-private/runtime";
+var panelRoute = identityRoute + "/panel";
+var handoffRoute = identityRoute + "/handoff";
+var instanceHeader = "x-studio-runtime-instance";
+var panelHeader = "x-studio-panel-id";
+var expiresHeader = "x-studio-panel-expires";
+var runtimeProtocol = 1;
+var instanceVariable = "LUMING_STUDIO_II_SERVICE_INSTANCE";
+var versionVariable = "LUMING_STUDIO_II_SERVICE_VERSION";
+var guestActivityMillis = 3e4;
+var instancePattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
+var buildPattern = /^[0-9a-f]{64}$/u;
+var versionPattern = /^[0-9A-Za-z.+-]{1,96}$/u;
+function validInstanceId(value) {
+  return typeof value === "string" && instancePattern.test(value);
+}
+function validReleaseVersion(value) {
+  return typeof value === "string" && versionPattern.test(value);
+}
+function readIdentity(value) {
+  if (!value || typeof value !== "object") {
+    return void 0;
+  }
+  const { protocol, instanceId, build, version: version3, actorId: actorId2, pid } = value;
+  if (protocol !== runtimeProtocol || !validInstanceId(instanceId)) {
+    return void 0;
+  }
+  const validBuild = typeof build === "string" && buildPattern.test(build);
+  const validProcess = typeof pid === "number" && Number.isSafeInteger(pid) && pid > 0;
+  const validRelease = typeof actorId2 === "string" && validReleaseVersion(version3);
+  if (!validBuild || !validProcess || !validRelease) {
+    return void 0;
+  }
+  return { protocol, instanceId, build, version: version3, actorId: actorId2, pid };
+}
+async function readServiceBuild(directory, retainWeb = false) {
+  const webDirectory = join2(directory, "web");
+  if (!(await lstat2(webDirectory)).isDirectory()) {
+    throw new Error("The managed Studio Web root must be a regular directory.");
+  }
+  const web = await readdir(webDirectory, { recursive: true, withFileTypes: true });
+  if (web.some((entry) => entry.isSymbolicLink())) {
+    throw new Error("The managed Studio Web build must contain regular files.");
+  }
+  const files = [
+    "app.html",
+    "backend.mjs",
+    "resvg.wasm",
+    "server.mjs",
+    ...web.filter((entry) => entry.isFile()).map((entry) => relative(directory, join2(entry.parentPath, entry.name)).split(sep).join("/"))
+  ].sort();
+  const build = createHash("sha256");
+  const html = await readFile2(join2(directory, "app.html"));
+  const webSnapshot = /* @__PURE__ */ new Map();
+  for (const path3 of files) {
+    const content = path3 === "app.html" ? html : await readFile2(join2(directory, path3));
+    build.update(path3).update("\0").update(createHash("sha256").update(content).digest());
+    if (retainWeb && path3.startsWith("web/")) {
+      const name = path3.slice("web/".length);
+      if (isGuestWebFile(name)) {
+        webSnapshot.set(name, content);
+      }
+    }
+  }
+  return {
+    build: build.digest("hex"),
+    html,
+    guestAssets: retainWeb ? snapshotGuestWebAssets(webSnapshot) : void 0
+  };
+}
+
+// src/infrastructure/platform/mcp-runtime.ts
 var agentFeedbackRoutes = new Set(
   ["ListThreads", "GetThread", "ApplyFeedback", "GetFeedbackReceipt"].map(
     (method5) => "/luming.studio.v1.FeedbackService/" + method5
   )
 );
+
+// src/infrastructure/platform/service-lifecycle.ts
+function sendJson(response, status, value) {
+  response.writeHead(status, {
+    "content-type": "application/json",
+    "cache-control": "no-store"
+  });
+  response.end(JSON.stringify(value));
+}
+function createServiceLifecycle({
+  identity,
+  authorizeOwner,
+  requestShutdown,
+  now
+}) {
+  const panels = /* @__PURE__ */ new Map();
+  let draining = false;
+  let activeRequests = 0;
+  let lastGuestActivity = -Infinity;
+  function stopAcceptingRequests() {
+    draining = true;
+  }
+  function handlePanel(request, response) {
+    const id = request.headers[panelHeader];
+    if (!validInstanceId(id)) {
+      response.writeHead(400).end();
+      return;
+    }
+    if (request.method === "DELETE") {
+      panels.delete(id);
+      response.writeHead(204).end();
+      return;
+    }
+    if (request.method !== "POST") {
+      response.writeHead(405).end();
+      return;
+    }
+    if (draining) {
+      response.writeHead(503).end();
+      return;
+    }
+    const expires = Number(request.headers[expiresHeader]);
+    if (!Number.isSafeInteger(expires) || expires <= now()) {
+      response.writeHead(400).end();
+      return;
+    }
+    panels.set(id, expires);
+    response.writeHead(204).end();
+  }
+  function handleHandoff(response) {
+    if (draining) {
+      response.writeHead(202).end();
+      return;
+    }
+    const current = now();
+    for (const [id, expires] of panels) {
+      if (expires <= current) {
+        panels.delete(id);
+      }
+    }
+    const recentGuest = current - lastGuestActivity < guestActivityMillis;
+    if (panels.size || activeRequests || recentGuest) {
+      sendJson(response, 409, { panels: panels.size, requests: activeRequests, recentGuest });
+      return;
+    }
+    stopAcceptingRequests();
+    response.writeHead(202).end();
+    requestShutdown();
+  }
+  function handleManagement(request, response) {
+    const path3 = request.url;
+    if (path3 !== identityRoute && path3 !== panelRoute && path3 !== handoffRoute) {
+      return false;
+    }
+    if (!authorizeOwner(request) || request.headers[instanceHeader] !== identity.instanceId) {
+      response.writeHead(401).end();
+    } else if (path3 === panelRoute) {
+      handlePanel(request, response);
+    } else if (path3 === identityRoute && request.method === "GET") {
+      sendJson(response, 200, identity);
+    } else if (path3 === handoffRoute && request.method === "POST") {
+      handleHandoff(response);
+    } else {
+      response.writeHead(405).end();
+    }
+    return true;
+  }
+  async function handle(request, response, guest, run) {
+    if (!guest) {
+      if (handleManagement(request, response)) {
+        return;
+      }
+      if (request.headers[instanceHeader] !== identity.instanceId) {
+        response.writeHead(401).end();
+        return;
+      }
+    }
+    if (draining) {
+      response.writeHead(503).end();
+      return;
+    }
+    activeRequests += 1;
+    const closed = new Promise((resolve) => {
+      response.once("close", resolve);
+    });
+    try {
+      await run();
+    } finally {
+      await closed;
+      activeRequests -= 1;
+      if (guest && response.writableFinished && response.statusCode < 300) {
+        lastGuestActivity = now();
+      }
+    }
+  }
+  return { handle, stopAcceptingRequests };
+}
 
 // src/infrastructure/platform/mcp-files.ts
 import { constants } from "node:fs";
@@ -1690,9 +1899,9 @@ var assetFileLimit = 20 * 1024 * 1024;
 var windows = platform() === "win32";
 var readFlags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 
-// src/infrastructure/platform/png-renderer.ts
-import { readFile as readFile2 } from "node:fs/promises";
-import { join as join2 } from "node:path";
+// src/infrastructure/platform/png-renderer/index.ts
+import { readFile as readFile3 } from "node:fs/promises";
+import { join as join3 } from "node:path";
 
 // ../../../../node_modules/.pnpm/@resvg+resvg-wasm@2.6.2/node_modules/@resvg/resvg-wasm/index.mjs
 var wasm;
@@ -11515,7 +11724,7 @@ function staticEmbedVector(source, width, height, index) {
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="hidden">${background}${reposition(content.markup, content.margin.left, content.margin.top)}</svg>`;
 }
 
-// src/infrastructure/platform/png-renderer.ts
+// src/infrastructure/platform/png-renderer/index.ts
 var maxSide = 16384;
 var maxPixels = 32e6;
 var maxStaticMarkup = 32 * 1024 * 1024;
@@ -11527,7 +11736,7 @@ function fileMissing(error) {
 }
 async function readOptional(path3) {
   try {
-    return await readFile2(path3);
+    return await readFile3(path3);
   } catch (error) {
     if (!fileMissing(error)) {
       throw error;
@@ -11537,13 +11746,13 @@ async function readOptional(path3) {
 }
 async function initialize() {
   const bundled = await readOptional(new URL("./resvg.wasm", import.meta.url));
-  const source = bundled ?? await readFile2(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")));
+  const source = bundled ?? await readFile3(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")));
   await initWasm(source);
 }
 function fontConfiguration() {
   if (process.platform === "win32") {
-    const directory = join2(process.env.WINDIR ?? "C:\\Windows", "Fonts");
-    const paths3 = ["msyh.ttc", "segoeui.ttf", "consola.ttf"].map((name) => join2(directory, name));
+    const directory = join3(process.env.WINDIR ?? "C:\\Windows", "Fonts");
+    const paths3 = ["msyh.ttc", "segoeui.ttf", "consola.ttf"].map((name) => join3(directory, name));
     return { paths: paths3, defaultFontFamily: "Microsoft YaHei" };
   }
   if (process.platform === "darwin") {
@@ -11695,7 +11904,7 @@ function openSqliteDatabase(filename) {
 }
 
 // src/bootstrap/index.ts
-import { createHash as createHash2, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash as createHash3, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 
 // src/entrypoints/http/index.ts
 import {
@@ -12620,12 +12829,12 @@ function execute(repository, actorId2, commandId, signature, decide) {
 function validTarget(target2) {
   return target2.boardId.trim().length > 0 && target2.expectedEntryVersion >= 0n;
 }
-function targetMismatch(managed, target2, requiresTrash) {
-  const inTrash = managed.trashedAtMillis !== void 0;
+function targetMismatch(managed2, target2, requiresTrash) {
+  const inTrash = managed2.trashedAtMillis !== void 0;
   if (inTrash !== requiresTrash) {
     return "stateChanged";
   }
-  if (managed.board.entryVersion !== target2.expectedEntryVersion) {
+  if (managed2.board.entryVersion !== target2.expectedEntryVersion) {
     return "entryVersionChanged";
   }
 }
@@ -12638,31 +12847,31 @@ function titleForChange(operation, title) {
 }
 function manage(writer2, actorId2, command, now) {
   const { boardId, commandId, operation } = command;
-  const managed = writer2.getManagedBoard(actorId2, boardId);
-  if (!managed) {
+  const managed2 = writer2.getManagedBoard(actorId2, boardId);
+  if (!managed2) {
     return rejection(commandId, "forbidden");
   }
-  const mismatch = targetMismatch(managed, command, operation.kind === "restore");
+  const mismatch = targetMismatch(managed2, command, operation.kind === "restore");
   if (mismatch) {
     return rejection(commandId, mismatch);
   }
-  const title = titleForChange(operation, managed.board.title);
+  const title = titleForChange(operation, managed2.board.title);
   if (title === void 0) {
     return rejection(commandId, "invalidTitle");
   }
   const updatedAtMillis = catalogTimestamp(now());
   const board = {
-    ...managed.board,
+    ...managed2.board,
     title,
     updatedAtMillis,
-    pinned: operation.kind === "pin" ? operation.pinned : managed.board.pinned,
-    entryVersion: managed.board.entryVersion + 1n
+    pinned: operation.kind === "pin" ? operation.pinned : managed2.board.pinned,
+    entryVersion: managed2.board.entryVersion + 1n
   };
   const trashedAtMillis = operation.kind === "trash" ? updatedAtMillis : void 0;
-  const lifecycle = operation.kind === "trash" || operation.kind === "restore";
+  const lifecycle2 = operation.kind === "trash" || operation.kind === "restore";
   writer2.changeBoard(
     { board, trashedAtMillis },
-    lifecycle ? { actorId: actorId2, action: operation.kind } : void 0
+    lifecycle2 ? { actorId: actorId2, action: operation.kind } : void 0
   );
   return { kind: "changed", commandId, board };
 }
@@ -12708,11 +12917,11 @@ function uniqueTargets(targets2) {
 }
 function purgeOne(writer2, actorId2, target2) {
   const { boardId } = target2;
-  const managed = writer2.getManagedBoard(actorId2, boardId);
-  if (!managed) {
+  const managed2 = writer2.getManagedBoard(actorId2, boardId);
+  if (!managed2) {
     return { boardId, deleted: false, reason: "forbidden" };
   }
-  const mismatch = targetMismatch(managed, target2, true);
+  const mismatch = targetMismatch(managed2, target2, true);
   if (mismatch) {
     return { boardId, deleted: false, reason: mismatch };
   }
@@ -14585,6 +14794,8 @@ var maxChangedIds = 512;
 var maxChangedMetadataBytes = 48 * 1024;
 var RoomAccessError = class extends Error {
 };
+var RoomRoleChangedError = class extends RoomAccessError {
+};
 var RoomInputError = class extends Error {
 };
 var RoomCapacityError = class extends Error {
@@ -14706,13 +14917,22 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
     room.baselineRevision = change.boardRevision;
     room.publish({ kind: "contentChanged", change: limitedChange(change) }, clock.nowMillis());
   }
-  function listen2(room, listener2, access2, streamView) {
-    const presence = streamView && { key: streamView, now: () => clock.nowMillis() };
-    const release = room.listen(listener2, access2.role === "owner", presence);
+  function listen2(room, boardId, key, listener2, baseline2, connection) {
+    const presence = connection && { key, now: () => clock.nowMillis() };
+    const release = room.listen(listener2, baseline2.role === "owner", presence);
     if (!release) {
       throw new RoomCapacityError("Too many room connections");
     }
-    return release;
+    return {
+      release,
+      currentAccess() {
+        const live = requireAccess2(access(boardId, key.actorId));
+        if (live.role !== baseline2.role || live.canEdit !== baseline2.canEdit) {
+          throw new RoomRoleChangedError("Room permissions have changed");
+        }
+        return live;
+      }
+    };
   }
   return {
     snapshot: (boardId, actorId2) => readSnapshot2(boardId, actorId2, clock.nowMillis()).event,
@@ -14722,7 +14942,6 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       const live = participants.filter(({ expiresAtUnixMs }) => expiresAtUnixMs > now);
       return new Set(live.map(({ key }) => key.actorId));
     },
-    access,
     publishPresence(boardId, actorId2, input) {
       const authorized = requireAccess2(access(boardId, actorId2));
       const editingActivity = input.gesture || input.editingObjectIds?.length;
@@ -14749,7 +14968,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
         throw new RoomInputError("Invalid room presence identity");
       }
       const { room, event, access: access2 } = readSnapshot2(boardId, key.actorId, clock.nowMillis());
-      return { initial: event, access: access2, release: listen2(room, listener2, access2) };
+      return { initial: event, ...listen2(room, boardId, key, listener2, access2) };
     },
     subscribeAfter(boardId, key, cursor, listener2, connection) {
       if (!validViewId(key.viewId)) {
@@ -14767,11 +14986,9 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       });
       const replay = cursor && room.replay(cursor, currentAccess.role === "owner");
       const events = replay ?? [readSnapshot2(boardId, key.actorId, now).event];
-      const streamView = connection === "stream" ? key : void 0;
       return {
         events,
-        access: currentAccess,
-        release: listen2(room, listener2, currentAccess, streamView)
+        ...listen2(room, boardId, key, listener2, currentAccess, connection)
       };
     },
     tick(boardId, boardRevision) {
@@ -15133,8 +15350,8 @@ function relativeRoute({ firstAxis, offsets }, from, to) {
   const clears = (tip, neighbor) => !tip.normal || neighbor !== void 0 && dot(tip.normal, delta(tip.point, neighbor)) > 0;
   return clears(start, points[1]) && clears(end2, points.at(-2)) && points.every(finite) ? unique(points) : void 0;
 }
-function resolveConnectorRoute(from, to, bends, relative) {
-  const adjusted = relative && relativeRoute(relative, from, to);
+function resolveConnectorRoute(from, to, bends, relative2) {
+  const adjusted = relative2 && relativeRoute(relative2, from, to);
   if (adjusted) {
     return adjusted;
   }
@@ -15218,7 +15435,7 @@ function connectionPathData(points) {
   return `M ${first.x} ${first.y} ${parts.join(" ")}`;
 }
 
-// src/modules/whiteboard/domain/export-geometry.ts
+// src/modules/whiteboard/domain/vector-geometry/export-geometry.ts
 var maxCoordinate = 1e9;
 function finitePoint({ x, y }) {
   return Math.abs(x) <= maxCoordinate && Math.abs(y) <= maxCoordinate;
@@ -16200,7 +16417,7 @@ function embedMarkup(data, assets, interactive = true) {
   return '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' + state + body;
 }
 
-// src/modules/whiteboard/domain/export-svg.ts
+// src/modules/whiteboard/domain/vector-geometry/export-svg.ts
 var pad = 32;
 function frameFrom(points) {
   let left = Infinity;
@@ -16677,6 +16894,203 @@ function renderExportFile(snapshot, command) {
   }
 }
 
+// ../../packages/whiteboard-shared/src/asset-references.ts
+var boardAssetSource = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
+var literalAssetSource = /(^|[\s([{<'"“‘])(\/(?:studio-archive-assets|assets)\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=[.,!?;:'">)\]}”’。，；：、…]*(?:\s|$))/gu;
+function readBoardAssetSource(source) {
+  const match = boardAssetSource.exec(source);
+  const boardId = match?.[1];
+  const assetId = match?.[2];
+  return boardId && assetId ? { boardId, assetId } : void 0;
+}
+function rewriteAssetText(text3, resolve) {
+  return text3.replace(
+    literalAssetSource,
+    (_token, opening, source) => opening + resolve(source, "text")
+  );
+}
+function hasAssetTextReference(text3, source) {
+  return Array.from(text3.matchAll(literalAssetSource)).some((match) => match[2] === source);
+}
+function fields(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+}
+function rewriteValues(value, resolve, includeText, linkFields = []) {
+  if (typeof value === "string") {
+    return includeText ? rewriteAssetText(value, resolve) : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => rewriteValues(item, resolve, includeText, linkFields));
+  }
+  const record8 = fields(value);
+  return record8 ? Object.fromEntries(
+    Object.entries(record8).map(([key, item]) => [
+      key,
+      linkFields.includes(key) && typeof item === "string" ? resolve(item, "reference") : rewriteValues(item, resolve, includeText, linkFields)
+    ])
+  ) : value;
+}
+function rewriteAssetTextValues(value, resolve) {
+  return rewriteValues(value, resolve, true);
+}
+function rewriteDocumentBlocks(blocks, resolve) {
+  if (!Array.isArray(blocks)) {
+    return blocks;
+  }
+  return blocks.map((value) => {
+    const block2 = fields(value);
+    if (!block2) {
+      return value;
+    }
+    const image = block2.type === "image";
+    const rewritten = { ...block2 };
+    const props = fields(block2.props);
+    if (image && props) {
+      rewritten.props = rewriteFields(props, ["url"], resolve);
+    }
+    if ("content" in block2 && block2.type !== "codeBlock") {
+      rewritten.content = rewriteValues(block2.content, resolve, image, ["href"]);
+    }
+    if (Array.isArray(block2.children)) {
+      rewritten.children = rewriteDocumentBlocks(block2.children, resolve);
+    }
+    return rewritten;
+  });
+}
+function rewriteFields(data, keys, resolve) {
+  const result = { ...data };
+  const writable = result;
+  for (const key of keys) {
+    const value = data[key];
+    if (typeof value === "string") {
+      writable[key] = resolve(value, "reference");
+    }
+  }
+  return result;
+}
+function rewritePayloadAssetReferences(bodyKind, data, resolve) {
+  switch (bodyKind) {
+    case "image":
+      return rewriteFields(data, ["src", "href"], resolve);
+    case "video":
+      return rewriteFields(data, ["src", "poster"], resolve);
+    case "link":
+      return rewriteFields(data, ["href"], resolve);
+    case "document":
+      return Array.isArray(data.blocks) ? { ...data, blocks: rewriteDocumentBlocks(data.blocks, resolve) } : data;
+    case "embed": {
+      const rewritten = { ...data };
+      const writable = rewritten;
+      if (typeof data.html === "string") {
+        writable.html = rewriteAssetMarkup(data.html, resolve);
+      }
+      if ("state" in data) {
+        writable.state = rewriteAssetTextValues(data.state, resolve);
+      }
+      return rewritten;
+    }
+    default:
+      return data;
+  }
+}
+function hasPayloadAssetReference(bodyKind, value, source) {
+  const record8 = fields(value);
+  if (!record8) {
+    return false;
+  }
+  let found = false;
+  rewritePayloadAssetReferences(bodyKind, record8, (reference2) => {
+    found ||= reference2 === source;
+    return reference2;
+  });
+  return found;
+}
+var tokens = /<!--[\s\S]*?-->|(<(script|style)\b(?:"[^"]*"|'[^']*'|[^'"<>])*>)([\s\S]*?)(<\/\2\s*>)|<[a-z][\w:-]*(?:"[^"]*"|'[^']*'|[^'"<>])*>/giu;
+var attributes = /(\s+)([^\s=/"'<>\x60]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'=<>\x60]+)/gu;
+var cssTokens = /\/\*[\s\S]*?\*\/|(\burl\(\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\s"'()]+)(\s*\))|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/giu;
+var scriptTokens = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60/gu;
+var sourceSetSeparators = /[\t\n\f\r ,]*/uy;
+var sourceSetUrl = /[^\t\n\f\r ]+/uy;
+var sourceSetDescriptor = /(?:\([^)]*\)|[^,(])*/uy;
+var urlAttributes = /* @__PURE__ */ new Set(["src", "href", "poster", "data", "background", "xlink:href"]);
+var quoted = /* @__PURE__ */ new Set(['"', "'", "`"]);
+function mapAttributeValue(value, replace) {
+  const quote = value[0];
+  if (quote === void 0 || !quoted.has(quote)) {
+    return replace(value);
+  }
+  return quote + replace(value.slice(1, -1)) + quote;
+}
+function rewriteCss(css, replace) {
+  return css.replace(
+    cssTokens,
+    (token2, opening, value, closing) => opening === void 0 ? token2 : opening + mapAttributeValue(value, replace) + closing
+  );
+}
+function rewriteLiteralScript(script, replace) {
+  return script.replace(scriptTokens, (token2) => {
+    if (token2.startsWith("/")) {
+      return token2;
+    }
+    return mapAttributeValue(token2, replace);
+  });
+}
+function rewriteSourceSet(list, replace) {
+  let rewritten = "";
+  let copiedThrough = 0;
+  let offset2 = 0;
+  while (offset2 < list.length) {
+    sourceSetSeparators.lastIndex = offset2;
+    const start = offset2 + (sourceSetSeparators.exec(list)?.[0].length ?? 0);
+    sourceSetUrl.lastIndex = start;
+    const token2 = sourceSetUrl.exec(list)?.[0];
+    if (!token2) {
+      break;
+    }
+    const source = token2.replace(/,+$/u, "");
+    rewritten += list.slice(copiedThrough, start) + replace(source);
+    copiedThrough = start + source.length;
+    offset2 = start + token2.length;
+    if (source.length === token2.length) {
+      sourceSetDescriptor.lastIndex = offset2;
+      offset2 += sourceSetDescriptor.exec(list)?.[0].length ?? 0;
+    }
+  }
+  return rewritten + list.slice(copiedThrough);
+}
+function rewriteAttribute(name, token2, replace) {
+  const field = name.toLowerCase();
+  if (urlAttributes.has(field)) {
+    return mapAttributeValue(token2, replace);
+  }
+  if (field === "style") {
+    return mapAttributeValue(token2, (css) => rewriteCss(css, replace));
+  }
+  if (field === "srcset" || field === "imagesrcset") {
+    return mapAttributeValue(token2, (list) => rewriteSourceSet(list, replace));
+  }
+  return token2;
+}
+function rewriteTag(tag2, replace) {
+  return tag2.replace(
+    attributes,
+    (_token, space, name, equals, value) => space + name + equals + rewriteAttribute(name, value, replace)
+  );
+}
+function rewriteAssetMarkup(markup, resolve) {
+  const replace = (source) => resolve(source, "reference");
+  return markup.replace(
+    tokens,
+    (token2, opening, rawTag, content, closing) => {
+      if (rawTag !== void 0) {
+        const newContent = rawTag.toLowerCase() === "style" ? rewriteCss(content, replace) : rewriteLiteralScript(content, (source) => resolve(source, "text"));
+        return rewriteTag(opening, replace) + newContent + closing;
+      }
+      return token2.startsWith("<!--") ? token2 : rewriteTag(token2, replace);
+    }
+  );
+}
+
 // src/modules/whiteboard/domain/backup-elements.ts
 var BackupElementError = class extends Error {
   constructor(reason) {
@@ -16714,30 +17128,12 @@ var alignments = /* @__PURE__ */ new Map([
   ["TEXT_ALIGNMENT_CENTER", "center"],
   ["TEXT_ALIGNMENT_RIGHT", "right"]
 ]);
-var attachmentSource = /(?<![\w/:.])\/studio-archive-assets\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?![\w./%-])/gu;
 var maxLegacyVersion = BigInt(Number.MAX_SAFE_INTEGER);
 function object2(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 function array(value) {
   return Array.isArray(value) ? value : [];
-}
-function rewrite(value, source) {
-  return typeof value === "string" ? value.replaceAll(attachmentSource, source) : value;
-}
-function portableData(value, source) {
-  if (typeof value === "string") {
-    return value.replaceAll(attachmentSource, source);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => portableData(item, source));
-  }
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, portableData(item, source)])
-    );
-  }
-  return value;
 }
 function legacyVersion(value) {
   if (value === void 0) {
@@ -16749,18 +17145,17 @@ function legacyVersion(value) {
   }
   return revision;
 }
-function documentBlock(value, source, depth) {
+function documentBlock(value, depth) {
   if (depth >= 64) {
     throw new BackupElementError("tooLarge");
   }
   const { blockId, type, props, content, children } = object2(value);
-  const fields2 = object2(props);
   return {
     id: blockId,
     type,
-    props: { ...fields2, url: rewrite(fields2.url, source) },
+    props: object2(props),
     content,
-    children: array(children).map((child3) => documentBlock(child3, source, depth + 1))
+    children: array(children).map((child3) => documentBlock(child3, depth + 1))
   };
 }
 function todoItem(value) {
@@ -16783,52 +17178,51 @@ function tableCell(value) {
   const { text: text3, number, boolValue } = object2(value);
   return text3 ?? number ?? boolValue ?? null;
 }
-function imageFields(data, source) {
+function imageFields(data) {
   const size = object2(data.naturalSize);
   return {
-    src: rewrite(data.src, source),
-    href: rewrite(data.href, source),
+    src: data.src,
+    href: data.href,
     crop: data.crop,
     data: { naturalWidth: size.width, naturalHeight: size.height }
   };
 }
-function contentFields(element, payload, source) {
-  const data = payload?.data ?? {};
+function contentFields(element, data) {
   switch (element.kind) {
     case "document":
       return {
         document: {
           schemaVersion: 1,
-          blocks: array(data.blocks).map((value) => documentBlock(value, source, 0))
+          blocks: array(data.blocks).map((value) => documentBlock(value, 0))
         }
       };
     case "todo":
       return { data: { items: array(data.items).map(todoItem) } };
     case "table": {
-      const { rows: rows2, ...fields2 } = object2(data.grid);
+      const { rows: rows2, ...fields3 } = object2(data.grid);
       return {
         data: {
-          ...fields2,
+          ...fields3,
           rows: array(rows2).map((row) => array(object2(row).cells).map(tableCell))
         }
       };
     }
     case "image":
-      return imageFields(data, source);
+      return imageFields(data);
     case "video":
-      return { video: rewrite(data.src, source), src: rewrite(data.poster, source) };
+      return { video: data.src, src: data.poster };
     case "html":
     case "diagram":
     case "chart":
       return {
-        html: rewrite(data.html, source),
+        html: data.html,
         sourceRevision: legacyVersion(data.sourceRevision),
         state: data.state
       };
     case "sticker":
       return { data: { stickerIconId: data.stickerId } };
     case "link":
-      return { href: rewrite(data.href, source) };
+      return { href: data.href };
     case "ink":
       return {
         points: array(data.points).flatMap((value) => {
@@ -16883,6 +17277,7 @@ function backupElement(element, payload, source) {
   const { width, height, x, y, rotation } = geometry;
   const { geometryVersion, payloadVersion } = element;
   const version3 = geometryVersion > (payloadVersion ?? 0n) ? geometryVersion : payloadVersion ?? 0n;
+  const data = payload && rewritePayloadAssetReferences(payload.bodyKind, payload.data, source);
   return {
     id: objectId,
     type: legacyType.get(kind) ?? kind,
@@ -16898,7 +17293,7 @@ function backupElement(element, payload, source) {
     parentId,
     groupId,
     ...legacyAppearance(element),
-    ...contentFields(element, payload, source),
+    ...contentFields(element, data ?? {}),
     ...detail?.kind === "connector" ? connectorFields(detail) : void 0,
     studioII: {
       kind,
@@ -16907,7 +17302,7 @@ function backupElement(element, payload, source) {
       appearance: appearance3,
       detail,
       bodyKind: payload?.bodyKind,
-      data: payload && portableData(payload.data, source)
+      data
     }
   };
 }
@@ -17991,7 +18386,7 @@ function isTokenURL(e2) {
 }
 
 // src/modules/whiteboard/domain/embed-resource-validation.ts
-var urlAttributes = /* @__PURE__ */ new Set(["src", "href", "poster", "background", "data"]);
+var urlAttributes2 = /* @__PURE__ */ new Set(["src", "href", "poster", "background", "data"]);
 var sourceSetAttributes = /* @__PURE__ */ new Set(["srcset", "imagesrcset"]);
 var cssAttributes = /* @__PURE__ */ new Set([
   "style",
@@ -18008,9 +18403,9 @@ var cssAttributes = /* @__PURE__ */ new Set([
   "stroke"
 ]);
 var urlStringFunctions = /* @__PURE__ */ new Set(["url", "src", "image", "image-set", "-webkit-image-set"]);
-var sourceSetSeparators = /[\t\n\f\r ,]*/uy;
-var sourceSetUrl = /[^\t\n\f\r ]+/uy;
-var sourceSetDescriptor = /(?:\([^)]*\)|[^,(])*/uy;
+var sourceSetSeparators2 = /[\t\n\f\r ,]*/uy;
+var sourceSetUrl2 = /[^\t\n\f\r ]+/uy;
+var sourceSetDescriptor2 = /(?:\([^)]*\)|[^,(])*/uy;
 function collectCss(css, collect) {
   const functions = [];
   let afterImport = false;
@@ -18037,10 +18432,10 @@ function collectCss(css, collect) {
 function collectSourceSet(source, collect) {
   let offset2 = 0;
   while (offset2 < source.length) {
-    sourceSetSeparators.lastIndex = offset2;
-    const start = sourceSetSeparators.exec(source)?.[0].length ?? 0;
-    sourceSetUrl.lastIndex = offset2 + start;
-    const url = sourceSetUrl.exec(source)?.[0];
+    sourceSetSeparators2.lastIndex = offset2;
+    const start = sourceSetSeparators2.exec(source)?.[0].length ?? 0;
+    sourceSetUrl2.lastIndex = offset2 + start;
+    const url = sourceSetUrl2.exec(source)?.[0];
     if (!url) {
       return;
     }
@@ -18051,8 +18446,8 @@ function collectSourceSet(source, collect) {
     }
     collect(url.slice(0, end2));
     if (end2 === url.length) {
-      sourceSetDescriptor.lastIndex = offset2;
-      offset2 += sourceSetDescriptor.exec(source)?.[0].length ?? 0;
+      sourceSetDescriptor2.lastIndex = offset2;
+      offset2 += sourceSetDescriptor2.exec(source)?.[0].length ?? 0;
       if (source[offset2] === ",") {
         offset2 += 1;
       }
@@ -18061,7 +18456,7 @@ function collectSourceSet(source, collect) {
 }
 function collectElement(element, collect) {
   for (const { name, value } of element.attrs) {
-    if (urlAttributes.has(name) && (name !== "data" || element.tagName === "object")) {
+    if (urlAttributes2.has(name) && (name !== "data" || element.tagName === "object")) {
       collect(value);
     } else if (sourceSetAttributes.has(name)) {
       collectSourceSet(value, collect);
@@ -20327,7 +20722,6 @@ var maxVersions = 200;
 var maxObjects = 4e3;
 var maxStoredPayload = 64n * 1024n * 1024n;
 var portableId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
-var assetPrefix2 = "/studio-archive-assets/";
 var legacyStyle = {
   name: "Diagram",
   paper: "#f5f5f5",
@@ -20412,16 +20806,25 @@ var BackupCapture = class {
   objects = /* @__PURE__ */ new Map();
   remainingPayload = maxStoredPayload;
   remainingAssets = maxBoardBackupBytes;
-  readAsset(source) {
-    const prefix = assetPrefix2 + this.boardId + "/";
-    const assetId = source.slice(prefix.length);
-    if (!source.startsWith(prefix) || !portableId.test(assetId)) {
+  resolveAsset = (source, kind) => {
+    const asset = readBoardAssetSource(source);
+    if (!asset) {
+      return source;
+    }
+    const { boardId, assetId } = asset;
+    if (boardId !== this.boardId || !portableId.test(assetId)) {
+      if (kind === "text") {
+        return source;
+      }
       throw new BackupError("assetUnavailable");
     }
     if (!this.assets.has(assetId)) {
       const limit = Math.min(maxBoardBackupAssetBytes, this.remainingAssets);
       const media = this.reader.getBackupAsset?.(this.boardId, assetId, limit);
       if (!media) {
+        if (kind === "text") {
+          return source;
+        }
         throw new BackupError("assetUnavailable");
       }
       if (media.kind === "tooLarge" || media.asset.bytes.byteLength > limit) {
@@ -20431,7 +20834,7 @@ var BackupCapture = class {
       this.assets.set(assetId, media.asset);
     }
     return "/assets/" + this.boardId + "/" + assetId;
-  }
+  };
   readPayloads(objects, revision) {
     const missing = objects.flatMap(({ objectId, payloadVersion }) => {
       const cached = payloadVersion === void 0 || this.payloads.has(payloadKey(objectId, payloadVersion));
@@ -20464,7 +20867,7 @@ var BackupCapture = class {
     if (!payload && payloadVersion !== void 0) {
       throw new BackupError("unsupported");
     }
-    const element = backupElement(object3, payload, (source) => this.readAsset(source));
+    const element = backupElement(object3, payload, this.resolveAsset);
     if (!element) {
       throw new BackupError("unsupported");
     }
@@ -20552,7 +20955,13 @@ function capture(reader2, actor, command, formatTime, ownerName) {
       elements: scene
     };
   });
-  const feedback = details?.feedback ?? { threads: [], messages: [], contentAnchors: [] };
+  const feedback = {
+    threads: details?.feedback.threads ?? [],
+    messages: details?.feedback.messages.map(
+      (message) => typeof message.text === "string" ? { ...message, text: rewriteAssetText(message.text, builder.resolveAsset) } : message
+    ) ?? [],
+    contentAnchors: details?.feedback.contentAnchors ?? []
+  };
   const historyElements = new Map(
     history.map((version3) => [String(version3.entry.revision), version3.elements])
   );
@@ -23039,6 +23448,31 @@ function createBoardSuggestionApplication(repository, {
   };
 }
 
+// src/modules/whiteboard/application/suggestion-asset-references.ts
+function hasBoardSuggestionAssetReference(request, source) {
+  if (request.kind === "geometry") {
+    const payload = request.operation.kind === "create" ? request.operation.payload : void 0;
+    return payload !== void 0 && hasPayloadAssetReference(payload.bodyKind, payload.data, source);
+  }
+  const { operation } = request;
+  switch (operation.kind) {
+    case "document":
+      return hasPayloadAssetReference("document", operation.data, source);
+    case "embedSource":
+      return hasPayloadAssetReference("embed", { html: operation.html }, source);
+    case "embedState":
+      return hasPayloadAssetReference("embed", { state: operation.state }, source);
+    case "link":
+      return hasPayloadAssetReference("link", { href: operation.href }, source);
+    case "crop":
+    case "sticker":
+    case "table":
+    case "text":
+    case "todo":
+      return false;
+  }
+}
+
 // src/modules/whiteboard/application/attach-image.ts
 function reserveAttachment(writer2, board, operation, plan) {
   const { boardId } = board;
@@ -23066,11 +23500,7 @@ function planVideoEdit(writer2, board, operation) {
 }
 
 // src/modules/whiteboard/application/clipboard-payloads.ts
-var assetPrefix3 = "/studio-archive-assets/";
-var assetPattern = /(?<![\w:/-])\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})(?![A-Za-z0-9_-])/gu;
-var assetKinds = /* @__PURE__ */ new Set(["image", "video", "link", "document", "embed"]);
-var maxDepth = 80;
-var uriFields = /* @__PURE__ */ new Set(["src", "href", "url", "poster"]);
+var assetPrefix2 = "/studio-archive-assets/";
 var ClipboardDataError = class extends Error {
   constructor(reason) {
     super("Clipboard data could not be copied");
@@ -23084,79 +23514,42 @@ function propertyValue(value) {
 function makeAssetResolver(scope2) {
   const mapped = /* @__PURE__ */ new Map();
   let budget = scope2.availableBytes;
-  function resolve(value) {
-    return value.replace(assetPattern, (_path, boardId, sourceId) => {
-      if (boardId !== scope2.sourceBoardId) {
-        throw new ClipboardDataError("invalidEdit");
+  const resolve = (source, kind) => {
+    const reference2 = readBoardAssetSource(source);
+    if (!reference2) {
+      return source;
+    }
+    const { boardId, assetId: sourceId } = reference2;
+    if (boardId !== scope2.sourceBoardId) {
+      if (kind === "text") {
+        return source;
       }
-      const found = mapped.get(sourceId);
-      if (found) {
-        return assetPrefix3 + scope2.destinationBoardId + "/" + found.assetId;
+      throw new ClipboardDataError("invalidEdit");
+    }
+    const found = mapped.get(sourceId);
+    if (found) {
+      return assetPrefix2 + scope2.destinationBoardId + "/" + found.assetId;
+    }
+    const read = scope2.writer.getExportAsset?.(boardId, sourceId, budget);
+    if (!read) {
+      if (kind === "text") {
+        return source;
       }
-      const read = scope2.writer.getExportAsset?.(boardId, sourceId, budget);
-      if (!read) {
-        throw new ClipboardDataError("objectNotFound");
-      }
-      if (read.kind === "tooLarge") {
-        throw new ClipboardDataError("tooLarge");
-      }
-      const assetId = "paste-" + scope2.assetNamespace + "-" + mapped.size;
-      const bytes = Uint8Array.from(atob(read.asset.base64), (value2) => value2.charCodeAt(0));
-      if (bytes.byteLength !== read.asset.byteLength || bytes.byteLength > budget) {
-        throw new ClipboardDataError("tooLarge");
-      }
-      budget -= bytes.byteLength;
-      mapped.set(sourceId, { assetId, mimeType: read.asset.mimeType, bytes });
-      return assetPrefix3 + scope2.destinationBoardId + "/" + assetId;
-    });
-  }
+      throw new ClipboardDataError("objectNotFound");
+    }
+    if (read.kind === "tooLarge") {
+      throw new ClipboardDataError("tooLarge");
+    }
+    const assetId = "paste-" + scope2.assetNamespace + "-" + mapped.size;
+    const bytes = Uint8Array.from(atob(read.asset.base64), (value) => value.charCodeAt(0));
+    if (bytes.byteLength !== read.asset.byteLength || bytes.byteLength > budget) {
+      throw new ClipboardDataError("tooLarge");
+    }
+    budget -= bytes.byteLength;
+    mapped.set(sourceId, { assetId, mimeType: read.asset.mimeType, bytes });
+    return assetPrefix2 + scope2.destinationBoardId + "/" + assetId;
+  };
   return { resolve, assets: () => [...mapped.values()] };
-}
-function rebindAssets(value, resolve, depth = 0) {
-  if (depth >= maxDepth) {
-    throw new ClipboardDataError("tooLarge");
-  }
-  if (typeof value === "string") {
-    return resolve(value);
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => rebindAssets(entry, resolve, depth + 1));
-  }
-  const record8 = propertyValue(value);
-  return record8 ? Object.fromEntries(
-    Object.entries(record8).map(([key, child3]) => [
-      key,
-      rebindAssets(child3, resolve, depth + 1)
-    ])
-  ) : value;
-}
-function rebindMediaFields(value, resolve, depth = 0) {
-  if (depth >= maxDepth) {
-    throw new ClipboardDataError("tooLarge");
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => rebindMediaFields(entry, resolve, depth + 1));
-  }
-  const record8 = propertyValue(value);
-  if (!record8) {
-    return value;
-  }
-  return Object.fromEntries(
-    Object.entries(record8).map(([key, child3]) => {
-      const reference2 = typeof child3 === "string" && uriFields.has(key) && child3.startsWith(assetPrefix3);
-      return [key, reference2 ? resolve(child3) : rebindMediaFields(child3, resolve, depth + 1)];
-    })
-  );
-}
-function rebindEmbed(data, resolve) {
-  const copy = { ...data };
-  if (typeof data.html === "string") {
-    copy.html = resolve(data.html);
-  }
-  if (data.state !== void 0) {
-    copy.state = rebindAssets(data.state, resolve);
-  }
-  return copy;
 }
 function todoSource(source, scope2) {
   const { boardId, objectId } = source;
@@ -23183,17 +23576,7 @@ function payloadData(payload, scope2, resolve) {
   if (bodyKind === "todo") {
     return rebindTodos(data, scope2);
   }
-  if (!assetKinds.has(bodyKind) || scope2.sourceBoardId === scope2.destinationBoardId) {
-    return data;
-  }
-  if (bodyKind === "embed") {
-    return rebindEmbed(data, resolve);
-  }
-  const resolved = propertyValue(rebindMediaFields(data, resolve));
-  if (!resolved) {
-    throw new ClipboardDataError("invalidEdit");
-  }
-  return resolved;
+  return scope2.sourceBoardId === scope2.destinationBoardId ? data : rewritePayloadAssetReferences(bodyKind, data, resolve);
 }
 function clipboardPayloads(bodies, scope2) {
   const references = makeAssetResolver(scope2);
@@ -23745,9 +24128,9 @@ function nextObjectClock(revision, ...clocks) {
   );
   return canAdvanceVersion(latest) ? latest + 1n : void 0;
 }
-function reverseFields(current, expected, desired, fields2) {
+function reverseFields(current, expected, desired, fields3) {
   const changes = {};
-  for (const field of fields2) {
+  for (const field of fields3) {
     if (sameReversalValue(expected[field], desired[field])) {
       continue;
     }
@@ -23759,17 +24142,17 @@ function reverseFields(current, expected, desired, fields2) {
   return changes;
 }
 function reverseObjectFields(current, expected, desired) {
-  const fields2 = reverseFields(current, expected, desired, objectFields);
+  const fields3 = reverseFields(current, expected, desired, objectFields);
   const geometry = reverseFields(
     current.geometry,
     expected.geometry,
     desired.geometry,
     geometryFields
   );
-  if (!fields2 || !geometry) {
+  if (!fields3 || !geometry) {
     return void 0;
   }
-  return { ...current, ...fields2, geometry: { ...current.geometry, ...geometry } };
+  return { ...current, ...fields3, geometry: { ...current.geometry, ...geometry } };
 }
 function samePayloadContent(left, right) {
   return left?.bodyKind === right?.bodyKind && sameReversalValue(left?.data, right?.data);
@@ -24121,9 +24504,14 @@ function createBoardEditorApplication(repository, now, validateUploadedSvg, boar
     },
     async uploadDocumentImage(actor, command) {
       const receipt = await editImage(actor, command, planDocumentImageUpload);
+      const {
+        boardId,
+        operation: { assetId }
+      } = command;
+      const available = receipt.outcome.kind === "applied" && repository.read((reader2) => reader2.getExportAsset?.(boardId, assetId, 0) !== void 0);
       return {
         receipt,
-        assetUrl: receipt.outcome.kind === "applied" ? archiveImageSource(command.boardId, command.operation.assetId) : void 0
+        assetUrl: available ? archiveImageSource(boardId, assetId) : void 0
       };
     },
     reverseEdit(actor, { operation, signature, boardId, commandId }) {
@@ -24607,11 +24995,13 @@ function perform(writer2, services, command, current, version3) {
     if (!services.inviteOrigin(operation.scope)) {
       return "lanUnavailable";
     }
-    startSharing(writer2, services, boardId, current, {
-      enabled: true,
-      scope: operation.scope,
-      version: version3
-    });
+    if (version3 !== current.version) {
+      startSharing(writer2, services, boardId, current, {
+        enabled: true,
+        scope: operation.scope,
+        version: version3
+      });
+    }
     return;
   }
   if (!current.enabled) {
@@ -24632,9 +25022,10 @@ function applySharing(writer2, services, actorId2, command) {
   if (prior) {
     return prior;
   }
-  const { boardId, commandId } = command;
+  const { boardId, commandId, operation } = command;
   const current = getSettings(writer2, boardId);
-  const version3 = nextSharingVersion(current.version);
+  const sameScope = operation.kind === "setScope" && current.enabled && current.scope === operation.scope;
+  const version3 = sameScope ? current.version : nextSharingVersion(current.version);
   if (version3 === void 0) {
     return rejected5(command, "invalidCommand");
   }
@@ -24653,7 +25044,7 @@ var visitUpdateInterval = 3e4;
 function validBrowserCredential(value) {
   return isBrowserCredential(value);
 }
-function join3(writer2, services, request) {
+function join4(writer2, services, request) {
   const { boardId, invitationToken, name: rawName, scope: scope2, browserToken } = request;
   const match = readInvitation(writer2, services, boardId, invitationToken, scope2);
   if ("rejection" in match) {
@@ -24730,7 +25121,7 @@ function createSharingApplication(repository, services) {
       const result = readInvitation(reader2, services, boardId, invitationToken, scope2);
       return "value" in result ? { value: result.value.view } : result;
     }),
-    joinInvitation: (request) => repository.write((writer2) => join3(writer2, services, request)),
+    joinInvitation: (request) => repository.write((writer2) => join4(writer2, services, request)),
     browserActor: (token2) => {
       const expires = readBrowser(token2);
       return expires && expires.expiresAt > services.now() ? expires.actorId : void 0;
@@ -31224,7 +31615,7 @@ var agentBoardPath = "/" + BoardAgentWriteService.typeName + "/";
 var agentBoardWritePath = agentBoardPath + applyAgentBoardEdit.name;
 var agentBoardReceiptPath = agentBoardPath + getAgentBoardEditReceipt.name;
 var agentBoardWriteRequestLimit = 256 * 1024;
-function readIdentity(request, ownerId) {
+function readIdentity2(request, ownerId) {
   const { boardId, commandId, agentId, taskId, generation } = request;
   const validValues = [boardId, commandId, agentId, taskId, generation].every(
     (id) => identifier2.test(id)
@@ -31289,7 +31680,7 @@ function createAgentBoardWriteRoutes(application, digest2) {
     if (actor.kind !== "agent" || actor.guestScope) {
       throw new WhiteboardAccessError();
     }
-    const identity = readIdentity(request, actor.id);
+    const identity = readIdentity2(request, actor.id);
     if (!request.operations.length || request.operations.length > maximumAgentBoardWriteOperations) {
       throw new HttpRequestError(
         400,
@@ -31755,7 +32146,7 @@ function createCatalogRoutes(application, changes) {
 
 // src/entrypoints/http/document-image-route.ts
 var upload = BoardEditService.method.uploadBoardDocumentImage;
-var assetPrefix4 = "document-image-";
+var assetPrefix3 = "document-image-";
 var boardDocumentImageRoutePath = "/" + BoardEditService.typeName + "/" + upload.name;
 function createDocumentImageRoute(application, digest2) {
   return asyncUnaryRoute(upload, async (actor, request) => {
@@ -31763,8 +32154,8 @@ function createDocumentImageRoute(application, digest2) {
     const commandId = requireId(request.commandId);
     const objectId = requireId(request.objectId);
     const identity = new TextEncoder().encode(JSON.stringify([boardId, actor.id, commandId]));
-    const assetId = assetPrefix4 + digest2(identity);
-    const signature = assetPrefix4 + digest2(toBinary(upload.input, request));
+    const assetId = assetPrefix3 + digest2(identity);
+    const signature = assetPrefix3 + digest2(toBinary(upload.input, request));
     const { receipt, assetUrl } = await application.uploadDocumentImage(actor, {
       boardId,
       commandId,
@@ -32446,12 +32837,14 @@ var BoardRoomService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_r
 var McpPanelViewService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_room_service, 1);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_sharing_service_pb.js
-var file_luming_studio_v1_board_sharing_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3NoYXJpbmdfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSIqChZHZXRCb2FyZFNoYXJpbmdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJIkoKF0dldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEi8KB3NoYXJpbmcYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2hhcmluZyKCAwoMQm9hcmRTaGFyaW5nEhAKCGJvYXJkX2lkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgSLQoFc2NvcGUYAyABKA4yHi5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdTY29wZRIUCgd2ZXJzaW9uGAQgASgESACIAQESKwoEcm9sZRgFIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSEAoIY2FuX2VkaXQYBiABKAgSEwoLY2FuX2NvbW1lbnQYByABKAgSLAoFbGlua3MYCCADKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdMaW5rEjAKB21lbWJlcnMYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdNZW1iZXISEgoKbWVtYmVyX3VybBgKIAEoCRIfChJvd25lcl9kaXNwbGF5X25hbWUYCyABKAlIAYgBAUIKCghfdmVyc2lvbkIVChNfb3duZXJfZGlzcGxheV9uYW1lIlgKC1NoYXJpbmdMaW5rEisKBHJvbGUYASABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEg8KB2VuYWJsZWQYAiABKAgSCwoDdXJsGAMgASgJItcBCg1TaGFyaW5nTWVtYmVyEhAKCGFjdG9yX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSKwoEcm9sZRgDIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSDwoHcmVtb3ZlZBgEIAEoCBIOCgZhY3RpdmUYBSABKAgSEwoGb25saW5lGAYgASgISACIAQESIAoTbGFzdF9zZWVuX2F0X21pbGxpcxgHIAEoBEgBiAEBQgkKB19vbmxpbmVCFgoUX2xhc3Rfc2Vlbl9hdF9taWxsaXMihAUKGVVwZGF0ZUJvYXJkU2hhcmluZ1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIdChBleHBlY3RlZF92ZXJzaW9uGAMgASgESAGIAQESNgoJc2V0X3Njb3BlGAQgASgLMiEubHVtaW5nLnN0dWRpby52MS5TZXRTaGFyaW5nU2NvcGVIABIyCgRzdG9wGAUgASgLMiIubHVtaW5nLnN0dWRpby52MS5TdG9wQm9hcmRTaGFyaW5nSAASQAoOc2V0X2ludml0YXRpb24YBiABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLlNldFNoYXJpbmdJbnZpdGF0aW9uSAASRAoQcmVzZXRfaW52aXRhdGlvbhgHIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuUmVzZXRTaGFyaW5nSW52aXRhdGlvbkgAEkcKEmNoYW5nZV9tZW1iZXJfcm9sZRgIIAEoCzIpLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlU2hhcmluZ01lbWJlclJvbGVIABI+Cg1yZW1vdmVfbWVtYmVyGAkgASgLMiUubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nTWVtYmVyVGFyZ2V0SAASQwoOcmVzdG9yZV9tZW1iZXIYCiABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZVNoYXJpbmdNZW1iZXJSb2xlSAASPgoNZm9yZ2V0X21lbWJlchgLIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ01lbWJlclRhcmdldEgAQgsKCW9wZXJhdGlvbkITChFfZXhwZWN0ZWRfdmVyc2lvbiJACg9TZXRTaGFyaW5nU2NvcGUSLQoFc2NvcGUYASABKA4yHi5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdTY29wZSISChBTdG9wQm9hcmRTaGFyaW5nIlQKFFNldFNoYXJpbmdJbnZpdGF0aW9uEisKBHJvbGUYASABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEg8KB2VuYWJsZWQYAiABKAgiRQoWUmVzZXRTaGFyaW5nSW52aXRhdGlvbhIrCgRyb2xlGAEgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZSJYChdDaGFuZ2VTaGFyaW5nTWVtYmVyUm9sZRIQCghhY3Rvcl9pZBgBIAEoCRIrCgRyb2xlGAIgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZSInChNTaGFyaW5nTWVtYmVyVGFyZ2V0EhAKCGFjdG9yX2lkGAEgASgJIlYKGlVwZGF0ZUJvYXJkU2hhcmluZ1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdDb21tYW5kUmVjZWlwdCJFCh1HZXRCb2FyZFNoYXJpbmdSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIloKHkdldEJvYXJkU2hhcmluZ1JlY2VpcHRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZFJlY2VpcHQiwgEKFVNoYXJpbmdDb21tYW5kUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjoKB2FwcGxpZWQYAyABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdDb21tYW5kQXBwbGllZEgAEjwKCHJlamVjdGVkGAQgASgLMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZFJlamVjdGVkSABCCQoHb3V0Y29tZSI5ChVTaGFyaW5nQ29tbWFuZEFwcGxpZWQSFAoHdmVyc2lvbhgBIAEoBEgAiAEBQgoKCF92ZXJzaW9uIlIKFlNoYXJpbmdDb21tYW5kUmVqZWN0ZWQSOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUmVqZWN0aW9uUmVhc29uIksKHUluc3BlY3RCb2FyZEludml0YXRpb25SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhgKEGludml0YXRpb25fdG9rZW4YAiABKAkizAEKHkluc3BlY3RCb2FyZEludml0YXRpb25SZXNwb25zZRI1CgppbnZpdGF0aW9uGAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5Cb2FyZEludml0YXRpb24SOwoJcmVqZWN0aW9uGAIgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUmVqZWN0aW9uUmVhc29uEjYKB3Nlc3Npb24YAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdHdWVzdFNlc3Npb24iXwoPQm9hcmRJbnZpdGF0aW9uEhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEisKBHJvbGUYAyABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlIlYKGkpvaW5Cb2FyZEludml0YXRpb25SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhgKEGludml0YXRpb25fdG9rZW4YAiABKAkSDAoEbmFtZRgDIAEoCSKSAQobSm9pbkJvYXJkSW52aXRhdGlvblJlc3BvbnNlEjYKB3Nlc3Npb24YASABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdHdWVzdFNlc3Npb24SOwoJcmVqZWN0aW9uGAIgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUmVqZWN0aW9uUmVhc29uIr0BChNTaGFyaW5nR3Vlc3RTZXNzaW9uEhAKCGJvYXJkX2lkGAEgASgJEhAKCGFjdG9yX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSKwoEcm9sZRgEIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSFAoHdmVyc2lvbhgFIAEoBEgAiAEBEhAKCGNhbl9lZGl0GAYgASgIEhMKC2Nhbl9jb21tZW50GAcgASgIQgoKCF92ZXJzaW9uKpEBCgtTaGFyaW5nUm9sZRIcChhTSEFSSU5HX1JPTEVfVU5TUEVDSUZJRUQQABIWChJTSEFSSU5HX1JPTEVfT1dORVIQARIXChNTSEFSSU5HX1JPTEVfRURJVE9SEAISGgoWU0hBUklOR19ST0xFX0NPTU1FTlRFUhADEhcKE1NIQVJJTkdfUk9MRV9WSUVXRVIQBCpdCgxTaGFyaW5nU2NvcGUSHQoZU0hBUklOR19TQ09QRV9VTlNQRUNJRklFRBAAEhcKE1NIQVJJTkdfU0NPUEVfTE9DQUwQARIVChFTSEFSSU5HX1NDT1BFX0xBThACKt4DChZTaGFyaW5nUmVqZWN0aW9uUmVhc29uEigKJFNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiYKIlNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fVkVSU0lPTl9DSEFOR0VEEAISLQopU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAxIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAQSLAooU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0xBTl9VTkFWQUlMQUJMRRAFEjMKL1NIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9JTlZJVEFUSU9OX1VOQVZBSUxBQkxFEAYSJwojU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX05BTUVfVEFLRU4QBxIvCitTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fTUVNQkVSX1VOQVZBSUxBQkxFEAgSKgomU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX1JPTEVfRElTQUJMRUQQCTLcBAoTQm9hcmRTaGFyaW5nU2VydmljZRJmCg9HZXRCb2FyZFNoYXJpbmcSKC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEm8KElVwZGF0ZUJvYXJkU2hhcmluZxIrLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVzcG9uc2USewoWR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdBIvLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdFJlcXVlc3QaMC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlY2VpcHRSZXNwb25zZRJ7ChZJbnNwZWN0Qm9hcmRJbnZpdGF0aW9uEi8ubHVtaW5nLnN0dWRpby52MS5JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVxdWVzdBowLmx1bWluZy5zdHVkaW8udjEuSW5zcGVjdEJvYXJkSW52aXRhdGlvblJlc3BvbnNlEnIKE0pvaW5Cb2FyZEludml0YXRpb24SLC5sdW1pbmcuc3R1ZGlvLnYxLkpvaW5Cb2FyZEludml0YXRpb25SZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5Kb2luQm9hcmRJbnZpdGF0aW9uUmVzcG9uc2ViBnByb3RvMw");
+var file_luming_studio_v1_board_sharing_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX3NoYXJpbmdfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSIqChZHZXRCb2FyZFNoYXJpbmdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJIkoKF0dldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEi8KB3NoYXJpbmcYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2hhcmluZyLgAwoMQm9hcmRTaGFyaW5nEhAKCGJvYXJkX2lkGAEgASgJEg8KB2VuYWJsZWQYAiABKAgSLQoFc2NvcGUYAyABKA4yHi5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdTY29wZRIUCgd2ZXJzaW9uGAQgASgESACIAQESKwoEcm9sZRgFIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUSEAoIY2FuX2VkaXQYBiABKAgSEwoLY2FuX2NvbW1lbnQYByABKAgSLAoFbGlua3MYCCADKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdMaW5rEjAKB21lbWJlcnMYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdNZW1iZXISEgoKbWVtYmVyX3VybBgKIAEoCRIfChJvd25lcl9kaXNwbGF5X25hbWUYCyABKAlIAYgBARJHChBsaXN0ZW5lcl9mYWlsdXJlGAwgASgOMigubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nTGlzdGVuZXJGYWlsdXJlSAKIAQFCCgoIX3ZlcnNpb25CFQoTX293bmVyX2Rpc3BsYXlfbmFtZUITChFfbGlzdGVuZXJfZmFpbHVyZSJYCgtTaGFyaW5nTGluaxIrCgRyb2xlGAEgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZRIPCgdlbmFibGVkGAIgASgIEgsKA3VybBgDIAEoCSLXAQoNU2hhcmluZ01lbWJlchIQCghhY3Rvcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEisKBHJvbGUYAyABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEg8KB3JlbW92ZWQYBCABKAgSDgoGYWN0aXZlGAUgASgIEhMKBm9ubGluZRgGIAEoCEgAiAEBEiAKE2xhc3Rfc2Vlbl9hdF9taWxsaXMYByABKARIAYgBAUIJCgdfb25saW5lQhYKFF9sYXN0X3NlZW5fYXRfbWlsbGlzIoQFChlVcGRhdGVCb2FyZFNoYXJpbmdSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSHQoQZXhwZWN0ZWRfdmVyc2lvbhgDIAEoBEgBiAEBEjYKCXNldF9zY29wZRgEIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2V0U2hhcmluZ1Njb3BlSAASMgoEc3RvcBgFIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU3RvcEJvYXJkU2hhcmluZ0gAEkAKDnNldF9pbnZpdGF0aW9uGAYgASgLMiYubHVtaW5nLnN0dWRpby52MS5TZXRTaGFyaW5nSW52aXRhdGlvbkgAEkQKEHJlc2V0X2ludml0YXRpb24YByABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlc2V0U2hhcmluZ0ludml0YXRpb25IABJHChJjaGFuZ2VfbWVtYmVyX3JvbGUYCCABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkNoYW5nZVNoYXJpbmdNZW1iZXJSb2xlSAASPgoNcmVtb3ZlX21lbWJlchgJIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ01lbWJlclRhcmdldEgAEkMKDnJlc3RvcmVfbWVtYmVyGAogASgLMikubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VTaGFyaW5nTWVtYmVyUm9sZUgAEj4KDWZvcmdldF9tZW1iZXIYCyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdNZW1iZXJUYXJnZXRIAEILCglvcGVyYXRpb25CEwoRX2V4cGVjdGVkX3ZlcnNpb24iQAoPU2V0U2hhcmluZ1Njb3BlEi0KBXNjb3BlGAEgASgOMh4ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nU2NvcGUiEgoQU3RvcEJvYXJkU2hhcmluZyJUChRTZXRTaGFyaW5nSW52aXRhdGlvbhIrCgRyb2xlGAEgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZRIPCgdlbmFibGVkGAIgASgIIkUKFlJlc2V0U2hhcmluZ0ludml0YXRpb24SKwoEcm9sZRgBIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUiWAoXQ2hhbmdlU2hhcmluZ01lbWJlclJvbGUSEAoIYWN0b3JfaWQYASABKAkSKwoEcm9sZRgCIAEoDjIdLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JvbGUiJwoTU2hhcmluZ01lbWJlclRhcmdldBIQCghhY3Rvcl9pZBgBIAEoCSJWChpVcGRhdGVCb2FyZFNoYXJpbmdSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZFJlY2VpcHQiRQodR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSJaCh5HZXRCb2FyZFNoYXJpbmdSZWNlaXB0UmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ0NvbW1hbmRSZWNlaXB0IsIBChVTaGFyaW5nQ29tbWFuZFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI6CgdhcHBsaWVkGAMgASgLMicubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nQ29tbWFuZEFwcGxpZWRIABI8CghyZWplY3RlZBgEIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ0NvbW1hbmRSZWplY3RlZEgAQgkKB291dGNvbWUiOQoVU2hhcmluZ0NvbW1hbmRBcHBsaWVkEhQKB3ZlcnNpb24YASABKARIAIgBAUIKCghfdmVyc2lvbiJSChZTaGFyaW5nQ29tbWFuZFJlamVjdGVkEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbiJLCh1JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIYChBpbnZpdGF0aW9uX3Rva2VuGAIgASgJIswBCh5JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVzcG9uc2USNQoKaW52aXRhdGlvbhgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuQm9hcmRJbnZpdGF0aW9uEjsKCXJlamVjdGlvbhgCIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbhI2CgdzZXNzaW9uGAMgASgLMiUubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nR3Vlc3RTZXNzaW9uIl8KD0JvYXJkSW52aXRhdGlvbhIQCghib2FyZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIrCgRyb2xlGAMgASgOMh0ubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nUm9sZSJWChpKb2luQm9hcmRJbnZpdGF0aW9uUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIYChBpbnZpdGF0aW9uX3Rva2VuGAIgASgJEgwKBG5hbWUYAyABKAkikgEKG0pvaW5Cb2FyZEludml0YXRpb25SZXNwb25zZRI2CgdzZXNzaW9uGAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5TaGFyaW5nR3Vlc3RTZXNzaW9uEjsKCXJlamVjdGlvbhgCIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuU2hhcmluZ1JlamVjdGlvblJlYXNvbiK9AQoTU2hhcmluZ0d1ZXN0U2Vzc2lvbhIQCghib2FyZF9pZBgBIAEoCRIQCghhY3Rvcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEisKBHJvbGUYBCABKA4yHS5sdW1pbmcuc3R1ZGlvLnYxLlNoYXJpbmdSb2xlEhQKB3ZlcnNpb24YBSABKARIAIgBARIQCghjYW5fZWRpdBgGIAEoCBITCgtjYW5fY29tbWVudBgHIAEoCEIKCghfdmVyc2lvbiqRAQoLU2hhcmluZ1JvbGUSHAoYU0hBUklOR19ST0xFX1VOU1BFQ0lGSUVEEAASFgoSU0hBUklOR19ST0xFX09XTkVSEAESFwoTU0hBUklOR19ST0xFX0VESVRPUhACEhoKFlNIQVJJTkdfUk9MRV9DT01NRU5URVIQAxIXChNTSEFSSU5HX1JPTEVfVklFV0VSEAQqXQoMU2hhcmluZ1Njb3BlEh0KGVNIQVJJTkdfU0NPUEVfVU5TUEVDSUZJRUQQABIXChNTSEFSSU5HX1NDT1BFX0xPQ0FMEAESFQoRU0hBUklOR19TQ09QRV9MQU4QAir7AQoWU2hhcmluZ0xpc3RlbmVyRmFpbHVyZRIoCiRTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfVU5TUEVDSUZJRUQQABIoCiRTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfUE9SVF9JTl9VU0UQARIwCixTSEFSSU5HX0xJU1RFTkVSX0ZBSUxVUkVfQUREUkVTU19VTkFWQUlMQUJMRRACEi4KKlNIQVJJTkdfTElTVEVORVJfRkFJTFVSRV9QRVJNSVNTSU9OX0RFTklFRBADEisKJ1NIQVJJTkdfTElTVEVORVJfRkFJTFVSRV9TVEFSVFVQX0ZBSUxFRBAEKt4DChZTaGFyaW5nUmVqZWN0aW9uUmVhc29uEigKJFNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiYKIlNIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fVkVSU0lPTl9DSEFOR0VEEAISLQopU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAxIsCihTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAQSLAooU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX0xBTl9VTkFWQUlMQUJMRRAFEjMKL1NIQVJJTkdfUkVKRUNUSU9OX1JFQVNPTl9JTlZJVEFUSU9OX1VOQVZBSUxBQkxFEAYSJwojU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX05BTUVfVEFLRU4QBxIvCitTSEFSSU5HX1JFSkVDVElPTl9SRUFTT05fTUVNQkVSX1VOQVZBSUxBQkxFEAgSKgomU0hBUklOR19SRUpFQ1RJT05fUkVBU09OX1JPTEVfRElTQUJMRUQQCTLcBAoTQm9hcmRTaGFyaW5nU2VydmljZRJmCg9HZXRCb2FyZFNoYXJpbmcSKC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1Jlc3BvbnNlEm8KElVwZGF0ZUJvYXJkU2hhcmluZxIrLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlQm9hcmRTaGFyaW5nUmVzcG9uc2USewoWR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdBIvLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRTaGFyaW5nUmVjZWlwdFJlcXVlc3QaMC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2hhcmluZ1JlY2VpcHRSZXNwb25zZRJ7ChZJbnNwZWN0Qm9hcmRJbnZpdGF0aW9uEi8ubHVtaW5nLnN0dWRpby52MS5JbnNwZWN0Qm9hcmRJbnZpdGF0aW9uUmVxdWVzdBowLmx1bWluZy5zdHVkaW8udjEuSW5zcGVjdEJvYXJkSW52aXRhdGlvblJlc3BvbnNlEnIKE0pvaW5Cb2FyZEludml0YXRpb24SLC5sdW1pbmcuc3R1ZGlvLnYxLkpvaW5Cb2FyZEludml0YXRpb25SZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5Kb2luQm9hcmRJbnZpdGF0aW9uUmVzcG9uc2ViBnByb3RvMw");
 var SharingRoleSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 0);
 var SharingRole = /* @__PURE__ */ tsEnum(SharingRoleSchema);
 var SharingScopeSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 1);
 var SharingScope = /* @__PURE__ */ tsEnum(SharingScopeSchema);
-var SharingRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 2);
+var SharingListenerFailureSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 2);
+var SharingListenerFailure = /* @__PURE__ */ tsEnum(SharingListenerFailureSchema);
+var SharingRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_sharing_service, 3);
 var SharingRejectionReason = /* @__PURE__ */ tsEnum(SharingRejectionReasonSchema);
 var BoardSharingService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_sharing_service, 0);
 
@@ -32835,8 +33228,7 @@ var RoomStream = class {
   }
   options;
   interval;
-  release;
-  baseline;
+  subscription;
   last;
   stopped = false;
   backpressured = false;
@@ -32846,11 +33238,10 @@ var RoomStream = class {
       deliver: (event) => this.run(() => this.deliver(event)),
       close: () => this.end(),
       recheck: () => this.run(() => {
-        this.checkAccess();
+        this.currentAccess();
       })
     });
-    this.release = subscription.release;
-    this.baseline = subscription.access;
+    this.subscription = subscription;
     this.last = subscription.initial;
     response.once("close", () => this.stop());
     response.on("drain", () => {
@@ -32864,36 +33255,20 @@ var RoomStream = class {
     }
   }
   currentAccess() {
-    const { application, boardId, key, authorize } = this.options;
+    const { boardId, key, authorize } = this.options;
     const actor = authorize();
-    if (actor?.id !== key.actorId || !authorizedBoard(actor, boardId)) {
-      return void 0;
+    if (actor?.id !== key.actorId || !authorizedBoard(actor, boardId) || !this.subscription) {
+      throw new RoomAccessError("Room stream authorization has changed");
     }
-    const live = application.access(boardId, key.actorId);
-    const baseline2 = this.baseline;
-    if (live?.canEdit === baseline2?.canEdit && live?.role === baseline2?.role) {
-      return live;
-    }
-  }
-  checkAccess() {
-    const access = this.currentAccess();
-    if (!access) {
-      this.accessLost();
-    }
-    return access;
+    return this.subscription.currentAccess();
   }
   deliver(event) {
-    if (!this.checkAccess()) {
-      return;
-    }
+    this.currentAccess();
     this.last = event;
     this.write(eventFrame(event));
   }
   tick() {
-    const access = this.checkAccess();
-    if (!access) {
-      return;
-    }
+    const access = this.currentAccess();
     this.options.application.tick(this.options.boardId, access.boardRevision);
     if (!this.backpressured) {
       this.write(": keepalive\n\n");
@@ -32930,6 +33305,10 @@ var RoomStream = class {
     try {
       action();
     } catch (error) {
+      if (error instanceof RoomAccessError) {
+        this.accessLost();
+        return;
+      }
       this.end();
       this.options.reportError(error);
     }
@@ -32940,7 +33319,7 @@ var RoomStream = class {
     }
     this.stopped = true;
     clearInterval(this.interval);
-    this.release?.();
+    this.subscription?.release();
   }
   end(frame) {
     this.stop();
@@ -33141,6 +33520,12 @@ var wireRoles = {
   commenter: SharingRole.COMMENTER,
   viewer: SharingRole.VIEWER
 };
+var wireListenerFailures = {
+  portInUse: SharingListenerFailure.PORT_IN_USE,
+  addressUnavailable: SharingListenerFailure.ADDRESS_UNAVAILABLE,
+  permissionDenied: SharingListenerFailure.PERMISSION_DENIED,
+  startupFailed: SharingListenerFailure.STARTUP_FAILED
+};
 var wireRejection = {
   forbidden: SharingRejectionReason.FORBIDDEN,
   versionChanged: SharingRejectionReason.VERSION_CHANGED,
@@ -33221,6 +33606,7 @@ function readCommand(request) {
 function writeSharing(sharing, options) {
   const owner = sharing.role === "owner";
   const online = owner ? options.onlineActorIds?.(sharing.boardId) : void 0;
+  const failure = owner && sharing.enabled ? options.listenerFailure?.(sharing.scope) : void 0;
   return {
     ...sharing,
     scope: sharing.scope === "local" ? SharingScope.LOCAL : SharingScope.LAN,
@@ -33232,7 +33618,8 @@ function writeSharing(sharing, options) {
       role: wireRoles[member.role],
       online: online && member.active && online.has(member.actorId)
     })),
-    ownerDisplayName: owner ? options.ownerDisplayName?.trim() || void 0 : void 0
+    ownerDisplayName: owner ? options.ownerDisplayName?.trim() || void 0 : void 0,
+    listenerFailure: failure === void 0 ? void 0 : wireListenerFailures[failure]
   };
 }
 function writeReceipt2({
@@ -33265,7 +33652,7 @@ async function update(options, actorId2, command) {
     }
   }
   const receipt = application.update(actorId2, command);
-  if (receipt.outcome.kind === "applied") {
+  if (receipt.outcome.kind === "applied" && receipt.outcome.version !== command.expectedVersion) {
     options.onAccessChanged?.(command.boardId);
   }
   return writeReceipt2(receipt);
@@ -36419,6 +36806,9 @@ function streamError(error, reportError) {
   if (error instanceof RoomInputError) {
     return new ConnectError(error.message, Code.InvalidArgument);
   }
+  if (error instanceof RoomRoleChangedError) {
+    return new ConnectError(error.message, Code.Unavailable);
+  }
   if (error instanceof RoomAccessError || error instanceof SharingAccessError) {
     return new ConnectError("Room access is unavailable", Code.PermissionDenied);
   }
@@ -36491,21 +36881,16 @@ var RoomEventStream = class {
     this.interval.unref();
   }
   checkAccess() {
-    const { application, boardId, key, authorize } = this.options;
+    const { boardId, key, authorize } = this.options;
     const actor = authorize();
     if (!actor || actor.id !== key.actorId || actor.kind === "agent") {
       throw new RoomAccessError("Room stream authorization has changed");
     }
     authorizeBoardRead(actor, boardId);
-    const access = application.access(boardId, key.actorId);
-    const baseline2 = this.subscription?.access;
-    if (!access) {
+    if (!this.subscription) {
       throw new RoomAccessError("Room stream authorization has changed");
     }
-    if (access.role !== baseline2?.role || access.canEdit !== baseline2.canEdit) {
-      throw new ConnectError("Room role changed", Code.Unavailable);
-    }
-    return access;
+    return this.subscription.currentAccess();
   }
   refreshGuestAccess() {
     if (this.checkAccess().role !== "owner") {
@@ -36678,17 +37063,16 @@ function packEvents(events) {
 }
 function waitForEvents({ application, boardId, key, cursor, response, authorize }) {
   return new Promise((resolve, reject2) => {
-    let release;
+    let subscription;
     let timeout;
     let interval;
-    let baseline2;
     let finished = false;
     function stop() {
       finished = true;
       clearTimeout(timeout);
       clearInterval(interval);
       response.off("close", cancel);
-      release?.();
+      subscription?.release();
     }
     function cancel() {
       stop();
@@ -36707,15 +37091,11 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
     }
     function currentAccess() {
       const actor = authorize();
-      if (actor?.id !== key.actorId) {
+      if (actor?.id !== key.actorId || !subscription) {
         throw new RoomAccessError("Room access has changed");
       }
       actor.authorizeRead?.(boardId);
-      const access = application.access(boardId, key.actorId);
-      if (!access || access.canEdit !== baseline2.canEdit || access.role !== baseline2.role) {
-        throw new RoomAccessError("Room access has changed");
-      }
-      return access;
+      return subscription.currentAccess();
     }
     function complete(events) {
       currentAccess();
@@ -36727,7 +37107,7 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
         cancel();
         return;
       }
-      const subscription = application.subscribeAfter(boardId, key, cursor, {
+      subscription = application.subscribeAfter(boardId, key, cursor, {
         deliver: (event) => run(() => complete([event])),
         recheck: () => run(() => {
           currentAccess();
@@ -36736,8 +37116,6 @@ function waitForEvents({ application, boardId, key, cursor, response, authorize 
           throw new RoomCapacityError("Room event subscription closed");
         })
       });
-      baseline2 = subscription.access;
-      release = subscription.release;
       if (subscription.events.length > 0) {
         complete(subscription.events);
         return;
@@ -37175,6 +37553,19 @@ var firstDynamicPort = 49152;
 var lastDynamicPort = 65535;
 var dynamicBindAttempts = 16;
 var retryableBindErrors = /* @__PURE__ */ new Set(["EADDRINUSE", "EACCES"]);
+var bindingFailures = /* @__PURE__ */ new Map([
+  ["EADDRINUSE", "portInUse"],
+  ["EADDRNOTAVAIL", "addressUnavailable"],
+  ["ENOTFOUND", "addressUnavailable"],
+  ["EACCES", "permissionDenied"]
+]);
+function errorCode(error) {
+  return error instanceof Error && "code" in error ? String(error.code) : "";
+}
+function bindingFailure(error) {
+  const cause = error instanceof Error ? error.cause : void 0;
+  return bindingFailures.get(errorCode(error) || errorCode(cause)) ?? "startupFailed";
+}
 async function sendAsset(read, path3, request, response) {
   const asset = await read(path3);
   if (!asset) {
@@ -37235,8 +37626,7 @@ async function bindGuestListener(server, port, host, pickPort) {
       await listen(server, pickPort(firstDynamicPort, lastDynamicPort + 1), host);
       return;
     } catch (error) {
-      const code = error instanceof Error && "code" in error ? String(error.code) : "";
-      if (!retryableBindErrors.has(code)) {
+      if (!retryableBindErrors.has(errorCode(error))) {
         throw error;
       }
       lastError = error;
@@ -37247,8 +37637,9 @@ async function bindGuestListener(server, port, host, pickPort) {
   });
 }
 async function startGuestListener(options, scope2) {
-  const host = scope2 === "local" ? loopback : options.lanHost();
-  const port = scope2 === "lan" ? options.lanPort ?? 0 : 0;
+  const binding = options.bindings?.read(scope2);
+  const host = binding?.host ?? (scope2 === "local" ? loopback : options.lanHost());
+  const port = binding?.port ?? (scope2 === "lan" ? options.lanPort ?? 0 : 0);
   const read = await options.loadAssets();
   const listenerState = {};
   const guest = options.createHandler(scope2, () => listenerState.origin);
@@ -37259,9 +37650,6 @@ async function startGuestListener(options, scope2) {
     server.close();
     throw new Error("Studio sharing did not get an HTTP address.");
   }
-  const hostname = address.family === "IPv6" ? "[" + address.address + "]" : address.address;
-  const origin = originProtocol + hostname + ":" + address.port;
-  listenerState.origin = origin;
   function close() {
     return new Promise((resolve, reject2) => {
       server.close((error) => {
@@ -37274,11 +37662,23 @@ async function startGuestListener(options, scope2) {
       server.closeAllConnections();
     });
   }
+  try {
+    if (!binding) {
+      options.bindings?.write(scope2, { host: address.address, port: address.port });
+    }
+  } catch (error) {
+    await close();
+    throw error;
+  }
+  const hostname = address.family === "IPv6" ? "[" + address.address + "]" : address.address;
+  const origin = originProtocol + hostname + ":" + address.port;
+  listenerState.origin = origin;
   return { origin, close };
 }
 function createGuestWeb(options) {
   const starts = /* @__PURE__ */ new Map();
   const available = /* @__PURE__ */ new Map();
+  const failures = /* @__PURE__ */ new Map();
   let closing = false;
   let shutdown2;
   async function activate(scope2) {
@@ -37287,6 +37687,7 @@ function createGuestWeb(options) {
     }
     const starting = starts.get(scope2) ?? startGuestListener(options, scope2);
     starts.set(scope2, starting);
+    failures.delete(scope2);
     try {
       const listener2 = await starting;
       if (!closing) {
@@ -37295,6 +37696,7 @@ function createGuestWeb(options) {
     } catch (error) {
       if (starts.get(scope2) === starting) {
         starts.delete(scope2);
+        failures.set(scope2, bindingFailure(error));
       }
       throw error;
     }
@@ -37304,6 +37706,7 @@ function createGuestWeb(options) {
     const started = await Promise.allSettled(starts.values());
     starts.clear();
     available.clear();
+    failures.clear();
     const listeners = started.filter((entry) => entry.status === "fulfilled");
     await Promise.all(listeners.map(({ value }) => value.close()));
   }
@@ -37311,7 +37714,12 @@ function createGuestWeb(options) {
     shutdown2 ??= closeListeners();
     return shutdown2;
   }
-  return { activate, origin: (scope2) => available.get(scope2)?.origin, close };
+  return {
+    activate,
+    origin: (scope2) => available.get(scope2)?.origin,
+    failure: (scope2) => failures.get(scope2),
+    close
+  };
 }
 
 // src/entrypoints/http/model-suggestion.ts
@@ -37481,7 +37889,15 @@ async function handleGuestRequest(request, response, routes, options, guest) {
   });
 }
 function createWhiteboardRequestHandler(options, guest) {
-  const { application, catalogApplication, archiveApplication, features, sharing, onError } = options;
+  const {
+    application,
+    catalogApplication,
+    archiveApplication,
+    features,
+    sharing,
+    onError,
+    serviceLifecycle
+  } = options;
   const studioRoutes = features ? [
     ...createBoardEditRoutes(features.editor, features.digest),
     createVideoEditRoute(features.editor, features.digest),
@@ -37505,8 +37921,19 @@ function createWhiteboardRequestHandler(options, guest) {
     roomStream: features?.rooms && createRoomEventStreamRoute(features.rooms, onError)
   };
   return (request, response) => {
-    const pending = guest ? handleGuestRequest(request, response, routes, options, guest) : handleRequest(request, response, routes, options);
-    pending.catch((error) => handleError2(response, error, onError));
+    function report(error) {
+      handleError2(response, error, onError);
+    }
+    function run() {
+      return guest ? handleGuestRequest(request, response, routes, options, guest) : handleRequest(request, response, routes, options);
+    }
+    if (serviceLifecycle) {
+      serviceLifecycle(request, response, guest !== void 0, () => run().catch(report)).catch(
+        report
+      );
+    } else {
+      run().catch(report);
+    }
   };
 }
 function createWhiteboardHttpServer(options) {
@@ -37562,16 +37989,16 @@ function archiveIndex(value, count) {
   return value;
 }
 function archiveFields(value) {
-  const fields2 = /* @__PURE__ */ new Map();
+  const fields3 = /* @__PURE__ */ new Map();
   for (const entry of archiveArray(value)) {
     const pair = archiveArray(entry);
     const [name, element] = pair;
-    if (pair.length !== 2 || typeof name !== "string" || fields2.has(name)) {
+    if (pair.length !== 2 || typeof name !== "string" || fields3.has(name)) {
       throw invalidArchive("Invalid or duplicate archive field");
     }
-    fields2.set(name, element);
+    fields3.set(name, element);
   }
-  return fields2;
+  return fields3;
 }
 function primitive(value) {
   const scalar = value === null || typeof value === "string" || typeof value === "boolean";
@@ -37613,10 +38040,10 @@ var ArchiveValueReader = class {
     return text3;
   }
   object(value, budget, depth) {
-    const fields2 = archiveFields(value);
-    reserve(budget, 2 + Math.max(0, fields2.size - 1));
+    const fields3 = archiveFields(value);
+    reserve(budget, 2 + Math.max(0, fields3.size - 1));
     const entries = [];
-    for (const [key, element] of fields2) {
+    for (const [key, element] of fields3) {
       reserve(budget, jsonBytes(key) + 1);
       entries.push([key, this.value(element, budget, depth + 1)]);
     }
@@ -37780,12 +38207,12 @@ function restoreContent(encoded, prior, payloadCount) {
     return archiveIndex(encoded, payloadCount);
   }
   const entry = archiveRecord(encoded);
-  const fields2 = archiveIndex(entry.fields, payloadCount);
+  const fields3 = archiveIndex(entry.fields, payloadCount);
   if (Object.hasOwn(entry, "base")) {
     if (Object.keys(entry).length !== 4) {
       throw invalidArchive("Invalid archive delta record");
     }
-    return { fields: fields2, units: restoreUnits(entry, prior, payloadCount) };
+    return { fields: fields3, units: restoreUnits(entry, prior, payloadCount) };
   }
   if (Object.keys(entry).length !== 2) {
     throw invalidArchive("Invalid archive content record");
@@ -37794,7 +38221,7 @@ function restoreContent(encoded, prior, payloadCount) {
   if (units.length > MAX_UNITS) {
     throw archiveTooLarge();
   }
-  return { fields: fields2, units: units.map((id) => archiveIndex(id, payloadCount)) };
+  return { fields: fields3, units: units.map((id) => archiveIndex(id, payloadCount)) };
 }
 function readHistory(value, contentCount, payloadCount) {
   const history = archiveArray(value);
@@ -37823,13 +38250,13 @@ function readScene(value, readPayload) {
     }
     return { objects: elements2, style: content.style };
   }
-  const fields2 = archiveRecord(readPayload(value.fields, budget));
-  if (Object.hasOwn(fields2, "elements")) {
+  const fields3 = archiveRecord(readPayload(value.fields, budget));
+  if (Object.hasOwn(fields3, "elements")) {
     throw invalidArchive("Duplicate archive object list");
   }
   return {
     objects: value.units.map((reference2) => readPayload(reference2, budget)),
-    style: fields2.style
+    style: fields3.style
   };
 }
 function currentSceneFields({ objects, style }) {
@@ -37870,8 +38297,8 @@ function legacyStudioBackup(current, board, history, reader2, budget) {
   if (typeof current === "number" || !Number.isSafeInteger(board.revision)) {
     return false;
   }
-  const fields2 = archiveRecord(reader2.payload(current.fields, budget));
-  if (Object.keys(fields2).length > 0) {
+  const fields3 = archiveRecord(reader2.payload(current.fields, budget));
+  if (Object.keys(fields3).length > 0) {
     return false;
   }
   return history.every(({ entry }) => {
@@ -37975,7 +38402,7 @@ async function readCurrentArchiveState(chunks, artifactId) {
 var BackupLimit = class extends Error {
 };
 var textInternLength = 1024;
-var maxDepth2 = 64;
+var maxDepth = 64;
 var maxRecords = 1e5;
 var ArchiveRecords = class {
   texts = [];
@@ -38012,7 +38439,7 @@ var ArchiveRecords = class {
     );
   }
   encode(value, depth) {
-    if (depth > maxDepth2) {
+    if (depth > maxDepth) {
       throw new BackupLimit();
     }
     if (typeof value === "string" && value.length > textInternLength) {
@@ -38042,17 +38469,17 @@ var ArchiveRecords = class {
     }
     return id;
   }
-  delta(units, fields2) {
+  delta(units, fields3) {
     const previous = this.previous;
     if (previous) {
       const changes = units.flatMap(
         (value, index) => value !== previous.elements[index] ? [[index, value]] : []
       );
       if (changes.length * 4 + 8 < units.length) {
-        return { base: previous.index, fields: fields2, length: units.length, changes };
+        return { base: previous.index, fields: fields3, length: units.length, changes };
       }
     }
-    return { fields: fields2, units };
+    return { fields: fields3, units };
   }
   content(elements2, contentFields2) {
     const retained = this.contentIds.get(elements2);
@@ -38076,13 +38503,13 @@ var ArchiveRecords = class {
     return index;
   }
   serialize(state) {
-    const fields2 = state.contentFields ?? this.emptyFields;
+    const fields3 = state.contentFields ?? this.emptyFields;
     const history = state.history.map(({ entry, artifact: artifact2, elements: elements2 }) => [
       this.payload(entry),
       this.payload(artifact2),
-      this.content(elements2, fields2)
+      this.content(elements2, fields3)
     ]);
-    const current = this.content(state.elements, fields2);
+    const current = this.content(state.elements, fields3);
     const properties2 = Object.entries(state.properties).map(([field, value]) => [
       field,
       this.payload(value)
@@ -38112,7 +38539,7 @@ function packBackupState(state) {
 import { Buffer as Buffer6 } from "node:buffer";
 import { createReadStream, createWriteStream } from "node:fs";
 import { open } from "node:fs/promises";
-import { join as join4 } from "node:path";
+import { join as join5 } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { crc32, createInflateRaw } from "node:zlib";
@@ -38211,7 +38638,7 @@ async function locateDirectory(file) {
   }
   throw invalidZip("Invalid ZIP directory");
 }
-function entryName(bytes) {
+function entryName2(bytes) {
   try {
     return utf8.decode(bytes);
   } catch (error) {
@@ -38232,7 +38659,7 @@ async function centralEntry(file, cursor, end2, limitForName) {
   if (!nameLength || nameLength > MAX_ENTRY_NAME_LENGTH) {
     throw invalidZip("Invalid ZIP entry name");
   }
-  const name = entryName(await readBytes(file, nameLength, nameOffset));
+  const name = entryName2(await readBytes(file, nameLength, nameOffset));
   const limit = requireEntryLimit(name, limitForName);
   const size = raw.readUInt32LE(24);
   const compressed = raw.readUInt32LE(20);
@@ -38274,7 +38701,7 @@ async function localEntry(file, entry, next) {
     throw invalidZip();
   }
   const name = await readBytes(file, entry.name.length, offset2 + LOCAL_HEADER_LENGTH);
-  if (entryName(name) !== entry.name) {
+  if (entryName2(name) !== entry.name) {
     throw invalidZip();
   }
   const dataOffset = offset2 + LOCAL_HEADER_LENGTH + name.length + raw.readUInt16LE(28);
@@ -38376,7 +38803,7 @@ async function extractEntry(archive, entry, file) {
 async function extractEntries(archive, directory, entries) {
   const files = /* @__PURE__ */ new Map();
   for (const [index, entry] of entries.entries()) {
-    const path3 = join4(directory, "entry-" + index);
+    const path3 = join5(directory, "entry-" + index);
     await extractEntry(archive, entry, path3);
     files.set(entry.name, { path: path3, size: entry.size });
   }
@@ -38391,7 +38818,7 @@ async function extractZipAfterManifest(archive, directory, limitForName, manifes
   if (!manifestEntry) {
     throw invalidZip("ZIP archive is missing its manifest");
   }
-  const manifestPath = join4(directory, "manifest-entry");
+  const manifestPath = join5(directory, "manifest-entry");
   await extractEntry(archive, manifestEntry, manifestPath);
   const metadata = await manifest.read({ path: manifestPath, size: manifestEntry.size });
   const payloadEntries = entries.filter((entry) => entry !== manifestEntry);
@@ -38510,11 +38937,11 @@ async function writeBoardArchive(snapshot, maximumBytes) {
 
 // src/infrastructure/platform/archives/current-archive.ts
 import { Buffer as Buffer9 } from "node:buffer";
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 import { closeSync, createReadStream as createReadStream2, openSync, readFileSync, readSync } from "node:fs";
-import { mkdtemp, readFile as readFile3, realpath as realpath2, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile as readFile4, realpath as realpath2, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join as join5 } from "node:path";
+import { dirname, join as join6 } from "node:path";
 var ARCHIVE_FORMAT = "luming-studio-archive";
 var ARCHIVE_VERSION = 4;
 var MANIFEST = "manifest.json";
@@ -38549,7 +38976,7 @@ function parseManifest(bytes) {
   }
 }
 async function readManifest(entry) {
-  const manifest = parseManifest(await readFile3(entry.path));
+  const manifest = parseManifest(await readFile4(entry.path));
   if (manifest.format !== ARCHIVE_FORMAT || manifest.version !== ARCHIVE_VERSION) {
     throw new ArchiveReadError("unsupportedVersion", "Only Studio ZIP v4 is supported");
   }
@@ -38588,7 +39015,7 @@ function archiveAssets(files, metadata) {
   return assets;
 }
 async function writePackedArchive(archivePath, body) {
-  const hash = createHash("sha256");
+  const hash = createHash2("sha256");
   let bytes = 0;
   async function* boundedChunks() {
     for await (const chunk of body) {
@@ -38624,8 +39051,8 @@ function readFailure(error, signature) {
 }
 async function stageCurrentArchive(chunks) {
   const temporaryRoot = await realpath2(tmpdir());
-  const stage = await mkdtemp(join5(temporaryRoot, "luming-ii-archive-"));
-  const archivePath = join5(stage, "source.zip");
+  const stage = await mkdtemp(join6(temporaryRoot, "luming-ii-archive-"));
+  const archivePath = join6(stage, "source.zip");
   function dispose() {
     if (dirname(stage) !== temporaryRoot) {
       throw new Error("Archive stage is outside its temporary directory");
@@ -38769,6 +39196,17 @@ function isTrashedBoardOwner(connection, boardId, actorId2) {
   return row !== void 0;
 }
 
+// src/infrastructure/adapters/board-registration/index.ts
+function registerBoard(connection, { boardId, ownerId, title, revision, updatedAtMillis, pinned, entryVersion }) {
+  connection.prepare("INSERT INTO boards (board_id, title, revision) VALUES (?, ?, ?)").run(boardId, title, revision);
+  connection.prepare("INSERT INTO board_members (board_id, actor_id, can_edit) VALUES (?, ?, 1)").run(boardId, ownerId);
+  connection.prepare("INSERT INTO board_lifecycle (board_id, owner_actor_id) VALUES (?, ?)").run(boardId, ownerId);
+  connection.prepare(`
+      INSERT INTO catalog_entries (board_id, updated_at_millis, pinned, entry_version)
+      VALUES (?, ?, ?, ?)
+    `).run(boardId, updatedAtMillis, Number(pinned), entryVersion);
+}
+
 // src/infrastructure/adapters/archives/history.ts
 var objectColumns = [
   "kind",
@@ -38905,7 +39343,6 @@ function writeArchiveHistory(connection, boardId, snapshots) {
 // src/infrastructure/adapters/archives/scene-values.ts
 var ArchiveObjectError = class extends Error {
 };
-var assetPath4 = /(?<![\w/:.])\/assets\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?![\w./%-])/gu;
 function record4(value, name) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new ArchiveObjectError(`Invalid archived ${name}.`);
@@ -38964,21 +39401,10 @@ function remapSource(value, name, resolveSource) {
   return source ? resolveSource(source, "reference") : source;
 }
 function remapMarkup(text3, resolveSource) {
-  return text3.replace(assetPath4, (source) => resolveSource(source, "text"));
+  return rewriteAssetMarkup(text3, (source) => resolveSource(source, "text"));
 }
 function remapContent(value, resolveSource) {
-  if (typeof value === "string") {
-    return remapMarkup(value, resolveSource);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => remapContent(item, resolveSource));
-  }
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, remapContent(item, resolveSource)])
-    );
-  }
-  return value;
+  return rewriteAssetTextValues(value, resolveSource);
 }
 
 // src/infrastructure/adapters/archives/scene-geometry.ts
@@ -39499,30 +39925,13 @@ function legacySceneReader(resolveSource, origin) {
     });
   };
 }
-function rewriteNative(value, resolveSource, assetPrefix5, field) {
-  if (typeof value === "string") {
-    const sourceField = field === "src" || field === "poster" || field === "url";
-    if (sourceField && value.startsWith(assetPrefix5)) {
-      return resolveSource(value, "reference");
-    }
-    return remapMarkup(value, resolveSource);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => rewriteNative(item, resolveSource, assetPrefix5));
-  }
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        rewriteNative(item, resolveSource, assetPrefix5, key)
-      ])
-    );
-  }
-  return value;
-}
 function nativePayloadData(value, kind, resolveSource, origin) {
-  const assetPrefix5 = "/assets/" + origin.sourceBoardId + "/";
-  const data = record4(rewriteNative(value, resolveSource, assetPrefix5), "object content");
+  const prefix = "/assets/" + origin.sourceBoardId + "/";
+  const data = rewritePayloadAssetReferences(
+    kind,
+    record4(value, "object content"),
+    (source, type) => resolveSource(source, source.startsWith(prefix) ? type : "text")
+  );
   if (kind !== "todo" || !Array.isArray(data.items)) {
     return data;
   }
@@ -39960,7 +40369,7 @@ function checkThreads(threads, messages, anchors) {
   }
   for (const thread of threads) {
     const count = counts.get(thread.thread_id);
-    const fields2 = [
+    const fields3 = [
       thread.object_u,
       thread.object_v,
       thread.object_geometry_version,
@@ -39973,7 +40382,7 @@ function checkThreads(threads, messages, anchors) {
       thread.object_rotation
     ];
     const wrongCounts = !count?.root || count.replies !== thread.reply_count;
-    const incompleteObject = fields2.some(
+    const incompleteObject = fields3.some(
       (value) => thread.object_id === null !== (value === null)
     );
     const missingObject = thread.object_id === null && anchorsById.has(thread.thread_id);
@@ -39982,7 +40391,7 @@ function checkThreads(threads, messages, anchors) {
     }
   }
 }
-function prepareRestoredMetadata(details, ownerActorId) {
+function prepareRestoredMetadata(details, ownerActorId, resolveSource) {
   const feedback = optionalRecord(details.feedback, "feedback details");
   const threads = rows(feedback.threads, "threads", threadColumns);
   const messages = rows(feedback.messages, "feedback messages", messageColumns);
@@ -40003,7 +40412,8 @@ function prepareRestoredMetadata(details, ownerActorId) {
     threads,
     messages: messages.map((message) => ({
       ...message,
-      author_name: message.author_name ?? names.get(message.author_actor_id) ?? null
+      author_name: message.author_name ?? names.get(message.author_actor_id) ?? null,
+      text: typeof message.text === "string" ? rewriteAssetText(message.text, resolveSource) : message.text
     })),
     anchors,
     sources: sources.map((source) => ({
@@ -40099,17 +40509,20 @@ function preparePublication(archive, { actorId: actorId2, boardId }, validate) {
     archive.restoration
   );
   const details = archive.restoration?.details ?? legacyVersionAuthors(scene.history);
-  const metadata = details ? prepareRestoredMetadata(details, actorId2) : void 0;
+  const metadata = details ? prepareRestoredMetadata(details, actorId2, resolveSource) : void 0;
   return { ...scene, assetIds, metadata };
 }
 function writeBoard(connection, command, title, { revision, pinned, createdAtMillis, updatedAtMillis }) {
   const { actorId: actorId2, boardId } = command;
-  connection.prepare("INSERT INTO boards (board_id, title, revision) VALUES (?, ?, ?)").run(boardId, title, revision);
-  connection.prepare("INSERT INTO board_members (board_id, actor_id, can_edit) VALUES (?, ?, 1)").run(boardId, actorId2);
-  connection.prepare(`
-      INSERT INTO catalog_entries (board_id, updated_at_millis, pinned, entry_version)
-      VALUES (?, ?, ?, 0)
-    `).run(boardId, updatedAtMillis ?? command.updatedAtMillis, Number(pinned));
+  registerBoard(connection, {
+    boardId,
+    ownerId: actorId2,
+    title,
+    revision,
+    updatedAtMillis: updatedAtMillis ?? command.updatedAtMillis,
+    pinned,
+    entryVersion: 0n
+  });
   if (createdAtMillis !== void 0) {
     connection.prepare("INSERT INTO board_archive_metadata (board_id, created_at_millis) VALUES (?, ?)").run(boardId, createdAtMillis);
   }
@@ -40281,40 +40694,60 @@ function importBoardAsset(connection, actorId2, boardId, assetId, signature, ass
   `).get(boardId, assetId);
   return existing ? { kind: "asset", asset: reference(boardId, existing) } : { kind: "rejected", reason: "notFound" };
 }
-function hasReference(connection, boardId, assetId) {
-  const src = assetSource2(boardId, assetId);
-  const match = connection.prepare(`
-    SELECT 1 FROM object_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+function hasSuggestionReference(connection, boardId, source, check) {
+  const query = connection.prepare(`
+    SELECT edit_kind AS kind, edit_bytes AS bytes
+    FROM board_suggestion_options
+    WHERE board_id = ?1 AND instr(edit_bytes, CAST(?2 AS BLOB)) > 0
     UNION ALL
-    SELECT 1 FROM board_history_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_objects
-      WHERE board_id = ?1 AND (instr(label, ?2) > 0 OR instr(appearance_json, ?2) > 0 OR instr(detail_json, ?2) > 0)
-    UNION ALL
-    SELECT 1 FROM board_history_objects
-      WHERE board_id = ?1 AND (instr(label, ?2) > 0 OR instr(appearance_json, ?2) > 0 OR instr(detail_json, ?2) > 0)
-    UNION ALL
-    SELECT 1 FROM feedback_threads
-      WHERE board_id = ?1 AND (instr(object_label, ?2) > 0 OR instr(selection_json, ?2) > 0)
-    UNION ALL
-    SELECT 1 FROM feedback_content_anchors
-      WHERE board_id = ?1 AND (instr(unit_json, ?2) > 0 OR instr(frozen_excerpt, ?2) > 0)
-    UNION ALL
-    SELECT 1 FROM feedback_messages WHERE board_id = ?1 AND instr(text, ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_review_target_snapshots WHERE board_id = ?1 AND instr(targets_json, ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_suggestion_options
-      WHERE board_id = ?1 AND instr(CAST(edit_bytes AS TEXT), ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_suggestion_option_plans WHERE board_id = ?1 AND instr(plan_json, ?2) > 0
-    UNION ALL
-    SELECT 1 FROM board_edit_receipts WHERE board_id = ?1 AND instr(receipt_json, ?2) > 0
-    LIMIT 1
-  `).get(boardId, src);
-  return match !== void 0;
+    SELECT json_extract(edit.value, '$.kind'), json_extract(edit.value, '$.bytes')
+    FROM board_suggestion_option_plans AS plan
+    CROSS JOIN json_each(plan.plan_json, '$.additionalEdits') AS edit
+    WHERE plan.board_id = ?1
+  `);
+  for (const { kind, bytes: storedBytes } of query.iterate(boardId, source)) {
+    if (kind !== "geometry" && kind !== "content") {
+      throw new Error("Invalid saved suggestion edit kind.");
+    }
+    const bytes = typeof storedBytes === "string" ? Uint8Array.from(atob(storedBytes), (byte) => byte.charCodeAt(0)) : storedBytes;
+    if (!(bytes instanceof Uint8Array)) {
+      throw new Error("Invalid saved suggestion edit bytes.");
+    }
+    if (check({ kind, bytes }, source)) {
+      return true;
+    }
+  }
+  return false;
 }
-function deleteBoardAsset(connection, actorId2, boardId, assetId) {
+function hasReference(connection, boardId, source) {
+  const payloads = connection.prepare(`
+    SELECT body_kind, body_json FROM object_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+    UNION ALL
+    SELECT body_kind, body_json FROM board_history_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+  `);
+  for (const { body_kind: kind, body_json: json } of payloads.iterate(boardId, source)) {
+    if (typeof kind !== "string" || typeof json !== "string") {
+      throw new Error("Invalid stored board payload.");
+    }
+    const value = JSON.parse(json);
+    if (hasPayloadAssetReference(kind, value, source)) {
+      return true;
+    }
+  }
+  const messages = connection.prepare(`
+    SELECT text FROM feedback_messages WHERE board_id = ?1 AND instr(text, ?2) > 0
+  `);
+  for (const { text: text3 } of messages.iterate(boardId, source)) {
+    if (typeof text3 !== "string") {
+      throw new Error("Invalid stored feedback text.");
+    }
+    if (hasAssetTextReference(text3, source)) {
+      return true;
+    }
+  }
+  return false;
+}
+function deleteBoardAsset(connection, actorId2, boardId, assetId, checkSuggestionAsset) {
   if (!isActiveBoardOwner(connection, actorId2, boardId)) {
     return void 0;
   }
@@ -40324,7 +40757,8 @@ function deleteBoardAsset(connection, actorId2, boardId, assetId) {
   if (!existing) {
     return readRemoved(connection, boardId, assetId) ? { kind: "removed", assetId } : { kind: "rejected", reason: "notFound" };
   }
-  if (hasReference(connection, boardId, assetId)) {
+  const source = assetSource2(boardId, assetId);
+  if (hasReference(connection, boardId, source) || hasSuggestionReference(connection, boardId, source, checkSuggestionAsset)) {
     return { kind: "rejected", reason: "referenceInUse" };
   }
   connection.prepare(`
@@ -40510,7 +40944,7 @@ async function importCurrent(database, command, validate, onChanged) {
     await archive.dispose();
   }
 }
-function createArchiveImportRepository(database, validate, onChanged) {
+function createArchiveImportRepository(database, validate, checkSuggestionAsset, onChanged) {
   database.write((connection) => connection.exec(archiveSchema));
   return {
     importCurrent: (command) => importCurrent(database, command, validate, onChanged),
@@ -40523,89 +40957,13 @@ function createArchiveImportRepository(database, validate, onChanged) {
     importBoardAsset: (actorId2, boardId, assetId, signature, asset) => database.write(
       (connection) => importBoardAsset(connection, actorId2, boardId, assetId, signature, asset)
     ),
-    deleteBoardAsset: (actorId2, boardId, assetId) => database.write((connection) => deleteBoardAsset(connection, actorId2, boardId, assetId))
+    deleteBoardAsset: (actorId2, boardId, assetId) => database.write(
+      (connection) => deleteBoardAsset(connection, actorId2, boardId, assetId, checkSuggestionAsset)
+    )
   };
 }
 
-// src/infrastructure/adapters/catalog/copy-asset-markup.ts
-var tokens = /<!--[\s\S]*?-->|(<(script|style)\b(?:"[^"]*"|'[^']*'|[^'"<>])*>)([\s\S]*?)(<\/\2\s*>)|<[a-z][\w:-]*(?:"[^"]*"|'[^']*'|[^'"<>])*>/giu;
-var attributes = /(\s+)([^\s=/"'<>\x60]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'=<>\x60]+)/gu;
-var cssTokens = /\/\*[\s\S]*?\*\/|(\burl\(\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\s"'()]+)(\s*\))|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/giu;
-var scriptTokens = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60/gu;
-var standalonePath = /^([([{'"“‘]*)(\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})([.,!?;:'")\]}”’。，；：、…]*)$/u;
-var urlAttributes2 = /* @__PURE__ */ new Set(["src", "href", "poster", "data", "background", "xlink:href"]);
-var quoted = /* @__PURE__ */ new Set(['"', "'", "`"]);
-function mapAttributeValue(value, replace) {
-  const quote = value[0];
-  if (quote === void 0 || !quoted.has(quote)) {
-    return replace(value);
-  }
-  return quote + replace(value.slice(1, -1)) + quote;
-}
-function rewriteCss(css, replace) {
-  return css.replace(
-    cssTokens,
-    (token2, opening, value, closing) => opening === void 0 ? token2 : opening + mapAttributeValue(value, replace) + closing
-  );
-}
-function rewriteLiteralScript(script, replace) {
-  return script.replace(scriptTokens, (token2) => {
-    if (token2.startsWith("/")) {
-      return token2;
-    }
-    return mapAttributeValue(token2, replace);
-  });
-}
-function rewriteSourceSet(list, replace) {
-  return list.replace(/\S+/gu, (part) => {
-    const uri = part.replace(/,+$/u, "");
-    return replace(uri) + part.slice(uri.length);
-  });
-}
-function rewriteAttribute(name, token2, replace) {
-  const field = name.toLowerCase();
-  if (urlAttributes2.has(field)) {
-    return mapAttributeValue(token2, replace);
-  }
-  if (field === "style") {
-    return mapAttributeValue(token2, (css) => rewriteCss(css, replace));
-  }
-  if (field === "srcset") {
-    return mapAttributeValue(token2, (list) => rewriteSourceSet(list, replace));
-  }
-  return token2;
-}
-function rewriteTag(tag2, replace) {
-  return tag2.replace(
-    attributes,
-    (_token, space, name, equals, value) => space + name + equals + rewriteAttribute(name, value, replace)
-  );
-}
-function rewriteCopyMarkup(markup, replace) {
-  return markup.replace(
-    tokens,
-    (token2, opening, rawTag, content, closing) => {
-      if (rawTag !== void 0) {
-        const newContent = rawTag.toLowerCase() === "style" ? rewriteCss(content, replace) : rewriteLiteralScript(content, replace);
-        return rewriteTag(opening, replace) + newContent + closing;
-      }
-      return token2.startsWith("<!--") ? token2 : rewriteTag(token2, replace);
-    }
-  );
-}
-function rewriteCopyText(text3, replace) {
-  return text3.replace(/\S+/gu, (part) => {
-    const match = standalonePath.exec(part);
-    if (!match) {
-      return part;
-    }
-    const [, opening = "", uri = "", closing = ""] = match;
-    return opening + replace(uri) + closing;
-  });
-}
-
 // src/infrastructure/adapters/catalog/duplicate-payload.ts
-var assetPath5 = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
 var CopyPayloadError = class extends Error {
   constructor() {
     super("The source board contains an unreadable payload.");
@@ -40616,56 +40974,6 @@ function record5(value) {
     return void 0;
   }
   return value;
-}
-function replaceField(body, field, replace) {
-  const value = body[field];
-  if (typeof value === "string") {
-    body[field] = replace(value);
-  }
-}
-function rewriteDocument(body, replace) {
-  const rewriteText = (text3) => rewriteCopyText(text3, replace);
-  const pending = [body.blocks];
-  while (pending.length) {
-    const children = pending.pop();
-    if (!Array.isArray(children)) {
-      continue;
-    }
-    for (const value of children) {
-      const block2 = record5(value);
-      if (!block2) {
-        continue;
-      }
-      if ("props" in block2) {
-        block2.props = rewriteState(block2.props, rewriteText);
-      }
-      if ("content" in block2) {
-        block2.content = rewriteState(block2.content, rewriteText);
-      }
-      pending.push(block2.children);
-    }
-  }
-}
-function rewriteState(value, replace) {
-  if (typeof value === "string") {
-    return replace(value);
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => rewriteState(entry, replace));
-  }
-  const fields2 = record5(value);
-  if (!fields2) {
-    return value;
-  }
-  return Object.fromEntries(
-    Object.entries(fields2).map(([field, entry]) => [field, rewriteState(entry, replace)])
-  );
-}
-function rewriteEmbed(body, replace) {
-  replaceField(body, "html", (markup) => rewriteCopyMarkup(markup, replace));
-  if ("state" in body) {
-    body.state = rewriteState(body.state, (text3) => rewriteCopyText(text3, replace));
-  }
 }
 function rebindTodoSource(source, scope2) {
   if (typeof source.objectId !== "string" || !source.objectId) {
@@ -40698,53 +41006,25 @@ function rewriteTodo(body, scope2) {
   }
   return changed;
 }
-function rewriteAssets(bodyKind, body, replace) {
-  switch (bodyKind) {
-    case "image":
-      replaceField(body, "src", replace);
-      replaceField(body, "href", replace);
-      break;
-    case "video":
-      replaceField(body, "src", replace);
-      replaceField(body, "poster", replace);
-      break;
-    case "link":
-      replaceField(body, "href", replace);
-      break;
-    case "document":
-      rewriteDocument(body, replace);
-      break;
-    case "embed":
-      rewriteEmbed(body, replace);
-      break;
-  }
-}
 function rewriteCopyPayload(bodyKind, bodyJson, scope2) {
   const parsed2 = JSON.parse(bodyJson);
   const body = record5(parsed2);
   if (!body) {
     throw new CopyPayloadError();
   }
-  let changed = false;
-  const replace = (source) => {
-    const match = assetPath5.exec(source);
-    if (!match) {
-      return source;
-    }
-    const [, boardId, assetId] = match;
-    if (boardId !== scope2.sourceBoardId || assetId === void 0) {
-      return source;
-    }
-    scope2.onAsset(assetId);
-    changed = true;
-    return "/studio-archive-assets/" + scope2.destinationBoardId + "/" + assetId;
-  };
   if (bodyKind === "todo") {
-    changed = rewriteTodo(body, scope2);
-  } else {
-    rewriteAssets(bodyKind, body, replace);
+    return rewriteTodo(body, scope2) ? JSON.stringify(body) : void 0;
   }
-  return changed ? JSON.stringify(body) : void 0;
+  let changed = false;
+  const rewritten = rewritePayloadAssetReferences(bodyKind, body, (source, kind) => {
+    const asset = readBoardAssetSource(source);
+    if (asset?.boardId !== scope2.sourceBoardId || !scope2.includeAsset(asset.assetId, kind === "reference")) {
+      return source;
+    }
+    changed = true;
+    return "/studio-archive-assets/" + scope2.destinationBoardId + "/" + asset.assetId;
+  });
+  return changed ? JSON.stringify(rewritten) : void 0;
 }
 
 // src/infrastructure/adapters/catalog/duplicate-board.ts
@@ -40772,12 +41052,25 @@ function inspectCopy(connection, sourceBoardId, destinationBoardId) {
     return "invalidCommand";
   }
   const assetIds = /* @__PURE__ */ new Set();
+  const present = connection.prepare(
+    "SELECT 1 FROM board_archive_assets WHERE board_id = ? AND asset_id = ?"
+  );
   const changedPayloadIds = [];
   const scope2 = {
     sourceBoardId,
     destinationBoardId,
-    onAsset(assetId) {
+    includeAsset(assetId, required) {
+      if (assetIds.has(assetId)) {
+        return true;
+      }
+      if (present.get(sourceBoardId, assetId) === void 0) {
+        if (required) {
+          throw new CopyPayloadError();
+        }
+        return false;
+      }
       assetIds.add(assetId);
+      return true;
     }
   };
   const candidates = connection.prepare(
@@ -40796,14 +41089,6 @@ function inspectCopy(connection, sourceBoardId, destinationBoardId) {
       return "stateChanged";
     }
     throw error;
-  }
-  const present = connection.prepare(
-    "SELECT 1 FROM board_archive_assets WHERE board_id = ? AND asset_id = ?"
-  );
-  for (const id of assetIds) {
-    if (present.get(sourceBoardId, id) === void 0) {
-      return "stateChanged";
-    }
   }
   return { scope: scope2, changedPayloadIds, assetIds: [...assetIds] };
 }
@@ -41007,20 +41292,8 @@ var catalogSchema = `
   CREATE INDEX IF NOT EXISTS catalog_members_by_actor
     ON board_members (actor_id, board_id);
 
-  CREATE TRIGGER IF NOT EXISTS catalog_record_created_owner
-  AFTER INSERT ON catalog_create_receipts
-  BEGIN
-    INSERT INTO board_lifecycle (board_id, owner_actor_id)
-    VALUES (NEW.board_id, NEW.actor_id);
-  END;
-
-  CREATE TRIGGER IF NOT EXISTS catalog_record_imported_owner
-  AFTER INSERT ON archive_import_receipts
-  WHEN NEW.board_id IS NOT NULL
-  BEGIN
-    INSERT INTO board_lifecycle (board_id, owner_actor_id)
-    VALUES (NEW.board_id, NEW.actor_id);
-  END;
+  DROP TRIGGER IF EXISTS catalog_record_created_owner;
+  DROP TRIGGER IF EXISTS catalog_record_imported_owner;
 
   CREATE TRIGGER IF NOT EXISTS catalog_track_board_edit
   AFTER UPDATE OF revision ON boards
@@ -41630,16 +41903,16 @@ function getManagedBoard(connection, actorId2, boardId) {
     trashedAtMillis: row.trashed_at_millis === null ? void 0 : readUnsigned(row.trashed_at_millis, "trashed_at_millis")
   };
 }
-function changeBoard(connection, change, recordLifecycleVersion, lifecycle) {
+function changeBoard(connection, change, recordLifecycleVersion, lifecycle2) {
   const { board, trashedAtMillis } = change;
   const { boardId, title, updatedAtMillis, entryVersion, pinned } = board;
   if (updatedAtMillis === void 0) {
     throw new Error("Catalog changes require an update timestamp.");
   }
   connection.prepare("UPDATE boards SET title = ? WHERE board_id = ?").run(title, boardId);
-  if (lifecycle) {
+  if (lifecycle2) {
     recordLifecycleVersion(connection, {
-      ...lifecycle,
+      ...lifecycle2,
       boardId,
       title,
       savedAtMillis: Number(updatedAtMillis)
@@ -41664,19 +41937,21 @@ function saveBoard(connection, actorId2, receipt) {
   if (updatedAtMillis === void 0) {
     throw new Error("New catalog entries require an update timestamp.");
   }
-  const pinValue = Number(pinned);
-  connection.prepare("INSERT INTO boards (board_id, title, revision) VALUES (?, ?, 0)").run(boardId, title);
-  connection.prepare("INSERT INTO board_members (board_id, actor_id, can_edit) VALUES (?, ?, 1)").run(boardId, actorId2);
-  connection.prepare(`
-    INSERT INTO catalog_entries (board_id, updated_at_millis, pinned, entry_version)
-    VALUES (?, ?, ?, ?)
-  `).run(boardId, updatedAtMillis, pinValue, entryVersion);
+  registerBoard(connection, {
+    boardId,
+    ownerId: actorId2,
+    title,
+    revision: 0n,
+    updatedAtMillis,
+    pinned,
+    entryVersion
+  });
   connection.prepare(`
     INSERT INTO catalog_create_receipts (
       actor_id, command_id, board_id, title, updated_at_millis, pinned, entry_version
     )
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(actorId2, commandId, boardId, title, updatedAtMillis, pinValue, entryVersion);
+  `).run(actorId2, commandId, boardId, title, updatedAtMillis, Number(pinned), entryVersion);
   return Number(updatedAtMillis);
 }
 function saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt) {
@@ -41727,8 +42002,8 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
             return rejected7;
           },
           getManagedBoard: (actorId2, boardId) => getManagedBoard(connection, actorId2, boardId),
-          changeBoard: (board, lifecycle) => {
-            changeBoard(connection, board, recordLifecycleVersion, lifecycle);
+          changeBoard: (board, lifecycle2) => {
+            changeBoard(connection, board, recordLifecycleVersion, lifecycle2);
             changed = true;
           },
           deleteBoard: (boardId) => {
@@ -42002,7 +42277,7 @@ function getReceipt2(connection, boardId, actorId2, commandId) {
 function saveReceipt(connection, actorId2, stored) {
   const { signature, receipt } = stored;
   const { boardId, commandId, outcome } = receipt;
-  const fields2 = outcome.kind === "applied" ? [
+  const fields3 = outcome.kind === "applied" ? [
     outcome.threadId,
     outcome.threadVersion,
     outcome.messageId ?? null,
@@ -42016,7 +42291,7 @@ function saveReceipt(connection, actorId2, stored) {
         board_id, actor_id, command_id, signature, result_kind, thread_id, thread_version,
         message_id, message_version, deleted, reason, current_version
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(boardId, actorId2, commandId, signature, outcome.kind, ...fields2);
+    `).run(boardId, actorId2, commandId, signature, outcome.kind, ...fields3);
 }
 
 // src/infrastructure/adapters/feedback/schema.ts
@@ -42101,7 +42376,7 @@ var feedbackSchema = `
 function record7(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function fields(value) {
+function fields2(value) {
   if (!record7(value)) {
     throw new Error("Invalid stored feedback source.");
   }
@@ -42114,12 +42389,12 @@ function version2(value) {
   return BigInt(value);
 }
 function point2(value) {
-  const input = fields(value);
+  const input = fields2(value);
   return { x: readFinite(input.x, "x"), y: readFinite(input.y, "y") };
 }
 function bounds(value) {
   if (value !== void 0) {
-    const input = fields(value);
+    const input = fields2(value);
     return {
       ...point2(input),
       width: readFinite(input.width, "width"),
@@ -42128,7 +42403,7 @@ function bounds(value) {
   }
 }
 function targetReference(value) {
-  const input = fields(value);
+  const input = fields2(value);
   return {
     objectId: readText(input.objectId, "object_id"),
     geometryVersion: version2(input.geometryVersion),
@@ -42136,7 +42411,7 @@ function targetReference(value) {
   };
 }
 function frozenObject(value) {
-  const input = fields(value);
+  const input = fields2(value);
   return {
     ...point2(input),
     kind: readText(input.kind, "kind"),
@@ -42153,13 +42428,13 @@ function feedbackJson(value) {
   );
 }
 function readSelectionSnapshot(value) {
-  const input = fields(JSON.parse(readText(value, "selection_json")));
-  const target2 = fields(input.target);
+  const input = fields2(JSON.parse(readText(value, "selection_json")));
+  const target2 = fields2(input.target);
   if (target2.kind !== "selection" || !Array.isArray(input.frozenTargets)) {
     throw new Error("Invalid stored feedback selection.");
   }
   const frozenTargets = input.frozenTargets.map((entry) => {
-    const source = fields(entry);
+    const source = fields2(entry);
     return { reference: targetReference(source.reference), object: frozenObject(source.object) };
   });
   return {
@@ -42177,7 +42452,7 @@ function readAttachment(value) {
   if (value === null) {
     return;
   }
-  const input = fields(JSON.parse(readText(value, "attachment_json")));
+  const input = fields2(JSON.parse(readText(value, "attachment_json")));
   const { state, requestId, claimId, claimedAtMillis, threadVersion } = input;
   if (state !== "pending" && state !== "claimed" && state !== "attached") {
     throw new Error("Invalid stored feedback attachment state.");
@@ -42637,7 +42912,7 @@ function readBackupDetails(connection, boardId) {
 
 // src/infrastructure/adapters/whiteboard/stored-values.ts
 var maxSqliteInteger = 9223372036854775807n;
-var versionPattern = /^(?:0|[1-9][0-9]{0,18})$/u;
+var versionPattern2 = /^(?:0|[1-9][0-9]{0,18})$/u;
 function storedText(value, field) {
   if (typeof value !== "string") {
     throw new Error(`Invalid stored text for ${field}.`);
@@ -42670,7 +42945,7 @@ function storedVersion(value, field) {
 }
 function storedDecimalVersion(value, field) {
   const text3 = storedText(value, field);
-  if (!versionPattern.test(text3)) {
+  if (!versionPattern2.test(text3)) {
     throw new Error(`Invalid stored decimal version for ${field}.`);
   }
   return storedVersion(BigInt(text3), field);
@@ -44985,6 +45260,12 @@ function createSharingReader(connection) {
 
 // src/infrastructure/adapters/sharing/schema.ts
 var sharingSchema = `
+  CREATE TABLE IF NOT EXISTS sharing_listener_bindings (
+    scope TEXT PRIMARY KEY CHECK (scope IN ('local', 'lan')),
+    host TEXT NOT NULL,
+    port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535)
+  ) STRICT;
+
   CREATE TABLE IF NOT EXISTS board_sharing (
     board_id TEXT PRIMARY KEY REFERENCES boards (board_id) ON DELETE CASCADE,
     enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
@@ -45109,6 +45390,24 @@ function createSharingRepository(database) {
     write: (work) => database.write((connection) => work(createSharingWriter(connection)))
   };
 }
+function createSharingListenerBindings(database) {
+  return {
+    read: (scope2) => database.read((connection) => {
+      const row = connection.prepare("SELECT host, port FROM sharing_listener_bindings WHERE scope = ?").get(scope2);
+      if (!row) {
+        return void 0;
+      }
+      const { host, port } = row;
+      if (typeof host !== "string" || !host || typeof port !== "number") {
+        throw new Error("Invalid Studio sharing listener binding.");
+      }
+      return { host, port };
+    }),
+    write: (scope2, { host, port }) => database.write((connection) => {
+      connection.prepare("INSERT INTO sharing_listener_bindings (scope, host, port) VALUES (?, ?, ?)").run(scope2, host, port);
+    })
+  };
+}
 
 // src/bootstrap/room-workspace-scope.ts
 function createRoomWorkspaceScope(repository) {
@@ -45136,7 +45435,7 @@ function createGuestWeb2(options, pickPort = randomInt) {
 var loopback2 = "127.0.0.1";
 var maxPort = 65535;
 function digest(value) {
-  return createHash2("sha256").update(value).digest("hex");
+  return createHash3("sha256").update(value).digest("hex");
 }
 function equalToken(left, right) {
   const supplied = Buffer.from(left);
@@ -45208,6 +45507,7 @@ function createWhiteboardServer(options) {
     const archives = createArchiveImportRepository(
       database,
       validateImportedObject,
+      (edit, source) => hasBoardSuggestionAssetReference(decodeBoardSuggestionEdit(edit), source),
       catalogChanges.publish
     );
     const catalog = createCatalogRepository(
@@ -45305,6 +45605,7 @@ function createWhiteboardServer(options) {
       sharing: {
         application: sharing,
         activateScope: options.sharing?.activateScope,
+        listenerFailure: options.sharing?.listenerFailure,
         onlineActorIds: (boardId) => rooms.onlineActorIds(boardId),
         ownerDisplayName,
         newBrowserToken: () => randomBytes(32).toString("base64url"),
@@ -45312,6 +45613,7 @@ function createWhiteboardServer(options) {
         onAccessChanged: (boardId) => rooms.notifyAccessChanged(boardId)
       },
       resolveActor: options.resolveActor,
+      serviceLifecycle: options.serviceLifecycle,
       agentSuggestionPath: boardSuggestionSubmitPath,
       onError: options.onError
     };
@@ -45352,6 +45654,7 @@ function createWhiteboardServer(options) {
     listen: listen2,
     close,
     activeSharingScopes: () => sharing.activeSharingScopes(),
+    sharingListenerBindings: createSharingListenerBindings(database),
     createGuestHandler: (guest) => createWhiteboardRequestHandler(httpOptions, guest)
   };
 }
@@ -45384,7 +45687,9 @@ function lanHost() {
     ({ internal, family, address }) => family === "IPv4" && !internal && privateAddress.test(address)
   );
   if (!available) {
-    throw new Error("No local network address is available for Studio sharing.");
+    throw Object.assign(new Error("No local network address is available for Studio sharing."), {
+      code: "EADDRNOTAVAIL"
+    });
   }
   return available.address;
 }
@@ -45395,11 +45700,39 @@ var agentToken = agentSecret ? Buffer.from(agentSecret, "utf8") : void 0;
 function matchesToken(supplied, expected) {
   return expected !== void 0 && supplied.length === expected.length && timingSafeEqual2(supplied, expected);
 }
+function suppliedToken(value) {
+  if (value?.startsWith(authPrefix)) {
+    return Buffer.from(value.slice(authPrefix.length), "utf8");
+  }
+}
 function agentAuthor(value) {
   return typeof value === "string" && /^agent-[A-Za-z0-9_-]{1,128}$/u.test(value) ? value : void 0;
 }
 if (matchesToken(token, agentToken)) {
   throw new Error("Studio App and Agent credentials must be distinct.");
+}
+async function managedRuntime() {
+  const instanceId = process2.env[instanceVariable];
+  const version3 = process2.env[versionVariable];
+  if (instanceId === void 0 && version3 === void 0) {
+    return void 0;
+  }
+  const { build, guestAssets } = await readServiceBuild(
+    fileURLToPath(new URL(".", import.meta.url)),
+    true
+  );
+  const identity = readIdentity({
+    protocol: runtimeProtocol,
+    instanceId,
+    version: version3,
+    build,
+    actorId,
+    pid: process2.pid
+  });
+  if (!identity || !guestAssets) {
+    throw new Error("Invalid managed Studio service identity.");
+  }
+  return { identity, guestAssets };
 }
 function reportFailure(error) {
   const name = error instanceof Error ? error.name : "UnknownError";
@@ -45413,23 +45746,43 @@ function readOwnerDisplayName() {
     return void 0;
   }
 }
+var managed = await managedRuntime();
+var lifecycle = managed && createServiceLifecycle({
+  identity: managed.identity,
+  authorizeOwner(request) {
+    const supplied = suppliedToken(request.headers.authorization);
+    return supplied !== void 0 && matchesToken(supplied, token);
+  },
+  requestShutdown: handleShutdown,
+  now: Date.now
+});
+var shuttingDown;
 var guestWeb = createGuestWeb2({
-  loadAssets: () => loadGuestWebAssets(
-    process2.env[webRootVariable] ?? fileURLToPath(new URL("../../../web/dist/app/", import.meta.url))
-  ),
+  loadAssets() {
+    if (managed) {
+      return Promise.resolve(managed.guestAssets);
+    }
+    return loadGuestWebAssets(
+      process2.env[webRootVariable] ?? fileURLToPath(new URL("../../../web/dist/app/", import.meta.url))
+    );
+  },
   lanHost,
   lanPort: Number(process2.env[lanPortVariable] ?? "0"),
+  bindings: {
+    read: (scope2) => runtime.sharingListenerBindings.read(scope2),
+    write: (scope2, binding) => runtime.sharingListenerBindings.write(scope2, binding)
+  },
   createHandler: (scope2, origin) => runtime.createGuestHandler({ scope: scope2, origin }),
   onError: reportFailure
 });
 var runtime = createWhiteboardServer({
   databasePath: readSetting(databaseVariable),
+  serviceLifecycle: lifecycle?.handle,
   resolveActor(request) {
-    const header = request.headers.authorization;
-    if (!header?.startsWith(authPrefix)) {
+    const supplied = suppliedToken(request.headers.authorization);
+    if (!supplied) {
       return void 0;
     }
-    const supplied = Buffer.from(header.slice(authPrefix.length), "utf8");
     if (matchesToken(supplied, token)) {
       return { id: actorId, kind: "human" };
     }
@@ -45447,6 +45800,7 @@ var runtime = createWhiteboardServer({
   sharing: {
     inviteOrigin: guestWeb.origin,
     activateScope: guestWeb.activate,
+    listenerFailure: guestWeb.failure,
     ownerDisplayName: readOwnerDisplayName()
   }
 });
@@ -45461,6 +45815,7 @@ try {
   throw error;
 }
 async function shutdown() {
+  lifecycle?.stopAcceptingRequests();
   try {
     await guestWeb.close();
   } catch (error) {
@@ -45470,7 +45825,7 @@ async function shutdown() {
   await runtime.close();
 }
 function handleShutdown() {
-  shutdown().catch((error) => {
+  shuttingDown ??= shutdown().catch((error) => {
     const message = error instanceof Error ? error.message : String(error);
     process2.stderr.write("Could not stop the whiteboard service. " + message + "\n");
     process2.exitCode = 1;

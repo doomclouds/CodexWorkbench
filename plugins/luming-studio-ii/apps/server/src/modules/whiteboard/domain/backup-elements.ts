@@ -1,3 +1,7 @@
+import {
+  rewritePayloadAssetReferences,
+  type ResolveAssetReference,
+} from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
 import type {
   BoardObject,
   ConnectorDetail,
@@ -8,7 +12,6 @@ import type {
 } from './model.js';
 
 type Fields = Readonly<Record<string, unknown>>;
-type Source = (value: string) => string;
 
 export class BackupElementError extends Error {
   constructor(readonly reason: 'unsupported' | 'tooLarge') {
@@ -45,8 +48,6 @@ const alignments = new Map([
   ['TEXT_ALIGNMENT_CENTER', 'center'],
   ['TEXT_ALIGNMENT_RIGHT', 'right'],
 ]);
-const attachmentSource =
-  /(?<![\w/:.])\/studio-archive-assets\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?![\w./%-])/gu;
 const maxLegacyVersion = BigInt(Number.MAX_SAFE_INTEGER);
 
 function object(value: JsonValue | undefined): JsonObject {
@@ -55,26 +56,6 @@ function object(value: JsonValue | undefined): JsonObject {
 
 function array(value: JsonValue | undefined): JsonValue[] {
   return Array.isArray(value) ? value : [];
-}
-
-function rewrite(value: JsonValue | undefined, source: Source) {
-  return typeof value === 'string' ? value.replaceAll(attachmentSource, source) : value;
-}
-
-function portableData(value: JsonValue, source: Source): JsonValue {
-  if (typeof value === 'string') {
-    return value.replaceAll(attachmentSource, source);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => portableData(item, source));
-  }
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, portableData(item, source)]),
-    );
-  }
-
-  return value;
 }
 
 function legacyVersion(value: JsonValue | undefined) {
@@ -90,20 +71,18 @@ function legacyVersion(value: JsonValue | undefined) {
   return revision;
 }
 
-function documentBlock(value: JsonValue, source: Source, depth: number): Fields {
+function documentBlock(value: JsonValue, depth: number): Fields {
   if (depth >= 64) {
     throw new BackupElementError('tooLarge');
   }
 
   const { blockId, type, props, content, children } = object(value);
-  const fields = object(props);
-
   return {
     id: blockId,
     type,
-    props: { ...fields, url: rewrite(fields.url, source) },
+    props: object(props),
     content,
-    children: array(children).map((child) => documentBlock(child, source, depth + 1)),
+    children: array(children).map((child) => documentBlock(child, depth + 1)),
   };
 }
 
@@ -137,29 +116,24 @@ function tableCell(value: JsonValue) {
   return text ?? number ?? boolValue ?? null;
 }
 
-function imageFields(data: JsonObject, source: Source): Fields {
+function imageFields(data: JsonObject): Fields {
   const size = object(data.naturalSize);
 
   return {
-    src: rewrite(data.src, source),
-    href: rewrite(data.href, source),
+    src: data.src,
+    href: data.href,
     crop: data.crop,
     data: { naturalWidth: size.width, naturalHeight: size.height },
   };
 }
 
-function contentFields(
-  element: BoardObject,
-  payload: PayloadRecord | undefined,
-  source: Source,
-): Fields {
-  const data = payload?.data ?? {};
+function contentFields(element: BoardObject, data: JsonObject): Fields {
   switch (element.kind) {
     case 'document':
       return {
         document: {
           schemaVersion: 1,
-          blocks: array(data.blocks).map((value) => documentBlock(value, source, 0)),
+          blocks: array(data.blocks).map((value) => documentBlock(value, 0)),
         },
       };
     case 'todo':
@@ -175,21 +149,21 @@ function contentFields(
       };
     }
     case 'image':
-      return imageFields(data, source);
+      return imageFields(data);
     case 'video':
-      return { video: rewrite(data.src, source), src: rewrite(data.poster, source) };
+      return { video: data.src, src: data.poster };
     case 'html':
     case 'diagram':
     case 'chart':
       return {
-        html: rewrite(data.html, source),
+        html: data.html,
         sourceRevision: legacyVersion(data.sourceRevision),
         state: data.state,
       };
     case 'sticker':
       return { data: { stickerIconId: data.stickerId } };
     case 'link':
-      return { href: rewrite(data.href, source) };
+      return { href: data.href };
     case 'ink':
       return {
         points: array(data.points).flatMap((value) => {
@@ -247,7 +221,7 @@ function legacyAppearance({ appearance, detail }: BoardObject): Fields {
 export function backupElement(
   element: BoardObject,
   payload: PayloadRecord | undefined,
-  source: Source,
+  source: ResolveAssetReference,
 ): Fields | undefined {
   const { objectId, kind, label, geometry, locked, parentId, groupId, appearance, detail } =
     element;
@@ -260,6 +234,7 @@ export function backupElement(
   const { geometryVersion, payloadVersion } = element;
   const version =
     geometryVersion > (payloadVersion ?? 0n) ? geometryVersion : (payloadVersion ?? 0n);
+  const data = payload && rewritePayloadAssetReferences(payload.bodyKind, payload.data, source);
 
   return {
     id: objectId,
@@ -276,7 +251,7 @@ export function backupElement(
     parentId,
     groupId,
     ...legacyAppearance(element),
-    ...contentFields(element, payload, source),
+    ...contentFields(element, data ?? {}),
     ...(detail?.kind === 'connector' ? connectorFields(detail) : undefined),
     studioII: {
       kind,
@@ -285,7 +260,7 @@ export function backupElement(
       appearance,
       detail,
       bodyKind: payload?.bodyKind,
-      data: payload && portableData(payload.data, source),
+      data,
     },
   };
 }

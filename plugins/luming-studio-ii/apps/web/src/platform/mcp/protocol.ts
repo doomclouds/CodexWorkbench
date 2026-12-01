@@ -1,7 +1,9 @@
-export const protocolVersion = 1;
-export const chunkBytes = 128 * 1024;
-export const maximumBytes = 128 * 1024 * 1024;
-const maximumResponseBytes = maximumBytes + 32 * 1024;
+import {
+  panelChunkBytes,
+  panelMaximumResponseBytes,
+  panelOperation,
+} from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
+
 export const protobufContentType = 'application/protobuf';
 
 type Packet = Readonly<Record<string, unknown>>;
@@ -31,28 +33,6 @@ export class StudioMcpRequestError extends Error {
 
 const identifier = /^[A-Za-z0-9_-]{1,128}$/u;
 const contentType = /^[a-z][a-z0-9+.-]*\/[a-z0-9][a-z0-9+.-]*$/iu;
-const methodPath = /^\/(luming\.studio\.v1\.[A-Za-z]{1,40})\/([A-Z][A-Za-z]{0,63})$/u;
-const suggestionService = 'luming.studio.v1.BoardSuggestionService';
-const suggestionReviewMethods = new Set([
-  'CreateBoardReviewSource',
-  'ListBoardSuggestions',
-  'PreviewBoardSuggestion',
-  'AcceptBoardSuggestion',
-  'RejectBoardSuggestion',
-]);
-const allowedServices = new Set(
-  [
-    'WhiteboardService',
-    'BoardEditService',
-    'BoardHistoryService',
-    'FeedbackService',
-    'BoardCatalogService',
-    'BoardArchiveService',
-    'BoardSharingService',
-    'BoardRoomService',
-    'BoardSuggestionService',
-  ].map((name) => 'luming.studio.v1.' + name),
-);
 
 export function record(value: unknown): Packet | undefined {
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
@@ -97,16 +77,13 @@ function boundedInteger(value: unknown, maximum: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= maximum;
 }
 
-export function readRoute(path: string) {
-  const [, service, method] = methodPath.exec(path) ?? [];
-  if (!service || !method || !allowedServices.has(service)) {
+export function readRoute(path: string, kind: 'protobuf' | 'archive') {
+  const operation = panelOperation(path);
+  if (!operation || operation.kind !== kind) {
     throw new Error('白板面板仅支持已声明的 Protobuf 服务。');
   }
-  if (service === suggestionService && !suggestionReviewMethods.has(method)) {
-    throw new Error('白板面板仅支持已声明的建议评审操作。');
-  }
 
-  return { service, method };
+  return { service: operation.service, method: operation.method };
 }
 
 export function encodeChunk(bytes: Uint8Array) {
@@ -152,7 +129,7 @@ function responseBody(response: Packet, size: number): ResponseBody {
   if (isIdentifier(response.downloadId) && response.body === undefined) {
     return { kind: 'download', id: response.downloadId };
   }
-  if (size > chunkBytes || response.downloadId !== undefined) {
+  if (size > panelChunkBytes || response.downloadId !== undefined) {
     throw new Error('宿主返回了不受支持的白板传输帧。');
   }
 
@@ -176,7 +153,7 @@ export function readResponse(result: Packet): BinaryResponse {
   const mimeType =
     typeof rawType === 'string' ? rawType.split(';', 1)[0]?.trim().toLowerCase() : undefined;
 
-  if (!boundedInteger(size, maximumResponseBytes)) {
+  if (!boundedInteger(size, panelMaximumResponseBytes)) {
     throw new Error('宿主返回的白板数据超过大小限制。');
   }
   if (typeof mimeType !== 'string' || !contentType.test(mimeType)) {

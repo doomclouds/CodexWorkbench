@@ -305,7 +305,7 @@ test('allows the owner App to route release for its session board only', async (
   }
 });
 
-test('forwards a panel room wait only for the board authorized by its session', async () => {
+test('decodes a panel room wait with its own schema and authorizes the session board', async () => {
   const fixture = await mcpFixture();
   const method = BoardRoomService.method.waitBoardRoomEvents;
   const after = { roomInstanceId: 'room-one', sequence: 7n };
@@ -314,9 +314,7 @@ test('forwards a panel room wait only for the board authorized by its session', 
     const open = await fixture.client.callTool({ name: 'studio_open', arguments: { boardId } });
     expect(open.isError).not.toBe(true);
 
-    function wait(board: string) {
-      const body = toBinary(method.input, create(method.input, { ...input, boardId: board }));
-
+    function send(body: Uint8Array, methodName = method.name) {
       return fixture.client.callTool({
         name: 'studio_app_request',
         arguments: {
@@ -324,14 +322,24 @@ test('forwards a panel room wait only for the board authorized by its session', 
           action: 'request',
           sessionId: '11111111-1111-4111-8111-000000000001',
           service: BoardRoomService.typeName,
-          method: method.name,
+          method: methodName,
           body: Buffer.from(body).toString('base64'),
         },
       });
     }
 
-    expect((await wait('another-board')).isError).toBe(true);
-    expect((await wait(boardId))._meta?.response).toMatchObject({ status: 403 });
+    const allowed = toBinary(method.input, create(method.input, input));
+    const foreign = toBinary(
+      method.input,
+      create(method.input, { ...input, boardId: 'another-board' }),
+    );
+    const malformed = Uint8Array.of(...allowed, 26, 1, 10);
+    expect((await send(foreign)).isError).toBe(true);
+    expect((await send(malformed)).isError).toBe(true);
+    expect((await send(allowed, BoardRoomService.method.streamBoardRoomEvents.name)).isError).toBe(
+      true,
+    );
+    expect((await send(allowed))._meta?.response).toMatchObject({ status: 403 });
     expect(fixture.ownerRequests).toEqual([
       expect.objectContaining({
         method: 'POST',

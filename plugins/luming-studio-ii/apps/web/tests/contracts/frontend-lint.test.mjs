@@ -47,7 +47,7 @@ const guestJoin = 'src/surfaces/guest-join/GuestJoinSurface.tsx';
 const sharingData = 'src/data/sharing/client.ts';
 const roomProtocol = '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 const roomsData = 'src/data/rooms/client.ts';
-const roomMessage = 'src/data/rooms/room-message.ts';
+const roomMessage = 'src/data/rooms/decoding/room-message.ts';
 const roomContracts = 'src/data/rooms/contracts.ts';
 const roomStreamData = 'src/data/rooms/stream.ts';
 const roomStreamBrowser = 'src/platform/browser/room-stream.ts';
@@ -57,6 +57,7 @@ const roomPresence = 'src/surfaces/room-presence/RoomPresenceSurface.tsx';
 const sharedTimer = 'src/surfaces/shared-timer/SharedTimerSurface.tsx';
 const mcpMain = 'src/app/mcp-main.tsx';
 const mcpAdapter = 'src/platform/mcp/bridge.ts';
+const panelProtocol = '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 const mcpEntry = 'src/platform/mcp/index.ts';
 const browserEntry = 'src/platform/browser/index.ts';
 const mcpSdk = '@modelcontextprotocol/ext-apps';
@@ -79,6 +80,17 @@ const actualPages = [
 ].join('\n');
 
 const accepted = [
+  ['src/platform/mcp/protocol.ts', `import { panelOperation } from '${panelProtocol}';`],
+  [
+    connectorGeometry.replace('geometry.ts', 'route-input.ts'),
+    `import { routeConnector } from '${connectorRoute}';`,
+  ],
+  [
+    'src/data/rooms/decoding/messages.ts',
+    "import { readObjects } from '../../whiteboard/scene-reader/index.js';",
+  ],
+  [surface, 'export function title(document: { text(): string }) { return document.text(); }'],
+  [browserEntry, 'const sent = document.defaultView?.navigator.sendBeacon(path);'],
   ['src/data/catalog/preferences.ts', `import { BoardCatalogService } from '${catalogProtocol}';`],
   [connectorGeometry, `import { routeConnector } from '${connectorRoute}';`],
   [connectorPath, `import { routeConnector, type ConnectorRouteInput } from '${connectorRoute}';`],
@@ -101,8 +113,8 @@ const accepted = [
     'tests/integration/board-suggestions.test.tsx',
     `import { BoardSuggestionsService } from '${suggestionsProtocol}';`,
   ],
-  [roomMessage, "import { readObjects } from '../whiteboard/index.js';"],
-  [roomContracts, "import type { WhiteboardObject } from '../whiteboard/index.js';"],
+  [roomMessage, "import { readObjects } from '../../whiteboard/scene-reader/index.js';"],
+  [roomContracts, "import type { WhiteboardObject } from '../whiteboard/scene-reader/index.js';"],
   [mcpAdapter, `import { App } from '${mcpSdk}';`],
   [mcpAdapter, `import { OpenAIExtensions } from '${hostSdk}';`],
   [mcpAdapter, 'const host = window.openai;'],
@@ -286,6 +298,49 @@ const accepted = [
 
 const rejected = [
   [
+    'the browser platform imports the MCP panel operation contract',
+    'src/platform/browser/panel-request.ts',
+    `import { panelOperation } from '${panelProtocol}';`,
+  ],
+  [
+    'the data layer imports the MCP panel operation contract',
+    data,
+    `import { panelOperation } from '${panelProtocol}';`,
+  ],
+  [
+    'a canvas outside the connectors module imports the shared route',
+    'src/ui/domain/canvas/scene/scene-route.ts',
+    `import { routeConnector } from '${connectorRoute}';`,
+  ],
+  [
+    'the renamed room decoder imports a write capability from the read-only entry',
+    'src/data/rooms/decoding/messages.ts',
+    "import { createWhiteboardEditService } from '../../whiteboard/scene-reader/index.js';",
+  ],
+  [
+    'room data outside the decoder reads runtime scene objects',
+    roomsData,
+    "import { readObjects } from '../whiteboard/scene-reader/index.js';",
+  ],
+  [
+    'a Surface reaches browser network through its document',
+    surface,
+    'const sent = document.defaultView?.navigator.sendBeacon(path);',
+    'base/no-browser-io',
+  ],
+  [
+    'a Surface reads a Blob passed under a domain-neutral name',
+    surface,
+    'export function read(value: Blob) { return value.text(); }',
+    'base/no-file-reads',
+  ],
+  [
+    'a Surface reads a file selected in a native input',
+    surface,
+    'declare const input: HTMLInputElement;\n\nconst selected = input.files?.[0];\nconst text = selected?.text();',
+    'base/no-file-reads',
+  ],
+  [
     'a runtime dependency on the shared navigation contract with an inline type import',
     'src/app/StudioApp.tsx',
     "import { type StudioLocation } from '../platform/navigation/index.js';",
@@ -403,8 +458,8 @@ const rejected = [
   [
     'video placement reads the uploaded file outside the platform port',
     media,
-    'const video = await file.arrayBuffer();',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst video = await file.arrayBuffer();',
+    'base/no-file-reads',
   ],
   [
     'video placement encodes its own generated protocol',
@@ -504,42 +559,42 @@ const rejected = [
   [
     'the room message decoder also imports the board writer',
     roomMessage,
-    "import { readObjects, createWhiteboardEditService } from '../whiteboard/index.js';",
+    "import { readObjects, createWhiteboardEditService } from '../../whiteboard/index.js';",
   ],
   [
     'the room message decoder aliases a board client to the approved name',
     roomMessage,
-    "import { createWhiteboardService as readObjects } from '../whiteboard/index.js';",
+    "import { createWhiteboardService as readObjects } from '../../whiteboard/index.js';",
   ],
   [
     'the room message decoder depends on whiteboard commands',
     roomMessage,
-    "import type { EditObjectContentCommand } from '../whiteboard/index.js';",
+    "import type { EditObjectContentCommand } from '../../whiteboard/index.js';",
   ],
   [
     'room contracts import the whiteboard decoder at runtime',
     roomContracts,
-    "import { readObjects } from '../whiteboard/index.js';",
+    "import { readObjects } from '../whiteboard/scene-reader/index.js';",
   ],
   [
     'the room message decoder imports the whiteboard decoder privately',
     roomMessage,
-    "import { readObjects } from '../whiteboard/protocol/scene.js';",
+    "import { readObjects } from '../../whiteboard/protocol/scene.js';",
   ],
   [
     'the room message decoder dynamically loads whiteboard data',
     roomMessage,
-    "const data = import('../whiteboard/index.js');",
+    "const data = import('../../whiteboard/scene-reader/index.js');",
   ],
   [
     'the room message decoder re-exports the whiteboard decoder',
     roomMessage,
-    "export { readObjects } from '../whiteboard/index.js';",
+    "export { readObjects } from '../../whiteboard/scene-reader/index.js';",
   ],
   [
     'the room message decoder depends on an unrelated data module',
     roomMessage,
-    "import type { SharingService } from '../sharing/index.js';",
+    "import type { SharingService } from '../../sharing/index.js';",
   ],
   [
     'the thread entry connects to the MCP App SDK directly',
@@ -1060,44 +1115,44 @@ const rejected = [
   [
     'media reads selected file bytes directly',
     media,
-    'const bytes = await file.arrayBuffer();',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst bytes = await file.arrayBuffer();',
+    'base/no-file-reads',
   ],
   [
     'media aliases selected file reads',
     media,
-    'const { text: read } = file;',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst { text: read } = file;',
+    'base/no-file-reads',
   ],
   [
     'media captures the selected file byte reader',
     media,
-    'const read = file.arrayBuffer;',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst read = file.arrayBuffer;',
+    'base/no-file-reads',
   ],
   [
     'feedback reads selected file bytes directly',
     feedback,
-    'const bytes = await file.arrayBuffer();',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst bytes = await file.arrayBuffer();',
+    'base/no-file-reads',
   ],
   [
     'feedback reads selected file text directly',
     feedback,
-    'const text = await file.text();',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst text = await file.text();',
+    'base/no-file-reads',
   ],
   [
     'a new Surface reads selected Blob bytes through a literal key',
     newSurface,
-    "const bytes = await blob['bytes']();",
-    'no-restricted-syntax',
+    "declare const blob: Blob;\n\nconst bytes = await blob['bytes']();",
+    'base/no-file-reads',
   ],
   [
     'a new Surface opens a selected file stream',
     newSurface,
-    'const source = file?.stream();',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst source = file?.stream();',
+    'base/no-file-reads',
   ],
   [
     'feedback reads selected file text through a native Response',
@@ -1114,8 +1169,8 @@ const rejected = [
   [
     'a new Surface aliases selected file byte reads',
     newSurface,
-    "const { ['arrayBuffer']: read } = file;",
-    'no-restricted-syntax',
+    "declare const file: File;\n\nconst { ['arrayBuffer']: read } = file;",
+    'base/no-file-reads',
   ],
   [
     'the canvas uses a browser file reader',
@@ -1267,26 +1322,26 @@ const rejected = [
   [
     'Workbench reads a ZIP into memory',
     workbench,
-    'const bytes = file.arrayBuffer();',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst bytes = file.arrayBuffer();',
+    'base/no-file-reads',
   ],
   [
     'archive workflow reads a ZIP into memory',
     archiveWorkflow,
-    'const bytes = file.arrayBuffer();',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst bytes = file.arrayBuffer();',
+    'base/no-file-reads',
   ],
   [
     'archive data extracts a file stream method',
     archiveData,
-    'const { stream: read } = file;',
-    'no-restricted-syntax',
+    'declare const file: File;\n\nconst { stream: read } = file;',
+    'base/no-file-reads',
   ],
   [
     'archive data reads ZIP bytes through a computed property',
     archiveData,
-    "const pending = file['bytes']();",
-    'no-restricted-syntax',
+    "declare const file: File;\n\nconst pending = file['bytes']();",
+    'base/no-file-reads',
   ],
   [
     'archive workflow decodes generated receipts',

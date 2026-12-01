@@ -1,10 +1,12 @@
 import { act } from 'react';
 import { expect, test } from 'vitest';
+import { restoreMcpDocument } from '../../src/app/index.js';
 import type {
   BoardEditReceipt,
   EditObjectContentCommand,
   UploadBoardDocumentImageCommand,
   WhiteboardEditService,
+  WhiteboardDocumentContent,
   WhiteboardObject,
   WhiteboardPayload,
   WhiteboardService,
@@ -49,6 +51,7 @@ type AppliedReceipt = Extract<BoardEditReceipt, { kind: 'applied' }>;
 interface MockOptions {
   readonly canEdit?: boolean;
   readonly loseFirstResponse?: boolean;
+  readonly lostLookups?: number;
   readonly recordFirstWrite?: boolean;
   readonly conflictFirstWrite?: boolean;
   readonly objectKind?: 'text' | 'note';
@@ -164,8 +167,11 @@ function createContentMock(initial: WhiteboardPayload, options: MockOptions = {}
     },
     async getReceipt(_boardId, commandId) {
       lookups.push(commandId);
+      if (lookups.length <= (options.lostLookups ?? 0)) {
+        throw new Error('查询回执时连接断开');
+      }
 
-      return recorded;
+      return recorded?.commandId === commandId ? recorded : undefined;
     },
     async editGeometry() {
       throw new Error('Content editing must not use the geometry service.');
@@ -759,7 +765,7 @@ test('keeps independent local drafts after remount and only applies a manually c
     expect(mock.commands).toHaveLength(1);
     const original = storage.list(scope).find(({ id }) => id !== 'orphan');
     expect(original?.data).toContain('未确认正文');
-    expect(original?.data).not.toContain(commandId);
+    expect(original?.data).toContain(commandId);
 
     await app.open(boardId, 'fresh-board');
     expect(mock.commands).toHaveLength(1);
@@ -779,7 +785,7 @@ test('keeps independent local drafts after remount and only applies a manually c
     expect(app.host.textContent).toContain('未确认正文');
     await app.click('应用已比较的草稿');
     expect(mock.commands).toHaveLength(2);
-    expect(mock.commands[1]?.commandId).not.toBe(commandId);
+    expect(mock.commands[1]?.commandId).toBe(commandId);
     expect(storage.list(scope)).toEqual([]);
     expect(storage.list(otherScope)).toHaveLength(1);
     expect(storage.list(otherIdentity)).toHaveLength(1);
@@ -797,12 +803,294 @@ test('keeps independent local drafts after remount and only applies a manually c
   }
 });
 
+test('recovers a document change that leaves the view before its first autosave', async () => {
+  const actorId = 'early-document-owner';
+  const scope = JSON.stringify([actorId, boardId]);
+  const storage = createBoardDraftStorage(createCommandId);
+  const mock = createContentMock(initialDocument);
+  const title = '离开白板时尚未提交的标题';
+  const app = mountContent(mock, { localDrafts: { actorId, storage } });
+
+  try {
+    await app.open(boardId);
+    await click(button(app.host, '编辑文档'));
+    const editor = '[data-document-focused-reading][data-document-view="edit"]';
+    await expect
+      .poll(() => app.host.querySelector(editor + ' [data-document-editor]'))
+      .not.toBeNull();
+    replaceTitle(
+      required<HTMLInputElement>(required(app.host, editor), 'input:not([type="search"])'),
+      title,
+    );
+    await app.open(boardId, 'reopened-before-autosave');
+    expect(mock.commands).toEqual([]);
+
+    await app.click('本机草稿');
+    await app.click('文档草稿 · ' + initialDocument.id);
+    expect(app.host.textContent).toContain(title);
+    await app.click('应用已比较的草稿');
+    expect(mock.commands).toMatchObject([
+      {
+        objectId: initialDocument.id,
+        expectedPayloadVersion: initialVersion,
+        edit: { value: { title } },
+      },
+    ]);
+    expect(storage.list(scope)).toEqual([]);
+  } finally {
+    app.dispose();
+    for (const { id } of storage.list(scope)) {
+      storage.remove(scope, id);
+    }
+  }
+});
+
+test('restores an MCP document draft with its stable image reference in a new panel', async () => {
+  const actorId = 'mcp-draft-owner';
+  const scope = JSON.stringify([actorId, boardId]);
+  const storage = createBoardDraftStorage(createCommandId);
+  const blob = 'blob:https://studio.example/first-panel';
+  const document: WhiteboardDocumentContent = {
+    title: '图片文档',
+    document: {
+      schemaVersion: 1,
+      blocks: [{ id: 'photo', type: 'image', props: { url: blob } }],
+    },
+  };
+  const mock = createContentMock({
+    ...initialDocument,
+    body: { kind: 'document', value: { ...document } },
+  });
+  const first = mountContent(mock, {
+    localDrafts: {
+      actorId,
+      storage,
+      normalizeDocument: (value) =>
+        restoreMcpDocument(value, {
+          restore: (source) => (source === blob ? archiveImage : source),
+        }),
+    },
+  });
+  const title = '新版图片记录';
+
+  try {
+    await first.open(boardId);
+    await click(button(first.host, '编辑文档'));
+    const editor = '[data-document-focused-reading][data-document-view="edit"]';
+    await expect
+      .poll(() => first.host.querySelector(editor + ' [data-document-editor]'))
+      .not.toBeNull();
+    replaceTitle(
+      required<HTMLInputElement>(required(first.host, editor), 'input:not([type="search"])'),
+      title,
+    );
+    expect(storage.list(scope)[0]?.data).toContain(archiveImage);
+    expect(storage.list(scope)[0]?.data).not.toContain(blob);
+  } finally {
+    first.dispose();
+  }
+
+  const second = mountContent(mock, {
+    localDrafts: {
+      actorId,
+      storage,
+      normalizeDocument: (value) => restoreMcpDocument(value, { restore: (source) => source }),
+    },
+  });
+
+  try {
+    await second.open(boardId);
+    await second.click('本机草稿');
+    await second.click('文档草稿 · ' + initialDocument.id);
+    await second.click('应用已比较的草稿');
+    expect(mock.commands[0]?.edit).toMatchObject({
+      value: { title, document: { blocks: [{ id: 'photo', props: { url: archiveImage } }] } },
+    });
+    expect(storage.list(scope)).toEqual([]);
+  } finally {
+    second.dispose();
+    for (const { id } of storage.list(scope)) {
+      storage.remove(scope, id);
+    }
+  }
+});
+
+test.each([1, 2])(
+  'confirms an original save after reopening with %s lost lookups',
+  async (lostLookups) => {
+    const objectId = 'saved-text';
+    const actorId = 'confirmed-draft-owner';
+    const scope = JSON.stringify([actorId, boardId]);
+    const storage = createBoardDraftStorage(createCommandId);
+    const mock = createContentMock(
+      {
+        id: objectId,
+        version: initialVersion,
+        body: { kind: 'text', value: { text: '原始正文' } },
+      },
+      { loseFirstResponse: true, lostLookups, recordFirstWrite: true },
+    );
+    const app = mountContent(mock, { localDrafts: { actorId, storage } });
+
+    try {
+      await app.open(boardId);
+      await editContentText(app, '后台已保存正文');
+      expect(mock.lookups).toEqual([commandId]);
+      expect(storage.list(scope)).toHaveLength(1);
+      storage.write(scope, 'newer-draft', localTextCandidate('newer-object', '保留较新的输入'));
+
+      await app.open(boardId, 'reopened-after-response-loss');
+      expect(mock.lookups).toEqual([commandId, commandId]);
+      if (lostLookups === 2) {
+        expect(storage.list(scope)).toHaveLength(2);
+        await app.click('本机草稿');
+        await app.click('文字草稿 · ' + objectId);
+        expect(app.host.textContent).toContain('已确认原保存');
+      }
+
+      expect(mock.lookups).toHaveLength(lostLookups + 1);
+      expect(mock.commands).toHaveLength(1);
+      expect(storage.list(scope).map(({ id }) => id)).toEqual(['newer-draft']);
+    } finally {
+      app.dispose();
+      for (const { id } of storage.list(scope)) {
+        storage.remove(scope, id);
+      }
+    }
+  },
+);
+
+test('moves a newer document draft to the confirmed base and keeps it across remount', async () => {
+  const actorId = 'newer-document-owner';
+  const scope = JSON.stringify([actorId, boardId]);
+  const storage = createBoardDraftStorage(createCommandId);
+  const mock = createContentMock(initialDocument);
+  let release: (() => void) | undefined;
+  const delayedReceipt = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const editService: WhiteboardEditService = {
+    ...mock.editService,
+    async editContent(command, signal) {
+      const receipt = await mock.editService.editContent(command, signal);
+      await delayedReceipt;
+
+      return receipt;
+    },
+  };
+  const first = '已在途标题';
+  const newer = '在途之后的新标题';
+  const app = createAppMock(mock.service, {
+    editService,
+    createCommandId,
+    localDrafts: { actorId, storage },
+  });
+
+  try {
+    await app.open(boardId);
+    await click(button(app.host, '编辑文档'));
+    const editor = '[data-document-focused-reading][data-document-view="edit"]';
+    await expect
+      .poll(() => app.host.querySelector(editor + ' [data-document-editor]'))
+      .not.toBeNull();
+    const input = required<HTMLInputElement>(
+      required(app.host, editor),
+      'input:not([type="search"])',
+    );
+    replaceTitle(input, first);
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 700);
+      });
+    });
+    expect(mock.commands).toHaveLength(1);
+    replaceTitle(input, newer);
+    expect(storage.list(scope)).toHaveLength(2);
+
+    await act(async () => release?.());
+    expect(storage.list(scope).map(({ data }) => JSON.parse(data))).toMatchObject([
+      { expectedVersion: Number(initialVersion + 1n), value: { title: newer } },
+    ]);
+    await app.open(boardId, 'reopened-after-first-acknowledgement');
+    await app.click('本机草稿');
+    await app.click('文档草稿 · ' + initialDocument.id);
+    expect(app.host.textContent).toContain(newer);
+    await app.click('应用已比较的草稿');
+    expect(mock.commands[1]).toMatchObject({
+      expectedPayloadVersion: initialVersion + 1n,
+      edit: { value: { title: newer } },
+    });
+    expect(storage.list(scope)).toEqual([]);
+  } finally {
+    release?.();
+    app.dispose();
+    for (const { id } of storage.list(scope)) {
+      storage.remove(scope, id);
+    }
+  }
+});
+
+test('leaves a replacement of the same local draft slot after an older acknowledgement', async () => {
+  const actorId = 'shared-slot-owner';
+  const scope = JSON.stringify([actorId, boardId]);
+  const storage = createBoardDraftStorage(createCommandId);
+  const objectId = 'shared-text';
+  const mock = createContentMock({
+    id: objectId,
+    version: initialVersion,
+    body: { kind: 'text', value: { text: '先前正文' } },
+  });
+  let release: (() => void) | undefined;
+  const delayedReceipt = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const app = createAppMock(mock.service, {
+    editService: {
+      ...mock.editService,
+      async editContent(command, signal) {
+        const receipt = await mock.editService.editContent(command, signal);
+        await delayedReceipt;
+
+        return receipt;
+      },
+    },
+    createCommandId,
+    localDrafts: { actorId, storage },
+  });
+
+  try {
+    await app.open(boardId);
+    await editContentText(app, '待确认的旧输入');
+    expect(mock.commands).toHaveLength(1);
+    const [slot] = storage.list(scope);
+    if (!slot) {
+      throw new Error('Missing queued local draft');
+    }
+
+    const replacement = localTextCandidate(objectId, '另一视图写入同一草稿位置的新内容');
+    storage.write(scope, slot.id, replacement);
+    await act(async () => release?.());
+    expect(storage.read(scope, slot.id)).toBe(replacement);
+  } finally {
+    release?.();
+    app.dispose();
+    for (const { id } of storage.list(scope)) {
+      storage.remove(scope, id);
+    }
+  }
+});
+
 test('does not expose saved drafts when a freshly opened board is read-only', async () => {
   const objectId = 'read-only-text';
   const actorId = 'read-only-draft-owner';
   const scope = JSON.stringify([actorId, boardId]);
   const storage = createBoardDraftStorage(createCommandId);
   storage.write(scope, 'read-only-draft', localTextCandidate(objectId, '仅本机可恢复'));
+  storage.write(
+    scope,
+    'read-only-pending',
+    JSON.stringify({ ...JSON.parse(localTextCandidate(objectId, '仅本机待确认')), commandId }),
+  );
   const mock = createContentMock(
     { id: objectId, version: initialVersion, body: { kind: 'text', value: { text: '当前正文' } } },
     { canEdit: false },
@@ -814,9 +1102,11 @@ test('does not expose saved drafts when a freshly opened board is read-only', as
     expect(app.host.textContent).not.toContain('本机草稿');
     expect(app.host.textContent).not.toContain('仅本机可恢复');
     expect(mock.commands).toEqual([]);
+    expect(mock.lookups).toEqual([]);
   } finally {
     app.dispose();
     storage.remove(scope, 'read-only-draft');
+    storage.remove(scope, 'read-only-pending');
   }
 });
 

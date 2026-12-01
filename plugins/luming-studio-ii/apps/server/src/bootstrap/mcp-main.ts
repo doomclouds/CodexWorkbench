@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { createModelSuggestionSubmitter } from '../entrypoints/http/index.js';
-import { connectStudioMcpServer } from '../entrypoints/mcp/index.js';
+import { BridgeError, connectStudioMcpServer } from '../entrypoints/mcp/index.js';
 import {
   createMcpFileAccess,
   createMcpSpool,
@@ -39,6 +39,8 @@ const { dispatchAgentActivity, ...runtime } = await loadMcpRuntime({
   runtimeDirectory: fileURLToPath(new URL('.', import.meta.url)),
   dataRoot: root,
   actorId: process.env[actorVariable] ?? 'local',
+  unavailable: (message, cause) => new BridgeError('UNAVAILABLE', message, { cause }),
+  reportFailure,
 });
 const server = await connectStudioMcpServer({
   ...runtime,
