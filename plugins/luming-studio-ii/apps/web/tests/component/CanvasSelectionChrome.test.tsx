@@ -219,7 +219,7 @@ describe('Canvas selection chrome', () => {
     expect(toolbar?.style.top).toBe('38px');
   });
 
-  it('places readable names on dense embeds while keeping chapters above them', () => {
+  it('places readable names on dense embeds while keeping chapters above them', async () => {
     const item = (
       id: string,
       kind: 'section' | 'html' | 'diagram' | 'chart' | 'document' | 'todo',
@@ -283,6 +283,17 @@ describe('Canvas selection chrome', () => {
     const clipped = frame('second-section')?.querySelector('[data-canvas-section-title]');
     expect(clipped?.getAttribute('data-canvas-caption-below-threshold')).toBe('true');
 
+    await expect
+      .poll(async () => {
+        await act(async () => {
+          await new Promise<void>((resolve) => {
+            window.requestAnimationFrame(() => resolve());
+          });
+        });
+
+        return frame('chart')?.querySelector('iframe') ?? null;
+      })
+      .not.toBeNull();
     const iframe = frame('chart')?.querySelector('iframe');
     expect(iframe).not.toBeNull();
     renderCanvas({ ...props, selection: ['chart'] });

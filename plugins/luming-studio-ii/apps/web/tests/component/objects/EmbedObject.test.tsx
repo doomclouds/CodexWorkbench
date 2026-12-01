@@ -787,6 +787,127 @@ async function connectRuntime(host: ReturnType<typeof mount>, frame: HTMLIFrameE
   };
 }
 
+function controlAnimationFrames(view: Window) {
+  let sequence = 0;
+  const callbacks = new Map<number, FrameRequestCallback>();
+  Object.defineProperties(view, {
+    requestAnimationFrame: {
+      configurable: true,
+      value(callback: FrameRequestCallback) {
+        const id = ++sequence;
+        callbacks.set(id, callback);
+
+        return id;
+      },
+    },
+    cancelAnimationFrame: {
+      configurable: true,
+      value: (id: number) => callbacks.delete(id),
+    },
+  });
+
+  return {
+    count: () => callbacks.size,
+    async next() {
+      const next = [...callbacks.values()];
+      callbacks.clear();
+      await act(async () => next.forEach((callback) => callback(sequence * 16)));
+    },
+  };
+}
+
+it('admits passive Canvas HTML frames in batches and cancels requests that leave the window', async () => {
+  const { dom, root } = mount();
+  const timing = controlAnimationFrames(dom.window as unknown as Window);
+  const page = dom.window.document;
+  const size = { width: 500, height: 320 };
+  const render = (ids: readonly number[], selected?: number) =>
+    root.render(
+      ids.map((id) => (
+        <EmbedObject
+          key={id}
+          kind="html"
+          value={{ ...region, id: 'arrival-' + id, title: String(id) }}
+          interactive={id === selected}
+          overviewSize={size}
+        />
+      )),
+    );
+
+  await act(async () => render([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
+  expect(page.querySelectorAll('iframe')).toHaveLength(0);
+  expect(timing.count()).toBe(1);
+  await timing.next();
+  expect(page.querySelectorAll('iframe')).toHaveLength(4);
+  await act(async () => render([0, 1, 2, 3, 5, 6, 7, 9], 9));
+  expect(page.querySelector('iframe[title="9"]')).not.toBeNull();
+  expect(page.querySelectorAll('iframe')).toHaveLength(5);
+  await timing.next();
+  expect([...page.querySelectorAll('iframe')].map(({ title }) => title)).toEqual([
+    '0',
+    '1',
+    '2',
+    '3',
+    '5',
+    '6',
+    '7',
+    '9',
+  ]);
+  expect(timing.count()).toBe(0);
+
+  await act(async () => render([10, 11]));
+  expect(timing.count()).toBe(1);
+  await act(async () => render([]));
+  expect(timing.count()).toBe(0);
+  await timing.next();
+  expect(page.querySelectorAll('iframe')).toHaveLength(0);
+});
+
+it('keeps a matching static preview until its passive iframe is authenticated and ready', async () => {
+  const host = mount();
+  const { dom, root, messages, send } = host;
+  const timing = controlAnimationFrames(dom.window as unknown as Window);
+  const page = dom.window.document;
+  const value = { ...region, html: '<h1>静态预览</h1>' };
+  const size = { width: 500, height: 320 };
+  const render = (zoom: number, current = value) =>
+    root.render(
+      <EmbedObject
+        kind="html"
+        value={current}
+        zoom={zoom}
+        interactive={false}
+        overviewSize={size}
+      />,
+    );
+
+  await act(async () => render(0.17));
+  const image = page.querySelector('img');
+  expect(image).not.toBeNull();
+  await act(async () => render(0.67));
+  expect(page.querySelector('iframe')).toBeNull();
+  expect(page.querySelector('img')).toBe(image);
+  await timing.next();
+  const frame = page.querySelector('iframe')!;
+  expect(frame).not.toBeNull();
+  expect(page.querySelector('img')).toBe(image);
+  const { identity } = await messages(frame);
+  await act(async () => send(frame, { ...identity, type: 'studio-html-ready', channel: 'wrong' }));
+  expect(page.querySelector('img')).toBe(image);
+  await act(async () => send(frame, { ...identity, type: 'studio-html-ready' }));
+  expect(page.querySelector('img')).toBeNull();
+  expect(page.querySelector('iframe')).toBe(frame);
+
+  await act(async () => render(0.19));
+  expect(page.querySelector('img')).not.toBeNull();
+  await act(async () => render(0.67));
+  await act(async () => render(0.67, { ...value, html: '<h1>新源码</h1>', sourceRevision: 3 }));
+  expect(page.querySelector('img')).toBeNull();
+  expect(timing.count()).toBe(1);
+  await timing.next();
+  expect(page.querySelector('iframe')?.srcdoc).toContain('新源码');
+});
+
 it('changes raster zoom without replacing the live frame, its channel or a pending state acknowledgement', async () => {
   const host = mount();
   const waiting: ((result: { state: Json; version: number }) => void)[] = [];

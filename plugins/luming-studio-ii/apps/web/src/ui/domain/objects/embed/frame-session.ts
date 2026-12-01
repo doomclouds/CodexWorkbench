@@ -94,6 +94,7 @@ interface EmbedFrameOptions {
   scrollPosition: FrameScroll;
   onScrollActivity: (scrolled: boolean) => void;
   onAnnotationReady: (ready: boolean) => void;
+  onReady: () => void;
 }
 
 export function attachEmbedFrame({
@@ -105,6 +106,7 @@ export function attachEmbedFrame({
   scrollPosition,
   onScrollActivity,
   onAnnotationReady,
+  onReady,
 }: EmbedFrameOptions): FrameSession {
   const { regionId, sourceRevision, html } = source;
   const identity = { channel: createFrameChannel(), regionId, sourceRevision };
@@ -350,6 +352,7 @@ export function attachEmbedFrame({
     postMode();
     postSavedState();
     postAnnotationLocations();
+    onReady();
   };
   const receiveFrameControl = (
     data: Record<string, unknown>,

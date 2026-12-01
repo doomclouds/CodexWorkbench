@@ -8,9 +8,11 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type RefObject,
 } from 'react';
 import { Disclosure, OperationNotice } from '../../../base/index.js';
 import type { EmbedJson as Json, EmbedObjectProps, EmbedObjectValue } from './contracts.js';
+import { requestFrameAdmission } from './frame-admission.js';
 import {
   attachEmbedFrame,
   authoritativeState,
@@ -88,6 +90,78 @@ function useAnnotationHandoff(
   return { needsInput, receivesInput, acknowledge, handleAnnotationPointer };
 }
 
+function useLiveFrame(
+  host: RefObject<HTMLDivElement | null>,
+  source: FrameSource,
+  requested: boolean,
+  immediate: boolean,
+) {
+  const [admitted, setAdmitted] = useState(false);
+  if (!requested && admitted) {
+    setAdmitted(false);
+  } else if (requested && immediate && !admitted) {
+    setAdmitted(true);
+  }
+
+  const pending = requested && !immediate && !admitted;
+  useLayoutEffect(() => {
+    if (!pending) {
+      return;
+    }
+
+    const view = host.current?.ownerDocument.defaultView;
+    if (!view) {
+      return;
+    }
+
+    return requestFrameAdmission(view, () => setAdmitted(true));
+  }, [host, pending, source]);
+
+  return requested && (immediate || admitted);
+}
+
+interface RenderedPreview {
+  readonly source: FrameSource;
+  readonly image: string;
+}
+
+function useFramePresentation(
+  props: EmbedObjectProps,
+  host: RefObject<HTMLDivElement | null>,
+  source: FrameSource,
+  needsFrame: boolean,
+  scrolled: boolean,
+) {
+  const immediate =
+    needsFrame || props.overviewSize === undefined || props.initialScroll !== undefined;
+  const { image, failImage } = useOverviewImage(props, immediate, scrolled);
+  const liveFrame = useLiveFrame(host, source, image === undefined, immediate);
+  const [lastPreview, setLastPreview] = useState<RenderedPreview>();
+  const currentPreview = lastPreview?.source === source ? lastPreview.image : undefined;
+  if (image && image !== currentPreview) {
+    setLastPreview({ source, image });
+  } else if (lastPreview && currentPreview === undefined) {
+    setLastPreview(undefined);
+  }
+
+  const displayedPreview = image ?? (immediate ? undefined : currentPreview);
+  const onReady = useCallback((readySource: FrameSource) => {
+    setLastPreview((previous) => (previous?.source === readySource ? undefined : previous));
+  }, []);
+
+  return {
+    liveFrame,
+    displayedPreview,
+    onReady,
+    ariaBusy: !liveFrame && displayedPreview === undefined ? true : undefined,
+    placeholderCoversFrame: displayedPreview ? true : undefined,
+    onPreviewError: () => {
+      failImage(displayedPreview);
+      setLastPreview(undefined);
+    },
+  };
+}
+
 function EmbedHtmlBody(props: EmbedObjectProps) {
   const {
     value: element,
@@ -101,6 +175,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
     onSaveState,
     annotationLocations,
   } = props;
+  const host = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const session = useRef<FrameSession | null>(null);
   const committedProps = useRef(props);
@@ -113,7 +188,17 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
   const saved = committedState ?? element;
   const shouldRetain = activeSave !== null || editingRegion === element.id;
   const needsFrame = handoff.needsInput || shouldRetain || props.editRequest !== undefined;
-  const { image, failImage } = useOverviewImage(props, needsFrame, scrolledRegion === element.id);
+  const presentation = useFramePresentation(
+    props,
+    host,
+    source,
+    needsFrame,
+    scrolledRegion === element.id,
+  );
+  const { liveFrame, displayedPreview } = presentation;
+  const frameReady = useEffectEvent((readySource: FrameSource) =>
+    presentation.onReady(readySource),
+  );
   const observeRetention = useEffectEvent((retain: boolean) => props.onRetentionChange?.(retain));
 
   function handleSourceEditing(editing: boolean) {
@@ -155,6 +240,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       scrollPosition,
       onScrollActivity: (scrolled) => setScrolledRegion(scrolled ? source.regionId : undefined),
       onAnnotationReady: handoff.acknowledge,
+      onReady: () => frameReady(source),
     });
     session.current = frameSession;
 
@@ -162,7 +248,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       session.current = null;
       frameSession.close();
     };
-  }, [source, setSaveView, image, handoff.acknowledge]);
+  }, [source, setSaveView, liveFrame, handoff.acknowledge]);
 
   useLayoutEffect(() => {
     if (!writable) {
@@ -194,20 +280,23 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
 
   return (
     <div
+      ref={host}
       className="studio-ui-embed"
       data-kind={props.kind}
       data-annotating={annotation || undefined}
+      aria-busy={presentation.ariaBusy}
       onPointerDown={handoff.handleAnnotationPointer}
     >
-      {image ? (
+      {displayedPreview && (
         <img
           className="studio-ui-embed__preview"
-          src={image}
+          src={displayedPreview}
           alt={element.title || defaultTitle[props.kind]}
           draggable={false}
-          onError={failImage}
+          onError={presentation.onPreviewError}
         />
-      ) : (
+      )}
+      {liveFrame && (
         <iframe
           ref={frame}
           title={element.title || defaultTitle[props.kind]}
@@ -215,6 +304,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
           referrerPolicy="no-referrer"
           allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'"
           tabIndex={handoff.receivesInput ? 0 : -1}
+          aria-hidden={presentation.placeholderCoversFrame}
           onLoad={() => session.current?.postMode()}
           style={{
             width: String(rasterZoom * 100) + '%',
@@ -276,7 +366,7 @@ function useOverviewImage(props: EmbedObjectProps, needsFrame: boolean, scrolled
   }, [eligible, height, source, width]);
   const image = preview === failedImage ? undefined : preview;
 
-  return { image, failImage: () => setFailedImage(preview) };
+  return { image, failImage: setFailedImage };
 }
 
 const defaultTitle = {
