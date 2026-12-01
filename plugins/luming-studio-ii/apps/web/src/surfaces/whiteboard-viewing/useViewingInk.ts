@@ -10,6 +10,7 @@ interface Line {
 
 interface Draft extends Line {
   readonly pointerId: number;
+  readonly pointerType: string;
 }
 
 interface Stroke extends Line {
@@ -86,14 +87,38 @@ export function useViewingInk(
   }, [root]);
 
   const cancel = useCallback(() => {
-    if (!detach()) {
-      return false;
+    const current = detach();
+    if (current) {
+      setDraft(undefined);
     }
 
-    setDraft(undefined);
-
-    return true;
+    return current;
   }, [detach]);
+
+  const recordStroke = useCallback(({ points, width }: Line) => {
+    nextId.current += 1;
+    const id = nextId.current;
+    setStrokes((previous) => [...previous, { points, width, id, fading: false }]);
+    function fadeStroke() {
+      setStrokes((previous) =>
+        previous.map((stroke) => (stroke.id === id ? { ...stroke, fading: true } : stroke)),
+      );
+    }
+    function removeStroke() {
+      setStrokes((previous) => previous.filter((stroke) => stroke.id !== id));
+      timers.current.delete(id);
+    }
+    const fade = setTimeout(fadeStroke, holdMs);
+    const remove = setTimeout(removeStroke, holdMs + fadeMs);
+    timers.current.set(id, { fade, remove });
+  }, []);
+
+  const interrupt = useCallback(() => {
+    const current = cancel();
+    if (current?.pointerType === 'mouse') {
+      recordStroke(current);
+    }
+  }, [cancel, recordStroke]);
 
   const cancelTimers = useCallback(() => {
     for (const { fade, remove } of timers.current.values()) {
@@ -110,14 +135,14 @@ export function useViewingInk(
     }
 
     const owner = root.current?.ownerDocument.defaultView;
-    owner?.addEventListener('blur', cancel);
+    owner?.addEventListener('blur', interrupt);
 
     return () => {
-      owner?.removeEventListener('blur', cancel);
+      owner?.removeEventListener('blur', interrupt);
       detach();
       cancelTimers();
     };
-  }, [active, cancel, cancelTimers, detach, root]);
+  }, [active, cancelTimers, detach, interrupt, root]);
 
   function clear() {
     cancel();
@@ -155,6 +180,7 @@ export function useViewingInk(
     const bounds = event.currentTarget.getBoundingClientRect();
     const current = {
       pointerId: event.pointerId,
+      pointerType: event.pointerType,
       points: [toWorld(event.clientX, event.clientY, bounds)],
       width: markerWidth / viewport.zoom,
     };
@@ -203,29 +229,14 @@ export function useViewingInk(
     const bounds = event.currentTarget.getBoundingClientRect();
     addPoint(current, toWorld(event.clientX, event.clientY, bounds));
     cancel();
-
-    nextId.current += 1;
-    const id = nextId.current;
-    setStrokes((previous) => [...previous, { ...current, id, fading: false }]);
-    const fade = setTimeout(
-      () =>
-        setStrokes((previous) =>
-          previous.map((stroke) => (stroke.id === id ? { ...stroke, fading: true } : stroke)),
-        ),
-      holdMs,
-    );
-    const remove = setTimeout(() => {
-      setStrokes((previous) => previous.filter((stroke) => stroke.id !== id));
-      timers.current.delete(id);
-    }, holdMs + fadeMs);
-    timers.current.set(id, { fade, remove });
+    recordStroke(current);
   }
 
   function losePointer(event: PointerEvent<HTMLDivElement>) {
     if (drawing.current?.pointerId === event.pointerId) {
-      cancel();
+      interrupt();
     }
   }
 
-  return { begin, cancel, clear, draft, finish, losePointer, move, strokes };
+  return { begin, cancel, clear, draft, finish, interrupt, losePointer, move, strokes };
 }

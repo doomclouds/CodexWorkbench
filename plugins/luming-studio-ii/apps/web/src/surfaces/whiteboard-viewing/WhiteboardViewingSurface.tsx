@@ -116,7 +116,7 @@ export function WhiteboardViewingSurface({
     }
 
     spaceHeld.current = false;
-    ink.cancel();
+    ink.interrupt();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {

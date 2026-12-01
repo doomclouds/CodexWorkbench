@@ -31,14 +31,21 @@ function press(target: Element, key: string, options?: KeyboardEventInit) {
   });
 }
 
-function pointer(target: Element, name: string, clientX: number, clientY: number, button = 0) {
+function pointer(
+  target: Element,
+  name: string,
+  clientX: number,
+  clientY: number,
+  button = 0,
+  pointerType = 'mouse',
+) {
   act(() => {
     target.dispatchEvent(
       new PointerEvent(name, {
         bubbles: true,
         cancelable: true,
         pointerId: 4,
-        pointerType: 'mouse',
+        pointerType,
         isPrimary: true,
         button,
         clientX,
@@ -192,6 +199,64 @@ describe('Whiteboard viewing controls and scoped ink', () => {
       vi.advanceTimersByTime(450);
     });
     expect(stroke.isConnected).toBe(false);
+  });
+
+  it.each([
+    {
+      reason: 'focus leaves the viewing surface',
+      interrupt: (target: HTMLDivElement) => {
+        act(() => target.blur());
+      },
+    },
+    {
+      reason: 'the window loses focus',
+      interrupt: () => {
+        act(() => {
+          window.dispatchEvent(new Event('blur'));
+        });
+      },
+    },
+    {
+      reason: 'the pointer is canceled',
+      interrupt: (target: HTMLDivElement) => pointer(target, 'pointercancel', 110, 130),
+    },
+    {
+      reason: 'pointer capture is lost',
+      interrupt: (target: HTMLDivElement) => pointer(target, 'lostpointercapture', 110, 130),
+    },
+  ])('keeps the sampled mouse stroke when $reason', ({ interrupt }) => {
+    render();
+    click('临时荧光笔');
+    const target = canvas();
+    pointer(target, 'pointerdown', 50, 70);
+    pointer(target, 'pointermove', 90, 110);
+    expect(document.activeElement).toBe(target);
+
+    interrupt(target);
+    expect(fixture.host.querySelector('[data-drawing]')).toBeNull();
+    const paths = fixture.host.querySelectorAll('.whiteboard-viewing__ink path');
+    expect(paths).toHaveLength(1);
+    const stroke = paths[0]!;
+    expect(stroke.getAttribute('d')).toBe('M20 25 L40 45');
+
+    pointer(target, 'pointerup', 110, 130);
+    expect(fixture.host.querySelectorAll('.whiteboard-viewing__ink path')).toHaveLength(1);
+    expect(stroke.getAttribute('d')).toBe('M20 25 L40 45');
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(stroke.getAttribute('data-fading')).toBe('true');
+  });
+
+  it('drops a canceled touch draft', () => {
+    render();
+    click('临时荧光笔');
+    pointer(canvas(), 'pointerdown', 50, 70, 0, 'touch');
+    pointer(canvas(), 'pointermove', 90, 110, 0, 'touch');
+    expect(fixture.host.querySelector('[data-drawing]')).not.toBeNull();
+
+    pointer(canvas(), 'pointercancel', 110, 130, 0, 'touch');
+    expect(fixture.host.querySelector('.whiteboard-viewing__ink path')).toBeNull();
   });
 
   it('leaves middle-button and space navigation intact and cancels an unfinished pen before exit', () => {
