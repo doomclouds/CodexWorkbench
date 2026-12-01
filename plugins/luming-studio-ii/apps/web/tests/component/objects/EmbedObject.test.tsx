@@ -863,6 +863,72 @@ it('admits passive Canvas HTML frames in batches and cancels requests that leave
   expect(page.querySelectorAll('iframe')).toHaveLength(0);
 });
 
+it('admits HTML only when it enters view and retains a running frame after it leaves', async () => {
+  const { dom, root } = mount();
+  const timing = controlAnimationFrames(dom.window as unknown as Window);
+  const page = dom.window.document;
+  const observed = new Set<Element>();
+  type Intersection = Pick<IntersectionObserverEntry, 'target' | 'isIntersecting'>;
+  let report = (_entries: readonly Intersection[]) => {};
+  class MockObserver {
+    constructor(callback: typeof report) {
+      report = callback;
+    }
+
+    observe(element: Element) {
+      observed.add(element);
+    }
+
+    unobserve(element: Element) {
+      observed.delete(element);
+    }
+  }
+  Object.defineProperty(dom.window, 'IntersectionObserver', { value: MockObserver });
+  const size = { width: 500, height: 320 };
+  const render = (interactive?: string) =>
+    root.render(
+      ['visible', 'entering', 'selected'].map((id) => (
+        <EmbedObject
+          key={id}
+          kind="html"
+          value={{ ...region, id, title: id }}
+          interactive={id === interactive}
+          overviewSize={size}
+        />
+      )),
+    );
+
+  await act(async () => render());
+  const [first, second, third] = [...observed];
+  expect(observed.size).toBe(3);
+  expect(timing.count()).toBe(0);
+
+  report([
+    { target: first!, isIntersecting: true },
+    { target: second!, isIntersecting: true },
+  ]);
+  report([{ target: second!, isIntersecting: false }]);
+  await timing.next();
+  const firstFrame = first?.querySelector('iframe');
+  expect(firstFrame).toBeInstanceOf(dom.window.HTMLIFrameElement);
+  expect(second?.querySelector('iframe')).toBeNull();
+  expect(observed.has(first!)).toBe(false);
+
+  report([
+    { target: first!, isIntersecting: false },
+    { target: second!, isIntersecting: true },
+  ]);
+  await timing.next();
+  expect(second?.querySelector('iframe')).not.toBeNull();
+  expect(first?.querySelector('iframe')).toBe(firstFrame);
+
+  await act(async () => render('selected'));
+  expect(third?.querySelector('iframe')).not.toBeNull();
+  expect(observed.size).toBe(0);
+  expect(timing.count()).toBe(0);
+  expect(page.querySelectorAll('iframe')).toHaveLength(3);
+});
+
 it('keeps a matching static preview until its passive iframe is authenticated and ready', async () => {
   const host = mount();
   const { dom, root, messages, send } = host;

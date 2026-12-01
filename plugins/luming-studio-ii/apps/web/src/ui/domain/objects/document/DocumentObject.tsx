@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog, ScrollRegion, StatusText } from '../../../base/index.js';
@@ -35,19 +43,23 @@ function panelPresentation(
     ? Math.round(Math.min(40, (inline.zoom - 0.45) * 400, (0.875 - inline.zoom) * 145))
     : 0;
   const shell = { backgroundColor, color, colorScheme: scheme };
+  const headingStyle = inline
+    ? ({
+        '--document-ui-scale': Math.min(1 / inline.zoom, 1.5),
+        '--document-canvas-scale': inline.zoom,
+      } as CSSProperties)
+    : undefined;
   const surface = {
     ...shell,
     backgroundColor: paper?.backdrop ?? backgroundColor,
     '--studio-document-paper': backgroundColor,
-    '--document-ui-scale': inline && Math.min(1 / inline.zoom, 1.5),
-    '--document-canvas-scale': inline?.zoom,
     '--document-reading-shadow':
       edgeOpacity > 0
         ? `0 0 0 color-mix(in srgb, currentColor ${edgeOpacity}%, transparent)`
         : undefined,
   } as CSSProperties;
 
-  return { layout, shell, surface };
+  return { layout, shell, surface, headingStyle };
 }
 
 function documentLayout(canvas: NonNullable<DocumentObjectProps['canvas']>) {
@@ -74,7 +86,7 @@ export function DocumentContentUnavailable({
 }: Pick<DocumentObjectProps, 'paper' | 'canvas' | 'focusedReading'> & {
   readonly title: string;
 }) {
-  const { layout, shell, surface } = panelPresentation(paper, canvas, focusedReading);
+  const { layout, shell, surface, headingStyle } = panelPresentation(paper, canvas, focusedReading);
   const label = title.trim() || untitledDocument;
 
   return (
@@ -86,7 +98,10 @@ export function DocumentContentUnavailable({
       data-paper-scheme={shell.colorScheme}
       style={surface}
     >
-      <div className={focusedReading ? 'studio-document-focused-heading' : 'studio-document-top'}>
+      <div
+        className={focusedReading ? 'studio-document-focused-heading' : 'studio-document-top'}
+        style={headingStyle}
+      >
         <DocumentCanvasHeading
           visible={layout !== undefined || focusedReading}
           moveHandle={false}
@@ -255,8 +270,11 @@ export function DocumentObject({
   const pan = useDocumentPan(phase, paperNode, scroll);
   const expanded = phase !== 'inline';
   const editing = phase === 'edit';
-  const matchingIds = new Set(viewport.matches.map((block) => block.id));
-  const { layout, shell, surface } = panelPresentation(paper, canvas, expanded);
+  const matchingIds = useMemo(
+    () => new Set(viewport.matches.map((block) => block.id)),
+    [viewport.matches],
+  );
+  const { layout, shell, surface, headingStyle } = panelPresentation(paper, canvas, expanded);
   const observe = useEffectEvent(() => notifyMode(onActivity, phase, dirty, saving, composing));
   const focusReader = (focusedReading || interactive) && !editing;
   const annotation = useDocumentAnnotations({
@@ -554,6 +572,7 @@ export function DocumentObject({
         searchField={searchField}
         expanded={expanded}
         interactive={annotation.allowReadBody}
+        headingStyle={headingStyle}
         heading={
           <>
             <DocumentCanvasHeading

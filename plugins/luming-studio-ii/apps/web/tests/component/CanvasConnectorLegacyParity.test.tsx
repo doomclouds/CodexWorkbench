@@ -105,5 +105,19 @@ describe('Canvas connector legacy presentation', () => {
     expect(hit?.getAttribute('stroke-width')).toBe('1');
     expect(hit?.getAttribute('stroke-dasharray')).toBe('6 5');
     expect(head?.getAttribute('stroke-width')).toBe('1');
+
+    await renderCanvas(0.25);
+    expect(fixture.host.querySelector(`${selector} [data-canvas-geometry-hit]`)).toBe(hit);
+    expect(fixture.host.querySelector(`${selector} polyline`)).toBe(head);
+    expect(Number(painted?.getAttribute('stroke-width')) * 0.25).toBeCloseTo(0.7);
+
+    await renderCanvas(0.4);
+    const solid = '[data-canvas-object="custom-caption"]';
+    expect(fixture.host.querySelectorAll(`${solid} path`)).toHaveLength(1);
+    expect(fixture.host.querySelector(`${solid} path`)?.getAttribute('stroke-width')).toBe('2');
+
+    await renderCanvas(0.5);
+    expect(fixture.host.querySelectorAll(`${selector} path`)).toHaveLength(1);
+    expect(hit?.getAttribute('stroke')).toBe('currentColor');
   });
 });

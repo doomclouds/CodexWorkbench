@@ -31,7 +31,8 @@ import type {
 import { CanvasOverlays } from './overlays/index.js';
 import { CanvasObjects } from './rendering/index.js';
 import { createCanvasObjectStore } from './rendering/object-store.js';
-import { isObjectLocked, projectedObjectBounds, projectObject } from './scene/index.js';
+import { canPlanRasterBatches } from './rendering/raster-batches.js';
+import { isObjectLocked, projectObject, sceneObjectBounds } from './scene/index.js';
 import type { ProjectedCanvasObject } from './scene/index.js';
 import type { SceneIndex } from './scene/index.js';
 import { expandSelectionIds } from './selection/index.js';
@@ -129,7 +130,7 @@ function CanvasSession(props: CanvasProps) {
     [props.objectExtensions],
   );
   const { grid, world, present } = useCanvasCamera();
-  const controller = useCanvasFrame(root, initialViewport, present);
+  const controller = useCanvasFrame(root, initialViewport, present, onViewportChange);
   const focusedId = presentation?.focusObjectId;
   const { frame, viewportRequestId, read, update } = controller;
   const request = props.viewportRequest;
@@ -154,7 +155,7 @@ function CanvasSession(props: CanvasProps) {
     const bounds = ids.flatMap((id) => {
       const item = projectObject(index, pending, id);
 
-      return item ? [projectedObjectBounds(item)] : [];
+      return item ? [sceneObjectBounds(index, item)] : [];
     });
     const target = mergeRects(bounds);
     if (!target || viewportSize.width <= 0 || viewportSize.height <= 0) {
@@ -214,7 +215,6 @@ function CanvasSession(props: CanvasProps) {
   const previousVisible = useRef<readonly string[] | undefined>(undefined);
   const openingFitApplied = useRef(false);
   const observeVisible = useEffectEvent((ids: readonly string[]) => onVisibleObjectsChange?.(ids));
-  const observeViewport = useEffectEvent(onViewportChange ?? (() => undefined));
   const observeViewportSize = useEffectEvent((value: CanvasViewportSize) =>
     onViewportSizeChange?.(value),
   );
@@ -262,10 +262,6 @@ function CanvasSession(props: CanvasProps) {
     previousVisible.current = visibleInMode;
     observeVisible(visibleInMode);
   }, [visibleInMode]);
-
-  useEffect(() => {
-    observeViewport(frame.viewport);
-  }, [frame.viewport]);
 
   useEffect(() => {
     observeViewportSize(size);
@@ -383,6 +379,32 @@ function CanvasSession(props: CanvasProps) {
     modelFrame.viewport.zoom,
     props.contentTracking,
   );
+  const nativeGeometryScene = useMemo(
+    () =>
+      props.scene.objects.every(
+        ({ kind }) => kind === 'shape' || kind === 'connector' || kind === 'section',
+      ),
+    [props.scene.objects],
+  );
+  const rasterInputs = useMemo(() => {
+    const standardView = !presentation && !props.annotationActive;
+    const rasterView =
+      nativeGeometryScene && standardView && canPlanRasterBatches(painted.length, detailZoom);
+
+    return {
+      paintedPayloads: rasterView ? props.payloadById : undefined,
+      projectedMove: rasterView ? projectedMove : undefined,
+      nativeGeometryScene: rasterView,
+    };
+  }, [
+    detailZoom,
+    nativeGeometryScene,
+    painted.length,
+    presentation,
+    projectedMove,
+    props.annotationActive,
+    props.payloadById,
+  ]);
 
   return (
     <div
@@ -436,6 +458,7 @@ function CanvasSession(props: CanvasProps) {
           activeEmbedId={activeEmbedId}
           registry={registry}
           payloads={payloads}
+          {...rasterInputs}
           selection={props.selection}
           viewing={Boolean(presentation)}
           presentationIds={presentationIds}

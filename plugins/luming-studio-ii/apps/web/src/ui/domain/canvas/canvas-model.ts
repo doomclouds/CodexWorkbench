@@ -14,9 +14,9 @@ import {
   buildPendingEdits,
   createSceneIndex,
   isObjectLocked,
-  projectedObjectBounds,
   projectObject,
   queryScene,
+  sceneObjectBounds,
 } from './scene/index.js';
 import type { ProjectedCanvasObject, SceneIndex } from './scene/index.js';
 import { projectMoveWithinWindow } from './scene/move-preview.js';
@@ -331,9 +331,14 @@ export function useCanvasModel(
       return index.objectIds;
     }
 
-    return (foreground ?? windowed)
-      .filter((entry) => rectsIntersect(projectedObjectBounds(entry), visibleBounds))
-      .map(({ object }) => object.id);
+    const ids: string[] = [];
+    for (const entry of foreground ?? windowed) {
+      if (rectsIntersect(sceneObjectBounds(index, entry), visibleBounds)) {
+        ids.push(entry.object.id);
+      }
+    }
+
+    return ids;
   }, [index, visibleBounds, windowChanges, windowed, foreground]);
   const selected = useMemo(
     () =>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from 'react';
 import { Button } from '../../../base/index.js';
 import type { SearchFieldHandle } from '../../../base/index.js';
 import type { DocumentBlock } from './contracts.js';
@@ -15,6 +15,7 @@ interface DocumentReadingLayoutProps {
   readonly searchField: Ref<SearchFieldHandle>;
   readonly expanded: boolean;
   readonly interactive: boolean;
+  readonly headingStyle?: CSSProperties;
   readonly heading: ReactNode;
   readonly renderActions: (outline?: ReactNode) => ReactNode;
   readonly comparison: ReactNode;
@@ -169,6 +170,7 @@ export function DocumentReadingLayout({
   searchField,
   expanded,
   interactive,
+  headingStyle,
   heading,
   renderActions,
   comparison,
@@ -192,7 +194,7 @@ export function DocumentReadingLayout({
 
   return (
     <>
-      <div className="studio-document-top" data-canvas-native="">
+      <div className="studio-document-top" data-canvas-native="" style={headingStyle}>
         {heading}
         {renderActions()}
         {expanded && <DocumentReaderTools viewport={viewport} searchField={searchField} />}

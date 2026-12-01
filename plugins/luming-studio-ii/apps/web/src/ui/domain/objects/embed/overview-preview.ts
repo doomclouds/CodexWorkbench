@@ -5,8 +5,10 @@ export interface EmbedOverviewSize {
 
 const maxSource = 48_000;
 const maxDimension = 4_096;
-const maxCachedPreviews = 32;
-const cache = new Map<string, string | undefined>();
+const maxCachedPreviews = 128;
+const maxCachedBytes = 8 * 1024 * 1024;
+const cache = new Map<string, { readonly image: string | undefined; readonly bytes: number }>();
+let cachedBytes = 0;
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const allowedTags = new Set(
   'a abbr article aside b bdi bdo blockquote br caption cite code col colgroup dd del dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr i img ins kbd li main mark nav ol p pre q rp rt ruby s samp section small span strong style sub sup table tbody td tfoot th thead time title tr u ul var wbr'.split(
@@ -158,18 +160,30 @@ export function embedOverviewPreview(source: string | undefined, size: EmbedOver
   }
 
   const key = `${width}:${height}:${source}`;
-  if (cache.has(key)) {
-    return cache.get(key);
+  const cached = cache.get(key);
+  if (cached) {
+    cache.delete(key);
+    cache.set(key, cached);
+    return cached.image;
   }
 
   const image = renderPreview(source, width, height);
-  if (cache.size >= maxCachedPreviews) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) {
-      cache.delete(oldest);
-    }
+  const bytes = 2 * (key.length + (image?.length ?? 0));
+  if (bytes > maxCachedBytes) {
+    return image;
   }
-  cache.set(key, image);
+
+  while (cache.size >= maxCachedPreviews || cachedBytes + bytes > maxCachedBytes) {
+    const oldest = cache.entries().next().value;
+    if (!oldest) {
+      break;
+    }
+
+    cache.delete(oldest[0]);
+    cachedBytes -= oldest[1].bytes;
+  }
+  cache.set(key, { image, bytes });
+  cachedBytes += bytes;
 
   return image;
 }

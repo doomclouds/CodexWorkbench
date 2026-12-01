@@ -272,12 +272,17 @@ function todoAccess({
   };
 }
 
-function useTodoOverview(ref: RefObject<HTMLElement | null>) {
+function useTodoOverview(
+  ref: RefObject<HTMLElement | null>,
+  overview: boolean | undefined,
+  expanded: boolean | undefined,
+) {
   const [small, setSmall] = useState(false);
+  const watch = overview === undefined && !expanded;
   useLayoutEffect(() => {
     const element = ref.current;
     const Observer = element?.ownerDocument.defaultView?.ResizeObserver;
-    if (!element || !Observer) {
+    if (!watch || !element || !Observer) {
       return;
     }
 
@@ -290,7 +295,7 @@ function useTodoOverview(ref: RefObject<HTMLElement | null>) {
     observer.observe(element);
 
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, watch]);
 
   return small;
 }
@@ -320,7 +325,7 @@ function TodoSession(props: TodoObjectProps) {
   } = props;
   const [dragging, setDragging] = useState(false);
   const region = useRef<HTMLElement>(null);
-  const small = useTodoOverview(region);
+  const small = useTodoOverview(region, overview, expanded);
   const { active, canSave, editable, showsEditControls, canExpand, annotating } = todoAccess(props);
   const session = useTodoEditor({
     value,

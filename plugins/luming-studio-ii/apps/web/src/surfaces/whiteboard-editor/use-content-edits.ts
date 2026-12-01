@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type {
   BoardEditReceipt,
   EditObjectContentCommand,
@@ -241,9 +241,14 @@ export function useContentEdits({
   const [unknownReceipts, setUnknownReceipts] = useState<readonly UnknownContentReceipt[]>([]);
   const [receiptError, setReceiptError] = useState<string>();
   const vault = useLocalBoardDrafts(localDrafts, boardId, canEdit);
+  const stageDraft = useRef(vault.stage);
   const checkedScope = useRef<
     { readonly scope: string; readonly service?: ContentEditPort } | undefined
   >(undefined);
+
+  useLayoutEffect(() => {
+    stageDraft.current = vault.stage;
+  }, [vault.stage]);
 
   useLayoutEffect(() => {
     const requests = pending.current;
@@ -395,8 +400,8 @@ export function useContentEdits({
     return run(request, restored?.commandId !== undefined);
   }
 
-  function stageDocumentDraft(objectId: string, draft: DocumentCommit | undefined) {
-    vault.stage(
+  const stageDocumentDraft = useCallback((objectId: string, draft: DocumentCommit | undefined) => {
+    stageDraft.current(
       objectId,
       draft && {
         objectId,
@@ -406,7 +411,7 @@ export function useContentEdits({
         value: draft,
       },
     );
-  }
+  }, []);
 
   async function confirmDraftReceipt(draft: LocalBoardDraft, signal: AbortSignal) {
     const { commandId } = draft;

@@ -851,4 +851,61 @@ describe('Canvas object extensions', () => {
     await flushFrame();
     expect(onViewportChange).toHaveBeenLastCalledWith(viewport);
   });
+
+  it.each([
+    { source: 'canvas', zoom: 0.05, outwardDelta: 120 },
+    { source: 'canvas', zoom: 8, outwardDelta: -120 },
+    { source: 'embedded object', zoom: 0.05, outwardDelta: 120 },
+    { source: 'embedded object', zoom: 8, outwardDelta: -120 },
+  ])('skips a $source zoom frame at the $zoom limit', async ({ source, zoom, outwardDelta }) => {
+    const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
+    const onViewportNavigation = vi.fn<NonNullable<CanvasProps['onViewportNavigation']>>();
+    const onViewportChange = vi.fn<(viewport: CanvasViewport) => void>();
+    const extension = createBadgeExtension(observe);
+    const { root } = renderCanvas({
+      initialViewport: { x: 40 - badge.geometry.x * zoom, y: 30 - badge.geometry.y * zoom, zoom },
+      objectExtensions: [
+        { ...extension, capabilities: { ...extension.capabilities, content: 'embedded' } },
+      ],
+      selection: selectedBadge,
+      onViewportNavigation,
+      onViewportChange,
+    });
+    const navigate = observe.mock.lastCall?.[0].onNavigation;
+    if (!navigate) {
+      throw new Error('Expected the selected embedded object to forward navigation.');
+    }
+
+    const scroll = (deltaY: number) => {
+      if (source === 'canvas') {
+        const event = new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: true,
+          clientX: 100,
+          clientY: 75,
+          deltaY,
+        });
+        root.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      } else {
+        navigate({ kind: 'zoom', x: 100, y: 75, deltaY, deltaMode: 0 });
+      }
+    };
+
+    const scheduleFrame = vi.spyOn(window, 'requestAnimationFrame');
+    onViewportChange.mockClear();
+    act(() => scroll(outwardDelta));
+    expect(onViewportNavigation).toHaveBeenCalledExactlyOnceWith('zoom');
+    expect(scheduleFrame).not.toHaveBeenCalled();
+    expect(onViewportChange).not.toHaveBeenCalled();
+
+    act(() => scroll(-outwardDelta));
+    await flushFrame();
+    expect(onViewportNavigation).toHaveBeenCalledTimes(2);
+    expect(onViewportChange).toHaveBeenCalledTimes(1);
+    expect(onViewportChange.mock.lastCall?.[0].zoom).toBeCloseTo(
+      zoom * Math.exp(outwardDelta * 0.0015),
+    );
+  });
 });
