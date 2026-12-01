@@ -199,7 +199,11 @@ describe('Canvas', () => {
       advance(70);
       expect(world.style.willChange).toBe('');
 
+      const parkedTransform = world.style.transform;
       await zoom();
+      expect(world.style.transform).not.toBe(parkedTransform);
+      expect(world.style.willChange).toBe('');
+      await flushFrame();
       expect(world.style.willChange).toBe('transform');
       fixture.render(<></>);
       expect(world.style.willChange).toBe('');

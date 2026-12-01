@@ -26,7 +26,9 @@ function presentSectionOutline(layer: HTMLDivElement, zoom: number) {
 interface RasterSchedule {
   view: Window;
   layer: HTMLDivElement;
-  timer: number;
+  timer?: number;
+  frame?: number;
+  resume?: boolean;
 }
 
 interface CameraTransform {
@@ -34,37 +36,90 @@ interface CameraTransform {
   transform: string;
 }
 
-function useCanvasRaster() {
-  const scheduled = useRef<RasterSchedule | undefined>(undefined);
-  const settle = useCallback(() => {
-    const active = scheduled.current;
-    if (active) {
-      active.view.clearTimeout(active.timer);
-      active.layer.style.removeProperty('will-change');
-      scheduled.current = undefined;
+function createCanvasRaster() {
+  let scheduled: RasterSchedule | undefined;
+
+  function reset() {
+    const active = scheduled;
+    if (!active) {
+      return;
     }
-  }, []);
-  useEffect(() => settle, [settle]);
 
-  return useCallback(
-    (layer: HTMLDivElement, moving: boolean) => {
-      const view = layer.ownerDocument.defaultView;
-      if (!moving || !view) {
-        settle();
-        return;
-      }
+    if (active.timer !== undefined) {
+      active.view.clearTimeout(active.timer);
+    }
+    if (active.frame !== undefined) {
+      active.view.cancelAnimationFrame(active.frame);
+    }
 
-      const active = scheduled.current;
-      if (active?.layer === layer) {
-        active.view.clearTimeout(active.timer);
+    active.layer.style.removeProperty('will-change');
+    scheduled = undefined;
+  }
+
+  function release(active: RasterSchedule) {
+    const { layer, view } = active;
+    active.timer = undefined;
+    layer.style.removeProperty('will-change');
+    if (!view.requestAnimationFrame) {
+      scheduled = undefined;
+      return;
+    }
+
+    active.frame = view.requestAnimationFrame(() => {
+      active.frame = view.requestAnimationFrame(() => {
+        active.frame = undefined;
+        if (active.resume) {
+          active.resume = false;
+          arm(active);
+        } else {
+          scheduled = undefined;
+        }
+      });
+    });
+  }
+
+  function arm(active: RasterSchedule) {
+    const { layer, view, timer } = active;
+    if (timer !== undefined) {
+      view.clearTimeout(timer);
+    } else {
+      layer.style.willChange = 'transform';
+    }
+
+    active.timer = view.setTimeout(() => release(active), cameraSettleMs);
+  }
+
+  function update(layer: HTMLDivElement, moving: boolean) {
+    const view = layer.ownerDocument.defaultView;
+    if (!moving || !view) {
+      reset();
+      return;
+    }
+
+    const active = scheduled;
+    if (active?.layer === layer) {
+      if (active.frame !== undefined) {
+        active.resume = true;
       } else {
-        settle();
-        layer.style.willChange = 'transform';
+        arm(active);
       }
-      scheduled.current = { layer, view, timer: view.setTimeout(settle, cameraSettleMs) };
-    },
-    [settle],
-  );
+
+      return;
+    }
+
+    reset();
+    scheduled = { layer, view };
+    arm(scheduled);
+  }
+
+  return { reset, update };
+}
+
+function useCanvasRaster() {
+  const [raster] = useState(createCanvasRaster);
+  useEffect(() => raster.reset, [raster]);
+
+  return raster.update;
 }
 
 export function useCanvasCamera() {

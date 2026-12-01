@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>交易归档架构</title>
+    <style>
+      :root {
+        --paper: #f5f5f5;
+        --ink: #2d3142;
+        --muted: #4f5d75;
+        --accent: #eb6c36;
+        --accent-tint: rgba(235, 108, 54, 0.08);
+        --link: #2e5aa8;
+        --serif: 'Instrument Serif', Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+        --sans: Geist, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
+        --mono: 'Geist Mono', Menlo, Consolas, 'Courier New', monospace;
+      }
+      html { color-scheme: light; background: var(--paper); }
+      body { margin: 0; }
+      svg { display: block; width: 100%; height: auto; }
+      .title { font: 400 26px var(--serif); fill: var(--ink); }
+      .description, .boundary-label { font: 500 12px var(--sans); fill: var(--muted); }
+      .node-name { font: 600 18px var(--sans); fill: var(--ink); }
+      .technical { font: 400 10px var(--mono); fill: var(--muted); }
+      .edge-label { font: 500 9px var(--mono); fill: var(--muted); }
+      .node-name, .technical, .edge-label { text-anchor: middle; }
+      .paper { fill: var(--paper); }
+      .boundary { fill: #f1f1f1; stroke: #8b92a1; stroke-width: 0.8; stroke-dasharray: 4 4; }
+      .external { fill: #efeff0; stroke: var(--muted); }
+      .focal { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.2; }
+      .store { fill: #eaeaed; stroke: var(--muted); }
+      .edge { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-linecap: round; }
+      .api-edge { stroke: var(--link); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 640 496" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-title diagram-description">
+        <title id="diagram-title">交易归档架构</title>
+        <desc id="diagram-description">交易入口调用归档服务，业务记录写入数据库，审计记录追加到只读档案。</desc>
+        <defs>
+          <marker id="arrow-default" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="var(--muted)"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="var(--accent)"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="var(--link)"/>
+          </marker>
+        </defs>
+
+        <rect class="paper" width="640" height="496"/>
+        <text class="title" x="24" y="52" data-studio-id="heading">交易归档架构</text>
+        <text class="description" x="24" y="76">归档服务分别保存业务记录和审计记录。</text>
+
+        <g aria-label="持久化边界">
+          <rect class="boundary" x="456" y="120" width="172" height="300" rx="8"/>
+          <rect class="paper" x="468" y="116" width="52" height="16" rx="2"/>
+          <text class="boundary-label" x="476" y="128">持久化</text>
+        </g>
+
+        <g aria-label="连接">
+          <line class="edge api-edge" x1="172" y1="192" x2="244" y2="192" marker-end="url(#arrow-link)"/>
+          <line class="edge" x1="396" y1="180" x2="468" y2="180" marker-end="url(#arrow-default)"/>
+          <path class="edge" d="M 396 204 H 428 Q 436 204 436 212 V 348 Q 436 356 444 356 H 468" marker-end="url(#arrow-default)"/>
+        </g>
+        <g aria-label="连接标签">
+          <rect class="paper" x="188" y="172" width="40" height="12" rx="2"/>
+          <text class="edge-label" x="208" y="181">HTTPS</text>
+          <rect class="paper" x="416" y="160" width="32" height="12" rx="2"/>
+          <text class="edge-label" x="432" y="169">SQL</text>
+          <rect class="paper" x="444" y="268" width="40" height="12" rx="2"/>
+          <text class="edge-label" x="464" y="277">APPEND</text>
+        </g>
+
+        <g data-studio-id="entry">
+          <rect class="paper" x="24" y="156" width="148" height="72" rx="6"/>
+          <rect class="external" x="24" y="156" width="148" height="72" rx="6"/>
+          <text class="node-name" x="98" y="190">交易入口</text>
+          <text class="technical" x="98" y="208">WEB CLIENT</text>
+        </g>
+        <g data-studio-id="service">
+          <rect class="paper" x="244" y="156" width="152" height="72" rx="6"/>
+          <rect class="focal" x="244" y="156" width="152" height="72" rx="6"/>
+          <text class="node-name" x="320" y="190">归档服务</text>
+          <text class="technical" x="320" y="208">HTTPS API</text>
+        </g>
+        <g data-studio-id="database">
+          <rect class="paper" x="468" y="156" width="148" height="72" rx="6"/>
+          <rect class="store" x="468" y="156" width="148" height="72" rx="6"/>
+          <text class="node-name" x="542" y="190">业务数据库</text>
+          <text class="technical" x="542" y="208">SQLITE</text>
+        </g>
+        <g data-studio-id="archive">
+          <rect class="paper" x="468" y="320" width="148" height="72" rx="6"/>
+          <rect class="store" x="468" y="320" width="148" height="72" rx="6"/>
+          <text class="node-name" x="542" y="354">只读档案</text>
+          <text class="technical" x="542" y="372">AUDIT LOG</text>
+        </g>
+      </svg>
+    </main>
+  </body>
+</html>
