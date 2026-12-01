@@ -120,16 +120,11 @@ interface CanvasObjectStyle extends CSSProperties {
 function objectStyle(
   object: CanvasObjectDraft,
   { x, y, width, height, rotation }: CanvasGeometry,
-  zoom: number,
   focusedReading?: boolean,
 ) {
   const fill = object.fill?.toLowerCase();
   const pinnedNote = object.kind === 'note' && fill === '#f9e56f';
   const flatSection = object.kind === 'section' && rotation === 0;
-  const widthAtZoom =
-    object.kind === 'section' && zoom < 0.5
-      ? Math.max(object.strokeWidth ?? 1, 0.7 / zoom)
-      : object.strokeWidth;
   const style: CanvasObjectStyle = {
     left: x,
     top: y,
@@ -140,7 +135,7 @@ function objectStyle(
     '--studio-ui-canvas-object-fill': pinnedNote ? 'light-dark(#f9e56f, #f5d515)' : object.fill,
     '--studio-ui-canvas-object-stroke': object.stroke,
     '--studio-ui-canvas-object-stroke-width':
-      widthAtZoom === undefined ? undefined : `${widthAtZoom}px`,
+      object.strokeWidth === undefined ? undefined : `${object.strokeWidth}px`,
     '--studio-ui-canvas-object-line-style': object.dashed ? 'dashed' : undefined,
   };
 
@@ -375,7 +370,7 @@ const CanvasObjectView = memo(
         inert={hidden}
         aria-hidden={draft || undefined}
         title={hoverTitle(object, id, focusedReading)}
-        style={objectStyle(object, geometry, zoom, focusedReading)}
+        style={objectStyle(object, geometry, focusedReading)}
       >
         <CanvasObjectContent
           object={object}

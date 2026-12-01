@@ -128,9 +128,9 @@ export async function readCanvas(page, studio) {
     }
 
     const scene = root.querySelector(legacy ? ".studio-canvas-world" : ".studio-canvas__world");
-    const cameraStyle = scene && getComputedStyle(scene).transform;
+    const cameraStyle = scene && getComputedStyle(scene);
     const transform = new DOMMatrixReadOnly(
-      !cameraStyle || cameraStyle === "none" ? undefined : cameraStyle,
+      !cameraStyle || cameraStyle.transform === "none" ? undefined : cameraStyle.transform,
     );
     const frames = root.querySelectorAll(legacy ? "[data-element-id]" : "[data-canvas-object]");
     const marker = root.querySelector(
@@ -152,6 +152,9 @@ export async function readCanvas(page, studio) {
     return {
       bounds: box(root),
       zoom: transform.a,
+      worldTransformHint: cameraStyle?.willChange
+        .split(",")
+        .some((value) => value.trim() === "transform"),
       pan: { x: transform.e, y: transform.f },
       grid: Boolean(background && getComputedStyle(background).backgroundImage !== "none"),
       focused: root.ownerDocument.activeElement === root,

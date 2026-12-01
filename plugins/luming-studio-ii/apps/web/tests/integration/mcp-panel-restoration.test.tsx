@@ -477,7 +477,7 @@ test.each([true, false])(
   },
 );
 
-test('advertises its bundled icon and opens fullscreen when the conversation host offers it', async () => {
+test('advertises its bundled icon and leaves the initial display mode to the host', async () => {
   const icon = document.createElement('link');
   icon.rel = 'icon';
   icon.href = 'data:image/png;base64,iVBORw0KGgo=';
@@ -485,7 +485,7 @@ test('advertises its bundled icon and opens fullscreen when the conversation hos
 
   try {
     await withBridge(
-      async (_bridge, host) => {
+      async (bridge, host) => {
         expect(host.readInitialize()).toMatchObject({
           method: 'ui/initialize',
           params: {
@@ -496,15 +496,34 @@ test('advertises its bundled icon and opens fullscreen when the conversation hos
             },
           },
         });
-        await expect
-          .poll(() => host.recorder)
-          .toMatchObject([{ method: 'ui/request-display-mode', params: { mode: 'fullscreen' } }]);
+        expect(bridge.navigation.read()).toEqual({ kind: 'workbench' });
+        expect(host.recorder.filter(({ method }) => method === 'ui/request-display-mode')).toEqual(
+          [],
+        );
       },
-      { availableDisplayModes: ['inline', 'fullscreen'] },
+      { modelContext: {}, availableDisplayModes: ['inline', 'fullscreen'] },
     );
   } finally {
     icon.remove();
   }
+});
+
+test('restores the board and camera while leaving the host display mode alone', async () => {
+  await withBridge(
+    async (bridge, host) => {
+      expect(bridge.navigation.read()).toEqual({ kind: 'whiteboard', boardId });
+      expect(bridge.navigation.readBoardView()).toMatchObject({
+        boardId,
+        viewport: camera,
+        focusedObjectId: cardId,
+        returnViewport: returnCamera,
+      });
+      expect(host.recorder.filter(({ method }) => method === 'ui/request-display-mode')).toEqual(
+        [],
+      );
+    },
+    { availableDisplayModes: ['inline', 'fullscreen'] },
+  );
 });
 
 const downloadFile = {

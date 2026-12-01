@@ -1,4 +1,5 @@
 import {
+  embedFrame,
   holdNextCanvasMove,
   expect,
   observe,
@@ -156,8 +157,10 @@ async function setPercent(page, studio, percent) {
     new Map([
       [5, 25],
       [10, 25],
+      [13, 25],
       [35, 25],
       [18, 25],
+      [59, 50],
       [60, 50],
     ]).get(percent) ?? percent;
   await zoomAction(page, `${preset}%`);
@@ -169,11 +172,19 @@ async function setPercent(page, studio, percent) {
   if (percent === 10) {
     wheel = await zoomByWheel(page, studio, 120, 5);
   }
+  if (percent === 13) {
+    await zoomByWheel(page, studio, 120, 3);
+    await expect(zoomButton(page)).toHaveText("15%");
+    wheel = await zoomByWheel(page, studio, 76);
+  }
   if (percent === 35) {
     wheel = await zoomByWheel(page, studio, -112, 2);
   }
   if (percent === 18) {
     wheel = await zoomByWheel(page, studio, 110, 2);
+  }
+  if (percent === 59) {
+    wheel = await zoomByWheel(page, studio, -110);
   }
   if (percent === 60) {
     wheel = await zoomByWheel(page, studio, -120);
@@ -472,6 +483,120 @@ function checkArchitectureCaptions(
     expect(document?.hoverTitle).toBe(expected.designDoc.label);
     expect(todo?.hoverTitle).toBe(expected.releaseTodo.label);
   }
+}
+
+const closeEmbedRows = [
+  { id: "caption-nw", label: "上排 · 方案", x: 100, y: 160 },
+  { id: "caption-ne", label: "上排 · 指令", x: 794, y: 160 },
+  { id: "caption-sw", label: "下排 · 用例", x: 100, y: 604 },
+  { id: "caption-se", label: "下排 · 执行", x: 794, y: 604 },
+].map(({ id, label, x, y }) => ({
+  id,
+  label,
+  kind: "html",
+  x,
+  y,
+  width: 650,
+  height: 420,
+  html: `<style>
+    body { margin: 0; background: #dceaf8; color: #14213d; font-family: sans-serif; }
+    main { padding: 2px 12px 80px; }
+    h1 { margin: 0; font-size: 24px; }
+  </style><main><h1>图解正文 · ${label}</h1><button>查看步骤</button></main>`,
+}));
+
+async function openCloseEmbedRows(page, studio, colorScheme, percent) {
+  await page.emulateMedia({ colorScheme });
+  const board = await studio.seedBasicBoard({
+    title: "紧凑 HTML 图解两排",
+    objects: closeEmbedRows,
+  });
+  await openBoard(page, board);
+  await setPercent(page, studio, percent);
+  await expect
+    .poll(async () => {
+      const fit = ({ htmlCaption }) =>
+        htmlCaption &&
+        (studio.edition === "initial" || Math.abs(htmlCaption.screenFont - 12) < 0.05);
+
+      return (await readZoomDetails(page, studio)).filter(fit).length;
+    })
+    .toBe(closeEmbedRows.length);
+
+  return board;
+}
+
+test("[EDIT-ZOOM-06] 59% 两排 HTML 的标题留区不遮正文，标题可选择和编辑", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const board = await openCloseEmbedRows(page, studio, "dark", 59);
+  for (const { label } of closeEmbedRows) {
+    await expect(
+      embedFrame(page, label).getByRole("heading", { name: "图解正文 · " + label }),
+    ).toBeVisible();
+    await expect(button(embedFrame(page, label), "查看步骤")).toBeVisible();
+  }
+
+  const rows = await readZoomDetails(page, studio);
+  await screenshot(page, testInfo, "embed-captions-59");
+  await observe(testInfo, "embed-caption-bounds-59", rows);
+  if (studio.edition === "ii") {
+    for (const { id } of closeEmbedRows) {
+      const { html, htmlCaption } = item(rows, id);
+      expect(html.y - (htmlCaption.box.y + htmlCaption.box.height)).toBeGreaterThanOrEqual(-0.5);
+    }
+  }
+
+  const target = closeEmbedRows[2];
+  await page.getByText(target.label, { exact: true }).click();
+  const toolbar = page.getByRole("toolbar", { name: "选区格式", exact: true });
+  await expect(toolbar.getByText(target.label, { exact: true })).toBeVisible();
+  const selected = await readZoomDetails(page, studio);
+  if (studio.edition === "ii") {
+    const handle = button(page, "移动 HTML 图解");
+    await handle.click({ trial: true });
+    const grip = await handle.boundingBox();
+    const previous = item(selected, closeEmbedRows[0].id).object;
+    expect(grip.y).toBeGreaterThanOrEqual(previous.y + previous.height - 0.5);
+    expect(grip.y + grip.height).toBeLessThanOrEqual(item(selected, target.id).html.y + 0.5);
+  }
+  await screenshot(page, testInfo, "embed-captions-59-selected");
+  await button(page, "编辑 HTML 源码").click();
+  const editor = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
+  const title = editor.getByRole("textbox", { name: "HTML 区域名称", exact: true });
+  await expect(title).toHaveValue(target.label);
+  const renamed = "下排 · 标题已修改";
+  await title.fill(renamed);
+  await button(editor, "保存源码").click();
+  await expect
+    .poll(
+      async () => (await studio.readBoard(board)).objects.find(({ id }) => id === target.id)?.label,
+    )
+    .toBe(renamed);
+});
+
+for (const theme of ["dark", "light"]) {
+  test(`[EDIT-ZOOM-07] 13% 下框内和框外的 HTML 标题使用同一底色 · ${theme}`, async ({
+    page,
+    studio,
+  }, testInfo) => {
+    await openCloseEmbedRows(page, studio, theme, 13);
+    const rows = await readZoomDetails(page, studio);
+    const top = item(rows, closeEmbedRows[0].id).htmlCaption;
+    const bottom = item(rows, closeEmbedRows[2].id).htmlCaption;
+    await screenshot(page, testInfo, `embed-captions-13-${theme}`);
+    await observe(testInfo, "embed-caption-theme-13", { top, bottom });
+    if (studio.edition === "ii") {
+      expect(top.placement).toBe("above");
+      expect(bottom.placement).toBe("inside");
+      expect(top.background).toBe(bottom.background);
+      expect(top.foreground).toBe(bottom.foreground);
+      expect(top.background).toBe(theme === "dark" ? "rgb(36, 37, 39)" : "rgb(255, 255, 255)");
+      expect(top.foreground).toBe(theme === "dark" ? "rgb(238, 238, 238)" : "rgb(32, 33, 36)");
+      expect(top.box.height).toBeCloseTo(bottom.box.height, 0);
+    }
+  });
 }
 
 test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在低倍率下可辨认", async ({

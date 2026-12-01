@@ -66,6 +66,32 @@ export function CanvasShapeFrame({
   );
 }
 
+function SectionOverviewOutline({
+  dashed,
+  geometry: { width, height },
+}: {
+  readonly dashed?: boolean;
+  readonly geometry: CanvasGeometry;
+}) {
+  const style: CSSProperties & { '--studio-ui-section-outline-limit': string } = {
+    '--studio-ui-section-outline-limit': `${Math.min(width, height) / 2}px`,
+  };
+
+  return (
+    <svg
+      className="studio-ui-canvas-section-outline"
+      data-canvas-section-outline-dashed={dashed ? '' : undefined}
+      aria-hidden="true"
+      focusable="false"
+      width={width}
+      height={height}
+      style={style}
+    >
+      <rect fill="none" />
+    </svg>
+  );
+}
+
 export function CanvasSectionFrame({
   object,
   geometry,
@@ -96,6 +122,9 @@ export function CanvasSectionFrame({
 
   return (
     <>
+      {object.strokeWidth !== 0 && (
+        <SectionOverviewOutline geometry={geometry} dashed={object.dashed} />
+      )}
       {showCaption && (
         <div
           className="studio-ui-canvas-section-title"

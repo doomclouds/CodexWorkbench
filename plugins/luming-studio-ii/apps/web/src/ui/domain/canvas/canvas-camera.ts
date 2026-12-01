@@ -3,31 +3,102 @@ import type { RefObject } from 'react';
 import type { CanvasObject, CanvasProps, CanvasViewport } from './contracts.js';
 import { createCanvasObjectStore } from './rendering/object-store.js';
 
+const cameraSettleMs = 100;
+
 function gridSpacing(zoom: number) {
   const spacing = 24 * zoom;
 
   return spacing >= 8 ? spacing : spacing * 2 ** Math.ceil(Math.log2(8 / spacing));
 }
 
+function presentSectionOutline(layer: HTMLDivElement, zoom: number) {
+  const overview = zoom < 1;
+  const property = '--studio-ui-section-overview-min-stroke';
+  const width = overview ? `${1 / zoom}px` : '';
+  if (layer.hasAttribute('data-canvas-section-overview') !== overview) {
+    layer.toggleAttribute('data-canvas-section-overview', overview);
+  }
+  if (layer.style.getPropertyValue(property) !== width) {
+    layer.style.setProperty(property, width);
+  }
+}
+
+interface RasterSchedule {
+  view: Window;
+  layer: HTMLDivElement;
+  timer: number;
+}
+
+interface CameraTransform {
+  layer: HTMLDivElement;
+  transform: string;
+}
+
+function useCanvasRaster() {
+  const scheduled = useRef<RasterSchedule | undefined>(undefined);
+  const settle = useCallback(() => {
+    const active = scheduled.current;
+    if (active) {
+      active.view.clearTimeout(active.timer);
+      active.layer.style.removeProperty('will-change');
+      scheduled.current = undefined;
+    }
+  }, []);
+  useEffect(() => settle, [settle]);
+
+  return useCallback(
+    (layer: HTMLDivElement, moving: boolean) => {
+      const view = layer.ownerDocument.defaultView;
+      if (!moving || !view) {
+        settle();
+        return;
+      }
+
+      const active = scheduled.current;
+      if (active?.layer === layer) {
+        active.view.clearTimeout(active.timer);
+      } else {
+        settle();
+        layer.style.willChange = 'transform';
+      }
+      scheduled.current = { layer, view, timer: view.setTimeout(settle, cameraSettleMs) };
+    },
+    [settle],
+  );
+}
+
 export function useCanvasCamera() {
   const world = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const present = useCallback(({ x, y, zoom }: CanvasViewport) => {
-    const layer = world.current;
-    if (layer) {
-      const transform = layer.dataset.canvasFocus ? '' : `translate(${x}px, ${y}px) scale(${zoom})`;
-      if (layer.style.transform !== transform) {
-        layer.style.transform = transform;
-      }
-    }
+  const applied = useRef<CameraTransform | undefined>(undefined);
+  const updateRaster = useCanvasRaster();
+  const present = useCallback(
+    ({ x, y, zoom }: CanvasViewport) => {
+      const layer = world.current;
+      if (layer) {
+        const transform = layer.dataset.canvasFocus
+          ? ''
+          : `translate(${x}px, ${y}px) scale(${zoom}) translateZ(0px)`;
+        const previous = applied.current;
+        if (previous?.layer !== layer || previous.transform !== transform) {
+          const moving = previous?.layer === layer && Boolean(previous.transform && transform);
+          updateRaster(layer, moving);
+          layer.style.transform = transform;
+          applied.current = { layer, transform };
+        }
 
-    const background = grid.current;
-    if (background) {
-      const spacing = gridSpacing(zoom);
-      background.style.backgroundPosition = `${x}px ${y}px`;
-      background.style.backgroundSize = `${spacing}px ${spacing}px`;
-    }
-  }, []);
+        presentSectionOutline(layer, transform ? zoom : 1);
+      }
+
+      const background = grid.current;
+      if (background) {
+        const spacing = gridSpacing(zoom);
+        background.style.backgroundPosition = `${x}px ${y}px`;
+        background.style.backgroundSize = `${spacing}px ${spacing}px`;
+      }
+    },
+    [updateRaster],
+  );
 
   return { world, grid, present };
 }
@@ -44,7 +115,7 @@ export function useCanvasDetailZoom(
       return;
     }
 
-    const timer = view.setTimeout(() => setSettled(zoom), 100);
+    const timer = view.setTimeout(() => setSettled(zoom), cameraSettleMs);
 
     return () => view.clearTimeout(timer);
   }, [continuousZoom, root, settled, zoom]);

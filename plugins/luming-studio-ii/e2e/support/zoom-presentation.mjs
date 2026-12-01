@@ -65,6 +65,24 @@ export function readZoomDetails(page, studio) {
       };
     }
 
+    function htmlCaption(element) {
+      const selector = legacy
+        ? ".studio-html-caption"
+        : "[data-canvas-embed-caption],.studio-ui-canvas-embedded-title:has(strong)";
+      const layout = caption(element, selector, "strong");
+      if (layout) {
+        const node = element.querySelector(selector);
+        const styles = getComputedStyle(node);
+
+        return {
+          ...layout,
+          placement: node.getAttribute("data-canvas-embed-caption"),
+          background: styles.backgroundColor,
+          foreground: styles.color,
+        };
+      }
+    }
+
     return [...root.querySelectorAll(selector)].map((element) => {
       const image = element.querySelector("img");
       const html = element.querySelector("iframe");
@@ -76,13 +94,7 @@ export function readZoomDetails(page, studio) {
         label: caption(element, ".studio-element-text,.studio-ui-canvas-object-label"),
         section: caption(element, ".studio-section-title,[data-canvas-section-title]"),
         sectionEditor: sectionEditor(element),
-        htmlCaption: caption(
-          element,
-          legacy
-            ? ".studio-html-caption"
-            : "[data-canvas-embed-caption],.studio-ui-canvas-embedded-title:has(strong)",
-          "strong",
-        ),
+        htmlCaption: htmlCaption(element) ?? null,
         hoverTitle: element.getAttribute("title"),
         documentTitle: caption(element, ".studio-document-title"),
         todoTitle: caption(

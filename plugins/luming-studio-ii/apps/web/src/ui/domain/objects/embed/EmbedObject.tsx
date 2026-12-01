@@ -250,10 +250,22 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
   );
 }
 
+const overviewEnterZoom = 0.23;
+const overviewInitialZoom = 0.25;
+const overviewExitZoom = 0.27;
+
 function useOverviewImage(props: EmbedObjectProps, needsFrame: boolean, scrolled: boolean) {
   const { width, height } = props.overviewSize ?? {};
   const source = props.value.html;
-  const eligible = (props.zoom ?? 1) < 0.25 && !needsFrame && !scrolled;
+  const zoom = props.zoom ?? 1;
+  const [wasOverview, setWasOverview] = useState(zoom < overviewInitialZoom);
+  const withinThreshold = wasOverview ? zoom < overviewExitZoom : zoom <= overviewEnterZoom;
+  const canUseOverview = Boolean(props.overviewSize) && !needsFrame && !scrolled;
+  const eligible = withinThreshold && canUseOverview;
+  if (eligible !== wasOverview) {
+    setWasOverview(eligible);
+  }
+
   const [failedImage, setFailedImage] = useState<string>();
   const preview = useMemo(() => {
     if (!eligible || width === undefined || height === undefined) {

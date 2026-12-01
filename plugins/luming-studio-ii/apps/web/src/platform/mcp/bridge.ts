@@ -97,18 +97,6 @@ function openingBoard(args: unknown) {
   return { valid: false } as const;
 }
 
-function preferFullscreen(app: App) {
-  const context = app.getHostContext();
-  if (
-    context?.displayMode !== 'fullscreen' &&
-    context?.availableDisplayModes?.includes('fullscreen')
-  ) {
-    app.requestDisplayMode({ mode: 'fullscreen' }).catch((error: unknown) => {
-      reportMcpWarning('无法切换鹿鸣面板的显示方式。', error);
-    });
-  }
-}
-
 function createReviewAttachment(
   app: App,
   extensions: OpenAIExtensions,
@@ -307,7 +295,6 @@ export async function connectMcpApp(onClosed: () => void) {
   }
 
   preferences.receive(app.getHostContext());
-  preferFullscreen(app);
   const restoredView = readMcpBoardView(extensions.modelContext?.getCurrent());
   publish = createContext(app, createMcpCommandId(), transport, navigation);
   if (restoredView) {

@@ -156,6 +156,7 @@
 .studio-ui-canvas-embedded-title {
   position: absolute;
   inset-inline-start: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -169,11 +170,13 @@
 
 .studio-ui-canvas-embed-caption {
   position: absolute;
-  inset-inline-end: 0;
+  inset-inline: 0;
   z-index: 1;
   box-sizing: border-box;
   min-inline-size: 0;
   overflow: hidden;
+  background: var(--board-float, Canvas);
+  color: var(--board-chrome-text, CanvasText);
   font-family: Arial, 'Microsoft YaHei', sans-serif;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -181,17 +184,14 @@
 }
 
 .studio-ui-canvas-embed-caption[data-canvas-embed-caption='inside'] {
-  inset-block-start: 0;
-  background: color-mix(in srgb, var(--board-float, Canvas) 92%, transparent);
-  color: var(--board-chrome-text, CanvasText);
-  pointer-events: none;
+  position: relative;
+  flex: none;
 }
 
 .studio-ui-canvas-embedded-grip {
   display: grid;
   place-items: center;
-  flex: 0 0 24px;
-  block-size: 24px;
+  flex: none;
   padding: 0;
   color: inherit;
   border: 1px solid var(--studio-ui-border, GrayText);

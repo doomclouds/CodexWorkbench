@@ -116,7 +116,7 @@ const scopedFixtureImports = new Map(
         "workbenchLinkProbe",
       ],
     ],
-    ["whiteboard-editing/zoom-visibility", ["readZoomDetails", "holdNextCanvasMove"]],
+    ["whiteboard-editing/zoom-visibility", ["readZoomDetails", "holdNextCanvasMove", "embedFrame"]],
     [
       "whiteboard-editing/canvas-extras",
       ["workbenchLinkProbe", "readPeerCursors", "readPlacementPreview", "controlNextTextSave"],
