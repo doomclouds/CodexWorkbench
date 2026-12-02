@@ -23,6 +23,8 @@ import {
 import type { FrameSession, FrameSource, SaveView } from './frame-session.js';
 import { EmbedSourceEditor } from './EmbedSourceEditor.js';
 import { embedOverviewPreview } from './overview-preview.js';
+import type { EmbedPreview } from './overview-preview.js';
+import { SvgBitmapPreview } from './SvgBitmapPreview.js';
 import './EmbedObject.css';
 
 function useFrameSaveView(element: EmbedObjectValue, writable: boolean) {
@@ -119,7 +121,7 @@ function useLiveFrame(
 
 interface RenderedPreview {
   readonly source: FrameSource;
-  readonly image: string;
+  readonly image: EmbedPreview;
 }
 
 function useFramePresentation(
@@ -154,7 +156,7 @@ function useFramePresentation(
     ariaBusy: !liveFrame && displayedPreview === undefined ? true : undefined,
     placeholderCoversFrame: displayedPreview ? true : undefined,
     onPreviewError: () => {
-      failImage(displayedPreview);
+      failImage(displayedPreview?.src);
       setLastPreview(undefined);
     },
   };
@@ -193,6 +195,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
     onSaveState,
     annotationLocations,
   } = props;
+  const label = element.title || defaultTitle[props.kind];
   const host = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const session = useRef<FrameSession | null>(null);
@@ -306,11 +309,21 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       aria-busy={presentation.ariaBusy}
       onPointerDown={handoff.handleAnnotationPointer}
     >
-      {displayedPreview && (
+      {displayedPreview?.rasterSize && (
+        <SvgBitmapPreview
+          key={displayedPreview.src}
+          src={displayedPreview.src}
+          size={displayedPreview.rasterSize}
+          zoom={zoom}
+          label={label}
+          onError={presentation.onPreviewError}
+        />
+      )}
+      {displayedPreview && !displayedPreview.rasterSize && (
         <img
           className="studio-ui-embed__preview"
-          src={displayedPreview}
-          alt={element.title || defaultTitle[props.kind]}
+          src={displayedPreview.src}
+          alt={label}
           draggable={false}
           onError={presentation.onPreviewError}
         />
@@ -318,7 +331,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       {liveFrame && (
         <iframe
           ref={frame}
-          title={element.title || defaultTitle[props.kind]}
+          title={label}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'"
@@ -380,7 +393,7 @@ function useOverviewImage(props: EmbedObjectProps, needsFrame: boolean, scrolled
       overview ? 'overview' : 'standalone-svg',
     );
   }, [canUsePreview, height, overview, source, width]);
-  const image = preview === failedImage ? undefined : preview;
+  const image = preview?.src === failedImage ? undefined : preview;
 
   return { image, failImage: setFailedImage };
 }

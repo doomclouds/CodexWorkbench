@@ -44,6 +44,18 @@
   pointer-events: none;
 }
 
+.studio-ui-embed__preview[data-standalone-svg] {
+  object-fit: contain;
+}
+
+canvas.studio-ui-embed__preview[data-standalone-svg]:not([hidden]) {
+  will-change: transform;
+}
+
+.studio-ui-embed__preview[hidden] {
+  display: none;
+}
+
 .studio-ui-embed__label {
   display: grid;
   box-sizing: border-box;

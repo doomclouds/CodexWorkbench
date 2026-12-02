@@ -80,6 +80,7 @@ const scopedFixtureImports = new Map(
         "countOverviewEmbeds",
         "inspectEmbedPaint",
         "observeEmbedPayloadReads",
+        "observeStandaloneSvgCanvas",
         "workbenchLinkProbe",
       ],
     ],
