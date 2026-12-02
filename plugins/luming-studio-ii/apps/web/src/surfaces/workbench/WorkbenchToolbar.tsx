@@ -10,6 +10,7 @@ import {
 import {
   Check,
   Clock3,
+  Folder,
   Import,
   LayoutGrid,
   List,
@@ -44,11 +45,13 @@ interface WorkbenchToolbarProps {
   readonly query: string;
   readonly searchExpansion?: WorkbenchSearchExpansion;
   readonly pinnedOnly: boolean;
+  readonly foldersOpen: boolean;
   readonly preferences: WorkbenchPreferences;
   readonly createBusy: boolean;
   readonly createBlocked: boolean;
   readonly onQueryChange: (query: string) => void;
   readonly onPinnedOnlyChange: (pinnedOnly: boolean) => void;
+  readonly onOpenFolders?: () => void;
   readonly onCreate: () => void;
   readonly onImport?: () => void;
   readonly onOpenTrash?: () => void;
@@ -87,11 +90,13 @@ export function WorkbenchToolbar({
   query,
   searchExpansion,
   pinnedOnly,
+  foldersOpen,
   preferences,
   createBusy,
   createBlocked,
   onQueryChange,
   onPinnedOnlyChange,
+  onOpenFolders,
   onCreate,
   onImport,
   onOpenTrash,
@@ -107,6 +112,7 @@ export function WorkbenchToolbar({
   const { layout, resolvedTheme } = preferences;
   const layoutAction = layout === 'grid' ? '切换为列表视图' : '切换为卡片视图';
   const themeAction = resolvedTheme === 'dark' ? '切换为明亮主题' : '切换为暗色主题';
+  const scopeActive = pinnedOnly || foldersOpen;
 
   function closeMenu() {
     setMenu(undefined);
@@ -174,6 +180,11 @@ export function WorkbenchToolbar({
     finishMenuAction();
   }
 
+  function handleOpenFolders() {
+    onOpenFolders?.();
+    finishMenuAction();
+  }
+
   function handleCreateBoard() {
     finishMenuAction();
     onCreate();
@@ -189,42 +200,97 @@ export function WorkbenchToolbar({
     onOpenTrash?.();
   }
 
-  return (
-    <div className="studio-workbench-controls" role="toolbar" aria-label="作品工具栏">
-      <div ref={searchGroup} className="studio-workbench-search-group" data-open={searchVisible}>
-        <button
-          ref={searchButton}
-          type="button"
-          className="studio-workbench-icon-button"
-          aria-label="搜索作品"
-          title="搜索作品"
-          aria-expanded={searchVisible}
-          onClick={handleOpenSearch}
-        >
-          <Search size={18} />
-        </button>
-        {searchVisible && (
-          <div className="studio-workbench-search">
-            <input
-              ref={searchInput}
-              aria-label="搜索作品名称"
-              placeholder="搜索作品"
-              value={query}
-              onChange={(event) => onQueryChange(event.currentTarget.value)}
-              onBlur={handleSearchBlur}
-              onKeyDown={handleSearchKeys}
-            />
+  function renderFilterMenu(filter: OpenMenu) {
+    return (
+      <WorkbenchMenu
+        anchor={filter.anchor}
+        label="作品范围"
+        initialFocus={filter.keepTriggerFocus ? 'trigger' : undefined}
+        toolbar
+        onClose={closeMenu}
+      >
+        {scopeOptions.map(({ pinned, label, icon: Icon }) => {
+          const checked = !foldersOpen && pinnedOnly === pinned;
+
+          return (
             <button
               type="button"
-              className="studio-workbench-icon-button"
-              aria-label={query ? '清除搜索' : '收起搜索'}
-              onClick={handleClearSearch}
+              key={label}
+              role="menuitemradio"
+              aria-checked={checked}
+              onClick={() => chooseScope(pinned)}
             >
-              <X size={14} />
+              <Icon size={16} />
+              <span>{label}</span>
+              {checked && <Check size={14} />}
             </button>
-          </div>
+          );
+        })}
+        {onOpenFolders && (
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={foldersOpen}
+            onClick={handleOpenFolders}
+          >
+            <Folder size={16} />
+            <span>文件夹</span>
+            {foldersOpen && <Check size={14} />}
+          </button>
         )}
-      </div>
+        <button
+          type="button"
+          role="menuitemradio"
+          aria-checked={false}
+          title={onOpenTrash ? undefined : unsupported}
+          disabled={!onOpenTrash}
+          onClick={handleOpenTrash}
+        >
+          <Trash2 size={16} />
+          <span>回收站</span>
+        </button>
+      </WorkbenchMenu>
+    );
+  }
+
+  return (
+    <div className="studio-workbench-controls" role="toolbar" aria-label="作品工具栏">
+      {!foldersOpen && (
+        <div ref={searchGroup} className="studio-workbench-search-group" data-open={searchVisible}>
+          <button
+            ref={searchButton}
+            type="button"
+            className="studio-workbench-icon-button"
+            aria-label="搜索作品"
+            title="搜索作品"
+            aria-expanded={searchVisible}
+            onClick={handleOpenSearch}
+          >
+            <Search size={18} />
+          </button>
+          {searchVisible && (
+            <div className="studio-workbench-search">
+              <input
+                ref={searchInput}
+                aria-label="搜索作品名称"
+                placeholder="搜索作品"
+                value={query}
+                onChange={(event) => onQueryChange(event.currentTarget.value)}
+                onBlur={handleSearchBlur}
+                onKeyDown={handleSearchKeys}
+              />
+              <button
+                type="button"
+                className="studio-workbench-icon-button"
+                aria-label={query ? '清除搜索' : '收起搜索'}
+                onClick={handleClearSearch}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <button
         ref={filterButton}
         type="button"
@@ -233,12 +299,12 @@ export function WorkbenchToolbar({
         title="筛选作品"
         aria-haspopup="menu"
         aria-expanded={menu?.kind === 'filter'}
-        data-active={pinnedOnly || undefined}
+        data-active={scopeActive || undefined}
         onClick={(event) => switchMenu(event, 'filter')}
         onKeyDown={(event) => openMenuFromKeyboard(event, 'filter')}
       >
         <SlidersHorizontal size={18} />
-        {pinnedOnly && <span className="studio-workbench-filter-dot" />}
+        {scopeActive && <span className="studio-workbench-filter-dot" />}
       </button>
       <button
         type="button"
@@ -271,40 +337,7 @@ export function WorkbenchToolbar({
       >
         {createBusy ? <Loader2 className="studio-workbench-spin" size={19} /> : <Plus size={21} />}
       </button>
-      {menu?.kind === 'filter' && (
-        <WorkbenchMenu
-          anchor={menu.anchor}
-          label="作品范围"
-          initialFocus={menu.keepTriggerFocus ? 'trigger' : undefined}
-          toolbar
-          onClose={closeMenu}
-        >
-          {scopeOptions.map(({ pinned, label, icon: Icon }) => (
-            <button
-              type="button"
-              key={label}
-              role="menuitemradio"
-              aria-checked={pinnedOnly === pinned}
-              onClick={() => chooseScope(pinned)}
-            >
-              <Icon size={16} />
-              <span>{label}</span>
-              {pinnedOnly === pinned && <Check size={14} />}
-            </button>
-          ))}
-          <button
-            type="button"
-            role="menuitemradio"
-            aria-checked={false}
-            title={onOpenTrash ? undefined : unsupported}
-            disabled={!onOpenTrash}
-            onClick={handleOpenTrash}
-          >
-            <Trash2 size={16} />
-            <span>回收站</span>
-          </button>
-        </WorkbenchMenu>
-      )}
+      {menu?.kind === 'filter' && renderFilterMenu(menu)}
       {menu?.kind === 'create' && (
         <WorkbenchMenu anchor={menu.anchor} label="新建作品" onClose={closeMenu}>
           <button

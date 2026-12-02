@@ -4,6 +4,10 @@ package luming.studio.v1;
 
 service BoardCatalogService {
   rpc ListBoards(ListBoardsRequest) returns (ListBoardsResponse);
+  rpc ListFolder(ListFolderRequest) returns (ListFolderResponse);
+  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
+  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
+  rpc MoveBoardToFolder(MoveBoardToFolderRequest) returns (MoveBoardToFolderResponse);
   rpc WaitForBoardCatalogChange(WaitForBoardCatalogChangeRequest) returns (WaitForBoardCatalogChangeResponse);
   rpc ListTrashedBoards(ListTrashedBoardsRequest) returns (ListTrashedBoardsResponse);
   rpc GetBoardThumbnail(GetBoardThumbnailRequest) returns (GetBoardThumbnailResponse);
@@ -49,6 +53,56 @@ message BoardSummary {
   bool can_manage = 6;
   optional uint64 preview_revision = 7;
 }
+
+message CatalogFolder {
+  string folder_id = 1;
+  string name = 2;
+}
+
+message CatalogFolderItem {
+  oneof item {
+    CatalogFolder folder = 1;
+    BoardSummary board = 2;
+  }
+}
+
+message ListFolderRequest {
+  optional string folder_id = 1;
+  uint32 page_size = 2;
+  optional uint32 offset = 3;
+}
+
+message ListFolderResponse {
+  repeated CatalogFolder path = 1;
+  repeated CatalogFolderItem items = 2;
+  optional uint32 next_offset = 3;
+}
+
+message CreateFolderRequest {
+  string folder_id = 1;
+  optional string parent_folder_id = 2;
+  string name = 3;
+}
+
+message CreateFolderResponse {
+  CatalogFolder folder = 1;
+}
+
+message RenameFolderRequest {
+  string folder_id = 1;
+  string name = 2;
+}
+
+message RenameFolderResponse {
+  CatalogFolder folder = 1;
+}
+
+message MoveBoardToFolderRequest {
+  string board_id = 1;
+  optional string folder_id = 2;
+}
+
+message MoveBoardToFolderResponse {}
 
 message ListBoardsRequest {
   string query = 1;

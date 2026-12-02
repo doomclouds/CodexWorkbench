@@ -12809,6 +12809,107 @@ function duplicateBoard(repository, actorId2, command, newBoard2) {
   });
 }
 
+// src/modules/catalog/application/pagination.ts
+var maxPageSize = 100;
+var maxCatalogOffset = 4294967295;
+function validateCatalogPagination(pageSize, offset2) {
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxPageSize) {
+    throw new CatalogQueryError("The catalog page size is out of range.");
+  }
+  const invalidRange = offset2 !== void 0 && (offset2 < 0 || offset2 > maxCatalogOffset);
+  if (invalidRange || offset2 !== void 0 && !Number.isInteger(offset2)) {
+    throw new CatalogQueryError("The catalog offset is out of range.");
+  }
+}
+
+// src/modules/catalog/application/folders.ts
+var folderIdentifier = /^[A-Za-z0-9_-]{1,128}$/u;
+function requireFolderId(value) {
+  if (!folderIdentifier.test(value)) {
+    throw new CatalogQueryError("The catalog folder identifier is invalid.");
+  }
+  return value;
+}
+function optionalFolderId(value) {
+  return value ? requireFolderId(value) : void 0;
+}
+function requireFolderName(value) {
+  const trimmed = value.trim();
+  const name = trimmed && normalizeBoardTitle(trimmed);
+  if (!name) {
+    throw new CatalogQueryError("The catalog folder name is invalid.");
+  }
+  return name;
+}
+function hasFolder(writer2, actorId2, folderId) {
+  return folderId === void 0 || Boolean(writer2.readFolder(actorId2, folderId));
+}
+function listFolder(repository, actorId2, request) {
+  const { pageSize, offset: offset2 = 0 } = request;
+  validateCatalogPagination(pageSize, offset2);
+  const listing = repository.listFolder({
+    actorId: actorId2,
+    folderId: optionalFolderId(request.folderId),
+    limit: pageSize + 1,
+    offset: offset2
+  });
+  if (!listing) {
+    return void 0;
+  }
+  const next = offset2 + pageSize;
+  const hasMore = listing.items.length > pageSize && next <= maxCatalogOffset;
+  return {
+    path: listing.path,
+    items: listing.items.slice(0, pageSize),
+    nextOffset: hasMore ? next : void 0
+  };
+}
+function createFolder(repository, actorId2, request) {
+  const folderId = requireFolderId(request.folderId);
+  const parentFolderId = optionalFolderId(request.parentFolderId);
+  const name = requireFolderName(request.name);
+  return repository.write((writer2) => {
+    const existing = writer2.readFolder(actorId2, folderId);
+    if (existing) {
+      if (existing.parentFolderId !== parentFolderId) {
+        throw new CatalogQueryError("The catalog folder identifier already has another parent.");
+      }
+      return { folderId, name: existing.name };
+    }
+    if (!hasFolder(writer2, actorId2, parentFolderId)) {
+      return void 0;
+    }
+    writer2.saveFolder(actorId2, { folderId, parentFolderId, name });
+    return { folderId, name };
+  });
+}
+function renameFolder(repository, actorId2, request) {
+  const folderId = requireFolderId(request.folderId);
+  const name = requireFolderName(request.name);
+  return repository.write((writer2) => {
+    const existing = writer2.readFolder(actorId2, folderId);
+    if (!existing) {
+      return void 0;
+    }
+    if (existing.name !== name) {
+      writer2.renameFolder(actorId2, { folderId, name });
+    }
+    return { folderId, name };
+  });
+}
+function moveBoardToFolder(repository, actorId2, { boardId, folderId: target2 }) {
+  const folderId = optionalFolderId(target2);
+  return repository.write((writer2) => {
+    const managed2 = writer2.getManagedBoard(actorId2, boardId);
+    const available = managed2?.board.canManage && managed2.trashedAtMillis === void 0;
+    if (!available || !hasFolder(writer2, actorId2, folderId)) {
+      return false;
+    }
+    writer2.placeBoard(actorId2, boardId, folderId);
+    return true;
+  });
+}
+
 // src/modules/catalog/application/management.ts
 var maxPurgeTargets = 100;
 function rejection(commandId, reason) {
@@ -12984,8 +13085,6 @@ function createCatalogChangeEvents(epoch) {
 
 // src/modules/catalog/application/index.ts
 var maxQueryLength = 512;
-var maxPageSize = 100;
-var maxOffset = 4294967295;
 var initialEntryVersion = 1n;
 function catalogLookup(actor, request, view) {
   const { order, pageSize, cursor, offset: offset2 } = request;
@@ -12996,13 +13095,7 @@ function catalogLookup(actor, request, view) {
   if (order !== "recent" && order !== "title") {
     throw new CatalogQueryError("The catalog sort order is invalid.");
   }
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxPageSize) {
-    throw new CatalogQueryError("The catalog page size is out of range.");
-  }
-  const invalidOffset = offset2 !== void 0 && (offset2 < 0 || offset2 > maxOffset);
-  if (invalidOffset || offset2 !== void 0 && !Number.isInteger(offset2)) {
-    throw new CatalogQueryError("The catalog offset is out of range.");
-  }
+  validateCatalogPagination(pageSize, offset2);
   if (offset2 !== void 0 && cursor !== void 0) {
     throw new CatalogQueryError("The catalog offset and cursor are mutually exclusive.");
   }
@@ -13068,6 +13161,10 @@ function createCatalogApplication(repository, services) {
   return {
     listBoards: (actor, request) => listBoards(repository, actor, request),
     listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
+    listFolder: (actor, request) => listFolder(repository, actor.id, request),
+    createFolder: (actor, request) => createFolder(repository, actor.id, request),
+    renameFolder: (actor, request) => renameFolder(repository, actor.id, request),
+    moveBoardToFolder: (actor, request) => moveBoardToFolder(repository, actor.id, request),
     getBoardThumbnail: (actor, request) => readThumbnail(actor.id, request),
     createBoard: (actor, command) => createBoard(repository, services, actor, command),
     duplicateBoard: (actor, command) => duplicateBoard(
@@ -31880,8 +31977,8 @@ function archiveRoute(path3, application) {
 }
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24iuwEKEUxpc3RCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0IoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiOAogV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QSFAoMYWZ0ZXJfY3Vyc29yGAEgASgJIjsKIVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRIWCg5jYXRhbG9nX2N1cnNvchgBIAEoCSJfChNUcmFzaGVkQm9hcmRTdW1tYXJ5Ei0KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGQoRdHJhc2hlZF9hdF9taWxsaXMYAiABKAQiwgEKGExpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24iNwoSQ3JlYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkiTwoTQ3JlYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiRAoVRHVwbGljYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSFwoPc291cmNlX2JvYXJkX2lkGAIgASgJIlIKFkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IucBChJNYW5hZ2VCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIQCghib2FyZF9pZBgCIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAMgASgESAGIAQESDwoFdGl0bGUYBCABKAlIABIQCgZwaW5uZWQYBSABKAhIABI7CglsaWZlY3ljbGUYBiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkTGlmZWN5Y2xlQWN0aW9uSABCCwoJb3BlcmF0aW9uQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIk8KE01hbmFnZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0ImQKEFB1cmdlQm9hcmRUYXJnZXQSEAoIYm9hcmRfaWQYASABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIl0KElB1cmdlQm9hcmRzUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEjMKB3RhcmdldHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRUYXJnZXQiTwoTUHVyZ2VCb2FyZHNSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQigAEKFkNhdGFsb2dQdXJnZUl0ZW1SZXN1bHQSEAoIYm9hcmRfaWQYASABKAkSEQoHZGVsZXRlZBgCIAEoCEgAEjYKCHJlamVjdGVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uSABCCQoHb3V0Y29tZSJNChJDYXRhbG9nUHVyZ2VSZXN1bHQSNwoFaXRlbXMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZUl0ZW1SZXN1bHQijAIKFUNhdGFsb2dDb21tYW5kUmVjZWlwdBISCgpjb21tYW5kX2lkGAEgASgJEjEKB2NyZWF0ZWQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKCHJlamVjdGVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uSAASMQoHY2hhbmdlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoGcHVyZ2VkGAUgASgLMiQubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VSZXN1bHRIAEIJCgdvdXRjb21lIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIq0wIKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYy2AkKE0JvYXJkQ2F0YWxvZ1NlcnZpY2USVwoKTGlzdEJvYXJkcxIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1JlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXNwb25zZRKEAQoZV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZRIyLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QaMy5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRJsChFMaXN0VHJhc2hlZEJvYXJkcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEmwKEUdldEJvYXJkVGh1bWJuYWlsEioubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USWgoLQ3JlYXRlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXNwb25zZRJjCg5EdXBsaWNhdGVCb2FyZBInLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlc3BvbnNlEloKC01hbmFnZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVzcG9uc2USWgoLUHVyZ2VCb2FyZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXNwb25zZRKBAQoYR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRJ+ChdHZXRXb3JrYmVuY2hQcmVmZXJlbmNlcxIwLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEocBChpVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlcxIzLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlYgZwcm90bzM");
-var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 27);
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24iMAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJ/ChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SABCBgoEaXRlbSJsChFMaXN0Rm9sZGVyUmVxdWVzdBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQFCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0IqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiagoTQ3JlYXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIlIKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIhsKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UiuwEKEUxpc3RCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0IoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiOAogV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QSFAoMYWZ0ZXJfY3Vyc29yGAEgASgJIjsKIVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRIWCg5jYXRhbG9nX2N1cnNvchgBIAEoCSJfChNUcmFzaGVkQm9hcmRTdW1tYXJ5Ei0KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGQoRdHJhc2hlZF9hdF9taWxsaXMYAiABKAQiwgEKGExpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24iNwoSQ3JlYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkiTwoTQ3JlYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiRAoVRHVwbGljYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSFwoPc291cmNlX2JvYXJkX2lkGAIgASgJIlIKFkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IucBChJNYW5hZ2VCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIQCghib2FyZF9pZBgCIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAMgASgESAGIAQESDwoFdGl0bGUYBCABKAlIABIQCgZwaW5uZWQYBSABKAhIABI7CglsaWZlY3ljbGUYBiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkTGlmZWN5Y2xlQWN0aW9uSABCCwoJb3BlcmF0aW9uQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIk8KE01hbmFnZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0ImQKEFB1cmdlQm9hcmRUYXJnZXQSEAoIYm9hcmRfaWQYASABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIl0KElB1cmdlQm9hcmRzUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEjMKB3RhcmdldHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRUYXJnZXQiTwoTUHVyZ2VCb2FyZHNSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQigAEKFkNhdGFsb2dQdXJnZUl0ZW1SZXN1bHQSEAoIYm9hcmRfaWQYASABKAkSEQoHZGVsZXRlZBgCIAEoCEgAEjYKCHJlamVjdGVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uSABCCQoHb3V0Y29tZSJNChJDYXRhbG9nUHVyZ2VSZXN1bHQSNwoFaXRlbXMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZUl0ZW1SZXN1bHQijAIKFUNhdGFsb2dDb21tYW5kUmVjZWlwdBISCgpjb21tYW5kX2lkGAEgASgJEjEKB2NyZWF0ZWQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKCHJlamVjdGVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uSAASMQoHY2hhbmdlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoGcHVyZ2VkGAUgASgLMiQubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VSZXN1bHRIAEIJCgdvdXRjb21lIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIq0wIKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYy3QwKE0JvYXJkQ2F0YWxvZ1NlcnZpY2USVwoKTGlzdEJvYXJkcxIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1JlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXNwb25zZRJXCgpMaXN0Rm9sZGVyEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlc3BvbnNlEl0KDENyZWF0ZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVzcG9uc2USXQoMUmVuYW1lRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXNwb25zZRJsChFNb3ZlQm9hcmRUb0ZvbGRlchIqLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEoQBChlXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlEjIubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBozLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEmwKEUxpc3RUcmFzaGVkQm9hcmRzEioubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USbAoRR2V0Qm9hcmRUaHVtYm5haWwSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRJaCgtDcmVhdGVCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlc3BvbnNlEmMKDkR1cGxpY2F0ZUJvYXJkEicubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USWgoLTWFuYWdlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXNwb25zZRJaCgtQdXJnZUJvYXJkcxIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1Jlc3BvbnNlEoEBChhHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHQSMS5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEn4KF0dldFdvcmtiZW5jaFByZWZlcmVuY2VzEjAubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaMS5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2UShwEKGlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzEjMubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaNC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2ViBnByb3RvMw");
+var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 37);
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
 var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
@@ -31927,6 +32024,52 @@ async function serveCatalogChangeWait(changes, request, response, actor) {
   }
   const output = create(method.output, { catalogCursor: changes.cursor });
   sendProtobuf(response, toBinary(method.output, output));
+}
+
+// src/entrypoints/http/catalog-folder-routes.ts
+function requireLocalFolderActor(actor) {
+  if (actor.kind === "agent" || actor.guestScope !== void 0) {
+    throw new WhiteboardAccessError();
+  }
+}
+function requireAvailableFolder(value) {
+  if (value === void 0) {
+    throw new WhiteboardAccessError();
+  }
+  return value;
+}
+function createCatalogFolderRoutes(application) {
+  const { listFolder: listFolder3, createFolder: createFolder2, renameFolder: renameFolder3, moveBoardToFolder: moveBoardToFolder2 } = BoardCatalogService.method;
+  return [
+    unaryRoute(listFolder3, (actor, request) => {
+      requireLocalFolderActor(actor);
+      const result = requireAvailableFolder(application.listFolder(actor, request));
+      return {
+        path: [...result.path],
+        items: result.items.map((item) => ({
+          item: item.kind === "folder" ? { case: "folder", value: item.folder } : { case: "board", value: item.board }
+        })),
+        nextOffset: result.nextOffset
+      };
+    }),
+    unaryRoute(createFolder2, (actor, request) => {
+      requireLocalFolderActor(actor);
+      const folder = requireAvailableFolder(application.createFolder(actor, request));
+      return { folder };
+    }),
+    unaryRoute(renameFolder3, (actor, request) => {
+      requireLocalFolderActor(actor);
+      const folder = requireAvailableFolder(application.renameFolder(actor, request));
+      return { folder };
+    }),
+    unaryRoute(moveBoardToFolder2, (actor, { boardId, folderId }) => {
+      requireLocalFolderActor(actor);
+      if (!application.moveBoardToFolder(actor, { boardId: requireId(boardId), folderId })) {
+        throw new WhiteboardAccessError();
+      }
+      return {};
+    })
+  ];
 }
 
 // src/entrypoints/http/catalog-preferences.ts
@@ -32052,6 +32195,7 @@ function createCatalogRoutes(application, changes) {
     getCatalogCommandReceipt
   } = BoardCatalogService.method;
   return [
+    ...createCatalogFolderRoutes(application),
     ...createCatalogPreferenceRoutes(application),
     unaryRoute(listBoards3, (actor, request) => {
       const { query, order, pageSize, cursor, pinnedOnly, offset: offset2 } = request;
@@ -41152,6 +41296,61 @@ function duplicateBoard2(connection, sourceBoardId, destinationBoardId, publish)
   return void 0;
 }
 
+// src/infrastructure/adapters/catalog/folder-storage.ts
+function readFolderSummary(row) {
+  const { folder_id: folderId, name } = row;
+  if (typeof folderId !== "string" || typeof name !== "string") {
+    throw new Error("Invalid catalog folder.");
+  }
+  return { folderId, name };
+}
+function readFolder(connection, actorId2, folderId) {
+  const row = connection.prepare(
+    "SELECT folder_id, name, parent_folder_id FROM catalog_folders WHERE actor_id = ? AND folder_id = ?"
+  ).get(actorId2, folderId);
+  if (!row) {
+    return void 0;
+  }
+  const parent = row.parent_folder_id;
+  if (parent !== null && typeof parent !== "string") {
+    throw new Error("Invalid catalog folder parent.");
+  }
+  return { ...readFolderSummary(row), parentFolderId: parent ?? void 0 };
+}
+function readFolderPath(connection, actorId2, folderId) {
+  return connection.prepare(
+    `WITH RECURSIVE path (actor_id, folder_id, parent_folder_id, name, depth) AS (
+         SELECT actor_id, folder_id, parent_folder_id, name, 0
+         FROM catalog_folders WHERE actor_id = ? AND folder_id = ?
+         UNION ALL
+         SELECT f.actor_id, f.folder_id, f.parent_folder_id, f.name, path.depth + 1
+         FROM catalog_folders AS f
+         JOIN path ON f.actor_id = path.actor_id AND f.folder_id = path.parent_folder_id
+       )
+       SELECT folder_id, name FROM path ORDER BY depth DESC`
+  ).all(actorId2, folderId).map(readFolderSummary);
+}
+function saveFolder(connection, actorId2, { folderId, parentFolderId, name }) {
+  connection.prepare(
+    "INSERT INTO catalog_folders (actor_id, folder_id, parent_folder_id, name) VALUES (?, ?, ?, ?)"
+  ).run(actorId2, folderId, parentFolderId ?? null, name);
+}
+function renameFolder2(connection, actorId2, { folderId, name }) {
+  connection.prepare("UPDATE catalog_folders SET name = ? WHERE actor_id = ? AND folder_id = ?").run(name, actorId2, folderId);
+}
+function placeBoard(connection, actorId2, boardId, folderId) {
+  if (folderId === void 0) {
+    const removed = connection.prepare("DELETE FROM catalog_board_placements WHERE actor_id = ? AND board_id = ?").run(actorId2, boardId);
+    return removed.changes > 0;
+  }
+  const saved = connection.prepare(
+    `INSERT INTO catalog_board_placements (actor_id, board_id, folder_id) VALUES (?, ?, ?)
+      ON CONFLICT (actor_id, board_id) DO UPDATE SET folder_id = excluded.folder_id
+      WHERE catalog_board_placements.folder_id <> excluded.folder_id`
+  ).run(actorId2, boardId, folderId);
+  return saved.changes > 0;
+}
+
 // src/infrastructure/adapters/catalog/management-receipts.ts
 function text2(value) {
   if (typeof value !== "string") {
@@ -41259,6 +41458,27 @@ var catalogSchema = `
     updated_at_millis INTEGER NOT NULL CHECK (updated_at_millis >= 0),
     pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)),
     entry_version INTEGER NOT NULL CHECK (entry_version >= 0)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS catalog_folders (
+    actor_id TEXT NOT NULL,
+    folder_id TEXT NOT NULL,
+    parent_folder_id TEXT CHECK (parent_folder_id <> folder_id),
+    name TEXT NOT NULL,
+    PRIMARY KEY (actor_id, folder_id),
+    FOREIGN KEY (actor_id, parent_folder_id) REFERENCES catalog_folders (actor_id, folder_id)
+  ) STRICT;
+
+  CREATE INDEX IF NOT EXISTS catalog_folders_by_parent
+    ON catalog_folders (actor_id, parent_folder_id);
+
+  CREATE TABLE IF NOT EXISTS catalog_board_placements (
+    actor_id TEXT NOT NULL,
+    board_id TEXT NOT NULL,
+    folder_id TEXT NOT NULL,
+    PRIMARY KEY (actor_id, board_id),
+    FOREIGN KEY (actor_id, folder_id) REFERENCES catalog_folders (actor_id, folder_id),
+    FOREIGN KEY (board_id, actor_id) REFERENCES board_members (board_id, actor_id) ON DELETE CASCADE
   ) STRICT;
 
   CREATE TABLE IF NOT EXISTS catalog_create_receipts (
@@ -41854,6 +42074,37 @@ function listBoards2(connection, lookup) {
     readListSummary
   );
 }
+function readFolderItem(row) {
+  return row.item_kind === 0n ? { kind: "folder", folder: readFolderSummary(row) } : { kind: "board", board: readListSummary(row) };
+}
+function listFolder2(connection, { actorId: actorId2, folderId, limit, offset: offset2 }) {
+  const path3 = folderId === void 0 ? [] : readFolderPath(connection, actorId2, folderId);
+  if (folderId !== void 0 && path3.length === 0) {
+    return void 0;
+  }
+  const statement = connection.prepare(`
+    WITH members AS (
+      SELECT 0 AS item_kind, folder_id, name, NULL AS board_id, NULL AS title,
+        NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
+        NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision
+      FROM catalog_folders
+      WHERE actor_id = ? AND parent_folder_id IS ?
+      UNION ALL
+      SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision
+      ${catalogTables}
+      LEFT JOIN catalog_board_placements AS placement
+        ON placement.actor_id = m.actor_id AND placement.board_id = b.board_id
+      WHERE m.actor_id = ? AND ${activeBoards} AND placement.folder_id IS ?
+    )
+    SELECT * FROM members
+    ORDER BY item_kind, lower(name), ${catalogOrderings.recent.columns}, folder_id
+    LIMIT ? OFFSET ?
+  `);
+  statement.setReadBigInts(true);
+  const parent = folderId ?? null;
+  const items = statement.all(actorId2, parent, actorId2, parent, limit, offset2);
+  return { path: path3, items: items.map(readFolderItem) };
+}
 function listTrashedBoards2(connection, lookup) {
   const condition = lookup.pinnedOnly ? ownedPinnedTrash : ownedTrash;
   return listRows(connection, lookup, condition, trashOrderings[lookup.order]).map((row) => ({
@@ -41973,6 +42224,7 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
   database.write((connection) => connection.exec(catalogSchema));
   return {
     listBoards: (lookup) => database.read((connection) => listBoards2(connection, lookup)),
+    listFolder: (lookup) => database.read((connection) => listFolder2(connection, lookup)),
     listTrashedBoards: (lookup) => database.read((connection) => listTrashedBoards2(connection, lookup)),
     readThumbnail: (lookup, cached) => database.read((connection) => readCatalogThumbnail(connection, lookup, cached)),
     getReceipt: (actorId2, commandId) => database.read((connection) => getReceipt(connection, actorId2, commandId)?.receipt),
@@ -42002,6 +42254,20 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
             return rejected7;
           },
           getManagedBoard: (actorId2, boardId) => getManagedBoard(connection, actorId2, boardId),
+          readFolder: (actorId2, folderId) => readFolder(connection, actorId2, folderId),
+          saveFolder: (actorId2, folder) => {
+            saveFolder(connection, actorId2, folder);
+            changed = true;
+          },
+          renameFolder: (actorId2, folder) => {
+            renameFolder2(connection, actorId2, folder);
+            changed = true;
+          },
+          placeBoard: (actorId2, boardId, folderId) => {
+            if (placeBoard(connection, actorId2, boardId, folderId)) {
+              changed = true;
+            }
+          },
           changeBoard: (board, lifecycle2) => {
             changeBoard(connection, board, recordLifecycleVersion, lifecycle2);
             changed = true;

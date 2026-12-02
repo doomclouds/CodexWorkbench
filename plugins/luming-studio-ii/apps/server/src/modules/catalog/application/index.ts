@@ -2,6 +2,7 @@ import { catalogTimestamp, normalizeBoardTitle } from '../domain/index.js';
 import type {
   CatalogBoardSummary,
   CatalogCreatedReceipt,
+  CatalogFolder,
   CatalogOrder,
   CatalogReceipt,
   CatalogScope,
@@ -14,17 +15,29 @@ import { createCatalogThumbnailReader } from './catalog-thumbnail.js';
 import { CatalogQueryError, readCatalogCursor, writeCatalogCursor } from './cursor.js';
 import { duplicateBoard, type DuplicateBoardCommand } from './duplicate-board.js';
 import {
+  createFolder,
+  listFolder,
+  moveBoardToFolder,
+  renameFolder,
+  type CatalogFolderListRequest,
+  type CatalogFolderPage,
+  type CreateCatalogFolderRequest,
+  type MoveCatalogBoardRequest,
+} from './folders.js';
+import {
   manageBoard,
   purgeBoards,
   type ManageBoardCommand,
   type PurgeBoardsCommand,
 } from './management.js';
+import { validateCatalogPagination } from './pagination.js';
 
 export { CatalogQueryError } from './cursor.js';
 export { createCatalogChangeEvents, type CatalogChangeEvents } from './change-events.js';
 export type { DuplicateBoardCommand } from './duplicate-board.js';
 export type {
   CatalogBoardSummary,
+  CatalogFolder,
   CatalogReceipt,
   CatalogRejectionReason,
   CatalogTrashedBoard,
@@ -64,6 +77,10 @@ export interface CreateBoardCommand {
 export interface CatalogApplication {
   listBoards(actor: CatalogActor, request: CatalogListRequest): CatalogPage;
   listTrashedBoards(actor: CatalogActor, request: CatalogListRequest): CatalogTrashPage;
+  listFolder(actor: CatalogActor, request: CatalogFolderListRequest): CatalogFolderPage | undefined;
+  createFolder(actor: CatalogActor, request: CreateCatalogFolderRequest): CatalogFolder | undefined;
+  renameFolder(actor: CatalogActor, request: CatalogFolder): CatalogFolder | undefined;
+  moveBoardToFolder(actor: CatalogActor, request: MoveCatalogBoardRequest): boolean;
   getBoardThumbnail(actor: CatalogActor, request: CatalogThumbnailRequest): CatalogThumbnailResult;
   createBoard(actor: CatalogActor, command: CreateBoardCommand): CatalogReceipt;
   duplicateBoard(actor: CatalogActor, command: DuplicateBoardCommand): CatalogReceipt;
@@ -80,8 +97,6 @@ interface CatalogServices {
 }
 
 const maxQueryLength = 512;
-const maxPageSize = 100;
-const maxOffset = 0xff_ff_ff_ff;
 const initialEntryVersion = 1n;
 
 function catalogLookup(
@@ -97,14 +112,8 @@ function catalogLookup(
   if (order !== 'recent' && order !== 'title') {
     throw new CatalogQueryError('The catalog sort order is invalid.');
   }
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxPageSize) {
-    throw new CatalogQueryError('The catalog page size is out of range.');
-  }
 
-  const invalidOffset = offset !== undefined && (offset < 0 || offset > maxOffset);
-  if (invalidOffset || (offset !== undefined && !Number.isInteger(offset))) {
-    throw new CatalogQueryError('The catalog offset is out of range.');
-  }
+  validateCatalogPagination(pageSize, offset);
   if (offset !== undefined && cursor !== undefined) {
     throw new CatalogQueryError('The catalog offset and cursor are mutually exclusive.');
   }
@@ -211,6 +220,10 @@ export function createCatalogApplication(
   return {
     listBoards: (actor, request) => listBoards(repository, actor, request),
     listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
+    listFolder: (actor, request) => listFolder(repository, actor.id, request),
+    createFolder: (actor, request) => createFolder(repository, actor.id, request),
+    renameFolder: (actor, request) => renameFolder(repository, actor.id, request),
+    moveBoardToFolder: (actor, request) => moveBoardToFolder(repository, actor.id, request),
     getBoardThumbnail: (actor, request) => readThumbnail(actor.id, request),
     createBoard: (actor, command) => createBoard(repository, services, actor, command),
     duplicateBoard: (actor, command) =>

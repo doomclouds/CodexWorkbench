@@ -34,6 +34,7 @@ function fixture() {
     updatePreferences: vi.fn(),
     listBoards,
     listTrashedBoards,
+    listFolder: vi.fn(),
     getReceipt,
     write(work) {
       let persist: (() => void) | undefined;
@@ -50,6 +51,10 @@ function fixture() {
         },
         duplicateBoard: vi.fn(),
         getManagedBoard: vi.fn(),
+        readFolder: vi.fn(),
+        saveFolder: vi.fn(),
+        renameFolder: vi.fn(),
+        placeBoard: vi.fn(),
         changeBoard: vi.fn(),
         deleteBoard: vi.fn(),
         saveManagementReceipt: vi.fn(),

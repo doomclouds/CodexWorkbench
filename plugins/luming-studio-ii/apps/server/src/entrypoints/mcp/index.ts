@@ -6,6 +6,7 @@ import { registerAgentActivity } from './agent-activity.js';
 import { createAgentReceiptLookup, registerArtifactApply } from './artifact-apply.js';
 import { registerArtifactContext } from './artifact-context.js';
 import { artifactListSchema, listArtifacts } from './catalog/artifact-list.js';
+import { registerFolderList } from './catalog/folder-list.js';
 import { registerArtifactRead } from './artifact-read.js';
 import { registerArtifactTools } from './artifact-tools.js';
 import { studioMcpIcon } from './branding.js';
@@ -234,6 +235,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
       }
     },
   );
+  registerFolderList(server, options);
   registerSuggestions(server, options);
   const readOptions = { ...options, observeRead: agentActivity?.startRead };
   registerArtifactContext(server, readOptions);

@@ -75,7 +75,7 @@ async function connect(actor = owner) {
 type Studio = Awaited<ReturnType<typeof connect>>;
 type Result = Awaited<ReturnType<Studio['call']>>;
 
-async function workbenchPreferenceRequest<Input extends DescMessage>(
+async function catalogPanelRequest<Input extends DescMessage>(
   studio: Studio,
   method: DescMethodUnary<Input>,
   input: MessageInitShape<Input>,
@@ -94,7 +94,7 @@ async function workbenchPreferenceRequest<Input extends DescMessage>(
   });
   const response = result._meta?.response as { status: number; body: string } | undefined;
   if (!response) {
-    throw new Error('Expected a preferences response from the Studio panel bridge.');
+    throw new Error('Expected a catalog response from the Studio panel bridge.');
   }
 
   return response;
@@ -107,15 +107,15 @@ test('shares per-actor workbench preferences across MCP clients and a service re
   const second = await connect();
   try {
     const [layout, theme] = await Promise.all([
-      workbenchPreferenceRequest(first, update, { changes: { layout: 'list', pinnedOnly: true } }),
-      workbenchPreferenceRequest(second, update, { changes: { theme: 'dark' } }),
+      catalogPanelRequest(first, update, { changes: { layout: 'list', pinnedOnly: true } }),
+      catalogPanelRequest(second, update, { changes: { theme: 'dark' } }),
     ]);
     expect([layout.status, theme.status]).toEqual([200, 200]);
-    const invalid = await workbenchPreferenceRequest(first, update, {
+    const invalid = await catalogPanelRequest(first, update, {
       changes: { layout: 'tiles' },
     });
     expect(invalid.status).toBe(400);
-    const scope = await workbenchPreferenceRequest(second, update, {
+    const scope = await catalogPanelRequest(second, update, {
       changes: { pinnedOnly: false },
     });
     expect(scope.status).toBe(200);
@@ -128,21 +128,21 @@ test('shares per-actor workbench preferences across MCP clients and a service re
   const otherOwner = await connect('other-catalog-owner');
   const guest = await connect('catalog-guest');
   try {
-    const result = await workbenchPreferenceRequest(reopened, read, {});
+    const result = await catalogPanelRequest(reopened, read, {});
     expect(result.status).toBe(200);
     expect(fromBinary(read.output, Buffer.from(result.body, 'base64')).preferences).toMatchObject({
       layout: 'list',
       theme: 'dark',
       pinnedOnly: false,
     });
-    const independent = await workbenchPreferenceRequest(otherOwner, read, {});
+    const independent = await catalogPanelRequest(otherOwner, read, {});
     expect(
       fromBinary(read.output, Buffer.from(independent.body, 'base64')).preferences,
     ).not.toHaveProperty('layout');
-    expect((await workbenchPreferenceRequest(guest, read, {})).status).toBe(403);
-    expect(
-      (await workbenchPreferenceRequest(guest, update, { changes: { layout: 'grid' } })).status,
-    ).toBe(403);
+    expect((await catalogPanelRequest(guest, read, {})).status).toBe(403);
+    expect((await catalogPanelRequest(guest, update, { changes: { layout: 'grid' } })).status).toBe(
+      403,
+    );
   } finally {
     await Promise.all([reopened.close(), otherOwner.close(), guest.close()]);
   }
@@ -175,6 +175,64 @@ async function manage(studio: Studio, args: Record<string, unknown>) {
 function createBoard(studio: Studio, slug: string) {
   return manage(studio, { action: 'create', commandId: 'create-' + slug, title: slug });
 }
+
+test('lists nested folders with paging and the original board ID, scoped to the caller', async () => {
+  const studio = await connect();
+  const visitor = await connect('mcp-folder-visitor');
+  try {
+    const board = await createBoard(studio, 'FolderDiagram');
+    const rootBoard = await createBoard(studio, 'RootDiagram');
+    const { createFolder, moveBoardToFolder } = BoardCatalogService.method;
+    const project = 'c1c2f3900cb44a7bb7c273ed95e7c460';
+    const design = 'bef8f66cb6b9426c8de419695b3f45fe';
+    expect(
+      (await catalogPanelRequest(studio, createFolder, { folderId: project, name: '项目' })).status,
+    ).toBe(200);
+    expect(
+      (
+        await catalogPanelRequest(studio, createFolder, {
+          folderId: design,
+          parentFolderId: project,
+          name: '设计',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await catalogPanelRequest(studio, moveBoardToFolder, {
+          boardId: board.id,
+          folderId: design,
+        })
+      ).status,
+    ).toBe(200);
+
+    const first = await studio.call('folder_list', { pageSize: 1 });
+    expect(data(first)).toMatchObject({
+      path: [],
+      items: [{ type: 'folder', id: project, name: '项目' }],
+      nextOffset: 1,
+    });
+    const next = await studio.call('folder_list', { pageSize: 1, offset: 1 });
+    expect(data(next)).toMatchObject({
+      items: [{ type: 'whiteboard', id: rootBoard.id, name: rootBoard.title }],
+    });
+    const nested = await studio.call('folder_list', { folderId: design });
+    expect(data(nested)).toMatchObject({
+      path: [
+        { type: 'folder', id: project, name: '项目' },
+        { type: 'folder', id: design, name: '设计' },
+      ],
+      items: [{ type: 'whiteboard', id: board.id, name: board.title }],
+    });
+    const read = await studio.call('artifact_read', { boardId: board.id, mode: 'summary' });
+    expect(read.structuredContent).toMatchObject({ ok: true });
+    expect(data(await visitor.call('folder_list', {}))).toMatchObject({ path: [], items: [] });
+    const hidden = await visitor.call('folder_list', { folderId: design });
+    expect(hidden.structuredContent).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+  } finally {
+    await Promise.all([studio.close(), visitor.close()]);
+  }
+});
 
 function updateBoard(studio: Studio, board: Artifact, action: 'pin' | 'trash' | 'restore') {
   return manage(studio, {

@@ -13,6 +13,27 @@ export const catalogSchema = `
     entry_version INTEGER NOT NULL CHECK (entry_version >= 0)
   ) STRICT;
 
+  CREATE TABLE IF NOT EXISTS catalog_folders (
+    actor_id TEXT NOT NULL,
+    folder_id TEXT NOT NULL,
+    parent_folder_id TEXT CHECK (parent_folder_id <> folder_id),
+    name TEXT NOT NULL,
+    PRIMARY KEY (actor_id, folder_id),
+    FOREIGN KEY (actor_id, parent_folder_id) REFERENCES catalog_folders (actor_id, folder_id)
+  ) STRICT;
+
+  CREATE INDEX IF NOT EXISTS catalog_folders_by_parent
+    ON catalog_folders (actor_id, parent_folder_id);
+
+  CREATE TABLE IF NOT EXISTS catalog_board_placements (
+    actor_id TEXT NOT NULL,
+    board_id TEXT NOT NULL,
+    folder_id TEXT NOT NULL,
+    PRIMARY KEY (actor_id, board_id),
+    FOREIGN KEY (actor_id, folder_id) REFERENCES catalog_folders (actor_id, folder_id),
+    FOREIGN KEY (board_id, actor_id) REFERENCES board_members (board_id, actor_id) ON DELETE CASCADE
+  ) STRICT;
+
   CREATE TABLE IF NOT EXISTS catalog_create_receipts (
     actor_id TEXT NOT NULL,
     command_id TEXT NOT NULL,

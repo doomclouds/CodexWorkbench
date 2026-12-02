@@ -126,6 +126,7 @@ async function verifyAppTools(client) {
     'artifact_read',
     'artifact_share',
     'artifact_suggest',
+    'folder_list',
     'studio_app_request',
     'studio_open',
   ];
@@ -275,6 +276,36 @@ async function verifyBoardRoundtrip(client, sessionId, rpc) {
   assert.equal(rejected._meta, undefined);
 
   return boardId;
+}
+
+async function verifyFolderRoundtrip(client, rpc, boardId) {
+  const { BoardCatalogService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/catalog/service',
+  );
+  const { createFolder, moveBoardToFolder } = BoardCatalogService.method;
+  const projectId = 'c1c2f3900cb44a7bb7c273ed95e7c460';
+  const designId = 'bef8f66cb6b9426c8de419695b3f45fe';
+  await rpc(BoardCatalogService, createFolder, { folderId: projectId, name: '项目' });
+  await rpc(BoardCatalogService, createFolder, {
+    folderId: designId,
+    parentFolderId: projectId,
+    name: '设计',
+  });
+  await rpc(BoardCatalogService, moveBoardToFolder, { boardId, folderId: designId });
+  const result = await client.callTool({ name: 'folder_list', arguments: { folderId: designId } });
+  assert.equal(result.structuredContent?.ok, true);
+  assert.deepEqual(result.structuredContent.data.path, [
+    { type: 'folder', id: projectId, name: '项目' },
+    { type: 'folder', id: designId, name: '设计' },
+  ]);
+  assert.deepEqual(result.structuredContent.data.items, [
+    { type: 'whiteboard', id: boardId, name: 'MCP runtime smoke' },
+  ]);
+  const read = await client.callTool({
+    name: 'artifact_read',
+    arguments: { boardId, mode: 'summary' },
+  });
+  assert.equal(read.structuredContent?.ok, true);
 }
 
 async function verifyArchiveRoundtrip(client, sessionId) {
@@ -722,6 +753,7 @@ async function protocolSmoke(client, dataRoot, install) {
   const sessionId = await openWorkbench(client);
   const rpc = createAppRpc(client, sessionId);
   const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
+  await verifyFolderRoundtrip(client, rpc, boardId);
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
   await verifySuggestionRoundtrip(client, sessionId, rpc, reviewBoard, dataRoot);
   await verifyModelReadingAndWriting(client, rpc, reviewBoard);

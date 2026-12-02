@@ -5,6 +5,8 @@ import {
   BoardSortOrder,
   CatalogRejectionReason,
   type BoardSummary,
+  type CatalogFolder as WireFolder,
+  type CatalogFolderItem as WireFolderItem,
   type CatalogCommandReceipt,
   type GetCatalogCommandReceiptResponse,
   type GetBoardThumbnailResponse,
@@ -12,6 +14,9 @@ import {
 import type {
   BoardCatalogService,
   CatalogBoardSummary,
+  CatalogFolder,
+  CatalogFolderItem,
+  CatalogFolderService,
   CatalogListRequest,
   CatalogPost,
   CatalogReceipt,
@@ -177,6 +182,57 @@ export function readReceiptLookup<Receipt>(
   }
 }
 
+function readFolder(folder: WireFolder | undefined, expectedId?: string): CatalogFolder {
+  if (!folder?.folderId.trim() || !folder.name.trim()) {
+    throw new Error('目录响应缺少文件夹资料。');
+  }
+  if (expectedId !== undefined && folder.folderId !== expectedId) {
+    throw new Error('目录响应包含意外的文件夹 ID。');
+  }
+
+  return { folderId: folder.folderId, name: folder.name };
+}
+
+function readFolderItem({ item }: WireFolderItem): CatalogFolderItem {
+  switch (item.case) {
+    case 'folder':
+      return { kind: 'folder', folder: readFolder(item.value) };
+    case 'board':
+      return { kind: 'board', board: readBoard(item.value) };
+    case undefined:
+      throw new Error('目录响应缺少目录项。');
+  }
+}
+
+function createCatalogFolderService(post: CatalogPost): CatalogFolderService {
+  const { listFolder, createFolder, renameFolder, moveBoardToFolder } = wireService.method;
+
+  return {
+    async listFolder(input, signal) {
+      const { path, items, nextOffset } = await request(post, listFolder, input, signal);
+
+      return {
+        path: path.map((folder) => readFolder(folder)),
+        items: items.map(readFolderItem),
+        nextOffset,
+      };
+    },
+    async createFolder(input, signal) {
+      const { folder } = await request(post, createFolder, input, signal);
+
+      return readFolder(folder, input.folderId);
+    },
+    async renameFolder(input, signal) {
+      const { folder } = await request(post, renameFolder, input, signal);
+
+      return readFolder(folder, input.folderId);
+    },
+    async moveBoardToFolder(input, signal) {
+      await request(post, moveBoardToFolder, input, signal);
+    },
+  };
+}
+
 export function createBoardCatalogService(
   post: CatalogPost,
   observeVisibility?: ObserveCatalogVisibility,
@@ -191,6 +247,7 @@ export function createBoardCatalogService(
   } = wireService.method;
 
   return {
+    folders: createCatalogFolderService(post),
     async listBoards(input, signal?: AbortSignal) {
       const { boards, nextCursor, catalogCursor } = await request(
         post,
