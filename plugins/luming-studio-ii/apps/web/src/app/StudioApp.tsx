@@ -106,6 +106,23 @@ const {
   'recycle-bin': RecycleBinPage,
 } = studioPages;
 
+const newHtmlPageTitle = '未命名 HTML 页面';
+const newHtmlPageSource = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${newHtmlPageTitle}</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 2rem; font: 1rem/1.6 system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <main><p>在 Codex 对话里描述你想要的页面，Agent 会更新这里。</p></main>
+</body>
+</html>`;
+
 interface GuestWhiteboardProps extends BoardPageProps {
   readonly boardId: string;
   readonly access: BoardAccess;
@@ -306,6 +323,23 @@ export function StudioApp({
     navigate({ kind: 'html-page', pageId });
   }
 
+  async function createWorkbenchHtmlPage(
+    commandId: string,
+    folderId: string | undefined,
+    signal: AbortSignal,
+  ) {
+    if (!htmlPages) {
+      throw new Error('当前不能创建 HTML 页面。');
+    }
+
+    const { entry } = await htmlPages.create(
+      { commandId, title: newHtmlPageTitle, source: newHtmlPageSource, folderId },
+      signal,
+    );
+
+    return entry.pageId;
+  }
+
   async function saveLegacyHtml({ title, source }: { title: string; source: string }) {
     if (!htmlPages || location.kind !== 'whiteboard') {
       throw new Error('当前不能创建 HTML 页面。');
@@ -460,6 +494,7 @@ export function StudioApp({
         createCommandId={createCommandId}
         onOpenBoard={handleOpenBoard}
         onOpenHtmlPage={htmlPages ? handleOpenHtmlPage : undefined}
+        createHtmlPage={htmlPages ? createWorkbenchHtmlPage : undefined}
         copyBoardLink={copyBoardLink}
         onOpenSharing={handleOpenBoardSharing}
         creation={creation}

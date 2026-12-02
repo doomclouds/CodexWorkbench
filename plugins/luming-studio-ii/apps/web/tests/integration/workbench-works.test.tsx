@@ -212,3 +212,56 @@ it('routes recovery of a page to its own service when a board shares its identif
     fixture.dispose();
   }
 });
+
+it('retries an uncertain HTML creation with the same command and opens the saved page once', async () => {
+  const fixture = createControlFixture();
+  const catalog: BoardCatalogService = {
+    listBoards: async () => ({ boards: [] }),
+    listWorks: async () => ({ items: [] }),
+    createBoard: unexpected,
+    getReceipt: unexpected,
+  };
+  const commands: string[] = [];
+  const openedPages: string[] = [];
+  let sequence = 0;
+
+  try {
+    await act(async () =>
+      fixture.render(
+        <WorkbenchSurface
+          catalog={catalog}
+          creation={creation}
+          createCommandId={() => 'create-' + ++sequence}
+          preferences={preferences}
+          onOpenBoard={() => undefined}
+          onOpenHtmlPage={(id) => openedPages.push(id)}
+          createHtmlPage={async (commandId, folderId) => {
+            expect(folderId).toBeUndefined();
+            commands.push(commandId);
+            if (commands.length === 1) {
+              throw new Error('连接中断');
+            }
+
+            return 'new-html-page';
+          }}
+        />,
+      ),
+    );
+    await act(async () => {
+      const createPage = button(fixture.host, '新建 HTML 页面');
+      createPage.click();
+      createPage.click();
+    });
+    expect(commands).toEqual(['create-1']);
+    expect(openedPages).toEqual([]);
+    expect(fixture.host.querySelector('[role="alert"]')?.textContent).toContain(
+      '新建 HTML 页面失败。连接中断',
+    );
+
+    await click(fixture.host, '新建 HTML 页面');
+    expect(commands).toEqual(['create-1', 'create-1']);
+    expect(openedPages).toEqual(['new-html-page']);
+  } finally {
+    fixture.dispose();
+  }
+});

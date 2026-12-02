@@ -10,6 +10,7 @@ import {
 import {
   Check,
   Clock3,
+  FileCode2,
   Folder,
   Import,
   LayoutGrid,
@@ -54,6 +55,7 @@ interface WorkbenchToolbarProps {
   readonly onQueryChange: (query: string) => void;
   readonly onScopeChange: (scope: WorkbenchScope) => void;
   readonly onCreate: () => void;
+  readonly onCreateHtml?: () => void;
   readonly onImport?: () => void;
   readonly onOpenTrash?: () => void;
   readonly filterButton?: Ref<HTMLButtonElement>;
@@ -99,6 +101,7 @@ export function WorkbenchToolbar({
   onQueryChange,
   onScopeChange,
   onCreate,
+  onCreateHtml,
   onImport,
   onOpenTrash,
   filterButton,
@@ -185,6 +188,11 @@ export function WorkbenchToolbar({
   function handleCreateBoard() {
     finishMenuAction();
     onCreate();
+  }
+
+  function handleCreateHtmlPage() {
+    finishMenuAction();
+    onCreateHtml?.();
   }
 
   function handleImport() {
@@ -336,6 +344,17 @@ export function WorkbenchToolbar({
             <Share2 size={16} />
             <span>白板</span>
           </button>
+          {onCreateHtml && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={createBlocked}
+              onClick={handleCreateHtmlPage}
+            >
+              <FileCode2 size={16} />
+              <span>HTML 页面</span>
+            </button>
+          )}
           <div className="studio-workbench-menu-rule" role="separator" />
           <button
             type="button"

@@ -2,6 +2,7 @@ import { expect, htmlPageFrame, screenshot, test } from "../support/studio.mjs";
 
 const workTitle = "已保存的 HTML 页面";
 const folderPageTitle = "发布检查页面";
+const untitledPage = "未命名 HTML 页面";
 const library = "作品库";
 const source = `<!doctype html>
 <meta charset="utf-8">
@@ -66,6 +67,15 @@ async function expectSavedPage(page, title) {
   await expect(frame.getByText("次数：1", { exact: true })).toBeVisible();
 }
 
+async function newPageAddress(page) {
+  await expect(heading(page, untitledPage)).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBeTruthy();
+  await expect(button(page, "编辑源码")).toHaveCount(0);
+  await expect(button(page, "修订历史")).toHaveCount(0);
+
+  return page.url();
+}
+
 test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，服务更新在查看时生效", async ({
   page,
   studio,
@@ -74,11 +84,11 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，服务更新�
   await page.goto(studio.url);
 
   await test.step("核对工作台创建入口，打开已有 HTML 作品", async () => {
-    await expect(button(page, "新建 HTML 页面")).toHaveCount(0);
+    await expect(button(page, "新建 HTML 页面")).toBeEnabled();
     await button(page, "新建作品").click();
     const menu = page.getByRole("menu", { name: "新建作品", exact: true });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: "HTML 页面", exact: true })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "HTML 页面", exact: true })).toBeEnabled();
     await expect(menu.getByRole("menuitem", { name: "导入 HTML 页面", exact: true })).toHaveCount(
       0,
     );
@@ -135,7 +145,7 @@ test("[WB-HTML-WORK-02] HTML 页面与白板共用嵌套目录、固定和回收
   await button(page, "管理文件夹：内部").click();
   const createBoard = page.getByRole("menuitem", { name: "新建白板", exact: true });
   await expect(createBoard).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "新建 HTML 页面", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "新建 HTML 页面", exact: true })).toBeEnabled();
   await expect(page.getByRole("menuitem", { name: "导入 HTML 页面", exact: true })).toHaveCount(0);
   await createBoard.click();
   await expect(page.getByRole("textbox", { name: "白板名称", exact: true })).toHaveValue(
@@ -143,7 +153,17 @@ test("[WB-HTML-WORK-02] HTML 页面与白板共用嵌套目录、固定和回收
   );
   await button(page, studio.workbenchBackLabel).click();
   await button(page, "切换为卡片视图").click();
-  await openFolder(page, library).click();
+
+  await test.step("在当前文件夹新建 HTML 页面并核对归属", async () => {
+    await button(page, "在当前文件夹新建 HTML 页面").click();
+    await newPageAddress(page);
+    await button(page, "返回工作台").click();
+    await expect(pageCard(page, untitledPage)).toBeVisible();
+    await expect(button(page, "打开白板：未命名白板")).toBeVisible();
+    await screenshot(page, testInfo, "html-page-created-in-folder");
+    await openFolder(page, library).click();
+    await expect(pageCard(page, untitledPage)).toHaveCount(0);
+  });
 
   await test.step("从根目录把 HTML 移入含白板的嵌套目录", async () => {
     await pageCard(page, folderPageTitle).hover();
@@ -191,4 +211,22 @@ test("[WB-HTML-WORK-02] HTML 页面与白板共用嵌套目录、固定和回收
     await expect(heading(htmlPageFrame(page), "发布检查清单")).toBeVisible();
     await screenshot(page, testInfo, "restored-html-page-same-address");
   });
+});
+
+test("[WB-HTML-WORK-03] 根目录快捷入口新建 HTML 页面，刷新工作台仍能重开", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await page.goto(studio.url);
+  const creation = page.getByRole("region", { name: "新建作品", exact: true });
+  await button(creation, "新建 HTML 页面").click();
+  const url = await newPageAddress(page);
+  await screenshot(page, testInfo, "new-html-page-viewer");
+
+  await button(page, "返回工作台").click();
+  await expect(pageCard(page, untitledPage)).toBeVisible();
+  await page.reload();
+  await pageCard(page, untitledPage).click();
+  await expect(heading(page, untitledPage)).toBeVisible();
+  await expect(page).toHaveURL(url);
 });

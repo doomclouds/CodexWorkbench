@@ -47,7 +47,7 @@ luming-studio-ii/
 
 工作台负责文件夹、搜索、置顶和回收站。白板和 HTML 页面各有页面与 Surface。HTML 页的源码修订走 `data/html-pages` 和后端 `modules/html-pages`，私有 SQLite 记录由 `infrastructure/adapters/html-pages` 持有。白板继续在 `modules/whiteboard` 保存对象，Web 的 SVG 渲染放在 `ui/domain/objects/svg`。Lint 检查两类作品的公开入口、依赖方向和 I/O 归属，HTML 预览的沙箱集中在页面预览组件。
 
-在白板粘贴 SVG 源码创建图解，Agent 可用 `artifact_apply` 创建 `kind: "svg"`。旧图解静态展示，支持查看原文、转 SVG 或另存为 HTML 页面。从工作台打开独立 HTML 页，可以全页浏览和交互。Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源码与修订。列表和文件夹加 `includeHtmlPages: true` 查询两类作品。
+在白板粘贴 SVG 源码创建图解，Agent 可用 `artifact_apply` 创建 `kind: "svg"`。旧图解静态展示，支持查看原文、转 SVG 或另存为 HTML 页面。在工作台「新建」选择「HTML 页面」，创建后直接打开查看。Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源码与修订。列表和文件夹加 `includeHtmlPages: true` 查询两类作品。
 
 ## 对话面板与打包
 

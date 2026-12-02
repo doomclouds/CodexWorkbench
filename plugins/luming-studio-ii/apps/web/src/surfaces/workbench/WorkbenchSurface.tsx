@@ -24,7 +24,7 @@ import {
 import { Button, OperationNotice } from '../../ui/base/index.js';
 import {
   WorkCard,
-  NewBoardCard,
+  NewWorkCards,
   type RenderWorkbenchThumbnail,
   type WorkbenchBoardAction,
 } from './WorkbenchCards.js';
@@ -46,7 +46,7 @@ import type { WorkbenchPreferences } from './preferences.js';
 import { useBoardFolderMove, useWorkFolderDrag } from './useBoardFolderMove.js';
 import { useBoardManagement } from './useBoardManagement.js';
 import { useCopyBoardLink, type BoardLinkNotice, type CopyBoardLink } from './useCopyBoardLink.js';
-import { useHtmlPageActions } from './useHtmlPageActions.js';
+import { useHtmlPageActions, type CreateWorkbenchHtmlPage } from './useHtmlPageActions.js';
 import { workKey } from './work.js';
 import './workbench.css';
 
@@ -63,6 +63,7 @@ export interface WorkbenchSurfaceProps {
   readonly onOpenBoard: (boardId: string) => void;
   readonly onOpenHtmlPage?: (pageId: string) => void;
   readonly htmlPages?: CatalogHtmlPageActions;
+  readonly createHtmlPage?: CreateWorkbenchHtmlPage;
   readonly creation: BoardCreation;
   readonly preferences: WorkbenchPreferences;
   readonly searchExpansion?: WorkbenchSearchExpansion;
@@ -401,6 +402,7 @@ export function WorkbenchSurface({
   onOpenBoard,
   onOpenHtmlPage,
   htmlPages,
+  createHtmlPage: createPage,
   creation,
   preferences,
   searchExpansion,
@@ -413,7 +415,7 @@ export function WorkbenchSurface({
   onOpenSharing,
   renderThumbnail,
 }: WorkbenchSurfaceProps) {
-  const includeHtmlPages = Boolean(htmlPages);
+  const includeHtmlPages = Boolean(htmlPages || createPage);
   const directory = useMemo(
     () => providedDirectory ?? createCatalogDirectory(catalog, false, includeHtmlPages),
     [catalog, providedDirectory, includeHtmlPages],
@@ -438,12 +440,14 @@ export function WorkbenchSurface({
   const moves = useBoardFolderMove(folderService, refreshResults);
   const pageActions = useHtmlPageActions({
     service: htmlPages,
+    createPage,
     createCommandId,
     onChanged: refreshResults,
   });
   const catalogBusy =
     creation.blocked || archiveImport?.busy === true || controls.blocked || pageActions.busy;
   const createBlocked = catalogBusy || moves.busy;
+  const onCreateHtml = createPage && onOpenHtmlPage ? handleCreateHtmlPage : undefined;
   const drag = useWorkFolderDrag(createBlocked, moveWork);
   const catalogRefresh = archiveImport?.catalogRefresh ?? 0;
   const observedRefresh = useRef(catalogRefresh);
@@ -594,6 +598,15 @@ export function WorkbenchSurface({
     creation.create(folderId);
   }
 
+  function handleCreateHtmlPage(folderId?: string) {
+    if (createBlocked || !onOpenHtmlPage) {
+      return;
+    }
+
+    browser.select(folderId, true);
+    pageActions.create(folderId, onOpenHtmlPage);
+  }
+
   function openWork(work: CatalogWork) {
     if (work.kind === 'board') {
       onOpenBoard(work.board.boardId);
@@ -655,6 +668,7 @@ export function WorkbenchSurface({
             select: browser.select,
             toggle: browser.toggle,
             createBoard: handleCreateInFolder,
+            createHtmlPage: onCreateHtml,
             createFolder: (parentFolderId, trigger) =>
               setFolderNameTarget({ parentFolderId, trigger }),
             rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
@@ -842,6 +856,7 @@ export function WorkbenchSurface({
           onQueryChange={directory.setQuery}
           onScopeChange={handleScopeChange}
           onCreate={creation.create}
+          onCreateHtml={onCreateHtml}
           onImport={archiveImport ? openArchivePicker : undefined}
           onOpenTrash={onOpenTrash}
           filterButton={filterButton}
@@ -860,7 +875,11 @@ export function WorkbenchSurface({
       {renderMoveError()}
       <WorkbenchScrollArea>
         <main className="studio-workbench-main" aria-label="Luming Studio II">
-          <NewBoardCard disabled={createBlocked} onCreate={creation.create} />
+          <NewWorkCards
+            disabled={createBlocked}
+            onCreateBoard={creation.create}
+            onCreateHtml={onCreateHtml}
+          />
           {archiveImport && (
             <input
               ref={archiveInput}
