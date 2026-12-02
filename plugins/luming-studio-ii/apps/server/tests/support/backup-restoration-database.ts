@@ -129,3 +129,70 @@ export function nativeTextBackup(data: Readonly<Record<string, unknown>>) {
     1024 * 1024,
   );
 }
+
+export const legacyEmbedArchiveId = 'legacy-embed-archive';
+
+export function legacyEmbedBackup({
+  objectId,
+  title,
+  html,
+  state,
+  sourceRevision,
+  assets = new Map(),
+}: {
+  objectId: string;
+  title: string;
+  html: string;
+  state?: unknown;
+  sourceRevision?: string;
+  assets?: ReadonlyMap<string, { readonly bytes: Uint8Array; readonly mimeType: string }>;
+}) {
+  const boardId = legacyEmbedArchiveId;
+  const artifact = { id: boardId, type: 'whiteboard', title, revision: 0 };
+  const elements = [
+    {
+      id: objectId,
+      type: 'html',
+      text: title,
+      x: 8,
+      y: -6,
+      w: 200,
+      h: 120,
+      studioII: {
+        kind: 'html',
+        geometryVersion: '0',
+        payloadVersion: '0',
+        bodyKind: 'embed',
+        data: { title, html, state, sourceRevision },
+      },
+    },
+  ];
+  const assetIndex = Object.fromEntries(
+    [...assets].map(([id, asset]) => [
+      id,
+      { id, filename: id, size: asset.bytes.byteLength, mimeType: asset.mimeType },
+    ]),
+  );
+
+  return packWhiteboardBackup(
+    {
+      boardId,
+      properties: {
+        schemaVersion: 2,
+        artifact,
+        assets: assetIndex,
+        studioII: { version: 1, revision: '0' },
+      },
+      history: [
+        {
+          entry: { revision: 0, studioII: { kind: 'baseline', changedObjectCount: 0 } },
+          artifact,
+          elements,
+        },
+      ],
+      elements,
+      assets,
+    },
+    1024 * 1024,
+  );
+}

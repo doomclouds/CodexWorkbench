@@ -17,6 +17,7 @@ const writableKinds = new Set<CanvasObjectKind>([
   'todo',
   ...textKinds,
   'table',
+  'svg',
   'html',
   'diagram',
   'chart',

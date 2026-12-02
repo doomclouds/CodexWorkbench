@@ -39,6 +39,7 @@ const shapes = new Set<string>([
 const contentKinds = new Set<string>([
   'native',
   'html',
+  'svg',
   'document',
   'todo',
   'table',
@@ -274,6 +275,7 @@ function projectPayloadValue(
     case 'image':
     case 'link':
     case 'sticker':
+    case 'svg':
     case 'text':
     case 'video':
       return value;

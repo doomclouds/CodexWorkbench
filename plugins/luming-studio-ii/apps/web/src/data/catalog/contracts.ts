@@ -10,6 +10,45 @@ export interface CatalogBoardSummary {
   readonly previewRevision?: bigint;
 }
 
+export interface CatalogHtmlPageSummary {
+  readonly pageId: string;
+  readonly title: string;
+  readonly updatedAtMillis?: bigint;
+  readonly pinned: boolean;
+  readonly entryVersion: bigint;
+  readonly canManage: boolean;
+  readonly folderId?: string;
+}
+
+export type CatalogWork =
+  | { readonly kind: 'board'; readonly board: CatalogBoardSummary }
+  | { readonly kind: 'htmlPage'; readonly page: CatalogHtmlPageSummary };
+
+export type CatalogWorkItem = CatalogWork & { readonly trashedAtMillis?: bigint };
+
+export interface CatalogWorkPage {
+  readonly items: readonly CatalogWorkItem[];
+  readonly nextCursor?: string;
+  readonly catalogCursor?: string;
+}
+
+export type CatalogHtmlPageOperation =
+  | { readonly kind: 'title'; readonly title: string }
+  | { readonly kind: 'pinned'; readonly pinned: boolean }
+  | { readonly kind: 'move'; readonly folderId?: string }
+  | { readonly kind: 'trash' | 'restore' | 'purge' };
+
+interface CatalogManageHtmlPage {
+  readonly pageId: string;
+  readonly commandId: string;
+  readonly expectedEntryVersion: bigint;
+  readonly operation: CatalogHtmlPageOperation;
+}
+
+export interface CatalogHtmlPageActions {
+  readonly manage: (input: CatalogManageHtmlPage, signal?: AbortSignal) => Promise<unknown>;
+}
+
 export interface CatalogListRequest {
   readonly query: string;
   readonly order: CatalogSortOrder;
@@ -84,7 +123,7 @@ export interface CatalogFolder {
 
 export type CatalogFolderItem =
   | { readonly kind: 'folder'; readonly folder: CatalogFolder }
-  | { readonly kind: 'board'; readonly board: CatalogBoardSummary };
+  | CatalogWork;
 
 export interface CatalogFolderPage {
   readonly path: readonly CatalogFolder[];
@@ -94,7 +133,12 @@ export interface CatalogFolderPage {
 
 export interface CatalogFolderService {
   listFolder(
-    request: { readonly folderId?: string; readonly pageSize: number; readonly offset?: number },
+    request: {
+      readonly folderId?: string;
+      readonly pageSize: number;
+      readonly offset?: number;
+      readonly includeHtmlPages?: boolean;
+    },
     signal?: AbortSignal,
   ): Promise<CatalogFolderPage>;
   createFolder(
@@ -114,6 +158,7 @@ export interface CatalogFolderService {
 export interface BoardCatalogService {
   readonly folders?: CatalogFolderService;
   listBoards(request: CatalogListRequest, signal?: AbortSignal): Promise<CatalogPage>;
+  listWorks?(request: CatalogListRequest, signal?: AbortSignal): Promise<CatalogWorkPage>;
   watchChanges?(cursor: string, onChange: (cursor: string) => void, signal: AbortSignal): void;
   readonly getBoardThumbnail?: ReadCatalogThumbnail;
   createBoard(request: CatalogCreateRequest, signal?: AbortSignal): Promise<CatalogReceipt>;
@@ -179,6 +224,7 @@ export type CatalogManagementReceipt =
 
 export interface CatalogManagementService {
   listTrashedBoards(request: CatalogListRequest, signal?: AbortSignal): Promise<TrashedCatalogPage>;
+  listTrashedWorks?(request: CatalogListRequest, signal?: AbortSignal): Promise<CatalogWorkPage>;
   manageBoard(
     request: CatalogManageRequest,
     signal?: AbortSignal,

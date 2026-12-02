@@ -6,6 +6,7 @@ import { maxCatalogOffset, validateCatalogPagination } from './pagination.js';
 
 export interface CatalogFolderListRequest {
   readonly folderId?: string;
+  readonly includeHtmlPages?: boolean;
   readonly pageSize: number;
   readonly offset?: number;
 }
@@ -68,6 +69,7 @@ export function listFolder(
   const listing = repository.listFolder({
     actorId,
     folderId: optionalFolderId(request.folderId),
+    ...(request.includeHtmlPages && { includeHtmlPages: true }),
     limit: pageSize + 1,
     offset,
   });

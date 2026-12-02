@@ -3,10 +3,40 @@ import { Buffer } from 'node:buffer';
 import { request } from 'node:http';
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
+import {
+  BoardArchiveService,
+  ImportBoardArchiveResponseSchema,
+} from '@codexworkbench/luming-studio-ii-contracts/archives/service';
 
 export const actorHeader = 'x-test-actor-id';
 const contentType = 'application/protobuf';
 const requestTimeoutMs = 5_000;
+
+export async function importTestArchive(
+  address: URL,
+  actorId: string,
+  commandId: string,
+  content: Uint8Array | undefined,
+) {
+  assert.ok(content);
+  const path = '/' + BoardArchiveService.typeName + '/ImportBoardArchive';
+  const response = await fetch(new URL(path, address), {
+    method: 'POST',
+    headers: {
+      [actorHeader]: actorId,
+      'content-type': 'application/zip',
+      'x-studio-command-id': commandId,
+    },
+    body: Buffer.from(content),
+    signal: AbortSignal.timeout(requestTimeoutMs),
+  });
+  assert.equal(response.status, 200);
+  const wire = new Uint8Array(await response.arrayBuffer());
+  const { receipt } = fromBinary(ImportBoardArchiveResponseSchema, wire);
+  assert.equal(receipt?.outcome.case, 'imported', JSON.stringify(receipt));
+
+  return receipt.outcome.value.boardId;
+}
 
 function whiteboardUrl(address: URL, method: DescMethodUnary): URL {
   return new URL('/' + method.parent.typeName + '/' + method.name, address);

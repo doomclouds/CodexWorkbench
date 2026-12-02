@@ -32,6 +32,7 @@ const supported = new Set([
   'image',
   'video',
   'html',
+  'svg',
   'diagram',
   'chart',
   'link',
@@ -129,6 +130,8 @@ function imageFields(data: JsonObject): Fields {
 
 function contentFields(element: BoardObject, data: JsonObject): Fields {
   switch (element.kind) {
+    case 'svg':
+      return {};
     case 'document':
       return {
         document: {

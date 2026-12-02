@@ -1,6 +1,6 @@
 # 白板对象格式
 
-直接生成或修改原生对象时读本页。专业图解可按任务选用 HTML Region，保留对象及内部节点的稳定身份。复杂图种所需的布局规则见[白板表达与布局](whiteboard-craft.md)。
+直接生成或修改原生对象时读本页。专业图解使用 SVG 源码对象，保留对象及内部节点的稳定身份。复杂图种所需的布局规则见[白板表达与布局](whiteboard-craft.md)。
 
 ## 读取和提交
 
@@ -16,7 +16,7 @@
 | 创建分区、排布 | `geometry.createSection` 给所含对象、`sectionId` 和标题。`geometry.arrange` 给 `targets` 及 `BOARD_ARRANGE_PRESET_TIDY` 或对应的六方向对齐枚举 |
 | 层级 | `geometry.reorder` 带目标、`direction` 和当前 `expectedBoardRevision`。方向使用 `BOARD_LAYER_DIRECTION_FORWARD`、`BACKWARD`、`FRONT` 或 `BACK` 的完整枚举值 |
 | 样式与名称 | `geometry.style.targets[]` 中嵌套目标及适用的 `expectedPayloadVersion`，`patch` 仅填实际变化的样式和 `label` |
-| 正文 | `content` 带对象 ID 和正文版本，依类型使用 `text`、`document`、`todo`、`table`、`embedSource`、`embedState`、`sticker`、`crop` 或 `link` |
+| 正文 | `content` 带对象 ID 和正文版本，依类型使用 `text`、`document`、`todo`、`table`、`svgSource`、`sticker`、`crop` 或 `link` |
 
 锁定保护位置、尺寸、旋转、连接和相关结构。解锁须有明确授权，按实际服务支持的操作核对。源文件、状态、视觉填充和正文各自提交。Agent 写入有真实范围校验，跨板粘贴和全局调色板交由白板界面处理。恢复旧版和撤销通过[历史和恢复](operations.md#分享历史与恢复)入口。
 
@@ -123,9 +123,13 @@
 
 清单创建后使用 `content.todo.edits` 按行操作。可用 `rename`、`insert`、`update`、`deleteItemId`、`move`。插入和移动的 `placement` 用 `first: true`、`append: true` 或 `afterItemId`。勾选一行用 `{"update":{"itemId":"verify-approval","checked":true}}`。保留清单和行 ID，写入附带当前清单的 `expectedPayloadVersion`。
 
-### HTML Region
+### SVG 源码图解
 
-使用 `kind: "html"`，明确外层 `label` 和区域宽高。创建携带 `initialPayload.embed: {title, html}`。已有 HTML、指定图解和图表对象的源码修改及内部锚点见[HTML 区域与反馈](html-feedback.md)。`sourceRevision` 由服务更新，`embed.state` 独立保存交互数据。宿主与文件系统访问始终使用真实公开能力。
+使用 `kind: "svg"`，填写对象 ID、外层 `label`、真实几何和分区。初始正文是 `geometry.create.initialPayload.svg: {source}`，传入带命名空间和 `viewBox` 的完整 SVG。读取使用 `artifact_read mode: "source"`。改源提交 `content.svgSource: {source}` 和实际 `expectedPayloadVersion`。
+
+使用 Diagram Design 的语义主题、文字层级、正交连线和图种布局。保留 `<title>`、说明及区内唯一的 `data-studio-id`。使用系统字体和同一图内的局部引用。提交前检查脚本、活动文档、事件属性、外部地址及 `data:` 资源。
+
+旧 HTML 图解通过原对象与历史继续读取。房主确认转换后，提交 `content.convertEmbedToSvg: {source, expectedGeometryVersion, expectedSourceRevision}`，并带实际正文版本。转换保留对象 ID，原 HTML 可用 `artifact_read mode: "converted-source"` 分页取回。见[旧 HTML 图解与反馈](html-feedback.md)。
 
 ### 文档区域
 
@@ -133,6 +137,6 @@
 
 ## 资源和备份
 
-本地素材通过 `artifact_manage action: "asset-import"` 和用户授权的绝对 `assetPath` 导入，用返回的 `asset.src`。文档图片、HTML 图解和保存态媒体沿用该资源引用。不要把本机路径当做访客 URL。普通资源路径、局部读取和移除流程见[媒体与绘图](operations.md#媒体与绘图)。
+本地媒体通过 `artifact_manage action: "asset-import"` 和用户授权的绝对 `assetPath` 导入，用返回的 `asset.src`。文档图片和保存态媒体沿用该资源引用。普通资源路径、局部读取和移除流程见[媒体与绘图](operations.md#媒体与绘图)。
 
 完整 `.studio.zip` 为 `luming-studio-archive` v4，保存作品历史、备注、素材等完整备份。当前整板可由界面或 `artifact_export format: "zip"` 导出。按授权用 `artifact_manage action: "import"` 和绝对 `archivePath` 导入为新白板，结果以返回的新 ID 和当前格式核对。局部和历史版本文件通过相应导出选项处理。

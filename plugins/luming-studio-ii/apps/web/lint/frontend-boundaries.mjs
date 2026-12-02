@@ -5,6 +5,7 @@ import {
 } from '../../../../../tooling/studio-lint/module-reference.mjs';
 import manifest from '../package.json' with { type: 'json' };
 import { allowsConnectorRoute, connectorRoute } from './connector-route-boundary.mjs';
+import embeddedMarkup from './embedded-markup.mjs';
 import { isObjectEntry, objectTargets } from './objects-boundaries.mjs';
 import { isRegisteredPage, pageRegistryEntries, pageRegistryFile } from './page-registry.mjs';
 import { aliasTargets, contains, sourceRoot, testsRoot } from './project-paths.mjs';
@@ -46,6 +47,7 @@ const protocolRuntimes = new Set(['@bufbuild/protobuf', '@bufbuild/protobuf/wkt'
 const whiteboardData = resolve(sourceRoot, 'data/whiteboard');
 const whiteboardSceneReader = resolve(whiteboardData, 'scene-reader/index');
 const catalogData = resolve(sourceRoot, 'data/catalog');
+const htmlPageData = resolve(sourceRoot, 'data/html-pages');
 const archiveImportData = resolve(sourceRoot, 'data/archive-import');
 const feedbackData = resolve(sourceRoot, 'data/feedback');
 const sharingData = resolve(sourceRoot, 'data/sharing');
@@ -70,6 +72,8 @@ const roomStreamImports = new Map([
 ]);
 const suggestionsData = resolve(sourceRoot, 'data/suggestions');
 const whiteboardPage = resolve(sourceRoot, 'pages/whiteboard');
+const htmlPage = resolve(sourceRoot, 'pages/html-page');
+const htmlPageSurface = resolve(sourceRoot, 'surfaces/html-page');
 const guestShell = resolve(shellRoot, 'AppShell.tsx');
 const workbenchSurface = resolve(sourceRoot, 'surfaces/workbench');
 const recycleBinSurface = resolve(sourceRoot, 'surfaces/recycle-bin');
@@ -102,6 +106,7 @@ const iconSurfaces = new Set([
   editorSurface,
   guestJoinSurface,
   recycleBinSurface,
+  htmlPageSurface,
 ]);
 const surfaceDataValues = new Map([
   [resolve(editorSurface, 'suggestion-preview.tsx'), 'projectBoardChanges'],
@@ -121,6 +126,7 @@ const sceneReaderImports = { types: new Set(['WhiteboardObject']) };
 const roomDecoderImports = { ...sceneReaderImports, values: new Set(['readObjects']) };
 const injectedSurfacePorts = new Map([
   [workbenchSurface, catalogData],
+  [htmlPageSurface, htmlPageData],
   [recycleBinSurface, catalogData],
   [editorSurface, whiteboardData],
   [exportSurface, whiteboardData],
@@ -145,6 +151,7 @@ const protocolOwners = new Map([
   [contractPackage + '/suggestions/service', suggestionsData],
   [contractPackage + '/rooms/service', roomsData],
   [contractPackage + '/catalog/service', catalogData],
+  [contractPackage + '/html-pages/service', htmlPageData],
   [contractPackage + '/archives/service', archiveImportData],
 ]);
 const protocolTestSuites = new Set(['contracts', 'fixtures', 'integration', 'support']);
@@ -288,6 +295,17 @@ function whiteboardDataDependency(owner, target, targetOwner, file, node) {
   );
 }
 
+function allowsHtmlPageDependency(owner, targetOwner) {
+  if (targetOwner.root === htmlPageSurface) {
+    return owner.root === htmlPage;
+  }
+  if (owner.root === htmlPage || owner.root === htmlPageSurface) {
+    return targetOwner.layer === 'base' || targetOwner.root === htmlPageData;
+  }
+
+  return targetOwner.root !== htmlPageData || owner.layer === applicationLayer;
+}
+
 function allowedLocal(owner, target, targetOwner, file, node) {
   if (!targetOwner) {
     return false;
@@ -314,6 +332,9 @@ function allowedLocal(owner, target, targetOwner, file, node) {
     return false;
   }
   if (extraWhiteboardSurfaces.has(targetOwner.root) && owner.root !== whiteboardPage) {
+    return false;
+  }
+  if (!allowsHtmlPageDependency(owner, targetOwner)) {
     return false;
   }
   if (owner.layer === 'pages' && targetOwner.layer === 'data') {
@@ -600,5 +621,5 @@ const contractBoundary = {
 
 export default {
   meta: { name: 'luming-frontend' },
-  rules: { 'contract-boundary': contractBoundary },
+  rules: { 'contract-boundary': contractBoundary, 'embedded-markup': embeddedMarkup },
 };

@@ -7,6 +7,9 @@ function sameLocation(first: StudioLocation, second: StudioLocation) {
   if (first.kind === 'whiteboard' && second.kind === 'whiteboard') {
     return first.boardId === second.boardId;
   }
+  if (first.kind === 'html-page' && second.kind === 'html-page') {
+    return first.pageId === second.pageId;
+  }
 
   return first.kind === second.kind;
 }

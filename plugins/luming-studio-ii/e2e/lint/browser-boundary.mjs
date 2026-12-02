@@ -16,6 +16,7 @@ const whiteboardFixtureSpecs = new Set(
     "whiteboard-basics/objects-media",
     "whiteboard-basics/persistence",
     "whiteboard-editing/html",
+    "whiteboard-editing/svg",
     "whiteboard-editing/document",
     "whiteboard-editing/document-recovery",
     "whiteboard-editing/todo",
@@ -44,6 +45,9 @@ const whiteboardFixtureSpecs = new Set(
 );
 const scopedFixtureMethods = new Map([
   ["seedVersionMoves", pathOfSpec("whiteboard-topbar/history")],
+  ["readConvertedEmbedSource", pathOfSpec("whiteboard-editing/svg")],
+  ["seedHtmlPage", pathOfSpec("workbench/html-pages")],
+  ["saveHtmlPage", pathOfSpec("workbench/html-pages")],
 ]);
 const whiteboardFixtureMethods = new Set([
   "readBoard",
@@ -58,6 +62,7 @@ const scopedFixtureImports = new Map(
     ["workbench/create", ["interceptNextBoardCreation"]],
     ["workbench/display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
     ["workbench/folders", ["failNextFolderMove"]],
+    ["workbench/html-pages", ["htmlPageFrame"]],
     [
       "workbench/import",
       ["chooseArchive", "failNextArchiveImport", "holdNextArchiveImport", "imageLoaded"],
@@ -71,19 +76,8 @@ const scopedFixtureImports = new Map(
       ["chooseBoardMedia", "imageLoaded", "mediaDisplaySize", "mediaPlaying"],
     ],
     ["whiteboard-basics/persistence", ["controlNextCanvasSave", "enableCanvasClipboard"]],
-    [
-      "whiteboard-editing/html",
-      [
-        "embedFrame",
-        "chooseHtmlFile",
-        "controlNextHtmlSave",
-        "countOverviewEmbeds",
-        "inspectEmbedPaint",
-        "observeEmbedPayloadReads",
-        "observeStandaloneSvgCanvas",
-        "workbenchLinkProbe",
-      ],
-    ],
+    ["whiteboard-editing/html", ["embedFrame"]],
+    ["whiteboard-editing/svg", ["countCanvasEmbeds", "htmlPageFrame", "inspectEmbedPaint"]],
     [
       "whiteboard-editing/document",
       [
@@ -146,6 +140,7 @@ const scopedFixtureImports = new Map(
     [
       "whiteboard-collaboration/content",
       [
+        "countCanvasEmbeds",
         "workbenchLinkProbe",
         "embedFrame",
         "chooseHtmlFile",
@@ -537,9 +532,11 @@ const userFlowBoundary = {
 
     function inspectFixtureMethod(node, receiver, directCall, name) {
       const assignedScenario = scopedFixtureMethods.get(name);
-      const assignedHere = !assignedScenario || assignedScenario === context.physicalFilename;
+      const assignedHere = assignedScenario
+        ? assignedScenario === context.physicalFilename
+        : whiteboardScenario;
       const directStudioCall = directCall && isFixtureReference(source, receiver, "studio");
-      if (!whiteboardScenario || !assignedHere || !directStudioCall) {
+      if (!assignedHere || !directStudioCall) {
         context.report({ node, messageId: "fixtureMethod" });
       }
     }

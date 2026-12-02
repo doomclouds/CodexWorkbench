@@ -1,4 +1,3 @@
-import { captureScriptedRaster } from './vector-scripted-capture.js';
 import { freezeVideoFrame } from './vector-video.js';
 
 const regionPolicy =
@@ -211,8 +210,12 @@ export async function captureVectorRegion(
   signal: AbortSignal,
 ): Promise<string> {
   const { html, width, height } = region;
+  if (region.scripted) {
+    return `<rect width="${width}" height="${height}" fill="#f5f5f5"/><text x="16" y="28" fill="#2d3142">旧 HTML 图解</text>`;
+  }
+
   const frame = document.createElement('iframe');
-  frame.setAttribute('sandbox', region.scripted ? 'allow-scripts' : 'allow-same-origin');
+  frame.setAttribute('sandbox', 'allow-same-origin');
   frame.setAttribute('aria-hidden', 'true');
   frame.inert = true;
   frame.style.cssText = [
@@ -227,20 +230,6 @@ export async function captureVectorRegion(
   ].join(';');
 
   try {
-    if (region.scripted) {
-      const raster = await captureScriptedRaster(frame, region, signal);
-      const image = new Image();
-      await loadRenderResource(
-        image,
-        () => {
-          image.src = raster;
-        },
-        signal,
-      );
-
-      return `<image width="${width}" height="${height}" preserveAspectRatio="none" href="${raster}"/>`;
-    }
-
     frame.srcdoc = '<!doctype html>' + regionPolicy + html.replace(/^\s*<!doctype[^>]*>/iu, '');
     await loadRenderResource(frame, () => document.body.append(frame), signal);
     const body = frame.contentDocument?.body;

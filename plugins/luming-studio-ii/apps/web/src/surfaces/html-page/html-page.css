@@ -1,0 +1,73 @@
+.studio-html-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  background: var(--board-chrome, Canvas);
+  color: var(--board-chrome-text, CanvasText);
+}
+
+.studio-html-page__header {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--studio-work-header-title-gap, 9px);
+  block-size: var(--studio-work-header-height, 57px);
+  padding: var(--studio-work-header-padding, 8px 20px);
+  border-block-end: 1px solid var(--board-chrome-border, #d9d9d9);
+  background: var(--board-chrome, Canvas);
+}
+
+.studio-html-page__header h1 {
+  min-inline-size: 0;
+  margin: 0;
+  padding-inline: 7px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.studio-html-page__header [data-icon-only] {
+  flex-shrink: 0;
+  inline-size: 33px;
+  block-size: 33px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--board-chrome-muted, currentColor);
+}
+
+.studio-html-page__header [data-icon-only]:hover {
+  color: var(--board-chrome-text, CanvasText);
+  background: var(--board-chrome-hover, #f1f3f4);
+}
+
+.studio-html-page__header [data-icon-only]:hover:not(:focus-visible) {
+  outline: none;
+}
+
+.studio-html-page__preview {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  border: 0;
+  background: Canvas;
+}
+
+.studio-html-page__status {
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+}

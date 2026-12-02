@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CatalogManagementService, TrashedBoardSummary } from '../../data/catalog/index.js';
+import type {
+  CatalogHtmlPageActions,
+  CatalogManagementService,
+  CatalogWorkItem,
+} from '../../data/catalog/index.js';
 import {
   collectPurgeScope,
   describePurgeRejection,
   describeRecycleError,
+  manageRecycledHtmlPage,
   purgeRecycleTargets,
   recoverRecycleReceipt,
+  toRecycleTarget,
   type PurgeFailure,
   type PurgeScope,
   type RecycleTarget,
@@ -19,38 +25,42 @@ interface RecycleNotice {
 }
 
 interface RecycleActionsOptions {
-  readonly boards: readonly TrashedBoardSummary[];
+  readonly works: readonly CatalogWorkItem[];
   readonly management: CatalogManagementService;
+  readonly htmlPages?: CatalogHtmlPageActions;
   readonly createCommandId: () => string;
   readonly refresh: (removedIds?: readonly string[]) => void;
 }
 
 function selectionWithin(
-  boards: readonly TrashedBoardSummary[],
+  works: readonly CatalogWorkItem[],
   selected: ReadonlySet<string>,
 ): ReadonlySet<string> {
-  const visible = boards.filter(({ board }) => board.canManage && selected.has(board.boardId));
+  const visible = works
+    .map(toRecycleTarget)
+    .filter(({ canManage, key }) => canManage && selected.has(key));
 
-  return new Set(visible.map(({ board }) => board.boardId));
+  return new Set(visible.map(({ key }) => key));
 }
 
 export function useRecycleBinActions({
-  boards,
+  works,
   management,
+  htmlPages,
   createCommandId,
   refresh,
 }: RecycleActionsOptions) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const [previousBoards, setPreviousBoards] = useState(boards);
+  const [previousWorks, setPreviousWorks] = useState(works);
   const [confirmation, setConfirmation] = useState<PurgeScope>();
   const [failures, setFailures] = useState<readonly PurgeFailure[]>([]);
   const [notice, setNotice] = useState<RecycleNotice>();
   const [activity, setActivity] = useState<RecycleActivity>();
   const pending = useRef<AbortController>(undefined);
 
-  if (boards !== previousBoards) {
-    setPreviousBoards(boards);
-    setSelected(selectionWithin(boards, selected));
+  if (works !== previousWorks) {
+    setPreviousWorks(works);
+    setSelected(selectionWithin(works, selected));
   }
 
   useEffect(
@@ -58,7 +68,7 @@ export function useRecycleBinActions({
       pending.current?.abort();
       pending.current = undefined;
     },
-    [management],
+    [management, htmlPages],
   );
 
   function run(nextActivity: RecycleActivity, execute: (signal: AbortSignal) => Promise<void>) {
@@ -89,11 +99,11 @@ export function useRecycleBinActions({
   function toggleSelection(targets: readonly RecycleTarget[], checked: boolean) {
     setSelected((previous) => {
       const next = new Set(previous);
-      for (const { boardId } of targets) {
+      for (const { key } of targets) {
         if (checked) {
-          next.add(boardId);
+          next.add(key);
         } else {
-          next.delete(boardId);
+          next.delete(key);
         }
       }
 
@@ -122,7 +132,7 @@ export function useRecycleBinActions({
 
   function prepareEmpty() {
     run('preparing', async (signal) => {
-      const targets = await collectPurgeScope(management, signal);
+      const targets = await collectPurgeScope(management, Boolean(htmlPages), signal);
       signal.throwIfAborted();
 
       if (targets.length) {
@@ -142,6 +152,7 @@ export function useRecycleBinActions({
     run('purging', async (signal) => {
       const { deleted, failures: nextFailures } = await purgeRecycleTargets(
         management,
+        htmlPages,
         targets,
         createCommandId,
         signal,
@@ -169,29 +180,37 @@ export function useRecycleBinActions({
     }
   }
 
+  async function restoreWork(target: RecycleTarget, commandId: string, signal: AbortSignal) {
+    if (target.kind === 'htmlPage') {
+      await manageRecycledHtmlPage(htmlPages, target, commandId, 'restore', signal);
+      return;
+    }
+
+    const { id: boardId, expectedEntryVersion } = target;
+    const receipt = await recoverRecycleReceipt(management, commandId, signal, () =>
+      management.manageBoard(
+        { commandId, boardId, expectedEntryVersion, operation: { kind: 'restore' } },
+        signal,
+      ),
+    );
+    signal.throwIfAborted();
+
+    if (receipt.kind === 'rejected') {
+      throw new Error(describePurgeRejection(receipt.reason));
+    }
+    if (receipt.kind !== 'changed' || receipt.board.boardId !== boardId) {
+      throw new Error('恢复结果待确认，请先刷新回收站核对。');
+    }
+  }
+
   function restore(target: RecycleTarget) {
     run('restoring', async (signal) => {
-      const commandId = createCommandId();
-      const { boardId, expectedEntryVersion } = target;
-      const receipt = await recoverRecycleReceipt(management, commandId, signal, () =>
-        management.manageBoard(
-          { commandId, boardId, expectedEntryVersion, operation: { kind: 'restore' } },
-          signal,
-        ),
-      );
+      await restoreWork(target, createCommandId(), signal);
       signal.throwIfAborted();
-
-      if (receipt.kind === 'rejected') {
-        throw new Error(describePurgeRejection(receipt.reason));
-      }
-      if (receipt.kind !== 'changed' || receipt.board.boardId !== boardId) {
-        throw new Error('恢复结果待确认，请先刷新回收站核对。');
-      }
-
       toggleSelection([target], false);
-      setFailures((previous) => previous.filter((failure) => failure.target.boardId !== boardId));
+      setFailures((previous) => previous.filter((failure) => failure.target.key !== target.key));
       setNotice({ kind: 'success', message: '作品已恢复。' });
-      refresh([boardId]);
+      refresh([target.key]);
     });
   }
 

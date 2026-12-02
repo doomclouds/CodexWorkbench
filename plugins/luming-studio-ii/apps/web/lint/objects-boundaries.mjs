@@ -49,6 +49,7 @@ const families = new Map([
   ['embed', 'EmbedObject'],
   ['media', 'MediaObject'],
   ['sticker', 'StickerObject'],
+  ['svg', 'SvgObject'],
   ['table', 'TableObject'],
   ['text', 'TextObject'],
   ['todo', 'TodoObject'],

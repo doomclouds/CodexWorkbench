@@ -18,9 +18,9 @@ var __commonJS = (cb, mod) => function __require2() {
     throw mod = 0, e;
   }
 };
-var __export = (target, all) => {
+var __export = (target2, all) => {
   for (var name2 in all)
-    __defProp(target, name2, { get: all[name2], enumerable: true });
+    __defProp(target2, name2, { get: all[name2], enumerable: true });
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
@@ -30,12 +30,12 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
-var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
   // If the importer is in node compatibility mode or this is not an ESM
   // file that has been converted to a CommonJS file using a Babel-
   // compatible transform (i.e. "__esModule" has not been set), then set
   // "default" to the CommonJS "module.exports" for node compatibility.
-  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target2, "default", { value: mod, enumerable: true }) : target2,
   mod
 ));
 
@@ -3918,58 +3918,58 @@ var require_fast_uri = __commonJS({
       return serialize2(resolved, schemelessOptions);
     }
     function resolveComponent(base, relative2, options, skipNormalization) {
-      const target = {};
+      const target2 = {};
       if (!skipNormalization) {
         base = parse4(serialize2(base, options), options);
         relative2 = parse4(serialize2(relative2, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative2.scheme) {
-        target.scheme = relative2.scheme;
-        target.userinfo = relative2.userinfo;
-        target.host = relative2.host;
-        target.port = relative2.port;
-        target.path = removeDotSegments(relative2.path || "");
-        target.query = relative2.query;
+        target2.scheme = relative2.scheme;
+        target2.userinfo = relative2.userinfo;
+        target2.host = relative2.host;
+        target2.port = relative2.port;
+        target2.path = removeDotSegments(relative2.path || "");
+        target2.query = relative2.query;
       } else {
         if (relative2.userinfo !== void 0 || relative2.host !== void 0 || relative2.port !== void 0) {
-          target.userinfo = relative2.userinfo;
-          target.host = relative2.host;
-          target.port = relative2.port;
-          target.path = removeDotSegments(relative2.path || "");
-          target.query = relative2.query;
+          target2.userinfo = relative2.userinfo;
+          target2.host = relative2.host;
+          target2.port = relative2.port;
+          target2.path = removeDotSegments(relative2.path || "");
+          target2.query = relative2.query;
         } else {
           if (!relative2.path) {
-            target.path = base.path;
+            target2.path = base.path;
             if (relative2.query !== void 0) {
-              target.query = relative2.query;
+              target2.query = relative2.query;
             } else {
-              target.query = base.query;
+              target2.query = base.query;
             }
           } else {
             if (relative2.path[0] === "/") {
-              target.path = removeDotSegments(relative2.path);
+              target2.path = removeDotSegments(relative2.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target.path = "/" + relative2.path;
+                target2.path = "/" + relative2.path;
               } else if (!base.path) {
-                target.path = relative2.path;
+                target2.path = relative2.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
+                target2.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
               }
-              target.path = base.scheme === void 0 && !baseHasAuthority && target.path[0] !== "/" ? removeDotSegmentsRelative(target.path) : removeDotSegments(target.path);
+              target2.path = base.scheme === void 0 && !baseHasAuthority && target2.path[0] !== "/" ? removeDotSegmentsRelative(target2.path) : removeDotSegments(target2.path);
             }
-            target.query = relative2.query;
+            target2.query = relative2.query;
           }
-          target.userinfo = base.userinfo;
-          target.host = base.host;
-          target.port = base.port;
+          target2.userinfo = base.userinfo;
+          target2.host = base.host;
+          target2.port = base.port;
         }
-        target.scheme = base.scheme;
+        target2.scheme = base.scheme;
       }
-      target.fragment = relative2.fragment;
-      return target;
+      target2.fragment = relative2.fragment;
+      return target2;
     }
     function equal(uriA, uriB, options) {
       const normalizedA = normalizeComparableURI(uriA, options);
@@ -5006,12 +5006,12 @@ var require_ref = __commonJS({
       function callSyncRef() {
         cxt.result((0, code_1.callValidateCode)(cxt, v, passCxt), () => addEvaluatedFrom(v), () => addErrorsFrom(v));
       }
-      function addErrorsFrom(source) {
-        const errs = (0, codegen_1._)`${source}.errors`;
+      function addErrorsFrom(source2) {
+        const errs = (0, codegen_1._)`${source2}.errors`;
         gen.assign(names_1.default.vErrors, (0, codegen_1._)`${names_1.default.vErrors} === null ? ${errs} : ${names_1.default.vErrors}.concat(${errs})`);
         gen.assign(names_1.default.errors, (0, codegen_1._)`${names_1.default.vErrors}.length`);
       }
-      function addEvaluatedFrom(source) {
+      function addEvaluatedFrom(source2) {
         var _a3;
         if (!it.opts.unevaluated)
           return;
@@ -5022,7 +5022,7 @@ var require_ref = __commonJS({
               it.props = util_1.mergeEvaluated.props(gen, schEvaluated.props, it.props);
             }
           } else {
-            const props = gen.var("props", (0, codegen_1._)`${source}.evaluated.props`);
+            const props = gen.var("props", (0, codegen_1._)`${source2}.evaluated.props`);
             it.props = util_1.mergeEvaluated.props(gen, props, it.props, codegen_1.Name);
           }
         }
@@ -5032,7 +5032,7 @@ var require_ref = __commonJS({
               it.items = util_1.mergeEvaluated.items(gen, schEvaluated.items, it.items);
             }
           } else {
-            const items = gen.var("items", (0, codegen_1._)`${source}.evaluated.items`);
+            const items = gen.var("items", (0, codegen_1._)`${source2}.evaluated.items`);
             it.items = util_1.mergeEvaluated.items(gen, items, it.items, codegen_1.Name);
           }
         }
@@ -7469,8 +7469,8 @@ var require_polyfills = __commonJS({
       }
       function chmodFix(orig) {
         if (!orig) return orig;
-        return function(target, mode, cb) {
-          return orig.call(fs, target, mode, function(er) {
+        return function(target2, mode, cb) {
+          return orig.call(fs, target2, mode, function(er) {
             if (chownErOk(er)) er = null;
             if (cb) cb.apply(this, arguments);
           });
@@ -7478,9 +7478,9 @@ var require_polyfills = __commonJS({
       }
       function chmodFixSync(orig) {
         if (!orig) return orig;
-        return function(target, mode) {
+        return function(target2, mode) {
           try {
-            return orig.call(fs, target, mode);
+            return orig.call(fs, target2, mode);
           } catch (er) {
             if (!chownErOk(er)) throw er;
           }
@@ -7488,8 +7488,8 @@ var require_polyfills = __commonJS({
       }
       function chownFix(orig) {
         if (!orig) return orig;
-        return function(target, uid, gid, cb) {
-          return orig.call(fs, target, uid, gid, function(er) {
+        return function(target2, uid, gid, cb) {
+          return orig.call(fs, target2, uid, gid, function(er) {
             if (chownErOk(er)) er = null;
             if (cb) cb.apply(this, arguments);
           });
@@ -7497,9 +7497,9 @@ var require_polyfills = __commonJS({
       }
       function chownFixSync(orig) {
         if (!orig) return orig;
-        return function(target, uid, gid) {
+        return function(target2, uid, gid) {
           try {
-            return orig.call(fs, target, uid, gid);
+            return orig.call(fs, target2, uid, gid);
           } catch (er) {
             if (!chownErOk(er)) throw er;
           }
@@ -7507,7 +7507,7 @@ var require_polyfills = __commonJS({
       }
       function statFix(orig) {
         if (!orig) return orig;
-        return function(target, options, cb) {
+        return function(target2, options, cb) {
           if (typeof options === "function") {
             cb = options;
             options = null;
@@ -7519,13 +7519,13 @@ var require_polyfills = __commonJS({
             }
             if (cb) cb.apply(this, arguments);
           }
-          return options ? orig.call(fs, target, options, callback) : orig.call(fs, target, callback);
+          return options ? orig.call(fs, target2, options, callback) : orig.call(fs, target2, callback);
         };
       }
       function statFixSync(orig) {
         if (!orig) return orig;
-        return function(target, options) {
-          var stats = options ? orig.call(fs, target, options) : orig.call(fs, target);
+        return function(target2, options) {
+          var stats = options ? orig.call(fs, target2, options) : orig.call(fs, target2);
           if (stats) {
             if (stats.uid < 0) stats.uid += 4294967296;
             if (stats.gid < 0) stats.gid += 4294967296;
@@ -8651,14 +8651,14 @@ var require_lockfile = __commonJS({
         if (err) {
           return callback(err);
         }
-        const operation3 = retry.operation(options.retries);
-        operation3.attempt(() => {
+        const operation4 = retry.operation(options.retries);
+        operation4.attempt(() => {
           acquireLock(file3, options, (err2, mtime, mtimePrecision2) => {
-            if (operation3.retry(err2)) {
+            if (operation4.retry(err2)) {
               return;
             }
             if (err2) {
-              return callback(operation3.mainError());
+              return callback(operation4.mainError());
             }
             const lock2 = locks[file3] = {
               lockfilePath: getLockFile(file3, options),
@@ -9370,16 +9370,22 @@ function parseRichText(text) {
   });
 }
 
+// src/modules/whiteboard/domain/svg-image.ts
+var invalidXmlCharacters = new RegExp("(?:(?![\\t\\n\\r])\\p{Cc}|[\\ufffe\\uffff])", "u");
+
+// src/modules/whiteboard/domain/export-svg-content.ts
+var svgEncoder = new TextEncoder();
+
 // src/modules/whiteboard/domain/export-html-content.ts
 var boardTableCss = ".board-export-table{box-sizing:border-box;width:100%;height:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font:17px/1.4 system-ui,sans-serif;background:#f5f5f5;color:#2d3142;border:1px solid #cdd0d5;border-radius:5px}.board-export-table :is(th,td){padding:11px 13px;text-align:start;white-space:pre-wrap;overflow-wrap:anywhere;border-inline-end:1px solid #e1e2e5;border-block-end:1px solid #e1e2e5}.board-export-table :is(th,td):last-child{border-inline-end:0}.board-export-table tr:last-child :is(th,td){border-block-end:0}.board-export-table th{background:var(--board-export-table-head,#eff0f1)}";
 
 // src/modules/whiteboard/domain/export-html.ts
 var head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 body{margin:0;background:#f5f5f5;color:#2d3142;font:16px/1.5 system-ui,sans-serif}
 main{position:relative;overflow:hidden;margin:auto}.world{position:absolute;inset:0}
-iframe,svg,video{display:block;border:0}iframe{background:transparent}
+svg,video{display:block;border:0}
 .native-card{box-sizing:border-box;overflow:auto;background:#fff;border:1px solid #bfc0c0;border-radius:4px;padding:.7em 1em}
 .board-table-frame{overflow:auto}.board-document table{width:100%;border-collapse:collapse}.board-document :is(th,td){border:1px solid #bfc0c0;padding:6px 10px}.board-document th{background:#ececec}
 .native-link{display:flex;flex-direction:column;justify-content:center;gap:4px;text-decoration:none;overflow-wrap:anywhere}.native-link strong{text-decoration:underline}.native-link small{color:#4f5d75}
@@ -9406,6 +9412,9 @@ var controlCharacter = new RegExp("\\p{Cc}", "u");
 
 // src/modules/whiteboard/domain/object-content-edits-table.ts
 var controlCharacter2 = new RegExp("\\p{Cc}", "u");
+
+// src/modules/whiteboard/domain/svg-content.ts
+var encoder2 = new TextEncoder();
 
 // src/modules/whiteboard/domain/geometry-edit-payloads.ts
 var maxTextLength = 64 * 1024;
@@ -14259,7 +14268,7 @@ var OpenElementStack = class {
    * On an indexed stack: whether no element of the `scope` class is open above the slot `target`. A target that is not
    * open is in scope only on a stack without such an element, as a scan from the top would end there.
    */
-  _isInScope(target, scope3) {
+  _isInScope(target2, scope3) {
     let boundary = -1;
     switch (scope3) {
       case LIST_ITEM_SCOPE: {
@@ -14272,11 +14281,11 @@ var OpenElementStack = class {
       }
       case TABLE_SCOPE: {
         boundary = Math.max(this.keyTops[TAG_ID.TABLE], this.keyTops[TAG_ID.HTML]);
-        return target === -1 ? boundary === -1 : target >= boundary;
+        return target2 === -1 ? boundary === -1 : target2 >= boundary;
       }
       default:
     }
-    return target === -1 ? boundary === -1 && (this.stackTop === -1 || this.scopeBoundaries[this.stackTop] === 0) : target >= boundary && this.scopeBoundaries[this.stackTop] === this.scopeBoundaries[target];
+    return target2 === -1 ? boundary === -1 && (this.stackTop === -1 || this.scopeBoundaries[this.stackTop] === 0) : target2 >= boundary && this.scopeBoundaries[this.stackTop] === this.scopeBoundaries[target2];
   }
   /**
    * On a stack that is not indexed: whether an HTML element with the tag, or one of the tags, and if passed the element
@@ -16346,8 +16355,8 @@ function appendCommentToDocument(p, token) {
 function stopParsing(p, token) {
   p.stopped = true;
   if (token.location) {
-    const target = p.fragmentContext ? 0 : 2;
-    for (let i = p.openElements.stackTop; i >= target; i = p.openElements.slotBelow(i)) {
+    const target2 = p.fragmentContext ? 0 : 2;
+    for (let i = p.openElements.stackTop; i >= target2; i = p.openElements.slotBelow(i)) {
       p._setEndLocation(p.openElements.items[i], token);
     }
     if (!p.fragmentContext && p.openElements.stackTop >= 0) {
@@ -18163,21 +18172,18 @@ function parse(html, options) {
 }
 
 // src/modules/whiteboard/domain/object-content-edits-todo.ts
-var encoder2 = new TextEncoder();
+var encoder3 = new TextEncoder();
 
 // src/modules/whiteboard/domain/object-content-edits-embed.ts
 var maxStateBytes = 64 * 1024;
 var largestVersion = (1n << 63n) - 1n;
-var encoder3 = new TextEncoder();
+var encoder4 = new TextEncoder();
 
 // src/modules/whiteboard/domain/object-content-edits-media.ts
 var maxStickerFallbackLength = 64 * 1024;
 
 // src/modules/whiteboard/domain/gif-image.ts
 var maximumFramePixels = 256 * 1024 * 1024;
-
-// src/modules/whiteboard/domain/svg-image.ts
-var invalidXmlCharacters = new RegExp("(?:(?![\\t\\n\\r])\\p{Cc}|[\\ufffe\\uffff])", "u");
 
 // src/modules/whiteboard/domain/image-edits.ts
 var unsafeName = new RegExp("[/\\\\]|\\p{Cc}|^[A-Za-z]:", "u");
@@ -18195,7 +18201,7 @@ var maximumVideoBytes = 20 * 1024 * 1024;
 var boardWritePayloadLimit = 32n * 1024n * 1024n;
 
 // src/modules/whiteboard/domain/geometry-style.ts
-var encoder4 = new TextEncoder();
+var encoder5 = new TextEncoder();
 
 // src/modules/whiteboard/application/export-assets.ts
 var maxAssetBytes = 20 * 1024 * 1024;
@@ -18567,54 +18573,54 @@ function isScalarZeroValue(type, value) {
 // ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/unsafe.js
 var IMPLICIT = 2;
 var unsafeLocal = /* @__PURE__ */ Symbol.for("reflect unsafe local");
-function unsafeOneofCase(target, oneof) {
-  const c = target[oneof.localName].case;
+function unsafeOneofCase(target2, oneof) {
+  const c = target2[oneof.localName].case;
   if (c === void 0) {
     return c;
   }
   return oneof.fields.find((f) => f.localName === c);
 }
-function unsafeIsSet(target, field) {
+function unsafeIsSet(target2, field) {
   const name2 = field.localName;
   if (field.oneof) {
-    return target[field.oneof.localName].case === name2;
+    return target2[field.oneof.localName].case === name2;
   }
   if (field.presence != IMPLICIT) {
-    return target[name2] !== void 0 && Object.prototype.hasOwnProperty.call(target, name2);
+    return target2[name2] !== void 0 && Object.prototype.hasOwnProperty.call(target2, name2);
   }
   switch (field.fieldKind) {
     case "list":
-      return target[name2].length > 0;
+      return target2[name2].length > 0;
     case "map":
-      return Object.keys(target[name2]).length > 0;
+      return Object.keys(target2[name2]).length > 0;
     case "scalar":
-      return !isScalarZeroValue(field.scalar, target[name2]);
+      return !isScalarZeroValue(field.scalar, target2[name2]);
     case "enum":
-      return target[name2] !== field.enum.values[0].number;
+      return target2[name2] !== field.enum.values[0].number;
   }
   throw new Error("message field with implicit presence");
 }
-function unsafeIsSetExplicit(target, localName) {
-  return Object.prototype.hasOwnProperty.call(target, localName) && target[localName] !== void 0;
+function unsafeIsSetExplicit(target2, localName) {
+  return Object.prototype.hasOwnProperty.call(target2, localName) && target2[localName] !== void 0;
 }
-function unsafeGet(target, field) {
+function unsafeGet(target2, field) {
   if (field.oneof) {
-    const oneof = target[field.oneof.localName];
+    const oneof = target2[field.oneof.localName];
     if (oneof.case === field.localName) {
       return oneof.value;
     }
     return void 0;
   }
-  return target[field.localName];
+  return target2[field.localName];
 }
-function unsafeSet(target, field, value) {
+function unsafeSet(target2, field, value) {
   if (field.oneof) {
-    target[field.oneof.localName] = {
+    target2[field.oneof.localName] = {
       case: field.localName,
       value
     };
   } else {
-    target[field.localName] = value;
+    target2[field.localName] = value;
   }
 }
 function setOwn(obj, key, value) {
@@ -18632,28 +18638,28 @@ function setOwn(obj, key, value) {
 function getOwn(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : void 0;
 }
-function unsafeClear(target, field) {
+function unsafeClear(target2, field) {
   const name2 = field.localName;
   if (field.oneof) {
     const oneofLocalName = field.oneof.localName;
-    if (target[oneofLocalName].case === name2) {
-      target[oneofLocalName] = { case: void 0 };
+    if (target2[oneofLocalName].case === name2) {
+      target2[oneofLocalName] = { case: void 0 };
     }
   } else if (field.presence != IMPLICIT) {
-    delete target[name2];
+    delete target2[name2];
   } else {
     switch (field.fieldKind) {
       case "map":
-        target[name2] = {};
+        target2[name2] = {};
         break;
       case "list":
-        target[name2] = [];
+        target2[name2] = [];
         break;
       case "enum":
-        target[name2] = field.enum.values[0].number;
+        target2[name2] = field.enum.values[0].number;
         break;
       case "scalar":
-        target[name2] = scalarZeroValue(field.scalar, field.longAsString);
+        target2[name2] = scalarZeroValue(field.scalar, field.longAsString);
         break;
     }
   }
@@ -23821,15 +23827,15 @@ var BendAxisSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_s
 var BendAxis = /* @__PURE__ */ tsEnum(BendAxisSchema);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_payload_pb.js
-var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSLsBAoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIvCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkSAASLQoEdG9kbxgFIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVG9kb1BheWxvYWRIABIvCgV0YWJsZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVGFibGVQYXlsb2FkSAASLwoFaW1hZ2UYByABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlUGF5bG9hZEgAEi8KBXZpZGVvGAggASgLMh4ubHVtaW5nLnN0dWRpby52MS5WaWRlb1BheWxvYWRIABItCgRsaW5rGAkgASgLMh0ubHVtaW5nLnN0dWRpby52MS5MaW5rUGF5bG9hZEgAEjMKB3N0aWNrZXIYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlN0aWNrZXJQYXlsb2FkSAASKwoDaW5rGAsgASgLMhwubHVtaW5nLnN0dWRpby52MS5JbmtQYXlsb2FkSAASNwoJZXh0ZW5zaW9uGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHRlbnNpb25QYXlsb2FkSABCBgoEYm9keUISChBfcGF5bG9hZF92ZXJzaW9uIvUBCgtUZXh0UGF5bG9hZBIMCgR0ZXh0GAEgASgJEhIKBWNvbG9yGAIgASgJSACIAQESGAoLZm9udF9mYW1pbHkYAyABKAlIAYgBARIWCglmb250X3NpemUYBCABKAFIAogBARIuCgVhbGlnbhgFIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuVGV4dEFsaWdubWVudBIRCgRib2xkGAYgASgISAOIAQESEwoGaXRhbGljGAcgASgISASIAQFCCAoGX2NvbG9yQg4KDF9mb250X2ZhbWlseUIMCgpfZm9udF9zaXplQgcKBV9ib2xkQgkKB19pdGFsaWMiaQoPRG9jdW1lbnRQYXlsb2FkEg0KBXRpdGxlGAEgASgJEhYKDnNjaGVtYV92ZXJzaW9uGAIgASgNEi8KBmJsb2NrcxgDIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKzAQoNRG9jdW1lbnRCbG9jaxIQCghibG9ja19pZBgBIAEoCRIMCgR0eXBlGAIgASgJEiYKBXByb3BzGAMgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBInCgdjb250ZW50GAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlEjEKCGNoaWxkcmVuGAUgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudEJsb2NrIqEBCgxFbWJlZFBheWxvYWQSEgoFdGl0bGUYASABKAlIAIgBARIRCgRodG1sGAIgASgJSAGIAQESHAoPc291cmNlX3JldmlzaW9uGAMgASgESAKIAQESJQoFc3RhdGUYBCABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWVCCAoGX3RpdGxlQgcKBV9odG1sQhIKEF9zb3VyY2VfcmV2aXNpb24iRwoLVG9kb1BheWxvYWQSDQoFdGl0bGUYASABKAkSKQoFaXRlbXMYAiADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9JdGVtIm8KCFRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSDAoEdGV4dBgCIAEoCRIPCgdjaGVja2VkGAMgASgIEjMKCnNvdXJjZV9yZWYYBCABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9Tb3VyY2VSZWYirgEKDVRvZG9Tb3VyY2VSZWYSFQoIYm9hcmRfaWQYASABKAlIAIgBARIRCglvYmplY3RfaWQYAiABKAkSFQoIYmxvY2tfaWQYAyABKAlIAYgBARIUCgdpdGVtX2lkGAQgASgJSAKIAQESFAoHdmVyc2lvbhgFIAEoBEgDiAEBQgsKCV9ib2FyZF9pZEILCglfYmxvY2tfaWRCCgoIX2l0ZW1faWRCCgoIX3ZlcnNpb24iVQoMVGFibGVQYXlsb2FkEhEKBHRleHQYASABKAlIAIgBARIpCgRncmlkGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5UYWJsZUdyaWRCBwoFX3RleHQijQEKCVRhYmxlR3JpZBIoCgRyb3dzGAEgAygLMhoubHVtaW5nLnN0dWRpby52MS5UYWJsZVJvdxIPCgdyb3dfaWRzGAIgAygJEhIKCmNvbHVtbl9pZHMYAyADKAkSFQoNY29sdW1uX3dpZHRocxgEIAMoARIRCgRoZWFkGAUgASgISACIAQFCBwoFX2hlYWQiNgoIVGFibGVSb3cSKgoFY2VsbHMYASADKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlQ2VsbCJ+CglUYWJsZUNlbGwSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhQKCmJvb2xfdmFsdWUYAyABKAhIABIwCgpudWxsX3ZhbHVlGAQgASgOMhouZ29vZ2xlLnByb3RvYnVmLk51bGxWYWx1ZUgAQgcKBXZhbHVlIqIBCgxJbWFnZVBheWxvYWQSEAoDc3JjGAEgASgJSACIAQESEQoEaHJlZhgCIAEoCUgBiAEBEikKBGNyb3AYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlQ3JvcBIxCgxuYXR1cmFsX3NpemUYBCABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlU2l6ZUIGCgRfc3JjQgcKBV9ocmVmIi8KCUltYWdlQ3JvcBIMCgR6b29tGAEgASgBEgkKAXgYAiABKAESCQoBeRgDIAEoASIqCglJbWFnZVNpemUSDQoFd2lkdGgYASABKA0SDgoGaGVpZ2h0GAIgASgNIkgKDFZpZGVvUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARITCgZwb3N0ZXIYAiABKAlIAYgBAUIGCgRfc3JjQgkKB19wb3N0ZXIiKQoLTGlua1BheWxvYWQSEQoEaHJlZhgBIAEoCUgAiAEBQgcKBV9ocmVmIlwKDlN0aWNrZXJQYXlsb2FkEhcKCnN0aWNrZXJfaWQYASABKAlIAIgBARIVCghmYWxsYmFjaxgCIAEoCUgBiAEBQg0KC19zdGlja2VyX2lkQgsKCV9mYWxsYmFjayI1CgpJbmtQYXlsb2FkEicKBnBvaW50cxgBIAMoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQiMwoQRXh0ZW5zaW9uUGF5bG9hZBIRCglzY2hlbWFfaWQYASABKAkSDAoEZGF0YRgCIAEoDCp9Cg1UZXh0QWxpZ25tZW50Eh4KGlRFWFRfQUxJR05NRU5UX1VOU1BFQ0lGSUVEEAASFwoTVEVYVF9BTElHTk1FTlRfTEVGVBABEhkKFVRFWFRfQUxJR05NRU5UX0NFTlRFUhACEhgKFFRFWFRfQUxJR05NRU5UX1JJR0hUEANiBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
+var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKZBQoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIvCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkSAASLQoEdG9kbxgFIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVG9kb1BheWxvYWRIABIvCgV0YWJsZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVGFibGVQYXlsb2FkSAASLwoFaW1hZ2UYByABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlUGF5bG9hZEgAEi8KBXZpZGVvGAggASgLMh4ubHVtaW5nLnN0dWRpby52MS5WaWRlb1BheWxvYWRIABItCgRsaW5rGAkgASgLMh0ubHVtaW5nLnN0dWRpby52MS5MaW5rUGF5bG9hZEgAEjMKB3N0aWNrZXIYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlN0aWNrZXJQYXlsb2FkSAASKwoDaW5rGAsgASgLMhwubHVtaW5nLnN0dWRpby52MS5JbmtQYXlsb2FkSAASNwoJZXh0ZW5zaW9uGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHRlbnNpb25QYXlsb2FkSAASKwoDc3ZnGA0gASgLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQYXlsb2FkSABCBgoEYm9keUISChBfcGF5bG9hZF92ZXJzaW9uIvUBCgtUZXh0UGF5bG9hZBIMCgR0ZXh0GAEgASgJEhIKBWNvbG9yGAIgASgJSACIAQESGAoLZm9udF9mYW1pbHkYAyABKAlIAYgBARIWCglmb250X3NpemUYBCABKAFIAogBARIuCgVhbGlnbhgFIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuVGV4dEFsaWdubWVudBIRCgRib2xkGAYgASgISAOIAQESEwoGaXRhbGljGAcgASgISASIAQFCCAoGX2NvbG9yQg4KDF9mb250X2ZhbWlseUIMCgpfZm9udF9zaXplQgcKBV9ib2xkQgkKB19pdGFsaWMiaQoPRG9jdW1lbnRQYXlsb2FkEg0KBXRpdGxlGAEgASgJEhYKDnNjaGVtYV92ZXJzaW9uGAIgASgNEi8KBmJsb2NrcxgDIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKzAQoNRG9jdW1lbnRCbG9jaxIQCghibG9ja19pZBgBIAEoCRIMCgR0eXBlGAIgASgJEiYKBXByb3BzGAMgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBInCgdjb250ZW50GAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlEjEKCGNoaWxkcmVuGAUgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudEJsb2NrIqEBCgxFbWJlZFBheWxvYWQSEgoFdGl0bGUYASABKAlIAIgBARIRCgRodG1sGAIgASgJSAGIAQESHAoPc291cmNlX3JldmlzaW9uGAMgASgESAKIAQESJQoFc3RhdGUYBCABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWVCCAoGX3RpdGxlQgcKBV9odG1sQhIKEF9zb3VyY2VfcmV2aXNpb24iHAoKU3ZnUGF5bG9hZBIOCgZzb3VyY2UYASABKAkiRwoLVG9kb1BheWxvYWQSDQoFdGl0bGUYASABKAkSKQoFaXRlbXMYAiADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9JdGVtIm8KCFRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSDAoEdGV4dBgCIAEoCRIPCgdjaGVja2VkGAMgASgIEjMKCnNvdXJjZV9yZWYYBCABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9Tb3VyY2VSZWYirgEKDVRvZG9Tb3VyY2VSZWYSFQoIYm9hcmRfaWQYASABKAlIAIgBARIRCglvYmplY3RfaWQYAiABKAkSFQoIYmxvY2tfaWQYAyABKAlIAYgBARIUCgdpdGVtX2lkGAQgASgJSAKIAQESFAoHdmVyc2lvbhgFIAEoBEgDiAEBQgsKCV9ib2FyZF9pZEILCglfYmxvY2tfaWRCCgoIX2l0ZW1faWRCCgoIX3ZlcnNpb24iVQoMVGFibGVQYXlsb2FkEhEKBHRleHQYASABKAlIAIgBARIpCgRncmlkGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5UYWJsZUdyaWRCBwoFX3RleHQijQEKCVRhYmxlR3JpZBIoCgRyb3dzGAEgAygLMhoubHVtaW5nLnN0dWRpby52MS5UYWJsZVJvdxIPCgdyb3dfaWRzGAIgAygJEhIKCmNvbHVtbl9pZHMYAyADKAkSFQoNY29sdW1uX3dpZHRocxgEIAMoARIRCgRoZWFkGAUgASgISACIAQFCBwoFX2hlYWQiNgoIVGFibGVSb3cSKgoFY2VsbHMYASADKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlQ2VsbCJ+CglUYWJsZUNlbGwSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhQKCmJvb2xfdmFsdWUYAyABKAhIABIwCgpudWxsX3ZhbHVlGAQgASgOMhouZ29vZ2xlLnByb3RvYnVmLk51bGxWYWx1ZUgAQgcKBXZhbHVlIqIBCgxJbWFnZVBheWxvYWQSEAoDc3JjGAEgASgJSACIAQESEQoEaHJlZhgCIAEoCUgBiAEBEikKBGNyb3AYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlQ3JvcBIxCgxuYXR1cmFsX3NpemUYBCABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlU2l6ZUIGCgRfc3JjQgcKBV9ocmVmIi8KCUltYWdlQ3JvcBIMCgR6b29tGAEgASgBEgkKAXgYAiABKAESCQoBeRgDIAEoASIqCglJbWFnZVNpemUSDQoFd2lkdGgYASABKA0SDgoGaGVpZ2h0GAIgASgNIkgKDFZpZGVvUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARITCgZwb3N0ZXIYAiABKAlIAYgBAUIGCgRfc3JjQgkKB19wb3N0ZXIiKQoLTGlua1BheWxvYWQSEQoEaHJlZhgBIAEoCUgAiAEBQgcKBV9ocmVmIlwKDlN0aWNrZXJQYXlsb2FkEhcKCnN0aWNrZXJfaWQYASABKAlIAIgBARIVCghmYWxsYmFjaxgCIAEoCUgBiAEBQg0KC19zdGlja2VyX2lkQgsKCV9mYWxsYmFjayI1CgpJbmtQYXlsb2FkEicKBnBvaW50cxgBIAMoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQiMwoQRXh0ZW5zaW9uUGF5bG9hZBIRCglzY2hlbWFfaWQYASABKAkSDAoEZGF0YRgCIAEoDCp9Cg1UZXh0QWxpZ25tZW50Eh4KGlRFWFRfQUxJR05NRU5UX1VOU1BFQ0lGSUVEEAASFwoTVEVYVF9BTElHTk1FTlRfTEVGVBABEhkKFVRFWFRfQUxJR05NRU5UX0NFTlRFUhACEhgKFFRFWFRfQUxJR05NRU5UX1JJR0hUEANiBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
 var ObjectPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 0);
 var DocumentBlockSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 3);
-var TodoItemSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 6);
+var TodoItemSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 7);
 var TextAlignmentSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_payload, 0);
 var TextAlignment = /* @__PURE__ */ tsEnum(TextAlignmentSchema);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_service_pb.js
-var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSLlAgoSRXhwb3J0Qm9hcmRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAIgASgESAGIAQESMwoFd2hvbGUYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydFdob2xlQm9hcmRIABI7CglzZWxlY3Rpb24YBCABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkU2VsZWN0aW9uSAASMwoGZm9ybWF0GAUgASgOMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEV4cG9ydEZvcm1hdBI5CglyZWN0YW5nbGUYBiABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVjdGFuZ2xlEhIKBXNjYWxlGAcgASgBSAKIAQFCBwoFc2NvcGVCFAoSX2V4cGVjdGVkX3JldmlzaW9uQggKBl9zY2FsZSISChBFeHBvcnRXaG9sZUJvYXJkIioKFEV4cG9ydEJvYXJkU2VsZWN0aW9uEhIKCm9iamVjdF9pZHMYASADKAkiSwoURXhwb3J0Qm9hcmRSZWN0YW5nbGUSCQoBeBgBIAEoARIJCgF5GAIgASgBEg0KBXdpZHRoGAMgASgBEg4KBmhlaWdodBgEIAEoASKCAgoTRXhwb3J0Qm9hcmRSZXNwb25zZRIxCgRmaWxlGAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZEZpbGVIABIzCgVzdGFsZRgCIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTdGFsZUgAEjkKCHJlamVjdGVkGAMgASgLMiUubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFJlamVjdGVkSAASPgoLYnJvd3Nlcl9wbmcYBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkQnJvd3NlclBuZ0gAQggKBnJlc3VsdCKkAQoVRXhwb3J0Qm9hcmRCcm93c2VyUG5nEhAKCGZpbGVuYW1lGAEgASgJEhAKCHJldmlzaW9uGAIgASgEEg0KBXdpZHRoGAMgASgBEg4KBmhlaWdodBgEIAEoARIUCgxzdmdfdGVtcGxhdGUYBSABKAkSMgoHcmVnaW9ucxgGIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0UG5nUmVnaW9uInEKD0V4cG9ydFBuZ1JlZ2lvbhINCgVpbmRleBgBIAEoDRIMCgRodG1sGAIgASgJEg0KBXdpZHRoGAMgASgBEg4KBmhlaWdodBgEIAEoARIVCghzY3JpcHRlZBgFIAEoCEgAiAEBQgsKCV9zY3JpcHRlZCJZCg9FeHBvcnRCb2FyZEZpbGUSEAoIZmlsZW5hbWUYASABKAkSEQoJbWltZV90eXBlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEg8KB2NvbnRlbnQYBCABKAwiJAoQRXhwb3J0Qm9hcmRTdGFsZRIQCghyZXZpc2lvbhgBIAEoBCJTChNFeHBvcnRCb2FyZFJlamVjdGVkEjwKBnJlYXNvbhgBIAEoDjIsLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFeHBvcnRSZWplY3Rpb25SZWFzb24iKAoUR2V0Qm9hcmRTY2VuZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkiYgoVR2V0Qm9hcmRTY2VuZVJlc3BvbnNlEisKBXNjZW5lGAEgASgLMhwubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNjZW5lEhwKFGJvdW5kZWRfcGF5bG9hZF9yZWFkGAIgASgIIoABChhHZXRPYmplY3RQYXlsb2Fkc1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKb2JqZWN0X2lkcxgCIAMoCRIjChZtYXhfcGF5bG9hZF9qc29uX2J5dGVzGAMgASgNSACIAQFCGQoXX21heF9wYXlsb2FkX2pzb25fYnl0ZXMiggEKGUdldE9iamVjdFBheWxvYWRzUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSNgoHcmVzdWx0cxgCIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFJlc3VsdBIbChNkZWZlcnJlZF9vYmplY3RfaWRzGAMgAygJIqkBChNPYmplY3RQYXlsb2FkUmVzdWx0EhEKCW9iamVjdF9pZBgBIAEoCRIyCgdwYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkSAASQQoLdW5hdmFpbGFibGUYAyABKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRVbmF2YWlsYWJsZUgAQggKBnJlc3VsdCJcChhPYmplY3RQYXlsb2FkVW5hdmFpbGFibGUSQAoGcmVhc29uGAEgASgOMjAubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24ilQEKEk1vdmVPYmplY3RzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEioKBWRlbHRhGAMgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGESLQoHdGFyZ2V0cxgEIAMoCzIcLmx1bWluZy5zdHVkaW8udjEuTW92ZVRhcmdldCIjCglNb3ZlRGVsdGESCgoCZHgYASABKAESCgoCZHkYAiABKAEiZQoKTW92ZVRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uIkgKE01vdmVPYmplY3RzUmVzcG9uc2USMQoHcmVjZWlwdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHQi2wEKDkNvbW1hbmRSZWNlaXB0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSMAoHYXBwbGllZBgDIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuTW92ZUFwcGxpZWRIABIyCghjb25mbGljdBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZUNvbmZsaWN0SAASMgoIcmVqZWN0ZWQYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVSZWplY3RlZEgAQgkKB291dGNvbWUicAoLTW92ZUFwcGxpZWQSGwoOYm9hcmRfcmV2aXNpb24YASABKARIAIgBARIxCgdvYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YUIRCg9fYm9hcmRfcmV2aXNpb24iywEKDE1vdmVDb25mbGljdBI0CgZyZWFzb24YASABKA4yJC5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVDb25mbGljdFJlYXNvbhIbCg5ib2FyZF9yZXZpc2lvbhgCIAEoBEgAiAEBEjkKD2N1cnJlbnRfb2JqZWN0cxgDIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoSbWlzc2luZ19vYmplY3RfaWRzGAQgAygJQhEKD19ib2FyZF9yZXZpc2lvbiJFCgxNb3ZlUmVqZWN0ZWQSNQoGcmVhc29uGAEgASgOMiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlUmVqZWN0aW9uUmVhc29uIkAKGEdldENvbW1hbmRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIp8BChlHZXRDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0SAASQwoMbm90X3JlY29yZGVkGAIgASgLMisubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdE5vdFJlY29yZGVkSABCCAoGcmVzdWx0IkEKGUNvbW1hbmRSZWNlaXB0Tm90UmVjb3JkZWQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSrwAQoRQm9hcmRFeHBvcnRGb3JtYXQSIwofQk9BUkRfRVhQT1JUX0ZPUk1BVF9VTlNQRUNJRklFRBAAEhwKGEJPQVJEX0VYUE9SVF9GT1JNQVRfSlNPThABEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfU1ZHEAISGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9QTkcQAxIcChhCT0FSRF9FWFBPUlRfRk9STUFUX0hUTUwQBBIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1pJUBAFEiMKH0JPQVJEX0VYUE9SVF9GT1JNQVRfSFRNTF9TT1VSQ0UQBiqRAgoaQm9hcmRFeHBvcnRSZWplY3Rpb25SZWFzb24SLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TUEVDSUZJRUQQABIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1NFTEVDVElPThABEi0KKUJPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1VOU1VQUE9SVEVEEAISMwovQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fQVNTRVRfVU5BVkFJTEFCTEUQAxIrCidCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9UT09fTEFSR0UQBCq8AQoeT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlUmVhc29uEjEKLU9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNQRUNJRklFRBAAEi8KK09CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9OT1RfRk9VTkQQARI2CjJPQkpFQ1RfUEFZTE9BRF9VTkFWQUlMQUJMRV9SRUFTT05fVU5TVVBQT1JURURfS0lORBACKpcBChJNb3ZlQ29uZmxpY3RSZWFzb24SJAogTU9WRV9DT05GTElDVF9SRUFTT05fVU5TUEVDSUZJRUQQABIxCi1NT1ZFX0NPTkZMSUNUX1JFQVNPTl9HRU9NRVRSWV9WRVJTSU9OX0NIQU5HRUQQARIoCiRNT1ZFX0NPTkZMSUNUX1JFQVNPTl9UQVJHRVRTX0NIQU5HRUQQAirgAQoTTW92ZVJlamVjdGlvblJlYXNvbhIlCiFNT1ZFX1JFSkVDVElPTl9SRUFTT05fVU5TUEVDSUZJRUQQABIjCh9NT1ZFX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAESKQolTU9WRV9SRUpFQ1RJT05fUkVBU09OX0dFT01FVFJZX0xPQ0tFRBACEiYKIk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX01PVkUQAxIqCiZNT1ZFX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRAEMokEChFXaGl0ZWJvYXJkU2VydmljZRJgCg1HZXRCb2FyZFNjZW5lEiYubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRTY2VuZVJlc3BvbnNlEmwKEUdldE9iamVjdFBheWxvYWRzEioubHVtaW5nLnN0dWRpby52MS5HZXRPYmplY3RQYXlsb2Fkc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVzcG9uc2USWgoLTW92ZU9iamVjdHMSJC5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVPYmplY3RzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXNwb25zZRJsChFHZXRDb21tYW5kUmVjZWlwdBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Q29tbWFuZFJlY2VpcHRSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlc3BvbnNlEloKC0V4cG9ydEJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
+var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ/Ch5HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEQoJb2JqZWN0X2lkGAIgASgJEiAKE2NvbnZlcnNpb25fcmV2aXNpb24YAyABKARIAIgBAUIWChRfY29udmVyc2lvbl9yZXZpc2lvbiKBAgofR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXNwb25zZRIRCglvYmplY3RfaWQYASABKAkSIAoTY29udmVyc2lvbl9yZXZpc2lvbhgCIAEoBEgAiAEBEhwKD3BheWxvYWRfdmVyc2lvbhgDIAEoBEgBiAEBEhwKD3NvdXJjZV9yZXZpc2lvbhgEIAEoBEgCiAEBEi0KBWVtYmVkGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5FbWJlZFBheWxvYWRCFgoUX2NvbnZlcnNpb25fcmV2aXNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkISChBfc291cmNlX3JldmlzaW9uIuUCChJFeHBvcnRCb2FyZFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKARIAYgBARIzCgV3aG9sZRgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V2hvbGVCb2FyZEgAEjsKCXNlbGVjdGlvbhgEIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTZWxlY3Rpb25IABIzCgZmb3JtYXQYBSABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRXhwb3J0Rm9ybWF0EjkKCXJlY3RhbmdsZRgGIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZWN0YW5nbGUSEgoFc2NhbGUYByABKAFIAogBAUIHCgVzY29wZUIUChJfZXhwZWN0ZWRfcmV2aXNpb25CCAoGX3NjYWxlIhIKEEV4cG9ydFdob2xlQm9hcmQiKgoURXhwb3J0Qm9hcmRTZWxlY3Rpb24SEgoKb2JqZWN0X2lkcxgBIAMoCSJLChRFeHBvcnRCb2FyZFJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIoICChNFeHBvcnRCb2FyZFJlc3BvbnNlEjEKBGZpbGUYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkRmlsZUgAEjMKBXN0YWxlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFN0YWxlSAASOQoIcmVqZWN0ZWQYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVqZWN0ZWRIABI+Cgticm93c2VyX3BuZxgEIAEoCzInLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRCcm93c2VyUG5nSABCCAoGcmVzdWx0IqQBChVFeHBvcnRCb2FyZEJyb3dzZXJQbmcSEAoIZmlsZW5hbWUYASABKAkSEAoIcmV2aXNpb24YAiABKAQSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhQKDHN2Z190ZW1wbGF0ZRgFIAEoCRIyCgdyZWdpb25zGAYgAygLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRQbmdSZWdpb24icQoPRXhwb3J0UG5nUmVnaW9uEg0KBWluZGV4GAEgASgNEgwKBGh0bWwYAiABKAkSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhUKCHNjcmlwdGVkGAUgASgISACIAQFCCwoJX3NjcmlwdGVkIlkKD0V4cG9ydEJvYXJkRmlsZRIQCghmaWxlbmFtZRgBIAEoCRIRCgltaW1lX3R5cGUYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSDwoHY29udGVudBgEIAEoDCIkChBFeHBvcnRCb2FyZFN0YWxlEhAKCHJldmlzaW9uGAEgASgEIlMKE0V4cG9ydEJvYXJkUmVqZWN0ZWQSPAoGcmVhc29uGAEgASgOMiwubHVtaW5nLnN0dWRpby52MS5Cb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbiIoChRHZXRCb2FyZFNjZW5lUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCSJiChVHZXRCb2FyZFNjZW5lUmVzcG9uc2USKwoFc2NlbmUYASABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2NlbmUSHAoUYm91bmRlZF9wYXlsb2FkX3JlYWQYAiABKAgigAEKGEdldE9iamVjdFBheWxvYWRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpvYmplY3RfaWRzGAIgAygJEiMKFm1heF9wYXlsb2FkX2pzb25fYnl0ZXMYAyABKA1IAIgBAUIZChdfbWF4X3BheWxvYWRfanNvbl9ieXRlcyKCAQoZR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRIQCghib2FyZF9pZBgBIAEoCRI2CgdyZXN1bHRzGAIgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhsKE2RlZmVycmVkX29iamVjdF9pZHMYAyADKAkiqQEKE09iamVjdFBheWxvYWRSZXN1bHQSEQoJb2JqZWN0X2lkGAEgASgJEjIKB3BheWxvYWQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRIABJBCgt1bmF2YWlsYWJsZRgDIAEoCzIqLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlSABCCAoGcmVzdWx0IlwKGE9iamVjdFBheWxvYWRVbmF2YWlsYWJsZRJACgZyZWFzb24YASABKA4yMC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRVbmF2YWlsYWJsZVJlYXNvbiKVAQoSTW92ZU9iamVjdHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSKgoFZGVsdGEYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVEZWx0YRItCgd0YXJnZXRzGAQgAygLMhwubHVtaW5nLnN0dWRpby52MS5Nb3ZlVGFyZ2V0IiMKCU1vdmVEZWx0YRIKCgJkeBgBIAEoARIKCgJkeRgCIAEoASJlCgpNb3ZlVGFyZ2V0EhEKCW9iamVjdF9pZBgBIAEoCRImChlleHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uGAIgASgESACIAQFCHAoaX2V4cGVjdGVkX2dlb21ldHJ5X3ZlcnNpb24iSAoTTW92ZU9iamVjdHNSZXNwb25zZRIxCgdyZWNlaXB0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdCLbAQoOQ29tbWFuZFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIwCgdhcHBsaWVkGAMgASgLMh0ubHVtaW5nLnN0dWRpby52MS5Nb3ZlQXBwbGllZEgAEjIKCGNvbmZsaWN0GAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlQ29uZmxpY3RIABIyCghyZWplY3RlZBgFIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZVJlamVjdGVkSABCCQoHb3V0Y29tZSJwCgtNb3ZlQXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjEKB29iamVjdHMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhQhEKD19ib2FyZF9yZXZpc2lvbiLLAQoMTW92ZUNvbmZsaWN0EjQKBnJlYXNvbhgBIAEoDjIkLmx1bWluZy5zdHVkaW8udjEuTW92ZUNvbmZsaWN0UmVhc29uEhsKDmJvYXJkX3JldmlzaW9uGAIgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRIaChJtaXNzaW5nX29iamVjdF9pZHMYBCADKAlCEQoPX2JvYXJkX3JldmlzaW9uIkUKDE1vdmVSZWplY3RlZBI1CgZyZWFzb24YASABKA4yJS5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVSZWplY3Rpb25SZWFzb24iQAoYR2V0Q29tbWFuZFJlY2VpcHRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkinwEKGUdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiQQoZQ29tbWFuZFJlY2VpcHROb3RSZWNvcmRlZBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJKvABChFCb2FyZEV4cG9ydEZvcm1hdBIjCh9CT0FSRF9FWFBPUlRfRk9STUFUX1VOU1BFQ0lGSUVEEAASHAoYQk9BUkRfRVhQT1JUX0ZPUk1BVF9KU09OEAESGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9TVkcQAhIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1BORxADEhwKGEJPQVJEX0VYUE9SVF9GT1JNQVRfSFRNTBAEEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfWklQEAUSIwofQk9BUkRfRVhQT1JUX0ZPUk1BVF9IVE1MX1NPVVJDRRAGKpECChpCb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbhItCilCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEjMKL0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfU0VMRUNUSU9OEAESLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURUQQAhIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9BU1NFVF9VTkFWQUlMQUJMRRADEisKJ0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAEKrwBCh5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24SMQotT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLworT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX05PVF9GT1VORBABEjYKMk9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNVUFBPUlRFRF9LSU5EEAIqlwEKEk1vdmVDb25mbGljdFJlYXNvbhIkCiBNT1ZFX0NPTkZMSUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEjEKLU1PVkVfQ09ORkxJQ1RfUkVBU09OX0dFT01FVFJZX1ZFUlNJT05fQ0hBTkdFRBABEigKJE1PVkVfQ09ORkxJQ1RfUkVBU09OX1RBUkdFVFNfQ0hBTkdFRBACKuABChNNb3ZlUmVqZWN0aW9uUmVhc29uEiUKIU1PVkVfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiMKH01PVkVfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIpCiVNT1ZFX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAISJgoiTU9WRV9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfTU9WRRADEioKJk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQyiQUKEVdoaXRlYm9hcmRTZXJ2aWNlEmAKDUdldEJvYXJkU2NlbmUSJi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2NlbmVSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVzcG9uc2USbAoRR2V0T2JqZWN0UGF5bG9hZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRJaCgtNb3ZlT2JqZWN0cxIkLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlT2JqZWN0c1Jlc3BvbnNlEmwKEUdldENvbW1hbmRSZWNlaXB0EioubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USWgoLRXhwb3J0Qm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZXNwb25zZRJ+ChdHZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZRIwLmx1bWluZy5zdHVkaW8udjEuR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
 var BoardExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 0);
 var BoardExportFormat = /* @__PURE__ */ tsEnum(BoardExportFormatSchema);
 var BoardExportRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 1);
@@ -23839,7 +23845,7 @@ var MoveRejectionReason = /* @__PURE__ */ tsEnum(MoveRejectionReasonSchema);
 var WhiteboardService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_whiteboard_service, 0);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_edits_pb.js
-var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQirwUKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEjkKDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlSAASNwoLZW1iZWRfc3RhdGUYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVFbWJlZFN0YXRlSAASOQoHc3RpY2tlchgLIAEoCzImLmx1bWluZy5zdHVkaW8udjEuU2VsZWN0U3RpY2tlckNvbnRlbnRIABIwCgRjcm9wGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Dcm9wQm9hcmRJbWFnZUgAEi8KBGxpbmsYDSABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVCb2FyZExpbmtIABIeChFkZWxldGVfZW1wdHlfdGV4dBgOIAEoCEgCiAEBQgYKBGVkaXRCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbkIUChJfZGVsZXRlX2VtcHR5X3RleHQiLAoNU2F2ZUJvYXJkTGluaxINCgV0aXRsZRgBIAEoCRIMCgRocmVmGAIgASgJInsKEFNhdmVUYWJsZUNvbnRlbnQSLQoFdGFibGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZBI4Cgx3aWR0aF9jaGFuZ2UYAiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlV2lkdGhDaGFuZ2UiOQoQVGFibGVXaWR0aENoYW5nZRIWCg5leHBlY3RlZF93aWR0aBgBIAEoARINCgV3aWR0aBgCIAEoASJyCg9TYXZlRW1iZWRTb3VyY2USDQoFdGl0bGUYASABKAkSDAoEaHRtbBgCIAEoCRIlChhleHBlY3RlZF9zb3VyY2VfcmV2aXNpb24YAyABKARIAIgBAUIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIjcKDlNhdmVFbWJlZFN0YXRlEiUKBXN0YXRlGAEgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrbBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI0CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCzKnBgoQQm9hcmRFZGl0U2VydmljZRJsChFFZGl0Qm9hcmRHZW9tZXRyeRIqLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEmwKEUVkaXRPYmplY3RDb250ZW50EioubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRPYmplY3RDb250ZW50UmVzcG9uc2USaQoQQXR0YWNoQm9hcmRJbWFnZRIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRJbWFnZVJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXNwb25zZRJpChBBdHRhY2hCb2FyZFZpZGVvEikubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZFZpZGVvUmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1Jlc3BvbnNlEoEBChhVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2USMS5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlc3BvbnNlEmkKEFJldmVyc2VCb2FyZEVkaXQSKS5sdW1pbmcuc3R1ZGlvLnYxLlJldmVyc2VCb2FyZEVkaXRSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVzcG9uc2UScgoTR2V0Qm9hcmRFZGl0UmVjZWlwdBIsLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRFZGl0UmVjZWlwdFJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
+var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiqAYKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEjkKDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlSAASNwoLZW1iZWRfc3RhdGUYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVFbWJlZFN0YXRlSAASOQoHc3RpY2tlchgLIAEoCzImLmx1bWluZy5zdHVkaW8udjEuU2VsZWN0U3RpY2tlckNvbnRlbnRIABIwCgRjcm9wGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Dcm9wQm9hcmRJbWFnZUgAEi8KBGxpbmsYDSABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVCb2FyZExpbmtIABIyCgpzdmdfc291cmNlGA8gASgLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQYXlsb2FkSAASQwoUY29udmVydF9lbWJlZF90b19zdmcYECABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNvbnZlcnRFbWJlZFRvU3ZnSAASHgoRZGVsZXRlX2VtcHR5X3RleHQYDiABKAhIAogBAUIGCgRlZGl0QhsKGV9leHBlY3RlZF9wYXlsb2FkX3ZlcnNpb25CFAoSX2RlbGV0ZV9lbXB0eV90ZXh0Iq0BChFDb252ZXJ0RW1iZWRUb1N2ZxIOCgZzb3VyY2UYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiUKGGV4cGVjdGVkX3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgBiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uQhsKGV9leHBlY3RlZF9zb3VyY2VfcmV2aXNpb24iLAoNU2F2ZUJvYXJkTGluaxINCgV0aXRsZRgBIAEoCRIMCgRocmVmGAIgASgJInsKEFNhdmVUYWJsZUNvbnRlbnQSLQoFdGFibGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZBI4Cgx3aWR0aF9jaGFuZ2UYAiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlV2lkdGhDaGFuZ2UiOQoQVGFibGVXaWR0aENoYW5nZRIWCg5leHBlY3RlZF93aWR0aBgBIAEoARINCgV3aWR0aBgCIAEoASJyCg9TYXZlRW1iZWRTb3VyY2USDQoFdGl0bGUYASABKAkSDAoEaHRtbBgCIAEoCRIlChhleHBlY3RlZF9zb3VyY2VfcmV2aXNpb24YAyABKARIAIgBAUIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIjcKDlNhdmVFbWJlZFN0YXRlEiUKBXN0YXRlGAEgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrbBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI0CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCzKnBgoQQm9hcmRFZGl0U2VydmljZRJsChFFZGl0Qm9hcmRHZW9tZXRyeRIqLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEmwKEUVkaXRPYmplY3RDb250ZW50EioubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRPYmplY3RDb250ZW50UmVzcG9uc2USaQoQQXR0YWNoQm9hcmRJbWFnZRIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRJbWFnZVJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXNwb25zZRJpChBBdHRhY2hCb2FyZFZpZGVvEikubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZFZpZGVvUmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1Jlc3BvbnNlEoEBChhVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2USMS5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlc3BvbnNlEmkKEFJldmVyc2VCb2FyZEVkaXQSKS5sdW1pbmcuc3R1ZGlvLnYxLlJldmVyc2VCb2FyZEVkaXRSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVzcG9uc2UScgoTR2V0Qm9hcmRFZGl0UmVjZWlwdBIsLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRFZGl0UmVjZWlwdFJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
 var BoardTransformKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 0);
 var BoardTransformKind = /* @__PURE__ */ tsEnum(BoardTransformKindSchema);
 var BoardLayerDirectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 1);
@@ -23965,7 +23971,7 @@ var assetRejectionCodes = {
 };
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24iMAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJ/ChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SABCBgoEaXRlbSJsChFMaXN0Rm9sZGVyUmVxdWVzdBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQFCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0IqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiagoTQ3JlYXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIlIKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIlMKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCK7AQoRTGlzdEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXQihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCLCAQoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0InwKGUxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USNQoGYm9hcmRzGAEgAygLMiUubHVtaW5nLnN0dWRpby52MS5UcmFzaGVkQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQFCDgoMX25leHRfY3Vyc29yImEKGEdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEg8KB3RyYXNoZWQYAyABKAhCCwoJX3JldmlzaW9uIlAKGUdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USMwoJdGh1bWJuYWlsGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRodW1ibmFpbCJYCg5Cb2FyZFRodW1ibmFpbBIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhEKCW1pbWVfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMQgsKCV9yZXZpc2lvbiJdChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQBzLdDAoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24i5gEKFkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSDwoHcGFnZV9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CDAoKX2ZvbGRlcl9pZCIwCg1DYXRhbG9nRm9sZGVyEhEKCWZvbGRlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIr4BChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAMgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SABCBgoEaXRlbSKIAQoRTGlzdEZvbGRlclJlcXVlc3QSFgoJZm9sZGVyX2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhoKEmluY2x1ZGVfaHRtbF9wYWdlcxgEIAEoCEIMCgpfZm9sZGVyX2lkQgkKB19vZmZzZXQioQEKEkxpc3RGb2xkZXJSZXNwb25zZRItCgRwYXRoGAEgAygLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEjIKBWl0ZW1zGAIgAygLMiMubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySXRlbRIYCgtuZXh0X29mZnNldBgDIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCJqChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCUITChFfcGFyZW50X2ZvbGRlcl9pZCJHChRDcmVhdGVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiNgoTUmVuYW1lRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJHChRSZW5hbWVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiUgoYTW92ZUJvYXJkVG9Gb2xkZXJSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBQgwKCl9mb2xkZXJfaWQiUwoZTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIrsBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCKGAQoSTGlzdEJvYXJkc1Jlc3BvbnNlEi4KBmJvYXJkcxgBIAMoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESFgoOY2F0YWxvZ19jdXJzb3IYAyABKAlCDgoMX25leHRfY3Vyc29yIssBChBMaXN0V29ya3NSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESDwoHdHJhc2hlZBgHIAEoCEIJCgdfY3Vyc29yQgkKB19vZmZzZXQivwEKD0NhdGFsb2dXb3JrSXRlbRIvCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAIgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASHgoRdHJhc2hlZF9hdF9taWxsaXMYAyABKARIAYgBAUIGCgRpdGVtQhQKEl90cmFzaGVkX2F0X21pbGxpcyKHAQoRTGlzdFdvcmtzUmVzcG9uc2USMAoFaXRlbXMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrSXRlbRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCLCAQoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0InwKGUxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USNQoGYm9hcmRzGAEgAygLMiUubHVtaW5nLnN0dWRpby52MS5UcmFzaGVkQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQFCDgoMX25leHRfY3Vyc29yImEKGEdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEg8KB3RyYXNoZWQYAyABKAhCCwoJX3JldmlzaW9uIlAKGUdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USMwoJdGh1bWJuYWlsGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRodW1ibmFpbCJYCg5Cb2FyZFRodW1ibmFpbBIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhEKCW1pbWVfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMQgsKCV9yZXZpc2lvbiJdChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQBzKzDQoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElQKCUxpc3RXb3JrcxIiLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVxdWVzdBojLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVzcG9uc2USVwoKTGlzdEZvbGRlchIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXNwb25zZRJdCgxDcmVhdGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEl0KDFJlbmFtZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVzcG9uc2USbAoRTW92ZUJvYXJkVG9Gb2xkZXISKi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRKEAQoZV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZRIyLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QaMy5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRJsChFMaXN0VHJhc2hlZEJvYXJkcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEmwKEUdldEJvYXJkVGh1bWJuYWlsEioubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USWgoLQ3JlYXRlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXNwb25zZRJjCg5EdXBsaWNhdGVCb2FyZBInLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlc3BvbnNlEloKC01hbmFnZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVzcG9uc2USWgoLUHVyZ2VCb2FyZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXNwb25zZRKBAQoYR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRJ+ChdHZXRXb3JrYmVuY2hQcmVmZXJlbmNlcxIwLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEocBChpVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlcxIzLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlYgZwcm90bzM");
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
 var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
@@ -24223,6 +24229,18 @@ var paths = /* @__PURE__ */ new Map([
 var { inspectBoardInvitation, joinBoardInvitation } = BoardSharingService.method;
 var inspectPath = path2(inspectBoardInvitation);
 var joinPath = path2(joinBoardInvitation);
+
+// ../../packages/contracts/dist/proto/luming/studio/v1/html_page_service_pb.js
+var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIn8KEEh0bWxQYWdlU25hcHNob3QSNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSFQoIcmV2aXNpb24YAiABKARIAIgBARIOCgZzb3VyY2UYAyABKAlCCwoJX3JldmlzaW9uInAKFUNyZWF0ZUh0bWxQYWdlUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBnNvdXJjZRgDIAEoCRIWCglmb2xkZXJfaWQYBCABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIkoKFkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCJJChJHZXRIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiJHChNHZXRIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QigAEKE1NhdmVIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAMgASgESACIAQESDgoGc291cmNlGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJIChRTYXZlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IjQKDE1vdmVIdG1sUGFnZRIWCglmb2xkZXJfaWQYASABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIpwCChVNYW5hZ2VIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEi4KBG1vdmUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVIdG1sUGFnZUgAEj4KCWxpZmVjeWNsZRgHIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iUQoWTWFuYWdlSHRtbFBhZ2VSZXNwb25zZRI3CgVlbnRyeRgBIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeSJ0ChxMaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSHAoPYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQESEQoJcGFnZV9zaXplGAMgASgNQhIKEF9iZWZvcmVfcmV2aXNpb24iWAoXSHRtbFBhZ2VSZXZpc2lvblN1bW1hcnkSFQoIcmV2aXNpb24YASABKARIAIgBARIZChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEILCglfcmV2aXNpb24imQEKHUxpc3RIdG1sUGFnZVJldmlzaW9uc1Jlc3BvbnNlEjwKCXJldmlzaW9ucxgBIAMoCzIpLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VSZXZpc2lvblN1bW1hcnkSIQoUbmV4dF9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBAUIXChVfbmV4dF9iZWZvcmVfcmV2aXNpb24quQEKF0h0bWxQYWdlTGlmZWN5Y2xlQWN0aW9uEioKJkhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fVFJBU0gQARImCiJIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fUFVSR0UQAzKQBAoPSHRtbFBhZ2VTZXJ2aWNlEmMKDkNyZWF0ZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5DcmVhdGVIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USWgoLR2V0SHRtbFBhZ2USJC5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VSZXNwb25zZRJdCgxTYXZlSHRtbFBhZ2USJS5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlc3BvbnNlEmMKDk1hbmFnZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUh0bWxQYWdlUmVzcG9uc2USeAoVTGlzdEh0bWxQYWdlUmV2aXNpb25zEi4ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXF1ZXN0Gi8ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXNwb25zZWIGcHJvdG8z", [file_luming_studio_v1_board_catalog_service]);
+var HtmlPageLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_html_page_service, 0);
+var HtmlPageLifecycleAction = /* @__PURE__ */ tsEnum(HtmlPageLifecycleActionSchema);
+var HtmlPageService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_html_page_service, 0);
+
+// src/modules/html-pages/domain/index.ts
+var maxHtmlPageSourceBytes = 900 * 1024;
+var maxHtmlPageVersion = (1n << 63n) - 1n;
+var controlCharacters = new RegExp("\\p{Cc}", "u");
+var sourceEncoder = new TextEncoder();
 
 // src/entrypoints/http/mcp-panel-view.ts
 var leaseLifetime = 30 * 6e4;
@@ -25185,8 +25203,8 @@ var ZodType = class {
       description
     });
   }
-  pipe(target) {
-    return ZodPipeline.create(this, target);
+  pipe(target2) {
+    return ZodPipeline.create(this, target2);
   }
   readonly() {
     return ZodReadonly.create(this);
@@ -28706,10 +28724,10 @@ function cached(getter) {
 function nullish(input2) {
   return input2 === null || input2 === void 0;
 }
-function cleanRegex(source) {
-  const start = source.startsWith("^") ? 1 : 0;
-  const end = source.endsWith("$") ? source.length - 1 : source.length;
-  return source.slice(start, end);
+function cleanRegex(source2) {
+  const start = source2.startsWith("^") ? 1 : 0;
+  const end = source2.endsWith("$") ? source2.length - 1 : source2.length;
+  return source2.slice(start, end);
 }
 function floatSafeRemainder2(val, step) {
   const ratio = val / step;
@@ -28745,8 +28763,8 @@ function defineLazy(object3, key, getter) {
 function objectClone(obj) {
   return Object.create(Object.getPrototypeOf(obj), Object.getOwnPropertyDescriptors(obj));
 }
-function assignProp(target, prop, value) {
-  Object.defineProperty(target, prop, {
+function assignProp(target2, prop, value) {
+  Object.defineProperty(target2, prop, {
     value,
     writable: true,
     enumerable: true,
@@ -28760,8 +28778,8 @@ function rawShape(def) {
 function sourceShape(schema) {
   return rawShape(schema._zod.def) ?? schema._zod.def.shape;
 }
-function deferProp(target, key, getter) {
-  Object.defineProperty(target, key, {
+function deferProp(target2, key, getter) {
+  Object.defineProperty(target2, key, {
     get() {
       const value = getter();
       assignProp(this, key, value);
@@ -28771,36 +28789,36 @@ function deferProp(target, key, getter) {
     configurable: true
   });
 }
-function putProp(target, key, value) {
-  if (key in target)
-    assignProp(target, key, value);
+function putProp(target2, key, value) {
+  if (key in target2)
+    assignProp(target2, key, value);
   else
-    target[key] = value;
+    target2[key] = value;
 }
-function mirrorShape(target, source, keys, wrap) {
-  const raw = sourceShape(source);
+function mirrorShape(target2, source2, keys, wrap) {
+  const raw = sourceShape(source2);
   for (const key of keys) {
     const desc = Object.getOwnPropertyDescriptor(raw, key);
     if (!desc.enumerable)
       continue;
     if (desc.get) {
-      deferProp(target, key, () => {
-        const value = source._zod.def.shape[key];
+      deferProp(target2, key, () => {
+        const value = source2._zod.def.shape[key];
         return wrap ? wrap(value, key) : value;
       });
     } else
-      putProp(target, key, wrap ? wrap(desc.value, key) : desc.value);
+      putProp(target2, key, wrap ? wrap(desc.value, key) : desc.value);
   }
 }
-function mirrorProps(target, source) {
-  for (const key of Reflect.ownKeys(source)) {
-    const desc = Object.getOwnPropertyDescriptor(source, key);
+function mirrorProps(target2, source2) {
+  for (const key of Reflect.ownKeys(source2)) {
+    const desc = Object.getOwnPropertyDescriptor(source2, key);
     if (!desc.enumerable)
       continue;
     if (desc.get)
-      deferProp(target, key, () => source[key]);
+      deferProp(target2, key, () => source2[key]);
     else
-      putProp(target, key, desc.value);
+      putProp(target2, key, desc.value);
   }
 }
 function mergeDefs(...defs) {
@@ -28979,35 +28997,35 @@ function normalizeParams(_params) {
   return params;
 }
 function createTransparentProxy(getter) {
-  let target;
+  let target2;
   return new Proxy({}, {
     get(_, prop, receiver) {
-      target ?? (target = getter());
-      return Reflect.get(target, prop, receiver);
+      target2 ?? (target2 = getter());
+      return Reflect.get(target2, prop, receiver);
     },
     set(_, prop, value, receiver) {
-      target ?? (target = getter());
-      return Reflect.set(target, prop, value, receiver);
+      target2 ?? (target2 = getter());
+      return Reflect.set(target2, prop, value, receiver);
     },
     has(_, prop) {
-      target ?? (target = getter());
-      return Reflect.has(target, prop);
+      target2 ?? (target2 = getter());
+      return Reflect.has(target2, prop);
     },
     deleteProperty(_, prop) {
-      target ?? (target = getter());
-      return Reflect.deleteProperty(target, prop);
+      target2 ?? (target2 = getter());
+      return Reflect.deleteProperty(target2, prop);
     },
     ownKeys(_) {
-      target ?? (target = getter());
-      return Reflect.ownKeys(target);
+      target2 ?? (target2 = getter());
+      return Reflect.ownKeys(target2);
     },
     getOwnPropertyDescriptor(_, prop) {
-      target ?? (target = getter());
-      return Reflect.getOwnPropertyDescriptor(target, prop);
+      target2 ?? (target2 = getter());
+      return Reflect.getOwnPropertyDescriptor(target2, prop);
     },
     defineProperty(_, prop, descriptor) {
-      target ?? (target = getter());
-      return Reflect.defineProperty(target, prop, descriptor);
+      target2 ?? (target2 = getter());
+      return Reflect.defineProperty(target2, prop, descriptor);
     }
   });
 }
@@ -29490,10 +29508,10 @@ function $constructor(name2, initializer3, proto, params) {
       let up = own2;
       while (up && up !== ctorProto)
         up = Object.getPrototypeOf(up);
-      const target = up ?? own2;
-      if (!initialized.has(target)) {
-        initialized.add(target);
-        members(target, protoMembers);
+      const target2 = up ?? own2;
+      if (!initialized.has(target2)) {
+        initialized.add(target2);
+        members(target2, protoMembers);
       }
     }
     const proto2 = _.prototype;
@@ -30023,8 +30041,8 @@ var creditCard = /^\d(?:[ -]?\d){11,18}$/;
 var currencyCode = /^(?:AED|AFN|ALL|AMD|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MXV|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|USD|USN|UYI|UYU|UYW|UZS|VED|VES|VND|VUV|WST|XAD|XAF|XAG|XAU|XBA|XBB|XBC|XBD|XCD|XCG|XDR|XOF|XPD|XPF|XPT|XSU|XTS|XUA|XXX|YER|ZAR|ZMW|ZWG)$/;
 var iban = /^[A-Z]{2}(?!00|01|99)\d{2}[A-Z0-9]{11,30}$/;
 var dateSource = `(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))`;
-function anchor(source) {
-  return new RegExp(`^${source}$`);
+function anchor(source2) {
+  return new RegExp(`^${source2}$`);
 }
 var date = /* @__PURE__ */ anchor(dateSource);
 function timeSource(args) {
@@ -32875,11 +32893,11 @@ var $ZodTemplateLiteral = /* @__PURE__ */ $constructor("$ZodTemplateLiteral", (i
   const regexParts = [];
   for (const part of def.parts) {
     if (typeof part === "object" && part !== null) {
-      const source = partPattern(part);
-      if (!source) {
+      const source2 = partPattern(part);
+      if (!source2) {
         throw new Error(`Invalid template literal part, no pattern found: ${[...part._zod.traits].shift()}`);
       }
-      regexParts.push(cleanRegex(source));
+      regexParts.push(cleanRegex(source2));
     } else if (part === null || primitiveTypes.has(typeof part)) {
       regexParts.push(escapeRegex(`${part}`));
     } else {
@@ -41005,9 +41023,9 @@ function withParser(schema, parser) {
     installCompiledUserMethods(clone2, schema, parser);
   return clone2;
 }
-function installCompiledUserMethods(target, source, parser) {
-  const targetAny = target;
-  const sourceAny = source;
+function installCompiledUserMethods(target2, source2, parser) {
+  const targetAny = target2;
+  const sourceAny = source2;
   if (typeof sourceAny.safeParse === "function") {
     const originalSafeParse = sourceAny.safeParse;
     targetAny.safeParse = (data, params) => {
@@ -43609,26 +43627,26 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
 }
 
 // ../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/to-json-schema.js
-function assignProps(target, ...sources) {
-  for (const source of sources) {
-    for (const key of Reflect.ownKeys(source)) {
-      if (Object.prototype.propertyIsEnumerable.call(source, key)) {
-        assignProp(target, key, source[key]);
+function assignProps(target2, ...sources) {
+  for (const source2 of sources) {
+    for (const key of Reflect.ownKeys(source2)) {
+      if (Object.prototype.propertyIsEnumerable.call(source2, key)) {
+        assignProp(target2, key, source2[key]);
       }
     }
   }
-  return target;
+  return target2;
 }
 function initializeContext(params) {
-  let target = params?.target ?? "draft-2020-12";
-  if (target === "draft-4")
-    target = "draft-04";
-  if (target === "draft-7")
-    target = "draft-07";
+  let target2 = params?.target ?? "draft-2020-12";
+  if (target2 === "draft-4")
+    target2 = "draft-04";
+  if (target2 === "draft-7")
+    target2 = "draft-07";
   return {
     processors: params.processors ?? {},
     metadataRegistry: params?.metadata ?? globalRegistry,
-    target,
+    target: target2,
     unrepresentable: params?.unrepresentable ?? "throw",
     override: params?.override ?? (() => {
     }),
@@ -44131,8 +44149,8 @@ var createToJSONSchemaMethod = (schema, processors = {}) => (params) => {
   return finalize(ctx, schema);
 };
 var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) => {
-  const { libraryOptions, target } = params ?? {};
-  const ctx = initializeContext({ ...libraryOptions ?? {}, target, io, processors });
+  const { libraryOptions, target: target2 } = params ?? {};
+  const ctx = initializeContext({ ...libraryOptions ?? {}, target: target2, io, processors });
   processSchema(schema, ctx);
   extractDefs(ctx, schema);
   return finalize(ctx, schema);
@@ -45970,8 +45988,8 @@ var ZodType2 = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   catch(params) {
     return _catch2(this, params);
   },
-  pipe(target) {
-    return pipe(this, target);
+  pipe(target2) {
+    return pipe(this, target2);
   },
   readonly() {
     return readonly(this);
@@ -50248,13 +50266,13 @@ function escapeLiteralCheckValue(literal2, refs) {
   return refs.patternStrategy === "escape" ? escapeNonAlphaNumeric(literal2) : literal2;
 }
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
-function escapeNonAlphaNumeric(source) {
+function escapeNonAlphaNumeric(source2) {
   let result = "";
-  for (let i = 0; i < source.length; i++) {
-    if (!ALPHA_NUMERIC.has(source[i])) {
+  for (let i = 0; i < source2.length; i++) {
+    if (!ALPHA_NUMERIC.has(source2[i])) {
       result += "\\";
     }
-    result += source[i];
+    result += source2[i];
   }
   return result;
 }
@@ -50324,60 +50342,60 @@ function stringifyRegExpWithFlags(regex, refs) {
     s: regex.flags.includes("s")
     // `.` matches newlines
   };
-  const source = flags.i ? regex.source.toLowerCase() : regex.source;
+  const source2 = flags.i ? regex.source.toLowerCase() : regex.source;
   let pattern = "";
   let isEscaped2 = false;
   let inCharGroup = false;
   let inCharRange = false;
-  for (let i = 0; i < source.length; i++) {
+  for (let i = 0; i < source2.length; i++) {
     if (isEscaped2) {
-      pattern += source[i];
+      pattern += source2[i];
       isEscaped2 = false;
       continue;
     }
     if (flags.i) {
       if (inCharGroup) {
-        if (source[i].match(/[a-z]/)) {
+        if (source2[i].match(/[a-z]/)) {
           if (inCharRange) {
-            pattern += source[i];
-            pattern += `${source[i - 2]}-${source[i]}`.toUpperCase();
+            pattern += source2[i];
+            pattern += `${source2[i - 2]}-${source2[i]}`.toUpperCase();
             inCharRange = false;
-          } else if (source[i + 1] === "-" && source[i + 2]?.match(/[a-z]/)) {
-            pattern += source[i];
+          } else if (source2[i + 1] === "-" && source2[i + 2]?.match(/[a-z]/)) {
+            pattern += source2[i];
             inCharRange = true;
           } else {
-            pattern += `${source[i]}${source[i].toUpperCase()}`;
+            pattern += `${source2[i]}${source2[i].toUpperCase()}`;
           }
           continue;
         }
-      } else if (source[i].match(/[a-z]/)) {
-        pattern += `[${source[i]}${source[i].toUpperCase()}]`;
+      } else if (source2[i].match(/[a-z]/)) {
+        pattern += `[${source2[i]}${source2[i].toUpperCase()}]`;
         continue;
       }
     }
     if (flags.m) {
-      if (source[i] === "^") {
+      if (source2[i] === "^") {
         pattern += `(^|(?<=[\r
 ]))`;
         continue;
-      } else if (source[i] === "$") {
+      } else if (source2[i] === "$") {
         pattern += `($|(?=[\r
 ]))`;
         continue;
       }
     }
-    if (flags.s && source[i] === ".") {
-      pattern += inCharGroup ? `${source[i]}\r
-` : `[${source[i]}\r
+    if (flags.s && source2[i] === ".") {
+      pattern += inCharGroup ? `${source2[i]}\r
+` : `[${source2[i]}\r
 ]`;
       continue;
     }
-    pattern += source[i];
-    if (source[i] === "\\") {
+    pattern += source2[i];
+    if (source2[i] === "\\") {
       isEscaped2 = true;
-    } else if (inCharGroup && source[i] === "]") {
+    } else if (inCharGroup && source2[i] === "]") {
       inCharGroup = false;
-    } else if (!inCharGroup && source[i] === "[") {
+    } else if (!inCharGroup && source2[i] === "[") {
       inCharGroup = true;
     }
   }
@@ -50976,9 +50994,9 @@ var zodToJsonSchema = (schema, options) => {
     ...refs,
     currentPath: [...refs.basePath, refs.definitionPath, name2]
   }, false) ?? parseAnyDef(refs);
-  const title = typeof options === "object" && options.name !== void 0 && options.nameStrategy === "title" ? options.name : void 0;
-  if (title !== void 0) {
-    main.title = title;
+  const title2 = typeof options === "object" && options.name !== void 0 && options.nameStrategy === "title" ? options.name : void 0;
+  if (title2 !== void 0) {
+    main.title = title2;
   }
   if (refs.flags.hasReferencedOpenAiAnyType) {
     if (!definitions2) {
@@ -53309,10 +53327,10 @@ var McpServer = class {
       return registeredResourceTemplate;
     }
   }
-  _createRegisteredResource(name2, title, uri, metadata, readCallback) {
+  _createRegisteredResource(name2, title2, uri, metadata, readCallback) {
     const registeredResource = {
       name: name2,
-      title,
+      title: title2,
       metadata,
       readCallback,
       enabled: true,
@@ -53341,10 +53359,10 @@ var McpServer = class {
     this._registeredResources[uri] = registeredResource;
     return registeredResource;
   }
-  _createRegisteredResourceTemplate(name2, title, template, metadata, readCallback) {
+  _createRegisteredResourceTemplate(name2, title2, template, metadata, readCallback) {
     const registeredResourceTemplate = {
       resourceTemplate: template,
-      title,
+      title: title2,
       metadata,
       readCallback,
       enabled: true,
@@ -53378,9 +53396,9 @@ var McpServer = class {
     }
     return registeredResourceTemplate;
   }
-  _createRegisteredPrompt(name2, title, description, argsSchema, callback) {
+  _createRegisteredPrompt(name2, title2, description, argsSchema, callback) {
     const registeredPrompt = {
-      title,
+      title: title2,
       description,
       argsSchema: argsSchema === void 0 ? void 0 : objectFromShape(argsSchema),
       callback,
@@ -53419,10 +53437,10 @@ var McpServer = class {
     }
     return registeredPrompt;
   }
-  _createRegisteredTool(name2, title, description, inputSchema5, outputSchema, annotations, execution, _meta, handler) {
+  _createRegisteredTool(name2, title2, description, inputSchema5, outputSchema, annotations, execution, _meta, handler) {
     validateAndWarnToolName(name2);
     const registeredTool = {
-      title,
+      title: title2,
       description,
       inputSchema: getZodSchemaObject(inputSchema5),
       outputSchema: getZodSchemaObject(outputSchema),
@@ -53505,8 +53523,8 @@ var McpServer = class {
     if (this._registeredTools[name2]) {
       throw new Error(`Tool ${name2} is already registered`);
     }
-    const { title, description, inputSchema: inputSchema5, outputSchema, annotations, _meta } = config2;
-    return this._createRegisteredTool(name2, title, description, inputSchema5, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
+    const { title: title2, description, inputSchema: inputSchema5, outputSchema, annotations, _meta } = config2;
+    return this._createRegisteredTool(name2, title2, description, inputSchema5, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
   }
   prompt(name2, ...rest) {
     if (this._registeredPrompts[name2]) {
@@ -53533,8 +53551,8 @@ var McpServer = class {
     if (this._registeredPrompts[name2]) {
       throw new Error(`Prompt ${name2} is already registered`);
     }
-    const { title, description, argsSchema } = config2;
-    const registeredPrompt = this._createRegisteredPrompt(name2, title, description, argsSchema, cb);
+    const { title: title2, description, argsSchema } = config2;
+    const registeredPrompt = this._createRegisteredPrompt(name2, title2, description, argsSchema, cb);
     this.setPromptRequestHandlers();
     this.sendPromptListChanged();
     return registeredPrompt;
@@ -53851,27 +53869,27 @@ var rejections4 = /* @__PURE__ */ new Map([
     ["WORKSPACE_RELEASED", "\u6240\u6709\u8005\u5DF2\u7ED3\u675F\u6B64\u4EFB\u52A1\u7684\u5DE5\u4F5C\u533A\u3002"]
   ]
 ]);
-function toWireAction(operation3) {
-  switch (operation3.action) {
+function toWireAction(operation4) {
+  switch (operation4.action) {
     case "begin": {
-      const { scope: scopeValue, label, previousGeneration } = operation3;
-      const target = "objectIds" in scopeValue ? { case: "objects", value: scopeValue } : { case: "area", value: scopeValue.bounds };
+      const { scope: scopeValue, label, previousGeneration } = operation4;
+      const target2 = "objectIds" in scopeValue ? { case: "objects", value: scopeValue } : { case: "area", value: scopeValue.bounds };
       return {
         case: "begin",
-        value: { scope: { target }, label: label ?? "\u767D\u677F\u5DE5\u4F5C\u533A", previousGeneration }
+        value: { scope: { target: target2 }, label: label ?? "\u767D\u677F\u5DE5\u4F5C\u533A", previousGeneration }
       };
     }
     case "update":
       return {
         case: "update",
         value: {
-          generation: operation3.generation,
-          phase: wirePhases[operation3.phase],
-          activeObjectIds: operation3.activeObjectIds
+          generation: operation4.generation,
+          phase: wirePhases[operation4.phase],
+          activeObjectIds: operation4.activeObjectIds
         }
       };
     case "end":
-      return { case: "end", value: { generation: operation3.generation } };
+      return { case: "end", value: { generation: operation4.generation } };
     case "status":
       return { case: "status", value: {} };
   }
@@ -53961,12 +53979,12 @@ function registerAgentActivity(server2, options) {
     }
     return dispatch(bytes, signal);
   }
-  async function perform(operation3, signal) {
-    const identity = { boardId: operation3.boardId, taskId: operation3.taskId };
-    if (operation3.action === "begin") {
+  async function perform(operation4, signal) {
+    const identity = { boardId: operation4.boardId, taskId: operation4.taskId };
+    if (operation4.action === "begin") {
       joined = true;
     }
-    const response = await send(identity, toWireAction(operation3), signal);
+    const response = await send(identity, toWireAction(operation4), signal);
     if (!response.ok) {
       await response.body?.cancel();
       return httpFailure(response.status);
@@ -53986,11 +54004,11 @@ function registerAgentActivity(server2, options) {
     },
     async (input2, { signal }) => {
       try {
-        const operation3 = operations.safeParse(input2);
-        if (!operation3.success) {
+        const operation4 = operations.safeParse(input2);
+        if (!operation4.success) {
           throw invalidArgument("\u8BF7\u6309\u6240\u9009\u52A8\u4F5C\u586B\u5199\u5DE5\u4F5C\u533A\u8303\u56F4\u3001\u9636\u6BB5\u4E0E\u4EE3\u6B21\u3002");
         }
-        return await perform(operation3.data, AbortSignal.any([signal, lifetime.signal]));
+        return await perform(operation4.data, AbortSignal.any([signal, lifetime.signal]));
       } catch (error62) {
         if (error62 instanceof BridgeError) {
           return activityError(error62.code, error62.message);
@@ -54067,11 +54085,11 @@ var archiveMediaType = "application/zip";
 
 // src/entrypoints/mcp/model-tool.ts
 var modelResponseBytes = 4 * 1024 * 1024;
-async function withAgentRead(options, boardId3, operation3, signal) {
+async function withAgentRead(options, boardId3, operation4, signal) {
   signal.throwIfAborted();
   const finish = boardId3 ? options.observeRead?.(boardId3) : void 0;
   try {
-    return await operation3();
+    return await operation4();
   } finally {
     finish?.();
   }
@@ -54243,7 +54261,7 @@ function registerArtifactApply(server2, options) {
     "artifact_apply",
     {
       title: "\u63D0\u4EA4\u5DE5\u4F5C\u533A\u5185\u7684\u767D\u677F\u4FEE\u6539",
-      description: "\u4F7F\u7528 artifact_activity \u8FD4\u56DE\u7684 taskId \u4E0E generation\uFF0C\u539F\u5B50\u6267\u884C\u5B9E\u9645\u5DE5\u4F5C\u8303\u56F4\u5185\u7684\u6709\u5E8F\u4FEE\u6539\u3002operations \u6BCF\u9879\u662F II Protobuf JSON geometry \u6216 content \u64CD\u4F5C\uFF0C\u5185\u5C42\u7701\u7565\u767D\u677F\u53CA\u547D\u4EE4 ID\u3002\u521B\u5EFA kind=section \u7684\u5206\u533A\u5FC5\u586B geometry.create.object.section\uFF0C\u4F8B\u5982 section:{transparent:true}\u3002\u4EE5 receipt.applied.boardRevision \u786E\u8BA4\u5DF2\u4FDD\u5B58\u7248\u6B21\u3002detailsOmitted \u8868\u793A\u56DE\u6267\u7CBE\u7B80\u4E86\u5BF9\u8C61\u6216\u6B63\u6587\u7EC6\u8282\uFF0C\u53EF\u5728\u8BE5\u7248\u6B21\u56DE\u8BFB\u6838\u5BF9\u3002\u5931\u8054\u65F6\u5148\u7528 artifact_read \u7684 operation-receipt \u6A21\u5F0F\u548C\u539F\u8BF7\u6C42\u67E5\u8BE2\u3002HTML \u64CD\u4F5C\u7981\u6B62\u65B0\u589E data: \u8D44\u6E90\u3002\u5B57\u4F53\u4F7F\u7528\u7CFB\u7EDF\u56DE\u9000\uFF0C\u56FE\u7247\u590D\u7528 artifact_manage \u5BFC\u5165\u8FD4\u56DE\u7684 asset.src\u3002",
+      description: "\u4F7F\u7528 artifact_activity \u7684 taskId \u4E0E generation \u539F\u5B50\u63D0\u4EA4\u5DE5\u4F5C\u8303\u56F4\u5185\u7684\u4FEE\u6539\u3002operations \u6BCF\u9879\u4E3A Protobuf JSON geometry \u6216 content\u3002\u65B0\u5EFA\u56FE\u89E3\u7528 kind=svg \u4E0E geometry.create.initialPayload.svg.source \u76F4\u63A5\u4F20\u9759\u6001 SVG \u6E90\u7801\uFF0C\u6539\u6E90\u7528 content.svgSource\uFF0C\u65E7\u56FE\u89E3\u53EF\u7528 content.convertEmbedToSvg \u539F\u4F4D\u8F6C\u6362\u3002\u521B\u5EFA kind=section \u7684\u5206\u533A\u5FC5\u586B geometry.create.object.section\u3002\u72EC\u7ACB HTML \u4F5C\u54C1\u7528 html_page_manage\u3002\u4EE5 receipt.applied.boardRevision \u6838\u5BF9\u4FDD\u5B58\u7ED3\u679C\uFF0C\u5931\u8054\u5148\u67E5\u539F operation-receipt\u3002",
       inputSchema: artifactApplySchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
@@ -54421,11 +54439,8 @@ function savedMarkup(html) {
   };
 }
 function embedContent(value, focus, includeText) {
-  const markup = includeText && !focus ? savedMarkup(value.html) : void 0;
   return {
-    text: markup?.text,
-    textTruncated: markup?.truncated,
-    textOrigin: "savedMarkup",
+    ...markupContent(value.html, focus, includeText),
     structure: {
       title: contextLabel(value.title ?? ""),
       sourceRevision: value.sourceRevision?.toString(),
@@ -54433,6 +54448,10 @@ function embedContent(value, focus, includeText) {
       ...focus?.kind === "html" && { nodeIds: focus.ids }
     }
   };
+}
+function markupContent(value, focus, includeText) {
+  const markup = includeText && !focus ? savedMarkup(value) : void 0;
+  return { text: markup?.text, textTruncated: markup?.truncated, textOrigin: "savedMarkup" };
 }
 function payloadContent(payload, focus, includeText) {
   const { body } = payload;
@@ -54451,16 +54470,16 @@ function payloadContent(payload, focus, includeText) {
       };
     }
     case "document": {
-      const { title, blocks } = body.value;
+      const { title: title2, blocks } = body.value;
       const outline = documentExcerpts(blocks, focus);
       return {
         text: documentText(outline),
-        structure: { title: contextLabel(title), blocks: outline }
+        structure: { title: contextLabel(title2), blocks: outline }
       };
     }
     case "todo": {
-      const source = body.value.items;
-      const scoped = focus?.kind === "todo" ? source.filter(({ itemId }) => itemId === focus.id) : source;
+      const source2 = body.value.items;
+      const scoped = focus?.kind === "todo" ? source2.filter(({ itemId }) => itemId === focus.id) : source2;
       const items = scoped.slice(0, maximumItems).map(({ itemId, text, checked }) => ({
         id: itemId,
         text: contextLabel(text),
@@ -54488,6 +54507,11 @@ function payloadContent(payload, focus, includeText) {
     }
     case "embed":
       return embedContent(body.value, focus, includeText);
+    case "svg":
+      return {
+        ...markupContent(body.value.source, focus, includeText),
+        structure: { hasSource: true, sourceRevision: payload.payloadVersion?.toString() }
+      };
     case "image":
       return { structure: { naturalSize: body.value.naturalSize, crop: body.value.crop } };
     case "video":
@@ -54506,7 +54530,17 @@ function payloadContent(payload, focus, includeText) {
 }
 function savedSource(payload, focus) {
   const { body } = payload;
-  if (body.case !== "embed" || !body.value.html || focus) {
+  if (focus) {
+    return void 0;
+  }
+  if (body.case === "svg") {
+    return {
+      svg: body.value.source.slice(0, maximumSource),
+      sourceRevision: payload.payloadVersion?.toString(),
+      truncated: body.value.source.length > maximumSource
+    };
+  }
+  if (body.case !== "embed" || !body.value.html) {
     return void 0;
   }
   return {
@@ -54534,10 +54568,10 @@ function contextObject(object3, labels) {
   const connector = geometryDetail.case === "connector" ? geometryDetail.value : void 0;
   const relation = (endpoint) => {
     const { attachment, point } = endpoint ?? {};
-    const target = attachment?.objectId;
+    const target2 = attachment?.objectId;
     return {
-      target,
-      label: target && labels.get(target),
+      target: target2,
+      label: target2 && labels.get(target2),
       port: attachment?.port,
       point: point && { x: point.x, y: point.y }
     };
@@ -54763,29 +54797,29 @@ var emptyScope = { kind: "objects", objectIds: [] };
 var browserPreviewNext = "\u5728\u540C\u4E00\u767D\u677F\u7684\u5BF9\u5E94\u4FDD\u5B58\u7248\u672C\u4E2D\u9009\u4E2D\u76EE\u6807\u540E\u5BFC\u51FA PNG\u3002";
 var narrowerPreviewNext = "\u7528\u66F4\u5C0F\u7684\u5BF9\u8C61\u6216\u5206\u533A\u8303\u56F4\u91CD\u65B0\u8BF7\u6C42 preview\u3002";
 function requestedScope(anchor2) {
-  const target = anchor2.target?.target;
-  if (target?.case === "objectPoint" || target?.case === "contentPoint") {
-    return { kind: "objects", objectIds: [target.value.objectId] };
+  const target2 = anchor2.target?.target;
+  if (target2?.case === "objectPoint" || target2?.case === "contentPoint") {
+    return { kind: "objects", objectIds: [target2.value.objectId] };
   }
-  if (target?.case !== "selection") {
+  if (target2?.case !== "selection") {
     return emptyScope;
   }
-  const ids = target.value.objects.map(({ objectId }) => objectId);
+  const ids = target2.value.objects.map(({ objectId }) => objectId);
   if (ids.length) {
     return { kind: "objects", objectIds: ids };
   }
-  const { bounds: bounds2 } = target.value;
+  const { bounds: bounds2 } = target2.value;
   return bounds2 ? {
     kind: "region",
     bounds: { x: bounds2.x, y: bounds2.y, width: bounds2.width, height: bounds2.height }
   } : emptyScope;
 }
 function contentFocus(anchor2) {
-  const target = anchor2.target?.target;
-  if (target?.case !== "contentPoint") {
+  const target2 = anchor2.target?.target;
+  if (target2?.case !== "contentPoint") {
     return;
   }
-  const { content } = target.value;
+  const { content } = target2.value;
   switch (content.case) {
     case "document":
       return { kind: "document", ids: content.value.blockIds };
@@ -54986,8 +55020,9 @@ function representObjects(page, payloads, requested, location) {
       content.push(namedText(object3, parts.text));
       provided.add("text");
     }
-    if (requested.includes("source") && parts?.source) {
-      content.push(namedText(object3, parts.source.html));
+    const source2 = parts?.source?.svg ?? parts?.source?.html;
+    if (requested.includes("source") && source2) {
+      content.push(namedText(object3, source2));
       provided.add("source");
     }
     return { object: object3, parts };
@@ -55081,13 +55116,13 @@ function readPage(input2, location) {
 async function artifactContext(options, input2, signal) {
   const location = await locate(options, input2, signal);
   const { requested, key, revision: pinned, offset: offset2, pageSize: pageSize2 } = readPage(input2, location);
-  const source = { ...location, revision: pinned };
-  const snapshot = await retainedScene(options, source, signal);
+  const source2 = { ...location, revision: pinned };
+  const snapshot = await retainedScene(options, source2, signal);
   if (!snapshot) {
-    return archivedContext(source, requested);
+    return archivedContext(source2, requested);
   }
   const { scene, revision: revision3 } = snapshot;
-  const selected = selectContextObjects(scene.objects, source.scope);
+  const selected = selectContextObjects(scene.objects, source2.scope);
   const page = selected.objects.slice(offset2, offset2 + pageSize2);
   const nextOffset = offset2 + page.length;
   let payloads = /* @__PURE__ */ new Map();
@@ -55096,17 +55131,17 @@ async function artifactContext(options, input2, signal) {
   const payloadRequests = requested.filter((name2) => name2 !== "overview" && name2 !== "preview");
   if (payloadRequests.length) {
     try {
-      const result = await readPayloads(options, source, page, signal);
+      const result = await readPayloads(options, source2, page, signal);
       payloads = result.payloads;
       missingPayloadIds = result.missing;
     } catch (error62) {
       missing.push(...payloadRequests.map((name2) => contentError(error62, name2)));
     }
   }
-  const rendered = representObjects(page, payloads, requested, source);
+  const rendered = representObjects(page, payloads, requested, source2);
   const visual = await addVisual(
     options,
-    source,
+    source2,
     revision3,
     selected.objects,
     payloads,
@@ -55124,12 +55159,12 @@ async function artifactContext(options, input2, signal) {
     rendered.provided.add("overview");
   }
   const data = {
-    boardId: source.boardId,
+    boardId: source2.boardId,
     title: contextLabel(scene.title),
     revision: revision3.toString(),
-    scope: source.scope,
-    sourceRef: source.sourceRef,
-    point: source.point,
+    scope: source2.scope,
+    sourceRef: source2.sourceRef,
+    point: source2.point,
     count: selected.objects.length,
     kinds: overview ? categoryCounts(selected.objects) : void 0,
     objects: rendered.objects.map(({ object: object3, parts }) => ({
@@ -55221,6 +55256,7 @@ var artifactListSchema = external_exports.strictObject({
   query: external_exports.string().max(512).optional(),
   trashed: external_exports.boolean().optional(),
   pinned: external_exports.boolean().optional(),
+  includeHtmlPages: external_exports.boolean().optional(),
   sort: external_exports.enum(["recent", "title"]).optional(),
   cursor: external_exports.string().min(1).max(4096).optional(),
   offset: external_exports.number().int().min(0).max(4294967295).optional(),
@@ -55231,11 +55267,11 @@ function describeArtifact(board, trashedAtMillis) {
   if (!board) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u767D\u677F\u6458\u8981\u3002");
   }
-  const { boardId: boardId3, title, pinned, canManage, entryVersion, previewRevision, updatedAtMillis } = board;
+  const { boardId: boardId3, title: title2, pinned, canManage, entryVersion, previewRevision, updatedAtMillis } = board;
   return {
     id: boardId3,
     type: "whiteboard",
-    title,
+    title: title2,
     pinned,
     canManage,
     entryVersion: entryVersion?.toString(),
@@ -55243,6 +55279,30 @@ function describeArtifact(board, trashedAtMillis) {
     updatedAt: updatedAtMillis === void 0 ? void 0 : new Date(Number(updatedAtMillis)).toISOString(),
     trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
   };
+}
+function describeHtmlPage(page, trashedAtMillis) {
+  const { pageId, title: title2, pinned, canManage, entryVersion, updatedAtMillis, folderId } = page;
+  return {
+    id: pageId,
+    type: "html-page",
+    title: title2,
+    pinned,
+    canManage,
+    entryVersion: entryVersion?.toString(),
+    folderId,
+    updatedAt: updatedAtMillis === void 0 ? void 0 : new Date(Number(updatedAtMillis)).toISOString(),
+    trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
+  };
+}
+function describeWork({ item, trashedAtMillis }) {
+  switch (item.case) {
+    case "board":
+      return describeArtifact(item.value, trashedAtMillis);
+    case "htmlPage":
+      return describeHtmlPage(item.value, trashedAtMillis);
+    case void 0:
+      throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u4F5C\u54C1\u6458\u8981\u3002");
+  }
 }
 async function fetchArtifacts(options, input2, signal) {
   const request = {
@@ -55253,7 +55313,17 @@ async function fetchArtifacts(options, input2, signal) {
     cursor: input2.cursor,
     offset: input2.offset
   };
-  const { listBoards, listTrashedBoards } = BoardCatalogService.method;
+  const { listBoards, listTrashedBoards, listWorks } = BoardCatalogService.method;
+  if (input2.includeHtmlPages) {
+    const { items, nextCursor: nextCursor2 } = await callModelRpc(
+      options,
+      listWorks,
+      { ...request, trashed: input2.trashed ?? false },
+      signal,
+      maxResponseBytes2
+    );
+    return { artifacts: items.map(describeWork), nextCursor: nextCursor2 };
+  }
   if (input2.trashed) {
     const { boards: boards2, nextCursor: nextCursor2 } = await callModelRpc(
       options,
@@ -55303,7 +55373,8 @@ var folderIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var folderListSchema = external_exports.strictObject({
   folderId: folderIdSchema.optional(),
   pageSize: external_exports.number().int().min(1).max(20).optional(),
-  offset: external_exports.number().int().min(0).max(4294967295).optional()
+  offset: external_exports.number().int().min(0).max(4294967295).optional(),
+  includeHtmlPages: external_exports.boolean().optional()
 });
 function describeFolder({ folderId, name: name2 }) {
   return { type: "folder", id: folderId, name: name2 };
@@ -55314,6 +55385,8 @@ function describeItem({ item }) {
       return describeFolder(item.value);
     case "board":
       return { type: "whiteboard", id: item.value.boardId, name: item.value.title };
+    case "htmlPage":
+      return { type: "html-page", id: item.value.pageId, name: item.value.title };
     case void 0:
       throw new Error("\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u76EE\u5F55\u9879\u3002");
   }
@@ -55322,17 +55395,17 @@ function registerFolderList(server2, options) {
   server2.registerTool(
     "folder_list",
     {
-      title: "\u6D4F\u89C8\u767D\u677F\u6587\u4EF6\u5939",
-      description: "\u67E5\u770B\u5F53\u524D\u8D26\u53F7\u7684\u4E00\u5C42\u6587\u4EF6\u5939\u548C\u53EF\u89C1\u767D\u677F\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\u3002\u7ED3\u679C\u7684 path \u7ED9\u51FA\u4ECE\u6839\u5230\u5F53\u524D\u6587\u4EF6\u5939\u7684\u8DEF\u5F84\uFF0Citems \u7ED9\u51FA\u76F4\u63A5\u5B50\u9879\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0CpageSize \u6700\u591A 20 \u6761\uFF0C\u7EE7\u7EED\u65F6\u4FDD\u6301 folderId \u5E76\u7528 nextOffset \u4F5C\u4E3A offset\u3002\u767D\u677F\u7684 id \u53EF\u4F5C\u4E3A artifact_read \u7684 boardId\u3002",
+      title: "\u6D4F\u89C8\u4F5C\u54C1\u6587\u4EF6\u5939",
+      description: "\u67E5\u770B\u5F53\u524D\u8D26\u53F7\u7684\u4E00\u5C42\u6587\u4EF6\u5939\u548C\u53EF\u89C1\u767D\u677F\u3002includeHtmlPages=true \u65F6\u4E5F\u8FD4\u56DE\u72EC\u7ACB HTML \u9875\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u7EED\u9875\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u5E76\u4F7F\u7528 nextOffset\u3002\u767D\u677F\u7528 artifact_read \u8BFB\u53D6\uFF0CHTML \u9875\u7528 html_page_read \u8BFB\u53D6\u3002",
       inputSchema: folderListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async ({ folderId, pageSize: pageSize2 = 10, offset: offset2 }, { signal }) => {
+    async ({ folderId, pageSize: pageSize2 = 10, offset: offset2, includeHtmlPages }, { signal }) => {
       try {
         const { path: path3, items, nextOffset } = await callModelRpc(
           options,
           BoardCatalogService.method.listFolder,
-          { folderId, pageSize: pageSize2, offset: offset2 },
+          { folderId, pageSize: pageSize2, offset: offset2, includeHtmlPages },
           signal
         );
         return {
@@ -55453,6 +55526,7 @@ var modes = [
   "blocks",
   "tasks",
   "source",
+  "converted-source",
   "context",
   "history",
   "diff",
@@ -55479,6 +55553,7 @@ var artifactReadSchema = external_exports.strictObject({
   parentId: identifier3.optional(),
   atRevision: revision2.optional().describe("\u4FDD\u7559\u7684\u767D\u677F\u4FEE\u8BA2\uFF0Cuint64 \u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u6216\u5B89\u5168\u6574\u6570"),
   sourceRevision: revision2.optional(),
+  conversionRevision: revision2.optional().describe("\u539F HTML \u5BF9\u8C61\u8F6C\u6362\u4E3A SVG \u65F6\u7684\u767D\u677F\u4FEE\u8BA2"),
   feedbackId: identifier3.optional(),
   contextId: identifier3.optional(),
   viewId: identifier3.optional(),
@@ -55490,7 +55565,7 @@ var artifactReadSchema = external_exports.strictObject({
   cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_.-]+$/u).optional(),
   limit: external_exports.number().int().min(1).max(maxRows).optional()
 });
-var elementModes = /* @__PURE__ */ new Set(["blocks", "tasks", "source"]);
+var elementModes = /* @__PURE__ */ new Set(["blocks", "tasks", "source", "converted-source"]);
 var explicitModes = /* @__PURE__ */ new Set(["objects", "units", "diff"]);
 var frozenModes = /* @__PURE__ */ new Set(["context", "blocks", "tasks", "source"]);
 var discoveryModes = /* @__PURE__ */ new Set(["summary", "search", "region"]);
@@ -55535,6 +55610,7 @@ function rejectExtra(args) {
     [mode === "tasks", ["itemIds", "checked"]],
     [mode === "diff", ["adjacent", "fromVersionId", "toVersionId", "versionId"]],
     [mode === "source", ["sourceRevision"]],
+    [mode === "converted-source", ["conversionRevision"]],
     [mode === "search", ["query"]],
     [discoveryModes.has(mode), ["rect", "type", "parentId"]],
     [mode === "resource", ["assetId"]],
@@ -55543,7 +55619,7 @@ function rejectExtra(args) {
       ["taskId", "generation", "commandId", "operationId", "operations"]
     ],
     [
-      mode !== "assets" && mode !== "resource" && mode !== "history" && mode !== "diff" && mode !== "operation-receipt",
+      mode !== "assets" && mode !== "resource" && mode !== "history" && mode !== "diff" && mode !== "converted-source" && mode !== "operation-receipt",
       ["atRevision"]
     ]
   ];
@@ -55617,20 +55693,22 @@ function decodeCursor(cursor) {
   }
 }
 function readPage2(args, revision3, bytes) {
-  const scope3 = cursorFields(args);
+  return readPageForScope(cursorFields(args), revision3, bytes, args.limit, args.cursor);
+}
+function readPageForScope(scope3, revision3, bytes, limit, cursor) {
   const encode3 = (offset2, inner = 0) => Buffer6.from(JSON.stringify([scope3, revision3, offset2, inner]), "utf8").toString("base64url");
   let position = { offset: 0 };
-  if (args.cursor) {
-    const [previousScope, previousRevision, offset2, inner] = decodeCursor(args.cursor);
+  if (cursor) {
+    const [previousScope, previousRevision, offset2, inner] = decodeCursor(cursor);
     if (scope3 !== previousScope) {
       throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u5C5E\u4E8E\u4E0D\u540C\u7684\u76EE\u6807\u6216\u67E5\u8BE2\u8303\u56F4\u3002");
     }
     if (revision3 !== previousRevision) {
-      throw new ArtifactReadFailure("CURSOR_STALE", "\u767D\u677F\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u7B2C\u4E00\u9875\u3002");
+      throw new ArtifactReadFailure("CURSOR_STALE", "\u4F5C\u54C1\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u7B2C\u4E00\u9875\u3002");
     }
     position = { offset: offset2, inner };
   }
-  return { position, limit: args.limit, bytes, next: encode3 };
+  return { position, limit, bytes, next: encode3 };
 }
 function readBytes(value) {
   return Buffer6.byteLength(JSON.stringify(value), "utf8");
@@ -55712,7 +55790,7 @@ var sceneBytes = 8 * 1024 * 1024;
 var payloadBytes = 24 * 1024 * 1024;
 var replyBytes = 128 * 1024;
 var jsonOptions = { alwaysEmitImplicit: true };
-var { getBoardScene } = WhiteboardService.method;
+var { getBoardScene, getConvertedEmbedSource } = WhiteboardService.method;
 var { getThread: getThread2 } = FeedbackService.method;
 var { listBoardAssets } = BoardArchiveService.method;
 var { listBoardVersions, getBoardVersionScene, getBoardVersionPayloads } = BoardHistoryService.method;
@@ -55813,6 +55891,23 @@ var ArtifactReadData = class {
     }
     return page;
   }
+  async convertedSource(objectId, conversionRevision) {
+    const { boardId: boardId3, options, signal } = this;
+    const source2 = await callModelRpc(
+      options,
+      getConvertedEmbedSource,
+      { boardId: boardId3, objectId, conversionRevision },
+      signal,
+      payloadBytes
+    );
+    if (!source2.embed || source2.conversionRevision === void 0 || source2.objectId !== objectId) {
+      throw unusableReply();
+    }
+    if (conversionRevision !== void 0 && source2.conversionRevision !== conversionRevision) {
+      throw unusableReply();
+    }
+    return { ...source2, embed: source2.embed, conversionRevision: source2.conversionRevision };
+  }
   async assets(cursor, limit) {
     const { boardId: boardId3, options, signal } = this;
     const { assets, nextCursor } = await callModelRpc(
@@ -55854,7 +55949,7 @@ function payloadJson(payload) {
 function versionJson(version4) {
   const {
     revision: revision3,
-    title,
+    title: title2,
     savedAtMillis,
     actorId,
     actorKind,
@@ -55866,7 +55961,7 @@ function versionJson(version4) {
   return {
     id: "revision-" + String(revision3),
     revision: revision3?.toString(),
-    title,
+    title: title2,
     savedAtMillis: savedAtMillis?.toString(),
     actorId,
     actorKind: actorKind === BoardVersionActorKind.AGENT ? "agent" : void 0,
@@ -55888,32 +55983,32 @@ function sourceBoardRevision(args, frozen) {
   if (!frozen) {
     return revision3;
   }
-  const source = frozen.anchor.sourceBoardRevision;
-  if (revision3 !== void 0 && revision3 !== source) {
+  const source2 = frozen.anchor.sourceBoardRevision;
+  if (revision3 !== void 0 && revision3 !== source2) {
     throw invalidArgument("\u8BF7\u6C42\u4FEE\u8BA2\u4E0E\u53CD\u9988\u51BB\u7ED3\u4FEE\u8BA2\u4E0D\u540C\u3002");
   }
-  return source;
+  return source2;
 }
 function requireFrozenTarget(frozen, object3) {
-  const target = frozen.anchor.target?.target;
-  if (target?.case === "selection") {
-    const reference = target.value.objects.find(({ objectId: objectId2 }) => objectId2 === object3.objectId);
+  const target2 = frozen.anchor.target?.target;
+  if (target2?.case === "selection") {
+    const reference = target2.value.objects.find(({ objectId: objectId2 }) => objectId2 === object3.objectId);
     if (!reference) {
       throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
     }
     verifyFrozenVersions(object3, reference.geometryVersion, reference.payloadVersion);
     return;
   }
-  if (target?.case !== "objectPoint" && target?.case !== "contentPoint") {
+  if (target2?.case !== "objectPoint" && target2?.case !== "contentPoint") {
     throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u8BE5\u53CD\u9988\u672A\u7ED1\u5B9A\u53EF\u8BFB\u53D6\u7684\u5BF9\u8C61\u3002");
   }
-  const { objectId, geometryVersion } = target.value;
+  const { objectId, geometryVersion } = target2.value;
   if (objectId !== object3.objectId) {
     throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
   }
-  const payloadVersion = target.case === "contentPoint" ? target.value.payloadVersion : void 0;
+  const payloadVersion = target2.case === "contentPoint" ? target2.value.payloadVersion : void 0;
   verifyFrozenVersions(object3, geometryVersion, payloadVersion);
-  return target.case === "contentPoint" ? target.value.content : void 0;
+  return target2.case === "contentPoint" ? target2.value.content : void 0;
 }
 function verifyFrozenVersions(object3, geometryVersion, payloadVersion) {
   const geometryMismatch = geometryVersion !== void 0 && geometryVersion !== object3.geometryVersion;
@@ -55973,8 +56068,8 @@ function scopedIds(requested, allowed) {
   }
   return requested ?? allowed;
 }
-function documentRows(target, args) {
-  const { anchor: anchor2, payload } = target;
+function documentRows(target2, args) {
+  const { anchor: anchor2, payload } = target2;
   const body = payload?.body;
   if (body?.case !== "document" || anchor2 && anchor2.case !== "document") {
     throw invalidArgument("\u76EE\u6807\u6CA1\u6709\u53EF\u8BFB\u53D6\u7684\u6587\u6863\u5757\u3002");
@@ -55988,8 +56083,8 @@ function documentRows(target, args) {
     missingBlockIds: ids?.filter((id5) => blocks.every(({ blockId }) => blockId !== id5))
   };
 }
-function taskRows(target, args) {
-  const { anchor: anchor2, payload } = target;
+function taskRows(target2, args) {
+  const { anchor: anchor2, payload } = target2;
   const body = payload?.body;
   if (body?.case !== "todo" || anchor2 && anchor2.case !== "todoItemId") {
     throw invalidArgument("\u76EE\u6807\u6CA1\u6709\u53EF\u8BFB\u53D6\u7684 Todo \u4EFB\u52A1\u3002");
@@ -56009,8 +56104,8 @@ function taskRows(target, args) {
 function todoJson(item) {
   return toJson(TodoItemSchema, item, jsonOptions2);
 }
-function targetBase(snapshot, target, frozen) {
-  const { object: object3 } = target;
+function targetBase(snapshot, target2, frozen) {
+  const { object: object3 } = target2;
   return {
     artifact: snapshotSummary(snapshot),
     elementId: object3.objectId,
@@ -56027,52 +56122,74 @@ function requireSourceVersion(revision3, expected, anchored) {
     throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u5F53\u524D\u5FEB\u7167\u7684 HTML \u6E90\u7801\u7248\u672C\u4E0D\u5339\u914D\u3002");
   }
 }
-function readSource(snapshot, target, args, frozen) {
-  const { anchor: anchor2, object: object3, payload } = target;
-  const body = payload?.body;
-  const base = targetBase(snapshot, target, frozen);
+function versionedSource(target2) {
+  const { anchor: anchor2, object: object3, payload } = target2;
+  if (!payload) {
+    return void 0;
+  }
+  const { body } = payload;
+  if (body.case === "svg") {
+    return {
+      text: body.value.source,
+      key: "svg",
+      revision: payload.payloadVersion ?? object3.payloadVersion ?? 0n
+    };
+  }
+  if (body.case === "embed" && body.value.html !== void 0) {
+    const htmlAnchor = anchor2?.case === "html" ? anchor2.value : void 0;
+    return {
+      text: body.value.html,
+      key: "html",
+      revision: body.value.sourceRevision ?? object3.payloadVersion ?? 0n,
+      anchorRevision: htmlAnchor?.sourceRevision,
+      nodeIds: htmlAnchor?.nodeIds
+    };
+  }
+}
+function readSource(snapshot, target2, args, frozen) {
+  const { anchor: anchor2, object: object3 } = target2;
+  const base = targetBase(snapshot, target2, frozen);
   const page = readPage2(args, snapshot.revision.toString(), contentBytes);
   const expected = parseRevision(args.sourceRevision);
-  if (body?.case === "embed" && body.value.html !== void 0) {
-    const revision3 = body.value.sourceRevision ?? object3.payloadVersion ?? 0n;
-    const htmlAnchor = anchor2?.case === "html" ? anchor2.value : void 0;
-    requireSourceVersion(revision3, expected, htmlAnchor?.sourceRevision);
+  const current = versionedSource(target2);
+  if (current) {
+    requireSourceVersion(current.revision, expected, current.anchorRevision);
     return sourcePage(
-      body.value.html,
-      "html",
+      current.text,
+      current.key,
       {
         ...base,
         regionId: object3.objectId,
-        sourceRevision: revision3.toString(),
-        nodeIds: htmlAnchor?.nodeIds
+        sourceRevision: current.revision.toString(),
+        nodeIds: current.nodeIds
       },
       page
     );
   }
   if (expected !== void 0 || anchor2?.case === "html") {
-    throw invalidArgument("\u8BE5\u5BF9\u8C61\u6CA1\u6709\u5BF9\u5E94\u7684 HTML \u6E90\u7801\u7248\u672C\u3002");
+    throw invalidArgument("\u8BE5\u5BF9\u8C61\u6CA1\u6709\u5BF9\u5E94\u7684\u56FE\u89E3\u6E90\u7801\u7248\u672C\u3002");
   }
-  let value = readItem(object3, target.payload);
+  let value = readItem(object3, target2.payload);
   if (anchor2?.case === "document") {
-    value = documentRows(target, args);
+    value = documentRows(target2, args);
   }
   if (anchor2?.case === "todoItemId") {
-    value = taskRows(target, args);
+    value = taskRows(target2, args);
   }
   return sourcePage(JSON.stringify(value), "json", base, page);
 }
 async function readContent(data, snapshot, args, frozen) {
-  const target = await targetContent(data, snapshot, args.elementId, frozen);
+  const target2 = await targetContent(data, snapshot, args.elementId, frozen);
   if (args.mode === "source") {
-    return readSource(snapshot, target, args, frozen);
+    return readSource(snapshot, target2, args, frozen);
   }
-  const base = targetBase(snapshot, target, frozen);
+  const base = targetBase(snapshot, target2, frozen);
   const page = readPage2(args, snapshot.revision.toString(), contentBytes);
   if (args.mode === "blocks") {
-    const { blocks, ...structure2 } = documentRows(target, args);
+    const { blocks, ...structure2 } = documentRows(target2, args);
     return rowPage(blocks, "blocks", { ...base, ...structure2 }, page);
   }
-  const { items, ...structure } = taskRows(target, args);
+  const { items, ...structure } = taskRows(target2, args);
   return rowPage(items, "items", { ...base, ...structure }, page);
 }
 
@@ -56135,8 +56252,8 @@ function visibleRichText(text) {
   return parseRichText(text).map(({ segments }) => segments.map((segment) => segment.text).join("")).join("\n");
 }
 function htmlText(html) {
-  const source = parse(html);
-  const nodes = [source];
+  const source2 = parse(html);
+  const nodes = [source2];
   const text = [];
   for (let node2 = nodes.pop(); node2; node2 = nodes.pop()) {
     if (node2 === "break") {
@@ -56202,6 +56319,9 @@ function* payloadSources(payload) {
       if (body.value.html) {
         yield { text: htmlText(body.value.html) };
       }
+      break;
+    case "svg":
+      yield { text: htmlText(body.value.source) };
       break;
     case "extension":
     case "image":
@@ -56555,6 +56675,27 @@ async function readResource(options, data, args, signal) {
   };
   return sourcePage(Buffer7.from(bytes).toString("base64"), "base64", base, page);
 }
+async function readConvertedSource(data, args) {
+  const { boardId: boardId3, elementId } = args;
+  if (!elementId) {
+    throw invalidArgument("\u8BF7\u6307\u5B9A\u5DF2\u8F6C\u6362\u56FE\u89E3\u7684\u5BF9\u8C61 ID\u3002");
+  }
+  const source2 = await data.convertedSource(elementId, parseRevision(args.conversionRevision));
+  const revision3 = source2.conversionRevision.toString();
+  return sourcePage(
+    source2.embed.html ?? "",
+    "html",
+    {
+      boardId: boardId3,
+      elementId,
+      conversionRevision: revision3,
+      sourceRevision: source2.sourceRevision?.toString(),
+      payloadVersion: source2.payloadVersion?.toString(),
+      hasSavedState: source2.embed.state !== void 0
+    },
+    readPage2(args, revision3, contentBytes)
+  );
+}
 async function readArtifact(options, args, signal, lookupReceipt) {
   if (args.mode === "operation-receipt") {
     if (!lookupReceipt) {
@@ -56563,6 +56704,9 @@ async function readArtifact(options, args, signal, lookupReceipt) {
     return lookupReceipt(readOriginalEdit(args), signal);
   }
   const data = new ArtifactReadData(options, args.boardId, signal);
+  if (args.mode === "converted-source") {
+    return readConvertedSource(data, args);
+  }
   if (args.mode === "history") {
     return readHistory(data, args);
   }
@@ -56610,7 +56754,7 @@ function registerArtifactRead(server2, options, lookupReceipt) {
     "artifact_read",
     {
       title: "\u6309\u7CBE\u786E\u8303\u56F4\u8BFB\u53D6\u767D\u677F",
-      description: "\u6309\u660E\u786E\u7684\u767D\u677F\u3001\u5BF9\u8C61\u3001\u4FEE\u8BA2\u6216\u5907\u6CE8\u5F15\u7528\u8BFB\u53D6\u7F16\u8F91\u6240\u9700\u5185\u5BB9\u3002summary\u3001search \u548C region \u7528\u4E8E\u5B9A\u4F4D\u3002objects\u3001units\u3001blocks\u3001tasks \u548C source \u8BFB\u53D6\u4FDD\u5B58\u6570\u636E\u3002history \u548C diff \u6838\u5BF9\u4FEE\u8BA2\u3002operation-receipt \u6838\u5BF9\u540C\u4E00\u8FDE\u63A5\u7684\u539F\u5199\u5165\u3002\u4F7F\u7528 nextCursor \u7EE7\u7EED\u540C\u4E00\u8303\u56F4\uFF0C\u6309\u987A\u5E8F\u62FC\u63A5\u6E90\u7801\u7247\u6BB5\u3002",
+      description: "\u6309\u660E\u786E\u7684\u767D\u677F\u3001\u5BF9\u8C61\u3001\u4FEE\u8BA2\u6216\u5907\u6CE8\u8BFB\u53D6\u5185\u5BB9\u3002summary\u3001search \u548C region \u7528\u4E8E\u5B9A\u4F4D\u3002source \u8BFB\u53D6 SVG \u6216\u65E7\u56FE\u89E3\u6E90\u7801\u3002converted-source \u4F9B\u623F\u4E3B\u8BFB\u53D6\u539F\u4F4D\u8F6C\u6362\u4E3A SVG \u524D\u7559\u5B58\u7684 HTML\u3002history \u548C diff \u6838\u5BF9\u4FEE\u8BA2\uFF0Coperation-receipt \u6838\u5BF9\u5199\u5165\u3002\u6E90\u7801\u4EE5 nextCursor \u5206\u9875\u3002",
       inputSchema: artifactReadSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
@@ -56702,6 +56846,7 @@ var allowedPanelOperations = [
   boardOperation(BoardRoomService.method.getBoardTimerReceipt),
   boardOperation(BoardRoomService.method.changeAgentActivity, activityRequestBytes),
   protobufOperation(BoardCatalogService.method.listBoards),
+  protobufOperation(BoardCatalogService.method.listWorks),
   protobufOperation(BoardCatalogService.method.listFolder),
   protobufOperation(BoardCatalogService.method.createFolder),
   protobufOperation(BoardCatalogService.method.renameFolder),
@@ -56716,6 +56861,11 @@ var allowedPanelOperations = [
   protobufOperation(BoardCatalogService.method.getCatalogCommandReceipt),
   protobufOperation(BoardCatalogService.method.getWorkbenchPreferences),
   protobufOperation(BoardCatalogService.method.updateWorkbenchPreferences),
+  protobufOperation(HtmlPageService.method.createHtmlPage),
+  protobufOperation(HtmlPageService.method.getHtmlPage),
+  protobufOperation(HtmlPageService.method.saveHtmlPage),
+  protobufOperation(HtmlPageService.method.manageHtmlPage),
+  protobufOperation(HtmlPageService.method.listHtmlPageRevisions),
   protobufOperation(BoardArchiveService.method.getArchiveImportReceipt),
   {
     service: archiveService,
@@ -57064,14 +57214,14 @@ async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal)
     throw invalidArgument("\u65E0\u6CD5\u6838\u5BF9\u9009\u533A\u7248\u6B21\uFF0C\u6216\u9009\u533A\u5B58\u5728\u91CD\u590D\u5BF9\u8C61\u3002");
   }
   const objects = objectIds2.map((objectId) => {
-    const source = metadata.get(objectId);
-    if (source?.geometryVersion === void 0) {
+    const source2 = metadata.get(objectId);
+    if (source2?.geometryVersion === void 0) {
       throw invalidArgument("\u9009\u533A\u5305\u542B\u65E0\u6CD5\u8BFB\u53D6\u7684\u5BF9\u8C61\u3002");
     }
     return {
       objectId,
-      geometryVersion: modelVersion(versions?.[objectId]) ?? source.geometryVersion,
-      payloadVersion: source.payloadVersion
+      geometryVersion: modelVersion(versions?.[objectId]) ?? source2.geometryVersion,
+      payloadVersion: source2.payloadVersion
     };
   });
   const point = groupPoint(anchor2, metadata.get(objectIds2[0] ?? ""));
@@ -57328,7 +57478,7 @@ function feedbackReceipt(receipt, boardId3, commandId) {
       throw new BridgeError("UNAVAILABLE", "\u672A\u5F97\u5230\u5B8C\u6574\u56DE\u6267\uFF0C\u8BF7\u6838\u5BF9\u539F\u64CD\u4F5C ID\u3002");
   }
 }
-async function mutateFeedback(options, boardId3, input2, operation3, signal) {
+async function mutateFeedback(options, boardId3, input2, operation4, signal) {
   const legacy = input2.action === "reply" && !input2.commandId && !input2.operationId ? input2.replyId : void 0;
   const commandId = legacy ?? modelCommandId(input2);
   const { receipt } = await callModelRpc(
@@ -57337,7 +57487,7 @@ async function mutateFeedback(options, boardId3, input2, operation3, signal) {
     {
       boardId: boardId3,
       commandId,
-      operation: operation3
+      operation: operation4
     },
     signal
   );
@@ -57540,8 +57690,8 @@ async function runFeedback(options, input2, signal) {
         signal
       );
     case "edit": {
-      const operation3 = await messageEdit(options, boardId3, input2, signal);
-      return mutateFeedback(options, boardId3, input2, operation3, signal);
+      const operation4 = await messageEdit(options, boardId3, input2, signal);
+      return mutateFeedback(options, boardId3, input2, operation4, signal);
     }
     case "resolve":
     case "reopen":
@@ -58455,7 +58605,7 @@ async function share(input2, options, signal) {
     const details2 = { boardId: boardId3, commandId: commandId2, recorded: Boolean(receipt2) };
     return receipt2 ? showOutcome(receipt2, details2) : ok(details2);
   }
-  const operation3 = change(input2);
+  const operation4 = change(input2);
   const supplied = input2.commandId || input2.operationId ? modelCommandId(input2) : void 0;
   const requestedVersion = modelVersion(input2.expectedVersion);
   if (supplied !== void 0 && requestedVersion === void 0) {
@@ -58463,7 +58613,7 @@ async function share(input2, options, signal) {
   }
   const commandId = supplied ?? options.allocateId();
   const expectedVersion = requestedVersion ?? (await readState(options, boardId3, signal)).version;
-  const command = { boardId: boardId3, commandId, expectedVersion, operation: operation3 };
+  const command = { boardId: boardId3, commandId, expectedVersion, operation: operation4 };
   const receipt = await submit(options, command, signal);
   const details = { boardId: boardId3, commandId, expectedVersion: expectedVersion.toString() };
   if (!receipt) {
@@ -58519,6 +58669,208 @@ function registerArtifactTools(server2, options) {
   registerArtifactFeedbackTool(server2, options);
   registerArtifactShareTool(server2, options);
   registerArtifactExportTool(server2, options);
+}
+
+// src/entrypoints/mcp/html-page-tool.ts
+var readSchema = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({
+    action: external_exports.literal("source"),
+    pageId: artifactIdentifier,
+    revision: artifactVersion.optional(),
+    cursor: external_exports.string().min(1).max(4096).optional()
+  }),
+  external_exports.strictObject({
+    action: external_exports.literal("versions"),
+    pageId: artifactIdentifier,
+    beforeRevision: artifactVersion.optional(),
+    pageSize: external_exports.number().int().min(1).max(20).optional()
+  })
+]);
+var target = { pageId: artifactIdentifier, commandId: artifactIdentifier };
+var entryTarget = { ...target, expectedEntryVersion: artifactVersion };
+var title = external_exports.string().trim().min(1).max(200);
+var source = external_exports.string().min(1).max(900 * 1024);
+var writeSchema = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({
+    action: external_exports.literal("create"),
+    commandId: artifactIdentifier,
+    title,
+    source,
+    folderId: folderIdSchema.optional()
+  }),
+  external_exports.strictObject({
+    action: external_exports.literal("save"),
+    ...target,
+    expectedRevision: artifactVersion,
+    source
+  }),
+  external_exports.strictObject({ action: external_exports.literal("rename"), ...entryTarget, title }),
+  external_exports.strictObject({ action: external_exports.literal("pin"), ...entryTarget, pinned: external_exports.boolean() }),
+  external_exports.strictObject({
+    action: external_exports.literal("move"),
+    ...entryTarget,
+    folderId: folderIdSchema.optional()
+  }),
+  external_exports.strictObject({ action: external_exports.enum(["trash", "restore", "purge"]), ...entryTarget })
+]);
+var lifecycle = {
+  trash: HtmlPageLifecycleAction.TRASH,
+  restore: HtmlPageLifecycleAction.RESTORE,
+  purge: HtmlPageLifecycleAction.PURGE
+};
+function pageRecord(page) {
+  if (page?.entry === void 0 || page.revision === void 0) {
+    throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u670D\u52A1\u672A\u8FD4\u56DE HTML \u9875\u9762\u53CA\u5176\u4FEE\u8BA2\u3002");
+  }
+  return {
+    entry: describeHtmlPage(page.entry),
+    revision: page.revision.toString(),
+    source: page.source
+  };
+}
+function operation3(input2) {
+  switch (input2.action) {
+    case "rename":
+      return { case: "title", value: input2.title };
+    case "pin":
+      return { case: "pinned", value: input2.pinned };
+    case "move":
+      return { case: "move", value: { folderId: input2.folderId } };
+    case "trash":
+    case "restore":
+    case "purge":
+      return { case: "lifecycle", value: lifecycle[input2.action] };
+  }
+}
+async function readHtmlPage(input2, options, signal) {
+  const { getHtmlPage, listHtmlPageRevisions } = HtmlPageService.method;
+  if (input2.action === "versions") {
+    const { revisions, nextBeforeRevision } = await callModelRpc(
+      options,
+      listHtmlPageRevisions,
+      {
+        pageId: input2.pageId,
+        beforeRevision: modelVersion(input2.beforeRevision),
+        pageSize: input2.pageSize ?? 10
+      },
+      signal
+    );
+    return {
+      revisions: revisions.map(({ revision: revision3, updatedAtMillis }) => ({
+        revision: revision3?.toString(),
+        updatedAt: new Date(Number(updatedAtMillis)).toISOString()
+      })),
+      nextBeforeRevision: nextBeforeRevision?.toString()
+    };
+  }
+  const { page } = await callModelRpc(
+    options,
+    getHtmlPage,
+    {
+      pageId: input2.pageId,
+      revision: modelVersion(input2.revision)
+    },
+    signal
+  );
+  const record2 = pageRecord(page);
+  return sourcePage(
+    record2.source,
+    "html",
+    { page: record2.entry, revision: record2.revision },
+    readPageForScope("html-page:" + input2.pageId, record2.revision, 32 * 1024, 1, input2.cursor)
+  );
+}
+async function writeHtmlPage(input2, options, signal) {
+  const { createHtmlPage, saveHtmlPage, manageHtmlPage } = HtmlPageService.method;
+  if (input2.action === "create") {
+    const { commandId, title: title2, source: source2, folderId } = input2;
+    const { page } = await callModelRpc(
+      options,
+      createHtmlPage,
+      { commandId, title: title2, source: source2, folderId },
+      signal
+    );
+    const record2 = pageRecord(page);
+    return { page: record2.entry, revision: record2.revision };
+  }
+  if (input2.action === "save") {
+    const { pageId, commandId, expectedRevision, source: source2 } = input2;
+    const { page } = await callModelRpc(
+      options,
+      saveHtmlPage,
+      {
+        pageId,
+        commandId,
+        expectedRevision: modelVersion(expectedRevision),
+        source: source2
+      },
+      signal
+    );
+    const record2 = pageRecord(page);
+    return { page: record2.entry, revision: record2.revision };
+  }
+  const { entry } = await callModelRpc(
+    options,
+    manageHtmlPage,
+    {
+      pageId: input2.pageId,
+      commandId: input2.commandId,
+      expectedEntryVersion: modelVersion(input2.expectedEntryVersion),
+      operation: operation3(input2)
+    },
+    signal
+  );
+  if (!entry) {
+    throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u670D\u52A1\u672A\u8FD4\u56DE HTML \u9875\u9762\u6761\u76EE\u3002");
+  }
+  return { page: describeHtmlPage(entry) };
+}
+function registerHtmlPageTools(server2, options) {
+  server2.registerTool(
+    "html_page_read",
+    {
+      title: "\u8BFB\u53D6 HTML \u9875\u9762",
+      description: "\u8BFB\u53D6\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002source \u6309\u4FEE\u8BA2\u8FD4\u56DE\u6E90\u7801\uFF0C\u7EED\u9875\u7528\u76F8\u540C pageId \u548C\u4FEE\u8BA2\u5E76\u4F20 nextCursor\u3002versions \u6309 beforeRevision \u5206\u9875\u8FD4\u56DE\u4FEE\u8BA2\u3002",
+      inputSchema: readSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        return {
+          content: [],
+          structuredContent: { ok: true, data: await readHtmlPage(input2, options, signal) }
+        };
+      } catch (error62) {
+        if (error62 instanceof ArtifactReadFailure) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: error62.message }],
+            structuredContent: { ok: false, error: { code: error62.code, message: error62.message } }
+          };
+        }
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+  server2.registerTool(
+    "html_page_manage",
+    {
+      title: "\u7BA1\u7406 HTML \u9875\u9762",
+      description: "\u521B\u5EFA\u3001\u4FDD\u5B58\u548C\u6574\u7406\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002\u521B\u5EFA\u548C\u4FDD\u5B58\u63A5\u6536 HTML \u6E90\u7801\u3002\u4FDD\u5B58\u6821\u9A8C expectedRevision\uFF0C\u76EE\u5F55\u64CD\u4F5C\u6821\u9A8C expectedEntryVersion\u3002\u6BCF\u6B21\u5199\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u91CD\u8BD5\u4F20\u76F8\u540C\u8BF7\u6C42\u3002\u6C38\u4E45\u5220\u9664\u53EA\u7528\u4E8E\u5DF2\u79FB\u5165\u56DE\u6536\u7AD9\u4E14\u7528\u6237\u786E\u8BA4\u7684\u9875\u9762\u3002",
+      inputSchema: writeSchema,
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        return {
+          content: [],
+          structuredContent: { ok: true, data: await writeHtmlPage(input2, options, signal) }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
 }
 
 // src/entrypoints/mcp/branding.ts
@@ -58818,11 +59170,11 @@ function createAppBridge(options) {
     return session;
   }
   async function request(session, input2, signal) {
-    const operation3 = panelOperation("/" + input2.service + "/" + input2.method);
-    if (!operation3) {
+    const operation4 = panelOperation("/" + input2.service + "/" + input2.method);
+    if (!operation4) {
       throw invalidArgument("\u8BE5\u4E1A\u52A1\u64CD\u4F5C\u672A\u5F00\u653E\u7ED9 Studio \u9762\u677F\u3002");
     }
-    const { route, kind, maximumBytes: maximumBytes2, boardInput } = operation3;
+    const { route, kind, maximumBytes: maximumBytes2, boardInput } = operation4;
     if (input2.body !== void 0 && input2.uploadId !== void 0) {
       throw invalidArgument("\u5185\u8054\u5185\u5BB9\u548C\u5206\u5757\u4E0A\u4F20\u53EA\u80FD\u4F7F\u7528\u4E00\u79CD\u3002");
     }
@@ -59112,8 +59464,8 @@ function createStudioMcpServer(options) {
   server2.registerTool(
     "artifact_list",
     {
-      title: "\u67E5\u627E\u767D\u677F",
-      description: "\u6309\u540D\u79F0\u67E5\u627E\u53EF\u8BFB\u53D6\u7684\u6D3B\u8DC3\u767D\u677F\uFF0C\u6216\u7528 trashed:true \u67E5\u627E\u81EA\u5DF1\u7684\u5DF2\u56DE\u6536\u767D\u677F\u3002pinned:true \u53EA\u770B\u7F6E\u9876\uFF1Bsort \u53EF\u7528 recent \u6216 title\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0Climit \u6216 pageSize \u6700\u591A 20 \u6761\u3002\u7FFB\u9875\u4FDD\u7559\u67E5\u8BE2\u548C\u7B5B\u9009\u6761\u4EF6\uFF0C\u4F7F\u7528 nextCursor \u6216 offset\u3002",
+      title: "\u67E5\u627E\u4F5C\u54C1",
+      description: "\u6309\u540D\u79F0\u67E5\u627E\u53EF\u8BFB\u53D6\u7684\u767D\u677F\u3002includeHtmlPages=true \u65F6\u4E5F\u67E5\u627E\u72EC\u7ACB HTML \u9875\u3002trashed:true \u67E5\u627E\u5DF2\u56DE\u6536\u7684\u4F5C\u54C1\uFF0Cpinned:true \u67E5\u627E\u7F6E\u9876\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\uFF0C\u7EED\u9875\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u3002",
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
@@ -59130,6 +59482,7 @@ function createStudioMcpServer(options) {
   );
   registerFolderList(server2, options);
   registerFolderManage(server2, options);
+  registerHtmlPageTools(server2, options);
   registerSuggestions(server2, options);
   const readOptions = { ...options, observeRead: agentActivity?.startRead };
   registerArtifactContext(server2, readOptions);
@@ -59893,16 +60246,16 @@ async function createMcpSpool() {
       }
     },
     async read(start, length3) {
-      const target = new Uint8Array(length3);
+      const target2 = new Uint8Array(length3);
       let offset2 = 0;
       while (offset2 < length3) {
-        const { bytesRead } = await file2.read(target, offset2, length3 - offset2, start + offset2);
+        const { bytesRead } = await file2.read(target2, offset2, length3 - offset2, start + offset2);
         if (!bytesRead) {
           throw new Error("Studio transfer file ended earlier than expected.");
         }
         offset2 += bytesRead;
       }
-      return target;
+      return target2;
     },
     body: () => openAsBlob(path3),
     dispose: () => disposal ??= dispose()

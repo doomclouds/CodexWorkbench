@@ -80,6 +80,7 @@ export type WhiteboardContentKind =
   | 'text'
   | 'document'
   | 'embed'
+  | 'svg'
   | 'todo'
   | 'table'
   | 'image'

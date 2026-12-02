@@ -53,6 +53,7 @@ export type CanvasShape =
 export type CanvasContentKind =
   | 'native'
   | 'html'
+  | 'svg'
   | 'document'
   | 'todo'
   | 'table'
@@ -284,6 +285,7 @@ export interface CanvasObjectExtension {
   readonly blocksPlacement?: boolean;
   readonly activateOnDoubleClick?: boolean;
   readonly capturePointerTargetOnBodyDrag?: boolean;
+  readonly staticEmbed?: boolean;
   readonly bounds?: (context: CanvasObjectGeometryContext) => CanvasRect;
   readonly hitTest?: (context: CanvasObjectHitContext) => boolean;
   readonly isPassiveContentVisible?: (

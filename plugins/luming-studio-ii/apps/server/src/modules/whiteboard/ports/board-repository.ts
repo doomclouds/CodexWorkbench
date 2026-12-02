@@ -4,6 +4,7 @@ import type {
   BoardBackupDetails,
   BoardBackupMetadata,
   BoardChanges,
+  ConvertedEmbedSource,
   BoardEditApplied,
   BoardExportAsset,
   BoardHeader,
@@ -31,6 +32,11 @@ export interface WhiteboardReader {
   listObjects(boardId: string, limit?: number): readonly BoardObject[];
   getObjects(boardId: string, objectIds: readonly string[]): readonly BoardObject[];
   getPayloads(boardId: string, objectIds: readonly string[]): readonly PayloadRecord[];
+  getConvertedEmbedSource?(
+    boardId: string,
+    objectId: string,
+    conversionRevision?: bigint,
+  ): ConvertedEmbedSource | undefined;
   payloadByteSize?(boardId: string, objectIds: readonly string[], revision?: bigint): bigint;
   getExportAsset?(
     boardId: string,
@@ -55,6 +61,10 @@ export interface WhiteboardRepository {
 }
 
 export interface BoardEditReader extends WhiteboardReader {
+  listConvertedEmbedSources?(
+    boardId: string,
+    maximumBytes: bigint,
+  ): readonly ConvertedEmbedSource[] | undefined;
   getBackupMetadata?(boardId: string, actorId: string): BoardBackupMetadata | undefined;
   getBackupDetails?(boardId: string): BoardBackupDetails;
   getBackupAsset?(

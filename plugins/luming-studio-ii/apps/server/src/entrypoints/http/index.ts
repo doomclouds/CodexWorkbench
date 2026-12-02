@@ -22,6 +22,7 @@ import {
   FeedbackThreadNotFoundError,
   type FeedbackApplication,
 } from '../../modules/feedback/application/index.js';
+import type { HtmlPageApplication } from '../../modules/html-pages/application/index.js';
 import {
   RoomAccessError,
   RoomCapacityError,
@@ -51,6 +52,7 @@ import {
 } from './archive-routes.js';
 import { catalogChangeWaitPath, serveCatalogChangeWait } from './catalog-change-wait.js';
 import { boardCreateRoutePath, createCatalogRoutes } from './catalog-routes.js';
+import { createConvertedEmbedSourceRoute } from './converted-embed-source.js';
 import { boardDocumentImageRoutePath, createDocumentImageRoute } from './document-image-route.js';
 import {
   boardImageRequestLimit,
@@ -67,6 +69,7 @@ import {
   resolveGuestActor,
   type GuestHttpOptions,
 } from './guest-sharing.js';
+import { createHtmlPageRoutes } from './html-page-routes.js';
 import { createMcpPanelViewRoutes } from './mcp-panel-view.js';
 import { HttpRequestError, mediaType, readBody } from './request.js';
 import { protobufContentType, sendProtobuf, sendStatus } from './response.js';
@@ -105,6 +108,7 @@ export interface WhiteboardHttpOptions {
   readonly application: WhiteboardApplication;
   readonly catalogApplication: CatalogApplication;
   readonly catalogChanges?: CatalogChangeEvents;
+  readonly htmlPageApplication?: HtmlPageApplication;
   readonly archiveApplication: ArchiveImportApplication;
   readonly features?: BoardHttpFeatures;
   readonly sharing?: SharingRoutesOptions;
@@ -351,6 +355,7 @@ export function createWhiteboardRequestHandler(
   const {
     application,
     catalogApplication,
+    htmlPageApplication,
     archiveApplication,
     features,
     sharing,
@@ -376,9 +381,11 @@ export function createWhiteboardRequestHandler(
   const routes: Routes = {
     unary: new Map([
       ...createWhiteboardRoutes(application),
+      ...(!guest ? [createConvertedEmbedSourceRoute(application)] : []),
       ...createMcpPanelViewRoutes(application, Date.now),
       ...studioRoutes,
       ...createCatalogRoutes(catalogApplication, options.catalogChanges),
+      ...(!guest && htmlPageApplication ? createHtmlPageRoutes(htmlPageApplication) : []),
       createArchiveReceiptRoute(archiveApplication),
       ...createBoardAssetRoutes(archiveApplication),
       ...(sharing ? createSharingRoutes(sharing) : []),

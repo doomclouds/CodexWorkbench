@@ -112,8 +112,9 @@ test('reverses only the position field when another editor has resized that obje
 });
 
 test('undoes an object creation and recreates its exact ID and content on redo', async () => {
-  const objectId = 'reversible-html';
-  const html = '<h2>可恢复的图表</h2>';
+  const objectId = 'reversible-svg';
+  const source =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120"><text y="16">可恢复的图表</text></svg>';
   const created = await callWhiteboard(server.address, editorId, editBoardGeometry, {
     ...board,
     commandId: 'create-reversible-object',
@@ -122,12 +123,12 @@ test('undoes an object creation and recreates its exact ID and content on redo',
       value: {
         object: {
           objectId,
-          kind: 'html',
+          kind: 'svg',
           label: '图表',
           geometry: { x: 40, y: 20, width: 180, height: 120, rotation: 0 },
         },
         initialPayload: {
-          body: { case: 'embed', value: { title: '图表', html, sourceRevision: 0n } },
+          body: { case: 'svg', value: { source } },
         },
       },
     },
@@ -149,7 +150,7 @@ test('undoes an object creation and recreates its exact ID and content on redo',
   });
   expect(result.results[0]?.result).toMatchObject({
     case: 'payload',
-    value: { body: { case: 'embed', value: { html } } },
+    value: { body: { case: 'svg', value: { source } } },
   });
 });
 

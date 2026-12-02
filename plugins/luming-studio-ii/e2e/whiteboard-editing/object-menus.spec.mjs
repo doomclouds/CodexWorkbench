@@ -465,18 +465,31 @@ test("[EDIT-MENU-05] 表格、文档、待办、HTML、图解及图表逐项核�
   studio,
 }, testInfo) => {
   const board = await openBoard(page, studio, "内容对象菜单矩阵", layoutRows(contentRows));
-  for (const row of contentRows) {
+  const modern = studio.edition === "ii";
+  const sourceAction = modern ? "查看原始 HTML" : "编辑 HTML 源码";
+  const rows = contentRows.map((row) => ({
+    ...row,
+    controls: row.controls.map(([role, name]) => [
+      role,
+      name === "编辑 HTML 源码" ? sourceAction : name,
+    ]),
+  }));
+
+  for (const row of rows) {
     await test.step(row.label, () => checkSelectedNative(page, studio, board, row));
   }
 
-  const html = contentRows.find(({ kind }) => kind === "html");
+  const html = rows.find(({ kind }) => kind === "html");
   await selectFrame(page, studio, html);
-  await toolbar(page).getByRole("button", { name: "编辑 HTML 源码", exact: true }).click();
-  const source = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
+  await toolbar(page).getByRole("button", { name: sourceAction, exact: true }).click();
+  const source = page.getByRole("dialog", {
+    name: modern ? "原始 HTML" : "编辑 HTML 源码",
+    exact: true,
+  });
   await expect(source).toBeVisible();
   await screenshot(page, testInfo, "open-object-source-editor");
-  await source.getByRole("button", { name: "取消", exact: true }).click();
+  await source.getByRole("button", { name: modern ? "关闭" : "取消", exact: true }).click();
   await expect(source).toBeHidden();
-  await observe(testInfo, "content-menu-matrix", menuObservation(contentRows, "selection"));
+  await observe(testInfo, "content-menu-matrix", menuObservation(rows, "selection"));
   await observe(testInfo, "html-source-action", { opensFromSelection: true, cancelCloses: true });
 });

@@ -7,6 +7,8 @@ import {
   type BoardSummary,
   type CatalogFolder as WireFolder,
   type CatalogFolderItem as WireFolderItem,
+  type CatalogHtmlPageSummary as WireHtmlPageSummary,
+  type CatalogWorkItem as WireWorkItem,
   type CatalogCommandReceipt,
   type GetCatalogCommandReceiptResponse,
   type GetBoardThumbnailResponse,
@@ -17,11 +19,13 @@ import type {
   CatalogFolder,
   CatalogFolderItem,
   CatalogFolderService,
+  CatalogHtmlPageSummary,
   CatalogListRequest,
   CatalogPost,
   CatalogReceipt,
   CatalogRejectionReason as RejectionReason,
   CatalogSortOrder,
+  CatalogWorkItem,
   ObserveCatalogVisibility,
 } from './contracts.js';
 import { watchCatalogChanges } from './directory-watch.js';
@@ -86,6 +90,61 @@ export function readBoard({
 
 export function listInput(input: CatalogListRequest) {
   return { ...input, order: orders[input.order] };
+}
+
+function readHtmlPage({
+  pageId,
+  title,
+  updatedAtMillis,
+  pinned,
+  entryVersion,
+  canManage,
+  folderId,
+}: WireHtmlPageSummary): CatalogHtmlPageSummary {
+  if (!pageId.trim() || entryVersion === undefined) {
+    throw new Error('目录响应缺少 HTML 页面资料。');
+  }
+
+  return { pageId, title, updatedAtMillis, pinned, entryVersion, canManage, folderId };
+}
+
+function readWorkItem({ item, trashedAtMillis }: WireWorkItem): CatalogWorkItem {
+  switch (item.case) {
+    case 'board':
+      return { kind: 'board', board: readBoard(item.value), trashedAtMillis };
+    case 'htmlPage':
+      return { kind: 'htmlPage', page: readHtmlPage(item.value), trashedAtMillis };
+    case undefined:
+      throw new Error('目录响应缺少作品资料。');
+  }
+}
+
+export async function listCatalogWorks(
+  post: CatalogPost,
+  input: CatalogListRequest,
+  trashed: boolean,
+  signal?: AbortSignal,
+) {
+  const { items, nextCursor, catalogCursor } = await request(
+    post,
+    wireService.method.listWorks,
+    { ...listInput(input), trashed },
+    signal,
+  );
+  const seen = new Set<string>();
+  const works = items.map((record) => {
+    const work = readWorkItem(record);
+    const id = work.kind === 'board' ? work.board.boardId : work.page.pageId;
+    const key = work.kind + ':' + id;
+    if (seen.has(key) || (work.trashedAtMillis !== undefined) !== trashed) {
+      throw new Error('目录响应包含重复或状态不符的作品。');
+    }
+
+    seen.add(key);
+    return work;
+  });
+
+  return { items: works, nextCursor, ...(catalogCursor ? { catalogCursor } : {}) };
 }
 
 const thumbnailMaxBytes = 128 * 1024;
@@ -205,6 +264,8 @@ function readFolderItem({ item }: WireFolderItem): CatalogFolderItem {
       return { kind: 'folder', folder: readFolder(item.value) };
     case 'board':
       return { kind: 'board', board: readBoard(item.value) };
+    case 'htmlPage':
+      return { kind: 'htmlPage', page: readHtmlPage(item.value) };
     case undefined:
       throw new Error('目录响应缺少目录项。');
   }
@@ -254,6 +315,9 @@ export function createBoardCatalogService(
 
   return {
     folders: createCatalogFolderService(post),
+    listWorks(input, signal?: AbortSignal) {
+      return listCatalogWorks(post, input, false, signal);
+    },
     async listBoards(input, signal?: AbortSignal) {
       const { boards, nextCursor, catalogCursor } = await request(
         post,

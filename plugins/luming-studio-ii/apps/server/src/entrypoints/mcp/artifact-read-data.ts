@@ -29,7 +29,7 @@ const sceneBytes = 8 * 1024 * 1024;
 const payloadBytes = 24 * 1024 * 1024;
 const replyBytes = 128 * 1024;
 const jsonOptions = { alwaysEmitImplicit: true } as const;
-const { getBoardScene } = WhiteboardService.method;
+const { getBoardScene, getConvertedEmbedSource } = WhiteboardService.method;
 const { getThread } = FeedbackService.method;
 const { listBoardAssets } = BoardArchiveService.method;
 const { listBoardVersions, getBoardVersionScene, getBoardVersionPayloads } =
@@ -159,6 +159,26 @@ export class ArtifactReadData {
     }
 
     return page;
+  }
+
+  async convertedSource(objectId: string, conversionRevision: bigint | undefined) {
+    const { boardId, options, signal } = this;
+    const source = await callModelRpc(
+      options,
+      getConvertedEmbedSource,
+      { boardId, objectId, conversionRevision },
+      signal,
+      payloadBytes,
+    );
+
+    if (!source.embed || source.conversionRevision === undefined || source.objectId !== objectId) {
+      throw unusableReply();
+    }
+    if (conversionRevision !== undefined && source.conversionRevision !== conversionRevision) {
+      throw unusableReply();
+    }
+
+    return { ...source, embed: source.embed, conversionRevision: source.conversionRevision };
   }
 
   async assets(cursor: string | undefined, limit: number) {

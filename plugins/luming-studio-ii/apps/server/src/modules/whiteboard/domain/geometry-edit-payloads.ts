@@ -2,10 +2,10 @@ import { hasValidEditInk } from './geometry-edits.js';
 import { editLinkContent } from './link-content.js';
 import type { BoardObject, JsonObject, JsonValue, PayloadRecord, Point } from './model.js';
 import { tableContentIssue } from './object-content-edits-table.js';
-import { contentFits, contentTitleLimit } from './object-content-edits.js';
+import { validateSvgSource } from './svg-content.js';
 
 type NativeInitialBodyKind = 'text' | 'sticker' | 'ink' | 'document' | 'todo' | 'table';
-type InitialBodyKind = NativeInitialBodyKind | 'embed' | 'link';
+type InitialBodyKind = NativeInitialBodyKind | 'svg' | 'link';
 
 const initialBodyKinds = new Map<string, InitialBodyKind>([
   ['text', 'text'],
@@ -18,7 +18,7 @@ const initialBodyKinds = new Map<string, InitialBodyKind>([
   ['document', 'document'],
   ['todo', 'todo'],
   ['table', 'table'],
-  ['html', 'embed'],
+  ['svg', 'svg'],
   ['link', 'link'],
 ]);
 const maxTextLength = 64 * 1024;
@@ -151,22 +151,6 @@ function validInitialData(kind: NativeInitialBodyKind, data: JsonObject): boolea
   }
 }
 
-function initialEmbedData({ label }: BoardObject, payload: JsonObject): JsonObject | undefined {
-  const { title, html, sourceRevision, state } = payload;
-  const validTitle = label.length <= contentTitleLimit && (title === undefined || title === label);
-  const startsAtZero = sourceRevision === undefined || sourceRevision === '0';
-  if (!validTitle || !startsAtZero || state !== undefined) {
-    return undefined;
-  }
-  if (typeof html !== 'string' || !html.trim()) {
-    return undefined;
-  }
-
-  const data = { title: label, html, sourceRevision: '0' };
-
-  return contentFits(data) ? data : undefined;
-}
-
 export function initialGeometryPayload(
   object: BoardObject,
   payload: PayloadRecord | undefined,
@@ -178,7 +162,7 @@ export function initialGeometryPayload(
 
   const { objectId } = object;
   if (!payload) {
-    const needsContent = bodyKind === 'embed' || bodyKind === 'link';
+    const needsContent = bodyKind === 'svg' || bodyKind === 'link';
     const data = needsContent ? undefined : defaultInitialData(bodyKind, object);
 
     return data && { objectId, bodyKind, payloadVersion: 0n, data };
@@ -191,10 +175,10 @@ export function initialGeometryPayload(
     return undefined;
   }
 
-  if (bodyKind === 'embed') {
-    const data = initialEmbedData(object, payload.data);
+  if (bodyKind === 'svg') {
+    const result = validateSvgSource(payload.data.source);
 
-    return data && { ...payload, data };
+    return result.kind === 'updated' ? { ...payload, data: result.data } : undefined;
   }
   if (bodyKind === 'link') {
     const { href } = payload.data;

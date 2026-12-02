@@ -1,9 +1,9 @@
 import type {
   BoardCatalogService,
-  CatalogBoardSummary,
   CatalogListRequest,
-  CatalogPage,
   CatalogSortOrder,
+  CatalogWorkItem,
+  CatalogWorkPage,
 } from './contracts.js';
 
 export interface CatalogDirectorySnapshot {
@@ -11,7 +11,7 @@ export interface CatalogDirectorySnapshot {
   readonly query: string;
   readonly order: CatalogSortOrder;
   readonly pinnedOnly: boolean;
-  readonly boards: readonly CatalogBoardSummary[];
+  readonly works: readonly CatalogWorkItem[];
   readonly loadingMore: boolean;
   readonly nextCursor?: string;
   readonly error?: string;
@@ -39,77 +39,97 @@ function loading(
   order: CatalogSortOrder,
   pinnedOnly: boolean,
 ): CatalogDirectorySnapshot {
-  return { kind: 'loading', query, order, pinnedOnly, boards: [], loadingMore: false };
+  return { kind: 'loading', query, order, pinnedOnly, works: [], loadingMore: false };
 }
 
-function mergeBoards(
-  prior: readonly CatalogBoardSummary[],
-  page: readonly CatalogBoardSummary[],
-): readonly CatalogBoardSummary[] {
-  const byId = new Map(prior.map((board) => [board.boardId, board]));
-  for (const board of page) {
-    const known = byId.get(board.boardId);
-    if (!known || known.entryVersion <= board.entryVersion) {
-      byId.set(board.boardId, board);
+function workKey(work: CatalogWorkItem) {
+  return work.kind === 'board' ? 'board:' + work.board.boardId : 'htmlPage:' + work.page.pageId;
+}
+
+function workSummary(work: CatalogWorkItem) {
+  return work.kind === 'board' ? work.board : work.page;
+}
+
+function mergeWorks(prior: readonly CatalogWorkItem[], page: readonly CatalogWorkItem[]) {
+  const byId = new Map(prior.map((work) => [workKey(work), work]));
+  for (const work of page) {
+    const key = workKey(work);
+    const known = byId.get(key);
+    if (!known || workSummary(known).entryVersion <= workSummary(work).entryVersion) {
+      byId.set(key, work);
     }
   }
 
   return [...byId.values()];
 }
 
-function equalBoard(left: CatalogBoardSummary, right: CatalogBoardSummary) {
+function sameDetails(previous: CatalogWorkItem, next: CatalogWorkItem) {
+  if (previous.kind === 'board' && next.kind === 'board') {
+    return previous.board.previewRevision === next.board.previewRevision;
+  }
+  if (previous.kind === 'htmlPage' && next.kind === 'htmlPage') {
+    return previous.page.folderId === next.page.folderId;
+  }
+
+  return false;
+}
+
+function equalWork(previous: CatalogWorkItem, next: CatalogWorkItem) {
+  const left = workSummary(previous);
+  const right = workSummary(next);
   return (
     left.title === right.title &&
     left.pinned === right.pinned &&
     left.entryVersion === right.entryVersion &&
     left.updatedAtMillis === right.updatedAtMillis &&
     left.canManage === right.canManage &&
-    left.previewRevision === right.previewRevision
+    sameDetails(previous, next)
   );
 }
 
-function reuseBoards(prior: readonly CatalogBoardSummary[], page: readonly CatalogBoardSummary[]) {
-  const previous = new Map(prior.map((board) => [board.boardId, board]));
-  const updated = page.map((board) => {
-    const known = previous.get(board.boardId);
-    return known && equalBoard(known, board) ? known : board;
+function reuseWorks(prior: readonly CatalogWorkItem[], page: readonly CatalogWorkItem[]) {
+  const previous = new Map(prior.map((work) => [workKey(work), work]));
+  const updated = page.map((work) => {
+    const known = previous.get(workKey(work));
+    return known && equalWork(known, work) ? known : work;
   });
 
-  return updated.length === prior.length && updated.every((board, index) => board === prior[index])
+  return updated.length === prior.length && updated.every((work, index) => work === prior[index])
     ? prior
     : updated;
 }
 
 async function readVisiblePages(
-  service: BoardCatalogService,
+  readWorkPage: (input: CatalogListRequest, signal: AbortSignal) => Promise<CatalogWorkPage>,
   input: CatalogListRequest,
   count: number,
   signal: AbortSignal,
-): Promise<CatalogPage> {
-  const first = await service.listBoards(input, signal);
-  let { boards, nextCursor } = first;
+): Promise<CatalogWorkPage> {
+  const first = await readWorkPage(input, signal);
+  let { items, nextCursor } = first;
   const cursors = new Set<string>();
-  while (boards.length < count && nextCursor) {
+  while (items.length < count && nextCursor) {
     signal.throwIfAborted();
     if (cursors.has(nextCursor)) {
       throw new Error('目录分页游标重复。');
     }
 
     cursors.add(nextCursor);
-    const page = await service.listBoards(
-      { ...input, pageSize: Math.min(pageSize, count - boards.length), cursor: nextCursor },
+    const page = await readWorkPage(
+      { ...input, pageSize: Math.min(pageSize, count - items.length), cursor: nextCursor },
       signal,
     );
-    boards = mergeBoards(boards, page.boards);
+    items = mergeWorks(items, page.items);
     nextCursor = page.nextCursor;
   }
 
-  return { ...first, boards, nextCursor };
+  return { ...first, items, nextCursor };
 }
 
 export function createCatalogDirectory(
   service: BoardCatalogService,
   initialPinnedOnly = false,
+  includeHtmlPages = false,
 ): CatalogDirectory {
   const listeners = new Set<() => void>();
   const changeListeners = new Set<() => void>();
@@ -222,27 +242,39 @@ export function createCatalogDirectory(
     });
   }
 
+  async function readWorkPage(
+    input: CatalogListRequest,
+    signal: AbortSignal,
+  ): Promise<CatalogWorkPage> {
+    if (includeHtmlPages && service.listWorks) {
+      return service.listWorks(input, signal);
+    }
+
+    const { boards, ...page } = await service.listBoards(input, signal);
+    return { ...page, items: boards.map((board) => ({ kind: 'board', board })) };
+  }
+
   async function readPage(input: CatalogListRequest, request: AbortController, mode: ReadMode) {
     const page =
       mode === 'refresh'
-        ? await readVisiblePages(service, input, snapshot.boards.length, request.signal)
-        : await service.listBoards(input, request.signal);
+        ? await readVisiblePages(readWorkPage, input, snapshot.works.length, request.signal)
+        : await readWorkPage(input, request.signal);
 
     if (request !== active) {
       return;
     }
 
     active = undefined;
-    const boards =
+    const works =
       mode === 'append'
-        ? mergeBoards(snapshot.boards, page.boards)
-        : reuseBoards(snapshot.boards, page.boards);
+        ? mergeWorks(snapshot.works, page.items)
+        : reuseWorks(snapshot.works, page.items);
 
     if (mode !== 'append') {
       recordCatalogPage(page.catalogCursor);
     }
     const unchanged =
-      mode === 'refresh' && boards === snapshot.boards && page.nextCursor === snapshot.nextCursor;
+      mode === 'refresh' && works === snapshot.works && page.nextCursor === snapshot.nextCursor;
 
     if (unchanged && !snapshot.error) {
       refreshIfReady();
@@ -254,7 +286,7 @@ export function createCatalogDirectory(
       kind: 'ready',
       loadingMore: false,
       error: undefined,
-      boards,
+      works,
       nextCursor: page.nextCursor,
     });
     refreshIfReady();
@@ -308,7 +340,7 @@ export function createCatalogDirectory(
     }
 
     startRead(
-      { ...loading(query, order, pinnedOnly), boards: snapshot.boards },
+      { ...loading(query, order, pinnedOnly), works: snapshot.works },
       currentInput(),
       'replace',
       0,

@@ -5,7 +5,6 @@ import { JSDOM } from 'jsdom';
 import {
   chartExtension,
   diagramExtension,
-  EmbedCanvasSource,
   EmbedObject,
   htmlExtension,
 } from '../../../src/ui/domain/objects/embed/index.js';
@@ -60,285 +59,27 @@ function canvasEmbedProps(): EmbedViewProps {
   };
 }
 
-it('anchors a verified sandbox selection to a node or to the clicked object position', async () => {
-  const host = mount();
-  const onAnnotateContent = vi.fn<NonNullable<EmbedViewProps['onAnnotateContent']>>();
-  const props = { ...canvasEmbedProps(), onAnnotateContent };
-  const html =
-    region.html +
-    '<p hidden data-studio-id="hidden">Hidden</p>' +
-    '<p data-studio-id="ambiguous">First</p><p data-studio-id="ambiguous">Also present</p>';
-  const payload = { value: { ...region, html }, version: region.version };
-  await act(async () =>
-    host.root.render(<CanvasEmbed {...props} payload={payload} annotationActive />),
-  );
-  const frame = host.dom.window.document.querySelector('iframe')!;
-  const view = host.dom.window.document.querySelector('.studio-ui-embed__canvas-view')!;
-  const bounds = new host.dom.window.DOMRect(100, 200, 500, 300);
-  vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(bounds);
-  vi.spyOn(view, 'getBoundingClientRect').mockReturnValue(bounds);
-  const runtime = await connectRuntime(host, frame);
-  const selection = {
-    type: 'studio-html-selection',
-    ...runtime.identity,
-    targetIds: ['value'],
-    quote: 'A poll',
-    excerpt: '<p>A poll</p>',
-    point: { x: 125, y: 150 },
-  };
-  host.send(frame, selection, null);
-  host.send(frame, { ...selection, sourceRevision: region.sourceRevision! + 1 });
-  host.send(frame, { ...selection, targetIds: ['value', 'invented'] });
-  host.send(frame, { ...selection, targetIds: ['ambiguous'] });
-  host.send(frame, { ...selection, targetIds: ['hidden'] });
-  host.send(frame, { ...selection, targetIds: ['value', 'value'] });
-  frame.hidden = true;
-  host.send(frame, selection);
-  frame.hidden = false;
-  expect(onAnnotateContent).not.toHaveBeenCalled();
-
-  await act(async () => runtime.click('[data-studio-id="value"]', 125, 150));
-  expect(onAnnotateContent).toHaveBeenCalledExactlyOnceWith({
-    target: { kind: 'html', nodeIds: ['value'], sourceRevision: 2n },
-    excerpt: 'A poll',
-    u: 0.25,
-    v: 0.5,
-  });
-  host.send(frame, { ...selection, targetIds: [] });
-  expect(onAnnotateContent).toHaveBeenLastCalledWith({
-    target: { kind: 'object' },
-    u: 0.25,
-    v: 0.5,
-  });
-  expect(onAnnotateContent).toHaveBeenCalledTimes(2);
-  expect(props.request).not.toHaveBeenCalled();
-});
-
-it('tracks only requested HTML nodes after reflow and reveals them in the same sandbox', async () => {
-  const host = mount();
-  const report = vi.fn();
-  const props = canvasEmbedProps();
-  const target = { kind: 'html', nodeIds: ['value'], sourceRevision: 2n } as const;
-  const requests = [
-    { id: 'private-note-id', target, u: 0.5, v: 0.5 },
-    { id: 'other-revision', target: { ...target, sourceRevision: 1n }, u: 0.5, v: 0.5 },
-    { id: 'invented-target', target: { ...target, nodeIds: ['unknown'] }, u: 0.5, v: 0.5 },
-  ];
-  const render = (reveal?: number) =>
-    host.root.render(
-      <CanvasEmbed
-        {...props}
-        contentTracking={{
-          requests: requests.map((request, index) =>
-            index === 0 ? { ...request, reveal } : request,
-          ),
-          report,
-        }}
-      />,
-    );
-  await act(async () => render());
-  const frame = host.dom.window.document.querySelector('iframe')!;
-  vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(
-    new host.dom.window.DOMRect(0, 0, 1024, 768),
-  );
-  const runtime = await connectRuntime(host, frame);
-  const node = runtime.document.querySelector('[data-studio-id="value"]')!;
-  let y = 100;
-  const reveal = vi.fn(() => {
-    y = 140;
-  });
-  Object.defineProperty(node, 'scrollIntoView', { value: reveal });
-  vi.spyOn(node, 'getBoundingClientRect').mockImplementation(
-    () => new host.dom.window.DOMRect(120, y, 80, 20),
-  );
-
-  await runtime.draw();
-  const firstRequest = runtime.post.mock.calls
-    .map(([message]) => message)
-    .find(({ type }) => type === 'studio-html-track-annotations');
-  expect(firstRequest).toEqual({
-    ...runtime.identity,
-    type: 'studio-html-track-annotations',
-    sequence: 1,
-    nodeIds: ['value'],
-    reveal: undefined,
-  });
-  expect(report).toHaveBeenLastCalledWith(
-    new Map([['private-note-id', { point: { x: 200, y: 106 }, reveal: undefined }]]),
-  );
-
-  const spoofed = {
-    ...runtime.identity,
-    type: 'studio-html-annotation-locations',
-    sequence: 1,
-    points: [{ id: 'unknown', point: { x: 0, y: 0 } }],
-  };
-  host.send(frame, spoofed);
-  host.send(frame, { ...spoofed, points: [{ id: 'value', point: { x: 2, y: 0 } }] });
-  host.send(frame, { ...spoofed, sequence: 0, points: [] });
-  host.send(frame, { ...spoofed, points: [] }, null);
-  expect(report).toHaveBeenCalledOnce();
-
-  y = 220;
-  node.setAttribute('class', 'reordered');
-  await runtime.draw();
-  expect(report).toHaveBeenLastCalledWith(
-    new Map([['private-note-id', { point: { x: 200, y: 226 }, reveal: undefined }]]),
-  );
-
-  await act(async () => render(3));
-  await runtime.draw();
-  expect(reveal).toHaveBeenCalledOnce();
-  expect(report).toHaveBeenLastCalledWith(
-    new Map([['private-note-id', { point: { x: 200, y: 146 }, reveal: 3 }]]),
-  );
-});
-
 it.each(extensions)(
-  'registers $kind as embedded Canvas content',
-  ({ kind, capabilities, placement }) => {
+  'registers $kind as static Canvas content',
+  ({ kind, capabilities, placement, staticEmbed }) => {
     expect(capabilities.content).toBe('embedded');
+    expect(staticEmbed).toBe(true);
     expect(placement.kind).toBe(kind);
   },
 );
 
-it('sends the Canvas state CAS and keeps the iframe mounted when edit permission changes', async () => {
+it('keeps the static preview when an old HTML object is selected and zoomed', async () => {
   const host = mount();
-  const confirmed = { ...region, state: { votes: 2 }, version: 5 };
-  const request = vi.fn<EmbedViewProps['request']>().mockResolvedValue({
-    ok: true,
-    payload: { version: confirmed.version, value: confirmed },
-  });
-  const props = { ...canvasEmbedProps(), request };
-  await act(async () => host.root.render(<CanvasEmbed {...props} />));
-  const frame = host.dom.window.document.querySelector('iframe')!;
-  const runtime = await connectRuntime(host, frame);
-  const originalSource = frame.srcdoc;
-
-  await act(async () => runtime.save({ votes: 2 }));
-
-  expect(request).toHaveBeenCalledOnce();
-  expect(request).toHaveBeenCalledWith({
-    name: 'embed.save-state',
-    expectedVersion: 4,
-    value: { state: { votes: 2 } },
-  });
-  expect(runtime.load()).toEqual({ votes: 2 });
-  expect(frame.srcdoc).toBe(originalSource);
-
-  await act(async () => host.root.render(<CanvasEmbed {...props} readOnly zoom={2} />));
-  await act(async () => runtime.save({ votes: 3 }));
-  expect(request).toHaveBeenCalledOnce();
-  expect(host.dom.window.document.querySelector('iframe')).toBe(frame);
-  expect(frame.srcdoc).toBe(originalSource);
-});
-
-it('converts the embedded wheel anchor through the iframe bounds and preserves pan coordinates', async () => {
-  const host = mount();
-  const onNavigation = vi.fn<NonNullable<EmbedViewProps['onNavigation']>>();
-  await act(async () =>
-    host.root.render(<CanvasEmbed {...canvasEmbedProps()} onNavigation={onNavigation} />),
-  );
-  const frame = host.dom.window.document.querySelector('iframe')!;
-  vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(
-    new host.dom.window.DOMRect(40, 70, 200, 150),
-  );
-  const { identity } = await host.messages(frame);
-  const type = 'studio-html-navigation';
-  const wheel = { kind: 'zoom', x: 0.25, y: 0.6, deltaY: -4, deltaMode: 0 };
-  const pan = { kind: 'pan', phase: 'start', pointerId: 1, screenX: 380, screenY: 210 };
-
-  host.send(frame, { ...identity, type, ...wheel });
-  host.send(frame, { ...identity, type, ...pan });
-
-  expect(onNavigation).toHaveBeenNthCalledWith(1, { ...wheel, x: 90, y: 160 });
-  expect(onNavigation).toHaveBeenNthCalledWith(2, pan);
-});
-
-it('keeps source drafts on rejected Canvas receipts and applies a confirmed new source revision', async () => {
-  const host = mount();
-  const doc = host.dom.window.document;
-  const nextHtml = '<h1>确认的正文</h1>';
-  const onRetentionChange = vi.fn<(retain: boolean) => void>();
-  const request = vi
-    .fn<EmbedViewProps['request']>()
-    .mockResolvedValueOnce({ ok: false, message: '源码版次已经变化。' })
-    .mockResolvedValueOnce({
-      ok: true,
-      payload: { version: 5, value: { ...region, version: 5, sourceRevision: 3, html: nextHtml } },
-    });
-  await act(async () =>
-    host.root.render(
-      <CanvasEmbed
-        {...canvasEmbedProps()}
-        request={request}
-        onRetentionChange={onRetentionChange}
-      />,
-    ),
-  );
-  const frame = doc.querySelector('iframe')!;
-  const originalDocument = frame.srcdoc;
-  enableModalFixture(doc);
-  expect(onRetentionChange).not.toHaveBeenCalled();
-  expect(doc.querySelector('.studio-ui-embed__source-tools')).toBeNull();
-
-  await act(async () =>
-    host.root.render(
-      <CanvasEmbed
-        {...canvasEmbedProps()}
-        editRequest={1}
-        request={request}
-        onRetentionChange={onRetentionChange}
-      />,
-    ),
-  );
-  expect(onRetentionChange).toHaveBeenCalledExactlyOnceWith(true);
-  await act(async () => changeSource(host, nextHtml));
-  await act(async () => clickEditorButton(doc, '保存源码'));
-
-  expect(request).toHaveBeenNthCalledWith(1, {
-    name: 'embed.save-source',
-    expectedVersion: 4,
-    value: { title: '', html: nextHtml, expectedSourceRevision: 2 },
-  });
-  expect(doc.querySelector('textarea')?.value).toBe(nextHtml);
-  expect(doc.body.textContent).toContain('源码版次已经变化。');
-  expect(frame.srcdoc).toBe(originalDocument);
-  expect(onRetentionChange).toHaveBeenCalledExactlyOnceWith(true);
-
-  await act(async () => clickEditorButton(doc, '保存源码'));
-  expect(request).toHaveBeenCalledTimes(2);
-  expect(doc.querySelector('dialog[open]')).toBeNull();
-  expect(doc.querySelector('iframe')).toBe(frame);
-  expect(frame.srcdoc).toContain(nextHtml);
-  expect(onRetentionChange.mock.calls).toEqual([[true], [false]]);
-});
-
-it('retains failed embedded state while inactive and releases it when shared state is adopted', async () => {
-  const host = mount();
-  const request = vi.fn<EmbedViewProps['request']>().mockResolvedValue({
-    ok: false,
-    message: '保留待重试的交互状态。',
-  });
-  const onRetentionChange = vi.fn<(retain: boolean) => void>();
-  const props = { ...canvasEmbedProps(), request, onRetentionChange };
-  await act(async () => host.root.render(<CanvasEmbed {...props} />));
-  const doc = host.dom.window.document;
-  const frame = doc.querySelector('iframe')!;
-  const runtime = await connectRuntime(host, frame);
-  expect(onRetentionChange).not.toHaveBeenCalled();
-
-  await act(async () => runtime.save({ votes: 2 }));
-  expect(onRetentionChange).toHaveBeenCalledExactlyOnceWith(true);
-  expect(runtime.load()).toEqual({ votes: 2 });
-
-  await act(async () => host.root.render(<CanvasEmbed {...props} interactive={false} />));
-  expect(doc.querySelector('iframe')).toBe(frame);
-  expect(onRetentionChange).toHaveBeenCalledExactlyOnceWith(true);
-
-  await act(async () => clickEditorButton(doc, '使用共享状态'));
-  expect(runtime.load()).toEqual({ votes: 1 });
-  expect(onRetentionChange.mock.calls).toEqual([[true], [false]]);
+  const props = canvasEmbedProps();
+  const document = host.dom.window.document;
+  await act(async () => host.root.render(<CanvasEmbed {...props} zoom={0.2} />));
+  const image = document.querySelector('img');
+  expect(image?.src).toContain('data:image/svg+xml');
+  await act(async () => host.root.render(<CanvasEmbed {...props} zoom={1} editRequest={1} />));
+  expect(document.querySelector('img')).toBe(image);
+  expect(document.querySelector('iframe')).toBeNull();
+  expect(document.querySelector('dialog')).toBeNull();
+  expect(props.request).not.toHaveBeenCalled();
 });
 
 it.each(['diagram', 'chart'] as const)(
@@ -489,43 +230,6 @@ it('loads a selected HTML file through the injected port without replacing the e
     { title: '现有图解名', html: source },
     region.sourceRevision,
   );
-});
-
-it('uses the current file reader and preserves the mounted embed when write access changes', async () => {
-  const host = mount();
-  const { document, File, Event } = host.dom.window;
-  const html = '<h1>文件图解</h1>';
-  const file = new File([html], 'diagram.html', { type: 'text/html' });
-  const read = vi.fn<(selected: File) => Promise<string>>().mockResolvedValue(html);
-  const previous = vi.fn<(selected: File) => Promise<string>>();
-  const props = { ...canvasEmbedProps(), editRequest: 1 };
-  enableModalFixture(document);
-
-  function render(readOnly: boolean, readHtmlSource = read) {
-    host.root.render(
-      <EmbedCanvasSource readHtmlSource={readHtmlSource}>
-        <CanvasEmbed {...props} readOnly={readOnly} />
-      </EmbedCanvasSource>,
-    );
-  }
-
-  await act(async () => render(false, previous));
-  const frame = document.querySelector('iframe');
-  const input = document.querySelector('input[type="file"]')!;
-  expect(input).not.toBeNull();
-  await act(async () => render(false));
-  expect(document.querySelector('input[type="file"]')).toBe(input);
-  Object.defineProperty(input, 'files', { value: [file], configurable: true });
-  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
-  expect(read).toHaveBeenCalledExactlyOnceWith(file);
-  expect(previous).not.toHaveBeenCalled();
-  expect(document.querySelector('textarea')?.value).toBe(html);
-
-  await act(async () => render(true));
-  expect(document.querySelector('iframe')).toBe(frame);
-  expect(document.querySelector('input[type="file"]')).toBeNull();
-  expect(document.querySelector('textarea')?.value).toBe(html);
-  expect(document.querySelector('textarea')?.disabled).toBe(true);
 });
 
 it('forwards only current interactive-frame pointer messages and clears position when interaction ends', async () => {
@@ -1452,31 +1156,17 @@ it.each([
   },
 );
 
-it('keeps a scrolled static frame in overview until it returns to the beginning', async () => {
-  const { dom, root, send, messages } = mount();
+it('shows a placeholder for interactive legacy content without executing it', async () => {
+  const host = mount();
   const props = canvasEmbedProps();
-  const render = (selected: boolean, zoom: number) =>
-    root.render(<CanvasEmbed {...props} selected={selected} interactive={selected} zoom={zoom} />);
-  const page = dom.window.document;
-  await act(async () => render(false, 0.14));
-  expect(page.querySelector('iframe')).toBeNull();
-  expect(page.querySelector('.studio-ui-embed__preview')).not.toBeNull();
-  await act(async () => render(true, 1));
-  const frame = page.querySelector('iframe')!;
-  const { identity } = await messages(frame);
-  const scroll = { type: 'studio-html-scroll', ...identity, x: 0, y: 230, maxX: 0, maxY: 400 };
-
-  await act(async () => {
-    send(frame, { type: 'studio-html-ready', ...identity });
-    send(frame, scroll);
-  });
-  await act(async () => render(false, 0.14));
-  expect(page.querySelector('iframe')).toBe(frame);
-  expect(page.querySelector('.studio-ui-embed__preview')).toBeNull();
-
-  await act(async () => send(frame, { ...scroll, y: 0 }));
-  expect(page.querySelector('iframe')).toBeNull();
-  expect(page.querySelector('.studio-ui-embed__preview')).not.toBeNull();
+  const value = { ...region, html: '<script>window.status = 2</script>' };
+  await act(async () =>
+    host.root.render(<CanvasEmbed {...props} payload={{ version: value.version, value }} />),
+  );
+  const { document } = host.dom.window;
+  expect(document.body.textContent).toContain('旧 HTML 图解');
+  expect(document.querySelector('iframe')).toBeNull();
+  expect(props.request).not.toHaveBeenCalled();
 });
 
 it('preserves authenticated iframe scroll across HTML source replacements after the next ready', async () => {

@@ -10,6 +10,7 @@ import { registerFolderList } from './catalog/folder-list.js';
 import { registerFolderManage } from './catalog/folder-manage.js';
 import { registerArtifactRead } from './artifact-read.js';
 import { registerArtifactTools } from './artifact-tools.js';
+import { registerHtmlPageTools } from './html-page-tool.js';
 import { studioMcpIcon } from './branding.js';
 import { createAppBridge, type AppBridgeOptions } from './bridge.js';
 import type { LocalRequest } from './local-request.js';
@@ -219,9 +220,9 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
   server.registerTool(
     'artifact_list',
     {
-      title: '查找白板',
+      title: '查找作品',
       description:
-        '按名称查找可读取的活跃白板，或用 trashed:true 查找自己的已回收白板。pinned:true 只看置顶；sort 可用 recent 或 title。默认每页 10 条，limit 或 pageSize 最多 20 条。翻页保留查询和筛选条件，使用 nextCursor 或 offset。',
+        '按名称查找可读取的白板。includeHtmlPages=true 时也查找独立 HTML 页。trashed:true 查找已回收的作品，pinned:true 查找置顶。默认每页 10 条，最多 20 条，续页保留查询条件。',
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -238,6 +239,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
   );
   registerFolderList(server, options);
   registerFolderManage(server, options);
+  registerHtmlPageTools(server, options);
   registerSuggestions(server, options);
   const readOptions = { ...options, observeRead: agentActivity?.startRead };
   registerArtifactContext(server, readOptions);

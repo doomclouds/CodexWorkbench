@@ -958,7 +958,7 @@ test('keeps HTML selection actions in the original order and opens the existing 
     expect(toolbar.querySelector('[title="报表图解"]')?.textContent).toBe('报表图解');
     expect(
       [...toolbar.querySelectorAll('button')].map((control) => control.getAttribute('aria-label')),
-    ).toEqual(['全屏观看选区', '编辑 HTML 源码', '锁定元素', '图层顺序', '更多操作']);
+    ).toEqual(['全屏观看选区', '查看原始 HTML', '锁定元素', '图层顺序', '更多操作']);
 
     await app.click('图层顺序');
     await app.update(() => {
@@ -982,9 +982,9 @@ test('keeps HTML selection actions in the original order and opens the existing 
           new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
         );
     });
-    await app.update(() => button(toolbar, '编辑 HTML 源码').click());
-    expect(app.host.querySelector('dialog[open]')?.textContent).toContain('编辑 HTML 源码');
-    expect(app.host.querySelector('textarea')?.value).toBe('<p>当前报表</p>');
+    await app.update(() => button(toolbar, '查看原始 HTML').click());
+    expect(app.host.querySelector('dialog[open]')?.textContent).toContain('原始 HTML');
+    expect(app.host.querySelector('dialog[open] pre')?.textContent).toBe('<p>当前报表</p>');
   } finally {
     app.dispose();
     if (!hasModalSupport) {

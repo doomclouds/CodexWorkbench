@@ -205,6 +205,22 @@ export function readContentOperation({
 
       return { ...target, kind: 'embedState', state };
     }
+    case 'svgSource':
+      return { ...target, kind: 'svgSource', source: edit.value.source };
+    case 'convertEmbedToSvg': {
+      const { source, expectedGeometryVersion, expectedSourceRevision } = edit.value;
+      if (expectedGeometryVersion === undefined || expectedSourceRevision === undefined) {
+        throw new HttpRequestError(400, 'Expected geometry and HTML source revisions are required');
+      }
+
+      return {
+        ...target,
+        kind: 'convertEmbedToSvg',
+        source,
+        expectedGeometryVersion,
+        expectedSourceRevision,
+      };
+    }
     case 'sticker': {
       const { stickerId, fallback } = edit.value;
       if (fallback === undefined) {

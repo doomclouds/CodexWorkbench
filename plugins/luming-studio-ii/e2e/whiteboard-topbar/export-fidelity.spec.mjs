@@ -16,7 +16,7 @@ const colors = {
   video: [0, 0, 253],
 };
 const embed = (label, fill) =>
-  `<main style="margin:0;width:100vw;height:100vh;background:${fill}">${label}</main>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 188 138"><title>${label}</title><rect width="188" height="138" fill="${fill}"/></svg>`;
 
 const samples = [
   { kind: "shape", label: "流程节点", outline: "rounded", fill: "#e6eeff" },
@@ -155,7 +155,7 @@ test("[TOPBAR-FID-01] 混合白板导出 PNG 和 SVG，解码核对媒体及图�
   await screenshot(page, testInfo, "full-board-formats");
 });
 
-test("[TOPBAR-FID-02] 打开实际导出的整板网页，并核对普通 HTML 选区范围", async ({
+test("[TOPBAR-FID-02] 打开实际导出的整板网页，并核对静态图解和选区范围", async ({
   page,
   studio,
 }, testInfo) => {
@@ -168,9 +168,8 @@ test("[TOPBAR-FID-02] 打开实际导出的整板网页，并核对普通 HTML �
   expect(html.videos).toBe(1);
   if (studio.edition === "ii") {
     expect(html.rows).toBe(2);
-    expect(html.rendered).toEqual(
-      expect.arrayContaining(["可读的 HTML 布局", "可读的图解布局", "可读的图表布局"]),
-    );
+    expect(html.embedded).toBe(0);
+    expect(html.pictures).toBeGreaterThanOrEqual(4);
   }
 
   await screenshot(page, testInfo, "html-export-finished");
@@ -229,30 +228,29 @@ svg { display: block; margin: 12px; }
 </main></body></html>`,
 };
 
-test("[TOPBAR-FID-03] 静态图解的纸色、图例和 SVG 内嵌节点须保留在下载里", async ({
+test("[TOPBAR-FID-03] 历史复杂 HTML 的导出不执行浏览器布局或脚本", async ({
   page,
   studio,
 }, testInfo) => {
   await openMixedBoard(page, studio, [staticCssEmbed]);
   const panel = await openPanel(page);
   const offline = await exported(page, studio, panel, /^整板网页/u, "html");
-  await expect
-    .soft(offline.rendered)
-    .toEqual(expect.arrayContaining([expect.stringContaining("分层图例")]));
-  await expect
-    .soft(offline.rendered)
-    .toEqual(expect.arrayContaining([expect.stringContaining("HTML 节点")]));
-
   if (studio.edition === "ii") {
+    expect(offline.embedded).toBe(0);
+    expect(offline.text).toContain(staticCssEmbed.label);
     const png = await exported(page, studio, panel, /^PNG 图片/u, "png", staticCssColors);
     const svg = await exported(page, studio, panel, /^SVG 图片/u, "svg", staticCssColors);
     await observe(testInfo, "static-embed-exported-pixels", { png: png.counts, svg: svg.counts });
-    for (const [format, { counts }] of Object.entries({ png, svg })) {
-      expect(counts.ordinarySvg, format + " 的普通 SVG 对照色").toBeGreaterThan(500);
-      expect.soft(counts.rootPaper, format + " 的 HTML 根背景覆盖到边缘").toBeGreaterThan(137_000);
-      expect.soft(counts.legendMarker, format + " 的伪元素图例标记").toBeGreaterThan(500);
-      expect.soft(counts.svgHtmlNode, format + " 的 SVG 内嵌 HTML 节点").toBeGreaterThan(500);
+    for (const { counts } of [png, svg]) {
+      expect(Object.values(counts)).toEqual([0, 0, 0, 0]);
     }
+    expect(svg.markup).toContain(staticCssEmbed.label);
+    expect(svg.markup).not.toContain("foreignObject");
+  } else {
+    expect(offline.rendered).toEqual(expect.arrayContaining([expect.stringContaining("分层图例")]));
+    expect(offline.rendered).toEqual(
+      expect.arrayContaining([expect.stringContaining("HTML 节点")]),
+    );
   }
 
   await page.keyboard.press("Escape");
@@ -281,6 +279,15 @@ const oldPlate = {
   html: `<style>body{margin:0}.paper{box-sizing:border-box;width:100%;height:160px;background:#d3316f;padding:12px}</style>
 <main class="paper"><h2>旧版源图解</h2><img alt="合法内联素材" src="${historyBadge}" /></main>`,
 };
+
+function versionPlate(color) {
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 160"><rect width="260" height="160" fill="' +
+    color +
+    '"/><rect x="12" y="12" width="82" height="42" fill="#2aadea"/></svg>'
+  );
+}
+
 const historicalNeighbor = {
   id: "historical-fidelity-neighbor",
   kind: "shape",
@@ -318,19 +325,38 @@ async function selectPlate(page, studio, surface = page) {
   await page.mouse.click(hit.x + Math.min(hit.width / 2, 24), hit.y + Math.min(hit.height / 2, 9));
 }
 
-test("[TOPBAR-FID-04] 历史下载按旧版内容保留图解内联素材并裁到实际选区", async ({
+async function updatePlate(page, modern) {
+  if (modern) {
+    await page.getByRole("button", { name: "查看原始 HTML", exact: true }).click();
+    const original = page.getByRole("dialog", { name: "原始 HTML", exact: true });
+    await original.getByRole("button", { name: "转为 SVG", exact: true }).click();
+    const source = page.getByRole("dialog", { name: "SVG 源码", exact: true });
+    await source
+      .getByRole("textbox", { name: "SVG 源码", exact: true })
+      .fill(versionPlate("#298160"));
+    await source.getByRole("button", { name: "保存 SVG", exact: true }).click();
+    await expect(source).toBeHidden();
+    return;
+  }
+
+  await page.getByRole("button", { name: "编辑 HTML 源码", exact: true }).click();
+  const source = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
+  const current = oldPlate.html.replace("#d3316f", "#298160").replace("旧版源图解", "新版源图解");
+  await source.getByRole("textbox", { name: "HTML 源码", exact: true }).fill(current);
+  await source.getByRole("button", { name: "保存源码", exact: true }).click();
+  await expect(source).toBeHidden();
+}
+
+test("[TOPBAR-FID-04] 历史下载按旧版内容保留图解像素并裁到实际选区", async ({
   page,
   studio,
 }, testInfo) => {
-  const board = await openMixedBoard(page, studio, [oldPlate, historicalNeighbor]);
+  const modern = studio.edition === "ii";
+  const original = modern ? { ...oldPlate, html: versionPlate("#d3316f") } : oldPlate;
+  const board = await openMixedBoard(page, studio, [original, historicalNeighbor]);
   const baseline = await studio.readBoard(board);
   await selectPlate(page, studio);
-  await page.getByRole("button", { name: "编辑 HTML 源码", exact: true }).click();
-  const sourceDialog = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
-  const current = oldPlate.html.replace("#d3316f", "#298160").replace("旧版源图解", "新版源图解");
-  await sourceDialog.getByRole("textbox", { name: "HTML 源码", exact: true }).fill(current);
-  await sourceDialog.getByRole("button", { name: "保存源码", exact: true }).click();
-  await expect(sourceDialog).toBeHidden();
+  await updatePlate(page, modern);
   await expect
     .poll(async () => (await studio.readBoard(board)).revision)
     .toBeGreaterThan(baseline.revision);
@@ -341,7 +367,7 @@ test("[TOPBAR-FID-04] 历史下载按旧版内容保留图解内联素材并裁�
   const exit = page.getByRole("button", { name: "退出预览", exact: true });
   await expect(exit).toBeVisible();
 
-  if (studio.edition === "ii") {
+  if (modern) {
     const wholePng = await openHistoricalExport(page, "png", "whole");
     const preview = page.getByLabel("历史版本预览", { exact: true });
     await selectPlate(page, studio, preview);
@@ -369,9 +395,8 @@ test("[TOPBAR-FID-04] 历史下载按旧版内容保留图解内联素材并裁�
     expect(selectionPng.width).toBeLessThan(wholePng.width);
     expect(selectionJson.board.revision).toBe(String(baseline.revision));
     expect(selectionJson.objects.map(({ objectId }) => objectId)).toEqual([oldPlate.id]);
-    expect(historicalHtml.rendered).toEqual(
-      expect.arrayContaining([expect.stringContaining("旧版源图解")]),
-    );
+    expect(historicalHtml.embedded).toBe(0);
+    expect(historicalHtml.pictures).toBeGreaterThanOrEqual(1);
     expect(historicalHtml.text).toContain(historicalNeighbor.label);
   }
 

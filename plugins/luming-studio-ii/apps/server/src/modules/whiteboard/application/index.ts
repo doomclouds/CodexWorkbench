@@ -2,6 +2,7 @@ import type {
   Actor,
   BoardScene,
   CommandReceipt,
+  ConvertedEmbedSource,
   ExportBoardCommand,
   ExportBoardFileCommand,
   ExportBoardResult,
@@ -9,6 +10,7 @@ import type {
   MoveCommand,
   PayloadResult,
 } from '../domain/index.js';
+import { validateSvgSource } from '../domain/index.js';
 import type { WhiteboardReader, WhiteboardRepository } from '../ports/index.js';
 import { publishBoardContentChange, type BoardChangePublication } from './board-content-changes.js';
 import {
@@ -99,6 +101,10 @@ export {
 } from './board-history.js';
 export { WhiteboardAccessError } from './board-read.js';
 
+export function isWhiteboardSvgSource(source: string): boolean {
+  return validateSvgSource(source).kind === 'updated';
+}
+
 export interface WhiteboardApplication {
   getBoardScene(actor: Actor, boardId: string, allowTrashedOwner?: boolean): BoardScene;
   getObjectPayloads(
@@ -114,6 +120,14 @@ export interface WhiteboardApplication {
     maximumBytes: number,
     allowTrashedOwner?: boolean,
   ): { results: readonly PayloadResult[]; deferredObjectIds: readonly string[] };
+  getConvertedEmbedSource(
+    actor: Actor,
+    command: {
+      readonly boardId: string;
+      readonly objectId: string;
+      readonly conversionRevision?: bigint;
+    },
+  ): ConvertedEmbedSource | undefined;
   moveObjects(actor: Actor, command: MoveCommand): CommandReceipt;
   getCommandReceipt(actor: Actor, boardId: string, commandId: string): CommandReceipt | undefined;
   exportBoard(actor: Actor, command: ExportBoardCommand): ExportBoardResult;
@@ -226,6 +240,17 @@ export function createWhiteboardApplication(
           results: readPayloadResults(reader, boardId, objectIds.slice(0, size)),
           deferredObjectIds: objectIds.slice(size),
         };
+      });
+    },
+    getConvertedEmbedSource(actor, { boardId, objectId, conversionRevision }) {
+      return repository.read((reader) => {
+        const access = reader.getAccess(boardId, actor.id);
+        const owner = access?.isOwner || reader.isTrashedOwner?.(boardId, actor.id);
+        if (!owner) {
+          throw new WhiteboardAccessError();
+        }
+
+        return reader.getConvertedEmbedSource?.(boardId, objectId, conversionRevision);
       });
     },
     moveObjects(actor, command) {

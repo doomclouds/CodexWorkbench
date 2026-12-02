@@ -2,6 +2,8 @@ import {
   BoardCatalogService,
   BoardSortOrder,
   type BoardSummary,
+  type CatalogHtmlPageSummary,
+  type CatalogWorkItem,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { z } from 'zod';
 import { BridgeError, invalidArgument } from '../errors.js';
@@ -15,6 +17,7 @@ export const artifactListSchema = z.strictObject({
   query: z.string().max(512).optional(),
   trashed: z.boolean().optional(),
   pinned: z.boolean().optional(),
+  includeHtmlPages: z.boolean().optional(),
   sort: z.enum(['recent', 'title']).optional(),
   cursor: z.string().min(1).max(4096).optional(),
   offset: z.number().int().min(0).max(0xff_ff_ff_ff).optional(),
@@ -47,6 +50,34 @@ function describeArtifact(board: BoardSummary | undefined, trashedAtMillis?: big
   };
 }
 
+export function describeHtmlPage(page: CatalogHtmlPageSummary, trashedAtMillis?: bigint) {
+  const { pageId, title, pinned, canManage, entryVersion, updatedAtMillis, folderId } = page;
+  return {
+    id: pageId,
+    type: 'html-page',
+    title,
+    pinned,
+    canManage,
+    entryVersion: entryVersion?.toString(),
+    folderId,
+    updatedAt:
+      updatedAtMillis === undefined ? undefined : new Date(Number(updatedAtMillis)).toISOString(),
+    trashedAt:
+      trashedAtMillis === undefined ? undefined : new Date(Number(trashedAtMillis)).toISOString(),
+  };
+}
+
+function describeWork({ item, trashedAtMillis }: CatalogWorkItem) {
+  switch (item.case) {
+    case 'board':
+      return describeArtifact(item.value, trashedAtMillis);
+    case 'htmlPage':
+      return describeHtmlPage(item.value, trashedAtMillis);
+    case undefined:
+      throw new BridgeError('UNAVAILABLE', '本机目录未返回作品摘要。');
+  }
+}
+
 async function fetchArtifacts(
   options: ModelToolOptions,
   input: ArtifactListInput,
@@ -60,7 +91,18 @@ async function fetchArtifacts(
     cursor: input.cursor,
     offset: input.offset,
   };
-  const { listBoards, listTrashedBoards } = BoardCatalogService.method;
+  const { listBoards, listTrashedBoards, listWorks } = BoardCatalogService.method;
+  if (input.includeHtmlPages) {
+    const { items, nextCursor } = await callModelRpc(
+      options,
+      listWorks,
+      { ...request, trashed: input.trashed ?? false },
+      signal,
+      maxResponseBytes,
+    );
+
+    return { artifacts: items.map(describeWork), nextCursor };
+  }
   if (input.trashed) {
     const { boards, nextCursor } = await callModelRpc(
       options,

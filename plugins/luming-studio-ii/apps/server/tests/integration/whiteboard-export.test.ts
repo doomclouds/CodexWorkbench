@@ -8,7 +8,12 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { expect, test } from 'vitest';
 import { pngImage } from '../fixtures/board-image-bytes.js';
-import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
+import { legacyEmbedBackup } from '../support/backup-restoration-database.js';
+import {
+  callWhiteboard,
+  importTestArchive,
+  sendWhiteboardRequest,
+} from '../support/whiteboard-client.js';
 import {
   documentId,
   documentContent,
@@ -257,25 +262,25 @@ test('exports the todo progress, checkbox shapes and task sources in SVG and ren
   expect([header.getUint32(16), header.getUint32(20)]).toEqual([404, 224]);
 });
 
-async function createExportDiagram(html: string) {
+async function createExportSvg(source: string) {
   const { receipt } = await callWhiteboard(
     server.address,
     editorId,
     BoardEditService.method.editBoardGeometry,
     {
       boardId: mainBoardId,
-      commandId: 'insert-export-html',
+      commandId: 'insert-export-svg',
       operation: {
         case: 'create',
         value: {
           object: {
-            objectId: 'html-card',
-            kind: 'html',
+            objectId: 'svg-card',
+            kind: 'svg',
             label: 'Offline',
             geometry: { x: 8, y: -6, width: 200, height: 120 },
           },
           initialPayload: {
-            body: { case: 'embed', value: { title: 'Offline', html, sourceRevision: 0n } },
+            body: { case: 'svg', value: { source } },
           },
         },
       },
@@ -284,28 +289,39 @@ async function createExportDiagram(html: string) {
   expect(receipt?.outcome.case).toBe('applied');
 }
 
-test('exports complete native documents plus isolated embedded content, and prepares its rich PNG', async () => {
+function embeddedSvg(markup: string) {
+  const encoded = /href="data:image\/svg\+xml;charset=utf-8,([^"]+)"/u.exec(markup)?.[1];
+  assert.ok(encoded);
+
+  return decodeURIComponent(encoded);
+}
+
+test('exports archived HTML as a static placeholder while preserving the exact source download', async () => {
   const html =
     '<!doctype html><html><body><p>Offline diagram</p><script>window.loaded=true</script></body></html>';
-  await createExportDiagram(html);
-  const current = { ...request, expectedRevision: 1n };
-  const web = await callWhiteboard(server.address, viewerId, exportBoard, {
+  const boardId = await importTestArchive(
+    server.address,
+    editorId,
+    'import-offline-html',
+    await legacyEmbedBackup({ objectId: 'html-card', title: 'Offline', html }),
+  );
+  const current = { ...request, boardId };
+  const web = await callWhiteboard(server.address, editorId, exportBoard, {
     ...current,
     format: BoardExportFormat.HTML,
   });
   assert.equal(web.result.case, 'file');
   expect(web.result.value).toMatchObject({
-    filename: 'Architecture.html',
+    filename: 'Offline.html',
     mimeType: 'text/html',
-    revision: 1n,
+    revision: 0n,
   });
   const contents = new TextDecoder().decode(web.result.value.content);
-  expect(contents).toContain(documentContent);
-  expect(contents).toContain('sandbox="allow-scripts"');
-  expect(contents).toContain('Offline diagram');
-  expect(contents).toContain('connect-src &apos;none&apos;');
+  expect(contents).toContain('Offline');
+  expect(contents).not.toContain('Offline diagram');
+  expect(contents).not.toMatch(/<iframe\b|<script\b/u);
 
-  const source = await callWhiteboard(server.address, viewerId, exportBoard, {
+  const source = await callWhiteboard(server.address, editorId, exportBoard, {
     ...current,
     scope: { case: 'selection', value: { objectIds: ['html-card'] } },
     format: BoardExportFormat.HTML_SOURCE,
@@ -317,35 +333,26 @@ test('exports complete native documents plus isolated embedded content, and prep
     content: new TextEncoder().encode(html),
   });
 
-  const selection = await callWhiteboard(server.address, viewerId, exportBoard, {
+  const selection = await callWhiteboard(server.address, editorId, exportBoard, {
     ...current,
     scope: { case: 'selection', value: { objectIds: ['html-card'] } },
     format: BoardExportFormat.HTML,
   });
   assert.equal(selection.result.case, 'file');
   const selected = new TextDecoder().decode(selection.result.value.content);
-  expect(selected).toContain('sandbox="allow-scripts"');
-  expect(selected).toContain('Offline diagram');
-  expect(selected).not.toContain(documentContent);
+  expect(selected).toContain('Offline');
+  expect(selected).not.toContain('Offline diagram');
+  expect(selected).not.toMatch(/<iframe\b|<script\b/u);
 
-  const png = await callWhiteboard(server.address, viewerId, exportBoard, {
+  const png = await callWhiteboard(server.address, editorId, exportBoard, {
     ...current,
     format: BoardExportFormat.PNG,
   });
-  assert.equal(png.result.case, 'browserPng');
-  const plan = png.result.value;
-  const region = plan.regions.find((item) => item.html.includes('Offline diagram'));
-  assert.ok(region);
-  expect(plan).toMatchObject({ filename: 'Architecture.png', revision: 1n });
-  expect(plan.svgTemplate).toContain(`<g data-studio-png-region="${region.index}"></g>`);
-  expect(plan.svgTemplate).not.toContain('<script>');
-  expect(region.html).toContain("script-src 'unsafe-inline'");
-  expect(region.html).toContain("connect-src 'none'");
-  expect(region.html).toContain('Offline diagram');
-  expect(region.html).toContain('Object.defineProperty(window');
+  assert.equal(png.result.case, 'file');
+  expect(png.result.value).toMatchObject({ filename: 'Offline.png', revision: 0n });
 });
 
-test('prepares live and historical SVG and HTML for a selection and its own media', async () => {
+test('keeps a source SVG and managed media in live and historical selection exports', async () => {
   const attach = await callWhiteboard(
     server.address,
     editorId,
@@ -360,26 +367,28 @@ test('prepares live and historical SVG and HTML for a selection and its own medi
     },
   );
   expect(attach.receipt?.outcome.case).toBe('applied');
-  await createExportDiagram(
-    `<p>Diagram at revision two</p><img src="/studio-archive-assets/${mainBoardId}/image-rich-svg-media">`,
-  );
+  const source =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><text y="20">Diagram at revision two</text></svg>';
+  await createExportSvg(source);
 
-  const selection = { case: 'selection' as const, value: { objectIds: ['html-card'] } };
+  const selection = {
+    case: 'selection' as const,
+    value: { objectIds: ['svg-card', 'rich-svg-media'] },
+  };
   const live = await callWhiteboard(server.address, viewerId, exportBoard, {
     ...request,
     expectedRevision: 2n,
     scope: selection,
     format: BoardExportFormat.SVG,
   });
-  assert.equal(live.result.case, 'browserPng');
+  assert.equal(live.result.case, 'file');
   expect(live.result.value).toMatchObject({
     filename: 'Architecture.svg',
     revision: 2n,
-    width: 264,
-    height: 184,
   });
-  expect(live.result.value.svgTemplate).toContain('data-studio-png-region="0"');
-  expect(live.result.value.regions[0]?.html).toContain('src="data:image/png;base64,');
+  const markup = new TextDecoder().decode(live.result.value.content);
+  expect(embeddedSvg(markup)).toContain('Diagram at revision two');
+  expect(markup).toContain('data:image/png;base64,');
 
   const liveHtml = await callWhiteboard(server.address, viewerId, exportBoard, {
     ...request,
@@ -389,7 +398,7 @@ test('prepares live and historical SVG and HTML for a selection and its own medi
   });
   assert.equal(liveHtml.result.case, 'file');
   const liveContents = new TextDecoder().decode(liveHtml.result.value.content);
-  expect(liveContents).toContain('Diagram at revision two');
+  expect(embeddedSvg(liveContents)).toContain('Diagram at revision two');
   expect(liveContents).toContain('data:image/png;base64,');
   expect(liveContents).not.toContain(documentContent);
 
@@ -400,11 +409,11 @@ test('prepares live and historical SVG and HTML for a selection and its own medi
     {
       boardId: mainBoardId,
       commandId: 'edit-rich-svg',
-      objectId: 'html-card',
+      objectId: 'svg-card',
       expectedPayloadVersion: 0n,
       edit: {
-        case: 'embedSource',
-        value: { title: 'Offline', html: '<p>Later diagram</p>', expectedSourceRevision: 0n },
+        case: 'svgSource',
+        value: { source: source.replace('Diagram at revision two', 'Later diagram') },
       },
     },
   );
@@ -416,9 +425,10 @@ test('prepares live and historical SVG and HTML for a selection and its own medi
     format: BoardExportFormat.SVG,
   });
   expect(archived.result).toEqual(live.result);
-  assert.equal(archived.result.case, 'browserPng');
-  expect(archived.result.value.regions[0]?.html).toContain('Diagram at revision two');
-  expect(archived.result.value.regions[0]?.html).not.toContain('Later diagram');
+  assert.equal(archived.result.case, 'file');
+  expect(embeddedSvg(new TextDecoder().decode(archived.result.value.content))).not.toContain(
+    'Later diagram',
+  );
 
   const archivedHtml = await callWhiteboard(server.address, viewerId, exportBoardVersion, {
     boardId: mainBoardId,

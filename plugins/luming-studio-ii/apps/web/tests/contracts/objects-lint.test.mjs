@@ -6,6 +6,7 @@ import { ESLint } from 'eslint';
 const eslint = new ESLint({ cwd: fileURLToPath(new URL('../../', import.meta.url)) });
 const boundary = 'objects/contract-boundary';
 const browser = 'base/no-browser-io';
+const embeddedMarkup = 'frontend/embedded-markup';
 const source = 'src/ui/domain/objects/';
 const fixture = 'tests/fixtures/canvas/contents.tsx';
 const consumer = 'src/surfaces/board/editor.ts';
@@ -17,6 +18,41 @@ const richTextFormat = '@codexworkbench/luming-studio-ii-whiteboard-shared/rich-
 const editingFamilies = ['table', 'embed', 'sticker', 'media'];
 
 const rejected = [
+  [
+    'SVG opening an iframe in the canvas',
+    source + 'svg/SvgObject.tsx',
+    '<iframe title="SVG" srcDoc={source} />;',
+    embeddedMarkup,
+  ],
+  [
+    'SVG constructing an iframe imperatively',
+    source + 'svg/SvgObject.tsx',
+    "document.createElement('iframe');",
+    embeddedMarkup,
+  ],
+  [
+    'SVG injecting markup into the live DOM',
+    source + 'svg/SvgObject.tsx',
+    '<svg dangerouslySetInnerHTML={{ __html: source }} />;',
+    embeddedMarkup,
+  ],
+  [
+    'SVG writing untrusted markup through a DOM property',
+    source + 'svg/SvgObject.tsx',
+    "element['innerHTML'] = source;",
+    embeddedMarkup,
+  ],
+  [
+    'SVG injecting frame markup through a DOM attribute',
+    source + 'svg/SvgObject.tsx',
+    "element.setAttribute('srcdoc', source);",
+    embeddedMarkup,
+  ],
+  [
+    'SVG importing the executable embed family',
+    source + 'svg/SvgObject.tsx',
+    "import { embedExtension } from '../embed/index.js';",
+  ],
   ...editingFamilies.map((family) => [
     family + ' registration importing the generated edit protocol',
     source + family + '/canvas-extension.tsx',
@@ -184,6 +220,12 @@ for (const [name, filePath, text, rule = boundary] of rejected) {
 }
 
 const accepted = [
+  [source + 'index.ts', "import { svgExtension } from './svg/index.js';"],
+  [
+    source + 'svg/canvas-extension.tsx',
+    "import type { CanvasObjectExtension, CanvasObjectViewProps } from '../../canvas/index.js';",
+  ],
+  [source + 'svg/SvgObject.tsx', '<img alt="SVG diagram" src={sourceUrl} />;'],
   [source + 'sticker/sticker-catalog.ts', `export { stickerDefinition } from '${stickerArtwork}';`],
   [source + 'text/rich-text.ts', `export { parseRichText } from '${richTextFormat}';`],
   ...editingFamilies.map((family) => [

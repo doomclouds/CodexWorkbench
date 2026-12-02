@@ -194,6 +194,9 @@ function contentPayloadKind(kind: EditObjectContentCommand['edit']['kind']) {
   if (kind === 'embedSource' || kind === 'embedState') {
     return 'embed';
   }
+  if (kind === 'svgSource' || kind === 'convertEmbedToSvg') {
+    return 'svg';
+  }
 
   return kind === 'crop' ? 'image' : kind;
 }

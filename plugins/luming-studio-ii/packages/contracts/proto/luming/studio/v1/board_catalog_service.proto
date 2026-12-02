@@ -4,6 +4,7 @@ package luming.studio.v1;
 
 service BoardCatalogService {
   rpc ListBoards(ListBoardsRequest) returns (ListBoardsResponse);
+  rpc ListWorks(ListWorksRequest) returns (ListWorksResponse);
   rpc ListFolder(ListFolderRequest) returns (ListFolderResponse);
   rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
   rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
@@ -54,6 +55,16 @@ message BoardSummary {
   optional uint64 preview_revision = 7;
 }
 
+message CatalogHtmlPageSummary {
+  string page_id = 1;
+  string title = 2;
+  optional uint64 updated_at_millis = 3;
+  bool pinned = 4;
+  optional uint64 entry_version = 5;
+  bool can_manage = 6;
+  optional string folder_id = 7;
+}
+
 message CatalogFolder {
   string folder_id = 1;
   string name = 2;
@@ -63,6 +74,7 @@ message CatalogFolderItem {
   oneof item {
     CatalogFolder folder = 1;
     BoardSummary board = 2;
+    CatalogHtmlPageSummary html_page = 3;
   }
 }
 
@@ -70,6 +82,7 @@ message ListFolderRequest {
   optional string folder_id = 1;
   uint32 page_size = 2;
   optional uint32 offset = 3;
+  bool include_html_pages = 4;
 }
 
 message ListFolderResponse {
@@ -118,6 +131,30 @@ message ListBoardsRequest {
 
 message ListBoardsResponse {
   repeated BoardSummary boards = 1;
+  optional string next_cursor = 2;
+  string catalog_cursor = 3;
+}
+
+message ListWorksRequest {
+  string query = 1;
+  BoardSortOrder order = 2;
+  uint32 page_size = 3;
+  optional string cursor = 4;
+  bool pinned_only = 5;
+  optional uint32 offset = 6;
+  bool trashed = 7;
+}
+
+message CatalogWorkItem {
+  oneof item {
+    BoardSummary board = 1;
+    CatalogHtmlPageSummary html_page = 2;
+  }
+  optional uint64 trashed_at_millis = 3;
+}
+
+message ListWorksResponse {
+  repeated CatalogWorkItem items = 1;
   optional string next_cursor = 2;
   string catalog_cursor = 3;
 }

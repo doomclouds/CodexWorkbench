@@ -67,7 +67,7 @@ export function readCatalogCursor(cursor: string, scope: CatalogScope): CatalogP
   }
 
   const position = { boardId, title, pinned, updatedAtMillis: cursorTimestamp(updatedAtMillis) };
-  if (scope.view !== 'trash') {
+  if (scope.view !== 'trash' && scope.view !== 'works-trash') {
     return position;
   }
 

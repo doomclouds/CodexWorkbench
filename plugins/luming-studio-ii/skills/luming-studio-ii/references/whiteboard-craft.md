@@ -13,17 +13,17 @@
 | 阶段、归属和一组内容的边界 | 原生分区 |
 | 在同一维度逐项比较 | 表格 |
 | 机器、器件、场所和自然过程中的实物 | 可移动的独立图片，见 [图片与素描](pictures.md) |
-| 示意界面和线框 | 文字与形状，实际交互用 HTML 图解 |
-| 信息密集的架构、数据可视化和专业图解 | HTML 图解，可组合 Diagram Design |
-| 投票、计算器和可操作原型 | HTML 图解，按 [HTML 交互状态](operations.md#html-交互状态) 判断保存需求 |
+| 示意界面和线框 | 文字与形状，实际交互用独立 HTML 页面 |
+| 信息密集的架构、数据可视化和专业图解 | 用 Diagram Design 生成 SVG 源码图解 |
+| 投票、计算器和可操作原型 | [独立 HTML 页面](operations.md#独立-html-页面) |
 
 抽象概念和软件关系通常用原生图形就能讲清楚。解释实物时保留关键部件，用户要求作品本身时直接交付图、草图、场景或可操作内容。
 
 ## 层次与文字
 
-新主题用标题和一句主旨建立阅读入口。HTML 图解、文档和分区优先使用自带标题。只有一组对象共享新主题时，才单独放组标题或导语。中文保持自然、简洁、完整。
+新主题用标题和一句主旨建立阅读入口。SVG 图解、文档和分区优先使用自带标题。只有一组对象共享新主题时，才单独放组标题或导语。中文保持自然、简洁、完整。
 
-节点名称、次要解释、数值、协议和技术标签使用不同视觉层级。等宽字体适合技术值。背景资料可放在附近的说明、备注或 HTML 图解中。较长的说明可先给 300 至 400 个画布单位宽度，按字号和中文字符实际换行。菱形、圆形等轮廓里需预留更多空间。
+节点名称、次要解释、数值、协议和技术标签使用不同视觉层级。等宽字体适合技术值。背景资料可放在附近的说明、备注或 SVG 图解中。较长的说明可先给 300 至 400 个画布单位宽度，按字号和中文字符实际换行。菱形、圆形等轮廓里需预留更多空间。
 
 对象名称贴近对象，箭头标签说明方向和布局本身不能传达的关系。省略重复的标签。相同类别尽量使用共同的大小、色彩和轮廓，每一种差异说明类别、重点或状态。一个分区通常适合少量标记，必要时用分区题目、简短图例、文字或线型补充颜色。见 [配色与可读性](appearance.md)。
 
@@ -54,7 +54,7 @@
 
 为新章节或新增的一整行图组放置普通矩形对象时，运行 [batch-layout.mjs](../scripts/batch-layout.mjs)。脚本按两列三行和每行三组计算世界坐标，并把内容高度、标题与间距计入下一行。先用实际白板空白确定 `anchor`。整板缩放后分区标题需要更多空间时，可增大布局输入的 `rowGap`（默认 96 个画布单位）。扩展已占用一部分的行、安排跨格内容或执行用户指定的布局时，按上面的规则核对实际坐标。
 
-用 `layout.json` 保存本任务确定的组和对象尺寸。数组顺序就是阅读顺序。`type` 缺省为 `html`。
+用 `layout.json` 保存本任务确定的组和对象尺寸。数组顺序就是阅读顺序。`type` 缺省为 `svg`。
 
 ```json
 {
@@ -63,7 +63,7 @@
   "groups": [{
     "id": "pipeline",
     "title": "发布流水线",
-    "items": [{ "id": "pipeline-overview", "width": 1440, "height": 1120 }]
+    "items": [{ "id": "pipeline-overview", "width": 1280, "height": 720 }]
   }]
 }
 ```
@@ -89,12 +89,12 @@
 ### 分区派工与验收
 
 1. **主 Agent 排版并派工。** 读取白板后，按同层的兄弟分区划分互不重叠的范围。派工单给出白板 ID、负责分区的实际 ID 或拟建 ID 和标题、包含整块分区框的世界坐标、图单与阅读顺序、统一画幅和样式、验收要求。主 Agent 若先建分区框，读回实际 ID 和边界后结束自己的工作区，再交给子 Agent。跨区连线和共用对象留给主 Agent 在相关工作区结束后处理。
-2. **子 Agent 认领并逐图落板。** 确认当前会话可调用 `artifact_activity`、`artifact_apply` 和 `artifact_read`，重读负责区后按[工作区规则](operations.md#多-agent-身份与活动)认领。HTML 图解完成一张就保存一张，原生图按能独立检查的对象批次保存。用 `receipt.applied.boardRevision` 回读对象 ID、`parentId` 和世界坐标。遇到工具缺失或写入受阻时报告任务和具体原因，由主 Agent 协调。
+2. **子 Agent 认领并逐图落板。** 确认当前会话可调用 `artifact_activity`、`artifact_apply` 和 `artifact_read`，重读负责区后按[工作区规则](operations.md#多-agent-身份与活动)认领。SVG 图解完成一张就提交源码，原生图按能独立检查的对象批次保存。用 `receipt.applied.boardRevision` 回读对象 ID、`parentId` 和世界坐标。遇到工具缺失或写入受阻时报告任务和具体原因，由主 Agent 协调。
 3. **分区自检，整板复核。** 子 Agent 在正常阅读倍率和低倍率概览检查实际标题、遮挡、裁切、连线和层级，修正后用新回执复核，将对象 ID、保存版次和验证结果交给主 Agent。需要浏览器渲染时，打开已保存的白板取实际画面。只有源码或坐标证据时，将视觉验收标为待核。主 Agent 根据各批保存版次核对历史作者，检查整板顺序、间距和跨区衔接，再把局部调整交给负责该区的 Agent。
 
-## HTML 图解的统一画幅
+## SVG 图解的统一画幅
 
-新图解可从 1440×1120 的 HTML 对象和 1280×720 的 SVG 图面起步，留出标题、主旨、图例和简要来源。与 Diagram Design 组合时可使用它的 `doc-wide`。同一组架构、子模块和流程图采用一致画幅；用户指定其他画幅时统一采用该尺寸。
+新图解可从 1280×720 的 SVG 对象与匹配的 viewBox起步，留出标题、主旨、图例和简要来源。与 Diagram Design 组合时可使用它的 `doc-wide`。同一组架构、子模块和流程图采用一致画幅；用户指定其他画幅时统一采用该尺寸。
 
 内容超出时优先拆成概览与细节，或把详细源码依据放在可展开说明中。保持可读字号和必要事实。已有图解导入保留原有尺寸；统一尺寸时保留对象身份、位置和内容，复看有无裁切。
 
@@ -102,7 +102,7 @@
 
 II 的分区类型是 `kind:"section"`。透明分区使用 `section.transparent:true` 和 `appearance.fill:"transparent"`。新图解的 `parentId` 指向分区的实际对象 ID，所有 `geometry` 使用白板世界坐标。
 
-下面是同一项 `artifact_apply` 的 `operations`，依次创建分区与第一张 HTML 图解。执行前按照实际白板空白确定范围和正式 HTML，在包含两者的授权矩形内取得 `artifact_activity` 返回的 `taskId` 与 `generation`。完整写入与版本规则见 [操作语义](operations.md#批量与并发)。
+下面是同一项 `artifact_apply` 的 `operations`，依次创建分区与第一张 SVG 源码图解。执行前按照实际白板空白确定范围和实际 SVG 源码，在包含两者的授权矩形内取得 `artifact_activity` 返回的 `taskId` 与 `generation`。完整写入与版本规则见 [操作语义](operations.md#批量与并发)。
 
 ```json
 [
@@ -113,7 +113,7 @@ II 的分区类型是 `kind:"section"`。透明分区使用 `section.transparent
           "objectId": "release-diagrams",
           "kind": "section",
           "label": "发布流程",
-          "geometry": { "x": 160, "y": 180, "width": 1488, "height": 1168 },
+          "geometry": { "x": 160, "y": 180, "width": 1328, "height": 800 },
           "geometryVersion": "0",
           "appearance": { "fill": "transparent" },
           "section": { "transparent": true }
@@ -127,17 +127,16 @@ II 的分区类型是 `kind:"section"`。透明分区使用 `section.transparent
       "create": {
         "object": {
           "objectId": "release-overview",
-          "kind": "html",
+          "kind": "svg",
           "label": "发布总览",
           "parentId": "release-diagrams",
-          "geometry": { "x": 184, "y": 204, "width": 1440, "height": 1120 },
+          "geometry": { "x": 184, "y": 204, "width": 1280, "height": 720 },
           "geometryVersion": "0"
         },
         "initialPayload": {
           "payloadVersion": "0",
-          "embed": {
-            "title": "发布总览",
-            "html": "<!doctype html><html lang=\"zh-CN\"><body><main data-studio-id=\"overview\"><h1>发布总览</h1><p>提交变更、核对结果、完成发布。</p></main></body></html>"
+          "svg": {
+            "source": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 720\" role=\"img\" aria-labelledby=\"overview-title\"><title id=\"overview-title\">发布总览</title><rect width=\"1280\" height=\"720\" fill=\"#f5f5f5\"/><g data-studio-id=\"overview\"><text x=\"64\" y=\"100\" fill=\"#2d3142\" font-family=\"system-ui, sans-serif\" font-size=\"32\">提交变更、核对结果、完成发布</text></g></svg>"
           }
         }
       }
@@ -156,7 +155,7 @@ II 的分区类型是 `kind:"section"`。透明分区使用 `section.transparent
 
 修改前读取当前目标、几何版本和正文版本。人的布局可能承载尚未写出的思路，保留对象身份、手工分组、文字、颜色和未涉及区域。按任务检查同一名称的重复标签、由数值推出的说明、关联步骤和连接关系的直接影响。
 
-清理时优先处理真实遮挡、溢出、拥挤、相互矛盾的连接及不一致。只更新所需位置或尺寸，移动整组时考虑组员、分区后代、连接线、贴纸和备注锚点。要求修改图片内部部件时，可重绘或修改该 HTML 图解的源码。独立原图也应保持可引用。
+清理时优先处理真实遮挡、溢出、拥挤、相互矛盾的连接及不一致。只更新所需位置或尺寸，移动整组时考虑组员、分区后代、连接线、贴纸和备注锚点。要求修改图片内部部件时，可重绘或修改该 SVG 图解的源码。独立原图也应保持可引用。
 
 写前检查本对象和祖先分区的锁定，以及协作者的实际编辑状态。位置锁定需要遵守，例如移动、缩放、旋转、裁剪和删除前确认权限。能原位修改的正文、样式和源码按本次任务局部更新，保留未涉及的数据。服务端关于几何、正文和范围的检查以实际回执为准。失败时报告具体对象和原因，保留现场并重新核对。
 

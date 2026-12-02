@@ -9,12 +9,15 @@ import {
   editTableContent,
   editTextContent,
   editTodoContent,
+  embedSourceRevision,
   geometryInWorld,
+  validateSvgSource,
   type BoardEditDecision,
   type BoardEditRejected,
   type BoardHeader,
   type BoardObject,
   type ContentOperation,
+  type ContentPayloadDecision,
   type JsonObject,
   type JsonValue,
   type PayloadRecord,
@@ -119,7 +122,10 @@ function contentKinds(kind: ContentOperation['kind']) {
   switch (kind) {
     case 'embedSource':
     case 'embedState':
+    case 'convertEmbedToSvg':
       return { objectKind: 'html', bodyKind: 'embed' };
+    case 'svgSource':
+      return { objectKind: 'svg', bodyKind: 'svg' };
     case 'crop':
       return { objectKind: 'image', bodyKind: 'image' };
     case 'document':
@@ -141,9 +147,10 @@ function objectTakesContent(kind: string, expected: string, operation: ContentOp
   }
 
   const diagram = expected === 'html' && kind === 'diagram';
-  const chartState = operation === 'embedState' && kind === 'chart';
+  const chart =
+    (operation === 'embedState' || operation === 'convertEmbedToSvg') && kind === 'chart';
 
-  return diagram || chartState;
+  return diagram || chart;
 }
 
 const textObjects = new Set(['note', 'shape', 'section', 'connector']);
@@ -186,8 +193,8 @@ function assetLookup(writer: BoardEditPlanningReader, boardId: string) {
 
 function updatedPayload(
   { writer, boardId, object, current }: ContentEditScope,
-  operation: ContentOperation,
-) {
+  operation: Exclude<ContentOperation, { readonly kind: 'convertEmbedToSvg' }>,
+): ContentPayloadDecision {
   switch (operation.kind) {
     case 'document':
       return editDocumentContent(operation.data, current.data, {
@@ -211,6 +218,11 @@ function updatedPayload(
       return editEmbedSource(current, operation);
     case 'embedState':
       return editEmbedState(current, object.label, operation.state);
+    case 'svgSource': {
+      const result = validateSvgSource(operation.source);
+
+      return result.kind === 'updated' ? { ...result, label: object.label } : result;
+    }
     case 'sticker':
       return editStickerContent(current.data, operation.selection);
     case 'link':
@@ -233,6 +245,52 @@ function contentVersionConflict(
     boardRevision: board.revision,
     objects: [object],
     payloads: [current],
+  };
+}
+
+function convertEmbedToSvg(
+  { writer, boardId, object, current }: ContentEditScope,
+  board: BoardHeader,
+  operation: Extract<ContentOperation, { readonly kind: 'convertEmbedToSvg' }>,
+): BoardEditDecision {
+  const sourceRevision = embedSourceRevision(current);
+  if (sourceRevision === undefined) {
+    return { kind: 'rejected', reason: 'versionUnavailable' };
+  }
+  if (
+    object.geometryVersion !== operation.expectedGeometryVersion ||
+    sourceRevision !== operation.expectedSourceRevision
+  ) {
+    return contentVersionConflict(board, object, current);
+  }
+  if (contentGeometryLocked(writer, boardId, object)) {
+    return { kind: 'rejected', reason: 'geometryLocked' };
+  }
+  if (!canAdvanceVersion(object.geometryVersion)) {
+    return { kind: 'rejected', reason: 'versionUnavailable' };
+  }
+
+  const validated = validateSvgSource(operation.source);
+  if (validated.kind === 'rejected') {
+    return validated;
+  }
+
+  const payloadVersion = current.payloadVersion + 1n;
+
+  return {
+    kind: 'changes',
+    objects: [
+      { ...object, kind: 'svg', geometryVersion: object.geometryVersion + 1n, payloadVersion },
+    ],
+    payloads: [{ ...current, bodyKind: 'svg', payloadVersion, data: validated.data }],
+    convertedEmbedSources: [
+      {
+        objectId: object.objectId,
+        payloadVersion: current.payloadVersion,
+        sourceRevision,
+        embed: current.data,
+      },
+    ],
   };
 }
 
@@ -297,6 +355,47 @@ function metadataConnectorText(
   };
 }
 
+function planPayloadReplacement(
+  scope: ContentEditScope,
+  board: BoardHeader,
+  operation: ContentOperation,
+): BoardEditDecision {
+  if (operation.kind === 'convertEmbedToSvg') {
+    return convertEmbedToSvg(scope, board, operation);
+  }
+
+  const { object, current } = scope;
+  const planned = updatedPayload(scope, operation);
+  if (planned.kind === 'rejected') {
+    return planned;
+  }
+  if (planned.kind === 'conflict') {
+    return contentVersionConflict(board, object, current);
+  }
+
+  const revised =
+    planned.geometryWidth === undefined && planned.geometryHeight === undefined
+      ? object
+      : withTableFrame(
+          scope,
+          planned.geometryWidth,
+          planned.geometryHeight,
+          Boolean(planned.requiresGeometryUnlock),
+        );
+
+  if ('reason' in revised) {
+    return revised;
+  }
+
+  const payloadVersion = current.payloadVersion + 1n;
+
+  return {
+    kind: 'changes',
+    objects: [{ ...revised, label: planned.label, payloadVersion }],
+    payloads: [{ ...current, payloadVersion, data: planned.data }],
+  };
+}
+
 export function planContentEdit(
   writer: BoardEditPlanningReader,
   board: BoardHeader,
@@ -335,34 +434,5 @@ export function planContentEdit(
     return { kind: 'rejected', reason: 'geometryLocked' };
   }
 
-  const scope = { writer, boardId, object, current };
-  const planned = updatedPayload(scope, operation);
-  if (planned.kind === 'rejected') {
-    return planned;
-  }
-  if (planned.kind === 'conflict') {
-    return contentVersionConflict(board, object, current);
-  }
-
-  const revised =
-    planned.geometryWidth === undefined && planned.geometryHeight === undefined
-      ? object
-      : withTableFrame(
-          scope,
-          planned.geometryWidth,
-          planned.geometryHeight,
-          Boolean(planned.requiresGeometryUnlock),
-        );
-
-  if ('reason' in revised) {
-    return revised;
-  }
-
-  const payloadVersion = current.payloadVersion + 1n;
-
-  return {
-    kind: 'changes',
-    objects: [{ ...revised, label: planned.label, payloadVersion }],
-    payloads: [{ ...current, payloadVersion, data: planned.data }],
-  };
+  return planPayloadReplacement({ writer, boardId, object, current }, board, operation);
 }

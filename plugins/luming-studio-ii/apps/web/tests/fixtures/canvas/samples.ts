@@ -82,6 +82,11 @@ function initialBody(object: CanvasObject): unknown {
     case 'diagram':
     case 'chart':
       return embedValue(object);
+    case 'svg':
+      return {
+        source:
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#f5f5f5"/></svg>',
+      };
     case 'image':
       return { src: sampleImage };
     case 'video':

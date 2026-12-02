@@ -39,6 +39,18 @@ interface EmbedStateOperation extends ContentTarget {
   readonly state: JsonValue;
 }
 
+interface SvgSourceOperation extends ContentTarget {
+  readonly kind: 'svgSource';
+  readonly source: string;
+}
+
+interface ConvertEmbedToSvgOperation extends ContentTarget {
+  readonly kind: 'convertEmbedToSvg';
+  readonly source: string;
+  readonly expectedGeometryVersion: bigint;
+  readonly expectedSourceRevision: bigint;
+}
+
 interface StickerContentOperation extends ContentTarget {
   readonly kind: 'sticker';
   readonly selection:
@@ -65,6 +77,8 @@ export type ContentOperation =
   | TableContentOperation
   | EmbedSourceOperation
   | EmbedStateOperation
+  | SvgSourceOperation
+  | ConvertEmbedToSvgOperation
   | StickerContentOperation
   | ImageCropOperation
   | LinkContentOperation;

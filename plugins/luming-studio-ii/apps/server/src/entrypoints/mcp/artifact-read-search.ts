@@ -170,6 +170,9 @@ function* payloadSources(payload: ObjectPayload | undefined): Generator<SearchSo
         yield { text: htmlText(body.value.html) };
       }
       break;
+    case 'svg':
+      yield { text: htmlText(body.value.source) };
+      break;
     case 'extension':
     case 'image':
     case 'ink':

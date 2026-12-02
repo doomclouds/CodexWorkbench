@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
-import type { CatalogManagementService } from '../../data/catalog/index.js';
+import type { CatalogHtmlPageActions, CatalogManagementService } from '../../data/catalog/index.js';
 import {
   Button,
   Dialog,
@@ -26,6 +26,7 @@ import './recycle-bin.css';
 
 export interface RecycleBinSurfaceProps {
   readonly management?: CatalogManagementService;
+  readonly htmlPages?: CatalogHtmlPageActions;
   readonly createCommandId: () => string;
   readonly onBack: () => void;
   readonly preferences: RecycleBinPreferences;
@@ -119,13 +120,13 @@ function RecycleFeedback({ actions }: { readonly actions: Actions }) {
         <div className="studio-recycle-failures" role="alert">
           <strong>
             {failures.length} 项作品未删除
-            {failures.every(({ target }) => actions.selected.has(target.boardId))
+            {failures.every(({ target }) => actions.selected.has(target.key))
               ? '，已保留选择。'
               : '。'}
           </strong>
           <ul>
             {failures.map(({ target, message }) => (
-              <li key={target.boardId}>
+              <li key={target.key}>
                 <span>{target.title}</span>
                 <span>{message}</span>
               </li>
@@ -150,7 +151,7 @@ function RecycleResults({
   readonly onDelete: DeleteRecycleTargets;
   readonly renderThumbnail?: RenderRecycleThumbnail;
 }) {
-  if (directory.status === 'loading' && !directory.boards.length) {
+  if (directory.status === 'loading' && !directory.works.length) {
     return (
       <div className="studio-recycle-empty" role="status">
         <Loader2 size={26} className="studio-recycle-spin" />
@@ -158,7 +159,7 @@ function RecycleResults({
       </div>
     );
   }
-  if (directory.status === 'failed' && !directory.boards.length) {
+  if (directory.status === 'failed' && !directory.works.length) {
     return (
       <StatePanel
         kind="error"
@@ -167,7 +168,7 @@ function RecycleResults({
       />
     );
   }
-  if (!directory.boards.length) {
+  if (!directory.works.length) {
     return (
       <div className="studio-recycle-empty">
         <Trash2 size={32} />
@@ -185,7 +186,7 @@ function RecycleResults({
   return (
     <div aria-busy={loading}>
       <RecycleBinCards
-        boards={directory.boards}
+        works={directory.works}
         selected={actions.selected}
         layout={layout}
         busy={disabled}
@@ -210,6 +211,7 @@ function RecycleResults({
 
 function LiveRecycleBin({
   management,
+  htmlPages,
   createCommandId,
   onBack,
   preferences,
@@ -218,18 +220,17 @@ function LiveRecycleBin({
   onQueryChange,
   searchExpansion,
 }: LiveRecycleBinProps) {
-  const directory = useRecycleBinDirectory(management, initialQuery);
+  const directory = useRecycleBinDirectory(management, initialQuery, Boolean(htmlPages));
   const actions = useRecycleBinActions({
-    boards: directory.boards,
+    works: directory.works,
     management,
+    htmlPages,
     createCommandId,
     refresh: directory.refresh,
   });
   const busy = Boolean(actions.activity);
   const replacingResults = directory.status === 'loading' && directory.nextCursor === undefined;
-  const visible = directory.boards
-    .filter(({ board }) => board.canManage === true)
-    .map(toRecycleTarget);
+  const visible = directory.works.map(toRecycleTarget).filter(({ canManage }) => canManage);
   const emptyButton = useRef<HTMLButtonElement>(null);
   const confirmationTrigger = useRef<HTMLButtonElement>(null);
 
@@ -248,7 +249,7 @@ function LiveRecycleBin({
   }
 
   function handleConfirmSelected(trigger: HTMLButtonElement) {
-    const selection = visible.filter(({ boardId }) => actions.selected.has(boardId));
+    const selection = visible.filter(({ key }) => actions.selected.has(key));
     handleConfirmDeletion(selection, trigger);
   }
 
@@ -320,6 +321,7 @@ function LiveRecycleBin({
 
 export function RecycleBinSurface({
   management,
+  htmlPages,
   createCommandId,
   onBack,
   preferences,
@@ -332,6 +334,7 @@ export function RecycleBinSurface({
         {management ? (
           <LiveRecycleBin
             management={management}
+            htmlPages={htmlPages}
             createCommandId={createCommandId}
             onBack={onBack}
             preferences={preferences}

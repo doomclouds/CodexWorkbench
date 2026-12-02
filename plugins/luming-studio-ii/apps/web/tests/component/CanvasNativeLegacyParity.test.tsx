@@ -261,7 +261,7 @@ describe('Canvas legacy native content parity', () => {
     expect(wheel(video)).toBe(true);
   });
 
-  it('retains a visited iframe offscreen until its cached body is evicted', async () => {
+  it('keeps a visited static HTML preview until its cached body is evicted', async () => {
     const onVisibleObjectsChange = vi.fn();
     render({ onVisibleObjectsChange });
     expect(fixture.host.querySelector('iframe')).toBeNull();
@@ -271,7 +271,8 @@ describe('Canvas legacy native content parity', () => {
       viewportRequest: { requestId: 'visit', viewport: { x: -2250, y: 0, zoom: 1 } },
     });
     await flushFrame();
-    const iframe = element(fixture.host, 'iframe');
+    const preview = element(fixture.host, 'img[alt="图解"]');
+    expect(fixture.host.querySelector('iframe')).toBeNull();
     expect(onVisibleObjectsChange).toHaveBeenLastCalledWith(['html']);
 
     render({
@@ -279,7 +280,7 @@ describe('Canvas legacy native content parity', () => {
       viewportRequest: { requestId: 'leave', viewport: { x: 0, y: 0, zoom: 1 } },
     });
     await flushFrame();
-    expect(fixture.host.querySelector('iframe')).toBe(iframe);
+    expect(fixture.host.querySelector('img[alt="图解"]')).toBe(preview);
     expect(onVisibleObjectsChange.mock.lastCall?.[0]).not.toContain('html');
 
     const evicted = new Map(payloads);
@@ -287,6 +288,66 @@ describe('Canvas legacy native content parity', () => {
     render({ onVisibleObjectsChange, payloadById: evicted });
     expect(fixture.host.querySelector('[data-canvas-object="html"]')).toBeNull();
   });
+
+  it.each([0.05, 0.25, 0.6, 1])(
+    'moves the body of a selected static HTML object at %s zoom',
+    (zoom) => {
+      const onEditIntent = vi.fn<NonNullable<CanvasProps['onEditIntent']>>();
+      const htmlObject = {
+        id: 'html',
+        kind: 'html',
+        label: '旧图解',
+        geometry,
+        version: 1,
+      } as const;
+      const staticPayloads = new Map(payloads);
+      staticPayloads.set('html', {
+        version: 1,
+        value: { html: '<script>window.status = 2</script>' },
+      });
+      render({
+        scene: { ...scene, objects: [htmlObject] },
+        selection: ['html'],
+        initialViewport: { x: 80, y: 100, zoom },
+        payloadById: staticPayloads,
+        onEditIntent,
+      });
+      const body = element(fixture.host, '.studio-ui-embed--placeholder');
+      const x = 80 + (geometry.x + geometry.width / 2) * zoom;
+      const y = 100 + (geometry.y + geometry.height / 2) * zoom;
+      expect(fixture.host.querySelector('iframe')).toBeNull();
+      act(() => {
+        for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+          const started = type === 'pointerdown';
+          body.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              button: 0,
+              buttons: type === 'pointerup' ? 0 : 1,
+              isPrimary: true,
+              pointerId: 1,
+              pointerType: 'mouse',
+              clientX: started ? x : x + 200 * zoom,
+              clientY: started ? y : y + 100 * zoom,
+            }),
+          );
+        }
+      });
+
+      expect(onEditIntent).toHaveBeenCalledOnce();
+      const [intent] = onEditIntent.mock.calls[0] ?? [];
+      if (intent?.kind !== 'move') {
+        throw new Error('Expected a saved Canvas move.');
+      }
+
+      expect(intent.changes).toEqual([
+        { id: 'html', expectedVersion: 1, geometry: { ...geometry, x: 280, y: 170 } },
+      ]);
+      expect(intent.delta.x).toBeCloseTo(200);
+      expect(intent.delta.y).toBeCloseTo(100);
+    },
+  );
 
   it('caps only visited offscreen bodies after shrinking a cached overview', async () => {
     const tableGeometry = { x: 0, y: 70, width: 12, height: 12, rotation: 0 };

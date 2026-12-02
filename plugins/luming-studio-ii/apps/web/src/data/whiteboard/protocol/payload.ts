@@ -126,6 +126,8 @@ function readBody(
           state: value.state && toJson(ValueSchema, value.state),
         },
       };
+    case 'svg':
+      return { kind, value: { source: value.source } };
     case 'todo':
       return {
         kind,

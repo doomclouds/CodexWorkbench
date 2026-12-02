@@ -378,8 +378,9 @@ function representObjects(
       content.push(namedText(object, parts.text));
       provided.add('text');
     }
-    if (requested.includes('source') && parts?.source) {
-      content.push(namedText(object, parts.source.html));
+    const source = parts?.source?.svg ?? parts?.source?.html;
+    if (requested.includes('source') && source) {
+      content.push(namedText(object, source));
       provided.add('source');
     }
 

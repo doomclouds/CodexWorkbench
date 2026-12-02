@@ -409,7 +409,7 @@ interface WorkspaceToolbarProps {
   readonly singleKeys: boolean;
   readonly penColor: string;
   readonly onPenColorChange: (color: string) => void;
-  readonly onAddHtml?: () => void;
+  readonly onAddSvg?: () => void;
   readonly onAddLink?: () => void;
   readonly placementPoint: () => { readonly x: number; readonly y: number } | undefined;
   readonly onUploadReady: (upload: BoardMediaUpload | undefined) => void;
@@ -431,7 +431,7 @@ export function WorkspaceToolbar({
   singleKeys,
   penColor,
   onPenColorChange,
-  onAddHtml,
+  onAddSvg,
   onAddLink,
   placementPoint,
   onUploadReady,
@@ -452,7 +452,7 @@ export function WorkspaceToolbar({
         singleKeys={singleKeys}
         penColor={penColor}
         onPenColorChange={onPenColorChange}
-        onAddHtml={onAddHtml}
+        onAddSvg={onAddSvg}
         onAddLink={onAddLink}
       />
     );

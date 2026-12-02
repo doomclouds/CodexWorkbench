@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package luming.studio.v1;
+
+import "luming/studio/v1/board_catalog_service.proto";
+
+service HtmlPageService {
+  rpc CreateHtmlPage(CreateHtmlPageRequest) returns (CreateHtmlPageResponse);
+  rpc GetHtmlPage(GetHtmlPageRequest) returns (GetHtmlPageResponse);
+  rpc SaveHtmlPage(SaveHtmlPageRequest) returns (SaveHtmlPageResponse);
+  rpc ManageHtmlPage(ManageHtmlPageRequest) returns (ManageHtmlPageResponse);
+  rpc ListHtmlPageRevisions(ListHtmlPageRevisionsRequest) returns (ListHtmlPageRevisionsResponse);
+}
+
+message HtmlPageSnapshot {
+  CatalogHtmlPageSummary entry = 1;
+  optional uint64 revision = 2;
+  string source = 3;
+}
+
+message CreateHtmlPageRequest {
+  string command_id = 1;
+  string title = 2;
+  string source = 3;
+  optional string folder_id = 4;
+}
+
+message CreateHtmlPageResponse {
+  HtmlPageSnapshot page = 1;
+}
+
+message GetHtmlPageRequest {
+  string page_id = 1;
+  optional uint64 revision = 2;
+}
+
+message GetHtmlPageResponse {
+  HtmlPageSnapshot page = 1;
+}
+
+message SaveHtmlPageRequest {
+  string page_id = 1;
+  string command_id = 2;
+  optional uint64 expected_revision = 3;
+  string source = 4;
+}
+
+message SaveHtmlPageResponse {
+  HtmlPageSnapshot page = 1;
+}
+
+enum HtmlPageLifecycleAction {
+  HTML_PAGE_LIFECYCLE_ACTION_UNSPECIFIED = 0;
+  HTML_PAGE_LIFECYCLE_ACTION_TRASH = 1;
+  HTML_PAGE_LIFECYCLE_ACTION_RESTORE = 2;
+  HTML_PAGE_LIFECYCLE_ACTION_PURGE = 3;
+}
+
+message MoveHtmlPage {
+  optional string folder_id = 1;
+}
+
+message ManageHtmlPageRequest {
+  string page_id = 1;
+  string command_id = 2;
+  optional uint64 expected_entry_version = 3;
+  oneof operation {
+    string title = 4;
+    bool pinned = 5;
+    MoveHtmlPage move = 6;
+    HtmlPageLifecycleAction lifecycle = 7;
+  }
+}
+
+message ManageHtmlPageResponse {
+  CatalogHtmlPageSummary entry = 1;
+}
+
+message ListHtmlPageRevisionsRequest {
+  string page_id = 1;
+  optional uint64 before_revision = 2;
+  uint32 page_size = 3;
+}
+
+message HtmlPageRevisionSummary {
+  optional uint64 revision = 1;
+  uint64 updated_at_millis = 2;
+}
+
+message ListHtmlPageRevisionsResponse {
+  repeated HtmlPageRevisionSummary revisions = 1;
+  optional uint64 next_before_revision = 2;
+}

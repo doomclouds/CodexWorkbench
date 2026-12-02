@@ -219,7 +219,7 @@ describe('Canvas selection chrome', () => {
     expect(toolbar?.style.top).toBe('38px');
   });
 
-  it('places readable names on dense embeds while keeping chapters above them', async () => {
+  it('places readable names on dense embeds while keeping chapters above them', () => {
     const item = (
       id: string,
       kind: 'section' | 'html' | 'diagram' | 'chart' | 'document' | 'todo',
@@ -283,21 +283,12 @@ describe('Canvas selection chrome', () => {
     const clipped = frame('second-section')?.querySelector('[data-canvas-section-title]');
     expect(clipped?.getAttribute('data-canvas-caption-below-threshold')).toBe('true');
 
-    await expect
-      .poll(async () => {
-        await act(async () => {
-          await new Promise<void>((resolve) => {
-            window.requestAnimationFrame(() => resolve());
-          });
-        });
-
-        return frame('chart')?.querySelector('iframe') ?? null;
-      })
-      .not.toBeNull();
-    const iframe = frame('chart')?.querySelector('iframe');
-    expect(iframe).not.toBeNull();
+    const placeholder = frame('chart')?.querySelector('.studio-ui-embed--placeholder');
+    expect(placeholder?.textContent).toBe('旧 HTML 图解');
+    expect(frame('chart')?.querySelector('iframe')).toBeNull();
     renderCanvas({ ...props, selection: ['chart'] });
-    expect(frame('chart')?.querySelector('iframe')).toBe(iframe);
+    expect(frame('chart')?.querySelector('.studio-ui-embed--placeholder')).toBe(placeholder);
+    expect(frame('chart')?.querySelector('iframe')).toBeNull();
     expect(frame('chart')?.querySelector('[aria-label="移动 图表"]')).not.toBeNull();
     expect(caption('chart')?.textContent).toBe('chart');
   });

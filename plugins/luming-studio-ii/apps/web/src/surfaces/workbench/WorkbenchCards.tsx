@@ -9,25 +9,25 @@ import {
   Share2,
   Trash2,
 } from 'lucide-react';
-import type { CatalogBoardSummary, CatalogThumbnailRequest } from '../../data/catalog/index.js';
+import type {
+  CatalogBoardSummary,
+  CatalogThumbnailRequest,
+  CatalogWork,
+} from '../../data/catalog/index.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import type { WorkbenchLayout } from './preferences.js';
 
 export type RenderWorkbenchThumbnail = (request: CatalogThumbnailRequest) => ReactNode;
 
-interface BoardCardProps {
-  readonly board: CatalogBoardSummary;
+interface WorkCardProps {
+  readonly work: CatalogWork;
   readonly layout: WorkbenchLayout;
-  readonly onOpen: (boardId: string) => void;
+  readonly onOpen: () => void;
   readonly managementBlocked: boolean;
-  readonly onAction?: (
-    board: CatalogBoardSummary,
-    action: WorkbenchBoardAction,
-    trigger: HTMLButtonElement,
-  ) => void;
-  readonly onDuplicate?: (board: CatalogBoardSummary, trigger: HTMLButtonElement) => void;
-  readonly onMove?: (board: CatalogBoardSummary, trigger: HTMLButtonElement) => void;
-  readonly onCopyLink?: (boardId: string) => void;
+  readonly onAction?: (action: WorkbenchBoardAction, trigger: HTMLButtonElement) => void;
+  readonly onDuplicate?: (trigger: HTMLButtonElement) => void;
+  readonly onMove?: (trigger: HTMLButtonElement) => void;
+  readonly onCopyLink?: () => void;
   readonly renderThumbnail?: RenderWorkbenchThumbnail;
   readonly drag?: {
     readonly active: boolean;
@@ -109,7 +109,10 @@ export function NewBoardCard({
 function BoardPreview({
   board,
   renderThumbnail,
-}: Pick<BoardCardProps, 'board' | 'renderThumbnail'>) {
+}: {
+  readonly board: CatalogBoardSummary;
+  readonly renderThumbnail?: RenderWorkbenchThumbnail;
+}) {
   const { boardId, previewRevision } = board;
 
   return (
@@ -126,22 +129,22 @@ function BoardPreview({
   );
 }
 
-type BoardCardMenuProps = Pick<
-  BoardCardProps,
-  'board' | 'managementBlocked' | 'onAction' | 'onDuplicate' | 'onCopyLink' | 'onMove'
+type WorkCardMenuProps = Pick<
+  WorkCardProps,
+  'work' | 'managementBlocked' | 'onAction' | 'onDuplicate' | 'onCopyLink' | 'onMove'
 >;
 
-function BoardCardMenu({
-  board,
+function WorkCardMenu({
+  work,
   managementBlocked,
   onAction,
   onDuplicate,
   onCopyLink,
   onMove,
-}: BoardCardMenuProps) {
+}: WorkCardMenuProps) {
   const [anchor, setAnchor] = useState<CardMenuAnchor>();
   const menuId = useId();
-  const { title, pinned, canManage } = board;
+  const { title, pinned, canManage } = work.kind === 'board' ? work.board : work.page;
   const label = '管理作品：' + title;
   const actionsAvailable = canManage === true && onAction !== undefined;
   const options = [
@@ -183,19 +186,19 @@ function BoardCardMenu({
     setAnchor(undefined);
     trigger.focus();
     if (action === 'duplicate') {
-      onDuplicate?.(board, trigger);
+      onDuplicate?.(trigger);
       return;
     }
     if (action === 'copyLink') {
-      onCopyLink?.(board.boardId);
+      onCopyLink?.();
       return;
     }
     if (action === 'move') {
-      onMove?.(board, trigger);
+      onMove?.(trigger);
       return;
     }
 
-    onAction?.(board, action, trigger);
+    onAction?.(action, trigger);
   }
 
   return (
@@ -229,6 +232,9 @@ function BoardCardMenu({
         >
           {options.map(({ action, label: text, icon: Icon }) => {
             if (action === 'move' && !onMove) {
+              return null;
+            }
+            if (work.kind === 'htmlPage' && (action === 'copyLink' || action === 'duplicate')) {
               return null;
             }
 
@@ -266,8 +272,20 @@ function BoardCardMenu({
   );
 }
 
-export function BoardCard({
-  board,
+function WorkPreview({ work, renderThumbnail }: Pick<WorkCardProps, 'work' | 'renderThumbnail'>) {
+  if (work.kind === 'board') {
+    return <BoardPreview board={work.board} renderThumbnail={renderThumbnail} />;
+  }
+
+  return (
+    <div className="studio-workbench-preview studio-workbench-html-preview" aria-hidden="true">
+      <FileCode2 size={36} strokeWidth={1.4} />
+    </div>
+  );
+}
+
+export function WorkCard({
+  work,
   layout,
   onOpen,
   managementBlocked,
@@ -277,31 +295,37 @@ export function BoardCard({
   onMove,
   renderThumbnail,
   drag,
-}: BoardCardProps) {
+}: WorkCardProps) {
+  const { title, updatedAtMillis } = work.kind === 'board' ? work.board : work.page;
+  const openLabel = work.kind === 'board' ? '打开白板：' : '打开 HTML 页面：';
+  const Icon = work.kind === 'board' ? Share2 : FileCode2;
+  const time = relativeTime(updatedAtMillis);
+  const details = work.kind === 'board' ? time : ['HTML 页面', time].filter(Boolean).join(' · ');
+
   return (
     <article className="studio-workbench-card" data-dragging={drag?.active || undefined}>
       <button
         type="button"
         className="studio-workbench-card-open"
-        aria-label={'打开白板：' + board.title}
+        aria-label={openLabel + title}
         draggable={drag !== undefined}
         onDragStart={drag?.onStart}
         onDragEnd={drag?.onEnd}
-        onClick={() => onOpen(board.boardId)}
+        onClick={onOpen}
       >
-        {layout === 'grid' && <BoardPreview board={board} renderThumbnail={renderThumbnail} />}
+        {layout === 'grid' && <WorkPreview work={work} renderThumbnail={renderThumbnail} />}
         <div className="studio-workbench-card-details">
           <span className="studio-workbench-card-icon">
-            <Share2 size={19} />
+            <Icon size={19} />
           </span>
           <div className="studio-workbench-card-copy">
-            <h3 title={board.title}>{board.title}</h3>
-            <p>{relativeTime(board.updatedAtMillis)}</p>
+            <h3 title={title}>{title}</h3>
+            <p>{details}</p>
           </div>
         </div>
       </button>
-      <BoardCardMenu
-        board={board}
+      <WorkCardMenu
+        work={work}
         managementBlocked={managementBlocked}
         onAction={onAction}
         onDuplicate={onDuplicate}

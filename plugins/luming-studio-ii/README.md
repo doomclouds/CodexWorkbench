@@ -1,6 +1,6 @@
 # 鹿鸣 · Luming Studio II
 
-面向共享白板、架构图解和 Agent 协作的 CodexWorkbench 插件。插件 ID 为 `luming-studio-ii`。Web 与 Codex 对话面板共用工作台和白板，也支持分享、访客加入、视口跟随、共享计时和私人建议。
+面向共享白板、架构图解和 Agent 协作的 CodexWorkbench 插件。插件 ID 为 `luming-studio-ii`。白板和独立 HTML 页面共用 Web 与 Codex 对话面板的工作台。白板支持访客、视口跟随、共享计时和私人建议。
 
 ## 项目结构
 
@@ -16,8 +16,8 @@ luming-studio-ii/
 │   ├── web/
 │   │   ├── src/
 │   │   │   ├── app/
-│   │   │   ├── pages/
-│   │   │   ├── surfaces/
+│   │   │   ├── pages/{workbench,whiteboard,html-page,recycle-bin}/
+│   │   │   ├── surfaces/{workbench,whiteboard-editor,html-page,recycle-bin}/
 │   │   │   ├── ui/
 │   │   │   │   ├── base/
 │   │   │   │   └── domain/canvas/
@@ -28,13 +28,13 @@ luming-studio-ii/
 │   │   │   │       ├── rendering/
 │   │   │   │       ├── adapters/
 │   │   │   │       └── overlays/
-│   │   │   ├── data/
+│   │   │   ├── data/{catalog,whiteboard,html-pages,...}/
 │   │   │   └── platform/
 │   │   └── tests/{unit,component,contracts,integration,fixtures,support}/
 │   └── server/
 │       ├── src/
 │       │   ├── entrypoints/{http,mcp}/
-│       │   ├── modules/{archives,catalog,feedback,rooms,sharing,whiteboard}/
+│       │   ├── modules/{archives,catalog,feedback,html-pages,rooms,sharing,whiteboard}/
 │       │   ├── infrastructure/{platform,adapters}/
 │       │   └── bootstrap/
 │       └── tests/{unit,contracts,integration,fixtures,support}/
@@ -42,6 +42,12 @@ luming-studio-ii/
     ├── contracts/proto/luming/studio/v1/
     └── whiteboard-shared/
 ```
+
+## 两类作品和目录边界
+
+工作台负责文件夹、搜索、置顶和回收站。白板和 HTML 页面各有页面与 Surface。HTML 页的源码修订走 `data/html-pages` 和后端 `modules/html-pages`，私有 SQLite 记录由 `infrastructure/adapters/html-pages` 持有。白板继续在 `modules/whiteboard` 保存对象，Web 的 SVG 渲染放在 `ui/domain/objects/svg`。Lint 检查两类作品的公开入口、依赖方向和 I/O 归属，HTML 预览的沙箱集中在页面预览组件。
+
+在白板粘贴 SVG 源码创建图解，Agent 可用 `artifact_apply` 创建 `kind: "svg"`。旧图解静态展示，支持查看原文、转 SVG 或另存为 HTML 页面。从工作台打开独立 HTML 页，可以全页浏览和交互。Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源码与修订。列表和文件夹加 `includeHtmlPages: true` 查询两类作品。
 
 ## 对话面板与打包
 
@@ -91,7 +97,7 @@ pnpm --filter @codexworkbench/luming-studio-ii-web build
 
 画布从 `@codexworkbench/luming-studio-ii-web/ui/domain/canvas` 使用。调用方通过场景、属性、观察事件、编辑意图和句柄与 Canvas 交互。Canvas 专用 Lint 检查公开入口、内部模块依赖、I/O 及测试边界。
 
-验收页支持单次放置、框选、拖动吸附、多选变形、笔迹、连接点和折点。用「确认当前」或「拒绝当前」观察几何意图与回执。用「定位对象」打开实际的文档、待办、表格、HTML、图解、图表、图片、视频、链接、便签、贴纸和形状。正文编辑走独立的版本化回执。
+验收页支持单次放置、框选、拖动吸附、多选变形、笔迹、连接点和折点。用「确认当前」或「拒绝当前」观察几何意图与回执。用「定位对象」查看文档、待办、表格、图解、图片、视频、链接、便签、贴纸和形状。正文编辑走独立的版本化回执。
 
 ```sh
 pnpm --filter @codexworkbench/luming-studio-ii-web preview:canvas

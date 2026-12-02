@@ -123,7 +123,8 @@ test.describe("白板入口与视口", () => {
     await openFromWorkbench(page, studio, emptyTitle);
     await expect(page.getByText("从一个想法开始", { exact: true })).toBeVisible();
     await expect(button(page, "添加文档")).toBeEnabled();
-    await expect(button(page, "添加 HTML 图解")).toBeEnabled();
+    const diagramAction = studio.edition === "initial" ? "添加 HTML 图解" : "新建 SVG 图解";
+    await expect(button(page, diagramAction)).toBeEnabled();
     await expect(page.getByRole("toolbar", { name: "白板工具" })).toBeVisible();
     await screenshot(page, testInfo, "whiteboard-empty-light");
 

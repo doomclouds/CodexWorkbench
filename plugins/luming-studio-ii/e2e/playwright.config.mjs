@@ -12,7 +12,14 @@ const group = process.env.LUMING_STUDIO_E2E_GROUP ?? "";
 const scoped = /^[a-z][a-z0-9-]{0,49}$/u.test(group);
 const groupRoot = scoped ? join(artifacts, group) : artifacts;
 const run = join(groupRoot, "run");
-const projects = [{ name: "ii" }];
+const projects = [
+  {
+    name: "ii",
+    grepInvert: /@initial-html-interaction/u,
+    testIgnore: ["**/whiteboard-editing/html.spec.mjs"],
+  },
+];
+
 if (process.env[initialRootVariable]) {
   projects.unshift({
     name: "initial",
@@ -21,6 +28,8 @@ if (process.env[initialRootVariable]) {
       "**/document-recovery.spec.mjs",
       "**/workbench/folders.spec.mjs",
       "**/workbench/scrollbar.spec.mjs",
+      "**/workbench/html-pages.spec.mjs",
+      "**/whiteboard-editing/svg.spec.mjs",
     ],
   });
 }

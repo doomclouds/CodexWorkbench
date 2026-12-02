@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { inspectImage } from "./board-export-fidelity.mjs";
-import { controlNextCanvasSave } from "./canvas-persistence.mjs";
 import { readCanvas } from "./canvas-presentation.mjs";
 
 const ordinary = {
@@ -57,29 +56,14 @@ export async function countOverviewEmbeds(page, studio) {
     );
 }
 
-export async function observeStandaloneSvgCanvas(page, id) {
-  const object = page.locator(`[data-canvas-object="${id}"]`);
-  const selector = "canvas.studio-ui-embed__preview[data-standalone-svg]";
-  const original = await object.locator(selector).evaluateHandle((canvas) => canvas);
-
-  return () =>
-    object.evaluate(
-      (element, { selector, original }) => {
-        const canvas = element.querySelector(selector);
-        return {
-          sameCanvas: canvas === original,
-          bitmapSize: canvas && [canvas.width, canvas.height],
-          visible: canvas?.checkVisibility() ?? false,
-        };
-      },
-      { selector, original },
-    );
-}
-
 export function embedFrame(page, title) {
   const frames = page.locator("[data-element-id] iframe, [data-canvas-object] iframe");
 
   return frames.and(page.getByTitle(title, { exact: true })).contentFrame();
+}
+
+export function countCanvasEmbeds(page) {
+  return page.locator("[data-canvas-object] iframe").count();
 }
 
 export async function inspectEmbedPaint(page, studio, id, palette) {
@@ -110,31 +94,4 @@ export async function chooseHtmlFile(page, action, fixture) {
   });
 
   return source;
-}
-
-export async function controlNextHtmlSave(page, studio, { boardId, action, mode }) {
-  if (action !== "source") {
-    throw new TypeError("Select the registered HTML source save action.");
-  }
-
-  const control = await controlNextCanvasSave(page, studio, {
-    boardId,
-    action: "embedSource",
-    mode,
-  });
-
-  if (mode !== "hold") {
-    return control;
-  }
-
-  const dialog = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
-  const opened = await dialog.evaluateHandle((element) => element);
-
-  return {
-    ...control,
-    sourceDialog: async () => ({
-      originalConnected: await opened.evaluate((element) => element.isConnected),
-      sameDialog: await dialog.evaluate((current, original) => current === original, opened),
-    }),
-  };
 }

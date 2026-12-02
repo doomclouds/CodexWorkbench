@@ -4,11 +4,13 @@ import type {
   CatalogCreatedReceipt,
   CatalogFolder,
   CatalogOrder,
+  CatalogPosition,
   CatalogReceipt,
   CatalogScope,
   CatalogThumbnailRequest,
   CatalogThumbnailResult,
   CatalogTrashedBoard,
+  CatalogWorkItem,
 } from '../domain/index.js';
 import type { CatalogLookup, CatalogRepository, WorkbenchPreferences } from '../ports/index.js';
 import { createCatalogThumbnailReader } from './catalog-thumbnail.js';
@@ -43,6 +45,7 @@ export type {
   CatalogReceipt,
   CatalogRejectionReason,
   CatalogTrashedBoard,
+  CatalogWork,
 } from '../domain/index.js';
 export type { ManageBoardCommand, PurgeBoardsCommand } from './management.js';
 export type { WorkbenchPreferences } from '../ports/index.js';
@@ -71,6 +74,15 @@ export interface CatalogTrashPage {
   readonly nextCursor?: string;
 }
 
+export interface CatalogWorksRequest extends CatalogListRequest {
+  readonly trashed?: boolean;
+}
+
+export interface CatalogWorksPage {
+  readonly items: readonly CatalogWorkItem[];
+  readonly nextCursor?: string;
+}
+
 export interface CreateBoardCommand {
   readonly commandId: string;
   readonly title: string;
@@ -80,6 +92,7 @@ export interface CreateBoardCommand {
 export interface CatalogApplication {
   listBoards(actor: CatalogActor, request: CatalogListRequest): CatalogPage;
   listTrashedBoards(actor: CatalogActor, request: CatalogListRequest): CatalogTrashPage;
+  listWorks(actor: CatalogActor, request: CatalogWorksRequest): CatalogWorksPage;
   listFolder(actor: CatalogActor, request: CatalogFolderListRequest): CatalogFolderPage | undefined;
   createFolder(actor: CatalogActor, request: CreateCatalogFolderRequest): CatalogFolder | undefined;
   renameFolder(actor: CatalogActor, request: CatalogFolder): CatalogFolder | undefined;
@@ -165,6 +178,35 @@ function listTrashedBoards(
   return { boards, nextCursor };
 }
 
+function workPosition(item: CatalogWorkItem): CatalogPosition {
+  const work = item.kind === 'board' ? item.board : item.htmlPage;
+  const id = item.kind === 'board' ? item.board.boardId : item.htmlPage.pageId;
+
+  return {
+    boardId: item.kind + ':' + id,
+    title: work.title,
+    pinned: work.pinned,
+    updatedAtMillis: work.updatedAtMillis,
+    trashedAtMillis: item.trashedAtMillis,
+  };
+}
+
+function listWorks(
+  repository: CatalogRepository,
+  actor: CatalogActor,
+  request: CatalogWorksRequest,
+): CatalogWorksPage {
+  const { pageSize, trashed } = request;
+  const lookup = catalogLookup(actor, request, trashed ? 'works-trash' : 'works');
+  const found = repository.listWorks(lookup);
+  const items = found.slice(0, pageSize);
+  const last = items.at(-1);
+  const nextCursor =
+    last && found.length > pageSize ? writeCatalogCursor(lookup, workPosition(last)) : undefined;
+
+  return { items, nextCursor };
+}
+
 function newBoard(
   services: CatalogServices,
   commandId: string,
@@ -229,6 +271,7 @@ export function createCatalogApplication(
   return {
     listBoards: (actor, request) => listBoards(repository, actor, request),
     listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
+    listWorks: (actor, request) => listWorks(repository, actor, request),
     listFolder: (actor, request) => listFolder(repository, actor.id, request),
     createFolder: (actor, request) => createFolder(repository, actor.id, request),
     renameFolder: (actor, request) => renameFolder(repository, actor.id, request),

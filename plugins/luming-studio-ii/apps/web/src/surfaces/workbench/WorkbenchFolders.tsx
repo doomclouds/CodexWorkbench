@@ -1,10 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { AlertCircle, ChevronRight, Folder, Loader2 } from 'lucide-react';
-import type {
-  CatalogBoardSummary,
-  CatalogFolder,
-  CatalogFolderService,
-} from '../../data/catalog/index.js';
+import type { CatalogFolder, CatalogFolderService } from '../../data/catalog/index.js';
 import { Button, Dialog } from '../../ui/base/index.js';
 import { createFolderLibrary, useLibraryPage, type FolderLibraryPage } from './folder-library.js';
 
@@ -286,21 +282,25 @@ export function FolderNameDialog({
   );
 }
 
-export function MoveBoardDialog({
+export function MoveWorkDialog({
   service,
-  board,
+  title,
+  workType,
+  initialFolderId,
   onClose,
   onMove,
   busy,
   error,
   restoreFocus,
 }: Omit<FolderDialogProps, 'onSaved'> & {
-  readonly board: CatalogBoardSummary;
+  readonly title: string;
+  readonly workType: '白板' | 'HTML 页面';
+  readonly initialFolderId?: string;
   readonly busy: boolean;
   readonly error?: string;
   readonly onMove: OpenFolder;
 }) {
-  const [folderId, setFolderId] = useState<string>();
+  const [folderId, setFolderId] = useState(initialFolderId);
   const library = useMemo(() => createFolderLibrary(service), [service]);
   const contents = useLibraryPage(library, folderId);
   const { page } = contents;
@@ -323,8 +323,8 @@ export function MoveBoardDialog({
     <div className="studio-workbench-rename-dialog">
       <Dialog
         open
-        title="移动白板"
-        description={'选择「' + board.title + '」的目标文件夹。'}
+        title={workType === '白板' ? '移动白板' : '移动 HTML 页面'}
+        description={'选择「' + title + '」的目标文件夹。'}
         closeLabel="关闭弹窗"
         restoreFocus={restoreFocus}
         dismissPolicy={{ backdrop: true }}

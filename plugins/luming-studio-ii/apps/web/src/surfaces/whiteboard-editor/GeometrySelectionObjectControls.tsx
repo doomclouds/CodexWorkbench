@@ -595,6 +595,21 @@ function ObjectControls({
   }
 
   const { id, kind, label, locked } = selected;
+  if (kind === 'svg' && canEdit && onEditObject) {
+    return (
+      <button
+        type="button"
+        className="whiteboard-editor__selection-icon"
+        aria-label="编辑 SVG 源码"
+        title="编辑 SVG 源码"
+        disabled={locked || disabled}
+        onClick={() => onEditObject(id)}
+      >
+        <Braces size={18} />
+      </button>
+    );
+  }
+
   const region = regionNames.get(kind);
   if (region) {
     const title = label || region;
@@ -607,8 +622,8 @@ function ObjectControls({
           <button
             type="button"
             className="whiteboard-editor__selection-icon"
-            aria-label="编辑 HTML 源码"
-            title="编辑 HTML 源码"
+            aria-label="查看原始 HTML"
+            title="查看原始 HTML"
             disabled={disabled}
             onClick={() => onEditObject(id)}
           >

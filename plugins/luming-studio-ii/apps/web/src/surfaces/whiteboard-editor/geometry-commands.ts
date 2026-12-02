@@ -132,12 +132,10 @@ function payloadFor(draft: CanvasObjectDraft): WhiteboardInitialPayload | undefi
     return { kind: 'todo', value: { title: draft.label, items: [] } };
   }
 
-  if (draft.kind === 'html') {
-    const html = draft.metadata?.html;
+  if (draft.kind === 'svg') {
+    const source = draft.metadata?.source;
 
-    return typeof html === 'string'
-      ? { kind: 'embed', value: { title: draft.label, html } }
-      : undefined;
+    return typeof source === 'string' ? { kind: 'svg', value: { source } } : undefined;
   }
 
   if (draft.kind === 'sticker') {

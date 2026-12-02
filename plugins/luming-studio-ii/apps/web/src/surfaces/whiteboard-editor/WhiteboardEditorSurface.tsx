@@ -13,13 +13,13 @@ import {
   DocumentCanvasDraftPublisher,
   documentExtension,
 } from '../../ui/domain/objects/document/index.js';
-import { EmbedCanvasSource } from '../../ui/domain/objects/embed/index.js';
 import { LinkDialog } from '../../ui/domain/objects/media/index.js';
 import { textExtension, TextSaveNoticePublisher } from '../../ui/domain/objects/text/index.js';
 import type { BoardTool } from './BoardChrome.js';
 import { useSourceLabel } from './use-source-label.js';
 import { BoardDraftRecovery } from './BoardDraftRecovery.js';
-import { BoardHtmlCreation, useBoardHtmlCreation } from './BoardHtmlCreation.js';
+import { BoardSvgCreation, useBoardSvgCreation } from './BoardSvgCreation.js';
+import { BoardSvgSourceEditor, useBoardSvgSourceEditor } from './BoardSvgSourceEditor.js';
 import { BoardViewportTools } from './BoardViewportTools.js';
 import { BoardWelcome } from './BoardWelcome.js';
 import { renderBoardHistoryCanvas } from './HistoryCanvasView.js';
@@ -192,7 +192,7 @@ function BoardWorkspace({
   const [linkCreation, setLinkCreation] = useState(false);
   const nextWelcomePlacement = useRef(0);
   const panels = useBoardPanels();
-  const creation = useBoardHtmlCreation();
+  const creation = useBoardSvgCreation();
   const editingSelection = useWorkspaceSelection({
     initialSelectedIds: initial.selectedIds,
     projection,
@@ -346,6 +346,21 @@ function BoardWorkspace({
     mayEditContent: online || (canEditExpanded && Boolean(expandedObjectId)),
     onPlacementApplied: creation.complete,
   });
+  const svgEditor = useBoardSvgSourceEditor({
+    submit: handleObjectIntent,
+    canEdit: editingReady && online && mayEdit,
+    onSaveLegacyHtml: features.onSaveLegacyHtml,
+  });
+
+  function handleEditObject(id: string) {
+    const object = selectedObjects.find((candidate) => candidate.id === id);
+    if (object && svgEditor.open(object, projected.payloadById.get(id))) {
+      return;
+    }
+
+    editObject(id);
+  }
+
   const boardTitle = useBoardTitle({
     boardId: board.boardId,
     title,
@@ -475,7 +490,7 @@ function BoardWorkspace({
     focusCanvas();
   }
 
-  function handleOpenHtml() {
+  function handleOpenSvg() {
     handleToolChange('select');
     creation.handleOpen();
   }
@@ -488,7 +503,7 @@ function BoardWorkspace({
       formatAvailable={editingReady}
       canEdit={canEdit}
       onOpenViewing={(trigger) => handleOpenViewing(selection, trigger)}
-      onEditObject={editObject}
+      onEditObject={handleEditObject}
       selectedHtmlId={selectedHtmlId}
       onAction={geometry.handleSelectionAction}
       moreOpen={menuAnchor !== null}
@@ -737,7 +752,7 @@ function BoardWorkspace({
                 singleKeys={singleKeys}
                 penColor={penColor}
                 onPenColorChange={setPenColor}
-                onAddHtml={canInsert ? handleOpenHtml : undefined}
+                onAddSvg={canInsert ? handleOpenSvg : undefined}
                 onAddLink={canInsert ? () => setLinkCreation(true) : undefined}
                 placementPoint={placementPoint}
                 onUploadReady={clipboard.handleUploadReady}
@@ -748,7 +763,7 @@ function BoardWorkspace({
                 canEdit={writeAccess}
                 disabled={!canInsert}
                 onAddDocument={handleAddDocument}
-                onAddHtml={handleOpenHtml}
+                onAddSvg={handleOpenSvg}
               />
             )}
           </div>
@@ -829,14 +844,14 @@ function BoardWorkspace({
             readOnly={!online}
           />
         )}
-        <BoardHtmlCreation
+        <BoardSvgCreation
           creation={creation}
           geometry={geometry}
           viewport={viewport}
           canInsert={canInsert}
-          readHtmlSource={features.readHtmlSource}
           onRestoreFocus={focusCanvas}
         />
+        <BoardSvgSourceEditor editor={svgEditor} onRestoreFocus={focusCanvas} />
         <WorkspaceExport
           anchor={exportAnchor}
           context={{
@@ -912,19 +927,17 @@ function LoadedBoard({
       readAsset={visibleFeatures.readDocumentAsset}
       uploadImage={visibleFeatures.uploadDocumentImage}
     >
-      <EmbedCanvasSource readHtmlSource={visibleFeatures.readHtmlSource}>
-        <BoardWorkspace
-          key={state.scene.trashed ? 'trashed' : 'active'}
-          state={state}
-          session={session}
-          service={service}
-          projection={projection}
-          createCommandId={createCommandId}
-          onBack={onBack}
-          renameBoard={renameBoard}
-          features={visibleFeatures}
-        />
-      </EmbedCanvasSource>
+      <BoardWorkspace
+        key={state.scene.trashed ? 'trashed' : 'active'}
+        state={state}
+        session={session}
+        service={service}
+        projection={projection}
+        createCommandId={createCommandId}
+        onBack={onBack}
+        renameBoard={renameBoard}
+        features={visibleFeatures}
+      />
     </DocumentCanvasAssets>
   );
 }

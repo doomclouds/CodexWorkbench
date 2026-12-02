@@ -195,6 +195,8 @@ export function createIiContentReader() {
           state: json(ValueSchema, value.state),
           sourceRevision: versionNumber(value.sourceRevision),
         };
+      case "svg":
+        return { source: value.source };
       case "todo":
         return { items: value.items.map(iiTodoItem) };
       case "table":

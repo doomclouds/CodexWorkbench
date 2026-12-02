@@ -13,6 +13,54 @@ export const metadataConnectorId = 'metadata-only-connector';
 export const metadataConnectorLabel = 'Imported connector label';
 export const assetPath = '/studio-archive-assets/' + mainBoardId + '/crop-asset';
 
+interface LegacyHtmlFixture {
+  readonly objectId: string;
+  readonly title: string;
+  readonly html: string;
+  readonly geometry: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly parentId?: string;
+}
+
+export function seedLegacyHtmlObject(path: string, object: LegacyHtmlFixture): void {
+  const database = openSqliteDatabase(path);
+  const { objectId, title, html, parentId, geometry } = object;
+  try {
+    database.write((connection) => {
+      connection
+        .prepare(`
+          INSERT INTO board_objects
+            (board_id, object_id, kind, label, layer_index, x, y, width, height, parent_id)
+          SELECT ?, ?, 'html', ?, COALESCE(MAX(layer_index) + 1, 0), ?, ?, ?, ?, ?
+            FROM board_objects WHERE board_id = ?
+        `)
+        .run(
+          mainBoardId,
+          objectId,
+          title,
+          geometry.x,
+          geometry.y,
+          geometry.width,
+          geometry.height,
+          parentId ?? null,
+          mainBoardId,
+        );
+      connection
+        .prepare(`
+          INSERT INTO object_payloads (board_id, object_id, payload_version, body_kind, body_json)
+          VALUES (?, ?, 0, 'embed', ?)
+        `)
+        .run(mainBoardId, objectId, JSON.stringify({ title, html }));
+    });
+  } finally {
+    database.close();
+  }
+}
+
 export function seedMetadataConnector(path: string) {
   const database = openSqliteDatabase(path);
   const detail = {

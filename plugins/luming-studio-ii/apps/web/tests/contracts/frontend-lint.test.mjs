@@ -27,6 +27,12 @@ const archiveWorkflow = 'src/app/workflows/archive-import/useArchiveImport.ts';
 const archiveData = 'src/data/archive-import/client.ts';
 const archiveProtocol = '@codexworkbench/luming-studio-ii-contracts/archives/service';
 const routes = 'src/app/routes.ts';
+const htmlPage = 'src/pages/html-page/HtmlPage.tsx';
+const htmlSurface = 'src/surfaces/html-page/HtmlPageSurface.tsx';
+const htmlPreview = 'src/surfaces/html-page/HtmlPagePreview.tsx';
+const htmlData = 'src/data/html-pages/client.ts';
+const htmlProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
+const embeddedMarkup = 'frontend/embedded-markup';
 const appShell = 'src/app/shell/AppShell.tsx';
 const operationNotice = 'src/app/shell/operation-notice/OperationNoticeSlot.tsx';
 const recycleBin = 'src/surfaces/recycle-bin/RecycleBinSurface.tsx';
@@ -80,6 +86,19 @@ const actualPages = [
 ].join('\n');
 
 const accepted = [
+  [
+    routes,
+    "import { HtmlPage } from '../pages/html-page/index.js';\n" +
+      actualPages.replace(
+        'workbench: WorkbenchPage',
+        "workbench: WorkbenchPage, 'html-page': HtmlPage",
+      ),
+  ],
+  [htmlSurface, "import type { HtmlPageService } from '../../data/html-pages/index.js';"],
+  [htmlSurface, "import { Button } from '../../ui/base/index.js';"],
+  [htmlData, `import { HtmlPageService } from '${htmlProtocol}';`],
+  ['src/app/main.tsx', "import { createHtmlPageService } from '../data/html-pages/index.js';"],
+  [htmlPreview, '<iframe title="HTML preview" sandbox="allow-scripts" srcDoc={pageDocument} />;'],
   ['src/platform/mcp/protocol.ts', `import { panelOperation } from '${panelProtocol}';`],
   [
     connectorGeometry.replace('geometry.ts', 'route-input.ts'),
@@ -297,6 +316,109 @@ const accepted = [
 ];
 
 const rejected = [
+  [
+    'the HTML page composing a whiteboard editing Surface',
+    htmlPage,
+    "import { WhiteboardEditor } from '../../surfaces/whiteboard-editor/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the whiteboard page composing the HTML page Surface',
+    page,
+    "import { HtmlPageSurface } from '../../surfaces/html-page/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the HTML page Surface rendering a whiteboard Canvas',
+    htmlSurface,
+    "import { Canvas } from '../../ui/domain/canvas/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the HTML page Surface depending on the SVG object family',
+    htmlSurface,
+    "import { svgExtension } from '../../ui/domain/objects/svg/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the HTML page Surface bypassing its public data entry',
+    htmlSurface,
+    "import type { HtmlPageService } from '../../data/html-pages/contracts.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the HTML page Surface constructing its data client',
+    htmlSurface,
+    "import { createHtmlPageService } from '../../data/html-pages/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the HTML page Surface importing generated Protobuf',
+    htmlSurface,
+    `import type { HtmlPageService } from '${htmlProtocol}';`,
+    boundary,
+    'protocol',
+  ],
+  [
+    'the HTML page Surface making a network request',
+    htmlSurface,
+    'fetch(path);',
+    'no-restricted-globals',
+  ],
+  [
+    'the HTML page Surface reading a file directly',
+    htmlSurface,
+    'const read = (file: File) => file.text();',
+    'base/no-file-reads',
+  ],
+  [
+    'another component mounting the HTML preview frame',
+    htmlSurface,
+    '<iframe sandbox="allow-scripts" title="Preview" srcDoc={source} />;',
+    embeddedMarkup,
+  ],
+  [
+    'the HTML preview mounting an unsandboxed frame',
+    htmlPreview,
+    '<iframe title="Preview" srcDoc={source} />;',
+    embeddedMarkup,
+  ],
+  [
+    'the HTML preview granting its document same-origin access',
+    htmlPreview,
+    '<iframe sandbox="allow-scripts allow-same-origin" title="Preview" srcDoc={source} />;',
+    embeddedMarkup,
+  ],
+  [
+    'the HTML preview overriding an explicit sandbox through a spread',
+    htmlPreview,
+    '<iframe sandbox="allow-scripts" title="Preview" srcDoc={source} {...attrs} />;',
+    embeddedMarkup,
+  ],
+  [
+    'the HTML page Surface injecting source into its own DOM',
+    htmlSurface,
+    '<div dangerouslySetInnerHTML={{ __html: source }} />;',
+    embeddedMarkup,
+  ],
+  [
+    'the preview removing the declared sandbox',
+    htmlPreview,
+    "frame.removeAttribute('sandbox');",
+    embeddedMarkup,
+  ],
+  [
+    'the preview expanding the declared sandbox permissions',
+    htmlPreview,
+    "frame.sandbox.add('allow-same-origin');",
+    embeddedMarkup,
+  ],
   [
     'the browser platform imports the MCP panel operation contract',
     'src/platform/browser/panel-request.ts',

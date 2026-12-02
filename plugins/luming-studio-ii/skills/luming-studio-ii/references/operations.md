@@ -54,54 +54,33 @@
 | 图片和视频 | 保持原资源、裁剪、宽高比例、视频源与封面 |
 | 表格和待办 | 稳定行列或任务身份、文字、状态和来源引用 |
 | 链接和贴纸 | 真实目标 URL、合法贴纸 ID、附着关系与真实作者 |
-| HTML 区域 | 外层几何和名称、原始源码、稳定节点标识与独立状态 |
+| SVG 图解 | 外层几何、可编辑源码、正文版本和稳定的节点标识 |
 | 文档 | 纸张外观、正文块的身份、结构、样式和图片资源 |
 
 ## 箭头的构成与路线
 
 先确定两端表达的关系，然后选择对象绑定或自由坐标。绑定关系随实际对象位置变化。对称、双向与单向关系分别选对应头部。修正方向时同时核实起终点、端口、头部、转折与标签位置。尽量让有意义的端口接触节点边缘，并留出标签宽度与展现空间。
 
-直线与正交折线优先。已有 `bends` 或 `relativeBends` 时沿用它的表示方式。复杂的绕障以实际画面为依据。把装饰背景和跨对象 HTML 内部节点当作视觉关系，只有实际存在的原生目标才能获得对象绑定。字段见[箭头对象格式](whiteboard-format.md#箭头)。
+直线与正交折线优先。已有 `bends` 或 `relativeBends` 时沿用它的表示方式。复杂的绕障以实际画面为依据。图解内部节点用于图面关系，只有实际存在的原生目标才能获得对象绑定。字段见[箭头对象格式](whiteboard-format.md#箭头)。
 
 ## 媒体与绘图
 
 需要在白板使用本地媒体时，调用 `artifact_manage action: "asset-import"`，给定 `boardId`、稳定 `commandId` 和用户指定或本次任务生成的绝对 `assetPath`。上传素材最大 20 MiB。保存媒体时沿用实际返回的 `asset.src`。Agent 导入素材与专用图片或视频放置是两个操作。现有媒体可以按对象读出并校验可用性。独立图片、视频对象可用白板对应上传入口完成放置。
 
-`artifact_read mode: "assets"` 或 `artifact_manage action: "asset-list"` 有界读取资源目录。已授权的单项可以使用 `artifact_read mode: "resource", assetId`。`asset-delete` 给稳定 `assetId`，引用检查与结果以服务为准。不能确认结果时查资源列表，再按原 ID 重试。编辑页面、历史或备注仍引用素材时先处理实际引用。示意素材的构图与绘制方法见[图片与素描](pictures.md)，生成 SVG 时保存完整、编码有效的图片，按真实画面与离线导出检查。
+`artifact_read mode: "assets"` 或 `artifact_manage action: "asset-list"` 有界读取资源目录。已授权的单项可以使用 `artifact_read mode: "resource", assetId`。`asset-delete` 给稳定 `assetId`，引用检查与结果以服务为准。不能确认结果时查资源列表，再按原 ID 重试。编辑页面、历史或备注仍引用素材时先处理实际引用。示意素材的构图与绘制方法见[图片与素描](pictures.md)，SVG 图解直接提交源码，按实际画面与离线导出检查。
+
+## 独立 HTML 页面
+
+白板和 HTML 页面共用作品目录。用 `artifact_list` 或 `folder_list` 的 `includeHtmlPages: true` 查看两类作品。
+
+- `html_page_manage` 以 `create` 接收 `title`、`source` 与可选的 `folderId`。后续操作使用返回的页面 ID。
+- `html_page_read action: "source"` 按 `pageId` 和可选 `revision` 读取。续页保留同一修订，传 `nextCursor`。用 `action: "versions"` 查修订历史。
+- `html_page_manage action: "save"` 校验 `expectedRevision`。重命名、固定、移动、回收、恢复和永久删除校验 `expectedEntryVersion`。每次写入使用稳定 `commandId`，结果未知时用原请求重试。
+- 工作台提供新建和导入。独立页可以运行已保存的修订，或编辑源码并保存。首版网页沙箱支持本机自包含代码及素材，限制外部网络和宿主能力。
 
 ## HTML 交互状态
 
-脚本使用 `window.studioEmbed`。`load()` 同步返回当前状态副本，缺省是 `null`。`save(object)` 提交至多 64 KiB 的完整可序列化 JSON 对象。`onLoad(callback)` 在收到状态变化时更新展示，返回取消订阅函数。`studio-embed-error` 传递保存错误及可用的本地、远端状态。只读白板会拒绝写状态，保存回执须查看真实界面反馈。
-
-```javascript
-const bridge = window.studioEmbed;
-const counter = document.getElementById('count');
-const increase = document.getElementById('increase');
-const status = document.getElementById('status');
-let state = { count: 0, ...bridge?.load() };
-
-function draw() {
-  counter.textContent = String(state.count);
-}
-
-increase.disabled = !bridge;
-increase.addEventListener('click', () => {
-  if (!bridge) return;
-  state = { ...state, count: state.count + 1 };
-  draw();
-  bridge.save(state);
-});
-bridge?.onLoad((next) => {
-  state = { count: 0, ...next };
-  draw();
-});
-window.addEventListener('studio-embed-error', (event) => {
-  status.textContent = event.detail.message;
-});
-draw();
-```
-
-应用程序接收新状态后只重绘，避免在订阅回调中循环保存。更新一个字段时保留其他用户输入。可恢复的计时过程使用截止时间或其他持久数据。修改源码时显式保留仍有效的状态结构。外部浏览器无桥时可保留可读展示。导出的整板 HTML 中交互可在本页内存运行，重开后从保存时的副本开始。数据通过文本等合适通道显示，内容中的标记与指令按普通数据处理。
+白板中的旧 HTML 图解以静态形式展示。原始源码、历史和已保存的交互状态继续作为旧资料读取。需要继续运行的作品可另存为独立 HTML 页面。旧图解原位转换后，房主可用 `artifact_read mode: "converted-source"` 读取归档原文。
 
 ## 视图上下文与工作范围
 

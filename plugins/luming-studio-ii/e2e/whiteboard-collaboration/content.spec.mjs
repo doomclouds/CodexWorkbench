@@ -1,4 +1,5 @@
 import {
+  countCanvasEmbeds,
   embedFrame,
   expect,
   holdNextInlineTextWrite,
@@ -378,49 +379,49 @@ async function selectObject(page, studio, id) {
   );
 }
 
-test("[COLLAB-CONTENT-05] HTML 交互状态和源码在不同会话实时同步", async ({
-  page: owner,
-  browser,
-  studio: edition,
-}, testInfo) => {
-  const seed = {
-    title: "图解协作验收",
-    objects: [
-      { ...object("html", "team-html", embedTitle, 180, 135, 620, 365), html: embedSource },
-    ],
-  };
-  await withEditor(
-    { page: owner, browser, studio: edition },
-    seed,
-    async ({ page, guest, studio, board }) => {
-      const owner = embedFrame(page, embedTitle);
-      const peer = embedFrame(guest, embedTitle);
-      await selectObject(guest, studio, "team-html");
-      await button(peer, "投一票").click();
-      await expect(visibleText(owner, "票数：1")).toBeVisible();
-      await selectObject(page, studio, "team-html");
-      await button(owner, "投一票").click();
-      await expect(visibleText(peer, "票数：2")).toBeVisible();
-      await persisted(studio, board, { id: "team-html", state: { votes: 2 } });
-      await selectObject(guest, studio, "team-html");
-      await button(guest, "编辑 HTML 源码").click();
-      const edit = guest.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
-      const updated = embedSource.replace("协作投票", "实时变更的投票图解");
-      await textbox(edit, "HTML 源码").fill(updated);
-      await button(edit, "保存源码").click();
-      await expect(owner.getByRole("heading", { name: "实时变更的投票图解" })).toBeVisible();
-      await persisted(studio, board, { id: "team-html", html: updated });
-      await screenshot(page, testInfo, "owner-embed-live");
-      await guest.reload();
-      await expect(peer.getByRole("heading", { name: "实时变更的投票图解" })).toBeVisible();
-      await observe(testInfo, "embed-content", {
-        stateUpdates: 2,
-        sourceUpdated: true,
-        reopened: true,
-      });
-    },
-  );
-});
+test(
+  "[COLLAB-CONTENT-05] HTML 交互状态和源码在不同会话实时同步",
+  { tag: "@initial-html-interaction" },
+  async ({ page: owner, browser, studio: edition }, testInfo) => {
+    const seed = {
+      title: "图解协作验收",
+      objects: [
+        { ...object("html", "team-html", embedTitle, 180, 135, 620, 365), html: embedSource },
+      ],
+    };
+    await withEditor(
+      { page: owner, browser, studio: edition },
+      seed,
+      async ({ page, guest, studio, board }) => {
+        const owner = embedFrame(page, embedTitle);
+        const peer = embedFrame(guest, embedTitle);
+        await selectObject(guest, studio, "team-html");
+        await button(peer, "投一票").click();
+        await expect(visibleText(owner, "票数：1")).toBeVisible();
+        await selectObject(page, studio, "team-html");
+        await button(owner, "投一票").click();
+        await expect(visibleText(peer, "票数：2")).toBeVisible();
+        await persisted(studio, board, { id: "team-html", state: { votes: 2 } });
+        await selectObject(guest, studio, "team-html");
+        await button(guest, "编辑 HTML 源码").click();
+        const edit = guest.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
+        const updated = embedSource.replace("协作投票", "实时变更的投票图解");
+        await textbox(edit, "HTML 源码").fill(updated);
+        await button(edit, "保存源码").click();
+        await expect(owner.getByRole("heading", { name: "实时变更的投票图解" })).toBeVisible();
+        await persisted(studio, board, { id: "team-html", html: updated });
+        await screenshot(page, testInfo, "owner-embed-live");
+        await guest.reload();
+        await expect(peer.getByRole("heading", { name: "实时变更的投票图解" })).toBeVisible();
+        await observe(testInfo, "embed-content", {
+          stateUpdates: 2,
+          sourceUpdated: true,
+          reopened: true,
+        });
+      },
+    );
+  },
+);
 
 test("[COLLAB-CONTENT-06] 远程会话看到链接、图片裁剪与可播放视频", async ({
   page: owner,
@@ -598,6 +599,24 @@ test("[COLLAB-CONTENT-09] 历史图解与图表按实际支持的方式在协作
     seed,
     async ({ page, guest, studio, board }) => {
       const modern = studio.edition === "ii";
+      if (modern) {
+        for (const viewer of [page, guest]) {
+          await expect(viewer.getByRole("img", { name: diagram, exact: true })).toBeVisible();
+          await expect(visibleText(viewer, "旧 HTML 图解")).toBeVisible();
+          await expect.poll(() => countCanvasEmbeds(viewer)).toBe(0);
+        }
+        await persisted(studio, board, { id: "team-chart", html: embedSource });
+        await guest.reload();
+        await expect(guest.getByRole("img", { name: diagram, exact: true })).toBeVisible();
+        await expect.poll(() => countCanvasEmbeds(guest)).toBe(0);
+        await screenshot(guest, testInfo, "guest-historical-embed-static");
+        await observe(testInfo, "historical-embed-content", {
+          staticPreview: true,
+          reopened: true,
+        });
+
+        return;
+      }
       await expect(
         embedFrame(page, diagram).getByRole("heading", { name: "历史图解正文" }),
       ).toBeVisible();
@@ -605,33 +624,16 @@ test("[COLLAB-CONTENT-09] 历史图解与图表按实际支持的方式在协作
         embedFrame(guest, diagram).getByRole("heading", { name: "历史图解正文" }),
       ).toBeVisible();
 
-      if (modern) {
-        await selectObject(guest, studio, "team-chart");
-        await button(embedFrame(guest, chart), "投一票").click();
-        await expect(visibleText(embedFrame(page, chart), "票数：1")).toBeVisible();
-        await persisted(studio, board, { id: "team-chart", state: { votes: 1 } });
-        await selectObject(guest, studio, "team-diagram");
-        await button(guest, "编辑 HTML 源码").click();
-        const dialog = guest.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
-        await textbox(dialog, "HTML 源码").fill("<h1>协作者更新了历史图解</h1>");
-        await button(dialog, "保存源码").click();
-        await expect(
-          embedFrame(page, diagram).getByRole("heading", { name: "协作者更新了历史图解" }),
-        ).toBeVisible();
-      } else {
-        await expect(visibleText(guest, chart)).toBeVisible();
-        await selectObject(guest, studio, "team-chart");
-        await expect(button(guest, "编辑 HTML 源码")).toHaveCount(0);
-      }
+      await expect(visibleText(guest, chart)).toBeVisible();
+      await selectObject(guest, studio, "team-chart");
+      await expect(button(guest, "编辑 HTML 源码")).toHaveCount(0);
       await screenshot(page, testInfo, "owner-historical-embed-types");
       await page.reload();
-      const expected = modern ? "协作者更新了历史图解" : "历史图解正文";
       await expect(
-        embedFrame(page, diagram).getByRole("heading", { name: expected }),
+        embedFrame(page, diagram).getByRole("heading", { name: "历史图解正文" }),
       ).toBeVisible();
       await observe(testInfo, "historical-embed-content", {
-        diagramSourceUpdated: modern,
-        chartStateUpdated: modern,
+        staticPreview: false,
         reopened: true,
       });
     },

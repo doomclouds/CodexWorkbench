@@ -28,7 +28,7 @@ function selectedHtmlObjectId(
   if (objects.length !== 1 || !object) {
     return undefined;
   }
-  if (object.kind !== 'html' && object.kind !== 'diagram') {
+  if (object.kind !== 'html' && object.kind !== 'diagram' && object.kind !== 'chart') {
     return undefined;
   }
 

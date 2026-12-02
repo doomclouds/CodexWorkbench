@@ -7,6 +7,7 @@ import { stickerSvgContent } from '@codexworkbench/luming-studio-ii-whiteboard-s
 import type { BoardExportAsset } from './export-types.js';
 import type { BoardObject, JsonObject, JsonValue, PayloadRecord } from './model.js';
 import { svgColor, svgStrokeWidth } from './export-svg-shapes.js';
+import { readSafeSvgImage } from './svg-image.js';
 
 const rasterMimeTypes = new Set([
   'image/png',
@@ -334,6 +335,35 @@ function svgInk(object: BoardObject, data: JsonObject): string | undefined {
   return `<polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
+const svgEncoder = new TextEncoder();
+
+function svgSourceMarkup(object: BoardObject, source: JsonValue | undefined) {
+  const svg = typeof source === 'string' && readSafeSvgImage(svgEncoder.encode(source));
+  if (!svg) {
+    return undefined;
+  }
+
+  const { width, height } = object.geometry;
+  const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.markup);
+
+  return `<image width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" href="${uri}"/>`;
+}
+
+function legacyEmbedPlaceholder(object: BoardObject) {
+  const { width, height } = object.geometry;
+  const label = object.label || '旧 HTML 图解';
+  const caption = svgLabel(
+    label,
+    Math.max(width - 24, 0),
+    Math.max(height - 16, 0),
+    {},
+    false,
+    'literal',
+  );
+
+  return `<rect width="${width}" height="${height}" rx="4" fill="#f5f5f5" stroke="#bfc0c0"/><g transform="translate(12 8)">${caption}</g>`;
+}
+
 export function svgContent(
   object: BoardObject,
   payload: PayloadRecord | undefined,
@@ -343,6 +373,14 @@ export function svgContent(
   const { width, height } = object.geometry;
 
   switch (object.kind) {
+    case 'svg':
+      return payload?.bodyKind === 'svg' ? svgSourceMarkup(object, data.source) : undefined;
+    case 'html':
+    case 'diagram':
+    case 'chart':
+      return payload?.bodyKind === 'embed'
+        ? (svgSourceMarkup(object, data.html) ?? legacyEmbedPlaceholder(object))
+        : undefined;
     case 'image':
     case 'video':
       return svgImage(object, data, assets);

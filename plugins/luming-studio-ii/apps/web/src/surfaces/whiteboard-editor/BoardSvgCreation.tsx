@@ -1,22 +1,21 @@
 import { useState } from 'react';
 import type { BoardEditReceipt } from '../../data/whiteboard/index.js';
 import type { CanvasViewport } from '../../ui/domain/canvas/index.js';
-import { HtmlSourceDialog, type EmbedSourceDraft } from '../../ui/domain/objects/embed/index.js';
-import type { WhiteboardEditorFeatures } from './board-features.js';
+import { SvgSourceDialog, type SvgSourceDraft } from './SvgSourceDialog.js';
 import type { useGeometryEdits } from './geometry-session.js';
 
 type GeometryEditing = ReturnType<typeof useGeometryEdits>;
 type AppliedEdit = Extract<BoardEditReceipt, { kind: 'applied' }>;
 
-const initialTitle = 'HTML 图解';
+const initialTitle = 'SVG 图解';
 const insertionMargin = 80;
 
-export function useBoardHtmlCreation() {
-  const [draft, setDraft] = useState<EmbedSourceDraft>();
+export function useBoardSvgCreation() {
+  const [draft, setDraft] = useState<SvgSourceDraft>();
   const [submitted, setSubmitted] = useState(false);
 
   function handleOpen() {
-    setDraft({ title: initialTitle, html: '' });
+    setDraft({ title: initialTitle, source: '' });
     setSubmitted(false);
   }
 
@@ -26,7 +25,7 @@ export function useBoardHtmlCreation() {
   }
 
   function complete(receipt: AppliedEdit, ids: readonly string[]) {
-    if (receipt.objects.some(({ id, kind }) => kind === 'html' && ids.includes(id))) {
+    if (receipt.objects.some(({ id, kind }) => kind === 'svg' && ids.includes(id))) {
       handleClose();
     }
   }
@@ -36,25 +35,25 @@ export function useBoardHtmlCreation() {
       geometry.retryEdit();
       return;
     }
-    if (!canInsert || !draft?.html.trim()) {
+    if (!canInsert || !draft?.source.trim()) {
       return;
     }
 
     setSubmitted(true);
     geometry.handleEdit({
       kind: 'create',
-      interactionId: 'create-html',
+      interactionId: 'create-svg',
       object: {
-        kind: 'html',
+        kind: 'svg',
         label: draft.title.trim() || initialTitle,
         geometry: {
           x: (insertionMargin - viewport.x) / viewport.zoom,
           y: (insertionMargin - viewport.y) / viewport.zoom,
-          width: 1440,
-          height: 1120,
+          width: 1280,
+          height: 720,
           rotation: 0,
         },
-        metadata: { html: draft.html },
+        metadata: { source: draft.source },
       },
     });
   }
@@ -62,23 +61,21 @@ export function useBoardHtmlCreation() {
   return { draft, submitted, handleOpen, handleClose, setDraft, save, complete };
 }
 
-interface BoardHtmlCreationProps {
-  readonly creation: ReturnType<typeof useBoardHtmlCreation>;
+interface BoardSvgCreationProps {
+  readonly creation: ReturnType<typeof useBoardSvgCreation>;
   readonly geometry: GeometryEditing;
   readonly viewport: CanvasViewport;
   readonly canInsert: boolean;
-  readonly readHtmlSource?: WhiteboardEditorFeatures['readHtmlSource'];
   readonly onRestoreFocus: () => void;
 }
 
-export function BoardHtmlCreation({
+export function BoardSvgCreation({
   creation,
   geometry,
   viewport,
   canInsert,
-  readHtmlSource,
   onRestoreFocus,
-}: BoardHtmlCreationProps) {
+}: BoardSvgCreationProps) {
   const { draft, submitted } = creation;
   if (!draft) {
     return null;
@@ -89,13 +86,12 @@ export function BoardHtmlCreation({
   const error = submitted && 'detail' in state ? state.detail : undefined;
 
   return (
-    <HtmlSourceDialog
+    <SvgSourceDialog
       mode="create"
       draft={draft}
       saving={submitted && busy}
       retryOriginal={submitted && state.kind === 'unknown'}
       error={error}
-      readHtmlSource={readHtmlSource}
       onChange={creation.setDraft}
       onClose={creation.handleClose}
       onSave={() => creation.save(geometry, viewport, canInsert)}

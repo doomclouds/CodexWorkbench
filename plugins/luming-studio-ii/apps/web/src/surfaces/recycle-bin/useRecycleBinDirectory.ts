@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { CatalogManagementService, TrashedBoardSummary } from '../../data/catalog/index.js';
+import type { CatalogManagementService, CatalogWorkItem } from '../../data/catalog/index.js';
+import { readRecycleWorks, toRecycleTarget } from './recycle-bin-commands.js';
 
 interface DirectorySnapshot {
-  readonly boards: readonly TrashedBoardSummary[];
+  readonly works: readonly CatalogWorkItem[];
   readonly nextCursor?: string;
   readonly status: 'loading' | 'ready' | 'failed';
   readonly error?: string;
@@ -17,21 +18,22 @@ interface DirectoryRequest {
 const pageSize = 60;
 const searchDelay = 180;
 
-function mergeBoards(
-  previous: readonly TrashedBoardSummary[],
-  incoming: readonly TrashedBoardSummary[],
-) {
-  const byId = new Map(previous.map((item) => [item.board.boardId, item]));
+function mergeWorks(previous: readonly CatalogWorkItem[], incoming: readonly CatalogWorkItem[]) {
+  const byId = new Map(previous.map((item) => [toRecycleTarget(item).key, item]));
   for (const item of incoming) {
-    byId.set(item.board.boardId, item);
+    byId.set(toRecycleTarget(item).key, item);
   }
 
   return [...byId.values()];
 }
 
-export function useRecycleBinDirectory(management: CatalogManagementService, initialQuery = '') {
+export function useRecycleBinDirectory(
+  management: CatalogManagementService,
+  initialQuery = '',
+  includeHtmlPages = false,
+) {
   const [request, setRequest] = useState<DirectoryRequest>(() => ({ query: initialQuery }));
-  const [snapshot, setSnapshot] = useState<DirectorySnapshot>({ boards: [], status: 'loading' });
+  const [snapshot, setSnapshot] = useState<DirectorySnapshot>({ works: [], status: 'loading' });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,7 +44,9 @@ export function useRecycleBinDirectory(management: CatalogManagementService, ini
       Promise.resolve()
         .then(() => {
           signal.throwIfAborted();
-          return management.listTrashedBoards(
+          return readRecycleWorks(
+            management,
+            includeHtmlPages,
             { query: query.trim(), order: 'recent', pageSize, cursor },
             signal,
           );
@@ -54,7 +58,7 @@ export function useRecycleBinDirectory(management: CatalogManagementService, ini
 
           setSnapshot((previous) => ({
             status: 'ready',
-            boards: cursor ? mergeBoards(previous.boards, page.boards) : page.boards,
+            works: cursor ? mergeWorks(previous.works, page.items) : page.items,
             nextCursor: page.nextCursor,
           }));
         })
@@ -80,21 +84,21 @@ export function useRecycleBinDirectory(management: CatalogManagementService, ini
       clearTimeout(timer);
       controller.abort();
     };
-  }, [management, request]);
+  }, [management, request, includeHtmlPages]);
 
   function changeQuery(query: string) {
     if (query === request.query) {
       return;
     }
 
-    setSnapshot({ boards: [], status: 'loading' });
+    setSnapshot({ works: [], status: 'loading' });
     setRequest({ query, delay: query.trim() ? searchDelay : undefined });
   }
 
   function refresh(removedIds: readonly string[] = []) {
     const removed = new Set(removedIds);
     setSnapshot((previous) => ({
-      boards: previous.boards.filter(({ board }) => !removed.has(board.boardId)),
+      works: previous.works.filter((work) => !removed.has(toRecycleTarget(work).key)),
       status: 'loading',
     }));
     setRequest({ query: request.query });

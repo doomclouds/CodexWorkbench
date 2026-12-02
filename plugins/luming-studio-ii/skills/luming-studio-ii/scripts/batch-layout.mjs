@@ -61,7 +61,7 @@ function placeGroup(group, x, y) {
     label: group.title,
     bounds: { x, y, w: group.width, h: group.height },
   };
-  const items = group.items.map(({ id, width, height, type = 'html' }, index) => {
+  const items = group.items.map(({ id, width, height, type = 'svg' }, index) => {
     const column = index % columnsPerGroup;
     const row = Math.floor(index / columnsPerGroup);
     const left = x + padding + (column ? itemGap + group.widths[0] : 0);

@@ -218,11 +218,8 @@ function embedContent(
   focus: ContentFocus | undefined,
   includeText: boolean,
 ): PayloadProjection {
-  const markup = includeText && !focus ? savedMarkup(value.html) : undefined;
   return {
-    text: markup?.text,
-    textTruncated: markup?.truncated,
-    textOrigin: 'savedMarkup',
+    ...markupContent(value.html, focus, includeText),
     structure: {
       title: contextLabel(value.title ?? ''),
       sourceRevision: value.sourceRevision?.toString(),
@@ -230,6 +227,15 @@ function embedContent(
       ...(focus?.kind === 'html' && { nodeIds: focus.ids }),
     },
   };
+}
+
+function markupContent(
+  value: string | undefined,
+  focus: ContentFocus | undefined,
+  includeText: boolean,
+): PayloadProjection {
+  const markup = includeText && !focus ? savedMarkup(value) : undefined;
+  return { text: markup?.text, textTruncated: markup?.truncated, textOrigin: 'savedMarkup' };
 }
 
 function payloadContent(
@@ -295,6 +301,11 @@ function payloadContent(
     }
     case 'embed':
       return embedContent(body.value, focus, includeText);
+    case 'svg':
+      return {
+        ...markupContent(body.value.source, focus, includeText),
+        structure: { hasSource: true, sourceRevision: payload.payloadVersion?.toString() },
+      };
     case 'image':
       return { structure: { naturalSize: body.value.naturalSize, crop: body.value.crop } };
     case 'video':
@@ -314,7 +325,17 @@ function payloadContent(
 
 function savedSource(payload: ObjectPayload, focus?: ContentFocus) {
   const { body } = payload;
-  if (body.case !== 'embed' || !body.value.html || focus) {
+  if (focus) {
+    return undefined;
+  }
+  if (body.case === 'svg') {
+    return {
+      svg: body.value.source.slice(0, maximumSource),
+      sourceRevision: payload.payloadVersion?.toString(),
+      truncated: body.value.source.length > maximumSource,
+    };
+  }
+  if (body.case !== 'embed' || !body.value.html) {
     return undefined;
   }
 

@@ -7,8 +7,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  block-size: 57px;
-  padding: 8px 20px;
+  block-size: var(--studio-work-header-height, 57px);
+  padding: var(--studio-work-header-padding, 8px 20px);
   border-block-end: 1px solid var(--board-chrome-border, #d9d9d9);
   color: var(--board-chrome-text, CanvasText);
   background: var(--board-chrome, Canvas);
@@ -19,7 +19,7 @@
   min-inline-size: 0;
   flex: 1;
   align-items: center;
-  gap: 9px;
+  gap: var(--studio-work-header-title-gap, 9px);
 }
 
 .whiteboard-chrome.whiteboard-chrome--document {
