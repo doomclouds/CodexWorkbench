@@ -7,6 +7,7 @@ import {
   inspectEmbedPaint,
   observe,
   observeEmbedPayloadReads,
+  observeStandaloneSvgCanvas,
   readCanvas,
   screenshot,
   test,
@@ -1012,4 +1013,89 @@ test("[EDIT-HTML-14] 未选中的 SVG 图解在 100% 和 200% 保留作者样式
     }
     await screenshot(page, testInfo, `svg-author-style-${percent}`);
   }
+});
+
+test("[EDIT-HTML-15] SVG 图解缩放往返复用位图，全屏显示原 HTML", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const svg = embeddedObject({
+    id: "standalone-svg-overview",
+    label: "可缓存的 SVG 图解",
+    html: `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><style>
+  html, body, main, svg { width: 100%; height: 100%; margin: 0; }
+  body { background: #f5f5f5; }
+  svg { display: block; }
+  .diagram-panel { fill: #287ac8; }
+  text { fill: #a52158; font-size: 86px; font-weight: bold; }
+</style></head><body><main>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 390" role="img" aria-label="合成图形">
+    <rect class="diagram-panel" x="45" y="145" width="460" height="160"/>
+    <text x="50" y="115">SVG</text>
+  </svg>
+</main></body></html>`,
+  });
+  const scripted = embeddedObject({
+    id: "scripted-html-overview",
+    label: "脚本图解",
+    x: 720,
+    html: `<h1 id="script-result">等待脚本</h1>
+<p id="script-session"></p>
+<script>
+  document.getElementById("script-result").textContent = "脚本已执行";
+  document.getElementById("script-session").textContent = "运行实例：" + performance.timeOrigin;
+</script>`,
+  });
+  const preview = page.getByRole("img", { name: svg.label, exact: true });
+  const scriptFrame = embedFrame(page, scripted.label);
+  const scriptSession = scriptFrame.getByText(/^运行实例：\d/u);
+  await openOriginal(page, studio, "SVG 位图缩放往返", [svg, scripted]);
+  await expect(heading(scriptFrame, "脚本已执行")).toBeVisible();
+  const firstScriptSession = await scriptSession.textContent();
+
+  let readCanvasPreview;
+  let firstBitmap;
+  for (const percent of [50, 100, 25]) {
+    await setOverviewZoom(page, `${percent}%`);
+    await expect
+      .poll(async () => (await readCanvas(page, studio)).zoom)
+      .toBeCloseTo(percent / 100, 4);
+    await expect(scriptSession).toHaveText(firstScriptSession);
+
+    if (studio.edition === "ii") {
+      const overview = percent <= 50;
+      await expect(preview).toHaveAttribute("data-standalone-svg", "");
+      await expect(preview).toHaveJSProperty("localName", overview ? "canvas" : "img");
+      if (percent === 50) {
+        readCanvasPreview = await observeStandaloneSvgCanvas(page, svg.id);
+        firstBitmap = await readCanvasPreview();
+        expect(firstBitmap).toMatchObject({ sameCanvas: true, visible: true });
+        expect(firstBitmap.bitmapSize[0]).toBeGreaterThan(1);
+        expect(firstBitmap.bitmapSize[1]).toBeGreaterThan(1);
+      } else {
+        await expect.poll(readCanvasPreview).toEqual({ ...firstBitmap, visible: overview });
+      }
+    }
+
+    await expect
+      .poll(async () => {
+        const { counts } = await inspectEmbedPaint(page, studio, svg.id, {
+          panel: [40, 122, 200],
+          text: [165, 33, 88],
+        });
+
+        return counts.panel > 500 && counts.text > 20;
+      })
+      .toBe(true);
+  }
+  await screenshot(page, testInfo, "svg-bitmap-reused-after-zoom");
+
+  await selectOriginal(page, studio, svg.id);
+  await button(page, "全屏观看选区").click();
+  await expect(page.getByRole("toolbar", { name: "全屏观看工具", exact: true })).toBeVisible();
+  const original = embedFrame(page, svg.label);
+  await expect(original.getByRole("img", { name: "合成图形", exact: true })).toBeVisible();
+  await expect(original.getByText("SVG", { exact: true })).toHaveCSS("fill", "rgb(165, 33, 88)");
+  await screenshot(page, testInfo, "svg-original-html-in-fullscreen");
 });

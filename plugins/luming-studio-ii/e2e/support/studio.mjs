@@ -24,6 +24,7 @@ export {
   embedFrame,
   inspectEmbedPaint,
   observeEmbedPayloadReads,
+  observeStandaloneSvgCanvas,
 } from "./embed.mjs";
 export { chooseDocumentImage, readDocumentDownload } from "./document-download.mjs";
 export { failNextDocumentSave, holdNextDocumentSave } from "./document-failure.mjs";

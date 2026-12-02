@@ -1,10 +1,17 @@
+import { renderStandaloneSvg } from './standalone-svg-preview.js';
+
 export interface EmbedOverviewSize {
   readonly width: number;
   readonly height: number;
 }
 
+export interface EmbedPreview {
+  readonly src: string;
+  readonly rasterSize?: EmbedOverviewSize;
+}
+
 interface StaticPreview {
-  readonly image: string;
+  readonly result: EmbedPreview;
   readonly standaloneSvg: boolean;
 }
 
@@ -142,14 +149,15 @@ function onlyContentElement(container: Element) {
   return hasText ? undefined : element;
 }
 
-function canPreviewStandaloneSvg(parsed: Document) {
+function findStandaloneSvg(parsed: Document) {
   const element = onlyContentElement(parsed.body);
   const svg = element?.localName === 'main' ? onlyContentElement(element) : element;
-  if (svg?.namespaceURI !== svgNamespace || svg.localName !== 'svg') {
-    return false;
-  }
 
-  return !parsed.querySelector('style');
+  return svg?.namespaceURI === svgNamespace && svg.localName === 'svg' ? svg : undefined;
+}
+
+function imageUrl(image: string) {
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image);
 }
 
 function renderPreview(parsed: Document, width: number, height: number) {
@@ -164,11 +172,11 @@ function renderPreview(parsed: Document, width: number, height: number) {
   const xml = new XMLSerializer().serializeToString(parsed.documentElement);
   const image = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#f5f5f5"/><foreignObject width="${width}" height="${height}">${xml}</foreignObject></svg>`;
 
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image);
+  return imageUrl(image);
 }
 
 function cachePreview(key: string, preview: StaticPreview | undefined) {
-  const bytes = 2 * (key.length + (preview?.image.length ?? 0));
+  const bytes = 2 * (key.length + (preview?.result.src.length ?? 0));
   if (bytes > maxCachedBytes) {
     return;
   }
@@ -184,6 +192,27 @@ function cachePreview(key: string, preview: StaticPreview | undefined) {
   }
   cache.set(key, { preview, bytes });
   cachedBytes += bytes;
+}
+
+function previewForDocument(
+  parsed: Document,
+  width: number,
+  height: number,
+  standaloneSvgOnly: boolean,
+): StaticPreview | undefined {
+  const svg = findStandaloneSvg(parsed);
+  const rasterSource = svg && renderStandaloneSvg(parsed, svg, width, height);
+  const standaloneSvg = Boolean(svg && (rasterSource || !parsed.querySelector('style')));
+  if (standaloneSvgOnly && !standaloneSvg) {
+    return undefined;
+  }
+
+  return {
+    result: rasterSource
+      ? { src: imageUrl(rasterSource), rasterSize: { width, height } }
+      : { src: renderPreview(parsed, width, height) },
+    standaloneSvg,
+  };
 }
 
 function readStaticPreview(
@@ -215,14 +244,11 @@ function readStaticPreview(
   }
 
   const parsed = parseStaticDocument(source);
-  const standaloneSvg = parsed ? canPreviewStandaloneSvg(parsed) : false;
-  if (parsed && standaloneSvgOnly && !standaloneSvg) {
+  const preview = parsed && previewForDocument(parsed, width, height, standaloneSvgOnly);
+  if (parsed && standaloneSvgOnly && !preview) {
     return undefined;
   }
 
-  const preview = parsed
-    ? { image: renderPreview(parsed, width, height), standaloneSvg }
-    : undefined;
   cachePreview(key, preview);
 
   return preview;
@@ -232,7 +258,7 @@ export function embedOverviewPreview(
   source: string | undefined,
   size: EmbedOverviewSize,
   mode: 'overview' | 'standalone-svg' = 'overview',
-) {
+): EmbedPreview | undefined {
   const standaloneSvgOnly = mode === 'standalone-svg';
   if (standaloneSvgOnly && (!source || !/<svg(?=[\s/>])/iu.test(source))) {
     return undefined;
@@ -240,5 +266,5 @@ export function embedOverviewPreview(
 
   const preview = readStaticPreview(source, size, standaloneSvgOnly);
 
-  return standaloneSvgOnly && !preview?.standaloneSvg ? undefined : preview?.image;
+  return standaloneSvgOnly && !preview?.standaloneSvg ? undefined : preview?.result;
 }

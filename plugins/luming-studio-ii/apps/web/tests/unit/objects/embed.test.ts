@@ -44,7 +44,7 @@ describe('overview HTML image', () => {
   it('retains the supported markup, styles and native viewport dimensions', () => {
     const source =
       '<!doctype html><meta charset="utf-8"><style>body{color:#369}</style><strong>x</strong>';
-    const image = overview(source);
+    const image = overview(source)?.src;
     expect(image).toMatch(/^data:image\/svg\+xml;charset=utf-8,/u);
     const markup = decodeURIComponent(image!.split(',')[1]!);
     expect(markup).toContain('<foreignObject width="418" height="198">');
@@ -56,7 +56,7 @@ describe('overview HTML image', () => {
   it('preserves HTML head and body placement for structural selectors', () => {
     const source =
       '<style>body > :first-child{background:red}</style><main>x</main><style>p{color:blue}</style>';
-    const image = overview(source);
+    const image = overview(source)?.src;
     const markup = decodeURIComponent(image!.split(',')[1]!);
     expect(markup).toContain('body &gt; :first-child{background:red}</style></head><body><main>');
     expect(markup).toContain('<main>x</main><style>p{color:blue}</style></body>');
@@ -69,7 +69,7 @@ describe('overview HTML image', () => {
 <svg viewBox="0 0 80 60" aria-label="架构图"><defs><marker id="arrow" refX="6" refY="5">
 <polygon points="0 0,6 5,0 10" fill="#369" /></marker></defs>
 <path d="M0 5H60" marker-end="url(#arrow)" /></svg></body></html>`;
-    const image = overview(source);
+    const image = overview(source)?.src;
     expect(image).toMatch(/^data:image\/svg\+xml;charset=utf-8,/u);
     const markup = decodeURIComponent(image!.split(',')[1]!);
     expect(markup).toContain('lang="zh-CN"');
@@ -95,6 +95,68 @@ describe('overview HTML image', () => {
     expect(embedOverviewPreview(mixed, size)).toBeDefined();
     expect(serialize).toHaveBeenCalledTimes(2);
     expect(embedOverviewPreview(scripted, size, 'standalone-svg')).toBeUndefined();
+  });
+
+  const fullViewportCss =
+    'html,body,main{width:100%;height:100%;margin:0;overflow:hidden;background:#edf4ff;color:#236}' +
+    'svg{width:100%;height:100%;display:block}';
+
+  it('converts a styled single SVG to a standalone image with its drawing styles and aspect ratio', () => {
+    const window = previewEnvironment();
+    const size = { width: 420, height: 200 };
+    const source = `<!doctype html><html lang="zh-CN"><head><style>
+      ${fullViewportCss}
+      text{font-family:Arial,sans-serif;fill:currentColor}
+      .name,.subtitle{font-size:21px;fill:#369}
+      .edge{stroke:#147;stroke-width:2;stroke-dasharray:3 2}
+      </style></head><body><main><svg viewBox="0 0 80 60" width="80" height="60"
+        preserveAspectRatio="xMidYMid meet"><text class="name">Node</text>
+        <path class="edge" d="M0 5H60"/></svg></main></body></html>`;
+
+    const preview = embedOverviewPreview(source, size, 'standalone-svg');
+    expect(preview?.rasterSize).toEqual({ width: 418, height: 198 });
+    expect(embedOverviewPreview(source, size)).toBe(preview);
+    const markup = decodeURIComponent(preview!.src.split(',')[1]!);
+    const image = new window.DOMParser().parseFromString(markup, 'image/svg+xml');
+    expect(image.querySelector('parsererror, foreignObject')).toBeNull();
+    const root = image.documentElement;
+    expect(root.getAttribute('viewBox')).toBe('0 0 418 198');
+    expect(root.getAttribute('xml:lang')).toBe('zh-CN');
+    expect(root.getAttribute('style')).toContain('color:#236');
+    expect(root.firstElementChild?.getAttribute('fill')).toBe('#edf4ff');
+    const drawing = root.querySelector('svg');
+    expect(drawing?.getAttribute('viewBox')).toBe('0 0 80 60');
+    expect(drawing?.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
+    expect(drawing?.querySelector('text')?.getAttribute('class')).toBe('name');
+    expect(drawing?.querySelector('style')?.textContent).toContain(
+      '.name,.subtitle{font-size:21px;fill:#369}',
+    );
+    expect(drawing?.querySelector('style')?.textContent).toContain(
+      '.edge{stroke:#147;stroke-width:2;stroke-dasharray:3 2}',
+    );
+  });
+
+  it.each([
+    ['a non-full-size viewport', { css: 'main{width:80%}' }],
+    ['a layout-changing rule for the drawing', { css: '.name{width:100px}' }],
+    ['a wrapper style', { main: ' style="padding:8px"' }],
+    ['a wrapper-dependent selector', { css: 'main .name{fill:#369}' }],
+    ['stretching the SVG', { svg: ' preserveAspectRatio="none"' }],
+    ['an invalid view box', { viewBox: '0 0 0 60' }],
+  ] as const)('keeps the HTML overview and live detail fallback for %s', (_, options) => {
+    previewEnvironment();
+    const size = { width: 420, height: 200 };
+    const css = 'css' in options ? options.css : '';
+    const main = 'main' in options ? options.main : '';
+    const svg = 'svg' in options ? options.svg : '';
+    const viewBox = 'viewBox' in options ? options.viewBox : '0 0 80 60';
+    const source = `<style>${fullViewportCss}${css}</style>
+      <main${main}><svg viewBox="${viewBox}"${svg}><text class="name">Node</text></svg></main>`;
+
+    const overview = embedOverviewPreview(source, size);
+    expect(overview?.rasterSize).toBeUndefined();
+    expect(decodeURIComponent(overview!.src)).toContain('<foreignObject');
+    expect(embedOverviewPreview(source, size, 'standalone-svg')).toBeUndefined();
   });
 
   it.each([
@@ -133,7 +195,7 @@ describe('overview HTML image', () => {
       );
       const size = { width: 420, height: 200 };
       const images = sources.map((source) => embedOverviewPreview(source, size));
-      expect(images.every((image) => image?.startsWith('data:image/svg+xml'))).toBe(true);
+      expect(images.every((image) => image?.src.startsWith('data:image/svg+xml'))).toBe(true);
       expect(parse).toHaveBeenCalledTimes(40);
 
       expect(sources.map((source) => embedOverviewPreview(source, size))).toEqual(images);

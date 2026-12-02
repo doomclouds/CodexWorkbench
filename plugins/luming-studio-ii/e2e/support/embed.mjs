@@ -48,7 +48,31 @@ export async function countOverviewEmbeds(page, studio) {
   return page
     .locator(".studio-ui-embed__preview")
     .evaluateAll(
-      (images) => images.filter((image) => image.complete && image.naturalWidth > 0).length,
+      (previews) =>
+        previews.filter(
+          (preview) =>
+            preview.checkVisibility() &&
+            (preview.localName === "canvas" || (preview.complete && preview.naturalWidth > 0)),
+        ).length,
+    );
+}
+
+export async function observeStandaloneSvgCanvas(page, id) {
+  const object = page.locator(`[data-canvas-object="${id}"]`);
+  const selector = "canvas.studio-ui-embed__preview[data-standalone-svg]";
+  const original = await object.locator(selector).evaluateHandle((canvas) => canvas);
+
+  return () =>
+    object.evaluate(
+      (element, { selector, original }) => {
+        const canvas = element.querySelector(selector);
+        return {
+          sameCanvas: canvas === original,
+          bitmapSize: canvas && [canvas.width, canvas.height],
+          visible: canvas?.checkVisibility() ?? false,
+        };
+      },
+      { selector, original },
     );
 }
 
