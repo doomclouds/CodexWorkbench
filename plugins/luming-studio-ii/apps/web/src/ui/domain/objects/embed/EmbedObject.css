@@ -48,6 +48,10 @@
   object-fit: contain;
 }
 
+canvas.studio-ui-embed__preview[data-standalone-svg]:not([hidden]) {
+  will-change: transform;
+}
+
 .studio-ui-embed__preview[hidden] {
   display: none;
 }
