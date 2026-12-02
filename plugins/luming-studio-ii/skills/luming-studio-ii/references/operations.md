@@ -7,6 +7,7 @@
 | 需要完成的事 | Studio II 入口 |
 | --- | --- |
 | 找板、找目标、取得可写版本 | `artifact_list`，再用 `artifact_read` 有界读取 |
+| 按工作台目录找板 | `folder_list`，省略 `folderId` 查看根目录，按 `nextOffset` 翻页 |
 | 了解分区、正文结构或保存态画面 | `artifact_context`，见[按任务读取上下文](context-reading.md) |
 | 实际几何和正文写入 | `artifact_activity` 声明范围，`artifact_apply` 提交有序操作 |
 | 提议几个版本供用户审阅 | 用已确认冻结 `sourceId` 调 `artifact_suggest`，在备注列表预览或接受 |

@@ -2,6 +2,9 @@ import type {
   CatalogBoardSummary,
   CatalogCreatedReceipt,
   CatalogDuplicateFailure,
+  CatalogFolderContents,
+  CatalogFolderItem,
+  CatalogFolderLookup,
   CatalogLifecycleChange,
   CatalogLookup,
   CatalogManagedBoard,
@@ -14,6 +17,14 @@ import type {
 import type { SqliteConnection, SqliteDatabase, SqliteRow } from '../../platform/index.js';
 import { registerBoard } from '../board-registration/index.js';
 import { duplicateBoard } from './duplicate-board.js';
+import {
+  placeBoard,
+  readFolder,
+  readFolderPath,
+  readFolderSummary,
+  renameFolder,
+  saveFolder,
+} from './folder-storage.js';
 import { getManagementReceipt, saveManagementReceipt } from './management-receipts.js';
 import { catalogSchema } from './schema.js';
 import { readCatalogThumbnail } from './thumbnail.js';
@@ -152,6 +163,46 @@ function listBoards(connection: SqliteConnection, lookup: CatalogLookup): Catalo
   return listRows(connection, lookup, condition, catalogOrderings[lookup.order]).map(
     readListSummary,
   );
+}
+
+function readFolderItem(row: SqliteRow): CatalogFolderItem {
+  return row.item_kind === 0n
+    ? { kind: 'folder', folder: readFolderSummary(row) }
+    : { kind: 'board', board: readListSummary(row) };
+}
+
+function listFolder(
+  connection: SqliteConnection,
+  { actorId, folderId, limit, offset }: CatalogFolderLookup,
+): CatalogFolderContents | undefined {
+  const path = folderId === undefined ? [] : readFolderPath(connection, actorId, folderId);
+  if (folderId !== undefined && path.length === 0) {
+    return undefined;
+  }
+
+  const statement = connection.prepare(`
+    WITH members AS (
+      SELECT 0 AS item_kind, folder_id, name, NULL AS board_id, NULL AS title,
+        NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
+        NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision
+      FROM catalog_folders
+      WHERE actor_id = ? AND parent_folder_id IS ?
+      UNION ALL
+      SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision
+      ${catalogTables}
+      LEFT JOIN catalog_board_placements AS placement
+        ON placement.actor_id = m.actor_id AND placement.board_id = b.board_id
+      WHERE m.actor_id = ? AND ${activeBoards} AND placement.folder_id IS ?
+    )
+    SELECT * FROM members
+    ORDER BY item_kind, lower(name), ${catalogOrderings.recent.columns}, folder_id
+    LIMIT ? OFFSET ?
+  `);
+  statement.setReadBigInts(true);
+  const parent = folderId ?? null;
+  const items = statement.all(actorId, parent, actorId, parent, limit, offset);
+
+  return { path, items: items.map(readFolderItem) };
 }
 
 function listTrashedBoards(
@@ -357,6 +408,7 @@ export function createCatalogRepository(
 
   return {
     listBoards: (lookup) => database.read((connection) => listBoards(connection, lookup)),
+    listFolder: (lookup) => database.read((connection) => listFolder(connection, lookup)),
     listTrashedBoards: (lookup) =>
       database.read((connection) => listTrashedBoards(connection, lookup)),
     readThumbnail: (lookup, cached) =>
@@ -392,6 +444,20 @@ export function createCatalogRepository(
             return rejected;
           },
           getManagedBoard: (actorId, boardId) => getManagedBoard(connection, actorId, boardId),
+          readFolder: (actorId, folderId) => readFolder(connection, actorId, folderId),
+          saveFolder: (actorId, folder) => {
+            saveFolder(connection, actorId, folder);
+            changed = true;
+          },
+          renameFolder: (actorId, folder) => {
+            renameFolder(connection, actorId, folder);
+            changed = true;
+          },
+          placeBoard: (actorId, boardId, folderId) => {
+            if (placeBoard(connection, actorId, boardId, folderId)) {
+              changed = true;
+            }
+          },
           changeBoard: (board, lifecycle) => {
             changeBoard(connection, board, recordLifecycleVersion, lifecycle);
             changed = true;

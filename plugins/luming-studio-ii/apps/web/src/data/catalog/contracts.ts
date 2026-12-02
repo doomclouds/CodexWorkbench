@@ -70,7 +70,42 @@ export type CatalogPost = (
   signal?: AbortSignal,
 ) => Promise<Uint8Array>;
 
+export interface CatalogFolder {
+  readonly folderId: string;
+  readonly name: string;
+}
+
+export type CatalogFolderItem =
+  | { readonly kind: 'folder'; readonly folder: CatalogFolder }
+  | { readonly kind: 'board'; readonly board: CatalogBoardSummary };
+
+export interface CatalogFolderPage {
+  readonly path: readonly CatalogFolder[];
+  readonly items: readonly CatalogFolderItem[];
+  readonly nextOffset?: number;
+}
+
+export interface CatalogFolderService {
+  listFolder(
+    request: { readonly folderId?: string; readonly pageSize: number; readonly offset?: number },
+    signal?: AbortSignal,
+  ): Promise<CatalogFolderPage>;
+  createFolder(
+    request: { readonly folderId: string; readonly parentFolderId?: string; readonly name: string },
+    signal?: AbortSignal,
+  ): Promise<CatalogFolder>;
+  renameFolder(
+    request: { readonly folderId: string; readonly name: string },
+    signal?: AbortSignal,
+  ): Promise<CatalogFolder>;
+  moveBoardToFolder(
+    request: { readonly boardId: string; readonly folderId?: string },
+    signal?: AbortSignal,
+  ): Promise<void>;
+}
+
 export interface BoardCatalogService {
+  readonly folders?: CatalogFolderService;
   listBoards(request: CatalogListRequest, signal?: AbortSignal): Promise<CatalogPage>;
   watchChanges?(cursor: string, onChange: (cursor: string) => void, signal: AbortSignal): void;
   readonly getBoardThumbnail?: ReadCatalogThumbnail;

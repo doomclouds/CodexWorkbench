@@ -4,6 +4,7 @@ import { StudioApp, type StudioAppProps } from '../../src/app/index.js';
 import type {
   BoardCatalogService,
   CatalogBoardSummary,
+  CatalogFolderPage,
   CatalogManagementService,
 } from '../../src/data/catalog/index.js';
 import { createControlFixture } from '../support/render-control.js';
@@ -193,6 +194,71 @@ function appMock() {
 }
 
 describe('legacy Workbench creation through the Studio app', () => {
+  it('discards a folder response received after navigating back and retries the failed page', async () => {
+    const { props } = appMock();
+    const folder = { folderId: 'project', name: '项目' };
+    const unsupportedMutation = () => Promise.reject(new Error('不应修改目录'));
+    let finishOpen!: (page: CatalogFolderPage) => void;
+    const opened = new Promise<CatalogFolderPage>((resolve) => {
+      finishOpen = resolve;
+    });
+    const offsets: number[] = [];
+    let openedSignal: AbortSignal | undefined;
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      folders: {
+        async listFolder({ folderId, offset }, signal) {
+          if (folderId) {
+            openedSignal = signal;
+            return opened;
+          }
+
+          if (offset === undefined) {
+            return { path: [], items: [{ kind: 'folder', folder }], nextOffset: 1 };
+          }
+
+          offsets.push(offset);
+          if (offsets.length === 1) {
+            throw new Error('读取下一页失败');
+          }
+
+          return { path: [], items: [{ kind: 'board', board: secondBoard }] };
+        },
+        createFolder: unsupportedMutation,
+        renameFolder: unsupportedMutation,
+        moveBoardToFolder: unsupportedMutation,
+      },
+    };
+    const fixture = createControlFixture();
+    const host = fixture.host;
+    const currentFolder = () => host.querySelector('nav[aria-label="文件夹路径"] [aria-current]');
+
+    try {
+      await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      await click(host, '筛选作品');
+      await click(host, '文件夹');
+      await click(host, '打开文件夹：项目');
+      await click(host, '根目录');
+
+      expect(openedSignal?.aborted).toBe(true);
+      await act(async () => {
+        finishOpen({ path: [folder], items: [{ kind: 'board', board: existingBoard }] });
+      });
+      expect(currentFolder()?.textContent).toBe('根目录');
+      expect(host.textContent).not.toContain(existingBoard.title);
+
+      await click(host, '加载更多');
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain('读取下一页失败');
+      expect(host.textContent).toContain(folder.name);
+      await click(host, '重试');
+      expect(offsets).toEqual([1, 1]);
+      expect(host.textContent).toContain(folder.name);
+      expect(host.textContent).toContain(secondBoard.title);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it('keeps the mounted directory visible while applying an external catalog event', async () => {
     const { props } = appMock();
     type Page = Awaited<ReturnType<BoardCatalogService['listBoards']>>;

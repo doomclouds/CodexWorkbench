@@ -124,6 +124,10 @@ test('declares the request, response and streaming direction of every Studio RPC
       'BoardCatalogService',
       [
         'ListBoards',
+        'ListFolder',
+        'CreateFolder',
+        'RenameFolder',
+        'MoveBoardToFolder',
         'WaitForBoardCatalogChange',
         'ListTrashedBoards',
         'GetBoardThumbnail',

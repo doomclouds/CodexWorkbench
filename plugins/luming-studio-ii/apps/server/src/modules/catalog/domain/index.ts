@@ -19,6 +19,20 @@ export interface CatalogBoardSummary {
   readonly previewRevision?: bigint;
 }
 
+export interface CatalogFolder {
+  readonly folderId: string;
+  readonly name: string;
+}
+
+export type CatalogFolderItem =
+  | { readonly kind: 'folder'; readonly folder: CatalogFolder }
+  | { readonly kind: 'board'; readonly board: CatalogBoardSummary };
+
+export interface CatalogFolderContents {
+  readonly path: readonly CatalogFolder[];
+  readonly items: readonly CatalogFolderItem[];
+}
+
 export interface CatalogManagedBoard {
   readonly board: CatalogBoardSummary;
   readonly trashedAtMillis?: bigint;

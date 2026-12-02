@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
   type ChangeEvent,
+  type ReactNode,
 } from 'react';
 import { AlertCircle, ArrowLeft, LayoutGrid, Loader2, Plus } from 'lucide-react';
 import {
@@ -14,6 +15,7 @@ import {
   type CatalogBoardSummary,
   type CatalogDirectory,
   type CatalogDirectorySnapshot,
+  type CatalogFolder,
   type CatalogManagementService,
 } from '../../data/catalog/index.js';
 import { Button, OperationNotice } from '../../ui/base/index.js';
@@ -23,11 +25,13 @@ import {
   type RenderWorkbenchThumbnail,
   type WorkbenchBoardAction,
 } from './WorkbenchCards.js';
+import { FolderNameDialog, MoveBoardDialog, WorkbenchFolders } from './WorkbenchFolders.js';
 import { ManagementStatus, RenameBoardDialog } from './WorkbenchManagement.js';
 import { WorkbenchToolbar, type WorkbenchSearchExpansion } from './WorkbenchToolbar.js';
 import type { WorkbenchPreferences } from './preferences.js';
 import { useBoardManagement } from './useBoardManagement.js';
 import { useCopyBoardLink, type BoardLinkNotice, type CopyBoardLink } from './useCopyBoardLink.js';
+import { useFolderContents } from './useFolderContents.js';
 import './workbench.css';
 
 interface WorkbenchArchiveImport {
@@ -75,23 +79,25 @@ interface CatalogResultsProps {
   readonly snapshot: CatalogDirectorySnapshot;
   readonly directory: CatalogDirectory;
   readonly layout: WorkbenchPreferences['layout'];
-  readonly onOpenBoard: (boardId: string) => void;
   readonly createBlocked: boolean;
   readonly onCreate: () => void;
-  readonly onManage?: (
-    board: CatalogBoardSummary,
-    action: WorkbenchBoardAction,
-    trigger: HTMLButtonElement,
-  ) => void;
-  readonly onDuplicate?: (board: CatalogBoardSummary, trigger: HTMLButtonElement) => void;
-  readonly onCopyLink?: (boardId: string) => void;
-  readonly renderThumbnail?: RenderWorkbenchThumbnail;
+  readonly renderBoard: (board: CatalogBoardSummary, showThumbnail: boolean) => ReactNode;
 }
 
 interface RenameTarget {
   readonly boardId: string;
   readonly title: string;
   readonly entryVersion: bigint;
+  readonly trigger: HTMLButtonElement;
+}
+
+interface FolderNameTarget {
+  readonly folder?: CatalogFolder;
+  readonly trigger: HTMLButtonElement;
+}
+
+interface MoveTarget {
+  readonly board: CatalogBoardSummary;
   readonly trigger: HTMLButtonElement;
 }
 
@@ -235,19 +241,14 @@ function CatalogResults({
   snapshot,
   directory,
   layout,
-  onOpenBoard,
   createBlocked,
   onCreate,
-  onManage,
-  onDuplicate,
-  onCopyLink,
-  renderThumbnail,
+  renderBoard,
 }: CatalogResultsProps) {
   const { kind, boards, error, query, nextCursor, loadingMore, pinnedOnly } = snapshot;
   const waiting = kind === 'loading' && boards.length === 0;
   const empty = kind === 'ready' && boards.length === 0 && !error;
   const retry = nextCursor ? directory.loadMore : directory.reload;
-  const cardThumbnail = kind === 'failed' ? undefined : renderThumbnail;
 
   return (
     <section className="studio-workbench-works" aria-label="作品管理">
@@ -279,19 +280,7 @@ function CatalogResults({
           className={'studio-workbench-cards studio-workbench-cards-' + layout}
           aria-busy={kind === 'loading' || loadingMore}
         >
-          {boards.map((board) => (
-            <BoardCard
-              key={board.boardId}
-              board={board}
-              layout={layout}
-              onOpen={onOpenBoard}
-              managementBlocked={createBlocked}
-              onAction={onManage}
-              onDuplicate={onDuplicate}
-              onCopyLink={onCopyLink}
-              renderThumbnail={cardThumbnail}
-            />
-          ))}
+          {boards.map((board) => renderBoard(board, kind !== 'failed'))}
         </div>
       )}
       {nextCursor && (
@@ -310,16 +299,21 @@ function CatalogResults({
 
 function WorkbenchTitle({
   pinnedOnly,
+  foldersOpen,
   busy,
   onBack,
 }: {
   readonly pinnedOnly: boolean;
+  readonly foldersOpen: boolean;
   readonly busy: boolean;
   readonly onBack: () => void;
 }) {
+  const globalTitle = pinnedOnly ? '已固定' : 'Luming Studio II';
+  const title = foldersOpen ? '文件夹' : globalTitle;
+
   return (
     <div className="studio-workbench-title">
-      {pinnedOnly && (
+      {(pinnedOnly || foldersOpen) && (
         <button
           type="button"
           className="studio-workbench-icon-button"
@@ -331,7 +325,7 @@ function WorkbenchTitle({
           <ArrowLeft size={21} />
         </button>
       )}
-      <h1>{pinnedOnly ? '已固定' : 'Luming Studio II'}</h1>
+      <h1>{title}</h1>
     </div>
   );
 }
@@ -360,11 +354,21 @@ export function WorkbenchSurface({
   const filterButton = useRef<HTMLButtonElement>(null);
   const duplicateTrigger = useRef<HTMLButtonElement | undefined>(undefined);
   const [rename, setRename] = useState<RenameTarget>();
-  const controls = useBoardManagement(management, createCommandId, handleManaged, directory.reload);
+  const [folderLocation, setFolderLocation] = useState<{ readonly folderId?: string }>();
+  const [folderNameTarget, setFolderNameTarget] = useState<FolderNameTarget>();
+  const [moveTarget, setMoveTarget] = useState<MoveTarget>();
+  const folderService = catalog.folders;
+  const foldersOpen = folderLocation !== undefined && folderService !== undefined;
+  const folders = useFolderContents(
+    foldersOpen ? folderService : undefined,
+    folderLocation?.folderId,
+  );
+  const controls = useBoardManagement(management, createCommandId, handleManaged, refreshResults);
   const linkCopy = useCopyBoardLink(copyBoardLink, onOpenSharing);
   const createBlocked = creation.blocked || archiveImport?.busy === true || controls.blocked;
   const catalogRefresh = archiveImport?.catalogRefresh ?? 0;
   const observedRefresh = useRef(catalogRefresh);
+  const refreshAfterImport = useEffectEvent(refreshResults);
   const duplicateRejected =
     creation.state.kind === 'rejected' && creation.state.action === 'duplicate'
       ? creation.state
@@ -389,7 +393,7 @@ export function WorkbenchSurface({
   useEffect(() => {
     if (observedRefresh.current !== catalogRefresh) {
       observedRefresh.current = catalogRefresh;
-      directory.reload();
+      refreshAfterImport();
     }
   }, [catalogRefresh, directory]);
 
@@ -398,13 +402,25 @@ export function WorkbenchSurface({
   }
 
   function handleScopeChange(pinnedOnly: boolean, clearQuery = false) {
+    setFolderLocation(undefined);
     directory.setPinnedOnly(pinnedOnly, clearQuery);
     preferences.onPinnedOnlyChange?.(pinnedOnly);
   }
 
-  function handleBackFromPinned() {
+  function handleBack() {
     handleScopeChange(false, true);
     filterButton.current?.focus();
+  }
+
+  function handleOpenFolder(folderId?: string) {
+    setFolderLocation({ folderId });
+  }
+
+  function refreshResults() {
+    directory.reload();
+    if (foldersOpen) {
+      folders.reload();
+    }
   }
 
   function handleArchiveInput(event: ChangeEvent<HTMLInputElement>) {
@@ -418,7 +434,7 @@ export function WorkbenchSurface({
 
   function handleManaged() {
     filterButton.current?.focus();
-    directory.reload();
+    refreshResults();
     setRename(undefined);
   }
 
@@ -456,24 +472,134 @@ export function WorkbenchSurface({
     }
   }
 
-  const renamingBoard = snapshot.boards.find(({ boardId }) => boardId === rename?.boardId);
-
-  function handleSaveRename(title: string) {
-    if (rename && !createBlocked && renamingBoard?.canManage === true) {
-      controls.manage(
-        { ...renamingBoard, entryVersion: rename.entryVersion },
-        { kind: 'rename', title },
-      );
-    }
+  function handleMove(board: CatalogBoardSummary, trigger: HTMLButtonElement) {
+    setMoveTarget({ board, trigger });
   }
 
-  function restoreRenameFocus(trigger: HTMLButtonElement) {
+  function handleFolderSaved() {
+    setFolderNameTarget(undefined);
+    folders.reload();
+  }
+
+  function handleBoardMoved() {
+    setMoveTarget(undefined);
+    refreshResults();
+  }
+
+  function renderBoard(board: CatalogBoardSummary, showThumbnail: boolean) {
+    return (
+      <BoardCard
+        key={board.boardId}
+        board={board}
+        layout={preferences.layout}
+        onOpen={onOpenBoard}
+        managementBlocked={createBlocked}
+        onAction={management ? handleManage : undefined}
+        onDuplicate={catalog.duplicateBoard ? handleDuplicate : undefined}
+        onCopyLink={linkCopy.copy}
+        onMove={folderService ? handleMove : undefined}
+        renderThumbnail={showThumbnail ? renderThumbnail : undefined}
+      />
+    );
+  }
+
+  function renderCatalog() {
+    if (foldersOpen) {
+      return (
+        <WorkbenchFolders
+          contents={folders}
+          folderId={folderLocation.folderId}
+          layout={preferences.layout}
+          blocked={createBlocked}
+          onOpen={handleOpenFolder}
+          onCreate={(trigger) => setFolderNameTarget({ trigger })}
+          onRename={(folder, trigger) => setFolderNameTarget({ folder, trigger })}
+          renderBoard={(board) => renderBoard(board, true)}
+        />
+      );
+    }
+
+    return (
+      <>
+        <NewBoardCard disabled={createBlocked} onCreate={creation.create} />
+        <CatalogResults
+          snapshot={snapshot}
+          directory={directory}
+          layout={preferences.layout}
+          createBlocked={createBlocked}
+          onCreate={creation.create}
+          renderBoard={renderBoard}
+        />
+      </>
+    );
+  }
+
+  function restoreActionFocus(trigger: HTMLButtonElement) {
     if (trigger.isConnected) {
       trigger.focus();
       return;
     }
 
     filterButton.current?.focus();
+  }
+
+  function renderBoardRename(target: RenameTarget) {
+    const folderBoard = folders.page?.items.find(
+      (item) => item.kind === 'board' && item.board.boardId === target.boardId,
+    );
+    const renamingFolderBoard = folderBoard?.kind === 'board' ? folderBoard.board : undefined;
+    const board = foldersOpen
+      ? renamingFolderBoard
+      : snapshot.boards.find(({ boardId }) => boardId === target.boardId);
+
+    function handleSaveRename(title: string) {
+      if (!createBlocked && board?.canManage === true) {
+        controls.manage({ ...board, entryVersion: target.entryVersion }, { kind: 'rename', title });
+      }
+    }
+
+    return (
+      <RenameBoardDialog
+        initialTitle={target.title}
+        blocked={createBlocked || board?.canManage !== true}
+        management={controls}
+        onClose={() => setRename(undefined)}
+        onSave={handleSaveRename}
+        restoreFocus={() => restoreActionFocus(target.trigger)}
+      />
+    );
+  }
+
+  function renderFolderDialogs() {
+    if (!folderService) {
+      return null;
+    }
+    if (folderNameTarget) {
+      return (
+        <FolderNameDialog
+          service={folderService}
+          folder={folderNameTarget.folder}
+          parentFolderId={folderLocation?.folderId}
+          createCommandId={createCommandId}
+          onClose={() => setFolderNameTarget(undefined)}
+          onSaved={handleFolderSaved}
+          restoreFocus={() => restoreActionFocus(folderNameTarget.trigger)}
+        />
+      );
+    }
+    if (moveTarget) {
+      return (
+        <MoveBoardDialog
+          service={folderService}
+          board={moveTarget.board}
+          onClose={() => setMoveTarget(undefined)}
+          onSaved={handleBoardMoved}
+          restoreFocus={() => restoreActionFocus(moveTarget.trigger)}
+        />
+      );
+    }
+
+    return null;
   }
 
   return (
@@ -485,25 +611,27 @@ export function WorkbenchSurface({
         <header className="studio-workbench-header">
           <WorkbenchTitle
             pinnedOnly={snapshot.pinnedOnly}
+            foldersOpen={foldersOpen}
             busy={createBlocked}
-            onBack={handleBackFromPinned}
+            onBack={handleBack}
           />
           <WorkbenchToolbar
             query={snapshot.query}
             searchExpansion={searchExpansion}
             pinnedOnly={snapshot.pinnedOnly}
+            foldersOpen={foldersOpen}
             preferences={preferences}
             createBusy={creation.createBusy}
             createBlocked={createBlocked}
             onQueryChange={directory.setQuery}
             onPinnedOnlyChange={handleScopeChange}
+            onOpenFolders={folderService ? handleOpenFolder : undefined}
             onCreate={creation.create}
             onImport={archiveImport ? openArchivePicker : undefined}
             onOpenTrash={onOpenTrash}
             filterButton={filterButton}
           />
         </header>
-        <NewBoardCard disabled={createBlocked} onCreate={creation.create} />
         {archiveImport && (
           <input
             ref={archiveInput}
@@ -514,29 +642,10 @@ export function WorkbenchSurface({
             onChange={handleArchiveInput}
           />
         )}
-        <CatalogResults
-          snapshot={snapshot}
-          directory={directory}
-          layout={preferences.layout}
-          onOpenBoard={onOpenBoard}
-          createBlocked={createBlocked}
-          onCreate={creation.create}
-          onManage={management ? handleManage : undefined}
-          onDuplicate={catalog.duplicateBoard ? handleDuplicate : undefined}
-          onCopyLink={linkCopy.copy}
-          renderThumbnail={renderThumbnail}
-        />
+        {renderCatalog()}
       </main>
-      {rename && (
-        <RenameBoardDialog
-          initialTitle={rename.title}
-          blocked={createBlocked || renamingBoard?.canManage !== true}
-          management={controls}
-          onClose={() => setRename(undefined)}
-          onSave={handleSaveRename}
-          restoreFocus={() => restoreRenameFocus(rename.trigger)}
-        />
-      )}
+      {rename && renderBoardRename(rename)}
+      {renderFolderDialogs()}
     </div>
   );
 }

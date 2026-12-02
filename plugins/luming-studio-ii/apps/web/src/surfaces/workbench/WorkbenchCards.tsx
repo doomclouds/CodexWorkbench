@@ -1,5 +1,14 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Copy, FileCode2, MoreHorizontal, Pin, Plus, Share2, Trash2 } from 'lucide-react';
+import {
+  Copy,
+  FileCode2,
+  FolderInput,
+  MoreHorizontal,
+  Pin,
+  Plus,
+  Share2,
+  Trash2,
+} from 'lucide-react';
 import type { CatalogBoardSummary, CatalogThumbnailRequest } from '../../data/catalog/index.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import type { WorkbenchLayout } from './preferences.js';
@@ -17,12 +26,13 @@ interface BoardCardProps {
     trigger: HTMLButtonElement,
   ) => void;
   readonly onDuplicate?: (board: CatalogBoardSummary, trigger: HTMLButtonElement) => void;
+  readonly onMove?: (board: CatalogBoardSummary, trigger: HTMLButtonElement) => void;
   readonly onCopyLink?: (boardId: string) => void;
   readonly renderThumbnail?: RenderWorkbenchThumbnail;
 }
 
 export type WorkbenchBoardAction = 'rename' | 'pin' | 'trash';
-type CardMenuAction = WorkbenchBoardAction | 'duplicate' | 'copyLink';
+type CardMenuAction = WorkbenchBoardAction | 'duplicate' | 'copyLink' | 'move';
 
 interface CardMenuAnchor {
   readonly button: HTMLButtonElement;
@@ -113,7 +123,7 @@ function BoardPreview({
 
 type BoardCardMenuProps = Pick<
   BoardCardProps,
-  'board' | 'managementBlocked' | 'onAction' | 'onDuplicate' | 'onCopyLink'
+  'board' | 'managementBlocked' | 'onAction' | 'onDuplicate' | 'onCopyLink' | 'onMove'
 >;
 
 function BoardCardMenu({
@@ -122,6 +132,7 @@ function BoardCardMenu({
   onAction,
   onDuplicate,
   onCopyLink,
+  onMove,
 }: BoardCardMenuProps) {
   const [anchor, setAnchor] = useState<CardMenuAnchor>();
   const menuId = useId();
@@ -133,6 +144,7 @@ function BoardCardMenu({
     { label: '重命名', icon: FileCode2, action: 'rename' },
     { label: '复制链接', icon: Share2, action: 'copyLink' },
     { label: '复制作品', icon: Copy, action: 'duplicate' },
+    { label: '移动到', icon: FolderInput, action: 'move' },
   ] as const;
 
   function handleKey(event: KeyboardEvent<HTMLButtonElement>) {
@@ -148,6 +160,9 @@ function BoardCardMenu({
     }
     if (action === 'copyLink') {
       return canManage === true && onCopyLink !== undefined;
+    }
+    if (action === 'move') {
+      return canManage === true && onMove !== undefined;
     }
 
     return actionsAvailable;
@@ -168,6 +183,10 @@ function BoardCardMenu({
     }
     if (action === 'copyLink') {
       onCopyLink?.(board.boardId);
+      return;
+    }
+    if (action === 'move') {
+      onMove?.(board, trigger);
       return;
     }
 
@@ -204,6 +223,10 @@ function BoardCardMenu({
           onClose={() => setAnchor(undefined)}
         >
           {options.map(({ action, label: text, icon: Icon }) => {
+            if (action === 'move' && !onMove) {
+              return null;
+            }
+
             const enabled = actionAvailable(action);
 
             return (
@@ -246,6 +269,7 @@ export function BoardCard({
   onAction,
   onDuplicate,
   onCopyLink,
+  onMove,
   renderThumbnail,
 }: BoardCardProps) {
   return (
@@ -273,6 +297,7 @@ export function BoardCard({
         onAction={onAction}
         onDuplicate={onDuplicate}
         onCopyLink={onCopyLink}
+        onMove={onMove}
       />
     </article>
   );

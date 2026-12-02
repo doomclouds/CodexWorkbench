@@ -11,6 +11,8 @@ description: "在鹿鸣 · Luming Studio II 创建、查找、理解或编辑白
 
 沿用当前对话中用户提供或已附加的 II 白板 ID。只有名称时，以 `artifact_list` 的 `query` 查找，按返回的游标继续。只有多个匹配项会改变执行目标时，向用户确认。
 
+用户按文件夹定位时，用 `folder_list` 从根目录开始，沿返回的文件夹 ID 逐层查询。找到白板后，把其 ID 用作 `artifact_read` 的 `boardId`。
+
 用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台进入白板。`studio_open` 和 `studio_app_request` 是界面入口。面板发布的板 ID、视图标识、选区和相机可辅助定位，以用户明确选定的目标或附加备注为准。
 
 ## 选对读取入口

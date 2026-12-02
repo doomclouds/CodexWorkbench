@@ -16,7 +16,11 @@ const projects = [{ name: "ii" }];
 if (process.env[initialRootVariable]) {
   projects.unshift({
     name: "initial",
-    testIgnore: ["**/sharing-recovery.spec.mjs", "**/document-recovery.spec.mjs"],
+    testIgnore: [
+      "**/sharing-recovery.spec.mjs",
+      "**/document-recovery.spec.mjs",
+      "**/workbench/folders.spec.mjs",
+    ],
   });
 }
 
