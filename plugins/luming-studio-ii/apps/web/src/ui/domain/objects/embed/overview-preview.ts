@@ -3,11 +3,16 @@ export interface EmbedOverviewSize {
   readonly height: number;
 }
 
+interface StaticPreview {
+  readonly image: string;
+  readonly standaloneSvg: boolean;
+}
+
 const maxSource = 48_000;
 const maxDimension = 4_096;
 const maxCachedPreviews = 128;
 const maxCachedBytes = 8 * 1024 * 1024;
-const cache = new Map<string, { readonly image: string | undefined; readonly bytes: number }>();
+const cache = new Map<string, { readonly preview?: StaticPreview; readonly bytes: number }>();
 let cachedBytes = 0;
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const allowedTags = new Set(
@@ -121,29 +126,71 @@ function parseStaticDocument(source: string) {
     return undefined;
   }
 
+  return parsed;
+}
+
+function onlyContentElement(container: Element) {
+  const element = container.firstElementChild;
+  if (!element || element.nextElementSibling) {
+    return undefined;
+  }
+
+  const hasText = [...container.childNodes].some(
+    (node) => node.nodeType === node.TEXT_NODE && node.textContent?.trim(),
+  );
+
+  return hasText ? undefined : element;
+}
+
+function canPreviewStandaloneSvg(parsed: Document) {
+  const element = onlyContentElement(parsed.body);
+  const svg = element?.localName === 'main' ? onlyContentElement(element) : element;
+  if (svg?.namespaceURI !== svgNamespace || svg.localName !== 'svg') {
+    return false;
+  }
+
+  return !parsed.querySelector('style');
+}
+
+function renderPreview(parsed: Document, width: number, height: number) {
   parsed.querySelectorAll('meta').forEach((element) => element.remove());
   for (const style of parsed.querySelectorAll('style')) {
     style.textContent = (style.textContent ?? '').replace(htmlRootSelector, '$1$2html');
   }
-  return parsed;
-}
 
-function renderPreview(source: string, width: number, height: number) {
-  const parsed = parseStaticDocument(source);
-  if (!parsed) {
-    return undefined;
-  }
-
-  const style = parsed.createElement('style');
-  style.textContent = defaultStyle + `html{min-height:${height}px}`;
-  parsed.head.prepend(style);
+  const baseStyle = parsed.createElement('style');
+  baseStyle.textContent = defaultStyle + `html{min-height:${height}px}`;
+  parsed.head.prepend(baseStyle);
   const xml = new XMLSerializer().serializeToString(parsed.documentElement);
   const image = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#f5f5f5"/><foreignObject width="${width}" height="${height}">${xml}</foreignObject></svg>`;
 
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image);
 }
 
-export function embedOverviewPreview(source: string | undefined, size: EmbedOverviewSize) {
+function cachePreview(key: string, preview: StaticPreview | undefined) {
+  const bytes = 2 * (key.length + (preview?.image.length ?? 0));
+  if (bytes > maxCachedBytes) {
+    return;
+  }
+
+  while (cache.size >= maxCachedPreviews || cachedBytes + bytes > maxCachedBytes) {
+    const oldest = cache.entries().next().value;
+    if (!oldest) {
+      break;
+    }
+
+    cache.delete(oldest[0]);
+    cachedBytes -= oldest[1].bytes;
+  }
+  cache.set(key, { preview, bytes });
+  cachedBytes += bytes;
+}
+
+function readStaticPreview(
+  source: string | undefined,
+  size: EmbedOverviewSize,
+  standaloneSvgOnly: boolean,
+) {
   const width = Math.round(size.width) - 2;
   const height = Math.round(size.height) - 2;
   if (!source || source.length > maxSource || typeof document === 'undefined') {
@@ -164,26 +211,34 @@ export function embedOverviewPreview(source: string | undefined, size: EmbedOver
   if (cached) {
     cache.delete(key);
     cache.set(key, cached);
-    return cached.image;
+    return cached.preview;
   }
 
-  const image = renderPreview(source, width, height);
-  const bytes = 2 * (key.length + (image?.length ?? 0));
-  if (bytes > maxCachedBytes) {
-    return image;
+  const parsed = parseStaticDocument(source);
+  const standaloneSvg = parsed ? canPreviewStandaloneSvg(parsed) : false;
+  if (parsed && standaloneSvgOnly && !standaloneSvg) {
+    return undefined;
   }
 
-  while (cache.size >= maxCachedPreviews || cachedBytes + bytes > maxCachedBytes) {
-    const oldest = cache.entries().next().value;
-    if (!oldest) {
-      break;
-    }
+  const preview = parsed
+    ? { image: renderPreview(parsed, width, height), standaloneSvg }
+    : undefined;
+  cachePreview(key, preview);
 
-    cache.delete(oldest[0]);
-    cachedBytes -= oldest[1].bytes;
+  return preview;
+}
+
+export function embedOverviewPreview(
+  source: string | undefined,
+  size: EmbedOverviewSize,
+  mode: 'overview' | 'standalone-svg' = 'overview',
+) {
+  const standaloneSvgOnly = mode === 'standalone-svg';
+  if (standaloneSvgOnly && (!source || !/<svg(?=[\s/>])/iu.test(source))) {
+    return undefined;
   }
-  cache.set(key, { image, bytes });
-  cachedBytes += bytes;
 
-  return image;
+  const preview = readStaticPreview(source, size, standaloneSvgOnly);
+
+  return standaloneSvgOnly && !preview?.standaloneSvg ? undefined : preview?.image;
 }

@@ -961,3 +961,55 @@ test.describe("HTML 源码待回执", () => {
     }
   });
 });
+
+test("[EDIT-HTML-14] 未选中的 SVG 图解在 100% 和 200% 保留作者样式", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="110" role="img" aria-label="红色图形">' +
+    '<rect id="fidelity-rect" width="180" height="110" fill="#c52940"/></svg>';
+  const objects = [
+    {
+      id: "svg-root-color",
+      label: "根元素颜色",
+      style:
+        "<style>:root{--ink:#c52940} html{--ink:#1565c0} #fidelity-rect{fill:var(--ink)}</style>",
+    },
+    {
+      id: "svg-nested-selector",
+      label: "嵌套图形选择器",
+      style: "<style>svg svg{display:none}</style>",
+    },
+  ].map(({ id, label, style }, index) => ({
+    id,
+    label,
+    kind: "html",
+    x: 100 + index * 240,
+    y: 140,
+    width: 190,
+    height: 120,
+    html: style + svg,
+  }));
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await openOriginal(page, studio, "SVG 作者样式验证", objects);
+  await setOverviewZoom(page, "适应白板");
+
+  for (const percent of [100, 200]) {
+    await setOverviewZoom(page, `${percent}%`);
+    await expect
+      .poll(async () => (await readCanvas(page, studio)).zoom)
+      .toBeCloseTo(percent / 100, 4);
+    await expect(page.getByRole("toolbar", { name: "选区格式", exact: true })).toBeHidden();
+    for (const { id, label } of objects) {
+      await expect(embedFrame(page, label).getByRole("img", { name: "红色图形" })).toBeVisible();
+      await expect
+        .poll(async () => {
+          const { counts } = await inspectEmbedPaint(page, studio, id, { red: [197, 41, 64] });
+          return counts.red;
+        })
+        .toBeGreaterThan(10_000 * (percent / 100) ** 2);
+    }
+    await screenshot(page, testInfo, `svg-author-style-${percent}`);
+  }
+});

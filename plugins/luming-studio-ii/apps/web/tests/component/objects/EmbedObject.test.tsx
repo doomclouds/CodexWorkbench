@@ -929,6 +929,43 @@ it('admits HTML only when it enters view and retains a running frame after it le
   expect(page.querySelectorAll('iframe')).toHaveLength(3);
 });
 
+it('keeps a standalone SVG in the same passive preview across zoom levels and opens its frame on interaction', async () => {
+  const { dom, root } = mount();
+  const timing = controlAnimationFrames(dom.window as unknown as Window);
+  const page = dom.window.document;
+  const value = {
+    ...region,
+    html: '<main><svg viewBox="0 0 500 320"><rect width="500" height="320" /></svg></main>',
+  };
+  const size = { width: 500, height: 320 };
+  const render = (zoom: number, interactive = false) =>
+    root.render(
+      <EmbedObject
+        kind="html"
+        value={value}
+        zoom={zoom}
+        interactive={interactive}
+        overviewSize={size}
+      />,
+    );
+
+  await act(async () => render(0.16));
+  const preview = page.querySelector('img');
+  expect(preview).not.toBeNull();
+
+  for (const zoom of [0.39, 0.81, 2, 0.17]) {
+    await act(async () => render(zoom));
+    expect(page.querySelector('img')).toBe(preview);
+    expect(page.querySelector('iframe')).toBeNull();
+    expect(timing.count()).toBe(0);
+  }
+
+  await act(async () => render(0.81, true));
+  expect(page.querySelector('img')).toBeNull();
+  expect(page.querySelector('iframe')?.getAttribute('sandbox')).toBe('allow-scripts');
+  expect(page.querySelector('iframe')?.srcdoc).toContain('viewBox="0 0 500 320"');
+});
+
 it('keeps a matching static preview until its passive iframe is authenticated and ready', async () => {
   const host = mount();
   const { dom, root, messages, send } = host;

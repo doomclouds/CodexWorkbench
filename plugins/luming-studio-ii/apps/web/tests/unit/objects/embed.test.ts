@@ -78,6 +78,51 @@ describe('overview HTML image', () => {
     expect(markup).not.toContain('<meta');
   });
 
+  it('limits detail zoom previews to a standalone SVG with no surrounding content', () => {
+    const window = previewEnvironment();
+    const serialize = vi.spyOn(window.XMLSerializer.prototype, 'serializeToString');
+    const size = { width: 420, height: 200 };
+    const svg = '<svg viewBox="0 0 80 60"><rect width="80" height="60" /></svg>';
+    const standalone = '<main>' + svg + '</main>';
+    const mixed = '<main>图例' + svg + '</main>';
+    const scripted = svg + '<script>draw()</script>';
+
+    const detail = embedOverviewPreview(standalone, size, 'standalone-svg');
+    expect(detail).toBeDefined();
+    expect(embedOverviewPreview(standalone, size)).toBe(detail);
+    expect(embedOverviewPreview(mixed, size, 'standalone-svg')).toBeUndefined();
+    expect(serialize).toHaveBeenCalledTimes(1);
+    expect(embedOverviewPreview(mixed, size)).toBeDefined();
+    expect(serialize).toHaveBeenCalledTimes(2);
+    expect(embedOverviewPreview(scripted, size, 'standalone-svg')).toBeUndefined();
+  });
+
+  it.each([
+    ['an ordinary root selector', ':root{--ink:red} html{--ink:blue} rect{fill:var(--ink)}'],
+    ['a compound root selector', 'html:root{--ink:red} rect{fill:var(--ink,blue)}'],
+    ['an SVG ancestor selector', 'svg svg{display:none}'],
+  ])('uses the original document at detail zoom for %s', (_, css) => {
+    previewEnvironment();
+    const size = { width: 420, height: 200 };
+    const source =
+      '<style>' +
+      css +
+      '</style>' +
+      '<svg viewBox="0 0 80 60"><rect width="80" height="60"/></svg>';
+
+    const direct = embedOverviewPreview(source, size, 'standalone-svg');
+    expect(embedOverviewPreview(source, size)).toBeDefined();
+
+    const cachedSize = { ...size, width: 421 };
+    expect(embedOverviewPreview(source, cachedSize)).toBeDefined();
+    const afterOverview = embedOverviewPreview(source, cachedSize, 'standalone-svg');
+
+    expect({ direct: direct === undefined, afterOverview: afterOverview === undefined }).toEqual({
+      direct: true,
+      afterOverview: true,
+    });
+  });
+
   it('reuses the overview images when returning to a board with 40 HTML objects', () => {
     const window = previewEnvironment();
     const parse = vi.spyOn(window.DOMParser.prototype, 'parseFromString');
