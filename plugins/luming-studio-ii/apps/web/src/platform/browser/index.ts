@@ -161,7 +161,7 @@ export function readPreferences(): {
 } {
   const layout = window.localStorage.getItem(layoutKey);
   return {
-    layout: layout === 'list' ? 'list' : 'grid',
+    layout: layout === 'grid' ? 'grid' : 'list',
     resolvedTheme: preferredTheme(window.matchMedia(darkColorScheme).matches),
     pinnedOnly: window.localStorage.getItem(pinnedOnlyKey) === 'true',
   };

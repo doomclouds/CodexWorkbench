@@ -94,7 +94,7 @@ export function focused(locator) {
   return locator.evaluate((element) => element.ownerDocument.activeElement === element);
 }
 
-function catalogReadUrl(studio, method) {
+function catalogUrl(studio, method) {
   const path =
     studio.edition === "initial"
       ? "/api/tools/artifact_list"
@@ -104,14 +104,14 @@ function catalogReadUrl(studio, method) {
 }
 
 export async function failNextRecycleBinRead(page, studio) {
-  await page.route(catalogReadUrl(studio, "ListTrashedBoards"), (route) => route.abort(), {
+  await page.route(catalogUrl(studio, "ListTrashedBoards"), (route) => route.abort(), {
     times: 1,
   });
 }
 
 export async function failNextWorkbenchRead(page, studio) {
   await page.route(
-    catalogReadUrl(studio, "ListBoards"),
+    catalogUrl(studio, "ListBoards"),
     (route) =>
       route.fulfill({
         status: 500,
@@ -119,6 +119,12 @@ export async function failNextWorkbenchRead(page, studio) {
       }),
     { times: 1 },
   );
+}
+
+export async function failNextFolderMove(page, studio) {
+  await page.route(catalogUrl(studio, "MoveBoardToFolder"), (route) => route.abort(), {
+    times: 1,
+  });
 }
 
 export async function interceptNextBoardCreation(page, studio, mode) {

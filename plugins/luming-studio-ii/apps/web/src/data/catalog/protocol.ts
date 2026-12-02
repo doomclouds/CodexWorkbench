@@ -37,6 +37,7 @@ const reasons = new Map<CatalogRejectionReason, RejectionReason>([
   [CatalogRejectionReason.ENTRY_VERSION_CHANGED, 'entryVersionChanged'],
   [CatalogRejectionReason.STATE_CHANGED, 'stateChanged'],
   [CatalogRejectionReason.INVALID_COMMAND, 'invalidCommand'],
+  [CatalogRejectionReason.FOLDER_NOT_FOUND, 'folderNotFound'],
 ]);
 
 export function readCatalogRejection(reason: CatalogRejectionReason): RejectionReason {
@@ -154,7 +155,12 @@ function readReceipt(
 
   switch (kind) {
     case 'created':
-      return { kind, commandId, board: readBoard(value) };
+      return {
+        kind,
+        commandId,
+        board: readBoard(value),
+        ...(receipt?.folderId === undefined ? {} : { folderId: receipt.folderId }),
+      };
     case 'rejected':
       return { kind, commandId, reason: readCatalogRejection(value.reason) };
     case undefined:
@@ -286,10 +292,10 @@ export function createBoardCatalogService(
       signal?.throwIfAborted();
       return readThumbnail(response, input.revision);
     },
-    async createBoard({ commandId, title }, signal?: AbortSignal) {
+    async createBoard({ commandId, title, folderId }, signal?: AbortSignal) {
       requireCommandId(commandId);
 
-      const response = await request(post, createBoard, { commandId, title }, signal);
+      const response = await request(post, createBoard, { commandId, title, folderId }, signal);
 
       return readReceipt(response.receipt, commandId);
     },

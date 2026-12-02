@@ -102,7 +102,10 @@ message MoveBoardToFolderRequest {
   optional string folder_id = 2;
 }
 
-message MoveBoardToFolderResponse {}
+message MoveBoardToFolderResponse {
+  string board_id = 1;
+  optional string folder_id = 2;
+}
 
 message ListBoardsRequest {
   string query = 1;
@@ -165,6 +168,7 @@ message BoardThumbnail {
 message CreateBoardRequest {
   string command_id = 1;
   string title = 2;
+  optional string folder_id = 3;
 }
 
 message CreateBoardResponse {
@@ -235,6 +239,7 @@ message CatalogCommandReceipt {
     BoardSummary changed = 4;
     CatalogPurgeResult purged = 5;
   }
+  optional string folder_id = 6;
 }
 
 enum CatalogRejectionReason {
@@ -245,6 +250,7 @@ enum CatalogRejectionReason {
   CATALOG_REJECTION_REASON_ENTRY_VERSION_CHANGED = 4;
   CATALOG_REJECTION_REASON_STATE_CHANGED = 5;
   CATALOG_REJECTION_REASON_INVALID_COMMAND = 6;
+  CATALOG_REJECTION_REASON_FOLDER_NOT_FOUND = 7;
 }
 
 message CatalogRejection {

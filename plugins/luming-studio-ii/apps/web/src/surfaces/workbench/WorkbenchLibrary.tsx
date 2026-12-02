@@ -1,0 +1,311 @@
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Share2,
+} from 'lucide-react';
+import type { CatalogBoardSummary, CatalogFolder } from '../../data/catalog/index.js';
+import { FolderPageStatus, FolderPath } from './WorkbenchFolders.js';
+import { WorkbenchMenu } from './WorkbenchMenu.js';
+import { useLibraryPage, type FolderLibrary } from './folder-library.js';
+import type { WorkbenchLayout } from './preferences.js';
+import type { BoardFolderDrag } from './useBoardFolderMove.js';
+
+export interface WorkbenchFolderNavigation {
+  readonly selectedFolderId?: string;
+  readonly expandedFolderIds: ReadonlySet<string | undefined>;
+}
+
+export const initialFolderNavigation: WorkbenchFolderNavigation = {
+  expandedFolderIds: new Set([undefined]),
+};
+
+interface FolderTreeProps {
+  readonly library: FolderLibrary;
+  readonly navigation: WorkbenchFolderNavigation;
+  readonly actions: FolderActions;
+  readonly layout: WorkbenchLayout;
+  readonly blocked: boolean;
+  readonly drag: BoardFolderDrag;
+  readonly renderBoard: (board: CatalogBoardSummary, folderId?: string) => ReactNode;
+}
+
+interface FolderActions {
+  readonly select: (folderId?: string, expand?: boolean) => void;
+  readonly toggle: (folderId?: string) => void;
+  readonly createBoard: (folderId?: string) => void;
+  readonly createFolder: (folderId: string | undefined, trigger: HTMLButtonElement) => void;
+  readonly rename: (folder: CatalogFolder, trigger: HTMLButtonElement) => void;
+}
+
+type FolderMenuAnchor = { readonly button: HTMLButtonElement; readonly focus: 'first' | 'last' };
+
+function FolderMenu({
+  folder,
+  name,
+  actions,
+  blocked,
+}: Pick<FolderTreeProps, 'actions' | 'blocked'> & {
+  readonly folder?: CatalogFolder;
+  readonly name: string;
+}) {
+  const menuId = useId();
+  const [anchor, setAnchor] = useState<FolderMenuAnchor>();
+  const label = '管理文件夹：' + name;
+
+  function closeMenu() {
+    setAnchor(undefined);
+  }
+
+  function handleMenuKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setAnchor({
+        button: event.currentTarget,
+        focus: event.key === 'ArrowDown' ? 'first' : 'last',
+      });
+    }
+  }
+
+  function activate(action: (trigger: HTMLButtonElement) => void) {
+    if (anchor && !blocked) {
+      closeMenu();
+      anchor.button.focus();
+      action(anchor.button);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="studio-workbench-icon-button studio-workbench-directory-menu"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={anchor !== undefined}
+        aria-controls={anchor ? menuId : undefined}
+        disabled={blocked}
+        onClick={(event) => {
+          const button = event.currentTarget;
+          setAnchor((current) => (current ? undefined : { button, focus: 'first' }));
+        }}
+        onKeyDown={handleMenuKey}
+      >
+        <MoreHorizontal size={17} />
+      </button>
+      {anchor && (
+        <WorkbenchMenu
+          anchor={anchor.button}
+          id={menuId}
+          label={label}
+          initialFocus={anchor.focus}
+          onClose={closeMenu}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            disabled={blocked}
+            onClick={() => activate(() => actions.createBoard(folder?.folderId))}
+          >
+            <Share2 size={16} />
+            新建白板
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={blocked}
+            onClick={() => activate((trigger) => actions.createFolder(folder?.folderId, trigger))}
+          >
+            <FolderPlus size={16} />
+            新建子文件夹
+          </button>
+          {folder && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={blocked}
+              onClick={() => activate((trigger) => actions.rename(folder, trigger))}
+            >
+              <Pencil size={16} />
+              重命名
+            </button>
+          )}
+        </WorkbenchMenu>
+      )}
+    </>
+  );
+}
+
+function DirectoryRow({
+  folder,
+  tree,
+  childrenId,
+}: {
+  readonly folder?: CatalogFolder;
+  readonly tree: FolderTreeProps;
+  readonly childrenId: string;
+}) {
+  const { layout, navigation, actions, blocked, drag } = tree;
+  const folderId = folder?.folderId;
+  const name = folder?.name ?? '白板库';
+  const selected = navigation.selectedFolderId === folderId;
+  const expanded = navigation.expandedFolderIds.has(folderId);
+  const target = drag.target !== undefined && drag.target.folderId === folderId;
+  const Icon = expanded ? FolderOpen : Folder;
+  const Caret = expanded ? ChevronDown : ChevronRight;
+  const toggleLabel = (expanded ? '折叠文件夹：' : '展开文件夹：') + name;
+
+  return (
+    <div
+      className="studio-workbench-directory-row"
+      data-selected={selected || undefined}
+      onDragEnter={(event) => drag.over(event, folderId)}
+      onDragOver={(event) => drag.over(event, folderId)}
+      onDragLeave={(event) => drag.leave(event, folderId)}
+      onDrop={(event) => drag.drop(event, folderId)}
+    >
+      <button
+        type="button"
+        className="studio-workbench-icon-button studio-workbench-directory-toggle"
+        aria-label={toggleLabel}
+        title={toggleLabel}
+        aria-expanded={expanded}
+        aria-controls={expanded ? childrenId : undefined}
+        onClick={() => actions.toggle(folderId)}
+      >
+        <Caret size={15} />
+      </button>
+      <button
+        type="button"
+        className="studio-workbench-directory-open"
+        aria-label={'打开文件夹：' + name}
+        aria-current={selected ? 'page' : undefined}
+        data-drop-target={target || undefined}
+        title={name}
+        onClick={() => actions.select(folderId, layout === 'list')}
+      >
+        <Icon size={16} />
+        <span>{name}</span>
+      </button>
+      {target && <span className="studio-workbench-directory-drop-label">移到此处</span>}
+      <FolderMenu folder={folder} name={name} actions={actions} blocked={blocked} />
+    </div>
+  );
+}
+
+function FolderBranch({
+  folder,
+  tree,
+}: {
+  readonly folder?: CatalogFolder;
+  readonly tree: FolderTreeProps;
+}) {
+  const { library, navigation, layout, renderBoard } = tree;
+  const folderId = folder?.folderId;
+  const expanded = navigation.expandedFolderIds.has(folderId);
+  const contents = useLibraryPage(library, folderId, expanded);
+  const childrenId = useId();
+  const showPageStatus = layout === 'list' || navigation.selectedFolderId !== folderId;
+  const items = contents.page?.items ?? [];
+  const empty =
+    contents.page !== undefined && items.length === 0 && contents.page.nextOffset === undefined;
+
+  function renderBoardRow(board: CatalogBoardSummary) {
+    return (
+      <div
+        className="studio-workbench-directory-board studio-workbench-cards-list"
+        key={board.boardId}
+      >
+        {renderBoard(board, folderId)}
+      </div>
+    );
+  }
+
+  return (
+    <div className="studio-workbench-directory-branch">
+      <DirectoryRow folder={folder} tree={tree} childrenId={childrenId} />
+      {expanded && (
+        <div id={childrenId} className="studio-workbench-directory-children">
+          {items.map((item) => {
+            if (item.kind === 'folder') {
+              return <FolderBranch key={item.folder.folderId} folder={item.folder} tree={tree} />;
+            }
+
+            return layout === 'list' ? renderBoardRow(item.board) : null;
+          })}
+          {empty && layout === 'list' && (
+            <p className="studio-workbench-folder-message">此文件夹为空</p>
+          )}
+          {showPageStatus && (
+            <FolderPageStatus
+              contents={contents}
+              onLoadMore={() => library.loadMore(folderId)}
+              onRetry={() => library.retry(folderId)}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
+  const { library, navigation, actions, blocked, renderBoard } = tree;
+  const { selectedFolderId } = navigation;
+  const contents = useLibraryPage(library, selectedFolderId);
+  const { page } = contents;
+  const boards = page?.items.flatMap((item) => (item.kind === 'board' ? [item.board] : [])) ?? [];
+  const empty = page !== undefined && boards.length === 0 && page.nextOffset === undefined;
+
+  return (
+    <section className="studio-workbench-folder-cards" aria-label="当前文件夹">
+      <div className="studio-workbench-folder-header">
+        <FolderPath
+          label="文件夹路径"
+          path={page?.path ?? []}
+          folderId={selectedFolderId}
+          onOpen={(id) => actions.select(id, true)}
+        />
+        <button
+          type="button"
+          className="studio-workbench-folder-create"
+          aria-label="在当前文件夹新建白板"
+          disabled={blocked || !page}
+          onClick={() => actions.createBoard(selectedFolderId)}
+        >
+          <Plus size={16} />
+          新建白板
+        </button>
+      </div>
+      {boards.length > 0 && (
+        <div className="studio-workbench-cards studio-workbench-cards-grid">
+          {boards.map((board) => renderBoard(board, selectedFolderId))}
+        </div>
+      )}
+      {empty && <p className="studio-workbench-folder-message">此文件夹没有白板</p>}
+      <FolderPageStatus
+        contents={contents}
+        onLoadMore={() => library.loadMore(selectedFolderId)}
+        onRetry={() => library.retry(selectedFolderId)}
+      />
+    </section>
+  );
+}
+
+export function WorkbenchLibrary(tree: FolderTreeProps) {
+  return (
+    <section className="studio-workbench-library" data-layout={tree.layout} aria-label="全部作品">
+      <nav className="studio-workbench-directory" aria-label="白板库目录">
+        <FolderBranch tree={tree} />
+      </nav>
+      {tree.layout === 'grid' && <FolderCards tree={tree} />}
+    </section>
+  );
+}

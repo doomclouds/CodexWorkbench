@@ -1,6 +1,7 @@
 import { openSqliteDatabase } from '../../src/infrastructure/platform/index.js';
 
 export const receiptInsertFailure = 'Injected catalog receipt write failure';
+export const folderReceiptInsertFailure = 'Injected catalog folder receipt write failure';
 
 export function rejectCatalogReceiptInserts(path: string) {
   const database = openSqliteDatabase(path);
@@ -10,6 +11,22 @@ export function rejectCatalogReceiptInserts(path: string) {
         `CREATE TRIGGER reject_catalog_receipt_inserts BEFORE INSERT ON catalog_create_receipts
          BEGIN
            SELECT RAISE(ABORT, '${receiptInsertFailure}');
+         END`,
+      );
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function rejectCatalogFolderReceiptInserts(path: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      connection.exec(
+        `CREATE TRIGGER reject_catalog_folder_receipt_inserts BEFORE INSERT ON catalog_create_folders
+         BEGIN
+           SELECT RAISE(ABORT, '${folderReceiptInsertFailure}');
          END`,
       );
     });
@@ -28,7 +45,9 @@ export function catalogRowCounts(path: string) {
                   (SELECT count(*) FROM board_members) AS members,
                   (SELECT count(*) FROM board_lifecycle) AS lifecycle,
                   (SELECT count(*) FROM catalog_entries) AS entries,
-                  (SELECT count(*) FROM catalog_create_receipts) AS receipts`,
+                  (SELECT count(*) FROM catalog_create_receipts) AS receipts,
+                  (SELECT count(*) FROM catalog_board_placements) AS placements,
+                  (SELECT count(*) FROM catalog_create_folders) AS folder_receipts`,
         )
         .get(),
     );

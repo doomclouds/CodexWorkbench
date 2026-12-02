@@ -118,6 +118,10 @@ test.describe("回收站界面", () => {
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize(desktop);
     await openRecycleBin(page, studio);
+    if (studio.edition === "ii") {
+      await button(page, "切换为卡片视图").click();
+    }
+    await expect(button(page, "切换为列表视图")).toBeVisible();
     await expect(row(page, alpha)).toBeVisible();
     await expect(row(page, beta)).toBeVisible();
     const grid = await positions(page);

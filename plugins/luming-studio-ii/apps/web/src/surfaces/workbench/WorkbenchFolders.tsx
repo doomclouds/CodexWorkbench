@@ -1,43 +1,43 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
-import { AlertCircle, ChevronRight, Folder, FolderPlus, Loader2, Pencil } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { AlertCircle, ChevronRight, Folder, Loader2 } from 'lucide-react';
 import type {
   CatalogBoardSummary,
   CatalogFolder,
   CatalogFolderService,
 } from '../../data/catalog/index.js';
 import { Button, Dialog } from '../../ui/base/index.js';
-import type { WorkbenchLayout } from './preferences.js';
-import { useFolderContents, type FolderContents } from './useFolderContents.js';
+import { createFolderLibrary, useLibraryPage, type FolderLibraryPage } from './folder-library.js';
 
 type OpenFolder = (folderId?: string) => void;
-type RenameFolder = (folder: CatalogFolder, trigger: HTMLButtonElement) => void;
 
 const maxFolderNameLength = 200;
 
-function FolderPath({
+export function FolderPath({
   path,
   folderId,
   label,
   onOpen,
+  focusOnChange,
 }: {
   readonly path: readonly CatalogFolder[];
   readonly folderId?: string;
   readonly label: string;
   readonly onOpen: OpenFolder;
+  readonly focusOnChange?: boolean;
 }) {
   const navigation = useRef<HTMLElement>(null);
   const previousFolder = useRef(folderId);
   const crumbs: ReadonlyArray<{ readonly folderId?: string; readonly name: string }> = [
-    { name: '根目录' },
+    { name: '白板库' },
     ...path,
   ];
 
   useEffect(() => {
-    if (previousFolder.current !== folderId) {
+    if (focusOnChange && previousFolder.current !== folderId) {
       previousFolder.current = folderId;
       navigation.current?.focus();
     }
-  }, [folderId]);
+  }, [focusOnChange, folderId]);
 
   return (
     <nav ref={navigation} className="studio-workbench-folder-path" aria-label={label} tabIndex={-1}>
@@ -61,25 +61,19 @@ function FolderPath({
 
 function FolderLinks({
   folders,
-  layout,
   blocked,
-  renameBlocked,
   onOpen,
-  onRename,
 }: {
   readonly folders: readonly CatalogFolder[];
-  readonly layout: WorkbenchLayout;
   readonly blocked: boolean;
-  readonly renameBlocked?: boolean;
   readonly onOpen: OpenFolder;
-  readonly onRename?: RenameFolder;
 }) {
   if (folders.length === 0) {
     return null;
   }
 
   return (
-    <ul className="studio-workbench-folder-links" data-layout={layout} aria-label="子文件夹">
+    <ul className="studio-workbench-folder-links" aria-label="子文件夹">
       {folders.map((folder) => (
         <li key={folder.folderId}>
           <button
@@ -92,32 +86,24 @@ function FolderLinks({
             <Folder size={18} />
             <span title={folder.name}>{folder.name}</span>
           </button>
-          {onRename && (
-            <button
-              type="button"
-              className="studio-workbench-icon-button"
-              aria-label={'重命名文件夹：' + folder.name}
-              title="重命名文件夹"
-              disabled={renameBlocked}
-              onClick={(event) => onRename(folder, event.currentTarget)}
-            >
-              <Pencil size={15} />
-            </button>
-          )}
         </li>
       ))}
     </ul>
   );
 }
 
-function FolderPageStatus({
+export function FolderPageStatus({
   contents,
   blocked,
+  onLoadMore,
+  onRetry,
 }: {
-  readonly contents: FolderContents;
+  readonly contents: FolderLibraryPage;
   readonly blocked?: boolean;
+  readonly onLoadMore: () => void;
+  readonly onRetry: () => void;
 }) {
-  const { loading, error, page, loadingMore, loadMore, reload } = contents;
+  const { loading, error, page, loadingMore } = contents;
   const hasMore = page?.nextOffset !== undefined;
 
   if (loading) {
@@ -132,7 +118,7 @@ function FolderPageStatus({
       <div className="studio-workbench-error" role="alert">
         <AlertCircle size={16} />
         <span>{error}</span>
-        <button type="button" disabled={blocked} onClick={hasMore ? loadMore : reload}>
+        <button type="button" disabled={blocked} onClick={onRetry}>
           重试
         </button>
       </div>
@@ -148,72 +134,9 @@ function FolderPageStatus({
         label="加载更多"
         icon={loadingMore ? <Loader2 size={16} className="studio-workbench-spin" /> : undefined}
         disabled={loadingMore || blocked}
-        onActivate={loadMore}
+        onActivate={onLoadMore}
       />
     </div>
-  );
-}
-
-export function WorkbenchFolders({
-  contents,
-  folderId,
-  layout,
-  blocked,
-  onOpen,
-  onCreate,
-  onRename,
-  renderBoard,
-}: {
-  readonly contents: FolderContents;
-  readonly folderId?: string;
-  readonly layout: WorkbenchLayout;
-  readonly blocked: boolean;
-  readonly onOpen: OpenFolder;
-  readonly onCreate: (trigger: HTMLButtonElement) => void;
-  readonly onRename: RenameFolder;
-  readonly renderBoard: (board: CatalogBoardSummary) => ReactNode;
-}) {
-  const { page } = contents;
-  const items = page?.items ?? [];
-  const folders = items.flatMap((item) => (item.kind === 'folder' ? [item.folder] : []));
-  const boards = items.flatMap((item) => (item.kind === 'board' ? [item.board] : []));
-  const empty = page !== undefined && items.length === 0 && page.nextOffset === undefined;
-
-  return (
-    <section className="studio-workbench-works" aria-label="文件夹内容">
-      <div className="studio-workbench-folder-header">
-        <FolderPath
-          label="文件夹路径"
-          path={page?.path ?? []}
-          folderId={folderId}
-          onOpen={onOpen}
-        />
-        <button
-          type="button"
-          className="studio-workbench-folder-create"
-          disabled={blocked || !page}
-          onClick={(event) => onCreate(event.currentTarget)}
-        >
-          <FolderPlus size={17} />
-          新建文件夹
-        </button>
-      </div>
-      <FolderLinks
-        folders={folders}
-        layout={layout}
-        blocked={false}
-        renameBlocked={blocked}
-        onOpen={onOpen}
-        onRename={onRename}
-      />
-      {boards.length > 0 && (
-        <div className={'studio-workbench-cards studio-workbench-cards-' + layout}>
-          {boards.map(renderBoard)}
-        </div>
-      )}
-      {empty && <p className="studio-workbench-folder-message">此文件夹为空</p>}
-      <FolderPageStatus contents={contents} />
-    </section>
   );
 }
 
@@ -367,28 +290,33 @@ export function MoveBoardDialog({
   service,
   board,
   onClose,
-  onSaved,
+  onMove,
+  busy,
+  error,
   restoreFocus,
-}: FolderDialogProps & { readonly board: CatalogBoardSummary }) {
+}: Omit<FolderDialogProps, 'onSaved'> & {
+  readonly board: CatalogBoardSummary;
+  readonly busy: boolean;
+  readonly error?: string;
+  readonly onMove: OpenFolder;
+}) {
   const [folderId, setFolderId] = useState<string>();
-  const contents = useFolderContents(service, folderId);
-  const { busy, error, submit, requestClose } = useFolderMutation(onSaved);
+  const library = useMemo(() => createFolderLibrary(service), [service]);
+  const contents = useLibraryPage(library, folderId);
   const { page } = contents;
   const folders =
     page?.items.flatMap((item) => (item.kind === 'folder' ? [item.folder] : [])) ?? [];
   const empty = page !== undefined && folders.length === 0 && page.nextOffset === undefined;
-  const close = () => requestClose(onClose);
+  function handleClose() {
+    if (!busy) {
+      onClose();
+    }
+  }
+
   function handleOpenFolder(destination?: string) {
     if (!busy) {
       setFolderId(destination);
     }
-  }
-
-  function handleMoveBoard() {
-    submit(
-      (signal) => service.moveBoardToFolder({ boardId: board.boardId, folderId }, signal),
-      '移动白板失败。',
-    );
   }
 
   return (
@@ -400,7 +328,7 @@ export function MoveBoardDialog({
         closeLabel="关闭弹窗"
         restoreFocus={restoreFocus}
         dismissPolicy={{ backdrop: true }}
-        onRequestClose={close}
+        onRequestClose={handleClose}
       >
         <MutationError error={error} />
         <FolderPath
@@ -408,20 +336,26 @@ export function MoveBoardDialog({
           path={page?.path ?? []}
           folderId={folderId}
           onOpen={handleOpenFolder}
+          focusOnChange
         />
         <div className="studio-workbench-folder-destinations">
-          <FolderLinks folders={folders} layout="list" blocked={busy} onOpen={handleOpenFolder} />
+          <FolderLinks folders={folders} blocked={busy} onOpen={handleOpenFolder} />
           {empty && <p className="studio-workbench-folder-message">没有子文件夹</p>}
-          <FolderPageStatus contents={contents} blocked={busy} />
+          <FolderPageStatus
+            contents={contents}
+            blocked={busy}
+            onLoadMore={() => library.loadMore(folderId)}
+            onRetry={() => library.retry(folderId)}
+          />
         </div>
         <div className="studio-workbench-rename-actions">
-          <Button label="取消" disabled={busy} onActivate={close} />
+          <Button label="取消" disabled={busy} onActivate={handleClose} />
           <Button
             label="移动到此处"
             variant="primary"
             disabled={!page}
             busy={busy}
-            onActivate={handleMoveBoard}
+            onActivate={() => onMove(folderId)}
           />
         </div>
       </Dialog>

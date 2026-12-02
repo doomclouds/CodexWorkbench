@@ -1,7 +1,7 @@
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import type { CatalogApplication } from '../../modules/catalog/application/index.js';
 import { WhiteboardAccessError } from '../../modules/whiteboard/application/index.js';
-import { requireId } from './request.js';
+import { HttpRequestError, requireId } from './request.js';
 import { unaryRoute, type HttpActor, type RouteEntry } from './unary-route.js';
 
 function requireLocalFolderActor(actor: HttpActor): void {
@@ -13,6 +13,14 @@ function requireLocalFolderActor(actor: HttpActor): void {
 function requireAvailableFolder<T>(value: T | undefined): T {
   if (value === undefined) {
     throw new WhiteboardAccessError();
+  }
+
+  return value;
+}
+
+function requireExistingFolder<T>(value: T | undefined): T {
+  if (value === undefined) {
+    throw new HttpRequestError(404, 'The catalog folder was not found.');
   }
 
   return value;
@@ -39,23 +47,31 @@ export function createCatalogFolderRoutes(application: CatalogApplication): read
     }),
     unaryRoute(createFolder, (actor, request) => {
       requireLocalFolderActor(actor);
-      const folder = requireAvailableFolder(application.createFolder(actor, request));
+      const folder = requireExistingFolder(application.createFolder(actor, request));
 
       return { folder };
     }),
     unaryRoute(renameFolder, (actor, request) => {
       requireLocalFolderActor(actor);
-      const folder = requireAvailableFolder(application.renameFolder(actor, request));
+      const folder = requireExistingFolder(application.renameFolder(actor, request));
 
       return { folder };
     }),
     unaryRoute(moveBoardToFolder, (actor, { boardId, folderId }) => {
       requireLocalFolderActor(actor);
-      if (!application.moveBoardToFolder(actor, { boardId: requireId(boardId), folderId })) {
+      const result = application.moveBoardToFolder(actor, {
+        boardId: requireId(boardId),
+        folderId,
+      });
+
+      if (result.kind === 'forbidden') {
         throw new WhiteboardAccessError();
       }
+      if (result.kind !== 'moved') {
+        throw new HttpRequestError(404, 'The catalog board or folder was not found.');
+      }
 
-      return {};
+      return { boardId: result.boardId, folderId: result.folderId };
     }),
   ];
 }

@@ -23,6 +23,7 @@ type AttemptResult = { readonly receipt: ManagementReceipt } | { readonly detail
 
 const rejectionMessages: Readonly<Record<RejectionReason, string>> = {
   invalidTitle: '作品名称无效。',
+  folderNotFound: '目标文件夹已不存在。',
   commandIdReuse: '操作命令 ID 已被另一条命令使用。',
   forbidden: '你没有管理这件作品的权限。',
   entryVersionChanged: '作品已变化，请确认最新内容后再试。',

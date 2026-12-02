@@ -47,6 +47,7 @@ export interface CatalogCreatedReceipt {
   readonly kind: 'created';
   readonly commandId: string;
   readonly board: CatalogBoardSummary;
+  readonly folderId?: string;
 }
 
 export interface CatalogRejectedReceipt {
@@ -61,7 +62,8 @@ export type CatalogRejectionReason =
   | 'forbidden'
   | 'entryVersionChanged'
   | 'stateChanged'
-  | 'invalidCommand';
+  | 'invalidCommand'
+  | 'folderNotFound';
 
 export interface CatalogChangedReceipt {
   readonly kind: 'changed';

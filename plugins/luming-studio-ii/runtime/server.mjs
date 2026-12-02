@@ -23965,7 +23965,7 @@ var assetRejectionCodes = {
 };
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24iMAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJ/ChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SABCBgoEaXRlbSJsChFMaXN0Rm9sZGVyUmVxdWVzdBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQFCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0IqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiagoTQ3JlYXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIlIKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIhsKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UiuwEKEUxpc3RCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0IoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiOAogV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QSFAoMYWZ0ZXJfY3Vyc29yGAEgASgJIjsKIVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRIWCg5jYXRhbG9nX2N1cnNvchgBIAEoCSJfChNUcmFzaGVkQm9hcmRTdW1tYXJ5Ei0KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGQoRdHJhc2hlZF9hdF9taWxsaXMYAiABKAQiwgEKGExpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24iNwoSQ3JlYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkiTwoTQ3JlYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiRAoVRHVwbGljYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSFwoPc291cmNlX2JvYXJkX2lkGAIgASgJIlIKFkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IucBChJNYW5hZ2VCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIQCghib2FyZF9pZBgCIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAMgASgESAGIAQESDwoFdGl0bGUYBCABKAlIABIQCgZwaW5uZWQYBSABKAhIABI7CglsaWZlY3ljbGUYBiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkTGlmZWN5Y2xlQWN0aW9uSABCCwoJb3BlcmF0aW9uQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIk8KE01hbmFnZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0ImQKEFB1cmdlQm9hcmRUYXJnZXQSEAoIYm9hcmRfaWQYASABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIl0KElB1cmdlQm9hcmRzUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEjMKB3RhcmdldHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRUYXJnZXQiTwoTUHVyZ2VCb2FyZHNSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQigAEKFkNhdGFsb2dQdXJnZUl0ZW1SZXN1bHQSEAoIYm9hcmRfaWQYASABKAkSEQoHZGVsZXRlZBgCIAEoCEgAEjYKCHJlamVjdGVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uSABCCQoHb3V0Y29tZSJNChJDYXRhbG9nUHVyZ2VSZXN1bHQSNwoFaXRlbXMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZUl0ZW1SZXN1bHQijAIKFUNhdGFsb2dDb21tYW5kUmVjZWlwdBISCgpjb21tYW5kX2lkGAEgASgJEjEKB2NyZWF0ZWQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKCHJlamVjdGVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uSAASMQoHY2hhbmdlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoGcHVyZ2VkGAUgASgLMiQubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VSZXN1bHRIAEIJCgdvdXRjb21lIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIq0wIKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYy3QwKE0JvYXJkQ2F0YWxvZ1NlcnZpY2USVwoKTGlzdEJvYXJkcxIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1JlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXNwb25zZRJXCgpMaXN0Rm9sZGVyEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlc3BvbnNlEl0KDENyZWF0ZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVzcG9uc2USXQoMUmVuYW1lRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXNwb25zZRJsChFNb3ZlQm9hcmRUb0ZvbGRlchIqLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEoQBChlXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlEjIubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBozLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEmwKEUxpc3RUcmFzaGVkQm9hcmRzEioubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USbAoRR2V0Qm9hcmRUaHVtYm5haWwSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRJaCgtDcmVhdGVCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlc3BvbnNlEmMKDkR1cGxpY2F0ZUJvYXJkEicubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USWgoLTWFuYWdlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXNwb25zZRJaCgtQdXJnZUJvYXJkcxIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1Jlc3BvbnNlEoEBChhHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHQSMS5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEn4KF0dldFdvcmtiZW5jaFByZWZlcmVuY2VzEjAubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaMS5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2UShwEKGlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzEjMubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaNC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2ViBnByb3RvMw");
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24iMAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJ/ChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SABCBgoEaXRlbSJsChFMaXN0Rm9sZGVyUmVxdWVzdBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQFCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0IqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiagoTQ3JlYXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIlIKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIlMKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCK7AQoRTGlzdEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXQihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCLCAQoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0InwKGUxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USNQoGYm9hcmRzGAEgAygLMiUubHVtaW5nLnN0dWRpby52MS5UcmFzaGVkQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQFCDgoMX25leHRfY3Vyc29yImEKGEdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEg8KB3RyYXNoZWQYAyABKAhCCwoJX3JldmlzaW9uIlAKGUdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USMwoJdGh1bWJuYWlsGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRodW1ibmFpbCJYCg5Cb2FyZFRodW1ibmFpbBIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhEKCW1pbWVfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMQgsKCV9yZXZpc2lvbiJdChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQBzLdDAoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
 var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
@@ -23985,7 +23985,8 @@ var catalogRejections = {
   forbidden: CatalogRejectionReason.FORBIDDEN,
   entryVersionChanged: CatalogRejectionReason.ENTRY_VERSION_CHANGED,
   stateChanged: CatalogRejectionReason.STATE_CHANGED,
-  invalidCommand: CatalogRejectionReason.INVALID_COMMAND
+  invalidCommand: CatalogRejectionReason.INVALID_COMMAND,
+  folderNotFound: CatalogRejectionReason.FOLDER_NOT_FOUND
 };
 var boardCreateRoutePath = "/" + BoardCatalogService.typeName + "/" + BoardCatalogService.method.createBoard.name;
 
@@ -53418,12 +53419,12 @@ var McpServer = class {
     }
     return registeredPrompt;
   }
-  _createRegisteredTool(name2, title, description, inputSchema4, outputSchema, annotations, execution, _meta, handler) {
+  _createRegisteredTool(name2, title, description, inputSchema5, outputSchema, annotations, execution, _meta, handler) {
     validateAndWarnToolName(name2);
     const registeredTool = {
       title,
       description,
-      inputSchema: getZodSchemaObject(inputSchema4),
+      inputSchema: getZodSchemaObject(inputSchema5),
       outputSchema: getZodSchemaObject(outputSchema),
       annotations,
       execution,
@@ -53474,7 +53475,7 @@ var McpServer = class {
       throw new Error(`Tool ${name2} is already registered`);
     }
     let description;
-    let inputSchema4;
+    let inputSchema5;
     let outputSchema;
     let annotations;
     if (typeof rest[0] === "string") {
@@ -53483,7 +53484,7 @@ var McpServer = class {
     if (rest.length > 1) {
       const firstArg = rest[0];
       if (isZodRawShapeCompat(firstArg)) {
-        inputSchema4 = rest.shift();
+        inputSchema5 = rest.shift();
         if (rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null && !isZodRawShapeCompat(rest[0])) {
           annotations = rest.shift();
         }
@@ -53495,7 +53496,7 @@ var McpServer = class {
       }
     }
     const callback = rest[0];
-    return this._createRegisteredTool(name2, void 0, description, inputSchema4, outputSchema, annotations, { taskSupport: "forbidden" }, void 0, callback);
+    return this._createRegisteredTool(name2, void 0, description, inputSchema5, outputSchema, annotations, { taskSupport: "forbidden" }, void 0, callback);
   }
   /**
    * Registers a tool with a config object and callback.
@@ -53504,8 +53505,8 @@ var McpServer = class {
     if (this._registeredTools[name2]) {
       throw new Error(`Tool ${name2} is already registered`);
     }
-    const { title, description, inputSchema: inputSchema4, outputSchema, annotations, _meta } = config2;
-    return this._createRegisteredTool(name2, title, description, inputSchema4, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
+    const { title, description, inputSchema: inputSchema5, outputSchema, annotations, _meta } = config2;
+    return this._createRegisteredTool(name2, title, description, inputSchema5, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
   }
   prompt(name2, ...rest) {
     if (this._registeredPrompts[name2]) {
@@ -55298,8 +55299,9 @@ async function listArtifacts(options, input2, signal) {
 }
 
 // src/entrypoints/mcp/catalog/folder-list.ts
+var folderIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var folderListSchema = external_exports.strictObject({
-  folderId: external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u).optional(),
+  folderId: folderIdSchema.optional(),
   pageSize: external_exports.number().int().min(1).max(20).optional(),
   offset: external_exports.number().int().min(0).max(4294967295).optional()
 });
@@ -55339,6 +55341,43 @@ function registerFolderList(server2, options) {
             ok: true,
             data: { path: path3.map(describeFolder), items: items.map(describeItem), nextOffset }
           }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
+// src/entrypoints/mcp/catalog/folder-manage.ts
+var inputSchema2 = external_exports.strictObject({
+  action: external_exports.enum(["create", "rename"]),
+  folderId: folderIdSchema,
+  parentFolderId: folderIdSchema.optional(),
+  name: external_exports.string().trim().min(1).max(200)
+});
+function registerFolderManage(server2, options) {
+  const { createFolder: createFolder2, renameFolder: renameFolder2 } = BoardCatalogService.method;
+  server2.registerTool(
+    "folder_manage",
+    {
+      title: "\u65B0\u5EFA\u6216\u91CD\u547D\u540D\u6587\u4EF6\u5939",
+      description: "\u7BA1\u7406\u5F53\u524D\u8D26\u53F7\u7684\u5DE5\u4F5C\u53F0\u76EE\u5F55\u3002create \u63D0\u4F9B\u7A33\u5B9A folderId\u3001name \u548C\u53EF\u9009 parentFolderId\uFF0C\u7701\u7565\u7236\u76EE\u5F55\u8868\u793A\u5728\u6839\u76EE\u5F55\u65B0\u5EFA\uFF0C\u91CD\u8BD5\u6CBF\u7528\u540C\u4E00 ID\u3002rename \u63D0\u4F9B\u5DF2\u67E5\u5230\u7684 folderId \u548C\u65B0\u540D\u79F0\u3002\u7528 folder_list \u6309\u8DEF\u5F84\u5B9A\u4F4D\u6216\u6838\u5BF9\u7ED3\u679C\u3002",
+      inputSchema: inputSchema2,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+    },
+    async ({ action, folderId, parentFolderId, name: name2 }, { signal }) => {
+      try {
+        if (action === "rename" && parentFolderId !== void 0) {
+          throw invalidArgument("\u91CD\u547D\u540D\u53EA\u63A5\u53D7\u6587\u4EF6\u5939 ID \u548C\u65B0\u540D\u79F0\u3002");
+        }
+        const { folder } = action === "create" ? await callModelRpc(options, createFolder2, { folderId, parentFolderId, name: name2 }, signal) : await callModelRpc(options, renameFolder2, { folderId, name: name2 }, signal);
+        if (folder?.folderId !== folderId) {
+          throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u6587\u4EF6\u5939\u5199\u5165\u7ED3\u679C\uFF0C\u8BF7\u7528 folder_list \u6838\u5BF9\u3002");
+        }
+        return {
+          content: [],
+          structuredContent: { ok: true, data: { folder: describeFolder(folder) } }
         };
       } catch (error62) {
         return modelToolFailure(error62, options.onError);
@@ -57561,9 +57600,10 @@ var version2 = external_exports.union([
   external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   external_exports.string().regex(/^(?:0|[1-9]\d{0,19})$/u)
 ]);
-var inputSchema2 = external_exports.strictObject({
+var inputSchema3 = external_exports.strictObject({
   action: external_exports.enum([
     "create",
+    "move",
     "duplicate",
     "rename",
     "pin",
@@ -57578,6 +57618,7 @@ var inputSchema2 = external_exports.strictObject({
   ]),
   artifactId: id2.optional(),
   boardId: id2.optional(),
+  folderId: id2.optional(),
   artifactIds: external_exports.array(id2).min(1).max(100).optional(),
   type: external_exports.literal("whiteboard").optional(),
   title: external_exports.string().trim().max(200).optional(),
@@ -57609,14 +57650,16 @@ var rejectionMessages = /* @__PURE__ */ new Map([
     ["ENTRY_VERSION_CHANGED", "\u76EE\u5F55\u9879\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5148\u91CD\u65B0\u8BFB\u53D6\u3002"]
   ],
   [CatalogRejectionReason.STATE_CHANGED, ["STATE_CHANGED", "\u767D\u677F\u7684\u6D3B\u8DC3\u6216\u56DE\u6536\u72B6\u6001\u5DF2\u53D8\u5316\u3002"]],
-  [CatalogRejectionReason.INVALID_COMMAND, ["INVALID_ARGUMENT", "\u7BA1\u7406\u547D\u4EE4\u65E0\u6548\u3002"]]
+  [CatalogRejectionReason.INVALID_COMMAND, ["INVALID_ARGUMENT", "\u7BA1\u7406\u547D\u4EE4\u65E0\u6548\u3002"]],
+  [CatalogRejectionReason.FOLDER_NOT_FOUND, ["NOT_FOUND", "\u672A\u627E\u5230\u76EE\u6807\u6587\u4EF6\u5939\u3002"]]
 ]);
 var commandFields = ["commandId", "operationId"];
 var targetFields = ["boardId", "artifactId"];
 var versionFields = ["expectedEntryVersion", "entryVersion"];
 var managementFields = [...commandFields, ...targetFields, ...versionFields];
 var permittedFields = {
-  create: [...commandFields, "title", "type"],
+  create: [...commandFields, "title", "type", "folderId"],
+  move: [...targetFields, "folderId"],
   duplicate: [...commandFields, ...targetFields, "title", "type"],
   rename: [...managementFields, "title"],
   pin: [...managementFields, "pinned"],
@@ -57716,6 +57759,7 @@ function operation2(input2) {
     case "restore":
       return { case: "lifecycle", value: BoardLifecycleAction.RESTORE };
     case "create":
+    case "move":
     case "duplicate":
     case "purge":
     case "receipt":
@@ -57774,6 +57818,12 @@ function reply(value, commandId) {
   const outcome = value.outcome;
   switch (outcome.case) {
     case "created":
+      return success3({
+        commandId,
+        status: "created",
+        artifact: artifact(outcome.value),
+        folderId: value.folderId ?? null
+      });
     case "changed":
       return success3({ commandId, status: outcome.case, artifact: artifact(outcome.value) });
     case "rejected": {
@@ -58037,7 +58087,7 @@ async function catalogueWrite(options, input2, commandId, signal) {
     return callModelRpc(
       { dispatch: options.dispatchCreateBoard ?? options.dispatch },
       routes.createBoard,
-      { commandId, title: input2.title ?? "" },
+      { commandId, title: input2.title ?? "", folderId: input2.folderId },
       signal,
       maximumCatalogResponse
     );
@@ -58072,10 +58122,39 @@ async function catalogueWrite(options, input2, commandId, signal) {
   };
   return callModelRpc(options, routes.manageBoard, request, signal, maximumCatalogResponse);
 }
+async function moveBoard(options, input2, signal) {
+  const boardId3 = requireAlias(input2.boardId, input2.artifactId, "\u76EE\u6807\u767D\u677F ID");
+  try {
+    const moved = await callModelRpc(
+      options,
+      routes.moveBoardToFolder,
+      { boardId: boardId3, folderId: input2.folderId },
+      signal,
+      maximumCatalogResponse
+    );
+    if (moved.boardId !== boardId3 || moved.folderId !== input2.folderId) {
+      throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u767D\u677F\u7684\u76EE\u6807\u5F52\u5C5E\u3002");
+    }
+    return success3({ boardId: boardId3, folderId: moved.folderId ?? null });
+  } catch (error62) {
+    if (error62 instanceof BridgeError && error62.code !== "UNAVAILABLE") {
+      throw error62;
+    }
+    if (!(error62 instanceof BridgeError)) {
+      options.onError(error62);
+    }
+    return failure2("COMMIT_RESULT_UNKNOWN", "\u672A\u786E\u8BA4\u767D\u677F\u79FB\u52A8\u7ED3\u679C\uFF0C\u8BF7\u5148\u7528 folder_list \u6838\u5BF9\u5F52\u5C5E\u3002", {
+      boardId: boardId3
+    });
+  }
+}
 async function manageArtifact(options, input2, signal) {
   validateFields(input2);
   if (input2.action === "asset-import" || input2.action === "asset-delete" || input2.action === "asset-list") {
     return manageAsset(options, input2, signal);
+  }
+  if (input2.action === "move") {
+    return moveBoard(options, input2, signal);
   }
   const commandId = requireAlias(input2.commandId, input2.operationId, "\u7A33\u5B9A\u547D\u4EE4 ID");
   if (input2.action === "receipt") {
@@ -58096,8 +58175,8 @@ function registerArtifactManageTool(server2, options) {
     "artifact_manage",
     {
       title: "\u7BA1\u7406\u767D\u677F\u53CA\u56DE\u6536\u7AD9",
-      description: "\u7BA1\u7406\u767D\u677F\u4E0E\u56DE\u6536\u7AD9\uFF0C\u5BFC\u5165\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u5907\u4EFD ZIP\uFF0C\u6216\u5BFC\u5165\u3001\u5217\u51FA\u3001\u79FB\u9664\u767D\u677F\u8D44\u6E90\u3002\u76EE\u5F55\u9879\u4FEE\u6539\u4F7F\u7528 artifact_list \u6216\u56DE\u6267\u4E2D\u7684 entryVersion\uFF0C\u6279\u91CF\u5220\u9664\u9700\u7ED9\u6BCF\u4E2A\u56DE\u6536\u7AD9\u76EE\u6807\u7684\u7248\u672C\u3002\u76EE\u5F55\u9879\u5199\u5165\u548C\u5BFC\u5165\u9700\u6307\u5B9A\u7A33\u5B9A\u7684 commandId\uFF0C\u53EF\u67E5\u8BE2 receipt\uFF1B\u5907\u4EFD\u5BFC\u5165\u56DE\u6267\u6307\u5B9A receiptKind=archive\u3002\u5A92\u4F53\u5BFC\u5165\u6309\u539F commandId \u548C\u6587\u4EF6\u91CD\u8BD5\uFF0C\u79FB\u9664\u6309 assetId \u91CD\u8BD5\u3002",
-      inputSchema: inputSchema2,
+      description: "\u7BA1\u7406\u767D\u677F\u4E0E\u56DE\u6536\u7AD9\uFF0C\u5BFC\u5165\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u5907\u4EFD ZIP\uFF0C\u6216\u5BFC\u5165\u3001\u5217\u51FA\u3001\u79FB\u9664\u767D\u677F\u8D44\u6E90\u3002create \u53EF\u7ED9 folderId\uFF0C\u521B\u5EFA\u56DE\u6267\u8FD4\u56DE\u5F53\u65F6\u7684\u5F52\u5C5E\u3002move \u6309 boardId \u548C\u53EF\u9009 folderId \u8BBE\u7F6E\u5F52\u5C5E\uFF0C\u7701\u7565\u76EE\u5F55\u8868\u793A\u79FB\u56DE\u6839\uFF0C\u53EF\u7528 folder_list \u6838\u5BF9\u540E\u91CD\u8BD5\u3002\u5176\u4ED6\u76EE\u5F55\u9879\u4FEE\u6539\u4F7F\u7528 artifact_list \u6216\u56DE\u6267\u4E2D\u7684 entryVersion\uFF0C\u6279\u91CF\u5220\u9664\u9700\u7ED9\u5404\u76EE\u6807\u7248\u672C\u3002\u9664 move \u5916\u7684\u76EE\u5F55\u9879\u5199\u5165\u548C\u5BFC\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u53EF\u67E5\u8BE2 receipt\uFF0C\u5907\u4EFD\u5BFC\u5165\u56DE\u6267\u6307\u5B9A receiptKind=archive\u3002",
+      inputSchema: inputSchema3,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -58118,7 +58197,7 @@ function registerArtifactManageTool(server2, options) {
 
 // src/entrypoints/mcp/artifact-share-tool.ts
 var id3 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var inputSchema3 = external_exports.object({
+var inputSchema4 = external_exports.object({
   artifactId: id3.optional(),
   boardId: id3.optional(),
   action: external_exports.enum([
@@ -58415,7 +58494,7 @@ function registerArtifactShareTool(server2, options) {
     {
       title: "\u7BA1\u7406\u767D\u677F\u5206\u4EAB",
       description: "\u67E5\u8BE2\u72B6\u6001\u3001\u5F00\u542F\u6216\u505C\u6B62\u5206\u4EAB\u3001\u91CD\u7F6E\u9080\u8BF7\u3001\u542F\u7528\u6216\u5173\u95ED\u89D2\u8272\u94FE\u63A5\u3001\u4FEE\u6539\u6216\u79FB\u9664\u6210\u5458\uFF0C\u4EE5\u53CA\u6062\u590D\u8BBF\u95EE\u6216\u5220\u9664\u5DF2\u79FB\u9664\u6210\u5458\u8BB0\u5F55\u3002status \u6307\u5B9A role \u53EF\u8BFB\u53D6\u8BE5\u9080\u8BF7\u94FE\u63A5\u3002\u82E5\u8FD4\u56DE listenerFailure\uFF0C\u6392\u9664\u6545\u969C\u540E\u7528\u76F8\u540C access \u6267\u884C start \u91CD\u8BD5\u3002start \u7F3A\u7701\u4EC5\u672C\u673A\uFF0C\u53EA\u6709\u6307\u5B9A access=lan \u624D\u5F00\u542F\u5C40\u57DF\u7F51\u3002reset \u4E0D\u6307\u5B9A role \u65F6\u91CD\u7F6E\u5168\u90E8\u9080\u8BF7\u3002\u5199\u64CD\u4F5C\u987B\u7531\u6240\u6709\u8005\u8C03\u7528\u3002\u53EF\u7528 receipt \u548C\u539F\u547D\u4EE4 ID \u67E5\u8BE2\u56DE\u6267\u3002",
-      inputSchema: inputSchema3,
+      inputSchema: inputSchema4,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -59050,6 +59129,7 @@ function createStudioMcpServer(options) {
     }
   );
   registerFolderList(server2, options);
+  registerFolderManage(server2, options);
   registerSuggestions(server2, options);
   const readOptions = { ...options, observeRead: agentActivity?.startRead };
   registerArtifactContext(server2, readOptions);

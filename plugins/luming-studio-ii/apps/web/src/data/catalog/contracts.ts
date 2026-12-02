@@ -40,6 +40,7 @@ export type ObserveCatalogVisibility = (listener: (visible: boolean) => void) =>
 export interface CatalogCreateRequest {
   readonly commandId: string;
   readonly title: string;
+  readonly folderId?: string;
 }
 
 export interface CatalogDuplicateRequest {
@@ -54,10 +55,16 @@ export type CatalogRejectionReason =
   | 'entryVersionChanged'
   | 'stateChanged'
   | 'invalidCommand'
+  | 'folderNotFound'
   | 'unknown';
 
 export type CatalogReceipt =
-  | { readonly kind: 'created'; readonly commandId: string; readonly board: CatalogBoardSummary }
+  | {
+      readonly kind: 'created';
+      readonly commandId: string;
+      readonly board: CatalogBoardSummary;
+      readonly folderId?: string;
+    }
   | {
       readonly kind: 'rejected';
       readonly commandId: string;

@@ -20,6 +20,7 @@ if (process.env[initialRootVariable]) {
       "**/sharing-recovery.spec.mjs",
       "**/document-recovery.spec.mjs",
       "**/workbench/folders.spec.mjs",
+      "**/workbench/scrollbar.spec.mjs",
     ],
   });
 }

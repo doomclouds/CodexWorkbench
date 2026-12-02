@@ -279,7 +279,7 @@ test('restores the chosen workbench layout, theme and fixed scope in a new MCP p
     const fixture = createControlFixture();
     try {
       await renderWorkbench(bridge, fixture);
-      await act(async () => workbenchButton(fixture, '切换为列表视图').click());
+      await act(async () => workbenchButton(fixture, '切换为卡片视图').click());
       await act(async () => workbenchButton(fixture, '切换为暗色主题').click());
       await act(async () => workbenchButton(fixture, '筛选作品').click());
       const pinned = Array.from(
@@ -292,7 +292,7 @@ test('restores the chosen workbench layout, theme and fixed scope in a new MCP p
     }
   }, savedPreferences);
   expect(savedPreferences.read()).toMatchObject({
-    layout: 'list',
+    layout: 'grid',
     theme: 'dark',
     pinnedOnly: true,
   });
@@ -301,7 +301,7 @@ test('restores the chosen workbench layout, theme and fixed scope in a new MCP p
     const fixture = createControlFixture();
     try {
       await renderWorkbench(bridge, fixture);
-      expect(workbenchButton(fixture, '切换为卡片视图')).toBeTruthy();
+      expect(workbenchButton(fixture, '切换为列表视图')).toBeTruthy();
       expect(workbenchButton(fixture, '切换为明亮主题')).toBeTruthy();
       expect(fixture.host.querySelector('h1')?.textContent).toBe('已固定');
       await act(async () =>

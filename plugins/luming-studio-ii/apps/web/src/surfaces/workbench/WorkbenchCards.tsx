@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   Copy,
   FileCode2,
@@ -29,6 +29,11 @@ interface BoardCardProps {
   readonly onMove?: (board: CatalogBoardSummary, trigger: HTMLButtonElement) => void;
   readonly onCopyLink?: (boardId: string) => void;
   readonly renderThumbnail?: RenderWorkbenchThumbnail;
+  readonly drag?: {
+    readonly active: boolean;
+    readonly onStart: (event: DragEvent<HTMLButtonElement>) => void;
+    readonly onEnd: () => void;
+  };
 }
 
 export type WorkbenchBoardAction = 'rename' | 'pin' | 'trash';
@@ -86,7 +91,7 @@ export function NewBoardCard({
         className="studio-workbench-create-card"
         aria-label="新建白板"
         disabled={disabled}
-        onClick={onCreate}
+        onClick={() => onCreate()}
       >
         <div className="studio-workbench-create-art">
           <Share2 size={36} strokeWidth={1.3} />
@@ -271,13 +276,17 @@ export function BoardCard({
   onCopyLink,
   onMove,
   renderThumbnail,
+  drag,
 }: BoardCardProps) {
   return (
-    <article className="studio-workbench-card">
+    <article className="studio-workbench-card" data-dragging={drag?.active || undefined}>
       <button
         type="button"
         className="studio-workbench-card-open"
         aria-label={'打开白板：' + board.title}
+        draggable={drag !== undefined}
+        onDragStart={drag?.onStart}
+        onDragEnd={drag?.onEnd}
         onClick={() => onOpen(board.boardId)}
       >
         {layout === 'grid' && <BoardPreview board={board} renderThumbnail={renderThumbnail} />}

@@ -7,16 +7,15 @@ import {
 import { z } from 'zod';
 import { callModelRpc, modelToolFailure, type ModelToolOptions } from '../model-tool.js';
 
+export const folderIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+
 const folderListSchema = z.strictObject({
-  folderId: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{1,128}$/u)
-    .optional(),
+  folderId: folderIdSchema.optional(),
   pageSize: z.number().int().min(1).max(20).optional(),
   offset: z.number().int().min(0).max(0xff_ff_ff_ff).optional(),
 });
 
-function describeFolder({ folderId, name }: CatalogFolder) {
+export function describeFolder({ folderId, name }: CatalogFolder) {
   return { type: 'folder', id: folderId, name } as const;
 }
 

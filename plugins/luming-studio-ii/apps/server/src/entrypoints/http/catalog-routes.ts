@@ -35,6 +35,7 @@ const catalogRejections: Record<ApplicationRejection, CatalogRejectionReason> = 
   entryVersionChanged: CatalogRejectionReason.ENTRY_VERSION_CHANGED,
   stateChanged: CatalogRejectionReason.STATE_CHANGED,
   invalidCommand: CatalogRejectionReason.INVALID_COMMAND,
+  folderNotFound: CatalogRejectionReason.FOLDER_NOT_FOUND,
 };
 
 function toSortOrder(order: BoardSortOrder): 'recent' | 'title' {
@@ -76,6 +77,7 @@ function toCatalogReceipt(receipt: CatalogReceipt): CatalogCommandReceipt {
   return create(CatalogCommandReceiptSchema, {
     commandId: receipt.commandId,
     outcome: toReceiptOutcome(receipt),
+    folderId: receipt.kind === 'created' ? receipt.folderId : undefined,
   });
 }
 
@@ -180,7 +182,8 @@ export function createCatalogRoutes(
       return { thumbnail: result.kind === 'thumbnail' ? result.thumbnail : undefined };
     }),
     unaryRoute(createBoard, (actor, request) => {
-      if (actor.kind === 'agent' && !actor.creationAuthorId) {
+      const agentWithoutAuthor = actor.kind === 'agent' && !actor.creationAuthorId;
+      if (actor.guestScope !== undefined || agentWithoutAuthor) {
         throw new WhiteboardAccessError();
       }
 
@@ -192,6 +195,7 @@ export function createCatalogRoutes(
         {
           commandId: requireId(request.commandId),
           title: request.title,
+          folderId: request.folderId,
         },
       );
 
