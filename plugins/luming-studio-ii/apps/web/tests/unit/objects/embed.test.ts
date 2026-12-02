@@ -78,6 +78,36 @@ describe('overview HTML image', () => {
     expect(markup).not.toContain('<meta');
   });
 
+  it('limits detail zoom previews to a standalone SVG with no surrounding content', () => {
+    const window = previewEnvironment();
+    const serialize = vi.spyOn(window.XMLSerializer.prototype, 'serializeToString');
+    const size = { width: 420, height: 200 };
+    const svg = '<svg viewBox="0 0 80 60"><rect width="80" height="60" /></svg>';
+    const standalone = '<main>' + svg + '</main>';
+    const mixed = '<main>图例' + svg + '</main>';
+    const scripted = svg + '<script>draw()</script>';
+
+    const overview = embedOverviewPreview(standalone, size);
+    expect(overview).toBeDefined();
+    expect(embedOverviewPreview(standalone, size, 'standalone-svg')).toBe(overview);
+    expect(embedOverviewPreview(mixed, size, 'standalone-svg')).toBeUndefined();
+    expect(serialize).toHaveBeenCalledTimes(1);
+    expect(embedOverviewPreview(mixed, size)).toBeDefined();
+    expect(serialize).toHaveBeenCalledTimes(2);
+    expect(embedOverviewPreview(scripted, size, 'standalone-svg')).toBeUndefined();
+  });
+
+  it('uses the original document at detail zoom when a root selector survives overview normalization', () => {
+    previewEnvironment();
+    const size = { width: 420, height: 200 };
+    const source =
+      '<style>html:root{--ink:red} rect{fill:var(--ink,blue)}</style>' +
+      '<svg viewBox="0 0 80 60"><rect width="80" height="60"/></svg>';
+
+    expect(embedOverviewPreview(source, size)).toBeDefined();
+    expect(embedOverviewPreview(source, size, 'standalone-svg')).toBeUndefined();
+  });
+
   it('reuses the overview images when returning to a board with 40 HTML objects', () => {
     const window = previewEnvironment();
     const parse = vi.spyOn(window.DOMParser.prototype, 'parseFromString');

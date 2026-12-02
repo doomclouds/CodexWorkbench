@@ -362,20 +362,24 @@ function useOverviewImage(props: EmbedObjectProps, needsFrame: boolean, scrolled
   const zoom = props.zoom ?? 1;
   const [wasOverview, setWasOverview] = useState(zoom < overviewInitialZoom);
   const withinThreshold = wasOverview ? zoom < overviewExitZoom : zoom <= overviewEnterZoom;
-  const canUseOverview = Boolean(props.overviewSize) && !needsFrame && !scrolled;
-  const eligible = withinThreshold && canUseOverview;
-  if (eligible !== wasOverview) {
-    setWasOverview(eligible);
+  const canUsePreview = Boolean(props.overviewSize) && !needsFrame && !scrolled;
+  const overview = withinThreshold && canUsePreview;
+  if (overview !== wasOverview) {
+    setWasOverview(overview);
   }
 
   const [failedImage, setFailedImage] = useState<string>();
   const preview = useMemo(() => {
-    if (!eligible || width === undefined || height === undefined) {
+    if (!canUsePreview || width === undefined || height === undefined) {
       return undefined;
     }
 
-    return embedOverviewPreview(source, { width, height });
-  }, [eligible, height, source, width]);
+    return embedOverviewPreview(
+      source,
+      { width, height },
+      overview ? 'overview' : 'standalone-svg',
+    );
+  }, [canUsePreview, height, overview, source, width]);
   const image = preview === failedImage ? undefined : preview;
 
   return { image, failImage: setFailedImage };
