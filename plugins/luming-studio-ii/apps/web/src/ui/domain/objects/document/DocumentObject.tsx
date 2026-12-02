@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -13,6 +14,14 @@ import { Dialog, ScrollRegion, StatusText } from '../../../base/index.js';
 import type { SearchFieldHandle } from '../../../base/index.js';
 import type { DocumentActivity, DocumentObjectProps } from './contracts.js';
 import { plainDocumentInput, useDocumentAnnotations } from './document-annotations.js';
+import {
+  CanvasDocumentLayout,
+  DocumentViewportHeading,
+  DocumentViewportSurface,
+  documentHeadingStyle,
+  documentLayout,
+  documentReadingShadow,
+} from './document-presentation.js';
 import { DocumentReadingLayout } from './DocumentFocusedReading.js';
 import { DocumentReadView } from './DocumentReadView.js';
 import { DocumentComparison, DocumentTitle, DocumentToolbar } from './DocumentToolbar.js';
@@ -33,49 +42,23 @@ function panelPresentation(
   paper: DocumentObjectProps['paper'],
   canvas: DocumentObjectProps['canvas'],
   expanded: boolean,
+  canvasLayout?: ReturnType<typeof documentLayout>,
 ) {
   const scheme = paper?.scheme ?? 'light';
   const backgroundColor = paper?.fill ?? (scheme === 'dark' ? '#1c1d1e' : readingBackground);
   const color = paper?.ink ?? (scheme === 'dark' ? '#f7f4ed' : readingInk);
   const inline = expanded ? undefined : canvas;
-  const layout = inline && documentLayout(inline);
-  const edgeOpacity = inline
-    ? Math.round(Math.min(40, (inline.zoom - 0.45) * 400, (0.875 - inline.zoom) * 145))
-    : 0;
+  const layout = expanded ? undefined : (canvasLayout ?? (inline && documentLayout(inline)));
   const shell = { backgroundColor, color, colorScheme: scheme };
-  const headingStyle = inline
-    ? ({
-        '--document-ui-scale': Math.min(1 / inline.zoom, 1.5),
-        '--document-canvas-scale': inline.zoom,
-      } as CSSProperties)
-    : undefined;
+  const headingStyle = inline && documentHeadingStyle(inline.zoom);
   const surface = {
     ...shell,
     backgroundColor: paper?.backdrop ?? backgroundColor,
     '--studio-document-paper': backgroundColor,
-    '--document-reading-shadow':
-      edgeOpacity > 0
-        ? `0 0 0 color-mix(in srgb, currentColor ${edgeOpacity}%, transparent)`
-        : undefined,
+    '--document-reading-shadow': documentReadingShadow(inline?.zoom),
   } as CSSProperties;
 
   return { layout, shell, surface, headingStyle };
-}
-
-function documentLayout(canvas: NonNullable<DocumentObjectProps['canvas']>) {
-  const width = canvas.width * canvas.zoom;
-  const height = canvas.height * canvas.zoom;
-  if (width < 64 || height < 28) {
-    return 'outline';
-  }
-  if (width < 220 || height < 90) {
-    return 'thumbnail';
-  }
-  if (width < 320 || height < 140) {
-    return 'compact';
-  }
-
-  return 'detail';
 }
 
 export function DocumentContentUnavailable({
@@ -86,11 +69,18 @@ export function DocumentContentUnavailable({
 }: Pick<DocumentObjectProps, 'paper' | 'canvas' | 'focusedReading'> & {
   readonly title: string;
 }) {
-  const { layout, shell, surface, headingStyle } = panelPresentation(paper, canvas, focusedReading);
+  const canvasLayout = useContext(CanvasDocumentLayout);
+  const { layout, shell, surface, headingStyle } = panelPresentation(
+    paper,
+    canvas,
+    focusedReading,
+    canvasLayout,
+  );
   const label = title.trim() || untitledDocument;
 
   return (
-    <div
+    <DocumentViewportSurface
+      inlineCanvas={layout !== undefined}
       className="studio-document-surface"
       data-document-layout={layout}
       data-document-focused-reading={focusedReading || undefined}
@@ -98,7 +88,8 @@ export function DocumentContentUnavailable({
       data-paper-scheme={shell.colorScheme}
       style={surface}
     >
-      <div
+      <DocumentViewportHeading
+        inlineCanvas={layout !== undefined}
         className={focusedReading ? 'studio-document-focused-heading' : 'studio-document-top'}
         style={headingStyle}
       >
@@ -110,11 +101,11 @@ export function DocumentContentUnavailable({
         <h3 className="studio-document-title" title={label}>
           {label}
         </h3>
-      </div>
+      </DocumentViewportHeading>
       <div className="studio-document-unavailable" style={shell}>
         <StatusText message="暂未取得文档正文" announcement="polite" />
       </div>
-    </div>
+    </DocumentViewportSurface>
   );
 }
 
@@ -224,6 +215,7 @@ export function DocumentObject({
   const [composing, setComposing] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const canvasLayout = useContext(CanvasDocumentLayout);
   const searchField = useRef<SearchFieldHandle>(null);
   const readOnly = readOnlyDocument;
   const writesPaused = [readOnly, annotationActive].some(Boolean);
@@ -274,7 +266,12 @@ export function DocumentObject({
     () => new Set(viewport.matches.map((block) => block.id)),
     [viewport.matches],
   );
-  const { layout, shell, surface, headingStyle } = panelPresentation(paper, canvas, expanded);
+  const { layout, shell, surface, headingStyle } = panelPresentation(
+    paper,
+    canvas,
+    expanded,
+    canvasLayout,
+  );
   const observe = useEffectEvent(() => notifyMode(onActivity, phase, dirty, saving, composing));
   const focusReader = (focusedReading || interactive) && !editing;
   const annotation = useDocumentAnnotations({
@@ -547,7 +544,8 @@ export function DocumentObject({
     </ScrollRegion>
   );
   const body = (
-    <div
+    <DocumentViewportSurface
+      inlineCanvas={layout !== undefined}
       className="studio-document-surface"
       data-document-view={phase}
       data-document-layout={layout}
@@ -601,7 +599,7 @@ export function DocumentObject({
       >
         {content}
       </DocumentReadingLayout>
-    </div>
+    </DocumentViewportSurface>
   );
 
   return (

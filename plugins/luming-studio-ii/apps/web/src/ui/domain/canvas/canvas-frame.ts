@@ -37,6 +37,19 @@ export interface CanvasFrameController {
   draw: (resolve: () => CanvasFrame) => void;
 }
 
+interface CanvasFrameSnapshot {
+  frame: CanvasFrame;
+  viewportRequestId?: string;
+  detailZoom: number;
+}
+
+function detailZoomAfter(previous: number, next: CanvasFrame, settled: boolean) {
+  const { zoom } = next.viewport;
+  const jumped = Math.max(zoom / previous, previous / zoom) >= 2;
+
+  return settled || !next.continuousZoom || jumped ? zoom : previous;
+}
+
 function sameBareViewport(previous: CanvasFrame, next: CanvasFrame) {
   const bare = Object.keys(previous).length === 1 && Object.keys(next).length === 1;
 
@@ -46,26 +59,43 @@ function sameBareViewport(previous: CanvasFrame, next: CanvasFrame) {
 export function useCanvasFrame(
   root: CanvasRoot,
   initialViewport: CanvasViewport | undefined,
-  present: (viewport: CanvasViewport) => void,
-  onViewportChange?: (viewport: CanvasViewport) => void,
+  present: (viewport: CanvasViewport, continuousZoom?: boolean) => void,
+  options: {
+    onViewportChange?: (viewport: CanvasViewport) => void;
+    onViewportPreview?: (viewport: CanvasViewport) => void;
+    shouldHoldViewport: (previous: CanvasViewport, next: CanvasViewport) => boolean;
+  },
 ) {
-  const [snapshot, setSnapshot] = useState<{ frame: CanvasFrame; viewportRequestId?: string }>(
-    () => ({
-      frame: { viewport: normalizeViewport(initialViewport) },
-    }),
-  );
-  const { frame, viewportRequestId } = snapshot;
+  const { onViewportChange, onViewportPreview, shouldHoldViewport } = options;
+  const [snapshot, setSnapshot] = useState<CanvasFrameSnapshot>(() => {
+    const viewport = normalizeViewport(initialViewport);
+
+    return { frame: { viewport }, detailZoom: viewport.zoom };
+  });
+  const { frame, viewportRequestId, detailZoom } = snapshot;
   const current = useRef(frame);
   const appliedRequest = useRef<string | undefined>(undefined);
   const committed = useRef(frame);
+  const rendered = useRef(frame);
+  const canHoldViewport = useRef(shouldHoldViewport);
   const viewportObserver = useRef(onViewportChange);
+  const previewObserver = useRef(onViewportPreview);
   const reportedViewport = useRef<CanvasViewport | undefined>(undefined);
   const scheduled = useRef<ScheduledFrame | null>(null);
   const drawing = useRef<(() => CanvasFrame) | undefined>(undefined);
 
-  useLayoutEffect(() => {
-    viewportObserver.current = onViewportChange;
-  }, [onViewportChange]);
+  const publish = useCallback((next: CanvasFrame, settled = false) => {
+    rendered.current = next;
+    const viewportRequestId = appliedRequest.current;
+    setSnapshot((previous) => {
+      const detailZoom = detailZoomAfter(previous.detailZoom, next, settled);
+      const sameFrame = previous.frame === next && previous.viewportRequestId === viewportRequestId;
+
+      return sameFrame && previous.detailZoom === detailZoom
+        ? previous
+        : { frame: next, viewportRequestId, detailZoom };
+    });
+  }, []);
 
   const reportViewport = useCallback((viewport: CanvasViewport) => {
     if (reportedViewport.current !== viewport) {
@@ -73,6 +103,39 @@ export function useCanvasFrame(
       viewportObserver.current?.(viewport);
     }
   }, []);
+
+  useLayoutEffect(() => {
+    viewportObserver.current = onViewportChange;
+    const wasPreviewing = Boolean(previewObserver.current);
+    previewObserver.current = onViewportPreview;
+    const latest = committed.current;
+    const previewEnded = wasPreviewing && !onViewportPreview;
+    if (previewEnded && reportedViewport.current !== latest.viewport) {
+      publish(latest);
+      reportViewport(latest.viewport);
+    }
+  }, [onViewportChange, onViewportPreview, publish, reportViewport]);
+
+  const publishSettledViewport = useCallback(
+    (viewport: CanvasViewport) => {
+      const latest = committed.current;
+      if (latest.viewport === viewport) {
+        publish(latest, true);
+        reportViewport(viewport);
+      }
+    },
+    [publish, reportViewport],
+  );
+
+  useLayoutEffect(() => {
+    canHoldViewport.current = shouldHoldViewport;
+    const latest = committed.current;
+    const visible = rendered.current;
+    if (latest !== visible && !shouldHoldViewport(visible.viewport, latest.viewport)) {
+      publish(latest);
+      reportViewport(latest.viewport);
+    }
+  }, [publish, reportViewport, shouldHoldViewport]);
 
   useEffect(() => {
     reportViewport(committed.current.viewport);
@@ -99,17 +162,23 @@ export function useCanvasFrame(
       }
     }
 
-    present(current.current.viewport);
+    present(current.current.viewport, current.current.continuousZoom);
     committed.current = current.current;
     const frame = current.current;
-    const viewportRequestId = appliedRequest.current;
-    setSnapshot((previous) =>
-      previous.frame === frame && previous.viewportRequestId === viewportRequestId
-        ? previous
-        : { frame, viewportRequestId },
-    );
-    reportViewport(frame.viewport);
-  }, [present, reportViewport]);
+    const retainWindow =
+      frame.continuousZoom && canHoldViewport.current(rendered.current.viewport, frame.viewport);
+
+    if (!retainWindow) {
+      publish(frame);
+    }
+
+    const preview = retainWindow ? previewObserver.current : undefined;
+    if (preview) {
+      preview(frame.viewport);
+    } else {
+      reportViewport(frame.viewport);
+    }
+  }, [present, publish, reportViewport]);
 
   const schedule = useCallback(() => {
     const view = root.current?.ownerDocument.defaultView;
@@ -148,7 +217,16 @@ export function useCanvasFrame(
     update({ viewport }, 'now');
   }
 
-  return { frame, viewportRequestId, applyViewportRequest, read, update, draw };
+  return {
+    frame,
+    viewportRequestId,
+    detailZoom,
+    applyViewportRequest,
+    read,
+    update,
+    draw,
+    publishSettledViewport,
+  };
 }
 
 export function useCanvasSize(root: CanvasRoot): CanvasViewportSize {

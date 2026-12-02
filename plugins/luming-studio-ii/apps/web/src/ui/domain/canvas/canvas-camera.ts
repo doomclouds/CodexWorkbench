@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import type { CanvasObject, CanvasProps, CanvasViewport } from './contracts.js';
 import { createCanvasObjectStore } from './rendering/object-store.js';
+import { createZoomAnimation, viewportTransform } from './zoom-animation.js';
+import { createCanvasComposite } from './canvas-composite.js';
 
 const cameraSettleMs = 100;
 const sectionStrokeProperty = '--studio-ui-section-overview-min-stroke';
@@ -61,14 +63,17 @@ interface RasterSchedule {
   timer?: number;
   frame?: number;
   resume?: boolean;
+  settleViewport?: CanvasViewport;
+  promote: boolean;
 }
 
 interface CameraTransform {
   layer: HTMLDivElement;
   transform: string;
+  viewport: CanvasViewport;
 }
 
-function createCanvasRaster() {
+function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void, afterSettle: () => void) {
   let scheduled: RasterSchedule | undefined;
 
   function reset() {
@@ -91,7 +96,17 @@ function createCanvasRaster() {
   function release(active: RasterSchedule) {
     const { layer, view } = active;
     active.timer = undefined;
-    layer.style.removeProperty('will-change');
+    const viewport = active.settleViewport;
+    if (viewport) {
+      active.settleViewport = undefined;
+      flushSync(() => {
+        layer.style.removeProperty('will-change');
+        onSettle(viewport);
+      });
+      afterSettle();
+    } else {
+      layer.style.removeProperty('will-change');
+    }
     if (!view.requestAnimationFrame) {
       scheduled = undefined;
       return;
@@ -114,22 +129,40 @@ function createCanvasRaster() {
     const { layer, view, timer } = active;
     if (timer !== undefined) {
       view.clearTimeout(timer);
-    } else {
+    } else if (active.promote) {
       layer.style.willChange = 'transform';
     }
 
     active.timer = view.setTimeout(() => release(active), cameraSettleMs);
   }
 
-  function update(layer: HTMLDivElement, moving: boolean) {
+  function update(
+    layer: HTMLDivElement,
+    moving: boolean,
+    settleViewport?: CanvasViewport,
+    promote = true,
+  ) {
     const view = layer.ownerDocument.defaultView;
     if (!moving || !view) {
       reset();
+      if (settleViewport) {
+        onSettle(settleViewport);
+      }
       return;
     }
 
     const active = scheduled;
     if (active?.layer === layer) {
+      if (active.promote !== promote) {
+        active.promote = promote;
+        if (promote) {
+          layer.style.willChange = 'transform';
+        } else {
+          layer.style.removeProperty('will-change');
+        }
+      }
+
+      active.settleViewport = settleViewport;
       if (active.frame !== undefined) {
         active.resume = true;
       } else {
@@ -140,40 +173,127 @@ function createCanvasRaster() {
     }
 
     reset();
-    scheduled = { layer, view };
+    scheduled = { layer, view, settleViewport, promote };
     arm(scheduled);
   }
 
   return { reset, update };
 }
 
-function useCanvasRaster() {
-  const [raster] = useState(createCanvasRaster);
+function useCanvasRaster(onSettle: (viewport: CanvasViewport) => void, afterSettle: () => void) {
+  const [raster] = useState(() => createCanvasRaster(onSettle, afterSettle));
   useEffect(() => raster.reset, [raster]);
 
   return raster.update;
 }
 
-export function useCanvasCamera() {
+export function useCanvasCamera(
+  animateZoom: boolean,
+  notifyZoomSettled: (viewport: CanvasViewport) => void,
+  compositedFrames: (viewport: CanvasViewport) => number,
+) {
   const world = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const scope = useRef<HTMLDivElement>(null);
   const applied = useRef<CameraTransform | undefined>(undefined);
-  const updateRaster = useCanvasRaster();
+  const [animation] = useState(createZoomAnimation);
+  useEffect(() => animation.cancel, [animation]);
+  const [composite] = useState(createCanvasComposite);
+  useEffect(() => composite.cancel, [composite]);
+  const restoreAppliedTransform = useCallback(() => {
+    const current = applied.current;
+    if (current) {
+      current.layer.style.transform = current.transform;
+    }
+  }, []);
+  const reveal = useCallback(() => {
+    if (!composite.active()) {
+      return false;
+    }
+
+    restoreAppliedTransform();
+    composite.cancel();
+
+    return true;
+  }, [composite, restoreAppliedTransform]);
+  const settle = useCallback(
+    (viewport: CanvasViewport) => {
+      const layer = world.current;
+      if (layer && applied.current?.viewport === viewport) {
+        layer.style.transform = applied.current.transform;
+        animation.cancel();
+      }
+      notifyZoomSettled(viewport);
+    },
+    [animation, notifyZoomSettled],
+  );
+  const updateRaster = useCanvasRaster(settle, composite.cancel);
+  const presentTransform = useCallback(
+    (
+      layer: HTMLDivElement,
+      viewport: CanvasViewport,
+      transform: string,
+      previous: CameraTransform | undefined,
+      continuousZoom?: boolean,
+    ) => {
+      const zooming = previous && continuousZoom;
+      const frames = zooming ? compositedFrames(viewport) : 0;
+      const fits = frames > 0 && zooming && compositedFrames(previous.viewport) === frames;
+      const targetScope = scope.current;
+      const composited =
+        fits &&
+        zooming &&
+        targetScope &&
+        composite.update(
+          targetScope,
+          layer,
+          previous.viewport,
+          viewport,
+          frames,
+          restoreAppliedTransform,
+        );
+
+      if (composited) {
+        return true;
+      }
+
+      composite.cancel();
+      const animated =
+        zooming && animateZoom && animation.update(layer, previous.viewport, viewport);
+
+      if (!animated) {
+        layer.style.transform = transform;
+        animation.cancel();
+      }
+
+      return Boolean(animated);
+    },
+    [animateZoom, animation, composite, compositedFrames, restoreAppliedTransform],
+  );
   const [sectionOutlines] = useState(createSectionOutlines);
   useLayoutEffect(() => sectionOutlines.syncMounted());
   const present = useCallback(
-    ({ x, y, zoom }: CanvasViewport) => {
+    (viewport: CanvasViewport, continuousZoom?: boolean) => {
+      if (!continuousZoom && composite.active()) {
+        reveal();
+      }
+
+      const { x, y, zoom } = viewport;
       const layer = world.current;
       if (layer) {
-        const transform = layer.dataset.canvasFocus
-          ? ''
-          : `translate(${x}px, ${y}px) scale(${zoom}) translateZ(0px)`;
+        const transform = layer.dataset.canvasFocus ? '' : viewportTransform(viewport);
         const previous = applied.current;
         if (previous?.layer !== layer || previous.transform !== transform) {
           const moving = previous?.layer === layer && Boolean(previous.transform && transform);
-          updateRaster(layer, moving);
-          layer.style.transform = transform;
-          applied.current = { layer, transform };
+          const animating = presentTransform(
+            layer,
+            viewport,
+            transform,
+            moving ? previous : undefined,
+            continuousZoom,
+          );
+          updateRaster(layer, moving, continuousZoom ? viewport : undefined, !animating);
+          applied.current = { layer, transform, viewport };
         }
 
         sectionOutlines.update(layer, transform ? zoom : 1);
@@ -186,36 +306,10 @@ export function useCanvasCamera() {
         background.style.backgroundSize = `${spacing}px ${spacing}px`;
       }
     },
-    [sectionOutlines, updateRaster],
+    [composite, presentTransform, reveal, sectionOutlines, updateRaster],
   );
 
-  return { world, grid, present };
-}
-
-export function useCanvasDetailZoom(
-  root: RefObject<HTMLDivElement | null>,
-  zoom: number,
-  continuousZoom: boolean | undefined,
-) {
-  const [settled, setSettled] = useState(zoom);
-  useEffect(() => {
-    const view = root.current?.ownerDocument.defaultView;
-    if (!view || settled === zoom || !continuousZoom) {
-      return;
-    }
-
-    const timer = view.setTimeout(() => setSettled(zoom), cameraSettleMs);
-
-    return () => view.clearTimeout(timer);
-  }, [continuousZoom, root, settled, zoom]);
-
-  const jump = Math.max(zoom / settled, settled / zoom) >= 2;
-  if (settled !== zoom && (!continuousZoom || jump)) {
-    setSettled(zoom);
-    return zoom;
-  }
-
-  return settled;
+  return { world, grid, scope, present, reveal, compositing: composite.active };
 }
 
 export function useActiveObjectZoom(

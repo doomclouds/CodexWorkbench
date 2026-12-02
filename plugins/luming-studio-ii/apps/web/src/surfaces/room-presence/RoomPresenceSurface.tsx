@@ -1,5 +1,5 @@
 import { Users } from 'lucide-react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type {
   BoardRoomAgentWorkspace,
@@ -42,6 +42,7 @@ export interface RoomPresenceSlot {
   readonly viewerActorId?: string;
   readonly suggestionsUpdateKey?: string;
   readonly onStopFollowing?: () => void;
+  readonly onViewportPreview?: (viewport: RoomPresenceCamera) => void;
   readonly onCursorChange: (point: BoardRoomPoint | undefined) => void;
   readonly onGesturePreviewChange: (gesture: BoardRoomGesturePreview | undefined) => void;
   readonly remoteGesturePreviews?: readonly BoardRoomGesturePreview[];
@@ -133,6 +134,7 @@ function usePublishPresence(
   editingObjectIds: readonly string[] | undefined,
 ) {
   const pointer = useRef<BoardRoomPoint | undefined>(cursor);
+  const liveViewport = useRef(viewport);
   const gesture = useRef<PublishedGesture | undefined>(undefined);
   const canPublishGesture = !paused && status === 'online' && canEdit;
   const centerX = viewport?.centerX;
@@ -142,6 +144,12 @@ function usePublishPresence(
   const height = viewport?.height;
   const cursorX = cursor?.x;
   const cursorY = cursor?.y;
+  const restoreCommittedViewport = useEffectEvent(() => {
+    liveViewport.current = viewport;
+  });
+  useLayoutEffect(() => {
+    restoreCommittedViewport();
+  }, [session, centerX, centerY, zoom, width, height]);
   useEffect(() => {
     pointer.current =
       cursorX === undefined || cursorY === undefined ? undefined : { x: cursorX, y: cursorY };
@@ -154,7 +162,7 @@ function usePublishPresence(
 
   function sendPresence() {
     session.publishPresence({
-      viewport,
+      viewport: liveViewport.current,
       cursor: pointer.current,
       following,
       gesture: currentGesture(),
@@ -193,13 +201,17 @@ function usePublishPresence(
   ]);
 
   return {
-    onCursorChange(point: BoardRoomPoint | undefined) {
+    previewViewport(this: void, next: BoardRoomViewport) {
+      liveViewport.current = next;
+      sendPresence();
+    },
+    onCursorChange(this: void, point: BoardRoomPoint | undefined) {
       if (!paused && status !== 'accessLost') {
         pointer.current = point;
         sendPresence();
       }
     },
-    onGesturePreviewChange(preview: BoardRoomGesturePreview | undefined) {
+    onGesturePreviewChange(this: void, preview: BoardRoomGesturePreview | undefined) {
       if (canPublishGesture && preview !== currentGesture()) {
         gesture.current = preview && { session, preview };
         sendPresence();
@@ -343,6 +355,23 @@ function useFollowSelection(
   };
 }
 
+function roomViewportPreview(
+  allowed: boolean,
+  viewport: RoomPresenceViewport | undefined,
+  publish: (viewport: BoardRoomViewport) => void,
+) {
+  if (!allowed || !viewport) {
+    return undefined;
+  }
+
+  return (next: RoomPresenceCamera) => {
+    const projected = toRoomViewport({ ...viewport, ...next });
+    if (projected) {
+      publish(projected);
+    }
+  };
+}
+
 function useRoomFollow(
   props: RoomPresenceSurfaceProps,
   snapshot: BoardRoomState,
@@ -377,7 +406,15 @@ function useRoomFollow(
     status === 'online' && snapshot.canEdit ? editingObjectIds : undefined,
   );
 
-  return { ...follow, participants, canStartFollow, publish };
+  const noOverlays = participants.length === 0 && workspaces.length === 0;
+  const canPreviewViewport = canStartFollow && canPublishViewport && noOverlays;
+  const onViewportPreview = roomViewportPreview(
+    canPreviewViewport,
+    viewport,
+    publish.previewViewport,
+  );
+
+  return { ...follow, participants, canStartFollow, publish, onViewportPreview };
 }
 
 export function RoomPresenceSurface(props: RoomPresenceSurfaceProps) {
@@ -404,7 +441,9 @@ export function RoomPresenceSurface(props: RoomPresenceSurfaceProps) {
     viewerActorId: snapshot.actorId,
     suggestionsUpdateKey: snapshot.suggestionsUpdateKey,
     onStopFollowing: follow.target ? follow.stop : undefined,
-    ...follow.publish,
+    onCursorChange: follow.publish.onCursorChange,
+    onGesturePreviewChange: follow.publish.onGesturePreviewChange,
+    onViewportPreview: remoteGestures?.length ? undefined : follow.onViewportPreview,
     remoteGesturePreviews: paused ? undefined : remoteGestures,
     participants: status !== 'accessLost' && (
       <ParticipantControl

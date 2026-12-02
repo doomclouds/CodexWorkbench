@@ -91,6 +91,10 @@ export function useDocumentPan(
     }
   });
   useEffect(() => {
+    if (mode === 'inline') {
+      return;
+    }
+
     const element = body.current?.parentElement;
     if (element) {
       function handleWheel(event: WheelEvent) {

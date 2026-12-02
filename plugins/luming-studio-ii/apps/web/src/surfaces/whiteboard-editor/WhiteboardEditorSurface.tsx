@@ -5,6 +5,7 @@ import {
   type CanvasNativeSource,
   type CanvasObjectExtension,
   type CanvasProps,
+  type CanvasViewport,
 } from '../../ui/domain/canvas/index.js';
 import { studioObjectExtensions } from '../../ui/domain/objects/index.js';
 import {
@@ -133,6 +134,22 @@ function availableEditAccess(
   };
 }
 
+function viewportPreviewPublisher(
+  feed: ReturnType<typeof useWorkspaceViewport>['viewportFeed'] | undefined,
+  presenceRequired: boolean,
+  publishPresence: BoardPresenceSlot['onViewportPreview'],
+) {
+  const available = !presenceRequired || Boolean(publishPresence);
+  if (!feed || !available) {
+    return undefined;
+  }
+
+  return (viewport: CanvasViewport) => {
+    feed.update(viewport);
+    publishPresence?.(viewport);
+  };
+}
+
 function BoardWorkspace({
   state,
   session,
@@ -228,6 +245,7 @@ function BoardWorkspace({
     setCanvasArea,
     viewport,
     setViewport,
+    viewportFeed,
     viewportSize,
     setViewportSize,
     viewportRequest,
@@ -498,7 +516,16 @@ function BoardWorkspace({
     const id = pendingPlacement?.id;
     return id && selected.includes(id) && !selection.includes(id) ? [...selection, id] : selection;
   }, [pendingPlacement, selected, selection]);
+  const acceptsViewportPreview = !viewOnly && tool === 'select';
+  const liveViewportFeed = acceptsViewportPreview ? viewportFeed : undefined;
+
   function renderCanvas(room?: BoardPresenceSlot) {
+    const publishPreview = viewportPreviewPublisher(
+      liveViewportFeed,
+      Boolean(features.renderPresence),
+      room?.onViewportPreview,
+    );
+
     return (
       <WorkspaceCanvas
         viewOnly={viewOnly}
@@ -545,6 +572,7 @@ function BoardWorkspace({
           onOpenPresentation: handleOpenViewing,
           onClosePresentation: exit,
           onViewportChange: setViewport,
+          onViewportPreview: publishPreview,
           onViewportSizeChange: setViewportSize,
           onViewportNavigation: viewOnly ? undefined : room?.onStopFollowing,
           onWorldPointerChange: viewOnly ? undefined : room?.onCursorChange,
@@ -573,6 +601,7 @@ function BoardWorkspace({
           boardId={board.boardId}
           selectedIds={selection}
           viewport={viewport}
+          viewportFeed={viewportFeed}
           focusedObjectId={focusedObjectId}
           returnViewport={returnViewport}
           enabled={!previewing}
@@ -680,7 +709,7 @@ function BoardWorkspace({
             {room?.overlay}
             <div hidden={watching}>
               <BoardViewportTools
-                zoom={viewport.zoom}
+                viewportFeed={viewportFeed}
                 onZoom={handleManualZoom}
                 onFit={handleManualFit}
                 hasSelection={selection.length > 0}
@@ -696,6 +725,7 @@ function BoardWorkspace({
                 boardId={board.boardId}
                 tool={tool}
                 viewport={viewport}
+                viewportFeed={liveViewportFeed}
                 visible={writeAccess}
                 canInsertImage={writeAccess}
                 mediaPaused={!online}
@@ -724,6 +754,7 @@ function BoardWorkspace({
           </div>
           <WorkspacePanels
             features={features}
+            viewportFeed={liveViewportFeed}
             feedback={{
               updateKey: room?.feedbackUpdateKey,
               viewerActorId: room?.viewerActorId,

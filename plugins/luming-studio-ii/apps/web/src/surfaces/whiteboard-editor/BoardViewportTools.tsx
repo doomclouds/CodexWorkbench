@@ -1,7 +1,8 @@
 import { ChevronDown, Maximize, Minus, Plus, Redo2, RotateCcw } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, useSyncExternalStore } from 'react';
 import { AnchoredPopover } from '../../ui/base/index.js';
 import { BoardTimer } from './BoardTimer.js';
+import type { WorkspaceViewportFeed } from './viewport-feed.js';
 import './board-viewport-tools.css';
 
 type FitScope = 'board' | 'selection';
@@ -14,7 +15,7 @@ interface ViewportHistory {
 }
 
 interface BoardViewportToolsProps {
-  readonly zoom: number;
+  readonly viewportFeed: WorkspaceViewportFeed;
   readonly onZoom: (value: number) => void;
   readonly onFit: (scope: FitScope) => void;
   readonly hasSelection: boolean;
@@ -91,8 +92,14 @@ function ViewSettings({
   );
 }
 
+function ZoomReadout({ feed }: { readonly feed: WorkspaceViewportFeed }) {
+  const percent = useSyncExternalStore(feed.subscribe, () => Math.round(feed.read().zoom * 100));
+
+  return <>{percent}%</>;
+}
+
 export function BoardViewportTools({
-  zoom,
+  viewportFeed,
   onZoom,
   onFit,
   hasSelection,
@@ -104,7 +111,6 @@ export function BoardViewportTools({
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const percent = Math.round(zoom * 100);
 
   function closeAndFocus() {
     setOpen(false);
@@ -135,7 +141,8 @@ export function BoardViewportTools({
           title="缩放与视图"
           onClick={() => setOpen((value) => !value)}
         >
-          {percent}%<ChevronDown size={14} />
+          <ZoomReadout feed={viewportFeed} />
+          <ChevronDown size={14} />
         </button>
         <AnchoredPopover
           open={open}
@@ -153,11 +160,21 @@ export function BoardViewportTools({
         >
           <div className="whiteboard-viewport-tools__menu" role="menu" aria-label="缩放与视图">
             <div className="whiteboard-viewport-tools__steps">
-              <button type="button" aria-label="缩小" onClick={() => onZoom(zoom / zoomStep)}>
+              <button
+                type="button"
+                aria-label="缩小"
+                onClick={() => onZoom(viewportFeed.read().zoom / zoomStep)}
+              >
                 <Minus size={16} />
               </button>
-              <span>{percent}%</span>
-              <button type="button" aria-label="放大" onClick={() => onZoom(zoom * zoomStep)}>
+              <span>
+                <ZoomReadout feed={viewportFeed} />
+              </span>
+              <button
+                type="button"
+                aria-label="放大"
+                onClick={() => onZoom(viewportFeed.read().zoom * zoomStep)}
+              >
                 <Plus size={16} />
               </button>
             </div>

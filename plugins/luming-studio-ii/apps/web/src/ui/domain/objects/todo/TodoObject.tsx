@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, CSSProperties, RefObject } from 'react';
 import { Button, Progress, StatusText } from '../../../base/index.js';
 import type { TodoObjectAppearance, TodoObjectItem, TodoObjectProps } from './contracts.js';
@@ -47,37 +47,43 @@ export function visibleTodoOverviewRows(width: number, height: number) {
   );
 }
 
-function TodoOverviewRows({
-  items,
-  limit = maxOverviewRows,
-}: {
-  readonly items: readonly TodoObjectItem[];
-  readonly limit?: number;
-}) {
-  const visible = items.slice(0, limit);
-  if (visible.length === 0) {
-    return null;
-  }
+const TodoOverviewRows = memo(
+  ({
+    items,
+    limit = maxOverviewRows,
+  }: {
+    readonly items: readonly TodoObjectItem[];
+    readonly limit?: number;
+  }) => {
+    const visible = items.slice(0, limit);
+    if (visible.length === 0) {
+      return null;
+    }
 
-  return (
-    <ul className="studio-object-todo__overview-rows" aria-label="任务预览">
-      {visible.map((item) => (
-        <li key={item.id}>
-          <span
-            role="img"
-            aria-label={item.checked ? '已完成' : '未完成'}
-            data-checked={item.checked}
-          >
-            {item.checked ? '✓' : ''}
-          </span>
-          <span className="studio-object-todo__overview-text" title={taskLabel(item)}>
-            {taskLabel(item)}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+    return (
+      <ul
+        className="studio-object-todo__overview-rows"
+        aria-label="任务预览"
+        style={{ '--todo-overview-row-count': visible.length } as CSSProperties}
+      >
+        {visible.map((item) => (
+          <li key={item.id}>
+            <span
+              role="img"
+              aria-label={item.checked ? '已完成' : '未完成'}
+              data-checked={item.checked}
+            >
+              {item.checked ? '✓' : ''}
+            </span>
+            <span className="studio-object-todo__overview-text" title={taskLabel(item)}>
+              {taskLabel(item)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  },
+);
 
 function TodoHeadingIcons({
   movable,
