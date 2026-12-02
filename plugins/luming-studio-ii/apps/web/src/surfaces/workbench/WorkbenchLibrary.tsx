@@ -2,6 +2,7 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   ChevronDown,
   ChevronRight,
+  FileCode2,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -41,6 +42,7 @@ interface FolderActions {
   readonly select: (folderId?: string, expand?: boolean) => void;
   readonly toggle: (folderId?: string) => void;
   readonly createBoard: (folderId?: string) => void;
+  readonly createHtmlPage?: (folderId?: string) => void;
   readonly createFolder: (folderId: string | undefined, trigger: HTMLButtonElement) => void;
   readonly rename: (folder: CatalogFolder, trigger: HTMLButtonElement) => void;
 }
@@ -118,6 +120,17 @@ function FolderMenu({
             <Share2 size={16} />
             新建白板
           </button>
+          {actions.createHtmlPage && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={blocked}
+              onClick={() => activate(() => actions.createHtmlPage?.(folder?.folderId))}
+            >
+              <FileCode2 size={16} />
+              新建 HTML 页面
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -274,16 +287,30 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
           folderId={selectedFolderId}
           onOpen={(id) => actions.select(id, true)}
         />
-        <button
-          type="button"
-          className="studio-workbench-folder-create"
-          aria-label="在当前文件夹新建白板"
-          disabled={blocked || !page}
-          onClick={() => actions.createBoard(selectedFolderId)}
-        >
-          <Plus size={16} />
-          新建白板
-        </button>
+        <div className="studio-workbench-folder-actions">
+          <button
+            type="button"
+            className="studio-workbench-folder-create"
+            aria-label="在当前文件夹新建白板"
+            disabled={blocked || !page}
+            onClick={() => actions.createBoard(selectedFolderId)}
+          >
+            <Plus size={16} />
+            新建白板
+          </button>
+          {actions.createHtmlPage && (
+            <button
+              type="button"
+              className="studio-workbench-folder-create"
+              aria-label="在当前文件夹新建 HTML 页面"
+              disabled={blocked || !page}
+              onClick={() => actions.createHtmlPage?.(selectedFolderId)}
+            >
+              <FileCode2 size={16} />
+              新建 HTML 页面
+            </button>
+          )}
+        </div>
       </div>
       {works.length > 0 && (
         <div className="studio-workbench-cards studio-workbench-cards-grid">

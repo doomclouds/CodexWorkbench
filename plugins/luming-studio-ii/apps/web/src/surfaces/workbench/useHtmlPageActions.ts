@@ -5,50 +5,60 @@ import type {
   CatalogHtmlPageSummary,
 } from '../../data/catalog/index.js';
 
+export type CreateWorkbenchHtmlPage = (
+  commandId: string,
+  folderId: string | undefined,
+  signal: AbortSignal,
+) => Promise<string>;
+
 interface HtmlPageActionsOptions {
   readonly service?: CatalogHtmlPageActions;
+  readonly createPage?: CreateWorkbenchHtmlPage;
   readonly createCommandId: () => string;
   readonly onChanged: () => void;
 }
 
 export function useHtmlPageActions({
   service,
+  createPage,
   createCommandId,
   onChanged,
 }: HtmlPageActionsOptions) {
   const pending = useRef<AbortController>(undefined);
-  const attempted = useRef<{ key: string; commandId: string }>(undefined);
+  const attempted = useRef(new Map<string, string>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const commands = attempted.current;
+    return () => {
       pending.current?.abort();
       pending.current = undefined;
-      attempted.current = undefined;
-    },
-    [service],
-  );
+      commands.clear();
+    };
+  }, [service]);
 
   function commandFor(key: string) {
-    if (attempted.current?.key !== key) {
-      attempted.current = { key, commandId: createCommandId() };
+    const existing = attempted.current.get(key);
+    if (existing) {
+      return existing;
     }
 
-    return attempted.current.commandId;
+    const commandId = createCommandId();
+    attempted.current.set(key, commandId);
+    return commandId;
   }
 
-  function manage(
-    page: CatalogHtmlPageSummary,
-    operation: CatalogHtmlPageOperation,
-    onSaved?: () => void,
+  function run<Result>(
+    key: string,
+    request: (commandId: string, signal: AbortSignal) => Promise<Result>,
+    onSaved: (result: Result) => void,
+    failure: string,
   ) {
-    if (!service || !page.canManage || pending.current) {
+    if (pending.current) {
       return;
     }
 
-    const { pageId, entryVersion } = page;
-    const commandId = commandFor(JSON.stringify([pageId, entryVersion.toString(), operation]));
     const controller = new AbortController();
     const { signal } = controller;
     pending.current = controller;
@@ -57,22 +67,19 @@ export function useHtmlPageActions({
     Promise.resolve()
       .then(() => {
         signal.throwIfAborted();
-        return service.manage(
-          { pageId, commandId, expectedEntryVersion: entryVersion, operation },
-          signal,
-        );
+        return request(commandFor(key), signal);
       })
-      .then(() => {
+      .then((result) => {
         if (!signal.aborted) {
-          attempted.current = undefined;
+          attempted.current.delete(key);
           onChanged();
-          onSaved?.();
+          onSaved(result);
         }
       })
       .catch((cause: unknown) => {
         if (!signal.aborted) {
           const detail = cause instanceof Error ? cause.message : '';
-          setError('HTML 页面操作失败。' + detail);
+          setError(failure + detail);
         }
       })
       .finally(() => {
@@ -83,5 +90,36 @@ export function useHtmlPageActions({
       });
   }
 
-  return { busy, error, manage, dismiss: () => setError(undefined) };
+  function create(folderId: string | undefined, onSaved: (pageId: string) => void) {
+    if (createPage) {
+      run(
+        JSON.stringify(['create', folderId]),
+        (commandId, signal) => createPage(commandId, folderId, signal),
+        onSaved,
+        '新建 HTML 页面失败。',
+      );
+    }
+  }
+
+  function manage(
+    page: CatalogHtmlPageSummary,
+    operation: CatalogHtmlPageOperation,
+    onSaved?: () => void,
+  ) {
+    if (service && page.canManage) {
+      const { pageId, entryVersion } = page;
+      run(
+        JSON.stringify(['manage', pageId, entryVersion.toString(), operation]),
+        (commandId, signal) =>
+          service.manage(
+            { pageId, commandId, expectedEntryVersion: entryVersion, operation },
+            signal,
+          ),
+        () => onSaved?.(),
+        'HTML 页面操作失败。',
+      );
+    }
+  }
+
+  return { busy, error, create, manage, dismiss: () => setError(undefined) };
 }

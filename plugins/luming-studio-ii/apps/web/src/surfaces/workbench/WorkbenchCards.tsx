@@ -76,32 +76,69 @@ function relativeTime(updatedAt?: bigint): string {
   return Number.isNaN(date.getTime()) ? '' : shortDate.format(date);
 }
 
-export function NewBoardCard({
+function NewWorkCard({
   disabled,
+  label,
+  title,
+  icon,
   onCreate,
 }: {
   readonly disabled: boolean;
+  readonly label: string;
+  readonly title: string;
+  readonly icon: ReactNode;
   readonly onCreate: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="studio-workbench-create-card"
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onCreate()}
+    >
+      <div className="studio-workbench-create-art">
+        {icon}
+        <span className="studio-workbench-create-dot studio-workbench-create-dot-one" />
+        <span className="studio-workbench-create-dot studio-workbench-create-dot-two" />
+      </div>
+      <span className="studio-workbench-create-label">
+        {title} <Plus size={16} />
+      </span>
+    </button>
+  );
+}
+
+export function NewWorkCards({
+  disabled,
+  onCreateBoard,
+  onCreateHtml,
+}: {
+  readonly disabled: boolean;
+  readonly onCreateBoard: () => void;
+  readonly onCreateHtml?: () => void;
 }) {
   return (
     <section className="studio-workbench-create" aria-label="新建作品">
       <h2>新建</h2>
-      <button
-        type="button"
-        className="studio-workbench-create-card"
-        aria-label="新建白板"
-        disabled={disabled}
-        onClick={() => onCreate()}
-      >
-        <div className="studio-workbench-create-art">
-          <Share2 size={36} strokeWidth={1.3} />
-          <span className="studio-workbench-create-dot studio-workbench-create-dot-one" />
-          <span className="studio-workbench-create-dot studio-workbench-create-dot-two" />
-        </div>
-        <span className="studio-workbench-create-label">
-          白板 <Plus size={16} />
-        </span>
-      </button>
+      <div className="studio-workbench-create-cards">
+        <NewWorkCard
+          disabled={disabled}
+          label="新建白板"
+          title="白板"
+          icon={<Share2 size={36} strokeWidth={1.3} />}
+          onCreate={onCreateBoard}
+        />
+        {onCreateHtml && (
+          <NewWorkCard
+            disabled={disabled}
+            label="新建 HTML 页面"
+            title="HTML 页面"
+            icon={<FileCode2 size={36} strokeWidth={1.3} />}
+            onCreate={onCreateHtml}
+          />
+        )}
+      </div>
     </section>
   );
 }
