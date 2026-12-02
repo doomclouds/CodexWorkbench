@@ -88,7 +88,14 @@ export function preparePublication(
     archive.restoration,
   );
   const details = archive.restoration?.details ?? legacyVersionAuthors(scene.history);
-  const metadata = details ? prepareRestoredMetadata(details, actorId, resolveSource) : undefined;
+  const metadata = details
+    ? prepareRestoredMetadata(
+        details,
+        actorId,
+        (source, kind) => resolveSource(source, source.startsWith(prefix) ? kind : 'text'),
+        scene.revision,
+      )
+    : undefined;
 
   return { ...scene, assetIds, metadata };
 }

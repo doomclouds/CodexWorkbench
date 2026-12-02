@@ -183,36 +183,61 @@ function requireSourceVersion(
   }
 }
 
+function versionedSource(target: TargetContent) {
+  const { anchor, object, payload } = target;
+  if (!payload) {
+    return undefined;
+  }
+
+  const { body } = payload;
+  if (body.case === 'svg') {
+    return {
+      text: body.value.source,
+      key: 'svg' as const,
+      revision: payload.payloadVersion ?? object.payloadVersion ?? 0n,
+    };
+  }
+
+  if (body.case === 'embed' && body.value.html !== undefined) {
+    const htmlAnchor = anchor?.case === 'html' ? anchor.value : undefined;
+
+    return {
+      text: body.value.html,
+      key: 'html' as const,
+      revision: body.value.sourceRevision ?? object.payloadVersion ?? 0n,
+      anchorRevision: htmlAnchor?.sourceRevision,
+      nodeIds: htmlAnchor?.nodeIds,
+    };
+  }
+}
+
 function readSource(
   snapshot: ReadSnapshot,
   target: TargetContent,
   args: ReadArguments,
   frozen?: FrozenRead,
 ) {
-  const { anchor, object, payload } = target;
-  const body = payload?.body;
+  const { anchor, object } = target;
   const base = targetBase(snapshot, target, frozen);
   const page = readPage(args, snapshot.revision.toString(), contentBytes);
   const expected = parseRevision(args.sourceRevision);
-  if (body?.case === 'embed' && body.value.html !== undefined) {
-    const revision = body.value.sourceRevision ?? object.payloadVersion ?? 0n;
-    const htmlAnchor = anchor?.case === 'html' ? anchor.value : undefined;
-    requireSourceVersion(revision, expected, htmlAnchor?.sourceRevision);
-
+  const current = versionedSource(target);
+  if (current) {
+    requireSourceVersion(current.revision, expected, current.anchorRevision);
     return sourcePage(
-      body.value.html,
-      'html',
+      current.text,
+      current.key,
       {
         ...base,
         regionId: object.objectId,
-        sourceRevision: revision.toString(),
-        nodeIds: htmlAnchor?.nodeIds,
+        sourceRevision: current.revision.toString(),
+        nodeIds: current.nodeIds,
       },
       page,
     );
   }
   if (expected !== undefined || anchor?.case === 'html') {
-    throw invalidArgument('该对象没有对应的 HTML 源码版本。');
+    throw invalidArgument('该对象没有对应的图解源码版本。');
   }
 
   let value: unknown = readItem(object, target.payload);

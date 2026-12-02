@@ -23,6 +23,8 @@ export function hasBoardSuggestionAssetReference(
     case 'link':
       return hasPayloadAssetReference('link', { href: operation.href }, source);
     case 'crop':
+    case 'svgSource':
+    case 'convertEmbedToSvg':
     case 'sticker':
     case 'table':
     case 'text':

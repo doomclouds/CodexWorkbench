@@ -18,7 +18,7 @@ const sourceVersionPattern = /^(?:0|[1-9]\d{0,18})$/u;
 const largestVersion = (1n << 63n) - 1n;
 const encoder = new TextEncoder();
 
-function embedSourceRevision({ data, payloadVersion }: PayloadRecord): bigint | undefined {
+export function embedSourceRevision({ data, payloadVersion }: PayloadRecord): bigint | undefined {
   const saved = data.sourceRevision;
   if (saved === undefined) {
     return payloadVersion;

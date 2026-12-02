@@ -99,7 +99,13 @@ function waitingLook(dark) {
     result[id].waitingPaint = id.endsWith("colored") ? "rgb(22, 37, 52)" : "rgb(239, 239, 239)";
   }
   for (const id of ["html", "diagram", "chart"]) {
-    result[id].waitingPaint = "rgb(245, 245, 245)";
+    Object.assign(result[id], {
+      waiting: true,
+      waitingPaint: "rgb(245, 245, 245)",
+      iframe: false,
+      legacyPlaceholder: false,
+      legacyPreview: false,
+    });
   }
   for (const id of ["image", "video"]) {
     result[id].waitingPaint = dark ? "rgb(57, 62, 83)" : "rgb(236, 236, 236)";
@@ -109,13 +115,17 @@ function waitingLook(dark) {
   return result;
 }
 
-function loadedLook() {
+function loadedLook(legacyPlaceholder) {
   const result = Object.fromEntries(
     bodyIds.map((id) => [id, { ownsFrame: true, genericTitle: false, waiting: false }]),
   );
 
   for (const id of ["html", "diagram", "chart"]) {
-    result[id].embedded = true;
+    Object.assign(result[id], {
+      iframe: false,
+      legacyPlaceholder,
+      legacyPreview: !legacyPlaceholder,
+    });
   }
   result.image.imageReady = true;
   result.video.videoReady = true;
@@ -174,7 +184,9 @@ for (const profile of [
           await screenshot(page, testInfo, "payload-failure-light");
           await retry.click();
         }
-        await expect.poll(() => readObjectLoading(page)).toMatchObject(loadedLook());
+        await expect
+          .poll(() => readObjectLoading(page))
+          .toMatchObject(loadedLook(profile.scale > 1));
         const after = await readCanvas(page, studio);
         expect(cardBoxes(after)).toEqual(cardBoxes(before));
         expect(after.zoom).toBeCloseTo(profile.theme === "dark" ? 0.05 : 1, 2);

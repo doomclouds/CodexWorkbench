@@ -24,9 +24,25 @@ export interface CatalogFolder {
   readonly name: string;
 }
 
+export interface CatalogHtmlPageSummary {
+  readonly pageId: string;
+  readonly title: string;
+  readonly updatedAtMillis: bigint;
+  readonly pinned: boolean;
+  readonly entryVersion: bigint;
+  readonly canManage: boolean;
+  readonly folderId?: string;
+}
+
+export type CatalogWork =
+  | { readonly kind: 'board'; readonly board: CatalogBoardSummary }
+  | { readonly kind: 'htmlPage'; readonly htmlPage: CatalogHtmlPageSummary };
+
+export type CatalogWorkItem = CatalogWork & { readonly trashedAtMillis?: bigint };
+
 export type CatalogFolderItem =
   | { readonly kind: 'folder'; readonly folder: CatalogFolder }
-  | { readonly kind: 'board'; readonly board: CatalogBoardSummary };
+  | CatalogWork;
 
 export interface CatalogFolderContents {
   readonly path: readonly CatalogFolder[];
@@ -97,7 +113,7 @@ export interface CatalogScope {
   readonly actorId: string;
   readonly query: string;
   readonly order: CatalogOrder;
-  readonly view?: 'trash';
+  readonly view?: 'trash' | 'works' | 'works-trash';
   readonly pinnedOnly?: boolean;
 }
 

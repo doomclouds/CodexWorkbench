@@ -1,5 +1,6 @@
 import {
   rewriteAssetText,
+  rewritePayloadAssetReferences,
   type ResolveAssetReference,
 } from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
 import type { SqliteConnection } from '../../platform/index.js';
@@ -325,6 +326,7 @@ export function prepareRestoredMetadata(
   details: ArchiveData,
   ownerActorId: string,
   resolveSource: ResolveAssetReference,
+  boardRevision: bigint,
 ) {
   const feedback = optionalRecord(details.feedback, 'feedback details');
   const threads = rows(feedback.threads, 'threads', threadColumns);
@@ -362,7 +364,80 @@ export function prepareRestoredMetadata(
     })),
     snapshots,
     actors,
+    convertedEmbedSources: readConvertedEmbedSources(
+      details.convertedEmbedSources,
+      boardRevision,
+      resolveSource,
+    ),
   };
+}
+
+const convertedSourceColumns = {
+  object_id: requiredId,
+  conversion_revision: unsigned,
+  payload_version: unsigned,
+  source_revision: unsigned,
+  embed_json: stringValue,
+} satisfies Columns;
+
+const embedFields = new Set(['title', 'html', 'sourceRevision', 'state']);
+const embedBytes = new TextEncoder();
+
+function readConvertedEmbedSources(
+  value: unknown,
+  boardRevision: bigint,
+  resolveSource: ResolveAssetReference,
+) {
+  const name = 'converted HTML sources';
+  const items = value === undefined ? [] : sequence(value, name);
+  if (items.length > 4_000) {
+    throw new ArchiveObjectError('Too many archived converted HTML sources.');
+  }
+
+  const ids = new Set<string>();
+  return items.map((item) => {
+    const entry = record(item, 'converted HTML source');
+    const objectId = requiredId(entry.objectId, 'converted object ID');
+    const conversionRevision = within(boardRevision, 1n)(
+      entry.conversionRevision,
+      'conversion revision',
+    );
+    const payloadVersion = unsigned(entry.payloadVersion, 'converted payload version');
+    const sourceRevision = unsigned(entry.sourceRevision, 'converted HTML source revision');
+    const id = objectId + ':' + conversionRevision;
+    if (ids.has(id)) {
+      throw new ArchiveObjectError('Duplicate archived converted HTML source.');
+    }
+
+    ids.add(id);
+
+    const embed = record(entry.embed, 'converted HTML content');
+    const validFields = Object.keys(embed).every((field) => embedFields.has(field));
+    const validText = [embed.title, embed.html].every(
+      (field) => field === undefined || typeof field === 'string',
+    );
+    const matchingRevision =
+      embed.sourceRevision === undefined ||
+      unsigned(embed.sourceRevision, 'converted embed revision') === sourceRevision;
+
+    if (!validFields || !validText || !matchingRevision) {
+      throw new ArchiveObjectError('Invalid archived converted HTML content.');
+    }
+
+    const rewritten = rewritePayloadAssetReferences('embed', embed, resolveSource);
+    const json = JSON.stringify(rewritten);
+    if (embedBytes.encode(json).byteLength > 1024 * 1024) {
+      throw new ArchiveObjectError('Archived converted HTML source is too large.');
+    }
+
+    return {
+      object_id: objectId,
+      conversion_revision: conversionRevision,
+      payload_version: payloadVersion,
+      source_revision: sourceRevision,
+      embed_json: json,
+    };
+  });
 }
 
 function writeRows(
@@ -403,4 +478,11 @@ export function writeRestoredMetadata(
     metadata.snapshots,
   );
   writeRows(connection, boardId, 'board_archive_actors', actorColumns, metadata.actors);
+  writeRows(
+    connection,
+    boardId,
+    'board_converted_embed_sources',
+    convertedSourceColumns,
+    metadata.convertedEmbedSources,
+  );
 }

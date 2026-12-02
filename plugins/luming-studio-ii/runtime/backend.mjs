@@ -3109,9 +3109,9 @@ var EntityDecoderBase = class {
   decodeMode = DecodingMode.Strict;
   /** Replacement rules for numeric character references. */
   replaceNumericCodePoint = replaceCodePoint;
-  constructor(emitCodePoint, errors) {
+  constructor(emitCodePoint, errors2) {
     this.emitCodePoint = emitCodePoint;
-    this.errors = errors;
+    this.errors = errors2;
   }
   /**
    * Switches between the numeric decimal and hexadecimal states.
@@ -11259,9 +11259,9 @@ function setSpacing(styles, name, value) {
   }
   return true;
 }
-function declarations(source) {
+function declarations(source2) {
   const styles = /* @__PURE__ */ new Map();
-  for (const rule of source.split(";")) {
+  for (const rule of source2.split(";")) {
     if (!rule.trim()) {
       continue;
     }
@@ -11280,8 +11280,8 @@ function declarations(source) {
   }
   return styles;
 }
-function selectorOf(source) {
-  const matched = /^(?:(:root)|([.#]?)([a-z][\w-]*))(?:::(before|after))?$/iu.exec(source.trim());
+function selectorOf(source2) {
+  const matched = /^(?:(:root)|([.#]?)([a-z][\w-]*))(?:::(before|after))?$/iu.exec(source2.trim());
   if (!matched) {
     return void 0;
   }
@@ -11289,8 +11289,8 @@ function selectorOf(source) {
   const kind = prefixes[prefix ?? ""] ?? "tag";
   return { kind: root ? "root" : kind, name, pseudo };
 }
-function readStaticStylesheet(source) {
-  const css = source.replace(/\/\*[\s\S]*?\*\//gu, "");
+function readStaticStylesheet(source2) {
+  const css = source2.replace(/\/\*[\s\S]*?\*\//gu, "");
   const rules = [];
   let offset2 = 0;
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
@@ -11303,8 +11303,8 @@ function readStaticStylesheet(source) {
     if (!parsed2) {
       return void 0;
     }
-    for (const source2 of selectors.split(",")) {
-      const selector = selectorOf(source2);
+    for (const source3 of selectors.split(",")) {
+      const selector = selectorOf(source3);
       if (!selector) {
         return void 0;
       }
@@ -11688,15 +11688,15 @@ function documentRules(head2, body) {
   }
   return rules.length <= 48 ? rules : void 0;
 }
-function staticEmbedVector(source, width, height, index) {
+function staticEmbedVector(source2, width, height, index) {
   const validSize2 = width > 0 && height > 0 && Math.max(width, height) <= 4096;
-  if (!validSize2 || !source.length || source.length > 48e3) {
+  if (!validSize2 || !source2.length || source2.length > 48e3) {
     return void 0;
   }
-  if (/<script(?:\s|[/>])/iu.test(source)) {
+  if (/<script(?:\s|[/>])/iu.test(source2)) {
     return void 0;
   }
-  const document = parse(source);
+  const document = parse(source2);
   const html = childOf(document.childNodes, "html");
   const head2 = html && childOf(html.childNodes, "head");
   const body = html && childOf(html.childNodes, "body");
@@ -11729,6 +11729,7 @@ var maxSide = 16384;
 var maxPixels = 32e6;
 var maxStaticMarkup = 32 * 1024 * 1024;
 var regionMarker = /<foreignObject width="[^"<>]+" height="[^"<>]+"><div xmlns="http:\/\/www\.w3\.org\/1999\/xhtml" data-studio-png-region="(\d+)"><\/div><\/foreignObject>/gu;
+var svgSourceImage = /href="data:image\/svg\+xml;charset=utf-8,([^"]+)"/gu;
 var renderer;
 var fonts;
 function fileMissing(error) {
@@ -11746,8 +11747,8 @@ async function readOptional(path3) {
 }
 async function initialize() {
   const bundled = await readOptional(new URL("./resvg.wasm", import.meta.url));
-  const source = bundled ?? await readFile3(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")));
-  await initWasm(source);
+  const source2 = bundled ?? await readFile3(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")));
+  await initWasm(source2);
 }
 function fontConfiguration() {
   if (process.platform === "win32") {
@@ -11760,7 +11761,11 @@ function fontConfiguration() {
       "/System/Library/Fonts/PingFang.ttc",
       "/System/Library/Fonts/Supplemental/Arial.ttf"
     ];
-    return { paths: paths3, defaultFontFamily: "PingFang SC" };
+    return {
+      paths: paths3,
+      defaultFontFamily: "PingFang SC",
+      fallback: { path: "/System/Library/Fonts/Hiragino Sans GB.ttc", family: "Hiragino Sans GB" }
+    };
   }
   const paths2 = [
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
@@ -11769,8 +11774,13 @@ function fontConfiguration() {
   return { paths: paths2, defaultFontFamily: "DejaVu Sans" };
 }
 async function readFonts() {
-  const files = await Promise.all(fontConfiguration().paths.map(readOptional));
-  return files.flatMap((bytes) => bytes ? [bytes] : []);
+  const { paths: paths2, defaultFontFamily, fallback: fallback2 } = fontConfiguration();
+  const [primary, ...additional] = await Promise.all(paths2.map(readOptional));
+  const replacement = !primary && fallback2 ? await readOptional(fallback2.path) : void 0;
+  return {
+    defaultFontFamily: replacement && fallback2 ? fallback2.family : defaultFontFamily,
+    fontBuffers: [primary ?? replacement, ...additional].flatMap((bytes) => bytes ? [bytes] : [])
+  };
 }
 function validImageSize(width, height) {
   const validWidth2 = width > 0 && width <= maxSide;
@@ -11789,11 +11799,10 @@ async function openSvg(svg, requireFont) {
   }
   renderer ??= initialize();
   fonts ??= readFonts();
-  const [fontBuffers] = await Promise.all([fonts, renderer]);
+  const [{ fontBuffers, defaultFontFamily }] = await Promise.all([fonts, renderer]);
   if (requireFont && fontBuffers.length === 0 && /<text\b/u.test(svg)) {
     throw new Error("PNG export requires a readable system font for its text.");
   }
-  const { defaultFontFamily } = fontConfiguration();
   return new Resvg2(svg, { font: { fontBuffers, defaultFontFamily } });
 }
 function replaceStaticRegions(svg, regions) {
@@ -11819,12 +11828,47 @@ function replaceStaticRegions(svg, regions) {
   const complete = matched && markup.size === 0;
   return complete && output.length <= maxStaticMarkup ? output : void 0;
 }
+async function outlineEmbeddedSvgText(svg) {
+  const replacements = /* @__PURE__ */ new Map();
+  let size = svg.length;
+  for (const [, encoded] of svg.matchAll(svgSourceImage)) {
+    if (!encoded) {
+      continue;
+    }
+    let replacement = replacements.get(encoded);
+    if (replacement === void 0) {
+      const source2 = decodeURIComponent(encoded);
+      if (!/<text\b/u.test(source2)) {
+        continue;
+      }
+      const renderer2 = await openSvg(source2, true);
+      if (!renderer2) {
+        return void 0;
+      }
+      try {
+        replacement = encodeURIComponent(renderer2.toString());
+        replacements.set(encoded, replacement);
+      } finally {
+        renderer2.free();
+      }
+    }
+    size += replacement.length - encoded.length;
+    if (size > maxStaticMarkup) {
+      return void 0;
+    }
+  }
+  return replacements.size ? svg.replaceAll(
+    svgSourceImage,
+    (_marker, encoded) => 'href="data:image/svg+xml;charset=utf-8,' + (replacements.get(encoded) ?? encoded) + '"'
+  ) : svg;
+}
 async function renderSvgPng(svg, regions) {
-  const source = regions ? replaceStaticRegions(svg, regions) : svg;
-  if (!source) {
+  const source2 = regions ? replaceStaticRegions(svg, regions) : svg;
+  if (!source2) {
     return void 0;
   }
-  const resvg = await openSvg(source, true);
+  const renderable = await outlineEmbeddedSvgText(source2);
+  const resvg = renderable ? await openSvg(renderable, true) : void 0;
   if (!resvg) {
     return void 0;
   }
@@ -12486,9 +12530,9 @@ function previewTextContent(object3, frame, scale) {
   if (count < 1) {
     return void 0;
   }
-  const title = textValue(content.title) || label2;
+  const title2 = textValue(content.title) || label2;
   const lines = kind === "document" ? documentLines(content, count - 1) : todoLines(content, count - 1);
-  const text3 = isCard ? [title, ...lines] : plain.split("\n", count);
+  const text3 = isCard ? [title2, ...lines] : plain.split("\n", count);
   const x = frame.x + pad2;
   const y = frame.y + pad2 + fontSize;
   const rows2 = text3.map((line2, index) => {
@@ -12646,17 +12690,17 @@ function renderCatalogThumbnail(scene, trashed) {
 var maxTitleLength = 200;
 var defaultBoardTitle = "\u672A\u547D\u540D\u767D\u677F";
 var invalidTitleCharacters = /[\p{Cc}\p{Cs}]/u;
-function normalizeBoardTitle(title) {
-  const normalized = title.trim();
+function normalizeBoardTitle(title2) {
+  const normalized = title2.trim();
   if (normalized.length > maxTitleLength || invalidTitleCharacters.test(normalized)) {
     return void 0;
   }
   return normalized || defaultBoardTitle;
 }
-function duplicateBoardTitle(title) {
+function duplicateBoardTitle(title2) {
   const suffix = " \u526F\u672C";
-  const source = title.trim().slice(0, maxTitleLength - suffix.length).replace(new RegExp("\\p{Cs}$", "u"), "");
-  return normalizeBoardTitle(source.trimEnd() + suffix);
+  const source2 = title2.trim().slice(0, maxTitleLength - suffix.length).replace(new RegExp("\\p{Cs}$", "u"), "");
+  return normalizeBoardTitle(source2.trimEnd() + suffix);
 }
 function catalogTimestamp(now) {
   if (!Number.isSafeInteger(now) || now < 0) {
@@ -12748,15 +12792,15 @@ function readCatalogCursor(cursor, scope2) {
   if (values2.pinnedOnly !== (scope2.pinnedOnly ? true : void 0)) {
     throw new CatalogQueryError("The catalog cursor belongs to another pin filter.");
   }
-  const { boardId, title, pinned, updatedAtMillis } = values2;
+  const { boardId, title: title2, pinned, updatedAtMillis } = values2;
   if (typeof boardId !== "string" || !boardId) {
     throw new CatalogQueryError("The catalog cursor board id is invalid.");
   }
-  if (typeof title !== "string" || typeof pinned !== "boolean") {
+  if (typeof title2 !== "string" || typeof pinned !== "boolean") {
     throw new CatalogQueryError("The catalog cursor position is invalid.");
   }
-  const position = { boardId, title, pinned, updatedAtMillis: cursorTimestamp(updatedAtMillis) };
-  if (scope2.view !== "trash") {
+  const position = { boardId, title: title2, pinned, updatedAtMillis: cursorTimestamp(updatedAtMillis) };
+  if (scope2.view !== "trash" && scope2.view !== "works-trash") {
     return position;
   }
   const trashedAtMillis = cursorTimestamp(values2.trashedAtMillis);
@@ -12767,7 +12811,7 @@ function readCatalogCursor(cursor, scope2) {
 }
 function writeCatalogCursor(scope2, position) {
   const { actorId: actorId2, query, order, view, pinnedOnly } = scope2;
-  const { boardId, title, pinned, updatedAtMillis, trashedAtMillis } = position;
+  const { boardId, title: title2, pinned, updatedAtMillis, trashedAtMillis } = position;
   return JSON.stringify({
     version: cursorVersion,
     actorId: actorId2,
@@ -12776,7 +12820,7 @@ function writeCatalogCursor(scope2, position) {
     view,
     pinnedOnly: pinnedOnly ? true : void 0,
     boardId,
-    title,
+    title: title2,
     pinned,
     updatedAtMillis: updatedAtMillis?.toString(),
     trashedAtMillis: trashedAtMillis?.toString()
@@ -12792,20 +12836,20 @@ function duplicateBoard(repository, actorId2, command, newBoard2) {
       const { receipt: receipt2, duplicateSourceId } = stored;
       return duplicateSourceId === sourceBoardId && receipt2.kind === "created" ? receipt2 : { kind: "rejected", commandId, reason: "commandIdReuse" };
     }
-    const source = writer2.getManagedBoard(actorId2, sourceBoardId);
-    if (!source) {
+    const source2 = writer2.getManagedBoard(actorId2, sourceBoardId);
+    if (!source2) {
       return { kind: "rejected", commandId, reason: "forbidden" };
     }
-    if (source.trashedAtMillis !== void 0) {
+    if (source2.trashedAtMillis !== void 0) {
       return { kind: "rejected", commandId, reason: "stateChanged" };
     }
-    const title = duplicateBoardTitle(source.board.title);
-    if (title === void 0) {
+    const title2 = duplicateBoardTitle(source2.board.title);
+    if (title2 === void 0) {
       return { kind: "rejected", commandId, reason: "invalidTitle" };
     }
-    const receipt = newBoard2(commandId, title);
-    const rejected7 = writer2.duplicateBoard(actorId2, sourceBoardId, receipt);
-    return rejected7 ? { kind: "rejected", commandId, reason: rejected7 } : receipt;
+    const receipt = newBoard2(commandId, title2);
+    const rejected8 = writer2.duplicateBoard(actorId2, sourceBoardId, receipt);
+    return rejected8 ? { kind: "rejected", commandId, reason: rejected8 } : receipt;
   });
 }
 
@@ -12850,6 +12894,7 @@ function listFolder(repository, actorId2, request) {
   const listing = repository.listFolder({
     actorId: actorId2,
     folderId: optionalFolderId(request.folderId),
+    ...request.includeHtmlPages && { includeHtmlPages: true },
     limit: pageSize + 1,
     offset: offset2
   });
@@ -12944,9 +12989,9 @@ function targetMismatch(managed2, target2, requiresTrash) {
     return "entryVersionChanged";
   }
 }
-function titleForChange(operation, title) {
+function titleForChange(operation, title2) {
   if (operation.kind !== "rename") {
-    return title;
+    return title2;
   }
   const requested = operation.title.trim();
   return requested ? normalizeBoardTitle(requested) : void 0;
@@ -12961,23 +13006,23 @@ function manage(writer2, actorId2, command, now) {
   if (mismatch) {
     return rejection(commandId, mismatch);
   }
-  const title = titleForChange(operation, managed2.board.title);
-  if (title === void 0) {
+  const title2 = titleForChange(operation, managed2.board.title);
+  if (title2 === void 0) {
     return rejection(commandId, "invalidTitle");
   }
   const updatedAtMillis = catalogTimestamp(now());
   const board = {
     ...managed2.board,
-    title,
+    title: title2,
     updatedAtMillis,
     pinned: operation.kind === "pin" ? operation.pinned : managed2.board.pinned,
     entryVersion: managed2.board.entryVersion + 1n
   };
   const trashedAtMillis = operation.kind === "trash" ? updatedAtMillis : void 0;
-  const lifecycle2 = operation.kind === "trash" || operation.kind === "restore";
+  const lifecycle3 = operation.kind === "trash" || operation.kind === "restore";
   writer2.changeBoard(
     { board, trashedAtMillis },
-    lifecycle2 ? { actorId: actorId2, action: operation.kind } : void 0
+    lifecycle3 ? { actorId: actorId2, action: operation.kind } : void 0
   );
   return { kind: "changed", commandId, board };
 }
@@ -13056,7 +13101,7 @@ function purgeBoards(repository, actorId2, command) {
 // src/modules/catalog/application/change-events.ts
 function createCatalogChangeEvents(epoch) {
   const waiting = /* @__PURE__ */ new Set();
-  let revision = 0n;
+  let revision2 = 0n;
   let closed = false;
   function notify() {
     for (const listener2 of waiting) {
@@ -13066,7 +13111,7 @@ function createCatalogChangeEvents(epoch) {
   }
   return {
     get cursor() {
-      return epoch + ":" + revision;
+      return epoch + ":" + revision2;
     },
     get closed() {
       return closed;
@@ -13078,7 +13123,7 @@ function createCatalogChangeEvents(epoch) {
       };
     },
     publish() {
-      revision++;
+      revision2++;
       notify();
     },
     close() {
@@ -13130,14 +13175,34 @@ function listTrashedBoards(repository, actor, request) {
   }) : void 0;
   return { boards, nextCursor };
 }
-function newBoard(services, commandId, title, folderId) {
+function workPosition(item) {
+  const work = item.kind === "board" ? item.board : item.htmlPage;
+  const id = item.kind === "board" ? item.board.boardId : item.htmlPage.pageId;
+  return {
+    boardId: item.kind + ":" + id,
+    title: work.title,
+    pinned: work.pinned,
+    updatedAtMillis: work.updatedAtMillis,
+    trashedAtMillis: item.trashedAtMillis
+  };
+}
+function listWorks(repository, actor, request) {
+  const { pageSize, trashed } = request;
+  const lookup = catalogLookup(actor, request, trashed ? "works-trash" : "works");
+  const found = repository.listWorks(lookup);
+  const items = found.slice(0, pageSize);
+  const last = items.at(-1);
+  const nextCursor = last && found.length > pageSize ? writeCatalogCursor(lookup, workPosition(last)) : void 0;
+  return { items, nextCursor };
+}
+function newBoard(services, commandId, title2, folderId) {
   return {
     kind: "created",
     commandId,
     ...folderId !== void 0 && { folderId },
     board: {
       boardId: services.newBoardId(),
-      title,
+      title: title2,
       updatedAtMillis: catalogTimestamp(services.now()),
       pinned: false,
       entryVersion: initialEntryVersion,
@@ -13148,22 +13213,22 @@ function newBoard(services, commandId, title, folderId) {
 function createBoard(repository, services, actor, command) {
   const { commandId } = command;
   const folderId = command.folderId || void 0;
-  const title = normalizeBoardTitle(command.title);
+  const title2 = normalizeBoardTitle(command.title);
   return repository.write((creation) => {
     const stored = creation.getReceipt(actor.id, commandId);
     if (stored) {
       const { receipt, duplicateSourceId } = stored;
       const originalCreation = duplicateSourceId === void 0 && receipt.kind === "created";
-      const replay = originalCreation && receipt.board.title === title && receipt.folderId === folderId;
-      return replay ? receipt : { kind: "rejected", commandId, reason: "commandIdReuse" };
+      const replay2 = originalCreation && receipt.board.title === title2 && receipt.folderId === folderId;
+      return replay2 ? receipt : { kind: "rejected", commandId, reason: "commandIdReuse" };
     }
-    if (title === void 0) {
+    if (title2 === void 0) {
       return { kind: "rejected", commandId, reason: "invalidTitle" };
     }
     if (!hasFolder(creation, actor.id, folderId)) {
       return { kind: "rejected", commandId, reason: "folderNotFound" };
     }
-    const created = newBoard(services, commandId, title, folderId);
+    const created = newBoard(services, commandId, title2, folderId);
     creation.saveBoard(actor.id, created, actor.creationAuthorId);
     return created;
   });
@@ -13173,6 +13238,7 @@ function createCatalogApplication(repository, services) {
   return {
     listBoards: (actor, request) => listBoards(repository, actor, request),
     listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
+    listWorks: (actor, request) => listWorks(repository, actor, request),
     listFolder: (actor, request) => listFolder(repository, actor.id, request),
     createFolder: (actor, request) => createFolder(repository, actor.id, request),
     renameFolder: (actor, request) => renameFolder(repository, actor.id, request),
@@ -13183,7 +13249,7 @@ function createCatalogApplication(repository, services) {
       repository,
       actor.id,
       command,
-      (commandId, title) => newBoard(services, commandId, title)
+      (commandId, title2) => newBoard(services, commandId, title2)
     ),
     manageBoard: (actor, command) => manageBoard(repository, actor.id, command, services.now),
     purgeBoards: (actor, command) => purgeBoards(repository, actor.id, command),
@@ -13284,39 +13350,39 @@ function storedSourceRevision(value) {
     return BigInt(value);
   }
 }
-function contentExcerpt(unit, source) {
-  const data = record2(source.data);
+function contentExcerpt(unit, source2) {
+  const data = record2(source2.data);
   if (!data) {
     return void 0;
   }
   switch (unit.kind) {
     case "document":
-      return source.kind === "document" ? documentUnits(data, unit.blockIds) : void 0;
+      return source2.kind === "document" ? documentUnits(data, unit.blockIds) : void 0;
     case "todo":
-      return source.kind === "todo" ? todoUnit(data, unit.itemId) : void 0;
+      return source2.kind === "todo" ? todoUnit(data, unit.itemId) : void 0;
     case "html": {
-      const sameSource = source.kind === "embed" && storedSourceRevision(data.sourceRevision) === unit.sourceRevision;
-      const nodes = new Set(source.htmlNodeIds);
+      const sameSource = source2.kind === "embed" && storedSourceRevision(data.sourceRevision) === unit.sourceRevision;
+      const nodes = new Set(source2.htmlNodeIds);
       return sameSource && unit.nodeIds.every((id) => nodes.has(id)) ? "" : void 0;
     }
   }
 }
-function hasFeedbackContent(unit, source) {
-  return contentExcerpt(unit, source) !== void 0;
+function hasFeedbackContent(unit, source2) {
+  return contentExcerpt(unit, source2) !== void 0;
 }
-function freezeFeedbackContent(target2, objectKind, source) {
+function freezeFeedbackContent(target2, objectKind, source2) {
   if (!validFeedbackContentUnit(target2.content)) {
     return { kind: "rejected", reason: "invalidAnchor" };
   }
-  if (source?.payloadVersion !== target2.payloadVersion) {
-    return { kind: "rejected", reason: "targetChanged", currentVersion: source?.payloadVersion };
+  if (source2?.payloadVersion !== target2.payloadVersion) {
+    return { kind: "rejected", reason: "targetChanged", currentVersion: source2?.payloadVersion };
   }
   const compatible = target2.content.kind === "html" ? htmlObjectKinds.has(objectKind) : objectKind === target2.content.kind;
   if (!compatible) {
     return { kind: "rejected", reason: "invalidAnchor" };
   }
-  const text3 = contentExcerpt(target2.content, source);
-  return text3 === void 0 ? { kind: "rejected", reason: "targetChanged", currentVersion: source.payloadVersion } : { frozenExcerpt: text3 || void 0 };
+  const text3 = contentExcerpt(target2.content, source2);
+  return text3 === void 0 ? { kind: "rejected", reason: "targetChanged", currentVersion: source2.payloadVersion } : { frozenExcerpt: text3 || void 0 };
 }
 var htmlObjectKinds = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
 
@@ -13379,11 +13445,11 @@ function validSelection(target2) {
   const validBounds2 = !bounds2 || validPoint(bounds2) && validCoordinate(bounds2.x + bounds2.width) && validCoordinate(bounds2.y + bounds2.height) && bounds2.width > 0 && bounds2.height > 0;
   return validPoint(point3) && validBounds2 && Boolean(bounds2 || objects.length) && objects.length <= 120 && ids.size === objects.length;
 }
-function freezeFeedbackSelection(revision, target2, objects) {
+function freezeFeedbackSelection(revision2, target2, objects) {
   if (!validSelection(target2)) {
     return { kind: "rejected", reason: "invalidAnchor" };
   }
-  if (target2.expectedBoardRevision !== revision || objects.some((object3, index) => {
+  if (target2.expectedBoardRevision !== revision2 || objects.some((object3, index) => {
     const reference2 = target2.objects[index];
     return !object3 || object3.objectId !== reference2?.objectId || object3.geometryVersion !== reference2.geometryVersion || object3.payloadVersion !== reference2.payloadVersion;
   })) {
@@ -13391,7 +13457,7 @@ function freezeFeedbackSelection(revision, target2, objects) {
   }
   return {
     target: target2,
-    sourceBoardRevision: revision,
+    sourceBoardRevision: revision2,
     frozenPoint: target2.point,
     frozenTargets: objects.flatMap((object3) => {
       if (!object3) {
@@ -13640,17 +13706,17 @@ function applied(thread, message) {
   };
 }
 function freezeThreadAnchor({ writer: writer2, boardId }, target2) {
-  const revision = writer2.getBoardRevision(boardId);
+  const revision2 = writer2.getBoardRevision(boardId);
   if (target2.kind === "selection") {
     const objects = target2.objects.length <= 120 ? target2.objects.map(({ objectId }) => writer2.getObject(boardId, objectId)) : [];
-    return freezeFeedbackSelection(revision, target2, objects);
+    return freezeFeedbackSelection(revision2, target2, objects);
   }
   if (target2.kind === "content" && !validFeedbackContentUnit(target2.content)) {
     return { kind: "rejected", reason: "invalidAnchor" };
   }
   const object3 = target2.kind === "board" ? void 0 : writer2.getObject(boardId, target2.objectId);
   const content = target2.kind === "content" && object3 ? writer2.getContentSource(boardId, target2) : void 0;
-  return freezeFeedbackAnchor(revision, target2, object3, content);
+  return freezeFeedbackAnchor(revision2, target2, object3, content);
 }
 function createThread(context, operation) {
   const text3 = normalizedText(operation.text);
@@ -13684,7 +13750,7 @@ function replyToThread(context, thread, operation) {
   }
   const { writer: writer2, boardId, now } = context;
   const updatedAtMillis = timestamp(now, thread.updatedAtMillis);
-  const reply = makeMessage(context, writer2.allocateId(), text3, updatedAtMillis);
+  const reply2 = makeMessage(context, writer2.allocateId(), text3, updatedAtMillis);
   const updated = {
     ...thread,
     status: "open",
@@ -13692,9 +13758,9 @@ function replyToThread(context, thread, operation) {
     version: thread.version + 1n,
     replyCount: thread.replyCount + 1
   };
-  writer2.insertReply(boardId, thread.threadId, updated.replyCount, reply);
+  writer2.insertReply(boardId, thread.threadId, updated.replyCount, reply2);
   writer2.updateThread(boardId, updated);
-  return applied(updated, reply);
+  return applied(updated, reply2);
 }
 function editMessage(context, thread, operation) {
   const { actor, writer: writer2, boardId, now } = context;
@@ -13873,8 +13939,8 @@ function currentThread(reader2, boardId, thread) {
   if (target2.kind !== "content" || anchor2.targetMissing) {
     return thread;
   }
-  const source = reader2.getContentSource(boardId, target2);
-  return source && hasFeedbackContent(target2.content, source) ? thread : { ...thread, anchor: { ...anchor2, targetMissing: true } };
+  const source2 = reader2.getContentSource(boardId, target2);
+  return source2 && hasFeedbackContent(target2.content, source2) ? thread : { ...thread, anchor: { ...anchor2, targetMissing: true } };
 }
 function createFeedbackApplication(repository, services) {
   function legacyNames(reader2, boardId) {
@@ -13924,7 +13990,7 @@ function createFeedbackApplication(repository, services) {
       const names = legacyNames(reader2, boardId);
       return {
         thread: viewThread(actor, access, currentThread(reader2, boardId, thread), names),
-        replies: replies.slice(0, limit).map((reply) => viewMessage(actor, access, reply, names)),
+        replies: replies.slice(0, limit).map((reply2) => viewMessage(actor, access, reply2, names)),
         nextCursor: replies.length > limit ? String(position + limit) : void 0,
         canWrite: permitsFeedback(access)
       };
@@ -14174,12 +14240,12 @@ var maxStored = 8192;
 var maxLabelLength = 120;
 var invalidLabel = new RegExp("\\p{Cc}", "u");
 var emptyWorkspaces = [];
-function taskKey({ ownerId, agentId }, taskId) {
-  return JSON.stringify([ownerId, agentId, taskId]);
+function taskKey({ ownerId: ownerId2, agentId }, taskId) {
+  return JSON.stringify([ownerId2, agentId, taskId]);
 }
-function validPrincipal({ boardId, ownerId, agentId }) {
-  const distinct = ownerId !== agentId;
-  return distinct && [boardId, ownerId, agentId].every(validAgentActivityId);
+function validPrincipal({ boardId, ownerId: ownerId2, agentId }) {
+  const distinct = ownerId2 !== agentId;
+  return distinct && [boardId, ownerId2, agentId].every(validAgentActivityId);
 }
 function rejected(reason) {
   return { kind: "rejected", reason };
@@ -14190,13 +14256,13 @@ function resultOf(record8) {
   }
   return { kind: "ended", generation: record8.generation, reason: record8.reason };
 }
-function retire({ ownerId, workspace }, reason, endedAtUnixMs) {
+function retire({ ownerId: ownerId2, workspace }, reason, endedAtUnixMs) {
   return {
     kind: "ended",
     generation: workspace.generation,
     reason,
     display: { ...workspace, endedAtUnixMs, endReason: reason },
-    presence: { ownerId, agentId: workspace.agentId, idleUntil: endedAtUnixMs + idleMs }
+    presence: { ownerId: ownerId2, agentId: workspace.agentId, idleUntil: endedAtUnixMs + idleMs }
   };
 }
 function currentRecord(board, key, now) {
@@ -14209,7 +14275,7 @@ function currentRecord(board, key, now) {
   board.set(key, retired);
   return retired;
 }
-function liveWorkspaces(board, now, ownerId) {
+function liveWorkspaces(board, now, ownerId2) {
   if (!board) {
     return emptyWorkspaces;
   }
@@ -14218,7 +14284,7 @@ function liveWorkspaces(board, now, ownerId) {
     if (record8.kind !== "active" || record8.workspace.expiresAtUnixMs <= now) {
       continue;
     }
-    if (ownerId === void 0 || record8.ownerId === ownerId) {
+    if (ownerId2 === void 0 || record8.ownerId === ownerId2) {
       workspaces.push(record8.workspace);
     }
   }
@@ -14308,9 +14374,9 @@ function createAgentActivity(options) {
     return board;
   }
   function resolve(principal, scope2, focus = []) {
-    const { boardId, ownerId } = principal;
+    const { boardId, ownerId: ownerId2 } = principal;
     const metadataScope = scope2.kind === "area" && focus.length ? { kind: "objects", objectIds: focus } : scope2;
-    const metadata = options.resolveScope(boardId, ownerId, metadataScope);
+    const metadata = options.resolveScope(boardId, ownerId2, metadataScope);
     return metadata && projectedActivityAreas(scope2, metadata);
   }
   function begin(principal, input, now) {
@@ -14454,12 +14520,12 @@ function createAgentActivity(options) {
     }
     return close(board, record8, key, "released", now);
   }
-  function withdraw({ ownerId, agentId }) {
+  function withdraw({ ownerId: ownerId2, agentId }) {
     const now = options.now();
-    rememberDisconnect(ownerId, agentId, now);
+    rememberDisconnect(ownerId2, agentId, now);
     const affected = /* @__PURE__ */ new Set();
     for (const [key, read] of reads) {
-      if (read.ownerId === ownerId && read.agentId === agentId) {
+      if (read.ownerId === ownerId2 && read.agentId === agentId) {
         reads.delete(key);
         affected.add(read.boardId);
       }
@@ -14467,7 +14533,7 @@ function createAgentActivity(options) {
     for (const [boardId, board] of boards) {
       for (const key of board.keys()) {
         const record8 = currentRecord(board, key, now);
-        const ended = disconnectWorkspace(record8, ownerId, agentId, now);
+        const ended = disconnectWorkspace(record8, ownerId2, agentId, now);
         if (ended) {
           const { presence: _presence, ...receipt } = ended;
           board.set(key, receipt);
@@ -14477,8 +14543,8 @@ function createAgentActivity(options) {
     }
     return [...affected];
   }
-  function isDisconnected({ ownerId, agentId }, now) {
-    return (disconnected.get(JSON.stringify([ownerId, agentId])) ?? 0) > now;
+  function isDisconnected({ ownerId: ownerId2, agentId }, now) {
+    return (disconnected.get(JSON.stringify([ownerId2, agentId])) ?? 0) > now;
   }
   function setReadPresence(principal, activityId, reading) {
     const now = options.now();
@@ -14493,8 +14559,8 @@ function createAgentActivity(options) {
         reads.delete(id);
       }
     }
-    const { boardId, ownerId, agentId } = principal;
-    const key = JSON.stringify([boardId, ownerId, agentId, activityId]);
+    const { boardId, ownerId: ownerId2, agentId } = principal;
+    const key = JSON.stringify([boardId, ownerId2, agentId, activityId]);
     const previous = reads.get(key);
     const starting = reading && !previous && reads.size < maxReads;
     const finishing = !reading && previous?.reading;
@@ -14524,13 +14590,13 @@ function createAgentActivity(options) {
     }
     return [...present].sort();
   }
-  function rememberDisconnect(ownerId, agentId, now) {
+  function rememberDisconnect(ownerId2, agentId, now) {
     for (const [id, deadline] of disconnected) {
       if (deadline <= now) {
         disconnected.delete(id);
       }
     }
-    disconnected.set(JSON.stringify([ownerId, agentId]), now + leaseMs);
+    disconnected.set(JSON.stringify([ownerId2, agentId]), now + leaseMs);
     if (disconnected.size > maxStored) {
       const earliest = disconnected.keys().next().value;
       if (earliest !== void 0) {
@@ -14541,7 +14607,7 @@ function createAgentActivity(options) {
   return {
     change,
     release,
-    snapshot: (boardId, ownerId) => liveWorkspaces(boards.get(boardId), options.now(), ownerId),
+    snapshot: (boardId, ownerId2) => liveWorkspaces(boards.get(boardId), options.now(), ownerId2),
     visibleSnapshot: (boardId) => visibleWorkspaces(boards.get(boardId), options.now()),
     onlineAgentIds: roster,
     readingAgentIds: (boardId) => [...readAgentIds(boardId, options.now(), true)].sort(),
@@ -14549,12 +14615,12 @@ function createAgentActivity(options) {
     withdraw
   };
 }
-function disconnectWorkspace(workspace, ownerId, agentId, now) {
+function disconnectWorkspace(workspace, ownerId2, agentId, now) {
   if (workspace?.kind === "active") {
-    return workspace.ownerId === ownerId && workspace.workspace.agentId === agentId ? retire(workspace, "released", now) : void 0;
+    return workspace.ownerId === ownerId2 && workspace.workspace.agentId === agentId ? retire(workspace, "released", now) : void 0;
   }
   const presence = workspace?.presence;
-  return presence?.ownerId === ownerId && presence.agentId === agentId ? workspace : void 0;
+  return presence?.ownerId === ownerId2 && presence.agentId === agentId ? workspace : void 0;
 }
 
 // src/modules/rooms/application/room-event-journal.ts
@@ -14937,7 +15003,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
   const rooms = /* @__PURE__ */ new Map();
   const agentActivity = activityOptions && createAgentActivity({ ...activityOptions, now: () => clock.nowMillis() });
   let instances = 0;
-  function roomFor(boardId, revision, now) {
+  function roomFor(boardId, revision2, now) {
     const existing = rooms.get(boardId);
     if (existing) {
       return existing;
@@ -14953,7 +15019,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
     if (rooms.size >= maxRooms) {
       throw new RoomCapacityError("Too many active board rooms");
     }
-    const room = new RoomMemory(boardId, instanceId + ":" + ++instances, revision);
+    const room = new RoomMemory(boardId, instanceId + ":" + ++instances, revision2);
     rooms.set(boardId, room);
     return room;
   }
@@ -14975,8 +15041,8 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       room.publish({ kind: "agentWorkspaces", workspaces, onlineAgentIds: onlineAgentIds2, readingAgentIds }, now);
     }
   }
-  function authorizeAgentActivity(boardId, ownerId) {
-    if (!agentActivity || access(boardId, ownerId)?.role !== "owner") {
+  function authorizeAgentActivity(boardId, ownerId2) {
+    if (!agentActivity || access(boardId, ownerId2)?.role !== "owner") {
       throw new RoomAccessError("Agent workspaces require current board ownership.");
     }
     return agentActivity;
@@ -14987,7 +15053,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       syncAgentWorkspaces(boardId, room, clock.nowMillis());
     }
   }
-  function readSnapshot2(boardId, actorId2, now) {
+  function readSnapshot3(boardId, actorId2, now) {
     const stored = repository.read((reader2) => ({
       access: requireAccess2(reader2.access(boardId, actorId2)),
       timer: reader2.timer(boardId) ?? initialTimer
@@ -15044,7 +15110,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
     };
   }
   return {
-    snapshot: (boardId, actorId2) => readSnapshot2(boardId, actorId2, clock.nowMillis()).event,
+    snapshot: (boardId, actorId2) => readSnapshot3(boardId, actorId2, clock.nowMillis()).event,
     onlineActorIds(boardId) {
       const now = clock.nowMillis();
       const participants = rooms.get(boardId)?.snapshot() ?? [];
@@ -15076,7 +15142,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       if (!validViewId(key.viewId)) {
         throw new RoomInputError("Invalid room presence identity");
       }
-      const { room, event, access: access2 } = readSnapshot2(boardId, key.actorId, clock.nowMillis());
+      const { room, event, access: access2 } = readSnapshot3(boardId, key.actorId, clock.nowMillis());
       return { initial: event, ...listen2(room, boardId, key, listener2, access2) };
     },
     subscribeAfter(boardId, key, cursor, listener2, connection) {
@@ -15093,8 +15159,8 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
         boardRevision: currentAccess.boardRevision,
         refreshScene: true
       });
-      const replay = cursor && room.replay(cursor, currentAccess.role === "owner");
-      const events = replay ?? [readSnapshot2(boardId, key.actorId, now).event];
+      const replay2 = cursor && room.replay(cursor, currentAccess.role === "owner");
+      const events = replay2 ?? [readSnapshot3(boardId, key.actorId, now).event];
       return {
         events,
         ...listen2(room, boardId, key, listener2, currentAccess, connection)
@@ -15127,30 +15193,30 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       return { receipt, serverTimeUnixMs: clock.nowMillis() };
     },
     changeAgentActivity(principal, operation) {
-      const { boardId, ownerId } = principal;
-      const activity = authorizeAgentActivity(boardId, ownerId);
+      const { boardId, ownerId: ownerId2 } = principal;
+      const activity = authorizeAgentActivity(boardId, ownerId2);
       const result = activity.change(principal, operation);
       publishAgentWorkspaces(boardId);
       return result;
     },
-    agentWriteWorkspaces(boardId, ownerId) {
-      return agentActivity?.snapshot(boardId, ownerId) ?? [];
+    agentWriteWorkspaces(boardId, ownerId2) {
+      return agentActivity?.snapshot(boardId, ownerId2) ?? [];
     },
     releaseAgentActivity(request) {
-      const { boardId, ownerId } = request;
-      const activity = authorizeAgentActivity(boardId, ownerId);
+      const { boardId, ownerId: ownerId2 } = request;
+      const activity = authorizeAgentActivity(boardId, ownerId2);
       const result = activity.release(request);
       publishAgentWorkspaces(boardId);
       return result;
     },
-    disconnectAgent(ownerId, agentId) {
-      for (const boardId of agentActivity?.withdraw({ ownerId, agentId }) ?? []) {
+    disconnectAgent(ownerId2, agentId) {
+      for (const boardId of agentActivity?.withdraw({ ownerId: ownerId2, agentId }) ?? []) {
         publishAgentWorkspaces(boardId);
       }
     },
     setAgentReadPresence(principal, activityId, reading) {
-      const { boardId, ownerId } = principal;
-      authorizeAgentActivity(boardId, ownerId).setReadPresence(principal, activityId, reading);
+      const { boardId, ownerId: ownerId2 } = principal;
+      authorizeAgentActivity(boardId, ownerId2).setReadPresence(principal, activityId, reading);
       publishAgentWorkspaces(boardId);
     },
     publishContentChange,
@@ -15168,33 +15234,6 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       rooms.clear();
     }
   };
-}
-
-// src/modules/whiteboard/application/board-content-changes.ts
-function publishBoardContentChange(receipt, publication) {
-  const { boardId, outcome } = receipt;
-  if (!publication || outcome.kind !== "applied") {
-    return receipt;
-  }
-  const { boardRevision, objects } = outcome;
-  const orderChanged = "order" in outcome && Boolean(outcome.order);
-  const expired = "detailsExpired" in outcome && outcome.detailsExpired;
-  const colorsChanged = "customColors" in outcome && outcome.customColors !== void 0;
-  const refresh = orderChanged || expired || colorsChanged || objects.length > 64;
-  try {
-    publication.publish(
-      refresh ? { kind: "refresh", boardId, boardRevision } : {
-        kind: "delta",
-        boardId,
-        boardRevision,
-        changedObjects: objects,
-        removedObjectIds: "removedObjectIds" in outcome ? outcome.removedObjectIds : []
-      }
-    );
-  } catch (error) {
-    publication.onError(error);
-  }
-  return receipt;
 }
 
 // src/modules/whiteboard/domain/export-types.ts
@@ -15983,6 +16022,225 @@ function svgShape(shape, width, height, appearance3) {
   return `<g fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"${dashed}>${outline}</g>`;
 }
 
+// src/modules/whiteboard/domain/svg-image.ts
+var maximumElements = 4096;
+var maximumAttributes = 256;
+var maximumDepth = 128;
+var maximumSide = 16384;
+var maximumPixels = 32e6;
+var namespace = "http://www.w3.org/2000/svg";
+var xlinkNamespace = "http://www.w3.org/1999/xlink";
+var xmlDeclaration = /^\s*<\?xml\s+version\s*=\s*(['"])1\.0\1(?:\s+encoding\s*=\s*(['"])UTF-8\2)?(?:\s+standalone\s*=\s*(['"])(?:yes|no)\3)?\s*\?>/iu;
+var localReference = /^#[A-Za-z_][\w.:-]*$/u;
+var localPaint = /url\(\s*(?:"#[A-Za-z_][\w.:-]*"|'#[A-Za-z_][\w.:-]*'|#[A-Za-z_][\w.:-]*)\s*\)/giu;
+var unsafeReference = /[\\@&]|\b(?:https?|file|data|javascript|blob|ftp):|\/\/|\burl\s*\(/iu;
+var textEntity = /&(?:amp|lt|gt|quot|apos|#(\d{1,7})|#x([\da-fA-F]{1,6}));/gu;
+var invalidXmlCharacters = new RegExp("(?:(?![\\t\\n\\r])\\p{Cc}|[\\ufffe\\uffff])", "u");
+var xmlWhitespace = /[\t\n\r ]*/uy;
+var absoluteDimension = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/u;
+var svgElements = /* @__PURE__ */ new Set([
+  "svg",
+  "g",
+  "defs",
+  "path",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "circle",
+  "ellipse",
+  "text",
+  "tspan",
+  "textPath",
+  "title",
+  "desc",
+  "style",
+  "symbol",
+  "use",
+  "marker",
+  "mask",
+  "clipPath",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "filter",
+  "feGaussianBlur",
+  "feColorMatrix",
+  "feOffset",
+  "feMerge",
+  "feMergeNode",
+  "feBlend",
+  "feComposite",
+  "feFlood",
+  "feDropShadow"
+]);
+function safeReferences(value) {
+  return !unsafeReference.test(value.replace(localPaint, ""));
+}
+function safeAttribute(name, value) {
+  if (name === "xmlns") {
+    return value === namespace;
+  }
+  if (name === "xmlns:xlink") {
+    return value === xlinkNamespace;
+  }
+  if (name === "xml:space") {
+    return value === "default" || value === "preserve";
+  }
+  if (name === "href" || name === "xlink:href") {
+    return localReference.test(value);
+  }
+  const asksForResource = /^(?:on|src|background|xmlns|xml)/iu.test(name) || name.includes(":");
+  return !asksForResource && safeReferences(value);
+}
+function readAttributes(tail) {
+  const attributes2 = /* @__PURE__ */ new Map();
+  const assignment = /[\t\n\r ]+([A-Za-z_][\w:-]*)[\t\n\r ]*=[\t\n\r ]*(?:"([^"]*)"|'([^']*)')/uy;
+  let offset2 = 0;
+  while (offset2 < tail.length) {
+    assignment.lastIndex = offset2;
+    const match = assignment.exec(tail);
+    if (!match) {
+      xmlWhitespace.lastIndex = offset2;
+      return xmlWhitespace.test(tail) && xmlWhitespace.lastIndex === tail.length ? attributes2 : void 0;
+    }
+    const name = match[1];
+    const value = match[2] ?? match[3];
+    if (name === void 0 || value === void 0) {
+      return void 0;
+    }
+    if (attributes2.has(name) || attributes2.size >= maximumAttributes) {
+      return void 0;
+    }
+    if (!safeAttribute(name, value)) {
+      return void 0;
+    }
+    attributes2.set(name, value);
+    offset2 = assignment.lastIndex;
+  }
+  return attributes2;
+}
+function safeText(text3, parent) {
+  if (parent === "style") {
+    const css = text3.trim().replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/u, "$1");
+    return !css.includes("<") && !css.includes("]]>") && safeReferences(css);
+  }
+  if (!parent) {
+    return /^[\t\n\r ]*$/u.test(text3);
+  }
+  if (text3.includes("<") || text3.includes("]]>")) {
+    return false;
+  }
+  return !text3.replace(textEntity, (_entity, decimal2, hex) => {
+    if (decimal2 === void 0 && hex === void 0) {
+      return "";
+    }
+    const point3 = decimal2 === void 0 ? Number.parseInt(hex ?? "", 16) : Number(decimal2);
+    const whitespace = point3 === 9 || point3 === 10 || point3 === 13;
+    const basic = point3 >= 32 && point3 <= 55295 || point3 >= 57344 && point3 <= 65533;
+    const supplementary = point3 >= 65536 && point3 <= 1114111;
+    return whitespace || basic || supplementary ? "" : "&";
+  }).includes("&");
+}
+function readSvgRoot(source2) {
+  const stack2 = [];
+  const token2 = /<(\/?)([A-Za-z][\w:-]*)([^<>]*)>/gu;
+  let offset2 = 0;
+  let elements2 = 0;
+  let root;
+  for (const match of source2.matchAll(token2)) {
+    const [markup, closing, name, tail] = match;
+    if (!name || tail === void 0 || !svgElements.has(name)) {
+      return void 0;
+    }
+    if (!safeText(source2.slice(offset2, match.index), stack2.at(-1))) {
+      return void 0;
+    }
+    offset2 = match.index + markup.length;
+    if (closing) {
+      if (!/^[\t\n\r ]*$/u.test(tail) || stack2.pop() !== name) {
+        return void 0;
+      }
+      continue;
+    }
+    const empty = tail.endsWith("/");
+    const parameters = readAttributes(empty ? tail.slice(0, -1) : tail);
+    elements2 += 1;
+    if (!parameters || elements2 > maximumElements || stack2.length >= maximumDepth) {
+      return void 0;
+    }
+    if (stack2.length === 0) {
+      if (root || name !== "svg") {
+        return void 0;
+      }
+      root = { attributes: parameters, end: offset2, empty };
+    }
+    if (!empty) {
+      stack2.push(name);
+    }
+  }
+  return stack2.length === 0 && safeText(source2.slice(offset2), void 0) ? root : void 0;
+}
+function dimensions2(attributes2) {
+  const viewBox = attributes2.get("viewBox")?.trim().split(/[\s,]+/u).map(Number);
+  const viewWidth = viewBox?.length === 4 ? viewBox[2] : void 0;
+  const viewHeight = viewBox?.length === 4 ? viewBox[3] : void 0;
+  const rawWidth = attributes2.get("width")?.trim().match(absoluteDimension)?.[1];
+  const rawHeight = attributes2.get("height")?.trim().match(absoluteDimension)?.[1];
+  const width = Math.ceil(rawWidth === void 0 ? viewWidth ?? 300 : Number(rawWidth));
+  const height = Math.ceil(rawHeight === void 0 ? viewHeight ?? 150 : Number(rawHeight));
+  const validWidth2 = width > 0 && width <= maximumSide;
+  const validHeight = height > 0 && height <= maximumSide;
+  return validWidth2 && validHeight && width * height <= maximumPixels ? { width, height } : void 0;
+}
+function looksLikeSvgImage(bytes) {
+  const head2 = new TextDecoder().decode(bytes.subarray(0, 4096)).trimStart();
+  return !head2 || head2.startsWith("<");
+}
+function readSafeSvgImage(bytes) {
+  let decoded;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch (error) {
+    if (!(error instanceof TypeError)) {
+      throw error;
+    }
+    return void 0;
+  }
+  const source2 = decoded.replace(xmlDeclaration, "").replace(/<!--[\s\S]*?-->/gu, "");
+  if (invalidXmlCharacters.test(source2)) {
+    return void 0;
+  }
+  const root = readSvgRoot(source2);
+  const size = root ? dimensions2(root.attributes) : void 0;
+  if (!root || !size) {
+    return void 0;
+  }
+  const extra = [...root.attributes].filter(([name]) => !["width", "height", "xmlns"].includes(name)).map(([name, value]) => {
+    const quote = value.includes('"') ? "'" : '"';
+    return ` ${name}=${quote}${value}${quote}`;
+  }).join("");
+  const xlink = !root.attributes.has("xmlns:xlink") && source2.includes("xlink:href") ? ` xmlns:xlink="${xlinkNamespace}"` : "";
+  const start = `<svg xmlns="${namespace}" width="${size.width}" height="${size.height}"${xlink}${extra}`;
+  const markup = start + (root.empty ? "/>" : ">") + source2.slice(root.end);
+  const validDimensions2 = ["width", "height"].every((name) => {
+    const value = root.attributes.get(name)?.trim();
+    return value === void 0 || absoluteDimension.test(value);
+  });
+  const canKeepOriginalDimensions = root.attributes.has("xmlns") && !xlink && validDimensions2;
+  return {
+    markup,
+    size,
+    originalDimensionsMarkup: canKeepOriginalDimensions ? source2.trim() : void 0
+  };
+}
+function encodeSafeSvgImage(image, maximumBytes) {
+  const encoder6 = new TextEncoder();
+  const bytes = encoder6.encode(image.markup);
+  return bytes.byteLength > maximumBytes && image.originalDimensionsMarkup ? encoder6.encode(image.originalDimensionsMarkup) : bytes;
+}
+
 // src/modules/whiteboard/domain/export-svg-content.ts
 var rasterMimeTypes = /* @__PURE__ */ new Set([
   "image/png",
@@ -15995,11 +16253,11 @@ var rasterMimeTypes = /* @__PURE__ */ new Set([
 var embeddedRaster = /^data:(image\/[A-Za-z]+);base64,([A-Za-z0-9+/]+={0,2})$/u;
 var maxRows = 12;
 var rowHeight = 20;
-var xmlWhitespace = /* @__PURE__ */ new Set(["	", "\n", "\r"]);
+var xmlWhitespace2 = /* @__PURE__ */ new Set(["	", "\n", "\r"]);
 function escapeXml2(value) {
   return value.replace(
     new RegExp("\\p{Cc}", "gu"),
-    (character) => character >= " " || xmlWhitespace.has(character) ? character : ""
+    (character) => character >= " " || xmlWhitespace2.has(character) ? character : ""
   ).replace(/[\p{Cs}\ufffe\uffff]/gu, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
 }
 function record3(value) {
@@ -16063,11 +16321,11 @@ function svgLabel(label2, width, height, data, centered, mode = "rich") {
   const italic = data.italic === true ? ' font-style="italic"' : "";
   return `<text y="${y - rowHeight}" font-size="${fontSize}" text-anchor="${anchor2}" fill="${fill}" xml:space="preserve"${fontFamily}${weight}${italic}>${body}</text>`;
 }
-function todoSourceAttribute(source) {
-  if (!source || typeof source.objectId !== "string") {
+function todoSourceAttribute(source2) {
+  if (!source2 || typeof source2.objectId !== "string") {
     return "";
   }
-  const { objectId, boardId, blockId, itemId, version: version3 } = source;
+  const { objectId, boardId, blockId, itemId, version: version3 } = source2;
   const numericVersion2 = typeof version3 === "string" ? Number(version3) : version3;
   const exportedVersion = Number.isSafeInteger(numericVersion2) ? numericVersion2 : version3;
   const reference2 = {
@@ -16089,19 +16347,19 @@ function todoCard(object3, data) {
   const ink2 = svgColor(stringValue(data.color), "#2d3142");
   const muted2 = "#4f5d75";
   const accent = "#7657c6";
-  const title = stringValue(data.title) || object3.label || "\u4EFB\u52A1\u6E05\u5355";
+  const title2 = stringValue(data.title) || object3.label || "\u4EFB\u52A1\u6E05\u5355";
   const progress = rows2.length ? Math.max(width - 24, 0) * count / rows2.length : 0;
-  const heading = `<svg x="12" width="${Math.max(1, width - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink2}" font-size="17" font-weight="600">${escapeXml2(title)}</text></svg><text x="${width - 12}" y="25" fill="${muted2}" font-size="12" text-anchor="end">${count}/${rows2.length}</text>`;
+  const heading = `<svg x="12" width="${Math.max(1, width - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink2}" font-size="17" font-weight="600">${escapeXml2(title2)}</text></svg><text x="${width - 12}" y="25" fill="${muted2}" font-size="12" text-anchor="end">${count}/${rows2.length}</text>`;
   const bar = `<rect x="12" y="32" width="${Math.max(width - 24, 0)}" height="3" rx="1.5" fill="${line2}"/><rect x="12" y="32" width="${progress}" height="3" rx="1.5" fill="${accent}"/>`;
   const content = rows2.map((row, index) => {
     const checked = row.checked === true;
     const taskId = escapeXml2(stringValue(row.itemId));
-    const source = todoSourceAttribute(record3(row.sourceRef));
+    const source2 = todoSourceAttribute(record3(row.sourceRef));
     const check = checked ? `<path d="M17 16l3 3 5-6" fill="none" stroke="${paper2}" stroke-width="1.5"/>` : "";
     const text3 = stringValue(row.text).replace(/\s+/gu, " ");
-    const caption = svgCaption(text3, Math.max(0, width - (source ? 72 : 48)), 14);
-    const sourceIcon = source ? `<g transform="translate(${width - 24} 10)" fill="none" stroke="${accent}" stroke-width="1.4" stroke-linecap="round"><title>\u4EFB\u52A1\u6765\u6E90</title><path d="M5 8l4-4M4 5l-2 2a2.8 2.8 0 0 0 4 4l2-2M6 4l2-2a2.8 2.8 0 0 1 4 4l-2 2"/></g>` : "";
-    return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source}><title>${escapeXml2(text3)}</title><path d="M0 0H${width}" stroke="${line2}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent : paper2}" stroke="${checked ? accent : line2}"/>${check}<text x="38" y="21" fill="${checked ? muted2 : ink2}" font-size="14">${caption}</text>${sourceIcon}</g>`;
+    const caption = svgCaption(text3, Math.max(0, width - (source2 ? 72 : 48)), 14);
+    const sourceIcon = source2 ? `<g transform="translate(${width - 24} 10)" fill="none" stroke="${accent}" stroke-width="1.4" stroke-linecap="round"><title>\u4EFB\u52A1\u6765\u6E90</title><path d="M5 8l4-4M4 5l-2 2a2.8 2.8 0 0 0 4 4l2-2M6 4l2-2a2.8 2.8 0 0 1 4 4l-2 2"/></g>` : "";
+    return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source2}><title>${escapeXml2(text3)}</title><path d="M0 0H${width}" stroke="${line2}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent : paper2}" stroke="${checked ? accent : line2}"/>${check}<text x="38" y="21" fill="${checked ? muted2 : ink2}" font-size="14">${caption}</text>${sourceIcon}</g>`;
   });
   return `<rect width="${width}" height="${height}" rx="7" fill="${paper2}" stroke="${line2}"/>${heading}${bar}${content.join("")}`;
 }
@@ -16132,7 +16390,7 @@ function svgSticker(object3, data) {
 function svgLink(object3, data) {
   const { width, height } = object3.geometry;
   const textWidth2 = Math.max(0, width - 54);
-  const title = svgLabel(object3.label, textWidth2, 22, { bold: true }, false, "literal");
+  const title2 = svgLabel(object3.label, textWidth2, 22, { bold: true }, false, "literal");
   const address = stringValue(data.href);
   const href = svgLabel(
     address,
@@ -16146,18 +16404,18 @@ function svgLink(object3, data) {
   const icon = '<path d="m10 13 4-4m-6 7-1 1a3.5 3.5 0 1 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 7a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 1 0-5-5l-1 1" fill="none" stroke="#526179" stroke-width="2" stroke-linecap="round"/>';
   const fill = svgColor(object3.appearance?.fill, "#ffffff");
   const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  return `<title>${escapeXml2(address || object3.label)}</title><rect width="${width}" height="${height}" rx="7" fill="${fill}" stroke="${stroke}"/><g transform="translate(12 ${centerY + 8})">${icon}</g><g transform="translate(43 ${centerY})">${title}<g transform="translate(0 22)">${href}</g></g>`;
+  return `<title>${escapeXml2(address || object3.label)}</title><rect width="${width}" height="${height}" rx="7" fill="${fill}" stroke="${stroke}"/><g transform="translate(12 ${centerY + 8})">${icon}</g><g transform="translate(43 ${centerY})">${title2}<g transform="translate(0 22)">${href}</g></g>`;
 }
-function imageUri(source, assets) {
-  if (typeof source !== "string") {
+function imageUri(source2, assets) {
+  if (typeof source2 !== "string") {
     return void 0;
   }
-  const captured = assets.get(source);
+  const captured = assets.get(source2);
   if (captured && (rasterMimeTypes.has(captured.mimeType) || captured.mimeType === "image/svg+xml")) {
     return `data:${captured.mimeType};base64,${captured.base64}`;
   }
-  const match = embeddedRaster.exec(source);
-  return match?.[1] && rasterMimeTypes.has(match[1].toLowerCase()) ? source : void 0;
+  const match = embeddedRaster.exec(source2);
+  return match?.[1] && rasterMimeTypes.has(match[1].toLowerCase()) ? source2 : void 0;
 }
 function imageExtent(width, height, data) {
   const crop = record3(data.crop);
@@ -16191,11 +16449,11 @@ function imageExtent(width, height, data) {
   };
 }
 function svgImage(object3, data, assets) {
-  const source = object3.kind === "video" ? data.poster : data.src;
-  if (!source) {
+  const source2 = object3.kind === "video" ? data.poster : data.src;
+  if (!source2) {
     return void 0;
   }
-  const uri = imageUri(source, assets);
+  const uri = imageUri(source2, assets);
   if (!uri) {
     return void 0;
   }
@@ -16223,10 +16481,39 @@ function svgInk(object3, data) {
   const strokeWidth = svgStrokeWidth(inkWidth ?? object3.appearance?.strokeWidth, 3);
   return `<polyline points="${points.join(" ")}" fill="none" stroke="${color3}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
+var svgEncoder = new TextEncoder();
+function svgSourceMarkup(object3, source2) {
+  const svg = typeof source2 === "string" && readSafeSvgImage(svgEncoder.encode(source2));
+  if (!svg) {
+    return void 0;
+  }
+  const { width, height } = object3.geometry;
+  const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.markup);
+  return `<image width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" href="${uri}"/>`;
+}
+function legacyEmbedPlaceholder(object3) {
+  const { width, height } = object3.geometry;
+  const label2 = object3.label || "\u65E7 HTML \u56FE\u89E3";
+  const caption = svgLabel(
+    label2,
+    Math.max(width - 24, 0),
+    Math.max(height - 16, 0),
+    {},
+    false,
+    "literal"
+  );
+  return `<rect width="${width}" height="${height}" rx="4" fill="#f5f5f5" stroke="#bfc0c0"/><g transform="translate(12 8)">${caption}</g>`;
+}
 function svgContent(object3, payload, assets) {
   const data = payload?.data ?? {};
   const { width, height } = object3.geometry;
   switch (object3.kind) {
+    case "svg":
+      return payload?.bodyKind === "svg" ? svgSourceMarkup(object3, data.source) : void 0;
+    case "html":
+    case "diagram":
+    case "chart":
+      return payload?.bodyKind === "embed" ? svgSourceMarkup(object3, data.html) ?? legacyEmbedPlaceholder(object3) : void 0;
     case "image":
     case "video":
       return svgImage(object3, data, assets);
@@ -16249,8 +16536,6 @@ function svgContent(object3, payload, assets) {
 
 // src/modules/whiteboard/domain/export-html-content.ts
 var assetUri = /^data:(?:image|video)\/[a-z\d.+-]+;base64,[a-z\d+/]+={0,2}$/iu;
-var markupAsset = /(?:\b(?:src|href|poster)\s*=\s*["']|\burl\(\s*["']?)(\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=["'\s)])/gu;
-var csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 var boardTableCss = ".board-export-table{box-sizing:border-box;width:100%;height:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font:17px/1.4 system-ui,sans-serif;background:#f5f5f5;color:#2d3142;border:1px solid #cdd0d5;border-radius:5px}.board-export-table :is(th,td){padding:11px 13px;text-align:start;white-space:pre-wrap;overflow-wrap:anywhere;border-inline-end:1px solid #e1e2e5;border-block-end:1px solid #e1e2e5}.board-export-table :is(th,td):last-child{border-inline-end:0}.board-export-table tr:last-child :is(th,td){border-block-end:0}.board-export-table th{background:var(--board-export-table-head,#eff0f1)}";
 function offlineAsset(value, assets) {
   if (typeof value !== "string") {
@@ -16380,8 +16665,8 @@ function boardTableRows(data) {
   if (rows2.length) {
     return rows2.map((row) => sequence(object(row)?.cells).map(boardCell));
   }
-  const source = typeof data.text === "string" ? data.text : "";
-  return source.replace(/\r\n?/gu, "\n").replace(/\n$/u, "").split("\n").map((row) => row.split("	"));
+  const source2 = typeof data.text === "string" ? data.text : "";
+  return source2.replace(/\r\n?/gu, "\n").replace(/\n$/u, "").split("\n").map((row) => row.split("	"));
 }
 function tableColumns(value, count) {
   const widths = sequence(value).filter(
@@ -16418,8 +16703,8 @@ function documentAssetsAvailable(value, assets, depth = 0) {
     const block2 = object(entry);
     const url = object(block2?.props)?.url;
     const image = block2?.type === "image" && typeof url === "string" && url;
-    const source = image ? offlineAsset(url, assets) : void 0;
-    const valid = !image || source?.startsWith("data:image/");
+    const source2 = image ? offlineAsset(url, assets) : void 0;
+    const valid = !image || source2?.startsWith("data:image/");
     return Boolean(valid) && documentAssetsAvailable(block2?.children, assets, depth + 1);
   });
 }
@@ -16444,12 +16729,12 @@ function blockMarkup(block2, assets) {
     case "table":
       return tableMarkup(block2.content);
     case "image": {
-      const source = offlineAsset(props?.url, assets);
+      const source2 = offlineAsset(props?.url, assets);
       const width = props?.previewWidth;
       const size = typeof width === "number" && Number.isFinite(width) && width > 0 ? ` width="${Math.min(width, 1e4)}"` : "";
       const label2 = text(props?.caption || props?.name);
       const caption = props?.caption ? `<figcaption>${text(props.caption)}</figcaption>` : "";
-      return source ? `<figure><img src="${escapeXml2(source)}" alt="${label2}"${size}>${caption}</figure>` : `<figure aria-label="\u672A\u6DFB\u52A0\u56FE\u7247">${caption}</figure>`;
+      return source2 ? `<figure><img src="${escapeXml2(source2)}" alt="${label2}"${size}>${caption}</figure>` : `<figure aria-label="\u672A\u6DFB\u52A0\u56FE\u7247">${caption}</figure>`;
     }
     default:
       return `<p${style}>${content}</p>`;
@@ -16509,21 +16794,6 @@ function todoMarkup(value) {
     return `<li><label><input disabled type="checkbox"${item?.checked ? " checked" : ""}>${text(item?.text)}</label></li>`;
   });
   return `<ul class="board-tasks">${rows2.join("")}</ul>`;
-}
-function bridge2(seed) {
-  const state = JSON.stringify(seed ?? null).replaceAll("<", "\\u003c");
-  return `<script>(()=>{let state=${state};const listeners=new Set();const load=()=>structuredClone(state);const save=(value)=>{const json=JSON.stringify(value);if(!value||typeof value!=='object'||Array.isArray(value)||!json||new TextEncoder().encode(json).length>65536)throw new TypeError('Invalid Studio state');state=JSON.parse(json);for(const listener of listeners)listener(load());};const onLoad=(listener)=>{listeners.add(listener);return()=>listeners.delete(listener);};Object.defineProperty(window,'studioEmbed',{value:Object.freeze({load,save,onLoad})});})()</script>`;
-}
-function embedMarkup(data, assets, interactive = true) {
-  const html = typeof data.html === "string" ? data.html : "";
-  const source = html.replaceAll(markupAsset, (match, previous) => {
-    const embedded = offlineAsset(previous, assets);
-    return embedded ? match.replace(previous, embedded) : match;
-  });
-  const body = source.replace(/^\s*<!doctype[^>]*>/iu, "");
-  const policy = interactive ? csp : csp.replace("script-src 'unsafe-inline'", "script-src 'none'");
-  const state = interactive ? bridge2(data.state) : "";
-  return '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' + state + body;
 }
 
 // src/modules/whiteboard/domain/vector-geometry/export-svg.ts
@@ -16639,11 +16909,11 @@ function exportViewport(frame) {
 }
 function svgDocument(snapshot, viewBox, viewport, body, exactCrop) {
   const { x, y, width, height } = viewBox;
-  const title = escapeXml2(snapshot.board.title);
-  const revision = snapshot.board.revision.toString();
-  const description = `\u767D\u677F\u7248\u672C ${revision}\uFF0C\u5305\u542B ${snapshot.objects.length} \u4E2A\u5BF9\u8C61\u3002`;
+  const title2 = escapeXml2(snapshot.board.title);
+  const revision2 = snapshot.board.revision.toString();
+  const description = `\u767D\u677F\u7248\u672C ${revision2}\uFF0C\u5305\u542B ${snapshot.objects.length} \u4E2A\u5BF9\u8C61\u3002`;
   const aspectRatio = exactCrop ? ' preserveAspectRatio="none"' : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${viewport.width}" height="${viewport.height}" viewBox="${x} ${y} ${width} ${height}"${aspectRatio} role="img" font-family="sans-serif"><title>${title}</title><desc>${description}</desc><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#f5f5f5"/>${body}</svg>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${viewport.width}" height="${viewport.height}" viewBox="${x} ${y} ${width} ${height}"${aspectRatio} role="img" font-family="sans-serif"><title>${title2}</title><desc>${description}</desc><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#f5f5f5"/>${body}</svg>
 `;
 }
 function richRegion(object3, index, payload, snapshot) {
@@ -16652,19 +16922,13 @@ function richRegion(object3, index, payload, snapshot) {
     return void 0;
   }
   const { bodyKind, data } = payload;
-  if (bodyKind === "embed") {
-    const scripted = typeof data.html === "string" && /<script(?:\s|>)/iu.test(data.html);
-    const html = embedMarkup(data, snapshot.assets, scripted);
-    const staticSource = !scripted && typeof data.html === "string" ? data.html : void 0;
-    return { index, width, height, html, staticSource, ...scripted && { scripted } };
-  }
   if (bodyKind === "document") {
     if (!documentAssetsAvailable(data.blocks, snapshot.assets)) {
       return void 0;
     }
-    const title = typeof data.title === "string" ? data.title : object3.label;
+    const title2 = typeof data.title === "string" ? data.title : object3.label;
     const content = documentMarkup(data.blocks, snapshot.assets);
-    const html = `<style>body{margin:0;background:#fff;color:#2d3142;font:14px/1.5 system-ui,sans-serif}header,main{box-sizing:border-box;padding:10px 14px;overflow-wrap:anywhere}header{font-weight:600;border-bottom:1px solid #dedee3}main :first-child{margin-top:0}h1,h2,h3,p,blockquote,pre,figure{margin:.6em 0}pre{white-space:pre-wrap}blockquote{padding-left:8px;border-left:3px solid #bfc0c0}.list-item{display:list-item;margin-left:1.25em}.numbered{list-style:decimal}table{border-collapse:collapse}th,td{border:1px solid #dedee3;padding:3px 5px}img{display:block;max-width:100%;height:auto}figcaption{font-size:.85em}</style><header>${escapeXml2(title)}</header><main>${content}</main>`;
+    const html = `<style>body{margin:0;background:#fff;color:#2d3142;font:14px/1.5 system-ui,sans-serif}header,main{box-sizing:border-box;padding:10px 14px;overflow-wrap:anywhere}header{font-weight:600;border-bottom:1px solid #dedee3}main :first-child{margin-top:0}h1,h2,h3,p,blockquote,pre,figure{margin:.6em 0}pre{white-space:pre-wrap}blockquote{padding-left:8px;border-left:3px solid #bfc0c0}.list-item{display:list-item;margin-left:1.25em}.numbered{list-style:decimal}table{border-collapse:collapse}th,td{border:1px solid #dedee3;padding:3px 5px}img{display:block;max-width:100%;height:auto}figcaption{font-size:.85em}</style><header>${escapeXml2(title2)}</header><main>${content}</main>`;
     return { index, width, height, html };
   }
   if (bodyKind === "table") {
@@ -16672,9 +16936,9 @@ function richRegion(object3, index, payload, snapshot) {
     const html = `<style>body{margin:0;overflow:hidden}${boardTableCss}</style>${table}`;
     return { index, width, height, html };
   }
-  const source = bodyKind === "video" && !data.poster && offlineAsset(data.src, snapshot.assets);
-  if (source && source.startsWith("data:video/")) {
-    const html = `<style>body{margin:0}video,img{display:block;width:100vw;height:100vh;object-fit:contain;background:#111}</style><video data-studio-export-video src="${escapeXml2(source)}" preload="none" playsinline></video>`;
+  const source2 = bodyKind === "video" && !data.poster && offlineAsset(data.src, snapshot.assets);
+  if (source2 && source2.startsWith("data:video/")) {
+    const html = `<style>body{margin:0}video,img{display:block;width:100vw;height:100vh;object-fit:contain;background:#111}</style><video data-studio-export-video src="${escapeXml2(source2)}" preload="none" playsinline></video>`;
     return { index, width, height, html };
   }
 }
@@ -16733,11 +16997,11 @@ function renderExportSvg(snapshot, options) {
 
 // src/modules/whiteboard/domain/export-html.ts
 var head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 body{margin:0;background:#f5f5f5;color:#2d3142;font:16px/1.5 system-ui,sans-serif}
 main{position:relative;overflow:hidden;margin:auto}.world{position:absolute;inset:0}
-iframe,svg,video{display:block;border:0}iframe{background:transparent}
+svg,video{display:block;border:0}
 .native-card{box-sizing:border-box;overflow:auto;background:#fff;border:1px solid #bfc0c0;border-radius:4px;padding:.7em 1em}
 .board-table-frame{overflow:auto}.board-document table{width:100%;border-collapse:collapse}.board-document :is(th,td){border:1px solid #bfc0c0;padding:6px 10px}.board-document th{background:#ececec}
 .native-link{display:flex;flex-direction:column;justify-content:center;gap:4px;text-decoration:none;overflow-wrap:anywhere}.native-link strong{text-decoration:underline}.native-link small{color:#4f5d75}
@@ -16748,16 +17012,7 @@ a{color:#2e5aa8}img{max-width:100%;height:auto}figcaption{font-size:.85em}video{
 .board-tasks,.task-list{list-style:none;padding:0;margin:0}.board-tasks li{padding:.3em 0;border-top:1px solid #e6e6e6}li input{vertical-align:middle;margin-right:.5em}
 @media print{main{margin:0}}
 ${boardTableCss}</style>`;
-var nativePayloadKinds = /* @__PURE__ */ new Set([
-  "document",
-  "todo",
-  "table",
-  "html",
-  "chart",
-  "diagram",
-  "video",
-  "link"
-]);
+var nativePayloadKinds = /* @__PURE__ */ new Set(["document", "todo", "table", "video", "link"]);
 function positioned({ x, y, width, height, rotation }) {
   return `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px;transform:rotate(${rotation % 360}deg)`;
 }
@@ -16813,16 +17068,14 @@ function nativeLayer(object3, payload, snapshot) {
       const href = exportLink(data.href);
       return href ? `<a class="native-card native-link" style="${position}" href="${href}" target="_blank" rel="noopener noreferrer"><strong>${label2}</strong><small>${href}</small></a>` : void 0;
     }
-    case "embed":
-      return `<iframe title="${label2}" sandbox="allow-scripts" style="${position}" srcdoc="${escapeXml2(embedMarkup(data, snapshot.assets))}"></iframe>`;
     case "video": {
-      const source = offlineAsset(data.src, snapshot.assets);
-      if (!source?.startsWith("data:video/")) {
+      const source2 = offlineAsset(data.src, snapshot.assets);
+      if (!source2?.startsWith("data:video/")) {
         return false;
       }
       const poster = offlineAsset(data.poster, snapshot.assets);
       const posterAttribute = poster?.startsWith("data:image/") ? ` poster="${escapeXml2(poster)}"` : "";
-      return `<video controls playsinline preload="metadata" style="${position}" src="${escapeXml2(source)}"${posterAttribute}></video>`;
+      return `<video controls playsinline preload="metadata" style="${position}" src="${escapeXml2(source2)}"${posterAttribute}></video>`;
     }
   }
 }
@@ -16882,16 +17135,16 @@ function renderExportHtml(snapshot) {
     layers.push(layer.value);
   }
   const { x, y, width, height } = exportViewport(frame);
-  const title = escapeXml2(snapshot.board.title);
+  const title2 = escapeXml2(snapshot.board.title);
   return `<!doctype html>
-<html lang="zh-CN"><head>${head}<title>${title}</title></head><body><main aria-label="${title}" style="width:${width}px;height:${height}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${layers.join("")}</div></main></body></html>
+<html lang="zh-CN"><head>${head}<title>${title2}</title></head><body><main aria-label="${title2}" style="width:${width}px;height:${height}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${layers.join("")}</div></main></body></html>
 `;
 }
 
 // src/modules/whiteboard/domain/export-file.ts
 var reservedFilename = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
-function exportFilename(title, extension) {
-  const name = Array.from(title).slice(0, 100).join("").replace(/[\p{Cc}<>:"/\\|?*]/gu, "-").trim().replace(/[. ]+$/u, "");
+function exportFilename(title2, extension) {
+  const name = Array.from(title2).slice(0, 100).join("").replace(/[\p{Cc}<>:"/\\|?*]/gu, "-").trim().replace(/[. ]+$/u, "");
   const filename = reservedFilename.test(name) ? "\u767D\u677F-" + name : name || "\u767D\u677F";
   return filename + "." + extension;
 }
@@ -16924,7 +17177,7 @@ function standaloneObject(object3, selected, geometry) {
 }
 function jsonExport(snapshot) {
   const selected = new Set(snapshot.objects.map(({ objectId }) => objectId));
-  const assets = [...snapshot.assets].map(([source, asset]) => ({ source, ...asset }));
+  const assets = [...snapshot.assets].map(([source2, asset]) => ({ source: source2, ...asset }));
   const data = {
     schemaVersion: 1,
     board: snapshot.board,
@@ -16940,7 +17193,7 @@ function jsonExport(snapshot) {
   );
   return json + "\n";
 }
-function encodeFile(snapshot, data, extension, mimeType, title = snapshot.board.title) {
+function encodeFile(snapshot, data, extension, mimeType, title2 = snapshot.board.title) {
   if (typeof data !== "string") {
     return data;
   }
@@ -16950,7 +17203,7 @@ function encodeFile(snapshot, data, extension, mimeType, title = snapshot.board.
   }
   return {
     kind: "file",
-    filename: exportFilename(title, extension),
+    filename: exportFilename(title2, extension),
     mimeType,
     revision: snapshot.board.revision,
     content
@@ -17006,8 +17259,8 @@ function renderExportFile(snapshot, command) {
 // ../../packages/whiteboard-shared/src/asset-references.ts
 var boardAssetSource = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
 var literalAssetSource = /(^|[\s([{<'"“‘])(\/(?:studio-archive-assets|assets)\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=[.,!?;:'">)\]}”’。，；：、…]*(?:\s|$))/gu;
-function readBoardAssetSource(source) {
-  const match = boardAssetSource.exec(source);
+function readBoardAssetSource(source2) {
+  const match = boardAssetSource.exec(source2);
   const boardId = match?.[1];
   const assetId = match?.[2];
   return boardId && assetId ? { boardId, assetId } : void 0;
@@ -17015,11 +17268,11 @@ function readBoardAssetSource(source) {
 function rewriteAssetText(text3, resolve) {
   return text3.replace(
     literalAssetSource,
-    (_token, opening, source) => opening + resolve(source, "text")
+    (_token, opening, source2) => opening + resolve(source2, "text")
   );
 }
-function hasAssetTextReference(text3, source) {
-  return Array.from(text3.matchAll(literalAssetSource)).some((match) => match[2] === source);
+function hasAssetTextReference(text3, source2) {
+  return Array.from(text3.matchAll(literalAssetSource)).some((match) => match[2] === source2);
 }
 function fields(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
@@ -17102,14 +17355,14 @@ function rewritePayloadAssetReferences(bodyKind, data, resolve) {
       return data;
   }
 }
-function hasPayloadAssetReference(bodyKind, value, source) {
+function hasPayloadAssetReference(bodyKind, value, source2) {
   const record8 = fields(value);
   if (!record8) {
     return false;
   }
   let found = false;
   rewritePayloadAssetReferences(bodyKind, record8, (reference2) => {
-    found ||= reference2 === source;
+    found ||= reference2 === source2;
     return reference2;
   });
   return found;
@@ -17156,11 +17409,11 @@ function rewriteSourceSet(list, replace) {
     if (!token2) {
       break;
     }
-    const source = token2.replace(/,+$/u, "");
-    rewritten += list.slice(copiedThrough, start) + replace(source);
-    copiedThrough = start + source.length;
+    const source2 = token2.replace(/,+$/u, "");
+    rewritten += list.slice(copiedThrough, start) + replace(source2);
+    copiedThrough = start + source2.length;
     offset2 = start + token2.length;
-    if (source.length === token2.length) {
+    if (source2.length === token2.length) {
       sourceSetDescriptor.lastIndex = offset2;
       offset2 += sourceSetDescriptor.exec(list)?.[0].length ?? 0;
     }
@@ -17187,12 +17440,12 @@ function rewriteTag(tag2, replace) {
   );
 }
 function rewriteAssetMarkup(markup, resolve) {
-  const replace = (source) => resolve(source, "reference");
+  const replace = (source2) => resolve(source2, "reference");
   return markup.replace(
     tokens,
     (token2, opening, rawTag, content, closing) => {
       if (rawTag !== void 0) {
-        const newContent = rawTag.toLowerCase() === "style" ? rewriteCss(content, replace) : rewriteLiteralScript(content, (source) => resolve(source, "text"));
+        const newContent = rawTag.toLowerCase() === "style" ? rewriteCss(content, replace) : rewriteLiteralScript(content, (source2) => resolve(source2, "text"));
         return rewriteTag(opening, replace) + newContent + closing;
       }
       return token2.startsWith("<!--") ? token2 : rewriteTag(token2, replace);
@@ -17221,6 +17474,7 @@ var supported = /* @__PURE__ */ new Set([
   "image",
   "video",
   "html",
+  "svg",
   "diagram",
   "chart",
   "link",
@@ -17248,11 +17502,11 @@ function legacyVersion(value) {
   if (value === void 0) {
     return void 0;
   }
-  const revision = Number(value);
-  if (!Number.isSafeInteger(revision) || revision < 0) {
+  const revision2 = Number(value);
+  if (!Number.isSafeInteger(revision2) || revision2 < 0) {
     throw new BackupElementError("unsupported");
   }
-  return revision;
+  return revision2;
 }
 function documentBlock(value, depth) {
   if (depth >= 64) {
@@ -17269,17 +17523,17 @@ function documentBlock(value, depth) {
 }
 function todoItem(value) {
   const { itemId, text: text3, checked, sourceRef } = object2(value);
-  const source = object2(sourceRef);
+  const source2 = object2(sourceRef);
   return {
     id: itemId,
     text: text3,
     checked,
     sourceRef: sourceRef === void 0 ? void 0 : {
-      artifactId: source.boardId,
-      elementId: source.objectId,
-      blockId: source.blockId,
-      itemId: source.itemId,
-      version: source.version === void 0 ? void 0 : Math.max(1, legacyVersion(source.version) ?? 1)
+      artifactId: source2.boardId,
+      elementId: source2.objectId,
+      blockId: source2.blockId,
+      itemId: source2.itemId,
+      version: source2.version === void 0 ? void 0 : Math.max(1, legacyVersion(source2.version) ?? 1)
     }
   };
 }
@@ -17298,6 +17552,8 @@ function imageFields(data) {
 }
 function contentFields(element, data) {
   switch (element.kind) {
+    case "svg":
+      return {};
     case "document":
       return {
         document: {
@@ -17378,7 +17634,7 @@ function legacyAppearance({ appearance: appearance3, detail }) {
     hollow: detail?.kind === "section" ? detail.transparent : appearance3?.hollow
   };
 }
-function backupElement(element, payload, source) {
+function backupElement(element, payload, source2) {
   const { objectId, kind, label: label2, geometry, locked, parentId, groupId, appearance: appearance3, detail } = element;
   if (!supported.has(kind)) {
     return void 0;
@@ -17386,7 +17642,7 @@ function backupElement(element, payload, source) {
   const { width, height, x, y, rotation } = geometry;
   const { geometryVersion, payloadVersion } = element;
   const version3 = geometryVersion > (payloadVersion ?? 0n) ? geometryVersion : payloadVersion ?? 0n;
-  const data = payload && rewritePayloadAssetReferences(payload.bodyKind, payload.data, source);
+  const data = payload && rewritePayloadAssetReferences(payload.bodyKind, payload.data, source2);
   return {
     id: objectId,
     type: legacyType.get(kind) ?? kind,
@@ -17507,13 +17763,13 @@ function legacyBackupFeedback(boardId, { threads, messages, contentAnchors }, ac
       };
     }
     const objectId = thread.object_id;
-    const revision = String(thread.source_board_revision);
-    const element = typeof objectId === "string" ? findTarget(revision, objectId) : void 0;
+    const revision2 = String(thread.source_board_revision);
+    const element = typeof objectId === "string" ? findTarget(revision2, objectId) : void 0;
     const elementVersion = typeof element?.version === "number" ? element.version : void 0;
     const target2 = anchor(thread, anchors.get(id), elementVersion);
     if (typeof objectId === "string") {
       const snapshot = element ?? frozenElement(thread);
-      const source = {
+      const source2 = {
         version: snapshot.version,
         artifactId: boardId,
         feedbackId: id,
@@ -17521,11 +17777,11 @@ function legacyBackupFeedback(boardId, { threads, messages, contentAnchors }, ac
       };
       sources[id] = [
         target2.coordinateSpace === "html" && typeof snapshot.html === "string" ? {
-          ...source,
+          ...source2,
           html: snapshot.html,
           regionId: objectId,
           sourceRevision: target2.sourceRevision
-        } : { ...source, elementId: objectId }
+        } : { ...source2, elementId: objectId }
       ];
     }
     return [
@@ -17619,6 +17875,7 @@ var payloadKinds = /* @__PURE__ */ new Set([
   "text",
   "document",
   "embed",
+  "svg",
   "todo",
   "table",
   "image",
@@ -17815,12 +18072,12 @@ function readLink2(value) {
     return url;
   }
 }
-function editLinkContent(title, href) {
+function editLinkContent(title2, href) {
   const url = readLink2(href);
-  if (!url || title.length > contentTitleLimit || controlCharacter.test(title)) {
+  if (!url || title2.length > contentTitleLimit || controlCharacter.test(title2)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  return { kind: "updated", label: title.trim() || url.hostname, data: { href: url.href } };
+  return { kind: "updated", label: title2.trim() || url.hostname, data: { href: url.href } };
 }
 
 // src/modules/whiteboard/domain/object-content-edits-table.ts
@@ -17988,6 +18245,22 @@ function editTableContent(object3, current, { data, widthChange }, locked) {
   };
 }
 
+// src/modules/whiteboard/domain/svg-content.ts
+var encoder2 = new TextEncoder();
+function validateSvgSource(source2) {
+  if (typeof source2 !== "string" || !source2.trim()) {
+    return { kind: "rejected", reason: "invalidEdit" };
+  }
+  const data = { source: source2 };
+  if (!contentFits(data)) {
+    return { kind: "rejected", reason: "tooLarge" };
+  }
+  if (!readSafeSvgImage(encoder2.encode(source2))) {
+    return { kind: "rejected", reason: "invalidEdit" };
+  }
+  return { kind: "updated", data };
+}
+
 // src/modules/whiteboard/domain/geometry-edit-payloads.ts
 var initialBodyKinds = /* @__PURE__ */ new Map([
   ["text", "text"],
@@ -18000,7 +18273,7 @@ var initialBodyKinds = /* @__PURE__ */ new Map([
   ["document", "document"],
   ["todo", "todo"],
   ["table", "table"],
-  ["html", "embed"],
+  ["svg", "svg"],
   ["link", "link"]
 ]);
 var maxTextLength = 64 * 1024;
@@ -18098,19 +18371,6 @@ function validInitialData(kind, data) {
       return tableContentIssue(data) === void 0;
   }
 }
-function initialEmbedData({ label: label2 }, payload) {
-  const { title, html, sourceRevision, state } = payload;
-  const validTitle = label2.length <= contentTitleLimit && (title === void 0 || title === label2);
-  const startsAtZero = sourceRevision === void 0 || sourceRevision === "0";
-  if (!validTitle || !startsAtZero || state !== void 0) {
-    return void 0;
-  }
-  if (typeof html !== "string" || !html.trim()) {
-    return void 0;
-  }
-  const data = { title: label2, html, sourceRevision: "0" };
-  return contentFits(data) ? data : void 0;
-}
 function initialGeometryPayload(object3, payload) {
   const bodyKind = initialBodyKinds.get(object3.kind);
   if (!bodyKind) {
@@ -18118,16 +18378,16 @@ function initialGeometryPayload(object3, payload) {
   }
   const { objectId } = object3;
   if (!payload) {
-    const needsContent = bodyKind === "embed" || bodyKind === "link";
+    const needsContent = bodyKind === "svg" || bodyKind === "link";
     const data = needsContent ? void 0 : defaultInitialData(bodyKind, object3);
     return data && { objectId, bodyKind, payloadVersion: 0n, data };
   }
   if (payload.objectId !== objectId || payload.payloadVersion !== 0n || payload.bodyKind !== bodyKind) {
     return void 0;
   }
-  if (bodyKind === "embed") {
-    const data = initialEmbedData(object3, payload.data);
-    return data && { ...payload, data };
+  if (bodyKind === "svg") {
+    const result = validateSvgSource(payload.data.source);
+    return result.kind === "updated" ? { ...payload, data: result.data } : void 0;
   }
   if (bodyKind === "link") {
     const { href } = payload.data;
@@ -18538,13 +18798,13 @@ function collectCss(css, collect) {
     }
   }
 }
-function collectSourceSet(source, collect) {
+function collectSourceSet(source2, collect) {
   let offset2 = 0;
-  while (offset2 < source.length) {
+  while (offset2 < source2.length) {
     sourceSetSeparators2.lastIndex = offset2;
-    const start = sourceSetSeparators2.exec(source)?.[0].length ?? 0;
+    const start = sourceSetSeparators2.exec(source2)?.[0].length ?? 0;
     sourceSetUrl2.lastIndex = offset2 + start;
-    const url = sourceSetUrl2.exec(source)?.[0];
+    const url = sourceSetUrl2.exec(source2)?.[0];
     if (!url) {
       return;
     }
@@ -18556,8 +18816,8 @@ function collectSourceSet(source, collect) {
     collect(url.slice(0, end2));
     if (end2 === url.length) {
       sourceSetDescriptor2.lastIndex = offset2;
-      offset2 += sourceSetDescriptor2.exec(source)?.[0].length ?? 0;
-      if (source[offset2] === ",") {
+      offset2 += sourceSetDescriptor2.exec(source2)?.[0].length ?? 0;
+      if (source2[offset2] === ",") {
         offset2 += 1;
       }
     }
@@ -18580,8 +18840,8 @@ function collectElement(element, collect) {
 }
 function inlineResourceCounts(html) {
   const counts = /* @__PURE__ */ new Map();
-  const collect = (source) => {
-    const url = source.trim().replace(/[\t\n\r]/gu, "");
+  const collect = (source2) => {
+    const url = source2.trim().replace(/[\t\n\r]/gu, "");
     if (url.slice(0, 5).toLowerCase() === "data:") {
       const key = "data:" + url.slice(5);
       counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -18625,15 +18885,15 @@ var oppositePort = {
   bottom: "top",
   left: "right"
 };
-function adjacentShapeConnector(source, target2, { sourcePort, targetPort, connectorId, stroke, strokeWidth }) {
-  if (source.kind !== "shape" || target2.kind !== "shape" || oppositePort[sourcePort] !== targetPort) {
+function adjacentShapeConnector(source2, target2, { sourcePort, targetPort, connectorId, stroke, strokeWidth }) {
+  if (source2.kind !== "shape" || target2.kind !== "shape" || oppositePort[sourcePort] !== targetPort) {
     return void 0;
   }
   const detail = {
     kind: "connector",
     start: {
-      point: geometryCenter(source.geometry),
-      attachment: { objectId: source.objectId, port: sourcePort }
+      point: geometryCenter(source2.geometry),
+      attachment: { objectId: source2.objectId, port: sourcePort }
     },
     end: {
       point: geometryCenter(target2.geometry),
@@ -18643,7 +18903,7 @@ function adjacentShapeConnector(source, target2, { sourcePort, targetPort, conne
     endHead: "arrow"
   };
   const objects = /* @__PURE__ */ new Map([
-    [source.objectId, source],
+    [source2.objectId, source2],
     [target2.objectId, target2]
   ]);
   const route = exportConnector(detail, objects);
@@ -18683,7 +18943,7 @@ function adjacentShapeConnector(source, target2, { sourcePort, targetPort, conne
 
 // src/modules/whiteboard/domain/object-content-edits-document.ts
 var documentSchema = 1;
-var maximumDepth = 64;
+var maximumDepth2 = 64;
 var maximumBlocks = 5e3;
 var untitledDocument = "\u672A\u547D\u540D\u6587\u6863";
 var assetPath2 = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
@@ -18705,9 +18965,9 @@ function knownImages(current) {
   const pending = Array.isArray(current.blocks) ? [...current.blocks] : [];
   while (pending.length) {
     const block2 = contentRecord(pending.pop());
-    const source = contentRecord(block2?.props)?.url;
-    if (block2?.type === "image" && typeof source === "string") {
-      sources.add(source);
+    const source2 = contentRecord(block2?.props)?.url;
+    if (block2?.type === "image" && typeof source2 === "string") {
+      sources.add(source2);
     }
     if (Array.isArray(block2?.children)) {
       for (const child3 of block2.children) {
@@ -18717,14 +18977,14 @@ function knownImages(current) {
   }
   return sources;
 }
-function preservedImage(source, known) {
-  if (!known.has(source)) {
+function preservedImage(source2, known) {
+  if (!known.has(source2)) {
     return false;
   }
-  if (/^data:image\/(?:png|jpeg|gif|webp);base64,/iu.test(source)) {
+  if (/^data:image\/(?:png|jpeg|gif|webp);base64,/iu.test(source2)) {
     return true;
   }
-  const absolute = URL.parse(source);
+  const absolute = URL.parse(source2);
   if (!absolute || !["http:", "https:"].includes(absolute.protocol)) {
     return false;
   }
@@ -18733,19 +18993,19 @@ function preservedImage(source, known) {
   const isAssetRoute = absolute.pathname.startsWith("/studio-archive-assets/");
   return !hasCredentials && !isHostLocal && !isAssetRoute;
 }
-function validImage(source, assets, known) {
-  if (source === void 0 || source === "") {
+function validImage(source2, assets, known) {
+  if (source2 === void 0 || source2 === "") {
     return true;
   }
-  if (typeof source !== "string") {
+  if (typeof source2 !== "string") {
     return false;
   }
-  const match = assetPath2.exec(source);
+  const match = assetPath2.exec(source2);
   if (match) {
     const [, boardId, assetId] = match;
     return boardId === assets.boardId && assetId !== void 0 && assets.hasAsset(assetId);
   }
-  return preservedImage(source, known);
+  return preservedImage(source2, known);
 }
 function validBlock(block2, assets, known) {
   const { type, children, props: rawProps } = block2;
@@ -18765,7 +19025,7 @@ function checkBlocks(blocks, assets, known) {
       return "tooLarge";
     }
     const entry = pending.pop();
-    if (!entry || entry.depth >= maximumDepth) {
+    if (!entry || entry.depth >= maximumDepth2) {
       return "tooLarge";
     }
     const block2 = contentRecord(entry.block);
@@ -18786,11 +19046,11 @@ function checkBlocks(blocks, assets, known) {
   }
 }
 function editDocumentContent(data, current, assets) {
-  const { title, schemaVersion, blocks } = data;
-  if (typeof title !== "string" || schemaVersion !== documentSchema || !Array.isArray(blocks)) {
+  const { title: title2, schemaVersion, blocks } = data;
+  if (typeof title2 !== "string" || schemaVersion !== documentSchema || !Array.isArray(blocks)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  const label2 = title.trim() || untitledDocument;
+  const label2 = title2.trim() || untitledDocument;
   if (label2.length > contentTitleLimit || !contentFits(data)) {
     return { kind: "rejected", reason: "tooLarge" };
   }
@@ -18840,12 +19100,12 @@ function editTextContent(edit, current) {
 var maxTodoItems = 200;
 var maxTodoTextBytes = 2e3;
 var untitledTodo = "\u4EFB\u52A1\u6E05\u5355";
-var encoder2 = new TextEncoder();
+var encoder3 = new TextEncoder();
 function validText(text3) {
-  return text3.length <= maxTodoTextBytes && encoder2.encode(text3).byteLength <= maxTodoTextBytes;
+  return text3.length <= maxTodoTextBytes && encoder3.encode(text3).byteLength <= maxTodoTextBytes;
 }
-function sourceData(source) {
-  const { boardId, objectId, blockId, itemId, version: version3 } = source;
+function sourceData(source2) {
+  const { boardId, objectId, blockId, itemId, version: version3 } = source2;
   return {
     objectId,
     ...boardId === void 0 ? {} : { boardId },
@@ -18969,11 +19229,11 @@ function editTodoContent(current, edits, canLink) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
   const { rows: rows2, usedIds } = list;
-  let title = current.title;
+  let title2 = current.title;
   for (const edit of edits) {
     if (edit.kind === "rename") {
-      title = edit.title.trim() || untitledTodo;
-      if (title.length > contentTitleLimit) {
+      title2 = edit.title.trim() || untitledTodo;
+      if (title2.length > contentTitleLimit) {
         return { kind: "rejected", reason: "tooLarge" };
       }
     } else {
@@ -18983,11 +19243,11 @@ function editTodoContent(current, edits, canLink) {
       }
     }
   }
-  const data = { title, items: rows2 };
+  const data = { title: title2, items: rows2 };
   if (!contentFits(data)) {
     return { kind: "rejected", reason: "tooLarge" };
   }
-  return { kind: "updated", label: title, data };
+  return { kind: "updated", label: title2, data };
 }
 
 // src/modules/whiteboard/domain/object-content-edits-embed.ts
@@ -18995,7 +19255,7 @@ var maxStateDepth = 16;
 var maxStateBytes = 64 * 1024;
 var sourceVersionPattern = /^(?:0|[1-9]\d{0,18})$/u;
 var largestVersion = (1n << 63n) - 1n;
-var encoder3 = new TextEncoder();
+var encoder4 = new TextEncoder();
 function embedSourceRevision({ data, payloadVersion }) {
   const saved = data.sourceRevision;
   if (saved === void 0) {
@@ -19005,8 +19265,8 @@ function embedSourceRevision({ data, payloadVersion }) {
     return BigInt(saved);
   }
   if (typeof saved === "string" && sourceVersionPattern.test(saved)) {
-    const revision = BigInt(saved);
-    return revision <= largestVersion ? revision : void 0;
+    const revision2 = BigInt(saved);
+    return revision2 <= largestVersion ? revision2 : void 0;
   }
 }
 function validStateLeaf(state, depth) {
@@ -19025,19 +19285,19 @@ function validStateLeaf(state, depth) {
 function persistSource(data, label2) {
   return contentFits(data) ? { kind: "updated", data, label: label2 } : { kind: "rejected", reason: "tooLarge" };
 }
-function editEmbedSource(current, { title, html, expectedSourceRevision }) {
-  const revision = embedSourceRevision(current);
-  if (revision === void 0) {
+function editEmbedSource(current, { title: title2, html, expectedSourceRevision }) {
+  const revision2 = embedSourceRevision(current);
+  if (revision2 === void 0) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
-  if (revision !== expectedSourceRevision) {
+  if (revision2 !== expectedSourceRevision) {
     return { kind: "conflict" };
   }
   const sourceChanged = html !== (current.data.html ?? "");
-  if (sourceChanged && !canAdvanceVersion(revision)) {
+  if (sourceChanged && !canAdvanceVersion(revision2)) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
-  const label2 = title.trim() || "HTML \u56FE\u89E3";
+  const label2 = title2.trim() || "HTML \u56FE\u89E3";
   if (label2.length > contentTitleLimit || html.length > 1024 * 1024) {
     return { kind: "rejected", reason: "tooLarge" };
   }
@@ -19045,24 +19305,24 @@ function editEmbedSource(current, { title, html, expectedSourceRevision }) {
   if (addsInlineEmbedResource(html, previous)) {
     return { kind: "rejected", reason: "inlineHtmlResource" };
   }
-  const sourceRevision = (sourceChanged ? revision + 1n : revision).toString();
+  const sourceRevision = (sourceChanged ? revision2 + 1n : revision2).toString();
   return persistSource({ ...current.data, title: label2, html, sourceRevision }, label2);
 }
 function editEmbedState(current, label2, state) {
-  const revision = embedSourceRevision(current);
-  if (revision === void 0) {
+  const revision2 = embedSourceRevision(current);
+  if (revision2 === void 0) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
   if (!contentRecord(state) || !validStateLeaf(state, 0)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
   const encoded = JSON.stringify(state);
-  if (encoded.length > maxStateBytes || encoder3.encode(encoded).byteLength > maxStateBytes) {
+  if (encoded.length > maxStateBytes || encoder4.encode(encoded).byteLength > maxStateBytes) {
     return { kind: "rejected", reason: "tooLarge" };
   }
   return {
     kind: "updated",
-    data: { ...current.data, state, sourceRevision: revision.toString() },
+    data: { ...current.data, state, sourceRevision: revision2.toString() },
     label: label2
   };
 }
@@ -19251,225 +19511,6 @@ function readGifSize(bytes) {
     }
     offset2 = next;
   }
-}
-
-// src/modules/whiteboard/domain/svg-image.ts
-var maximumElements = 4096;
-var maximumAttributes = 256;
-var maximumDepth2 = 128;
-var maximumSide = 16384;
-var maximumPixels = 32e6;
-var namespace = "http://www.w3.org/2000/svg";
-var xlinkNamespace = "http://www.w3.org/1999/xlink";
-var xmlDeclaration = /^\s*<\?xml\s+version\s*=\s*(['"])1\.0\1(?:\s+encoding\s*=\s*(['"])UTF-8\2)?(?:\s+standalone\s*=\s*(['"])(?:yes|no)\3)?\s*\?>/iu;
-var localReference = /^#[A-Za-z_][\w.:-]*$/u;
-var localPaint = /url\(\s*(?:"#[A-Za-z_][\w.:-]*"|'#[A-Za-z_][\w.:-]*'|#[A-Za-z_][\w.:-]*)\s*\)/giu;
-var unsafeReference = /[\\@&]|\b(?:https?|file|data|javascript|blob|ftp):|\/\/|\burl\s*\(/iu;
-var textEntity = /&(?:amp|lt|gt|quot|apos|#(\d{1,7})|#x([\da-fA-F]{1,6}));/gu;
-var invalidXmlCharacters = new RegExp("(?:(?![\\t\\n\\r])\\p{Cc}|[\\ufffe\\uffff])", "u");
-var xmlWhitespace2 = /[\t\n\r ]*/uy;
-var absoluteDimension = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/u;
-var svgElements = /* @__PURE__ */ new Set([
-  "svg",
-  "g",
-  "defs",
-  "path",
-  "rect",
-  "line",
-  "polyline",
-  "polygon",
-  "circle",
-  "ellipse",
-  "text",
-  "tspan",
-  "textPath",
-  "title",
-  "desc",
-  "style",
-  "symbol",
-  "use",
-  "marker",
-  "mask",
-  "clipPath",
-  "pattern",
-  "linearGradient",
-  "radialGradient",
-  "stop",
-  "filter",
-  "feGaussianBlur",
-  "feColorMatrix",
-  "feOffset",
-  "feMerge",
-  "feMergeNode",
-  "feBlend",
-  "feComposite",
-  "feFlood",
-  "feDropShadow"
-]);
-function safeReferences(value) {
-  return !unsafeReference.test(value.replace(localPaint, ""));
-}
-function safeAttribute(name, value) {
-  if (name === "xmlns") {
-    return value === namespace;
-  }
-  if (name === "xmlns:xlink") {
-    return value === xlinkNamespace;
-  }
-  if (name === "xml:space") {
-    return value === "default" || value === "preserve";
-  }
-  if (name === "href" || name === "xlink:href") {
-    return localReference.test(value);
-  }
-  const asksForResource = /^(?:on|src|background|xmlns|xml)/iu.test(name) || name.includes(":");
-  return !asksForResource && safeReferences(value);
-}
-function readAttributes(tail) {
-  const attributes2 = /* @__PURE__ */ new Map();
-  const assignment = /[\t\n\r ]+([A-Za-z_][\w:-]*)[\t\n\r ]*=[\t\n\r ]*(?:"([^"]*)"|'([^']*)')/uy;
-  let offset2 = 0;
-  while (offset2 < tail.length) {
-    assignment.lastIndex = offset2;
-    const match = assignment.exec(tail);
-    if (!match) {
-      xmlWhitespace2.lastIndex = offset2;
-      return xmlWhitespace2.test(tail) && xmlWhitespace2.lastIndex === tail.length ? attributes2 : void 0;
-    }
-    const name = match[1];
-    const value = match[2] ?? match[3];
-    if (name === void 0 || value === void 0) {
-      return void 0;
-    }
-    if (attributes2.has(name) || attributes2.size >= maximumAttributes) {
-      return void 0;
-    }
-    if (!safeAttribute(name, value)) {
-      return void 0;
-    }
-    attributes2.set(name, value);
-    offset2 = assignment.lastIndex;
-  }
-  return attributes2;
-}
-function safeText(text3, parent) {
-  if (parent === "style") {
-    const css = text3.trim().replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/u, "$1");
-    return !css.includes("<") && !css.includes("]]>") && safeReferences(css);
-  }
-  if (!parent) {
-    return /^[\t\n\r ]*$/u.test(text3);
-  }
-  if (text3.includes("<") || text3.includes("]]>")) {
-    return false;
-  }
-  return !text3.replace(textEntity, (_entity, decimal2, hex) => {
-    if (decimal2 === void 0 && hex === void 0) {
-      return "";
-    }
-    const point3 = decimal2 === void 0 ? Number.parseInt(hex ?? "", 16) : Number(decimal2);
-    const whitespace = point3 === 9 || point3 === 10 || point3 === 13;
-    const basic = point3 >= 32 && point3 <= 55295 || point3 >= 57344 && point3 <= 65533;
-    const supplementary = point3 >= 65536 && point3 <= 1114111;
-    return whitespace || basic || supplementary ? "" : "&";
-  }).includes("&");
-}
-function readSvgRoot(source) {
-  const stack2 = [];
-  const token2 = /<(\/?)([A-Za-z][\w:-]*)([^<>]*)>/gu;
-  let offset2 = 0;
-  let elements2 = 0;
-  let root;
-  for (const match of source.matchAll(token2)) {
-    const [markup, closing, name, tail] = match;
-    if (!name || tail === void 0 || !svgElements.has(name)) {
-      return void 0;
-    }
-    if (!safeText(source.slice(offset2, match.index), stack2.at(-1))) {
-      return void 0;
-    }
-    offset2 = match.index + markup.length;
-    if (closing) {
-      if (!/^[\t\n\r ]*$/u.test(tail) || stack2.pop() !== name) {
-        return void 0;
-      }
-      continue;
-    }
-    const empty = tail.endsWith("/");
-    const parameters = readAttributes(empty ? tail.slice(0, -1) : tail);
-    elements2 += 1;
-    if (!parameters || elements2 > maximumElements || stack2.length >= maximumDepth2) {
-      return void 0;
-    }
-    if (stack2.length === 0) {
-      if (root || name !== "svg") {
-        return void 0;
-      }
-      root = { attributes: parameters, end: offset2, empty };
-    }
-    if (!empty) {
-      stack2.push(name);
-    }
-  }
-  return stack2.length === 0 && safeText(source.slice(offset2), void 0) ? root : void 0;
-}
-function dimensions2(attributes2) {
-  const viewBox = attributes2.get("viewBox")?.trim().split(/[\s,]+/u).map(Number);
-  const viewWidth = viewBox?.length === 4 ? viewBox[2] : void 0;
-  const viewHeight = viewBox?.length === 4 ? viewBox[3] : void 0;
-  const rawWidth = attributes2.get("width")?.trim().match(absoluteDimension)?.[1];
-  const rawHeight = attributes2.get("height")?.trim().match(absoluteDimension)?.[1];
-  const width = Math.ceil(rawWidth === void 0 ? viewWidth ?? 300 : Number(rawWidth));
-  const height = Math.ceil(rawHeight === void 0 ? viewHeight ?? 150 : Number(rawHeight));
-  const validWidth2 = width > 0 && width <= maximumSide;
-  const validHeight = height > 0 && height <= maximumSide;
-  return validWidth2 && validHeight && width * height <= maximumPixels ? { width, height } : void 0;
-}
-function looksLikeSvgImage(bytes) {
-  const head2 = new TextDecoder().decode(bytes.subarray(0, 4096)).trimStart();
-  return !head2 || head2.startsWith("<");
-}
-function readSafeSvgImage(bytes) {
-  let decoded;
-  try {
-    decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch (error) {
-    if (!(error instanceof TypeError)) {
-      throw error;
-    }
-    return void 0;
-  }
-  const source = decoded.replace(xmlDeclaration, "").replace(/<!--[\s\S]*?-->/gu, "");
-  if (invalidXmlCharacters.test(source)) {
-    return void 0;
-  }
-  const root = readSvgRoot(source);
-  const size = root ? dimensions2(root.attributes) : void 0;
-  if (!root || !size) {
-    return void 0;
-  }
-  const extra = [...root.attributes].filter(([name]) => !["width", "height", "xmlns"].includes(name)).map(([name, value]) => {
-    const quote = value.includes('"') ? "'" : '"';
-    return ` ${name}=${quote}${value}${quote}`;
-  }).join("");
-  const xlink = !root.attributes.has("xmlns:xlink") && source.includes("xlink:href") ? ` xmlns:xlink="${xlinkNamespace}"` : "";
-  const start = `<svg xmlns="${namespace}" width="${size.width}" height="${size.height}"${xlink}${extra}`;
-  const markup = start + (root.empty ? "/>" : ">") + source.slice(root.end);
-  const validDimensions2 = ["width", "height"].every((name) => {
-    const value = root.attributes.get(name)?.trim();
-    return value === void 0 || absoluteDimension.test(value);
-  });
-  const canKeepOriginalDimensions = root.attributes.has("xmlns") && !xlink && validDimensions2;
-  return {
-    markup,
-    size,
-    originalDimensionsMarkup: canKeepOriginalDimensions ? source.trim() : void 0
-  };
-}
-function encodeSafeSvgImage(image, maximumBytes) {
-  const encoder5 = new TextEncoder();
-  const bytes = encoder5.encode(image.markup);
-  return bytes.byteLength > maximumBytes && image.originalDimensionsMarkup ? encoder5.encode(image.originalDimensionsMarkup) : bytes;
 }
 
 // src/modules/whiteboard/domain/image-edits.ts
@@ -20254,7 +20295,7 @@ var shapes2 = /* @__PURE__ */ new Set([
 ]);
 var align = /* @__PURE__ */ new Set(["TEXT_ALIGNMENT_LEFT", "TEXT_ALIGNMENT_CENTER", "TEXT_ALIGNMENT_RIGHT"]);
 var maxLabelBytes = 4096;
-var encoder4 = new TextEncoder();
+var encoder5 = new TextEncoder();
 function validStylePatch(patch) {
   const palette2 = [patch.fill, patch.stroke, patch.textColor].every(
     (value) => value === void 0 || colorValue.test(value)
@@ -20264,7 +20305,7 @@ function validStylePatch(patch) {
   const fontFamily = patch.fontFamily === void 0 || patch.fontFamily.length <= 128 && !new RegExp("\\p{Cc}", "u").test(patch.fontFamily);
   const shape = patch.shapeForm === void 0 || patch.shapeForm === "text" || shapes2.has(patch.shapeForm);
   const alignment2 = patch.textAlign === void 0 || align.has(patch.textAlign);
-  const label2 = patch.label === void 0 || encoder4.encode(patch.label).byteLength <= maxLabelBytes;
+  const label2 = patch.label === void 0 || encoder5.encode(patch.label).byteLength <= maxLabelBytes;
   return [palette2, stroke, fontSize, fontFamily, shape, alignment2, label2].every(Boolean) && Object.values(patch).some((value) => value !== void 0);
 }
 function styleTouchesText(patch) {
@@ -20375,21 +20416,21 @@ function styledText(current, patch) {
 }
 
 // src/modules/whiteboard/domain/clipboard-geometry.ts
-function copiedEndpoint(source, translated, resolved, scope2) {
-  const { attachment } = source;
+function copiedEndpoint(source2, translated, resolved, scope2) {
+  const { attachment } = source2;
   if (!attachment) {
     return translated;
   }
   const copy = scope2.ids.get(attachment.objectId);
-  const base = resolved ?? source.point;
+  const base = resolved ?? source2.point;
   const point3 = { x: base.x + scope2.delta.dx, y: base.y + scope2.delta.dy };
   if (copy !== void 0) {
     return { point: point3, attachment: { ...attachment, objectId: copy } };
   }
-  return scope2.attachableObjects.has(attachment.objectId) ? source : { point: point3 };
+  return scope2.attachableObjects.has(attachment.objectId) ? source2 : { point: point3 };
 }
-function clipboardObject(source, objectId, scope2) {
-  const moved2 = translateObject({ ...source, geometryVersion: 0n }, scope2.delta);
+function clipboardObject(source2, objectId, scope2) {
+  const moved2 = translateObject({ ...source2, geometryVersion: 0n }, scope2.delta);
   if (!moved2 || !geometryInWorld(moved2.geometry)) {
     return void 0;
   }
@@ -20397,17 +20438,17 @@ function clipboardObject(source, objectId, scope2) {
     ...moved2,
     objectId,
     geometryVersion: 0n,
-    payloadVersion: source.payloadVersion === void 0 ? void 0 : 0n,
-    groupId: source.groupId === void 0 ? void 0 : scope2.groups.get(source.groupId),
-    parentId: source.parentId === void 0 ? void 0 : scope2.ids.get(source.parentId)
+    payloadVersion: source2.payloadVersion === void 0 ? void 0 : 0n,
+    groupId: source2.groupId === void 0 ? void 0 : scope2.groups.get(source2.groupId),
+    parentId: source2.parentId === void 0 ? void 0 : scope2.ids.get(source2.parentId)
   };
   const { detail } = moved2;
-  if (source.detail?.kind !== "connector" || detail?.kind !== "connector") {
+  if (source2.detail?.kind !== "connector" || detail?.kind !== "connector") {
     return copy;
   }
-  const connector2 = exportConnector(source.detail, scope2.geometry);
-  const start = copiedEndpoint(source.detail.start, detail.start, connector2?.points[0], scope2);
-  const end2 = copiedEndpoint(source.detail.end, detail.end, connector2?.points.at(-1), scope2);
+  const connector2 = exportConnector(source2.detail, scope2.geometry);
+  const start = copiedEndpoint(source2.detail.start, detail.start, connector2?.points[0], scope2);
+  const end2 = copiedEndpoint(source2.detail.end, detail.end, connector2?.points.at(-1), scope2);
   const next = { ...detail, start, end: end2 };
   return hasValidConnectorGeometry(next) ? { ...copy, detail: next } : void 0;
 }
@@ -20416,6 +20457,33 @@ function clipboardObject(source, objectId, scope2) {
 var maximumBoardCustomColors = 64;
 function normalizeBoardCustomColor(value) {
   return /^#[0-9a-f]{6}$/iu.test(value) ? value.toUpperCase() : void 0;
+}
+
+// src/modules/whiteboard/application/board-content-changes.ts
+function publishBoardContentChange(receipt, publication) {
+  const { boardId, outcome } = receipt;
+  if (!publication || outcome.kind !== "applied") {
+    return receipt;
+  }
+  const { boardRevision, objects } = outcome;
+  const orderChanged = "order" in outcome && Boolean(outcome.order);
+  const expired = "detailsExpired" in outcome && outcome.detailsExpired;
+  const colorsChanged = "customColors" in outcome && outcome.customColors !== void 0;
+  const refresh = orderChanged || expired || colorsChanged || objects.length > 64;
+  try {
+    publication.publish(
+      refresh ? { kind: "refresh", boardId, boardRevision } : {
+        kind: "delta",
+        boardId,
+        boardRevision,
+        changedObjects: objects,
+        removedObjectIds: "removedObjectIds" in outcome ? outcome.removedObjectIds : []
+      }
+    );
+  } catch (error) {
+    publication.onError(error);
+  }
+  return receipt;
 }
 
 // src/modules/whiteboard/application/board-read.ts
@@ -20458,9 +20526,9 @@ var encodingChunkBytes = 24 * 1024;
 var assetPrefix = "/studio-archive-assets/";
 var assetSource = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
 var embeddedSource = /(?:\b(?:src|href|poster)\s*=\s*["']|\burl\(\s*["']?)(\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=["'\s)])/gu;
-function addAssetSource(sources, source) {
-  if (typeof source === "string" && source.startsWith(assetPrefix)) {
-    sources.add(source);
+function addAssetSource(sources, source2) {
+  if (typeof source2 === "string" && source2.startsWith(assetPrefix)) {
+    sources.add(source2);
   }
 }
 function readObject(value) {
@@ -20485,9 +20553,9 @@ function embedAssets(sources, markup) {
     return;
   }
   for (const match of markup.matchAll(embeddedSource)) {
-    const source = match[1];
-    if (source) {
-      sources.add(source);
+    const source2 = match[1];
+    if (source2) {
+      sources.add(source2);
     }
   }
 }
@@ -20532,8 +20600,8 @@ function captureExportAssets(reader2, boardId, payloads, format) {
   const assets = /* @__PURE__ */ new Map();
   const vectorExport = format === "svg" || format === "png";
   let remaining = maxAssetBytes;
-  for (const source of collectSources(payloads, format)) {
-    const match = assetSource.exec(source);
+  for (const source2 of collectSources(payloads, format)) {
+    const match = assetSource.exec(source2);
     const assetId = match?.[2];
     if (match?.[1] !== boardId || !assetId) {
       return { kind: "rejected", reason: "assetUnavailable" };
@@ -20551,7 +20619,7 @@ function captureExportAssets(reader2, boardId, payloads, format) {
     if (!captured) {
       return { kind: "rejected", reason: "unsupported" };
     }
-    assets.set(source, captured);
+    assets.set(source2, captured);
   }
   return assets;
 }
@@ -20624,38 +20692,38 @@ function executeBoardExport(repository, actor, command, requireAccess4, readBoar
 }
 
 // src/modules/whiteboard/application/export-png.ts
-async function renderExportPng(source, render, assertAccess) {
-  if (source.kind === "browserPng") {
-    if (!render || source.regions.some((region) => !region.staticSource || region.scripted)) {
-      return source;
+async function renderExportPng(source2, render, assertAccess) {
+  if (source2.kind === "browserPng") {
+    if (!render || source2.regions.some((region) => !region.staticSource || region.scripted)) {
+      return source2;
     }
-    const content2 = await render(source.svgTemplate, source.regions);
+    const content2 = await render(source2.svgTemplate, source2.regions);
     assertAccess();
     if (!content2?.byteLength || content2.byteLength > maxExportFileBytes) {
-      return source;
+      return source2;
     }
     return {
       kind: "file",
-      filename: source.filename,
-      revision: source.revision,
+      filename: source2.filename,
+      revision: source2.revision,
       mimeType: "image/png",
       content: content2
     };
   }
-  if (source.kind !== "file") {
-    return source;
+  if (source2.kind !== "file") {
+    return source2;
   }
   if (!render) {
     return { kind: "rejected", reason: "unsupported" };
   }
-  const content = await render(new TextDecoder().decode(source.content));
+  const content = await render(new TextDecoder().decode(source2.content));
   if (!content || !content.byteLength || content.byteLength > maxExportFileBytes) {
     return { kind: "rejected", reason: "tooLarge" };
   }
   assertAccess();
   return {
-    ...source,
-    filename: source.filename.slice(0, -4) + ".png",
+    ...source2,
+    filename: source2.filename.slice(0, -4) + ".png",
     mimeType: "image/png",
     content
   };
@@ -20752,7 +20820,7 @@ function translatedObjects(current, delta2) {
   return translated;
 }
 function applyMove(writer2, board, command, stamp) {
-  const { boardId, revision } = board;
+  const { boardId, revision: revision2 } = board;
   const scope2 = createMoveScope(writer2, boardId, command.targets);
   const current = [];
   const missing = [];
@@ -20764,7 +20832,7 @@ function applyMove(writer2, board, command, stamp) {
     current.push(object3);
   }
   if (missing.length) {
-    return conflict("targetsChanged", revision, current, missing);
+    return conflict("targetsChanged", revision2, current, missing);
   }
   if (current.some((object3) => scope2.isLocked(object3))) {
     return { kind: "rejected", reason: "geometryLocked" };
@@ -20773,14 +20841,14 @@ function applyMove(writer2, board, command, stamp) {
     ({ objectId, expectedGeometryVersion }) => scope2.targets.get(objectId)?.geometryVersion !== expectedGeometryVersion
   );
   if (changed) {
-    return conflict("geometryVersionChanged", revision, current);
+    return conflict("geometryVersionChanged", revision2, current);
   }
-  if (!current.every(canTranslate) || !canAdvanceVersion(revision)) {
+  if (!current.every(canTranslate) || !canAdvanceVersion(revision2)) {
     return { kind: "rejected", reason: "invalidMove" };
   }
-  const required = scope2.requiredObjects(current);
-  if (required.length !== current.length) {
-    return conflict("targetsChanged", revision, required);
+  const required2 = scope2.requiredObjects(current);
+  if (required2.length !== current.length) {
+    return conflict("targetsChanged", revision2, required2);
   }
   const movingIds = current.map(({ objectId }) => objectId);
   const related = writer2.listRelatedConnectors?.(boardId, movingIds);
@@ -20880,11 +20948,11 @@ var lifecycleSummaries = {
   restoreTrash: "\u6062\u590D\u4F5C\u54C1"
 };
 function historyEntry(version3, actor, metadata, formatTime, changedIds) {
-  const { actorId: actorId2, revision, savedAtMillis, kind, sourceRevision, changedObjectCount } = version3;
+  const { actorId: actorId2, revision: revision2, savedAtMillis, kind, sourceRevision, changedObjectCount } = version3;
   const lifecycleKind = kind === "trash" || kind === "restoreTrash" ? kind : void 0;
   return {
-    id: "revision-" + revision,
-    revision: numericVersion(revision),
+    id: "revision-" + revision2,
+    revision: numericVersion(revision2),
     createdAt: formatTime(savedAtMillis ?? metadata.createdAtMillis ?? metadata.updatedAtMillis),
     actor,
     summary: lifecycleSummaries[kind] ?? kind,
@@ -20915,15 +20983,15 @@ var BackupCapture = class {
   objects = /* @__PURE__ */ new Map();
   remainingPayload = maxStoredPayload;
   remainingAssets = maxBoardBackupBytes;
-  resolveAsset = (source, kind) => {
-    const asset = readBoardAssetSource(source);
+  resolveAsset = (source2, kind) => {
+    const asset = readBoardAssetSource(source2);
     if (!asset) {
-      return source;
+      return source2;
     }
     const { boardId, assetId } = asset;
     if (boardId !== this.boardId || !portableId.test(assetId)) {
       if (kind === "text") {
-        return source;
+        return source2;
       }
       throw new BackupError("assetUnavailable");
     }
@@ -20932,7 +21000,7 @@ var BackupCapture = class {
       const media = this.reader.getBackupAsset?.(this.boardId, assetId, limit);
       if (!media) {
         if (kind === "text") {
-          return source;
+          return source2;
         }
         throw new BackupError("assetUnavailable");
       }
@@ -20944,7 +21012,7 @@ var BackupCapture = class {
     }
     return "/assets/" + this.boardId + "/" + assetId;
   };
-  readPayloads(objects, revision) {
+  readPayloads(objects, revision2) {
     const missing = objects.flatMap(({ objectId, payloadVersion }) => {
       const cached = payloadVersion === void 0 || this.payloads.has(payloadKey(objectId, payloadVersion));
       return cached ? [] : [objectId];
@@ -20952,12 +21020,12 @@ var BackupCapture = class {
     if (!missing.length) {
       return;
     }
-    const size = this.reader.payloadByteSize?.(this.boardId, missing, revision) ?? 0n;
+    const size = this.reader.payloadByteSize?.(this.boardId, missing, revision2) ?? 0n;
     if (size > this.remainingPayload) {
       throw new BackupError("tooLarge");
     }
     this.remainingPayload -= size;
-    const loaded = revision === void 0 ? this.reader.getPayloads(this.boardId, missing) : this.reader.getVersionPayloads(this.boardId, revision, missing);
+    const loaded = revision2 === void 0 ? this.reader.getPayloads(this.boardId, missing) : this.reader.getVersionPayloads(this.boardId, revision2, missing);
     for (const payload of loaded) {
       this.payloads.set(payloadKey(payload.objectId, payload.payloadVersion), payload);
     }
@@ -20983,12 +21051,30 @@ var BackupCapture = class {
     this.objects.set(key, element);
     return element;
   }
-  elements(objects, revision) {
+  elements(objects, revision2) {
     if (objects.length > maxObjects) {
       throw new BackupError("tooLarge");
     }
-    this.readPayloads(objects, revision);
+    this.readPayloads(objects, revision2);
     return objects.map((object3) => this.encodeObject(object3));
+  }
+  convertedEmbedSources() {
+    if (!this.reader.listConvertedEmbedSources) {
+      return [];
+    }
+    const sources = this.reader.listConvertedEmbedSources(this.boardId, this.remainingPayload);
+    if (!sources) {
+      throw new BackupError("tooLarge");
+    }
+    return sources.map(
+      ({ objectId, conversionRevision, payloadVersion, sourceRevision, embed }) => ({
+        objectId,
+        conversionRevision: conversionRevision.toString(),
+        payloadVersion: payloadVersion.toString(),
+        sourceRevision: sourceRevision.toString(),
+        embed: rewritePayloadAssetReferences("embed", embed, this.resolveAsset)
+      })
+    );
   }
 };
 function currentVersion(board) {
@@ -21079,8 +21165,9 @@ function capture(reader2, actor, command, formatTime, ownerName) {
     feedback,
     (id, name) => author(id, id === actor.id ? "owner" : "commenter", name),
     formatTime,
-    (revision, objectId) => historyElements.get(revision)?.find((element) => element.id === objectId)
+    (revision2, objectId) => historyElements.get(revision2)?.find((element) => element.id === objectId)
   );
+  const convertedEmbedSources = builder.convertedEmbedSources();
   const assetIndex = Object.fromEntries(
     [...builder.assets].map(([id, asset]) => [
       id,
@@ -21101,7 +21188,8 @@ function capture(reader2, actor, command, formatTime, ownerName) {
       updatedAtMillis: metadata.updatedAtMillis,
       actors: [...authors.values()],
       feedback,
-      reviewSources: details?.reviewSources ?? { sources: [], targetSnapshots: [] }
+      reviewSources: details?.reviewSources ?? { sources: [], targetSnapshots: [] },
+      ...convertedEmbedSources.length && { convertedEmbedSources }
     }
   };
   const nativeInks = reader2.getBoardCustomColors(boardId).map((color3) => color3.slice(1)).join(",");
@@ -21161,7 +21249,8 @@ function runBoardEditInTransaction(writer2, actor, identity, request, plan) {
   const { boardId, commandId } = identity;
   const { ownerActorId } = request;
   const access = writer2.getAccess(boardId, ownerActorId ?? actor.id);
-  const canEdit = access?.canEdit && (ownerActorId === void 0 || access.isOwner);
+  const requiresOwner = request.requireOwner || ownerActorId !== void 0;
+  const canEdit = access?.canEdit && (!requiresOwner || access.isOwner);
   const board = canEdit ? writer2.getBoard(boardId) : void 0;
   if (!board) {
     return rejected3(identity, "forbidden");
@@ -21272,6 +21361,7 @@ function createImageEdit(repository, now, validateUploadedSvg) {
 function createSuggestionOverlay(base, boardId, pinClocks) {
   const objects = /* @__PURE__ */ new Map();
   const payloads = /* @__PURE__ */ new Map();
+  const convertedEmbedSources = [];
   let order;
   let placement;
   let structuralEdits = 0;
@@ -21335,10 +21425,10 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
     return result;
   }
   const measurePayloads = base.payloadByteSize;
-  function projectedPayloadSize(current, ids, revision) {
-    const pointInTime = current !== boardId || revision !== void 0;
+  function projectedPayloadSize(current, ids, revision2) {
+    const pointInTime = current !== boardId || revision2 !== void 0;
     if (pointInTime) {
-      return measurePayloads?.(current, ids, revision) ?? 0n;
+      return measurePayloads?.(current, ids, revision2) ?? 0n;
     }
     const unchanged = ids.filter((id) => !payloads.has(id));
     const bytes = ids.reduce((sum, id) => {
@@ -21374,6 +21464,7 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
   return {
     reader: reader2,
     stage(changes) {
+      convertedEmbedSources.push(...changes.convertedEmbedSources ?? []);
       for (const object3 of changes.objects ?? []) {
         objects.set(object3.objectId, object3);
       }
@@ -21406,7 +21497,8 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
         ),
         removedPayloadObjectIds: [...payloads].filter(([id, payload]) => payload === null && objects.get(id) !== null).map(([id]) => id),
         order,
-        layerPlacement: structuralEdits === 1 ? placement : void 0
+        layerPlacement: structuralEdits === 1 ? placement : void 0,
+        ...convertedEmbedSources.length && { convertedEmbedSources }
       };
     }
   };
@@ -21573,7 +21665,7 @@ function orderWithSection(objects, selected, sectionId) {
   ids.splice(before < 0 ? 0 : before, 0, sectionId);
   return ids;
 }
-function createSelectionSection(scope2, selected, { sectionId, title }) {
+function createSelectionSection(scope2, selected, { sectionId, title: title2 }) {
   const { boardId } = scope2.board;
   const parentsValid = validNewObjectId(sectionId) && !scope2.writer.hasUsedObjectId(boardId, sectionId);
   if (selected.length < 2 || !parentsValid) {
@@ -21588,7 +21680,7 @@ function createSelectionSection(scope2, selected, { sectionId, title }) {
   const ordered = scope2.writer.listObjects(boardId);
   const scene = new Map(ordered.map((object3) => [object3.objectId, object3]));
   const geometry = selectionFrame({ scene, selected }, true);
-  const label2 = title?.trim() || "\u5206\u533A";
+  const label2 = title2?.trim() || "\u5206\u533A";
   const parentId = commonParent(writable);
   const section = {
     objectId: sectionId,
@@ -21624,18 +21716,18 @@ function requiredLayoutObjects(scope2, targets2, movable) {
   return moves.requiredObjects(movable);
 }
 function arrangeGeometry(scope2, selected, operation) {
-  const { boardId, revision } = scope2.board;
+  const { boardId, revision: revision2 } = scope2.board;
   const movable = selected.filter((object3) => !scope2.locked(object3));
   if (movable.length < 2) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  const required = requiredLayoutObjects(scope2, operation.targets, movable);
-  if (required.length > maximumDerivedObjects) {
+  const required2 = requiredLayoutObjects(scope2, operation.targets, movable);
+  if (required2.length > maximumDerivedObjects) {
     return { kind: "rejected", reason: "tooLarge" };
   }
   const ids = new Set(selected.map(({ objectId }) => objectId));
-  if (required.some(({ objectId }) => !ids.has(objectId))) {
-    return { kind: "conflict", boardRevision: revision, objects: required };
+  if (required2.some(({ objectId }) => !ids.has(objectId))) {
+    return { kind: "conflict", boardRevision: revision2, objects: required2 };
   }
   const scene = new Map(
     scope2.writer.listObjects(boardId).map((object3) => [object3.objectId, object3])
@@ -21749,14 +21841,14 @@ function linkedCreation(scope2, target2, targetPayload, attachment) {
   if (sources.kind !== "targets") {
     return sources;
   }
-  const [source] = sources.objects;
-  if (!source) {
+  const [source2] = sources.objects;
+  if (!source2) {
     return reject("objectNotFound");
   }
-  if (isLocked(scope2, source)) {
+  if (isLocked(scope2, source2)) {
     return reject("geometryLocked");
   }
-  const connector2 = adjacentShapeConnector(source, target2, attachment);
+  const connector2 = adjacentShapeConnector(source2, target2, attachment);
   if (!connector2 || !validateCreatedObject(connector2)) {
     return reject("invalidEdit");
   }
@@ -21766,8 +21858,8 @@ function linkedCreation(scope2, target2, targetPayload, attachment) {
   }
   const appearance3 = {
     ...target2.appearance,
-    fill: target2.appearance?.fill ?? source.appearance?.fill,
-    stroke: target2.appearance?.stroke ?? source.appearance?.stroke
+    fill: target2.appearance?.fill ?? source2.appearance?.fill,
+    stroke: target2.appearance?.stroke ?? source2.appearance?.stroke
   };
   return {
     kind: "changes",
@@ -22000,8 +22092,8 @@ function copiedEndpoint2(endpoint2, { ids, delta: delta2 }) {
     attachment: { ...endpoint2.attachment, objectId }
   };
 }
-function duplicateObject(source, objectId, duplicate) {
-  const moved2 = translateObject({ ...source, geometryVersion: 0n }, duplicate.delta);
+function duplicateObject(source2, objectId, duplicate) {
+  const moved2 = translateObject({ ...source2, geometryVersion: 0n }, duplicate.delta);
   if (!moved2 || !geometryInWorld(moved2.geometry)) {
     return void 0;
   }
@@ -22010,9 +22102,9 @@ function duplicateObject(source, objectId, duplicate) {
     ...moved2,
     objectId,
     geometryVersion: 0n,
-    payloadVersion: source.payloadVersion === void 0 ? void 0 : 0n,
-    parentId: source.parentId === void 0 ? void 0 : duplicate.ids.get(source.parentId),
-    groupId: source.groupId === void 0 ? void 0 : duplicate.groups.get(source.groupId)
+    payloadVersion: source2.payloadVersion === void 0 ? void 0 : 0n,
+    parentId: source2.parentId === void 0 ? void 0 : duplicate.ids.get(source2.parentId),
+    groupId: source2.groupId === void 0 ? void 0 : duplicate.groups.get(source2.groupId)
   };
   if (detail?.kind !== "connector") {
     return copy;
@@ -22044,10 +22136,10 @@ function duplicatePayloads(scope2, sources, ids) {
   );
   const byId3 = new Map(bodies.map((body) => [body.objectId, body]));
   const copied = [];
-  for (const source of sources) {
-    const body = byId3.get(source.objectId);
-    const objectId = ids.get(source.objectId);
-    if (!body || !objectId || body.payloadVersion !== source.payloadVersion) {
+  for (const source2 of sources) {
+    const body = byId3.get(source2.objectId);
+    const objectId = ids.get(source2.objectId);
+    if (!body || !objectId || body.payloadVersion !== source2.payloadVersion) {
       return void 0;
     }
     copied.push({ ...body, objectId, payloadVersion: 0n });
@@ -22057,9 +22149,9 @@ function duplicatePayloads(scope2, sources, ids) {
 function duplicateChanges(scope2, sources, duplicate) {
   const newIds = new Set(duplicate.ids.values());
   const objects = [];
-  for (const source of sources) {
-    const objectId = duplicate.ids.get(source.objectId);
-    const next = objectId && duplicateObject(source, objectId, duplicate);
+  for (const source2 of sources) {
+    const objectId = duplicate.ids.get(source2.objectId);
+    const next = objectId && duplicateObject(source2, objectId, duplicate);
     if (!next) {
       return reject("invalidEdit");
     }
@@ -22086,13 +22178,13 @@ function duplicateChanges(scope2, sources, duplicate) {
 function duplicateObjects(scope2, operation) {
   const targets2 = readTargets(
     scope2,
-    operation.targets.map(({ source }) => source)
+    operation.targets.map(({ source: source2 }) => source2)
   );
   if (targets2.kind !== "targets") {
     return targets2;
   }
   const ids = new Map(
-    operation.targets.map(({ source, newObjectId }) => [source.objectId, newObjectId])
+    operation.targets.map(({ source: source2, newObjectId }) => [source2.objectId, newObjectId])
   );
   const newIds = new Set(ids.values());
   if (newIds.size !== ids.size || [...newIds].some(
@@ -22210,8 +22302,8 @@ function resolveSourceLocation(writer2, boardId, { objectId, blockId, itemId }) 
   const { items } = payload.data;
   return payload.bodyKind === "todo" && Array.isArray(items) && items.some((row) => isRecord(row) && row.itemId === itemId);
 }
-function validTodoSource(writer2, boardId, source) {
-  const { boardId: owner, objectId, blockId, itemId, version: version3 } = source;
+function validTodoSource(writer2, boardId, source2) {
+  const { boardId: owner, objectId, blockId, itemId, version: version3 } = source2;
   const sameBoard = owner === void 0 || owner === boardId;
   const validIds2 = [objectId, blockId, itemId].every(optionalStableId);
   const unambiguous = blockId === void 0 || itemId === void 0;
@@ -22221,13 +22313,16 @@ function validTodoSource(writer2, boardId, source) {
   if (!validSourceVersion(version3)) {
     return false;
   }
-  return resolveSourceLocation(writer2, boardId, source);
+  return resolveSourceLocation(writer2, boardId, source2);
 }
 function contentKinds(kind) {
   switch (kind) {
     case "embedSource":
     case "embedState":
+    case "convertEmbedToSvg":
       return { objectKind: "html", bodyKind: "embed" };
+    case "svgSource":
+      return { objectKind: "svg", bodyKind: "svg" };
     case "crop":
       return { objectKind: "image", bodyKind: "image" };
     case "document":
@@ -22247,8 +22342,8 @@ function objectTakesContent(kind, expected, operation) {
     return textObjects.has(kind);
   }
   const diagram = expected === "html" && kind === "diagram";
-  const chartState = operation === "embedState" && kind === "chart";
-  return diagram || chartState;
+  const chart = (operation === "embedState" || operation === "convertEmbedToSvg") && kind === "chart";
+  return diagram || chart;
 }
 var textObjects = /* @__PURE__ */ new Set(["note", "shape", "section", "connector"]);
 function contentGeometryLocked(writer2, boardId, object3) {
@@ -22287,7 +22382,7 @@ function updatedPayload({ writer: writer2, boardId, object: object3, current }, 
       return editTodoContent(
         current.data,
         operation.edits,
-        (source) => validTodoSource(writer2, boardId, source)
+        (source2) => validTodoSource(writer2, boardId, source2)
       );
     case "text":
       return editTextContent(operation.data, current.data);
@@ -22302,6 +22397,10 @@ function updatedPayload({ writer: writer2, boardId, object: object3, current }, 
       return editEmbedSource(current, operation);
     case "embedState":
       return editEmbedState(current, object3.label, operation.state);
+    case "svgSource": {
+      const result = validateSvgSource(operation.source);
+      return result.kind === "updated" ? { ...result, label: object3.label } : result;
+    }
     case "sticker":
       return editStickerContent(current.data, operation.selection);
     case "link":
@@ -22319,6 +22418,41 @@ function contentVersionConflict(board, object3, current) {
     boardRevision: board.revision,
     objects: [object3],
     payloads: [current]
+  };
+}
+function convertEmbedToSvg({ writer: writer2, boardId, object: object3, current }, board, operation) {
+  const sourceRevision = embedSourceRevision(current);
+  if (sourceRevision === void 0) {
+    return { kind: "rejected", reason: "versionUnavailable" };
+  }
+  if (object3.geometryVersion !== operation.expectedGeometryVersion || sourceRevision !== operation.expectedSourceRevision) {
+    return contentVersionConflict(board, object3, current);
+  }
+  if (contentGeometryLocked(writer2, boardId, object3)) {
+    return { kind: "rejected", reason: "geometryLocked" };
+  }
+  if (!canAdvanceVersion(object3.geometryVersion)) {
+    return { kind: "rejected", reason: "versionUnavailable" };
+  }
+  const validated = validateSvgSource(operation.source);
+  if (validated.kind === "rejected") {
+    return validated;
+  }
+  const payloadVersion = current.payloadVersion + 1n;
+  return {
+    kind: "changes",
+    objects: [
+      { ...object3, kind: "svg", geometryVersion: object3.geometryVersion + 1n, payloadVersion }
+    ],
+    payloads: [{ ...current, bodyKind: "svg", payloadVersion, data: validated.data }],
+    convertedEmbedSources: [
+      {
+        objectId: object3.objectId,
+        payloadVersion: current.payloadVersion,
+        sourceRevision,
+        embed: current.data
+      }
+    ]
   };
 }
 function withTableFrame({ writer: writer2, boardId, object: object3 }, width, height, requiresUnlock) {
@@ -22360,6 +22494,34 @@ function metadataConnectorText(board, object3, operation) {
     data: { text: object3.label }
   };
 }
+function planPayloadReplacement(scope2, board, operation) {
+  if (operation.kind === "convertEmbedToSvg") {
+    return convertEmbedToSvg(scope2, board, operation);
+  }
+  const { object: object3, current } = scope2;
+  const planned = updatedPayload(scope2, operation);
+  if (planned.kind === "rejected") {
+    return planned;
+  }
+  if (planned.kind === "conflict") {
+    return contentVersionConflict(board, object3, current);
+  }
+  const revised = planned.geometryWidth === void 0 && planned.geometryHeight === void 0 ? object3 : withTableFrame(
+    scope2,
+    planned.geometryWidth,
+    planned.geometryHeight,
+    Boolean(planned.requiresGeometryUnlock)
+  );
+  if ("reason" in revised) {
+    return revised;
+  }
+  const payloadVersion = current.payloadVersion + 1n;
+  return {
+    kind: "changes",
+    objects: [{ ...revised, label: planned.label, payloadVersion }],
+    payloads: [{ ...current, payloadVersion, data: planned.data }]
+  };
+}
 function planContentEdit(writer2, board, operation) {
   const { boardId } = board;
   const { objectId, expectedPayloadVersion } = operation;
@@ -22390,29 +22552,7 @@ function planContentEdit(writer2, board, operation) {
   if (needsUnlockedObject && contentGeometryLocked(writer2, boardId, object3)) {
     return { kind: "rejected", reason: "geometryLocked" };
   }
-  const scope2 = { writer: writer2, boardId, object: object3, current };
-  const planned = updatedPayload(scope2, operation);
-  if (planned.kind === "rejected") {
-    return planned;
-  }
-  if (planned.kind === "conflict") {
-    return contentVersionConflict(board, object3, current);
-  }
-  const revised = planned.geometryWidth === void 0 && planned.geometryHeight === void 0 ? object3 : withTableFrame(
-    scope2,
-    planned.geometryWidth,
-    planned.geometryHeight,
-    Boolean(planned.requiresGeometryUnlock)
-  );
-  if ("reason" in revised) {
-    return revised;
-  }
-  const payloadVersion = current.payloadVersion + 1n;
-  return {
-    kind: "changes",
-    objects: [{ ...revised, label: planned.label, payloadVersion }],
-    payloads: [{ ...current, payloadVersion, data: planned.data }]
-  };
+  return planPayloadReplacement({ writer: writer2, boardId, object: object3, current }, board, operation);
 }
 
 // src/modules/whiteboard/application/board-suggestion-plans.ts
@@ -22470,7 +22610,7 @@ function geometryTargets(operation) {
     case "transform":
       return operation.objects.map(({ target: target2 }) => target2.objectId);
     case "duplicate":
-      return operation.targets.map(({ source }) => source.objectId);
+      return operation.targets.map(({ source: source2 }) => source2.objectId);
     case "style":
       return operation.targets.map(({ target: target2 }) => target2.objectId);
     case "lock":
@@ -22565,7 +22705,7 @@ function planSuggestionOption(reader2, board, option, sourceIds, decodeEdit, aut
 }
 function publicSuggestion(proposal) {
   const { proposalId, sourceId, observation, proposalVersion, expiresAtMillis } = proposal;
-  const { acceptedOptionId, acceptedBoardRevision, rejected: rejected7 } = proposal;
+  const { acceptedOptionId, acceptedBoardRevision, rejected: rejected8 } = proposal;
   return {
     proposalId,
     sourceId,
@@ -22579,7 +22719,7 @@ function publicSuggestion(proposal) {
     })),
     acceptedOptionId,
     acceptedBoardRevision,
-    rejected: rejected7,
+    rejected: rejected8,
     activeOptionIds: proposal.reviewState?.applications.map(({ optionId }) => optionId) ?? (acceptedOptionId ? [acceptedOptionId] : [])
   };
 }
@@ -22784,13 +22924,13 @@ function planWrites(reader2, board, command, workspaces) {
 }
 function createBoardAgentWriteApplication(repository, { now, resolveWorkspaces, boardChanges }) {
   return {
-    getReceipt(ownerId, { boardId, commandId, agentId, signature }) {
+    getReceipt(ownerId2, { boardId, commandId, agentId, signature }) {
       return checkBoardEditBeforePreparation(
         repository,
         { id: agentId },
         { boardId, commandId },
         signature,
-        ownerId
+        ownerId2
       );
     },
     apply(ownerActorId, command) {
@@ -22963,8 +23103,8 @@ function materialize(reader2, board, changes) {
     })
   };
 }
-function conflict3(revision) {
-  return { decision: { kind: "conflict", boardRevision: revision } };
+function conflict3(revision2) {
+  return { decision: { kind: "conflict", boardRevision: revision2 } };
 }
 function stillOwnsUndo(reader2, board, application, digest2) {
   const now = readSnapshot(reader2, board.boardId, application.footprint);
@@ -23029,13 +23169,13 @@ function prepareSuggestionDecision({
   if (proposal.rejected) {
     return { decision: { kind: "rejected", reason: "invalidEdit" } };
   }
-  const source = reader2.getReviewSource(board.boardId, proposal.sourceId);
-  if (!source) {
+  const source2 = reader2.getReviewSource(board.boardId, proposal.sourceId);
+  if (!source2) {
     return { decision: { kind: "rejected", reason: "forbidden" } };
   }
   return prepareFromSource(
     { reader: reader2, board, proposal, choice, decodeEdit, digest: digest2, applying, authorizeChanges },
-    new Set(source.objectIds),
+    new Set(source2.objectIds),
     option
   );
 }
@@ -23237,11 +23377,11 @@ function attachedFeedback(repository, actor, request, readFeedback) {
     return void 0;
   }
   const { origin, boardId } = request;
-  const replay = repository.read((reader2) => {
+  const replay2 = repository.read((reader2) => {
     requireOwner2(reader2, actor, boardId, "human");
     return reader2.getSuggestionReceipt(boardId, actor.id, request.commandId);
   });
-  if (replay) {
+  if (replay2) {
     return void 0;
   }
   const frozen = readFeedback?.(actor, boardId, origin.threadId);
@@ -23296,11 +23436,11 @@ function captureSource(writer2, board, actor, request, sourceId, frozen) {
   };
 }
 function recordedSource(writer2, boardId, id) {
-  const source = writer2.getReviewSource(boardId, id);
-  if (!source) {
+  const source2 = writer2.getReviewSource(boardId, id);
+  if (!source2) {
     throw new Error("A saved whiteboard source receipt lost its target.");
   }
-  return source;
+  return source2;
 }
 function recordedSuggestion(writer2, boardId, id) {
   const proposal = writer2.getSuggestion(boardId, id);
@@ -23397,11 +23537,11 @@ function acceptPending(writer2, actor, request, decodeEdit, timeMillis, digest2,
       review,
       digest2
     );
-    const accepted = state.applications.at(-1);
+    const accepted2 = state.applications.at(-1);
     writer2.decideSuggestion({
       ...proposal,
-      acceptedOptionId: accepted?.optionId,
-      acceptedBoardRevision: accepted?.boardRevision,
+      acceptedOptionId: accepted2?.optionId,
+      acceptedBoardRevision: accepted2?.boardRevision,
       proposalVersion: proposal.proposalVersion + 1n,
       reviewState: state
     });
@@ -23439,26 +23579,26 @@ function createBoardSuggestionApplication(repository, {
       const frozen = attachedFeedback(repository, actor, request, readFeedbackSource);
       return repository.write((writer2) => {
         const board = requireOwner2(writer2, actor, request.boardId, "human");
-        const replay = commandReplay(writer2, actor, request, "source");
-        if (replay) {
-          return recordedSource(writer2, board.boardId, replay);
+        const replay2 = commandReplay(writer2, actor, request, "source");
+        if (replay2) {
+          return recordedSource(writer2, board.boardId, replay2);
         }
-        const source = captureSource(writer2, board, actor, request, newId(), frozen);
-        writer2.createReviewSource(source);
-        preserveReceipt(writer2, actor, request, "source", source.sourceId);
-        return source;
+        const source2 = captureSource(writer2, board, actor, request, newId(), frozen);
+        writer2.createReviewSource(source2);
+        preserveReceipt(writer2, actor, request, "source", source2.sourceId);
+        return source2;
       });
     },
     submit(actor, request) {
       let changed = false;
       const result = repository.write((writer2) => {
         const board = requireOwner2(writer2, actor, request.boardId, "agent");
-        const replay = commandReplay(writer2, actor, request, "submit");
-        if (replay) {
-          return firstSubmission(recordedSuggestion(writer2, board.boardId, replay));
+        const replay2 = commandReplay(writer2, actor, request, "submit");
+        if (replay2) {
+          return firstSubmission(recordedSuggestion(writer2, board.boardId, replay2));
         }
-        const source = writer2.getReviewSource(board.boardId, request.sourceId);
-        if (!source || source.ownerActorId !== actor.id) {
+        const source2 = writer2.getReviewSource(board.boardId, request.sourceId);
+        if (!source2 || source2.ownerActorId !== actor.id) {
           throw new BoardSuggestionError(403, "\u7F3A\u5C11\u4E0E\u5F53\u524D\u767D\u677F\u76F8\u7B26\u7684\u7528\u6237\u9644\u52A0\u6765\u6E90\u3002");
         }
         const observation = request.observation.trim();
@@ -23469,15 +23609,15 @@ function createBoardSuggestionApplication(repository, {
           writer2,
           board,
           normalizeOptions(request.options),
-          new Set(source.objectIds),
+          new Set(source2.objectIds),
           decodeEdit,
           digest2
         );
         const createdAtMillis = BigInt(now());
         const proposal = {
           boardId: board.boardId,
-          ownerActorId: source.ownerActorId,
-          sourceId: source.sourceId,
+          ownerActorId: source2.ownerActorId,
+          sourceId: source2.sourceId,
           proposalId: newId(),
           observation,
           createdAtMillis,
@@ -23539,15 +23679,15 @@ function createBoardSuggestionApplication(repository, {
       let changed = false;
       const result = repository.write((writer2) => {
         const board = requireOwner2(writer2, actor, request.boardId, "human");
-        const replay = commandReplay(writer2, actor, request, "reject");
-        if (replay) {
-          return publicSuggestion(recordedSuggestion(writer2, board.boardId, replay));
+        const replay2 = commandReplay(writer2, actor, request, "reject");
+        if (replay2) {
+          return publicSuggestion(recordedSuggestion(writer2, board.boardId, replay2));
         }
-        const rejected7 = rejectPending(writer2, request, BigInt(now()));
-        writer2.decideSuggestion(rejected7);
-        preserveReceipt(writer2, actor, request, "reject", rejected7.proposalId);
+        const rejected8 = rejectPending(writer2, request, BigInt(now()));
+        writer2.decideSuggestion(rejected8);
+        preserveReceipt(writer2, actor, request, "reject", rejected8.proposalId);
         changed = true;
-        return publicSuggestion(rejected7);
+        return publicSuggestion(rejected8);
       });
       if (changed) {
         notifySuggestionChange(request.boardId);
@@ -23558,22 +23698,24 @@ function createBoardSuggestionApplication(repository, {
 }
 
 // src/modules/whiteboard/application/suggestion-asset-references.ts
-function hasBoardSuggestionAssetReference(request, source) {
+function hasBoardSuggestionAssetReference(request, source2) {
   if (request.kind === "geometry") {
     const payload = request.operation.kind === "create" ? request.operation.payload : void 0;
-    return payload !== void 0 && hasPayloadAssetReference(payload.bodyKind, payload.data, source);
+    return payload !== void 0 && hasPayloadAssetReference(payload.bodyKind, payload.data, source2);
   }
   const { operation } = request;
   switch (operation.kind) {
     case "document":
-      return hasPayloadAssetReference("document", operation.data, source);
+      return hasPayloadAssetReference("document", operation.data, source2);
     case "embedSource":
-      return hasPayloadAssetReference("embed", { html: operation.html }, source);
+      return hasPayloadAssetReference("embed", { html: operation.html }, source2);
     case "embedState":
-      return hasPayloadAssetReference("embed", { state: operation.state }, source);
+      return hasPayloadAssetReference("embed", { state: operation.state }, source2);
     case "link":
-      return hasPayloadAssetReference("link", { href: operation.href }, source);
+      return hasPayloadAssetReference("link", { href: operation.href }, source2);
     case "crop":
+    case "svgSource":
+    case "convertEmbedToSvg":
     case "sticker":
     case "table":
     case "text":
@@ -23623,15 +23765,15 @@ function propertyValue(value) {
 function makeAssetResolver(scope2) {
   const mapped = /* @__PURE__ */ new Map();
   let budget = scope2.availableBytes;
-  const resolve = (source, kind) => {
-    const reference2 = readBoardAssetSource(source);
+  const resolve = (source2, kind) => {
+    const reference2 = readBoardAssetSource(source2);
     if (!reference2) {
-      return source;
+      return source2;
     }
     const { boardId, assetId: sourceId } = reference2;
     if (boardId !== scope2.sourceBoardId) {
       if (kind === "text") {
-        return source;
+        return source2;
       }
       throw new ClipboardDataError("invalidEdit");
     }
@@ -23642,7 +23784,7 @@ function makeAssetResolver(scope2) {
     const read = scope2.writer.getExportAsset?.(boardId, sourceId, budget);
     if (!read) {
       if (kind === "text") {
-        return source;
+        return source2;
       }
       throw new ClipboardDataError("objectNotFound");
     }
@@ -23660,14 +23802,14 @@ function makeAssetResolver(scope2) {
   };
   return { resolve, assets: () => [...mapped.values()] };
 }
-function todoSource(source, scope2) {
-  const { boardId, objectId } = source;
+function todoSource(source2, scope2) {
+  const { boardId, objectId } = source2;
   const currentBoard2 = boardId === void 0 || boardId === scope2.sourceBoardId;
   if (!currentBoard2 || typeof objectId !== "string") {
-    return source;
+    return source2;
   }
   const copied = scope2.ids.get(objectId);
-  return copied === void 0 ? { ...source, boardId: scope2.sourceBoardId } : { ...source, boardId: scope2.destinationBoardId, objectId: copied, version: "0" };
+  return copied === void 0 ? { ...source2, boardId: scope2.sourceBoardId } : { ...source2, boardId: scope2.destinationBoardId, objectId: copied, version: "0" };
 }
 function rebindTodos(data, scope2) {
   if (!Array.isArray(data.items)) {
@@ -23675,8 +23817,8 @@ function rebindTodos(data, scope2) {
   }
   const items = data.items.map((entry) => {
     const item = propertyValue(entry);
-    const source = propertyValue(item?.sourceRef);
-    return item && source ? { ...item, sourceRef: todoSource(source, scope2) } : entry;
+    const source2 = propertyValue(item?.sourceRef);
+    return item && source2 ? { ...item, sourceRef: todoSource(source2, scope2) } : entry;
   });
   return { ...data, items };
 }
@@ -23753,8 +23895,8 @@ function readSource(writer2, actor, operation) {
   if (objects.length !== ids.length) {
     return "objectNotFound";
   }
-  const required = objects.filter(({ payloadVersion }) => payloadVersion !== void 0);
-  const bodyIds = required.map(({ objectId }) => objectId);
+  const required2 = objects.filter(({ payloadVersion }) => payloadVersion !== void 0);
+  const bodyIds = required2.map(({ objectId }) => objectId);
   const payloadBytes = reader2.bytes(bodyIds);
   if (payloadBytes > boardWritePayloadLimit) {
     return "tooLarge";
@@ -23763,7 +23905,7 @@ function readSource(writer2, actor, operation) {
   const versions = new Map(
     payloads.map(({ objectId, payloadVersion }) => [objectId, payloadVersion])
   );
-  if (required.some(({ objectId, payloadVersion }) => versions.get(objectId) !== payloadVersion)) {
+  if (required2.some(({ objectId, payloadVersion }) => versions.get(objectId) !== payloadVersion)) {
     return "versionUnavailable";
   }
   const attached = reader2.objects(clipboardAttachments(objects));
@@ -23796,9 +23938,9 @@ function destinationGroups(writer2, boardId, origin, ids) {
   }
   return groups;
 }
-function pasteObjects({ scope: scope2, source }) {
+function pasteObjects({ scope: scope2, source: source2 }) {
   const added = [];
-  for (const object3 of source.objects) {
+  for (const object3 of source2.objects) {
     const id = scope2.ids.get(object3.objectId);
     const copy = id && clipboardObject(object3, id, scope2);
     if (!copy) {
@@ -23822,32 +23964,32 @@ function pasteBoardObjects(writer2, board, actor, operation, signature) {
   if (!ids || !assetNamespace) {
     return rejected4("invalidEdit");
   }
-  const source = readSource(writer2, actor, operation);
-  if (typeof source === "string") {
-    return rejected4(source);
+  const source2 = readSource(writer2, actor, operation);
+  if (typeof source2 === "string") {
+    return rejected4(source2);
   }
-  if (source.payloads.some(hasInlineEmbedResource)) {
+  if (source2.payloads.some(hasInlineEmbedResource)) {
     return rejected4("inlineHtmlResource");
   }
-  const groups = destinationGroups(writer2, boardId, source.objects, ids);
+  const groups = destinationGroups(writer2, boardId, source2.objects, ids);
   if (!groups) {
     return rejected4("invalidEdit");
   }
   const sameBoard = sourceBoardId === boardId;
-  const liveAttachments = sameBoard ? writer2.getObjects(boardId, clipboardAttachments(source.objects)) : [];
+  const liveAttachments = sameBoard ? writer2.getObjects(boardId, clipboardAttachments(source2.objects)) : [];
   const attachableObjects = new Set(liveAttachments.map(({ objectId }) => objectId));
-  const scope2 = { ids, groups, geometry: source.geometry, delta: delta2, attachableObjects };
-  const objects = pasteObjects({ scope: scope2, source });
+  const scope2 = { ids, groups, geometry: source2.geometry, delta: delta2, attachableObjects };
+  const objects = pasteObjects({ scope: scope2, source: source2 });
   if (!objects) {
     return rejected4("invalidEdit");
   }
-  const data = clipboardPayloads(source.payloads, {
+  const data = clipboardPayloads(source2.payloads, {
     sourceBoardId,
     destinationBoardId: boardId,
     assetNamespace,
     ids,
     writer: writer2,
-    availableBytes: Number(boardWritePayloadLimit - source.payloadBytes)
+    availableBytes: Number(boardWritePayloadLimit - source2.payloadBytes)
   });
   if (typeof data === "string") {
     return rejected4(data);
@@ -24080,22 +24222,22 @@ function changesLockedPayload(object3, current, saved) {
   }
   return object3.kind === "image" && !same(current?.data.crop, saved?.data.crop);
 }
-function advanceVersion(revision, ...versions) {
+function advanceVersion(revision2, ...versions) {
   const latest = versions.reduce(
     (maximum, version3) => version3 !== void 0 && version3 > maximum ? version3 : maximum,
-    revision
+    revision2
   );
   return canAdvanceVersion(latest) ? latest + 1n : void 0;
 }
-function planRestoredPayload(context, before, source) {
-  const { objectId } = source;
+function planRestoredPayload(context, before, source2) {
+  const { objectId } = source2;
   const previousVersion = before?.payloadVersion;
-  if (previousVersion === source.payloadVersion) {
+  if (previousVersion === source2.payloadVersion) {
     return { changed: false, version: previousVersion };
   }
   const current = context.currentPayloads.get(objectId);
   const saved = context.savedPayloads.get(objectId);
-  if (source.payloadVersion !== void 0 && !saved) {
+  if (source2.payloadVersion !== void 0 && !saved) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
   if (samePayload(current, saved)) {
@@ -24111,20 +24253,20 @@ function planRestoredPayload(context, before, source) {
   const version3 = advanceVersion(context.revision, previousVersion, saved.payloadVersion);
   return version3 === void 0 ? { kind: "rejected", reason: "invalidEdit" } : { changed: true, version: version3, row: { ...saved, payloadVersion: version3 } };
 }
-function restoredObject(context, source, delta2) {
-  const { objectId } = source;
+function restoredObject(context, source2, delta2) {
+  const { objectId } = source2;
   const before = context.currentObjects.get(objectId);
-  const payload = planRestoredPayload(context, before, source);
+  const payload = planRestoredPayload(context, before, source2);
   if ("kind" in payload) {
     return payload;
   }
-  const geometryChanged = !before || !sameGeometry(before, source) || !same([before.locked, before.appearance], [source.locked, source.appearance]);
-  const geometryVersion = geometryChanged ? advanceVersion(context.revision, before?.geometryVersion, source.geometryVersion) : before?.geometryVersion;
+  const geometryChanged = !before || !sameGeometry(before, source2) || !same([before.locked, before.appearance], [source2.locked, source2.appearance]);
+  const geometryVersion = geometryChanged ? advanceVersion(context.revision, before?.geometryVersion, source2.geometryVersion) : before?.geometryVersion;
   if (geometryVersion === void 0) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  if (payload.changed || geometryChanged || before?.label !== source.label) {
-    delta2.objects.push({ ...source, geometryVersion, payloadVersion: payload.version });
+  if (payload.changed || geometryChanged || before?.label !== source2.label) {
+    delta2.objects.push({ ...source2, geometryVersion, payloadVersion: payload.version });
   }
   if (payload.row) {
     delta2.payloads.push(payload.row);
@@ -24149,7 +24291,7 @@ function collectRestoredChanges(context, scope2, removedObjectIds, order) {
     order: same(previous, order) ? void 0 : order
   };
 }
-function readRestorePayloads(reader2, boardId, revision, changed, removed) {
+function readRestorePayloads(reader2, boardId, revision2, changed, removed) {
   const live = [...changed, ...removed];
   const liveBytes = live.length === 0 ? 0n : reader2.payloadByteSize?.(boardId, live) ?? 0n;
   if (liveBytes > maxRestorePayloadBytes) {
@@ -24158,18 +24300,18 @@ function readRestorePayloads(reader2, boardId, revision, changed, removed) {
   if (changed.length === 0) {
     return { currentPayloads: /* @__PURE__ */ new Map(), savedPayloads: /* @__PURE__ */ new Map() };
   }
-  const savedBytes = reader2.payloadByteSize?.(boardId, changed, revision) ?? 0n;
+  const savedBytes = reader2.payloadByteSize?.(boardId, changed, revision2) ?? 0n;
   if (liveBytes + savedBytes > maxRestorePayloadBytes) {
     return { kind: "rejected", reason: "tooLarge" };
   }
   return {
     currentPayloads: byObjectId(reader2.getPayloads(boardId, changed)),
-    savedPayloads: byObjectId(reader2.getVersionPayloads(boardId, revision, changed))
+    savedPayloads: byObjectId(reader2.getVersionPayloads(boardId, revision2, changed))
   };
 }
-function planBoardRestore(reader2, board, revision, scope2) {
+function planBoardRestore(reader2, board, revision2, scope2) {
   const live = reader2.listObjects(board.boardId, maxRestoreObjects + 1);
-  const historical = reader2.listVersionObjects(board.boardId, revision);
+  const historical = reader2.listVersionObjects(board.boardId, revision2);
   if (Math.max(live.length, historical.length) > maxRestoreObjects) {
     return { kind: "rejected", reason: "tooLarge" };
   }
@@ -24197,7 +24339,7 @@ function planBoardRestore(reader2, board, revision, scope2) {
   const payloads = readRestorePayloads(
     reader2,
     board.boardId,
-    revision,
+    revision2,
     payloadIds,
     removedPayloadIds
   );
@@ -24230,10 +24372,10 @@ function sameReversalValue(left, right) {
 function sameObjectContent(left, right) {
   return sameReversalValue(left.geometry, right.geometry) && objectFields.every((field) => sameReversalValue(left[field], right[field]));
 }
-function nextObjectClock(revision, ...clocks) {
+function nextObjectClock(revision2, ...clocks) {
   const latest = clocks.reduce(
     (maximum, clock) => clock !== void 0 && clock > maximum ? clock : maximum,
-    revision
+    revision2
   );
   return canAdvanceVersion(latest) ? latest + 1n : void 0;
 }
@@ -24324,9 +24466,9 @@ var maxSceneObjects = 2e4;
 function byId2(items) {
   return new Map(items.map((item) => [item.objectId, item]));
 }
-function confirmedChange(reader2, boardId, actorId2, source) {
-  if (source.kind === "move") {
-    const result2 = reader2.getReceipt(boardId, actorId2, source.commandId)?.receipt.outcome;
+function confirmedChange(reader2, boardId, actorId2, source2) {
+  if (source2.kind === "move") {
+    const result2 = reader2.getReceipt(boardId, actorId2, source2.commandId)?.receipt.outcome;
     if (result2?.kind === "applied") {
       return {
         revision: result2.boardRevision,
@@ -24336,7 +24478,7 @@ function confirmedChange(reader2, boardId, actorId2, source) {
     }
     return void 0;
   }
-  const stored = reader2.getEditReceipt(boardId, actorId2, source.commandId);
+  const stored = reader2.getEditReceipt(boardId, actorId2, source2.commandId);
   const result = stored?.receipt.outcome;
   if (!stored?.advancedRevision || result?.kind !== "applied" || result.detailsExpired) {
     return void 0;
@@ -24358,19 +24500,19 @@ function confirmedChange(reader2, boardId, actorId2, source) {
 function needsPayload({ before, after, current }) {
   return before ? before.payloadVersion !== after?.payloadVersion : after?.payloadVersion !== current?.payloadVersion;
 }
-function readPayloadStates(reader2, boardId, revision, ids) {
+function readPayloadStates(reader2, boardId, revision2, ids) {
   if (!ids.length) {
     return /* @__PURE__ */ new Map();
   }
-  const prior = revision - 1n;
+  const prior = revision2 - 1n;
   const beforeBytes = reader2.payloadByteSize?.(boardId, ids, prior) ?? 0n;
-  const afterBytes = reader2.payloadByteSize?.(boardId, ids, revision) ?? 0n;
+  const afterBytes = reader2.payloadByteSize?.(boardId, ids, revision2) ?? 0n;
   const currentBytes = reader2.payloadByteSize?.(boardId, ids) ?? 0n;
   if (beforeBytes + afterBytes + currentBytes > boardWritePayloadLimit) {
     return void 0;
   }
   const before = byId2(reader2.getVersionPayloads(boardId, prior, ids));
-  const after = byId2(reader2.getVersionPayloads(boardId, revision, ids));
+  const after = byId2(reader2.getVersionPayloads(boardId, revision2, ids));
   const current = byId2(reader2.getPayloads(boardId, ids));
   return new Map(
     ids.map((id) => [
@@ -24458,8 +24600,8 @@ function buildChanges(board, targets2, payloads) {
   }
   return changes;
 }
-function reverseScene(reader2, board, source, delta2) {
-  const { boardId, revision } = board;
+function reverseScene(reader2, board, source2, delta2) {
+  const { boardId, revision: revision2 } = board;
   const live = reader2.listObjects(boardId, maxSceneObjects + 1);
   if (live.length > maxSceneObjects) {
     return { kind: "rejected", reason: "tooLarge" };
@@ -24472,11 +24614,11 @@ function reverseScene(reader2, board, source, delta2) {
   for (const object3 of delta2.objects) {
     next.set(object3.objectId, object3);
   }
-  const targets2 = /* @__PURE__ */ new Set([...source.targets, ...source.layerTargets ?? []]);
-  const needsOrder = source.ordered || delta2.objects.some(({ objectId }) => !current.has(objectId));
-  const order = needsOrder ? readReverseOrder(reader2, boardId, source, current, next) : void 0;
+  const targets2 = /* @__PURE__ */ new Set([...source2.targets, ...source2.layerTargets ?? []]);
+  const needsOrder = source2.ordered || delta2.objects.some(({ objectId }) => !current.has(objectId));
+  const order = needsOrder ? readReverseOrder(reader2, boardId, source2, current, next) : void 0;
   if (needsOrder && !order) {
-    return { kind: "conflict", boardRevision: revision };
+    return { kind: "conflict", boardRevision: revision2 };
   }
   const payloadIds = [
     ...delta2.payloads.map(({ objectId }) => objectId),
@@ -24500,7 +24642,7 @@ function reverseTranslation(writer2, board, live, changes) {
     objectId,
     expectedGeometryVersion: geometryVersion
   }));
-  const { boardId, revision } = board;
+  const { boardId, revision: revision2 } = board;
   const scope2 = createMoveScope(writer2, boardId, targets2);
   const related = writer2.listRelatedConnectors(
     boardId,
@@ -24510,14 +24652,14 @@ function reverseTranslation(writer2, board, live, changes) {
     return { kind: "rejected", reason: "geometryLocked" };
   }
   if (!live.every(canTranslate) || scope2.requiredObjects(live).length !== live.length) {
-    return { kind: "conflict", boardRevision: revision, objects: live };
+    return { kind: "conflict", boardRevision: revision2, objects: live };
   }
   return { kind: "changes", ...changes };
 }
-function readReverseOrder(reader2, boardId, source, current, next) {
-  const idsAt = (revision) => reader2.listVersionObjects(boardId, revision).map(({ objectId }) => objectId);
-  const desired = idsAt(source.revision - 1n);
-  const expected = source.ordered ? idsAt(source.revision) : void 0;
+function readReverseOrder(reader2, boardId, source2, current, next) {
+  const idsAt = (revision2) => reader2.listVersionObjects(boardId, revision2).map(({ objectId }) => objectId);
+  const desired = idsAt(source2.revision - 1n);
+  const expected = source2.ordered ? idsAt(source2.revision) : void 0;
   const order = planReverseOrder({
     current: [...current.keys()],
     desired,
@@ -24531,36 +24673,36 @@ function samePalette(current, expected) {
 }
 function planBoardReverse(reader2, board, actor, command) {
   const { boardId } = board;
-  const source = confirmedChange(reader2, boardId, actor.id, command);
-  if (!source || source.revision === 0n) {
+  const source2 = confirmedChange(reader2, boardId, actor.id, command);
+  if (!source2 || source2.revision === 0n) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
-  const version3 = reader2.getVersion(boardId, source.revision);
-  const prior = source.revision - 1n;
+  const version3 = reader2.getVersion(boardId, source2.revision);
+  const prior = source2.revision - 1n;
   if (version3?.actorId !== actor.id || version3.kind === "restore" || !reader2.getVersion(boardId, prior)) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
-  if (source.targets.length > maxTargets) {
+  if (source2.targets.length > maxTargets) {
     return { kind: "rejected", reason: "tooLarge" };
   }
-  const { palette: palette2 } = source;
+  const { palette: palette2 } = source2;
   if (palette2 && !samePalette(reader2.getBoardCustomColors(boardId), palette2.after)) {
     return { kind: "conflict", boardRevision: board.revision };
   }
-  if (palette2 && !source.ordered && source.targets.length === 0) {
+  if (palette2 && !source2.ordered && source2.targets.length === 0) {
     return { kind: "changes", customColors: palette2.before };
   }
-  const before = byId2(reader2.listVersionObjects(boardId, prior, source.targets));
-  const after = byId2(reader2.listVersionObjects(boardId, source.revision, source.targets));
-  const live = byId2(reader2.getObjects(boardId, source.targets));
-  const targets2 = source.targets.map((objectId) => ({
+  const before = byId2(reader2.listVersionObjects(boardId, prior, source2.targets));
+  const after = byId2(reader2.listVersionObjects(boardId, source2.revision, source2.targets));
+  const live = byId2(reader2.getObjects(boardId, source2.targets));
+  const targets2 = source2.targets.map((objectId) => ({
     objectId,
     before: before.get(objectId),
     after: after.get(objectId),
     current: live.get(objectId)
   }));
   const ids = targets2.filter(needsPayload).map(({ objectId }) => objectId);
-  const payloads = readPayloadStates(reader2, boardId, source.revision, ids);
+  const payloads = readPayloadStates(reader2, boardId, source2.revision, ids);
   if (!payloads) {
     return { kind: "rejected", reason: "tooLarge" };
   }
@@ -24568,8 +24710,8 @@ function planBoardReverse(reader2, board, actor, command) {
   if (!changes) {
     return { kind: "conflict", boardRevision: board.revision, objects: [...live.values()] };
   }
-  const translation = !source.ordered && targets2.length > 0 && targets2.every(translationOnly);
-  const decision = translation ? reverseTranslation(reader2, board, [...live.values()], changes) : reverseScene(reader2, board, source, changes);
+  const translation = !source2.ordered && targets2.length > 0 && targets2.every(translationOnly);
+  const decision = translation ? reverseTranslation(reader2, board, [...live.values()], changes) : reverseScene(reader2, board, source2, changes);
   return decision.kind === "changes" && palette2 ? { ...decision, customColors: palette2.before } : decision;
 }
 
@@ -24592,7 +24734,12 @@ function createBoardEditorApplication(repository, now, validateUploadedSvg, boar
         repository,
         actor,
         { boardId, commandId },
-        { kind: "content", signature, savedAtMillis: now() },
+        {
+          kind: "content",
+          signature,
+          savedAtMillis: now(),
+          requireOwner: operation.kind === "convertEmbedToSvg"
+        },
         (writer2, board) => planContentEdit(writer2, board, operation),
         boardChanges
       );
@@ -24649,14 +24796,14 @@ function currentBoard(reader2, boardId) {
   }
   return board;
 }
-function baseline({ title, revision }) {
-  return { title, revision, kind: "baseline", changedObjectCount: 0 };
+function baseline({ title: title2, revision: revision2 }) {
+  return { title: title2, revision: revision2, kind: "baseline", changedObjectCount: 0 };
 }
-function readVersion(reader2, board, revision) {
-  if (revision < 0n || revision > board.revision) {
+function readVersion(reader2, board, revision2) {
+  if (revision2 < 0n || revision2 > board.revision) {
     return void 0;
   }
-  return reader2.getVersion(board.boardId, revision) ?? (revision === board.revision ? baseline(board) : void 0);
+  return reader2.getVersion(board.boardId, revision2) ?? (revision2 === board.revision ? baseline(board) : void 0);
 }
 function versionPage(reader2, board, before, limit) {
   const earlierThan = before !== void 0 && before <= board.revision ? before : void 0;
@@ -24669,20 +24816,20 @@ function versionPage(reader2, board, before, limit) {
     nextBeforeRevision: versions.length > limit ? page.at(-1)?.revision : void 0
   };
 }
-function readonlySnapshotReader(reader2, revision) {
+function readonlySnapshotReader(reader2, revision2) {
   return {
     getAccess: (boardId, actorId2) => reader2.getAccess(boardId, actorId2),
     getBoardCustomColors: () => [],
     getBoard(boardId) {
-      const version3 = readVersion(reader2, currentBoard(reader2, boardId), revision);
+      const version3 = readVersion(reader2, currentBoard(reader2, boardId), revision2);
       if (!version3) {
         throw new UnavailableBoardVersion("The saved board version is no longer available");
       }
-      return { boardId, title: version3.title, revision };
+      return { boardId, title: version3.title, revision: revision2 };
     },
-    listObjects: (boardId, limit) => reader2.listVersionObjects(boardId, revision).slice(0, limit),
-    getObjects: (boardId, ids) => reader2.listVersionObjects(boardId, revision, ids),
-    getPayloads: (boardId, ids) => reader2.getVersionPayloads(boardId, revision, ids),
+    listObjects: (boardId, limit) => reader2.listVersionObjects(boardId, revision2).slice(0, limit),
+    getObjects: (boardId, ids) => reader2.listVersionObjects(boardId, revision2, ids),
+    getPayloads: (boardId, ids) => reader2.getVersionPayloads(boardId, revision2, ids),
     getExportAsset: (boardId, assetId, maximumBytes) => reader2.getExportAsset?.(boardId, assetId, maximumBytes),
     getReceipt: (boardId, actorId2, commandId) => reader2.getReceipt(boardId, actorId2, commandId)
   };
@@ -24708,14 +24855,14 @@ function exportSavedVersion(repository, actor, command) {
     throw error;
   }
 }
-function restorePlan(reader2, board, { expectedCurrentRevision, revision, scope: scope2 }) {
+function restorePlan(reader2, board, { expectedCurrentRevision, revision: revision2, scope: scope2 }) {
   if (expectedCurrentRevision !== board.revision) {
     return { kind: "conflict", boardRevision: board.revision };
   }
-  if (!canAdvanceVersion(board.revision) || !readVersion(reader2, board, revision)) {
+  if (!canAdvanceVersion(board.revision) || !readVersion(reader2, board, revision2)) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
-  return planBoardRestore(reader2, board, revision, scope2);
+  return planBoardRestore(reader2, board, revision2, scope2);
 }
 function createBoardHistoryApplication(repository, now, renderPng, boardChanges) {
   return {
@@ -24726,38 +24873,38 @@ function createBoardHistoryApplication(repository, now, renderPng, boardChanges)
         return versionPage(reader2, currentBoard(reader2, boardId), before, pageSize);
       });
     },
-    getVersionScene(actor, boardId, revision) {
+    getVersionScene(actor, boardId, revision2) {
       return repository.read((reader2) => {
         requireAccess3(reader2, actor, boardId);
-        const version3 = readVersion(reader2, currentBoard(reader2, boardId), revision);
+        const version3 = readVersion(reader2, currentBoard(reader2, boardId), revision2);
         if (!version3) {
           return void 0;
         }
         return {
-          board: { boardId, title: version3.title, revision },
+          board: { boardId, title: version3.title, revision: revision2 },
           access: { canEdit: false },
-          objects: reader2.listVersionObjects(boardId, revision)
+          objects: reader2.listVersionObjects(boardId, revision2)
         };
       });
     },
-    getVersionPayloads(actor, boardId, revision, objectIds) {
+    getVersionPayloads(actor, boardId, revision2, objectIds) {
       return repository.read((reader2) => {
         requireAccess3(reader2, actor, boardId);
-        if (!readVersion(reader2, currentBoard(reader2, boardId), revision)) {
+        if (!readVersion(reader2, currentBoard(reader2, boardId), revision2)) {
           return void 0;
         }
-        const rows2 = reader2.getVersionPayloads(boardId, revision, [...new Set(objectIds)]);
+        const rows2 = reader2.getVersionPayloads(boardId, revision2, [...new Set(objectIds)]);
         const byId3 = new Map(rows2.map((row) => [row.objectId, row]));
         return objectIds.map((id) => payloadResult(id, byId3.get(id)));
       });
     },
     restoreVersion(actor, command, signature) {
-      const { boardId, commandId, revision } = command;
+      const { boardId, commandId, revision: revision2 } = command;
       const commit = {
         signature,
         kind: "restore",
         savedAtMillis: now(),
-        sourceRevision: revision
+        sourceRevision: revision2
       };
       return runBoardEdit(
         repository,
@@ -24779,11 +24926,11 @@ function createBoardHistoryApplication(repository, now, renderPng, boardChanges)
       if (format !== "png") {
         return exportSavedVersion(repository, actor, { ...command, format });
       }
-      const source = exportSavedVersion(repository, actor, { ...command, format });
-      if (source.kind === "unavailable") {
-        return source;
+      const source2 = exportSavedVersion(repository, actor, { ...command, format });
+      if (source2.kind === "unavailable") {
+        return source2;
       }
-      const result = await renderExportPng(source, renderPng, () => {
+      const result = await renderExportPng(source2, renderPng, () => {
         repository.read((reader2) => requireAccess3(reader2, actor, command.boardId));
       });
       return result.kind === "stale" ? { kind: "unavailable" } : result;
@@ -24792,6 +24939,9 @@ function createBoardHistoryApplication(repository, now, renderPng, boardChanges)
 }
 
 // src/modules/whiteboard/application/index.ts
+function isWhiteboardSvgSource(source2) {
+  return validateSvgSource(source2).kind === "updated";
+}
 var maxPayloadPageIds = 192;
 var maxPayloadPageBytes = 512 * 1024;
 var legacyPayloadPageIds = 48;
@@ -24866,6 +25016,16 @@ function createWhiteboardApplication(repository, now, { boardChanges, renderPng,
         };
       });
     },
+    getConvertedEmbedSource(actor, { boardId, objectId, conversionRevision }) {
+      return repository.read((reader2) => {
+        const access = reader2.getAccess(boardId, actor.id);
+        const owner = access?.isOwner || reader2.isTrashedOwner?.(boardId, actor.id);
+        if (!owner) {
+          throw new WhiteboardAccessError();
+        }
+        return reader2.getConvertedEmbedSource?.(boardId, objectId, conversionRevision);
+      });
+    },
     moveObjects(actor, command) {
       const receipt = repository.write((writer2) => executeMove(writer2, actor, command, now));
       return publishBoardContentChange(receipt, boardChanges);
@@ -24883,8 +25043,8 @@ function createWhiteboardApplication(repository, now, { boardChanges, renderPng,
         return exportArchive?.(actor, command) ?? { kind: "rejected", reason: "unsupported" };
       }
       if (format === "png") {
-        const source = exportBoard(actor, { ...command, format });
-        return renderExportPng(source, renderPng, () => {
+        const source2 = exportBoard(actor, { ...command, format });
+        return renderExportPng(source2, renderPng, () => {
           repository.read((reader2) => requireAccess3(reader2, actor, command.boardId));
         });
       }
@@ -26054,10 +26214,10 @@ var BinaryWriter = class {
     this.pos = 0;
   }
   ensureCapacity(size) {
-    const required = this.pos + size;
-    if (required > this.buffer.length) {
+    const required2 = this.pos + size;
+    if (required2 > this.buffer.length) {
       let newLen = this.buffer.length || INITIAL_SIZE;
-      while (newLen < required)
+      while (newLen < required2)
         newLen *= 2;
       const newBuf = new Uint8Array(newLen);
       if (this.pos > 0)
@@ -30936,18 +31096,19 @@ var BendAxisSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_s
 var BendAxis = /* @__PURE__ */ tsEnum(BendAxisSchema);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_payload_pb.js
-var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSLsBAoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIvCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkSAASLQoEdG9kbxgFIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVG9kb1BheWxvYWRIABIvCgV0YWJsZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVGFibGVQYXlsb2FkSAASLwoFaW1hZ2UYByABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlUGF5bG9hZEgAEi8KBXZpZGVvGAggASgLMh4ubHVtaW5nLnN0dWRpby52MS5WaWRlb1BheWxvYWRIABItCgRsaW5rGAkgASgLMh0ubHVtaW5nLnN0dWRpby52MS5MaW5rUGF5bG9hZEgAEjMKB3N0aWNrZXIYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlN0aWNrZXJQYXlsb2FkSAASKwoDaW5rGAsgASgLMhwubHVtaW5nLnN0dWRpby52MS5JbmtQYXlsb2FkSAASNwoJZXh0ZW5zaW9uGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHRlbnNpb25QYXlsb2FkSABCBgoEYm9keUISChBfcGF5bG9hZF92ZXJzaW9uIvUBCgtUZXh0UGF5bG9hZBIMCgR0ZXh0GAEgASgJEhIKBWNvbG9yGAIgASgJSACIAQESGAoLZm9udF9mYW1pbHkYAyABKAlIAYgBARIWCglmb250X3NpemUYBCABKAFIAogBARIuCgVhbGlnbhgFIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuVGV4dEFsaWdubWVudBIRCgRib2xkGAYgASgISAOIAQESEwoGaXRhbGljGAcgASgISASIAQFCCAoGX2NvbG9yQg4KDF9mb250X2ZhbWlseUIMCgpfZm9udF9zaXplQgcKBV9ib2xkQgkKB19pdGFsaWMiaQoPRG9jdW1lbnRQYXlsb2FkEg0KBXRpdGxlGAEgASgJEhYKDnNjaGVtYV92ZXJzaW9uGAIgASgNEi8KBmJsb2NrcxgDIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKzAQoNRG9jdW1lbnRCbG9jaxIQCghibG9ja19pZBgBIAEoCRIMCgR0eXBlGAIgASgJEiYKBXByb3BzGAMgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBInCgdjb250ZW50GAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlEjEKCGNoaWxkcmVuGAUgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudEJsb2NrIqEBCgxFbWJlZFBheWxvYWQSEgoFdGl0bGUYASABKAlIAIgBARIRCgRodG1sGAIgASgJSAGIAQESHAoPc291cmNlX3JldmlzaW9uGAMgASgESAKIAQESJQoFc3RhdGUYBCABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWVCCAoGX3RpdGxlQgcKBV9odG1sQhIKEF9zb3VyY2VfcmV2aXNpb24iRwoLVG9kb1BheWxvYWQSDQoFdGl0bGUYASABKAkSKQoFaXRlbXMYAiADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9JdGVtIm8KCFRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSDAoEdGV4dBgCIAEoCRIPCgdjaGVja2VkGAMgASgIEjMKCnNvdXJjZV9yZWYYBCABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9Tb3VyY2VSZWYirgEKDVRvZG9Tb3VyY2VSZWYSFQoIYm9hcmRfaWQYASABKAlIAIgBARIRCglvYmplY3RfaWQYAiABKAkSFQoIYmxvY2tfaWQYAyABKAlIAYgBARIUCgdpdGVtX2lkGAQgASgJSAKIAQESFAoHdmVyc2lvbhgFIAEoBEgDiAEBQgsKCV9ib2FyZF9pZEILCglfYmxvY2tfaWRCCgoIX2l0ZW1faWRCCgoIX3ZlcnNpb24iVQoMVGFibGVQYXlsb2FkEhEKBHRleHQYASABKAlIAIgBARIpCgRncmlkGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5UYWJsZUdyaWRCBwoFX3RleHQijQEKCVRhYmxlR3JpZBIoCgRyb3dzGAEgAygLMhoubHVtaW5nLnN0dWRpby52MS5UYWJsZVJvdxIPCgdyb3dfaWRzGAIgAygJEhIKCmNvbHVtbl9pZHMYAyADKAkSFQoNY29sdW1uX3dpZHRocxgEIAMoARIRCgRoZWFkGAUgASgISACIAQFCBwoFX2hlYWQiNgoIVGFibGVSb3cSKgoFY2VsbHMYASADKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlQ2VsbCJ+CglUYWJsZUNlbGwSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhQKCmJvb2xfdmFsdWUYAyABKAhIABIwCgpudWxsX3ZhbHVlGAQgASgOMhouZ29vZ2xlLnByb3RvYnVmLk51bGxWYWx1ZUgAQgcKBXZhbHVlIqIBCgxJbWFnZVBheWxvYWQSEAoDc3JjGAEgASgJSACIAQESEQoEaHJlZhgCIAEoCUgBiAEBEikKBGNyb3AYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlQ3JvcBIxCgxuYXR1cmFsX3NpemUYBCABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlU2l6ZUIGCgRfc3JjQgcKBV9ocmVmIi8KCUltYWdlQ3JvcBIMCgR6b29tGAEgASgBEgkKAXgYAiABKAESCQoBeRgDIAEoASIqCglJbWFnZVNpemUSDQoFd2lkdGgYASABKA0SDgoGaGVpZ2h0GAIgASgNIkgKDFZpZGVvUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARITCgZwb3N0ZXIYAiABKAlIAYgBAUIGCgRfc3JjQgkKB19wb3N0ZXIiKQoLTGlua1BheWxvYWQSEQoEaHJlZhgBIAEoCUgAiAEBQgcKBV9ocmVmIlwKDlN0aWNrZXJQYXlsb2FkEhcKCnN0aWNrZXJfaWQYASABKAlIAIgBARIVCghmYWxsYmFjaxgCIAEoCUgBiAEBQg0KC19zdGlja2VyX2lkQgsKCV9mYWxsYmFjayI1CgpJbmtQYXlsb2FkEicKBnBvaW50cxgBIAMoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQiMwoQRXh0ZW5zaW9uUGF5bG9hZBIRCglzY2hlbWFfaWQYASABKAkSDAoEZGF0YRgCIAEoDCp9Cg1UZXh0QWxpZ25tZW50Eh4KGlRFWFRfQUxJR05NRU5UX1VOU1BFQ0lGSUVEEAASFwoTVEVYVF9BTElHTk1FTlRfTEVGVBABEhkKFVRFWFRfQUxJR05NRU5UX0NFTlRFUhACEhgKFFRFWFRfQUxJR05NRU5UX1JJR0hUEANiBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
+var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKZBQoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIvCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkSAASLQoEdG9kbxgFIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVG9kb1BheWxvYWRIABIvCgV0YWJsZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVGFibGVQYXlsb2FkSAASLwoFaW1hZ2UYByABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlUGF5bG9hZEgAEi8KBXZpZGVvGAggASgLMh4ubHVtaW5nLnN0dWRpby52MS5WaWRlb1BheWxvYWRIABItCgRsaW5rGAkgASgLMh0ubHVtaW5nLnN0dWRpby52MS5MaW5rUGF5bG9hZEgAEjMKB3N0aWNrZXIYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlN0aWNrZXJQYXlsb2FkSAASKwoDaW5rGAsgASgLMhwubHVtaW5nLnN0dWRpby52MS5JbmtQYXlsb2FkSAASNwoJZXh0ZW5zaW9uGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHRlbnNpb25QYXlsb2FkSAASKwoDc3ZnGA0gASgLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQYXlsb2FkSABCBgoEYm9keUISChBfcGF5bG9hZF92ZXJzaW9uIvUBCgtUZXh0UGF5bG9hZBIMCgR0ZXh0GAEgASgJEhIKBWNvbG9yGAIgASgJSACIAQESGAoLZm9udF9mYW1pbHkYAyABKAlIAYgBARIWCglmb250X3NpemUYBCABKAFIAogBARIuCgVhbGlnbhgFIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuVGV4dEFsaWdubWVudBIRCgRib2xkGAYgASgISAOIAQESEwoGaXRhbGljGAcgASgISASIAQFCCAoGX2NvbG9yQg4KDF9mb250X2ZhbWlseUIMCgpfZm9udF9zaXplQgcKBV9ib2xkQgkKB19pdGFsaWMiaQoPRG9jdW1lbnRQYXlsb2FkEg0KBXRpdGxlGAEgASgJEhYKDnNjaGVtYV92ZXJzaW9uGAIgASgNEi8KBmJsb2NrcxgDIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKzAQoNRG9jdW1lbnRCbG9jaxIQCghibG9ja19pZBgBIAEoCRIMCgR0eXBlGAIgASgJEiYKBXByb3BzGAMgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBInCgdjb250ZW50GAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlEjEKCGNoaWxkcmVuGAUgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudEJsb2NrIqEBCgxFbWJlZFBheWxvYWQSEgoFdGl0bGUYASABKAlIAIgBARIRCgRodG1sGAIgASgJSAGIAQESHAoPc291cmNlX3JldmlzaW9uGAMgASgESAKIAQESJQoFc3RhdGUYBCABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWVCCAoGX3RpdGxlQgcKBV9odG1sQhIKEF9zb3VyY2VfcmV2aXNpb24iHAoKU3ZnUGF5bG9hZBIOCgZzb3VyY2UYASABKAkiRwoLVG9kb1BheWxvYWQSDQoFdGl0bGUYASABKAkSKQoFaXRlbXMYAiADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9JdGVtIm8KCFRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSDAoEdGV4dBgCIAEoCRIPCgdjaGVja2VkGAMgASgIEjMKCnNvdXJjZV9yZWYYBCABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9Tb3VyY2VSZWYirgEKDVRvZG9Tb3VyY2VSZWYSFQoIYm9hcmRfaWQYASABKAlIAIgBARIRCglvYmplY3RfaWQYAiABKAkSFQoIYmxvY2tfaWQYAyABKAlIAYgBARIUCgdpdGVtX2lkGAQgASgJSAKIAQESFAoHdmVyc2lvbhgFIAEoBEgDiAEBQgsKCV9ib2FyZF9pZEILCglfYmxvY2tfaWRCCgoIX2l0ZW1faWRCCgoIX3ZlcnNpb24iVQoMVGFibGVQYXlsb2FkEhEKBHRleHQYASABKAlIAIgBARIpCgRncmlkGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5UYWJsZUdyaWRCBwoFX3RleHQijQEKCVRhYmxlR3JpZBIoCgRyb3dzGAEgAygLMhoubHVtaW5nLnN0dWRpby52MS5UYWJsZVJvdxIPCgdyb3dfaWRzGAIgAygJEhIKCmNvbHVtbl9pZHMYAyADKAkSFQoNY29sdW1uX3dpZHRocxgEIAMoARIRCgRoZWFkGAUgASgISACIAQFCBwoFX2hlYWQiNgoIVGFibGVSb3cSKgoFY2VsbHMYASADKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlQ2VsbCJ+CglUYWJsZUNlbGwSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhQKCmJvb2xfdmFsdWUYAyABKAhIABIwCgpudWxsX3ZhbHVlGAQgASgOMhouZ29vZ2xlLnByb3RvYnVmLk51bGxWYWx1ZUgAQgcKBXZhbHVlIqIBCgxJbWFnZVBheWxvYWQSEAoDc3JjGAEgASgJSACIAQESEQoEaHJlZhgCIAEoCUgBiAEBEikKBGNyb3AYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlQ3JvcBIxCgxuYXR1cmFsX3NpemUYBCABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlU2l6ZUIGCgRfc3JjQgcKBV9ocmVmIi8KCUltYWdlQ3JvcBIMCgR6b29tGAEgASgBEgkKAXgYAiABKAESCQoBeRgDIAEoASIqCglJbWFnZVNpemUSDQoFd2lkdGgYASABKA0SDgoGaGVpZ2h0GAIgASgNIkgKDFZpZGVvUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARITCgZwb3N0ZXIYAiABKAlIAYgBAUIGCgRfc3JjQgkKB19wb3N0ZXIiKQoLTGlua1BheWxvYWQSEQoEaHJlZhgBIAEoCUgAiAEBQgcKBV9ocmVmIlwKDlN0aWNrZXJQYXlsb2FkEhcKCnN0aWNrZXJfaWQYASABKAlIAIgBARIVCghmYWxsYmFjaxgCIAEoCUgBiAEBQg0KC19zdGlja2VyX2lkQgsKCV9mYWxsYmFjayI1CgpJbmtQYXlsb2FkEicKBnBvaW50cxgBIAMoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQiMwoQRXh0ZW5zaW9uUGF5bG9hZBIRCglzY2hlbWFfaWQYASABKAkSDAoEZGF0YRgCIAEoDCp9Cg1UZXh0QWxpZ25tZW50Eh4KGlRFWFRfQUxJR05NRU5UX1VOU1BFQ0lGSUVEEAASFwoTVEVYVF9BTElHTk1FTlRfTEVGVBABEhkKFVRFWFRfQUxJR05NRU5UX0NFTlRFUhACEhgKFFRFWFRfQUxJR05NRU5UX1JJR0hUEANiBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
 var ObjectPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 0);
 var TextPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 1);
 var DocumentPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 2);
-var TablePayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 8);
+var EmbedPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 4);
+var TablePayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 9);
 var TextAlignmentSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_payload, 0);
 var TextAlignment = /* @__PURE__ */ tsEnum(TextAlignmentSchema);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_service_pb.js
-var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSLlAgoSRXhwb3J0Qm9hcmRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAIgASgESAGIAQESMwoFd2hvbGUYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydFdob2xlQm9hcmRIABI7CglzZWxlY3Rpb24YBCABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkU2VsZWN0aW9uSAASMwoGZm9ybWF0GAUgASgOMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEV4cG9ydEZvcm1hdBI5CglyZWN0YW5nbGUYBiABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVjdGFuZ2xlEhIKBXNjYWxlGAcgASgBSAKIAQFCBwoFc2NvcGVCFAoSX2V4cGVjdGVkX3JldmlzaW9uQggKBl9zY2FsZSISChBFeHBvcnRXaG9sZUJvYXJkIioKFEV4cG9ydEJvYXJkU2VsZWN0aW9uEhIKCm9iamVjdF9pZHMYASADKAkiSwoURXhwb3J0Qm9hcmRSZWN0YW5nbGUSCQoBeBgBIAEoARIJCgF5GAIgASgBEg0KBXdpZHRoGAMgASgBEg4KBmhlaWdodBgEIAEoASKCAgoTRXhwb3J0Qm9hcmRSZXNwb25zZRIxCgRmaWxlGAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZEZpbGVIABIzCgVzdGFsZRgCIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTdGFsZUgAEjkKCHJlamVjdGVkGAMgASgLMiUubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFJlamVjdGVkSAASPgoLYnJvd3Nlcl9wbmcYBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkQnJvd3NlclBuZ0gAQggKBnJlc3VsdCKkAQoVRXhwb3J0Qm9hcmRCcm93c2VyUG5nEhAKCGZpbGVuYW1lGAEgASgJEhAKCHJldmlzaW9uGAIgASgEEg0KBXdpZHRoGAMgASgBEg4KBmhlaWdodBgEIAEoARIUCgxzdmdfdGVtcGxhdGUYBSABKAkSMgoHcmVnaW9ucxgGIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0UG5nUmVnaW9uInEKD0V4cG9ydFBuZ1JlZ2lvbhINCgVpbmRleBgBIAEoDRIMCgRodG1sGAIgASgJEg0KBXdpZHRoGAMgASgBEg4KBmhlaWdodBgEIAEoARIVCghzY3JpcHRlZBgFIAEoCEgAiAEBQgsKCV9zY3JpcHRlZCJZCg9FeHBvcnRCb2FyZEZpbGUSEAoIZmlsZW5hbWUYASABKAkSEQoJbWltZV90eXBlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEg8KB2NvbnRlbnQYBCABKAwiJAoQRXhwb3J0Qm9hcmRTdGFsZRIQCghyZXZpc2lvbhgBIAEoBCJTChNFeHBvcnRCb2FyZFJlamVjdGVkEjwKBnJlYXNvbhgBIAEoDjIsLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFeHBvcnRSZWplY3Rpb25SZWFzb24iKAoUR2V0Qm9hcmRTY2VuZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkiYgoVR2V0Qm9hcmRTY2VuZVJlc3BvbnNlEisKBXNjZW5lGAEgASgLMhwubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNjZW5lEhwKFGJvdW5kZWRfcGF5bG9hZF9yZWFkGAIgASgIIoABChhHZXRPYmplY3RQYXlsb2Fkc1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKb2JqZWN0X2lkcxgCIAMoCRIjChZtYXhfcGF5bG9hZF9qc29uX2J5dGVzGAMgASgNSACIAQFCGQoXX21heF9wYXlsb2FkX2pzb25fYnl0ZXMiggEKGUdldE9iamVjdFBheWxvYWRzUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSNgoHcmVzdWx0cxgCIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFJlc3VsdBIbChNkZWZlcnJlZF9vYmplY3RfaWRzGAMgAygJIqkBChNPYmplY3RQYXlsb2FkUmVzdWx0EhEKCW9iamVjdF9pZBgBIAEoCRIyCgdwYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkSAASQQoLdW5hdmFpbGFibGUYAyABKAsyKi5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRVbmF2YWlsYWJsZUgAQggKBnJlc3VsdCJcChhPYmplY3RQYXlsb2FkVW5hdmFpbGFibGUSQAoGcmVhc29uGAEgASgOMjAubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24ilQEKEk1vdmVPYmplY3RzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEioKBWRlbHRhGAMgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGESLQoHdGFyZ2V0cxgEIAMoCzIcLmx1bWluZy5zdHVkaW8udjEuTW92ZVRhcmdldCIjCglNb3ZlRGVsdGESCgoCZHgYASABKAESCgoCZHkYAiABKAEiZQoKTW92ZVRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uIkgKE01vdmVPYmplY3RzUmVzcG9uc2USMQoHcmVjZWlwdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHQi2wEKDkNvbW1hbmRSZWNlaXB0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSMAoHYXBwbGllZBgDIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuTW92ZUFwcGxpZWRIABIyCghjb25mbGljdBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZUNvbmZsaWN0SAASMgoIcmVqZWN0ZWQYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVSZWplY3RlZEgAQgkKB291dGNvbWUicAoLTW92ZUFwcGxpZWQSGwoOYm9hcmRfcmV2aXNpb24YASABKARIAIgBARIxCgdvYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YUIRCg9fYm9hcmRfcmV2aXNpb24iywEKDE1vdmVDb25mbGljdBI0CgZyZWFzb24YASABKA4yJC5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVDb25mbGljdFJlYXNvbhIbCg5ib2FyZF9yZXZpc2lvbhgCIAEoBEgAiAEBEjkKD2N1cnJlbnRfb2JqZWN0cxgDIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoSbWlzc2luZ19vYmplY3RfaWRzGAQgAygJQhEKD19ib2FyZF9yZXZpc2lvbiJFCgxNb3ZlUmVqZWN0ZWQSNQoGcmVhc29uGAEgASgOMiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlUmVqZWN0aW9uUmVhc29uIkAKGEdldENvbW1hbmRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIp8BChlHZXRDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0SAASQwoMbm90X3JlY29yZGVkGAIgASgLMisubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdE5vdFJlY29yZGVkSABCCAoGcmVzdWx0IkEKGUNvbW1hbmRSZWNlaXB0Tm90UmVjb3JkZWQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSrwAQoRQm9hcmRFeHBvcnRGb3JtYXQSIwofQk9BUkRfRVhQT1JUX0ZPUk1BVF9VTlNQRUNJRklFRBAAEhwKGEJPQVJEX0VYUE9SVF9GT1JNQVRfSlNPThABEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfU1ZHEAISGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9QTkcQAxIcChhCT0FSRF9FWFBPUlRfRk9STUFUX0hUTUwQBBIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1pJUBAFEiMKH0JPQVJEX0VYUE9SVF9GT1JNQVRfSFRNTF9TT1VSQ0UQBiqRAgoaQm9hcmRFeHBvcnRSZWplY3Rpb25SZWFzb24SLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TUEVDSUZJRUQQABIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1NFTEVDVElPThABEi0KKUJPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1VOU1VQUE9SVEVEEAISMwovQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fQVNTRVRfVU5BVkFJTEFCTEUQAxIrCidCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9UT09fTEFSR0UQBCq8AQoeT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlUmVhc29uEjEKLU9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNQRUNJRklFRBAAEi8KK09CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9OT1RfRk9VTkQQARI2CjJPQkpFQ1RfUEFZTE9BRF9VTkFWQUlMQUJMRV9SRUFTT05fVU5TVVBQT1JURURfS0lORBACKpcBChJNb3ZlQ29uZmxpY3RSZWFzb24SJAogTU9WRV9DT05GTElDVF9SRUFTT05fVU5TUEVDSUZJRUQQABIxCi1NT1ZFX0NPTkZMSUNUX1JFQVNPTl9HRU9NRVRSWV9WRVJTSU9OX0NIQU5HRUQQARIoCiRNT1ZFX0NPTkZMSUNUX1JFQVNPTl9UQVJHRVRTX0NIQU5HRUQQAirgAQoTTW92ZVJlamVjdGlvblJlYXNvbhIlCiFNT1ZFX1JFSkVDVElPTl9SRUFTT05fVU5TUEVDSUZJRUQQABIjCh9NT1ZFX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAESKQolTU9WRV9SRUpFQ1RJT05fUkVBU09OX0dFT01FVFJZX0xPQ0tFRBACEiYKIk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX01PVkUQAxIqCiZNT1ZFX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRAEMokEChFXaGl0ZWJvYXJkU2VydmljZRJgCg1HZXRCb2FyZFNjZW5lEiYubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRTY2VuZVJlc3BvbnNlEmwKEUdldE9iamVjdFBheWxvYWRzEioubHVtaW5nLnN0dWRpby52MS5HZXRPYmplY3RQYXlsb2Fkc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVzcG9uc2USWgoLTW92ZU9iamVjdHMSJC5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVPYmplY3RzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXNwb25zZRJsChFHZXRDb21tYW5kUmVjZWlwdBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Q29tbWFuZFJlY2VpcHRSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlc3BvbnNlEloKC0V4cG9ydEJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
-var ObjectPayloadResultSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 14);
-var CommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 20);
+var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ/Ch5HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEQoJb2JqZWN0X2lkGAIgASgJEiAKE2NvbnZlcnNpb25fcmV2aXNpb24YAyABKARIAIgBAUIWChRfY29udmVyc2lvbl9yZXZpc2lvbiKBAgofR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXNwb25zZRIRCglvYmplY3RfaWQYASABKAkSIAoTY29udmVyc2lvbl9yZXZpc2lvbhgCIAEoBEgAiAEBEhwKD3BheWxvYWRfdmVyc2lvbhgDIAEoBEgBiAEBEhwKD3NvdXJjZV9yZXZpc2lvbhgEIAEoBEgCiAEBEi0KBWVtYmVkGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5FbWJlZFBheWxvYWRCFgoUX2NvbnZlcnNpb25fcmV2aXNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkISChBfc291cmNlX3JldmlzaW9uIuUCChJFeHBvcnRCb2FyZFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKARIAYgBARIzCgV3aG9sZRgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V2hvbGVCb2FyZEgAEjsKCXNlbGVjdGlvbhgEIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTZWxlY3Rpb25IABIzCgZmb3JtYXQYBSABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRXhwb3J0Rm9ybWF0EjkKCXJlY3RhbmdsZRgGIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZWN0YW5nbGUSEgoFc2NhbGUYByABKAFIAogBAUIHCgVzY29wZUIUChJfZXhwZWN0ZWRfcmV2aXNpb25CCAoGX3NjYWxlIhIKEEV4cG9ydFdob2xlQm9hcmQiKgoURXhwb3J0Qm9hcmRTZWxlY3Rpb24SEgoKb2JqZWN0X2lkcxgBIAMoCSJLChRFeHBvcnRCb2FyZFJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIoICChNFeHBvcnRCb2FyZFJlc3BvbnNlEjEKBGZpbGUYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkRmlsZUgAEjMKBXN0YWxlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFN0YWxlSAASOQoIcmVqZWN0ZWQYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVqZWN0ZWRIABI+Cgticm93c2VyX3BuZxgEIAEoCzInLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRCcm93c2VyUG5nSABCCAoGcmVzdWx0IqQBChVFeHBvcnRCb2FyZEJyb3dzZXJQbmcSEAoIZmlsZW5hbWUYASABKAkSEAoIcmV2aXNpb24YAiABKAQSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhQKDHN2Z190ZW1wbGF0ZRgFIAEoCRIyCgdyZWdpb25zGAYgAygLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRQbmdSZWdpb24icQoPRXhwb3J0UG5nUmVnaW9uEg0KBWluZGV4GAEgASgNEgwKBGh0bWwYAiABKAkSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhUKCHNjcmlwdGVkGAUgASgISACIAQFCCwoJX3NjcmlwdGVkIlkKD0V4cG9ydEJvYXJkRmlsZRIQCghmaWxlbmFtZRgBIAEoCRIRCgltaW1lX3R5cGUYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSDwoHY29udGVudBgEIAEoDCIkChBFeHBvcnRCb2FyZFN0YWxlEhAKCHJldmlzaW9uGAEgASgEIlMKE0V4cG9ydEJvYXJkUmVqZWN0ZWQSPAoGcmVhc29uGAEgASgOMiwubHVtaW5nLnN0dWRpby52MS5Cb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbiIoChRHZXRCb2FyZFNjZW5lUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCSJiChVHZXRCb2FyZFNjZW5lUmVzcG9uc2USKwoFc2NlbmUYASABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2NlbmUSHAoUYm91bmRlZF9wYXlsb2FkX3JlYWQYAiABKAgigAEKGEdldE9iamVjdFBheWxvYWRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpvYmplY3RfaWRzGAIgAygJEiMKFm1heF9wYXlsb2FkX2pzb25fYnl0ZXMYAyABKA1IAIgBAUIZChdfbWF4X3BheWxvYWRfanNvbl9ieXRlcyKCAQoZR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRIQCghib2FyZF9pZBgBIAEoCRI2CgdyZXN1bHRzGAIgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhsKE2RlZmVycmVkX29iamVjdF9pZHMYAyADKAkiqQEKE09iamVjdFBheWxvYWRSZXN1bHQSEQoJb2JqZWN0X2lkGAEgASgJEjIKB3BheWxvYWQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRIABJBCgt1bmF2YWlsYWJsZRgDIAEoCzIqLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlSABCCAoGcmVzdWx0IlwKGE9iamVjdFBheWxvYWRVbmF2YWlsYWJsZRJACgZyZWFzb24YASABKA4yMC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRVbmF2YWlsYWJsZVJlYXNvbiKVAQoSTW92ZU9iamVjdHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSKgoFZGVsdGEYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVEZWx0YRItCgd0YXJnZXRzGAQgAygLMhwubHVtaW5nLnN0dWRpby52MS5Nb3ZlVGFyZ2V0IiMKCU1vdmVEZWx0YRIKCgJkeBgBIAEoARIKCgJkeRgCIAEoASJlCgpNb3ZlVGFyZ2V0EhEKCW9iamVjdF9pZBgBIAEoCRImChlleHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uGAIgASgESACIAQFCHAoaX2V4cGVjdGVkX2dlb21ldHJ5X3ZlcnNpb24iSAoTTW92ZU9iamVjdHNSZXNwb25zZRIxCgdyZWNlaXB0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdCLbAQoOQ29tbWFuZFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIwCgdhcHBsaWVkGAMgASgLMh0ubHVtaW5nLnN0dWRpby52MS5Nb3ZlQXBwbGllZEgAEjIKCGNvbmZsaWN0GAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlQ29uZmxpY3RIABIyCghyZWplY3RlZBgFIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZVJlamVjdGVkSABCCQoHb3V0Y29tZSJwCgtNb3ZlQXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjEKB29iamVjdHMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhQhEKD19ib2FyZF9yZXZpc2lvbiLLAQoMTW92ZUNvbmZsaWN0EjQKBnJlYXNvbhgBIAEoDjIkLmx1bWluZy5zdHVkaW8udjEuTW92ZUNvbmZsaWN0UmVhc29uEhsKDmJvYXJkX3JldmlzaW9uGAIgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRIaChJtaXNzaW5nX29iamVjdF9pZHMYBCADKAlCEQoPX2JvYXJkX3JldmlzaW9uIkUKDE1vdmVSZWplY3RlZBI1CgZyZWFzb24YASABKA4yJS5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVSZWplY3Rpb25SZWFzb24iQAoYR2V0Q29tbWFuZFJlY2VpcHRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkinwEKGUdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiQQoZQ29tbWFuZFJlY2VpcHROb3RSZWNvcmRlZBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJKvABChFCb2FyZEV4cG9ydEZvcm1hdBIjCh9CT0FSRF9FWFBPUlRfRk9STUFUX1VOU1BFQ0lGSUVEEAASHAoYQk9BUkRfRVhQT1JUX0ZPUk1BVF9KU09OEAESGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9TVkcQAhIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1BORxADEhwKGEJPQVJEX0VYUE9SVF9GT1JNQVRfSFRNTBAEEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfWklQEAUSIwofQk9BUkRfRVhQT1JUX0ZPUk1BVF9IVE1MX1NPVVJDRRAGKpECChpCb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbhItCilCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEjMKL0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfU0VMRUNUSU9OEAESLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURUQQAhIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9BU1NFVF9VTkFWQUlMQUJMRRADEisKJ0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAEKrwBCh5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24SMQotT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLworT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX05PVF9GT1VORBABEjYKMk9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNVUFBPUlRFRF9LSU5EEAIqlwEKEk1vdmVDb25mbGljdFJlYXNvbhIkCiBNT1ZFX0NPTkZMSUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEjEKLU1PVkVfQ09ORkxJQ1RfUkVBU09OX0dFT01FVFJZX1ZFUlNJT05fQ0hBTkdFRBABEigKJE1PVkVfQ09ORkxJQ1RfUkVBU09OX1RBUkdFVFNfQ0hBTkdFRBACKuABChNNb3ZlUmVqZWN0aW9uUmVhc29uEiUKIU1PVkVfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiMKH01PVkVfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIpCiVNT1ZFX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAISJgoiTU9WRV9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfTU9WRRADEioKJk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQyiQUKEVdoaXRlYm9hcmRTZXJ2aWNlEmAKDUdldEJvYXJkU2NlbmUSJi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2NlbmVSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVzcG9uc2USbAoRR2V0T2JqZWN0UGF5bG9hZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRJaCgtNb3ZlT2JqZWN0cxIkLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlT2JqZWN0c1Jlc3BvbnNlEmwKEUdldENvbW1hbmRSZWNlaXB0EioubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USWgoLRXhwb3J0Qm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZXNwb25zZRJ+ChdHZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZRIwLmx1bWluZy5zdHVkaW8udjEuR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
+var ObjectPayloadResultSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 16);
+var CommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 22);
 var BoardExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 0);
 var BoardExportFormat = /* @__PURE__ */ tsEnum(BoardExportFormatSchema);
 var BoardExportRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 1);
@@ -30961,8 +31122,8 @@ var MoveRejectionReason = /* @__PURE__ */ tsEnum(MoveRejectionReasonSchema);
 var WhiteboardService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_whiteboard_service, 0);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_edits_pb.js
-var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQirwUKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEjkKDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlSAASNwoLZW1iZWRfc3RhdGUYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVFbWJlZFN0YXRlSAASOQoHc3RpY2tlchgLIAEoCzImLmx1bWluZy5zdHVkaW8udjEuU2VsZWN0U3RpY2tlckNvbnRlbnRIABIwCgRjcm9wGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Dcm9wQm9hcmRJbWFnZUgAEi8KBGxpbmsYDSABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVCb2FyZExpbmtIABIeChFkZWxldGVfZW1wdHlfdGV4dBgOIAEoCEgCiAEBQgYKBGVkaXRCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbkIUChJfZGVsZXRlX2VtcHR5X3RleHQiLAoNU2F2ZUJvYXJkTGluaxINCgV0aXRsZRgBIAEoCRIMCgRocmVmGAIgASgJInsKEFNhdmVUYWJsZUNvbnRlbnQSLQoFdGFibGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZBI4Cgx3aWR0aF9jaGFuZ2UYAiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlV2lkdGhDaGFuZ2UiOQoQVGFibGVXaWR0aENoYW5nZRIWCg5leHBlY3RlZF93aWR0aBgBIAEoARINCgV3aWR0aBgCIAEoASJyCg9TYXZlRW1iZWRTb3VyY2USDQoFdGl0bGUYASABKAkSDAoEaHRtbBgCIAEoCRIlChhleHBlY3RlZF9zb3VyY2VfcmV2aXNpb24YAyABKARIAIgBAUIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIjcKDlNhdmVFbWJlZFN0YXRlEiUKBXN0YXRlGAEgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrbBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI0CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCzKnBgoQQm9hcmRFZGl0U2VydmljZRJsChFFZGl0Qm9hcmRHZW9tZXRyeRIqLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEmwKEUVkaXRPYmplY3RDb250ZW50EioubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRPYmplY3RDb250ZW50UmVzcG9uc2USaQoQQXR0YWNoQm9hcmRJbWFnZRIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRJbWFnZVJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXNwb25zZRJpChBBdHRhY2hCb2FyZFZpZGVvEikubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZFZpZGVvUmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1Jlc3BvbnNlEoEBChhVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2USMS5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlc3BvbnNlEmkKEFJldmVyc2VCb2FyZEVkaXQSKS5sdW1pbmcuc3R1ZGlvLnYxLlJldmVyc2VCb2FyZEVkaXRSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVzcG9uc2UScgoTR2V0Qm9hcmRFZGl0UmVjZWlwdBIsLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRFZGl0UmVjZWlwdFJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
-var SaveEmbedStateSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_edits, 27);
+var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiqAYKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEjkKDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlSAASNwoLZW1iZWRfc3RhdGUYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVFbWJlZFN0YXRlSAASOQoHc3RpY2tlchgLIAEoCzImLmx1bWluZy5zdHVkaW8udjEuU2VsZWN0U3RpY2tlckNvbnRlbnRIABIwCgRjcm9wGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Dcm9wQm9hcmRJbWFnZUgAEi8KBGxpbmsYDSABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVCb2FyZExpbmtIABIyCgpzdmdfc291cmNlGA8gASgLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQYXlsb2FkSAASQwoUY29udmVydF9lbWJlZF90b19zdmcYECABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNvbnZlcnRFbWJlZFRvU3ZnSAASHgoRZGVsZXRlX2VtcHR5X3RleHQYDiABKAhIAogBAUIGCgRlZGl0QhsKGV9leHBlY3RlZF9wYXlsb2FkX3ZlcnNpb25CFAoSX2RlbGV0ZV9lbXB0eV90ZXh0Iq0BChFDb252ZXJ0RW1iZWRUb1N2ZxIOCgZzb3VyY2UYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiUKGGV4cGVjdGVkX3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgBiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uQhsKGV9leHBlY3RlZF9zb3VyY2VfcmV2aXNpb24iLAoNU2F2ZUJvYXJkTGluaxINCgV0aXRsZRgBIAEoCRIMCgRocmVmGAIgASgJInsKEFNhdmVUYWJsZUNvbnRlbnQSLQoFdGFibGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZBI4Cgx3aWR0aF9jaGFuZ2UYAiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlV2lkdGhDaGFuZ2UiOQoQVGFibGVXaWR0aENoYW5nZRIWCg5leHBlY3RlZF93aWR0aBgBIAEoARINCgV3aWR0aBgCIAEoASJyCg9TYXZlRW1iZWRTb3VyY2USDQoFdGl0bGUYASABKAkSDAoEaHRtbBgCIAEoCRIlChhleHBlY3RlZF9zb3VyY2VfcmV2aXNpb24YAyABKARIAIgBAUIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIjcKDlNhdmVFbWJlZFN0YXRlEiUKBXN0YXRlGAEgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrbBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI0CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCzKnBgoQQm9hcmRFZGl0U2VydmljZRJsChFFZGl0Qm9hcmRHZW9tZXRyeRIqLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEmwKEUVkaXRPYmplY3RDb250ZW50EioubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRPYmplY3RDb250ZW50UmVzcG9uc2USaQoQQXR0YWNoQm9hcmRJbWFnZRIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRJbWFnZVJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXNwb25zZRJpChBBdHRhY2hCb2FyZFZpZGVvEikubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZFZpZGVvUmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1Jlc3BvbnNlEoEBChhVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2USMS5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlc3BvbnNlEmkKEFJldmVyc2VCb2FyZEVkaXQSKS5sdW1pbmcuc3R1ZGlvLnYxLlJldmVyc2VCb2FyZEVkaXRSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVzcG9uc2UScgoTR2V0Qm9hcmRFZGl0UmVjZWlwdBIsLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRFZGl0UmVjZWlwdFJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
+var SaveEmbedStateSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_edits, 28);
 var BoardTransformKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 0);
 var BoardTransformKind = /* @__PURE__ */ tsEnum(BoardTransformKindSchema);
 var BoardLayerDirectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 1);
@@ -31204,13 +31365,13 @@ function requireId(value) {
 }
 
 // src/entrypoints/http/content-edits.ts
-function readSourceRef(source) {
+function readSourceRef(source2) {
   return {
-    ...source.boardId === void 0 ? {} : { boardId: requireId(source.boardId) },
-    objectId: requireId(source.objectId),
-    ...source.blockId === void 0 ? {} : { blockId: requireId(source.blockId) },
-    ...source.itemId === void 0 ? {} : { itemId: requireId(source.itemId) },
-    ...source.version === void 0 ? {} : { version: source.version.toString() }
+    ...source2.boardId === void 0 ? {} : { boardId: requireId(source2.boardId) },
+    objectId: requireId(source2.objectId),
+    ...source2.blockId === void 0 ? {} : { blockId: requireId(source2.blockId) },
+    ...source2.itemId === void 0 ? {} : { itemId: requireId(source2.itemId) },
+    ...source2.version === void 0 ? {} : { version: source2.version.toString() }
   };
 }
 function readPlacement(placement) {
@@ -31352,11 +31513,11 @@ function readContentOperation({
       };
     }
     case "embedSource": {
-      const { title, html, expectedSourceRevision } = edit.value;
+      const { title: title2, html, expectedSourceRevision } = edit.value;
       if (expectedSourceRevision === void 0) {
         throw new HttpRequestError(400, "An expected HTML source revision is required");
       }
-      return { ...target2, kind: "embedSource", title, html, expectedSourceRevision };
+      return { ...target2, kind: "embedSource", title: title2, html, expectedSourceRevision };
     }
     case "embedState": {
       const { state } = contentJson(() => toJson(SaveEmbedStateSchema, edit.value));
@@ -31364,6 +31525,21 @@ function readContentOperation({
         throw new HttpRequestError(400, "An HTML state is required");
       }
       return { ...target2, kind: "embedState", state };
+    }
+    case "svgSource":
+      return { ...target2, kind: "svgSource", source: edit.value.source };
+    case "convertEmbedToSvg": {
+      const { source: source2, expectedGeometryVersion, expectedSourceRevision } = edit.value;
+      if (expectedGeometryVersion === void 0 || expectedSourceRevision === void 0) {
+        throw new HttpRequestError(400, "Expected geometry and HTML source revisions are required");
+      }
+      return {
+        ...target2,
+        kind: "convertEmbedToSvg",
+        source: source2,
+        expectedGeometryVersion,
+        expectedSourceRevision
+      };
     }
     case "sticker": {
       const { stickerId, fallback: fallback2 } = edit.value;
@@ -31629,8 +31805,8 @@ function readGeometryOperation({ operation }) {
       return {
         kind: "duplicate",
         delta: { dx, dy },
-        targets: targets2.map(({ source, newObjectId }) => ({
-          source: readTarget(source),
+        targets: targets2.map(({ source: source2, newObjectId }) => ({
+          source: readTarget(source2),
           newObjectId: requireId(newObjectId)
         }))
       };
@@ -31724,12 +31900,12 @@ var agentBoardPath = "/" + BoardAgentWriteService.typeName + "/";
 var agentBoardWritePath = agentBoardPath + applyAgentBoardEdit.name;
 var agentBoardReceiptPath = agentBoardPath + getAgentBoardEditReceipt.name;
 var agentBoardWriteRequestLimit = 256 * 1024;
-function readIdentity2(request, ownerId) {
+function readIdentity2(request, ownerId2) {
   const { boardId, commandId, agentId, taskId, generation } = request;
   const validValues = [boardId, commandId, agentId, taskId, generation].every(
     (id) => identifier2.test(id)
   );
-  const agentSession = agentId.startsWith("agent-") && agentId !== ownerId;
+  const agentSession = agentId.startsWith("agent-") && agentId !== ownerId2;
   if (!validValues || !agentSession) {
     throw new HttpRequestError(
       400,
@@ -31887,8 +32063,8 @@ function receiptMessage({
       outcome: { case: "rejected", value: { reason: rejectionCodes[outcome.reason] } }
     };
   }
-  const { boardId, title } = outcome;
-  return { commandId, outcome: { case: "imported", value: { boardId, title } } };
+  const { boardId, title: title2 } = outcome;
+  return { commandId, outcome: { case: "imported", value: { boardId, title: title2 } } };
 }
 function createArchiveReceiptRoute(application) {
   return unaryRoute(BoardArchiveService.method.getArchiveImportReceipt, ({ id }, { commandId }) => {
@@ -31989,8 +32165,8 @@ function archiveRoute(path3, application) {
 }
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24iMAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJ/ChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SABCBgoEaXRlbSJsChFMaXN0Rm9sZGVyUmVxdWVzdBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQFCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0IqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiagoTQ3JlYXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIlIKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIlMKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCK7AQoRTGlzdEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXQihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCLCAQoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0InwKGUxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USNQoGYm9hcmRzGAEgAygLMiUubHVtaW5nLnN0dWRpby52MS5UcmFzaGVkQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQFCDgoMX25leHRfY3Vyc29yImEKGEdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEg8KB3RyYXNoZWQYAyABKAhCCwoJX3JldmlzaW9uIlAKGUdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USMwoJdGh1bWJuYWlsGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRodW1ibmFpbCJYCg5Cb2FyZFRodW1ibmFpbBIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhEKCW1pbWVfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMQgsKCV9yZXZpc2lvbiJdChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQBzLdDAoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
-var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 37);
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24i5gEKFkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSDwoHcGFnZV9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CDAoKX2ZvbGRlcl9pZCIwCg1DYXRhbG9nRm9sZGVyEhEKCWZvbGRlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIr4BChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAMgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SABCBgoEaXRlbSKIAQoRTGlzdEZvbGRlclJlcXVlc3QSFgoJZm9sZGVyX2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhoKEmluY2x1ZGVfaHRtbF9wYWdlcxgEIAEoCEIMCgpfZm9sZGVyX2lkQgkKB19vZmZzZXQioQEKEkxpc3RGb2xkZXJSZXNwb25zZRItCgRwYXRoGAEgAygLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEjIKBWl0ZW1zGAIgAygLMiMubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySXRlbRIYCgtuZXh0X29mZnNldBgDIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCJqChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCUITChFfcGFyZW50X2ZvbGRlcl9pZCJHChRDcmVhdGVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiNgoTUmVuYW1lRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJHChRSZW5hbWVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiUgoYTW92ZUJvYXJkVG9Gb2xkZXJSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBQgwKCl9mb2xkZXJfaWQiUwoZTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIrsBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCKGAQoSTGlzdEJvYXJkc1Jlc3BvbnNlEi4KBmJvYXJkcxgBIAMoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESFgoOY2F0YWxvZ19jdXJzb3IYAyABKAlCDgoMX25leHRfY3Vyc29yIssBChBMaXN0V29ya3NSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESDwoHdHJhc2hlZBgHIAEoCEIJCgdfY3Vyc29yQgkKB19vZmZzZXQivwEKD0NhdGFsb2dXb3JrSXRlbRIvCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAIgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASHgoRdHJhc2hlZF9hdF9taWxsaXMYAyABKARIAYgBAUIGCgRpdGVtQhQKEl90cmFzaGVkX2F0X21pbGxpcyKHAQoRTGlzdFdvcmtzUmVzcG9uc2USMAoFaXRlbXMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrSXRlbRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCLCAQoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0InwKGUxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USNQoGYm9hcmRzGAEgAygLMiUubHVtaW5nLnN0dWRpby52MS5UcmFzaGVkQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQFCDgoMX25leHRfY3Vyc29yImEKGEdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEg8KB3RyYXNoZWQYAyABKAhCCwoJX3JldmlzaW9uIlAKGUdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USMwoJdGh1bWJuYWlsGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRodW1ibmFpbCJYCg5Cb2FyZFRodW1ibmFpbBIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhEKCW1pbWVfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMQgsKCV9yZXZpc2lvbiJdChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQBzKzDQoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElQKCUxpc3RXb3JrcxIiLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVxdWVzdBojLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVzcG9uc2USVwoKTGlzdEZvbGRlchIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXNwb25zZRJdCgxDcmVhdGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEl0KDFJlbmFtZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVzcG9uc2USbAoRTW92ZUJvYXJkVG9Gb2xkZXISKi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRKEAQoZV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZRIyLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QaMy5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRJsChFMaXN0VHJhc2hlZEJvYXJkcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEmwKEUdldEJvYXJkVGh1bWJuYWlsEioubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USWgoLQ3JlYXRlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXNwb25zZRJjCg5EdXBsaWNhdGVCb2FyZBInLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlc3BvbnNlEloKC01hbmFnZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVzcG9uc2USWgoLUHVyZ2VCb2FyZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXNwb25zZRKBAQoYR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRJ+ChdHZXRXb3JrYmVuY2hQcmVmZXJlbmNlcxIwLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEocBChpVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlcxIzLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlYgZwcm90bzM");
+var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 41);
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
 var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
@@ -32039,10 +32215,13 @@ async function serveCatalogChangeWait(changes, request, response, actor) {
 }
 
 // src/entrypoints/http/catalog-folder-routes.ts
-function requireLocalFolderActor(actor) {
+function requireLocalCatalogActor(actor) {
   if (actor.kind === "agent" || actor.guestScope !== void 0) {
     throw new WhiteboardAccessError();
   }
+}
+function toCatalogWorkCase(work) {
+  return work.kind === "board" ? { case: "board", value: work.board } : { case: "htmlPage", value: work.htmlPage };
 }
 function requireAvailableFolder(value) {
   if (value === void 0) {
@@ -32060,28 +32239,28 @@ function createCatalogFolderRoutes(application) {
   const { listFolder: listFolder3, createFolder: createFolder2, renameFolder: renameFolder3, moveBoardToFolder: moveBoardToFolder2 } = BoardCatalogService.method;
   return [
     unaryRoute(listFolder3, (actor, request) => {
-      requireLocalFolderActor(actor);
+      requireLocalCatalogActor(actor);
       const result = requireAvailableFolder(application.listFolder(actor, request));
       return {
         path: [...result.path],
         items: result.items.map((item) => ({
-          item: item.kind === "folder" ? { case: "folder", value: item.folder } : { case: "board", value: item.board }
+          item: item.kind === "folder" ? { case: "folder", value: item.folder } : toCatalogWorkCase(item)
         })),
         nextOffset: result.nextOffset
       };
     }),
     unaryRoute(createFolder2, (actor, request) => {
-      requireLocalFolderActor(actor);
+      requireLocalCatalogActor(actor);
       const folder = requireExistingFolder(application.createFolder(actor, request));
       return { folder };
     }),
     unaryRoute(renameFolder3, (actor, request) => {
-      requireLocalFolderActor(actor);
+      requireLocalCatalogActor(actor);
       const folder = requireExistingFolder(application.renameFolder(actor, request));
       return { folder };
     }),
     unaryRoute(moveBoardToFolder2, (actor, { boardId, folderId }) => {
-      requireLocalFolderActor(actor);
+      requireLocalCatalogActor(actor);
       const result = application.moveBoardToFolder(actor, {
         boardId: requireId(boardId),
         folderId
@@ -32185,11 +32364,11 @@ function requireEntryVersion(value) {
   }
   return value;
 }
-function requireThumbnailRevision(revision) {
-  if (revision === void 0) {
+function requireThumbnailRevision(revision2) {
+  if (revision2 === void 0) {
     throw new HttpRequestError(400, "The saved preview revision is required.");
   }
-  return revision;
+  return revision2;
 }
 function toManageOperation(operation) {
   switch (operation.case) {
@@ -32214,6 +32393,7 @@ function createCatalogRoutes(application, changes) {
   const {
     listBoards: listBoards3,
     listTrashedBoards: listTrashedBoards3,
+    listWorks: listWorks3,
     getBoardThumbnail,
     createBoard: createBoard2,
     duplicateBoard: duplicateBoard3,
@@ -32252,10 +32432,31 @@ function createCatalogRoutes(application, changes) {
       });
       return { boards: [...result.boards], nextCursor: result.nextCursor };
     }),
-    unaryRoute(getBoardThumbnail, (actor, { boardId, revision, trashed }) => {
+    unaryRoute(listWorks3, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      const { query, order, pageSize, cursor, pinnedOnly, offset: offset2, trashed } = request;
+      const result = application.listWorks(actor, {
+        query,
+        order: toSortOrder(order),
+        pageSize,
+        cursor,
+        pinnedOnly,
+        offset: offset2,
+        trashed
+      });
+      return {
+        items: result.items.map((work) => ({
+          item: toCatalogWorkCase(work),
+          trashedAtMillis: work.trashedAtMillis
+        })),
+        nextCursor: result.nextCursor,
+        catalogCursor: changes?.cursor
+      };
+    }),
+    unaryRoute(getBoardThumbnail, (actor, { boardId, revision: revision2, trashed }) => {
       const result = application.getBoardThumbnail(actor, {
         boardId: requireId(boardId),
-        revision: requireThumbnailRevision(revision),
+        revision: requireThumbnailRevision(revision2),
         trashed
       });
       if (result.kind === "forbidden") {
@@ -32315,6 +32516,30 @@ function createCatalogRoutes(application, changes) {
       };
     })
   ];
+}
+
+// src/entrypoints/http/converted-embed-source.ts
+function createConvertedEmbedSourceRoute(application) {
+  return unaryRoute(WhiteboardService.method.getConvertedEmbedSource, (actor, request) => {
+    const boardId = requireId(request.boardId);
+    actor.authorizeRead?.(boardId);
+    const source2 = application.getConvertedEmbedSource(actor, {
+      boardId,
+      objectId: requireId(request.objectId),
+      conversionRevision: request.conversionRevision
+    });
+    if (!source2) {
+      throw new HttpRequestError(404, "Converted HTML source not found");
+    }
+    const { objectId, conversionRevision, payloadVersion, sourceRevision, embed } = source2;
+    return {
+      objectId,
+      conversionRevision,
+      payloadVersion,
+      sourceRevision,
+      embed: fromJson(EmbedPayloadSchema, embed)
+    };
+  });
 }
 
 // src/entrypoints/http/document-image-route.ts
@@ -32402,14 +32627,14 @@ function createBoardEditRoutes(application, digest2) {
       )
     })),
     unaryRoute(reverseBoardEdit, (actor, request) => {
-      const { source } = request;
-      const kind = source.case === "moveCommandId" ? "move" : "edit";
+      const { source: source2 } = request;
+      const kind = source2.case === "moveCommandId" ? "move" : "edit";
       return {
         receipt: toBoardEditReceipt(
           application.reverseEdit(actor, {
             boardId: requireId(request.boardId),
             commandId: requireId(request.commandId),
-            operation: { kind, commandId: requireId(source.value ?? "") },
+            operation: { kind, commandId: requireId(source2.value ?? "") },
             signature: "reverse:" + digest2(toBinary(reverseBoardEdit.input, request))
           })
         )
@@ -32614,17 +32839,17 @@ function writeContent(unit) {
 }
 function writeAnchor(anchor2) {
   const { target: target2, frozenTargets, ...data } = anchor2;
-  const source = { ...data, frozenTargets: frozenTargets ? [...frozenTargets] : [] };
+  const source2 = { ...data, frozenTargets: frozenTargets ? [...frozenTargets] : [] };
   if (target2.kind === "board") {
     return {
-      ...source,
+      ...source2,
       target: { target: { case: "boardPoint", value: target2.point } }
     };
   }
   if (target2.kind === "selection") {
     const { point: point3, bounds: bounds2, objects, expectedBoardRevision } = target2;
     return {
-      ...source,
+      ...source2,
       target: {
         target: {
           case: "selection",
@@ -32636,7 +32861,7 @@ function writeAnchor(anchor2) {
   const { objectId, u: u2, v, geometryVersion } = target2;
   if (target2.kind === "content") {
     return {
-      ...source,
+      ...source2,
       target: {
         target: {
           case: "contentPoint",
@@ -32653,7 +32878,7 @@ function writeAnchor(anchor2) {
     };
   }
   return {
-    ...source,
+    ...source2,
     target: { target: { case: "objectPoint", value: { objectId, u: u2, v, geometryVersion } } }
   };
 }
@@ -32836,17 +33061,17 @@ function toExportCommand(request) {
 function toExportResponse(result) {
   switch (result.kind) {
     case "file": {
-      const { filename, mimeType, revision, content } = result;
-      return { result: { case: "file", value: { filename, mimeType, revision, content } } };
+      const { filename, mimeType, revision: revision2, content } = result;
+      return { result: { case: "file", value: { filename, mimeType, revision: revision2, content } } };
     }
     case "stale":
       return { result: { case: "stale", value: { revision: result.revision } } };
     case "browserPng": {
-      const { filename, revision, width, height, svgTemplate, regions } = result;
+      const { filename, revision: revision2, width, height, svgTemplate, regions } = result;
       return {
         result: {
           case: "browserPng",
-          value: { filename, revision, width, height, svgTemplate, regions: [...regions] }
+          value: { filename, revision: revision2, width, height, svgTemplate, regions: [...regions] }
         }
       };
     }
@@ -32889,11 +33114,11 @@ var versionKind = {
   restoreTrash: BoardVersionKind.RESTORE_TRASH
 };
 var maxPayloadIds = 500;
-function requireRevision(revision) {
-  if (revision === void 0) {
+function requireRevision(revision2) {
+  if (revision2 === void 0) {
     throw new HttpRequestError(400, "A saved board revision is required");
   }
-  return revision;
+  return revision2;
 }
 function requirePayloadIds(ids) {
   if (ids.length > maxPayloadIds) {
@@ -32956,16 +33181,16 @@ function createBoardHistoryRoutes(application, digest2) {
     }),
     unaryRoute(getBoardVersionPayloads, (actor, request) => {
       const boardId = requireId(request.boardId);
-      const revision = requireRevision(request.revision);
+      const revision2 = requireRevision(request.revision);
       const results = application.getVersionPayloads(
         actor,
         boardId,
-        revision,
+        revision2,
         requirePayloadIds(request.objectIds)
       );
       return {
         boardId,
-        revision,
+        revision: revision2,
         unavailable: results === void 0,
         results: results?.map(toPayloadResult)
       };
@@ -33136,15 +33361,15 @@ function agentActivityRoute(application) {
   return unaryRoute(method2, (actor, request) => {
     const { action } = request;
     const { agentId, taskId } = request;
-    const ownerId = actor.id;
-    if (!agentIdentifier.test(agentId) || ownerId === agentId) {
+    const ownerId2 = actor.id;
+    if (!agentIdentifier.test(agentId) || ownerId2 === agentId) {
       throw new RoomInputError("An independent Agent work session is required.");
     }
     if (action.case === "disconnect") {
       if (actor.kind !== "agent" || actor.guestScope) {
         throw new RoomAccessError("Closing an Agent session requires the Agent entrypoint.");
       }
-      application.disconnectAgent(ownerId, agentId);
+      application.disconnectAgent(ownerId2, agentId);
       return { result: { case: "disconnected", value: {} } };
     }
     const boardId = requireId(request.boardId);
@@ -33155,7 +33380,7 @@ function agentActivityRoute(application) {
       return resultWire(
         application.releaseAgentActivity({
           boardId,
-          ownerId,
+          ownerId: ownerId2,
           agentId,
           taskId,
           generation: action.value.generation
@@ -33167,11 +33392,11 @@ function agentActivityRoute(application) {
     }
     if (action.case === "readPresence") {
       const { activityId, reading } = action.value;
-      application.setAgentReadPresence({ boardId, ownerId, agentId }, activityId, reading);
+      application.setAgentReadPresence({ boardId, ownerId: ownerId2, agentId }, activityId, reading);
       return { result: { case: "readPresence", value: action.value } };
     }
     return resultWire(
-      application.changeAgentActivity({ boardId, ownerId, agentId }, readOperation3(action, taskId))
+      application.changeAgentActivity({ boardId, ownerId: ownerId2, agentId }, readOperation3(action, taskId))
     );
   });
 }
@@ -34026,6 +34251,274 @@ async function handleGuestInvitation(request, response, options, guest) {
   }
 }
 
+// ../../packages/contracts/dist/proto/luming/studio/v1/html_page_service_pb.js
+var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIn8KEEh0bWxQYWdlU25hcHNob3QSNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSFQoIcmV2aXNpb24YAiABKARIAIgBARIOCgZzb3VyY2UYAyABKAlCCwoJX3JldmlzaW9uInAKFUNyZWF0ZUh0bWxQYWdlUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBnNvdXJjZRgDIAEoCRIWCglmb2xkZXJfaWQYBCABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIkoKFkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCJJChJHZXRIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiJHChNHZXRIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QigAEKE1NhdmVIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAMgASgESACIAQESDgoGc291cmNlGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJIChRTYXZlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IjQKDE1vdmVIdG1sUGFnZRIWCglmb2xkZXJfaWQYASABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIpwCChVNYW5hZ2VIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEi4KBG1vdmUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVIdG1sUGFnZUgAEj4KCWxpZmVjeWNsZRgHIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iUQoWTWFuYWdlSHRtbFBhZ2VSZXNwb25zZRI3CgVlbnRyeRgBIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeSJ0ChxMaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSHAoPYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQESEQoJcGFnZV9zaXplGAMgASgNQhIKEF9iZWZvcmVfcmV2aXNpb24iWAoXSHRtbFBhZ2VSZXZpc2lvblN1bW1hcnkSFQoIcmV2aXNpb24YASABKARIAIgBARIZChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEILCglfcmV2aXNpb24imQEKHUxpc3RIdG1sUGFnZVJldmlzaW9uc1Jlc3BvbnNlEjwKCXJldmlzaW9ucxgBIAMoCzIpLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VSZXZpc2lvblN1bW1hcnkSIQoUbmV4dF9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBAUIXChVfbmV4dF9iZWZvcmVfcmV2aXNpb24quQEKF0h0bWxQYWdlTGlmZWN5Y2xlQWN0aW9uEioKJkhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fVFJBU0gQARImCiJIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fUFVSR0UQAzKQBAoPSHRtbFBhZ2VTZXJ2aWNlEmMKDkNyZWF0ZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5DcmVhdGVIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USWgoLR2V0SHRtbFBhZ2USJC5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VSZXNwb25zZRJdCgxTYXZlSHRtbFBhZ2USJS5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlc3BvbnNlEmMKDk1hbmFnZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUh0bWxQYWdlUmVzcG9uc2USeAoVTGlzdEh0bWxQYWdlUmV2aXNpb25zEi4ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXF1ZXN0Gi8ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXNwb25zZWIGcHJvdG8z", [file_luming_studio_v1_board_catalog_service]);
+var HtmlPageLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_html_page_service, 0);
+var HtmlPageLifecycleAction = /* @__PURE__ */ tsEnum(HtmlPageLifecycleActionSchema);
+var HtmlPageService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_html_page_service, 0);
+
+// src/modules/html-pages/domain/index.ts
+var maxHtmlPageSourceBytes = 900 * 1024;
+var maxHtmlPageVersion = (1n << 63n) - 1n;
+var maximumTitleLength = 200;
+var maximumIdentifierLength = 128;
+var maximumRevisionPageSize = 100;
+var defaultRevisionPageSize = 20;
+var controlCharacters = new RegExp("\\p{Cc}", "u");
+var sourceEncoder = new TextEncoder();
+function htmlPageIdentifier(value) {
+  return value.trim() && value.length <= maximumIdentifierLength && !controlCharacters.test(value) ? value : void 0;
+}
+function normalizeHtmlPageTitle(value) {
+  const title2 = value.trim();
+  return title2 && title2.length <= maximumTitleLength && !controlCharacters.test(title2) ? title2 : void 0;
+}
+function acceptsHtmlPageSource(value) {
+  return value.length <= maxHtmlPageSourceBytes && sourceEncoder.encode(value).byteLength <= maxHtmlPageSourceBytes;
+}
+function htmlPageVersion(value) {
+  return value !== void 0 && value >= 0n && value <= maxHtmlPageVersion ? value : void 0;
+}
+function htmlPageRevisionPageSize(value) {
+  return value === 0 ? defaultRevisionPageSize : Math.min(value, maximumRevisionPageSize);
+}
+
+// src/modules/html-pages/application/index.ts
+var HtmlPageError = class extends Error {
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+  reason;
+};
+function required(value, reason) {
+  if (value === void 0) {
+    throw new HtmlPageError(reason);
+  }
+  return value;
+}
+function ownerId(actor) {
+  if (actor.kind === "agent" || actor.guestScope !== void 0) {
+    throw new HtmlPageError("forbidden");
+  }
+  return required(htmlPageIdentifier(actor.id), "forbidden");
+}
+function identifier3(value) {
+  return required(htmlPageIdentifier(value), "invalid");
+}
+function optionalIdentifier(value) {
+  return value === void 0 ? void 0 : identifier3(value);
+}
+function title(value) {
+  return required(normalizeHtmlPageTitle(value), "invalid");
+}
+function source(value) {
+  if (!acceptsHtmlPageSource(value)) {
+    throw new HtmlPageError("sourceTooLarge");
+  }
+  return value;
+}
+function revision(value) {
+  return required(htmlPageVersion(value), "invalid");
+}
+function optionalRevision(value) {
+  return value === void 0 ? void 0 : revision(value);
+}
+function normalizeChange(change) {
+  switch (change.kind) {
+    case "title":
+      return { kind: "title", title: title(change.title) };
+    case "move":
+      return { kind: "move", folderId: optionalIdentifier(change.folderId) };
+    case "pinned":
+    case "purge":
+    case "restore":
+    case "trash":
+      return change;
+  }
+}
+function accepted(result) {
+  if (result.kind === "rejected") {
+    throw new HtmlPageError(result.reason);
+  }
+  return result;
+}
+function savedSnapshot(result) {
+  const { entry, body } = accepted(result);
+  if (!body) {
+    throw new Error("The HTML page save receipt is missing its body revision.");
+  }
+  return { entry, ...body };
+}
+function createHtmlPageApplication(repository, services) {
+  function writeContext(actorId2, commandId, input) {
+    return {
+      actorId: actorId2,
+      commandId: identifier3(commandId),
+      atMillis: BigInt(services.now()),
+      fingerprint: services.fingerprint(JSON.stringify(input))
+    };
+  }
+  return {
+    create(actor, request) {
+      const actorId2 = ownerId(actor);
+      const pageTitle = title(request.title);
+      const pageSource = source(request.source);
+      const folderId = optionalIdentifier(request.folderId);
+      const command = {
+        ...writeContext(actorId2, request.commandId, ["create", pageTitle, folderId, pageSource]),
+        kind: "create",
+        createPageId: () => identifier3(services.newPageId()),
+        title: pageTitle,
+        folderId,
+        source: pageSource
+      };
+      return savedSnapshot(repository.write(command));
+    },
+    get(actor, pageId, atRevision) {
+      const result = repository.get(
+        ownerId(actor),
+        identifier3(pageId),
+        optionalRevision(atRevision)
+      );
+      return required(result, "notFound");
+    },
+    save(actor, request) {
+      const actorId2 = ownerId(actor);
+      const pageId = identifier3(request.pageId);
+      const expectedRevision = revision(request.expectedRevision);
+      const pageSource = source(request.source);
+      const command = {
+        ...writeContext(actorId2, request.commandId, [
+          "save",
+          pageId,
+          expectedRevision.toString(),
+          pageSource
+        ]),
+        kind: "save",
+        pageId,
+        expectedRevision,
+        source: pageSource
+      };
+      return savedSnapshot(repository.write(command));
+    },
+    manage(actor, request) {
+      const actorId2 = ownerId(actor);
+      const pageId = identifier3(request.pageId);
+      const expectedEntryVersion = revision(request.expectedEntryVersion);
+      const change = normalizeChange(request.change);
+      const command = {
+        ...writeContext(actorId2, request.commandId, [
+          "manage",
+          pageId,
+          expectedEntryVersion.toString(),
+          change
+        ]),
+        kind: "manage",
+        pageId,
+        expectedEntryVersion,
+        change
+      };
+      return accepted(repository.write(command)).entry;
+    },
+    listRevisions(actor, pageId, beforeRevision, pageSize) {
+      const result = repository.listRevisions(
+        ownerId(actor),
+        identifier3(pageId),
+        optionalRevision(beforeRevision),
+        htmlPageRevisionPageSize(pageSize)
+      );
+      return required(result, "notFound");
+    }
+  };
+}
+
+// src/entrypoints/http/html-page-routes.ts
+var errors = {
+  forbidden: [403, "Only the local owner can open HTML pages."],
+  invalid: [400, "Invalid HTML page request."],
+  sourceTooLarge: [413, "The HTML page source exceeds the size limit."],
+  notFound: [404, "The HTML page or revision was not found."],
+  folderNotFound: [404, "The catalog folder was not found."],
+  versionConflict: [409, "The HTML page version changed."],
+  commandConflict: [409, "The command identifier is already used for another HTML page operation."],
+  invalidLifecycle: [409, "The HTML page is not in the required lifecycle state."]
+};
+function reply(work) {
+  try {
+    return work();
+  } catch (error) {
+    if (error instanceof HtmlPageError) {
+      const [status, message] = errors[error.reason];
+      throw new HttpRequestError(status, message, { cause: error });
+    }
+    throw error;
+  }
+}
+function lifecycle(action) {
+  switch (action) {
+    case HtmlPageLifecycleAction.TRASH:
+      return { kind: "trash" };
+    case HtmlPageLifecycleAction.RESTORE:
+      return { kind: "restore" };
+    case HtmlPageLifecycleAction.PURGE:
+      return { kind: "purge" };
+    case HtmlPageLifecycleAction.UNSPECIFIED:
+      break;
+  }
+  throw new HttpRequestError(400, "An HTML page lifecycle operation is required.");
+}
+function readChange(operation) {
+  switch (operation.case) {
+    case "title":
+      return { kind: "title", title: operation.value };
+    case "pinned":
+      return { kind: "pinned", pinned: operation.value };
+    case "move":
+      return { kind: "move", folderId: operation.value.folderId };
+    case "lifecycle":
+      return lifecycle(operation.value);
+    case void 0:
+      throw new HttpRequestError(400, "An HTML page management operation is required.");
+  }
+}
+function toEntry(entry, canManage = true) {
+  return { ...entry, canManage };
+}
+function toSnapshot({ entry, revision: revision2, source: source2 }) {
+  return { entry: toEntry(entry), revision: revision2, source: source2 };
+}
+function createHtmlPageRoutes(application) {
+  const { createHtmlPage, getHtmlPage, saveHtmlPage, manageHtmlPage, listHtmlPageRevisions } = HtmlPageService.method;
+  return [
+    unaryRoute(createHtmlPage, (actor, request) => {
+      const snapshot = reply(() => application.create(actor, request));
+      return { page: toSnapshot(snapshot) };
+    }),
+    unaryRoute(getHtmlPage, (actor, { pageId, revision: revision2 }) => {
+      const snapshot = reply(() => application.get(actor, pageId, revision2));
+      return { page: toSnapshot(snapshot) };
+    }),
+    unaryRoute(saveHtmlPage, (actor, request) => {
+      const snapshot = reply(() => application.save(actor, request));
+      return { page: toSnapshot(snapshot) };
+    }),
+    unaryRoute(manageHtmlPage, (actor, { pageId, commandId, expectedEntryVersion, operation }) => {
+      const change = readChange(operation);
+      const entry = reply(
+        () => application.manage(actor, { pageId, commandId, expectedEntryVersion, change })
+      );
+      return { entry: toEntry(entry, change.kind !== "purge") };
+    }),
+    unaryRoute(listHtmlPageRevisions, (actor, { pageId, beforeRevision, pageSize }) => {
+      const result = reply(
+        () => application.listRevisions(actor, pageId, beforeRevision, pageSize)
+      );
+      return { revisions: [...result.revisions], nextBeforeRevision: result.nextBeforeRevision };
+    })
+  ];
+}
+
 // src/entrypoints/http/mcp-panel-view.ts
 var validId3 = /^[A-Za-z0-9_-]{1,128}$/u;
 var validSession = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu;
@@ -34272,7 +34765,7 @@ function encodeBinaryHeader(value, desc) {
 
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/protocol/compression.js
 var compressedFlag = 1;
-function compressionNegotiate(available, requested, accepted, headerNameAcceptEncoding) {
+function compressionNegotiate(available, requested, accepted2, headerNameAcceptEncoding) {
   let request = null;
   let response = null;
   let error = void 0;
@@ -34287,10 +34780,10 @@ function compressionNegotiate(available, requested, accepted, headerNameAcceptEn
       });
     }
   }
-  if (accepted === null || accepted === "") {
+  if (accepted2 === null || accepted2 === "") {
     response = request;
   } else {
-    const acceptNames = accepted.split(",").map((n2) => n2.trim());
+    const acceptNames = accepted2.split(",").map((n2) => n2.trim());
     for (const name of acceptNames) {
       const found = available.find((c2) => c2.name === name);
       if (found) {
@@ -34520,12 +35013,12 @@ var __asyncDelegator = function(o2) {
     } : f;
   }
 };
-function pipe(source, ...rest) {
+function pipe(source2, ...rest) {
   return __asyncGenerator(this, arguments, function* pipe_1() {
     var _a;
     const [transforms, opt] = pickTransforms(rest);
     let abortable;
-    const sourceIt = source[Symbol.asyncIterator]();
+    const sourceIt = source2[Symbol.asyncIterator]();
     const cachedSource = {
       [Symbol.asyncIterator]() {
         return sourceIt;
@@ -35271,7 +35764,7 @@ function setTrailerStatus(target2, error) {
 var contentTypeMatcherCacheSize = 1024;
 function contentTypeMatcher(...supported2) {
   const cache = /* @__PURE__ */ new Map();
-  const source = supported2.reduce((previousValue, currentValue) => previousValue.concat("supported" in currentValue ? currentValue.supported : currentValue), []);
+  const source2 = supported2.reduce((previousValue, currentValue) => previousValue.concat("supported" in currentValue ? currentValue.supported : currentValue), []);
   function match(contentType) {
     if (contentType === null || contentType.length == 0) {
       return false;
@@ -35280,13 +35773,13 @@ function contentTypeMatcher(...supported2) {
     if (cached !== void 0) {
       return cached;
     }
-    const ok = source.some((re) => re.test(contentType));
+    const ok = source2.some((re) => re.test(contentType));
     if (cache.size < contentTypeMatcherCacheSize) {
       cache.set(contentType, ok);
     }
     return ok;
   }
-  match.supported = source;
+  match.supported = source2;
   return match;
 }
 
@@ -37480,15 +37973,15 @@ function readOrigin({ origin }) {
       throw new HttpRequestError(400, "An attached suggestion origin is required.");
   }
 }
-function toSource(source) {
+function toSource(source2) {
   return {
-    boardId: source.boardId,
-    sourceId: source.sourceId,
-    capturedBoardRevision: source.capturedBoardRevision,
-    objectIds: [...source.objectIds],
-    feedbackThreadId: source.feedbackThreadId,
-    targets: source.targets.map((target2) => ({ ...target2 })),
-    targetsBoardRevision: source.targetsBoardRevision
+    boardId: source2.boardId,
+    sourceId: source2.sourceId,
+    capturedBoardRevision: source2.capturedBoardRevision,
+    objectIds: [...source2.objectIds],
+    feedbackThreadId: source2.feedbackThreadId,
+    targets: source2.targets.map((target2) => ({ ...target2 })),
+    targetsBoardRevision: source2.targetsBoardRevision
   };
 }
 function toSuggestion(suggestion) {
@@ -38065,6 +38558,7 @@ function createWhiteboardRequestHandler(options, guest) {
   const {
     application,
     catalogApplication,
+    htmlPageApplication,
     archiveApplication,
     features,
     sharing,
@@ -38084,9 +38578,11 @@ function createWhiteboardRequestHandler(options, guest) {
   const routes = {
     unary: new Map([
       ...createWhiteboardRoutes(application),
+      ...!guest ? [createConvertedEmbedSourceRoute(application)] : [],
       ...createMcpPanelViewRoutes(application, Date.now),
       ...studioRoutes,
       ...createCatalogRoutes(catalogApplication, options.catalogChanges),
+      ...!guest && htmlPageApplication ? createHtmlPageRoutes(htmlPageApplication) : [],
       createArchiveReceiptRoute(archiveApplication),
       ...createBoardAssetRoutes(archiveApplication),
       ...sharing ? createSharingRoutes(sharing) : []
@@ -38292,12 +38788,12 @@ async function* stateLines(chunks) {
     throw invalidArchive("Archive ends within a state record");
   }
 }
-function jsonStructure(source) {
+function jsonStructure(source2) {
   let depth = 0;
   let count = 0;
   let insideString = false;
-  for (let index = 0; index < source.length; index++) {
-    const token2 = source[index];
+  for (let index = 0; index < source2.length; index++) {
+    const token2 = source2[index];
     if (insideString) {
       if (token2 === "\\") {
         index++;
@@ -38486,14 +38982,14 @@ function projectState(header, contents, reader2, artifactId, history) {
   }
   const budget = { maximum: MAX_ARCHIVE_STATE_BYTES, bytes: 0, nodes: 0 };
   const board = archiveRecord(reader2.payload(properties2.get("artifact"), budget));
-  const { title } = board;
+  const { title: title2 } = board;
   if (board.id !== artifactId) {
     throw invalidArchive("Archive manifest does not match the board identifier");
   }
   if (board.type !== "whiteboard") {
     throw new ArchiveReadError("incompatibleContent", "Archive does not contain a whiteboard");
   }
-  if (typeof title !== "string" || !title.trim()) {
+  if (typeof title2 !== "string" || !title2.trim()) {
     throw invalidArchive("Archive board title is missing");
   }
   const currentIndex = archiveIndex(header.current, contents.length);
@@ -38507,7 +39003,7 @@ function projectState(header, contents, reader2, artifactId, history) {
   const restore = details || legacyStudioBackup(current, board, history, reader2, budget);
   if (!restore) {
     return {
-      title,
+      title: title2,
       ...currentSceneFields(
         readScene(current, (reference2, allowance) => reader2.payload(reference2, allowance))
       ),
@@ -38531,7 +39027,7 @@ function projectState(header, contents, reader2, artifactId, history) {
     objects: scene(content).objects
   }));
   return {
-    title,
+    title: title2,
     ...currentSceneFields(scene(currentIndex)),
     assets,
     restoration: { artifact: board, details, history: restoredHistory }
@@ -38930,10 +39426,10 @@ async function readEntries(archive, limitForName) {
     await file.close();
   }
 }
-async function inflateEntry(source, bounds2, output, compressed) {
+async function inflateEntry(source2, bounds2, output, compressed) {
   const inflate = createInflateRaw();
   try {
-    await pipeline(source, inflate, bounds2, output);
+    await pipeline(source2, inflate, bounds2, output);
   } catch (error) {
     const code = error instanceof Error && "code" in error ? error.code : void 0;
     if (typeof code === "string" && code.startsWith("Z_")) {
@@ -38959,15 +39455,15 @@ async function extractEntry(archive, entry, file) {
       done(null, chunk);
     }
   });
-  const source = entry.compressed ? createReadStream(archive, {
+  const source2 = entry.compressed ? createReadStream(archive, {
     start: entry.dataOffset,
     end: entry.dataOffset + entry.compressed - 1
   }) : Readable.from([]);
   const output = createWriteStream(file, { flags: "wx" });
   if (entry.encoding === DEFLATE) {
-    await inflateEntry(source, bounds2, output, entry.compressed);
+    await inflateEntry(source2, bounds2, output, entry.compressed);
   } else {
-    await pipeline(source, bounds2, output);
+    await pipeline(source2, bounds2, output);
   }
   if (size !== entry.size || checksum !== entry.checksum) {
     throw invalidZip("ZIP entry failed integrity verification");
@@ -39013,9 +39509,9 @@ var endSignature = 101010256;
 var localHeaderBytes = 30;
 var centralHeaderBytes = 46;
 var endHeaderBytes = 22;
-function compress(source) {
+function compress(source2) {
   return new Promise((resolve, reject2) => {
-    deflateRaw(source, (error, result) => {
+    deflateRaw(source2, (error, result) => {
       if (error) {
         reject2(error);
       } else {
@@ -39142,8 +39638,8 @@ function entryLimit(name) {
 }
 function parseManifest(bytes) {
   try {
-    const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    return archiveRecord(JSON.parse(source));
+    const source2 = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return archiveRecord(JSON.parse(source2));
   } catch (error) {
     throw invalidArchive("Invalid archive manifest", { cause: error });
   }
@@ -39370,10 +39866,10 @@ function isTrashedBoardOwner(connection, boardId, actorId2) {
 }
 
 // src/infrastructure/adapters/board-registration/index.ts
-function registerBoard(connection, { boardId, ownerId, title, revision, updatedAtMillis, pinned, entryVersion }) {
-  connection.prepare("INSERT INTO boards (board_id, title, revision) VALUES (?, ?, ?)").run(boardId, title, revision);
-  connection.prepare("INSERT INTO board_members (board_id, actor_id, can_edit) VALUES (?, ?, 1)").run(boardId, ownerId);
-  connection.prepare("INSERT INTO board_lifecycle (board_id, owner_actor_id) VALUES (?, ?)").run(boardId, ownerId);
+function registerBoard(connection, { boardId, ownerId: ownerId2, title: title2, revision: revision2, updatedAtMillis, pinned, entryVersion }) {
+  connection.prepare("INSERT INTO boards (board_id, title, revision) VALUES (?, ?, ?)").run(boardId, title2, revision2);
+  connection.prepare("INSERT INTO board_members (board_id, actor_id, can_edit) VALUES (?, ?, 1)").run(boardId, ownerId2);
+  connection.prepare("INSERT INTO board_lifecycle (board_id, owner_actor_id) VALUES (?, ?)").run(boardId, ownerId2);
   connection.prepare(`
       INSERT INTO catalog_entries (board_id, updated_at_millis, pinned, entry_version)
       VALUES (?, ?, ?, ?)
@@ -39458,14 +39954,14 @@ function historyWriter(connection, boardId) {
         lifecycleKind
       );
     },
-    object(revision, objectId, before) {
+    object(revision2, objectId, before) {
       const values2 = before ? objectValues(before) : absentObject;
-      insertObject.run(boardId, revision, objectId, ...values2);
+      insertObject.run(boardId, revision2, objectId, ...values2);
     },
-    payload(revision, objectId, before) {
+    payload(revision2, objectId, before) {
       insertPayload.run(
         boardId,
-        revision,
+        revision2,
         objectId,
         before?.version ?? null,
         before?.kind ?? null,
@@ -39477,14 +39973,14 @@ function historyWriter(connection, boardId) {
     }
   };
 }
-function writeChanges(writer2, revision, before, after) {
+function writeChanges(writer2, revision2, before, after) {
   for (const [id, previous] of before) {
     const next = after.get(id);
     if (!sameObject(previous, next)) {
-      writer2.object(revision, id, previous);
+      writer2.object(revision2, id, previous);
     }
     if (!samePayload2(previous.payload, next?.payload)) {
-      writer2.payload(revision, id, previous.payload);
+      writer2.payload(revision2, id, previous.payload);
     }
     if (!next) {
       writer2.reserve(id);
@@ -39494,9 +39990,9 @@ function writeChanges(writer2, revision, before, after) {
     if (before.has(id)) {
       continue;
     }
-    writer2.object(revision, id);
+    writer2.object(revision2, id);
     if (next.payload) {
-      writer2.payload(revision, id);
+      writer2.payload(revision2, id);
     }
   }
 }
@@ -39570,11 +40066,11 @@ function booleanValue(value, name, defaultValue = false) {
   return value;
 }
 function remapSource(value, name, resolveSource) {
-  const source = optionalString2(value, name);
-  return source ? resolveSource(source, "reference") : source;
+  const source2 = optionalString2(value, name);
+  return source2 ? resolveSource(source2, "reference") : source2;
 }
 function remapMarkup(text3, resolveSource) {
-  return rewriteAssetMarkup(text3, (source) => resolveSource(source, "text"));
+  return rewriteAssetMarkup(text3, (source2) => resolveSource(source2, "text"));
 }
 function remapContent(value, resolveSource) {
   return rewriteAssetTextValues(value, resolveSource);
@@ -39752,14 +40248,14 @@ function documentBlock2(value, resolveSource) {
     children: children.map((child3) => documentBlock2(child3, resolveSource))
   };
 }
-function documentPayload(value, title, resolveSource) {
+function documentPayload(value, title2, resolveSource) {
   const document = record4(value, "document");
   if (document.schemaVersion !== 1) {
     throw new ArchiveObjectError("Invalid archived document schema version.");
   }
   const blocks = sequence2(document.blocks, "document blocks");
   return {
-    title,
+    title: title2,
     schemaVersion: 1,
     blocks: blocks.map((block2) => documentBlock2(block2, resolveSource))
   };
@@ -39768,22 +40264,22 @@ function todoSource2(value, origin) {
   if (value === void 0) {
     return;
   }
-  const source = record4(value, "todo source");
-  const artifactId = optionalString2(source.artifactId, "todo source board");
+  const source2 = record4(value, "todo source");
+  const artifactId = optionalString2(source2.artifactId, "todo source board");
   const boardId = origin && artifactId === origin.sourceBoardId ? origin.boardId : artifactId;
   return {
     boardId,
-    objectId: requiredId(source.elementId, "todo source object"),
-    blockId: optionalString2(source.blockId, "todo source block"),
-    itemId: optionalString2(source.itemId, "todo source item"),
-    version: source.version === void 0 ? void 0 : unsignedInteger(source.version, "todo source version")
+    objectId: requiredId(source2.elementId, "todo source object"),
+    blockId: optionalString2(source2.blockId, "todo source block"),
+    itemId: optionalString2(source2.itemId, "todo source item"),
+    version: source2.version === void 0 ? void 0 : unsignedInteger(source2.version, "todo source version")
   };
 }
-function todoPayload(value, title, origin) {
+function todoPayload(value, title2, origin) {
   const data = nullableData(value);
   const items = data.items === void 0 ? [] : sequence2(data.items, "todo items");
   return {
-    title,
+    title: title2,
     items: items.map((value2) => {
       const item = record4(value2, "todo item");
       return {
@@ -39847,10 +40343,10 @@ function cropValue(value) {
     zoom: numberValue(crop.zoom, "image crop zoom")
   };
 }
-function embedPayload(element, title, resolveSource) {
+function embedPayload(element, title2, resolveSource) {
   const html = optionalString2(element.html, "embed markup");
   return {
-    title,
+    title: title2,
     html: html === void 0 ? void 0 : remapMarkup(html, resolveSource),
     sourceRevision: element.sourceRevision === void 0 ? void 0 : unsignedInteger(element.sourceRevision, "embed source revision"),
     state: remapContent(element.state, resolveSource)
@@ -39992,6 +40488,7 @@ var nativeKinds = /* @__PURE__ */ new Set([
   "image",
   "video",
   "html",
+  "svg",
   "document",
   "table",
   "link",
@@ -40013,6 +40510,7 @@ var payloadKinds2 = /* @__PURE__ */ new Set([
   "table",
   "link",
   "embed",
+  "svg",
   "ink",
   "sticker",
   "extension"
@@ -40103,7 +40601,7 @@ function nativePayloadData(value, kind, resolveSource, origin) {
   const data = rewritePayloadAssetReferences(
     kind,
     record4(value, "object content"),
-    (source, type) => resolveSource(source, source.startsWith(prefix) ? type : "text")
+    (source2, type) => resolveSource(source2, source2.startsWith(prefix) ? type : "text")
   );
   if (kind !== "todo" || !Array.isArray(data.items)) {
     return data;
@@ -40115,8 +40613,8 @@ function nativePayloadData(value, kind, resolveSource, origin) {
       if (item.sourceRef === void 0) {
         return item;
       }
-      const source = record4(item.sourceRef, "todo source");
-      return source.boardId === origin.sourceBoardId ? { ...item, sourceRef: { ...source, boardId: origin.boardId } } : item;
+      const source2 = record4(item.sourceRef, "todo source");
+      return source2.boardId === origin.sourceBoardId ? { ...item, sourceRef: { ...source2, boardId: origin.boardId } } : item;
     })
   };
 }
@@ -40144,7 +40642,8 @@ function nativeObject(data, resolveSource, origin) {
   const unknownBody = bodyKind !== void 0 && !payloadKinds2.has(bodyKind);
   const missingVersion = bodyKind === void 0 !== (payloadVersion === void 0);
   const missingData = bodyKind === void 0 !== (native.data === void 0);
-  const invalidPayload = unknownBody || missingVersion || missingData;
+  const mismatchedSvg = kind === "svg" !== (bodyKind === "svg");
+  const invalidPayload = unknownBody || missingVersion || missingData || mismatchedSvg;
   if (invalidObject || invalidPayload) {
     throw new ArchiveObjectError("Invalid archived Studio II object content.");
   }
@@ -40206,32 +40705,32 @@ function versionDate(value, name) {
   return value === void 0 ? void 0 : unsignedInteger(value, name);
 }
 function parseVersion(entry, artifact2, native) {
-  const revision = unsigned(entry.revision, "history revision");
-  const title = requiredId(artifact2.title, "history title");
-  if (unsigned(artifact2.revision, "history board revision") !== revision) {
+  const revision2 = unsigned(entry.revision, "history revision");
+  const title2 = requiredId(artifact2.title, "history title");
+  if (unsigned(artifact2.revision, "history board revision") !== revision2) {
     throw new ArchiveObjectError("The archived version does not match its whiteboard revision.");
   }
   const data = native ? record4(entry.studioII, "Studio II version") : void 0;
   const actor = data ? void 0 : legacyActor(entry.actor);
   const actorId2 = data ? optionalString2(data.actorId, "version actor") : actor?.id;
   const savedAtMillis = data ? versionDate(data.savedAtMillis, "version date") : archivedDate(entry.createdAt, "version date");
-  const source = /^revision-(\d+)$/u.exec(
+  const source2 = /^revision-(\d+)$/u.exec(
     optionalString2(entry.restoredFrom, "version source") ?? ""
   );
   const sourceRevision = optionalVersion(
-    data ? data.sourceRevision : source?.[1],
+    data ? data.sourceRevision : source2?.[1],
     "source revision"
   );
   const kind = archivedVersionKind(data ? data.kind : entry.summary, data?.lifecycleKind);
   const missingActorOrDate = actorId2 === void 0 || savedAtMillis === void 0;
   const unknownCommit = kind !== "baseline" && missingActorOrDate;
-  const invalidSource = sourceRevision !== void 0 && sourceRevision >= revision;
+  const invalidSource = sourceRevision !== void 0 && sourceRevision >= revision2;
   if (unknownCommit || invalidSource) {
     throw new ArchiveObjectError("Invalid archived version provenance.");
   }
   return {
-    revision,
-    title,
+    revision: revision2,
+    title: title2,
     actorId: actorId2,
     agentName: actor?.agentName,
     savedAtMillis,
@@ -40246,12 +40745,12 @@ function parseVersion(entry, artifact2, native) {
 function boardMetadata(restoration) {
   const details = restoration?.details;
   const sourceRevision = restoration?.artifact.revision;
-  const revision = restoration ? unsigned(details?.revision ?? sourceRevision, "board revision") : 0n;
-  if (details && (details.version !== 1 || unsigned(sourceRevision, "board revision") !== revision)) {
+  const revision2 = restoration ? unsigned(details?.revision ?? sourceRevision, "board revision") : 0n;
+  if (details && (details.version !== 1 || unsigned(sourceRevision, "board revision") !== revision2)) {
     throw new ArchiveObjectError("Invalid archived Studio II version.");
   }
   return {
-    revision,
+    revision: revision2,
     createdAtMillis: versionDate(details?.createdAtMillis, "board creation date") ?? archivedDate(restoration?.artifact.createdAt, "board creation date"),
     updatedAtMillis: versionDate(details?.updatedAtMillis, "board modification date") ?? archivedDate(restoration?.artifact.updatedAt, "board modification date"),
     pinned: booleanValue(restoration?.artifact.pinned, "pinned board")
@@ -40261,17 +40760,17 @@ function compareScenes(left, right) {
   const normalize2 = (_key, value) => typeof value === "bigint" ? value.toString() : value;
   return left === right || JSON.stringify(left, normalize2) === JSON.stringify(right, normalize2);
 }
-function readVersions(restoration, revision, sourceBoardId, objects, scene) {
+function readVersions(restoration, revision2, sourceBoardId, objects, scene) {
   const history = [];
   for (const item of restoration.history) {
     const version3 = parseVersion(item.entry, item.artifact, restoration.details !== void 0);
     const previous = history.at(-1)?.revision;
     const discontinuity = previous !== void 0 && version3.revision !== previous + 1n;
-    if (item.artifact.id !== sourceBoardId || version3.revision > revision || discontinuity) {
+    if (item.artifact.id !== sourceBoardId || version3.revision > revision2 || discontinuity) {
       throw new ArchiveObjectError("Archived revisions do not form a continuous board history.");
     }
     const savedObjects = scene(item.objects);
-    if (version3.revision === revision && !compareScenes(savedObjects, objects)) {
+    if (version3.revision === revision2 && !compareScenes(savedObjects, objects)) {
       throw new ArchiveObjectError(
         "The latest archived version does not match the whiteboard scene."
       );
@@ -40282,7 +40781,7 @@ function readVersions(restoration, revision, sourceBoardId, objects, scene) {
   if (restoration.details && !latest) {
     throw new ArchiveObjectError("The archived Studio II snapshot has no version record.");
   }
-  if (latest && latest.revision !== revision) {
+  if (latest && latest.revision !== revision2) {
     throw new ArchiveObjectError("The archived revision does not match the latest version.");
   }
   return history;
@@ -40564,7 +41063,7 @@ function checkThreads(threads, messages, anchors) {
     }
   }
 }
-function prepareRestoredMetadata(details, ownerActorId, resolveSource) {
+function prepareRestoredMetadata(details, ownerActorId, resolveSource, boardRevision) {
   const feedback = optionalRecord(details.feedback, "feedback details");
   const threads = rows(feedback.threads, "threads", threadColumns);
   const messages = rows(feedback.messages, "feedback messages", messageColumns);
@@ -40573,7 +41072,7 @@ function prepareRestoredMetadata(details, ownerActorId, resolveSource) {
   const review = optionalRecord(details.reviewSources, "review source details");
   const sources = rows(review.sources, "review sources", reviewColumns);
   const snapshots = rows(review.targetSnapshots, "review target snapshots", snapshotColumns);
-  const sourceIds = uniqueIds(sources, (source) => source.source_id, "review source");
+  const sourceIds = uniqueIds(sources, (source2) => source2.source_id, "review source");
   uniqueIds(snapshots, (snapshot) => snapshot.source_id, "review target snapshot");
   if (snapshots.some((snapshot) => !sourceIds.has(snapshot.source_id))) {
     throw new ArchiveObjectError("An archived target snapshot has no review source.");
@@ -40589,13 +41088,71 @@ function prepareRestoredMetadata(details, ownerActorId, resolveSource) {
       text: typeof message.text === "string" ? rewriteAssetText(message.text, resolveSource) : message.text
     })),
     anchors,
-    sources: sources.map((source) => ({
-      ...source,
+    sources: sources.map((source2) => ({
+      ...source2,
       owner_actor_id: ownerActorId
     })),
     snapshots,
-    actors
+    actors,
+    convertedEmbedSources: readConvertedEmbedSources(
+      details.convertedEmbedSources,
+      boardRevision,
+      resolveSource
+    )
   };
+}
+var convertedSourceColumns = {
+  object_id: requiredId,
+  conversion_revision: unsigned,
+  payload_version: unsigned,
+  source_revision: unsigned,
+  embed_json: stringValue2
+};
+var embedFields = /* @__PURE__ */ new Set(["title", "html", "sourceRevision", "state"]);
+var embedBytes = new TextEncoder();
+function readConvertedEmbedSources(value, boardRevision, resolveSource) {
+  const name = "converted HTML sources";
+  const items = value === void 0 ? [] : sequence2(value, name);
+  if (items.length > 4e3) {
+    throw new ArchiveObjectError("Too many archived converted HTML sources.");
+  }
+  const ids = /* @__PURE__ */ new Set();
+  return items.map((item) => {
+    const entry = record4(item, "converted HTML source");
+    const objectId = requiredId(entry.objectId, "converted object ID");
+    const conversionRevision = within(boardRevision, 1n)(
+      entry.conversionRevision,
+      "conversion revision"
+    );
+    const payloadVersion = unsigned(entry.payloadVersion, "converted payload version");
+    const sourceRevision = unsigned(entry.sourceRevision, "converted HTML source revision");
+    const id = objectId + ":" + conversionRevision;
+    if (ids.has(id)) {
+      throw new ArchiveObjectError("Duplicate archived converted HTML source.");
+    }
+    ids.add(id);
+    const embed = record4(entry.embed, "converted HTML content");
+    const validFields = Object.keys(embed).every((field) => embedFields.has(field));
+    const validText2 = [embed.title, embed.html].every(
+      (field) => field === void 0 || typeof field === "string"
+    );
+    const matchingRevision = embed.sourceRevision === void 0 || unsigned(embed.sourceRevision, "converted embed revision") === sourceRevision;
+    if (!validFields || !validText2 || !matchingRevision) {
+      throw new ArchiveObjectError("Invalid archived converted HTML content.");
+    }
+    const rewritten = rewritePayloadAssetReferences("embed", embed, resolveSource);
+    const json = JSON.stringify(rewritten);
+    if (embedBytes.encode(json).byteLength > 1024 * 1024) {
+      throw new ArchiveObjectError("Archived converted HTML source is too large.");
+    }
+    return {
+      object_id: objectId,
+      conversion_revision: conversionRevision,
+      payload_version: payloadVersion,
+      source_revision: sourceRevision,
+      embed_json: json
+    };
+  });
 }
 function writeRows(connection, boardId, table, columns, values2) {
   if (!values2.length) {
@@ -40622,6 +41179,13 @@ function writeRestoredMetadata(connection, boardId, metadata) {
     metadata.snapshots
   );
   writeRows(connection, boardId, "board_archive_actors", actorColumns, metadata.actors);
+  writeRows(
+    connection,
+    boardId,
+    "board_converted_embed_sources",
+    convertedSourceColumns,
+    metadata.convertedEmbedSources
+  );
 }
 
 // src/infrastructure/adapters/archives/publication.ts
@@ -40659,14 +41223,14 @@ function legacyVersionAuthors(history) {
 function preparePublication(archive, { actorId: actorId2, boardId }, validate) {
   const prefix = `/assets/${archive.sourceBoardId}/`;
   const assetIds = /* @__PURE__ */ new Set();
-  function resolveSource(source, kind) {
-    if (!source.startsWith("/assets/")) {
-      return source;
+  function resolveSource(source2, kind) {
+    if (!source2.startsWith("/assets/")) {
+      return source2;
     }
-    const assetId = source.slice(prefix.length);
-    if (!source.startsWith(prefix) || !archive.assets.has(assetId)) {
+    const assetId = source2.slice(prefix.length);
+    if (!source2.startsWith(prefix) || !archive.assets.has(assetId)) {
       if (kind === "text") {
-        return source;
+        return source2;
       }
       throw new ArchiveObjectError("The board refers to an asset absent from its archive.");
     }
@@ -40682,16 +41246,21 @@ function preparePublication(archive, { actorId: actorId2, boardId }, validate) {
     archive.restoration
   );
   const details = archive.restoration?.details ?? legacyVersionAuthors(scene.history);
-  const metadata = details ? prepareRestoredMetadata(details, actorId2, resolveSource) : void 0;
+  const metadata = details ? prepareRestoredMetadata(
+    details,
+    actorId2,
+    (source2, kind) => resolveSource(source2, source2.startsWith(prefix) ? kind : "text"),
+    scene.revision
+  ) : void 0;
   return { ...scene, assetIds, metadata };
 }
-function writeBoard(connection, command, title, { revision, pinned, createdAtMillis, updatedAtMillis }) {
+function writeBoard(connection, command, title2, { revision: revision2, pinned, createdAtMillis, updatedAtMillis }) {
   const { actorId: actorId2, boardId } = command;
   registerBoard(connection, {
     boardId,
     ownerId: actorId2,
-    title,
-    revision,
+    title: title2,
+    revision: revision2,
     updatedAtMillis: updatedAtMillis ?? command.updatedAtMillis,
     pinned,
     entryVersion: 0n
@@ -40867,7 +41436,7 @@ function importBoardAsset(connection, actorId2, boardId, assetId, signature, ass
   `).get(boardId, assetId);
   return existing ? { kind: "asset", asset: reference(boardId, existing) } : { kind: "rejected", reason: "notFound" };
 }
-function hasSuggestionReference(connection, boardId, source, check) {
+function hasSuggestionReference(connection, boardId, source2, check) {
   const query = connection.prepare(`
     SELECT edit_kind AS kind, edit_bytes AS bytes
     FROM board_suggestion_options
@@ -40878,7 +41447,7 @@ function hasSuggestionReference(connection, boardId, source, check) {
     CROSS JOIN json_each(plan.plan_json, '$.additionalEdits') AS edit
     WHERE plan.board_id = ?1
   `);
-  for (const { kind, bytes: storedBytes } of query.iterate(boardId, source)) {
+  for (const { kind, bytes: storedBytes } of query.iterate(boardId, source2)) {
     if (kind !== "geometry" && kind !== "content") {
       throw new Error("Invalid saved suggestion edit kind.");
     }
@@ -40886,35 +41455,37 @@ function hasSuggestionReference(connection, boardId, source, check) {
     if (!(bytes instanceof Uint8Array)) {
       throw new Error("Invalid saved suggestion edit bytes.");
     }
-    if (check({ kind, bytes }, source)) {
+    if (check({ kind, bytes }, source2)) {
       return true;
     }
   }
   return false;
 }
-function hasReference(connection, boardId, source) {
+function hasReference(connection, boardId, source2) {
   const payloads = connection.prepare(`
     SELECT body_kind, body_json FROM object_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
     UNION ALL
     SELECT body_kind, body_json FROM board_history_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+    UNION ALL
+    SELECT 'embed', embed_json FROM board_converted_embed_sources WHERE board_id = ?1 AND instr(embed_json, ?2) > 0
   `);
-  for (const { body_kind: kind, body_json: json } of payloads.iterate(boardId, source)) {
+  for (const { body_kind: kind, body_json: json } of payloads.iterate(boardId, source2)) {
     if (typeof kind !== "string" || typeof json !== "string") {
       throw new Error("Invalid stored board payload.");
     }
     const value = JSON.parse(json);
-    if (hasPayloadAssetReference(kind, value, source)) {
+    if (hasPayloadAssetReference(kind, value, source2)) {
       return true;
     }
   }
   const messages = connection.prepare(`
     SELECT text FROM feedback_messages WHERE board_id = ?1 AND instr(text, ?2) > 0
   `);
-  for (const { text: text3 } of messages.iterate(boardId, source)) {
+  for (const { text: text3 } of messages.iterate(boardId, source2)) {
     if (typeof text3 !== "string") {
       throw new Error("Invalid stored feedback text.");
     }
-    if (hasAssetTextReference(text3, source)) {
+    if (hasAssetTextReference(text3, source2)) {
       return true;
     }
   }
@@ -40930,8 +41501,8 @@ function deleteBoardAsset(connection, actorId2, boardId, assetId, checkSuggestio
   if (!existing) {
     return readRemoved(connection, boardId, assetId) ? { kind: "removed", assetId } : { kind: "rejected", reason: "notFound" };
   }
-  const source = assetSource2(boardId, assetId);
-  if (hasReference(connection, boardId, source) || hasSuggestionReference(connection, boardId, source, checkSuggestionAsset)) {
+  const source2 = assetSource2(boardId, assetId);
+  if (hasReference(connection, boardId, source2) || hasSuggestionReference(connection, boardId, source2, checkSuggestionAsset)) {
     return { kind: "rejected", reason: "referenceInUse" };
   }
   connection.prepare(`
@@ -41033,12 +41604,12 @@ function readReceipt(connection, actorId2, commandId) {
   if (!row) {
     return void 0;
   }
-  const { signature, board_id: boardId, title, rejection_reason: reason } = row;
+  const { signature, board_id: boardId, title: title2, rejection_reason: reason } = row;
   if (typeof signature !== "string") {
     throw new Error("Invalid archive import signature.");
   }
-  if (typeof boardId === "string" && typeof title === "string") {
-    return { signature, receipt: { commandId, outcome: { kind: "imported", boardId, title } } };
+  if (typeof boardId === "string" && typeof title2 === "string") {
+    return { signature, receipt: { commandId, outcome: { kind: "imported", boardId, title: title2 } } };
   }
   if (!isRejectionReason(reason)) {
     throw new Error("Invalid archive import rejection.");
@@ -41065,10 +41636,10 @@ function replayReceipt(connection, command, signature) {
 }
 function publishArchive(connection, command, archive, validate) {
   const { actorId: actorId2, boardId, commandId } = command;
-  const { signature, title } = archive;
-  const replay = replayReceipt(connection, command, signature);
-  if (replay) {
-    return replay;
+  const { signature, title: title2 } = archive;
+  const replay2 = replayReceipt(connection, command, signature);
+  if (replay2) {
+    return replay2;
   }
   let publication;
   try {
@@ -41082,7 +41653,7 @@ function publishArchive(connection, command, archive, validate) {
   writePublication(connection, command, archive, publication);
   return writeReceipt3(connection, actorId2, signature, {
     commandId,
-    outcome: { kind: "imported", boardId, title }
+    outcome: { kind: "imported", boardId, title: title2 }
   });
 }
 function recordReadRejection(database, command, error) {
@@ -41148,21 +41719,21 @@ function record5(value) {
   }
   return value;
 }
-function rebindTodoSource(source, scope2) {
-  if (typeof source.objectId !== "string" || !source.objectId) {
+function rebindTodoSource(source2, scope2) {
+  if (typeof source2.objectId !== "string" || !source2.objectId) {
     return false;
   }
-  const { boardId } = source;
+  const { boardId } = source2;
   const explicitSource = boardId === scope2.sourceBoardId;
   if (boardId !== void 0 && !explicitSource) {
     return false;
   }
   if (explicitSource) {
-    source.boardId = scope2.destinationBoardId;
+    source2.boardId = scope2.destinationBoardId;
   }
-  const hadVersion = "version" in source;
+  const hadVersion = "version" in source2;
   if (hadVersion) {
-    delete source.version;
+    delete source2.version;
   }
   return explicitSource || hadVersion;
 }
@@ -41172,8 +41743,8 @@ function rewriteTodo(body, scope2) {
   }
   let changed = false;
   for (const value of body.items) {
-    const source = record5(record5(value)?.sourceRef);
-    if (source && rebindTodoSource(source, scope2)) {
+    const source2 = record5(record5(value)?.sourceRef);
+    if (source2 && rebindTodoSource(source2, scope2)) {
       changed = true;
     }
   }
@@ -41189,10 +41760,10 @@ function rewriteCopyPayload(bodyKind, bodyJson, scope2) {
     return rewriteTodo(body, scope2) ? JSON.stringify(body) : void 0;
   }
   let changed = false;
-  const rewritten = rewritePayloadAssetReferences(bodyKind, body, (source, kind) => {
-    const asset = readBoardAssetSource(source);
+  const rewritten = rewritePayloadAssetReferences(bodyKind, body, (source2, kind) => {
+    const asset = readBoardAssetSource(source2);
     if (asset?.boardId !== scope2.sourceBoardId || !scope2.includeAsset(asset.assetId, kind === "reference")) {
-      return source;
+      return source2;
     }
     changed = true;
     return "/studio-archive-assets/" + scope2.destinationBoardId + "/" + asset.assetId;
@@ -41232,12 +41803,12 @@ function inspectCopy(connection, sourceBoardId, destinationBoardId) {
   const scope2 = {
     sourceBoardId,
     destinationBoardId,
-    includeAsset(assetId, required) {
+    includeAsset(assetId, required2) {
       if (assetIds.has(assetId)) {
         return true;
       }
       if (present.get(sourceBoardId, assetId) === void 0) {
-        if (required) {
+        if (required2) {
           throw new CopyPayloadError();
         }
         return false;
@@ -41279,14 +41850,14 @@ function copyCurrentScene(connection, scope2) {
 }
 function applyPayloadRewrites(connection, plan) {
   const { scope: scope2, changedPayloadIds } = plan;
-  const source = connection.prepare(
+  const source2 = connection.prepare(
     "SELECT body_kind, body_json FROM object_payloads WHERE board_id = ? AND object_id = ?"
   );
   const update2 = connection.prepare(
     "UPDATE object_payloads SET body_json = ? WHERE board_id = ? AND object_id = ?"
   );
   for (const objectId of changedPayloadIds) {
-    const row = source.get(scope2.sourceBoardId, objectId);
+    const row = source2.get(scope2.sourceBoardId, objectId);
     if (!row) {
       throw new Error("The source board payload disappeared during copying.");
     }
@@ -41401,13 +41972,13 @@ function unsigned2(value) {
   return decoded;
 }
 function readBoard(value) {
-  const { boardId, title, updatedAtMillis, pinned, entryVersion, canManage } = record6(value);
+  const { boardId, title: title2, updatedAtMillis, pinned, entryVersion, canManage } = record6(value);
   if (typeof pinned !== "boolean" || typeof canManage !== "boolean") {
     throw new Error("Invalid stored catalog receipt flags.");
   }
   return {
     boardId: text2(boardId),
-    title: text2(title),
+    title: text2(title2),
     updatedAtMillis: updatedAtMillis === void 0 ? void 0 : unsigned2(updatedAtMillis),
     pinned,
     entryVersion: unsigned2(entryVersion),
@@ -41746,8 +42317,8 @@ function childElement(node, tag2) {
     (child3) => isElement2(child3) && child3.tagName === tag2
   );
 }
-function sanitizeThumbnailHtml(source, index) {
-  const document = parse(source);
+function sanitizeThumbnailHtml(source2, index) {
+  const document = parse(source2);
   const html = childElement(document, "html");
   const body = childElement(html, "body");
   if (!body) {
@@ -41860,19 +42431,19 @@ function readImages(connection, boardId) {
   const prefix = "/studio-archive-assets/" + boardId + "/";
   let statement;
   let remaining = maximumEmbeddedImageBytes;
-  return (source) => {
-    if (typeof source !== "string" || remaining === 0) {
+  return (source2) => {
+    if (typeof source2 !== "string" || remaining === 0) {
       return void 0;
     }
-    if (!source.startsWith(prefix)) {
-      const data = embeddedImage.exec(source)?.[1];
+    if (!source2.startsWith(prefix)) {
+      const data = embeddedImage.exec(source2)?.[1];
       if (data && Buffer.byteLength(data, "base64") <= remaining) {
         remaining -= Buffer.byteLength(data, "base64");
-        return source;
+        return source2;
       }
       return void 0;
     }
-    const id = source.slice(prefix.length);
+    const id = source2.slice(prefix.length);
     if (!assetIdentifier.test(id)) {
       return void 0;
     }
@@ -41950,21 +42521,21 @@ function readDetailedObjects(connection, boardId, objects) {
 }
 function readCatalogThumbnail(connection, lookup, cached) {
   const { boardId } = lookup;
-  const revision = visibleRevision(connection, lookup);
-  if (revision === void 0) {
+  const revision2 = visibleRevision(connection, lookup);
+  if (revision2 === void 0) {
     return { kind: "forbidden" };
   }
-  if (revision !== lookup.revision) {
+  if (revision2 !== lookup.revision) {
     return { kind: "unavailable" };
   }
-  if (cached?.revision === revision) {
+  if (cached?.revision === revision2) {
     return { kind: "thumbnail", thumbnail: cached };
   }
   const bounds2 = readBounds(connection, boardId);
   if (!bounds2) {
     return {
       kind: "scene",
-      scene: { revision, left: 0, top: 0, right: 0, bottom: 0, objects: [] }
+      scene: { revision: revision2, left: 0, top: 0, right: 0, bottom: 0, objects: [] }
     };
   }
   const objects = readRows2(connection, boardId, bounds2.total).map(readObject2);
@@ -41972,7 +42543,7 @@ function readCatalogThumbnail(connection, lookup, cached) {
     kind: "scene",
     scene: {
       ...bounds2,
-      revision,
+      revision: revision2,
       objects: bounds2.total <= maximumDetailedObjects ? readDetailedObjects(connection, boardId, objects) : objects
     }
   };
@@ -42007,7 +42578,7 @@ function updateWorkbenchPreferences(connection, actorId2, { layout, theme, pinne
 // src/infrastructure/adapters/catalog/index.ts
 var catalogOrderings = {
   recent: {
-    columns: "-pinned, -COALESCE(updated_at_millis, -1), board_id",
+    columns: "-pinned, -COALESCE(updated_at_millis, -1)",
     parameters: "-?, -COALESCE(?, -1), ?",
     values: ({ pinned, updatedAtMillis, boardId }) => [
       Number(pinned),
@@ -42016,17 +42587,17 @@ var catalogOrderings = {
     ]
   },
   title: {
-    columns: "-pinned, lower(title), board_id",
+    columns: "-pinned, lower(title)",
     parameters: "-?, lower(?), ?",
-    values: ({ pinned, title, boardId }) => [Number(pinned), title, boardId]
+    values: ({ pinned, title: title2, boardId }) => [Number(pinned), title2, boardId]
   }
 };
 var trashOrderings = {
   recent: catalogOrderings.recent,
   title: {
-    columns: "lower(title), board_id",
+    columns: "lower(title)",
     parameters: "lower(?), ?",
-    values: ({ title, boardId }) => [title, boardId]
+    values: ({ title: title2, boardId }) => [title2, boardId]
   }
 };
 var catalogColumns = `
@@ -42046,6 +42617,10 @@ var activeBoards = "l.trashed_at_millis IS NULL";
 var activePinnedBoards = activeBoards + " AND c.pinned = 1";
 var ownedTrash = "l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL";
 var ownedPinnedTrash = ownedTrash + " AND c.pinned = 1";
+var htmlPageColumns = `
+  NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
+  1 AS can_manage, p.trashed_at_millis
+`;
 function readUnsigned(value, fieldName) {
   if (typeof value !== "bigint" || value < 0n) {
     throw new Error(`Invalid catalog integer for ${fieldName}.`);
@@ -42055,13 +42630,13 @@ function readUnsigned(value, fieldName) {
 function readSummary(row) {
   const {
     board_id: boardId,
-    title,
+    title: title2,
     updated_at_millis: updatedAtMillis,
     pinned,
     entry_version: entryVersion,
     can_manage: canManage
   } = row;
-  if (typeof boardId !== "string" || typeof title !== "string") {
+  if (typeof boardId !== "string" || typeof title2 !== "string") {
     throw new Error("Invalid catalog board identity.");
   }
   if (pinned !== 0n && pinned !== 1n) {
@@ -42072,7 +42647,7 @@ function readSummary(row) {
   }
   return {
     boardId,
-    title,
+    title: title2,
     updatedAtMillis: updatedAtMillis === null ? void 0 : readUnsigned(updatedAtMillis, "updated_at_millis"),
     pinned: pinned === 1n,
     entryVersion: readUnsigned(entryVersion, "entry_version"),
@@ -42085,11 +42660,40 @@ function readListSummary(row) {
     previewRevision: readUnsigned(row.preview_revision, "preview_revision")
   };
 }
+function readHtmlPageSummary(row) {
+  const { page_id: pageId, title: title2, page_folder_id: folderId, pinned } = row;
+  if (typeof pageId !== "string" || typeof title2 !== "string") {
+    throw new Error("Invalid catalogue HTML page identity.");
+  }
+  if (pinned !== 0n && pinned !== 1n) {
+    throw new Error("Invalid catalogue HTML page pin state.");
+  }
+  return {
+    pageId,
+    title: title2,
+    updatedAtMillis: readUnsigned(row.updated_at_millis, "updated_at_millis"),
+    pinned: pinned === 1n,
+    entryVersion: readUnsigned(row.entry_version, "entry_version"),
+    canManage: true,
+    folderId: typeof folderId === "string" ? folderId : void 0
+  };
+}
+function readWorkItem(row) {
+  const trashedAtMillis = row.trashed_at_millis === null ? void 0 : readUnsigned(row.trashed_at_millis, "trashed_at_millis");
+  if (row.item_kind === 1n) {
+    return { kind: "board", board: readListSummary(row), trashedAtMillis };
+  }
+  if (row.item_kind === 2n) {
+    return { kind: "htmlPage", htmlPage: readHtmlPageSummary(row), trashedAtMillis };
+  }
+  throw new Error("Invalid catalogue work type.");
+}
 function listRows(connection, lookup, condition, ordering) {
   const { actorId: actorId2, query, limit, after, offset: offset2 = 0 } = lookup;
   const titleFilter = query ? "AND instr(studio_unicode_lower(b.title), ?) > 0" : "";
   const search = query ? [query.toLocaleLowerCase()] : [];
-  const boundary = after ? `WHERE (${ordering.columns}) > (${ordering.parameters})` : "";
+  const columns = ordering.columns + ", board_id";
+  const boundary = after ? `WHERE (${columns}) > (${ordering.parameters})` : "";
   const values2 = after ? ordering.values(after) : [];
   const statement = connection.prepare(`
     WITH visible AS (
@@ -42101,7 +42705,7 @@ function listRows(connection, lookup, condition, ordering) {
       trashed_at_millis, preview_revision
     FROM visible
     ${boundary}
-    ORDER BY ${ordering.columns}
+    ORDER BY ${columns}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
@@ -42114,34 +42718,77 @@ function listBoards2(connection, lookup) {
   );
 }
 function readFolderItem(row) {
-  return row.item_kind === 0n ? { kind: "folder", folder: readFolderSummary(row) } : { kind: "board", board: readListSummary(row) };
+  return row.item_kind === 0n ? { kind: "folder", folder: readFolderSummary(row) } : readWorkItem(row);
 }
-function listFolder2(connection, { actorId: actorId2, folderId, limit, offset: offset2 }) {
+function listWorks2(connection, lookup) {
+  const { actorId: actorId2, query, order, view, pinnedOnly, after, limit, offset: offset2 = 0 } = lookup;
+  const trashed = view === "works-trash";
+  const ordering = (trashed ? trashOrderings : catalogOrderings)[order];
+  const columns = ordering.columns + ", work_key";
+  const filters = [
+    ...query ? ["instr(studio_unicode_lower(title), ?) > 0"] : [],
+    ...pinnedOnly ? ["pinned = 1"] : [],
+    ...after ? [`(${columns}) > (${ordering.parameters})`] : []
+  ];
+  const where = filters.length ? "WHERE " + filters.join(" AND ") : "";
+  const statement = connection.prepare(`
+    WITH visible AS (
+      SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision,
+        NULL AS page_id, NULL AS page_folder_id, 'board:' || b.board_id AS work_key
+      ${catalogTables}
+      WHERE m.actor_id = ? AND ${trashed ? ownedTrash : activeBoards}
+      UNION ALL
+      SELECT 2, ${htmlPageColumns}, NULL, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
+      FROM html_pages AS p
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? "NOT NULL" : "NULL"}
+    )
+    SELECT * FROM visible
+    ${where}
+    ORDER BY ${columns}
+    LIMIT ? OFFSET ?
+  `);
+  statement.setReadBigInts(true);
+  const search = query ? [query.toLocaleLowerCase()] : [];
+  const boundary = after ? ordering.values(after) : [];
+  return statement.all(actorId2, actorId2, ...search, ...boundary, limit, offset2).map(readWorkItem);
+}
+function listFolder2(connection, { actorId: actorId2, folderId, includeHtmlPages, limit, offset: offset2 }) {
   const path3 = folderId === void 0 ? [] : readFolderPath(connection, actorId2, folderId);
   if (folderId !== void 0 && path3.length === 0) {
     return void 0;
   }
+  const pages = includeHtmlPages ? `
+      UNION ALL
+      SELECT 2, NULL, NULL, ${htmlPageColumns}, NULL,
+        p.page_id, p.folder_id, 'htmlPage:' || p.page_id
+      FROM html_pages AS p
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS NULL AND p.folder_id IS ?
+    ` : "";
   const statement = connection.prepare(`
     WITH members AS (
       SELECT 0 AS item_kind, folder_id, name, NULL AS board_id, NULL AS title,
         NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
-        NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision
+        NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision,
+        NULL AS page_id, NULL AS page_folder_id, NULL AS work_key
       FROM catalog_folders
       WHERE actor_id = ? AND parent_folder_id IS ?
       UNION ALL
-      SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision
+      SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
+        NULL, NULL, 'board:' || b.board_id
       ${catalogTables}
       LEFT JOIN catalog_board_placements AS placement
         ON placement.actor_id = m.actor_id AND placement.board_id = b.board_id
       WHERE m.actor_id = ? AND ${activeBoards} AND placement.folder_id IS ?
+      ${pages}
     )
     SELECT * FROM members
-    ORDER BY item_kind, lower(name), ${catalogOrderings.recent.columns}, folder_id
+    ORDER BY item_kind > 0, lower(name), ${catalogOrderings.recent.columns}, work_key, folder_id
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
   const parent = folderId ?? null;
-  const items = statement.all(actorId2, parent, actorId2, parent, limit, offset2);
+  const pageArguments = includeHtmlPages ? [actorId2, parent] : [];
+  const items = statement.all(actorId2, parent, actorId2, parent, ...pageArguments, limit, offset2);
   return { path: path3, items: items.map(readFolderItem) };
 }
 function listTrashedBoards2(connection, lookup) {
@@ -42210,18 +42857,18 @@ function getManagedBoard(connection, actorId2, boardId) {
     trashedAtMillis: row.trashed_at_millis === null ? void 0 : readUnsigned(row.trashed_at_millis, "trashed_at_millis")
   };
 }
-function changeBoard(connection, change, recordLifecycleVersion, lifecycle2) {
+function changeBoard(connection, change, recordLifecycleVersion, lifecycle3) {
   const { board, trashedAtMillis } = change;
-  const { boardId, title, updatedAtMillis, entryVersion, pinned } = board;
+  const { boardId, title: title2, updatedAtMillis, entryVersion, pinned } = board;
   if (updatedAtMillis === void 0) {
     throw new Error("Catalog changes require an update timestamp.");
   }
-  connection.prepare("UPDATE boards SET title = ? WHERE board_id = ?").run(title, boardId);
-  if (lifecycle2) {
+  connection.prepare("UPDATE boards SET title = ? WHERE board_id = ?").run(title2, boardId);
+  if (lifecycle3) {
     recordLifecycleVersion(connection, {
-      ...lifecycle2,
+      ...lifecycle3,
       boardId,
-      title,
+      title: title2,
       savedAtMillis: Number(updatedAtMillis)
     });
   }
@@ -42240,14 +42887,14 @@ function deleteBoard(connection, boardId) {
 }
 function saveBoard(connection, actorId2, receipt) {
   const { commandId, board, folderId } = receipt;
-  const { boardId, title, updatedAtMillis, pinned, entryVersion } = board;
+  const { boardId, title: title2, updatedAtMillis, pinned, entryVersion } = board;
   if (updatedAtMillis === void 0) {
     throw new Error("New catalog entries require an update timestamp.");
   }
   registerBoard(connection, {
     boardId,
     ownerId: actorId2,
-    title,
+    title: title2,
     revision: 0n,
     updatedAtMillis,
     pinned,
@@ -42258,7 +42905,7 @@ function saveBoard(connection, actorId2, receipt) {
       actor_id, command_id, board_id, title, updated_at_millis, pinned, entry_version
     )
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(actorId2, commandId, boardId, title, updatedAtMillis, Number(pinned), entryVersion);
+  `).run(actorId2, commandId, boardId, title2, updatedAtMillis, Number(pinned), entryVersion);
   if (folderId !== void 0) {
     placeBoard(connection, actorId2, boardId, folderId);
     connection.prepare(
@@ -42268,14 +42915,14 @@ function saveBoard(connection, actorId2, receipt) {
   return Number(updatedAtMillis);
 }
 function saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt) {
-  const rejected7 = duplicateBoard2(
+  const rejected8 = duplicateBoard2(
     connection,
     sourceBoardId,
     receipt.board.boardId,
     () => saveBoard(connection, actorId2, receipt)
   );
-  if (rejected7) {
-    return rejected7;
+  if (rejected8) {
+    return rejected8;
   }
   connection.prepare(
     "INSERT INTO catalog_duplicate_sources (actor_id, command_id, source_board_id) VALUES (?, ?, ?)"
@@ -42288,6 +42935,7 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
     listBoards: (lookup) => database.read((connection) => listBoards2(connection, lookup)),
     listFolder: (lookup) => database.read((connection) => listFolder2(connection, lookup)),
     listTrashedBoards: (lookup) => database.read((connection) => listTrashedBoards2(connection, lookup)),
+    listWorks: (lookup) => database.read((connection) => listWorks2(connection, lookup)),
     readThumbnail: (lookup, cached) => database.read((connection) => readCatalogThumbnail(connection, lookup, cached)),
     getReceipt: (actorId2, commandId) => database.read((connection) => getReceipt(connection, actorId2, commandId)?.receipt),
     readPreferences: (actorId2) => database.read((connection) => readWorkbenchPreferences(connection, actorId2)),
@@ -42300,10 +42948,10 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
           saveBoard: (actorId2, receipt, creationAuthorId) => {
             const savedAtMillis = saveBoard(connection, actorId2, receipt);
             if (creationAuthorId) {
-              const { boardId, title } = receipt.board;
+              const { boardId, title: title2 } = receipt.board;
               recordCreationVersion(connection, {
                 boardId,
-                title,
+                title: title2,
                 actorId: creationAuthorId,
                 savedAtMillis
               });
@@ -42311,9 +42959,9 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
             changed = true;
           },
           duplicateBoard: (actorId2, sourceBoardId, receipt) => {
-            const rejected7 = saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt);
-            changed ||= rejected7 === void 0;
-            return rejected7;
+            const rejected8 = saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt);
+            changed ||= rejected8 === void 0;
+            return rejected8;
           },
           getManagedBoard: (actorId2, boardId) => getManagedBoard(connection, actorId2, boardId),
           getActiveBoard: (actorId2, boardId) => getActiveBoard(connection, actorId2, boardId),
@@ -42331,8 +42979,8 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
               changed = true;
             }
           },
-          changeBoard: (board, lifecycle2) => {
-            changeBoard(connection, board, recordLifecycleVersion, lifecycle2);
+          changeBoard: (board, lifecycle3) => {
+            changeBoard(connection, board, recordLifecycleVersion, lifecycle3);
             changed = true;
           },
           deleteBoard: (boardId) => {
@@ -42763,8 +43411,8 @@ function readSelectionSnapshot(value) {
     throw new Error("Invalid stored feedback selection.");
   }
   const frozenTargets = input.frozenTargets.map((entry) => {
-    const source = fields2(entry);
-    return { reference: targetReference(source.reference), object: frozenObject(source.object) };
+    const source2 = fields2(entry);
+    return { reference: targetReference(source2.reference), object: frozenObject(source2.object) };
   });
   return {
     target: {
@@ -43077,6 +43725,351 @@ function createFeedbackRepository(database) {
         saveReceipt: (actorId2, stored) => saveReceipt(connection, actorId2, stored)
       })
     )
+  };
+}
+
+// src/infrastructure/adapters/html-pages/schema.ts
+var htmlPageSchema = `
+  CREATE TABLE IF NOT EXISTS html_pages (
+    page_id TEXT PRIMARY KEY NOT NULL,
+    owner_actor_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    updated_at_millis INTEGER NOT NULL,
+    pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)),
+    entry_version INTEGER NOT NULL CHECK (entry_version >= 0),
+    trashed_at_millis INTEGER,
+    folder_id TEXT,
+    head_revision INTEGER NOT NULL CHECK (head_revision >= 0),
+    FOREIGN KEY (owner_actor_id, folder_id) REFERENCES catalog_folders (actor_id, folder_id)
+  ) STRICT;
+
+  CREATE INDEX IF NOT EXISTS html_pages_by_owner
+    ON html_pages (owner_actor_id, trashed_at_millis, folder_id, pinned, updated_at_millis);
+
+  CREATE TABLE IF NOT EXISTS html_page_revisions (
+    page_id TEXT NOT NULL REFERENCES html_pages (page_id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL CHECK (revision >= 0),
+    updated_at_millis INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    PRIMARY KEY (page_id, revision)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS html_page_command_receipts (
+    owner_actor_id TEXT NOT NULL,
+    command_id TEXT NOT NULL,
+    request_fingerprint TEXT NOT NULL,
+    page_id TEXT NOT NULL,
+    entry_snapshot TEXT,
+    body_revision INTEGER,
+    PRIMARY KEY (owner_actor_id, command_id)
+  ) STRICT;
+
+  CREATE INDEX IF NOT EXISTS html_page_receipts_by_page
+    ON html_page_command_receipts (owner_actor_id, page_id);
+`;
+
+// src/infrastructure/adapters/html-pages/storage.ts
+function requiredText(value) {
+  if (typeof value !== "string") {
+    throw new TypeError("Invalid stored HTML page text value.");
+  }
+  return value;
+}
+function unsignedInteger2(value) {
+  if (typeof value === "bigint" && value >= 0n) {
+    return value;
+  }
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return BigInt(value);
+  }
+  if (typeof value === "string" && /^[0-9]+$/u.test(value)) {
+    return BigInt(value);
+  }
+  throw new TypeError("Invalid stored HTML page integer value.");
+}
+function readEntry(row) {
+  const folder = row.folder_id;
+  return {
+    pageId: requiredText(row.page_id),
+    title: requiredText(row.title),
+    pinned: unsignedInteger2(row.pinned) === 1n,
+    updatedAtMillis: unsignedInteger2(row.updated_at_millis),
+    entryVersion: unsignedInteger2(row.entry_version),
+    folderId: folder === null ? void 0 : requiredText(folder)
+  };
+}
+function findPage(connection, actorId2, pageId) {
+  const lookup = connection.prepare(
+    `SELECT page_id, title, pinned, updated_at_millis, entry_version, folder_id,
+            head_revision, trashed_at_millis
+       FROM html_pages WHERE owner_actor_id = ? AND page_id = ?`
+  );
+  lookup.setReadBigInts(true);
+  const row = lookup.get(actorId2, pageId);
+  return row ? {
+    entry: readEntry(row),
+    headRevision: unsignedInteger2(row.head_revision),
+    trashedAtMillis: row.trashed_at_millis === null ? null : unsignedInteger2(row.trashed_at_millis)
+  } : void 0;
+}
+function folderExists(connection, actorId2, folderId) {
+  return folderId === void 0 || connection.prepare("SELECT 1 FROM catalog_folders WHERE actor_id = ? AND folder_id = ?").get(actorId2, folderId) !== void 0;
+}
+function readRevision(connection, pageId, revision2) {
+  const row = connection.prepare("SELECT source FROM html_page_revisions WHERE page_id = ? AND revision = ?").get(pageId, revision2);
+  return row ? requiredText(row.source) : void 0;
+}
+function writeRevision(connection, pageId, revision2, atMillis, source2) {
+  connection.prepare(
+    "INSERT INTO html_page_revisions (page_id, revision, updated_at_millis, source) VALUES (?, ?, ?, ?)"
+  ).run(pageId, revision2, atMillis, source2);
+}
+function getPage(connection, actorId2, pageId, revision2) {
+  const page = findPage(connection, actorId2, pageId);
+  if (!page || page.trashedAtMillis !== null) {
+    return;
+  }
+  const requested = revision2 ?? page.headRevision;
+  const source2 = readRevision(connection, pageId, requested);
+  return source2 === void 0 ? void 0 : { entry: page.entry, revision: requested, source: source2 };
+}
+function readRevisionSummary(row) {
+  return {
+    revision: unsignedInteger2(row.revision),
+    updatedAtMillis: unsignedInteger2(row.updated_at_millis)
+  };
+}
+function listPageRevisions(connection, actorId2, pageId, beforeRevision, pageSize) {
+  const page = findPage(connection, actorId2, pageId);
+  if (!page || page.trashedAtMillis !== null) {
+    return;
+  }
+  const query = connection.prepare(
+    `SELECT revision, updated_at_millis FROM html_page_revisions
+       WHERE page_id = ? AND (? IS NULL OR revision < ?)
+       ORDER BY revision DESC LIMIT ?`
+  );
+  query.setReadBigInts(true);
+  const entries = query.all(pageId, beforeRevision ?? null, beforeRevision ?? null, pageSize + 1);
+  const revisions = entries.slice(0, pageSize).map(readRevisionSummary);
+  return {
+    revisions,
+    nextBeforeRevision: entries.length > pageSize ? revisions.at(-1)?.revision : void 0
+  };
+}
+
+// src/infrastructure/adapters/html-pages/receipts.ts
+function rejected7(reason) {
+  return { kind: "rejected", reason };
+}
+function recordSnapshot(entry) {
+  return JSON.stringify({
+    page_id: entry.pageId,
+    title: entry.title,
+    pinned: entry.pinned ? 1 : 0,
+    updated_at_millis: entry.updatedAtMillis.toString(),
+    entry_version: entry.entryVersion.toString(),
+    folder_id: entry.folderId ?? null
+  });
+}
+function readSnapshot2(value) {
+  const record8 = JSON.parse(requiredText(value));
+  if (!record8 || typeof record8 !== "object" || Array.isArray(record8)) {
+    throw new TypeError("Invalid stored HTML page command receipt.");
+  }
+  return readEntry(record8);
+}
+function replay(connection, command) {
+  const lookup = connection.prepare(
+    `SELECT request_fingerprint, page_id, entry_snapshot, body_revision
+       FROM html_page_command_receipts WHERE owner_actor_id = ? AND command_id = ?`
+  );
+  lookup.setReadBigInts(true);
+  const prior = lookup.get(command.actorId, command.commandId);
+  if (!prior) {
+    return;
+  }
+  if (prior.request_fingerprint !== command.fingerprint) {
+    return rejected7("commandConflict");
+  }
+  if (prior.entry_snapshot === null) {
+    return rejected7("notFound");
+  }
+  const entry = readSnapshot2(prior.entry_snapshot);
+  if (prior.body_revision === null) {
+    return { kind: "replayed", entry };
+  }
+  const revision2 = unsignedInteger2(prior.body_revision);
+  const source2 = readRevision(connection, requiredText(prior.page_id), revision2);
+  return source2 === void 0 ? rejected7("notFound") : { kind: "replayed", entry, body: { revision: revision2, source: source2 } };
+}
+function recordReceipt(connection, command, result) {
+  connection.prepare(
+    `INSERT INTO html_page_command_receipts
+        (owner_actor_id, command_id, request_fingerprint, page_id, entry_snapshot, body_revision)
+        VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(
+    command.actorId,
+    command.commandId,
+    command.fingerprint,
+    result.entry.pageId,
+    recordSnapshot(result.entry),
+    result.body?.revision ?? null
+  );
+}
+function forgetPurgedSnapshots(connection, actorId2, pageId) {
+  connection.prepare(
+    `UPDATE html_page_command_receipts SET entry_snapshot = NULL, body_revision = NULL
+        WHERE owner_actor_id = ? AND page_id = ?`
+  ).run(actorId2, pageId);
+}
+
+// src/infrastructure/adapters/html-pages/writes.ts
+function insertPage(connection, command) {
+  if (!folderExists(connection, command.actorId, command.folderId)) {
+    return rejected7("folderNotFound");
+  }
+  const pageId = command.createPageId();
+  const entry = {
+    pageId,
+    title: command.title,
+    updatedAtMillis: command.atMillis,
+    entryVersion: 0n,
+    pinned: false,
+    folderId: command.folderId
+  };
+  connection.prepare(
+    `INSERT INTO html_pages
+          (page_id, owner_actor_id, title, updated_at_millis, pinned, entry_version, folder_id, head_revision)
+        VALUES (?, ?, ?, ?, 0, 0, ?, 0)`
+  ).run(pageId, command.actorId, entry.title, entry.updatedAtMillis, entry.folderId ?? null);
+  writeRevision(connection, pageId, 0n, command.atMillis, command.source);
+  return { kind: "committed", entry, body: { revision: 0n, source: command.source } };
+}
+function savePage(connection, command) {
+  const current = findPage(connection, command.actorId, command.pageId);
+  if (!current || current.trashedAtMillis !== null) {
+    return rejected7("notFound");
+  }
+  if (current.headRevision !== command.expectedRevision) {
+    return rejected7("versionConflict");
+  }
+  const revision2 = current.headRevision + 1n;
+  const updated = connection.prepare(
+    `UPDATE html_pages SET head_revision = ?, updated_at_millis = ?
+        WHERE owner_actor_id = ? AND page_id = ? AND head_revision = ? AND trashed_at_millis IS NULL`
+  ).run(revision2, command.atMillis, command.actorId, command.pageId, command.expectedRevision);
+  if (Number(updated.changes) !== 1) {
+    return rejected7("versionConflict");
+  }
+  writeRevision(connection, command.pageId, revision2, command.atMillis, command.source);
+  return {
+    kind: "committed",
+    entry: { ...current.entry, updatedAtMillis: command.atMillis },
+    body: { revision: revision2, source: command.source }
+  };
+}
+function updatesEntry(change, isTrashed) {
+  return change.kind === "restore" || change.kind === "purge" ? isTrashed : !isTrashed;
+}
+function changedEntry(entry, command) {
+  const change = command.change;
+  return {
+    pageId: entry.pageId,
+    title: change.kind === "title" ? change.title : entry.title,
+    pinned: change.kind === "pinned" ? change.pinned : entry.pinned,
+    folderId: change.kind === "move" ? change.folderId : entry.folderId,
+    updatedAtMillis: command.atMillis,
+    entryVersion: entry.entryVersion + 1n
+  };
+}
+function purgePage(connection, command, entry) {
+  const removed = connection.prepare(
+    `DELETE FROM html_pages
+        WHERE owner_actor_id = ? AND page_id = ? AND entry_version = ? AND trashed_at_millis IS NOT NULL`
+  ).run(command.actorId, command.pageId, command.expectedEntryVersion);
+  if (Number(removed.changes) !== 1) {
+    return rejected7("versionConflict");
+  }
+  forgetPurgedSnapshots(connection, command.actorId, command.pageId);
+  return {
+    kind: "committed",
+    entry: { ...entry, title: "", pinned: false, folderId: void 0 }
+  };
+}
+function managePage(connection, command) {
+  const current = findPage(connection, command.actorId, command.pageId);
+  if (!current) {
+    return rejected7("notFound");
+  }
+  if (current.entry.entryVersion !== command.expectedEntryVersion) {
+    return rejected7("versionConflict");
+  }
+  const { change } = command;
+  if (!updatesEntry(change, current.trashedAtMillis !== null)) {
+    return rejected7("invalidLifecycle");
+  }
+  if (change.kind === "move" && !folderExists(connection, command.actorId, change.folderId)) {
+    return rejected7("folderNotFound");
+  }
+  const entry = changedEntry(current.entry, command);
+  if (change.kind === "purge") {
+    return purgePage(connection, command, entry);
+  }
+  const updated = connection.prepare(
+    `UPDATE html_pages SET title = ?, pinned = ?, folder_id = ?, updated_at_millis = ?,
+          entry_version = ?, trashed_at_millis = ?
+        WHERE owner_actor_id = ? AND page_id = ? AND entry_version = ?`
+  ).run(
+    entry.title,
+    entry.pinned ? 1 : 0,
+    entry.folderId ?? null,
+    entry.updatedAtMillis,
+    entry.entryVersion,
+    change.kind === "trash" ? command.atMillis : null,
+    command.actorId,
+    command.pageId,
+    command.expectedEntryVersion
+  );
+  return Number(updated.changes) === 1 ? { kind: "committed", entry } : rejected7("versionConflict");
+}
+function applyWrite(connection, command) {
+  switch (command.kind) {
+    case "create":
+      return insertPage(connection, command);
+    case "save":
+      return savePage(connection, command);
+    case "manage":
+      return managePage(connection, command);
+  }
+}
+function writeHtmlPage(connection, command) {
+  const prior = replay(connection, command);
+  if (prior) {
+    return prior;
+  }
+  const result = applyWrite(connection, command);
+  if (result.kind === "committed") {
+    recordReceipt(connection, command, result);
+  }
+  return result;
+}
+
+// src/infrastructure/adapters/html-pages/index.ts
+function createHtmlPageRepository(database, onCommitted) {
+  database.write((connection) => connection.exec(htmlPageSchema));
+  return {
+    get: (actorId2, pageId, revision2) => database.read((connection) => getPage(connection, actorId2, pageId, revision2)),
+    listRevisions: (actorId2, pageId, beforeRevision, pageSize) => database.read(
+      (connection) => listPageRevisions(connection, actorId2, pageId, beforeRevision, pageSize)
+    ),
+    write(command) {
+      const result = database.write((connection) => writeHtmlPage(connection, command));
+      if (result.kind === "committed") {
+        onCommitted?.();
+      }
+      return result;
+    }
   };
 }
 
@@ -43592,16 +44585,16 @@ function pruneBoardVersions(connection, boardId) {
   if (floor === void 0) {
     return;
   }
-  const revision = storedVersion(floor, "revision");
-  connection.prepare("DELETE FROM board_versions WHERE board_id = ? AND revision < ?").run(boardId, revision);
-  connection.prepare("DELETE FROM board_history_objects WHERE board_id = ? AND change_revision <= ?").run(boardId, revision);
-  connection.prepare("DELETE FROM board_history_payloads WHERE board_id = ? AND change_revision <= ?").run(boardId, revision);
+  const revision2 = storedVersion(floor, "revision");
+  connection.prepare("DELETE FROM board_versions WHERE board_id = ? AND revision < ?").run(boardId, revision2);
+  connection.prepare("DELETE FROM board_history_objects WHERE board_id = ? AND change_revision <= ?").run(boardId, revision2);
+  connection.prepare("DELETE FROM board_history_payloads WHERE board_id = ? AND change_revision <= ?").run(boardId, revision2);
 }
 function publishBoardVersion(connection, before, after, commit) {
   if (after !== before.revision + 1n) {
     throw new Error("A board version must advance by one.");
   }
-  const { boardId, title } = before;
+  const { boardId, title: title2 } = before;
   const { actorId: actorId2, kind, savedAtMillis, sourceRevision, changedObjectCount } = commit;
   const lifecycleKind = kind === "trash" || kind === "restoreTrash" ? kind : null;
   if (commit.actorKind === "agent") {
@@ -43613,14 +44606,14 @@ function publishBoardVersion(connection, before, after, commit) {
     INSERT INTO board_versions (board_id, ${versionColumns})
       SELECT ?1, ?2, ?3, NULL, 'baseline', NULL, NULL, 0
     WHERE NOT EXISTS (SELECT 1 FROM board_versions WHERE board_id = ?1)
-  `).run(boardId, before.revision, title);
+  `).run(boardId, before.revision, title2);
   connection.prepare(`
     INSERT INTO board_versions (board_id, ${versionColumns}, lifecycle_kind)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     boardId,
     after,
-    title,
+    title2,
     actorId2,
     lifecycleKind ? "content" : kind,
     savedAtMillis,
@@ -43630,20 +44623,20 @@ function publishBoardVersion(connection, before, after, commit) {
   );
   pruneBoardVersions(connection, boardId);
 }
-function recordAgentBoardCreationVersion(connection, { boardId, title, actorId: actorId2, savedAtMillis }) {
+function recordAgentBoardCreationVersion(connection, { boardId, title: title2, actorId: actorId2, savedAtMillis }) {
   retainBackupAgent(connection, boardId, actorId2);
   connection.prepare(`
       INSERT INTO board_versions (board_id, ${versionColumns})
       VALUES (?, 0, ?, ?, 'baseline', ?, NULL, 0)
-    `).run(boardId, title, actorId2, savedAtMillis);
+    `).run(boardId, title2, actorId2, savedAtMillis);
 }
-function recordBoardLifecycleVersion(connection, { boardId, title, actorId: actorId2, action, savedAtMillis }) {
+function recordBoardLifecycleVersion(connection, { boardId, title: title2, actorId: actorId2, action, savedAtMillis }) {
   const advance = connection.prepare(`
     UPDATE boards SET revision = revision + 1 WHERE board_id = ? RETURNING revision
   `);
   advance.setReadBigInts(true);
-  const revision = storedVersion(advance.get(boardId)?.revision, "revision");
-  publishBoardVersion(connection, { boardId, title, revision: revision - 1n }, revision, {
+  const revision2 = storedVersion(advance.get(boardId)?.revision, "revision");
+  publishBoardVersion(connection, { boardId, title: title2, revision: revision2 - 1n }, revision2, {
     kind: action === "trash" ? "trash" : "restoreTrash",
     actorId: actorId2,
     savedAtMillis,
@@ -43745,26 +44738,26 @@ function readBoardVersions(connection, boardId, before, limit = defaultPageSize3
     (row) => withHistoryAuthor(withCreationVersion(connection, boardId, row), authors)
   );
 }
-function readBoardVersion(connection, boardId, revision, ownerDisplayName) {
+function readBoardVersion(connection, boardId, revision2, ownerDisplayName) {
   const query = connection.prepare(`
     SELECT ${readVersionColumns} FROM board_versions WHERE board_id = ? AND revision = ?
   `);
   query.setReadBigInts(true);
-  const row = query.get(boardId, revision);
+  const row = query.get(boardId, revision2);
   let version3 = row ? withCreationVersion(connection, boardId, row) : void 0;
-  if (!version3 && revision === 0n) {
+  if (!version3 && revision2 === 0n) {
     const initial = connection.prepare("SELECT 1 FROM boards WHERE board_id = ? AND revision = 0").get(boardId);
     version3 = initial && readCreationVersion(connection, boardId);
   }
   return version3 && withHistoryAuthor(version3, readBackupActors(connection, boardId, ownerDisplayName));
 }
-function payloadHistoryJoin(source) {
+function payloadHistoryJoin(source2) {
   return `
     LEFT JOIN board_history_payloads AS prior
-      ON prior.board_id = ?1 AND prior.object_id = ${source}.object_id
+      ON prior.board_id = ?1 AND prior.object_id = ${source2}.object_id
       AND prior.change_revision = (
         SELECT MIN(change_revision) FROM board_history_payloads
-        WHERE board_id = ?1 AND object_id = ${source}.object_id AND change_revision > ?2
+        WHERE board_id = ?1 AND object_id = ${source2}.object_id AND change_revision > ?2
       )
   `;
 }
@@ -43780,7 +44773,7 @@ var historyPayloadSelection = `
     ${payloadHistoryJoin("target")}
   )
 `;
-function readVersionObjects(connection, boardId, revision, objectIds) {
+function readVersionObjects(connection, boardId, revision2, objectIds) {
   const request = objectIds === void 0 ? "" : `${requestedObjects},`;
   const scope2 = objectIds === void 0 ? "" : requestedOnly;
   const query = connection.prepare(`
@@ -43807,10 +44800,10 @@ function readVersionObjects(connection, boardId, revision, objectIds) {
     ORDER BY geometry.layer_index, geometry.object_id
   `);
   query.setReadBigInts(true);
-  const rows2 = objectIds === void 0 ? query.all(boardId, revision) : query.all(boardId, revision, JSON.stringify(objectIds));
+  const rows2 = objectIds === void 0 ? query.all(boardId, revision2) : query.all(boardId, revision2, JSON.stringify(objectIds));
   return rows2.map(decodeSceneObject);
 }
-function readVersionPayloads(connection, boardId, revision, objectIds) {
+function readVersionPayloads(connection, boardId, revision2, objectIds) {
   if (objectIds.length === 0) {
     return [];
   }
@@ -43819,14 +44812,14 @@ function readVersionPayloads(connection, boardId, revision, objectIds) {
     SELECT * FROM history_payloads WHERE payload_version IS NOT NULL
   `);
   query.setReadBigInts(true);
-  return query.all(boardId, revision, JSON.stringify(objectIds)).map((row) => ({
+  return query.all(boardId, revision2, JSON.stringify(objectIds)).map((row) => ({
     objectId: storedText(row.object_id, "object_id"),
     payloadVersion: storedVersion(row.payload_version, "payload_version"),
     bodyKind: storedText(row.body_kind, "body_kind"),
     data: decodePayload(row.body_json)
   }));
 }
-function readVersionPayloadByteSize(connection, boardId, revision, objectIds) {
+function readVersionPayloadByteSize(connection, boardId, revision2, objectIds) {
   if (objectIds.length === 0) {
     return 0n;
   }
@@ -43836,8 +44829,82 @@ function readVersionPayloadByteSize(connection, boardId, revision, objectIds) {
     FROM history_payloads WHERE payload_version IS NOT NULL
   `);
   query.setReadBigInts(true);
-  const row = query.get(boardId, revision, JSON.stringify(objectIds));
+  const row = query.get(boardId, revision2, JSON.stringify(objectIds));
   return storedVersion(row?.byte_size, "byte_size");
+}
+
+// src/infrastructure/adapters/whiteboard/converted-embed-sources.ts
+var convertedEmbedSourcesSchema = `
+  CREATE TABLE IF NOT EXISTS board_converted_embed_sources (
+    board_id TEXT NOT NULL REFERENCES boards (board_id) ON DELETE CASCADE,
+    object_id TEXT NOT NULL,
+    conversion_revision INTEGER NOT NULL CHECK (conversion_revision >= 0),
+    payload_version INTEGER NOT NULL CHECK (payload_version >= 0),
+    source_revision INTEGER NOT NULL CHECK (source_revision >= 0),
+    embed_json TEXT NOT NULL CHECK (json_valid(embed_json)),
+    PRIMARY KEY (board_id, object_id, conversion_revision)
+  ) STRICT;
+`;
+function storeConvertedEmbedSources(connection, boardId, sources) {
+  if (sources.length === 0) {
+    return;
+  }
+  const insert = connection.prepare(`
+    INSERT INTO board_converted_embed_sources (
+      board_id, object_id, conversion_revision, payload_version, source_revision, embed_json
+    ) VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  for (const source2 of sources) {
+    insert.run(
+      boardId,
+      source2.objectId,
+      source2.conversionRevision,
+      source2.payloadVersion,
+      source2.sourceRevision,
+      JSON.stringify(source2.embed)
+    );
+  }
+}
+function decodeConvertedEmbedSource(row) {
+  return {
+    objectId: storedText(row.object_id, "object_id"),
+    conversionRevision: storedVersion(row.conversion_revision, "conversion_revision"),
+    payloadVersion: storedVersion(row.payload_version, "payload_version"),
+    sourceRevision: storedVersion(row.source_revision, "source_revision"),
+    embed: decodePayload(row.embed_json)
+  };
+}
+function readConvertedEmbedSource(connection, boardId, objectId, conversionRevision) {
+  const filter = conversionRevision === void 0 ? "" : "AND conversion_revision = ?";
+  const query = connection.prepare(`
+    SELECT object_id, conversion_revision, payload_version, source_revision, embed_json
+    FROM board_converted_embed_sources
+    WHERE board_id = ? AND object_id = ? ${filter}
+    ORDER BY conversion_revision DESC
+    LIMIT 1
+  `);
+  query.setReadBigInts(true);
+  const row = conversionRevision === void 0 ? query.get(boardId, objectId) : query.get(boardId, objectId, conversionRevision);
+  return row ? decodeConvertedEmbedSource(row) : void 0;
+}
+function listConvertedEmbedSources(connection, boardId, maximumBytes) {
+  const budget = connection.prepare(`
+    SELECT count(*) AS row_count, coalesce(sum(length(CAST(embed_json AS BLOB))), 0) AS bytes
+    FROM board_converted_embed_sources WHERE board_id = ?
+  `);
+  budget.setReadBigInts(true);
+  const counts = budget.get(boardId);
+  if (storedVersion(counts?.row_count, "row_count") > 4000n || storedVersion(counts?.bytes, "bytes") > maximumBytes) {
+    return void 0;
+  }
+  const query = connection.prepare(`
+    SELECT object_id, conversion_revision, payload_version, source_revision, embed_json
+    FROM board_converted_embed_sources
+    WHERE board_id = ?
+    ORDER BY object_id, conversion_revision
+  `);
+  query.setReadBigInts(true);
+  return query.all(boardId).map(decodeConvertedEmbedSource);
 }
 
 // src/infrastructure/adapters/whiteboard/board-edit-storage.ts
@@ -44117,7 +45184,8 @@ function applyBoardChanges(connection, board, changes, commit, getObjects) {
     order,
     layerPlacement,
     assets,
-    customColors
+    customColors,
+    convertedEmbedSources
   } = changes;
   saveAssets(connection, boardId, assets);
   const { metadataIds, normalizedLayerIds } = persistChanges(connection, boardId, {
@@ -44135,6 +45203,13 @@ function applyBoardChanges(connection, board, changes, commit, getObjects) {
   let boardRevision = board.revision;
   if (changed.size || customColors) {
     boardRevision = advanceBoardRevision(connection, boardId);
+    if (convertedEmbedSources?.length) {
+      storeConvertedEmbedSources(
+        connection,
+        boardId,
+        convertedEmbedSources.map((source2) => ({ ...source2, conversionRevision: boardRevision }))
+      );
+    }
     publishBoardVersion(connection, board, boardRevision, {
       ...commit,
       changedObjectCount: changed.size
@@ -44165,13 +45240,13 @@ function payloadReference(raw) {
 function serializedReference({ objectId, payloadVersion }) {
   return { objectId, payloadVersion: payloadVersion.toString() };
 }
-function hasVersion(connection, boardId, revision) {
+function hasVersion(connection, boardId, revision2) {
   const available = connection.prepare(`
     SELECT 1 FROM board_versions WHERE board_id = ?1 AND revision = ?2
     UNION ALL
     SELECT 1 FROM boards WHERE board_id = ?1 AND revision = ?2
     LIMIT 1
-  `).get(boardId, revision);
+  `).get(boardId, revision2);
   return available !== void 0;
 }
 function readMatchingCurrentPayloads(connection, boardId, references) {
@@ -44193,17 +45268,17 @@ function readMatchingCurrentPayloads(connection, boardId, references) {
     data: decodePayload(row.body_json)
   }));
 }
-function readReceiptDetails(connection, boardId, revision, snapshot) {
+function readReceiptDetails(connection, boardId, revision2, snapshot) {
   const references = storedArray(snapshot.payloads, "payloads").map(payloadReference);
   const hasOrder = snapshot.hasOrder === void 0 ? snapshot.order !== void 0 : storedBool(snapshot.hasOrder, "hasOrder");
   if (!references.length && !hasOrder) {
     return { payloads: [] };
   }
-  const available = hasVersion(connection, boardId, revision);
+  const available = hasVersion(connection, boardId, revision2);
   const found = available ? readVersionPayloads(
     connection,
     boardId,
-    revision,
+    revision2,
     references.map(({ objectId }) => objectId)
   ) : readMatchingCurrentPayloads(connection, boardId, references);
   const byId3 = new Map(found.map((payload) => [payload.objectId, payload]));
@@ -44211,7 +45286,7 @@ function readReceiptDetails(connection, boardId, revision, snapshot) {
     const payload = byId3.get(objectId);
     return payload?.payloadVersion === payloadVersion ? [payload] : [];
   });
-  const order = hasOrder && available ? readVersionObjects(connection, boardId, revision).map(({ objectId }) => objectId) : void 0;
+  const order = hasOrder && available ? readVersionObjects(connection, boardId, revision2).map(({ objectId }) => objectId) : void 0;
   const missingDetails = payloads.length !== references.length || hasOrder && order === void 0;
   return { payloads, order, detailsExpired: missingDetails || void 0 };
 }
@@ -44749,31 +45824,31 @@ function createSuggestionQueries(connection) {
     getSuggestionReceipt: (boardId, actorId2, commandId) => readReceipt3(connection, boardId, actorId2, commandId)
   };
 }
-function insertSource(connection, source) {
+function insertSource(connection, source2) {
   connection.prepare(`
       INSERT INTO board_review_sources (
         board_id, source_id, owner_actor_id, board_revision, object_ids_json, feedback_thread_id
       ) VALUES (?, ?, ?, ?, ?, ?)
     `).run(
-    source.boardId,
-    source.sourceId,
-    source.ownerActorId,
-    source.capturedBoardRevision,
-    JSON.stringify(source.objectIds),
-    source.feedbackThreadId ?? null
+    source2.boardId,
+    source2.sourceId,
+    source2.ownerActorId,
+    source2.capturedBoardRevision,
+    JSON.stringify(source2.objectIds),
+    source2.feedbackThreadId ?? null
   );
-  if (source.targetsBoardRevision === void 0) {
+  if (source2.targetsBoardRevision === void 0) {
     throw new Error("A new board review source requires a frozen target revision.");
   }
   const targets2 = JSON.stringify(
-    source.targets,
+    source2.targets,
     (_key, value) => typeof value === "bigint" ? value.toString() : value
   );
   connection.prepare(`
       INSERT INTO board_review_target_snapshots (
         board_id, source_id, targets_board_revision, targets_json
       ) VALUES (?, ?, ?, ?)
-    `).run(source.boardId, source.sourceId, source.targetsBoardRevision, targets2);
+    `).run(source2.boardId, source2.sourceId, source2.targetsBoardRevision, targets2);
 }
 function insertOptions(connection, proposal) {
   const insert = connection.prepare(`
@@ -44864,7 +45939,7 @@ function updateProposal(connection, proposal) {
 }
 function createSuggestionMutations(connection) {
   return {
-    createReviewSource: (source) => insertSource(connection, source),
+    createReviewSource: (source2) => insertSource(connection, source2),
     createSuggestion: (proposal) => insertProposal(connection, proposal),
     decideSuggestion: (proposal) => updateProposal(connection, proposal),
     saveSuggestionReceipt(boardId, actorId2, commandId, receipt) {
@@ -44904,7 +45979,7 @@ var listTargets = `
   ${payloadVersionJoin}
   ${sceneOrder}
 `;
-function validateImportedObject(object3) {
+function validateImportedObject(object3, isStaticSvg) {
   const { payload } = object3;
   decodeSceneObject({
     object_id: object3.objectId,
@@ -44924,10 +45999,14 @@ function validateImportedObject(object3) {
     detail_json: object3.detailJson ?? null
   });
   if (payload) {
+    const data = decodePayload(payload.json);
+    if (payload.kind === "svg" && (typeof data.source !== "string" || !isStaticSvg?.(data.source))) {
+      throw new Error("Invalid archived SVG source");
+    }
     parseStoredObjectPayload({
       bodyKind: payload.kind,
       payloadVersion: payload.version,
-      data: decodePayload(payload.json)
+      data
     });
   }
 }
@@ -44966,9 +46045,9 @@ function readPayloads(connection, boardId, objectIds) {
     data: decodePayload(row.body_json)
   }));
 }
-function readPayloadByteSize(connection, boardId, objectIds, revision) {
-  if (revision !== void 0) {
-    return readVersionPayloadByteSize(connection, boardId, revision, objectIds);
+function readPayloadByteSize(connection, boardId, objectIds, revision2) {
+  if (revision2 !== void 0) {
+    return readVersionPayloadByteSize(connection, boardId, revision2, objectIds);
   }
   if (objectIds.length === 0) {
     return 0n;
@@ -45100,18 +46179,20 @@ function createReader2(connection, ownerDisplayName) {
     getBoardCustomColors: (boardId) => readBoardCustomColors(connection, boardId),
     getBackupMetadata: (boardId, actorId2) => readBackupMetadata(connection, boardId, actorId2),
     getBackupDetails: (boardId) => readBackupDetails(connection, boardId),
+    getConvertedEmbedSource: (boardId, objectId, conversionRevision) => readConvertedEmbedSource(connection, boardId, objectId, conversionRevision),
+    listConvertedEmbedSources: (boardId, maximumBytes) => listConvertedEmbedSources(connection, boardId, maximumBytes),
     getBackupAsset: (boardId, assetId, maximumBytes) => readBackupAsset(connection, boardId, assetId, maximumBytes),
     listObjects: (boardId, limit) => limit === void 0 ? readObjects(connection, listScene, boardId) : readObjects(connection, listScene + " LIMIT ?", boardId, limit),
     getObjects: (boardId, objectIds) => objectIds.length === 0 ? [] : readObjects(connection, listTargets, JSON.stringify(objectIds), boardId),
     getPayloads: (boardId, objectIds) => readPayloads(connection, boardId, objectIds),
-    payloadByteSize: (boardId, ids, revision) => readPayloadByteSize(connection, boardId, ids, revision),
+    payloadByteSize: (boardId, ids, revision2) => readPayloadByteSize(connection, boardId, ids, revision2),
     getExportAsset: (boardId, assetId, maximumBytes) => readExportAsset(connection, boardId, assetId, maximumBytes),
     getReceipt: (boardId, actorId2, commandId) => readReceipt4(connection, boardId, actorId2, commandId),
     getEditReceipt: (boardId, actorId2, commandId) => readEditReceipt(connection, boardId, actorId2, commandId),
     listVersions: (boardId, before, limit) => readBoardVersions(connection, boardId, before, limit, ownerDisplayName),
-    getVersion: (boardId, revision) => readBoardVersion(connection, boardId, revision, ownerDisplayName),
-    listVersionObjects: (boardId, revision, objectIds) => readVersionObjects(connection, boardId, revision, objectIds),
-    getVersionPayloads: (boardId, revision, objectIds) => readVersionPayloads(connection, boardId, revision, objectIds)
+    getVersion: (boardId, revision2) => readBoardVersion(connection, boardId, revision2, ownerDisplayName),
+    listVersionObjects: (boardId, revision2, objectIds) => readVersionObjects(connection, boardId, revision2, objectIds),
+    getVersionPayloads: (boardId, revision2, objectIds) => readVersionPayloads(connection, boardId, revision2, objectIds)
   };
 }
 function readRelatedConnectors(connection, boardId, ids) {
@@ -45158,12 +46239,12 @@ function createWriter(connection, markChange) {
     saveGeometry: (boardId, objects) => saveGeometry(connection, boardId, objects),
     advanceBoardRevision(boardId, commit) {
       const before = commit ? readBoard2(connection, boardId) : void 0;
-      const revision = advanceBoardRevision(connection, boardId);
+      const revision2 = advanceBoardRevision(connection, boardId);
       if (before && commit) {
-        publishBoardVersion(connection, before, revision, commit);
+        publishBoardVersion(connection, before, revision2, commit);
       }
       markChange();
-      return revision;
+      return revision2;
     },
     saveReceipt: (actorId2, stored) => saveReceipt2(connection, actorId2, stored),
     applyBoardChanges(board, changes, commit) {
@@ -45201,6 +46282,7 @@ function createWhiteboardRepository(database, onChanged, ownerDisplayName) {
   database.write((connection) => {
     connection.exec(whiteboardSchema);
     connection.exec(boardEditSchema);
+    connection.exec(convertedEmbedSourcesSchema);
     initializeBoardHistory(connection);
   });
   return {
@@ -45740,8 +46822,8 @@ function createSharingListenerBindings(database) {
 
 // src/bootstrap/room-workspace-scope.ts
 function createRoomWorkspaceScope(repository) {
-  return (boardId, ownerId, scope2) => repository.read((reader2) => {
-    if (!reader2.getAccess(boardId, ownerId)?.canEdit) {
+  return (boardId, ownerId2, scope2) => repository.read((reader2) => {
+    if (!reader2.getAccess(boardId, ownerId2)?.canEdit) {
       return;
     }
     if (scope2.kind === "area") {
@@ -45835,8 +46917,8 @@ function createWhiteboardServer(options) {
     });
     const archives = createArchiveImportRepository(
       database,
-      validateImportedObject,
-      (edit, source) => hasBoardSuggestionAssetReference(decodeBoardSuggestionEdit(edit), source),
+      (object3) => validateImportedObject(object3, isWhiteboardSvgSource),
+      (edit, source2) => hasBoardSuggestionAssetReference(decodeBoardSuggestionEdit(edit), source2),
       catalogChanges.publish
     );
     const catalog = createCatalogRepository(
@@ -45849,6 +46931,10 @@ function createWhiteboardServer(options) {
       newBoardId: randomUUID,
       now: Date.now
     });
+    const htmlPageApplication = createHtmlPageApplication(
+      createHtmlPageRepository(database, catalogChanges.publish),
+      { now: Date.now, newPageId: randomUUID, fingerprint: digest }
+    );
     const archiveApplication = createArchiveImportApplication(archives, {
       newBoardId: randomUUID,
       now: Date.now,
@@ -45871,7 +46957,7 @@ function createWhiteboardServer(options) {
         digest,
         onChanged: (boardId) => rooms.publishDiscussionChange(boardId, "suggestionsChanged"),
         boardChanges,
-        resolveAgentWorkspaces: (boardId, ownerId) => rooms.agentWriteWorkspaces(boardId, ownerId),
+        resolveAgentWorkspaces: (boardId, ownerId2) => rooms.agentWriteWorkspaces(boardId, ownerId2),
         readFeedbackSource(actor, boardId, feedbackThreadId) {
           try {
             const { thread } = feedback.getThread(actor, boardId, feedbackThreadId, {
@@ -45917,6 +47003,7 @@ function createWhiteboardServer(options) {
       application,
       catalogApplication,
       catalogChanges,
+      htmlPageApplication,
       archiveApplication,
       features: {
         editor: createBoardEditorApplication(repository, Date.now, validateSvgUpload, boardChanges),
@@ -45926,7 +47013,7 @@ function createWhiteboardServer(options) {
         agentBoardWrite: createBoardAgentWriteApplication(repository, {
           now: Date.now,
           boardChanges,
-          resolveWorkspaces: (boardId, ownerId) => rooms.agentWriteWorkspaces(boardId, ownerId)
+          resolveWorkspaces: (boardId, ownerId2) => rooms.agentWriteWorkspaces(boardId, ownerId2)
         }),
         suggestions,
         digest
@@ -46076,7 +47163,7 @@ function readOwnerDisplayName() {
   }
 }
 var managed = await managedRuntime();
-var lifecycle = managed && createServiceLifecycle({
+var lifecycle2 = managed && createServiceLifecycle({
   identity: managed.identity,
   authorizeOwner(request) {
     const supplied = suppliedToken(request.headers.authorization);
@@ -46106,7 +47193,7 @@ var guestWeb = createGuestWeb2({
 });
 var runtime = createWhiteboardServer({
   databasePath: readSetting(databaseVariable),
-  serviceLifecycle: lifecycle?.handle,
+  serviceLifecycle: lifecycle2?.handle,
   resolveActor(request) {
     const supplied = suppliedToken(request.headers.authorization);
     if (!supplied) {
@@ -46144,7 +47231,7 @@ try {
   throw error;
 }
 async function shutdown() {
-  lifecycle?.stopAcceptingRequests();
+  lifecycle2?.stopAcceptingRequests();
   try {
     await guestWeb.close();
   } catch (error) {

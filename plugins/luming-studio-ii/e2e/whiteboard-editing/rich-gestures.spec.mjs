@@ -122,12 +122,6 @@ function legacyGrip(view) {
   return view.titleBox ? center(view.titleBox) : { x: center(view.box).x, y: view.box.y + 1 };
 }
 
-async function visibleGrip(page) {
-  const handle = button(page, "移动 HTML 图解");
-  await expect(handle).toBeVisible();
-  return handle.boundingBox();
-}
-
 function inside(view, x = 0.4, y = 0.5) {
   return { x: view.box.x + x * view.box.width, y: view.box.y + y * view.box.height };
 }
@@ -145,7 +139,7 @@ async function expectPan(page, studio, prior, delta) {
     .toBeCloseTo(prior.pan.y + delta.y, 0);
 }
 
-test("[EDIT-MOVE-01] HTML 可见手柄跨四档缩放且按画布坐标移动", async ({
+test("[EDIT-MOVE-01] 已存 HTML 图解跨四档缩放且按画布坐标移动", async ({
   page,
   studio,
 }, testInfo) => {
@@ -157,13 +151,7 @@ test("[EDIT-MOVE-01] HTML 可见手柄跨四档缩放且按画布坐标移动", 
     const zoom = await useZoom(page, studio, percent / 100);
     const initial = await geometry(studio, board, html.id);
     const displayed = await objectView(page, studio, html.id);
-    const handle = studio.edition === "ii" ? await visibleGrip(page) : null;
-    const grab = handle ? center(handle) : legacyGrip(displayed);
-    if (handle) {
-      expect(handle.width).toBeCloseTo(24, 0);
-      expect(handle.height).toBeCloseTo(24, 0);
-      expect(handle.y + handle.height).toBeLessThanOrEqual(displayed.box.y);
-    }
+    const grab = studio.edition === "ii" ? center(displayed.box) : legacyGrip(displayed);
     const direction = index % 2 === 0 ? 1 : -1;
     const move = { x: direction * 200, y: direction * 100 };
     await screenshot(page, testInfo, "html-drag-at-" + percent);
@@ -181,8 +169,6 @@ test("[EDIT-MOVE-01] HTML 可见手柄跨四档缩放且按画布坐标移动", 
     });
     observed.push({
       percent,
-      visibleGrip: Boolean(handle),
-      gripCssWidth: handle ? Math.round(handle.width) : null,
       objectCssWidth: Math.round(displayed.box.width),
       moved: move,
     });
@@ -191,47 +177,50 @@ test("[EDIT-MOVE-01] HTML 可见手柄跨四档缩放且按画布坐标移动", 
   await observe(testInfo, "html-grip-at-four-zoom-levels", observed);
 });
 
-test("[EDIT-MOVE-02] HTML 首行可点击，普通滚动留在正文，缩放和平移归画布", async ({
-  page,
-  studio,
-}, testInfo) => {
-  const board = await openHtml(page, studio);
-  await select(page, studio, html.id);
-  const frame = embedFrame(page, html.label);
-  const checkbox = frame.getByRole("checkbox", { name: "贴边开关" });
-  await expect(checkbox).toBeVisible();
-  const edge = await checkbox.boundingBox();
-  const initial = await geometry(studio, board, html.id);
-  await page.mouse.click(center(edge).x, edge.y + 2);
-  const topChecked = await checkbox.isChecked();
-  if (studio.edition === "initial") {
-    expect(topChecked).toBe(false);
-    await page.mouse.click(center(edge).x, edge.y + 14);
-  } else {
-    expect(topChecked).toBe(true);
-  }
-  await expect(checkbox).toBeChecked();
-  await screenshot(page, testInfo, "html-first-edge-control");
+test(
+  "[EDIT-MOVE-02] HTML 首行可点击，普通滚动留在正文，缩放和平移归画布",
+  { tag: "@initial-html-interaction" },
+  async ({ page, studio }, testInfo) => {
+    const board = await openHtml(page, studio);
+    await select(page, studio, html.id);
+    const frame = embedFrame(page, html.label);
+    const checkbox = frame.getByRole("checkbox", { name: "贴边开关" });
+    await expect(checkbox).toBeVisible();
+    const edge = await checkbox.boundingBox();
+    const initial = await geometry(studio, board, html.id);
+    await page.mouse.click(center(edge).x, edge.y + 2);
+    const topChecked = await checkbox.isChecked();
+    if (studio.edition === "initial") {
+      expect(topChecked).toBe(false);
+      await page.mouse.click(center(edge).x, edge.y + 14);
+    } else {
+      expect(topChecked).toBe(true);
+    }
+    await expect(checkbox).toBeChecked();
+    await screenshot(page, testInfo, "html-first-edge-control");
 
-  const tail = frame.getByText("图解滚动尾部", { exact: true });
-  const tailY = (await tail.boundingBox()).y;
-  const camera = compareCamera(await readCanvas(page, studio));
-  const body = inside(await objectView(page, studio, html.id));
-  await page.mouse.move(body.x, body.y);
-  await page.mouse.wheel(0, 330);
-  await expect.poll(async () => (await tail.boundingBox()).y).toBeLessThan(tailY - 100);
-  expect(compareCamera(await readCanvas(page, studio))).toEqual(camera);
-  await wheelZoom(page, body, -60);
-  await expect.poll(async () => (await readCanvas(page, studio)).zoom).toBeGreaterThan(camera.zoom);
-  await exerciseHtmlPan(page, studio);
-  expect(await geometry(studio, board, html.id)).toEqual(initial);
-  await observe(testInfo, "html-body-input-ownership", {
-    topChecked,
-    wheelStayedInFrame: true,
-    gesturePan: true,
-  });
-  await screenshot(page, testInfo, "html-content-after-canvas-gestures");
-});
+    const tail = frame.getByText("图解滚动尾部", { exact: true });
+    const tailY = (await tail.boundingBox()).y;
+    const camera = compareCamera(await readCanvas(page, studio));
+    const body = inside(await objectView(page, studio, html.id));
+    await page.mouse.move(body.x, body.y);
+    await page.mouse.wheel(0, 330);
+    await expect.poll(async () => (await tail.boundingBox()).y).toBeLessThan(tailY - 100);
+    expect(compareCamera(await readCanvas(page, studio))).toEqual(camera);
+    await wheelZoom(page, body, -60);
+    await expect
+      .poll(async () => (await readCanvas(page, studio)).zoom)
+      .toBeGreaterThan(camera.zoom);
+    await exerciseHtmlPan(page, studio);
+    expect(await geometry(studio, board, html.id)).toEqual(initial);
+    await observe(testInfo, "html-body-input-ownership", {
+      topChecked,
+      wheelStayedInFrame: true,
+      gesturePan: true,
+    });
+    await screenshot(page, testInfo, "html-content-after-canvas-gestures");
+  },
+);
 
 async function exerciseHtmlPan(page, studio) {
   const body = inside(await objectView(page, studio, html.id));
@@ -380,39 +369,39 @@ async function documentPadding(page, studio, y) {
   return { x: box.x + 8, y };
 }
 
-test("[EDIT-MOVE-05] 位置锁定及只读访客仍能操作 HTML 正文", async ({
-  page,
-  browser,
-  studio,
-}, testInfo) => {
-  const guide = await workbenchLinkProbe({ page, browser, studio });
-  try {
-    const board = await openHtml(page, studio, { locked: true });
-    await select(page, studio, html.id);
-    const initial = await geometry(studio, board, html.id);
-    await assertLockedInput(page, studio);
-    await page.goto(studio.url);
-    await button(page, "打开白板：" + board.title).hover();
-    await button(page, "管理作品：" + board.title).click();
-    await page.getByRole("menuitem", { name: "复制链接", exact: true }).click();
-    await expect(page.getByText("链接已复制。", { exact: true })).toBeVisible();
-    const guest = await guide.openGuest(board);
-    await guest.getByRole("textbox", { name: /你的名字/u }).fill("只读来宾");
-    await button(guest, "打开白板").click();
-    await expect(button(guest, "缩放菜单")).toBeVisible();
-    await expect(guest.getByText("只读", { exact: true })).toBeVisible();
-    await select(guest, studio, html.id);
-    await assertLockedInput(guest, studio);
-    expect(await geometry(studio, board, html.id)).toEqual(initial);
-    await observe(testInfo, "locked-embed-content", {
-      geometryStayed: true,
-      visitorOperatedContent: true,
-    });
-    await screenshot(guest, testInfo, "read-only-embed-content");
-  } finally {
-    await guide.close();
-  }
-});
+test(
+  "[EDIT-MOVE-05] 位置锁定及只读访客仍能操作 HTML 正文",
+  { tag: "@initial-html-interaction" },
+  async ({ page, browser, studio }, testInfo) => {
+    const guide = await workbenchLinkProbe({ page, browser, studio });
+    try {
+      const board = await openHtml(page, studio, { locked: true });
+      await select(page, studio, html.id);
+      const initial = await geometry(studio, board, html.id);
+      await assertLockedInput(page, studio);
+      await page.goto(studio.url);
+      await button(page, "打开白板：" + board.title).hover();
+      await button(page, "管理作品：" + board.title).click();
+      await page.getByRole("menuitem", { name: "复制链接", exact: true }).click();
+      await expect(page.getByText("链接已复制。", { exact: true })).toBeVisible();
+      const guest = await guide.openGuest(board);
+      await guest.getByRole("textbox", { name: /你的名字/u }).fill("只读来宾");
+      await button(guest, "打开白板").click();
+      await expect(button(guest, "缩放菜单")).toBeVisible();
+      await expect(guest.getByText("只读", { exact: true })).toBeVisible();
+      await select(guest, studio, html.id);
+      await assertLockedInput(guest, studio);
+      expect(await geometry(studio, board, html.id)).toEqual(initial);
+      await observe(testInfo, "locked-embed-content", {
+        geometryStayed: true,
+        visitorOperatedContent: true,
+      });
+      await screenshot(guest, testInfo, "read-only-embed-content");
+    } finally {
+      await guide.close();
+    }
+  },
+);
 
 async function assertLockedInput(page, studio) {
   if (studio.edition === "ii") {

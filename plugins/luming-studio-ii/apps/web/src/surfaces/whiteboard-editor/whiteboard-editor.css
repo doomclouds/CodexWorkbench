@@ -179,3 +179,25 @@
 .whiteboard-editor__empty button:hover:not(:disabled) {
   background: var(--board-chrome-hover);
 }
+.whiteboard-editor__source-dialog {
+  display: grid;
+  gap: 12px;
+}
+
+.whiteboard-editor__source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.whiteboard-editor__legacy-source {
+  max-height: 50vh;
+  overflow: auto;
+  padding: 12px;
+  background: var(--studio-ui-canvas);
+  color: var(--studio-ui-canvas-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

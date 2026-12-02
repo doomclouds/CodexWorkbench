@@ -36,7 +36,10 @@ export function readObjectLoading(page) {
     return Object.fromEntries(
       [...canvas.querySelectorAll("[data-canvas-object]")].map((object) => {
         const id = object.getAttribute("data-canvas-object");
-        const waiting = object.querySelector(waitingSelector);
+        const placeholder = object.querySelector(".studio-ui-embed--placeholder");
+        const legacyPlaceholder = placeholder?.textContent?.trim() === "旧 HTML 图解";
+        const waiting = legacyPlaceholder ? null : object.querySelector(waitingSelector);
+        const preview = object.querySelector("img.studio-ui-embed__preview");
         return [
           id,
           {
@@ -45,7 +48,9 @@ export function readObjectLoading(page) {
             waiting: Boolean(waiting),
             waitingPaint: waiting && getComputedStyle(waiting).backgroundColor,
             waitingMessage: waiting?.textContent,
-            embedded: Boolean(object.querySelector("iframe, .studio-ui-embed__preview")),
+            iframe: Boolean(object.querySelector("iframe")),
+            legacyPlaceholder,
+            legacyPreview: Boolean(preview?.complete && preview.naturalWidth),
             imageReady: Boolean(
               object.querySelector(".luming-media-object:not([data-media-loading]) img"),
             ),

@@ -7,18 +7,15 @@
   "groups": [
     {
       "id": "EDIT-HTML",
-      "title": "HTML 图解",
+      "title": "初代 HTML 图解兼容验收",
       "file": "html.spec.mjs",
-      "entries": [
-        "空白及底部入口、文件选择、源码输入与取消",
-        "旧对象源码、标题、保存和失败恢复",
-        "服务端保存后延迟返回回执，保留源码稿和对话框，重开确认只保存一次",
-        "嵌入交互、独立滚动、状态和可编辑归属",
-        "整板概览下的真实彩块、备注命中和修订后的预览",
-        "平移和缩放返回后恢复互动及独立滚动",
-        "历史 diagram／chart 类型"
-      ],
-      "basics": ["WB-VIEW-01", "WB-SELECT-04", "WB-SAVE-04", "WB-SAVE-05"]
+      "entries": ["从真实历史归档打开可互动图解，重开后复核保存的计数。"]
+    },
+    {
+      "id": "EDIT-SVG",
+      "title": "SVG 源码对象与存量 HTML 迁移",
+      "file": "svg.spec.mjs",
+      "entries": ["工具栏新建、源码编辑与重开像素", "历史白板保持静态，原位转 SVG 或另存为独立页面"]
     },
     {
       "id": "EDIT-DOC",
@@ -49,9 +46,9 @@
       "title": "不同对象的手势",
       "file": "rich-gestures.spec.mjs",
       "entries": [
-        "HTML 框外移动把手与 5%／25%／60%／100% 的存储坐标",
-        "文档和待办的标题把手",
-        "HTML、文档、待办里的控件交互、视口导航和锁定边界"
+        "历史 HTML 图解在 5%／25%／60%／100% 画布坐标移动",
+        "文档和待办的标题把手与视口导航",
+        "初代比较覆盖 HTML 内部交互、滚动和锁定"
       ],
       "basics": [
         "WB-GEO-01",
@@ -123,7 +120,7 @@
       "entries": [
         "右上角共享计时、两页同步、加减、暂停、重开和复位",
         "单对象与混合选区全屏观看、适配、相机与焦点返回",
-        "HTML 正文控件有焦点时用 Escape 退出全屏",
+        "初代比较覆盖 HTML 正文焦点与全屏返回",
         "临时荧光笔、淡出、清除、只读访客和窄窗明暗显示"
       ],
       "basics": ["WB-VIEW-04", "WB-VIEW-07", "WB-GEO-02"]
@@ -195,38 +192,23 @@
   ],
   "cases": [
     {
-      "id": "EDIT-HTML-01",
+      "id": "EDIT-SVG-01",
       "steps": [
-        "从形状菜单进入 HTML 新建",
-        "取消空白草稿并核对数量",
-        "重新输入标题和源码并保存",
-        "刷新后读回"
+        "从白板工具栏保存 SVG 源码",
+        "在选区格式入口编辑源码",
+        "刷新后在正常倍率及 25% 读回图像像素，并核对已保存 ID 和尺寸"
       ],
-      "expected": "取消时白板内容保持。合法源码只生成一个对象，重开后正常渲染。",
-      "observations": {
-        "parity-html-create": "取消、源码保存与刷新后渲染"
-      }
+      "expected": "SVG 从源码渲染，更新后保留白板对象身份和位置，白板无嵌入 iframe。"
     },
     {
-      "id": "EDIT-HTML-02",
-      "steps": ["从文件选择离线 HTML", "核对用文件名预填标题", "保存并打开相应嵌入"],
-      "expected": "文件名预填正确，原始源码存储并显示内容。",
-      "observations": {
-        "parity-html-file": "预填标题、已保存文件内容与可见的嵌入对象"
-      }
+      "id": "EDIT-SVG-02",
+      "steps": ["从合成历史归档打开旧白板", "查看原始 HTML", "转换并刷新核对 SVG"],
+      "expected": "旧白板保持静态。转换保留原对象的身份、位置和尺寸，显示保存的 SVG，并可按原对象 ID 读取留存的 HTML 源码。"
     },
     {
-      "id": "EDIT-HTML-03",
-      "steps": [
-        "在旧样板选择 HTML 对象",
-        "打开选区操作及源码入口",
-        "取消一次改动，再应用新的标题和源码",
-        "刷新读回结果"
-      ],
-      "expected": "渲染旧源码并保持正确选区。取消保留原值，有效修改可持久化。",
-      "observations": {
-        "parity-html-edit-source": "旧对象的源码入口、取消与保存"
-      }
+      "id": "EDIT-SVG-03",
+      "steps": ["查看旧 HTML 图解原文", "另存为独立页面并运行", "重新选择旧白板"],
+      "expected": "交互在新 HTML 页面运行，旧白板保留原 HTML 源码和静态显示。"
     },
     {
       "id": "EDIT-HTML-04",
@@ -234,110 +216,6 @@
       "expected": "内容交互在嵌入区域内进行，滚动保持独立，重开恢复已提交状态。",
       "observations": {
         "parity-html-frame": "按钮交互、独立滚动与持久化嵌入状态"
-      }
-    },
-    {
-      "id": "EDIT-HTML-05",
-      "steps": [
-        "编辑 HTML 源码",
-        "中断一次保存并记录原件与草稿",
-        "使用本版可用恢复入口",
-        "重开核对是否写入"
-      ],
-      "expected": "结果暂不明确时保留草稿和上一保存版。按实际恢复入口核对是否可安全重发原编辑。",
-      "observations": {
-        "parity-html-source-retry": "未写入、失败草稿与重试持久化"
-      },
-      "versionExpectations": {
-        "parity-html-source-retry": {
-          "initial": {
-            "noWriteAfterFailure": true,
-            "draftRetained": true,
-            "retryPersisted": false
-          },
-          "ii": {
-            "noWriteAfterFailure": true,
-            "draftRetained": true,
-            "retryPersisted": true
-          }
-        }
-      },
-      "notes": [
-        "初代在请求中断后保留原件与草稿，并提示先比较。Studio II 允许用原命令重试并确认成功写入。"
-      ]
-    },
-    {
-      "id": "EDIT-HTML-06",
-      "steps": ["导入带历史 diagram 和 chart 的合成白板", "逐个确认源码入口和显示方式"],
-      "expected": "diagram 对象可打开源码，记录兼容 chart 的实际渲染方式。",
-      "observations": {
-        "parity-html-compatible-kinds": "两个历史类型的源码编辑及嵌入呈现"
-      },
-      "versionExpectations": {
-        "parity-html-compatible-kinds": {
-          "initial": {
-            "diagramSourceEditable": false,
-            "chartRenderedAsHtml": false
-          },
-          "ii": {
-            "diagramSourceEditable": true,
-            "chartRenderedAsHtml": true
-          }
-        }
-      },
-      "notes": [
-        "初代 diagram 的源码入口打开空导入，chart 显示标签。Studio II 正确打开旧 diagram 源码且渲染保存的 chart HTML。"
-      ]
-    },
-    {
-      "id": "EDIT-HTML-07",
-      "steps": [
-        "在隔离样板创建只读访客会话",
-        "打开 HTML 并核对源码工具隐藏",
-        "在嵌入区域点击互动控件",
-        "检查房主侧保存内容"
-      ],
-      "expected": "访客可浏览和操作沙箱内界面。源码和互动状态仍由访问角色约束，没有改变正式白板内容。",
-      "observations": {
-        "parity-html-viewer": "访客会话、沙箱界面和源码／状态的只读边界"
-      }
-    },
-    {
-      "id": "EDIT-HTML-09",
-      "steps": [
-        "适应白板并核对 HTML 的两个实际可见彩块",
-        "中键平移、Ctrl 滚轮缩放并再次核对彩块",
-        "在低缩放图解内建立备注草稿并核对目标",
-        "恢复 100% 后修改源码，重开白板再检查概览"
-      ],
-      "expected": "平移和缩放后概览依然绘制图解，备注命中图解，重开后概览显示已保存的新颜色。",
-      "observations": {
-        "parity-html-overview-paint": "概览实际像素、导航后预览、备注草稿和重开后修订结果"
-      }
-    },
-    {
-      "id": "EDIT-HTML-10",
-      "steps": [
-        "在 100% 点击嵌入按钮并等待状态保存",
-        "适应白板，执行平移和缩放，再返回 100%",
-        "继续点击按钮并在嵌入区域内滚动",
-        "重开白板确认已保存的互动状态"
-      ],
-      "expected": "嵌入按钮继续工作，内部滚动保持相机不动，重开恢复最新的互动状态。",
-      "observations": {
-        "parity-html-overview-interaction": "返回细节视图后的操作、独立滚动和重开持久性"
-      }
-    },
-    {
-      "id": "EDIT-HTML-13",
-      "steps": [
-        "编辑 HTML 源码并让服务端提交，暂缓浏览器接收回执",
-        "核对对话框、保存按钮和源码草稿后按 Escape",
-        "释放回执，重开白板核对内容和唯一保存记录"
-      ],
-      "expected": "回执前原对话框保持打开并保留草稿。确认后显示新的源码版本，服务端只增加一次修订。",
-      "observations": {
-        "html-pending-receipt": "等待回执时的对话框身份、保存按钮和 Escape 结果"
       }
     },
     {
@@ -564,15 +442,13 @@
       ],
       "expected": "对照四档下真实可用的移动入口及对象位移。",
       "observations": {
-        "parity-html-grip-at-four-zoom-levels": "四档倍率下 HTML 移动手柄与已保存位移"
+        "parity-html-grip-at-four-zoom-levels": "四档倍率下历史图解的可见宽度与已保存位移"
       },
       "versionExpectations": {
         "parity-html-grip-at-four-zoom-levels": {
           "initial": [
             {
               "percent": 5,
-              "visibleGrip": false,
-              "gripCssWidth": null,
               "objectCssWidth": 18,
               "moved": {
                 "x": 200,
@@ -581,8 +457,6 @@
             },
             {
               "percent": 25,
-              "visibleGrip": false,
-              "gripCssWidth": null,
               "objectCssWidth": 90,
               "moved": {
                 "x": -200,
@@ -591,8 +465,6 @@
             },
             {
               "percent": 60,
-              "visibleGrip": false,
-              "gripCssWidth": null,
               "objectCssWidth": 216,
               "moved": {
                 "x": 200,
@@ -601,8 +473,6 @@
             },
             {
               "percent": 100,
-              "visibleGrip": false,
-              "gripCssWidth": null,
               "objectCssWidth": 360,
               "moved": {
                 "x": -200,
@@ -613,8 +483,6 @@
           "ii": [
             {
               "percent": 5,
-              "visibleGrip": true,
-              "gripCssWidth": 24,
               "objectCssWidth": 18,
               "moved": {
                 "x": 200,
@@ -623,8 +491,6 @@
             },
             {
               "percent": 25,
-              "visibleGrip": true,
-              "gripCssWidth": 24,
               "objectCssWidth": 90,
               "moved": {
                 "x": -200,
@@ -633,8 +499,6 @@
             },
             {
               "percent": 60,
-              "visibleGrip": true,
-              "gripCssWidth": 24,
               "objectCssWidth": 216,
               "moved": {
                 "x": 200,
@@ -643,8 +507,6 @@
             },
             {
               "percent": 100,
-              "visibleGrip": true,
-              "gripCssWidth": 24,
               "objectCssWidth": 360,
               "moved": {
                 "x": -200,
@@ -653,10 +515,7 @@
             }
           ]
         }
-      },
-      "notes": [
-        "初代通过标题区域移动。Studio II 在对象外提供 24 CSS 像素的显式把手，四档尺寸一致，实际画布坐标变化同两代的操作目标。"
-      ]
+      }
     },
     {
       "id": "EDIT-MOVE-02",
@@ -1197,12 +1056,11 @@
     {
       "id": "EDIT-ZOOM-06",
       "steps": [
-        "用两排相隔 24 个画布单位的 HTML 图解缩放至 59%",
+        "用两排相隔 24 个画布单位的旧图解缩放至 59%",
         "测量白板标题与图解正文的显示区",
-        "点击下排标题，检查移动把手和选区",
-        "通过源码编辑器改名并读取保存结果"
+        "点击下排标题，从选区打开源码入口"
       ],
-      "expected": "两排图解的正文与白板标题各有显示区，移动把手留在标题区。点击下排标题选中对应图解，改名后可读取新标题。",
+      "expected": "两排图解的正文与白板标题各有显示区。点击下排标题后，Studio II 可读取旧源码，初代可编辑并保存标题。",
       "observations": {
         "parity-embed-caption-bounds-59": "四张图解的标题与正文边界"
       }

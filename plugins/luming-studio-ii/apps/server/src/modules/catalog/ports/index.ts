@@ -13,6 +13,7 @@ import type {
   CatalogThumbnailResult,
   CatalogThumbnailScene,
   CatalogTrashedBoard,
+  CatalogWorkItem,
 } from '../domain/index.js';
 
 export type {
@@ -21,6 +22,7 @@ export type {
   CatalogFolder,
   CatalogFolderContents,
   CatalogFolderItem,
+  CatalogHtmlPageSummary,
   CatalogManagedBoard,
   CatalogManagementReceipt,
   CatalogOrder,
@@ -33,6 +35,7 @@ export type {
   CatalogThumbnailResult,
   CatalogThumbnailScene,
   CatalogTrashedBoard,
+  CatalogWorkItem,
 } from '../domain/index.js';
 
 export interface CatalogLookup extends CatalogScope {
@@ -44,6 +47,7 @@ export interface CatalogLookup extends CatalogScope {
 export interface CatalogFolderLookup {
   readonly actorId: string;
   readonly folderId?: string;
+  readonly includeHtmlPages?: boolean;
   readonly limit: number;
   readonly offset: number;
 }
@@ -105,6 +109,7 @@ export interface WorkbenchPreferences {
 export interface CatalogRepository {
   listBoards(lookup: CatalogLookup): readonly CatalogBoardSummary[];
   listTrashedBoards(lookup: CatalogLookup): readonly CatalogTrashedBoard[];
+  listWorks(lookup: CatalogLookup): readonly CatalogWorkItem[];
   listFolder(lookup: CatalogFolderLookup): CatalogFolderContents | undefined;
   readThumbnail(lookup: CatalogThumbnailLookup, cached?: CatalogThumbnail): CatalogThumbnailRead;
   getReceipt(actorId: string, commandId: string): CatalogReceipt | undefined;

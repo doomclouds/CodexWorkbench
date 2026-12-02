@@ -260,6 +260,9 @@ function writeContentEdit(edit: EditObjectContentOperation, resolveAsset: AssetR
       return { case: 'embedSource', value: edit.value };
     case 'embedState':
       return { case: 'embedState', value: { state: fromJson(ValueSchema, writeJson(edit.value)) } };
+    case 'svgSource':
+    case 'convertEmbedToSvg':
+      return { case: edit.kind, value: edit.value };
     case 'sticker':
       return {
         case: 'sticker',
@@ -311,6 +314,8 @@ export function writeInitialPayload(
     }
     case 'embed':
       return { body: { case: 'embed', value: { ...payload.value, sourceRevision: 0n } } };
+    case 'svg':
+      return { body: { case: 'svg', value: payload.value } };
     case 'link':
       return { body: { case: 'link', value: payload.value } };
     case 'ink':

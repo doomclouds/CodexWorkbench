@@ -1,13 +1,19 @@
 import type {
+  CatalogHtmlPageActions,
+  CatalogListRequest,
   CatalogManagementReceipt,
   CatalogManagementService,
-  TrashedBoardSummary,
+  CatalogWorkItem,
+  CatalogWorkPage,
 } from '../../data/catalog/index.js';
 
 export interface RecycleTarget {
-  readonly boardId: string;
+  readonly kind: CatalogWorkItem['kind'];
+  readonly id: string;
+  readonly key: string;
   readonly expectedEntryVersion: bigint;
   readonly title: string;
+  readonly canManage: boolean;
 }
 
 export interface PurgeScope {
@@ -34,8 +40,32 @@ const rejectionCopy = new Map<string, string>([
   ['commandIdReuse', '该操作编号已使用，请刷新回收站后重试。'],
 ]);
 
-export function toRecycleTarget({ board }: TrashedBoardSummary): RecycleTarget {
-  return { boardId: board.boardId, expectedEntryVersion: board.entryVersion, title: board.title };
+export function toRecycleTarget(work: CatalogWorkItem): RecycleTarget {
+  const { kind } = work;
+  const entry = kind === 'board' ? work.board : work.page;
+  const id = kind === 'board' ? work.board.boardId : work.page.pageId;
+  return {
+    kind,
+    id,
+    key: kind + ':' + id,
+    expectedEntryVersion: entry.entryVersion,
+    title: entry.title,
+    canManage: entry.canManage === true,
+  };
+}
+
+export async function readRecycleWorks(
+  management: CatalogManagementService,
+  includeHtmlPages: boolean,
+  request: CatalogListRequest,
+  signal: AbortSignal,
+): Promise<CatalogWorkPage> {
+  if (includeHtmlPages && management.listTrashedWorks) {
+    return management.listTrashedWorks(request, signal);
+  }
+
+  const { boards, nextCursor } = await management.listTrashedBoards(request, signal);
+  return { items: boards.map((item) => ({ kind: 'board', ...item })), nextCursor };
 }
 
 export function describePurgeRejection(reason: string) {
@@ -72,21 +102,28 @@ export async function recoverRecycleReceipt(
   }
 }
 
-export async function collectPurgeScope(management: CatalogManagementService, signal: AbortSignal) {
+export async function collectPurgeScope(
+  management: CatalogManagementService,
+  includeHtmlPages: boolean,
+  signal: AbortSignal,
+) {
   const targets = new Map<string, RecycleTarget>();
   const cursors = new Set<string>();
   let cursor: string | undefined;
   do {
     signal.throwIfAborted();
 
-    const page = await management.listTrashedBoards(
+    const page = await readRecycleWorks(
+      management,
+      includeHtmlPages,
       { query: '', order: 'recent', pageSize: batchSize, cursor },
       signal,
     );
 
-    for (const item of page.boards) {
-      if (item.board.canManage === true) {
-        targets.set(item.board.boardId, toRecycleTarget(item));
+    for (const item of page.items) {
+      const target = toRecycleTarget(item);
+      if (target.canManage) {
+        targets.set(target.key, target);
       }
     }
 
@@ -117,9 +154,9 @@ function recordBatch(
 
   const items = new Map(receipt.items.map((item) => [item.boardId, item]));
   for (const target of targets) {
-    const outcome = items.get(target.boardId);
+    const outcome = items.get(target.id);
     if (outcome?.deleted) {
-      feedback.deleted.push(target.boardId);
+      feedback.deleted.push(target.key);
     } else {
       const message = outcome ? describePurgeRejection(outcome.reason) : uncertainResult;
       feedback.failures.push({ target, message });
@@ -127,13 +164,13 @@ function recordBatch(
   }
 }
 
-export async function purgeRecycleTargets(
+async function purgeWhiteboards(
+  feedback: PurgeFeedback,
   management: CatalogManagementService,
   targets: readonly RecycleTarget[],
   createCommandId: () => string,
   signal: AbortSignal,
 ) {
-  const feedback: PurgeFeedback = { deleted: [], failures: [] };
   for (let offset = 0; offset < targets.length; offset += batchSize) {
     signal.throwIfAborted();
 
@@ -144,8 +181,8 @@ export async function purgeRecycleTargets(
         management.purgeBoards(
           {
             commandId,
-            targets: batch.map(({ boardId, expectedEntryVersion }) => ({
-              boardId,
+            targets: batch.map(({ id, expectedEntryVersion }) => ({
+              boardId: id,
               expectedEntryVersion,
             })),
           },
@@ -158,6 +195,52 @@ export async function purgeRecycleTargets(
 
       const message = describeRecycleError(cause);
       feedback.failures.push(...batch.map((target) => ({ target, message })));
+    }
+  }
+}
+
+export async function manageRecycledHtmlPage(
+  htmlPages: CatalogHtmlPageActions | undefined,
+  target: RecycleTarget,
+  commandId: string,
+  kind: 'restore' | 'purge',
+  signal: AbortSignal,
+) {
+  if (!htmlPages) {
+    throw new Error('HTML 页面操作不可用。');
+  }
+
+  await htmlPages.manage(
+    {
+      pageId: target.id,
+      commandId,
+      expectedEntryVersion: target.expectedEntryVersion,
+      operation: { kind },
+    },
+    signal,
+  );
+}
+
+export async function purgeRecycleTargets(
+  management: CatalogManagementService,
+  htmlPages: CatalogHtmlPageActions | undefined,
+  targets: readonly RecycleTarget[],
+  createCommandId: () => string,
+  signal: AbortSignal,
+) {
+  const feedback: PurgeFeedback = { deleted: [], failures: [] };
+  const boards = targets.filter(({ kind }) => kind === 'board');
+  await purgeWhiteboards(feedback, management, boards, createCommandId, signal);
+  for (const target of targets) {
+    if (target.kind === 'htmlPage') {
+      signal.throwIfAborted();
+      try {
+        await manageRecycledHtmlPage(htmlPages, target, createCommandId(), 'purge', signal);
+        feedback.deleted.push(target.key);
+      } catch (cause) {
+        signal.throwIfAborted();
+        feedback.failures.push({ target, message: describeRecycleError(cause) });
+      }
     }
   }
 

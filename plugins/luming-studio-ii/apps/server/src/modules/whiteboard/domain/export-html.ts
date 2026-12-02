@@ -4,7 +4,6 @@ import {
   boardTableMarkup,
   documentAssetsAvailable,
   documentMarkup,
-  embedMarkup,
   exportLink,
   offlineAsset,
   richTextMarkup,
@@ -26,11 +25,11 @@ import {
 import type { BoardObject, Geometry, JsonObject, PayloadRecord } from './model.js';
 
 const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 body{margin:0;background:#f5f5f5;color:#2d3142;font:16px/1.5 system-ui,sans-serif}
 main{position:relative;overflow:hidden;margin:auto}.world{position:absolute;inset:0}
-iframe,svg,video{display:block;border:0}iframe{background:transparent}
+svg,video{display:block;border:0}
 .native-card{box-sizing:border-box;overflow:auto;background:#fff;border:1px solid #bfc0c0;border-radius:4px;padding:.7em 1em}
 .board-table-frame{overflow:auto}.board-document table{width:100%;border-collapse:collapse}.board-document :is(th,td){border:1px solid #bfc0c0;padding:6px 10px}.board-document th{background:#ececec}
 .native-link{display:flex;flex-direction:column;justify-content:center;gap:4px;text-decoration:none;overflow-wrap:anywhere}.native-link strong{text-decoration:underline}.native-link small{color:#4f5d75}
@@ -42,16 +41,7 @@ a{color:#2e5aa8}img{max-width:100%;height:auto}figcaption{font-size:.85em}video{
 @media print{main{margin:0}}
 ${boardTableCss}</style>`;
 
-const nativePayloadKinds = new Set([
-  'document',
-  'todo',
-  'table',
-  'html',
-  'chart',
-  'diagram',
-  'video',
-  'link',
-]);
+const nativePayloadKinds = new Set(['document', 'todo', 'table', 'video', 'link']);
 
 function positioned({ x, y, width, height, rotation }: Geometry) {
   return `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px;transform:rotate(${rotation % 360}deg)`;
@@ -135,8 +125,6 @@ function nativeLayer(
         ? `<a class="native-card native-link" style="${position}" href="${href}" target="_blank" rel="noopener noreferrer"><strong>${label}</strong><small>${href}</small></a>`
         : undefined;
     }
-    case 'embed':
-      return `<iframe title="${label}" sandbox="allow-scripts" style="${position}" srcdoc="${escapeXml(embedMarkup(data, snapshot.assets))}"></iframe>`;
     case 'video': {
       const source = offlineAsset(data.src, snapshot.assets);
       if (!source?.startsWith('data:video/')) {

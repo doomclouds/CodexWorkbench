@@ -235,15 +235,15 @@ describe('legacy Workbench creation through the Studio app', () => {
 
     try {
       await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
-      expect(currentFolder()?.textContent).toBe('白板库');
+      expect(currentFolder()?.textContent).toBe('作品库');
       await click(host, '打开文件夹：项目');
-      await click(host, '打开文件夹：白板库');
+      await click(host, '打开文件夹：作品库');
 
       expect(openedSignal?.aborted).toBe(true);
       await act(async () => {
         finishOpen({ path: [folder], items: [{ kind: 'board', board: existingBoard }] });
       });
-      expect(currentFolder()?.textContent).toBe('白板库');
+      expect(currentFolder()?.textContent).toBe('作品库');
       expect(host.textContent).not.toContain(existingBoard.title);
 
       await click(host, '加载更多');

@@ -175,6 +175,15 @@ export default defineConfig([
     },
   },
   {
+    files: [
+      'ui/domain/objects/svg',
+      'pages/html-page',
+      'surfaces/html-page',
+      'data/html-pages',
+    ].map((path) => 'src/' + path + '/' + scripts),
+    rules: { 'frontend/embedded-markup': 'error' },
+  },
+  {
     files: ['tests/' + scripts],
     rules: {
       'max-nested-callbacks': ['error', 5],

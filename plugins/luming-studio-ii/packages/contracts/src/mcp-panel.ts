@@ -5,6 +5,7 @@ import { BoardCatalogService } from '../dist/proto/luming/studio/v1/board_catalo
 import { BoardRoomService } from '../dist/proto/luming/studio/v1/board_room_service_pb.js';
 import { BoardSharingService } from '../dist/proto/luming/studio/v1/board_sharing_service_pb.js';
 import { BoardSuggestionService } from '../dist/proto/luming/studio/v1/board_suggestion_service_pb.js';
+import { HtmlPageService } from '../dist/proto/luming/studio/v1/html_page_service_pb.js';
 import { FeedbackService } from '../dist/proto/luming/studio/v1/feedback_service_pb.js';
 import { BoardEditService } from '../dist/proto/luming/studio/v1/whiteboard_edits_pb.js';
 import { BoardHistoryService } from '../dist/proto/luming/studio/v1/whiteboard_history_pb.js';
@@ -89,6 +90,7 @@ const allowedPanelOperations: readonly PanelOperation[] = [
   boardOperation(BoardRoomService.method.getBoardTimerReceipt),
   boardOperation(BoardRoomService.method.changeAgentActivity, activityRequestBytes),
   protobufOperation(BoardCatalogService.method.listBoards),
+  protobufOperation(BoardCatalogService.method.listWorks),
   protobufOperation(BoardCatalogService.method.listFolder),
   protobufOperation(BoardCatalogService.method.createFolder),
   protobufOperation(BoardCatalogService.method.renameFolder),
@@ -103,6 +105,11 @@ const allowedPanelOperations: readonly PanelOperation[] = [
   protobufOperation(BoardCatalogService.method.getCatalogCommandReceipt),
   protobufOperation(BoardCatalogService.method.getWorkbenchPreferences),
   protobufOperation(BoardCatalogService.method.updateWorkbenchPreferences),
+  protobufOperation(HtmlPageService.method.createHtmlPage),
+  protobufOperation(HtmlPageService.method.getHtmlPage),
+  protobufOperation(HtmlPageService.method.saveHtmlPage),
+  protobufOperation(HtmlPageService.method.manageHtmlPage),
+  protobufOperation(HtmlPageService.method.listHtmlPageRevisions),
   protobufOperation(BoardArchiveService.method.getArchiveImportReceipt),
   {
     service: archiveService,

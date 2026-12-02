@@ -839,11 +839,14 @@ test("[TOPBAR-NOTE-06] 待办正文仍精确，待办标题和其他白板对象
   studio,
 }, testInfo) => {
   await openNativeNotes(page, studio);
-  const todoLabel = studio.edition === "ii" ? "任务清单 · " + noteTodoTitle : noteTodoTitle;
+  const modern = studio.edition === "ii";
+  const todoLabel = modern ? "任务清单 · " + noteTodoTitle : noteTodoTitle;
+  const embedLabel = "网页嵌入 · 说明嵌入卡片";
+  const embedNote = "已保存的静态嵌入对象备注";
   await ensurePointNotes(page);
   await page.getByText(noteTodoItem, { exact: true }).click();
   await checkNoteDraft(page, noteTodoItem);
-  if (studio.edition === "ii") {
+  if (modern) {
     await expect(noteDraft(page)).toContainText("待办事项 · " + noteTodoTitle);
   }
   await closeNoteDraft(page);
@@ -865,18 +868,24 @@ test("[TOPBAR-NOTE-06] 待办正文仍精确，待办标题和其他白板对象
 
   await ensurePointNotes(page);
   await clickNativeNotePoint(page, studio, "note-html", 0.31, 0.19);
-  await checkNoteDraft(page, "交付说明");
-  if (studio.edition === "ii") {
-    await expect(noteDraft(page)).toContainText("HTML 内部选区 · 说明嵌入卡片");
-  }
+  await checkNoteDraft(page, modern ? embedLabel : "交付说明");
   await screenshot(page, testInfo, "note-embedded-content");
-  await closeNoteDraft(page);
+  if (modern) {
+    await saveBoardNote(page, embedNote);
+    await expect(notePin(page, embedNote)).toBeVisible();
+  } else {
+    await closeNoteDraft(page);
+  }
 
   await page.reload();
   await expect(page.getByText("发布节点", { exact: true })).toBeVisible();
+  if (modern) {
+    await expect(notePin(page, embedNote)).toBeVisible();
+    await screenshot(page, testInfo, "note-embedded-object-persisted");
+  }
   await ensurePointNotes(page);
   await clickNativeNotePoint(page, studio, "note-html", 0.52, 0.75);
-  await checkNoteDraft(page, studio.edition === "ii" ? "网页嵌入 · 说明嵌入卡片" : "补充说明");
+  await checkNoteDraft(page, modern ? embedLabel : "补充说明");
   await closeNoteDraft(page);
   await observe(testInfo, "note-native-targets", { todo: true, embed: true, shape: true });
 });

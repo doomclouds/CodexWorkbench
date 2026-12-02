@@ -53,7 +53,7 @@ async function expectEmptyHome(page, studio) {
   if (studio.edition === "ii") {
     const library = page.getByRole("region", { name: "全部作品", exact: true });
     await expect(library.getByText("此文件夹为空", { exact: true })).toBeVisible();
-    await expect(button(library, "打开文件夹：白板库")).toHaveAttribute("aria-current", "page");
+    await expect(button(library, "打开文件夹：作品库")).toHaveAttribute("aria-current", "page");
   } else {
     const empty = workbench(page);
     await expect(empty.getByRole("heading", { name: "从第一块白板开始" })).toBeVisible();
@@ -172,7 +172,7 @@ test.describe("工作台浏览与导航", () => {
       await pickScope(page, "已固定");
       await expect(board(page, beta)).toHaveCount(0);
       await page.reload();
-      await expect(button(page, "打开文件夹：白板库")).toHaveAttribute("aria-current", "page");
+      await expect(button(page, "打开文件夹：作品库")).toHaveAttribute("aria-current", "page");
       const librarySearch = await openSearch(page);
       await librarySearch.fill("Beta");
       await expect(board(page, beta)).toBeVisible();

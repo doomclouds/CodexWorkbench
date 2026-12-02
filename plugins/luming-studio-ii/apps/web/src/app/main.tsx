@@ -5,6 +5,7 @@ import {
   createCatalogManagementService,
 } from '../data/catalog/index.js';
 import { createBoardFeedbackService } from '../data/feedback/index.js';
+import { createHtmlPageService } from '../data/html-pages/index.js';
 import {
   createBoardRoomService,
   createBoardRoomSession,
@@ -35,8 +36,8 @@ import {
   prepareBoardVideo,
   readCanvasClipboard,
   readArchivedDocumentAsset,
+  readArchivedHtmlAsset,
   readDocumentImageFile,
-  readHtmlSource,
   readPreferences,
   readStudioGuestEntry,
   readStudioLocation,
@@ -112,6 +113,7 @@ createRoot(container).render(
   <StudioApp
     catalog={catalog}
     catalogManagement={catalogManagement}
+    htmlPages={createHtmlPageService(postProtobuf)}
     service={service}
     exportBoard={exportBoard}
     downloadExport={downloadBoardFile}
@@ -119,6 +121,7 @@ createRoot(container).render(
     clipboard={{ writeText: copyShareLink, readText: readCanvasClipboard }}
     localDrafts={{ actorId: 'owner', storage: createBoardDraftStorage(createCommandId) }}
     readDocumentAsset={readArchivedDocumentAsset}
+    readLegacyHtmlAsset={readArchivedHtmlAsset}
     readDocumentImageFile={readDocumentImageFile}
     editService={editService}
     historyService={historyService}
@@ -127,7 +130,6 @@ createRoot(container).render(
     createRoomSession={roomFactory(roomService)}
     prepareImage={prepareBoardImage}
     prepareVideo={prepareBoardVideo}
-    readHtmlSource={readHtmlSource}
     archiveImport={archiveImport}
     sharingService={sharingService}
     copyShareLink={copyShareLink}

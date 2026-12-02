@@ -85,6 +85,7 @@ async function resolveMcpPayload(
       case 'extension':
       case 'link':
       case 'sticker':
+      case 'svg':
       case 'table':
       case 'text':
       case 'todo':

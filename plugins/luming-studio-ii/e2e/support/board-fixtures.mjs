@@ -418,7 +418,7 @@ function iiBoardFixtures(runtime) {
   const { ObjectPayloadUnavailableReason, WhiteboardService } = requireServer(
     "@codexworkbench/luming-studio-ii-contracts/whiteboard/service",
   );
-  const { getBoardScene, getObjectPayloads } = WhiteboardService.method;
+  const { getBoardScene, getObjectPayloads, getConvertedEmbedSource } = WhiteboardService.method;
   const { post, call, outcome } = createIiFixtureProtocol(runtime);
   const content = createIiContentReader();
   async function readPayloads(boardId, objects, payloadIds) {
@@ -509,11 +509,14 @@ function iiBoardFixtures(runtime) {
         geometryVersion: Number(object.geometryVersion),
       };
     },
+    readConvertedEmbedSource({ id: boardId }, objectId) {
+      return call(getConvertedEmbedSource, { boardId, objectId });
+    },
   };
 }
 
 export function createBoardFixtures(edition, runtime) {
-  const { importBoard, readBoard, readPosition } =
+  const { importBoard, readBoard, readPosition, readConvertedEmbedSource } =
     edition === "initial" ? initialBoardFixtures(runtime) : iiBoardFixtures(runtime);
 
   async function seedArchive(archive) {
@@ -533,5 +536,6 @@ export function createBoardFixtures(edition, runtime) {
       return readBoard(typeof board === "string" ? { id: board } : board, payloadIds);
     },
     readPosition,
+    readConvertedEmbedSource,
   };
 }

@@ -27,6 +27,7 @@ const nativeKinds = new Set([
   'image',
   'video',
   'html',
+  'svg',
   'document',
   'table',
   'link',
@@ -48,6 +49,7 @@ const payloadKinds = new Set([
   'table',
   'link',
   'embed',
+  'svg',
   'ink',
   'sticker',
   'extension',
@@ -215,7 +217,8 @@ function nativeObject(
   const unknownBody = bodyKind !== undefined && !payloadKinds.has(bodyKind);
   const missingVersion = (bodyKind === undefined) !== (payloadVersion === undefined);
   const missingData = (bodyKind === undefined) !== (native.data === undefined);
-  const invalidPayload = unknownBody || missingVersion || missingData;
+  const mismatchedSvg = (kind === 'svg') !== (bodyKind === 'svg');
+  const invalidPayload = unknownBody || missingVersion || missingData || mismatchedSvg;
   if (invalidObject || invalidPayload) {
     throw new ArchiveObjectError('Invalid archived Studio II object content.');
   }

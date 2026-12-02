@@ -14,6 +14,7 @@ import {
 import { readBoardAccess } from '../infrastructure/adapters/authorization/index.js';
 import { createCatalogRepository } from '../infrastructure/adapters/catalog/index.js';
 import { createFeedbackRepository } from '../infrastructure/adapters/feedback/index.js';
+import { createHtmlPageRepository } from '../infrastructure/adapters/html-pages/index.js';
 import {
   createBoardSuggestionRepository,
   createWhiteboardRepository,
@@ -41,6 +42,7 @@ import {
   createFeedbackApplication,
   FeedbackThreadNotFoundError,
 } from '../modules/feedback/application/index.js';
+import { createHtmlPageApplication } from '../modules/html-pages/application/index.js';
 import {
   createRoomsApplication,
   type RoomsApplication,
@@ -58,6 +60,7 @@ import {
   createBoardSuggestionApplication,
   createWhiteboardApplication,
   hasBoardSuggestionAssetReference,
+  isWhiteboardSvgSource,
   prepareBoardAsset,
   type BoardContentChange,
 } from '../modules/whiteboard/application/index.js';
@@ -182,7 +185,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
     });
     const archives = createArchiveImportRepository(
       database,
-      validateImportedObject,
+      (object) => validateImportedObject(object, isWhiteboardSvgSource),
       (edit, source) => hasBoardSuggestionAssetReference(decodeBoardSuggestionEdit(edit), source),
       catalogChanges.publish,
     );
@@ -196,6 +199,10 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       newBoardId: randomUUID,
       now: Date.now,
     });
+    const htmlPageApplication = createHtmlPageApplication(
+      createHtmlPageRepository(database, catalogChanges.publish),
+      { now: Date.now, newPageId: randomUUID, fingerprint: digest },
+    );
     const archiveApplication = createArchiveImportApplication(archives, {
       newBoardId: randomUUID,
       now: Date.now,
@@ -270,6 +277,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       application,
       catalogApplication,
       catalogChanges,
+      htmlPageApplication,
       archiveApplication,
       features: {
         editor: createBoardEditorApplication(repository, Date.now, validateSvgUpload, boardChanges),

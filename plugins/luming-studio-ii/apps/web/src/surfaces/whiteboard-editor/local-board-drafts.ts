@@ -85,6 +85,8 @@ const knownKinds = new Set<string>([
   'table',
   'html',
   'diagram',
+  'chart',
+  'svg',
   'sticker',
   'image',
   'link',

@@ -29,7 +29,8 @@ async function expectEmptyBoard(page, studio) {
   await expect(titleField(page)).toHaveValue(newTitle);
   await expect(page.getByText("从一个想法开始", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "添加文档", exact: true })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "添加 HTML 图解", exact: true })).toBeEnabled();
+  const diagramAction = studio.edition === "initial" ? "添加 HTML 图解" : "新建 SVG 图解";
+  await expect(page.getByRole("button", { name: diagramAction, exact: true })).toBeEnabled();
   await expect.poll(() => boardId(page, studio)).toBeTruthy();
 
   return boardId(page, studio);

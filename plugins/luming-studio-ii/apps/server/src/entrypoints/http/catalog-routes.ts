@@ -17,7 +17,11 @@ import type {
   ManageBoardCommand,
 } from '../../modules/catalog/application/index.js';
 import { WhiteboardAccessError } from '../../modules/whiteboard/application/index.js';
-import { createCatalogFolderRoutes } from './catalog-folder-routes.js';
+import {
+  createCatalogFolderRoutes,
+  requireLocalCatalogActor,
+  toCatalogWorkCase,
+} from './catalog-folder-routes.js';
 import { createCatalogPreferenceRoutes } from './catalog-preferences.js';
 import { HttpRequestError, requireId } from './request.js';
 import { unaryRoute, type RouteEntry } from './unary-route.js';
@@ -127,6 +131,7 @@ export function createCatalogRoutes(
   const {
     listBoards,
     listTrashedBoards,
+    listWorks,
     getBoardThumbnail,
     createBoard,
     duplicateBoard,
@@ -167,6 +172,28 @@ export function createCatalogRoutes(
       });
 
       return { boards: [...result.boards], nextCursor: result.nextCursor };
+    }),
+    unaryRoute(listWorks, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      const { query, order, pageSize, cursor, pinnedOnly, offset, trashed } = request;
+      const result = application.listWorks(actor, {
+        query,
+        order: toSortOrder(order),
+        pageSize,
+        cursor,
+        pinnedOnly,
+        offset,
+        trashed,
+      });
+
+      return {
+        items: result.items.map((work) => ({
+          item: toCatalogWorkCase(work),
+          trashedAtMillis: work.trashedAtMillis,
+        })),
+        nextCursor: result.nextCursor,
+        catalogCursor: changes?.cursor,
+      };
     }),
     unaryRoute(getBoardThumbnail, (actor, { boardId, revision, trashed }) => {
       const result = application.getBoardThumbnail(actor, {

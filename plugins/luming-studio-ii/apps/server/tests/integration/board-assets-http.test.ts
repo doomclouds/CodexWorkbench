@@ -18,10 +18,12 @@ import {
 import { expect, test } from 'vitest';
 import { pngImage, svgImage } from '../fixtures/board-image-bytes.js';
 import { rejectArchiveAssetDeletion, removedArchiveAsset } from '../support/archive-database.js';
+import { legacyEmbedArchiveId, legacyEmbedBackup } from '../support/backup-restoration-database.js';
 import { grantCatalogEditor } from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
   callWhiteboard,
+  importTestArchive,
   sendWhiteboardRequest,
 } from '../support/whiteboard-client.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
@@ -458,7 +460,8 @@ async function backupAndImport(boardId: string, revision: bigint, commandId: str
     ImportBoardArchiveResponseSchema,
     new Uint8Array(await response.arrayBuffer()),
   ).receipt?.outcome;
-  assert.equal(restored?.case, 'imported');
+  const reason = restored?.case === 'rejected' ? String(restored.value.reason) : undefined;
+  assert.equal(restored?.case, 'imported', reason);
   return restored.value.boardId;
 }
 
@@ -485,25 +488,41 @@ function assertExampleBlocks(
   );
 }
 
-test('carries live HTML resources and feedback links through a complete backup without changing examples', async () => {
-  const boardId = await board(owner, 'markup-and-feedback');
+test('retains converted HTML resources and feedback links across a backup without changing examples', async () => {
   const objectId = 'markup';
-  const htmlAsset = await addAsset(boardId, 'for-markup');
-  const feedbackAsset = await addAsset(boardId, 'for-feedback');
-  const example = htmlAsset.src + '-example';
+  const markupAssetId = 'for-markup';
+  const archiveSource = '/assets/' + legacyEmbedArchiveId + '/' + markupAssetId;
+  const example = archiveSource + '-example';
   const external = 'https://example.test/?next=' + example;
   const markup = (src: string) =>
     `<p>${example}</p><a href="${external}">External</a><a href="/assets/docs/manual">Manual</a><img src=${src} srcset="${src} 1x,${src} 2x"><style>.bg{background:url(${src})}</style><script>const asset = '${src}';</script>`;
 
   const title = 'HTML';
-  const { receipt } = await callWhiteboard(server.address, owner, editBoardGeometry, {
+  const boardId = await importTestArchive(
+    server.address,
+    owner,
+    'markup-and-feedback',
+    await legacyEmbedBackup({
+      objectId,
+      title,
+      html: markup(archiveSource),
+      assets: new Map([[markupAssetId, { bytes: pngImage, mimeType: 'image/png' }]]),
+    }),
+  );
+  const htmlAsset = { assetId: markupAssetId };
+  const feedbackAsset = await addAsset(boardId, 'for-feedback');
+  const { receipt } = await callWhiteboard(server.address, owner, editObjectContent, {
     boardId,
-    commandId: 'create-markup',
-    operation: {
-      case: 'create',
+    commandId: 'convert-markup',
+    objectId,
+    expectedPayloadVersion: 0n,
+    edit: {
+      case: 'convertEmbedToSvg',
       value: {
-        object: { objectId, kind: 'html', label: title, geometry: { width: 320, height: 240 } },
-        initialPayload: { body: { case: 'embed', value: { title, html: markup(htmlAsset.src) } } },
+        source:
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><rect width="180" height="100"/></svg>',
+        expectedGeometryVersion: 0n,
+        expectedSourceRevision: 0n,
       },
     },
   });
@@ -534,19 +553,17 @@ test('carries live HTML resources and feedback links through a complete backup w
   }
 
   const restored = await backupAndImport(boardId, 1n, 'restore-html-and-feedback');
-  const { results } = await callWhiteboard(
+  const restoredHtml = await callWhiteboard(
     server.address,
     owner,
-    WhiteboardService.method.getObjectPayloads,
+    WhiteboardService.method.getConvertedEmbedSource,
     {
       boardId: restored,
-      objectIds: [objectId],
+      objectId,
     },
   );
-  const restoredHtml = results[0]?.result;
-  assert.ok(restoredHtml?.case === 'payload' && restoredHtml.value.body.case === 'embed');
   const restoredSource = (assetId: string) => `/studio-archive-assets/${restored}/${assetId}`;
-  expect(restoredHtml.value.body.value.html).toBe(markup(restoredSource(htmlAsset.assetId)));
+  expect(restoredHtml.embed?.html).toBe(markup(restoredSource(htmlAsset.assetId)));
   const { threads } = await callWhiteboard(
     server.address,
     owner,

@@ -37,7 +37,7 @@ export interface GeometryToolbarProps {
   readonly penColor?: string;
   readonly onPenColorChange?: (color: string) => void;
   readonly singleKeys?: boolean;
-  readonly onAddHtml?: () => void;
+  readonly onAddSvg?: () => void;
   readonly onAddLink?: () => void;
 }
 
@@ -167,7 +167,7 @@ interface ShapeChoicesProps {
   readonly selectedShape: ShapeTool;
   readonly onShape: (shape: CanvasShape) => void;
   readonly onInsert: (kind: InsertKind) => void;
-  readonly onAddHtml?: () => void;
+  readonly onAddSvg?: () => void;
   readonly onAddLink?: () => void;
 }
 
@@ -175,7 +175,7 @@ function ShapeChoices({
   selectedShape,
   onShape,
   onInsert,
-  onAddHtml,
+  onAddSvg,
   onAddLink,
 }: ShapeChoicesProps) {
   return (
@@ -209,12 +209,13 @@ function ShapeChoices({
       </button>
       <button
         type="button"
-        title={onAddHtml ? '导入 HTML 图解' : unavailable}
-        disabled={!onAddHtml}
-        onClick={onAddHtml}
+        title={onAddSvg ? '新建 SVG 图解' : unavailable}
+        aria-label="新建 SVG 图解"
+        disabled={!onAddSvg}
+        onClick={onAddSvg}
       >
         <Braces size={17} />
-        HTML 图解
+        SVG 图解
       </button>
       <button type="button" aria-label="添加文档区域" onClick={() => onInsert('document')}>
         <FileText size={17} />
@@ -250,7 +251,7 @@ export function GeometryToolbar({
   penColor,
   onPenColorChange,
   singleKeys = true,
-  onAddHtml,
+  onAddSvg,
   onAddLink,
 }: GeometryToolbarProps) {
   const nextPlacement = useRef(0);
@@ -292,9 +293,9 @@ export function GeometryToolbar({
     onToolChange('select');
   }
 
-  function handleAddHtml() {
+  function handleAddSvg() {
     closeMediaPalette();
-    onAddHtml?.();
+    onAddSvg?.();
   }
 
   function handleAddLink() {
@@ -479,7 +480,7 @@ export function GeometryToolbar({
               selectedShape={shape}
               onShape={handlePickShape}
               onInsert={handleInsert}
-              onAddHtml={onAddHtml ? handleAddHtml : undefined}
+              onAddSvg={onAddSvg ? handleAddSvg : undefined}
               onAddLink={onAddLink ? handleAddLink : undefined}
             />
           )}

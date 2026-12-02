@@ -5,6 +5,7 @@ import type {
   CatalogFolderContents,
   CatalogFolderItem,
   CatalogFolderLookup,
+  CatalogHtmlPageSummary,
   CatalogLifecycleChange,
   CatalogLookup,
   CatalogManagedBoard,
@@ -12,6 +13,7 @@ import type {
   CatalogPosition,
   CatalogRepository,
   CatalogTrashedBoard,
+  CatalogWorkItem,
   StoredCatalogReceipt,
 } from '../../../modules/catalog/ports/index.js';
 import type { SqliteConnection, SqliteDatabase, SqliteRow } from '../../platform/index.js';
@@ -40,7 +42,7 @@ interface CatalogOrdering {
 
 const catalogOrderings: Readonly<Record<CatalogOrder, CatalogOrdering>> = {
   recent: {
-    columns: '-pinned, -COALESCE(updated_at_millis, -1), board_id',
+    columns: '-pinned, -COALESCE(updated_at_millis, -1)',
     parameters: '-?, -COALESCE(?, -1), ?',
     values: ({ pinned, updatedAtMillis, boardId }) => [
       Number(pinned),
@@ -49,7 +51,7 @@ const catalogOrderings: Readonly<Record<CatalogOrder, CatalogOrdering>> = {
     ],
   },
   title: {
-    columns: '-pinned, lower(title), board_id',
+    columns: '-pinned, lower(title)',
     parameters: '-?, lower(?), ?',
     values: ({ pinned, title, boardId }) => [Number(pinned), title, boardId],
   },
@@ -58,7 +60,7 @@ const catalogOrderings: Readonly<Record<CatalogOrder, CatalogOrdering>> = {
 const trashOrderings: Readonly<Record<CatalogOrder, CatalogOrdering>> = {
   recent: catalogOrderings.recent,
   title: {
-    columns: 'lower(title), board_id',
+    columns: 'lower(title)',
     parameters: 'lower(?), ?',
     values: ({ title, boardId }) => [title, boardId],
   },
@@ -81,6 +83,11 @@ const activeBoards = 'l.trashed_at_millis IS NULL';
 const activePinnedBoards = activeBoards + ' AND c.pinned = 1';
 const ownedTrash = 'l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL';
 const ownedPinnedTrash = ownedTrash + ' AND c.pinned = 1';
+
+const htmlPageColumns = `
+  NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
+  1 AS can_manage, p.trashed_at_millis
+`;
 
 function readUnsigned(value: unknown, fieldName: string): bigint {
   if (typeof value !== 'bigint' || value < 0n) {
@@ -128,6 +135,42 @@ function readListSummary(row: SqliteRow): CatalogBoardSummary {
   };
 }
 
+function readHtmlPageSummary(row: SqliteRow): CatalogHtmlPageSummary {
+  const { page_id: pageId, title, page_folder_id: folderId, pinned } = row;
+  if (typeof pageId !== 'string' || typeof title !== 'string') {
+    throw new Error('Invalid catalogue HTML page identity.');
+  }
+  if (pinned !== 0n && pinned !== 1n) {
+    throw new Error('Invalid catalogue HTML page pin state.');
+  }
+
+  return {
+    pageId,
+    title,
+    updatedAtMillis: readUnsigned(row.updated_at_millis, 'updated_at_millis'),
+    pinned: pinned === 1n,
+    entryVersion: readUnsigned(row.entry_version, 'entry_version'),
+    canManage: true,
+    folderId: typeof folderId === 'string' ? folderId : undefined,
+  };
+}
+
+function readWorkItem(row: SqliteRow): CatalogWorkItem {
+  const trashedAtMillis =
+    row.trashed_at_millis === null
+      ? undefined
+      : readUnsigned(row.trashed_at_millis, 'trashed_at_millis');
+
+  if (row.item_kind === 1n) {
+    return { kind: 'board', board: readListSummary(row), trashedAtMillis };
+  }
+  if (row.item_kind === 2n) {
+    return { kind: 'htmlPage', htmlPage: readHtmlPageSummary(row), trashedAtMillis };
+  }
+
+  throw new Error('Invalid catalogue work type.');
+}
+
 function listRows(
   connection: SqliteConnection,
   lookup: CatalogLookup,
@@ -137,7 +180,8 @@ function listRows(
   const { actorId, query, limit, after, offset = 0 } = lookup;
   const titleFilter = query ? 'AND instr(studio_unicode_lower(b.title), ?) > 0' : '';
   const search = query ? [query.toLocaleLowerCase()] : [];
-  const boundary = after ? `WHERE (${ordering.columns}) > (${ordering.parameters})` : '';
+  const columns = ordering.columns + ', board_id';
+  const boundary = after ? `WHERE (${columns}) > (${ordering.parameters})` : '';
   const values = after ? ordering.values(after) : [];
   const statement = connection.prepare(`
     WITH visible AS (
@@ -149,7 +193,7 @@ function listRows(
       trashed_at_millis, preview_revision
     FROM visible
     ${boundary}
-    ORDER BY ${ordering.columns}
+    ORDER BY ${columns}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
@@ -168,39 +212,89 @@ function listBoards(connection: SqliteConnection, lookup: CatalogLookup): Catalo
 function readFolderItem(row: SqliteRow): CatalogFolderItem {
   return row.item_kind === 0n
     ? { kind: 'folder', folder: readFolderSummary(row) }
-    : { kind: 'board', board: readListSummary(row) };
+    : readWorkItem(row);
+}
+
+function listWorks(
+  connection: SqliteConnection,
+  lookup: CatalogLookup,
+): readonly CatalogWorkItem[] {
+  const { actorId, query, order, view, pinnedOnly, after, limit, offset = 0 } = lookup;
+  const trashed = view === 'works-trash';
+  const ordering = (trashed ? trashOrderings : catalogOrderings)[order];
+  const columns = ordering.columns + ', work_key';
+  const filters = [
+    ...(query ? ['instr(studio_unicode_lower(title), ?) > 0'] : []),
+    ...(pinnedOnly ? ['pinned = 1'] : []),
+    ...(after ? [`(${columns}) > (${ordering.parameters})`] : []),
+  ];
+  const where = filters.length ? 'WHERE ' + filters.join(' AND ') : '';
+  const statement = connection.prepare(`
+    WITH visible AS (
+      SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision,
+        NULL AS page_id, NULL AS page_folder_id, 'board:' || b.board_id AS work_key
+      ${catalogTables}
+      WHERE m.actor_id = ? AND ${trashed ? ownedTrash : activeBoards}
+      UNION ALL
+      SELECT 2, ${htmlPageColumns}, NULL, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
+      FROM html_pages AS p
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? 'NOT NULL' : 'NULL'}
+    )
+    SELECT * FROM visible
+    ${where}
+    ORDER BY ${columns}
+    LIMIT ? OFFSET ?
+  `);
+  statement.setReadBigInts(true);
+  const search = query ? [query.toLocaleLowerCase()] : [];
+  const boundary = after ? ordering.values(after) : [];
+
+  return statement.all(actorId, actorId, ...search, ...boundary, limit, offset).map(readWorkItem);
 }
 
 function listFolder(
   connection: SqliteConnection,
-  { actorId, folderId, limit, offset }: CatalogFolderLookup,
+  { actorId, folderId, includeHtmlPages, limit, offset }: CatalogFolderLookup,
 ): CatalogFolderContents | undefined {
   const path = folderId === undefined ? [] : readFolderPath(connection, actorId, folderId);
   if (folderId !== undefined && path.length === 0) {
     return undefined;
   }
 
+  const pages = includeHtmlPages
+    ? `
+      UNION ALL
+      SELECT 2, NULL, NULL, ${htmlPageColumns}, NULL,
+        p.page_id, p.folder_id, 'htmlPage:' || p.page_id
+      FROM html_pages AS p
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS NULL AND p.folder_id IS ?
+    `
+    : '';
   const statement = connection.prepare(`
     WITH members AS (
       SELECT 0 AS item_kind, folder_id, name, NULL AS board_id, NULL AS title,
         NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
-        NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision
+        NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision,
+        NULL AS page_id, NULL AS page_folder_id, NULL AS work_key
       FROM catalog_folders
       WHERE actor_id = ? AND parent_folder_id IS ?
       UNION ALL
-      SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision
+      SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
+        NULL, NULL, 'board:' || b.board_id
       ${catalogTables}
       LEFT JOIN catalog_board_placements AS placement
         ON placement.actor_id = m.actor_id AND placement.board_id = b.board_id
       WHERE m.actor_id = ? AND ${activeBoards} AND placement.folder_id IS ?
+      ${pages}
     )
     SELECT * FROM members
-    ORDER BY item_kind, lower(name), ${catalogOrderings.recent.columns}, folder_id
+    ORDER BY item_kind > 0, lower(name), ${catalogOrderings.recent.columns}, work_key, folder_id
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
   const parent = folderId ?? null;
-  const items = statement.all(actorId, parent, actorId, parent, limit, offset);
+  const pageArguments = includeHtmlPages ? [actorId, parent] : [];
+  const items = statement.all(actorId, parent, actorId, parent, ...pageArguments, limit, offset);
 
   return { path, items: items.map(readFolderItem) };
 }
@@ -450,6 +544,7 @@ export function createCatalogRepository(
     listFolder: (lookup) => database.read((connection) => listFolder(connection, lookup)),
     listTrashedBoards: (lookup) =>
       database.read((connection) => listTrashedBoards(connection, lookup)),
+    listWorks: (lookup) => database.read((connection) => listWorks(connection, lookup)),
     readThumbnail: (lookup, cached) =>
       database.read((connection) => readCatalogThumbnail(connection, lookup, cached)),
     getReceipt: (actorId, commandId) =>

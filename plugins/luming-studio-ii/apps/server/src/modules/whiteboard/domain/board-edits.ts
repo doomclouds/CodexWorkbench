@@ -1,4 +1,4 @@
-import type { BoardObject, PayloadRecord } from './model.js';
+import type { BoardObject, JsonObject, PayloadRecord } from './model.js';
 
 export type BoardEditRejection =
   | 'forbidden'
@@ -39,6 +39,15 @@ export interface BoardChanges {
   readonly layerPlacement?: BoardLayerPlacement;
   readonly assets?: readonly BoardEditAsset[];
   readonly customColors?: readonly string[];
+  readonly convertedEmbedSources?: readonly Omit<ConvertedEmbedSource, 'conversionRevision'>[];
+}
+
+export interface ConvertedEmbedSource {
+  readonly objectId: string;
+  readonly conversionRevision: bigint;
+  readonly payloadVersion: bigint;
+  readonly sourceRevision: bigint;
+  readonly embed: JsonObject;
 }
 
 export interface BoardEditApplied {

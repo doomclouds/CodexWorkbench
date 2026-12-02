@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import type { CatalogBoardSummary, CatalogFolderService } from '../../data/catalog/index.js';
+import type { CatalogFolderService, CatalogWork } from '../../data/catalog/index.js';
+import { workKey } from './work.js';
 
 type FolderId = string | undefined;
 
@@ -53,41 +54,39 @@ export function useBoardFolderMove(service: CatalogFolderService | undefined, on
   return { busy, error, move, dismiss: () => setError(undefined) };
 }
 
-type BoardDrag = {
-  readonly boardId: string;
+type WorkDrag = {
+  readonly work: CatalogWork;
   readonly sourceFolderId?: string;
 };
 
-const boardDragType = 'application/x-luming-studio-board';
+const workDragType = 'application/x-luming-studio-work';
 
-export function useBoardFolderDrag(
+export function useWorkFolderDrag(
   blocked: boolean,
-  onDropBoard: (boardId: string, folderId: FolderId) => void,
+  onDropWork: (work: CatalogWork, folderId: FolderId) => void,
 ) {
-  const active = useRef<BoardDrag>(undefined);
-  const [draggedBoardId, setDraggedBoardId] = useState<string>();
+  const active = useRef<WorkDrag>(undefined);
+  const [draggedWorkKey, setDraggedWorkKey] = useState<string>();
   const [target, setTarget] = useState<{ readonly folderId?: string }>();
 
   function finish() {
     active.current = undefined;
-    setDraggedBoardId(undefined);
+    setDraggedWorkKey(undefined);
     setTarget(undefined);
   }
 
-  function start(
-    event: DragEvent<HTMLButtonElement>,
-    board: CatalogBoardSummary,
-    folderId: FolderId,
-  ) {
-    if (blocked || board.canManage !== true) {
+  function start(event: DragEvent<HTMLButtonElement>, work: CatalogWork, folderId: FolderId) {
+    const entry = work.kind === 'board' ? work.board : work.page;
+    if (blocked || entry.canManage !== true) {
       event.preventDefault();
       return;
     }
 
-    event.dataTransfer.setData(boardDragType, board.boardId);
+    const key = workKey(work);
+    event.dataTransfer.setData(workDragType, key);
     event.dataTransfer.effectAllowed = 'move';
-    active.current = { boardId: board.boardId, sourceFolderId: folderId };
-    setDraggedBoardId(board.boardId);
+    active.current = { work, sourceFolderId: folderId };
+    setDraggedWorkKey(key);
   }
 
   function accepts(event: DragEvent<HTMLElement>, folderId: FolderId) {
@@ -95,7 +94,7 @@ export function useBoardFolderDrag(
       !blocked &&
       active.current !== undefined &&
       active.current.sourceFolderId !== folderId &&
-      event.dataTransfer.types.includes(boardDragType)
+      event.dataTransfer.types.includes(workDragType)
     );
   }
 
@@ -117,18 +116,18 @@ export function useBoardFolderDrag(
   }
 
   function drop(event: DragEvent<HTMLElement>, folderId: FolderId) {
-    const board = active.current;
-    if (!board || !accepts(event, folderId)) {
+    const source = active.current;
+    if (!source || !accepts(event, folderId)) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
     finish();
-    onDropBoard(board.boardId, folderId);
+    onDropWork(source.work, folderId);
   }
 
-  return { draggedBoardId, target, start, finish, over, leave, drop };
+  return { draggedWorkKey, target, start, finish, over, leave, drop };
 }
 
-export type BoardFolderDrag = ReturnType<typeof useBoardFolderDrag>;
+export type WorkFolderDrag = ReturnType<typeof useWorkFolderDrag>;

@@ -84,7 +84,7 @@ export function createMcpAssets(getAsset: FetchAsset, lifetime: AbortSignal) {
     return original.get(source) ?? source;
   }
 
-  async function readImage(expectedBoardId: string, source: string, signal?: AbortSignal) {
+  async function readBoardAsset(expectedBoardId: string, source: string, signal?: AbortSignal) {
     const [, boardId, assetId] = assetPath.exec(restore(source)) ?? [];
     if (boardId !== expectedBoardId || !assetId) {
       return undefined;
@@ -93,8 +93,14 @@ export function createMcpAssets(getAsset: FetchAsset, lifetime: AbortSignal) {
     lifetime.throwIfAborted();
     const { mimeType, bytes } = await getAsset({ boardId, assetId }, signal ?? lifetime);
     lifetime.throwIfAborted();
-    if (mimeType.startsWith('image/')) {
-      return { mimeType, content: bytes };
+
+    return { mimeType, content: bytes };
+  }
+
+  async function readImage(expectedBoardId: string, source: string, signal?: AbortSignal) {
+    const asset = await readBoardAsset(expectedBoardId, source, signal);
+    if (asset?.mimeType.startsWith('image/')) {
+      return asset;
     }
   }
 
@@ -107,5 +113,5 @@ export function createMcpAssets(getAsset: FetchAsset, lifetime: AbortSignal) {
     fetched.clear();
   }
 
-  return { resolve, restore, readImage, close };
+  return { resolve, restore, readImage, readBoardAsset, close };
 }

@@ -313,7 +313,7 @@ export function WorkbenchToolbar({
       </button>
       <button
         type="button"
-        className="studio-workbench-icon-button studio-workbench-new"
+        className="studio-workbench-icon-button"
         aria-label="新建作品"
         title="新建作品"
         aria-haspopup="menu"

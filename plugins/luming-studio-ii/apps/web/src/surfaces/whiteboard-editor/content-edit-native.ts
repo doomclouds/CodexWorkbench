@@ -86,6 +86,9 @@ function readEmbedEdit(intent: CanvasObjectIntent): EditObjectContentOperation |
   if (!record(value)) {
     return undefined;
   }
+  if (name === 'embed.convert-svg') {
+    return readEmbedConversion(value);
+  }
   if (name === 'embed.save-state' && isJson(value.state)) {
     return { kind: 'embedState', value: value.state };
   }
@@ -107,6 +110,36 @@ function readEmbedEdit(intent: CanvasObjectIntent): EditObjectContentOperation |
     kind: 'embedSource',
     value: { title, html, expectedSourceRevision: BigInt(expectedSourceRevision) },
   };
+}
+
+function isRevision(value: unknown): value is number {
+  return finite(value) && Number.isSafeInteger(value) && value >= 0;
+}
+
+function readEmbedConversion(
+  value: Record<string, unknown>,
+): EditObjectContentOperation | undefined {
+  const { source, expectedGeometryVersion, expectedSourceRevision } = value;
+  if (
+    typeof source === 'string' &&
+    isRevision(expectedGeometryVersion) &&
+    isRevision(expectedSourceRevision)
+  ) {
+    return {
+      kind: 'convertEmbedToSvg',
+      value: {
+        source,
+        expectedGeometryVersion: BigInt(expectedGeometryVersion),
+        expectedSourceRevision: BigInt(expectedSourceRevision),
+      },
+    };
+  }
+}
+
+function readSvgEdit({ name, value }: CanvasObjectIntent): EditObjectContentOperation | undefined {
+  if (name === 'svg.save-source' && record(value) && typeof value.source === 'string') {
+    return { kind: 'svgSource', value: { source: value.source } };
+  }
 }
 
 function readLinkEdit(intent: CanvasObjectIntent): EditObjectContentOperation | undefined {
@@ -175,6 +208,7 @@ const nativeReaders = new Map<
   ['html', readEmbedEdit],
   ['diagram', readEmbedEdit],
   ['chart', readEmbedEdit],
+  ['svg', readSvgEdit],
   ['link', readLinkEdit],
   ['sticker', readStickerEdit],
   ['image', readCropEdit],

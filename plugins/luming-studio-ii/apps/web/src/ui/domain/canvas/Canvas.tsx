@@ -95,10 +95,16 @@ function activeSelectionViews(
 function useCompositedFrames(
   props: CanvasProps,
   size: CanvasViewportSize,
+  registry: CanvasObjectRegistry,
   retainedId: string | undefined,
   retainedIds: ReadonlySet<string>,
 ) {
   const capture = useMemo(() => {
+    const html = registry.get('html');
+    if (html?.capabilities.content !== 'embedded' || html.staticEmbed) {
+      return undefined;
+    }
+
     const objects = props.scene.objects;
     const frames = objects.filter(({ kind }) => kind === 'html').length;
     const compatible = objects.every(({ kind, geometry }) => {
@@ -114,7 +120,7 @@ function useCompositedFrames(
     const bounds = mergeRects(objects.map(({ geometry }) => geometry));
 
     return bounds && { bounds, frames };
-  }, [props.scene.objects]);
+  }, [props.scene.objects, registry]);
   const unavailable = props.presentation || props.annotationActive || props.editObjectRequest;
   const retaining = retainedId !== undefined || retainedIds.size > 0;
   const editing = retaining || Boolean(props.pendingEdits?.length);
@@ -194,7 +200,7 @@ function CanvasSession(props: CanvasProps) {
   const notifyZoomSettled = useCallback((viewport: CanvasViewport) => {
     finishZoom.current?.(viewport);
   }, []);
-  const compositedFrames = useCompositedFrames(props, size, retainedId, retainedIds);
+  const compositedFrames = useCompositedFrames(props, size, registry, retainedId, retainedIds);
   const {
     grid,
     world,

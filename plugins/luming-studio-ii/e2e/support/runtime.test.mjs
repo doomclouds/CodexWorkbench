@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { allowedRoute } from "./runtime.mjs";
+
+const base = "http://127.0.0.1:18000/luming.studio.v1.HtmlPageService/";
+
+test("the Studio II browser proxy only adds the published HTML page POST operations", () => {
+  for (const method of [
+    "CreateHtmlPage",
+    "GetHtmlPage",
+    "SaveHtmlPage",
+    "ManageHtmlPage",
+    "ListHtmlPageRevisions",
+  ]) {
+    const url = new URL(base + method);
+    assert.equal(allowedRoute(url, "POST", false), true);
+    assert.equal(allowedRoute(url, "GET", false), false);
+    assert.equal(allowedRoute(url, "POST", true), false);
+  }
+
+  assert.equal(allowedRoute(new URL(base + "PrivateRead"), "POST", false), false);
+});

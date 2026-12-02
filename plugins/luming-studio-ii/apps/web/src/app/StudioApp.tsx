@@ -10,6 +10,11 @@ import {
 import type { ArchiveImportService } from '../data/archive-import/index.js';
 import type { BoardCatalogService, CatalogManagementService } from '../data/catalog/index.js';
 import { createCatalogBoardRename, createCatalogDirectory } from '../data/catalog/index.js';
+import {
+  copyLegacyHtmlSource,
+  type HtmlPageService,
+  type ReadLegacyHtmlAsset,
+} from '../data/html-pages/index.js';
 import type { BoardRoomSession } from '../data/rooms/index.js';
 import type { BoardSharingService } from '../data/sharing/index.js';
 import type {
@@ -66,6 +71,7 @@ interface StudioPreferences {
 export interface StudioAppProps {
   readonly catalog: BoardCatalogService;
   readonly catalogManagement?: CatalogManagementService;
+  readonly htmlPages?: HtmlPageService;
   readonly service: WhiteboardService;
   readonly navigation: StudioNavigation;
   readonly preferences: StudioPreferences;
@@ -87,7 +93,7 @@ export interface StudioAppProps {
   readonly onAttachReviewSource?: BoardPageProps['onAttachReviewSource'];
   readonly prepareImage?: BoardPageProps['prepareImage'];
   readonly prepareVideo?: BoardPageProps['prepareVideo'];
-  readonly readHtmlSource?: BoardPageProps['readHtmlSource'];
+  readonly readLegacyHtmlAsset?: ReadLegacyHtmlAsset;
   readonly sharingService?: BoardSharingService;
   readonly copyShareLink?: (url: string) => Promise<void>;
   readonly guest?: GuestPorts;
@@ -96,6 +102,7 @@ export interface StudioAppProps {
 const {
   whiteboard: WhiteboardPage,
   workbench: WorkbenchPage,
+  'html-page': HtmlPage,
   'recycle-bin': RecycleBinPage,
 } = studioPages;
 
@@ -171,6 +178,7 @@ function GuestWhiteboard({
 export function StudioApp({
   catalog,
   catalogManagement,
+  htmlPages,
   service,
   navigation,
   preferences,
@@ -192,7 +200,7 @@ export function StudioApp({
   onAttachReviewSource,
   prepareImage,
   prepareVideo,
-  readHtmlSource,
+  readLegacyHtmlAsset,
   sharingService,
   copyShareLink,
   guest,
@@ -208,12 +216,18 @@ export function StudioApp({
   const [folderNavigation, setFolderNavigation] = useState<FolderNavigation>();
   const subscribeTheme = preferences.subscribeTheme;
   const initialPinnedOnly = catalog.folders ? false : preferences.pinnedOnly;
+  const includeHtmlPages = Boolean(htmlPages);
   const directory = useMemo(
-    () => createCatalogDirectory(catalog, initialPinnedOnly),
-    [catalog, initialPinnedOnly],
+    () => createCatalogDirectory(catalog, initialPinnedOnly, includeHtmlPages),
+    [catalog, initialPinnedOnly, includeHtmlPages],
+  );
+  const watchHtmlPageChanges = useCallback(
+    (onChange: () => void, signal: AbortSignal) => catalog.watchChanges?.('', onChange, signal),
+    [catalog],
   );
   const routeGeneration = useRef(0);
   const shareEntry = useRef<string>(undefined);
+  const legacyCopy = useRef<{ key: string; commandId: string; preparedSource?: string }>(undefined);
   const renameBoard = useMemo(
     () =>
       catalogManagement && createCatalogBoardRename(catalog, catalogManagement, createCommandId),
@@ -253,7 +267,8 @@ export function StudioApp({
 
   const handleHistoryNavigation = useEffectEvent(() => {
     const next = navigation.read();
-    if (location.kind === 'whiteboard' && next.kind === 'workbench') {
+    const leavingWork = location.kind === 'whiteboard' || location.kind === 'html-page';
+    if (leavingWork && next.kind === 'workbench') {
       directory.setPinnedOnly(false);
     }
 
@@ -285,6 +300,41 @@ export function StudioApp({
 
   function handleOpenBoard(boardId: string) {
     navigate({ kind: 'whiteboard', boardId });
+  }
+
+  function handleOpenHtmlPage(pageId: string) {
+    navigate({ kind: 'html-page', pageId });
+  }
+
+  async function saveLegacyHtml({ title, source }: { title: string; source: string }) {
+    if (!htmlPages || location.kind !== 'whiteboard') {
+      throw new Error('当前不能创建 HTML 页面。');
+    }
+
+    const folderId = folderNavigation?.selectedFolderId;
+    const { boardId } = location;
+    const key = JSON.stringify([boardId, title, source, folderId]);
+    const previous = legacyCopy.current;
+    const attempt = previous?.key === key ? previous : { key, commandId: createCommandId() };
+    legacyCopy.current = attempt;
+    const generation = routeGeneration.current;
+    const { commandId } = attempt;
+    const preparedSource =
+      attempt.preparedSource ??
+      (await copyLegacyHtmlSource({ boardId, source, readAsset: readLegacyHtmlAsset }));
+
+    if (legacyCopy.current?.commandId === commandId) {
+      legacyCopy.current = { ...attempt, preparedSource };
+    }
+    const saved = await htmlPages.create({ commandId, title, source: preparedSource, folderId });
+    if (legacyCopy.current?.commandId === commandId) {
+      legacyCopy.current = undefined;
+    }
+
+    directory.reload();
+    if (routeGeneration.current === generation) {
+      handleOpenHtmlPage(saved.entry.pageId);
+    }
   }
 
   function handleOpenBoardSharing(boardId: string) {
@@ -358,11 +408,22 @@ export function StudioApp({
           prepareImage={prepareImage}
           prepareVideo={prepareVideo}
           renameBoard={renameBoard}
-          readHtmlSource={readHtmlSource}
+          onSaveLegacyHtml={htmlPages ? saveLegacyHtml : undefined}
           sharingService={sharingService}
           copyShareLink={copyShareLink}
           theme={theme}
           consumeShareEntry={() => consumeShareEntry(location.boardId)}
+        />
+      );
+    }
+    if (location.kind === 'html-page') {
+      return (
+        <HtmlPage
+          key={location.pageId}
+          pageId={location.pageId}
+          service={htmlPages}
+          watchChanges={watchHtmlPageChanges}
+          onBack={handleReturnFromBoard}
         />
       );
     }
@@ -377,6 +438,7 @@ export function StudioApp({
       return (
         <RecycleBinPage
           management={catalogManagement}
+          htmlPages={htmlPages}
           renderThumbnail={renderThumbnail}
           createCommandId={createCommandId}
           onBack={handleReturnFromRecycleBin}
@@ -394,8 +456,10 @@ export function StudioApp({
         directory={directory}
         renderThumbnail={renderThumbnail}
         management={catalogManagement}
+        htmlPages={htmlPages}
         createCommandId={createCommandId}
         onOpenBoard={handleOpenBoard}
+        onOpenHtmlPage={htmlPages ? handleOpenHtmlPage : undefined}
         copyBoardLink={copyBoardLink}
         onOpenSharing={handleOpenBoardSharing}
         creation={creation}
@@ -439,7 +503,6 @@ export function StudioApp({
         feedbackService={guest.feedbackService}
         prepareImage={access.canEdit ? prepareImage : undefined}
         prepareVideo={access.canEdit ? prepareVideo : undefined}
-        readHtmlSource={access.canEdit ? readHtmlSource : undefined}
         sharingService={guest.sharingService}
         copyShareLink={copyShareLink}
         theme={theme}

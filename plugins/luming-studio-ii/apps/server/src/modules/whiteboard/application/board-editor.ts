@@ -68,7 +68,12 @@ export function createBoardEditorApplication(
         repository,
         actor,
         { boardId, commandId },
-        { kind: 'content', signature, savedAtMillis: now() },
+        {
+          kind: 'content',
+          signature,
+          savedAtMillis: now(),
+          requireOwner: operation.kind === 'convertEmbedToSvg',
+        },
         (writer, board) => planContentEdit(writer, board, operation),
         boardChanges,
       );

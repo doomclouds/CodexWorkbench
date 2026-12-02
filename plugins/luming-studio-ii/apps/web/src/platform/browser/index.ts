@@ -4,6 +4,7 @@ import { maximumImageBytes } from './board-image.js';
 export type { StudioLocation } from '../navigation/index.js';
 
 const boardParameter = 'board';
+const htmlPageParameter = 'page';
 const invitationParameter = 'invite';
 const viewParameter = 'view';
 const trashView = 'trash';
@@ -54,6 +55,7 @@ export function readStudioGuestEntry() {
 export function replaceStudioGuestLocation(boardId?: string): void {
   const url = new URL(window.location.href);
   url.searchParams.delete(boardParameter);
+  url.searchParams.delete(htmlPageParameter);
   url.searchParams.delete(viewParameter);
   url.hash = '';
   if (boardId) {
@@ -69,8 +71,12 @@ export function readStudioLocation(): StudioLocation {
   }
 
   const boardId = query.get(boardParameter)?.trim();
+  if (boardId) {
+    return { kind: 'whiteboard', boardId };
+  }
 
-  return boardId ? { kind: 'whiteboard', boardId } : { kind: 'workbench' };
+  const pageId = query.get(htmlPageParameter)?.trim();
+  return pageId ? { kind: 'html-page', pageId } : { kind: 'workbench' };
 }
 
 export function createCommandId(): string {
@@ -91,9 +97,10 @@ export async function readDocumentImageFile(file: File): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer());
 }
 
-export async function readArchivedDocumentAsset(
+async function readArchivedAsset(
   boardId: string,
   source: string,
+  allowMimeType: (mimeType: string) => boolean,
   signal?: AbortSignal,
 ) {
   const { origin } = window.location;
@@ -112,19 +119,33 @@ export async function readArchivedDocumentAsset(
 
   const response = await fetch(path, { credentials: 'same-origin', redirect: 'error', signal });
   const mimeType = response.headers.get('content-type')?.split(';', 1)[0];
-  if (!response.ok || !mimeType?.startsWith('image/')) {
+  if (!response.ok || !mimeType || !allowMimeType(mimeType)) {
     return undefined;
   }
 
   return { mimeType, content: new Uint8Array(await response.arrayBuffer()) };
 }
 
+export function readArchivedDocumentAsset(boardId: string, source: string, signal?: AbortSignal) {
+  return readArchivedAsset(boardId, source, (mimeType) => mimeType.startsWith('image/'), signal);
+}
+
+export function readArchivedHtmlAsset(boardId: string, source: string) {
+  return readArchivedAsset(boardId, source, (mimeType) =>
+    /^(?:audio|image|video)\//iu.test(mimeType),
+  );
+}
+
 export function writeStudioLocation(location: StudioLocation) {
   const url = new URL(window.location.href);
   url.searchParams.delete(boardParameter);
+  url.searchParams.delete(htmlPageParameter);
   url.searchParams.delete(viewParameter);
   if (location.kind === 'whiteboard') {
     url.searchParams.set(boardParameter, location.boardId);
+  }
+  if (location.kind === 'html-page') {
+    url.searchParams.set(htmlPageParameter, location.pageId);
   }
   if (location.kind === 'recycle-bin') {
     url.searchParams.set(viewParameter, trashView);
@@ -305,10 +326,6 @@ export async function postArchive(
   }
 
   return readProtobufResponse(response);
-}
-
-export function readHtmlSource(file: File): Promise<string> {
-  return file.text();
 }
 
 interface BoardDownload {

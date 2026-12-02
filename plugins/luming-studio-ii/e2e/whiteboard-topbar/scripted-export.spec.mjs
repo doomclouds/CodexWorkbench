@@ -70,10 +70,10 @@ async function imageFor(page, studio, panel, format) {
   return inspectBoardExport(page, download, format, colors);
 }
 
-function assertScriptPaint(result) {
-  expect(result.counts.savedCanvas).toBeGreaterThan(1_000);
-  expect(result.counts.scriptVector).toBeGreaterThan(1_000);
-  expect(result.counts.background).toBeGreaterThan(1_000);
+function assertStaticExport(result) {
+  expect(result.counts.savedCanvas).toBe(0);
+  expect(result.counts.scriptVector).toBe(0);
+  expect(result.counts.background).toBe(0);
 }
 
 async function selectScripted(page, studio) {
@@ -92,7 +92,7 @@ function paintedContents(result) {
   };
 }
 
-test("[TOPBAR-FID-SCRIPT-01] 图解实际绘制的 Canvas 与 SVG 像素随整板和选区导出", async ({
+test("[TOPBAR-FID-SCRIPT-01] 旧脚本图解的整板和选区导出不会执行脚本", async ({
   page,
   studio,
 }, testInfo) => {
@@ -105,10 +105,10 @@ test("[TOPBAR-FID-SCRIPT-01] 图解实际绘制的 Canvas 与 SVG 像素随整�
   expect(png.width).toBeGreaterThan(scripted.width);
   expect(svg.width).toBeGreaterThan(scripted.width);
   if (studio.edition === "ii") {
-    assertScriptPaint(png);
-    assertScriptPaint(svg);
+    assertStaticExport(png);
+    assertStaticExport(svg);
     expect(png.counts.neighbor).toBeGreaterThan(1_000);
-    expect(svg.markup).toContain("data:image/png;base64,");
+    expect(svg.markup).toContain(scripted.label);
     expect(svg.markup).not.toContain("<script");
     expect(svg.markup).not.toContain("data-studio-png-region");
   }
@@ -121,7 +121,7 @@ test("[TOPBAR-FID-SCRIPT-01] 图解实际绘制的 Canvas 与 SVG 像素随整�
     const selectedPanel = await panelFor(page);
     await selectedPanel.getByRole("combobox", { name: "导出范围" }).selectOption("selection");
     const selection = await imageFor(page, studio, selectedPanel, "png");
-    assertScriptPaint(selection);
+    assertStaticExport(selection);
     expect(selection.counts.neighbor).toBe(0);
     expect(selection.width).toBeLessThan(png.width);
     selectionExcludesNeighbor = true;

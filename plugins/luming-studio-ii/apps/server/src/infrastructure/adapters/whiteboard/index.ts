@@ -32,6 +32,11 @@ import {
   recordObjectHistory,
 } from './board-history-storage.js';
 import { decodeReceiptObject, decodeSceneObject } from './board-object-storage.js';
+import {
+  convertedEmbedSourcesSchema,
+  listConvertedEmbedSources,
+  readConvertedEmbedSource,
+} from './converted-embed-sources.js';
 import { parseStoredObjectPayload } from '../payload-codec/index.js';
 import {
   decodeJson,
@@ -105,7 +110,10 @@ interface ImportedObject {
   readonly payload?: ImportedPayload;
 }
 
-export function validateImportedObject(object: ImportedObject): void {
+export function validateImportedObject(
+  object: ImportedObject,
+  isStaticSvg?: (source: string) => boolean,
+): void {
   const { payload } = object;
   decodeSceneObject({
     object_id: object.objectId,
@@ -126,10 +134,18 @@ export function validateImportedObject(object: ImportedObject): void {
   });
 
   if (payload) {
+    const data = decodePayload(payload.json);
+    if (
+      payload.kind === 'svg' &&
+      (typeof data.source !== 'string' || !isStaticSvg?.(data.source))
+    ) {
+      throw new Error('Invalid archived SVG source');
+    }
+
     parseStoredObjectPayload({
       bodyKind: payload.kind,
       payloadVersion: payload.version,
-      data: decodePayload(payload.json),
+      data,
     });
   }
 }
@@ -367,6 +383,10 @@ function createReader(connection: SqliteConnection, ownerDisplayName?: string): 
     getBoardCustomColors: (boardId) => readBoardCustomColors(connection, boardId),
     getBackupMetadata: (boardId, actorId) => readBackupMetadata(connection, boardId, actorId),
     getBackupDetails: (boardId) => readBackupDetails(connection, boardId),
+    getConvertedEmbedSource: (boardId, objectId, conversionRevision) =>
+      readConvertedEmbedSource(connection, boardId, objectId, conversionRevision),
+    listConvertedEmbedSources: (boardId, maximumBytes) =>
+      listConvertedEmbedSources(connection, boardId, maximumBytes),
     getBackupAsset: (boardId, assetId, maximumBytes) =>
       readBackupAsset(connection, boardId, assetId, maximumBytes),
     listObjects: (boardId, limit) =>
@@ -508,6 +528,7 @@ export function createWhiteboardRepository(
   database.write((connection) => {
     connection.exec(whiteboardSchema);
     connection.exec(boardEditSchema);
+    connection.exec(convertedEmbedSourcesSchema);
     initializeBoardHistory(connection);
   });
 

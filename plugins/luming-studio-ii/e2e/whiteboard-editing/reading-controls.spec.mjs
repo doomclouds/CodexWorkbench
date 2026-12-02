@@ -229,213 +229,216 @@ test("[EDIT-VIEW-02] 单选与混选全屏观看支持缩放、适配、返回�
   });
 });
 
-test("[EDIT-VIEW-06] 连续打开 A、B 的首帧只显示当前 HTML，退出保留画布", async ({
-  page,
-  studio,
-}, testInfo) => {
-  const objects = [
-    { id: "reading-html-a", label: "图解 A", x: 100, heading: "A 的正文" },
-    { id: "reading-html-b", label: "图解 B", x: 1040, heading: "B 的正文" },
-  ].map((object) => ({
-    ...object,
-    kind: "html",
-    y: 120,
-    width: 220,
-    height: 210,
-    html: `<h1>${object.heading}</h1>`,
-  }));
-  const board = await studio.seedBasicBoard({ title: "HTML 全屏切换", objects });
-  const reads = observeEmbedPayloadReads(page, studio);
-  await openBoard(page, board);
-  for (const { label, heading } of objects) {
-    await expect(embedFrame(page, label).getByRole("heading", { name: heading })).toBeVisible();
-  }
-  const before = await readCanvas(page, studio);
-  const initialReads = reads().length;
-  const sample = await observeViewingFrames(
-    page,
-    studio,
-    objects.map(({ id }) => id),
-  );
-
-  for (const [index, { id, label, heading }] of objects.entries()) {
-    await openViewing(page, studio, id);
-    await expect
-      .poll(async () => (await sample()).opens[index]?.firstFrame)
-      .toEqual([{ id, width: expect.any(Number) }]);
-    const { opened, firstFrame } = (await sample()).opens[index];
-    expect(opened.map((entry) => entry.id)).toEqual([id]);
-    if (studio.edition === "ii") {
-      const ordinaryWidth = before.objects.find((entry) => entry.id === id).box.width;
-      expect.soft(firstFrame[0].width).toBeGreaterThan(ordinaryWidth * 2);
+test(
+  "[EDIT-VIEW-06] 连续打开 A、B 的首帧只显示当前 HTML，退出保留画布",
+  { tag: "@initial-html-interaction" },
+  async ({ page, studio }, testInfo) => {
+    const objects = [
+      { id: "reading-html-a", label: "图解 A", x: 100, heading: "A 的正文" },
+      { id: "reading-html-b", label: "图解 B", x: 1040, heading: "B 的正文" },
+    ].map((object) => ({
+      ...object,
+      kind: "html",
+      y: 120,
+      width: 220,
+      height: 210,
+      html: `<h1>${object.heading}</h1>`,
+    }));
+    const board = await studio.seedBasicBoard({ title: "HTML 全屏切换", objects });
+    const reads = observeEmbedPayloadReads(page, studio);
+    await openBoard(page, board);
+    for (const { label, heading } of objects) {
+      await expect(embedFrame(page, label).getByRole("heading", { name: heading })).toBeVisible();
     }
-    await expect(embedFrame(page, label).getByRole("heading", { name: heading })).toBeVisible();
-    await screenshot(page, testInfo, "viewing-html-" + (index === 0 ? "a" : "b"));
-    await button(page, "退出全屏观看").click();
-    await expect(viewing(page)).toBeHidden();
-    await expectCamera(page, studio, before);
-    for (const frame of (await sample()).frames) {
-      expect.soft(frame).toMatchObject({ sameNode: true, detached: false, loads: 0 });
-    }
-    expect(reads()).toHaveLength(initialReads);
-  }
+    const before = await readCanvas(page, studio);
+    const initialReads = reads().length;
+    const sample = await observeViewingFrames(
+      page,
+      studio,
+      objects.map(({ id }) => id),
+    );
 
-  await screenshot(page, testInfo, "viewing-html-original-canvas");
-  await observe(testInfo, "viewing-html-continuity", {
-    ...(await sample()),
-    newPayloadReads: reads().length - initialReads,
-    restoredCamera: before.pan,
-    restoredZoom: before.zoom,
-  });
-});
-
-test("[EDIT-VIEW-07] 从 5% 图解缩略图连续观看时只应用一次目标视口", async ({
-  page,
-  studio,
-}, testInfo) => {
-  const objects = [
-    { id: "low-html-a", label: "概览 A", x: 100, heading: "低倍正文 A", color: "#d4eaff" },
-    { id: "low-html-b", label: "概览 B", x: 4000, heading: "低倍正文 B", color: "#ffe6b5" },
-  ].map((object) => ({
-    ...object,
-    kind: "html",
-    y: 120,
-    width: 1440,
-    height: 1120,
-    html: `<main style="background:${object.color};width:100%;height:100%"><h1>${object.heading}</h1></main>`,
-  }));
-  const board = await studio.seedBasicBoard({ title: "低倍 HTML 全屏", objects });
-  await openBoard(page, board);
-  const zoom = button(page, "缩放菜单");
-  await zoom.click();
-  const menu = page.getByRole("menu", { name: "缩放与视图", exact: true });
-  await menu.getByRole("menuitem", { name: "25%", exact: true }).click();
-  await expect(zoom).toHaveText("25%");
-  const { bounds } = await readCanvas(page, studio);
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  await page.keyboard.down("Control");
-  try {
-    for (let index = 0; index < 13; index++) {
-      await page.mouse.wheel(0, 120);
-    }
-  } finally {
-    await page.keyboard.up("Control");
-  }
-  await expect(zoom).toHaveText("5%");
-  await expect.poll(() => countOverviewEmbeds(page, studio)).toBe(2);
-  const before = await readCanvas(page, studio);
-  const layers =
-    studio.edition === "ii"
-      ? await observeViewingLayers(
-          page,
-          objects.map(({ id }) => id),
-        )
-      : undefined;
-
-  if (layers) {
-    expect((await layers()).current.visible.map(({ kind }) => kind)).toEqual(["img", "img"]);
-  }
-  await screenshot(page, testInfo, "viewing-low-overview");
-
-  for (const [index, { id, label, heading }] of objects.entries()) {
-    await openViewing(page, studio, id);
-    if (layers) {
-      await expect.poll(async () => (await layers()).opens[index]?.length).toBe(5);
-      const frames = (await layers()).opens[index];
-      const settled = frames.at(-1);
-      const current = settled.visible[0];
-      const centeredY = settled.canvas.y + (settled.canvas.height - current.height) / 2;
-
-      expect.soft(Math.abs(current.y - centeredY)).toBeLessThan(2);
-      for (const frame of frames) {
-        expect.soft(frame).toEqual(settled);
-        expect.soft(frame.mounted).toBe(true);
-        expect.soft(frame.visible).toEqual([expect.objectContaining({ id, kind: "iframe" })]);
-        expect.soft(frame.visible[0]?.width ?? 0).toBeGreaterThan(600);
-        expect.soft(Number(frame.visible[0]?.zoom)).toBeGreaterThan(0.5);
+    for (const [index, { id, label, heading }] of objects.entries()) {
+      await openViewing(page, studio, id);
+      await expect
+        .poll(async () => (await sample()).opens[index]?.firstFrame)
+        .toEqual([{ id, width: expect.any(Number) }]);
+      const { opened, firstFrame } = (await sample()).opens[index];
+      expect(opened.map((entry) => entry.id)).toEqual([id]);
+      if (studio.edition === "ii") {
+        const ordinaryWidth = before.objects.find((entry) => entry.id === id).box.width;
+        expect.soft(firstFrame[0].width).toBeGreaterThan(ordinaryWidth * 2);
       }
+      await expect(embedFrame(page, label).getByRole("heading", { name: heading })).toBeVisible();
+      await screenshot(page, testInfo, "viewing-html-" + (index === 0 ? "a" : "b"));
+      await button(page, "退出全屏观看").click();
+      await expect(viewing(page)).toBeHidden();
+      await expectCamera(page, studio, before);
+      for (const frame of (await sample()).frames) {
+        expect.soft(frame).toMatchObject({ sameNode: true, detached: false, loads: 0 });
+      }
+      expect(reads()).toHaveLength(initialReads);
     }
-    await expect(embedFrame(page, label).getByRole("heading", { name: heading })).toBeVisible();
-    await screenshot(page, testInfo, "viewing-low-" + (index === 0 ? "a" : "b"));
-    await button(page, "退出全屏观看").click();
-    await expect(viewing(page)).toBeHidden();
-    await expectCamera(page, studio, before);
-  }
 
-  await observe(
-    testInfo,
-    "viewing-low-layers",
-    (await layers?.()) ?? { restoredZoom: before.zoom },
-  );
-});
+    await screenshot(page, testInfo, "viewing-html-original-canvas");
+    await observe(testInfo, "viewing-html-continuity", {
+      ...(await sample()),
+      newPayloadReads: reads().length - initialReads,
+      restoredCamera: before.pan,
+      restoredZoom: before.zoom,
+    });
+  },
+);
 
-test("[EDIT-VIEW-08] HTML 全屏内缩放控件和滚轮保持正文视口稳定", async ({
-  page,
-  studio,
-}, testInfo) => {
-  const object = {
-    id: "viewing-zoom-html",
-    label: "全屏缩放 HTML",
-    kind: "html",
-    x: 80,
-    y: 90,
-    width: 1440,
-    height: 1120,
-    html: `<style>html,body{margin:0;width:100%;height:100%;background:#1e70d1}h1{color:#fff;padding:12px;margin:0}</style>
+test(
+  "[EDIT-VIEW-07] 从 5% 图解缩略图连续观看时只应用一次目标视口",
+  { tag: "@initial-html-interaction" },
+  async ({ page, studio }, testInfo) => {
+    const objects = [
+      { id: "low-html-a", label: "概览 A", x: 100, heading: "低倍正文 A", color: "#d4eaff" },
+      { id: "low-html-b", label: "概览 B", x: 4000, heading: "低倍正文 B", color: "#ffe6b5" },
+    ].map((object) => ({
+      ...object,
+      kind: "html",
+      y: 120,
+      width: 1440,
+      height: 1120,
+      html: `<main style="background:${object.color};width:100%;height:100%"><h1>${object.heading}</h1></main>`,
+    }));
+    const board = await studio.seedBasicBoard({ title: "低倍 HTML 全屏", objects });
+    await openBoard(page, board);
+    const zoom = button(page, "缩放菜单");
+    await zoom.click();
+    const menu = page.getByRole("menu", { name: "缩放与视图", exact: true });
+    await menu.getByRole("menuitem", { name: "25%", exact: true }).click();
+    await expect(zoom).toHaveText("25%");
+    const { bounds } = await readCanvas(page, studio);
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.keyboard.down("Control");
+    try {
+      for (let index = 0; index < 13; index++) {
+        await page.mouse.wheel(0, 120);
+      }
+    } finally {
+      await page.keyboard.up("Control");
+    }
+    await expect(zoom).toHaveText("5%");
+    await expect.poll(() => countOverviewEmbeds(page, studio)).toBe(2);
+    const before = await readCanvas(page, studio);
+    const layers =
+      studio.edition === "ii"
+        ? await observeViewingLayers(
+            page,
+            objects.map(({ id }) => id),
+          )
+        : undefined;
+
+    if (layers) {
+      expect((await layers()).current.visible.map(({ kind }) => kind)).toEqual(["img", "img"]);
+    }
+    await screenshot(page, testInfo, "viewing-low-overview");
+
+    for (const [index, { id, label, heading }] of objects.entries()) {
+      await openViewing(page, studio, id);
+      if (layers) {
+        await expect.poll(async () => (await layers()).opens[index]?.length).toBe(5);
+        const frames = (await layers()).opens[index];
+        const settled = frames.at(-1);
+        const current = settled.visible[0];
+        const centeredY = settled.canvas.y + (settled.canvas.height - current.height) / 2;
+
+        expect.soft(Math.abs(current.y - centeredY)).toBeLessThan(2);
+        for (const frame of frames) {
+          expect.soft(frame).toEqual(settled);
+          expect.soft(frame.mounted).toBe(true);
+          expect.soft(frame.visible).toEqual([expect.objectContaining({ id, kind: "iframe" })]);
+          expect.soft(frame.visible[0]?.width ?? 0).toBeGreaterThan(600);
+          expect.soft(Number(frame.visible[0]?.zoom)).toBeGreaterThan(0.5);
+        }
+      }
+      await expect(embedFrame(page, label).getByRole("heading", { name: heading })).toBeVisible();
+      await screenshot(page, testInfo, "viewing-low-" + (index === 0 ? "a" : "b"));
+      await button(page, "退出全屏观看").click();
+      await expect(viewing(page)).toBeHidden();
+      await expectCamera(page, studio, before);
+    }
+
+    await observe(
+      testInfo,
+      "viewing-low-layers",
+      (await layers?.()) ?? { restoredZoom: before.zoom },
+    );
+  },
+);
+
+test(
+  "[EDIT-VIEW-08] HTML 全屏内缩放控件和滚轮保持正文视口稳定",
+  { tag: "@initial-html-interaction" },
+  async ({ page, studio }, testInfo) => {
+    const object = {
+      id: "viewing-zoom-html",
+      label: "全屏缩放 HTML",
+      kind: "html",
+      x: 80,
+      y: 90,
+      width: 1440,
+      height: 1120,
+      html: `<style>html,body{margin:0;width:100%;height:100%;background:#1e70d1}h1{color:#fff;padding:12px;margin:0}</style>
 <h1>绘制视口</h1><button id="verify" type="button">验证交互</button>
 <script>const verify=document.getElementById("verify");verify.addEventListener("click",()=>{verify.textContent="已响应";});addEventListener("resize",()=>{document.body.style.background=innerWidth===1438?"#1e70d1":"#c12263";});</script>`,
-  };
-  const board = await studio.seedBasicBoard({ title: "全屏 HTML 缩放", objects: [object] });
-  await openBoard(page, board);
-  const { bounds } = await readCanvas(page, studio);
-  await openViewing(page, studio, object.id);
-  const frame = embedFrame(page, object.label);
-  await expect(frame.getByRole("heading", { name: "绘制视口" })).toBeVisible();
-  const mounted = await observeViewingFrames(page, studio, [object.id]);
-  const viewport = await observeEmbedViewport(page, object.label);
-  const zoom = zoomInput(page);
-  const initialSize = await viewport();
+    };
+    const board = await studio.seedBasicBoard({ title: "全屏 HTML 缩放", objects: [object] });
+    await openBoard(page, board);
+    const { bounds } = await readCanvas(page, studio);
+    await openViewing(page, studio, object.id);
+    const frame = embedFrame(page, object.label);
+    await expect(frame.getByRole("heading", { name: "绘制视口" })).toBeVisible();
+    const mounted = await observeViewingFrames(page, studio, [object.id]);
+    const viewport = await observeEmbedViewport(page, object.label);
+    const zoom = zoomInput(page);
+    const initialSize = await viewport();
 
-  for (const percent of [85, 49, 51, 48, 52, 80]) {
-    await zoom.fill(String(percent));
-    await zoom.press("Enter");
-    await expect(zoom).toHaveValue(String(percent));
-    await viewport();
-  }
-  await button(viewing(page), "全屏放大").click();
-  await expect(zoom).toHaveValue("96");
-  await button(viewing(page), "全屏缩小").click();
-  await expect(zoom).toHaveValue("80");
-  await screenshot(page, testInfo, "viewing-html-controls-zoom");
-
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  await page.keyboard.down("Control");
-  try {
-    for (let index = 0; index < 6; index++) {
-      await page.mouse.wheel(0, 70);
+    for (const percent of [85, 49, 51, 48, 52, 80]) {
+      await zoom.fill(String(percent));
+      await zoom.press("Enter");
+      await expect(zoom).toHaveValue(String(percent));
+      await viewport();
     }
-    await expect(zoom).not.toHaveValue("80");
-    const zoomedOut = await zoom.inputValue();
-    for (let index = 0; index < 6; index++) {
-      await page.mouse.wheel(0, -70);
-    }
-    await expect(zoom).not.toHaveValue(zoomedOut);
-  } finally {
-    await page.keyboard.up("Control");
-  }
+    await button(viewing(page), "全屏放大").click();
+    await expect(zoom).toHaveValue("96");
+    await button(viewing(page), "全屏缩小").click();
+    await expect(zoom).toHaveValue("80");
+    await screenshot(page, testInfo, "viewing-html-controls-zoom");
 
-  const html = (await mounted()).frames[0];
-  expect(html).toMatchObject({ sameNode: true, detached: false, loads: 0 });
-  const sizes = await viewport();
-  if (studio.edition === "ii") {
-    expect(sizes).toEqual(initialSize);
-  }
-  await button(viewing(page), "适应全屏内容").click();
-  await frame.getByRole("button", { name: "验证交互" }).press("Enter");
-  await expect(frame.getByRole("button", { name: "已响应" })).toBeVisible();
-  await screenshot(page, testInfo, "viewing-html-wheel-zoom");
-  await observe(testInfo, "viewing-html-zoom-viewport", { html, sizes });
-});
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.keyboard.down("Control");
+    try {
+      for (let index = 0; index < 6; index++) {
+        await page.mouse.wheel(0, 70);
+      }
+      await expect(zoom).not.toHaveValue("80");
+      const zoomedOut = await zoom.inputValue();
+      for (let index = 0; index < 6; index++) {
+        await page.mouse.wheel(0, -70);
+      }
+      await expect(zoom).not.toHaveValue(zoomedOut);
+    } finally {
+      await page.keyboard.up("Control");
+    }
+
+    const html = (await mounted()).frames[0];
+    expect(html).toMatchObject({ sameNode: true, detached: false, loads: 0 });
+    const sizes = await viewport();
+    if (studio.edition === "ii") {
+      expect(sizes).toEqual(initialSize);
+    }
+    await button(viewing(page), "适应全屏内容").click();
+    await frame.getByRole("button", { name: "验证交互" }).press("Enter");
+    await expect(frame.getByRole("button", { name: "已响应" })).toBeVisible();
+    await screenshot(page, testInfo, "viewing-html-wheel-zoom");
+    await observe(testInfo, "viewing-html-zoom-viewport", { html, sizes });
+  },
+);
 
 test("[EDIT-VIEW-03] 临时荧光笔可取消、淡出、清除，白板零持久", async ({
   page,
@@ -592,43 +595,44 @@ test("[EDIT-VIEW-05] 只读访客可观看和圈画，不能改白板或共享�
   }
 });
 
-test("[EDIT-VIEW-09] HTML 正文按钮有焦点时，Esc 应退出全屏并恢复画布", async ({
-  page,
-  studio,
-}, testInfo) => {
-  const label = "键盘退出图解";
-  const buttonName = "图解中的正文按钮";
-  const object = {
-    id: "reading-focused-html",
-    label,
-    kind: "html",
-    x: 105,
-    y: 125,
-    width: 620,
-    height: 420,
-    html:
-      '<main style="padding:36px"><h1>焦点验收</h1><button type="button">' +
-      buttonName +
-      "</button></main>",
-  };
-  const board = await studio.seedBasicBoard({ title: "HTML 正文聚焦退出", objects: [object] });
-  await openBoard(page, board);
-  const before = await readCanvas(page, studio);
-  await openViewing(page, studio, object.id);
-  const bodyButton = button(embedFrame(page, label), buttonName);
-  await bodyButton.click({ timeout: 8000 });
-  await expect(bodyButton).toBeFocused();
-  await screenshot(page, testInfo, "viewing-html-child-focus");
-  await page.keyboard.press("Escape");
-  await expect.soft(viewing(page)).toBeHidden({ timeout: 1500 });
-  const viewingRemained = await viewing(page).isVisible();
-  await observe(testInfo, "viewing-escape-with-child-focus", { viewingRemained });
-  await screenshot(page, testInfo, "viewing-html-child-escape");
+test(
+  "[EDIT-VIEW-09] HTML 正文按钮有焦点时，Esc 应退出全屏并恢复画布",
+  { tag: "@initial-html-interaction" },
+  async ({ page, studio }, testInfo) => {
+    const label = "键盘退出图解";
+    const buttonName = "图解中的正文按钮";
+    const object = {
+      id: "reading-focused-html",
+      label,
+      kind: "html",
+      x: 105,
+      y: 125,
+      width: 620,
+      height: 420,
+      html:
+        '<main style="padding:36px"><h1>焦点验收</h1><button type="button">' +
+        buttonName +
+        "</button></main>",
+    };
+    const board = await studio.seedBasicBoard({ title: "HTML 正文聚焦退出", objects: [object] });
+    await openBoard(page, board);
+    const before = await readCanvas(page, studio);
+    await openViewing(page, studio, object.id);
+    const bodyButton = button(embedFrame(page, label), buttonName);
+    await bodyButton.click({ timeout: 8000 });
+    await expect(bodyButton).toBeFocused();
+    await screenshot(page, testInfo, "viewing-html-child-focus");
+    await page.keyboard.press("Escape");
+    await expect.soft(viewing(page)).toBeHidden({ timeout: 1500 });
+    const viewingRemained = await viewing(page).isVisible();
+    await observe(testInfo, "viewing-escape-with-child-focus", { viewingRemained });
+    await screenshot(page, testInfo, "viewing-html-child-escape");
 
-  if (viewingRemained) {
-    await button(page, "退出全屏观看").click();
-  }
+    if (viewingRemained) {
+      await button(page, "退出全屏观看").click();
+    }
 
-  await expectCamera(page, studio, before);
-  await expect(viewingTrigger(page)).toBeFocused();
-});
+    await expectCamera(page, studio, before);
+    await expect(viewingTrigger(page)).toBeFocused();
+  },
+);

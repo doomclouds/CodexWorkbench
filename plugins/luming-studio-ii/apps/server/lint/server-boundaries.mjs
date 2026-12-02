@@ -8,6 +8,7 @@ import { localResolver, projectPath, serverRoot } from './project-paths.mjs';
 
 const whiteboard = 'src/modules/whiteboard/';
 const catalog = 'src/modules/catalog/';
+const htmlPages = 'src/modules/html-pages/';
 const archives = 'src/modules/archives/';
 const feedback = 'src/modules/feedback/';
 const sharing = 'src/modules/sharing/';
@@ -16,6 +17,7 @@ const adapterRoot = 'src/infrastructure/adapters/';
 const adapterLayers = [
   ['whiteboard', 'whiteboard-adapters'],
   ['catalog', 'catalog-adapters'],
+  ['html-pages', 'html-pages-adapters'],
   ['archives', 'archives-adapters'],
   ['feedback', 'feedback-adapters'],
   ['sharing', 'sharing-adapters'],
@@ -45,6 +47,9 @@ const layers = new Map([
   [catalog + 'application/', 'catalog-application'],
   [catalog + 'domain/', 'catalog-domain'],
   [catalog + 'ports/', 'catalog-ports'],
+  [htmlPages + 'application/', 'html-pages-application'],
+  [htmlPages + 'domain/', 'html-pages-domain'],
+  [htmlPages + 'ports/', 'html-pages-ports'],
   [archives + 'application/', 'archives-application'],
   [archives + 'domain/', 'archives-domain'],
   [archives + 'ports/', 'archives-ports'],
@@ -77,6 +82,9 @@ const entries = new Map([
   ['catalog-application', catalog + 'application/index'],
   ['catalog-domain', catalog + 'domain/index'],
   ['catalog-ports', catalog + 'ports/index'],
+  ['html-pages-application', htmlPages + 'application/index'],
+  ['html-pages-domain', htmlPages + 'domain/index'],
+  ['html-pages-ports', htmlPages + 'ports/index'],
   ['archives-application', archives + 'application/index'],
   ['archives-domain', archives + 'domain/index'],
   ['archives-ports', archives + 'ports/index'],
@@ -101,12 +109,14 @@ const dependencies = new Map([
       'mcp',
       'application',
       'catalog-application',
+      'html-pages-application',
       'archives-application',
       'feedback-application',
       'sharing-application',
       'rooms-application',
       'whiteboard-adapters',
       'catalog-adapters',
+      'html-pages-adapters',
       'archives-adapters',
       'feedback-adapters',
       'sharing-adapters',
@@ -120,6 +130,7 @@ const dependencies = new Map([
     [
       'application',
       'catalog-application',
+      'html-pages-application',
       'archives-application',
       'feedback-application',
       'sharing-application',
@@ -133,6 +144,9 @@ const dependencies = new Map([
   ['catalog-application', ['catalog-domain', 'catalog-ports']],
   ['catalog-ports', ['catalog-domain']],
   ['catalog-adapters', ['catalog-ports', 'platform', 'board-registration']],
+  ['html-pages-application', ['html-pages-domain', 'html-pages-ports']],
+  ['html-pages-ports', ['html-pages-domain']],
+  ['html-pages-adapters', ['html-pages-ports', 'platform']],
   ['archives-application', ['archives-domain', 'archives-ports']],
   ['archives-ports', ['archives-domain']],
   [
@@ -166,6 +180,9 @@ const dependencies = new Map([
       'catalog-application',
       'catalog-domain',
       'catalog-ports',
+      'html-pages-application',
+      'html-pages-domain',
+      'html-pages-ports',
       'archives-application',
       'archives-domain',
       'archives-ports',
@@ -200,6 +217,7 @@ const dependencies = new Map([
 const portLayers = new Set([
   'ports',
   'catalog-ports',
+  'html-pages-ports',
   'archives-ports',
   'feedback-ports',
   'sharing-ports',
@@ -222,6 +240,7 @@ const ownerLibraries = new Map([
   ['@resvg/resvg-wasm', (_, from) => from.startsWith(pngRendererRoot)],
 ]);
 const catalogProtocol = '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+const htmlPagesProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 const roomsProtocol = '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 const roomStreamRoute = 'src/entrypoints/http/room-event-stream';
 const roomStreamTest = 'tests/integration/room-event-stream.test';
@@ -238,6 +257,7 @@ const mcpIntegrationTests = new Set([
   'tests/integration/mcp-artifact-manage.test',
   'tests/integration/mcp-artifact-share.test',
   'tests/integration/mcp-artifact-read.test',
+  'tests/integration/mcp-html-page.test',
 ]);
 const mcpTestLibraries = new Set([
   '@modelcontextprotocol/sdk/client/index.js',
@@ -270,6 +290,7 @@ const mcpOperationProtocols = new Map([
   ['src/entrypoints/mcp/artifact-feedback-input', new Set([feedbackProtocol])],
   ['src/entrypoints/mcp/artifact-feedback-tool', new Set([feedbackProtocol, suggestionProtocol])],
   ['src/entrypoints/mcp/artifact-export-tool', new Set([historyProtocol])],
+  ['src/entrypoints/mcp/html-page-tool', new Set([htmlPagesProtocol])],
   [
     'src/entrypoints/mcp/artifact-read-data',
     new Set([archiveProtocol, feedbackProtocol, historyProtocol]),
@@ -279,6 +300,7 @@ const httpProtocols = new Set([
   protocolPrefix + 'edits',
   historyProtocol,
   catalogProtocol,
+  htmlPagesProtocol,
   archiveProtocol,
   feedbackProtocol,
   sharingProtocol,

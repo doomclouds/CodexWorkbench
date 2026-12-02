@@ -509,7 +509,13 @@ async function openCloseEmbedRows(page, studio, colorScheme, percent) {
   await page.emulateMedia({ colorScheme });
   const board = await studio.seedBasicBoard({
     title: "紧凑 HTML 图解两排",
-    objects: closeEmbedRows,
+    objects: closeEmbedRows.map((row) => ({
+      ...row,
+      html:
+        studio.edition === "ii"
+          ? row.html.replace("<button>查看步骤</button>", "<p>查看步骤</p>")
+          : row.html,
+    })),
   });
   await openBoard(page, board);
   await setPercent(page, studio, percent);
@@ -526,16 +532,19 @@ async function openCloseEmbedRows(page, studio, colorScheme, percent) {
   return board;
 }
 
-test("[EDIT-ZOOM-06] 59% 两排 HTML 的标题留区不遮正文，标题可选择和编辑", async ({
+test("[EDIT-ZOOM-06] 59% 两排历史图解的标题留区不遮正文，选区可打开源码", async ({
   page,
   studio,
 }, testInfo) => {
   const board = await openCloseEmbedRows(page, studio, "dark", 59);
   for (const { label } of closeEmbedRows) {
-    await expect(
-      embedFrame(page, label).getByRole("heading", { name: "图解正文 · " + label }),
-    ).toBeVisible();
-    await expect(button(embedFrame(page, label), "查看步骤")).toBeVisible();
+    if (studio.edition === "ii") {
+      await expect(page.getByRole("img", { name: label, exact: true })).toBeVisible();
+    } else {
+      const frame = embedFrame(page, label);
+      await expect(frame.getByRole("heading", { name: "图解正文 · " + label })).toBeVisible();
+      await expect(button(frame, "查看步骤")).toBeVisible();
+    }
   }
 
   const rows = await readZoomDetails(page, studio);
@@ -552,16 +561,15 @@ test("[EDIT-ZOOM-06] 59% 两排 HTML 的标题留区不遮正文，标题可选�
   await page.getByText(target.label, { exact: true }).click();
   const toolbar = page.getByRole("toolbar", { name: "选区格式", exact: true });
   await expect(toolbar.getByText(target.label, { exact: true })).toBeVisible();
-  const selected = await readZoomDetails(page, studio);
-  if (studio.edition === "ii") {
-    const handle = button(page, "移动 HTML 图解");
-    await handle.click({ trial: true });
-    const grip = await handle.boundingBox();
-    const previous = item(selected, closeEmbedRows[0].id).object;
-    expect(grip.y).toBeGreaterThanOrEqual(previous.y + previous.height - 0.5);
-    expect(grip.y + grip.height).toBeLessThanOrEqual(item(selected, target.id).html.y + 0.5);
-  }
   await screenshot(page, testInfo, "embed-captions-59-selected");
+  if (studio.edition === "ii") {
+    await button(page, "查看原始 HTML").click();
+    const viewer = page.getByRole("dialog", { name: "原始 HTML", exact: true });
+    await expect(viewer.getByLabel("原始 HTML 源码", { exact: true })).toContainText(target.label);
+    await button(viewer, "关闭").click();
+    await expect(viewer).toBeHidden();
+    return;
+  }
   await button(page, "编辑 HTML 源码").click();
   const editor = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
   const title = editor.getByRole("textbox", { name: "HTML 区域名称", exact: true });

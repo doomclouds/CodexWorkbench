@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const methods = new Map([
   ["/luming.studio.v1.BoardCatalogService/ListBoards", "list"],
+  ["/luming.studio.v1.BoardCatalogService/ListWorks", "list"],
   ["/luming.studio.v1.BoardCatalogService/WaitForBoardCatalogChange", "wait"],
   ["/luming.studio.v1.BoardCatalogService/GetBoardThumbnail", "thumbnails"],
   ["/luming.studio.v1.WhiteboardService/GetBoardScene", "scene"],

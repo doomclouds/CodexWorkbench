@@ -1,4 +1,12 @@
-import { useEffect, useEffectEvent, useId, useRef, useState, type SubmitEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Button, Dialog, OperationNotice } from '../../ui/base/index.js';
 import type { useBoardManagement } from './useBoardManagement.js';
@@ -74,23 +82,27 @@ export function ManagementStatus({ management }: { readonly management: BoardMan
   return null;
 }
 
-interface RenameBoardDialogProps {
+interface RenameWorkDialogProps {
   readonly initialTitle: string;
   readonly blocked: boolean;
-  readonly management: BoardManagement;
+  readonly busy: boolean;
+  readonly status: ReactNode;
+  readonly dismissStatus: () => void;
   readonly onClose: () => void;
   readonly onSave: (title: string) => void;
   readonly restoreFocus: () => void;
 }
 
-export function RenameBoardDialog({
+export function RenameWorkDialog({
   initialTitle,
   blocked,
-  management,
+  busy,
+  status,
+  dismissStatus,
   onClose,
   onSave,
   restoreFocus,
-}: RenameBoardDialogProps) {
+}: RenameWorkDialogProps) {
   const [title, setTitle] = useState(initialTitle);
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
@@ -115,7 +127,7 @@ export function RenameBoardDialog({
         onRequestClose={onClose}
       >
         <form onSubmit={handleSubmit}>
-          <ManagementStatus management={management} />
+          {status}
           <label className="studio-workbench-rename-label" htmlFor={inputId}>
             作品名称
           </label>
@@ -125,10 +137,10 @@ export function RenameBoardDialog({
             id={inputId}
             maxLength={maxTitleLength}
             value={title}
-            readOnly={management.blocked}
+            readOnly={busy}
             onChange={(event) => {
               setTitle(event.currentTarget.value);
-              management.dismiss();
+              dismissStatus();
             }}
           />
           <div className="studio-workbench-rename-actions">

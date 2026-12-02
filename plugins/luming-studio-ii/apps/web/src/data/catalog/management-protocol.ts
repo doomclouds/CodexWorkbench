@@ -17,6 +17,7 @@ import type {
   TrashedBoardSummary,
 } from './contracts.js';
 import {
+  listCatalogWorks,
   listInput,
   readBoard,
   readCatalogRejection,
@@ -116,6 +117,9 @@ export function createCatalogManagementService(post: CatalogPost): CatalogManage
     BoardCatalogService.method;
 
   return {
+    listTrashedWorks(input, signal) {
+      return listCatalogWorks(post, input, true, signal);
+    },
     async listTrashedBoards(input, signal) {
       const { boards, nextCursor } = await request(
         post,

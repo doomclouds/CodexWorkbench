@@ -249,6 +249,13 @@ function nativeBodyActive(
   return true;
 }
 
+function bodyInteractionMode(
+  mode: CanvasObjectCapabilities['content'],
+  extension: CanvasObjectExtension | undefined,
+) {
+  return extension?.staticEmbed ? 'passive' : mode;
+}
+
 function bodyInteraction(
   mode: CanvasObjectCapabilities['content'],
   draft: boolean,
@@ -375,11 +382,12 @@ const CanvasObjectView = memo(
     const draft = id === undefined;
     const transparent = object.kind === 'section' && object.transparent;
     const mode = extension ? extension.capabilities.content : 'passive';
+    const bodyMode = bodyInteractionMode(mode, extension);
     const View = extension?.View;
     const root = useRef<HTMLDivElement>(null);
     const { embedded, revealing } = useContentTracking(root, {
       contentTracking,
-      mode,
+      mode: bodyMode,
       geometry,
       zoom,
       focusedReading,
@@ -395,7 +403,7 @@ const CanvasObjectView = memo(
     ].some(Boolean);
     const nativeActive = !View || nativeBodyActive(object.kind, geometry, zoom, bodySelected);
     const { interactive, blockedEmbed, inert } = bodyInteraction(
-      mode,
+      bodyMode,
       draft,
       embedActive,
       nativeActive,

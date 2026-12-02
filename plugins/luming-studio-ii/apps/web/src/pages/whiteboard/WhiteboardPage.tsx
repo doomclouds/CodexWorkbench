@@ -83,7 +83,7 @@ export interface WhiteboardPageProps {
   readonly prepareImage?: ComponentProps<typeof WhiteboardMediaSurface>['prepareImage'];
   readonly prepareVideo?: ComponentProps<typeof WhiteboardMediaSurface>['prepareVideo'];
   readonly renameBoard?: WhiteboardEditorSurfaceProps['renameBoard'];
-  readonly readHtmlSource?: WhiteboardEditorFeatures['readHtmlSource'];
+  readonly onSaveLegacyHtml?: WhiteboardEditorFeatures['onSaveLegacyHtml'];
 }
 
 function roomFeatures({
@@ -224,7 +224,6 @@ function whiteboardFeatures(props: WhiteboardPageProps): WhiteboardEditorFeature
     feedbackService,
     prepareImage,
     prepareVideo,
-    readHtmlSource,
     editAccess,
     commentAccess,
     suggestions,
@@ -239,7 +238,7 @@ function whiteboardFeatures(props: WhiteboardPageProps): WhiteboardEditorFeature
     ...documentImages(props),
     Viewing: WhiteboardViewingSurface,
     editService,
-    readHtmlSource,
+    onSaveLegacyHtml: props.onSaveLegacyHtml,
     downloadObjectFile,
     clipboard,
     localDrafts,

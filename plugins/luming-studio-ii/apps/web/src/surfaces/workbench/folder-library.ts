@@ -4,6 +4,7 @@ import type {
   CatalogFolderPage,
   CatalogFolderService,
 } from '../../data/catalog/index.js';
+import { workKey } from './work.js';
 
 type FolderId = string | undefined;
 type ReadMode = 'refresh' | 'append';
@@ -25,9 +26,10 @@ interface Branch {
 
 const pageSize = 50;
 const loadingPage: FolderLibraryPage = { loading: true, loadingMore: false };
+export const workbenchLibraryName = '作品库';
 
 function itemKey(item: CatalogFolderItem) {
-  return item.kind === 'folder' ? 'folder:' + item.folder.folderId : 'board:' + item.board.boardId;
+  return item.kind === 'folder' ? 'folder:' + item.folder.folderId : workKey(item);
 }
 
 function appendPage(prior: CatalogFolderPage | undefined, page: CatalogFolderPage) {
@@ -49,13 +51,18 @@ async function readPages(
   previous: CatalogFolderPage | undefined,
   mode: ReadMode,
   signal: AbortSignal,
+  includeHtmlPages: boolean,
 ) {
   let offset = mode === 'append' ? previous?.nextOffset : undefined;
   const minimum = mode === 'refresh' ? (previous?.items.length ?? 0) : 0;
   let result = mode === 'append' ? previous : undefined;
   do {
     signal.throwIfAborted();
-    const page = await service.listFolder({ folderId, pageSize, offset }, signal);
+    const page = await service.listFolder(
+      { folderId, pageSize, offset, ...(includeHtmlPages && { includeHtmlPages: true }) },
+      signal,
+    );
+
     if (page.nextOffset !== undefined && page.nextOffset <= (offset ?? 0)) {
       throw new Error('文件夹分页位置重复。');
     }
@@ -67,7 +74,7 @@ async function readPages(
   return result;
 }
 
-export function createFolderLibrary(service: CatalogFolderService) {
+export function createFolderLibrary(service: CatalogFolderService, includeHtmlPages = false) {
   const branches = new Map<FolderId, Branch>();
   const listeners = new Set<() => void>();
 
@@ -111,7 +118,7 @@ export function createFolderLibrary(service: CatalogFolderService) {
       page: previous,
     });
 
-    readPages(service, folderId, previous, mode, signal)
+    readPages(service, folderId, previous, mode, signal, includeHtmlPages)
       .then((page) => {
         if (!signal.aborted) {
           settle(folderId, branch, { loading: false, loadingMore: false, page });

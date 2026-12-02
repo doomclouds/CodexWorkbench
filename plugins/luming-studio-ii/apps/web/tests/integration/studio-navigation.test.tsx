@@ -19,11 +19,14 @@ afterEach(() => {
   window.history.replaceState(null, '', previousUrl);
 });
 
-test('reads the Workbench, board and Recycle Bin through the public URL contract', () => {
+test('reads the Workbench, board, HTML page and Recycle Bin through the public URL contract', () => {
   expect(readStudioLocation()).toEqual({ kind: 'workbench' });
 
   window.history.replaceState(null, '', '/?board=desk');
   expect(readStudioLocation()).toEqual({ kind: 'whiteboard', boardId: 'desk' });
+
+  window.history.replaceState(null, '', '/?page=prototype');
+  expect(readStudioLocation()).toEqual({ kind: 'html-page', pageId: 'prototype' });
 
   window.history.replaceState(null, '', '/?board=desk&view=trash');
   expect(readStudioLocation()).toEqual({ kind: 'recycle-bin' });
@@ -38,6 +41,10 @@ test('switches between registered destinations and preserves other URL parameter
   writeStudioLocation({ kind: 'whiteboard', boardId: 'desk' });
   expect(window.location.search).toBe('?locale=zh-CN&board=desk');
   expect(readStudioLocation()).toEqual({ kind: 'whiteboard', boardId: 'desk' });
+
+  writeStudioLocation({ kind: 'html-page', pageId: 'prototype' });
+  expect(window.location.search).toBe('?locale=zh-CN&page=prototype');
+  expect(readStudioLocation()).toEqual({ kind: 'html-page', pageId: 'prototype' });
 
   writeStudioLocation({ kind: 'workbench' });
   expect(window.location.search).toBe('?locale=zh-CN');

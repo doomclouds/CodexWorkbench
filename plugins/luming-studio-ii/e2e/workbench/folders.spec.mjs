@@ -1,6 +1,6 @@
 import { expect, failNextFolderMove, screenshot, test } from "../support/studio.mjs";
 
-const library = "白板库";
+const library = "作品库";
 const newTitle = "未命名白板";
 
 function button(scope, name) {
@@ -170,7 +170,7 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   await expect(openBoardButton(page, control.title)).toBeVisible();
 });
 
-test("[WB-FOLDERS-02] 白板库展开目录并原地建板，可从卡片拖入子目录再从列表拖回根", async ({
+test("[WB-FOLDERS-02] 作品库展开目录并原地建板，可从卡片拖入子目录再从列表拖回根", async ({
   page,
   studio,
 }, testInfo) => {

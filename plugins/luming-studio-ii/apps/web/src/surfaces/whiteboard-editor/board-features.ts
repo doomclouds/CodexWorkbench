@@ -19,7 +19,6 @@ import type {
   CanvasViewportSize,
 } from '../../ui/domain/canvas/index.js';
 import type { DocumentCanvasAssetAccess } from '../../ui/domain/objects/document/index.js';
-import type { EmbedObjectProps } from '../../ui/domain/objects/embed/index.js';
 import type { LocalBoardDraftConfig } from './local-board-drafts.js';
 
 type AppliedEdit = Extract<BoardEditReceipt, { kind: 'applied' }>;
@@ -234,7 +233,10 @@ export interface WhiteboardEditorFeatures {
   };
   readonly Viewing: ComponentType<BoardViewingFrame>;
   readonly editService?: WhiteboardEditService;
-  readonly readHtmlSource?: EmbedObjectProps['readHtmlSource'];
+  readonly onSaveLegacyHtml?: (input: {
+    readonly title: string;
+    readonly source: string;
+  }) => Promise<void>;
   readonly downloadObjectFile?: CanvasProps['downloadFile'];
   readonly readDocumentAsset?: DocumentCanvasAssetAccess['readAsset'];
   readonly uploadDocumentImage?: DocumentCanvasAssetAccess['uploadImage'];

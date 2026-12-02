@@ -1,17 +1,19 @@
 ---
 name: luming-studio-ii
-description: "在鹿鸣 · Luming Studio II 创建、查找、理解或编辑白板，按任务读取文字、图像、结构和源码，处理备注、协作、版本与导出。绘制图解时可与当前可用的 Diagram Design 配合。"
+description: "在鹿鸣 · Luming Studio II 查找和管理白板与独立 HTML 页面，编辑白板对象、协作与版本。使用 Diagram Design 绘制图解并传入 SVG 源码。"
 ---
 
 # Luming Studio II
 
-围绕用户当前的任务使用白板工具。理解、解释和讨论建议时先读取和回应。用户已授权创建、修改或恢复时，定位实际范围后执行并读回核对。
+白板和独立 HTML 页面共用作品目录。理解、解释和讨论建议时先读取和回应。用户已授权创建、修改或恢复时，定位实际范围后执行并读回核对。
 
 ## 定位白板和目标
 
 沿用当前对话中用户提供或已附加的 II 白板 ID。只有名称时，以 `artifact_list` 的 `query` 查找，按返回的游标继续。只有多个匹配项会改变执行目标时，向用户确认。
 
 用户按文件夹定位时，用 `folder_list` 从根目录开始，沿返回的文件夹 ID 逐层查询。找到白板后，把其 ID 用作 `artifact_read` 的 `boardId`。
+
+查找独立 HTML 页面时，对 `artifact_list` 或 `folder_list` 加 `includeHtmlPages: true`。条目类型 `html-page` 的 ID 作为 `html_page_read` 或 `html_page_manage` 的 `pageId`。
 
 用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台进入白板。`studio_open` 和 `studio_app_request` 是界面入口。面板发布的板 ID、视图标识、选区和相机可辅助定位，以用户明确选定的目标或附加备注为准。
 
@@ -32,16 +34,16 @@ description: "在鹿鸣 · Luming Studio II 创建、查找、理解或编辑白
 | 调整文字、对象或图解的样式，检查对比度及导出外观 | [外观与检查](references/appearance.md) |
 | 使用、绘制或替换图片和示意插图 | [图片与素描](references/pictures.md) |
 | 形成几个可比较的方案，告知用户预览、应用和撤回方式 | [建议方案与预览](references/ideas.md) |
-| 按嵌入图解内的目标或备注修改保存的 HTML | [HTML 区域与反馈](references/html-feedback.md) |
+| 读取旧 HTML 图解与批注、原位转 SVG，或整理独立 HTML 页面 | [作品操作](references/operations.md) · [旧 HTML 图解](references/html-feedback.md) |
 | 编辑文档区域的指定段落、表格块或标题，保留稳定块 ID | [文档区域与段落修改](references/document-regions.md) |
 
-新建专业 HTML 图解时，按[默认样式与图种规则](references/appearance.md#新建专业-html-图解的默认样式)选择本次风格，再使用白板工具交付到用户指定的区域。编辑或导入已有 HTML 时沿用保存源码和用户指定的目标与风格。写入只涉及任务确定的对象以及确实需要联动的内容。
+新建专业图解时，用 Diagram Design 选图种和主题，向 `artifact_apply` 提交 SVG 源码。遵循[默认样式与图种规则](references/appearance.md#新建专业-svg-图解的默认样式)，保留图面和节点的稳定身份。写入只涉及任务确定的对象及确实需要联动的内容。
 
 新建或扩展成套图解时，按[章节、图组与组内顺序](references/whiteboard-craft.md#章节图组与组内顺序)先读原板、列出图组和阅读顺序。提交前核对计划坐标。保存后回读分区归属和世界坐标，再查看整板概览。用户指定的排布优先。
 
 采用多 Agent 绘图时，按[分区派工与验收](references/whiteboard-craft.md#分区派工与验收)分派互不重叠的区域。子 Agent 使用当前可用的工具直接保存到各自分区并回读，主 Agent 核对历史作者和整板呈现。
 
-新建、导入或编辑 HTML 区域时禁止引入任何 `data:` 资源，包括 Base64 和其他编码的字体、图片。用系统回退字体和已导入的白板素材。提交前检查 HTML、CSS 与 SVG 资源引用，细则见 [HTML 资源检查](references/html-feedback.md#html-资源检查)。
+SVG 图解采用本机字体回退和局部引用。提交前检查脚本、事件属性、外部资源及 `data:` 资源，见[白板对象格式](references/whiteboard-format.md#svg-源码图解)。需运行脚本的作品通过 `html_page_manage` 创建。
 
 ## 提交可审阅的建议
 

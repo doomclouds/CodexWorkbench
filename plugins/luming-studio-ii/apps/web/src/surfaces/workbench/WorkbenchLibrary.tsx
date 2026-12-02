@@ -10,12 +10,13 @@ import {
   Plus,
   Share2,
 } from 'lucide-react';
-import type { CatalogBoardSummary, CatalogFolder } from '../../data/catalog/index.js';
+import type { CatalogFolder, CatalogWork } from '../../data/catalog/index.js';
 import { FolderPageStatus, FolderPath } from './WorkbenchFolders.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
-import { useLibraryPage, type FolderLibrary } from './folder-library.js';
+import { useLibraryPage, workbenchLibraryName, type FolderLibrary } from './folder-library.js';
 import type { WorkbenchLayout } from './preferences.js';
-import type { BoardFolderDrag } from './useBoardFolderMove.js';
+import type { WorkFolderDrag } from './useBoardFolderMove.js';
+import { workKey } from './work.js';
 
 export interface WorkbenchFolderNavigation {
   readonly selectedFolderId?: string;
@@ -32,8 +33,8 @@ interface FolderTreeProps {
   readonly actions: FolderActions;
   readonly layout: WorkbenchLayout;
   readonly blocked: boolean;
-  readonly drag: BoardFolderDrag;
-  readonly renderBoard: (board: CatalogBoardSummary, folderId?: string) => ReactNode;
+  readonly drag: WorkFolderDrag;
+  readonly renderWork: (work: CatalogWork, folderId?: string) => ReactNode;
 }
 
 interface FolderActions {
@@ -154,7 +155,7 @@ function DirectoryRow({
 }) {
   const { layout, navigation, actions, blocked, drag } = tree;
   const folderId = folder?.folderId;
-  const name = folder?.name ?? '白板库';
+  const name = folder?.name ?? workbenchLibraryName;
   const selected = navigation.selectedFolderId === folderId;
   const expanded = navigation.expandedFolderIds.has(folderId);
   const target = drag.target !== undefined && drag.target.folderId === folderId;
@@ -207,7 +208,7 @@ function FolderBranch({
   readonly folder?: CatalogFolder;
   readonly tree: FolderTreeProps;
 }) {
-  const { library, navigation, layout, renderBoard } = tree;
+  const { library, navigation, layout, renderWork } = tree;
   const folderId = folder?.folderId;
   const expanded = navigation.expandedFolderIds.has(folderId);
   const contents = useLibraryPage(library, folderId, expanded);
@@ -217,13 +218,13 @@ function FolderBranch({
   const empty =
     contents.page !== undefined && items.length === 0 && contents.page.nextOffset === undefined;
 
-  function renderBoardRow(board: CatalogBoardSummary) {
+  function renderWorkRow(work: CatalogWork) {
     return (
       <div
         className="studio-workbench-directory-board studio-workbench-cards-list"
-        key={board.boardId}
+        key={workKey(work)}
       >
-        {renderBoard(board, folderId)}
+        {renderWork(work, folderId)}
       </div>
     );
   }
@@ -238,7 +239,7 @@ function FolderBranch({
               return <FolderBranch key={item.folder.folderId} folder={item.folder} tree={tree} />;
             }
 
-            return layout === 'list' ? renderBoardRow(item.board) : null;
+            return layout === 'list' ? renderWorkRow(item) : null;
           })}
           {empty && layout === 'list' && (
             <p className="studio-workbench-folder-message">此文件夹为空</p>
@@ -257,12 +258,12 @@ function FolderBranch({
 }
 
 function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
-  const { library, navigation, actions, blocked, renderBoard } = tree;
+  const { library, navigation, actions, blocked, renderWork } = tree;
   const { selectedFolderId } = navigation;
   const contents = useLibraryPage(library, selectedFolderId);
   const { page } = contents;
-  const boards = page?.items.flatMap((item) => (item.kind === 'board' ? [item.board] : [])) ?? [];
-  const empty = page !== undefined && boards.length === 0 && page.nextOffset === undefined;
+  const works = page?.items.filter((item) => item.kind !== 'folder') ?? [];
+  const empty = page !== undefined && works.length === 0 && page.nextOffset === undefined;
 
   return (
     <section className="studio-workbench-folder-cards" aria-label="当前文件夹">
@@ -284,12 +285,12 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
           新建白板
         </button>
       </div>
-      {boards.length > 0 && (
+      {works.length > 0 && (
         <div className="studio-workbench-cards studio-workbench-cards-grid">
-          {boards.map((board) => renderBoard(board, selectedFolderId))}
+          {works.map((work) => renderWork(work, selectedFolderId))}
         </div>
       )}
-      {empty && <p className="studio-workbench-folder-message">此文件夹没有白板</p>}
+      {empty && <p className="studio-workbench-folder-message">此文件夹为空</p>}
       <FolderPageStatus
         contents={contents}
         onLoadMore={() => library.loadMore(selectedFolderId)}
@@ -302,7 +303,7 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
 export function WorkbenchLibrary(tree: FolderTreeProps) {
   return (
     <section className="studio-workbench-library" data-layout={tree.layout} aria-label="全部作品">
-      <nav className="studio-workbench-directory" aria-label="白板库目录">
+      <nav className="studio-workbench-directory" aria-label={workbenchLibraryName + '目录'}>
         <FolderBranch tree={tree} />
       </nav>
       {tree.layout === 'grid' && <FolderCards tree={tree} />}

@@ -14,6 +14,7 @@ import {
   recordPayloadHistory,
 } from './board-history-storage.js';
 import { storedText, storedVersion } from './stored-values.js';
+import { storeConvertedEmbedSources } from './converted-embed-sources.js';
 
 const minimumLayerRank = -(1n << 63n);
 const maximumLayerRank = (1n << 63n) - 1n;
@@ -402,6 +403,7 @@ export function applyBoardChanges(
     layerPlacement,
     assets,
     customColors,
+    convertedEmbedSources,
   } = changes;
 
   saveAssets(connection, boardId, assets);
@@ -421,6 +423,13 @@ export function applyBoardChanges(
   let boardRevision = board.revision;
   if (changed.size || customColors) {
     boardRevision = advanceBoardRevision(connection, boardId);
+    if (convertedEmbedSources?.length) {
+      storeConvertedEmbedSources(
+        connection,
+        boardId,
+        convertedEmbedSources.map((source) => ({ ...source, conversionRevision: boardRevision })),
+      );
+    }
     publishBoardVersion(connection, board, boardRevision, {
       ...commit,
       changedObjectCount: changed.size,

@@ -128,6 +128,8 @@ async function verifyAppTools(client) {
     'artifact_suggest',
     'folder_list',
     'folder_manage',
+    'html_page_manage',
+    'html_page_read',
     'studio_app_request',
     'studio_open',
   ];
@@ -797,10 +799,113 @@ async function verifyClosedWorkbenchFolderTools(client) {
   return { folderId: archive, boardIds };
 }
 
+async function verifyNativeSvgSource(client, boardId) {
+  const invoke = (name, args) => client.callTool({ name, arguments: args });
+  const taskId = 'packaged-native-svg';
+  const objectId = 'packaged-svg-code';
+  const source =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#f5f5f5"/></svg>';
+  const started = await invoke('artifact_activity', {
+    action: 'begin',
+    boardId,
+    taskId,
+    label: 'SVG 源码验收',
+    scope: { bounds: { x: 40, y: 40, width: 500, height: 300 } },
+  });
+  assert.equal(started.structuredContent?.ok, true);
+  const { generation } = started.structuredContent.data;
+  const create = await invoke('artifact_apply', {
+    boardId,
+    taskId,
+    generation,
+    commandId: 'packaged-svg-create',
+    operations: [
+      {
+        geometry: {
+          create: {
+            object: {
+              objectId,
+              kind: 'svg',
+              label: '源码图解',
+              geometry: { x: 80, y: 80, width: 160, height: 90 },
+            },
+            initialPayload: { svg: { source } },
+          },
+        },
+      },
+    ],
+  });
+  assert.ok(create.structuredContent?.data?.receipt?.applied);
+  const read = { boardId, elementId: objectId, mode: 'source' };
+  const original = await invoke('artifact_read', read);
+  assert.equal(original.structuredContent?.data?.svg, source);
+  const nextSource = source.replace('#f5f5f5', '#2d3142');
+  const save = await invoke('artifact_apply', {
+    boardId,
+    taskId,
+    generation,
+    commandId: 'packaged-svg-update',
+    operations: [
+      {
+        content: {
+          objectId,
+          expectedPayloadVersion: original.structuredContent.data.sourceRevision,
+          svgSource: { source: nextSource },
+        },
+      },
+    ],
+  });
+  assert.ok(save.structuredContent?.data?.receipt?.applied);
+  assert.equal((await invoke('artifact_read', read)).structuredContent?.data?.svg, nextSource);
+  await invoke('artifact_activity', { action: 'end', boardId, taskId, generation });
+}
+
 async function protocolSmoke(client, dataRoot, install) {
   const closed = await verifyClosedWorkbenchFolderTools(client);
+  const { pageId, pageSource } = await verifyClosedWorkbenchHtmlPage(client, closed.folderId);
   const sessionId = await openWorkbench(client);
   const rpc = createAppRpc(client, sessionId);
+  await verifyWorkbenchWorks(rpc, closed, pageId, pageSource);
+  const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
+  await verifyFolderRoundtrip(client, rpc, boardId);
+  const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
+  await verifySuggestionRoundtrip(client, sessionId, rpc, reviewBoard, dataRoot);
+  await verifyModelReadingAndWriting(client, rpc, reviewBoard);
+  await verifyNativeSvgSource(client, reviewBoard);
+  await verifyManagedGuestAssetSnapshot(rpc, boardId, install);
+  await client.callTool({
+    name: 'studio_app_request',
+    arguments: { version: 1, action: 'close', sessionId },
+  });
+
+  return boardId;
+}
+
+async function verifyClosedWorkbenchHtmlPage(client, folderId) {
+  const pageTitle = '后台创建的交互页面';
+  const pageSource = '<!doctype html><title>计数</title><button>加一</button>';
+  const createdPage = await client.callTool({
+    name: 'html_page_manage',
+    arguments: {
+      action: 'create',
+      commandId: 'packaged-html-page-create',
+      title: pageTitle,
+      source: pageSource,
+      folderId,
+    },
+  });
+  assert.equal(createdPage.structuredContent?.ok, true);
+  const { id: pageId } = createdPage.structuredContent.data.page;
+  const readPage = await client.callTool({
+    name: 'html_page_read',
+    arguments: { action: 'source', pageId },
+  });
+  assert.equal(readPage.structuredContent?.data?.html, pageSource);
+
+  return { pageId, pageSource };
+}
+
+async function verifyWorkbenchWorks(rpc, closed, pageId, pageSource) {
   const { BoardCatalogService } = requireServer(
     '@codexworkbench/luming-studio-ii-contracts/catalog/service',
   );
@@ -812,18 +917,18 @@ async function protocolSmoke(client, dataRoot, install) {
     panelFolder.items.map(({ item }) => item.case === 'board' && item.value.boardId).sort(),
     closed.boardIds,
   );
-  const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
-  await verifyFolderRoundtrip(client, rpc, boardId);
-  const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
-  await verifySuggestionRoundtrip(client, sessionId, rpc, reviewBoard, dataRoot);
-  await verifyModelReadingAndWriting(client, rpc, reviewBoard);
-  await verifyManagedGuestAssetSnapshot(rpc, boardId, install);
-  await client.callTool({
-    name: 'studio_app_request',
-    arguments: { version: 1, action: 'close', sessionId },
+  const works = await rpc(BoardCatalogService, BoardCatalogService.method.listFolder, {
+    folderId: closed.folderId,
+    pageSize: 10,
+    includeHtmlPages: true,
   });
-
-  return boardId;
+  const pageEntry = works.items.find(({ item }) => item.case === 'htmlPage');
+  assert.equal(pageEntry?.item.value.pageId, pageId);
+  const { HtmlPageService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/html-pages/service',
+  );
+  const { page } = await rpc(HtmlPageService, HtmlPageService.method.getHtmlPage, { pageId });
+  assert.equal(page?.source, pageSource);
 }
 
 async function closeProbeBackend(dataRoot) {

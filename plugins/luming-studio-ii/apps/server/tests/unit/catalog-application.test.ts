@@ -34,6 +34,7 @@ function fixture() {
     updatePreferences: vi.fn(),
     listBoards,
     listTrashedBoards,
+    listWorks: vi.fn(() => []),
     listFolder: vi.fn(),
     getReceipt,
     write(work) {

@@ -10,12 +10,14 @@ const serverRoot = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'luming-server-boundary-'));
 const whiteboard = 'src/modules/whiteboard/';
 const catalog = 'src/modules/catalog/';
+const htmlPages = 'src/modules/html-pages/';
 const archives = 'src/modules/archives/';
 const feedback = 'src/modules/feedback/';
 const sharing = 'src/modules/sharing/';
 const rooms = 'src/modules/rooms/';
 const whiteboardAdapter = 'src/infrastructure/adapters/whiteboard/';
 const catalogAdapter = 'src/infrastructure/adapters/catalog/';
+const htmlPagesAdapter = 'src/infrastructure/adapters/html-pages/';
 const archivesAdapter = 'src/infrastructure/adapters/archives/';
 const feedbackAdapter = 'src/infrastructure/adapters/feedback/';
 const sharingAdapter = 'src/infrastructure/adapters/sharing/';
@@ -34,6 +36,7 @@ const assetReferences = '@codexworkbench/luming-studio-ii-whiteboard-shared/asse
 const connectorGeometry = whiteboard + 'domain/vector-geometry/export-geometry.ts';
 const connectorVector = whiteboard + 'domain/vector-geometry/export-svg.ts';
 const catalogProtocol = '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+const htmlPagesProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 const archivesProtocol = '@codexworkbench/luming-studio-ii-contracts/archives/service';
 const editingProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 const historyProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
@@ -73,6 +76,12 @@ const fixtureFiles = [
   catalogAdapter + 'duplicate-board.ts',
   catalogAdapter + 'lifecycle.ts',
   catalogAdapter + 'private.ts',
+  htmlPages + 'application/index.ts',
+  htmlPages + 'application/private.ts',
+  htmlPages + 'domain/index.ts',
+  htmlPages + 'ports/index.ts',
+  htmlPagesAdapter + 'index.ts',
+  htmlPagesAdapter + 'private.ts',
   archives + 'application/index.ts',
   archives + 'application/private.ts',
   archives + 'domain/index.ts',
@@ -247,6 +256,39 @@ test('limits the MCP catalog contract to the catalog module across file changes'
 });
 
 const permitted = [
+  [
+    'src/bootstrap/index.ts',
+    "import { createHtmlPageApplication } from '../modules/html-pages/application/index.js';\nimport { createHtmlPageRepository } from '../infrastructure/adapters/html-pages/index.js';",
+  ],
+  [
+    'src/entrypoints/http/html-page-routes.ts',
+    `import type { HtmlPageApplication } from '../../modules/html-pages/application/index.js';\nimport { HtmlPageService } from '${htmlPagesProtocol}';`,
+  ],
+  [
+    'src/entrypoints/mcp/html-page-tool.ts',
+    `import { HtmlPageService } from '${htmlPagesProtocol}';`,
+  ],
+  [
+    htmlPages + 'application/index.ts',
+    "import { normalizePageTitle } from '../domain/index.js';\nimport type { HtmlPageRepository } from '../ports/index.js';",
+  ],
+  [htmlPages + 'ports/index.ts', "import type { HtmlPage } from '../domain/index.js';"],
+  [
+    htmlPagesAdapter + 'index.ts',
+    "import type { HtmlPageRepository } from '../../../modules/html-pages/ports/index.js';\nimport type { SqliteConnection } from '../../platform/index.js';",
+  ],
+  [
+    'tests/unit/html-page.test.ts',
+    "import { normalizePageTitle } from '../../src/modules/html-pages/domain/index.js';",
+  ],
+  [
+    'tests/integration/html-page-http.test.ts',
+    `import { createWhiteboardServer } from '../../src/bootstrap/index.js';\nimport { HtmlPageService } from '${htmlPagesProtocol}';`,
+  ],
+  [
+    'tests/integration/mcp-html-page.test.ts',
+    `import { createStudioMcpServer } from '../../src/entrypoints/mcp/index.js';\nimport { Client } from '${mcpClientSdk}';\nimport { InMemoryTransport } from '${mcpTestTransport}';`,
+  ],
   [
     whiteboard + 'domain/backup-elements.ts',
     `import { rewritePayloadAssetReferences } from '${assetReferences}';`,
@@ -653,6 +695,79 @@ for (const [file, code] of permitted) {
 }
 
 const rejected = [
+  [
+    'an unclassified HTML page leaf',
+    htmlPages + 'index.ts',
+    'export {};',
+    boundaryRule,
+    'location',
+  ],
+  [
+    'HTML page domain calls host HTTP directly',
+    htmlPages + 'domain/index.ts',
+    "fetch('http://localhost');",
+    'no-restricted-globals',
+  ],
+  [
+    'HTML page application reads host files',
+    htmlPages + 'application/index.ts',
+    "import { readFile } from 'node:fs/promises';",
+  ],
+  [
+    'HTML page domain reaches its repository port',
+    htmlPages + 'domain/index.ts',
+    "import type { HtmlPageRepository } from '../ports/index.js';",
+  ],
+  [
+    'HTML page application reads generated HTTP requests',
+    htmlPages + 'application/index.ts',
+    `import type { SaveHtmlPageRequest } from '${htmlPagesProtocol}';`,
+  ],
+  [
+    'HTML page application reaches a private whiteboard module',
+    htmlPages + 'application/index.ts',
+    "import type { Board } from '../../whiteboard/domain/private.js';",
+  ],
+  [
+    'whiteboard application imports the HTML page application',
+    whiteboard + 'application/index.ts',
+    "import { createHtmlPageApplication } from '../../html-pages/application/index.js';",
+  ],
+  [
+    'HTML page adapter opens SQLite outside platform',
+    htmlPagesAdapter + 'index.ts',
+    "import { DatabaseSync } from 'node:sqlite';",
+  ],
+  [
+    'HTML page adapter reaches the catalog adapter internals',
+    htmlPagesAdapter + 'index.ts',
+    "import { sql } from '../catalog/private.js';",
+  ],
+  [
+    'HTTP bypasses the HTML page application',
+    'src/entrypoints/http/html-page-routes.ts',
+    "import { createHtmlPageRepository } from '../../infrastructure/adapters/html-pages/index.js';",
+  ],
+  [
+    'bootstrap bypasses the HTML page application public entry',
+    'src/bootstrap/index.ts',
+    "import { save } from '../modules/html-pages/application/private.js';",
+  ],
+  [
+    'MCP bypasses the HTML page transport',
+    'src/entrypoints/mcp/html-page-tool.ts',
+    "import { createHtmlPageApplication } from '../../modules/html-pages/application/index.js';",
+  ],
+  [
+    'an unrelated MCP tool uses the HTML page protocol',
+    'src/entrypoints/mcp/private.ts',
+    `import { HtmlPageService } from '${htmlPagesProtocol}';`,
+  ],
+  [
+    'integration bypasses bootstrap and imports the HTML page adapter',
+    'tests/integration/html-page-http.test.ts',
+    "import { createHtmlPageRepository } from '../../src/infrastructure/adapters/html-pages/index.js';",
+  ],
   [
     'a port loads the domain through an inline type import',
     whiteboard + 'ports/index.ts',

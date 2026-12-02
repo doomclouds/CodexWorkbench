@@ -85,7 +85,9 @@ export function readZoomDetails(page, studio) {
 
     return [...root.querySelectorAll(selector)].map((element) => {
       const image = element.querySelector("img");
-      const html = element.querySelector("iframe");
+      const html = element.querySelector(
+        "iframe, .studio-ui-embed__preview, .studio-ui-embed--placeholder",
+      );
       const video = element.querySelector("video");
 
       return {

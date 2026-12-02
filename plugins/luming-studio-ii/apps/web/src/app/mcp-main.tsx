@@ -6,6 +6,7 @@ import {
   createWorkbenchPreferencesService,
 } from '../data/catalog/index.js';
 import { createBoardFeedbackService } from '../data/feedback/index.js';
+import { createHtmlPageService } from '../data/html-pages/index.js';
 import { createBoardRoomService, createBoardRoomSession } from '../data/rooms/index.js';
 import { createBoardSharingService } from '../data/sharing/index.js';
 import { createSuggestionService, type SuggestionService } from '../data/suggestions/index.js';
@@ -30,7 +31,6 @@ import {
   prepareBoardVideo,
   readCanvasClipboard,
   readDocumentImageFile,
-  readHtmlSource,
   renderBrowserVectorExport,
 } from '../platform/browser/index.js';
 import { connectMcpApp, createMcpCommandId, observeMcpRoomEvents } from '../platform/mcp/index.js';
@@ -185,6 +185,7 @@ async function mount(bridge: Bridge) {
       {...services(bridge)}
       catalog={createBoardCatalogService(postProtobuf, observeBoardRoomVisibility)}
       catalogManagement={createCatalogManagementService(postProtobuf)}
+      htmlPages={createHtmlPageService(postProtobuf)}
       feedbackService={createBoardFeedbackService(postProtobuf)}
       createRoomSession={createRoomSession}
       archiveImport={createArchiveImportService(bridge.postArchive, postProtobuf)}
@@ -197,8 +198,8 @@ async function mount(bridge: Bridge) {
       readDocumentAsset={(boardId, source, signal) =>
         bridge.assets.readImage(boardId, source, signal)
       }
+      readLegacyHtmlAsset={bridge.assets.readBoardAsset}
       readDocumentImageFile={readDocumentImageFile}
-      readHtmlSource={readHtmlSource}
       prepareImage={prepareBoardImage}
       prepareVideo={prepareBoardVideo}
       createCommandId={createMcpCommandId}

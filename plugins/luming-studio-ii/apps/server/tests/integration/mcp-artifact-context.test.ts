@@ -10,7 +10,10 @@ import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whi
 import { BoardHistoryService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
 import { ObjectPayloadSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import { BoardSceneSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
-import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
+import {
+  BoardExportFormat,
+  WhiteboardService,
+} from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Buffer } from 'node:buffer';
@@ -18,6 +21,7 @@ import { describe, expect, test } from 'vitest';
 import { createStudioMcpServer, type LocalRequest } from '../../src/entrypoints/mcp/index.js';
 import { actorHeader, callWhiteboard } from '../support/whiteboard-client.js';
 import { editorId, mainBoardId, shapeId, viewerId } from '../support/whiteboard-database.js';
+import { seedLegacyHtmlObject } from '../support/whiteboard-native-content-fixture.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const boardId = 'board-a';
@@ -615,8 +619,11 @@ test('keeps a denied primary board from proceeding to any payload or image reque
 describe('saved preview through the real whiteboard service', () => {
   const whiteboard = useWhiteboardTestServer();
 
-  test('QA-CTX-02 returns a PNG for a saved static HTML object', async () => {
+  test('QA-CTX-02 rejects new HTML and returns a PNG for saved legacy HTML', async () => {
     const objectId = 'context-static-html';
+    const title = '发布预览';
+    const html = '<main style="background:#28657c;color:white"><h1>发布预览</h1></main>';
+    const objectGeometry = { ...geometry, width: 250, height: 144 };
     const edit = await callWhiteboard(
       whiteboard.address,
       editorId,
@@ -630,23 +637,26 @@ describe('saved preview through the real whiteboard service', () => {
             object: {
               objectId,
               kind: 'html',
-              label: '发布预览',
-              geometry: { ...geometry, width: 250, height: 144 },
+              label: title,
+              geometry: objectGeometry,
             },
             initialPayload: {
               body: {
                 case: 'embed',
-                value: {
-                  title: '发布预览',
-                  html: '<main style="background:#28657c;color:white"><h1>发布预览</h1></main>',
-                },
+                value: { title, html },
               },
             },
           },
         },
       },
     );
-    expect(edit.receipt?.outcome.case).toBe('applied');
+    expect(edit.receipt?.outcome.case).toBe('rejected');
+    seedLegacyHtmlObject(whiteboard.databasePath, {
+      objectId,
+      title,
+      html,
+      geometry: objectGeometry,
+    });
 
     const fixture = await contextFixture((request, signal) => {
       const headers = new Headers({ [actorHeader]: viewerId });
@@ -665,13 +675,13 @@ describe('saved preview through the real whiteboard service', () => {
     try {
       const result = await fixture.call({
         boardId: mainBoardId,
-        revision: '1',
+        revision: '0',
         scope: { kind: 'objects', objectIds: [objectId] },
         include: ['preview'],
       });
       expect(result.structuredContent).toMatchObject({
         ok: true,
-        data: { revision: '1', returned: ['preview'], missing: [], count: 1 },
+        data: { revision: '0', returned: ['preview'], missing: [], count: 1 },
       });
 
       if (!Array.isArray(result.content)) {
@@ -692,7 +702,7 @@ describe('saved preview through the real whiteboard service', () => {
     }
   });
 
-  test('renders static HTML in a saved section and leaves the later scripted version for the browser', async () => {
+  test('renders historic static HTML and uses a placeholder for the later scripted version', async () => {
     const sectionId = 'context-static-section';
     const sectionGeometry = { ...geometry, x: 400, y: 100, width: 480, height: 390 };
     const embedGeometry = { ...sectionGeometry, x: 420, y: 120, width: 440, height: 340 };
@@ -727,28 +737,31 @@ svg { display: block; margin: 12px; }
     });
     expect(section.receipt?.outcome.case).toBe('applied');
 
-    for (const [objectId, html] of [
-      ['static-legend', regionHtml],
+    const objectId = 'static-legend';
+    seedLegacyHtmlObject(whiteboard.databasePath, {
+      objectId,
+      title: '原来的分层图例',
+      html: '<p>保存前的分层图例</p>',
+      geometry: embedGeometry,
+      parentId: sectionId,
+    });
+    const contentEdit = BoardEditService.method.editObjectContent;
+    for (const [sourceRevision, title, html] of [
+      [0n, '静态分层图例', regionHtml],
       [
-        'scripted-legend',
+        1n,
+        '带有脚本的图解',
         '<main>脚本样板</main><script>document.body.dataset.ready="true"</script>',
       ],
     ] as const) {
-      const result = await callWhiteboard(whiteboard.address, editorId, edit, {
+      const result = await callWhiteboard(whiteboard.address, editorId, contentEdit, {
         boardId: mainBoardId,
-        commandId: 'create-' + objectId,
-        operation: {
-          case: 'create',
-          value: {
-            object: {
-              objectId,
-              kind: 'html',
-              label: objectId,
-              geometry: embedGeometry,
-              parentId: sectionId,
-            },
-            initialPayload: { body: { case: 'embed', value: { title: objectId, html } } },
-          },
+        commandId: 'edit-static-legend-' + sourceRevision,
+        objectId,
+        expectedPayloadVersion: sourceRevision,
+        edit: {
+          case: 'embedSource',
+          value: { title, html, expectedSourceRevision: sourceRevision },
         },
       });
       expect(result.receipt?.outcome.case).toBe('applied');
@@ -795,18 +808,38 @@ svg { display: block; margin: 12px; }
       expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([544, 454]);
 
       const current = await fixture.call(request);
-      expect(current).toMatchObject({
-        content: [],
-        structuredContent: {
-          ok: true,
-          data: {
-            revision: '3',
-            count: 3,
-            returned: [],
-            missing: [{ representation: 'preview', reason: 'browserRequired' }],
-          },
-        },
+      expect(current.structuredContent).toMatchObject({
+        ok: true,
+        data: { revision: '3', count: 2, returned: ['preview'], missing: [] },
       });
+
+      if (!Array.isArray(current.content) || current.content[0]?.type !== 'image') {
+        throw new Error('Expected a static PNG for the scripted legacy object.');
+      }
+
+      const placeholder = current.content[0];
+      expect(placeholder.mimeType).toBe('image/png');
+      expect(placeholder.data).not.toEqual(image.data);
+
+      const svg = await callWhiteboard(
+        whiteboard.address,
+        viewerId,
+        WhiteboardService.method.exportBoard,
+        {
+          boardId: mainBoardId,
+          expectedRevision: 3n,
+          scope: { case: 'selection', value: { objectIds: [objectId] } },
+          format: BoardExportFormat.SVG,
+        },
+      );
+
+      if (svg.result.case !== 'file') {
+        throw new Error('Expected a standalone SVG placeholder from the saved legacy object.');
+      }
+
+      const markup = new TextDecoder().decode(svg.result.value.content);
+      expect(markup).toContain('带有脚本的图解');
+      expect(markup).not.toMatch(/<script|<iframe|dataset\.ready/u);
     } finally {
       await fixture.close();
     }

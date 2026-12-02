@@ -2,6 +2,7 @@ import { expect, test as base } from "@playwright/test";
 import { createBoardFixtures } from "./board-fixtures.mjs";
 import { seedBoards } from "./boards.mjs";
 import { recordVersionMoves } from "./history-topbar.mjs";
+import { createHtmlPageFixtures } from "./html-page.mjs";
 import { launchStudio } from "./runtime.mjs";
 import { registerTopbarOverlayRuntime } from "./topbar-overlays.mjs";
 import { registerWorkbenchLinkRuntime } from "./workbench-link.mjs";
@@ -19,13 +20,13 @@ export { holdObjectPayloads, readObjectLoading } from "./object-payloads.mjs";
 export { chooseBoardMedia, mediaDisplaySize, mediaPlaying } from "./media.mjs";
 export {
   chooseHtmlFile,
-  controlNextHtmlSave,
+  countCanvasEmbeds,
   countOverviewEmbeds,
   embedFrame,
   inspectEmbedPaint,
   observeEmbedPayloadReads,
-  observeStandaloneSvgCanvas,
 } from "./embed.mjs";
+export { htmlPageFrame } from "./html-page.mjs";
 export { chooseDocumentImage, readDocumentDownload } from "./document-download.mjs";
 export { failNextDocumentSave, holdNextDocumentSave } from "./document-failure.mjs";
 export { holdDocumentEditorChunk, readDocumentPaper } from "./document-editor.mjs";
@@ -56,6 +57,7 @@ export const test = base.extend({
           workbenchTitle,
           workbenchBackLabel: "返回 " + workbenchTitle,
           ...createBoardFixtures(edition, runtime),
+          ...(edition === "ii" ? createHtmlPageFixtures(runtime) : {}),
           seedBoards: (descriptors) => seedBoards(edition, runtime, descriptors),
           seedVersionMoves: (board, count) => recordVersionMoves(runtime, edition, board, count),
           restart: () => runtime.restart(),
@@ -105,14 +107,14 @@ function catalogUrl(studio, method) {
 }
 
 export async function failNextRecycleBinRead(page, studio) {
-  await page.route(catalogUrl(studio, "ListTrashedBoards"), (route) => route.abort(), {
+  await page.route(catalogUrl(studio, "ListWorks"), (route) => route.abort(), {
     times: 1,
   });
 }
 
 export async function failNextWorkbenchRead(page, studio) {
   await page.route(
-    catalogUrl(studio, "ListBoards"),
+    catalogUrl(studio, "ListWorks"),
     (route) =>
       route.fulfill({
         status: 500,

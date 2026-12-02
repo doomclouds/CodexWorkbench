@@ -19,6 +19,7 @@ message ObjectPayload {
     StickerPayload sticker = 10;
     InkPayload ink = 11;
     ExtensionPayload extension = 12;
+    SvgPayload svg = 13;
   }
 }
 
@@ -58,6 +59,10 @@ message EmbedPayload {
   optional string html = 2;
   optional uint64 source_revision = 3;
   google.protobuf.Value state = 4;
+}
+
+message SvgPayload {
+  string source = 1;
 }
 
 message TodoPayload {

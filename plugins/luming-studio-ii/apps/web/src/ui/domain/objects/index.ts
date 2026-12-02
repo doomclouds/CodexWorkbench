@@ -2,6 +2,7 @@ import { documentExtension } from './document/index.js';
 import { chartExtension, diagramExtension, htmlExtension } from './embed/index.js';
 import { imageExtension, linkExtension, videoExtension } from './media/index.js';
 import { stickerExtension } from './sticker/index.js';
+import { svgExtension } from './svg/index.js';
 import { tableExtension } from './table/index.js';
 import {
   connectorExtension,
@@ -19,6 +20,7 @@ export const studioObjectExtensions = Object.freeze([
   textExtension,
   noteExtension,
   stickerExtension,
+  svgExtension,
   htmlExtension,
   diagramExtension,
   chartExtension,

@@ -17,6 +17,7 @@ interface BoardEditRequest {
   readonly savedAtMillis: number;
   readonly sourceRevision?: bigint;
   readonly ownerActorId?: string;
+  readonly requireOwner?: boolean;
 }
 
 type PlanBoardEdit = (writer: BoardEditWriter, board: BoardHeader) => BoardEditDecision;
@@ -50,7 +51,8 @@ export function runBoardEditInTransaction(
   const { boardId, commandId } = identity;
   const { ownerActorId } = request;
   const access = writer.getAccess(boardId, ownerActorId ?? actor.id);
-  const canEdit = access?.canEdit && (ownerActorId === undefined || access.isOwner);
+  const requiresOwner = request.requireOwner || ownerActorId !== undefined;
+  const canEdit = access?.canEdit && (!requiresOwner || access.isOwner);
   const board = canEdit ? writer.getBoard(boardId) : undefined;
   if (!board) {
     return rejected(identity, 'forbidden');

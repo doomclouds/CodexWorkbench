@@ -1,4 +1,3 @@
-import { act } from 'react';
 import { expect, test } from 'vitest';
 import type {
   BoardEditReceipt,
@@ -11,7 +10,7 @@ import type {
 } from '../../src/data/whiteboard/index.js';
 import { boardCommandId, createAppMock } from '../support/whiteboard-app-mock.js';
 
-type NativeKind = 'table' | 'html' | 'diagram' | 'sticker' | 'image';
+type NativeKind = 'table' | 'html' | 'diagram' | 'svg' | 'sticker' | 'image';
 type NativeValue = Exclude<WhiteboardPayload['body'], { kind: 'ink' }>;
 
 const boardId = 'native-edit-board';
@@ -78,6 +77,9 @@ function savedBody(
 
       return { kind: 'table', value: { text, data: { ...data, columnWidths: adjustedColumns } } };
     }
+    case 'svgSource':
+    case 'convertEmbedToSvg':
+      return { kind: 'svg', value: { source: edit.value.source } };
     case 'embedSource':
       return {
         kind: 'embed',
@@ -106,6 +108,7 @@ interface MockOptions {
   readonly locked?: boolean;
   readonly acceptedWidth?: number;
   readonly loseFirstResponse?: boolean;
+  readonly contentConflict?: boolean;
 }
 
 function nativeFixture(kind: NativeKind, initial: NativeValue, options: MockOptions = {}) {
@@ -147,6 +150,16 @@ function nativeFixture(kind: NativeKind, initial: NativeValue, options: MockOpti
       if (options.loseFirstResponse && writes.length === 1) {
         throw new Error('网络在保存回执前中断');
       }
+      if (options.contentConflict) {
+        return {
+          kind: 'conflict',
+          boardId,
+          commandId: command.commandId,
+          revision,
+          objects: [object],
+          payloads: [{ kind: 'loaded', payload: payload() }],
+        };
+      }
 
       const { edit } = command;
       const width =
@@ -158,6 +171,7 @@ function nativeFixture(kind: NativeKind, initial: NativeValue, options: MockOpti
       const resized = width !== object.geometry.width;
       object = {
         ...object,
+        kind: edit.kind === 'convertEmbedToSvg' ? 'svg' : object.kind,
         payloadVersion: revision,
         geometry: { ...object.geometry, width },
         geometryVersion: resized ? object.geometryVersion + 1n : object.geometryVersion,
@@ -311,118 +325,104 @@ test('accepts the table width from the object metadata returned by the writer', 
   }
 });
 
-test('retries the same source command and keeps the HTML draft until it is approved', async () => {
-  const { app, writes, reads } = nativeFixture('html', embedBody, { loseFirstResponse: true });
-  const nextHtml = '<p>完成后的源码</p>';
+const svgSource =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><title>已有 SVG</title></svg>';
+const changedSvg = svgSource.replace('已有 SVG', '更新 SVG');
+
+test('keeps the SVG draft and retries the original command after an unknown reply', async () => {
+  const { app, writes, reads } = nativeFixture(
+    'svg',
+    { kind: 'svg', value: { source: svgSource } },
+    { loseFirstResponse: true },
+  );
+
   try {
     await app.open(boardId);
     await app.drag(selectPoint, selectPoint);
-    await app.update(() => doubleClick(app.canvas()));
-    expect(app.host.querySelector('dialog[open]')).toBeNull();
-    await app.update(() => {
-      app.canvas().dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true }));
-    });
+    await app.click('编辑 SVG 源码');
     const field = required<HTMLTextAreaElement>(app.host, 'dialog[open] textarea');
-    await app.update(() => typeText(field, nextHtml));
-    await app.click('保存源码');
-
-    expect(field.value).toBe(nextHtml);
+    expect(field.value).toBe(svgSource);
+    await app.update(() => typeText(field, changedSvg));
+    await app.click('保存 SVG');
+    expect(field.value).toBe(changedSvg);
     expect(app.host.querySelector('dialog[open]')).not.toBeNull();
-    await app.click('保存源码');
+    await app.click('保存 SVG');
 
     expect(writes[0]).toMatchObject({
+      objectId,
       expectedPayloadVersion: 0n,
-      edit: { kind: 'embedSource', value: { html: nextHtml, expectedSourceRevision: 0n } },
+      edit: { kind: 'svgSource', value: { source: changedSvg } },
     });
     expect(writes[1]).toBe(writes[0]);
     expect(reads).toEqual([boardCommandId, boardCommandId]);
     expect(app.host.querySelector('dialog[open]')).toBeNull();
-    expect(required<HTMLIFrameElement>(app.host, 'iframe').srcdoc).toContain(nextHtml);
+    expect(required<HTMLImageElement>(app.host, 'img[alt="原生对象"]').src).toContain(
+      encodeURIComponent(changedSvg),
+    );
+    expect(app.host.querySelector('iframe')).toBeNull();
   } finally {
     app.dispose();
   }
 });
 
-function sendFirstHtmlState(frame: HTMLIFrameElement) {
-  const channel = /"channel":"([^"]+)"/u.exec(frame.srcdoc)?.[1];
-  if (!channel) {
-    throw new Error('Missing generated frame identity.');
-  }
-
-  window.dispatchEvent(
-    new MessageEvent('message', {
-      source: frame.contentWindow,
-      data: {
-        type: 'studio-html-state',
-        channel,
-        regionId: objectId,
-        sourceRevision: 0,
-        baseVersion: 0,
-        saveId: 1,
-        state: { votes: 2 },
-      },
-    }),
+test('reports a stale SVG save and keeps the attempted source in the dialog', async () => {
+  const { app, writes } = nativeFixture(
+    'svg',
+    { kind: 'svg', value: { source: svgSource } },
+    { contentConflict: true },
   );
-}
 
-test('opens and saves the source of an imported diagram through its selection controls', async () => {
-  const { app, writes } = nativeFixture('diagram', embedBody, { locked: true });
-  const html = '<main>更新图解</main>';
   try {
     await app.open(boardId);
     await app.drag(selectPoint, selectPoint);
-    await app.click('编辑 HTML 源码');
+    await app.click('编辑 SVG 源码');
     const field = required<HTMLTextAreaElement>(app.host, 'dialog[open] textarea');
-    expect(field.value).toBe(embedBody.value.html);
-    await app.update(() => typeText(field, html));
-    await app.click('保存源码');
+    await app.update(() => typeText(field, changedSvg));
+    await app.click('保存 SVG');
 
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({
-      expectedPayloadVersion: 0n,
-      edit: { kind: 'embedSource', value: { html, expectedSourceRevision: 0n } },
-    });
-    expect(app.host.querySelector('dialog[open]')).toBeNull();
-    await app.open(boardId, 'reopened');
-    await expect
-      .poll(async () => {
-        await act(async () => {
-          await new Promise<void>((resolve) => {
-            window.requestAnimationFrame(() => resolve());
-          });
-        });
-
-        return app.host.querySelector('iframe')?.srcdoc;
-      })
-      .toContain(html);
+    expect(required(app.host, 'dialog[open]').textContent).toContain('正文已被其他操作修改。');
+    expect(field.value).toBe(changedSvg);
+    expect(required<HTMLImageElement>(app.host, 'img[alt="原生对象"]').src).toContain(
+      encodeURIComponent(svgSource),
+    );
   } finally {
     app.dispose();
   }
 });
 
-test.each(['html', 'diagram'] as const)(
-  'handles state saving from an initial %s frame',
-  async (kind) => {
-    const { app, writes } = nativeFixture(kind, embedBody);
-    try {
-      await app.open(boardId);
-      await app.drag(selectPoint, selectPoint);
-      const frame = required<HTMLIFrameElement>(app.host, 'iframe');
-      const sourceBefore = frame.srcdoc;
-      await app.update(() => sendFirstHtmlState(frame));
+test('converts a legacy diagram to SVG with the same object ID and explicit versions', async () => {
+  const { app, writes } = nativeFixture('diagram', embedBody);
+  try {
+    await app.open(boardId);
+    await app.drag(selectPoint, selectPoint);
+    await app.click('查看原始 HTML');
+    expect(required(app.host, 'dialog[open] pre').textContent).toBe(embedBody.value.html);
+    expect(app.host.querySelector('iframe')).toBeNull();
+    await app.click('转为 SVG');
+    const field = required<HTMLTextAreaElement>(app.host, 'dialog[open] textarea');
+    await app.update(() => typeText(field, svgSource));
+    await app.click('保存 SVG');
 
-      expect(writes).toHaveLength(1);
-      expect(writes[0]).toMatchObject({
-        expectedPayloadVersion: 0n,
-        edit: { kind: 'embedState', value: { votes: 2 } },
-      });
-      expect(required<HTMLIFrameElement>(app.host, 'iframe')).toBe(frame);
-      expect(frame.srcdoc).toBe(sourceBefore);
-    } finally {
-      app.dispose();
-    }
-  },
-);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({
+      objectId,
+      expectedPayloadVersion: 0n,
+      edit: {
+        kind: 'convertEmbedToSvg',
+        value: { source: svgSource, expectedGeometryVersion: 0n, expectedSourceRevision: 0n },
+      },
+    });
+    expect(app.host.querySelector('dialog[open]')).toBeNull();
+    await app.open(boardId, 'reopened');
+    expect(required<HTMLImageElement>(app.host, 'img[alt="原生对象"]').src).toContain(
+      encodeURIComponent(svgSource),
+    );
+    expect(app.host.querySelector('iframe')).toBeNull();
+  } finally {
+    app.dispose();
+  }
+});
 
 test('keeps a graphic sticker placed without opening an editor on double-click', async () => {
   const { app, writes } = nativeFixture('sticker', { kind: 'sticker', value: { id: 'heart' } });

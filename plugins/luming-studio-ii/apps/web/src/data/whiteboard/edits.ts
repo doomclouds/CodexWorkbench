@@ -52,6 +52,8 @@ const confirmedPayloadKinds = {
   table: 'table',
   embedSource: 'embed',
   embedState: 'embed',
+  svgSource: 'svg',
+  convertEmbedToSvg: 'svg',
   sticker: 'sticker',
   crop: 'image',
   link: 'link',

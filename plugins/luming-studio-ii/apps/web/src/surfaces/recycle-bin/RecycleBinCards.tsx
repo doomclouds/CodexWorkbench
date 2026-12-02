@@ -1,6 +1,6 @@
-import { RotateCcw, Share2, Trash2, X } from 'lucide-react';
+import { FileCode2, RotateCcw, Share2, Trash2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { CatalogThumbnailRequest, TrashedBoardSummary } from '../../data/catalog/index.js';
+import type { CatalogThumbnailRequest, CatalogWorkItem } from '../../data/catalog/index.js';
 import { Checkbox } from '../../ui/base/index.js';
 import type { RecycleTarget } from './recycle-bin-commands.js';
 import { toRecycleTarget } from './recycle-bin-commands.js';
@@ -22,7 +22,7 @@ interface RecycleSelectionProps {
 }
 
 interface RecycleCardsProps {
-  readonly boards: readonly TrashedBoardSummary[];
+  readonly works: readonly CatalogWorkItem[];
   readonly selected: ReadonlySet<string>;
   readonly layout: RecycleBinPreferences['layout'];
   readonly busy: boolean;
@@ -32,14 +32,14 @@ interface RecycleCardsProps {
   readonly renderThumbnail?: RenderRecycleThumbnail;
 }
 
-interface RecycleCardProps extends Omit<RecycleCardsProps, 'boards' | 'selected'> {
-  readonly item: TrashedBoardSummary;
+interface RecycleCardProps extends Omit<RecycleCardsProps, 'works' | 'selected'> {
+  readonly item: CatalogWorkItem;
   readonly checked: boolean;
 }
 
 const trashDate = new Intl.DateTimeFormat('zh-CN');
 
-function trashedAtLabel(timestamp: bigint) {
+function trashedAtLabel(timestamp?: bigint) {
   const date = new Date(Number(timestamp));
 
   return Number.isNaN(date.getTime()) ? '' : '移入时间 ' + trashDate.format(date);
@@ -53,7 +53,7 @@ export function RecycleSelection({
   onClear,
   onDelete,
 }: RecycleSelectionProps) {
-  const visibleSelected = visible.filter(({ boardId }) => selected.has(boardId)).length;
+  const visibleSelected = visible.filter(({ key }) => selected.has(key)).length;
   const allVisible = visible.length > 0 && visibleSelected === visible.length;
 
   return (
@@ -97,6 +97,14 @@ function RecyclePreview({
   item,
   renderThumbnail,
 }: Pick<RecycleCardProps, 'item' | 'renderThumbnail'>) {
+  if (item.kind === 'htmlPage') {
+    return (
+      <div className="studio-recycle-preview" aria-hidden="true">
+        <FileCode2 size={28} />
+      </div>
+    );
+  }
+
   const { boardId, previewRevision } = item.board;
 
   return (
@@ -124,8 +132,11 @@ function RecycleCard({
   renderThumbnail,
 }: RecycleCardProps) {
   const target = toRecycleTarget(item);
-  const { title } = target;
-  const canManage = item.board.canManage === true;
+  const { title, canManage } = target;
+  const openLabel = item.kind === 'board' ? '打开白板：' : '打开 HTML 页面：';
+  const Icon = item.kind === 'board' ? Share2 : FileCode2;
+  const when = trashedAtLabel(item.trashedAtMillis);
+  const details = item.kind === 'board' ? when : ['HTML 页面', when].filter(Boolean).join(' · ');
 
   return (
     <article className="studio-recycle-card" data-selected={checked || undefined}>
@@ -141,7 +152,7 @@ function RecycleCard({
       <button
         type="button"
         className="studio-recycle-card-open"
-        aria-label={'打开白板：' + title}
+        aria-label={openLabel + title}
         disabled
       >
         {layout === 'grid' && (
@@ -149,11 +160,11 @@ function RecycleCard({
         )}
         <div className="studio-recycle-card-details">
           <span className="studio-recycle-card-icon" aria-hidden="true">
-            <Share2 size={19} />
+            <Icon size={19} />
           </span>
           <div className="studio-recycle-card-copy">
             <h3 title={title}>{title}</h3>
-            <p>{trashedAtLabel(item.trashedAtMillis)}</p>
+            <p>{details}</p>
           </div>
         </div>
       </button>
@@ -185,7 +196,7 @@ function RecycleCard({
 }
 
 export function RecycleBinCards({
-  boards,
+  works,
   selected,
   layout,
   busy,
@@ -196,11 +207,11 @@ export function RecycleBinCards({
 }: RecycleCardsProps) {
   return (
     <div className="studio-recycle-cards" data-layout={layout}>
-      {boards.map((item) => (
+      {works.map((item) => (
         <RecycleCard
-          key={item.board.boardId}
+          key={toRecycleTarget(item).key}
           item={item}
-          checked={selected.has(item.board.boardId)}
+          checked={selected.has(toRecycleTarget(item).key)}
           layout={layout}
           busy={busy}
           onSelect={onSelect}

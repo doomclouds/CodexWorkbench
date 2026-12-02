@@ -8,6 +8,7 @@ const maxPixels = 32_000_000;
 const maxStaticMarkup = 32 * 1024 * 1024;
 const regionMarker =
   /<foreignObject width="[^"<>]+" height="[^"<>]+"><div xmlns="http:\/\/www\.w3\.org\/1999\/xhtml" data-studio-png-region="(\d+)"><\/div><\/foreignObject>/gu;
+const svgSourceImage = /href="data:image\/svg\+xml;charset=utf-8,([^"]+)"/gu;
 
 interface StaticRegion {
   readonly index: number;
@@ -18,7 +19,7 @@ interface StaticRegion {
 }
 
 let renderer: Promise<void> | undefined;
-let fonts: Promise<Uint8Array[]> | undefined;
+let fonts: ReturnType<typeof readFonts> | undefined;
 
 function fileMissing(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT';
@@ -56,7 +57,11 @@ function fontConfiguration() {
       '/System/Library/Fonts/Supplemental/Arial.ttf',
     ];
 
-    return { paths, defaultFontFamily: 'PingFang SC' };
+    return {
+      paths,
+      defaultFontFamily: 'PingFang SC',
+      fallback: { path: '/System/Library/Fonts/Hiragino Sans GB.ttc', family: 'Hiragino Sans GB' },
+    };
   }
 
   const paths = [
@@ -68,9 +73,14 @@ function fontConfiguration() {
 }
 
 async function readFonts() {
-  const files = await Promise.all(fontConfiguration().paths.map(readOptional));
+  const { paths, defaultFontFamily, fallback } = fontConfiguration();
+  const [primary, ...additional] = await Promise.all(paths.map(readOptional));
+  const replacement = !primary && fallback ? await readOptional(fallback.path) : undefined;
 
-  return files.flatMap((bytes) => (bytes ? [bytes] : []));
+  return {
+    defaultFontFamily: replacement && fallback ? fallback.family : defaultFontFamily,
+    fontBuffers: [primary ?? replacement, ...additional].flatMap((bytes) => (bytes ? [bytes] : [])),
+  };
 }
 
 function validImageSize(width: number, height: number) {
@@ -95,12 +105,11 @@ async function openSvg(svg: string, requireFont: boolean) {
 
   renderer ??= initialize();
   fonts ??= readFonts();
-  const [fontBuffers] = await Promise.all([fonts, renderer]);
+  const [{ fontBuffers, defaultFontFamily }] = await Promise.all([fonts, renderer]);
   if (requireFont && fontBuffers.length === 0 && /<text\b/u.test(svg)) {
     throw new Error('PNG export requires a readable system font for its text.');
   }
 
-  const { defaultFontFamily } = fontConfiguration();
   return new Resvg(svg, { font: { fontBuffers, defaultFontFamily } });
 }
 
@@ -134,6 +143,49 @@ function replaceStaticRegions(svg: string, regions: readonly StaticRegion[]) {
   return complete && output.length <= maxStaticMarkup ? output : undefined;
 }
 
+async function outlineEmbeddedSvgText(svg: string): Promise<string | undefined> {
+  const replacements = new Map<string, string>();
+  let size = svg.length;
+  for (const [, encoded] of svg.matchAll(svgSourceImage)) {
+    if (!encoded) {
+      continue;
+    }
+
+    let replacement = replacements.get(encoded);
+    if (replacement === undefined) {
+      const source = decodeURIComponent(encoded);
+      if (!/<text\b/u.test(source)) {
+        continue;
+      }
+
+      const renderer = await openSvg(source, true);
+      if (!renderer) {
+        return undefined;
+      }
+
+      try {
+        replacement = encodeURIComponent(renderer.toString());
+        replacements.set(encoded, replacement);
+      } finally {
+        renderer.free();
+      }
+    }
+
+    size += replacement.length - encoded.length;
+    if (size > maxStaticMarkup) {
+      return undefined;
+    }
+  }
+
+  return replacements.size
+    ? svg.replaceAll(
+        svgSourceImage,
+        (_marker, encoded: string) =>
+          'href="data:image/svg+xml;charset=utf-8,' + (replacements.get(encoded) ?? encoded) + '"',
+      )
+    : svg;
+}
+
 export async function renderSvgPng(
   svg: string,
   regions?: readonly StaticRegion[],
@@ -143,7 +195,8 @@ export async function renderSvgPng(
     return undefined;
   }
 
-  const resvg = await openSvg(source, true);
+  const renderable = await outlineEmbeddedSvgText(source);
+  const resvg = renderable ? await openSvg(renderable, true) : undefined;
   if (!resvg) {
     return undefined;
   }

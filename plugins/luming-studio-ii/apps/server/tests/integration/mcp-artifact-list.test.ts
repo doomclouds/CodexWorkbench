@@ -163,6 +163,75 @@ async function list(studio: Studio, args: Record<string, unknown> = {}) {
   return data<ListPage>(await studio.call('artifact_list', args));
 }
 
+test('creates and reads an independent HTML page through MCP while the workbench is closed', async () => {
+  const studio = await connect();
+  const outsider = await connect('outsider-page');
+  const folderId = 'page-mcp-project';
+  const title = '独立页面工具验收';
+  const source = '<main>' + '<p>一行内容 😀</p>'.repeat(1800) + '</main>';
+  try {
+    expect(
+      (await studio.call('folder_manage', { action: 'create', folderId, name: '页面目录' }))
+        .structuredContent,
+    ).toMatchObject({ ok: true });
+    const input = { action: 'create', commandId: 'page-mcp-create', title, source, folderId };
+    const created = await studio.call('html_page_manage', input);
+    const record = data<{ page: Artifact; revision: string }>(created);
+    const pageId = record.page.id;
+    expect(record).toMatchObject({ page: { id: pageId, type: 'html-page', title }, revision: '0' });
+    expect((await studio.call('html_page_manage', input)).structuredContent).toEqual(
+      created.structuredContent,
+    );
+    expect((await list(studio, { query: title })).artifacts).toEqual([]);
+    expect((await list(studio, { query: title, includeHtmlPages: true })).artifacts).toMatchObject([
+      { id: pageId, type: 'html-page' },
+    ]);
+    expect(
+      (await studio.call('folder_list', { folderId, includeHtmlPages: true })).structuredContent,
+    ).toMatchObject({
+      ok: true,
+      data: { items: [{ id: pageId, type: 'html-page', name: title }] },
+    });
+
+    const first = data<{ html: string; nextCursor: string }>(
+      await studio.call('html_page_read', { action: 'source', pageId }),
+    );
+    expect(first.nextCursor).toBeTypeOf('string');
+    const save = await studio.call('html_page_manage', {
+      action: 'save',
+      pageId,
+      commandId: 'page-mcp-save',
+      expectedRevision: record.revision,
+      source: '<button>新版</button>',
+    });
+    expect(save.structuredContent).toMatchObject({ ok: true, data: { revision: '1' } });
+    const stale = await studio.call('html_page_read', {
+      action: 'source',
+      pageId,
+      cursor: first.nextCursor,
+    });
+    expect(stale.structuredContent).toMatchObject({ ok: false, error: { code: 'CURSOR_STALE' } });
+    const continuation = data<{ html: string; offset: number }>(
+      await studio.call('html_page_read', {
+        action: 'source',
+        pageId,
+        revision: '0',
+        cursor: first.nextCursor,
+      }),
+    );
+    expect(continuation.offset).toBe(first.html.length);
+    expect(source.startsWith(first.html + continuation.html)).toBe(true);
+    expect(
+      (await studio.call('html_page_read', { action: 'versions', pageId })).structuredContent,
+    ).toMatchObject({ data: { revisions: [{ revision: '1' }, { revision: '0' }] } });
+    expect(
+      (await outsider.call('html_page_read', { action: 'source', pageId })).structuredContent,
+    ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+  } finally {
+    await Promise.all([studio.close(), outsider.close()]);
+  }
+});
+
 async function manage(studio: Studio, args: Record<string, unknown>) {
   const result = await studio.call('artifact_manage', args);
   expect(result.structuredContent, JSON.stringify(result.structuredContent)).toMatchObject({

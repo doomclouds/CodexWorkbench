@@ -26,6 +26,8 @@ const legacyTools =
 const legacyBoardId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const studioRpc =
   /^\/luming\.studio\.v1\.(?:Whiteboard|BoardCatalog|BoardRoom|BoardEdit|BoardHistory|BoardSharing|BoardSuggestion|BoardArchive|Feedback)Service\/[A-Za-z][A-Za-z0-9]*$/u;
+const htmlPageRpc =
+  /^\/luming\.studio\.v1\.HtmlPageService\/(?:CreateHtmlPage|GetHtmlPage|SaveHtmlPage|ManageHtmlPage|ListHtmlPageRevisions)$/u;
 const hopHeaders = [
   "connection",
   "keep-alive",
@@ -320,7 +322,7 @@ function isLegacyExport(pathname, searchParams) {
   );
 }
 
-function allowedRoute({ pathname, searchParams }, method, legacy) {
+export function allowedRoute({ pathname, searchParams }, method, legacy) {
   if (legacy) {
     if (method === "GET") {
       return (
@@ -349,7 +351,7 @@ function allowedRoute({ pathname, searchParams }, method, legacy) {
     return pathname === "/studio-room-events" || pathname.startsWith("/studio-archive-assets/");
   }
 
-  return method === "POST" && studioRpc.test(pathname);
+  return method === "POST" && (studioRpc.test(pathname) || htmlPageRpc.test(pathname));
 }
 
 function listenProxy(server, port) {

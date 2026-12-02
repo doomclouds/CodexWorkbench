@@ -64,6 +64,7 @@ export { isSupportedPayload } from './payload.js';
 export { sectionContains } from './section.js';
 export type {
   BoardChanges,
+  ConvertedEmbedSource,
   BoardEditApplied,
   BoardEditAsset,
   BoardEditConflict,
@@ -97,6 +98,7 @@ export { hasInlineEmbedResource } from './embed-resource-validation.js';
 export { adjacentShapeConnector, type BoardCreationAttachment } from './geometry-attachments.js';
 export type {
   ContentOperation,
+  ContentPayloadDecision,
   TodoContentEdit,
   TodoContentPlacement,
   TodoContentSource,
@@ -105,7 +107,12 @@ export { editDocumentContent } from './object-content-edits-document.js';
 export { editTextContent } from './object-content-edits-text.js';
 export { editTodoContent } from './object-content-edits-todo.js';
 export { editTableContent, tableContentIssue } from './object-content-edits-table.js';
-export { editEmbedSource, editEmbedState } from './object-content-edits-embed.js';
+export {
+  editEmbedSource,
+  editEmbedState,
+  embedSourceRevision,
+} from './object-content-edits-embed.js';
+export { validateSvgSource } from './svg-content.js';
 export { editImageCrop, editStickerContent } from './object-content-edits-media.js';
 export { editLinkContent } from './link-content.js';
 export {

@@ -84,6 +84,50 @@ function assertRoundTrip(type, value) {
   assert.deepEqual(decode(type, wire), value);
 }
 
+test('round trips SVG source as editable whiteboard content', () => {
+  const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 72"></svg>';
+  assertRoundTrip('EditBoardGeometryRequest', {
+    boardId,
+    commandId,
+    create: {
+      object: { ...cardMetadata, kind: 'svg' },
+      initialPayload: { svg: { source } },
+    },
+  });
+  assertRoundTrip('EditObjectContentRequest', {
+    boardId,
+    commandId,
+    objectId,
+    expectedPayloadVersion: payloadVersion,
+    svgSource: { source },
+  });
+  assertRoundTrip('EditObjectContentRequest', {
+    boardId,
+    commandId,
+    objectId,
+    expectedPayloadVersion: payloadVersion,
+    convertEmbedToSvg: { source, expectedGeometryVersion: geometryVersion, expectedSourceRevision: '0' },
+  });
+});
+
+test('round trips separate HTML page source and typed workspace entries', () => {
+  const htmlPage = { pageId: 'page-one', title: '例会', entryVersion: '2', canManage: true };
+  assertRoundTrip('SaveHtmlPageRequest', {
+    pageId: htmlPage.pageId,
+    commandId,
+    expectedRevision: '0',
+    source: '<button>计数</button>',
+  });
+  assertRoundTrip('GetHtmlPageResponse', {
+    page: { entry: htmlPage, revision: '0', source: '<button>计数</button>' },
+  });
+  assertRoundTrip('ListWorksResponse', {
+    items: [{ htmlPage }, { board: { boardId, title: '计划' }, trashedAtMillis: '1' }],
+    catalogCursor: 'cursor',
+  });
+  assertRoundTrip('ListFolderRequest', { folderId: 'folder-one', includeHtmlPages: true });
+});
+
 test('keeps the online Agent roster independent of completed workspaces and private disconnect', () => {
   const agentId = 'agent-one';
   assertRoundTrip('BoardRoomSnapshot', {
@@ -124,6 +168,7 @@ test('declares the request, response and streaming direction of every Studio RPC
       'BoardCatalogService',
       [
         'ListBoards',
+        'ListWorks',
         'ListFolder',
         'CreateFolder',
         'RenameFolder',
@@ -198,10 +243,21 @@ test('declares the request, response and streaming direction of every Studio RPC
       ],
     ],
     ['FeedbackService', ['ListThreads', 'GetThread', 'ApplyFeedback', 'GetFeedbackReceipt']],
+    [
+      'HtmlPageService',
+      ['CreateHtmlPage', 'GetHtmlPage', 'SaveHtmlPage', 'ManageHtmlPage', 'ListHtmlPageRevisions'],
+    ],
     ['McpPanelViewService', ['UpdatePanelView', 'ReadPanelView']],
     [
       'WhiteboardService',
-      ['GetBoardScene', 'GetObjectPayloads', 'MoveObjects', 'GetCommandReceipt', 'ExportBoard'],
+      [
+        'GetBoardScene',
+        'GetObjectPayloads',
+        'MoveObjects',
+        'GetCommandReceipt',
+        'ExportBoard',
+        'GetConvertedEmbedSource',
+      ],
     ],
   ]);
   assert.deepEqual(services.map(({ name }) => name).sort(), [...methodsByService.keys()]);

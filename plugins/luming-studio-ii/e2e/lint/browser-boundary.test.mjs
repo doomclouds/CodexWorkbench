@@ -92,6 +92,7 @@ const workbenchFixtures = [
   ["create", ["interceptNextBoardCreation"]],
   ["display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
   ["folders", ["failNextFolderMove"]],
+  ["html-pages", ["htmlPageFrame"]],
   ["import", ["chooseArchive", "failNextArchiveImport", "holdNextArchiveImport", "imageLoaded"]],
   ["link", ["workbenchLinkProbe"]],
   ["live", ["observeWorkbenchCatalog", "trackWorkbenchCard"]],
@@ -178,18 +179,8 @@ const whiteboardScopedFixtures = [
     ["chooseBoardMedia", "imageLoaded", "mediaDisplaySize", "mediaPlaying"],
   ],
   ["whiteboard-basics/persistence", ["controlNextCanvasSave", "enableCanvasClipboard"]],
-  [
-    "whiteboard-editing/html",
-    [
-      "embedFrame",
-      "chooseHtmlFile",
-      "controlNextHtmlSave",
-      "countOverviewEmbeds",
-      "inspectEmbedPaint",
-      "observeEmbedPayloadReads",
-      "workbenchLinkProbe",
-    ],
-  ],
+  ["whiteboard-editing/html", ["embedFrame"]],
+  ["whiteboard-editing/svg", ["countCanvasEmbeds", "htmlPageFrame", "inspectEmbedPaint"]],
   [
     "whiteboard-editing/document",
     [
@@ -242,6 +233,7 @@ const whiteboardScopedFixtures = [
   [
     "whiteboard-collaboration/content",
     [
+      "countCanvasEmbeds",
       "workbenchLinkProbe",
       "embedFrame",
       "chooseHtmlFile",
@@ -305,6 +297,7 @@ const whiteboardFiles = [
   "whiteboard-basics/objects-media",
   "whiteboard-basics/persistence",
   "whiteboard-editing/html",
+  "whiteboard-editing/svg",
   "whiteboard-editing/document",
   "whiteboard-editing/todo",
   "whiteboard-editing/rich-gestures",
@@ -371,6 +364,43 @@ test("limits a versioned fixture to direct calls from the history scenario", asy
   );
 });
 
+test("limits the retained HTML source read to the whiteboard SVG conversion scenario", async () => {
+  const direct = scenario("  await studio.readConvertedEmbedSource(board, 'old-figure');");
+  assert.deepEqual(await messages(direct, "whiteboard-editing/svg.spec.mjs"), []);
+  assert.deepEqual(
+    (await messages(direct, "whiteboard-editing/html.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
+  );
+  const aliased = scenario(
+    "  const read = studio.readConvertedEmbedSource; await read(board, 'old-figure');",
+  );
+  assert.deepEqual(
+    (await messages(aliased, "whiteboard-editing/svg.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
+  );
+});
+
+test("limits typed HTML page creation and saving to the independent viewer scenario", async () => {
+  const allowed = "workbench/html-pages.spec.mjs";
+  const actions = scenario(
+    "  const work = await studio.seedHtmlPage({ title: 'Release', source: '<p>Draft</p>' });\n" +
+      "  await studio.saveHtmlPage(work, '<p>Ready</p>');",
+  );
+  assert.deepEqual(await messages(actions, allowed), []);
+  for (const file of ["workbench/manage.spec.mjs", "whiteboard-editing/svg.spec.mjs"]) {
+    assert.deepEqual(
+      (await messages(actions, file)).map(({ messageId }) => messageId),
+      ["fixtureMethod", "fixtureMethod"],
+    );
+  }
+
+  const aliased = scenario("  const save = studio.saveHtmlPage; await save(work, 'Ready');");
+  assert.deepEqual(
+    (await messages(aliased, allowed)).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
+  );
+});
+
 test("blocks canvas implementation and storage inspection inside a whiteboard scenario", async () => {
   const text =
     "import { DatabaseSync } from 'node:sqlite';\n" +
@@ -418,12 +448,10 @@ test("keeps semantic selector rules on a native media link popup", async () => {
 test("allows the HTML helper to expose the frame through semantic browser actions", async () => {
   const file = "whiteboard-editing/html.spec.mjs";
   const allowed =
-    importFixture(["embedFrame", "chooseHtmlFile"]) +
+    importFixture(["embedFrame"]) +
     "\n" +
     scenario(
-      "  const upload = page.getByRole('button', { name: 'Import HTML' });\n" +
-        "  await chooseHtmlFile(page, () => upload.click(), 'ordinary');\n" +
-        "  const frame = embedFrame(page, 'Sample');\n" +
+      "  const frame = embedFrame(page, 'Sample');\n" +
         "  await frame.getByRole('button', { name: 'Next' }).click();",
     );
   const rejected = scenario(

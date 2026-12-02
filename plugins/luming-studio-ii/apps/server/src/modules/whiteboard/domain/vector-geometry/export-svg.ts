@@ -8,7 +8,6 @@ import {
   boardTableMarkup,
   documentAssetsAvailable,
   documentMarkup,
-  embedMarkup,
   offlineAsset,
 } from '../export-html-content.js';
 import { escapeXml, svgCaption, svgContent, svgLabel } from '../export-svg-content.js';
@@ -224,15 +223,6 @@ function richRegion(
   }
 
   const { bodyKind, data } = payload;
-  if (bodyKind === 'embed') {
-    const scripted = typeof data.html === 'string' && /<script(?:\s|>)/iu.test(data.html);
-    const html = embedMarkup(data, snapshot.assets, scripted);
-
-    const staticSource = !scripted && typeof data.html === 'string' ? data.html : undefined;
-
-    return { index, width, height, html, staticSource, ...(scripted && { scripted }) };
-  }
-
   if (bodyKind === 'document') {
     if (!documentAssetsAvailable(data.blocks, snapshot.assets)) {
       return undefined;
