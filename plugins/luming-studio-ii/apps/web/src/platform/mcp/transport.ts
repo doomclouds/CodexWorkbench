@@ -5,7 +5,7 @@ import {
   panelProtocolVersion,
 } from '@codexworkbench/luming-studio-ii-contracts/mcp/panel';
 import { reportMcpWarning } from './diagnostics.js';
-import type { McpViewContext } from './context.js';
+import type { McpPanelViewState } from './context.js';
 import {
   encodeChunk,
   isIdentifier,
@@ -46,7 +46,7 @@ interface AssetTarget {
 interface ViewUpdate {
   readonly viewId: string;
   readonly sequence: number;
-  readonly state?: McpViewContext & { readonly selectedCount: number };
+  readonly state?: McpPanelViewState;
 }
 
 interface BinaryResult {

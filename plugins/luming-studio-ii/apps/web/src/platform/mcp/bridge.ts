@@ -1,7 +1,7 @@
 import { App, PostMessageTransport } from '@modelcontextprotocol/ext-apps';
 import { OpenAIExtensions } from '@openai/mcp-extensions/app';
 import { createMcpAssets } from './assets.js';
-import { createViewPublisher, readMcpBoardView, type McpViewContext } from './context.js';
+import { createViewPublisher, readLegacyMcpBoardView, type McpViewContext } from './context.js';
 import { reportMcpWarning } from './diagnostics.js';
 import { createMcpDownload } from './download.js';
 import { createMcpNavigation } from './navigation.js';
@@ -42,44 +42,20 @@ export function createMcpCommandId() {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function createContext(
-  app: App,
+function createViewSync(
   viewId: string,
   transport: ReturnType<typeof createMcpTransport>,
   navigation: ReturnType<typeof createMcpNavigation>,
 ) {
-  const formats = app.getHostCapabilities()?.updateModelContext;
   let sequence = 0;
-  let previous: unknown;
 
-  return createViewPublisher(viewId, async (summary) => {
-    const { boardId, viewport, selectedIds, selectedCount, focusedObjectId, returnViewport } =
-      summary;
+  return createViewPublisher(async (state) => {
     const current = navigation.read();
-    if (boardId && (current.kind !== 'whiteboard' || current.boardId !== boardId)) {
+    if (state && (current.kind !== 'whiteboard' || current.boardId !== state.boardId)) {
       return;
     }
 
-    const state =
-      boardId && viewport
-        ? { boardId, viewport, selectedIds, selectedCount, focusedObjectId, returnViewport }
-        : undefined;
-    await transport.syncView({ viewId, sequence: ++sequence, state });
-    if (summary === previous) {
-      return;
-    }
-
-    if (formats?.structuredContent) {
-      await app.updateModelContext({ structuredContent: summary });
-    } else if (formats?.text) {
-      await app.updateModelContext({
-        content: [
-          { type: 'text', text: JSON.stringify(summary), annotations: { audience: ['assistant'] } },
-        ],
-      });
-    }
-
-    previous = summary;
+    await transport.syncView({ viewId, sequence: ++sequence, state: state ?? undefined });
   });
 }
 
@@ -214,14 +190,14 @@ export async function connectMcpApp(onClosed: () => void) {
     lifetime: signal,
   });
   const assets = createMcpAssets(transport.getAsset, signal);
-  let publish: ReturnType<typeof createContext> | undefined = undefined;
+  const publish = createViewSync(createMcpCommandId(), transport, navigation);
   let closing: Promise<void> | undefined;
   let ready = false;
 
   async function release() {
     await preferences.flush();
     controller.abort(new Error('白板面板已关闭。'));
-    publish?.close();
+    publish.close();
     assets.close();
     window.removeEventListener('pagehide', handlePageHide);
     await sessions.close();
@@ -295,12 +271,16 @@ export async function connectMcpApp(onClosed: () => void) {
   }
 
   preferences.receive(app.getHostContext());
-  const restoredView = readMcpBoardView(extensions.modelContext?.getCurrent());
-  publish = createContext(app, createMcpCommandId(), transport, navigation);
+  const restoredView = readLegacyMcpBoardView(extensions.modelContext?.getCurrent());
   if (restoredView) {
     navigation.restore(restoredView);
-  } else {
-    publish?.update(null);
+  }
+  if (restoredView !== undefined && app.getHostCapabilities()?.updateModelContext) {
+    app.updateModelContext({ content: [] }, { signal }).catch((error: unknown) => {
+      if (!signal.aborted) {
+        reportMcpWarning('无法清除先前自动附加的白板视图。', error);
+      }
+    });
   }
   ready = true;
 
@@ -317,11 +297,11 @@ export async function connectMcpApp(onClosed: () => void) {
         error instanceof StudioMcpRequestError && (error.status === 403 || error.status === 404);
 
       if (unavailable && navigation.discardRestoredView(boardId)) {
-        publish?.update(null);
+        publish.update(null);
       }
     },
     updateViewContext: (context: McpViewContext | undefined) => {
-      publish?.update(context ?? null);
+      publish.update(context ?? null);
     },
     close,
   };

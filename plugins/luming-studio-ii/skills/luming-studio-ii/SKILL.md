@@ -15,7 +15,7 @@ description: "在鹿鸣 · Luming Studio II 查找和管理白板与独立 HTML 
 
 查找独立 HTML 页面时，对 `artifact_list` 或 `folder_list` 加 `includeHtmlPages: true`。条目类型 `html-page` 的 ID 作为 `html_page_read` 或 `html_page_manage` 的 `pageId`。
 
-用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台进入白板。`studio_open` 和 `studio_app_request` 是界面入口。面板发布的板 ID、视图标识、选区和相机可辅助定位，以用户明确选定的目标或附加备注为准。
+用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台进入白板。`studio_open` 和 `studio_app_request` 是界面入口。用户可以在面板中主动把具体备注附加到当前聊天草稿。
 
 ## 选对读取入口
 
