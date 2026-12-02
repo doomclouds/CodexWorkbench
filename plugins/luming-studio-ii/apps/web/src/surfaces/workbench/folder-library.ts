@@ -26,6 +26,7 @@ interface Branch {
 
 const pageSize = 50;
 const loadingPage: FolderLibraryPage = { loading: true, loadingMore: false };
+export const workbenchLibraryName = '作品库';
 
 function itemKey(item: CatalogFolderItem) {
   return item.kind === 'folder' ? 'folder:' + item.folder.folderId : workKey(item);

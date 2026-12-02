@@ -13,7 +13,7 @@ import {
 import type { CatalogFolder, CatalogWork } from '../../data/catalog/index.js';
 import { FolderPageStatus, FolderPath } from './WorkbenchFolders.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
-import { useLibraryPage, type FolderLibrary } from './folder-library.js';
+import { useLibraryPage, workbenchLibraryName, type FolderLibrary } from './folder-library.js';
 import type { WorkbenchLayout } from './preferences.js';
 import type { WorkFolderDrag } from './useBoardFolderMove.js';
 import { workKey } from './work.js';
@@ -155,7 +155,7 @@ function DirectoryRow({
 }) {
   const { layout, navigation, actions, blocked, drag } = tree;
   const folderId = folder?.folderId;
-  const name = folder?.name ?? '白板库';
+  const name = folder?.name ?? workbenchLibraryName;
   const selected = navigation.selectedFolderId === folderId;
   const expanded = navigation.expandedFolderIds.has(folderId);
   const target = drag.target !== undefined && drag.target.folderId === folderId;
@@ -303,7 +303,7 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
 export function WorkbenchLibrary(tree: FolderTreeProps) {
   return (
     <section className="studio-workbench-library" data-layout={tree.layout} aria-label="全部作品">
-      <nav className="studio-workbench-directory" aria-label="白板库目录">
+      <nav className="studio-workbench-directory" aria-label={workbenchLibraryName + '目录'}>
         <FolderBranch tree={tree} />
       </nav>
       {tree.layout === 'grid' && <FolderCards tree={tree} />}

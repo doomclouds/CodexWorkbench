@@ -2,7 +2,7 @@ import { expect, htmlPageFrame, screenshot, test } from "../support/studio.mjs";
 
 const workTitle = "已保存的 HTML 页面";
 const folderPageTitle = "发布检查页面";
-const library = "白板库";
+const library = "作品库";
 const source = `<!doctype html>
 <meta charset="utf-8">
 <main>

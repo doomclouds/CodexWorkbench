@@ -2,7 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'r
 import { AlertCircle, ChevronRight, Folder, Loader2 } from 'lucide-react';
 import type { CatalogFolder, CatalogFolderService } from '../../data/catalog/index.js';
 import { Button, Dialog } from '../../ui/base/index.js';
-import { createFolderLibrary, useLibraryPage, type FolderLibraryPage } from './folder-library.js';
+import {
+  createFolderLibrary,
+  useLibraryPage,
+  workbenchLibraryName,
+  type FolderLibraryPage,
+} from './folder-library.js';
 
 type OpenFolder = (folderId?: string) => void;
 
@@ -24,7 +29,7 @@ export function FolderPath({
   const navigation = useRef<HTMLElement>(null);
   const previousFolder = useRef(folderId);
   const crumbs: ReadonlyArray<{ readonly folderId?: string; readonly name: string }> = [
-    { name: '白板库' },
+    { name: workbenchLibraryName },
     ...path,
   ];
 
