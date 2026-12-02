@@ -448,6 +448,7 @@ export interface CanvasProps {
   readonly onToolChange?: (tool: CanvasTool) => void;
   readonly onEditIntent: (intent: CanvasEditIntent) => void;
   readonly onViewportChange?: (viewport: CanvasViewport) => void;
+  readonly onViewportPreview?: (viewport: CanvasViewport) => void;
   readonly onViewportSizeChange?: (size: CanvasViewportSize) => void;
   readonly onViewportNavigation?: (navigation: CanvasViewportNavigation) => void;
   readonly onWorldPointerChange?: (point: CanvasPoint | undefined) => void;

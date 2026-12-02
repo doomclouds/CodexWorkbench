@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import type { ReactNode } from 'react';
 import type { CanvasObjectExtension, CanvasObjectViewProps } from '../../canvas/index.js';
 import type {
@@ -17,6 +25,7 @@ import {
   type DocumentAssetReader,
 } from './document-export.js';
 import { canvasDocumentPaper, defaultDocumentPaper } from './document-paper.js';
+import { DocumentCanvasAppearance } from './document-presentation.js';
 import { DocumentContentUnavailable, DocumentObject } from './DocumentObject.js';
 import { DocumentReadIcon } from './DocumentToolbar.js';
 import { documentTreeDepth, isRecord } from './model.js';
@@ -134,7 +143,7 @@ function readDocument(value: unknown): DocumentValue | undefined {
   }
 }
 
-function DocumentCanvasView({
+function DocumentCanvasSession({
   id,
   payload,
   interactive,
@@ -152,9 +161,7 @@ function DocumentCanvasView({
   downloadFile,
   request,
   object,
-  geometry,
-  zoom,
-}: CanvasObjectViewProps) {
+}: Omit<CanvasObjectViewProps, 'geometry' | 'zoom'>) {
   const { readAsset, uploadImage } = useContext(documentAssets);
   const publishDraft = useContext(DocumentCanvasDraftPublisher);
   const upload = useDocumentImageUpload(id, readOnly ? undefined : uploadImage);
@@ -165,27 +172,12 @@ function DocumentCanvasView({
   const sourceValue = payload?.value;
   const value = useMemo(() => readDocument(sourceValue), [sourceValue]);
 
-  if (id === undefined && !payload) {
-    return (
-      <div
-        className="studio-document-placement-preview"
-        style={{ fontSize: Math.max(14, 11 / zoom) }}
-        aria-hidden="true"
-      >
-        <DocumentReadIcon />
-        {object.label}
-      </div>
-    );
-  }
-
   const paper = canvasDocumentPaper(object.fill);
-  const canvas = { width: geometry.width, height: geometry.height, zoom };
   if (!value) {
     return (
       <DocumentContentUnavailable
         title={object.label}
         paper={paper}
-        canvas={canvas}
         focusedReading={focusedReading}
       />
     );
@@ -246,7 +238,6 @@ function DocumentCanvasView({
     <DocumentObject
       value={value}
       paper={paper}
-      canvas={canvas}
       interactive={interactive}
       readOnly={readOnly}
       editRequest={editRequest}
@@ -265,6 +256,29 @@ function DocumentCanvasView({
       uploadImage={upload}
       onActivity={handleActivity}
     />
+  );
+}
+
+const MemoizedDocumentCanvasSession = memo(DocumentCanvasSession);
+
+function DocumentCanvasView({ geometry, zoom, ...props }: CanvasObjectViewProps) {
+  if (props.id === undefined && !props.payload) {
+    return (
+      <div
+        className="studio-document-placement-preview"
+        style={{ fontSize: Math.max(14, 11 / zoom) }}
+        aria-hidden="true"
+      >
+        <DocumentReadIcon />
+        {props.object.label}
+      </div>
+    );
+  }
+
+  return (
+    <DocumentCanvasAppearance canvas={{ width: geometry.width, height: geometry.height, zoom }}>
+      <MemoizedDocumentCanvasSession {...props} />
+    </DocumentCanvasAppearance>
   );
 }
 

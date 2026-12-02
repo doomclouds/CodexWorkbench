@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type {
   CanvasFitScope,
   CanvasHandle,
@@ -12,6 +12,8 @@ import type { WhiteboardReadyState } from '../../data/whiteboard/index.js';
 import type { projectScene } from './canvas-projection.js';
 import type { BoardViewContext, WhiteboardEditorFeatures } from './board-features.js';
 import { useBoardPresentation } from './use-board-presentation.js';
+import { createViewportFeed, useViewportFeed } from './viewport-feed.js';
+import type { WorkspaceViewportFeed } from './viewport-feed.js';
 
 type SceneProjection = NonNullable<ReturnType<typeof projectScene>>;
 type BoardViewportChange =
@@ -20,6 +22,7 @@ type BoardViewportChange =
   | { readonly viewport: CanvasViewport };
 
 interface BoardViewReporterProps extends BoardViewContext {
+  readonly viewportFeed: WorkspaceViewportFeed;
   readonly enabled: boolean;
   readonly onViewContext?: WhiteboardEditorFeatures['onViewContext'];
 }
@@ -27,12 +30,17 @@ interface BoardViewReporterProps extends BoardViewContext {
 export function BoardViewReporter({
   boardId,
   selectedIds,
-  viewport: { x, y, zoom },
+  viewport,
+  viewportFeed,
   focusedObjectId,
   returnViewport,
   enabled,
   onViewContext,
 }: BoardViewReporterProps) {
+  const { x, y, zoom } = useViewportFeed(
+    viewport,
+    enabled && onViewContext ? viewportFeed : undefined,
+  );
   const publish = useEffectEvent((context: BoardViewContext | undefined) =>
     onViewContext?.(context),
   );
@@ -89,9 +97,39 @@ export function useWorkspaceViewport({
 }: WorkspaceViewportOptions) {
   const canvasRef = useRef<CanvasHandle>(null);
   const [canvasArea, setCanvasArea] = useState<HTMLDivElement | null>(null);
-  const [viewport, setViewport] = useState<CanvasViewport>(
+  const [viewport, setViewportState] = useState<CanvasViewport>(
     () => initial.viewport ?? { x: 0, y: 0, zoom: 1 },
   );
+  const [viewportFeed] = useState(() => createViewportFeed(viewport));
+  const publishedViewport = useRef(viewport);
+  const setViewport = useCallback(
+    (next: CanvasViewport) => {
+      viewportFeed.update(next);
+      publishedViewport.current = next;
+      setViewportState(next);
+    },
+    [viewportFeed],
+  );
+  useEffect(() => {
+    if (!canvasArea) {
+      return;
+    }
+
+    function publishBeforeInput() {
+      const latest = viewportFeed.read();
+      if (latest !== publishedViewport.current) {
+        setViewport(latest);
+      }
+    }
+
+    canvasArea.addEventListener('pointerdown', publishBeforeInput, true);
+    canvasArea.addEventListener('keydown', publishBeforeInput, true);
+
+    return () => {
+      canvasArea.removeEventListener('pointerdown', publishBeforeInput, true);
+      canvasArea.removeEventListener('keydown', publishBeforeInput, true);
+    };
+  }, [canvasArea, setViewport, viewportFeed]);
   const [viewportSize, setViewportSize] = useState<CanvasViewportSize>();
   const [detachSequence, setDetachSequence] = useState(0);
   const [viewportRequest, setViewportRequest] = useState<CanvasViewportRequest | undefined>(
@@ -140,10 +178,11 @@ export function useWorkspaceViewport({
   function focusWorldPoint(point: CanvasPoint) {
     const bounds = canvasArea?.getBoundingClientRect();
     if (bounds) {
+      const { zoom } = viewportFeed.read();
       restoreViewport({
-        x: bounds.width / 2 - point.x * viewport.zoom,
-        y: bounds.height / 2 - point.y * viewport.zoom,
-        zoom: viewport.zoom,
+        x: bounds.width / 2 - point.x * zoom,
+        y: bounds.height / 2 - point.y * zoom,
+        zoom,
       });
     }
   }
@@ -155,6 +194,7 @@ export function useWorkspaceViewport({
   const { scope, focusedObjectId, returnViewport, enter, exit } = useBoardPresentation({
     objects: objectsById,
     viewport,
+    readViewport: viewportFeed.read,
     initialFocus: initial.focus,
     onRestore: restoreViewport,
     onFit: fitPresentation,
@@ -175,7 +215,8 @@ export function useWorkspaceViewport({
     }
     const { geometry, kind } = object;
     const { width, height } = geometry;
-    if (kind === 'todo' && isTodoOverview(width * viewport.zoom, height * viewport.zoom)) {
+    const { zoom } = viewportFeed.read();
+    if (kind === 'todo' && isTodoOverview(width * zoom, height * zoom)) {
       const fit = () => canvasRef.current?.fitToObjects([id]);
       if (scope) {
         requestAnimationFrame(fit);
@@ -195,9 +236,11 @@ export function useWorkspaceViewport({
 
   function worldCenter(): CanvasPoint {
     const center = placementPoint();
+    const { x, y, zoom } = viewportFeed.read();
+
     return {
-      x: ((center?.x ?? 0) - viewport.x) / viewport.zoom,
-      y: ((center?.y ?? 0) - viewport.y) / viewport.zoom,
+      x: ((center?.x ?? 0) - x) / zoom,
+      y: ((center?.y ?? 0) - y) / zoom,
     };
   }
 
@@ -207,6 +250,7 @@ export function useWorkspaceViewport({
     setCanvasArea,
     viewport,
     setViewport,
+    viewportFeed,
     viewportSize,
     setViewportSize,
     viewportRequest,

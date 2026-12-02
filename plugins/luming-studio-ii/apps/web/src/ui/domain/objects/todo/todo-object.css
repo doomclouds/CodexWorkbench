@@ -145,6 +145,10 @@
   overflow: hidden;
 }
 
+.studio-object-todo[data-todo-layout='overview'] .studio-object-todo__title {
+  contain: inline-size;
+}
+
 .studio-object-todo[data-todo-layout='overview'] .studio-object-todo__title :is(button, h3, input) {
   font-size: var(--todo-title-size, calc(16px * var(--todo-ui-scale)));
 }
@@ -201,6 +205,16 @@
 }
 
 .studio-object-todo__overview-rows {
+  --todo-overview-row-size: max(
+    calc(18px * var(--todo-ui-scale)),
+    calc(18 * var(--todo-screen-unit))
+  );
+  --todo-overview-check-size: max(
+    calc(11px * var(--todo-ui-scale)),
+    calc(12 * var(--todo-screen-unit))
+  );
+  contain: size layout;
+  flex: 0 1 calc(var(--todo-overview-row-count, 0) * var(--todo-overview-row-size));
   min-block-size: 0;
   margin: 0;
   padding: 0 min(6%, calc(10px * var(--todo-ui-scale)));
@@ -211,18 +225,26 @@
 }
 
 .studio-object-todo__overview-rows > li {
-  display: flex;
-  min-block-size: max(calc(18px * var(--todo-ui-scale)), calc(18 * var(--todo-screen-unit)));
-  align-items: center;
-  gap: calc(6px * var(--todo-ui-scale));
+  position: relative;
+  box-sizing: border-box;
+  block-size: var(--todo-overview-row-size);
+  overflow: hidden;
+  padding-inline-start: calc(var(--todo-overview-check-size) + 6px * var(--todo-ui-scale));
+  line-height: var(--todo-overview-row-size);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .studio-object-todo__overview-rows [data-checked] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
   display: grid;
-  flex: none;
   box-sizing: border-box;
-  inline-size: max(calc(11px * var(--todo-ui-scale)), calc(12 * var(--todo-screen-unit)));
-  block-size: max(calc(11px * var(--todo-ui-scale)), calc(12 * var(--todo-screen-unit)));
+  margin-block: auto;
+  line-height: 1.2;
+  inline-size: var(--todo-overview-check-size);
+  block-size: var(--todo-overview-check-size);
   place-items: center;
   border: max(1px, var(--todo-screen-unit)) solid var(--studio-ui-muted, GrayText);
   border-radius: 3px;
@@ -234,13 +256,6 @@
   border-color: var(--studio-ui-accent);
   background: var(--studio-ui-accent);
   color: var(--todo-paper);
-}
-
-.studio-object-todo__overview-text {
-  min-inline-size: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .studio-object-todo__title,

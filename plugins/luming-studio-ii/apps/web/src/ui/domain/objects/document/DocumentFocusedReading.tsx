@@ -4,6 +4,7 @@ import { Button } from '../../../base/index.js';
 import type { SearchFieldHandle } from '../../../base/index.js';
 import type { DocumentBlock } from './contracts.js';
 import { DocumentOutlineSelect, DocumentReaderTools } from './DocumentToolbar.js';
+import { DocumentViewportHeading } from './document-presentation.js';
 import { blockText, untitledDocument } from './model.js';
 import type { useDocumentViewport } from './useDocumentViewport.js';
 
@@ -194,11 +195,16 @@ export function DocumentReadingLayout({
 
   return (
     <>
-      <div className="studio-document-top" data-canvas-native="" style={headingStyle}>
+      <DocumentViewportHeading
+        inlineCanvas={!expanded}
+        className="studio-document-top"
+        data-canvas-native=""
+        style={headingStyle}
+      >
         {heading}
         {renderActions()}
         {expanded && <DocumentReaderTools viewport={viewport} searchField={searchField} />}
-      </div>
+      </DocumentViewportHeading>
       <div className="studio-document-body" inert={!interactive && !expanded}>
         {children}
       </div>

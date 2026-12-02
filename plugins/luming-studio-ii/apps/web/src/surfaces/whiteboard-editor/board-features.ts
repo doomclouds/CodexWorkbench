@@ -46,6 +46,7 @@ export interface BoardPresenceSlot {
   readonly viewerActorId?: string;
   readonly suggestionsUpdateKey?: string;
   readonly onStopFollowing?: () => void;
+  readonly onViewportPreview?: (viewport: CanvasViewport) => void;
   readonly onCursorChange: (point: CanvasPoint | undefined) => void;
   readonly onGesturePreviewChange: (preview: CanvasGesturePreview | undefined) => void;
   readonly remoteGesturePreviews?: readonly CanvasGesturePreview[];

@@ -205,13 +205,15 @@ function objectStyle(
 ) {
   const fill = object.fill?.toLowerCase();
   const pinnedNote = object.kind === 'note' && fill === '#f9e56f';
-  const flatSection = object.kind === 'section' && rotation === 0;
+  const native = object.kind === 'document' || object.kind === 'todo';
+  const omitIdentity =
+    (native || object.kind === 'section' || object.kind === 'html') && rotation === 0;
   const style: CanvasObjectStyle = {
     left: x,
     top: y,
     width,
     height,
-    transform: flatSection ? undefined : `rotate(${rotation}deg)`,
+    transform: omitIdentity ? undefined : `rotate(${rotation}deg)`,
     color: pinnedNote ? 'light-dark(#0b0b0b, #efefef)' : undefined,
     '--studio-ui-canvas-object-fill': pinnedNote ? 'light-dark(#f9e56f, #f5d515)' : object.fill,
     '--studio-ui-canvas-object-stroke': object.stroke,

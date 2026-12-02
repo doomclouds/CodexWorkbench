@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent,
   type RefObject,
 } from 'react';
@@ -148,6 +149,7 @@ function useFramePresentation(
   return {
     liveFrame,
     displayedPreview,
+    passiveCanvasFrame: !immediate,
     onReady,
     ariaBusy: !liveFrame && displayedPreview === undefined ? true : undefined,
     placeholderCoversFrame: displayedPreview ? true : undefined,
@@ -155,6 +157,26 @@ function useFramePresentation(
       failImage(displayedPreview);
       setLastPreview(undefined);
     },
+  };
+}
+
+function frameStyle(
+  zoom: number,
+  passiveCanvasFrame: boolean,
+  receivesInput: boolean | undefined,
+): CSSProperties {
+  const displayRaster = zoom >= 0.5;
+  const rasterZoom = displayRaster ? zoom : 1;
+  const keepRasterZoom = !passiveCanvasFrame || rasterZoom !== 1;
+  const size = String(rasterZoom * 100) + '%';
+
+  return {
+    width: size,
+    height: size,
+    zoom: keepRasterZoom ? rasterZoom : undefined,
+    transform: displayRaster && keepRasterZoom ? 'scale(' + 1 / zoom + ')' : undefined,
+    transformOrigin: '0 0',
+    pointerEvents: receivesInput ? 'auto' : 'none',
   };
 }
 
@@ -236,12 +258,16 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
       scrollPosition,
       onScrollActivity: (scrolled) => setScrolledRegion(scrolled ? source.regionId : undefined),
       onAnnotationReady: handoff.acknowledge,
-      onReady: () => frameReady(source),
+      onReady: () => {
+        iframe.dataset.frameReady = '';
+        frameReady(source);
+      },
     });
     session.current = frameSession;
 
     return () => {
       session.current = null;
+      delete iframe.dataset.frameReady;
       frameSession.close();
     };
   }, [source, setSaveView, liveFrame, handoff.acknowledge]);
@@ -271,9 +297,6 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
     session.current?.postSavedState();
   }, [saved.state, saved.version, source]);
 
-  const displayRaster = zoom >= 0.5;
-  const rasterZoom = displayRaster ? zoom : 1;
-
   return (
     <div
       ref={host}
@@ -302,14 +325,7 @@ function EmbedHtmlBody(props: EmbedObjectProps) {
           tabIndex={handoff.receivesInput ? 0 : -1}
           aria-hidden={presentation.placeholderCoversFrame}
           onLoad={() => session.current?.postMode()}
-          style={{
-            width: String(rasterZoom * 100) + '%',
-            height: String(rasterZoom * 100) + '%',
-            zoom: rasterZoom,
-            transform: displayRaster ? 'scale(' + 1 / zoom + ')' : undefined,
-            transformOrigin: '0 0',
-            pointerEvents: handoff.receivesInput ? 'auto' : 'none',
-          }}
+          style={frameStyle(zoom, presentation.passiveCanvasFrame, handoff.receivesInput)}
         />
       )}
       {activeSave && activeSave.error !== null && (

@@ -344,9 +344,10 @@ export function useContentEdits({
     }
   }
 
-  function canWriteObject(kind: CanvasObjectKind) {
-    return Boolean(canEdit && service && isWritableContentKind(kind));
-  }
+  const canWriteObject = useCallback(
+    (kind: CanvasObjectKind) => Boolean(canEdit && service && isWritableContentKind(kind)),
+    [canEdit, service],
+  );
 
   async function handleObjectIntent(
     intent: CanvasObjectIntent,

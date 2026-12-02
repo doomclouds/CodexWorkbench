@@ -82,6 +82,7 @@ interface CanvasInputOptions {
   frame: CanvasFrameController;
   props: CanvasProps;
   fitScene: (scope: CanvasFitScope) => CanvasViewport | undefined;
+  resolvePointerTarget: (event: ReactMouseEvent<HTMLDivElement>) => EventTarget;
 }
 
 const primaryButton = 0;
@@ -151,6 +152,7 @@ export function useCanvasInput({
   frame,
   props,
   fitScene,
+  resolvePointerTarget,
 }: CanvasInputOptions) {
   const active = useRef<CapturedPointerSession | null>(null);
   const nudges = useRef<QueuedNudges | undefined>(undefined);
@@ -402,8 +404,13 @@ export function useCanvasInput({
     });
   }
 
-  function objectAt(event: TargetSample, container: HTMLDivElement, origin: CanvasPoint) {
-    const title = canvasLabelId(event.target, container);
+  function objectAt(
+    event: TargetSample,
+    container: HTMLDivElement,
+    origin: CanvasPoint,
+    target = event.target,
+  ) {
+    const title = canvasLabelId(target, container);
     if (title && index.get(title)) {
       return title;
     }
@@ -489,18 +496,19 @@ export function useCanvasInput({
     }
 
     const container = event.currentTarget;
-    if (!ownsEvent(event.target, container)) {
+    const target = resolvePointerTarget(event);
+    if (!ownsEvent(target, container)) {
       return;
     }
 
     const origin = containerOrigin(container);
     const chosenTool = currentTool();
-    const nativeTarget = canvasNativeId(event.target, container);
+    const nativeTarget = canvasNativeId(target, container);
     const pan = wantsPan(event.button) || Boolean(props.presentation && !nativeTarget);
     const selecting = chosenTool === 'select' && !pan;
-    const id = selecting ? objectAt(event, container, origin) : undefined;
+    const id = selecting ? objectAt(event, container, origin, target) : undefined;
     const native = selecting ? nativeTarget : undefined;
-    const surface = canvasDragSurface(event.target, container);
+    const surface = canvasDragSurface(target, container);
     if (native && native === id && nativePointer(native, surface)) {
       if (!selection.includes(native)) {
         onSelectionChange(selectObject(selection, native, false, index));
@@ -582,7 +590,8 @@ export function useCanvasInput({
   }
 
   function handleContextMenu(event: ReactMouseEvent<HTMLDivElement>) {
-    const { target, currentTarget: container } = event;
+    const container = event.currentTarget;
+    const target = resolvePointerTarget(event);
     if (!props.onContextMenu || event.defaultPrevented || !ownsEvent(target, container)) {
       return;
     }
@@ -591,7 +600,7 @@ export function useCanvasInput({
     }
 
     event.preventDefault();
-    const id = objectAt(event, container, containerOrigin(container));
+    const id = objectAt(event, container, containerOrigin(container), target);
     const hit = id ? [id] : [];
     const ids = id && selection.includes(id) ? selection : hit;
     props.onContextMenu({ x: event.clientX, y: event.clientY }, ids);
