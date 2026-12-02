@@ -102,6 +102,7 @@ function withHost({
   respondToTool,
 }: HostOptions = {}) {
   const recorder: Message[] = [];
+  const modelContextUpdates: Message[] = [];
   const tools: Message[] = [];
   let initialize: Message | undefined;
   const iframe = document.createElement('iframe');
@@ -144,7 +145,7 @@ function withHost({
       return;
     }
     if (request.method === 'ui/update-model-context') {
-      recorder.push(request);
+      modelContextUpdates.push(request);
       respond(request, {});
 
       return;
@@ -179,6 +180,7 @@ function withHost({
 
   return {
     recorder,
+    modelContextUpdates,
     tools,
     readInitialize: () => initialize,
     notify: (method: string, params: Message) => dispatch({ method, params }),
@@ -508,7 +510,7 @@ test('advertises its bundled icon and leaves the initial display mode to the hos
   }
 });
 
-test('restores the board and camera while leaving the host display mode alone', async () => {
+test('restores the legacy board and camera before clearing the old attachment', async () => {
   await withBridge(
     async (bridge, host) => {
       expect(bridge.navigation.read()).toEqual({ kind: 'whiteboard', boardId });
@@ -521,6 +523,7 @@ test('restores the board and camera while leaving the host display mode alone', 
       expect(host.recorder.filter(({ method }) => method === 'ui/request-display-mode')).toEqual(
         [],
       );
+      expect(host.modelContextUpdates.map(({ params }) => params)).toEqual([{ content: [] }]);
     },
     { availableDisplayModes: ['inline', 'fullscreen'] },
   );
@@ -560,7 +563,9 @@ test('attaches only the chosen note as an unsent draft in the active Codex conve
       }
 
       expect(host.recorder).toHaveLength(0);
+      const contextUpdates = host.modelContextUpdates.length;
       await attach(feedbackReference);
+      expect(host.modelContextUpdates).toHaveLength(contextUpdates);
 
       const context = {
         boardId,
@@ -792,17 +797,19 @@ test('restores a permitted board, current selection, camera and object focus aft
         focusedObjectId: cardId,
         returnViewport: returnCamera,
       });
-      await expect.poll(() => host.recorder.length).toBe(1);
-      expect(host.recorder[0]?.params).toMatchObject({
-        structuredContent: {
-          boardId,
+      await expect
+        .poll(() => host.tools.find(({ action }) => action === 'view'))
+        .toMatchObject({
           viewId: expect.stringMatching(/^[a-f0-9]{32}$/u),
-          selectedIds: [cardId],
-          viewport: camera,
-          focusedObjectId: cardId,
-          returnViewport: returnCamera,
-        },
-      });
+          state: {
+            boardId,
+            selectedIds: [cardId],
+            viewport: camera,
+            focusedObjectId: cardId,
+            returnViewport: returnCamera,
+          },
+        });
+      expect(host.modelContextUpdates.map(({ params }) => params)).toEqual([{ content: [] }]);
 
       const exit = fixture.host.querySelector<HTMLButtonElement>('[aria-label="退出全屏观看"]');
       expect(exit).not.toBeNull();
@@ -895,6 +902,61 @@ test('keeps the mounted board and viewport when a returning tab receives an empt
   });
 });
 
+test('opening Studio and switching boards never adds context to a fresh chat draft', async () => {
+  await withBridge(
+    async (bridge, host) => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 200);
+      });
+      expect(host.recorder).toEqual([]);
+      expect(host.modelContextUpdates).toEqual([]);
+
+      host.notify('ui/notifications/tool-input', { arguments: { boardId } });
+      bridge.updateViewContext({ boardId, selectedIds: [cardId], viewport: camera });
+      await expect
+        .poll(() => host.tools.at(-1))
+        .toMatchObject({ action: 'view', state: { boardId } });
+
+      bridge.navigation.write({ kind: 'workbench' });
+      bridge.updateViewContext(undefined);
+      await expect.poll(() => host.tools.at(-1)).toMatchObject({ action: 'view', sequence: 2 });
+      expect(host.tools.at(-1)?.state).toBeUndefined();
+      expect(host.recorder).toEqual([]);
+      expect(host.modelContextUpdates).toEqual([]);
+    },
+    { modelContext: {} },
+  );
+});
+
+test('clears the legacy workbench attachment without adding a replacement', async () => {
+  await withBridge(
+    async (bridge, host) => {
+      expect(bridge.navigation.read()).toEqual({ kind: 'workbench' });
+      expect(host.modelContextUpdates.map(({ params }) => params)).toEqual([{ content: [] }]);
+      expect(host.recorder).toEqual([]);
+    },
+    {
+      modelContext: { updateId: 'prior-state', structuredContent: { ...savedView, boardId: null } },
+    },
+  );
+});
+
+const extraContext = { type: 'text', text: '额外的用户内容' };
+
+test.each([
+  { structuredContent: savedView, content: [extraContext] },
+  { content: [{ type: 'text', text: JSON.stringify(savedView) }, extraContext] },
+])('preserves additional content accompanying a legacy view', async (modelContext) => {
+  await withBridge(
+    async (bridge, host) => {
+      expect(bridge.navigation.read()).toEqual({ kind: 'workbench' });
+      expect(host.modelContextUpdates).toEqual([]);
+      expect(host.recorder).toEqual([]);
+    },
+    { modelContext: { updateId: 'prior-state', ...modelContext } },
+  );
+});
+
 test('publishes the current canvas through its panel lease and clears it on returning to workbench', async () => {
   await withBridge(async (bridge, host) => {
     const original = { boardId, selectedIds: [cardId], viewport: camera, focusedObjectId: cardId };
@@ -910,9 +972,6 @@ test('publishes the current canvas through its panel lease and clears it on retu
       });
     const sent = host.tools.find(({ action }) => action === 'view');
     expect(sent?.viewId).not.toBe(savedView.viewId);
-    expect(host.recorder[0]?.params).toMatchObject({
-      structuredContent: { boardId, viewId: sent?.viewId },
-    });
 
     bridge.navigation.write({ kind: 'workbench' });
     bridge.updateViewContext(undefined);
@@ -925,6 +984,7 @@ test('publishes the current canvas through its panel lease and clears it on retu
         sequence: 2,
       });
     expect(host.tools.at(-1)?.state).toBeUndefined();
+    expect(host.modelContextUpdates.map(({ params }) => params)).toEqual([{ content: [] }]);
     await bridge.close();
     expect(host.tools.at(-1)).toMatchObject({ action: 'close', sessionId: 'fixture-session' });
   });
@@ -950,20 +1010,14 @@ test.each([403, 404, 503])(
           unavailable ? { kind: 'workbench' } : { kind: 'whiteboard', boardId },
         );
 
-        if (unavailable) {
-          await expect
-            .poll(() => host.recorder[0]?.params)
-            .toMatchObject({
-              structuredContent: { appId: 'luming-studio-ii', boardId: null },
-            });
-        }
+        expect(host.modelContextUpdates.map(({ params }) => params)).toEqual([{ content: [] }]);
       },
       { responseStatus: status },
     );
   },
 );
 
-test('uses text fallback, bounds the retained view, and drops unsafe fields', async () => {
+test('migrates a legacy text attachment and bounds the retained view', async () => {
   const stored = {
     ...savedView,
     viewport: { x: 1e12, y: 0, zoom: 1 },
@@ -973,7 +1027,7 @@ test('uses text fallback, bounds the retained view, and drops unsafe fields', as
     document: 'Private example body',
   };
   await withBridge(
-    async (bridge) => {
+    async (bridge, host) => {
       expect(bridge.navigation.readBoardView()).toEqual({
         boardId,
         viewId: 'original-view',
@@ -982,6 +1036,7 @@ test('uses text fallback, bounds the retained view, and drops unsafe fields', as
         focusedObjectId: undefined,
         returnViewport: undefined,
       });
+      expect(host.modelContextUpdates.map(({ params }) => params)).toEqual([{ content: [] }]);
     },
     {
       modelContext: {

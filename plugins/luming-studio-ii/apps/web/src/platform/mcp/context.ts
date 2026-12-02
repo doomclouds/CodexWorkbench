@@ -21,17 +21,9 @@ export interface McpRestoredView extends Omit<McpViewContext, 'viewport'> {
   readonly viewport?: McpViewport;
 }
 
-type McpViewSummary = Readonly<{
-  appId: string;
-  panelOpen: true;
-  boardId: string | null;
-  viewId: string;
-  selectedIds: readonly string[];
-  selectedCount: number;
-  viewport?: McpViewport;
-  focusedObjectId?: string;
-  returnViewport?: McpViewport;
-}>;
+export interface McpPanelViewState extends McpViewContext {
+  readonly selectedCount: number;
+}
 
 const appId = 'luming-studio-ii';
 const maximumSelectedIds = 40;
@@ -41,12 +33,13 @@ const contextInterval = 150;
 const refreshInterval = 20_000;
 
 function contextValue(host: OpenAIModelContextHostState | undefined) {
+  const content = host?.content ?? [];
   if (host?.structuredContent) {
-    return host.structuredContent;
+    return content.length === 0 ? host.structuredContent : undefined;
   }
 
-  const block = host?.content?.find(({ type }) => type === 'text');
-  if (block?.type !== 'text' || block.text.length > maximumTextLength) {
+  const [block] = content;
+  if (content.length !== 1 || block?.type !== 'text' || block.text.length > maximumTextLength) {
     return;
   }
 
@@ -61,16 +54,22 @@ function contextValue(host: OpenAIModelContextHostState | undefined) {
   }
 }
 
-export function readMcpBoardView(
+export function readLegacyMcpBoardView(
   host: OpenAIModelContextHostState | undefined,
-): McpRestoredView | undefined {
+): McpRestoredView | null | undefined {
   const context = contextValue(host);
   if (context?.appId !== appId || context.panelOpen !== true) {
     return;
   }
 
   const { boardId, viewId, focusedObjectId, selectedIds } = context;
-  if (!isIdentifier(boardId) || !isIdentifier(viewId)) {
+  if (!isIdentifier(viewId)) {
+    return;
+  }
+  if (boardId === null) {
+    return null;
+  }
+  if (!isIdentifier(boardId)) {
     return;
   }
 
@@ -89,16 +88,13 @@ export function readMcpBoardView(
   };
 }
 
-export function createViewPublisher(
-  viewId: string,
-  send: (summary: McpViewSummary) => Promise<unknown>,
-) {
+export function createViewPublisher(send: (state: McpPanelViewState | null) => Promise<void>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let heartbeat: ReturnType<typeof setTimeout> | undefined;
   let sending = false;
   let stopped = false;
   let latestKey: string | undefined;
-  let pending: McpViewSummary | undefined;
+  let pending: McpPanelViewState | null | undefined;
 
   function close() {
     stopped = true;
@@ -109,8 +105,8 @@ export function createViewPublisher(
     heartbeat = undefined;
   }
 
-  function keepAlive(current: McpViewSummary) {
-    if (stopped || pending || !current.boardId) {
+  function keepAlive(current: McpPanelViewState | null) {
+    if (stopped || pending !== undefined || current === null) {
       return;
     }
 
@@ -123,20 +119,20 @@ export function createViewPublisher(
 
   function schedule() {
     const waiting = sending || timer !== undefined;
-    if (stopped || waiting || !pending) {
+    if (stopped || waiting || pending === undefined) {
       return;
     }
 
     timer = setTimeout(() => {
       timer = undefined;
       flush().catch((error: unknown) => {
-        reportMcpWarning('宿主未能同步白板视图位置。', error);
+        reportMcpWarning('无法同步 Studio 白板视图。', error);
       });
     }, contextInterval);
   }
 
   async function flush() {
-    if (stopped || !pending) {
+    if (stopped || pending === undefined) {
       return;
     }
 
@@ -146,7 +142,7 @@ export function createViewPublisher(
     try {
       await send(current);
     } catch (error) {
-      if (!pending) {
+      if (pending === undefined) {
         latestKey = undefined;
       }
       throw error;
@@ -162,23 +158,21 @@ export function createViewPublisher(
       return;
     }
 
-    const boardId = context && isIdentifier(context.boardId) ? context.boardId : null;
-    const ids =
-      boardId && context ? Array.from(new Set(context.selectedIds.filter(isIdentifier))) : [];
-    const viewport = boardId && context ? readViewport(context.viewport) : undefined;
-    const focus =
-      boardId && isIdentifier(context?.focusedObjectId) ? context.focusedObjectId : undefined;
-    const next: McpViewSummary = {
-      appId,
-      panelOpen: true,
-      boardId,
-      viewId,
-      selectedIds: ids.slice(0, maximumSelectedIds),
-      selectedCount: ids.length,
-      viewport,
-      focusedObjectId: focus,
-      returnViewport: focus ? readViewport(context?.returnViewport) : undefined,
-    };
+    const viewport =
+      context && isIdentifier(context.boardId) ? readViewport(context.viewport) : undefined;
+    let next: McpPanelViewState | null = null;
+    if (context && viewport) {
+      const ids = [...new Set(context.selectedIds.filter(isIdentifier))];
+      const focus = isIdentifier(context.focusedObjectId) ? context.focusedObjectId : undefined;
+      next = {
+        boardId: context.boardId,
+        selectedIds: ids.slice(0, maximumSelectedIds),
+        selectedCount: ids.length,
+        viewport,
+        focusedObjectId: focus,
+        returnViewport: focus ? readViewport(context.returnViewport) : undefined,
+      };
+    }
     const key = JSON.stringify(next);
     if (key !== latestKey) {
       clearTimeout(heartbeat);
