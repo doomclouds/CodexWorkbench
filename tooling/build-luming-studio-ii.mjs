@@ -127,6 +127,7 @@ async function verifyAppTools(client) {
     'artifact_share',
     'artifact_suggest',
     'folder_list',
+    'folder_manage',
     'studio_app_request',
     'studio_open',
   ];
@@ -749,9 +750,68 @@ async function verifyModelReadingAndWriting(client, rpc, boardId) {
   assert.equal(stale.structuredContent?.ok, false);
 }
 
+async function verifyClosedWorkbenchFolderTools(client) {
+  const invoke = async (name, args) => client.callTool({ name, arguments: args });
+  const project = 'packaged-agent-project';
+  const archive = 'packaged-agent-archive';
+  const root = await invoke('folder_manage', { action: 'create', folderId: project, name: '项目' });
+  assert.equal(root.structuredContent?.ok, true);
+  const child = await invoke('folder_manage', {
+    action: 'create',
+    folderId: archive,
+    parentFolderId: project,
+    name: '归档',
+  });
+  assert.equal(child.structuredContent?.ok, true);
+  const renamed = await invoke('folder_manage', {
+    action: 'rename',
+    folderId: archive,
+    name: '验收',
+  });
+  assert.equal(renamed.structuredContent?.data?.folder?.name, '验收');
+  const created = await invoke('artifact_manage', {
+    action: 'create',
+    commandId: 'packaged-agent-new-folder-board',
+    title: '验收清单',
+    folderId: archive,
+  });
+  assert.equal(created.structuredContent?.data?.folderId, archive);
+  const original = await invoke('artifact_manage', {
+    action: 'create',
+    commandId: 'packaged-agent-original-board',
+    title: '已有白板',
+  });
+  assert.equal(original.structuredContent?.ok, true);
+  const boardId = original.structuredContent.data.artifact.id;
+  const moved = await invoke('artifact_manage', { action: 'move', boardId, folderId: archive });
+  assert.deepEqual(moved.structuredContent, { ok: true, data: { boardId, folderId: archive } });
+  const result = await invoke('folder_list', { folderId: archive });
+  assert.equal(result.structuredContent?.ok, true);
+  assert.deepEqual(
+    result.structuredContent.data.path.map(({ name }) => name),
+    ['项目', '验收'],
+  );
+  const boardIds = result.structuredContent.data.items.map(({ id }) => id).sort();
+  assert.deepEqual(boardIds, [boardId, created.structuredContent.data.artifact.id].sort());
+
+  return { folderId: archive, boardIds };
+}
+
 async function protocolSmoke(client, dataRoot, install) {
+  const closed = await verifyClosedWorkbenchFolderTools(client);
   const sessionId = await openWorkbench(client);
   const rpc = createAppRpc(client, sessionId);
+  const { BoardCatalogService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/catalog/service',
+  );
+  const panelFolder = await rpc(BoardCatalogService, BoardCatalogService.method.listFolder, {
+    folderId: closed.folderId,
+    pageSize: 10,
+  });
+  assert.deepEqual(
+    panelFolder.items.map(({ item }) => item.case === 'board' && item.value.boardId).sort(),
+    closed.boardIds,
+  );
   const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
   await verifyFolderRoundtrip(client, rpc, boardId);
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);

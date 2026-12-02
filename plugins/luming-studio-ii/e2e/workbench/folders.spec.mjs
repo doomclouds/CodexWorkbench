@@ -1,4 +1,7 @@
-import { expect, screenshot, test } from "../support/studio.mjs";
+import { expect, failNextFolderMove, screenshot, test } from "../support/studio.mjs";
+
+const library = "白板库";
+const newTitle = "未命名白板";
 
 function button(scope, name) {
   return scope.getByRole("button", { name, exact: true });
@@ -16,15 +19,27 @@ function folderPath(scope, name = "文件夹路径") {
   return scope.getByRole("navigation", { name, exact: true });
 }
 
+function currentFolder(scope, name, pathName) {
+  return folderPath(scope, pathName).getByText(name, { exact: true });
+}
+
 async function chooseScope(page, name) {
   await button(page, "筛选作品").click();
   await page.getByRole("menuitemradio", { name, exact: true }).click();
 }
 
+async function runMenuAction(page, trigger, action) {
+  await button(page, trigger).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
 async function runBoardAction(page, title, action) {
   await openBoardButton(page, title).hover();
-  await button(page, "管理作品：" + title).click();
-  await page.getByRole("menuitem", { name: action, exact: true }).click();
+  await runMenuAction(page, "管理作品：" + title, action);
+}
+
+function runFolderAction(page, name, action) {
+  return runMenuAction(page, "管理文件夹：" + name, action);
 }
 
 async function saveFolder(page, action, name, submit) {
@@ -35,8 +50,8 @@ async function saveFolder(page, action, name, submit) {
   await expect(openFolderButton(page, name)).toBeVisible();
 }
 
-async function createFolder(page, name) {
-  await button(page, "新建文件夹").click();
+async function createFolder(page, parent, name) {
+  await runFolderAction(page, parent, "新建子文件夹");
   await saveFolder(page, "新建文件夹", name, "创建");
 }
 
@@ -52,51 +67,64 @@ async function confirmMove(dialog) {
   await expect(dialog).toBeHidden();
 }
 
+function titleField(page) {
+  return page.getByRole("textbox", { name: "白板名称", exact: true });
+}
+
+async function pointerCenter(locator) {
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error("Expected a visible drag target.");
+  }
+
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原链接", async ({
   page,
   studio,
 }, testInfo) => {
   const [moved, control] = await studio.seedBoards([
-    { title: "设计验收白板", withContent: true },
+    { title: "设计验收白板", withContent: true, pinned: true },
     { title: "留在根目录的白板" },
   ]);
 
   await page.goto(studio.url);
-  await runBoardAction(page, moved.title, "固定");
-  await button(page, "切换为列表视图").click();
-  await chooseScope(page, "文件夹");
-  const path = folderPath(page);
-  await expect(path.getByText("根目录", { exact: true })).toBeVisible();
+  await expect(openFolderButton(page, library)).toHaveAttribute("aria-current", "page");
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
-  await createFolder(page, "项目");
+  await createFolder(page, library, "项目");
   await openFolderButton(page, "项目").click();
-  await createFolder(page, "设计");
-  await button(path, "根目录").click();
+  await createFolder(page, "项目", "设计");
+  await openFolderButton(page, library).click();
   const move = await openMoveDialog(page, moved.title);
   await openFolderButton(move, "项目").click();
   await openFolderButton(move, "设计").click();
-  await expect(folderPath(move, "目标文件夹路径")).toContainText("设计");
+  await expect(currentFolder(move, "设计", "目标文件夹路径")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await confirmMove(move);
+  await button(page, "折叠文件夹：项目").click();
   await expect(openBoardButton(page, control.title)).toBeVisible();
   await expect(openBoardButton(page, moved.title)).toHaveCount(0);
 
   await openFolderButton(page, "项目").click();
   await openFolderButton(page, "设计").click();
-  await expect(path.getByText("设计", { exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(openFolderButton(page, "设计")).toHaveAttribute("aria-current", "page");
   await expect(openBoardButton(page, moved.title)).toBeVisible();
-  await expect(openBoardButton(page, control.title)).toHaveCount(0);
   await screenshot(page, testInfo, "workbench-nested-folder-list");
 
   await button(page, "切换为卡片视图").click();
   await expect(button(page, "切换为列表视图")).toBeVisible();
-  await expect(path.getByText("设计", { exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await expect(openBoardButton(page, control.title)).toHaveCount(0);
   await screenshot(page, testInfo, "workbench-nested-folder-cards");
 
+  const path = folderPath(page);
   await button(path, "项目").click();
-  await expect(path).not.toContainText("设计");
+  await expect(currentFolder(page, "项目")).toHaveAttribute("aria-current", "page");
   await expect(openFolderButton(page, "设计")).toBeVisible();
   await expect(openBoardButton(page, moved.title)).toHaveCount(0);
   await screenshot(page, testInfo, "workbench-parent-folder-card");
@@ -104,17 +132,14 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
   await button(page, "切换为列表视图").click();
-  await button(path, "项目").click();
-  await button(page, "重命名文件夹：设计").click();
+  await runFolderAction(page, "设计", "重命名");
   await saveFolder(page, "重命名文件夹", "设计资料", "保存");
   await expect(openFolderButton(page, "设计")).toHaveCount(0);
   await openFolderButton(page, "设计资料").click();
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
   await page.goto(moved.url);
-  await expect(page.getByRole("textbox", { name: "白板名称", exact: true })).toHaveValue(
-    moved.title,
-  );
+  await expect(titleField(page)).toHaveValue(moved.title);
   await expect(page.getByText(moved.contentText, { exact: true })).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get("board")).toBe(moved.id);
   await screenshot(page, testInfo, "workbench-moved-board-original-link");
@@ -127,16 +152,149 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await expect(openBoardButton(page, control.title)).toBeVisible();
 
-  await chooseScope(page, "文件夹");
+  await chooseScope(page, "全部作品");
   await openFolderButton(page, "项目").click();
   await openFolderButton(page, "设计资料").click();
   const moveBack = await openMoveDialog(page, moved.title);
-  await expect(
-    folderPath(moveBack, "目标文件夹路径").getByText("根目录", { exact: true }),
-  ).toHaveAttribute("aria-current", "page");
+  await expect(currentFolder(moveBack, library, "目标文件夹路径")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await confirmMove(moveBack);
+
+  await button(page, "切换为卡片视图").click();
+  await expect(currentFolder(page, "设计资料")).toHaveAttribute("aria-current", "page");
   await expect(openBoardButton(page, moved.title)).toHaveCount(0);
-  await button(path, "根目录").click();
+  await button(path, library).click();
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await expect(openBoardButton(page, control.title)).toBeVisible();
+});
+
+test("[WB-FOLDERS-02] 白板库展开目录并原地建板，可从卡片拖入子目录再从列表拖回根", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await page.goto(studio.url);
+  await expect(openFolderButton(page, library)).toHaveAttribute("aria-current", "page");
+  await expect(button(page, "切换为卡片视图")).toBeVisible();
+  await button(page, "筛选作品").click();
+  await expect(page.getByRole("menuitemradio", { name: "全部作品", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: "文件夹", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await createFolder(page, library, "项目");
+  await openFolderButton(page, "项目").click();
+  await createFolder(page, "项目", "设计");
+  await openFolderButton(page, "设计").click();
+  await createFolder(page, "设计", "验收");
+  await button(page, "折叠文件夹：设计").click();
+  await button(page, "折叠文件夹：项目").click();
+  await expect(openFolderButton(page, "设计")).toHaveCount(0);
+  await button(page, "展开文件夹：项目").click();
+  await expect(openFolderButton(page, "设计")).toBeVisible();
+  await button(page, "展开文件夹：设计").click();
+  await expect(openFolderButton(page, "验收")).toBeVisible();
+
+  await runFolderAction(page, "设计", "新建白板");
+  await expect(titleField(page)).toHaveValue(newTitle);
+  await expect.poll(() => new URL(page.url()).searchParams.get("board")).toBeTruthy();
+  const originalUrl = page.url();
+  const back = button(page, studio.workbenchBackLabel);
+  await back.click();
+  const newBoard = openBoardButton(page, newTitle);
+  await expect(newBoard).toBeVisible();
+  await expect(openFolderButton(page, "设计")).toHaveAttribute("aria-current", "page");
+  await screenshot(page, testInfo, "workbench-directory-created-board");
+
+  await button(page, "切换为卡片视图").click();
+  await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
+  await button(page, "搜索作品").click();
+  await page.getByRole("textbox", { name: "搜索作品名称", exact: true }).fill(newTitle);
+  await expect(folderPath(page)).toBeHidden();
+  await expect(newBoard).toBeVisible();
+  await button(page, "清除搜索").click();
+  await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
+  await chooseScope(page, "最近作品");
+  await button(page, "搜索作品").click();
+  await page.getByRole("textbox", { name: "搜索作品名称", exact: true }).fill(newTitle);
+  await expect(newBoard).toBeVisible();
+  await chooseScope(page, "全部作品");
+  await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
+  const target = openFolderButton(page, "验收");
+  await expect(target).toBeVisible();
+  await expect(button(page, "展开文件夹：验收")).toBeVisible();
+  await newBoard.dragTo(target);
+  await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
+  await expect(newBoard).toHaveCount(0);
+  await target.click();
+  await expect(currentFolder(page, "验收")).toHaveAttribute("aria-current", "page");
+  await expect(newBoard).toBeVisible();
+  await screenshot(page, testInfo, "workbench-directory-card-drop");
+
+  await newBoard.click();
+  await expect(titleField(page)).toHaveValue(newTitle);
+  await expect(page).toHaveURL(originalUrl);
+  await back.click();
+  await expect(currentFolder(page, "验收")).toHaveAttribute("aria-current", "page");
+  await expect(newBoard).toBeVisible();
+
+  await button(page, "切换为列表视图").click();
+  await expect(button(page, "折叠文件夹：项目")).toBeVisible();
+  await expect(button(page, "折叠文件夹：设计")).toBeVisible();
+  await expect(openFolderButton(page, "验收")).toHaveAttribute("aria-current", "page");
+  await expect(newBoard).toHaveCount(0);
+  await button(page, "展开文件夹：验收").click();
+  await expect(newBoard).toBeVisible();
+  await newBoard.dragTo(openFolderButton(page, library));
+  await button(page, "切换为卡片视图").click();
+  await expect(currentFolder(page, "验收")).toHaveAttribute("aria-current", "page");
+  await expect(newBoard).toHaveCount(0);
+  await button(folderPath(page), library).click();
+  await expect(newBoard).toBeVisible();
+  await screenshot(page, testInfo, "workbench-directory-list-drop-root");
+});
+
+test("[WB-FOLDERS-03] 取消或写入失败的拖动保留白板并移除目标提示", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const [board] = await studio.seedBoards([{ title: "拖动恢复白板" }]);
+  await page.goto(studio.url);
+  await createFolder(page, library, "目标");
+  await button(page, "切换为卡片视图").click();
+
+  const source = openBoardButton(page, board.title);
+  const target = openFolderButton(page, "目标");
+  await expect(source).toBeVisible();
+  await expect(target).toBeVisible();
+  const start = await pointerCenter(source);
+  const end = await pointerCenter(target);
+  const outside = await pointerCenter(
+    page.getByRole("heading", { name: studio.workbenchTitle, exact: true }),
+  );
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(start.x + 12, start.y, { steps: 3 });
+    await page.mouse.move(end.x, end.y, { steps: 8 });
+    await page.mouse.move(end.x + 1, end.y);
+    await expect(target).toHaveAttribute("data-drop-target", "true");
+    await screenshot(page, testInfo, "workbench-directory-drag-target");
+    await page.mouse.move(outside.x, outside.y, { steps: 8 });
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(target).not.toHaveAttribute("data-drop-target", "true");
+  await expect(source).toBeVisible();
+  await screenshot(page, testInfo, "workbench-directory-drag-cancelled");
+
+  await failNextFolderMove(page, studio);
+  await source.dragTo(target);
+  await expect(page.getByRole("alert").filter({ hasText: "移动白板失败。" })).toBeVisible();
+  await expect(target).not.toHaveAttribute("data-drop-target", "true");
+  await expect(source).toBeVisible();
+  await screenshot(page, testInfo, "workbench-directory-drag-failed");
+  await target.click();
+  await expect(currentFolder(page, "目标")).toHaveAttribute("aria-current", "page");
+  await expect(source).toHaveCount(0);
 });

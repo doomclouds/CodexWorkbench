@@ -63,13 +63,15 @@ function positionMenu(menu: HTMLDivElement, anchor: DOMRect, host: HTMLElement, 
 }
 
 function isOutsideList(anchor: HTMLButtonElement, rect: DOMRect) {
-  const list = anchor.closest('.studio-workbench-main')?.getBoundingClientRect();
-  if (!list || list.height <= 0) {
+  const list =
+    anchor.closest('.studio-workbench-scroll-viewport') ?? anchor.closest('.studio-workbench-main');
+  const bounds = list?.getBoundingClientRect();
+  if (!bounds || bounds.height <= 0) {
     return false;
   }
 
-  const outsideVertical = rect.bottom <= list.top || rect.top >= list.bottom;
-  const outsideHorizontal = rect.right <= list.left || rect.left >= list.right;
+  const outsideVertical = rect.bottom <= bounds.top || rect.top >= bounds.bottom;
+  const outsideHorizontal = rect.right <= bounds.left || rect.left >= bounds.right;
 
   return outsideVertical || outsideHorizontal;
 }

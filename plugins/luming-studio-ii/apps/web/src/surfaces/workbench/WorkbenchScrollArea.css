@@ -1,0 +1,109 @@
+.studio-workbench-scroll-area {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.studio-workbench-scroll-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.studio-workbench-scroll-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-workbench-scroll-viewport:focus-visible {
+  outline: 2px solid var(--workbench-focus);
+  outline-offset: -2px;
+}
+
+.studio-workbench-scroll-content {
+  display: flow-root;
+}
+
+.studio-workbench-scroll-positioner {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.studio-workbench-scroll-track,
+.studio-workbench-scroll-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 12px;
+}
+
+.studio-workbench-scroll-track::before,
+.studio-workbench-scroll-thumb::before {
+  position: absolute;
+  inset: 0 0 0 6px;
+  border-radius: 3px;
+  content: '';
+}
+
+.studio-workbench-scroll-track::before {
+  background: color-mix(in srgb, var(--workbench-muted) 15%, transparent);
+}
+
+.studio-workbench-scroll-thumb::before {
+  background: color-mix(in srgb, var(--workbench-muted) 80%, transparent);
+}
+
+.studio-workbench-scroll-thumb {
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.studio-workbench-scroll-track::before,
+.studio-workbench-scroll-thumb {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.studio-workbench-scroll-track[data-visible]::before,
+.studio-workbench-scroll-track:has(.studio-workbench-scroll-thumb:focus-visible)::before,
+.studio-workbench-scroll-track[data-visible] .studio-workbench-scroll-thumb,
+.studio-workbench-scroll-thumb:focus-visible {
+  opacity: 1;
+}
+
+.studio-workbench-scroll-track[data-visible] .studio-workbench-scroll-thumb,
+.studio-workbench-scroll-thumb:focus-visible {
+  pointer-events: auto;
+}
+
+.studio-workbench-scroll-thumb:focus-visible {
+  outline: 2px solid var(--workbench-focus);
+  outline-offset: -2px;
+}
+
+.studio-workbench-scroll-thumb:hover::before,
+.studio-workbench-scroll-track[data-dragging] .studio-workbench-scroll-thumb::before {
+  background: var(--workbench-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-workbench-scroll-track::before,
+  .studio-workbench-scroll-thumb {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .studio-workbench-scroll-thumb::before,
+  .studio-workbench-scroll-thumb:hover::before,
+  .studio-workbench-scroll-track[data-dragging] .studio-workbench-scroll-thumb::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

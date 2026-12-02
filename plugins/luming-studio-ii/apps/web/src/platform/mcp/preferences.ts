@@ -26,7 +26,7 @@ const closeTimeout = 1_500;
 
 export function createMcpPreferences(lifetime: AbortSignal) {
   const listeners = new Set<(theme: Theme) => void>();
-  let layout: Layout = 'grid';
+  let layout: Layout = 'list';
   let pinnedOnly = false;
   let selectedTheme: Theme | undefined;
   let hostTheme: Theme = 'light';

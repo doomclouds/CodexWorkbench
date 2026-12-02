@@ -16,6 +16,7 @@ import {
   type CatalogDirectory,
   type CatalogDirectorySnapshot,
   type CatalogFolder,
+  type CatalogFolderService,
   type CatalogManagementService,
 } from '../../data/catalog/index.js';
 import { Button, OperationNotice } from '../../ui/base/index.js';
@@ -25,13 +26,24 @@ import {
   type RenderWorkbenchThumbnail,
   type WorkbenchBoardAction,
 } from './WorkbenchCards.js';
-import { FolderNameDialog, MoveBoardDialog, WorkbenchFolders } from './WorkbenchFolders.js';
+import { FolderNameDialog, MoveBoardDialog } from './WorkbenchFolders.js';
+import {
+  WorkbenchLibrary,
+  initialFolderNavigation,
+  type WorkbenchFolderNavigation,
+} from './WorkbenchLibrary.js';
 import { ManagementStatus, RenameBoardDialog } from './WorkbenchManagement.js';
-import { WorkbenchToolbar, type WorkbenchSearchExpansion } from './WorkbenchToolbar.js';
+import { WorkbenchScrollArea } from './WorkbenchScrollArea.js';
+import {
+  WorkbenchToolbar,
+  type WorkbenchScope,
+  type WorkbenchSearchExpansion,
+} from './WorkbenchToolbar.js';
+import { createFolderLibrary } from './folder-library.js';
 import type { WorkbenchPreferences } from './preferences.js';
+import { useBoardFolderDrag, useBoardFolderMove } from './useBoardFolderMove.js';
 import { useBoardManagement } from './useBoardManagement.js';
 import { useCopyBoardLink, type BoardLinkNotice, type CopyBoardLink } from './useCopyBoardLink.js';
-import { useFolderContents } from './useFolderContents.js';
 import './workbench.css';
 
 interface WorkbenchArchiveImport {
@@ -48,6 +60,8 @@ export interface WorkbenchSurfaceProps {
   readonly creation: BoardCreation;
   readonly preferences: WorkbenchPreferences;
   readonly searchExpansion?: WorkbenchSearchExpansion;
+  readonly folderNavigation?: WorkbenchFolderNavigation;
+  readonly onFolderNavigationChange?: (navigation: WorkbenchFolderNavigation) => void;
   readonly archiveImport?: WorkbenchArchiveImport;
   readonly management?: CatalogManagementService;
   readonly onOpenTrash?: () => void;
@@ -69,7 +83,7 @@ interface BoardCreation {
       };
   readonly createBusy: boolean;
   readonly blocked: boolean;
-  readonly create: () => void;
+  readonly create: (folderId?: string) => void;
   readonly duplicate: (sourceBoardId: string) => void;
   readonly retry: () => void;
   readonly query: () => void;
@@ -93,12 +107,55 @@ interface RenameTarget {
 
 interface FolderNameTarget {
   readonly folder?: CatalogFolder;
+  readonly parentFolderId?: string;
   readonly trigger: HTMLButtonElement;
 }
 
 interface MoveTarget {
   readonly board: CatalogBoardSummary;
   readonly trigger: HTMLButtonElement;
+}
+
+function useFolderBrowser(
+  service: CatalogFolderService | undefined,
+  providedNavigation: WorkbenchFolderNavigation | undefined,
+  onNavigationChange: WorkbenchSurfaceProps['onFolderNavigationChange'],
+  pinnedOnly: boolean,
+) {
+  const [localScope, setScope] = useState<WorkbenchScope>('all');
+  const [localNavigation, setLocalNavigation] = useState(initialFolderNavigation);
+  const navigation = providedNavigation ?? localNavigation;
+  const update = onNavigationChange ?? setLocalNavigation;
+  const library = useMemo(() => (service ? createFolderLibrary(service) : undefined), [service]);
+  const legacyScope = pinnedOnly ? 'pinned' : 'recent';
+  const scope = library ? localScope : legacyScope;
+
+  function expand(folderId?: string) {
+    if (!navigation.expandedFolderIds.has(folderId)) {
+      const expandedFolderIds = new Set(navigation.expandedFolderIds).add(folderId);
+      update({ ...navigation, expandedFolderIds });
+    }
+  }
+
+  function toggle(folderId?: string) {
+    const expandedFolderIds = new Set(navigation.expandedFolderIds);
+    if (expandedFolderIds.has(folderId)) {
+      expandedFolderIds.delete(folderId);
+    } else {
+      expandedFolderIds.add(folderId);
+    }
+
+    update({ ...navigation, expandedFolderIds });
+  }
+
+  function select(folderId?: string, reveal = false) {
+    const expandedFolderIds = reveal
+      ? new Set(navigation.expandedFolderIds).add(folderId)
+      : navigation.expandedFolderIds;
+    update({ selectedFolderId: folderId, expandedFolderIds });
+  }
+
+  return { library, navigation, scope, setScope, select, expand, toggle };
 }
 
 function CreationStatus({ creation }: { readonly creation: BoardCreation }) {
@@ -299,21 +356,20 @@ function CatalogResults({
 
 function WorkbenchTitle({
   pinnedOnly,
-  foldersOpen,
+  showBack,
   busy,
   onBack,
 }: {
   readonly pinnedOnly: boolean;
-  readonly foldersOpen: boolean;
+  readonly showBack: boolean;
   readonly busy: boolean;
   readonly onBack: () => void;
 }) {
-  const globalTitle = pinnedOnly ? '已固定' : 'Luming Studio II';
-  const title = foldersOpen ? '文件夹' : globalTitle;
+  const title = pinnedOnly ? '已固定' : 'Luming Studio II';
 
   return (
     <div className="studio-workbench-title">
-      {(pinnedOnly || foldersOpen) && (
+      {showBack && (
         <button
           type="button"
           className="studio-workbench-icon-button"
@@ -338,6 +394,8 @@ export function WorkbenchSurface({
   creation,
   preferences,
   searchExpansion,
+  folderNavigation,
+  onFolderNavigationChange,
   archiveImport,
   management,
   onOpenTrash,
@@ -354,18 +412,21 @@ export function WorkbenchSurface({
   const filterButton = useRef<HTMLButtonElement>(null);
   const duplicateTrigger = useRef<HTMLButtonElement | undefined>(undefined);
   const [rename, setRename] = useState<RenameTarget>();
-  const [folderLocation, setFolderLocation] = useState<{ readonly folderId?: string }>();
   const [folderNameTarget, setFolderNameTarget] = useState<FolderNameTarget>();
   const [moveTarget, setMoveTarget] = useState<MoveTarget>();
   const folderService = catalog.folders;
-  const foldersOpen = folderLocation !== undefined && folderService !== undefined;
-  const folders = useFolderContents(
-    foldersOpen ? folderService : undefined,
-    folderLocation?.folderId,
+  const browser = useFolderBrowser(
+    folderService,
+    folderNavigation,
+    onFolderNavigationChange,
+    snapshot.pinnedOnly,
   );
   const controls = useBoardManagement(management, createCommandId, handleManaged, refreshResults);
   const linkCopy = useCopyBoardLink(copyBoardLink, onOpenSharing);
-  const createBlocked = creation.blocked || archiveImport?.busy === true || controls.blocked;
+  const moves = useBoardFolderMove(folderService, refreshResults);
+  const catalogBusy = creation.blocked || archiveImport?.busy === true || controls.blocked;
+  const createBlocked = catalogBusy || moves.busy;
+  const drag = useBoardFolderDrag(createBlocked, moves.move);
   const catalogRefresh = archiveImport?.catalogRefresh ?? 0;
   const observedRefresh = useRef(catalogRefresh);
   const refreshAfterImport = useEffectEvent(refreshResults);
@@ -375,6 +436,13 @@ export function WorkbenchSurface({
       : undefined;
 
   useEffect(() => directory.open(), [directory]);
+
+  useEffect(() => {
+    const library = browser.library;
+    if (library) {
+      return directory.subscribeChanges?.(() => library.refresh());
+    }
+  }, [browser.library, directory]);
 
   useEffect(() => {
     if (!duplicateRejected) {
@@ -401,26 +469,21 @@ export function WorkbenchSurface({
     archiveInput.current?.click();
   }
 
-  function handleScopeChange(pinnedOnly: boolean, clearQuery = false) {
-    setFolderLocation(undefined);
-    directory.setPinnedOnly(pinnedOnly, clearQuery);
+  function handleScopeChange(scope: WorkbenchScope) {
+    const pinnedOnly = scope === 'pinned';
+    browser.setScope(scope);
+    directory.setPinnedOnly(pinnedOnly, scope === 'all');
     preferences.onPinnedOnlyChange?.(pinnedOnly);
   }
 
   function handleBack() {
-    handleScopeChange(false, true);
+    handleScopeChange('all');
     filterButton.current?.focus();
-  }
-
-  function handleOpenFolder(folderId?: string) {
-    setFolderLocation({ folderId });
   }
 
   function refreshResults() {
     directory.reload();
-    if (foldersOpen) {
-      folders.reload();
-    }
+    browser.library?.refresh();
   }
 
   function handleArchiveInput(event: ChangeEvent<HTMLInputElement>) {
@@ -473,20 +536,36 @@ export function WorkbenchSurface({
   }
 
   function handleMove(board: CatalogBoardSummary, trigger: HTMLButtonElement) {
+    moves.dismiss();
     setMoveTarget({ board, trigger });
   }
 
   function handleFolderSaved() {
+    if (!folderNameTarget?.folder) {
+      browser.expand(folderNameTarget?.parentFolderId);
+    }
+
     setFolderNameTarget(undefined);
-    folders.reload();
+    browser.library?.refresh();
   }
 
-  function handleBoardMoved() {
+  function handleMoveClosed() {
+    moves.dismiss();
     setMoveTarget(undefined);
-    refreshResults();
   }
 
-  function renderBoard(board: CatalogBoardSummary, showThumbnail: boolean) {
+  function handleCreateInFolder(folderId?: string) {
+    browser.select(folderId, true);
+    creation.create(folderId);
+  }
+
+  function renderBoard(
+    board: CatalogBoardSummary,
+    showThumbnail: boolean,
+    source?: { readonly folderId?: string },
+  ) {
+    const canDrag = source && board.canManage === true && !createBlocked;
+
     return (
       <BoardCard
         key={board.boardId}
@@ -499,38 +578,50 @@ export function WorkbenchSurface({
         onCopyLink={linkCopy.copy}
         onMove={folderService ? handleMove : undefined}
         renderThumbnail={showThumbnail ? renderThumbnail : undefined}
+        drag={
+          canDrag
+            ? {
+                active: drag.draggedBoardId === board.boardId,
+                onStart: (event) => drag.start(event, board, source.folderId),
+                onEnd: drag.finish,
+              }
+            : undefined
+        }
       />
     );
   }
 
   function renderCatalog() {
-    if (foldersOpen) {
+    if (browser.library && browser.scope === 'all' && !snapshot.query.trim()) {
       return (
-        <WorkbenchFolders
-          contents={folders}
-          folderId={folderLocation.folderId}
+        <WorkbenchLibrary
+          library={browser.library}
+          navigation={browser.navigation}
           layout={preferences.layout}
           blocked={createBlocked}
-          onOpen={handleOpenFolder}
-          onCreate={(trigger) => setFolderNameTarget({ trigger })}
-          onRename={(folder, trigger) => setFolderNameTarget({ folder, trigger })}
-          renderBoard={(board) => renderBoard(board, true)}
+          drag={drag}
+          actions={{
+            select: browser.select,
+            toggle: browser.toggle,
+            createBoard: handleCreateInFolder,
+            createFolder: (parentFolderId, trigger) =>
+              setFolderNameTarget({ parentFolderId, trigger }),
+            rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
+          }}
+          renderBoard={(board, folderId) => renderBoard(board, true, { folderId })}
         />
       );
     }
 
     return (
-      <>
-        <NewBoardCard disabled={createBlocked} onCreate={creation.create} />
-        <CatalogResults
-          snapshot={snapshot}
-          directory={directory}
-          layout={preferences.layout}
-          createBlocked={createBlocked}
-          onCreate={creation.create}
-          renderBoard={renderBoard}
-        />
-      </>
+      <CatalogResults
+        snapshot={snapshot}
+        directory={directory}
+        layout={preferences.layout}
+        createBlocked={createBlocked}
+        onCreate={creation.create}
+        renderBoard={renderBoard}
+      />
     );
   }
 
@@ -544,13 +635,9 @@ export function WorkbenchSurface({
   }
 
   function renderBoardRename(target: RenameTarget) {
-    const folderBoard = folders.page?.items.find(
-      (item) => item.kind === 'board' && item.board.boardId === target.boardId,
-    );
-    const renamingFolderBoard = folderBoard?.kind === 'board' ? folderBoard.board : undefined;
-    const board = foldersOpen
-      ? renamingFolderBoard
-      : snapshot.boards.find(({ boardId }) => boardId === target.boardId);
+    const board =
+      snapshot.boards.find(({ boardId }) => boardId === target.boardId) ??
+      browser.library?.findBoard(target.boardId);
 
     function handleSaveRename(title: string) {
       if (!createBlocked && board?.canManage === true) {
@@ -579,7 +666,7 @@ export function WorkbenchSurface({
         <FolderNameDialog
           service={folderService}
           folder={folderNameTarget.folder}
-          parentFolderId={folderLocation?.folderId}
+          parentFolderId={folderNameTarget.parentFolderId}
           createCommandId={createCommandId}
           onClose={() => setFolderNameTarget(undefined)}
           onSaved={handleFolderSaved}
@@ -587,14 +674,19 @@ export function WorkbenchSurface({
         />
       );
     }
+
     if (moveTarget) {
+      const { board, trigger } = moveTarget;
+
       return (
         <MoveBoardDialog
           service={folderService}
-          board={moveTarget.board}
-          onClose={() => setMoveTarget(undefined)}
-          onSaved={handleBoardMoved}
-          restoreFocus={() => restoreActionFocus(moveTarget.trigger)}
+          board={board}
+          onClose={handleMoveClosed}
+          onMove={(folderId) => moves.move(board.boardId, folderId, handleMoveClosed)}
+          busy={moves.busy}
+          error={moves.error}
+          restoreFocus={() => restoreActionFocus(trigger)}
         />
       );
     }
@@ -602,48 +694,77 @@ export function WorkbenchSurface({
     return null;
   }
 
+  function renderMoveError() {
+    if (!moves.error || moveTarget) {
+      return null;
+    }
+
+    return (
+      <div className="studio-workbench-error" role="alert">
+        <AlertCircle size={16} />
+        <span>{moves.error}</span>
+        <button type="button" onClick={moves.dismiss}>
+          关闭提示
+        </button>
+      </div>
+    );
+  }
+
+  function renderHeader() {
+    const pinnedOnly = browser.scope === 'pinned';
+    const foldersAvailable = browser.library !== undefined;
+    const showBack = pinnedOnly || (foldersAvailable && browser.scope !== 'all');
+
+    return (
+      <header className="studio-workbench-header">
+        <WorkbenchTitle
+          pinnedOnly={pinnedOnly}
+          showBack={showBack}
+          busy={createBlocked}
+          onBack={handleBack}
+        />
+        <WorkbenchToolbar
+          query={snapshot.query}
+          searchExpansion={searchExpansion}
+          scope={browser.scope}
+          foldersAvailable={foldersAvailable}
+          preferences={preferences}
+          createBusy={creation.createBusy}
+          createBlocked={createBlocked}
+          onQueryChange={directory.setQuery}
+          onScopeChange={handleScopeChange}
+          onCreate={creation.create}
+          onImport={archiveImport ? openArchivePicker : undefined}
+          onOpenTrash={onOpenTrash}
+          filterButton={filterButton}
+        />
+      </header>
+    );
+  }
+
   return (
     <div className="studio-workbench" data-studio-theme={preferences.resolvedTheme}>
       <CreationStatus creation={creation} />
       {!rename && <ManagementStatus management={controls} />}
       <LinkCopyStatus notice={linkCopy.notice} dismiss={linkCopy.dismiss} />
-      <main className="studio-workbench-main" aria-label="Luming Studio II">
-        <header className="studio-workbench-header">
-          <WorkbenchTitle
-            pinnedOnly={snapshot.pinnedOnly}
-            foldersOpen={foldersOpen}
-            busy={createBlocked}
-            onBack={handleBack}
-          />
-          <WorkbenchToolbar
-            query={snapshot.query}
-            searchExpansion={searchExpansion}
-            pinnedOnly={snapshot.pinnedOnly}
-            foldersOpen={foldersOpen}
-            preferences={preferences}
-            createBusy={creation.createBusy}
-            createBlocked={createBlocked}
-            onQueryChange={directory.setQuery}
-            onPinnedOnlyChange={handleScopeChange}
-            onOpenFolders={folderService ? handleOpenFolder : undefined}
-            onCreate={creation.create}
-            onImport={archiveImport ? openArchivePicker : undefined}
-            onOpenTrash={onOpenTrash}
-            filterButton={filterButton}
-          />
-        </header>
-        {archiveImport && (
-          <input
-            ref={archiveInput}
-            type="file"
-            accept=".zip,application/zip"
-            hidden
-            aria-label="导入作品"
-            onChange={handleArchiveInput}
-          />
-        )}
-        {renderCatalog()}
-      </main>
+      {renderMoveError()}
+      <WorkbenchScrollArea>
+        <main className="studio-workbench-main" aria-label="Luming Studio II">
+          {renderHeader()}
+          <NewBoardCard disabled={createBlocked} onCreate={creation.create} />
+          {archiveImport && (
+            <input
+              ref={archiveInput}
+              type="file"
+              accept=".zip,application/zip"
+              hidden
+              aria-label="导入作品"
+              onChange={handleArchiveInput}
+            />
+          )}
+          {renderCatalog()}
+        </main>
+      </WorkbenchScrollArea>
       {rename && renderBoardRename(rename)}
       {renderFolderDialogs()}
     </div>

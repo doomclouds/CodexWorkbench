@@ -57,6 +57,7 @@ function readReason(value: unknown): CatalogRejectionReason {
     case 'entryVersionChanged':
     case 'stateChanged':
     case 'invalidCommand':
+    case 'folderNotFound':
       return value;
     default:
       throw new Error('Invalid stored catalog rejection reason.');

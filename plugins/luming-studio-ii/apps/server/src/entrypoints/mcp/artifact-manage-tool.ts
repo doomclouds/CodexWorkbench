@@ -34,6 +34,7 @@ const version = z.union([
 const inputSchema = z.strictObject({
   action: z.enum([
     'create',
+    'move',
     'duplicate',
     'rename',
     'pin',
@@ -48,6 +49,7 @@ const inputSchema = z.strictObject({
   ]),
   artifactId: id.optional(),
   boardId: id.optional(),
+  folderId: id.optional(),
   artifactIds: z.array(id).min(1).max(100).optional(),
   type: z.literal('whiteboard').optional(),
   title: z.string().trim().max(200).optional(),
@@ -90,13 +92,15 @@ const rejectionMessages = new Map<CatalogRejectionReason, readonly [string, stri
   ],
   [CatalogRejectionReason.STATE_CHANGED, ['STATE_CHANGED', '白板的活跃或回收状态已变化。']],
   [CatalogRejectionReason.INVALID_COMMAND, ['INVALID_ARGUMENT', '管理命令无效。']],
+  [CatalogRejectionReason.FOLDER_NOT_FOUND, ['NOT_FOUND', '未找到目标文件夹。']],
 ]);
 const commandFields = ['commandId', 'operationId'];
 const targetFields = ['boardId', 'artifactId'];
 const versionFields = ['expectedEntryVersion', 'entryVersion'];
 const managementFields = [...commandFields, ...targetFields, ...versionFields];
 const permittedFields: Readonly<Record<Action, readonly string[]>> = {
-  create: [...commandFields, 'title', 'type'],
+  create: [...commandFields, 'title', 'type', 'folderId'],
+  move: [...targetFields, 'folderId'],
   duplicate: [...commandFields, ...targetFields, 'title', 'type'],
   rename: [...managementFields, 'title'],
   pin: [...managementFields, 'pinned'],
@@ -215,6 +219,7 @@ function operation(input: Input): ManagementOperation {
     case 'restore':
       return { case: 'lifecycle', value: BoardLifecycleAction.RESTORE };
     case 'create':
+    case 'move':
     case 'duplicate':
     case 'purge':
     case 'receipt':
@@ -282,6 +287,12 @@ function reply(value: CatalogCommandReceipt | undefined, commandId: string) {
   const outcome = value.outcome;
   switch (outcome.case) {
     case 'created':
+      return success({
+        commandId,
+        status: 'created',
+        artifact: artifact(outcome.value),
+        folderId: value.folderId ?? null,
+      });
     case 'changed':
       return success({ commandId, status: outcome.case, artifact: artifact(outcome.value) });
     case 'rejected': {
@@ -615,7 +626,7 @@ async function catalogueWrite(
     return callModelRpc(
       { dispatch: options.dispatchCreateBoard ?? options.dispatch },
       routes.createBoard,
-      { commandId, title: input.title ?? '' },
+      { commandId, title: input.title ?? '', folderId: input.folderId },
       signal,
       maximumCatalogResponse,
     );
@@ -654,6 +665,37 @@ async function catalogueWrite(
   return callModelRpc(options, routes.manageBoard, request, signal, maximumCatalogResponse);
 }
 
+async function moveBoard(options: ModelToolOptions, input: Input, signal: AbortSignal) {
+  const boardId = requireAlias(input.boardId, input.artifactId, '目标白板 ID');
+  try {
+    const moved = await callModelRpc(
+      options,
+      routes.moveBoardToFolder,
+      { boardId, folderId: input.folderId },
+      signal,
+      maximumCatalogResponse,
+    );
+
+    if (moved.boardId !== boardId || moved.folderId !== input.folderId) {
+      throw new BridgeError('UNAVAILABLE', '未确认白板的目标归属。');
+    }
+
+    return success({ boardId, folderId: moved.folderId ?? null });
+  } catch (error) {
+    if (error instanceof BridgeError && error.code !== 'UNAVAILABLE') {
+      throw error;
+    }
+
+    if (!(error instanceof BridgeError)) {
+      options.onError(error);
+    }
+
+    return failure('COMMIT_RESULT_UNKNOWN', '未确认白板移动结果，请先用 folder_list 核对归属。', {
+      boardId,
+    });
+  }
+}
+
 async function manageArtifact(options: ModelToolOptions, input: Input, signal: AbortSignal) {
   validateFields(input);
   if (
@@ -662,6 +704,9 @@ async function manageArtifact(options: ModelToolOptions, input: Input, signal: A
     input.action === 'asset-list'
   ) {
     return manageAsset(options, input, signal);
+  }
+  if (input.action === 'move') {
+    return moveBoard(options, input, signal);
   }
 
   const commandId = requireAlias(input.commandId, input.operationId, '稳定命令 ID');
@@ -689,7 +734,7 @@ export function registerArtifactManageTool(server: McpServer, options: ModelTool
     {
       title: '管理白板及回收站',
       description:
-        '管理白板与回收站，导入用户指定的本机备份 ZIP，或导入、列出、移除白板资源。目录项修改使用 artifact_list 或回执中的 entryVersion，批量删除需给每个回收站目标的版本。目录项写入和导入需指定稳定的 commandId，可查询 receipt；备份导入回执指定 receiptKind=archive。媒体导入按原 commandId 和文件重试，移除按 assetId 重试。',
+        '管理白板与回收站，导入用户指定的本机备份 ZIP，或导入、列出、移除白板资源。create 可给 folderId，创建回执返回当时的归属。move 按 boardId 和可选 folderId 设置归属，省略目录表示移回根，可用 folder_list 核对后重试。其他目录项修改使用 artifact_list 或回执中的 entryVersion，批量删除需给各目标版本。除 move 外的目录项写入和导入使用稳定 commandId，可查询 receipt，备份导入回执指定 receiptKind=archive。',
       inputSchema,
       annotations: {
         readOnlyHint: false,

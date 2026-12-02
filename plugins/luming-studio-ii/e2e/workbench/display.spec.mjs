@@ -29,6 +29,9 @@ async function openWorkbench(page, studio, descriptors) {
   await studio.seedBoards(descriptors);
   await page.goto(studio.url);
   await expect(titleBar(page, studio)).toBeVisible();
+  if (studio.edition === "ii") {
+    await button(page, "切换为卡片视图").click();
+  }
   return board(page, descriptors[0].title);
 }
 

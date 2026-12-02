@@ -82,6 +82,7 @@ export interface CatalogWriter {
     receipt: CatalogCreatedReceipt,
   ): CatalogDuplicateFailure | undefined;
   getManagedBoard(actorId: string, boardId: string): CatalogManagedBoard | undefined;
+  getActiveBoard(actorId: string, boardId: string): CatalogBoardSummary | undefined;
   readFolder(actorId: string, folderId: string): StoredCatalogFolder | undefined;
   saveFolder(actorId: string, folder: StoredCatalogFolder): void;
   renameFolder(actorId: string, folder: CatalogFolder): void;

@@ -29,6 +29,7 @@ import { useBoardCreation } from './workflows/board-creation/useBoardCreation.js
 
 type StudioLayout = 'list' | 'grid';
 type StudioTheme = 'light' | 'dark';
+type FolderNavigation = ComponentProps<(typeof studioPages)['workbench']>['folderNavigation'];
 type BoardPageProps = ComponentProps<typeof WhiteboardPage>;
 type GuestShell = NonNullable<ComponentProps<typeof AppShell>['guest']>;
 type RenderGuestBoard = GuestShell['renderBoard'];
@@ -204,8 +205,9 @@ export function StudioApp({
   const [layout, setLayout] = useState(preferences.layout);
   const [resolvedTheme, setTheme] = useState(preferences.resolvedTheme);
   const [searchExpanded, setSearchExpanded] = useState(false);
+  const [folderNavigation, setFolderNavigation] = useState<FolderNavigation>();
   const subscribeTheme = preferences.subscribeTheme;
-  const initialPinnedOnly = preferences.pinnedOnly;
+  const initialPinnedOnly = catalog.folders ? false : preferences.pinnedOnly;
   const directory = useMemo(
     () => createCatalogDirectory(catalog, initialPinnedOnly),
     [catalog, initialPinnedOnly],
@@ -401,6 +403,8 @@ export function StudioApp({
         archiveImport={importFlow.workbench}
         preferences={{ ...pagePreferences, onPinnedOnlyChange: preferences.rememberPinnedOnly }}
         searchExpansion={searchExpansion}
+        folderNavigation={folderNavigation}
+        onFolderNavigationChange={setFolderNavigation}
       />
     );
   }

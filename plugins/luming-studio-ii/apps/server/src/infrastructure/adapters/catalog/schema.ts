@@ -45,6 +45,15 @@ export const catalogSchema = `
     PRIMARY KEY (actor_id, command_id)
   ) STRICT;
 
+  CREATE TABLE IF NOT EXISTS catalog_create_folders (
+    actor_id TEXT NOT NULL,
+    command_id TEXT NOT NULL,
+    folder_id TEXT NOT NULL,
+    PRIMARY KEY (actor_id, command_id),
+    FOREIGN KEY (actor_id, command_id)
+      REFERENCES catalog_create_receipts (actor_id, command_id) ON DELETE CASCADE
+  ) STRICT;
+
   CREATE TABLE IF NOT EXISTS catalog_management_receipts (
     actor_id TEXT NOT NULL,
     command_id TEXT NOT NULL,

@@ -57,6 +57,7 @@ const scopedFixtureImports = new Map(
     ["workbench/browse", ["failNextWorkbenchRead"]],
     ["workbench/create", ["interceptNextBoardCreation"]],
     ["workbench/display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
+    ["workbench/folders", ["failNextFolderMove"]],
     [
       "workbench/import",
       ["chooseArchive", "failNextArchiveImport", "holdNextArchiveImport", "imageLoaded"],

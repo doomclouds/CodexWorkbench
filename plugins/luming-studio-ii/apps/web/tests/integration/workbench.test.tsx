@@ -235,16 +235,15 @@ describe('legacy Workbench creation through the Studio app', () => {
 
     try {
       await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
-      await click(host, '筛选作品');
-      await click(host, '文件夹');
+      expect(currentFolder()?.textContent).toBe('白板库');
       await click(host, '打开文件夹：项目');
-      await click(host, '根目录');
+      await click(host, '打开文件夹：白板库');
 
       expect(openedSignal?.aborted).toBe(true);
       await act(async () => {
         finishOpen({ path: [folder], items: [{ kind: 'board', board: existingBoard }] });
       });
-      expect(currentFolder()?.textContent).toBe('根目录');
+      expect(currentFolder()?.textContent).toBe('白板库');
       expect(host.textContent).not.toContain(existingBoard.title);
 
       await click(host, '加载更多');
@@ -254,6 +253,123 @@ describe('legacy Workbench creation through the Studio app', () => {
       expect(offsets).toEqual([1, 1]);
       expect(host.textContent).toContain(folder.name);
       expect(host.textContent).toContain(secondBoard.title);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  it('retries creation in the same folder and restores it after opening the new board', async () => {
+    const { props, opened } = appMock();
+    const folder = { folderId: 'project', name: '项目' };
+    const attempts: CreateCommand[] = [];
+    const unsupportedMutation = () => Promise.reject(new Error('不应修改目录'));
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      async createBoard(command) {
+        attempts.push(command);
+        if (attempts.length === 1) {
+          throw new Error('连接中断');
+        }
+
+        return {
+          kind: 'created',
+          commandId: command.commandId,
+          board: createdBoard,
+          folderId: command.folderId,
+        };
+      },
+      folders: {
+        async listFolder({ folderId }) {
+          if (folderId) {
+            const items =
+              attempts.length > 1 ? [{ kind: 'board' as const, board: createdBoard }] : [];
+
+            return { path: [folder], items };
+          }
+
+          return { path: [], items: [{ kind: 'folder', folder }] };
+        },
+        createFolder: unsupportedMutation,
+        renameFolder: unsupportedMutation,
+        moveBoardToFolder: unsupportedMutation,
+      },
+    };
+    const fixture = createControlFixture();
+    const host = fixture.host;
+
+    try {
+      const preferences = { ...props.preferences, layout: 'list' as const };
+      await act(async () =>
+        fixture.render(<StudioApp {...props} catalog={catalog} preferences={preferences} />),
+      );
+      await click(host, '打开文件夹：项目');
+      await click(host, '管理文件夹：项目');
+      const menu = host.querySelector<HTMLElement>('[role="menu"][aria-label="管理文件夹：项目"]');
+      expect(menu).not.toBeNull();
+      if (!menu) {
+        throw new Error('缺少文件夹菜单');
+      }
+
+      await click(menu, '新建白板');
+      await click(host, '重试原创建');
+      expect(attempts).toHaveLength(2);
+      expect(attempts[0]).toMatchObject({ folderId: folder.folderId });
+      expect(attempts[1]).toEqual(attempts[0]);
+      expect(opened).toEqual([createdBoard.boardId]);
+
+      await click(host, '返回 Luming Studio II');
+      expect(
+        host.querySelector('[aria-label="打开文件夹：项目"]')?.getAttribute('aria-current'),
+      ).toBe('page');
+      expect(host.querySelector('[aria-label="打开白板：未命名白板"]')).not.toBeNull();
+      await click(host, '切换为卡片视图');
+      const current = host.querySelector('nav[aria-label="文件夹路径"] [aria-current="page"]');
+      expect(current?.textContent).toBe(folder.name);
+      await click(host, '搜索作品');
+      await enterSearch(host, '产品');
+      expect(host.querySelector('[aria-label="打开白板：产品发布工作台"]')).not.toBeNull();
+      await click(host, '清除搜索');
+      expect(host.querySelector('nav[aria-label="文件夹路径"] [aria-current]')?.textContent).toBe(
+        folder.name,
+      );
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  it('updates the open directory after a catalog event with identical recent board summaries', async () => {
+    const { props } = appMock();
+    const unsupportedMutation = () => Promise.reject(new Error('不应修改目录'));
+    let cursor = 'initial';
+    let notify: ((next: string) => void) | undefined;
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      listBoards: async () => ({ boards: [existingBoard], catalogCursor: cursor }),
+      watchChanges(_initial, onChange) {
+        notify = onChange;
+      },
+      folders: {
+        async listFolder() {
+          const name = cursor === 'initial' ? '项目' : '验收';
+
+          return { path: [], items: [{ kind: 'folder', folder: { folderId: 'folder', name } }] };
+        },
+        createFolder: unsupportedMutation,
+        renameFolder: unsupportedMutation,
+        moveBoardToFolder: unsupportedMutation,
+      },
+    };
+    const fixture = createControlFixture();
+
+    try {
+      await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
+      expect(fixture.host.querySelector('[aria-label="打开文件夹：项目"]')).not.toBeNull();
+      await act(async () => {
+        cursor = 'renamed';
+        notify?.(cursor);
+      });
+      expect(fixture.host.querySelector('[aria-label="打开文件夹：项目"]')).toBeNull();
+      expect(fixture.host.querySelector('[aria-label="打开文件夹：验收"]')).not.toBeNull();
     } finally {
       fixture.dispose();
     }

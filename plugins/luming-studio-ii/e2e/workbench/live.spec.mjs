@@ -65,6 +65,9 @@ test("[WB-LIVE-01] 外部新建、改名、保存及回收恢复自动更新同�
   ]);
   const requests = observeWorkbenchCatalog(page, studio);
   await page.goto(studio.url);
+  await button(page, "筛选作品").click();
+  await page.getByRole("menuitemradio", { name: "最近作品", exact: true }).click();
+  await button(page, "切换为卡片视图").click();
   await expect(card(page, edited.title)).toBeVisible();
   await expect(card(page, stable.title)).toBeVisible();
   const initialCard = await trackWorkbenchCard(card(page, stable.title));

@@ -51,6 +51,7 @@ function fixture() {
         },
         duplicateBoard: vi.fn(),
         getManagedBoard: vi.fn(),
+        getActiveBoard: vi.fn(),
         readFolder: vi.fn(),
         saveFolder: vi.fn(),
         renameFolder: vi.fn(),

@@ -223,10 +223,12 @@ function getCreatedReceipt(
 ): StoredCatalogReceipt | undefined {
   const statement = connection.prepare(`
     SELECT c.board_id, c.title, c.updated_at_millis, c.pinned, c.entry_version,
-      1 AS can_manage, d.source_board_id
+      1 AS can_manage, d.source_board_id, f.folder_id
     FROM catalog_create_receipts AS c
     LEFT JOIN catalog_duplicate_sources AS d
       ON d.actor_id = c.actor_id AND d.command_id = c.command_id
+    LEFT JOIN catalog_create_folders AS f
+      ON f.actor_id = c.actor_id AND f.command_id = c.command_id
     WHERE c.actor_id = ? AND c.command_id = ?
   `);
   statement.setReadBigInts(true);
@@ -236,13 +238,21 @@ function getCreatedReceipt(
     return undefined;
   }
 
-  const { source_board_id: sourceBoardId } = row;
+  const { source_board_id: sourceBoardId, folder_id: folderId } = row;
   if (sourceBoardId !== null && typeof sourceBoardId !== 'string') {
     throw new Error('Invalid stored catalogue duplicate source.');
   }
+  if (folderId !== null && typeof folderId !== 'string') {
+    throw new Error('Invalid stored catalogue creation folder.');
+  }
 
   return {
-    receipt: { kind: 'created', commandId, board: readSummary(row) },
+    receipt: {
+      kind: 'created',
+      commandId,
+      board: readSummary(row),
+      ...(folderId !== null && { folderId }),
+    },
     duplicateSourceId: sourceBoardId ?? undefined,
   };
 }
@@ -258,18 +268,38 @@ function getReceipt(
   );
 }
 
+function readBoardRow(
+  connection: SqliteConnection,
+  actorId: string,
+  boardId: string,
+  condition: 'l.owner_actor_id = m.actor_id' | typeof activeBoards,
+): SqliteRow | undefined {
+  const statement = connection.prepare(`
+    SELECT ${catalogColumns}
+    ${catalogTables}
+    WHERE m.actor_id = ? AND b.board_id = ? AND ${condition}
+  `);
+  statement.setReadBigInts(true);
+
+  return statement.get(actorId, boardId);
+}
+
+function getActiveBoard(
+  connection: SqliteConnection,
+  actorId: string,
+  boardId: string,
+): CatalogBoardSummary | undefined {
+  const row = readBoardRow(connection, actorId, boardId, activeBoards);
+
+  return row && readSummary(row);
+}
+
 function getManagedBoard(
   connection: SqliteConnection,
   actorId: string,
   boardId: string,
 ): CatalogManagedBoard | undefined {
-  const statement = connection.prepare(`
-    SELECT ${catalogColumns}
-    ${catalogTables}
-    WHERE m.actor_id = ? AND b.board_id = ? AND l.owner_actor_id = m.actor_id
-  `);
-  statement.setReadBigInts(true);
-  const row = statement.get(actorId, boardId);
+  const row = readBoardRow(connection, actorId, boardId, 'l.owner_actor_id = m.actor_id');
   if (!row) {
     return undefined;
   }
@@ -348,7 +378,7 @@ function saveBoard(
   actorId: string,
   receipt: CatalogCreatedReceipt,
 ): number {
-  const { commandId, board } = receipt;
+  const { commandId, board, folderId } = receipt;
   const { boardId, title, updatedAtMillis, pinned, entryVersion } = board;
   if (updatedAtMillis === undefined) {
     throw new Error('New catalog entries require an update timestamp.');
@@ -371,6 +401,15 @@ function saveBoard(
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `)
     .run(actorId, commandId, boardId, title, updatedAtMillis, Number(pinned), entryVersion);
+
+  if (folderId !== undefined) {
+    placeBoard(connection, actorId, boardId, folderId);
+    connection
+      .prepare(
+        'INSERT INTO catalog_create_folders (actor_id, command_id, folder_id) VALUES (?, ?, ?)',
+      )
+      .run(actorId, commandId, folderId);
+  }
 
   return Number(updatedAtMillis);
 }
@@ -444,6 +483,7 @@ export function createCatalogRepository(
             return rejected;
           },
           getManagedBoard: (actorId, boardId) => getManagedBoard(connection, actorId, boardId),
+          getActiveBoard: (actorId, boardId) => getActiveBoard(connection, actorId, boardId),
           readFolder: (actorId, folderId) => readFolder(connection, actorId, folderId),
           saveFolder: (actorId, folder) => {
             saveFolder(connection, actorId, folder);

@@ -26,6 +26,7 @@ const renameErrors: Readonly<Record<CatalogManagementRejectionReason, string>> =
   entryVersionChanged: staleEntry,
   stateChanged: staleEntry,
   invalidCommand: '名称保存命令无效。',
+  folderNotFound: '未找到目标文件夹。',
   unknown: '服务端拒绝了名称保存。',
 };
 

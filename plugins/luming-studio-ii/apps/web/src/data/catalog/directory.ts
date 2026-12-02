@@ -19,6 +19,7 @@ export interface CatalogDirectorySnapshot {
 
 export interface CatalogDirectory {
   readonly subscribe: (listener: () => void) => () => void;
+  readonly subscribeChanges?: (listener: () => void) => () => void;
   readonly getSnapshot: () => CatalogDirectorySnapshot;
   readonly open: () => () => void;
   readonly setQuery: (query: string) => void;
@@ -111,6 +112,7 @@ export function createCatalogDirectory(
   initialPinnedOnly = false,
 ): CatalogDirectory {
   const listeners = new Set<() => void>();
+  const changeListeners = new Set<() => void>();
   let snapshot = loading('', 'recent', initialPinnedOnly);
   let owner: symbol | undefined;
   let active: AbortController | undefined;
@@ -151,12 +153,18 @@ export function createCatalogDirectory(
   }
 
   function observedChange(cursor: string) {
-    if (catalogCursor !== cursor) {
+    const changed = catalogCursor !== cursor;
+    if (changed) {
       refreshRequested = true;
       refreshRecoveryAttempted = false;
     }
 
     catalogCursor = cursor;
+    if (changed) {
+      for (const listener of changeListeners) {
+        listener();
+      }
+    }
     refreshIfReady();
   }
 
@@ -323,6 +331,13 @@ export function createCatalogDirectory(
 
       return () => {
         listeners.delete(listener);
+      };
+    },
+    subscribeChanges(listener) {
+      changeListeners.add(listener);
+
+      return () => {
+        changeListeners.delete(listener);
       };
     },
     getSnapshot: () => snapshot,

@@ -244,6 +244,127 @@ function updateBoard(studio: Studio, board: Artifact, action: 'pin' | 'trash' | 
   });
 }
 
+test('manages folders and board placement over MCP before opening any workbench panel', async () => {
+  const studio = await connect();
+  const visitor = await connect('mcp-folder-write-visitor');
+  const guest = await connect('catalog-guest');
+  const project = 'mcp-project';
+  const archive = 'mcp-archive';
+  try {
+    const original = await createBoard(studio, 'ExistingBoard');
+    expect(
+      (await studio.call('folder_manage', { action: 'create', folderId: project, name: '项目' }))
+        .structuredContent,
+    ).toMatchObject({
+      ok: true,
+      data: { folder: { id: project, name: '项目' } },
+    });
+    await studio.call('folder_manage', {
+      action: 'create',
+      folderId: archive,
+      parentFolderId: project,
+      name: '归档',
+    });
+    await studio.call('folder_manage', { action: 'rename', folderId: archive, name: '验收' });
+    expect(data(await studio.call('folder_list', { folderId: project }))).toMatchObject({
+      items: [{ type: 'folder', id: archive, name: '验收' }],
+    });
+
+    const creation = {
+      action: 'create',
+      commandId: 'mcp-create-review',
+      title: '验收清单',
+      folderId: archive,
+    };
+    const created = await studio.call('artifact_manage', creation);
+    expect(created.structuredContent).toMatchObject({ ok: true, data: { folderId: archive } });
+    const { artifact: board } = data<{ artifact: Artifact }>(created);
+    expect((await studio.call('artifact_manage', creation)).structuredContent).toEqual(
+      created.structuredContent,
+    );
+
+    for (const changed of [{ title: '其他标题' }, { folderId: project }]) {
+      expect(
+        (await studio.call('artifact_manage', { ...creation, ...changed })).structuredContent,
+      ).toMatchObject({
+        ok: false,
+        error: { code: 'COMMAND_ID_REUSE' },
+      });
+    }
+    const absent = await studio.call('artifact_manage', {
+      ...creation,
+      commandId: 'no-target',
+      title: 'MissingFolderBoard',
+      folderId: 'missing-folder',
+    });
+    expect(absent.structuredContent).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    expect((await list(studio, { query: 'MissingFolderBoard' })).artifacts).toEqual([]);
+
+    const move = { action: 'move', boardId: original.id, folderId: archive };
+    for (const attempt of [1, 2]) {
+      const moved = await studio.call('artifact_manage', move);
+      expect(moved.structuredContent, String(attempt)).toMatchObject({
+        ok: true,
+        data: { boardId: original.id, folderId: archive },
+      });
+    }
+    const listing = await studio.call('folder_list', { folderId: archive });
+    expect(data(listing)).toMatchObject({
+      path: [
+        { type: 'folder', id: project, name: '项目' },
+        { type: 'folder', id: archive, name: '验收' },
+      ],
+      items: expect.arrayContaining([
+        { type: 'whiteboard', id: original.id, name: original.title },
+        { type: 'whiteboard', id: board.id, name: '验收清单' },
+      ]),
+    });
+    const panel = await catalogPanelRequest(studio, BoardCatalogService.method.listFolder, {
+      folderId: archive,
+      pageSize: 10,
+    });
+    expect(panel.status).toBe(200);
+    const view = fromBinary(
+      BoardCatalogService.method.listFolder.output,
+      Buffer.from(panel.body, 'base64'),
+    );
+    expect(view.items).toHaveLength(2);
+    expect(
+      new Set(
+        view.items.map(({ item }) => (item.case === 'board' ? item.value.boardId : undefined)),
+      ),
+    ).toEqual(new Set([original.id, board.id]));
+
+    expect(
+      (await studio.call('artifact_read', { boardId: original.id, mode: 'summary' }))
+        .structuredContent,
+    ).toMatchObject({ ok: true });
+    expect(
+      (await visitor.call('folder_manage', { action: 'rename', folderId: archive, name: '私有' }))
+        .structuredContent,
+    ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    expect((await guest.call('artifact_manage', move)).structuredContent).toMatchObject({
+      ok: false,
+      error: { code: 'FORBIDDEN' },
+    });
+
+    for (const boardId of [original.id, board.id]) {
+      expect(
+        (await studio.call('artifact_manage', { action: 'move', boardId })).structuredContent,
+      ).toMatchObject({ ok: true, data: { boardId, folderId: null } });
+    }
+    expect(data(await studio.call('folder_list', { folderId: archive }))).toMatchObject({
+      items: [],
+    });
+    expect(
+      (await studio.call('artifact_manage', { action: 'receipt', commandId: creation.commandId }))
+        .structuredContent,
+    ).toEqual(created.structuredContent);
+  } finally {
+    await Promise.all([studio.close(), visitor.close(), guest.close()]);
+  }
+});
+
 test('lists active and owned recycled boards with search, pin filters, sort and management versions', async () => {
   const studio = await connect();
   const visitor = await connect('mcp-list-visitor');

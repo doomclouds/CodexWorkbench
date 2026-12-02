@@ -2,9 +2,15 @@ import assert from 'node:assert/strict';
 import {
   BoardCatalogService,
   BoardLifecycleAction,
+  CatalogRejectionReason,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { expect, test } from 'vitest';
+import {
+  catalogRowCounts,
+  folderReceiptInsertFailure,
+  rejectCatalogFolderReceiptInserts,
+} from '../support/catalog-database.js';
 import { grantCatalogEditor } from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
@@ -21,6 +27,7 @@ const foreignId = 'f1000000-0000-4000-8000-000000000003';
 const {
   createBoard,
   createFolder,
+  getCatalogCommandReceipt,
   listBoards,
   listFolder,
   renameFolder,
@@ -33,6 +40,8 @@ const server = useWhiteboardTestServer((request) => {
   switch (id) {
     case 'agent':
       return { id: owner, kind: 'agent' };
+    case 'agent-create':
+      return { id: owner, kind: 'agent', creationAuthorId: 'folders-creation-agent' };
     case 'guest':
       return { id: owner, guestScope: 'lan' };
     case owner:
@@ -86,7 +95,7 @@ test('persists nested folders and placement without changing the board or its ca
 
   await addFolder(childId, '二级', parentId);
   const beforeMove = await catalogCursor();
-  await place(boardId, childId);
+  expect(await place(boardId, childId)).toMatchObject({ boardId, folderId: childId });
   const afterMove = await catalogCursor();
   expect(afterMove).not.toBe(beforeMove);
   await place(boardId, childId);
@@ -109,7 +118,9 @@ test('persists nested folders and placement without changing the board or its ca
     firstScene,
   );
 
-  await place(boardId, '');
+  const returned = await place(boardId, '');
+  expect(returned.boardId).toBe(boardId);
+  expect(returned.folderId).toBeUndefined();
   expect((await contents(childId)).items).toEqual([]);
   expect((await contents()).items.at(-1)?.item).toMatchObject({
     case: 'board',
@@ -168,20 +179,7 @@ test('does not expose foreign directories or allow agents, guests or non-managin
       folderId: parentId,
       pageSize: 1,
     }),
-    await sendWhiteboardRequest(server.address, outsider, renameFolder, {
-      folderId: parentId,
-      name: 'Denied',
-    }),
-    await sendWhiteboardRequest(server.address, outsider, createFolder, {
-      folderId: childId,
-      parentFolderId: parentId,
-      name: 'Denied',
-    }),
     await sendWhiteboardRequest(server.address, outsider, moveBoardToFolder, {
-      boardId: board.boardId,
-      folderId: foreignId,
-    }),
-    await sendWhiteboardRequest(server.address, owner, moveBoardToFolder, {
       boardId: board.boardId,
       folderId: foreignId,
     }),
@@ -192,15 +190,134 @@ test('does not expose foreign directories or allow agents, guests or non-managin
       folderId: childId,
       name: 'Denied',
     }),
+    await sendWhiteboardRequest(server.address, 'guest', createBoard, {
+      commandId: 'guest-create-denied',
+      title: 'Denied',
+      folderId: parentId,
+    }),
   ];
 
   for (const response of forbidden) {
     expect(response.status).toBe(403);
     expect(await response.text()).toBe('');
   }
+
+  const hidden = [
+    await sendWhiteboardRequest(server.address, outsider, renameFolder, {
+      folderId: parentId,
+      name: 'Denied',
+    }),
+    await sendWhiteboardRequest(server.address, outsider, createFolder, {
+      folderId: childId,
+      parentFolderId: parentId,
+      name: 'Denied',
+    }),
+    await sendWhiteboardRequest(server.address, owner, moveBoardToFolder, {
+      boardId: board.boardId,
+      folderId: foreignId,
+    }),
+    await sendWhiteboardRequest(server.address, owner, moveBoardToFolder, {
+      boardId: board.boardId,
+      folderId: childId,
+    }),
+    await sendWhiteboardRequest(server.address, owner, moveBoardToFolder, {
+      boardId: 'missing-board',
+      folderId: parentId,
+    }),
+  ];
+
+  for (const response of hidden) {
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe('');
+  }
+
   expect((await contents(parentId)).items[0]?.item).toMatchObject({
     case: 'board',
     value: { boardId: board.boardId },
   });
   expect(server.errors).toHaveLength(0);
+});
+
+test('creates a board in its target and replays the original receipt after moving it', async () => {
+  await addFolder(parentId, '原始位置');
+  const request = { commandId: 'create-in-folder', title: ' 目录白板 ', folderId: parentId };
+  const original = await callWhiteboard(server.address, 'agent-create', createBoard, request);
+  const receipt = original.receipt;
+  assert.ok(receipt?.outcome.case === 'created');
+  const { boardId } = receipt.outcome.value;
+  expect(receipt.folderId).toBe(parentId);
+  expect((await contents()).items.map(({ item }) => item.case)).toEqual(['folder']);
+  expect((await contents(parentId)).items[0]?.item).toMatchObject({
+    case: 'board',
+    value: { boardId, title: '目录白板' },
+  });
+
+  await place(boardId);
+  await server.restart();
+  const saved = await callWhiteboard(server.address, owner, getCatalogCommandReceipt, {
+    commandId: request.commandId,
+  });
+  expect(saved.result).toEqual({ case: 'receipt', value: receipt });
+  expect(
+    await callWhiteboard(server.address, owner, createBoard, {
+      ...request,
+      title: '目录白板',
+    }),
+  ).toEqual(original);
+
+  for (const changed of [{ folderId: undefined }, { title: '新标题' }]) {
+    const conflicting = await callWhiteboard(server.address, owner, createBoard, {
+      ...request,
+      ...changed,
+    });
+    expect(conflicting.receipt?.outcome).toMatchObject({
+      case: 'rejected',
+      value: { reason: CatalogRejectionReason.COMMAND_ID_REUSE },
+    });
+  }
+  expect((await contents(parentId)).items).toEqual([]);
+  expect((await contents()).items.at(-1)?.item).toMatchObject({
+    case: 'board',
+    value: { boardId },
+  });
+});
+
+test('rejects missing or private creation targets without writing a board or receipt', async () => {
+  await addFolder(foreignId, '他人目录', undefined, outsider);
+  const before = catalogRowCounts(server.databasePath);
+  const request = { commandId: 'create-missing-folder', title: '目录不存在' };
+
+  for (const folderId of [foreignId, childId, 'invalid-folder!']) {
+    const response = await callWhiteboard(server.address, owner, createBoard, {
+      ...request,
+      folderId,
+    });
+    expect(response.receipt?.outcome).toMatchObject({
+      case: 'rejected',
+      value: { reason: CatalogRejectionReason.FOLDER_NOT_FOUND },
+    });
+    expect(response.receipt?.folderId).toBeUndefined();
+  }
+  expect(catalogRowCounts(server.databasePath)).toEqual(before);
+  expect((await contents()).items).toEqual([]);
+});
+
+test('rolls back a folder creation receipt failure after registering and placing the board', async () => {
+  await addFolder(parentId, '失败测试目录');
+  const before = catalogRowCounts(server.databasePath);
+  rejectCatalogFolderReceiptInserts(server.databasePath);
+  const commandId = 'create-folder-receipt-rollback';
+  const response = await sendWhiteboardRequest(server.address, owner, createBoard, {
+    commandId,
+    title: '不能残留',
+    folderId: parentId,
+  });
+  expect(response.status).toBe(500);
+  expect(server.errors[0]).toMatchObject({ message: folderReceiptInsertFailure });
+  expect(catalogRowCounts(server.databasePath)).toEqual(before);
+  expect((await contents(parentId)).items).toEqual([]);
+  const lookup = await callWhiteboard(server.address, owner, getCatalogCommandReceipt, {
+    commandId,
+  });
+  expect(lookup.result).toMatchObject({ case: 'notRecorded', value: { commandId } });
 });

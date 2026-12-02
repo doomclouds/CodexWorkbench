@@ -16,6 +16,7 @@ import { CatalogQueryError, readCatalogCursor, writeCatalogCursor } from './curs
 import { duplicateBoard, type DuplicateBoardCommand } from './duplicate-board.js';
 import {
   createFolder,
+  hasFolder,
   listFolder,
   moveBoardToFolder,
   renameFolder,
@@ -23,6 +24,7 @@ import {
   type CatalogFolderPage,
   type CreateCatalogFolderRequest,
   type MoveCatalogBoardRequest,
+  type MoveCatalogBoardResult,
 } from './folders.js';
 import {
   manageBoard,
@@ -72,6 +74,7 @@ export interface CatalogTrashPage {
 export interface CreateBoardCommand {
   readonly commandId: string;
   readonly title: string;
+  readonly folderId?: string;
 }
 
 export interface CatalogApplication {
@@ -80,7 +83,7 @@ export interface CatalogApplication {
   listFolder(actor: CatalogActor, request: CatalogFolderListRequest): CatalogFolderPage | undefined;
   createFolder(actor: CatalogActor, request: CreateCatalogFolderRequest): CatalogFolder | undefined;
   renameFolder(actor: CatalogActor, request: CatalogFolder): CatalogFolder | undefined;
-  moveBoardToFolder(actor: CatalogActor, request: MoveCatalogBoardRequest): boolean;
+  moveBoardToFolder(actor: CatalogActor, request: MoveCatalogBoardRequest): MoveCatalogBoardResult;
   getBoardThumbnail(actor: CatalogActor, request: CatalogThumbnailRequest): CatalogThumbnailResult;
   createBoard(actor: CatalogActor, command: CreateBoardCommand): CatalogReceipt;
   duplicateBoard(actor: CatalogActor, command: DuplicateBoardCommand): CatalogReceipt;
@@ -166,10 +169,12 @@ function newBoard(
   services: CatalogServices,
   commandId: string,
   title: string,
+  folderId?: string,
 ): CatalogCreatedReceipt {
   return {
     kind: 'created',
     commandId,
+    ...(folderId !== undefined && { folderId }),
     board: {
       boardId: services.newBoardId(),
       title,
@@ -188,23 +193,27 @@ function createBoard(
   command: CreateBoardCommand,
 ): CatalogReceipt {
   const { commandId } = command;
+  const folderId = command.folderId || undefined;
   const title = normalizeBoardTitle(command.title);
 
   return repository.write((creation) => {
     const stored = creation.getReceipt(actor.id, commandId);
     if (stored) {
       const { receipt, duplicateSourceId } = stored;
-      return duplicateSourceId === undefined &&
-        receipt.kind === 'created' &&
-        receipt.board.title === title
-        ? receipt
-        : { kind: 'rejected', commandId, reason: 'commandIdReuse' };
+      const originalCreation = duplicateSourceId === undefined && receipt.kind === 'created';
+      const replay =
+        originalCreation && receipt.board.title === title && receipt.folderId === folderId;
+
+      return replay ? receipt : { kind: 'rejected', commandId, reason: 'commandIdReuse' };
     }
     if (title === undefined) {
       return { kind: 'rejected', commandId, reason: 'invalidTitle' };
     }
+    if (!hasFolder(creation, actor.id, folderId)) {
+      return { kind: 'rejected', commandId, reason: 'folderNotFound' };
+    }
 
-    const created = newBoard(services, commandId, title);
+    const created = newBoard(services, commandId, title, folderId);
     creation.saveBoard(actor.id, created, actor.creationAuthorId);
 
     return created;

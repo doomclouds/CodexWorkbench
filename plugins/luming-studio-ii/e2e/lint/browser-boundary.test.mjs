@@ -91,6 +91,7 @@ const workbenchFixtures = [
   ["browse", ["failNextWorkbenchRead"]],
   ["create", ["interceptNextBoardCreation"]],
   ["display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
+  ["folders", ["failNextFolderMove"]],
   ["import", ["chooseArchive", "failNextArchiveImport", "holdNextArchiveImport", "imageLoaded"]],
   ["link", ["workbenchLinkProbe"]],
   ["live", ["observeWorkbenchCatalog", "trackWorkbenchCard"]],

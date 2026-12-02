@@ -23,6 +23,10 @@ export interface MoveCatalogBoardRequest {
   readonly folderId?: string;
 }
 
+export type MoveCatalogBoardResult =
+  | ({ readonly kind: 'moved' } & MoveCatalogBoardRequest)
+  | { readonly kind: 'notFound' | 'forbidden' };
+
 const folderIdentifier = /^[A-Za-z0-9_-]{1,128}$/u;
 
 function requireFolderId(value: string): string {
@@ -47,8 +51,11 @@ function requireFolderName(value: string): string {
   return name;
 }
 
-function hasFolder(writer: CatalogWriter, actorId: string, folderId?: string): boolean {
-  return folderId === undefined || Boolean(writer.readFolder(actorId, folderId));
+export function hasFolder(writer: CatalogWriter, actorId: string, folderId?: string): boolean {
+  return (
+    folderId === undefined ||
+    (folderIdentifier.test(folderId) && Boolean(writer.readFolder(actorId, folderId)))
+  );
 }
 
 export function listFolder(
@@ -133,18 +140,23 @@ export function moveBoardToFolder(
   repository: CatalogRepository,
   actorId: string,
   { boardId, folderId: target }: MoveCatalogBoardRequest,
-): boolean {
-  const folderId = optionalFolderId(target);
+): MoveCatalogBoardResult {
+  const folderId = target || undefined;
 
   return repository.write((writer) => {
-    const managed = writer.getManagedBoard(actorId, boardId);
-    const available = managed?.board.canManage && managed.trashedAtMillis === undefined;
-    if (!available || !hasFolder(writer, actorId, folderId)) {
-      return false;
+    const board = writer.getActiveBoard(actorId, boardId);
+    if (!board) {
+      return { kind: 'notFound' };
+    }
+    if (!board.canManage) {
+      return { kind: 'forbidden' };
+    }
+    if (!hasFolder(writer, actorId, folderId)) {
+      return { kind: 'notFound' };
     }
 
     writer.placeBoard(actorId, boardId, folderId);
 
-    return true;
+    return { kind: 'moved', boardId, folderId };
   });
 }

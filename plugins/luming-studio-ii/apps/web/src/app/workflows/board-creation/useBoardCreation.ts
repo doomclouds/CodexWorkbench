@@ -13,7 +13,7 @@ type CreationState = WorkbenchPageProps['creation']['state'];
 type CreationAction = Exclude<CreationState, { kind: 'idle' }>['action'];
 
 type CreationIntent =
-  | { readonly action: 'create' }
+  | { readonly action: 'create'; readonly folderId?: string }
   | { readonly action: 'duplicate'; readonly sourceBoardId: string };
 
 type CreationCommand =
@@ -48,6 +48,7 @@ const rejectionMessages: Record<
 > = {
   invalidTitle: '白板名称无效。',
   forbidden: '当前权限无法执行这项操作。',
+  folderNotFound: '目标文件夹已不存在。',
   entryVersionChanged: '来源作品已更新，请刷新后再试。',
   stateChanged: '来源作品目前无法复制。',
   invalidCommand: '作品操作无效。',
@@ -122,7 +123,10 @@ async function submit(
 
 function pendingCommand(intent: CreationIntent, commandId: string): CreationCommand {
   return intent.action === 'create'
-    ? { action: 'create', request: { commandId, title: defaultBoardTitle } }
+    ? {
+        action: 'create',
+        request: { commandId, title: defaultBoardTitle, folderId: intent.folderId },
+      }
     : { action: 'duplicate', request: { commandId, sourceBoardId: intent.sourceBoardId } };
 }
 
@@ -130,11 +134,14 @@ function checkReceipt(receipt: CatalogReceipt, command: CreationCommand) {
   if (receipt.commandId !== command.request.commandId) {
     return actionLabel[command.action] + '回执与当前命令不匹配。';
   }
-
-  if (command.action === 'duplicate' && receipt.kind === 'created') {
-    if (receipt.board.boardId === command.request.sourceBoardId) {
-      return '复制回执未返回新的作品。';
-    }
+  if (receipt.kind !== 'created') {
+    return;
+  }
+  if (command.action === 'create' && receipt.folderId !== command.request.folderId) {
+    return '创建回执与请求的目录不匹配。';
+  }
+  if (command.action === 'duplicate' && receipt.board.boardId === command.request.sourceBoardId) {
+    return '复制回执未返回新的作品。';
   }
 }
 
@@ -230,8 +237,8 @@ export function useBoardCreation({
     run(attempt, 'creating');
   }
 
-  function create() {
-    begin({ action: 'create' });
+  function create(folderId?: string) {
+    begin({ action: 'create', folderId });
   }
 
   function duplicate(sourceBoardId: string) {
