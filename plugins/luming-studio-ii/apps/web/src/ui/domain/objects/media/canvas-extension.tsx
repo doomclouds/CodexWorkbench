@@ -195,6 +195,6 @@ const linkView: (props: CanvasObjectViewProps) => ReturnType<typeof LinkView> = 
 export const linkExtension = {
   kind: 'link',
   capabilities: mediaCapabilities,
-  placement: { kind: 'link', label: '链接', width: 320, height: 94, fill: '#ffffff' },
+  placement: { kind: 'link', label: '链接', width: 320, height: 94 },
   View: linkView,
 } satisfies CanvasObjectExtension;

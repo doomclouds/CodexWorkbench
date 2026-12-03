@@ -12,8 +12,12 @@
 }
 
 .studio-ui-canvas-selection-outline {
-  border: 1px solid var(--studio-ui-canvas-selection, #a78bfa);
+  border: 1px solid var(--studio-ui-canvas-selection, Highlight);
   transform-origin: center;
+}
+
+.studio-ui-canvas-selection-outline[data-canvas-section-selection] {
+  border-color: transparent;
 }
 
 .studio-ui-canvas-selection-actions {
@@ -31,10 +35,10 @@
   overflow: auto;
   scrollbar-width: thin;
   border: 1px solid var(--studio-ui-canvas-selection-border, var(--studio-ui-border, GrayText));
-  border-radius: 10px;
+  border-radius: 13px;
   background: var(--studio-ui-canvas-selection-surface, var(--studio-ui-surface, Canvas));
   color: var(--studio-ui-text, CanvasText);
-  box-shadow: 0 5px 18px #0002;
+  box-shadow: var(--board-shadow, 0 5px 18px #0002);
   pointer-events: auto;
 }
 
@@ -47,8 +51,12 @@
 }
 
 .studio-ui-canvas-marquee {
-  border: 1px solid var(--studio-ui-accent, #eb6c36);
-  background-color: rgba(235, 108, 54, 0.09);
+  border: 1px solid var(--studio-ui-canvas-selection, Highlight);
+  background-color: color-mix(
+    in srgb,
+    var(--studio-ui-canvas-selection, Highlight) 10%,
+    transparent
+  );
 }
 
 .studio-ui-canvas-transform-handle,
@@ -66,9 +74,8 @@
 .studio-ui-canvas-transform-handle {
   width: 10px;
   height: 10px;
-  border: 1.5px solid var(--studio-ui-canvas-selection, #a78bfa);
-  background: #ffffff;
-  box-shadow: 0 0 0 0.5px #1118;
+  border: 1.5px solid var(--studio-ui-canvas-selection, Highlight);
+  background: var(--studio-ui-surface, Canvas);
   transform: translate(-50%, -50%);
 }
 
@@ -258,7 +265,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--studio-ui-canvas-selection, #a78bfa);
+  background: var(--studio-ui-canvas-selection, Highlight);
   transform: translate(-50%, -50%);
 }
 
@@ -281,7 +288,7 @@
   inline-size: 8px;
   block-size: 8px;
   border-radius: 50%;
-  background: var(--studio-ui-canvas-selection, #a78bfa);
+  background: var(--studio-ui-canvas-selection, Highlight);
   content: '';
   pointer-events: none;
   transition: scale 0.12s;
@@ -294,7 +301,7 @@
 .studio-ui-canvas-port[data-canvas-connector-handle] {
   inline-size: 10px;
   block-size: 10px;
-  border: 1.5px solid var(--studio-ui-canvas-selection, #a78bfa);
+  border: 1.5px solid var(--studio-ui-canvas-selection, Highlight);
   background: #ffffff;
   box-shadow: 0 0 0 0.5px #1118;
   cursor: move;

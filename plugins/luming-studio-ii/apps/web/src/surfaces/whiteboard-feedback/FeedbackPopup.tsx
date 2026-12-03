@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import type { FeedbackPoint } from '../../data/feedback/index.js';
+import type { CanvasRect } from '../../ui/domain/canvas/index.js';
 import {
   commentPopupGutter,
   commentPopupWidth,
@@ -15,6 +16,7 @@ interface FeedbackPopupProps {
   readonly anchor?: HTMLElement | null;
   readonly canvas: RefObject<HTMLDivElement | null>;
   readonly point?: FeedbackPoint;
+  readonly readingBounds?: CanvasRect;
   readonly onClose: () => void;
   readonly onOutside?: () => void;
   readonly restoreFocus?: () => void;
@@ -64,6 +66,7 @@ function positionPopup(
   kind: FeedbackPopupProps['kind'],
   anchor: HTMLElement | null | undefined,
   point: FeedbackPoint | undefined,
+  readingBounds: CanvasRect | undefined,
 ) {
   const view = layer.ownerDocument.defaultView;
   if (!view) {
@@ -72,8 +75,16 @@ function positionPopup(
 
   const viewport = { width: view.innerWidth, height: view.innerHeight };
   const bounds = canvas.getBoundingClientRect();
-  const canvasViewport = visibleCanvas(bounds, viewport);
   const anchored = kind === 'list' || kind === 'cluster';
+  const region = readingBounds
+    ? new DOMRect(
+        bounds.left + readingBounds.x,
+        bounds.top + readingBounds.y,
+        readingBounds.width,
+        readingBounds.height,
+      )
+    : bounds;
+  const canvasViewport = visibleCanvas(region, viewport);
   if (!anchored) {
     layer.style.maxWidth = Math.max(0, canvasViewport.width - commentPopupGutter * 2) + 'px';
   }
@@ -113,6 +124,7 @@ export function FeedbackPopup({
   anchor,
   canvas,
   point,
+  readingBounds,
   onClose,
   onOutside,
   restoreFocus,
@@ -121,7 +133,7 @@ export function FeedbackPopup({
   const root = useRef<HTMLDivElement>(null);
   const place = useEffectEvent(() => {
     if (root.current && canvas.current) {
-      positionPopup(root.current, canvas.current, kind, anchor, point);
+      positionPopup(root.current, canvas.current, kind, anchor, point, readingBounds);
     }
   });
   const closeFromOutside = useEffectEvent(() => onOutside?.());

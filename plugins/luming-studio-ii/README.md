@@ -111,7 +111,7 @@ Studio 通过 `objectExtensions` 装配内置定义。扩展按 `kind` 声明放
 
 Canvas 管理图层、选区、手势、焦点和裁剪。对象的 `View` 接收几何投影和独立的 `payloadById` 载荷，按自身规则管理正文与编辑状态。通过 `request` 提交操作时，Canvas 附上当前对象身份，宿主按预期版本返回确认或拒绝。对象可在草稿和编辑会话期间报告保活，Canvas 在对象有在途请求时也会保留挂载。
 
-对象注册文件只能引用 Canvas 的公开类型。Canvas 通过注册表调用对象能力。白板在装配文档和 HTML 扩展时分别提供文档素材读写与 HTML 文件读取。只读预览仍可读取获准的文档素材，文档上传随对象和编辑权限生效。源码与组件测试都受依赖门禁约束，测试通过公开入口执行真实模块。
+对象注册文件只能引用 Canvas 的公开类型。Canvas 通过注册表调用对象能力。白板为文档扩展提供素材读写，只读预览可读取获准的文档素材，上传随对象和编辑权限生效。独立 HTML 页面通过自己的 Surface 读取源码并运行预览。源码与组件测试都受依赖门禁约束，测试通过公开入口执行真实模块。
 
 按终端中的本地 Vite 地址打开 `/tests/fixtures/canvas/`。验收页用基础控件提供工具切换和模拟回执，可以检查预览、确认、拒绝、迟到确认及原生输入。
 
@@ -182,7 +182,7 @@ Web 构建在原有控件库输出之外提供 `apps/web/dist/app/`。部署该�
 
 Web 根路径进入工作台。搜索、排序和分页从 `BoardCatalogService` 读取目录摘要。新建白板通过命令 ID 获取回执，目录、空白场景、创建者权限和成功回执一起提交。打开白板后使用既有的 `WhiteboardService`，`?board=<白板 ID>` 可直接定位白板。
 
-工作台、白板和回收站通过 `apps/web/src/app/routes.ts` 登记。架构 Lint 校验页面目录和装配入口。跨页的操作通知由 `apps/web/src/app/shell/operation-notice/` 呈现。
+工作台、白板、HTML 页面和回收站通过 `apps/web/src/app/routes.ts` 登记。`?page=<页面 ID>` 可直接打开独立 HTML 页面。架构 Lint 校验页面目录和装配入口。跨页的操作通知由 `apps/web/src/app/shell/operation-notice/` 呈现。
 
 ### 导入作品
 
@@ -200,7 +200,7 @@ Web 根路径进入工作台。搜索、排序和分页从 `BoardCatalogService`
 
 作品移入回收站后，房主可以用原白板地址只读查看。移入和恢复分别记录一个版次。恢复沿用原白板 ID、内容、素材和固定状态。
 
-`BoardCatalogService` 提供 `ListTrashedBoards`、`ManageBoard` 和 `PurgeBoards`。写入校验目录条目版本，通过原命令 ID 查询回执。清空先收齐确认时的作品和版本，每批最多提交 100 项。服务端逐项检查所有者、回收状态和版本，并在 SQLite 事务中保存批次结果。
+回收站通过 `BoardCatalogService.ListWorks` 加 `trashed: true` 读取作品，使用 `ManageBoard`、`ManageHtmlPage` 和 `PurgeBoards` 恢复或清理。写入校验目录条目版本，通过原命令 ID 查询回执。清空先收齐确认时的作品和版本，每批最多提交 100 项。服务端逐项检查所有者、回收状态和版本，并在 SQLite 事务中保存批次结果。
 
 ## Studio II E2E
 

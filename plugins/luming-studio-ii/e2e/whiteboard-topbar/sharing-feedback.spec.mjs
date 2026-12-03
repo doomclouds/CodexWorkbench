@@ -755,6 +755,80 @@ test("[TOPBAR-NOTE-04] 文档优先精确引用，标题和留白可回退到对
   });
 });
 
+for (const { width, height, colorScheme } of [
+  { width: 1366, height: 820, colorScheme: "dark" },
+  { width: 420, height: 720, colorScheme: "light" },
+]) {
+  test(`[TOPBAR-NOTE-10] 展开文档后备注留在正文区域（${width}px ${colorScheme}）`, async ({
+    page,
+    studio,
+  }, testInfo) => {
+    await page.emulateMedia({ colorScheme });
+    await openNativeNotes(page, studio);
+    const wholeDocument = "请一起核对全文";
+    const paragraph = "只针对这段的备注";
+    await ensurePointNotes(page);
+    await page.getByText(noteDocumentTitle, { exact: true }).click({ position: { x: 85, y: 2 } });
+    await checkNoteDraft(page, "文档 · " + noteDocumentTitle);
+    await saveBoardNote(page, wholeDocument);
+    const wholePin = notePin(page, wholeDocument);
+    await expect(wholePin).toBeVisible();
+
+    await ensurePointNotes(page);
+    await page.getByText(noteParagraph, { exact: true }).click();
+    await checkNoteDraft(page, "文档段落 · " + noteDocumentTitle);
+    await saveBoardNote(page, paragraph);
+    const paragraphPin = notePin(page, paragraph);
+    await expect(paragraphPin).toBeVisible();
+
+    await page.reload();
+    await expect(wholePin).toBeVisible();
+    await page.getByLabel("文档标题", { exact: true }).click();
+    await button(page, "编辑文档").click();
+    const back = button(page, "返回画板");
+    await expect(back).toBeVisible();
+    await button(page, "阅读文档").click();
+    await page.setViewportSize({ width, height });
+    const body = page.getByRole("region", { name: "文档正文", exact: true });
+    await expect(body).toBeVisible();
+    await expect(wholePin).toBeVisible();
+    await expect(paragraphPin).toBeVisible();
+    await screenshot(page, testInfo, `expanded-document-note-bounds-${width}`);
+
+    for (const pin of [wholePin, paragraphPin]) {
+      await expect
+        .poll(async () => {
+          const [marker, content] = await Promise.all([pin.boundingBox(), body.boundingBox()]);
+
+          return Boolean(
+            marker &&
+            content &&
+            marker.x >= content.x &&
+            marker.y >= content.y &&
+            marker.x + marker.width <= content.x + content.width &&
+            marker.y + marker.height <= content.y + content.height,
+          );
+        })
+        .toBe(true);
+    }
+
+    await openNoteList(page);
+    await expect(threadText(page, wholeDocument)).toBeVisible();
+    await expect(threadText(page, paragraph)).toBeVisible();
+    await button(page, "备注列表").click();
+    await expect(noteList(page)).toBeHidden();
+    await wholePin.click();
+    await expect(page.getByRole("dialog", { name: "备注线程", exact: true })).toContainText(
+      wholeDocument,
+    );
+    await button(page, "关闭备注").click();
+    await back.click();
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await expect(wholePin).toBeVisible();
+    await expect(paragraphPin).toBeVisible();
+  });
+}
+
 test("[TOPBAR-NOTE-05] 表头、单元格和边缘在选中前后都能添加表格备注", async ({
   page,
   studio,

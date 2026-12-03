@@ -29,6 +29,7 @@ import {
 
 interface VersionHistoryPanelProps {
   readonly anchor: HTMLElement;
+  readonly previewAnchor: HTMLElement | null;
   readonly boardId: string;
   readonly revision: bigint;
   readonly previewRevision?: bigint;
@@ -359,6 +360,7 @@ function OlderVersionsFooter({
 
 export function VersionHistoryPanel({
   anchor,
+  previewAnchor,
   boardId,
   revision,
   previewRevision,
@@ -644,10 +646,10 @@ export function VersionHistoryPanel({
   return (
     <AnchoredPopover
       open
-      anchor={anchor}
+      anchor={previewAnchor ?? anchor}
       label="版本历史面板"
       placement="bottom"
-      align="end"
+      align={previewAnchor ? 'end' : undefined}
       initialFocus={() => closeButton.current?.focus({ preventScroll: true })}
       restoreFocus={() => anchor.focus({ preventScroll: true })}
       onRequestClose={(reason) => {
@@ -658,7 +660,11 @@ export function VersionHistoryPanel({
         }
       }}
     >
-      <section className="whiteboard-history" ref={panel}>
+      <section
+        className="whiteboard-history"
+        data-previewing={Boolean(previewAnchor) || undefined}
+        ref={panel}
+      >
         {inspection ? (
           <>
             <HistoryDifferencePage

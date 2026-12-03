@@ -1,6 +1,6 @@
 # 对象与协作操作
 
-处理原生对象、资源、嵌入交互、协作工作区或历史恢复时阅读。工具按已保存的白板、当前授权和可核对的操作回执工作。
+处理原生对象、资源、独立 HTML 页面、协作工作区或历史恢复时阅读。工具按已保存的作品、当前授权和可核对的操作回执工作。
 
 ## 从旧操作迁到 Studio
 
@@ -12,7 +12,7 @@
 | 了解分区、正文结构或保存态画面 | `artifact_context`，见[按任务读取上下文](context-reading.md) |
 | 实际几何和正文写入 | `artifact_activity` 声明范围，`artifact_apply` 提交有序操作 |
 | 提议几个版本供用户审阅 | 用已确认冻结 `sourceId` 调 `artifact_suggest`，在备注列表预览或接受 |
-| 管理目录与处理回收站 | `artifact_manage` 或工作台、回收站 |
+| 管理目录与处理回收站 | 白板用 `artifact_manage`，独立 HTML 页面用 `html_page_manage`，也可从工作台或回收站操作 |
 | 讨论、署名、回复、编辑与解决 | `artifact_feedback` 或白板备注 |
 | 分享范围、角色、链接和成员 | `artifact_share` 或白板分享 |
 | 历史、差异、预览与恢复 | `artifact_read` 查历史与差异，在白板历史窗口预览和恢复 |
@@ -26,7 +26,7 @@
 
 ## 回收与永久删除
 
-工作台可移入回收站并从回收站恢复。工具对应 `artifact_manage action: "trash"` 和 `"restore"`，携实际 `boardId`、`expectedEntryVersion` 与稳定 `commandId`。改名、固定、创建和复制也使用此工具，按列表或工具回执取得变更后的目录项资料。
+工作台可移入回收站并从回收站恢复。白板使用 `artifact_manage action: "trash"` 和 `"restore"`，携实际 `boardId`、`expectedEntryVersion` 与稳定 `commandId`。白板改名、固定、创建和复制也使用此工具，按列表或工具回执取得变更后的目录项资料。HTML 页面使用[独立页面的管理工具](#独立-html-页面)。
 
 只有用户明确授权的已回收白板才能永久删除。`purge` 可用单一 `boardId`，或使用 `artifactIds` 指定 1 至 100 个目标。批量提供 `expectedEntryVersions` 并按 `deletedIds` 与各项 `failures` 报告。清空时先在回收站取得完整且明确的删除范围。目录项在提交前被他人恢复时会拒绝永久删除。已获授权的清理范围是插件管理的数据，不延伸到用户自己的下载文件和来源文件。
 
@@ -74,9 +74,9 @@
 白板和 HTML 页面共用作品目录。用 `artifact_list` 或 `folder_list` 的 `includeHtmlPages: true` 查看两类作品。
 
 - `html_page_manage` 以 `create` 接收 `title`、`source` 与可选的 `folderId`。后续操作使用返回的页面 ID。
-- `html_page_read action: "source"` 按 `pageId` 和可选 `revision` 读取。续页保留同一修订，传 `nextCursor`。用 `action: "versions"` 查修订历史。
+- `html_page_read action: "source"` 按 `pageId` 和可选 `revision` 读取。续页保留同一修订，将返回的 `nextCursor` 填入下一次请求的 `cursor`。用 `action: "versions"` 查修订历史。
 - `html_page_manage action: "save"` 校验 `expectedRevision`。重命名、固定、移动、回收、恢复和永久删除校验 `expectedEntryVersion`。每次写入使用稳定 `commandId`，结果未知时用原请求重试。
-- 工作台提供新建和导入。独立页可以运行已保存的修订，或编辑源码并保存。首版网页沙箱支持本机自包含代码及素材，限制外部网络和宿主能力。
+- 工作台可新建和打开 HTML 页面。打开作品即可运行已保存的页面。已有的 HTML 源码由 Agent 使用上述工具创建或保存，也可读取修订。网页沙箱支持本机自包含代码及素材，限制外部网络和宿主能力。
 
 ## 视图上下文与工作范围
 

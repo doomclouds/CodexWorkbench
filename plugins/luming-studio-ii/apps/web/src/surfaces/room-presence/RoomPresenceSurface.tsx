@@ -49,6 +49,8 @@ export interface RoomPresenceSlot {
 }
 
 export interface RoomPresenceSurfaceProps {
+  readonly participantsOpen?: boolean;
+  readonly onParticipantsOpenChange?: (open: boolean) => void;
   readonly session: BoardRoomSession;
   readonly viewport?: RoomPresenceViewport;
   readonly cursor?: BoardRoomPoint;
@@ -447,6 +449,8 @@ export function RoomPresenceSurface(props: RoomPresenceSurfaceProps) {
     remoteGesturePreviews: paused ? undefined : remoteGestures,
     participants: status !== 'accessLost' && (
       <ParticipantControl
+        panelOpen={props.participantsOpen}
+        onPanelOpenChange={props.onParticipantsOpenChange}
         participants={follow.participants}
         targetActor={follow.target?.actorId}
         canStartFollow={follow.canStartFollow}

@@ -4,10 +4,13 @@ import {
   AlignRight,
   Bold,
   Braces,
+  ChevronDown,
   Crop,
   Italic,
   Link,
   List,
+  Square,
+  Type,
 } from 'lucide-react';
 import {
   Fragment,
@@ -19,10 +22,11 @@ import {
 } from 'react';
 
 import type { WhiteboardArrangePreset, WhiteboardStylePatch } from '../../data/whiteboard/index.js';
-import type {
-  CanvasInlineFormat,
-  CanvasObject,
-  CanvasObjectKind,
+import {
+  CanvasShapeOutline,
+  type CanvasInlineFormat,
+  type CanvasObject,
+  type CanvasObjectKind,
 } from '../../ui/domain/canvas/index.js';
 import { FormatPalette, FormatPopover } from './GeometryFormatPanels.js';
 import type { GeometrySelectionAction } from './geometry-commands.js';
@@ -41,6 +45,7 @@ interface SelectionObjectControlsProps {
   readonly selection: readonly CanvasObject[];
   readonly canEdit: boolean;
   readonly disabled?: boolean;
+  readonly inlineEditing?: boolean;
   readonly theme?: 'light' | 'dark';
   readonly textStyleById?: ReadonlyMap<string, SelectionTextStyle>;
   readonly customColors?: readonly string[];
@@ -168,11 +173,22 @@ function fillChip(object: CanvasObject | undefined) {
   if (object?.hollow || transparent(object?.fill)) {
     return 'transparent';
   }
+  if (object?.kind === 'section') {
+    return object.transparent
+      ? 'transparent'
+      : (object.fill ?? 'var(--studio-ui-canvas-section-fill)');
+  }
 
   return object?.fill ?? defaultFill;
 }
 
-function FormControl({ selection, selected, disabled, onStyle }: FormatSelection) {
+function FormControl({
+  selection,
+  selected,
+  disabled,
+  onStyle,
+  compact,
+}: FormatSelection & { readonly compact: boolean }) {
   const shape = sharedValue(selection.map(outline));
 
   function handleChange(event: ChangeEvent<HTMLSelectElement>) {
@@ -190,7 +206,7 @@ function FormControl({ selection, selected, disabled, onStyle }: FormatSelection
     onStyle({ shapeForm: next, fill: restoreFill ? defaultFill : undefined });
   }
 
-  return (
+  const field = (
     <select
       className="geometry-format-select geometry-format-shape"
       aria-label="形状类型"
@@ -207,6 +223,24 @@ function FormControl({ selection, selected, disabled, onStyle }: FormatSelection
         </option>
       ))}
     </select>
+  );
+
+  if (!compact || shape === 'text' || !shape) {
+    return field;
+  }
+
+  return (
+    <span
+      className="geometry-format-shape-picker"
+      data-disabled={disabled || undefined}
+      title={shapes.find(([value]) => value === shape)?.[1]}
+    >
+      <span className="geometry-format-shape-glyph" aria-hidden="true">
+        <CanvasShapeOutline shape={shape} width={19} height={17} stroke="currentColor" hollow />
+      </span>
+      <ChevronDown size={12} aria-hidden="true" />
+      {field}
+    </span>
   );
 }
 
@@ -440,7 +474,7 @@ function BorderControl({ selection, selected, disabled, theme, inks, onStyle }: 
   }
 
   return (
-    <FormatPopover label="边框与线条" icon="☰" disabled={disabled}>
+    <FormatPopover label="边框与线条" icon={<Square size={17} />} disabled={disabled}>
       {() => (
         <>
           <div className="geometry-format-row">
@@ -478,6 +512,7 @@ function BorderControl({ selection, selected, disabled, theme, inks, onStyle }: 
 function FillControl({ selection, selected, theme, disabled, onStyle }: FormatSelection) {
   const canHollow = selection.every(({ kind }) => kind === 'shape');
   const documentsOnly = selection.every(({ kind }) => kind === 'document');
+  const notesOnly = selection.every(({ kind }) => kind === 'note');
 
   return (
     <FormatPopover
@@ -488,7 +523,7 @@ function FillControl({ selection, selected, theme, disabled, onStyle }: FormatSe
     >
       {() => (
         <FormatPalette
-          kind="fill"
+          kind={notesOnly ? 'noteFill' : 'fill'}
           value={storedColor(selected?.fill)}
           theme={theme}
           disabled={disabled}
@@ -642,6 +677,7 @@ export function GeometrySelectionObjectControls({
   selection,
   canEdit,
   disabled = false,
+  inlineEditing = false,
   theme,
   textStyleById,
   customColors,
@@ -651,6 +687,7 @@ export function GeometrySelectionObjectControls({
   onFormatObject,
 }: SelectionObjectControlsProps) {
   const selected = selection.length === 1 ? selection[0] : undefined;
+  const compact = selected?.kind === 'shape' && !inlineEditing;
   const objectControls = (
     <ObjectControls
       selected={selected}
@@ -687,22 +724,36 @@ export function GeometrySelectionObjectControls({
   const inlineControls = (
     <InlineFormatButtons selected={selected} disabled={disabled} onFormatObject={onFormatObject} />
   );
+  const textControls = supportsText ? (
+    <TextControls {...format} textStyleById={textStyleById} inlineControls={inlineControls} />
+  ) : (
+    inlineControls
+  );
 
   return (
     <Fragment key={JSON.stringify(ids)}>
       {supportsForm && (
         <FormControl
           {...format}
+          compact={compact}
           disabled={disabled || movable.length === 0}
           onStyle={(patch) => onAction({ kind: 'style', patch }, movable)}
         />
       )}
-      {supportsText ? (
-        <TextControls {...format} textStyleById={textStyleById} inlineControls={inlineControls} />
-      ) : (
-        inlineControls
-      )}
+      {supportsFill && <FillControl {...format} />}
       {supportsBorder && <BorderControl {...format} />}
+      {compact ? (
+        <FormatPopover
+          label="文字格式"
+          icon={<Type size={18} />}
+          disabled={disabled}
+          placement="top"
+        >
+          {() => <div className="geometry-format-text-tools">{textControls}</div>}
+        </FormatPopover>
+      ) : (
+        textControls
+      )}
       {objectControls}
       {selection.length > 1 && (
         <ArrangeControl
@@ -711,7 +762,6 @@ export function GeometrySelectionObjectControls({
           disabled={disabled || movable.length < 2}
         />
       )}
-      {supportsFill && <FillControl {...format} />}
     </Fragment>
   );
 }

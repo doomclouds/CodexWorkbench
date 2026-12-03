@@ -262,6 +262,6 @@ export const tableExtension: CanvasObjectExtension = {
     connect: true,
     inlineFormats: ['bold', 'italic', 'link', 'bullets', 'numbered'],
   },
-  placement: { kind: 'table', label: '表格', width: 480, height: 180, fill: '#ffffff' },
+  placement: { kind: 'table', label: '表格', width: 480, height: 180 },
   View: TableCanvasView,
 };

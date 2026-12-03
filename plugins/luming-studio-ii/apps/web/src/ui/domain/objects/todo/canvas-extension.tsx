@@ -20,8 +20,6 @@ import {
 } from './TodoObject.js';
 import { TodoContentConflict } from './useTodoEditor.js';
 
-const todoPaper = '#EFEFEF';
-
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -70,13 +68,13 @@ function todoPayload(id: string | undefined, payload: CanvasObjectPayload | unde
   }
 }
 
-function useLoadedTodoSnapshot(value: TodoObjectSnapshot | undefined, editing: boolean) {
+function useLoadedTodoSnapshot(value: TodoObjectSnapshot | undefined, retaining: boolean) {
   const [loaded, setLoaded] = useState(value);
   if (value && value !== loaded) {
     setLoaded(value);
   }
 
-  return value ?? (editing ? loaded : undefined);
+  return value ?? (retaining ? loaded : undefined);
 }
 
 function TodoPlacementView(props: CanvasObjectViewProps) {
@@ -153,15 +151,16 @@ function TodoCanvasBody({
   const [expandedEditing, setExpandedEditing] = useState(false);
   const current = useMemo(() => todoPayload(id, payload), [id, payload]);
   const editingContent = editing || expandedEditing;
-  const value = useLoadedTodoSnapshot(current, editingContent);
   const keepExpanded = expanded || expandedEditing;
   const nativeExpanded = expandedOnBoard || focusedReading;
+  const retaining = nativeExpanded || editing || keepExpanded;
+  const value = useLoadedTodoSnapshot(current, retaining);
   const bodyReadOnly = readOnly || current === undefined;
   useTodoCanvasActivity({
     hasSnapshot: value !== undefined,
     readOnly: bodyReadOnly,
     editing: editingContent,
-    retaining: nativeExpanded || editing || keepExpanded,
+    retaining,
     onEditingChange,
     onRetentionChange,
   });
@@ -170,7 +169,7 @@ function TodoCanvasBody({
   const height = geometry.height * zoom;
   const overview = isTodoOverview(width, height);
   const appearance = {
-    paper: object.fill ?? todoPaper,
+    paper: object.fill,
     uiScale: focusedReading ? 1 : 1 / zoom,
     headingLayout: todoHeadingLayout(width, height),
   };
@@ -266,7 +265,7 @@ function TodoCanvasBody({
 
 export const todoExtension: CanvasObjectExtension = {
   kind: 'todo',
-  placement: { kind: 'todo', label: '任务清单', width: 540, height: 420, fill: todoPaper },
+  placement: { kind: 'todo', label: '任务清单', width: 540, height: 420 },
   capabilities: {
     move: true,
     resize: true,

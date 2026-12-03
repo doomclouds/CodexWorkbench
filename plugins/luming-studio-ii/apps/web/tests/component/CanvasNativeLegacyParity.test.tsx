@@ -134,11 +134,11 @@ describe('Canvas legacy native content parity', () => {
       const todoPaper = todoFrame.style.getPropertyValue('--todo-paper');
 
       expect(docFrame.dataset.paperScheme).toBe(scheme);
-      expect(todoFrame.dataset.todoScheme).toBe(scheme);
+      expect(todoFrame.dataset.todoScheme).toBe(fill ? scheme : undefined);
       expect(docFrame.querySelector('.studio-document-title')?.textContent).toBe('文档');
       expect(todoFrame.querySelector('.studio-object-todo__title')?.textContent).toBe('清单');
       expect(paper.style.backgroundColor).not.toBe('');
-      expect(todoPaper).toBe(fill ?? '#EFEFEF');
+      expect(todoPaper).toBe(fill ?? '');
 
       render(props);
       expect(fixture.host.querySelector('[data-document-content-unavailable]')).toBeNull();

@@ -11,6 +11,7 @@ import { studioObjectExtensions, SvgPreviewDisplay } from '../../ui/domain/objec
 import {
   DocumentCanvasAssets,
   DocumentCanvasDraftPublisher,
+  DocumentCanvasReadingPaper,
   documentExtension,
 } from '../../ui/domain/objects/document/index.js';
 import { LinkDialog } from '../../ui/domain/objects/media/index.js';
@@ -32,7 +33,11 @@ import { readBoardDraftCurrent } from './local-board-drafts.js';
 import { useWhiteboardSession, type WhiteboardSession } from './session/use-whiteboard-session.js';
 import { renderSuggestionPreview } from './suggestion-preview.js';
 import { boardPanelActions, useBoardPanels } from './use-board-panels.js';
-import { readFeedbackView, useWorkspaceAnnotation } from './use-workspace-annotation.js';
+import {
+  readFeedbackView,
+  useReadingFeedbackBounds,
+  useWorkspaceAnnotation,
+} from './use-workspace-annotation.js';
 import { useWorkspaceEditing } from './use-workspace-editing.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { useWorkspaceTransfers } from './use-workspace-transfers.js';
@@ -301,6 +306,8 @@ function BoardWorkspace({
     panels.historyPreview,
   );
   const { documentReading, viewport: feedbackViewport } = feedbackView;
+  const [readingPaper, setReadingPaper] = useState<HTMLDivElement | null>(null);
+  const readingBounds = useReadingFeedbackBounds(canvasArea, readingPaper);
 
   const previewing = panels.historyPreview || panels.suggestionPreview;
   const expandedObjectId = scope?.expandedObjectId;
@@ -508,6 +515,7 @@ function BoardWorkspace({
   const selectionActions = (
     <WorkspaceSelectionBar
       selection={selectedObjects}
+      inlineEditing={selectedObjects.some(({ id }) => editingObjects.has(id))}
       locks={selectionLocks}
       editAvailable={Boolean(editService)}
       formatAvailable={editingReady}
@@ -722,7 +730,9 @@ function BoardWorkspace({
             >
               <TextSaveNoticePublisher.Provider value={publishTextSaveIssue}>
                 <DocumentCanvasDraftPublisher.Provider value={content.stageDocumentDraft}>
-                  {renderCanvas(room)}
+                  <DocumentCanvasReadingPaper.Provider value={setReadingPaper}>
+                    {renderCanvas(room)}
+                  </DocumentCanvasReadingPaper.Provider>
                 </DocumentCanvasDraftPublisher.Provider>
               </TextSaveNoticePublisher.Provider>
             </Viewing>
@@ -795,6 +805,7 @@ function BoardWorkspace({
               viewing: feedbackView.hidingFeedback,
               viewport: feedbackViewport,
               viewportSize,
+              readingBounds: documentReading ? readingBounds : undefined,
               objects: board.objects,
               selectedIds: selection,
               panelOpen: panels.feedbackOpen,
@@ -887,6 +898,8 @@ function BoardWorkspace({
 
   return features.renderPresence
     ? features.renderPresence({
+        participantsOpen: panels.participantsOpen,
+        onParticipantsOpenChange: panels.changeParticipantsOpen,
         viewport: viewportSize && { ...viewport, ...viewportSize },
         editingObjectIds,
         objectGeometry,

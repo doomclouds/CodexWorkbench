@@ -147,7 +147,7 @@ function useEditorPaper(
   composing: boolean,
 ) {
   useEffect(() => {
-    const paper = root.current?.closest<HTMLElement>('.studio-ui-scroll-region');
+    const paper = root.current?.closest<HTMLElement>('.studio-document-paper');
     if (!paper || !editable || composing) {
       return;
     }

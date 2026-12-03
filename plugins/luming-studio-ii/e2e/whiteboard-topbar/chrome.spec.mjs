@@ -87,16 +87,20 @@ test("[TOPBAR-CHROME-02] 主题切换改变画布颜色并沿用工作台偏好"
   await page.goto(board.url);
   await expect(boardName(page)).toHaveValue(title);
   const canvas = page.getByLabel(title, { exact: true }).last();
+  const selectedTool = button(page, "选择");
   const share = button(page, "分享");
   const toDark = button(page, "切换为暗色主题");
   const toLight = button(page, "切换为明亮主题");
 
   await expect(toDark).toBeVisible();
-  await expect(canvas).toHaveCSS("background-color", "rgb(245, 245, 245)");
+  await expect(canvas).toHaveCSS("background-color", "rgb(248, 245, 241)");
+  await expect(selectedTool).toHaveCSS("color", "rgb(150, 72, 47)");
   await screenshot(page, testInfo, "chrome-light-theme-entry");
   await toDark.click();
   await expect(toLight).toBeVisible();
-  await expect(canvas).toHaveCSS("background-color", "rgb(45, 49, 66)");
+  await expect(canvas).toHaveCSS("background-color", "rgb(34, 30, 27)");
+  await expect(selectedTool).toHaveCSS("color", "rgb(44, 38, 34)");
+  await expect(selectedTool).toHaveCSS("background-color", "rgb(235, 170, 146)");
   await screenshot(page, testInfo, "chrome-dark-theme-entry");
 
   await share.click();
@@ -106,13 +110,13 @@ test("[TOPBAR-CHROME-02] 主题切换改变画布颜色并沿用工作台偏好"
   await screenshot(page, testInfo, "chrome-share-without-theme");
 
   await page.reload();
-  await expect(canvas).toHaveCSS("background-color", "rgb(45, 49, 66)");
+  await expect(canvas).toHaveCSS("background-color", "rgb(34, 30, 27)");
   await expect(toLight).toBeVisible();
   await openWorkbench(page, studio);
   await expect(toLight).toBeVisible();
   await toLight.click();
   await button(page, "打开白板：" + title).click();
-  await expect(canvas).toHaveCSS("background-color", "rgb(245, 245, 245)");
+  await expect(canvas).toHaveCSS("background-color", "rgb(248, 245, 241)");
   await observe(testInfo, "theme-shared-preference", { persisted: true, canvasTheme: "light" });
 });
 

@@ -1,15 +1,18 @@
-.guest-access {
-  --guest-background: light-dark(#f7f6f3, #1f1e1d);
-  --guest-card: light-dark(#fff, #2a2927);
-  --guest-text: light-dark(#1f1e1d, #f2f1ee);
-  --guest-muted: light-dark(#6b6a66, #a8a6a0);
-  --guest-border: light-dark(#e3e1dc, #3a3936);
-  --studio-ui-accent: #c96442;
-  --studio-ui-accent-text: #fff;
+:is(.guest-access, .guest-session-denied, .guest-session-connection) {
+  --guest-background: var(--studio-ui-canvas, Canvas);
+  --guest-card: var(--board-float, Canvas);
+  --guest-text: var(--board-chrome-text, CanvasText);
+  --guest-muted: var(--board-chrome-muted, GrayText);
+  --guest-border: var(--board-float-border, ButtonBorder);
+  --guest-focus: var(--studio-ui-focus-ring, Highlight);
+}
+
+.guest-access,
+.guest-session-denied {
   display: grid;
   box-sizing: border-box;
   min-block-size: 100dvh;
-  place-items: center;
+  place-items: safe center;
   padding: 16px;
   background: var(--guest-background);
   color: var(--guest-text);
@@ -23,7 +26,7 @@
 .guest-access__card {
   box-sizing: border-box;
   inline-size: min(420px, 100%);
-  padding: 28px;
+  padding: clamp(20px, 5vw, 28px);
   border: 1px solid var(--guest-border);
   border-radius: 14px;
   background: var(--guest-card);
@@ -31,7 +34,8 @@
 
 .guest-access__card h1 {
   margin: 0 0 8px;
-  font-size: 20px;
+  font-size: 22px;
+  font-weight: 650;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -42,7 +46,17 @@
 }
 
 .guest-access__card p[role='alert'] {
-  color: light-dark(#a53131, #ff9b9b);
+  color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
+}
+
+.guest-access__card[data-denied='true'] {
+  text-align: center;
+}
+
+.guest-access__icon {
+  display: block;
+  margin: 0 auto 12px;
+  color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
 }
 
 .guest-access__card .guest-access__note {
@@ -65,10 +79,15 @@
 }
 
 .guest-access__card input {
+  min-block-size: 42px;
   padding: 10px 11px;
   border: 1px solid var(--guest-border);
   background: transparent;
   color: inherit;
+}
+
+.guest-access__card input[aria-invalid='true'] {
+  border-color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
 }
 
 .guest-access__card button {
@@ -78,56 +97,35 @@
   font-weight: 600;
 }
 
-.guest-access__card :is(input, button):focus-visible {
-  outline: 2px solid var(--studio-ui-accent);
-  outline-offset: 3px;
+.guest-access__card button[data-variant='primary']:disabled:not([aria-busy='true']) {
+  border-color: var(--guest-border);
+  background: color-mix(in srgb, var(--studio-ui-accent, Highlight) 18%, var(--guest-card));
+  color: var(--guest-muted);
+  opacity: 1;
 }
 
-.guest-session-denied,
-.guest-session-connection {
-  --guest-session-muted: light-dark(#69717c, #a6adb5);
-  --guest-session-soft: light-dark(#f0f0ee, #24272a);
+.guest-access__card :is(input, button):focus-visible {
+  outline: 2px solid var(--guest-focus);
+  outline-offset: 2px;
 }
 
 .guest-session-denied {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-block-size: 100dvh;
-  padding: 32px;
-  background: light-dark(#f6f6f5, #171819);
-  color: light-dark(#25282d, #f0f0ef);
-  text-align: center;
+  max-block-size: 100dvh;
+  overflow: auto;
 }
 
 .guest-session-denied:focus {
   outline: none;
 }
 
-.guest-session-denied > svg,
-.guest-session-denied__draft {
-  color: var(--guest-session-muted);
-}
-
-.guest-session-denied h1,
 .guest-session-denied p {
-  margin: 0;
-}
-
-.guest-session-denied h1 {
-  font-size: 24px;
-  font-weight: 550;
-}
-
-.guest-session-denied p {
-  max-inline-size: 420px;
+  margin: 0 0 10px;
+  color: var(--guest-text);
   overflow-wrap: anywhere;
 }
 
-.guest-session-denied__draft {
+.guest-session-denied .guest-session-denied__draft {
+  color: var(--guest-muted);
   font-size: 12px;
 }
 
@@ -135,10 +133,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 9px;
   padding: 9px 16px;
-  background: var(--guest-session-soft);
-  color: var(--guest-session-muted);
+  border-block-end: 1px solid var(--guest-border);
+  background: var(--board-chrome-hover, ButtonFace);
+  color: var(--guest-muted);
   font-size: 12px;
 }
 
@@ -159,6 +159,11 @@
   text-decoration: underline;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.guest-session-connection__retry:focus-visible {
+  outline: 2px solid var(--guest-focus);
+  outline-offset: 2px;
 }
 
 @keyframes guest-session-spin {

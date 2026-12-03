@@ -518,12 +518,16 @@ test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在�
     await expect
       .poll(async () => {
         const details = await readZoomDetails(page);
-        const title = item(details, nested.id)?.section;
+        const frame = item(details, nested.id);
+        const title = frame?.section;
         const neighbor = item(details, diagram.id)?.object;
         return (
           title &&
           neighbor &&
           Math.round(title.screenFont) === 14 &&
+          title.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+          title.box.y < frame.object.y &&
+          title.box.y + title.box.height > frame.object.y &&
           title.box.x + title.box.width <= neighbor.x
         );
       })

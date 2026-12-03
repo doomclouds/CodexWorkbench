@@ -25,7 +25,9 @@ interface VersionPreviewProps extends Pick<
   readonly scene: WhiteboardScene;
   readonly lifetime: AbortSignal;
   readonly restore: VersionRestore;
+  readonly actionHost: HTMLElement | null;
   readonly historyOpen: boolean;
+  readonly onPanelAnchor: (element: HTMLElement | null) => void;
   readonly onExit: () => void;
   readonly onRequestRestore: (
     revision: bigint,
@@ -50,10 +52,12 @@ function VersionExportControl({
   selection,
   busy,
   onExport,
+  actionHost,
 }: {
   readonly selection: readonly string[];
   readonly busy: boolean;
   readonly onExport: (format: ExportBoardVersionCommand['format'], scope: ExportBoardScope) => void;
+  readonly actionHost: HTMLElement | null;
 }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [scope, setScope] = useState<ScopeKind>('whole');
@@ -90,6 +94,7 @@ function VersionExportControl({
         anchor={anchor}
         label="导出历史版本"
         align="end"
+        portalRoot={actionHost}
         initialFocus={() => panel.current?.querySelector('select')?.focus({ preventScroll: true })}
         onRequestClose={(reason) => {
           setAnchor(null);
@@ -143,8 +148,10 @@ export function VersionPreview({
   service,
   lifetime,
   restore,
+  actionHost,
   historyOpen,
   renderPreview,
+  onPanelAnchor,
   onExit,
   onRequestRestore,
   download,
@@ -196,25 +203,26 @@ export function VersionPreview({
   );
 
   return (
-    <section
-      className="whiteboard-history-preview"
-      aria-label="历史版本预览"
-      onKeyDown={handleKeyDown}
-    >
-      <header className="whiteboard-history-preview__banner">
-        <p className="whiteboard-history-preview__heading">
-          <Clock3 size={16} aria-hidden="true" />
-          <span>正在预览版本 {scene.revision.toString()}，当前白板未改变。</span>
-        </p>
-        <div className="whiteboard-history-preview__controls">
-          <Button ref={exitButton} label="退出预览" variant="ghost" onActivate={onExit} />
-          <VersionExportControl
-            selection={selection}
-            busy={busy}
-            onExport={exporting.handleExport}
-          />
-          {canEdit && (
-            <>
+    <>
+      <section
+        className="whiteboard-history-preview"
+        aria-label="历史版本预览"
+        onKeyDown={handleKeyDown}
+      >
+        <header className="whiteboard-history-preview__banner">
+          <p className="whiteboard-history-preview__heading">
+            <Clock3 size={16} aria-hidden="true" />
+            <span>正在预览版本 {scene.revision.toString()}，当前白板未改变。</span>
+          </p>
+          <div className="whiteboard-history-preview__controls">
+            <Button ref={exitButton} label="退出预览" variant="ghost" onActivate={onExit} />
+            <VersionExportControl
+              selection={selection}
+              busy={busy}
+              onExport={exporting.handleExport}
+              actionHost={actionHost}
+            />
+            {canEdit && (
               <button
                 ref={restoreButton}
                 type="button"
@@ -235,48 +243,55 @@ export function VersionPreview({
                 恢复此版本
                 {selection.length > 0 && <ChevronDown size={12} aria-hidden="true" />}
               </button>
-              <ActionMenu
-                open={restoreAnchor !== null}
-                anchor={restoreAnchor}
-                label="恢复范围"
-                items={[
-                  { id: 'whole', label: '恢复整张白板' },
-                  {
-                    id: 'selection',
-                    label: '恢复所选对象 (' + selection.length + ')',
-                    disabled: selection.length === 0,
-                  },
-                ]}
-                returnFocus={focusRestore}
-                onAction={(value) => requestRestore(value === 'selection' ? 'selection' : 'whole')}
-                onRequestClose={() => setRestoreAnchor(null)}
-              />
-            </>
-          )}
-        </div>
-        {exporting.pending && <StatusText message="正在导出版本…" announcement="polite" busy />}
-        {exporting.notice && (
-          <div className="whiteboard-history-preview__notice">
-            <StatusText
-              message={exporting.notice.message}
-              tone={exporting.notice.tone}
-              announcement="polite"
-            />
-            {exporting.notice.retry && (
-              <Button
-                label={exporting.notice.retry.label}
-                variant="ghost"
-                disabled={busy}
-                onActivate={exporting.notice.retry.onActivate}
-              />
             )}
           </div>
-        )}
-        {!confirmation && !historyOpen && <RestoreRecovery restore={restore} canEdit={canEdit} />}
-      </header>
-      <div className="whiteboard-history-preview__canvas">
-        {renderPreview({ scene, loadPayloads, selection, onSelectionChange: setSelection })}
-      </div>
-    </section>
+          {exporting.pending && <StatusText message="正在导出版本…" announcement="polite" busy />}
+          {exporting.notice && (
+            <div className="whiteboard-history-preview__notice">
+              <StatusText
+                message={exporting.notice.message}
+                tone={exporting.notice.tone}
+                announcement="polite"
+              />
+              {exporting.notice.retry && (
+                <Button
+                  label={exporting.notice.retry.label}
+                  variant="ghost"
+                  disabled={busy}
+                  onActivate={exporting.notice.retry.onActivate}
+                />
+              )}
+            </div>
+          )}
+          {!confirmation && !historyOpen && <RestoreRecovery restore={restore} canEdit={canEdit} />}
+          <span
+            ref={onPanelAnchor}
+            className="whiteboard-history-preview__panel-anchor"
+            aria-hidden="true"
+          />
+        </header>
+        <div className="whiteboard-history-preview__canvas">
+          {renderPreview({ scene, loadPayloads, selection, onSelectionChange: setSelection })}
+        </div>
+      </section>
+      {canEdit && (
+        <ActionMenu
+          open={restoreAnchor !== null}
+          anchor={restoreAnchor}
+          label="恢复范围"
+          items={[
+            { id: 'whole', label: '恢复整张白板' },
+            {
+              id: 'selection',
+              label: '恢复所选对象 (' + selection.length + ')',
+              disabled: selection.length === 0,
+            },
+          ]}
+          returnFocus={focusRestore}
+          onAction={(value) => requestRestore(value === 'selection' ? 'selection' : 'whole')}
+          onRequestClose={() => setRestoreAnchor(null)}
+        />
+      )}
+    </>
   );
 }

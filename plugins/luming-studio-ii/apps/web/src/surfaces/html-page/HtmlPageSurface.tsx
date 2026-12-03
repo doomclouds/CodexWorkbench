@@ -53,7 +53,7 @@ function HtmlPageViewer({
       {state.kind === 'error' && (
         <div className="studio-html-page__status" role="alert">
           <p>{state.message}</p>
-          <Button label="重试" onActivate={retry} />
+          <Button label="重试" variant="primary" onActivate={retry} />
         </div>
       )}
       {state.kind === 'ready' && <HtmlPagePreview source={state.page.source} />}

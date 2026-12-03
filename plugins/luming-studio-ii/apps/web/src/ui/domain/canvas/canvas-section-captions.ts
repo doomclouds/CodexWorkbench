@@ -1,16 +1,14 @@
-import { sectionOverview, usesSectionOverview } from './adapters/caption-metrics.js';
+import {
+  sectionOverview,
+  usesSectionOverview,
+  type SectionCaptionLayout,
+} from './adapters/caption-metrics.js';
 import type { CanvasGeometry, CanvasObject, CanvasRect } from './contracts.js';
 import type { ProjectedCanvasObject, SceneIndex } from './scene/index.js';
 import { rectContainsRect } from './viewport/index.js';
 
 interface CaptionLayout {
-  readonly sectionWidths: ReadonlyMap<string, number>;
-}
-
-function above(geometry: CanvasGeometry, height: number, gap: number): CanvasRect {
-  const { x, y, width } = geometry;
-
-  return { x, y: y - gap - height, width, height };
+  readonly sections: ReadonlyMap<string, SectionCaptionLayout>;
 }
 
 function intersects(a: CanvasRect, b: CanvasRect) {
@@ -20,10 +18,10 @@ function intersects(a: CanvasRect, b: CanvasRect) {
   return x && y;
 }
 
-function sectionBand({ geometry }: ProjectedCanvasObject, zoom: number) {
-  return usesSectionOverview(zoom)
-    ? above(geometry, sectionOverview.height / zoom, sectionOverview.gap / zoom)
-    : above(geometry, 25, 10);
+function sectionBand({ geometry }: ProjectedCanvasObject, zoom: number, lift: number) {
+  const { x, y, width } = geometry;
+
+  return { x, y: y - lift / zoom, width, height: sectionOverview.height / zoom };
 }
 
 function eligibleSection({ object, geometry }: ProjectedCanvasObject, zoom: number) {
@@ -49,14 +47,22 @@ function bodyBlocks(
   return !enclosing;
 }
 
-function sectionWidth(index: SceneIndex, section: ProjectedCanvasObject, zoom: number) {
+function sectionWidth(
+  index: SceneIndex,
+  section: ProjectedCanvasObject,
+  zoom: number,
+  lift: number,
+) {
   const { geometry, object } = section;
   const rank = index.getEntry(object.id)?.layer ?? Infinity;
-  const caption = sectionBand(section, zoom);
-  const lift = (sectionOverview.height + sectionOverview.gap) / zoom;
+  const caption = sectionBand(section, zoom, lift);
+  const neighboringLift = sectionOverview.edgeLift / zoom;
   const candidate = { ...caption };
 
-  for (const entry of index.queryEntries({ ...caption, height: caption.height + lift })) {
+  for (const entry of index.queryEntries({
+    ...caption,
+    height: caption.height + neighboringLift,
+  })) {
     const neighbor = entry.projected;
     if (neighbor.object.id === object.id) {
       continue;
@@ -66,7 +72,7 @@ function sectionWidth(index: SceneIndex, section: ProjectedCanvasObject, zoom: n
     const titleBlocks =
       entry.layer < rank &&
       eligibleSection(neighbor, zoom) &&
-      intersects(sectionBand(neighbor, zoom), candidate);
+      intersects(sectionBand(neighbor, zoom, lift), candidate);
     const blocks = bodyBlocks(target, entry.bounds, geometry, candidate);
     if (titleBlocks || blocks) {
       candidate.width = Math.max(0, entry.bounds.x - caption.x - sectionOverview.gap / zoom);
@@ -79,14 +85,14 @@ function sectionWidth(index: SceneIndex, section: ProjectedCanvasObject, zoom: n
   return candidate.width;
 }
 
-function sectionCaptionWidths(
+function sectionCaptionLayout(
   index: SceneIndex,
   objects: readonly ProjectedCanvasObject[],
   zoom: number,
-): CaptionLayout['sectionWidths'] {
-  const widths = new Map<string, number>();
+): CaptionLayout['sections'] {
+  const positions = new Map<string, SectionCaptionLayout>();
   if (!usesSectionOverview(zoom)) {
-    return widths;
+    return positions;
   }
 
   for (const section of objects) {
@@ -94,13 +100,16 @@ function sectionCaptionWidths(
       continue;
     }
 
-    const width = sectionWidth(index, section, zoom);
-    if (width < section.geometry.width) {
-      widths.set(section.object.id, width);
+    const across = sectionWidth(index, section, zoom, sectionOverview.lift);
+    if (across * zoom < sectionOverview.minimumWidth) {
+      const width = sectionWidth(index, section, zoom, sectionOverview.edgeLift);
+      positions.set(section.object.id, { width, lift: sectionOverview.edgeLift });
+    } else if (across < section.geometry.width) {
+      positions.set(section.object.id, { width: across, lift: sectionOverview.lift });
     }
   }
 
-  return widths;
+  return positions;
 }
 
 export function canvasCaptionLayout(
@@ -108,6 +117,5 @@ export function canvasCaptionLayout(
   objects: readonly ProjectedCanvasObject[],
   zoom: number,
 ): CaptionLayout {
-  const sectionWidths = sectionCaptionWidths(index, objects, zoom);
-  return { sectionWidths };
+  return { sections: sectionCaptionLayout(index, objects, zoom) };
 }

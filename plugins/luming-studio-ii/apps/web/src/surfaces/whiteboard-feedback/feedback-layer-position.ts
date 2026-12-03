@@ -1,9 +1,31 @@
 import type { FeedbackPoint } from '../../data/feedback/index.js';
+import type { CanvasRect } from '../../ui/domain/canvas/index.js';
 
 export const commentPinSize = 28;
 export const commentPopupGutter = 8;
 export const commentsPanelWidth = 360;
 export const commentPopupWidth = 330;
+
+export function constrainCommentPin(
+  position: { left: number; top: number },
+  bounds: CanvasRect | undefined,
+) {
+  if (!bounds) {
+    return position;
+  }
+
+  const gutter = 4;
+  return {
+    left: Math.max(
+      bounds.x + gutter,
+      Math.min(position.left, bounds.x + bounds.width - commentPinSize - gutter),
+    ),
+    top: Math.max(
+      bounds.y + commentPinSize + gutter,
+      Math.min(position.top, bounds.y + bounds.height - gutter),
+    ),
+  };
+}
 
 interface LayerSize {
   readonly width: number;

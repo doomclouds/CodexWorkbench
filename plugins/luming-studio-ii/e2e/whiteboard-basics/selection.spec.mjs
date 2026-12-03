@@ -319,10 +319,25 @@ test("[WB-SELECT-05] 屏边和窄窗的选区工具栏与菜单完整可操作",
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expectSelection(page, studio, [b]);
+  const typography = toolbar.getByRole("button", { name: "文字格式", exact: true });
+  await typography.press("Enter");
+  const formatting = page.getByRole("dialog", { name: "文字格式", exact: true });
+  await expect(formatting.getByRole("combobox", { name: "文字大小", exact: true })).toBeFocused();
+  await expectFits(formatting, page);
+  const formattingBox = await formatting.boundingBox();
+  const dock = await page.getByRole("toolbar", { name: "白板工具", exact: true }).boundingBox();
+  expect(formattingBox).not.toBeNull();
+  expect(dock).not.toBeNull();
+  expect(formattingBox.y + formattingBox.height).toBeLessThanOrEqual(dock.y);
+  await screenshot(page, testInfo, "narrow-typography-tools");
+  await page.keyboard.press("Escape");
+  await expect(formatting).toBeHidden();
+  await expect(typography).toBeFocused();
   await observe(testInfo, "selection-menu-layout", {
     edgeWithinViewport: true,
     narrowWithinViewport: true,
     keyboardReachesLastItem: true,
+    typographyKeepsDockClear: true,
   });
 });
 

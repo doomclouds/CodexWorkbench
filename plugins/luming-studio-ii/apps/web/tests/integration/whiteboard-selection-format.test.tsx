@@ -105,6 +105,7 @@ test('uses the selected body format and submits its current payload version from
   try {
     await app.open(boardId);
     await app.drag({ x: 70, y: 70 }, { x: 70, y: 70 });
+    await app.click('文字格式');
     const font = app.host.querySelector<HTMLSelectElement>('select[aria-label="文字大小"]');
     expect(font?.value).toBe('28');
 
@@ -210,6 +211,7 @@ test('uses the actual swatch values for explicit white and ink text colors', asy
   try {
     await app.open(boardId);
     await app.drag({ x: 70, y: 70 }, { x: 70, y: 70 });
+    await app.click('文字格式');
     await app.click('文字颜色');
     const white = app.host.querySelector<HTMLButtonElement>('[aria-label="墨色 白色"]');
     const ink = app.host.querySelector<HTMLButtonElement>('[aria-label="墨色 墨色"]');

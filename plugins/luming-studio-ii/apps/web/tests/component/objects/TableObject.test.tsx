@@ -657,16 +657,16 @@ it('uses readable ink for a stored dark header independently of the body', () =>
   });
 
   expect(cell(0, 0).style.background).toBe('rgb(29, 66, 102)');
-  expect(cell(0, 0).style.color).toBe('rgb(245, 245, 245)');
-  expect(find('table').style.background).toBe('var(--studio-ui-canvas, Canvas)');
-  expect(find('table').style.color).toBe('var(--studio-ui-canvas-ink, CanvasText)');
+  expect(cell(0, 0).style.color).toBe('rgb(246, 238, 232)');
+  expect(find('table').style.background).toBe('var(--board-float, Canvas)');
+  expect(find('table').style.color).toBe('var(--board-chrome-text, CanvasText)');
 });
 
 it('uses the theme paper-2 surface for a table without stored header paint', () => {
   mountExtension(vi.fn<TableViewProps['request']>());
 
   expect(cell(0, 0).style.background).toContain('--studio-ui-canvas-paper-secondary');
-  expect(cell(0, 0).style.color).toBe('var(--studio-ui-canvas-ink, CanvasText)');
+  expect(cell(0, 0).style.color).toBe('var(--board-chrome-text, CanvasText)');
 });
 
 it('uses projected geometry while a table extension draft saves through the versioned receipt', async () => {

@@ -19,17 +19,17 @@
   z-index: 36;
   --studio-ui-surface: var(--board-float, Canvas);
   --studio-ui-border: var(--board-float-border, #d9d9d9);
-  --studio-ui-radius: 7px;
+  --studio-ui-radius: 13px;
   --studio-ui-text: var(--board-chrome-text, CanvasText);
 }
 
 .whiteboard-editor__tool-palette .studio-ui-anchored-popover {
   box-sizing: border-box;
   max-inline-size: calc(100vw - 24px);
-  padding: 7px 9px;
+  padding: 9px 10px;
   color: var(--board-chrome-muted, #5f6368);
   font-size: 12px;
-  box-shadow: 0 5px 20px #0002;
+  box-shadow: var(--board-shadow, 0 5px 20px #0002);
   transform: translateY(-4px);
 }
 

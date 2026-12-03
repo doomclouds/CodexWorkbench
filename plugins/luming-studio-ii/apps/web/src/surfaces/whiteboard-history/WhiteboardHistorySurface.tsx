@@ -34,6 +34,8 @@ function BoardHistorySession({
   renderPreview,
 }: WhiteboardHistorySurfaceProps) {
   const [preview, setPreview] = useState<HistoricalPreview>();
+  const [previewPanelAnchor, setPreviewPanelAnchor] = useState<HTMLElement | null>(null);
+  const [previewActionHost, setPreviewActionHost] = useState<HTMLDivElement | null>(null);
   const returningPreview = useRef<HistoricalPreview>(undefined);
   const restoreTrigger = useRef<() => void>(undefined);
   const notifyPreview = useEffectEvent((active: boolean) => onPreviewChange?.(active));
@@ -118,7 +120,7 @@ function BoardHistorySession({
   const busy = restore.pending !== undefined;
 
   return (
-    <>
+    <div className="whiteboard-history-layers" ref={setPreviewActionHost}>
       {preview && (
         <VersionPreview
           key={preview.scene.revision.toString()}
@@ -130,7 +132,9 @@ function BoardHistorySession({
           renderPreview={renderPreview}
           lifetime={preview.controller.signal}
           restore={restore}
+          actionHost={previewActionHost}
           historyOpen={Boolean(anchor)}
+          onPanelAnchor={setPreviewPanelAnchor}
           onExit={handleExit}
           onRequestRestore={handleRequestRestore}
         />
@@ -138,6 +142,7 @@ function BoardHistorySession({
       {anchor && (
         <VersionHistoryPanel
           anchor={anchor}
+          previewAnchor={preview ? previewPanelAnchor : null}
           boardId={boardId}
           revision={revision}
           previewRevision={preview?.scene.revision}
@@ -164,7 +169,7 @@ function BoardHistorySession({
           restoreFocus={focusAfterConfirmation}
         />
       )}
-    </>
+    </div>
   );
 }
 

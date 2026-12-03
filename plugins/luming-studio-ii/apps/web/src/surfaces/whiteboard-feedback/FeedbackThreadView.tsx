@@ -444,7 +444,7 @@ function ChangeEditDialog({ onKeep, onDiscard }: ChangeEditDialogProps) {
       onRequestClose={onKeep}
       initialFocus={() => keepButton.current?.focus()}
     >
-      <div className="whiteboard-feedback__actions">
+      <div className="whiteboard-feedback__actions whiteboard-feedback__draft-actions">
         <Button label="保留草稿" onActivate={onKeep} ref={keepButton} />
         <Button label="放弃并编辑" variant="primary" onActivate={onDiscard} />
       </div>

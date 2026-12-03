@@ -247,12 +247,28 @@ describe('MediaObject', () => {
 });
 
 describe('LinkObject', () => {
+  it('retains assigned paper colors and chooses their independent contrast scheme', () => {
+    fixture.render(<LinkObject label="自定义白纸" paper="#ffffff" />);
+    const tile = element<HTMLDivElement>('.luming-media-link');
+    expect(tile.dataset.linkPaperScheme).toBe('light');
+    expect(tile.style.backgroundColor).toBe('rgb(255, 255, 255)');
+
+    fixture.render(<LinkObject label="自定义深纸" paper="#253347" />);
+    expect(tile.dataset.linkPaperScheme).toBe('dark');
+    expect(tile.style.backgroundColor).toBe('rgb(37, 51, 71)');
+  });
+
   it('opens an HTTP(S) target with isolation and preserves its visible label', () => {
     fixture.render(<LinkObject label="架构规范" href="https://example.test/guide" />);
     expect(fixture.host.textContent).toContain('架构规范');
     const link = element<HTMLAnchorElement>('a[aria-label="打开链接"]');
 
     expect(link.href).toBe('https://example.test/guide');
+    expect(link.title).toBe('https://example.test/guide');
+    expect(element('.luming-media-link__content span').textContent).toBe('example.test');
+    expect(element('.luming-media-link__content span').getAttribute('title')).toBe(
+      'https://example.test/guide',
+    );
     expect(link.target).toBe('_blank');
     expect(link.relList.contains('noopener')).toBe(true);
     expect(link.relList.contains('noreferrer')).toBe(true);

@@ -185,7 +185,7 @@ function textPaintStyle({
     return undefined;
   }
 
-  const background = fill ?? (kind === 'note' ? '#fff0b5' : '');
+  const background = fill ?? (kind === 'note' ? '#fce9c2' : '');
   const hex =
     /^#([\da-f]{6})(?:ff)?$/iu.exec(background)?.[1] ??
     /^#([\da-f]{3})$/iu.exec(background)?.[1]?.replace(/./gu, '$&$&');
@@ -198,6 +198,10 @@ function textPaintStyle({
     0.2126 * linearChannel(hex.slice(0, 2)) +
     0.7152 * linearChannel(hex.slice(2, 4)) +
     0.0722 * linearChannel(hex.slice(4));
+
+  if (kind === 'note' && luminance >= 0.5) {
+    return { color: '#3b2c1d', '--studio-ui-text-link': '#713e20' };
+  }
 
   return {
     color: luminance >= 0.179 ? '#111827' : '#f5f5f5',
@@ -613,7 +617,7 @@ export const textExtension: CanvasObjectExtension = {
 export const noteExtension: CanvasObjectExtension = {
   kind: 'note',
   capabilities: richLabelCapabilities,
-  placement: { kind: 'note', label: '便签', width: 208, height: 184, fill: '#F9E56F' },
+  placement: { kind: 'note', label: '便签', width: 208, height: 184, fill: '#FCE9C2' },
   portClick: 'place',
   View: CanvasTextView,
 };
@@ -647,8 +651,6 @@ export const sectionExtension: CanvasObjectExtension = {
     label: '分区',
     width: 600,
     height: 360,
-    fill: '#EFEFEF',
-    stroke: '#9ca3af',
   },
   View: CanvasTextView,
 };

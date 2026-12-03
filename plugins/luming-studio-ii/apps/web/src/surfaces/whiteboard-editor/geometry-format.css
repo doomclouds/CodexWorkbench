@@ -24,6 +24,59 @@
   inline-size: 82px;
 }
 
+.geometry-format-shape-picker {
+  position: relative;
+  display: inline-flex;
+  inline-size: 39px;
+  block-size: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 6px;
+  background: var(--board-selected, ButtonFace);
+  color: var(--studio-ui-accent, Highlight);
+}
+
+.geometry-format-shape-picker:focus-within {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: -2px;
+}
+
+.geometry-format-shape-picker[data-disabled] {
+  opacity: 0.45;
+}
+
+.geometry-format-shape-glyph {
+  position: relative;
+  inline-size: 18px;
+  block-size: 15px;
+}
+
+.geometry-format-shape-picker .geometry-format-shape {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker) {
+  gap: 2px;
+  padding-inline: 5px;
+}
+
+.studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker)
+  .whiteboard-editor__selection-icon {
+  inline-size: 27px;
+}
+
+.studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker)
+  .whiteboard-editor__geometry-actions {
+  gap: 2px;
+}
+
 .geometry-format-font-size {
   inline-size: 112px;
 }
@@ -62,6 +115,14 @@
 .geometry-format-panel {
   display: grid;
   gap: 6px;
+}
+
+.geometry-format-text-tools {
+  display: flex;
+  max-inline-size: min(232px, calc(100vw - 54px));
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
 .geometry-format-row {

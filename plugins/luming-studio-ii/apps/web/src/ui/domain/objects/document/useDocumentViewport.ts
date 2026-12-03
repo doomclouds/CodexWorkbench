@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { ScrollRegionHandle, ScrollRegionPosition } from '../../../base/index.js';
 import type {
@@ -8,6 +8,7 @@ import type {
   DocumentNoteSource,
   DocumentObjectProps,
 } from './contracts.js';
+import { DocumentCanvasReadingPaper } from './document-presentation.js';
 import { blockText, flattenBlocks } from './model.js';
 
 const emptyPosition: ScrollRegionPosition = { left: 0, top: 0 };
@@ -114,6 +115,15 @@ export function useDocumentViewport(
   openingEditor = false,
 ) {
   const body = useRef<HTMLDivElement>(null);
+  const publishPaper = useContext(DocumentCanvasReadingPaper);
+  const publishReadingPaper = focused ? publishPaper : undefined;
+  const attachPaper = useCallback(
+    (node: HTMLDivElement | null) => {
+      body.current = node;
+      publishReadingPaper?.(node);
+    },
+    [publishReadingPaper],
+  );
   const scroll = useRef<ScrollRegionHandle>(null);
   const position = useRef({ inline: emptyPosition, expanded: emptyPosition });
   const previousMode = useRef(mode);
@@ -281,6 +291,7 @@ export function useDocumentViewport(
 
   return {
     body,
+    attachPaper,
     scroll,
     readSelection,
     noteForBlock,

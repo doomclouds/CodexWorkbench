@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type {
   CanvasContentLocation,
   CanvasContentLocationRequest,
+  CanvasRect,
   CanvasViewportSize,
 } from '../../ui/domain/canvas/index.js';
 import type {
@@ -53,6 +54,7 @@ export interface WhiteboardFeedbackSurfaceProps {
   readonly viewing: boolean;
   readonly viewport: FeedbackViewport;
   readonly viewportSize?: CanvasViewportSize;
+  readonly readingBounds?: CanvasRect | null;
   readonly objects: readonly FeedbackCanvasObject[];
   readonly selectedIds: readonly string[];
   readonly service: BoardFeedbackService;

@@ -4,7 +4,11 @@ import type { ResolvedConnection } from '../connectors/geometry.js';
 import type { CanvasGeometry, CanvasObjectDraft } from '../contracts.js';
 import { CanvasInkPath } from '../ink/CanvasInkPath.js';
 import { CanvasShapeOutline } from './CanvasShapeOutline.js';
-import { sectionOverview, usesSectionOverview } from './caption-metrics.js';
+import {
+  sectionOverview,
+  usesSectionOverview,
+  type SectionCaptionLayout,
+} from './caption-metrics.js';
 
 export interface CanvasPrimitiveFrameProps {
   readonly object: CanvasObjectDraft;
@@ -13,7 +17,7 @@ export interface CanvasPrimitiveFrameProps {
   readonly content?: ReactNode;
   readonly showCaption: boolean;
   readonly selected: boolean;
-  readonly sectionCaptionWidth?: number;
+  readonly sectionCaption?: SectionCaptionLayout;
   readonly connectorRoute?: ResolvedConnection;
 }
 
@@ -24,7 +28,7 @@ const minimumConnectorCaptionPixels = 8;
 interface SectionOverviewStyle extends CSSProperties {
   '--studio-ui-section-overview-font'?: string;
   '--studio-ui-section-overview-line'?: string;
-  '--studio-ui-section-overview-gap'?: string;
+  '--studio-ui-section-overview-lift'?: string;
   '--studio-ui-section-overview-width'?: string;
   '--studio-ui-section-editor-unit'?: string;
 }
@@ -98,7 +102,8 @@ export function CanvasSectionFrame({
   zoom,
   content,
   showCaption,
-  sectionCaptionWidth,
+  selected,
+  sectionCaption,
 }: CanvasPrimitiveFrameProps) {
   if (object.kind !== 'section') {
     return null;
@@ -106,7 +111,8 @@ export function CanvasSectionFrame({
 
   const { width, height } = geometry;
   const overview = usesSectionOverview(zoom);
-  const available = sectionCaptionWidth ?? width;
+  const available = sectionCaption?.width ?? width;
+  const lift = sectionCaption?.lift ?? sectionOverview.lift;
   const captionFits = available * zoom >= sectionOverview.minimumWidth && height * zoom >= 12;
   const overviewStyle: SectionOverviewStyle = {
     '--studio-ui-section-editor-unit': `${1 / zoom}px`,
@@ -114,7 +120,7 @@ export function CanvasSectionFrame({
       ? {
           '--studio-ui-section-overview-font': `${sectionOverview.fontSize / zoom}px`,
           '--studio-ui-section-overview-line': `${sectionOverview.height / zoom}px`,
-          '--studio-ui-section-overview-gap': `${sectionOverview.gap / zoom}px`,
+          '--studio-ui-section-overview-lift': `${lift / zoom}px`,
           '--studio-ui-section-overview-width': `${available}px`,
         }
       : undefined),
@@ -122,7 +128,7 @@ export function CanvasSectionFrame({
 
   return (
     <>
-      {object.strokeWidth !== 0 && (
+      {(object.strokeWidth !== 0 || selected) && (
         <SectionOverviewOutline geometry={geometry} dashed={object.dashed} />
       )}
       {showCaption && (

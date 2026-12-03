@@ -59,8 +59,6 @@ const builtInDefinitions: readonly CanvasBuiltInExtension[] = [
       label: '分区',
       width: 600,
       height: 360,
-      fill: '#EFEFEF',
-      stroke: '#9ca3af',
     },
     capabilities: detachedBox,
     Frame: CanvasSectionFrame,
@@ -87,7 +85,7 @@ const builtInDefinitions: readonly CanvasBuiltInExtension[] = [
   ),
   {
     ...placementDefinition(
-      { kind: 'note', label: '', width: 208, height: 184, fill: '#F9E56F' },
+      { kind: 'note', label: '', width: 208, height: 184, fill: '#FCE9C2' },
       passiveBox,
     ),
     portClick: 'place',

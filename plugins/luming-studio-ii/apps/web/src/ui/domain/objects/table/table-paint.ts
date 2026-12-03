@@ -9,12 +9,12 @@ interface ThemeColor {
   readonly css: string;
 }
 
-const paper = { light: '#f5f5f5', dark: '#2d3142', css: 'var(--studio-ui-canvas, Canvas)' };
-const ink = { light: '#2d3142', dark: '#f5f5f5', css: 'var(--studio-ui-canvas-ink, CanvasText)' };
+const paper = { light: '#fffdf9', dark: '#2d2621', css: 'var(--board-float, Canvas)' };
+const ink = { light: '#2c2622', dark: '#f6eee8', css: 'var(--board-chrome-text, CanvasText)' };
 const secondary = {
-  light: '#ececec',
-  dark: '#393e53',
-  css: 'var(--studio-ui-canvas-paper-secondary, light-dark(#ececec, #393e53))',
+  light: '#f2ece6',
+  dark: '#342b25',
+  css: 'var(--studio-ui-canvas-paper-secondary, light-dark(#f2ece6, #342b25))',
 };
 
 const semanticColors = new Map<string, ThemeColor>([
@@ -24,41 +24,41 @@ const semanticColors = new Map<string, ThemeColor>([
   [
     'muted',
     {
-      light: '#4f5d75',
-      dark: '#bfc0c0',
-      css: 'var(--studio-ui-canvas-muted, light-dark(#4f5d75, #bfc0c0))',
+      light: '#655a53',
+      dark: '#c7b5a9',
+      css: 'var(--studio-ui-canvas-muted, light-dark(#655a53, #c7b5a9))',
     },
   ],
   [
     'accent',
     {
-      light: '#eb6c36',
-      dark: '#f08a59',
-      css: 'var(--studio-ui-accent, light-dark(#eb6c36, #f08a59))',
+      light: '#96482f',
+      dark: '#ebaa92',
+      css: 'var(--studio-ui-accent, light-dark(#96482f, #ebaa92))',
     },
   ],
   [
     'link',
     {
-      light: '#2e5aa8',
-      dark: '#6a95d8',
-      css: 'var(--studio-ui-canvas-link, light-dark(#2e5aa8, #6a95d8))',
+      light: '#3f6351',
+      dark: '#a9cdb4',
+      css: 'var(--studio-ui-canvas-link, light-dark(#3f6351, #a9cdb4))',
     },
   ],
   [
     'soft',
     {
-      light: '#68738a',
-      dark: '#a4aec2',
-      css: 'var(--studio-ui-canvas-soft, light-dark(#68738a, #a4aec2))',
+      light: '#655a53',
+      dark: '#c7b5a9',
+      css: 'var(--studio-ui-canvas-soft, light-dark(#655a53, #c7b5a9))',
     },
   ],
   [
     'rule',
     {
-      light: '#bfc0c0',
-      dark: '#68738a',
-      css: 'var(--studio-ui-canvas-rule, light-dark(#bfc0c0, #68738a))',
+      light: '#c9b7a9',
+      dark: '#79675b',
+      css: 'var(--studio-ui-canvas-rule, light-dark(#c9b7a9, #79675b))',
     },
   ],
 ]);
@@ -78,8 +78,8 @@ const namedColors = new Map([
   ['terracotta', '#b64e2a'],
 ]);
 
-const fallbackLight = '#111111';
-const fallbackDark = '#f5f5f5';
+const fallbackLight = '#2c2622';
+const fallbackDark = '#f6eee8';
 const minimumContrast = 4.5;
 
 function readHex(input: string): RGBA | undefined {
@@ -160,8 +160,8 @@ function paintedInk(fill: string, currentInk: string, base: string) {
     return currentInk;
   }
 
-  const lightInk = luminance([17, 17, 17]);
-  const darkInk = luminance([245, 245, 245]);
+  const lightInk = luminance([44, 38, 34]);
+  const darkInk = luminance([246, 238, 232]);
 
   return contrast(lightInk, light) >= contrast(darkInk, light) ? fallbackLight : fallbackDark;
 }

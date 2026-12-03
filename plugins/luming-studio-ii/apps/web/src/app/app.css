@@ -18,8 +18,8 @@ body,
   inline-size: 100%;
   block-size: 100%;
   padding: 16px;
-  color: CanvasText;
-  background: Canvas;
+  color: light-dark(#2c2622, #f6eee8);
+  background: light-dark(#f8f5f1, #221e1b);
 }
 
 .studio-mcp-startup__spinner {
@@ -29,7 +29,7 @@ body,
   border: 2px solid currentColor;
   border-inline-end-color: transparent;
   border-radius: 50%;
-  color: color-mix(in srgb, CanvasText 62%, Canvas);
+  color: light-dark(#96482f, #ebaa92);
   animation:
     studio-mcp-startup-reveal 0s 160ms both,
     studio-mcp-startup-spin 0.8s 160ms linear infinite;
@@ -74,35 +74,58 @@ body,
 }
 
 .studio-whiteboard-app {
-  --studio-ui-system-canvas: Canvas;
-  --studio-ui-canvas: #f5f5f5;
-  --studio-ui-canvas-ink: #2d3142;
-  --studio-ui-canvas-muted: #4f5d75;
-  --studio-ui-canvas-grid: rgb(45 49 66 / 13%);
-  --studio-ui-canvas-paper-2: #ececec;
+  --board-chrome: light-dark(#f5f0eb, #28221d);
+  --board-chrome-border: light-dark(#e1d7cf, #524039);
+  --board-chrome-text: light-dark(#2c2622, #f6eee8);
+  --board-chrome-muted: light-dark(#655a53, #c7b5a9);
+  --board-chrome-hover: light-dark(#f2e7de, #45352d);
+  --board-float: light-dark(#fffdf9, #2d2621);
+  --board-float-border: var(--board-chrome-border);
+  --board-soft: light-dark(#f2ece6, #342b25);
+  --board-selected: light-dark(#f3e1d6, #493129);
+  --board-shadow: 0 8px 26px light-dark(#49302415, #0005);
+  --studio-ui-canvas: light-dark(#f8f5f1, #221e1b);
+  --studio-ui-canvas-ink: var(--board-chrome-text);
+  --studio-ui-canvas-muted: var(--board-chrome-muted);
+  --studio-ui-canvas-grid: light-dark(#80695726, #d2bfa72c);
+  --studio-ui-canvas-paper-2: var(--board-soft);
   --studio-ui-canvas-paper-secondary: var(--studio-ui-canvas-paper-2);
-  --studio-ui-canvas-soft: #68738a;
-  --studio-ui-canvas-rule: #bfc0c0;
-  --studio-ui-canvas-link: #2e5aa8;
-  --studio-ui-accent: #eb6c36;
-  --studio-work-header-height: 57px;
-  --studio-work-header-padding: 8px 20px;
-  --studio-work-header-title-gap: 9px;
-  --board-chrome: #ffffff;
-  --board-chrome-border: #d9d9d9;
-  --board-chrome-text: #202124;
-  --board-chrome-muted: #5f6368;
-  --board-chrome-hover: #f1f3f4;
-  --board-float: #ffffff;
-  --board-float-border: #d9d9d9;
+  --studio-ui-canvas-soft: var(--board-chrome-muted);
+  --studio-ui-canvas-rule: light-dark(#c9b7a9, #79675b);
+  --studio-ui-canvas-link: light-dark(#3f6351, #a9cdb4);
+  --studio-ui-canvas-selection: var(--studio-ui-accent);
+  --studio-ui-accent: light-dark(#96482f, #ebaa92);
+  --studio-ui-accent-text: light-dark(#fffdf9, #2c2622);
+  --studio-ui-success: var(--studio-ui-canvas-link);
+  --studio-ui-danger: light-dark(#ae4038, #ffa39e);
+  --studio-ui-focus: light-dark(#a65940, #efb79c);
+  --studio-ui-focus-ring: var(--studio-ui-focus);
+  --studio-ui-text: var(--board-chrome-text);
+  --studio-ui-muted: var(--board-chrome-muted);
+  --studio-ui-text-link: var(--studio-ui-canvas-link);
+  --studio-ui-surface: var(--board-float);
+  --studio-ui-border: var(--board-float-border);
+  --studio-ui-hover: var(--board-chrome-hover);
+  --studio-ui-button-background: var(--board-float);
+  --studio-ui-button-foreground: var(--board-chrome-text);
+  --studio-ui-radius: 12px;
+  --studio-ui-control-radius: 8px;
+  --studio-ui-dialog-title-weight: 650;
+  --studio-ui-dialog-shadow: var(--board-shadow);
+  --studio-ui-backdrop: light-dark(#38291e29, #17110e88);
+  --studio-ui-font: Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --studio-work-header-height: 64px;
+  --studio-work-header-padding: 8px 22px;
+  --studio-work-header-title-gap: 12px;
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  color: CanvasText;
-  background-color: var(--studio-ui-system-canvas);
+  color: var(--studio-ui-text);
+  background-color: var(--studio-ui-canvas);
+  font-family: var(--studio-ui-font);
 }
 
 .studio-app-page {
@@ -120,20 +143,12 @@ body,
 
 .studio-whiteboard-app[data-theme='dark'] {
   color-scheme: dark;
-  --studio-ui-canvas: #2d3142;
-  --studio-ui-canvas-ink: #f5f5f5;
-  --studio-ui-canvas-muted: #bfc0c0;
-  --studio-ui-canvas-grid: rgb(245 245 245 / 13%);
-  --studio-ui-canvas-paper-2: #393e53;
-  --studio-ui-canvas-soft: #a4aec2;
-  --studio-ui-canvas-rule: #68738a;
-  --studio-ui-canvas-link: #6a95d8;
-  --studio-ui-accent: #f08a59;
-  --board-chrome: #1e1f21;
-  --board-chrome-border: #393b3f;
-  --board-chrome-text: #eeeeee;
-  --board-chrome-muted: #a3a9ae;
-  --board-chrome-hover: #303236;
-  --board-float: #242527;
-  --board-float-border: #414347;
+}
+
+@media (max-width: 690px) {
+  .studio-whiteboard-app {
+    --studio-work-header-height: 55px;
+    --studio-work-header-padding: 7px 9px;
+    --studio-work-header-title-gap: 6px;
+  }
 }

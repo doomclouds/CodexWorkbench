@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useRef, useState, useSyncExternalStore } fr
 import type { CSSProperties, ReactNode } from 'react';
 
 import { builtInFrame, CanvasObjectContent } from '../adapters/index.js';
+import type { SectionCaptionLayout } from '../adapters/caption-metrics.js';
 import type { ResolvedConnection } from '../connectors/geometry.js';
 import type {
   CanvasObjectCapabilities,
@@ -41,7 +42,7 @@ interface CanvasObjectsProps {
   nativeGeometryScene?: boolean;
   drafts?: readonly CanvasDraftView[];
   zoom?: number;
-  sectionCaptionWidths?: ReadonlyMap<string, number>;
+  sectionCaptions?: ReadonlyMap<string, SectionCaptionLayout>;
   activeZoom: CanvasObjectStore<number>;
   activeZoomIds: ReadonlySet<string>;
   activeEmbedId?: string;
@@ -83,7 +84,7 @@ interface CanvasRenderedObjectProps {
   hidden?: boolean;
   selected?: boolean;
   singleSelected?: boolean;
-  sectionCaptionWidth?: number;
+  sectionCaption?: SectionCaptionLayout;
   keepPassiveContent?: boolean;
   embedActive?: boolean;
   canEdit?: boolean;
@@ -200,8 +201,6 @@ function objectStyle(
   { x, y, width, height, rotation }: CanvasGeometry,
   focusedReading?: boolean,
 ) {
-  const fill = object.fill?.toLowerCase();
-  const pinnedNote = object.kind === 'note' && fill === '#f9e56f';
   const native = object.kind === 'document' || object.kind === 'todo';
   const omitIdentity = (native || object.kind === 'section') && rotation === 0;
   const style: CanvasObjectStyle = {
@@ -210,8 +209,7 @@ function objectStyle(
     width,
     height,
     transform: omitIdentity ? undefined : `rotate(${rotation}deg)`,
-    color: pinnedNote ? 'light-dark(#0b0b0b, #efefef)' : undefined,
-    '--studio-ui-canvas-object-fill': pinnedNote ? 'light-dark(#f9e56f, #f5d515)' : object.fill,
+    '--studio-ui-canvas-object-fill': object.fill,
     '--studio-ui-canvas-object-stroke': object.stroke,
     '--studio-ui-canvas-object-stroke-width':
       object.strokeWidth === undefined ? undefined : `${object.strokeWidth}px`,
@@ -338,7 +336,7 @@ const CanvasObjectView = memo(
     hidden,
     selected = false,
     singleSelected,
-    sectionCaptionWidth,
+    sectionCaption,
     keepPassiveContent,
     embedActive = false,
     canEdit = false,
@@ -438,6 +436,7 @@ const CanvasObjectView = memo(
         data-canvas-object={id}
         data-canvas-draft={draft ? '' : undefined}
         data-canvas-transparent={transparent ? '' : undefined}
+        data-canvas-single-selected={singleSelected}
         data-canvas-locked={locked ? '' : undefined}
         data-canvas-focused-reading={focusedAttribute}
         data-canvas-controls={focusedAttribute}
@@ -459,7 +458,7 @@ const CanvasObjectView = memo(
           canEdit={canEdit}
           locked={locked === true}
           selected={selected}
-          sectionCaptionWidth={sectionCaptionWidth}
+          sectionCaption={sectionCaption}
           mode={mode}
           Frame={frame?.Frame}
         />
@@ -582,7 +581,7 @@ export const CanvasObjects = memo(
     nativeGeometryScene,
     drafts,
     zoom = 1,
-    sectionCaptionWidths,
+    sectionCaptions,
     activeZoom,
     activeZoomIds,
     activeEmbedId,
@@ -700,8 +699,8 @@ export const CanvasObjects = memo(
           frame={frame}
           {...objectView}
           selected={selected}
-          singleSelected={singleSelected}
-          sectionCaptionWidth={sectionCaptionWidths?.get(id)}
+          singleSelected={singleSelected || undefined}
+          sectionCaption={sectionCaptions?.get(id)}
           keepPassiveContent={extension?.isPassiveContentVisible ? activeLabel : undefined}
           focusedReading={focused}
           expanded={expanded}

@@ -35,8 +35,21 @@ import './document-object.css';
 const nativeControl = 'button,input,textarea,select,a[href],[contenteditable]';
 const vendorMenu =
   '.bn-suggestion-menu,[role="menu"],[role="listbox"],.bn-container [role="dialog"]';
-const readingBackground = '#ffffff';
-const readingInk = '#211f1d';
+const readingBackground = '#fffdf9';
+const readingInk = '#2c2622';
+
+function workspaceSurface(surface: CSSProperties, reading: boolean): CSSProperties {
+  if (!reading) {
+    return surface;
+  }
+
+  return {
+    ...surface,
+    backgroundColor: 'var(--studio-ui-canvas, Canvas)',
+    color: 'var(--board-chrome-text, CanvasText)',
+    colorScheme: undefined,
+  };
+}
 
 function panelPresentation(
   paper: DocumentObjectProps['paper'],
@@ -45,8 +58,8 @@ function panelPresentation(
   canvasLayout?: ReturnType<typeof documentLayout>,
 ) {
   const scheme = paper?.scheme ?? 'light';
-  const backgroundColor = paper?.fill ?? (scheme === 'dark' ? '#1c1d1e' : readingBackground);
-  const color = paper?.ink ?? (scheme === 'dark' ? '#f7f4ed' : readingInk);
+  const backgroundColor = paper?.fill ?? (scheme === 'dark' ? '#2d2621' : readingBackground);
+  const color = paper?.ink ?? (scheme === 'dark' ? '#f6eee8' : readingInk);
   const inline = expanded ? undefined : canvas;
   const layout = expanded ? undefined : (canvasLayout ?? (inline && documentLayout(inline)));
   const shell = { backgroundColor, color, colorScheme: scheme };
@@ -86,7 +99,7 @@ export function DocumentContentUnavailable({
       data-document-focused-reading={focusedReading || undefined}
       data-document-content-unavailable=""
       data-paper-scheme={shell.colorScheme}
-      style={surface}
+      style={workspaceSurface(surface, focusedReading)}
     >
       <DocumentViewportHeading
         inlineCanvas={layout !== undefined}
@@ -150,6 +163,7 @@ function DocumentCanvasHeading({
         </button>
       )}
       <svg
+        className="studio-document-page-icon"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -254,6 +268,7 @@ export function DocumentObject({
   const {
     scroll,
     body: paperNode,
+    attachPaper,
     currentId,
     handleScroll,
     captureSelection,
@@ -511,7 +526,7 @@ export function DocumentObject({
   const content = (
     <ScrollRegion label="文档正文" axis="both" contain ref={scroll} onScroll={handleScroll}>
       <div
-        ref={paperNode}
+        ref={attachPaper}
         className="studio-document-paper"
         data-canvas-drag-surface={expanded ? undefined : 'background'}
         style={shell}
@@ -552,7 +567,7 @@ export function DocumentObject({
       data-document-focused-reading={focusedReading || undefined}
       data-canvas-native={annotation.useNativeSurface ? '' : undefined}
       data-paper-scheme={shell.colorScheme}
-      style={surface}
+      style={workspaceSurface(surface, focusedReading)}
       onKeyDownCapture={handleKeyDownCapture}
       onKeyDown={handleKeyDown}
       onKeyUp={pan.handleKeyUp}

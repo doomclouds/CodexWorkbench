@@ -1,4 +1,5 @@
 export { DocumentObject } from './DocumentObject.js';
+export { DocumentCanvasReadingPaper } from './document-presentation.js';
 export {
   DocumentCanvasAssets,
   DocumentCanvasDraftPublisher,

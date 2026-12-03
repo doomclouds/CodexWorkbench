@@ -562,7 +562,7 @@ function CanvasSession(props: CanvasProps) {
             contentById={props.contentById}
             drafts={drafts}
             zoom={detailZoom}
-            sectionCaptionWidths={overviewTitles.sectionWidths}
+            sectionCaptions={overviewTitles.sections}
             activeZoom={activeZoom}
             activeZoomIds={activeZoomIds}
             activeEmbedId={activeEmbedId}

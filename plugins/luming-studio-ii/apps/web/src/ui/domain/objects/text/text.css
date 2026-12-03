@@ -28,7 +28,7 @@
 
 :is(.studio-ui-rich-text, .studio-ui-inline-text-editor) a,
 .studio-ui-text-object-link-open {
-  color: var(--studio-ui-text-link, light-dark(#2456a6, #aacbff));
+  color: var(--studio-ui-text-link, light-dark(#8a492e, #edaf98));
   text-decoration: underline;
   text-underline-offset: 0.12em;
 }

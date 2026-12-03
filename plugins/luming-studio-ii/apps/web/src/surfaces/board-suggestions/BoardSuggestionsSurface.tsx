@@ -75,11 +75,11 @@ function SuggestionResults({
   return (
     <>
       <SuggestionReadStatus list={list} showEmpty={showEmpty} />
+      <div className="board-suggestion-panel__list">{list.snapshot?.proposals.map(renderCard)}</div>
       {preview.failure && (
         <StatusText message={preview.failure} tone="error" announcement="polite" />
       )}
       {preview.loading && <StatusText message="正在读取方案预览…" announcement="polite" busy />}
-      <div className="board-suggestion-panel__list">{list.snapshot?.proposals.map(renderCard)}</div>
       {cursor && (
         <Button
           label="更多建议"

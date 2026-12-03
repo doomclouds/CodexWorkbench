@@ -144,6 +144,7 @@ function InvitationRow({
         type="button"
         className="board-sharing__button board-sharing__button--copy"
         aria-label={label}
+        data-copied={copied || undefined}
         disabled={actions.locked || (state.enabled && enabled && !url)}
         onClick={(event) => handleInvitationClick(event.currentTarget)}
       >
@@ -209,6 +210,7 @@ export function SharingInvitations({
           <button
             type="button"
             className="board-sharing__button board-sharing__button--copy"
+            data-copied={copiedUrl === memberUrl || undefined}
             aria-label="复制页面链接"
             disabled={actions.locked || !memberUrl}
             onClick={(event) => {

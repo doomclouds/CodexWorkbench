@@ -304,6 +304,64 @@ test("[EDIT-TODO-04] 任务保存被拒后重试，并在重启后保留勾选",
   await screenshot(page, testInfo, "todo-retried-and-restarted");
 });
 
+test("[EDIT-TODO-09] 勾选等待回执时静默保存并保留任务行位置和滚动", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await page.setViewportSize({ width: 820, height: 640 });
+  const title = "带长标题、需要滚动的待办保存反馈验证清单";
+  const tasks = Array.from({ length: 22 }, (_, index) => ({
+    id: "task-" + index,
+    text: "验收步骤 " + (index + 1),
+  }));
+  const board = await studio.seedBasicBoard({
+    title: "保存回执与任务布局",
+    objects: [
+      {
+        id: taskId,
+        kind: "todo",
+        label: title,
+        x: 90,
+        y: 120,
+        width: 240,
+        height: 250,
+        items: tasks,
+      },
+    ],
+  });
+  await page.goto(board.url);
+  const scope = await expand(page, title);
+  const checkbox = scope.getByRole("checkbox", { name: "完成任务：验收步骤 19", exact: true });
+  await checkbox.scrollIntoViewIfNeeded();
+  const before = (await readTodoPresentation(scope)).list;
+  expect(before.offset).toBeGreaterThan(0);
+  await screenshot(page, testInfo, "todo-before-pending-save");
+
+  const held = await controlNextTodoSave(page, studio, { boardId: board.id, mode: "hold" });
+  let pending;
+  try {
+    await checkbox.check();
+    await held.observed;
+    await expect(checkbox).toBeChecked();
+    await expect(scope).toHaveAttribute("aria-busy", "true");
+    pending = (await readTodoPresentation(scope)).list;
+    await screenshot(page, testInfo, "todo-while-save-receipt-is-held");
+    await expect(page.getByText("正在保存", { exact: true })).toHaveCount(0, { timeout: 1000 });
+  } finally {
+    held.release();
+    await held.finished;
+  }
+  await expect.poll(async () => (await savedTodo(studio, board))?.items[18]?.checked).toBe(true);
+  await expect(scope).not.toHaveAttribute("aria-busy", "true");
+  await expect(checkbox).toBeChecked();
+  await expect(checkbox).toBeEnabled();
+  const after = (await readTodoPresentation(scope)).list;
+  await observe(testInfo, "todo-save-geometry-and-scroll", { before, pending, after });
+  await screenshot(page, testInfo, "todo-after-pending-save");
+  expect(pending).toEqual(before);
+  expect(after).toEqual(before);
+});
+
 test("[EDIT-TODO-05] 本机只读访客可展开全部任务，无写入控件", async ({
   page,
   browser,
@@ -409,8 +467,19 @@ test("[EDIT-TODO-07] 35% 缩放下待办标题、任务和操作清晰可用", a
   await screenshot(page, testInfo, "todo-reading-at-35");
 
   const { x, y, height } = layout.checkboxHit;
-  await page.mouse.click(x + 2, y + height / 2);
-  await expect(check).not.toBeChecked();
+  const held = await controlNextTodoSave(page, studio, { boardId: board.id, mode: "hold" });
+  try {
+    await page.mouse.click(x + 2, y + height / 2);
+    await held.observed;
+    await expect(check).not.toBeChecked();
+    await expect(card).toHaveAttribute("aria-busy", "true");
+    await screenshot(page, testInfo, "todo-selected-while-save-receipt-is-held");
+    await expect(page.getByText("正在保存", { exact: true })).toHaveCount(0, { timeout: 1000 });
+  } finally {
+    held.release();
+    await held.finished;
+  }
+  await expect(card).not.toHaveAttribute("aria-busy", "true");
   await expect.poll(async () => (await savedTodo(studio, board))?.items[0].checked).toBe(false);
 
   await button(card, "编辑清单标题：" + taskTitle).click();

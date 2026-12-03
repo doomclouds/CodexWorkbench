@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode, RefCallback } from 'react';
 import type { DocumentObjectProps } from './contracts.js';
 
 type CanvasDocumentMetrics = NonNullable<DocumentObjectProps['canvas']>;
@@ -9,6 +9,9 @@ type DocumentZoomStyle = CSSProperties & { '--document-reading-shadow'?: string 
 const CanvasZoom = createContext<number | undefined>(undefined);
 const CanvasShadow = createContext<string | undefined>(undefined);
 export const CanvasDocumentLayout = createContext<DocumentLayout | undefined>(undefined);
+export const DocumentCanvasReadingPaper = createContext<RefCallback<HTMLDivElement> | undefined>(
+  undefined,
+);
 
 export function documentLayout(canvas: CanvasDocumentMetrics): DocumentLayout {
   const width = canvas.width * canvas.zoom;

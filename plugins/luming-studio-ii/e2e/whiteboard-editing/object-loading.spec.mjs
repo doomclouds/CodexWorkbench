@@ -81,14 +81,16 @@ function waitingLook(dark) {
     bodyIds.map((id) => [id, { ownsFrame: true, genericTitle: false }]),
   );
 
-  for (const id of ["document", "document-colored", "todo", "todo-colored"]) {
-    result[id].waitingPaint = id.endsWith("colored") ? "rgb(22, 37, 52)" : "rgb(239, 239, 239)";
-  }
+  const themedPaper = dark ? "rgb(45, 38, 33)" : "rgb(255, 253, 249)";
+  result.document.waitingPaint = "rgb(255, 253, 249)";
+  result.todo.waitingPaint = themedPaper;
+  result["document-colored"].waitingPaint = "rgb(22, 37, 52)";
+  result["todo-colored"].waitingPaint = "rgb(22, 37, 52)";
   for (const id of ["image", "video"]) {
-    result[id].waitingPaint = dark ? "rgb(57, 62, 83)" : "rgb(236, 236, 236)";
+    result[id].waitingPaint = dark ? "rgb(52, 43, 37)" : "rgb(242, 236, 230)";
     result[id].waitingMessage = expect.stringContaining("正在加载媒体");
   }
-  result.table.waitingPaint = dark ? "rgb(45, 49, 66)" : "rgb(245, 245, 245)";
+  result.table.waitingPaint = themedPaper;
   return result;
 }
 

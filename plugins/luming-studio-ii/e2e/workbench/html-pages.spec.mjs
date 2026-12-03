@@ -230,3 +230,32 @@ test("[WB-HTML-WORK-03] 根目录快捷入口新建 HTML 页面，刷新工作�
   await expect(heading(page, untitledPage)).toBeVisible();
   await expect(page).toHaveURL(url);
 });
+
+test("[WB-HTML-WORK-04] 窄窗的长作品名不裁切 HTML 正文右侧控件", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "交付计划与运营流程每周详细排期参数长期归档全量复验页面";
+  const source = `<button type="button" style="position:fixed;right:12px;bottom:12px">
+  运行预览
+</button>
+<script>document.querySelector('button').onclick = (event) => {
+  event.currentTarget.textContent = '已运行';
+};</script>`;
+  const work = await studio.seedHtmlPage({ title, source });
+  await page.setViewportSize({ width: 320, height: 360 });
+
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto(studio.url);
+    await pageCard(page, title).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe(work.id);
+    await expect(heading(page, title)).toBeInViewport({ ratio: 1 });
+    const authored = htmlPageFrame(page);
+    const run = button(authored, "运行预览");
+    await expect(run).toBeInViewport({ ratio: 1 });
+    await screenshot(page, testInfo, "narrow-long-html-title-" + colorScheme);
+    await run.click();
+    await expect(button(authored, "已运行")).toBeVisible();
+  }
+});

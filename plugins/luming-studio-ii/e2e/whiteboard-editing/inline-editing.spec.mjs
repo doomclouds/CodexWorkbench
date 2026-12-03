@@ -74,7 +74,7 @@ async function linkRoundTrip(page, studio, board, object, testInfo) {
   await expect(link).toHaveAttribute("href", url);
   await expect(link).toHaveCSS("text-decoration-line", "underline");
   if (object.kind === "note") {
-    await expect(link).toHaveCSS("color", "rgb(20, 53, 110)");
+    await expect(link).toHaveCSS("color", "rgb(113, 62, 32)");
   }
 
   await page.keyboard.press("ControlOrMeta+a");
@@ -127,6 +127,7 @@ async function editTextDuringColorChange(page, studio, board, current) {
   await page.reload();
   await expect(objectLabel(page, text)).toHaveCSS("color", "rgb(46, 139, 87)");
   await objectLabel(page, text).click();
+  await page.getByRole("button", { name: "文字格式", exact: true }).click();
   await page.getByRole("button", { name: "文字颜色", exact: true }).click();
   const white = page.getByRole("button", { name: "墨色 白色", exact: true });
   await expect(white).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -159,7 +160,7 @@ test("[EDIT-TEXT-01] 放大编辑形状和便签时保留选区格式入口，�
   }
 
   await expect(objectLabel(page, shape.label)).toHaveCSS("color", "rgb(17, 24, 39)");
-  await expect(objectLabel(page, note.label)).toHaveCSS("color", "rgb(17, 24, 39)");
+  await expect(objectLabel(page, note.label)).toHaveCSS("color", "rgb(59, 44, 29)");
   await beginEditing(page, note.label);
   await linkRoundTrip(page, studio, board, note, testInfo);
   const sectionBoard = await studio.seedBasicBoard({ title: "分区链接验收", objects: [section] });

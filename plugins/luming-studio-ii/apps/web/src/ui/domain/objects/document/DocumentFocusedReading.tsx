@@ -114,22 +114,25 @@ function DocumentFocusedReading({
   return (
     <>
       <header className="studio-document-focused-heading">
-        {onBack && (
-          <div className="studio-document-focused-back" data-canvas-presentation-exit="">
-            <Button
-              label="返回画板"
-              icon={<DocumentBackIcon />}
-              disabled={closingDisabled}
-              onActivate={onBack}
-            />
-          </div>
-        )}
-        {heading}
+        <div className="studio-document-focused-identity">
+          {onBack && (
+            <div className="studio-document-focused-back" data-canvas-presentation-exit="">
+              <Button
+                label="返回画板"
+                icon={<DocumentBackIcon />}
+                variant="ghost"
+                disabled={closingDisabled}
+                onActivate={onBack}
+              />
+            </div>
+          )}
+          {heading}
+        </div>
+        <div className="studio-document-focused-find">
+          <DocumentReaderTools viewport={viewport} searchField={searchField} showOutline={false} />
+        </div>
         {renderActions(outline)}
       </header>
-      <div className="studio-document-focused-find">
-        <DocumentReaderTools viewport={viewport} searchField={searchField} showOutline={false} />
-      </div>
       {showOutline && (
         <div className="studio-document-focused-mobile-outline">
           <DocumentOutlineSelect viewport={viewport} />

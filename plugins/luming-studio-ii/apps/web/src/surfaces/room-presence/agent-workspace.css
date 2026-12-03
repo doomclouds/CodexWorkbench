@@ -37,22 +37,27 @@
 
 .room-agent-release-button {
   max-inline-size: 90px;
-  padding: 3px 5px;
+  min-block-size: 25px;
+  padding: 3px 6px;
   border: 1px solid var(--room-presence-border);
-  border-radius: 5px;
-  background: transparent;
+  border-radius: 6px;
+  background: var(--room-presence-soft);
   color: var(--room-presence-text);
   font: inherit;
   cursor: pointer;
 }
 
 .room-agent-release-button:disabled {
-  opacity: 0.6;
+  opacity: var(--studio-ui-disabled-opacity, 0.55);
   cursor: default;
 }
 
 .room-agent-release-button[aria-busy='true'] {
   cursor: wait;
+}
+
+.room-agent-release-button:not(:disabled, [aria-disabled='true']):hover {
+  border-color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
 }
 
 .room-agent-release-button:focus-visible {
@@ -171,6 +176,7 @@
 }
 
 .room-agent-workspace-label .room-agent-release-button {
+  min-block-size: 0;
   padding: 2px 5px;
   border: 0;
   border-radius: 999px;
@@ -180,7 +186,8 @@
   pointer-events: auto;
 }
 
-.room-agent-workspace-label .room-agent-release-button:hover {
+.room-agent-workspace-label
+  .room-agent-release-button:not(:disabled, [aria-disabled='true']):hover {
   background: color-mix(in srgb, currentColor 24%, transparent);
 }
 
@@ -201,14 +208,15 @@
   max-width: 100%;
   padding: 5px 8px;
   border-radius: 5px;
-  background: light-dark(#fff, #292b35);
-  color: light-dark(#25262d, #f0f1f4);
+  border: 1px solid var(--board-float-border, ButtonBorder);
+  background: var(--board-float, Canvas);
+  color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
   white-space: normal;
 }
 
 [data-agent-state='stale'] > .room-agent-workspace-outline,
 [data-agent-terminal] > .room-agent-workspace-outline {
-  border-color: light-dark(#87929e, #8e9aa7);
+  border-color: var(--board-chrome-muted, GrayText);
   border-style: dashed;
   background-color: transparent;
 }
@@ -220,8 +228,8 @@
 
 [data-agent-state='stale'] > .room-agent-workspace-label,
 [data-agent-terminal] > .room-agent-workspace-label {
-  --agent-workspace-color: light-dark(#56616e, #454d59);
-  --agent-workspace-label-ink: #fff;
+  --agent-workspace-color: var(--board-chrome-hover, ButtonFace);
+  --agent-workspace-label-ink: var(--board-chrome-text, CanvasText);
 }
 
 @keyframes room-agent-orbit {

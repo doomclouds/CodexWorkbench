@@ -1,12 +1,13 @@
 .studio-html-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   inline-size: 100%;
   block-size: 100%;
   min-inline-size: 0;
   min-block-size: 0;
   overflow: hidden;
-  background: var(--board-chrome, Canvas);
+  background: var(--studio-ui-canvas, Canvas);
   color: var(--board-chrome-text, CanvasText);
 }
 
@@ -26,16 +27,16 @@
   margin: 0;
   padding-inline: 7px;
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 19px;
+  font-weight: 650;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .studio-html-page__header [data-icon-only] {
   flex-shrink: 0;
-  inline-size: 33px;
-  block-size: 33px;
+  inline-size: 40px;
+  block-size: 40px;
   min-inline-size: 0;
   min-block-size: 0;
   padding: 6px;
@@ -65,9 +66,30 @@
 }
 
 .studio-html-page__status {
+  display: grid;
   align-self: center;
   justify-self: center;
+  justify-items: center;
+  gap: 14px;
   margin: 0;
-  padding: 1rem;
+  padding: 16px 24px;
+  font-size: 15px;
+  line-height: 1.5;
   text-align: center;
+}
+
+.studio-html-page__status p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 690px) {
+  .studio-html-page__header h1 {
+    font-size: 14px;
+  }
+
+  .studio-html-page__header [data-icon-only] {
+    inline-size: 32px;
+    block-size: 34px;
+  }
 }

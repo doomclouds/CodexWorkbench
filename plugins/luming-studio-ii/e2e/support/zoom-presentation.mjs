@@ -27,11 +27,12 @@ export function readZoomDetails(page) {
         return null;
       }
 
-      const transform = getComputedStyle(node).transform;
+      const { transform, backgroundColor } = getComputedStyle(node);
       const scale = transform === "none" ? 1 : new DOMMatrixReadOnly(transform).a;
       return {
         text: label.textContent.trim(),
         screenFont: Number.parseFloat(getComputedStyle(label).fontSize) * zoom * scale,
+        backgroundColor,
         box,
       };
     }

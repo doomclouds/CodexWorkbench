@@ -14,7 +14,7 @@ import {
   FeedbackAuthorGlyph,
   feedbackAuthorName,
 } from './feedback-author.js';
-import { commentPinSize } from './feedback-layer-position.js';
+import { commentPinSize, constrainCommentPin } from './feedback-layer-position.js';
 import { groupFeedbackPins, type PositionedFeedbackPin } from './feedback-pin-groups.js';
 import { locateAnchor, screenPoint, worldPoint } from './geometry.js';
 
@@ -31,6 +31,7 @@ interface FeedbackPinsProps {
   readonly focusedObjectId?: string;
   readonly viewport: FeedbackViewport;
   readonly viewportSize?: WhiteboardFeedbackSurfaceProps['viewportSize'];
+  readonly readingBounds?: WhiteboardFeedbackSurfaceProps['readingBounds'];
   readonly picking: boolean;
   readonly onThread: (thread: FeedbackThread, trigger: HTMLButtonElement) => void;
   readonly onPick: (point: FeedbackPoint) => void;
@@ -70,6 +71,7 @@ export function FeedbackPins({
   focusedObjectId,
   viewport,
   viewportSize,
+  readingBounds,
   picking,
   onThread,
   onPick,
@@ -77,6 +79,27 @@ export function FeedbackPins({
 }: FeedbackPinsProps) {
   const [openCluster, setOpenCluster] = useState<string>();
   const colorFor = useContext(FeedbackAuthorColor);
+  const layerStyle = readingBounds
+    ? {
+        left: readingBounds.x,
+        top: readingBounds.y,
+        width: readingBounds.width,
+        height: readingBounds.height,
+        right: 'auto',
+        bottom: 'auto',
+      }
+    : undefined;
+
+  function pinOnLayer(point: FeedbackPoint) {
+    const position = screenPoint(point, viewport);
+    if (readingBounds === null || !pinIntersects(position, viewportSize)) {
+      return;
+    }
+
+    const { left, top } = constrainCommentPin(position, readingBounds);
+    return { left: left - (readingBounds?.x ?? 0), top: top - (readingBounds?.y ?? 0) };
+  }
+
   const visibleThreads = threads.flatMap((thread) => {
     const { id, anchor } = thread;
     const { target, targetMissing } = anchor;
@@ -95,11 +118,11 @@ export function FeedbackPins({
     const point =
       (id === selectedThreadId ? selectedThreadPoint : undefined) ??
       locateAnchor(anchor, objects, contentLocations?.get(id)?.point ?? contentPoints?.get(id));
-    const position = screenPoint(point, viewport);
+    const position = pinOnLayer(point);
 
-    return pinIntersects(position, viewportSize) ? [{ thread, position }] : [];
+    return position ? [{ thread, position }] : [];
   });
-  const draftPosition = draftPoint && screenPoint(draftPoint, viewport);
+  const draftPosition = draftPoint && pinOnLayer(draftPoint);
   const groups = Array.from(groupFeedbackPins(visibleThreads), (pins) => ({
     pins,
     id: pins.length > 1 ? JSON.stringify(pins.map(({ thread }) => thread.id).sort()) : undefined,
@@ -147,7 +170,7 @@ export function FeedbackPins({
   }
 
   return (
-    <div className="whiteboard-feedback__pin-layer">
+    <div className="whiteboard-feedback__pin-layer" style={layerStyle}>
       {groups.map(({ id, pins, selected }) => {
         const first = pins[0];
         if (!id) {
@@ -170,7 +193,7 @@ export function FeedbackPins({
           </Fragment>
         );
       })}
-      {draftPosition && pinIntersects(draftPosition, viewportSize) && (
+      {draftPosition && (
         <span
           className="whiteboard-feedback__pin whiteboard-feedback__draft-pin"
           style={{ ...draftPosition, ...feedbackAuthorColors(colorFor, viewerActorId) }}

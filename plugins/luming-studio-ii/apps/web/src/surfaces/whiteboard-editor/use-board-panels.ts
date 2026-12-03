@@ -11,6 +11,7 @@ export function useBoardPanels() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [suggestionAnchor, setSuggestionAnchor] = useState<HTMLButtonElement | null>(null);
   const [suggestionPreview, setSuggestionPreview] = useState(false);
+  const [participantsOpen, setParticipantsOpen] = useState(false);
 
   function closeSuggestions() {
     setSuggestionAnchor(null);
@@ -18,6 +19,7 @@ export function useBoardPanels() {
   }
 
   function openSuggestions(anchor: HTMLButtonElement) {
+    setParticipantsOpen(false);
     setExportAnchor(undefined);
     setHistoryAnchor(null);
     setFeedbackOpen(false);
@@ -25,6 +27,7 @@ export function useBoardPanels() {
   }
 
   function openHistory(anchor: HTMLButtonElement) {
+    setParticipantsOpen(false);
     closeSuggestions();
     setExportAnchor(undefined);
     setFeedbackOpen(false);
@@ -32,6 +35,7 @@ export function useBoardPanels() {
   }
 
   function toggleFeedback(anchor: HTMLButtonElement) {
+    setParticipantsOpen(false);
     closeSuggestions();
     setExportAnchor(undefined);
     setHistoryAnchor(null);
@@ -40,6 +44,7 @@ export function useBoardPanels() {
   }
 
   function openExport(anchor: HTMLButtonElement) {
+    setParticipantsOpen(false);
     closeSuggestions();
     setHistoryAnchor(null);
     setFeedbackOpen(false);
@@ -59,6 +64,15 @@ export function useBoardPanels() {
     closeHistory();
     closeSuggestions();
     setFeedbackOpen(false);
+    setParticipantsOpen(false);
+  }
+
+  function changeParticipantsOpen(open: boolean) {
+    if (open) {
+      closeAll();
+    }
+
+    setParticipantsOpen(open);
   }
 
   function restoreSuggestionsFocus() {
@@ -77,6 +91,8 @@ export function useBoardPanels() {
     feedbackOpen,
     suggestionAnchor,
     suggestionPreview,
+    participantsOpen,
+    changeParticipantsOpen,
     openSuggestions,
     closeSuggestions,
     setSuggestionPreview,

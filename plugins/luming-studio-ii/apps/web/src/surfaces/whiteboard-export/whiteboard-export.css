@@ -20,7 +20,7 @@
 .whiteboard-export__revision {
   margin: 0;
   overflow-wrap: anywhere;
-  color: var(--studio-ui-muted, GrayText);
+  color: var(--board-chrome-muted, var(--studio-ui-muted, GrayText));
   font-size: 12px;
 }
 
@@ -38,17 +38,19 @@
 
 .whiteboard-export__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
 
 .whiteboard-export__format {
   display: flex;
+  box-sizing: border-box;
   align-items: center;
   gap: 11px;
   width: 100%;
-  padding: 13px 8px;
-  border: 0;
+  padding: 11px 8px;
+  border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -58,22 +60,27 @@
 }
 
 .whiteboard-export__format:not(:disabled):hover {
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-color: var(--board-float-border, var(--studio-ui-border, ButtonBorder));
+  background: var(--board-chrome-hover, ButtonFace);
 }
 
 .whiteboard-export__format:focus-visible {
-  outline: 2px solid var(--studio-ui-focus, Highlight);
-  outline-offset: 1px;
+  outline: 2px solid var(--studio-ui-focus-ring, Highlight);
+  outline-offset: -1px;
 }
 
 .whiteboard-export__format:disabled {
-  opacity: 0.55;
+  opacity: var(--studio-ui-disabled-opacity, 0.55);
 }
 
 .whiteboard-export__format > svg,
 .whiteboard-export__format > small {
   flex-shrink: 0;
-  color: var(--studio-ui-muted, GrayText);
+  color: var(--board-chrome-muted, var(--studio-ui-muted, GrayText));
+}
+
+.whiteboard-export__format > svg {
+  color: var(--studio-ui-accent, Highlight);
 }
 
 .whiteboard-export__format > small {
@@ -86,14 +93,16 @@
 }
 
 .whiteboard-export__format[data-export-format='zip'] {
-  border-top: 1px solid var(--studio-ui-border, GrayText);
-  border-radius: 0 0 8px 8px;
+  margin-block-start: 4px;
+  border-top: 1px solid var(--board-float-border, var(--studio-ui-border, ButtonBorder));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
 }
 
 .whiteboard-export__description {
   display: block;
   margin-top: 4px;
-  color: var(--studio-ui-muted, GrayText);
+  color: var(--board-chrome-muted, var(--studio-ui-muted, GrayText));
   font-size: 11px;
   line-height: 1.5;
 }

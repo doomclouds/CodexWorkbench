@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useImperativeHandle, useRef } from 'react';
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from 'react';
 import { Button, Select, StatusText, Toolbar } from '../../../base/index.js';
 import type { SearchFieldHandle } from '../../../base/index.js';
 import type { DocumentActivity, DocumentExportFormat, DocumentObjectProps } from './contracts.js';
@@ -120,6 +120,7 @@ function DocumentCanvasSaveStatus({ draft }: { readonly draft: EditorToolbarProp
     <span
       className="studio-document-canvas-save"
       data-document-save-failed={Boolean(draft.failure) || undefined}
+      data-document-save-confirmed={confirmed || undefined}
     >
       {confirmed && (
         <svg
@@ -153,10 +154,29 @@ function DocumentExport({
   readonly onExport: ExportAction;
 }) {
   const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const options = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef(false);
   const activeExport = useRef<AbortController | undefined>(undefined);
   const closeMenu = useEffectEvent(onCloseExport);
 
   useEffect(() => () => activeExport.current?.abort(), []);
+  useLayoutEffect(() => {
+    const panel = options.current;
+    const anchor = trigger.current;
+    if (!exportOpen || !panel) {
+      return;
+    }
+
+    restoreFocus.current = true;
+    panel.querySelector('button')?.focus({ preventScroll: true });
+
+    return () => {
+      if (restoreFocus.current) {
+        anchor?.focus({ preventScroll: true });
+      }
+    };
+  }, [exportOpen]);
   useEffect(() => {
     const node = menu.current;
     if (!exportOpen || !node) {
@@ -165,6 +185,7 @@ function DocumentExport({
 
     function closeOutside(event: PointerEvent) {
       if (event.target instanceof Node && !node?.contains(event.target)) {
+        restoreFocus.current = false;
         closeMenu();
       }
     }
@@ -174,6 +195,40 @@ function DocumentExport({
 
     return () => owner.removeEventListener('pointerdown', closeOutside);
   }, [exportOpen]);
+
+  function handleMenuKey(event: KeyboardEvent<HTMLDivElement>) {
+    const { key } = event;
+    if (key === 'Tab') {
+      restoreFocus.current = false;
+      return;
+    }
+
+    const arrow = key === 'ArrowDown' || key === 'ArrowUp';
+    const boundary = key === 'Home' || key === 'End';
+    if (!arrow && !boundary) {
+      return;
+    }
+
+    const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
+    const current = buttons.findIndex((button) => button === event.target);
+    const next = {
+      ArrowDown: (current + 1) % buttons.length,
+      ArrowUp: (current + buttons.length - 1) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    }[key];
+    event.preventDefault();
+    buttons[next]?.focus();
+  }
+
+  function handleMenuBlur(event: FocusEvent<HTMLDivElement>) {
+    const target = event.relatedTarget;
+    const toggling = restoreFocus.current && target === trigger.current;
+    if (!toggling && !event.currentTarget.contains(target)) {
+      restoreFocus.current = false;
+      onCloseExport();
+    }
+  }
 
   async function exportDocument(format: DocumentExportFormat, signal: AbortSignal) {
     const value = await draft.prepareExport();
@@ -204,22 +259,35 @@ function DocumentExport({
 
   return (
     <div ref={menu} className="studio-document-export">
-      <Button
-        label="导出文档"
-        variant="ghost"
-        icon={iconOnly ? <DocumentExportIcon /> : undefined}
-        iconOnly={iconOnly}
-        onActivate={onToggleExport}
-      />
+      <button
+        ref={trigger}
+        type="button"
+        className="studio-ui-button"
+        data-variant="ghost"
+        data-icon-only={iconOnly || undefined}
+        aria-label={iconOnly ? '导出文档' : undefined}
+        aria-haspopup="menu"
+        aria-expanded={exportOpen}
+        onClick={onToggleExport}
+      >
+        {iconOnly ? <DocumentExportIcon /> : '导出文档'}
+      </button>
       {exportOpen && (
-        <div className="studio-document-export-options" role="menu" aria-label="文档导出格式">
-          <button type="button" role="menuitem" onClick={() => handleExport('md')}>
+        <div
+          ref={options}
+          className="studio-document-export-options"
+          role="menu"
+          aria-label="文档导出格式"
+          onKeyDown={handleMenuKey}
+          onBlur={handleMenuBlur}
+        >
+          <button type="button" role="menuitem" tabIndex={-1} onClick={() => handleExport('md')}>
             全文 Markdown
           </button>
-          <button type="button" role="menuitem" onClick={() => handleExport('html')}>
+          <button type="button" role="menuitem" tabIndex={-1} onClick={() => handleExport('html')}>
             全文 HTML
           </button>
-          <button type="button" role="menuitem" onClick={() => handleExport('json')}>
+          <button type="button" role="menuitem" tabIndex={-1} onClick={() => handleExport('json')}>
             块 JSON
           </button>
         </div>
@@ -557,6 +625,7 @@ export function DocumentTitle({
       <input
         className="studio-document-title"
         aria-label="文档标题"
+        title={editing ? undefined : title}
         value={draft.draft.title}
         readOnly={!editing || readOnly}
         maxLength={documentTitleLimit}

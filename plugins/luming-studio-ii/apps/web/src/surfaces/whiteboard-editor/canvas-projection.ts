@@ -74,6 +74,7 @@ const legacyShapeColors = new Map([
 ]);
 const legacyColorLiteral = /^(?:#[\da-f]{3,8}|rgba?\([\d., /]+\))$/iu;
 const shapePaperFallback = 'var(--studio-ui-canvas-paper-secondary, #ececec)';
+export const notePaperColor = '#FCE9C2';
 
 function shapeColor(value?: string, fallback?: string): string | undefined {
   const color = value?.trim();
@@ -101,9 +102,32 @@ function safeVersion(value: bigint): number | undefined {
   return Number.isSafeInteger(version) && version >= 0 ? version : undefined;
 }
 
+function projectAppearance({ kind, appearance }: WhiteboardObject) {
+  const fill = appearance?.fill?.toLowerCase();
+  if (kind === 'note' && (!fill || fill === '#f9e56f')) {
+    return { ...appearance, fill: notePaperColor };
+  }
+
+  const legacySectionFill = kind === 'section' && fill === '#efefef';
+  if (legacySectionFill && appearance?.stroke?.toLowerCase() === '#9ca3af') {
+    return { ...appearance, fill: undefined, stroke: undefined };
+  }
+
+  return appearance;
+}
+
 function projectObject(object: WhiteboardObject, version: number): CanvasObject {
   const { id, kind, label, geometry, locked, parentId, groupId, appearance, detail } = object;
-  const common = { id, label, geometry, version, locked, parentId, groupId, ...appearance };
+  const common = {
+    id,
+    label,
+    geometry,
+    version,
+    locked,
+    parentId,
+    groupId,
+    ...projectAppearance(object),
+  };
 
   switch (detail?.kind) {
     case 'shape':

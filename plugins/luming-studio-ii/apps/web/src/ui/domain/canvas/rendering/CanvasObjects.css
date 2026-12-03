@@ -82,12 +82,70 @@
 }
 
 .studio-ui-canvas-object--note {
-  overflow: hidden;
-  border: 1px solid rgba(72, 56, 14, 0.1);
-  border-radius: 5px;
-  background-color: var(--studio-ui-canvas-object-fill, #fff0b5);
-  color: light-dark(#2d3142, #111111);
-  font-size: 15px;
+  --studio-ui-canvas-note-fold: min(15px, 22%);
+  --studio-ui-canvas-note-lift-width: min(26px, 35%);
+  --studio-ui-canvas-note-lift-height: min(6px, 14%);
+  --studio-ui-canvas-note-paper: var(--studio-ui-canvas-object-fill, #fce9c2);
+
+  border-radius: 6px;
+  box-shadow: 0 3px 5px -3px light-dark(#69452942, #160e0970);
+  color: #3b2c1d;
+  font-size: 22px;
+}
+
+.studio-ui-canvas-object--note::before,
+.studio-ui-canvas-object--note::after {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+}
+
+.studio-ui-canvas-object--note::before {
+  inset-inline-end: 1px;
+  inset-block-end: -5px;
+  inline-size: min(48px, 38%);
+  block-size: 13px;
+  background: radial-gradient(ellipse, light-dark(#69452936, #10080593), transparent 72%);
+}
+
+.studio-ui-canvas-object--note::after {
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--studio-ui-canvas-note-paper) 78%, #aa723b),
+        color-mix(in srgb, var(--studio-ui-canvas-note-paper) 62%, white) 60%,
+        color-mix(in srgb, var(--studio-ui-canvas-note-paper) 92%, #aa723b)
+      )
+      right top / var(--studio-ui-canvas-note-fold) var(--studio-ui-canvas-note-fold) no-repeat,
+    radial-gradient(
+        ellipse at right bottom,
+        color-mix(in srgb, var(--studio-ui-canvas-note-paper) 69%, white),
+        transparent 75%
+      )
+      right bottom / min(30px, 40%) min(16px, 30%) no-repeat,
+    var(--studio-ui-canvas-note-paper);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--studio-ui-canvas-note-fold)) 0,
+    100% var(--studio-ui-canvas-note-fold),
+    100% 100%,
+    0 100%
+  );
+  clip-path: shape(
+    from 0 0,
+    hline to calc(100% - var(--studio-ui-canvas-note-fold)),
+    line to 100% var(--studio-ui-canvas-note-fold),
+    vline to calc(100% - var(--studio-ui-canvas-note-lift-height)),
+    curve to calc(100% - var(--studio-ui-canvas-note-lift-width)) 100% with
+      calc(100% - var(--studio-ui-canvas-note-lift-width) * 0.2)
+      calc(100% - var(--studio-ui-canvas-note-lift-height) * 0.25) /
+      calc(100% - var(--studio-ui-canvas-note-lift-width) * 0.65) 100%,
+    hline to 0,
+    close
+  );
 }
 
 .studio-ui-canvas-object:has(> .studio-ui-canvas-native-content[data-canvas-owned-frame]) {
@@ -109,12 +167,16 @@
   justify-content: center;
 }
 
+.studio-ui-canvas-object--section {
+  --studio-ui-canvas-section-border: var(
+    --studio-ui-canvas-object-stroke,
+    light-dark(#d6b9a9, #76584b)
+  );
+}
+
 .studio-ui-canvas-object--section:not([data-canvas-transparent]) {
   border-radius: 8px;
-  background-color: var(
-    --studio-ui-canvas-object-fill,
-    color-mix(in srgb, var(--studio-ui-canvas-ink, light-dark(#2d3142, #f5f5f5)) 5%, transparent)
-  );
+  background-color: var(--studio-ui-canvas-object-fill, var(--studio-ui-canvas-section-fill));
 }
 
 .studio-ui-canvas-object--section::before {
@@ -122,7 +184,7 @@
   inset: 0;
   box-sizing: border-box;
   border: var(--studio-ui-canvas-object-stroke-width, 1px)
-    var(--studio-ui-canvas-object-line-style, solid) var(--studio-ui-canvas-object-stroke, #bfc0c0);
+    var(--studio-ui-canvas-object-line-style, solid) var(--studio-ui-canvas-section-border);
   border-radius: 8px;
   pointer-events: none;
   content: '';
@@ -159,12 +221,33 @@
   width: calc(100% - var(--studio-ui-section-outline-width));
   height: calc(100% - var(--studio-ui-section-outline-width));
   rx: max(0px, calc(8px - var(--studio-ui-section-outline-inset)));
-  stroke: var(--studio-ui-canvas-object-stroke, #bfc0c0);
+  stroke: var(--studio-ui-canvas-section-border);
   stroke-width: var(--studio-ui-section-outline-width);
 }
 
 .studio-ui-canvas-section-outline[data-canvas-section-outline-dashed] > rect {
   stroke-dasharray: calc(3 * var(--studio-ui-section-outline-width));
+}
+
+.studio-ui-canvas-object--section[data-canvas-single-selected]::before {
+  content: none;
+}
+
+.studio-ui-canvas-object--section[data-canvas-single-selected] > .studio-ui-canvas-section-outline {
+  display: block;
+}
+
+.studio-ui-canvas-object--section[data-canvas-single-selected]
+  > .studio-ui-canvas-section-outline
+  > rect {
+  --studio-ui-section-outline-width: min(
+    var(--studio-ui-section-outline-limit),
+    var(--studio-ui-section-overview-min-stroke, 1px)
+  );
+  stroke: var(--studio-ui-canvas-selection, Highlight);
+  stroke-width: 1px;
+  stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
 }
 
 .studio-ui-canvas-object--section:has(

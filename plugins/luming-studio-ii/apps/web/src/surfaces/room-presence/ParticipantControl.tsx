@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { BoardRoomParticipant } from '../../data/rooms/index.js';
-import { AnchoredPopover } from '../../ui/base/index.js';
+import { AnchoredPopover, type AnchoredPopoverCloseReason } from '../../ui/base/index.js';
 import {
   AgentWorkspaceAvatar,
   AgentWorkspaceRows,
@@ -11,6 +11,8 @@ import { canFollowParticipant, participantColor } from './follow.js';
 import type { CSSProperties } from 'react';
 
 interface ParticipantControlProps {
+  readonly panelOpen?: boolean;
+  readonly onPanelOpenChange?: (open: boolean) => void;
   readonly participants: readonly BoardRoomParticipant[];
   readonly targetActor?: string;
   readonly canStartFollow: boolean;
@@ -105,6 +107,8 @@ function ParticipantRow({
 }
 
 export function ParticipantControl({
+  panelOpen,
+  onPanelOpenChange,
   participants,
   targetActor,
   canStartFollow,
@@ -113,9 +117,11 @@ export function ParticipantControl({
   onFollow,
   agents,
 }: ParticipantControlProps) {
-  const [open, setOpen] = useState(false);
+  const [standaloneOpen, setStandaloneOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLElement>(null);
+  const open = panelOpen ?? standaloneOpen;
+  const changeOpen = onPanelOpenChange ?? setStandaloneOpen;
   const agentIds = agents.onlineAgentIds ?? [
     ...new Set(agents.workspaces.map(({ agentId }) => agentId)),
   ];
@@ -125,7 +131,16 @@ export function ParticipantControl({
   }
 
   function handleClose() {
-    setOpen(false);
+    changeOpen(false);
+    anchor?.focus({ preventScroll: true });
+  }
+
+  function handleDismiss(reason: AnchoredPopoverCloseReason) {
+    if (reason === 'escape') {
+      handleClose();
+    } else {
+      changeOpen(false);
+    }
   }
 
   function handleFollow(participant: BoardRoomParticipant) {
@@ -153,7 +168,7 @@ export function ParticipantControl({
         }
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => changeOpen(!open)}
       >
         <span className="room-presence-avatar-stack">
           {agentIds.slice(0, visibleAvatars).map((agentId) => (
@@ -180,11 +195,11 @@ export function ParticipantControl({
       <AnchoredPopover
         open={open}
         anchor={anchor}
+        portalRoot={anchor?.closest<HTMLElement>('.whiteboard-editor')}
         label="此刻在这里"
         align="end"
         initialFocus={() => panel.current?.focus({ preventScroll: true })}
-        restoreFocus={() => anchor?.focus({ preventScroll: true })}
-        onRequestClose={handleClose}
+        onRequestClose={handleDismiss}
       >
         <section ref={panel} className="room-presence-members" tabIndex={-1}>
           <header className="room-presence-heading">

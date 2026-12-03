@@ -200,6 +200,7 @@ function SelectionOutline({
     <div
       className="studio-ui-canvas-selection-outline"
       data-canvas-outside-resize={outsideResize || undefined}
+      data-canvas-section-selection={singleKind === 'section' || undefined}
       style={screenBox(transformBox, viewport)}
     >
       {allowRotate &&

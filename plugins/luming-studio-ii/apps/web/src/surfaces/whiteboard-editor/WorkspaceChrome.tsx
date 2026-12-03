@@ -154,6 +154,7 @@ interface WorkspaceSelectionBarProps {
   readonly locks: GeometryActionContext['locks'];
   readonly editAvailable: boolean;
   readonly formatAvailable: boolean;
+  readonly inlineEditing?: boolean;
   readonly canEdit: boolean;
   readonly moreOpen: boolean;
   readonly onOpenViewing: BoardAnchorAction;
@@ -175,6 +176,7 @@ export function WorkspaceSelectionBar({
   locks,
   editAvailable,
   formatAvailable,
+  inlineEditing,
   canEdit,
   moreOpen,
   onOpenViewing,
@@ -201,6 +203,7 @@ export function WorkspaceSelectionBar({
             )}
             canEdit={formatAvailable}
             disabled={!canEdit}
+            inlineEditing={inlineEditing}
             onEditObject={onEditObject}
             svgSourcePending={svgSourcePending}
             onAction={onAction}

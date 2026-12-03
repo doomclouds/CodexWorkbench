@@ -52,6 +52,7 @@ export type MediaObjectProps = ImageObjectProps | VideoObjectProps;
 export interface LinkObjectProps {
   readonly label?: string;
   readonly href?: string;
+  readonly paper?: string;
   readonly interactive?: boolean;
   readonly showDetails?: boolean;
 }

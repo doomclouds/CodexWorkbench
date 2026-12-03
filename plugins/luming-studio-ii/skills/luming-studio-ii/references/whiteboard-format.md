@@ -109,7 +109,9 @@
 
 ### 图片和视频
 
-图片保存 `payload.image.src`、`href`、`naturalSize` 与裁剪参数。`crop` 用 `{zoom, x, y}`，x/y 为 0 到 1，`zoom` 至少 1。裁剪保留原资源，提交 `content.crop` 使用实际正文版本和原图尺寸。视频用 `payload.video.src` 和 `poster`。已存在的无封面视频可由支持的导出路径读取实际首帧。独立媒体通过白板「图片」「视频」入口放置。一般 `geometry.create.initialPayload` 当前支持的原生种类不含媒体和独立的图表或图解类型。需要这些专用类型时走相应的白板入口。
+图片保存 `payload.image.src`、`href`、`naturalSize` 与裁剪参数。`crop` 用 `{zoom, x, y}`，x/y 为 0 到 1，`zoom` 至少 1。裁剪保留原资源，提交 `content.crop` 使用实际正文版本和原图尺寸。视频用 `payload.video.src` 和 `poster`。已存在的无封面视频可由支持的导出路径读取实际首帧。独立媒体通过白板「图片」「视频」入口放置。
+
+专业图表和图解使用[原生 SVG 源码](#svg-源码图解)。需要脚本交互时创建[独立 HTML 页面](operations.md#独立-html-页面)。
 
 ### 表格、链接和贴纸
 

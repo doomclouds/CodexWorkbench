@@ -2,7 +2,11 @@ import type { ComponentType, ReactNode } from 'react';
 import type { ResolvedConnection } from '../connectors/geometry.js';
 import type { CanvasGeometry, CanvasObjectCapabilities, CanvasObjectDraft } from '../contracts.js';
 import type { CanvasPrimitiveFrameProps } from './built-in-frames.js';
-import { embedCaptionGap, embedCaptionHeight } from './caption-metrics.js';
+import {
+  embedCaptionGap,
+  embedCaptionHeight,
+  type SectionCaptionLayout,
+} from './caption-metrics.js';
 import './CanvasObjectContent.css';
 
 interface CanvasObjectContentProps {
@@ -17,7 +21,7 @@ interface CanvasObjectContentProps {
   readonly canEdit: boolean;
   readonly locked: boolean;
   readonly selected: boolean;
-  readonly sectionCaptionWidth?: number;
+  readonly sectionCaption?: SectionCaptionLayout;
   readonly mode: CanvasObjectCapabilities['content'];
   readonly Frame?: ComponentType<CanvasPrimitiveFrameProps>;
 }
@@ -83,7 +87,7 @@ export function CanvasObjectContent({
   canEdit,
   locked,
   selected,
-  sectionCaptionWidth,
+  sectionCaption,
   mode,
   Frame,
 }: CanvasObjectContentProps) {
@@ -97,7 +101,7 @@ export function CanvasObjectContent({
       content={showCaption ? content : undefined}
       showCaption={showCaption}
       selected={selected}
-      sectionCaptionWidth={sectionCaptionWidth}
+      sectionCaption={sectionCaption}
     />
   );
 

@@ -51,14 +51,30 @@
   margin: 0;
 }
 
+.studio-board-draft__comparison > section {
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--studio-ui-border, GrayText);
+  border-radius: 9px;
+  background: var(--studio-ui-surface, Canvas);
+}
+
+.studio-board-draft__comparison h3 {
+  padding: 8px 10px;
+  border-block-end: 1px solid var(--studio-ui-border, GrayText);
+  background: var(--board-soft, ButtonFace);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .studio-board-draft__comparison pre {
-  padding: 0.5rem;
+  padding: 10px;
   max-block-size: 20rem;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 0.85em;
-  background: color-mix(in srgb, CanvasText 8%, Canvas);
+  color: var(--studio-ui-text, CanvasText);
 }
 
 .studio-board-draft__actions {

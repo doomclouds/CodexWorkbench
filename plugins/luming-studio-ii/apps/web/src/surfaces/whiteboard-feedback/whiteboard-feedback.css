@@ -2,10 +2,16 @@
   --feedback-surface: var(--board-float, var(--studio-ui-surface, Canvas));
   --feedback-border: var(--board-float-border, var(--studio-ui-border, currentColor));
   --feedback-text: var(--board-chrome-text, var(--studio-ui-text, CanvasText));
-  --feedback-muted: color-mix(in srgb, var(--feedback-text) 68%, transparent);
+  --feedback-muted: var(--board-chrome-muted, var(--studio-ui-muted, GrayText));
   --feedback-accent: var(--studio-ui-accent, Highlight);
-  --feedback-soft: color-mix(in srgb, var(--feedback-text) 6%, var(--feedback-surface));
-  --feedback-hover: color-mix(in srgb, var(--feedback-text) 10%, var(--feedback-surface));
+  --feedback-accent-text: var(--studio-ui-accent-text, HighlightText);
+  --feedback-accent-soft: var(--board-selected);
+  --feedback-focus: var(--studio-ui-focus-ring, var(--feedback-accent));
+  --feedback-soft: var(--board-soft);
+  --feedback-hover: var(--board-chrome-hover, var(--feedback-soft));
+  --feedback-shadow: light-dark(#3c281b24, #10080580);
+  --feedback-success: var(--studio-ui-success);
+  --feedback-success-surface: light-dark(#e5eee6, #34463a);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -35,7 +41,7 @@
   padding: 0;
   border: 2px solid var(--feedback-surface);
   border-radius: 50% 50% 50% 0;
-  color: var(--studio-ui-accent-text, HighlightText);
+  color: var(--feedback-accent-text);
   background: var(--feedback-accent);
   box-shadow: 0 2px 9px #0003;
   font:
@@ -56,7 +62,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--feedback-surface);
-  color: var(--feedback-text);
+  color: var(--feedback-success);
   pointer-events: none;
 }
 
@@ -94,7 +100,7 @@
   border-radius: 999px;
   background: var(--feedback-surface);
   color: var(--feedback-text);
-  box-shadow: var(--studio-ui-shadow, 0 2px 9px #0003);
+  box-shadow: 0 2px 9px var(--feedback-shadow);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -106,8 +112,8 @@
   display: none;
 }
 
-.whiteboard-feedback__pin-cluster:focus-visible {
-  outline: 2px solid var(--feedback-accent);
+.whiteboard-feedback :is(button, input, select):where(:not(.studio-ui-button)):focus-visible {
+  outline: 2px solid var(--feedback-focus);
   outline-offset: 2px;
 }
 
@@ -150,10 +156,10 @@
   width: 330px;
   max-width: calc(100vw - 16px);
   border: 1px solid var(--feedback-border);
-  border-radius: 13px;
+  border-radius: 14px;
   background: var(--feedback-surface);
   color: var(--feedback-text);
-  box-shadow: var(--studio-ui-shadow, 0 10px 32px #0003);
+  box-shadow: 0 10px 32px var(--feedback-shadow);
   font-size: 13px;
   line-height: 1.5;
   text-align: left;
@@ -165,7 +171,7 @@
 }
 
 .whiteboard-feedback__popup:focus-visible {
-  outline: 2px solid var(--feedback-accent);
+  outline: 2px solid var(--feedback-focus);
   outline-offset: 3px;
 }
 
@@ -173,6 +179,14 @@
   width: min(360px, calc(100vw - 24px));
   max-height: min(72dvh, 720px);
   border-radius: 16px;
+}
+
+.studio-ui-dialog:has(.whiteboard-feedback__draft-actions) {
+  border-color: var(--feedback-border);
+  border-radius: 14px;
+  background: var(--feedback-surface);
+  color: var(--feedback-text);
+  box-shadow: 0 12px 36px var(--feedback-shadow);
 }
 
 .whiteboard-feedback__popup--cluster {
@@ -267,6 +281,7 @@
 
 .whiteboard-feedback__popup-content {
   position: relative;
+  box-sizing: border-box;
   max-height: inherit;
   overflow: auto;
   overscroll-behavior: contain;
@@ -287,7 +302,7 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
-  color: var(--feedback-muted);
+  color: var(--feedback-text);
   font-size: 12px;
 }
 
@@ -300,7 +315,10 @@
 }
 
 .whiteboard-feedback__thread-target {
-  padding: 0 2px;
+  padding: 4px 8px;
+  border-inline-start: 2px solid var(--feedback-accent);
+  border-radius: 0 7px 7px 0;
+  background: var(--feedback-soft);
 }
 
 .whiteboard-feedback__target .whiteboard-feedback__icon {
@@ -311,7 +329,7 @@
 .whiteboard-feedback__panel {
   position: relative;
   min-width: 0;
-  padding: 12px;
+  padding: 12px 14px;
 }
 
 .whiteboard-feedback__header {
@@ -319,14 +337,20 @@
   display: flex;
   min-height: 28px;
   align-items: center;
+  gap: 8px;
   margin: 0 0 9px;
-  padding: 0 30px 0 4px;
+  padding: 0 30px 6px 2px;
+  border-bottom: 1px solid var(--feedback-border);
+}
+
+.whiteboard-feedback__header > svg {
+  color: var(--feedback-accent);
 }
 
 .whiteboard-feedback__header h2 {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 650;
 }
 
 .whiteboard-feedback__header > .whiteboard-feedback__icon {
@@ -366,14 +390,16 @@
 
 .whiteboard-feedback__scope {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-block-end: 5px;
   border-bottom: 1px solid var(--feedback-border);
 }
 
 .whiteboard-feedback__scope button {
   padding: 5px 8px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 7px;
   background: transparent;
   color: var(--feedback-muted);
   white-space: nowrap;
@@ -381,9 +407,13 @@
 }
 
 .whiteboard-feedback__scope button[aria-pressed='true'] {
-  border-bottom-color: var(--feedback-accent);
-  color: var(--feedback-text);
+  background: var(--feedback-accent-soft);
+  color: var(--feedback-accent);
   font-weight: 600;
+}
+
+.whiteboard-feedback__scope button:not([aria-pressed='true']):hover {
+  background: var(--feedback-soft);
 }
 
 .whiteboard-feedback__filters {
@@ -439,9 +469,11 @@
 
 .whiteboard-feedback__list-row[data-expanded] {
   margin: 6px 0;
-  padding: 8px;
-  border: 1px solid var(--feedback-accent);
-  border-radius: 8px;
+  padding: 9px;
+  border: 1px solid var(--feedback-border);
+  border-inline-start: 2px solid var(--feedback-accent);
+  border-radius: 10px;
+  background: var(--feedback-soft);
 }
 
 .whiteboard-feedback__row {
@@ -502,7 +534,7 @@
 }
 
 .whiteboard-feedback__row .whiteboard-feedback__message-author {
-  display: block;
+  justify-content: space-between;
 }
 
 .whiteboard-feedback__message-author strong {
@@ -517,13 +549,11 @@
   white-space: nowrap;
 }
 
-.whiteboard-feedback__row .whiteboard-feedback__message-author time {
-  display: block;
-}
-
 .whiteboard-feedback__summary {
   display: -webkit-box;
-  margin-top: 8px;
+  margin: 7px 0 0 7px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--feedback-border);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
@@ -532,8 +562,9 @@
 
 .whiteboard-feedback__reply-count {
   display: inline-block;
-  margin: 5px 8px 0 0;
-  font-size: 12px;
+  margin: 5px 8px 0 7px;
+  color: var(--feedback-muted);
+  font-size: 11px;
 }
 
 .whiteboard-feedback__thread {
@@ -579,23 +610,37 @@
 }
 
 .whiteboard-feedback__frozen-excerpt {
-  margin: 0;
+  margin: 0 0 10px;
   padding: 0.375rem 0.625rem;
-  border-inline-start: 2px solid var(--studio-ui-border, GrayText);
-  color: var(--studio-ui-muted, GrayText);
+  border-inline-start: 2px solid var(--feedback-accent);
+  border-radius: 0 7px 7px 0;
+  background: var(--feedback-soft);
+  color: var(--feedback-text);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-.whiteboard-feedback__messages {
-  margin-block-start: 12px;
+.whiteboard-feedback__messages:not(:empty),
+.whiteboard-feedback__messages > li + li {
+  margin-block-start: 10px;
+  padding-block-start: 9px;
+  border-block-start: 1px solid var(--feedback-border);
+}
+
+.whiteboard-feedback__resolved,
+.whiteboard-feedback__row[data-status='resolved'] small {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--feedback-success-surface);
+  color: var(--feedback-success);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .whiteboard-feedback__resolved {
-  display: inline-block;
   margin-top: 7px;
-  font-size: 11px;
-  color: var(--feedback-muted);
 }
 
 .whiteboard-feedback__delete-confirm {
@@ -614,10 +659,6 @@
   margin-top: 8px;
 }
 
-.whiteboard-feedback__messages > li + li {
-  margin-top: 12px;
-}
-
 .whiteboard-feedback__pager {
   display: flex;
   justify-content: center;
@@ -633,8 +674,13 @@
   font-size: 12px;
 }
 
-.whiteboard-feedback__actions {
+.whiteboard-feedback__actions,
+.whiteboard-feedback__composer-footer {
   flex-wrap: wrap;
+}
+
+.whiteboard-feedback__draft-actions {
+  justify-content: flex-end;
 }
 
 .whiteboard-feedback__notice,
@@ -652,36 +698,36 @@
   width: 100%;
   min-height: 48px;
   resize: vertical;
-  padding: 8px 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
+  padding: 7px 9px;
+  border: 1px solid var(--feedback-border);
+  border-radius: 9px;
+  background: var(--feedback-surface);
   color: inherit;
   font: inherit;
   line-height: 1.65;
 }
 
 .whiteboard-feedback__composer textarea:focus-visible {
-  outline: 0;
+  border-color: var(--feedback-focus);
+  outline: 1px solid var(--feedback-focus);
+}
+
+.whiteboard-feedback__composer textarea::placeholder {
+  color: var(--feedback-muted);
+  opacity: 1;
 }
 
 .whiteboard-feedback__composer[data-variant='reply'] {
   margin-top: 14px;
-  padding: 8px 10px;
-  border: 1px solid var(--feedback-border);
-  border-radius: 9px;
-  background: var(--feedback-soft);
 }
 
 .whiteboard-feedback__composer[data-variant='reply'] textarea {
-  min-height: 30px;
-  padding: 3px 0;
+  min-height: 36px;
+  padding-block: 5px;
 }
 
 .whiteboard-feedback__composer[data-variant='edit'] textarea {
   min-height: 72px;
-  padding: 8px;
-  border: 1px solid var(--feedback-border);
 }
 
 .whiteboard-feedback__composer-footer {
@@ -709,11 +755,40 @@
   margin-top: 4px;
 }
 
+@media (max-height: 420px) {
+  .whiteboard-feedback__popup--draft .whiteboard-feedback__popup-content {
+    padding-block: 10px;
+  }
+
+  .whiteboard-feedback__popup--draft .whiteboard-feedback__composer {
+    margin-block: 6px;
+  }
+
+  .whiteboard-feedback__popup--draft .whiteboard-feedback__composer textarea {
+    min-block-size: 46px;
+    padding-block: 5px;
+    line-height: 1.5;
+  }
+
+  .whiteboard-feedback__popup--draft .whiteboard-feedback__composer-footer {
+    margin-block-start: 6px;
+  }
+}
+
 .whiteboard-feedback__submit {
   width: 30px;
   height: 30px;
   border-radius: 8px;
   background: var(--feedback-soft);
+}
+
+.whiteboard-feedback__submit:not(:disabled) {
+  background: var(--feedback-accent);
+  color: var(--feedback-accent-text);
+}
+
+.whiteboard-feedback__submit:not(:disabled):hover {
+  background: color-mix(in srgb, var(--feedback-accent) 87%, var(--feedback-text));
 }
 
 .whiteboard-feedback__empty {

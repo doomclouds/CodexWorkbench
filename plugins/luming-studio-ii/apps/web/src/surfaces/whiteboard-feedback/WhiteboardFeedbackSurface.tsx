@@ -10,14 +10,19 @@ import { FeedbackPanel, FeedbackSaveNotice } from './FeedbackPanel.js';
 import { FeedbackDetails } from './FeedbackPanelContent.js';
 import { FeedbackPins } from './FeedbackPins.js';
 import { FeedbackPopup } from './FeedbackPopup.js';
+import { constrainCommentPin } from './feedback-layer-position.js';
 import { screenPoint } from './geometry.js';
 import { FeedbackAuthorColor } from './feedback-author.js';
 import { useFeedbackSurface } from './use-feedback-surface.js';
 import './whiteboard-feedback.css';
 
-function layerPoint(point: FeedbackPoint | undefined, viewport: FeedbackViewport) {
-  if (point) {
-    const { left, top } = screenPoint(point, viewport);
+function layerPoint(
+  point: FeedbackPoint | undefined,
+  viewport: FeedbackViewport,
+  readingBounds: WhiteboardFeedbackSurfaceProps['readingBounds'],
+) {
+  if (point && readingBounds !== null) {
+    const { left, top } = constrainCommentPin(screenPoint(point, viewport), readingBounds);
 
     return { x: left, y: top };
   }
@@ -46,6 +51,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
   const {
     viewport,
     viewportSize,
+    readingBounds,
     colorForAuthor,
     viewerActorId,
     anchor,
@@ -64,8 +70,8 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
     return null;
   }
 
-  const threadPoint = layerPoint(surface.threadPoint, viewport);
-  const draftPoint = layerPoint(surface.draftPoint, viewport);
+  const threadPoint = layerPoint(surface.threadPoint, viewport, readingBounds);
+  const draftPoint = layerPoint(surface.draftPoint, viewport, readingBounds);
   const details = activeThreadId && (
     <FeedbackDetails
       threadId={activeThreadId}
@@ -102,6 +108,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
           contentLocations={contentLocations}
           viewport={viewport}
           viewportSize={viewportSize}
+          readingBounds={readingBounds}
           picking={surface.picking && !hostPicking}
           focusedObjectId={focusedObjectId}
           onThread={surface.handleOpenThread}
@@ -149,6 +156,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
             label="备注线程"
             canvas={stage}
             point={threadPoint}
+            readingBounds={readingBounds ?? undefined}
             onClose={surface.handleCloseThread}
             onOutside={surface.handleCloseThread}
             restoreFocus={surface.restoreCanvasFocus}
@@ -168,6 +176,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
             label="新建备注"
             canvas={stage}
             point={draftPoint}
+            readingBounds={readingBounds ?? undefined}
             onClose={surface.handleHideDraft}
             onOutside={surface.handleDraftOutside}
             restoreFocus={surface.restoreCanvasFocus}

@@ -1,5 +1,5 @@
 .studio-object-todo {
-  --todo-paper: var(--studio-ui-surface, Canvas);
+  --todo-paper: var(--board-float, Canvas);
   --todo-screen-unit: 1px;
   --todo-ui-scale: 1;
   --todo-body-size: clamp(
@@ -11,9 +11,9 @@
   --todo-checkbox-size: max(17px, calc(16 * var(--todo-screen-unit)));
   --todo-action-size: max(28px, calc(22 * var(--todo-screen-unit)));
   --todo-control-icon-size: max(16px, calc(13 * var(--todo-screen-unit)));
-  --todo-rule: light-dark(#a8b0bd, #5e6570);
-  --todo-link: light-dark(#245aa9, #a8c8ff);
-  --studio-ui-accent: light-dark(#6d33d3, #c5adff);
+  --todo-rule: var(--board-float-border, GrayText);
+  --todo-link: var(--studio-ui-text-link, light-dark(#8a492e, #edaf98));
+  --todo-success: var(--studio-ui-success, light-dark(#3f6351, #a9cdb4));
   --todo-highlight: color-mix(in srgb, var(--studio-ui-accent) 11%, var(--todo-paper));
   position: relative;
   display: flex;
@@ -35,19 +35,25 @@
 }
 
 .studio-object-todo[data-todo-scheme='light'] {
-  --studio-ui-text: #111111;
-  --studio-ui-muted: #4f5d75;
-  --studio-ui-accent: #6d33d3;
+  --studio-ui-text: #2c2622;
+  --studio-ui-muted: #6e5d51;
+  --studio-ui-accent: #96482f;
+  --studio-ui-focus: #96482f;
+  --todo-success: #3f6351;
+  --todo-link: #8a492e;
   --studio-ui-danger: #a53131;
-  --todo-rule: #a8b0bd;
+  --todo-rule: #e1d7cf;
 }
 
 .studio-object-todo[data-todo-scheme='dark'] {
-  --studio-ui-text: #f7f4ed;
-  --studio-ui-muted: #b7c0cd;
-  --studio-ui-accent: #c5adff;
+  --studio-ui-text: #f6eee8;
+  --studio-ui-muted: #c7b7a9;
+  --studio-ui-accent: #ebaa92;
+  --studio-ui-focus: #ebaa92;
+  --todo-success: #a9cdb4;
+  --todo-link: #edaf98;
   --studio-ui-danger: #ff9b9b;
-  --todo-rule: #5e6570;
+  --todo-rule: #524039;
 }
 
 .studio-object-todo[data-todo-focused-reading] {
@@ -196,12 +202,12 @@
 
 .studio-object-todo[data-todo-layout='overview'] > .studio-ui-progress::-webkit-progress-value {
   border-radius: 5px;
-  background: var(--studio-ui-accent);
+  background: var(--todo-success);
 }
 
 .studio-object-todo[data-todo-layout='overview'] > .studio-ui-progress::-moz-progress-bar {
   border-radius: 5px;
-  background: var(--studio-ui-accent);
+  background: var(--todo-success);
 }
 
 .studio-object-todo__overview-rows {
@@ -253,8 +259,8 @@
 }
 
 .studio-object-todo__overview-rows [data-checked='true'] {
-  border-color: var(--studio-ui-accent);
-  background: var(--studio-ui-accent);
+  border-color: var(--todo-success);
+  background: var(--todo-success);
   color: var(--todo-paper);
 }
 
@@ -379,7 +385,7 @@
   inline-size: var(--todo-checkbox-size);
   block-size: var(--todo-checkbox-size);
   margin: 0;
-  accent-color: var(--studio-ui-accent, auto);
+  accent-color: var(--todo-success, auto);
 }
 
 .studio-object-todo__checked > [data-checked] {
@@ -393,8 +399,8 @@
 }
 
 .studio-object-todo__checked > [data-checked='true'] {
-  border-color: var(--studio-ui-accent, Highlight);
-  background: var(--studio-ui-accent, Highlight);
+  border-color: var(--todo-success, Highlight);
+  background: var(--todo-success, Highlight);
   color: var(--todo-paper);
   font-size: max(12px, calc(11 * var(--todo-screen-unit)));
   font-weight: 700;
@@ -521,15 +527,23 @@
 }
 
 .studio-object-todo__status {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  inset-block-end: 0;
+  max-block-size: 100%;
+  overflow: auto;
+  border: 1px solid var(--todo-rule);
+  background: var(--todo-paper);
+  font-size: max(12px, calc(11 * var(--todo-screen-unit)));
+  overflow-wrap: anywhere;
   display: flex;
-  flex: none;
+  inset-inline: 0;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
   padding: 5px 12px;
   background: var(--todo-highlight);
-  font-size: max(12px, calc(11 * var(--todo-screen-unit)));
-  overflow-wrap: anywhere;
 }
 
 .studio-object-todo__status .studio-ui-button {
@@ -561,9 +575,9 @@
   justify-content: space-between;
   gap: 0.5em;
   padding: 0.3em 0.5em;
-  border-block-end: 1px solid #a8b0bd;
-  background: #efefef;
-  color: #2d3142;
+  border-block-end: 1px solid var(--board-float-border, GrayText);
+  background: var(--board-float, Canvas);
+  color: var(--board-chrome-text, CanvasText);
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
@@ -572,4 +586,15 @@
 .studio-object-todo__placement-heading > strong {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.studio-object-todo
+  :is(
+    .studio-object-todo__move,
+    .studio-object-todo__grip,
+    .studio-object-todo__remove,
+    input
+  ):focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: -2px;
 }

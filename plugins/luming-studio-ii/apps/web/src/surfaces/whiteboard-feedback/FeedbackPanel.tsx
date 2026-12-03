@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { MessageSquare, X } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
 import { Button, StatusText } from '../../ui/base/index.js';
 import { FeedbackPopup } from './FeedbackPopup.js';
@@ -68,6 +68,7 @@ export function FeedbackPanel({
     >
       <section className="whiteboard-feedback__panel" aria-label="备注列表面板">
         <header className="whiteboard-feedback__header">
+          <MessageSquare size={16} aria-hidden="true" />
           <h2>所有备注</h2>
           <button
             type="button"

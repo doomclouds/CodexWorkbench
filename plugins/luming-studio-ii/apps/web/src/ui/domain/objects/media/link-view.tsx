@@ -6,7 +6,7 @@ import type { MediaSize } from './contracts.js';
 type LinkCommitOutcome = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 interface LinkViewProps {
-  readonly object: { readonly label: string };
+  readonly object: { readonly label: string; readonly fill?: string };
   readonly geometry: MediaSize;
   readonly zoom: number;
   readonly expanded?: boolean;
@@ -114,6 +114,7 @@ export function LinkView(props: LinkViewProps) {
     <>
       <LinkObject
         label={object.label}
+        paper={object.fill}
         href={href}
         interactive={interactive}
         showDetails={visibleText(props)}

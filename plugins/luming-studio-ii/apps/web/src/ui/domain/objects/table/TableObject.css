@@ -19,7 +19,7 @@
   box-sizing: border-box;
   place-items: center;
   overflow: hidden;
-  border: solid var(--studio-ui-border, #cdd0d5);
+  border: solid var(--studio-ui-border, GrayText);
   border-radius: 5px;
 }
 
@@ -73,7 +73,7 @@
 
 .studio-object-table[data-table-canvas-frame][data-table-detail='full'] .studio-object-table-grid {
   border: 0;
-  outline: 1px solid #cdd0d5;
+  outline: 1px solid var(--board-float-border, GrayText);
   outline-offset: -1px;
 }
 
@@ -90,7 +90,7 @@
   .studio-object-table-frame::after {
   position: absolute;
   inset: 0;
-  border: var(--studio-object-table-outline-stroke, 0.75px) solid var(--studio-ui-border, #cdd0d5);
+  border: var(--studio-object-table-outline-stroke, 0.75px) solid var(--studio-ui-border, GrayText);
   border-radius: inherit;
   content: '';
   pointer-events: none;
@@ -99,7 +99,7 @@
 .studio-object-table-grid {
   inline-size: 100%;
   overflow: hidden;
-  border: 1px solid #cdd0d5;
+  border: 1px solid var(--board-float-border, GrayText);
   border-collapse: separate;
   border-radius: 5px;
   border-spacing: 0;
@@ -113,8 +113,8 @@
   box-sizing: border-box;
   min-block-size: 2rem;
   padding: 11px 13px;
-  border-inline-end: 1px solid #e1e2e5;
-  border-block-end: 1px solid #e1e2e5;
+  border-inline-end: 1px solid var(--board-float-border, GrayText);
+  border-block-end: 1px solid var(--board-float-border, GrayText);
   overflow-wrap: anywhere;
   text-align: start;
   white-space: pre-wrap;
@@ -271,7 +271,7 @@
   gap: 0;
   padding: 5px;
   border-radius: 7px;
-  box-shadow: 0 8px 24px #0002;
+  box-shadow: 0 8px 24px rgb(28 19 14 / 20%);
 }
 
 [data-table-floating-menu] .studio-ui-action-menu__item {

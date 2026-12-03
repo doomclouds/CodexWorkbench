@@ -40,10 +40,19 @@ const maximumGuestNameLength = 60;
 const unavailableInvitation = '这个邀请链接已失效。';
 const getNewInvitation = '请向所有者索取有效链接。';
 
-function GuestCard({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+function GuestCard({
+  title,
+  denied,
+  children,
+}: {
+  readonly title: string;
+  readonly denied?: boolean;
+  readonly children: ReactNode;
+}) {
   return (
     <main className="guest-access">
-      <section className="guest-access__card">
+      <section className="guest-access__card" data-denied={denied || undefined}>
+        {denied && <ShieldAlert className="guest-access__icon" size={28} aria-hidden="true" />}
         <h1>{title}</h1>
         {children}
       </section>
@@ -61,7 +70,7 @@ export function GuestAccessLostSurface({
   }
 
   return (
-    <GuestCard title="无权访问">
+    <GuestCard title="无权访问" denied>
       <p role="alert">
         {message ?? '这块白板没有分享给你。'}
         {getNewInvitation}
@@ -86,11 +95,13 @@ function GuestSessionDenied({ message, onExit }: Pick<GuestAccessLostProps, 'mes
       role="alert"
       aria-labelledby={titleId}
     >
-      <ShieldAlert size={30} aria-hidden="true" />
-      <h1 id={titleId}>无法访问此白板</h1>
-      <p>{message ?? '当前访问权限已失效。'} 请联系房主。</p>
-      <p className="guest-session-denied__draft">本页尚未提交的草稿未发送。</p>
-      {onExit && <Button label="退出此白板" variant="ghost" onActivate={onExit} />}
+      <section className="guest-access__card" data-denied="true">
+        <ShieldAlert className="guest-access__icon" size={28} aria-hidden="true" />
+        <h1 id={titleId}>无法访问此白板</h1>
+        <p>{message ?? '当前访问权限已失效。'} 请联系房主。</p>
+        <p className="guest-session-denied__draft">本页尚未提交的草稿未发送。</p>
+        {onExit && <Button label="退出此白板" variant="primary" onActivate={onExit} />}
+      </section>
     </main>
   );
 }

@@ -1,9 +1,9 @@
-.studio-whiteboard-app[data-theme='dark'] .studio-shell-operation-notice {
-  --studio-ui-operation-notice-surface: #1d1f21;
-  --studio-ui-operation-notice-text: #f0f0ef;
-  --studio-ui-operation-notice-error: #ff9397;
-  --studio-ui-operation-notice-focus: #bba5f2;
-  --studio-ui-operation-notice-shadow: 0 12px 40px #0006;
+.studio-shell-operation-notice {
+  --studio-ui-operation-notice-surface: var(--board-float, Canvas);
+  --studio-ui-operation-notice-text: var(--board-chrome-text, CanvasText);
+  --studio-ui-operation-notice-error: var(--studio-ui-danger, CanvasText);
+  --studio-ui-operation-notice-focus: var(--studio-ui-focus, Highlight);
+  --studio-ui-operation-notice-shadow: var(--board-shadow, 0 8px 26px #0002);
 }
 
 .studio-shell-operation-notice[data-placement='banner'] {

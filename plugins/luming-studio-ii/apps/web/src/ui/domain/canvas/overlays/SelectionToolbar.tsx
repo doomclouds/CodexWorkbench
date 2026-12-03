@@ -124,6 +124,13 @@ function titleRect(title: Element, canvas: DOMRect, row?: CanvasRect) {
   if (!outer || (row && !rectsIntersect(row, outer))) {
     return gripRect;
   }
+
+  if (title.hasAttribute('data-canvas-section-title')) {
+    const visibility = title.ownerDocument.defaultView?.getComputedStyle(title).visibility;
+
+    return visibility === 'hidden' ? undefined : outer;
+  }
+
   if (!title.textContent?.trim()) {
     return gripRect;
   }

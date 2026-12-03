@@ -1,9 +1,10 @@
-import { useState, type MouseEvent } from 'react';
+import { useLayoutEffect, useState, type MouseEvent } from 'react';
 import type { WhiteboardObject } from '../../data/whiteboard/index.js';
 import type {
   CanvasGeometry,
   CanvasPresentation,
   CanvasProps,
+  CanvasRect,
   CanvasViewport,
   CanvasViewportSize,
 } from '../../ui/domain/canvas/index.js';
@@ -60,6 +61,59 @@ export function readFeedbackView(
     viewport: feedbackCoordinates(viewport, geometry, viewportSize),
     hidingFeedback: history || Boolean(scope && !documentReading),
   };
+}
+
+function equalBounds(previous: CanvasRect, next: CanvasRect) {
+  const sameOrigin = previous.x === next.x && previous.y === next.y;
+  const sameSize = previous.width === next.width && previous.height === next.height;
+
+  return sameOrigin && sameSize;
+}
+
+export function useReadingFeedbackBounds(
+  canvas: HTMLDivElement | null,
+  paper: HTMLDivElement | null,
+) {
+  const [measurement, setMeasurement] = useState<{ paper: HTMLDivElement; bounds: CanvasRect }>();
+  useLayoutEffect(() => {
+    const scroll = paper?.parentElement;
+    if (!canvas || !paper || !scroll) {
+      return;
+    }
+
+    const measure = () => {
+      const origin = canvas.getBoundingClientRect();
+      const page = paper.getBoundingClientRect();
+      const frame = scroll.getBoundingClientRect();
+      const left = Math.max(origin.left, page.left, frame.left);
+      const top = Math.max(origin.top, page.top, frame.top);
+      const bounds = {
+        x: left - origin.left,
+        y: top - origin.top,
+        width: Math.max(0, Math.min(origin.right, page.right, frame.right) - left),
+        height: Math.max(0, Math.min(origin.bottom, page.bottom, frame.bottom) - top),
+      };
+      setMeasurement((previous) =>
+        previous?.paper === paper && equalBounds(previous.bounds, bounds)
+          ? previous
+          : { paper, bounds },
+      );
+    };
+
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : undefined;
+    observer?.observe(canvas);
+    observer?.observe(paper);
+    observer?.observe(scroll);
+    scroll.addEventListener('scroll', measure, { passive: true });
+    measure();
+
+    return () => {
+      observer?.disconnect();
+      scroll.removeEventListener('scroll', measure);
+    };
+  }, [canvas, paper]);
+
+  return measurement && measurement.paper === paper ? measurement.bounds : null;
 }
 
 interface WorkspaceAnnotationOptions {

@@ -166,7 +166,7 @@ for (const { id, theme } of [
         await observe(testInfo, "svg-paper-waiting-" + theme, waiting);
         expect(
           waiting.map(({ backgroundColor, statusColor }) => [backgroundColor, statusColor]),
-        ).toEqual(Array(2).fill(["rgb(245, 245, 245)", "rgb(45, 49, 66)"]));
+        ).toEqual(Array(2).fill(["rgb(255, 253, 249)", "rgb(44, 38, 34)"]));
       });
       await test.step("放行请求并确认图解接替占位", async () => {
         payloads.release();

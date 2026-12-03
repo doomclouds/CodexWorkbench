@@ -24,7 +24,7 @@ import {
   resolveDocumentAsset,
   type DocumentAssetReader,
 } from './document-export.js';
-import { canvasDocumentPaper, defaultDocumentPaper } from './document-paper.js';
+import { canvasDocumentPaper } from './document-paper.js';
 import { DocumentCanvasAppearance } from './document-presentation.js';
 import { DocumentContentUnavailable, DocumentObject } from './DocumentObject.js';
 import { DocumentReadIcon } from './DocumentToolbar.js';
@@ -172,7 +172,7 @@ function DocumentCanvasSession({
   const sourceValue = payload?.value;
   const value = useMemo(() => readDocument(sourceValue), [sourceValue]);
 
-  const paper = canvasDocumentPaper(object.fill);
+  const paper = canvasDocumentPaper(object.fill ?? '#fffdf9');
   if (!value) {
     return (
       <DocumentContentUnavailable
@@ -220,7 +220,7 @@ function DocumentCanvasSession({
     signal: AbortSignal,
   ) {
     const file = await exportDocumentFile(format, draft, {
-      paper,
+      paper: canvasDocumentPaper(object.fill),
       readAsset,
       signal,
     });
@@ -297,7 +297,7 @@ export const documentExtension = {
     label: '文档',
     width: 680,
     height: 560,
-    fill: defaultDocumentPaper,
+    fill: '#fffdf9',
   },
   View: DocumentCanvasView,
 } satisfies CanvasObjectExtension;

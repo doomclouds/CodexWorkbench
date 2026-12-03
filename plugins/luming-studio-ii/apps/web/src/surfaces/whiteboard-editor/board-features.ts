@@ -15,6 +15,7 @@ import type {
   CanvasContentLocation,
   CanvasContentLocationRequest,
   CanvasProps,
+  CanvasRect,
   CanvasViewport,
   CanvasViewportSize,
 } from '../../ui/domain/canvas/index.js';
@@ -52,6 +53,8 @@ export interface BoardPresenceSlot {
 }
 
 interface BoardPresenceFrame {
+  readonly participantsOpen: boolean;
+  readonly onParticipantsOpenChange: (open: boolean) => void;
   readonly viewport?: CanvasViewport & CanvasViewportSize;
   readonly editingObjectIds?: readonly string[];
   readonly objectGeometry?: ReadonlyMap<string, CanvasGeometry>;
@@ -123,6 +126,7 @@ export interface BoardFeedbackFrame {
   readonly viewing: boolean;
   readonly viewport: CanvasViewport & { readonly zoomY?: number };
   readonly viewportSize?: CanvasViewportSize;
+  readonly readingBounds?: CanvasRect | null;
   readonly objects: readonly WhiteboardObject[];
   readonly selectedIds: readonly string[];
   readonly panelOpen: boolean;

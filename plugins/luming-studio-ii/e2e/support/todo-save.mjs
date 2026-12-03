@@ -26,7 +26,7 @@ async function committed(response) {
 }
 
 export async function controlNextTodoSave(page, studio, { boardId, mode }) {
-  if (typeof boardId !== "string" || !boardId || !["reject", "after"].includes(mode)) {
+  if (typeof boardId !== "string" || !boardId || !["reject", "after", "hold"].includes(mode)) {
     throw new TypeError("Select a seeded whiteboard and an approved Todo save mode.");
   }
 
@@ -34,6 +34,7 @@ export async function controlNextTodoSave(page, studio, { boardId, mode }) {
   const url = new URL(path, studio.url).href;
   const observed = Promise.withResolvers();
   const finished = Promise.withResolvers();
+  const release = Promise.withResolvers();
   let intercepted = false;
   await page.route(url, async (route) => {
     if (intercepted || requestBoard(route.request()) !== boardId) {
@@ -51,14 +52,22 @@ export async function controlNextTodoSave(page, studio, { boardId, mode }) {
         observed.resolve();
         return;
       }
+      if (mode === "hold") {
+        observed.resolve();
+        await release.promise;
+      }
 
       const response = await route.fetch({ timeout: 8_000, maxRedirects: 0 });
       if (!(await committed(response))) {
         throw new Error("The isolated Todo edit was not committed.");
       }
 
-      observed.resolve();
-      await route.abort();
+      if (mode === "after") {
+        observed.resolve();
+        await route.abort();
+      } else {
+        await route.fulfill({ response });
+      }
     } catch (error) {
       observed.reject(error);
       if (!page.isClosed()) {
@@ -71,5 +80,5 @@ export async function controlNextTodoSave(page, studio, { boardId, mode }) {
     }
   });
 
-  return { observed: observed.promise, finished: finished.promise };
+  return { observed: observed.promise, finished: finished.promise, release: release.resolve };
 }

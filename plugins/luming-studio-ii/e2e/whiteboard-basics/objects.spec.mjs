@@ -173,6 +173,70 @@ async function formatLabel(page, before, after) {
   await expect(label(page, after)).toHaveCSS("font-weight", "700");
 }
 
+test("[WB-OBJECT-11] 明暗主题下的暖色便签在低倍仍可选中和编辑", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const legacy = "补齐验收项";
+  const custom = "自选色便签";
+  const board = await studio.seedBasicBoard({
+    title: "原生便签样板",
+    objects: [
+      { ...formObject("note", "legacy-note", legacy, 120, 200), fill: "#F9E56F" },
+      { ...formObject("note", "custom-note", custom, 420, 200), fill: "#335568" },
+    ],
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await open(page, studio, board);
+  const zoom = button(page, "缩放菜单");
+  const zoomMenu = page.getByRole("menu", { name: "缩放与视图", exact: true });
+  await expect(zoom).toHaveText("100%");
+  await expect(label(page, legacy)).toBeVisible();
+  await screenshot(page, testInfo, "native-note-folds-at-100");
+  await zoom.click();
+  await zoomMenu.getByRole("menuitem", { name: "50%", exact: true }).click();
+  await zoom.click();
+  await button(zoomMenu, "缩小").click();
+  await button(zoomMenu, "缩小").click();
+  await expect(zoom).toHaveText("35%");
+  await page.keyboard.press("Escape");
+  await expect(zoomMenu).toBeHidden();
+  await expect(label(page, legacy)).toBeVisible();
+  await expect(label(page, custom)).toBeVisible();
+  await screenshot(page, testInfo, "native-notes-light-at-35");
+
+  await button(page, "切换为暗色主题").click();
+  await expect(button(page, "切换为明亮主题")).toBeVisible();
+  await screenshot(page, testInfo, "native-notes-dark-at-35");
+  await expect(label(page, legacy)).toHaveCSS("color", "rgb(59, 44, 29)", { timeout: 1000 });
+  await expect(label(page, custom)).toHaveCSS("color", "rgb(245, 245, 245)");
+
+  await label(page, legacy).click();
+  const fill = button(page, "填充颜色");
+  await expect(fill).toHaveCSS("background-color", "rgb(252, 233, 194)");
+  await fill.click();
+  await expect(button(page, "填充 黄色")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await label(page, legacy).dblclick();
+  const renamed = "补齐验收项与截图";
+  await editor(page).fill(renamed);
+  await tool(page, "选择").click();
+  await savedObject(studio, board, { id: "legacy-note", fill: "#F9E56F", text: renamed });
+  await savedObject(studio, board, { id: "custom-note", fill: "#335568" });
+
+  await tool(page, "便签").click();
+  await canvas(page, studio, board).click({ position: { x: 470, y: 430 } });
+  await expect(editor(page)).toBeFocused();
+  await editor(page).fill("新建便签");
+  await tool(page, "选择").click();
+  await savedObject(studio, board, { kind: "note", fill: "#FCE9C2", text: "新建便签" });
+  await page.reload();
+  await expect(label(page, renamed)).toBeVisible();
+  await expect(label(page, custom)).toBeVisible();
+  await expect(label(page, "新建便签")).toBeVisible();
+  await screenshot(page, testInfo, "native-notes-reopened");
+});
+
 test("[WB-OBJECT-02] 文字便签形状格式和中文正文保存后仍可读", async ({
   page,
   studio,
@@ -553,6 +617,7 @@ test("[WB-OBJECT-10] 自定义墨色跨对象复用并可移除和撤销重做",
   await page.reload();
   const swatch = button(page, "自定义颜色 " + customInk);
   await label(page, second.label).click();
+  await button(page, "文字格式").click();
   await button(page, "文字颜色").click();
   await expect(swatch).toBeVisible();
   await page.keyboard.press("Escape");

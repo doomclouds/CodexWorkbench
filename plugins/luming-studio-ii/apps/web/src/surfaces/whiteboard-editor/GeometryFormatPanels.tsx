@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import { AnchoredPopover } from '../../ui/base/index.js';
+import { notePaperColor } from './canvas-projection.js';
 
 const fillColors = [
   ['黄色', '#F9E56F', '#F5D515'],
@@ -32,6 +33,7 @@ const inkColors = [
 
 const palettes = {
   fill: fillColors,
+  noteFill: [['黄色', notePaperColor, notePaperColor], ...fillColors.slice(1)],
   ink: inkColors,
   text: [...inkColors, ['白色', '#FFFFFF', '#FFFFFF']],
 } as const;
@@ -44,10 +46,18 @@ interface FormatPopoverProps {
   readonly icon: ReactNode;
   readonly style?: CSSProperties;
   readonly disabled?: boolean;
+  readonly placement?: 'top' | 'bottom';
   readonly children: (closePanel: () => void) => ReactNode;
 }
 
-export function FormatPopover({ label, icon, style, disabled, children }: FormatPopoverProps) {
+export function FormatPopover({
+  label,
+  icon,
+  style,
+  disabled,
+  placement = 'bottom',
+  children,
+}: FormatPopoverProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const open = anchor !== null;
@@ -60,7 +70,9 @@ export function FormatPopover({ label, icon, style, disabled, children }: Format
 
   function focusPanel() {
     const body = panel.current;
-    const first = body?.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled)');
+    const first = body?.querySelector<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
+    );
     (first ?? body)?.focus({ preventScroll: true });
   }
 
@@ -83,7 +95,7 @@ export function FormatPopover({ label, icon, style, disabled, children }: Format
         open={open}
         anchor={anchor}
         portalRoot={portal}
-        placement="bottom"
+        placement={placement}
         label={label}
         initialFocus={focusPanel}
         onRequestClose={(reason) => {
@@ -215,7 +227,7 @@ export function FormatPalette({
   const [customOpen, setCustomOpen] = useState(false);
   const custom = useRef<HTMLButtonElement>(null);
   const palette = palettes[kind];
-  const heading = kind === 'fill' ? '填充' : '墨色';
+  const heading = kind === 'fill' || kind === 'noteFill' ? '填充' : '墨色';
   const current = value?.toUpperCase();
 
   function handleCloseCustom() {

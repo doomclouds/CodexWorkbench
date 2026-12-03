@@ -234,11 +234,8 @@ function titleContent(
   return <h3 title={title}>{title}</h3>;
 }
 
-function saveStatus(session: TodoEditorSession, editable: boolean) {
-  if (session.busy) {
-    return <StatusText message="正在保存" busy announcement="polite" />;
-  }
-  if (!session.error) {
+function saveError(session: TodoEditorSession, editable: boolean) {
+  if (session.busy || !session.error) {
     return null;
   }
 
@@ -342,12 +339,13 @@ function TodoSession(props: TodoObjectProps) {
     editRequest,
     onEditingChange,
   });
-  const inProgress = Boolean(session.draft || session.pending || dragging);
-  const compact = (overview ?? small) && !expanded && !inProgress;
+  const editingLayout = Boolean(session.draft || dragging);
+  const inProgress = editingLayout || Boolean(session.pending);
+  const compact = (overview ?? small) && !expanded && !editingLayout;
   const title = session.projection.title.trim() || defaultTodoTitle;
   const { items } = session.projection;
   const complete = items.filter(({ checked }) => checked).length;
-  const { style, scheme, headingLayout } = todoStyle(appearance, compact, expanded, inProgress);
+  const { style, scheme, headingLayout } = todoStyle(appearance, compact, expanded, editingLayout);
   const outside = renderOutsideRows?.(compact ? [] : items.map(({ id }) => id));
 
   function handlePaste(event: ClipboardEvent<HTMLElement>) {
@@ -418,7 +416,7 @@ function TodoSession(props: TodoObjectProps) {
           onDraggingChange={setDragging}
         />
       )}
-      {saveStatus(session, editable)}
+      {saveError(session, editable)}
       {outside && <div className="studio-object-todo__outside-rows">{outside}</div>}
     </section>
   );
