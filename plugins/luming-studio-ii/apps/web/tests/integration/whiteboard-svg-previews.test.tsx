@@ -22,16 +22,17 @@ const object: WhiteboardObject = {
   geometryVersion: 0n,
   payloadVersion: 0n,
   locked: false,
-  geometry: { x: 350, y: 220, width: 200, height: 120, rotation: 0 },
+  geometry: { x: 350, y: 220, width: 90, height: 90, rotation: 0 },
 };
 
 function previewFixture({
   enabled = true,
   hit = true,
-  width = 200,
+  width = object.geometry.width,
   objects = [object],
   squarePreviews = false,
   missedEdge = 0,
+  devicePixelRatio = 1,
 } = {}) {
   const released: string[] = [];
   const payloadReads: { requestedBoard: string; ids: readonly string[] }[] = [];
@@ -78,6 +79,7 @@ function previewFixture({
     },
   };
   const app = createAppMock(service, {
+    devicePixelRatio,
     async prepareSvgPreview(bytes) {
       const size = squarePreviews ? bytes[0]! * 128 : 256;
       const url = squarePreviews ? 'blob:preview-' + String(size) : 'blob:preview';
@@ -128,7 +130,12 @@ test('falls back to real SVG after a preview miss and preserves the older servic
 });
 
 test('uses an already requested higher preview when the preferred tier is missing', async () => {
-  const { app, payloadReads } = previewFixture({ width: 245, missedEdge: 256 });
+  const { app, payloadReads } = previewFixture({
+    width: 125,
+    missedEdge: 256,
+    devicePixelRatio: 2,
+  });
+
   try {
     await app.open(boardId);
 
@@ -139,12 +146,12 @@ test('uses an already requested higher preview when the preferred tier is missin
   }
 });
 
-test('switches previews on zoom and loads SVG source only after selecting the object', async () => {
-  const { app, payloadReads, previewReads } = previewFixture();
+test('switches pixel tiers in overview and loads SVG source when selecting the object', async () => {
+  const { app, payloadReads, previewReads } = previewFixture({ devicePixelRatio: 2 });
   try {
     await app.open(boardId);
     await app.click('缩放菜单');
-    await app.click('200%');
+    await app.click('150%');
 
     expect(previewReads.flatMap(({ targets }) => targets.map(({ edge }) => edge))).toEqual([
       256, 640,
@@ -152,7 +159,7 @@ test('switches previews on zoom and loads SVG source only after selecting the ob
     expect(app.host.querySelector('[data-svg-preview-edge="640"] img')).not.toBeNull();
     expect(payloadReads).toEqual([]);
 
-    await app.drag({ x: 450, y: 265 }, { x: 450, y: 265 });
+    await app.drag({ x: 375, y: 265 }, { x: 375, y: 265 });
 
     expect(payloadReads).toEqual([{ requestedBoard: boardId, ids: [objectId] }]);
   } finally {
@@ -160,32 +167,16 @@ test('switches previews on zoom and loads SVG source only after selecting the ob
   }
 });
 
-test('shows the 1024 preview before reading source above the largest display tier', async () => {
-  const { app, payloadReads, previewReads } = previewFixture({ width: 450 });
+test('requests the original at a readable display size while keeping the available preview', async () => {
+  const { app, payloadReads, previewReads } = previewFixture();
   try {
     await app.open(boardId);
+    expect(payloadReads).toEqual([]);
     await app.click('缩放菜单');
     await app.click('200%');
 
-    expect(previewReads.flatMap(({ targets }) => targets.map(({ edge }) => edge))).toEqual([
-      640, 1024,
-    ]);
-    expect(app.host.querySelector('[data-svg-preview-edge="1024"] img')).not.toBeNull();
-    expect(payloadReads).toEqual([]);
-
-    await app.update(() => {
-      app.canvas().dispatchEvent(
-        new WheelEvent('wheel', {
-          bubbles: true,
-          cancelable: true,
-          ctrlKey: true,
-          clientX: 450,
-          clientY: 265,
-          deltaY: -300,
-        }),
-      );
-    });
-
+    expect(previewReads).toEqual([{ requestedBoard: boardId, targets: [target] }]);
+    expect(app.host.querySelector('[data-svg-preview-edge="256"] img')).not.toBeNull();
     await expect.poll(() => payloadReads).toEqual([{ requestedBoard: boardId, ids: [objectId] }]);
   } finally {
     app.dispose();
@@ -200,8 +191,9 @@ test('promotes visible previews after speculative 1024 images compete for the pi
   }));
   const { app, released, payloadReads } = previewFixture({
     objects,
-    width: 310,
+    width: 62,
     squarePreviews: true,
+    devicePixelRatio: 5,
   });
 
   try {

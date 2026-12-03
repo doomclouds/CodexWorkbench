@@ -7,9 +7,10 @@ import type {
 } from '../../data/whiteboard/index.js';
 import type { CanvasViewport, CanvasViewportSize } from '../../ui/domain/canvas/index.js';
 import {
-  largestSvgPreview,
-  svgDisplayPixels,
+  selectSvgPreview,
+  svgDisplayEdge,
   svgPreviewEdge,
+  svgSourceDisplayEdge,
   svgSourceWarmupEdge,
   type SvgPreviewImage,
 } from '../../ui/domain/objects/index.js';
@@ -30,15 +31,14 @@ const emptySubscribe = () => () => undefined;
 const maximumObjects = 256;
 const zoomLookahead = 1.08;
 
-function displayBand(pixels: number) {
-  if (pixels > largestSvgPreview) {
+function displayBand(size: number) {
+  if (size >= svgSourceDisplayEdge) {
     return 'source';
   }
-  if (pixels > svgSourceWarmupEdge) {
-    return 'warm-source';
-  }
 
-  return svgPreviewEdge(pixels);
+  const edge = svgPreviewEdge(size);
+
+  return size >= svgSourceWarmupEdge ? `warm-${edge}` : edge;
 }
 
 function viewportTarget(
@@ -52,11 +52,11 @@ function viewportTarget(
   const pixelX = (x + width / 2) * viewport.zoom + viewport.x;
   const pixelY = (y + height / 2) * viewport.zoom + viewport.y;
   const distance = Math.hypot(pixelX - size.width / 2, pixelY - size.height / 2);
-  const pixels = svgDisplayPixels(width, height, pendingFit ? 0 : viewport.zoom);
-  const edge = svgPreviewEdge(pixels);
+  const displayEdge = svgDisplayEdge(width, height, pendingFit ? 0 : viewport.zoom);
+  const edge = svgPreviewEdge(displayEdge);
   const target: SvgPreviewTarget = { objectId: object.id, payloadVersion, edge };
 
-  return { target, pixels, distance };
+  return { target, displayEdge, distance };
 }
 
 function visibleCandidates(
@@ -99,7 +99,7 @@ function nextDisplayZoom(
 
   const ratio = previous / zoom;
   const changed = candidates.some(
-    ({ pixels }) => displayBand(pixels * ratio) !== displayBand(pixels),
+    ({ displayEdge }) => displayBand(displayEdge * ratio) !== displayBand(displayEdge),
   );
 
   return changed ? zoom : previous;
@@ -128,6 +128,39 @@ function needsFallback(
   return true;
 }
 
+function requestedPreviews(
+  candidates: ReturnType<typeof visibleCandidates>,
+  images: ReadonlyMap<string, readonly SvgPreviewImage[]>,
+  frozenZoomRatio: number | undefined,
+  demands: Set<string>,
+) {
+  const primary: SvgPreviewTarget[] = [];
+  const next: SvgPreviewTarget[] = [];
+  for (const { target, displayEdge } of candidates) {
+    const { objectId, edge } = target;
+    if (frozenZoomRatio !== undefined) {
+      const frozenEdge = svgPreviewEdge(displayEdge * frozenZoomRatio);
+      const preview = selectSvgPreview(images.get(objectId), frozenEdge);
+      primary.push({ ...target, edge: preview?.edge ?? 256 });
+      continue;
+    }
+
+    if (displayEdge >= svgSourceWarmupEdge) {
+      demands.add(objectId);
+    }
+    if (displayEdge < svgSourceDisplayEdge || !images.has(objectId)) {
+      primary.push(target);
+    }
+    const futureSize = displayEdge * zoomLookahead;
+    const predicted = svgPreviewEdge(futureSize);
+    if (futureSize < svgSourceDisplayEdge && predicted !== edge) {
+      next.push({ ...target, edge: predicted });
+    }
+  }
+
+  return { primary, next };
+}
+
 export function useSvgPreviews(
   scene: WhiteboardScene,
   service: WhiteboardService,
@@ -149,6 +182,7 @@ export function useSvgPreviews(
   );
   useEffect(() => cache?.open(), [cache]);
   const byId = useMemo(() => new Map(objects.map((object) => [object.id, object])), [objects]);
+  const hasSvg = useMemo(() => objects.some(({ kind }) => kind === 'svg'), [objects]);
   const allSvg = useMemo(
     () => objects.length > 0 && objects.every(({ kind }) => kind === 'svg'),
     [objects],
@@ -160,6 +194,12 @@ export function useSvgPreviews(
   const [immediateStaticZoom, setImmediateStaticZoom] = useState(false);
   const publishedStaticZoom = useRef(false);
   const lastDemand = useRef<readonly string[]>([]);
+  const [zooming, setZooming] = useState(false);
+  const zoomActivity = useRef(false);
+  const observeZoomActivity = useCallback((active: boolean) => {
+    zoomActivity.current = active;
+    setZooming(active);
+  }, []);
 
   const byObjectDisplay = useMemo(() => {
     const images = new Map<string, SvgPreviewImage[]>();
@@ -200,40 +240,24 @@ export function useSvgPreviews(
         demands.add(selectedId);
       }
       const candidates = visibleCandidates(view, byId, demands);
+      const moving = zoomActivity.current;
       const previousZoom = publishedZoom.current;
-      const detailZoom = nextDisplayZoom(view, candidates, previousZoom);
+      const detailZoom = moving ? previousZoom : nextDisplayZoom(view, candidates, previousZoom);
       if (detailZoom !== previousZoom) {
         publishedZoom.current = detailZoom;
         setDisplayZoom(detailZoom);
       }
-      const primary: SvgPreviewTarget[] = [];
-      const next: SvgPreviewTarget[] = [];
-      for (const { target, pixels } of candidates) {
-        const { objectId, edge } = target;
-        if (pixels > svgSourceWarmupEdge) {
-          demands.add(objectId);
-        }
-        if (pixels <= largestSvgPreview || !byObjectDisplay.images.has(objectId)) {
-          primary.push(target);
-        }
-        const predicted = svgPreviewEdge(pixels * zoomLookahead);
-        if (predicted !== edge) {
-          next.push({ ...target, edge: predicted });
-        }
-      }
+      const images = byObjectDisplay.images;
+      const frozenZoomRatio = moving ? previousZoom / view.viewport.zoom : undefined;
+      const { primary, next } = requestedPreviews(candidates, images, frozenZoomRatio, demands);
 
       cache.observe(primary, next);
       const currentEntries = cache.snapshot();
       const alternateById = new Map(next.map((target) => [target.objectId, target]));
-      for (const { target } of candidates) {
+      for (const target of primary) {
         const { objectId } = target;
         if (
-          needsFallback(
-            target,
-            currentEntries,
-            alternateById.get(objectId),
-            byObjectDisplay.images.get(objectId),
-          )
+          needsFallback(target, currentEntries, alternateById.get(objectId), images.get(objectId))
         ) {
           demands.add(objectId);
         }
@@ -244,7 +268,7 @@ export function useSvgPreviews(
         lastDemand.current = ids;
         session.observeVisible(ids);
       }
-      const covered = view.ids.length > 0 && view.ids.every((id) => byObjectDisplay.images.has(id));
+      const covered = view.ids.length > 0 && view.ids.every((id) => images.has(id));
       const immediate = allSvg && covered;
       if (immediate !== publishedStaticZoom.current) {
         publishedStaticZoom.current = immediate;
@@ -272,7 +296,7 @@ export function useSvgPreviews(
     if (visible.current) {
       schedule(visible.current);
     }
-  }, [schedule]);
+  }, [schedule, zooming]);
 
   const display = useMemo(
     () =>
@@ -280,9 +304,10 @@ export function useSvgPreviews(
         ...byObjectDisplay,
         selectedId,
         zoom: displayZoom,
+        zooming,
         onError: cache.fail,
       },
-    [byObjectDisplay, cache, displayZoom, selectedId],
+    [byObjectDisplay, cache, displayZoom, selectedId, zooming],
   );
 
   return {
@@ -290,5 +315,6 @@ export function useSvgPreviews(
     selectedId: cache ? selectedId : undefined,
     immediateStaticZoom: Boolean(cache) && immediateStaticZoom,
     observeViewport: cache ? observeViewport : undefined,
+    observeZoomActivity: cache && hasSvg ? observeZoomActivity : undefined,
   };
 }

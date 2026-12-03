@@ -13,10 +13,11 @@ import {
 import { todoExtension } from './todo/index.js';
 
 export {
-  largestSvgPreview,
-  svgDisplayPixels,
+  selectSvgPreview,
+  svgDisplayEdge,
   SvgPreviewDisplay,
   svgPreviewEdge,
+  svgSourceDisplayEdge,
   svgSourceWarmupEdge,
 } from './svg/index.js';
 export type { SvgPreviewImage } from './svg/index.js';

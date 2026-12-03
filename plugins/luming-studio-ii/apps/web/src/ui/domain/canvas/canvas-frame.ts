@@ -64,6 +64,7 @@ export function useCanvasFrame(
     onViewportChange?: (viewport: CanvasViewport) => void;
     onViewportPreview?: (viewport: CanvasViewport) => void;
     onRetainedViewport?: (viewport: CanvasViewport) => void;
+    onZoomActivity?: (active: boolean) => void;
     shouldHoldViewport: (previous: CanvasViewport, next: CanvasViewport) => boolean;
     immediateStaticZoom?: boolean;
   },
@@ -72,6 +73,7 @@ export function useCanvasFrame(
     onViewportChange,
     onViewportPreview,
     onRetainedViewport,
+    onZoomActivity,
     shouldHoldViewport,
     immediateStaticZoom,
   } = options;
@@ -91,6 +93,18 @@ export function useCanvasFrame(
   const reportedViewport = useRef<CanvasViewport | undefined>(undefined);
   const scheduled = useRef<ScheduledFrame | null>(null);
   const drawing = useRef<(() => CanvasFrame) | undefined>(undefined);
+  const zoomActive = useRef(false);
+
+  const reportZoomActivity = useCallback(
+    (active: boolean) => {
+      if (zoomActive.current !== active) {
+        zoomActive.current = active;
+        onZoomActivity?.(active);
+      }
+    },
+    [onZoomActivity],
+  );
+  useEffect(() => () => reportZoomActivity(false), [reportZoomActivity]);
 
   const publish = useCallback((next: CanvasFrame, settled = false) => {
     rendered.current = next;
@@ -128,11 +142,12 @@ export function useCanvasFrame(
     (viewport: CanvasViewport) => {
       const latest = committed.current;
       if (latest.viewport === viewport) {
+        reportZoomActivity(false);
         publish(latest, true);
         reportViewport(viewport);
       }
     },
-    [publish, reportViewport],
+    [publish, reportViewport, reportZoomActivity],
   );
 
   useLayoutEffect(() => {
@@ -170,9 +185,15 @@ export function useCanvasFrame(
       }
     }
 
-    present(current.current.viewport, current.current.continuousZoom);
-    committed.current = current.current;
     const frame = current.current;
+    if (
+      onZoomActivity &&
+      (!frame.continuousZoom || frame.viewport.zoom !== committed.current.viewport.zoom)
+    ) {
+      reportZoomActivity(Boolean(frame.continuousZoom));
+    }
+    committed.current = frame;
+    present(frame.viewport, frame.continuousZoom);
     const liveDetail = immediateStaticZoom && frame.continuousZoom;
     const retainWindow =
       frame.continuousZoom && canHoldViewport.current(rendered.current.viewport, frame.viewport);
@@ -189,7 +210,15 @@ export function useCanvasFrame(
     } else {
       reportViewport(frame.viewport);
     }
-  }, [immediateStaticZoom, onRetainedViewport, present, publish, reportViewport]);
+  }, [
+    immediateStaticZoom,
+    onRetainedViewport,
+    onZoomActivity,
+    present,
+    publish,
+    reportViewport,
+    reportZoomActivity,
+  ]);
 
   const schedule = useCallback(() => {
     const view = root.current?.ownerDocument.defaultView;

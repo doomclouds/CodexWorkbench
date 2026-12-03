@@ -231,7 +231,7 @@ test("[EDIT-SVG-07] 概览显示已生成的预览，选中后读取真实 SVG �
   page,
   studio,
 }, testInfo) => {
-  const objects = diagrams.map((item, index) => ({ ...item, x: index * 4100 }));
+  const objects = diagrams.map((item, index) => ({ ...item, x: index * 6600 }));
   const [figure] = objects;
   const board = await studio.seedSvgBoard("SVG 预览概览", objects);
   const ids = objects.map(({ id }) => id);
@@ -252,4 +252,63 @@ test("[EDIT-SVG-07] 概览显示已生成的预览，选中后读取真实 SVG �
   await expect(sourceField(opened)).toHaveValue(figure.source);
   expect(new Set(reads())).toEqual(new Set([figure.id]));
   await screenshot(page, testInfo, "svg-original-source-from-preview");
+});
+
+test("[EDIT-SVG-08] 25% 缩放时未选中的图解使用原 SVG 显示小字和细线", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const [figure] = diagrams;
+  const board = await studio.seedSvgBoard("SVG 低倍率清晰度", [figure]);
+  await expect
+    .poll(() => studio.readPreparedSvgPreviews(board, [figure.id], 256), { timeout: 15000 })
+    .toBe(1);
+
+  await page.goto(board.url);
+  const zoom = button(page, "缩放菜单");
+  await zoom.click();
+  await page.getByRole("menuitem", { name: "25%", exact: true }).click();
+  await expect(zoom).toHaveText("25%");
+  await expect.poll(() => previewFormats(page)).toEqual(["svg"]);
+  await screenshot(page, testInfo, "svg-source-clear-at-25-percent");
+});
+
+test("[EDIT-SVG-09] 连续放大后恢复原 SVG，缩回概览时重新显示缓存", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const objects = diagrams.map((item, index) => ({ ...item, x: index * 6600 }));
+  const [figure] = objects;
+  const board = await studio.seedSvgBoard("SVG 连续缩放", objects);
+  await expect
+    .poll(
+      () =>
+        studio.readPreparedSvgPreviews(
+          board,
+          objects.map(({ id }) => id),
+          256,
+        ),
+      { timeout: 15000 },
+    )
+    .toBe(2);
+  await page.goto(board.url);
+  await expect.poll(() => previewFormats(page)).toEqual(["preview", "preview"]);
+  const image = page.getByRole("img", { name: figure.label, exact: true });
+  const bounds = await image.boundingBox();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.keyboard.down("Control");
+  try {
+    for (let step = 0; step < 7; step += 1) {
+      await page.mouse.wheel(0, -90);
+    }
+  } finally {
+    await page.keyboard.up("Control");
+  }
+  await expect.poll(async () => (await readCanvas(page, studio)).zoom).toBeGreaterThan(0.24);
+  await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml/u);
+  await screenshot(page, testInfo, "svg-wheel-zoom-restored-source");
+
+  await button(page, "缩放菜单").click();
+  await page.getByRole("menuitem", { name: "适应白板", exact: true }).click();
+  await expect.poll(() => previewFormats(page)).toEqual(["preview", "preview"]);
 });

@@ -141,7 +141,8 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
     promote = true,
   ) {
     const view = layer.ownerDocument.defaultView;
-    if (!moving || !view) {
+    const hasRasterWork = promote || settleViewport;
+    if (!moving || !view || !hasRasterWork) {
       reset();
       if (settleViewport) {
         onSettle(settleViewport);
@@ -189,6 +190,7 @@ export function useCanvasCamera(
   animateZoom: boolean,
   notifyZoomSettled: (viewport: CanvasViewport) => void,
   immediateStaticZoom = false,
+  trackZoomActivity = false,
 ) {
   const world = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -239,7 +241,9 @@ export function useCanvasCamera(
         const previous = applied.current;
         if (previous?.layer !== layer || previous.transform !== transform) {
           const moving = previous?.layer === layer && Boolean(previous.transform && transform);
-          const delayedZoom = continuousZoom && !immediateStaticZoom;
+          const immediateZoom = continuousZoom && immediateStaticZoom;
+          const delayedZoom = continuousZoom && !immediateZoom;
+          const trackedZoom = continuousZoom && trackZoomActivity;
           const animating = presentTransform(
             layer,
             viewport,
@@ -247,13 +251,13 @@ export function useCanvasCamera(
             moving ? previous : undefined,
             delayedZoom,
           );
+          applied.current = { layer, transform, viewport };
           updateRaster(
             layer,
-            moving && (!continuousZoom || !immediateStaticZoom),
-            delayedZoom ? viewport : undefined,
-            !animating,
+            moving,
+            delayedZoom || trackedZoom ? viewport : undefined,
+            !animating && !immediateZoom,
           );
-          applied.current = { layer, transform, viewport };
         }
 
         sectionOutlines.update(layer, transform ? zoom : 1);
@@ -266,7 +270,7 @@ export function useCanvasCamera(
         background.style.backgroundSize = `${spacing}px ${spacing}px`;
       }
     },
-    [immediateStaticZoom, presentTransform, sectionOutlines, updateRaster],
+    [immediateStaticZoom, presentTransform, sectionOutlines, trackZoomActivity, updateRaster],
   );
 
   return { world, grid, present };

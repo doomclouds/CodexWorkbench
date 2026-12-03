@@ -11,15 +11,18 @@ import { createControlFixture } from './render-control.js';
 
 export const boardCommandId = 'fixture-command';
 
-function withCanvasLayout() {
+function withCanvasLayout(devicePixelRatio: number) {
   const key = 'getBoundingClientRect';
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+  const previousRatio = globalThis.devicePixelRatio;
+  globalThis.devicePixelRatio = devicePixelRatio;
   Object.defineProperty(HTMLElement.prototype, key, {
     configurable: true,
     value: () => new DOMRect(0, 0, 900, 600),
   });
 
   return () => {
+    globalThis.devicePixelRatio = previousRatio;
     if (original) {
       Object.defineProperty(HTMLElement.prototype, key, original);
       return;
@@ -78,6 +81,7 @@ interface AppMockOptions extends Pick<
 > {
   readonly editService?: WhiteboardEditService;
   readonly createCommandId?: () => string;
+  readonly devicePixelRatio?: number;
 }
 
 export function createAppMock(
@@ -93,9 +97,10 @@ export function createAppMock(
     readDocumentImageFile,
     prepareSvgPreview,
     createCommandId = () => boardCommandId,
+    devicePixelRatio = globalThis.devicePixelRatio,
   }: AppMockOptions = {},
 ) {
-  const restoreLayout = withCanvasLayout();
+  const restoreLayout = withCanvasLayout(devicePixelRatio);
   const fixture = createControlFixture();
   const service = typeof source === 'function' ? createWhiteboardService(source) : source;
 

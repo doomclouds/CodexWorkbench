@@ -458,6 +458,7 @@ export interface CanvasProps {
     size: CanvasViewportSize,
     openingFitPending: boolean,
   ) => void;
+  readonly onZoomActivity?: (active: boolean) => void;
   readonly immediateStaticZoom?: boolean;
   readonly ref?: Ref<CanvasHandle>;
 }

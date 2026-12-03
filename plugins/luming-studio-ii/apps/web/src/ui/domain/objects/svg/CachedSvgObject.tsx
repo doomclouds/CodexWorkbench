@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { svgResource } from './SvgObject.js';
 
 const maximumSourceDecoders = 2;
@@ -69,6 +69,7 @@ interface CachedSvgObjectProps {
   readonly source?: string;
   readonly preferSource: boolean;
   readonly warmSource: boolean;
+  readonly deferSource: boolean;
   readonly onError: (id: string, url: string) => void;
 }
 
@@ -81,30 +82,36 @@ export const CachedSvgObject = memo(
     source,
     preferSource,
     warmSource,
+    deferSource,
     onError,
   }: CachedSvgObjectProps) => {
-    const raw = useMemo(
-      () => (preferSource || warmSource ? svgResource(source) : undefined),
-      [preferSource, source, warmSource],
-    );
-    const [decoded, setDecoded] = useState<string>();
-    const useSource = preferSource && Boolean(raw && decoded === raw);
+    const [decoded, setDecoded] = useState<{ source: string; url?: string }>();
+    const prepared = decoded?.source === source ? decoded : undefined;
+    const pending = !deferSource && (preferSource || warmSource) ? source : undefined;
+    const original = preferSource ? prepared?.url : undefined;
 
-    useEffect(() => (raw ? prepareSource(raw, () => setDecoded(raw)) : undefined), [raw]);
+    useEffect(() => {
+      if (pending && !prepared) {
+        const raw = svgResource(pending);
+        if (raw) {
+          return prepareSource(raw, () => setDecoded({ source: pending, url: raw }));
+        }
+      }
+    }, [pending, prepared]);
 
     return (
       <div
         className="studio-ui-svg-object"
-        data-svg-display={useSource ? 'source' : 'cached'}
-        data-svg-preview-edge={useSource ? undefined : edge}
+        data-svg-display={original ? 'source' : 'cached'}
+        data-svg-preview-edge={original ? undefined : edge}
       >
         <img
-          src={useSource ? raw : preview}
+          src={original ?? preview}
           alt={label || 'SVG 图解'}
           draggable={false}
           onError={() => {
-            if (useSource) {
-              setDecoded(undefined);
+            if (original && prepared) {
+              setDecoded({ source: prepared.source });
             } else {
               onError(id, preview);
             }

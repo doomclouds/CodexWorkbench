@@ -608,6 +608,7 @@ function BoardWorkspace({
               ? undefined
               : session.observeVisible,
             onVisibleViewportChange: svgPreviews.observeViewport,
+            onZoomActivity: svgPreviews.observeZoomActivity,
             immediateStaticZoom: svgPreviews.immediateStaticZoom,
           }}
         />

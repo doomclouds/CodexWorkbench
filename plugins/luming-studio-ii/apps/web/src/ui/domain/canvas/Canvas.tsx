@@ -162,6 +162,7 @@ function CanvasSession(props: CanvasProps) {
     animateZoom,
     notifyZoomSettled,
     props.immediateStaticZoom,
+    Boolean(props.onZoomActivity),
   );
   const keepStaticWindow = canKeepStaticWindow(props);
   const holdViewport = useCallback(
@@ -195,6 +196,7 @@ function CanvasSession(props: CanvasProps) {
     onViewportChange,
     onViewportPreview: props.onViewportPreview,
     onRetainedViewport: observeRetainedViewport,
+    onZoomActivity: props.onZoomActivity,
     shouldHoldViewport: holdViewport,
     immediateStaticZoom: props.immediateStaticZoom,
   });
