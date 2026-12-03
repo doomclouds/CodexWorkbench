@@ -1,9 +1,13 @@
 import {
   countCanvasEmbeds,
   expect,
+  holdObjectPayloads,
   htmlPageFrame,
   inspectEmbedPaint,
+  observe,
   readCanvas,
+  readSvgBodies,
+  readSvgSourceDialog,
   screenshot,
   test,
 } from "../support/studio.mjs";
@@ -36,6 +40,31 @@ const legacyBoard = {
     },
   ],
 };
+const diagrams = ["页面内容线框", "指令内容线框"].map((name, index) => ({
+  id: "outline-" + index,
+  label: name,
+  x: 60 + index * 748,
+  y: 150,
+  width: 708,
+  height: 430,
+  source: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 425">
+    <rect width="700" height="425" fill="#f5f5f5"/>
+    <path d="M32 41h46" stroke="#eb6c36" stroke-width="4"/>
+    <text x="32" y="83" fill="#2d3142" font-family="sans-serif" font-size="30" font-weight="bold">${name}</text>
+    <g fill="white" stroke="#bfc0c0">
+      <rect x="32" y="108" width="636" height="56" rx="8"/>
+      <rect x="32" y="184" width="636" height="92" rx="8"/>
+      <rect x="32" y="296" width="636" height="66" rx="8"/>
+    </g>
+    <g fill="#2d3142" font-family="sans-serif" font-size="19">
+      <text x="52" y="143">顶部导航</text>
+      <text x="52" y="218">主要内容</text>
+      <text x="52" y="329">操作区域</text>
+    </g>
+    <rect x="32" y="379" width="636" height="33" rx="6" fill="#ffdeb0" stroke="#eb6c36"/>
+    <text x="52" y="402" fill="#2d3142" font-family="sans-serif" font-size="18">下一层 · 保留最后一行和底部留白</text>
+  </svg>`,
+}));
 
 function button(scope, name) {
   return scope.getByRole("button", { name, exact: true });
@@ -73,6 +102,10 @@ async function visibleSvg(page, studio, id, name, color) {
   await expect.poll(() => countCanvasEmbeds(page)).toBe(0);
 }
 
+async function svgReadiness(page) {
+  return (await readSvgBodies(page)).map(({ ready }) => ready);
+}
+
 async function originalSource(page, studio, board) {
   await page.goto(board.url);
   await expect(page.getByText("旧 HTML 图解", { exact: true })).toBeVisible();
@@ -95,6 +128,12 @@ test("[EDIT-SVG-01] 白板新建并编辑 SVG 源码，重开仍渲染而且保�
   await test.step("从白板工具栏保存实际 SVG 源码", async () => {
     await button(page, "形状").click();
     await button(page, "新建 SVG 图解").click();
+    await expect(sourceField(opened)).toBeVisible();
+    await screenshot(page, testInfo, "svg-source-dialog");
+    expect(await readSvgSourceDialog(opened)).toEqual({
+      visibleTitleCount: 1,
+      placeholder: "粘贴完整的 SVG 源码",
+    });
     await opened.getByRole("textbox", { name: "SVG 图解名称", exact: true }).fill(label);
     await sourceField(opened).fill(first);
     await screenshot(page, testInfo, "svg-source-before-create");
@@ -203,4 +242,82 @@ test("[EDIT-SVG-03] 旧 HTML 可另存为独立页面，旧白板仍保持静态
       .poll(() => objectByLabel(studio, board, legacyLabel))
       .toMatchObject({ id: legacyId, kind: "html", html: legacySource });
   });
+});
+
+for (const { id, theme } of [
+  { id: "04", theme: "dark" },
+  { id: "05", theme: "light" },
+]) {
+  test(`[EDIT-SVG-${id}] 多张 SVG 等待正文时显示可读的浅色纸面 ${theme}`, async ({
+    page,
+    studio,
+  }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const board = await studio.seedSvgBoard("SVG 纸面加载检查", diagrams);
+    const payloads = await holdObjectPayloads(page, studio);
+    await page.goto(board.url);
+    try {
+      await test.step("扣留正文请求并核对两张卡片的占位", async () => {
+        await payloads.requested;
+        await expect(page.getByText("正在读取 SVG 源码。", { exact: true })).toHaveCount(2);
+        await screenshot(page, testInfo, "svg-paper-waiting-" + theme);
+        const waiting = await readSvgBodies(page);
+        await observe(testInfo, "svg-paper-waiting-" + theme, waiting);
+        expect(
+          waiting.map(({ backgroundColor, statusColor }) => [backgroundColor, statusColor]),
+        ).toEqual(Array(2).fill(["rgb(245, 245, 245)", "rgb(45, 49, 66)"]));
+      });
+      await test.step("放行请求并确认图解接替占位", async () => {
+        payloads.release();
+        await expect(page.getByText("正在读取 SVG 源码。", { exact: true })).toHaveCount(0);
+        await expect.poll(() => svgReadiness(page)).toEqual([true, true]);
+        await screenshot(page, testInfo, "svg-paper-ready-" + theme);
+      });
+    } finally {
+      payloads.release();
+    }
+  });
+}
+
+test("[EDIT-SVG-06] 正常倍率和低于 25% 时保留 SVG 图解底部", async ({ page, studio }, testInfo) => {
+  const board = await studio.seedSvgBoard("SVG 图解适配检查", diagrams);
+  await page.goto(board.url);
+  const zoom = button(page, "缩放菜单");
+  await expect.poll(() => svgReadiness(page)).toEqual([true, true]);
+
+  async function capture(mode) {
+    const bodies = await readSvgBodies(page);
+    const paint = await Promise.all(
+      diagrams.map(({ id }) => inspectEmbedPaint(page, studio, id, { bottom: [255, 222, 176] })),
+    );
+    await screenshot(page, testInfo, "svg-fit-" + mode);
+    await observe(testInfo, "svg-fit-" + mode, { bodies, paint });
+    return { bodies, paint };
+  }
+
+  const normal = await test.step("正常倍率记录正文与末行像素", async () => {
+    await expect.poll(async () => (await readCanvas(page, studio)).zoom).toBeGreaterThan(0.7);
+    return capture("normal");
+  });
+  const overview = await test.step("连续缩小到低于 25% 检查同一末行", async () => {
+    await zoom.click();
+    await page.getByRole("menuitem", { name: "25%", exact: true }).click();
+    const { bounds } = await readCanvas(page, studio);
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.keyboard.down("Control");
+    try {
+      await page.mouse.wheel(0, 260);
+    } finally {
+      await page.keyboard.up("Control");
+    }
+    await expect.poll(async () => (await readCanvas(page, studio)).zoom).toBeLessThan(0.24);
+    return capture("overview");
+  });
+
+  for (const { bodies, paint } of [normal, overview]) {
+    expect(bodies.map(({ fits }) => fits)).toEqual([true, true]);
+    for (const { counts } of paint) {
+      expect(counts.bottom).toBeGreaterThan(100);
+    }
+  }
 });

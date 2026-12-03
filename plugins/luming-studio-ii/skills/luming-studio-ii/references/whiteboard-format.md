@@ -129,6 +129,8 @@
 
 使用 Diagram Design 的语义主题、文字层级、正交连线和图种布局。保留 `<title>`、说明及区内唯一的 `data-studio-id`。使用系统字体和同一图内的局部引用。提交前检查脚本、活动文档、事件属性、外部地址及 `data:` 资源。
 
+创建、转换或调整图解时，按实际正文区域核对图面边界与画布验收。[SVG 图解的统一画幅](whiteboard-craft.md#svg-图解的统一画幅)
+
 旧 HTML 图解通过原对象与历史继续读取。房主确认转换后，提交 `content.convertEmbedToSvg: {source, expectedGeometryVersion, expectedSourceRevision}`，并带实际正文版本。转换保留对象 ID，原 HTML 可用 `artifact_read mode: "converted-source"` 分页取回。见[旧 HTML 图解与反馈](html-feedback.md)。
 
 ### 文档区域

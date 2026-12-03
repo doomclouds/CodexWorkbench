@@ -44,6 +44,7 @@ const whiteboardFixtureSpecs = new Set(
   ].map(pathOfSpec),
 );
 const scopedFixtureMethods = new Map([
+  ["seedSvgBoard", pathOfSpec("whiteboard-editing/svg")],
   ["seedVersionMoves", pathOfSpec("whiteboard-topbar/history")],
   ["readConvertedEmbedSource", pathOfSpec("whiteboard-editing/svg")],
   ["seedHtmlPage", pathOfSpec("workbench/html-pages")],
@@ -54,7 +55,7 @@ const whiteboardFixtureMethods = new Set([
   "seedBasicBoard",
   ...scopedFixtureMethods.keys(),
 ]);
-const boardSeedMethods = new Set(["seedBoards", "seedBasicBoard"]);
+const boardSeedMethods = new Set(["seedBoards", "seedBasicBoard", "seedSvgBoard"]);
 const scopedFixtureImports = new Map(
   [
     ["recycle-bin/retry", ["failNextRecycleBinRead"]],
@@ -77,7 +78,17 @@ const scopedFixtureImports = new Map(
     ],
     ["whiteboard-basics/persistence", ["controlNextCanvasSave", "enableCanvasClipboard"]],
     ["whiteboard-editing/html", ["embedFrame"]],
-    ["whiteboard-editing/svg", ["countCanvasEmbeds", "htmlPageFrame", "inspectEmbedPaint"]],
+    [
+      "whiteboard-editing/svg",
+      [
+        "countCanvasEmbeds",
+        "holdObjectPayloads",
+        "htmlPageFrame",
+        "inspectEmbedPaint",
+        "readSvgBodies",
+        "readSvgSourceDialog",
+      ],
+    ],
     [
       "whiteboard-editing/document",
       [
