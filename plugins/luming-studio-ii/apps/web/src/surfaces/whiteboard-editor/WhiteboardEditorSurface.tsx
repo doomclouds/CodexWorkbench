@@ -221,13 +221,6 @@ function BoardWorkspace({
     handleFormatObject,
     onRenameSection,
   } = editingSelection;
-  const svgPreviews = useSvgPreviews(
-    board,
-    service,
-    features.prepareSvgPreview,
-    selection,
-    session,
-  );
   const projected = useMemo(
     () => projectPayloads(projection, state.payloads),
     [projection, state.payloads],
@@ -292,6 +285,14 @@ function BoardWorkspace({
   }
 
   const watching = Boolean(scope);
+  const svgPreviews = useSvgPreviews(
+    board,
+    service,
+    features.prepareSvgPreview,
+    selection,
+    session,
+    watching,
+  );
   const feedbackView = readFeedbackView(
     scope,
     projection,

@@ -188,6 +188,7 @@ const whiteboardScopedFixtures = [
       "observeSvgPayloadReads",
       "readSvgBodies",
       "readSvgSourceDialog",
+      "rejectDetachedSvgDecode",
     ],
   ],
   [

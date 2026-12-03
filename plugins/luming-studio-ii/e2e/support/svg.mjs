@@ -39,6 +39,21 @@ export async function missingSvgPreviews(page, studio) {
   });
 }
 
+export function rejectDetachedSvgDecode(page) {
+  return page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      if (!this.isConnected && this.src.startsWith("data:image/svg+xml")) {
+        return Promise.reject(
+          new DOMException("Detached SVG could not be decoded.", "EncodingError"),
+        );
+      }
+
+      return decode.call(this);
+    };
+  });
+}
+
 export function observeSvgPayloadReads(page, studio) {
   const { fromBinary } = requireServer("@bufbuild/protobuf");
   const url = rpcUrl(studio, getObjectPayloads);

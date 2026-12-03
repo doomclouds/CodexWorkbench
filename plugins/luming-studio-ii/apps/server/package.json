@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-studio-ii-server",
-  "version": "1.0.20",
+  "version": "1.0.21",
   "private": true,
   "description": "Luming Studio II backend",
   "license": "MIT",

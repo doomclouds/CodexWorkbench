@@ -22,6 +22,7 @@ function SvgCanvasView({ id, object, geometry, payload }: CanvasObjectViewProps)
     const preview = selectSvgPreview(display.images.get(id), edge);
     if (preview) {
       const selected = display.selectedId === id;
+      const showDetails = display.presenting || size >= svgSourceDisplayEdge;
       const previewMissing = preview.edge < edge && display.unavailable.get(id)?.has(edge) === true;
 
       return (
@@ -31,7 +32,7 @@ function SvgCanvasView({ id, object, geometry, payload }: CanvasObjectViewProps)
           preview={preview.url}
           edge={preview.edge}
           source={source}
-          preferSource={selected || size >= svgSourceDisplayEdge || previewMissing}
+          preferSource={selected || showDetails || previewMissing}
           warmSource={size >= svgSourceWarmupEdge}
           deferSource={display.zooming && !selected}
           onError={display.onError}

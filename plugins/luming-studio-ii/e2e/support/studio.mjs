@@ -21,6 +21,7 @@ export {
   observeSvgPayloadReads,
   readSvgBodies,
   readSvgSourceDialog,
+  rejectDetachedSvgDecode,
 } from "./svg.mjs";
 export { controlNextTextSave } from "./canvas-persistence.mjs";
 export { holdObjectPayloads, readObjectLoading } from "./object-payloads.mjs";

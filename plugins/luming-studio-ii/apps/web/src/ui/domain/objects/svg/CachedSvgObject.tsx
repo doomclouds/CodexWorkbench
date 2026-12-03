@@ -1,63 +1,86 @@
 import { memo, useEffect, useState } from 'react';
 import { svgResource } from './SvgObject.js';
 
-const maximumSourceDecoders = 2;
-const pendingDecoders = new Set<() => void>();
-let decoding = 0;
+const maximumSourceLoads = 2;
+const pendingSources = new Set<() => void>();
+let loadingSources = 0;
 
-function pumpSourceDecoders() {
-  if (decoding >= maximumSourceDecoders) {
+function pumpSources() {
+  if (loadingSources >= maximumSourceLoads) {
     return;
   }
 
-  const start = pendingDecoders.values().next().value;
+  const start = pendingSources.values().next().value;
   if (start) {
-    pendingDecoders.delete(start);
+    pendingSources.delete(start);
     start();
   }
 }
 
-function prepareSource(raw: string, ready: () => void) {
-  let current = true;
-  let target: HTMLImageElement | undefined;
-  function start() {
-    const image = new Image();
-    if (typeof image.decode !== 'function') {
-      pumpSourceDecoders();
+function prepareSource(raw: string, settled: (loaded: boolean) => void) {
+  let image: HTMLImageElement | undefined;
+  function release() {
+    const target = image;
+    if (target) {
+      image = undefined;
+      target.onload = null;
+      target.onerror = null;
+      loadingSources--;
+      pumpSources();
+    }
+
+    return target;
+  }
+
+  function finish(loaded: boolean) {
+    if (release()) {
+      settled(loaded);
+    }
+  }
+
+  function waitForLoad(target: HTMLImageElement) {
+    if (image !== target) {
       return;
     }
 
-    decoding++;
-    target = image;
-    image.src = raw;
-    function finish() {
-      decoding--;
-      pumpSourceDecoders();
+    if (target.complete) {
+      finish(target.naturalWidth > 0);
+    } else {
+      target.onload = () => finish(true);
+    }
+  }
+
+  function start() {
+    const target = new Image();
+    image = target;
+    loadingSources++;
+    target.onerror = () => finish(false);
+    target.src = raw;
+    if (typeof target.decode !== 'function') {
+      waitForLoad(target);
+      return;
     }
 
-    void image.decode().then(
-      () => {
-        if (current) {
-          ready();
-        }
-        finish();
-      },
+    void target.decode().then(
+      () => finish(true),
       (error: unknown) => {
-        finish();
-        if (!(error instanceof DOMException)) {
-          throw error;
+        if (error instanceof DOMException) {
+          waitForLoad(target);
+          return;
         }
+
+        release();
+        throw error;
       },
     );
   }
 
-  pendingDecoders.add(start);
-  pumpSourceDecoders();
+  pendingSources.add(start);
+  pumpSources();
 
   return () => {
-    current = false;
-    pendingDecoders.delete(start);
-    target?.removeAttribute('src');
+    pendingSources.delete(start);
+    release()?.removeAttribute('src');
   };
 }
 
@@ -85,8 +108,8 @@ export const CachedSvgObject = memo(
     deferSource,
     onError,
   }: CachedSvgObjectProps) => {
-    const [decoded, setDecoded] = useState<{ source: string; url?: string }>();
-    const prepared = decoded?.source === source ? decoded : undefined;
+    const [loaded, setLoaded] = useState<{ source: string; url?: string }>();
+    const prepared = loaded?.source === source ? loaded : undefined;
     const pending = !deferSource && (preferSource || warmSource) ? source : undefined;
     const original = preferSource ? prepared?.url : undefined;
 
@@ -94,7 +117,9 @@ export const CachedSvgObject = memo(
       if (pending && !prepared) {
         const raw = svgResource(pending);
         if (raw) {
-          return prepareSource(raw, () => setDecoded({ source: pending, url: raw }));
+          return prepareSource(raw, (ready) =>
+            setLoaded({ source: pending, url: ready ? raw : undefined }),
+          );
         }
       }
     }, [pending, prepared]);
@@ -111,7 +136,7 @@ export const CachedSvgObject = memo(
           draggable={false}
           onError={() => {
             if (original && prepared) {
-              setDecoded({ source: prepared.source });
+              setLoaded({ source: prepared.source });
             } else {
               onError(id, preview);
             }

@@ -84,6 +84,7 @@ const scopedFixtureImports = new Map(
         "observeSvgPayloadReads",
         "readSvgBodies",
         "readSvgSourceDialog",
+        "rejectDetachedSvgDecode",
       ],
     ],
     [

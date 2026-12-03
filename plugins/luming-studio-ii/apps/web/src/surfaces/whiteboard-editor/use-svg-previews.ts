@@ -133,6 +133,7 @@ function requestedPreviews(
   images: ReadonlyMap<string, readonly SvgPreviewImage[]>,
   frozenZoomRatio: number | undefined,
   demands: Set<string>,
+  presenting: boolean,
 ) {
   const primary: SvgPreviewTarget[] = [];
   const next: SvgPreviewTarget[] = [];
@@ -145,15 +146,16 @@ function requestedPreviews(
       continue;
     }
 
-    if (displayEdge >= svgSourceWarmupEdge) {
+    if (presenting || displayEdge >= svgSourceWarmupEdge) {
       demands.add(objectId);
     }
-    if (displayEdge < svgSourceDisplayEdge || !images.has(objectId)) {
+    const preferOriginal = presenting || displayEdge >= svgSourceDisplayEdge;
+    if (!preferOriginal || !images.has(objectId)) {
       primary.push(target);
     }
     const futureSize = displayEdge * zoomLookahead;
     const predicted = svgPreviewEdge(futureSize);
-    if (futureSize < svgSourceDisplayEdge && predicted !== edge) {
+    if (!presenting && futureSize < svgSourceDisplayEdge && predicted !== edge) {
       next.push({ ...target, edge: predicted });
     }
   }
@@ -167,6 +169,7 @@ export function useSvgPreviews(
   prepare: WhiteboardEditorFeatures['prepareSvgPreview'],
   selection: readonly string[],
   session: WhiteboardSession,
+  presenting: boolean,
 ) {
   const { boardId, svgPreviews, objects } = scene;
   const load = service.getSvgPreviews;
@@ -249,7 +252,13 @@ export function useSvgPreviews(
       }
       const images = byObjectDisplay.images;
       const frozenZoomRatio = moving ? previousZoom / view.viewport.zoom : undefined;
-      const { primary, next } = requestedPreviews(candidates, images, frozenZoomRatio, demands);
+      const { primary, next } = requestedPreviews(
+        candidates,
+        images,
+        frozenZoomRatio,
+        demands,
+        presenting,
+      );
 
       cache.observe(primary, next);
       const currentEntries = cache.snapshot();
@@ -275,7 +284,7 @@ export function useSvgPreviews(
         setImmediateStaticZoom(immediate);
       }
     },
-    [allSvg, byId, byObjectDisplay.images, cache, selectedId, session],
+    [allSvg, byId, byObjectDisplay.images, cache, presenting, selectedId, session],
   );
 
   const observeViewport = useCallback(
@@ -303,11 +312,12 @@ export function useSvgPreviews(
       cache && {
         ...byObjectDisplay,
         selectedId,
+        presenting,
         zoom: displayZoom,
         zooming,
         onError: cache.fail,
       },
-    [byObjectDisplay, cache, displayZoom, selectedId, zooming],
+    [byObjectDisplay, cache, displayZoom, presenting, selectedId, zooming],
   );
 
   return {

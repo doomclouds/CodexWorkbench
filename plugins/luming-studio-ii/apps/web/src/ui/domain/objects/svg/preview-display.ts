@@ -29,6 +29,7 @@ interface SvgPreviewDisplayState {
   readonly images: ReadonlyMap<string, readonly SvgPreviewImage[]>;
   readonly unavailable: ReadonlyMap<string, ReadonlySet<number>>;
   readonly selectedId?: string;
+  readonly presenting: boolean;
   readonly zoom: number;
   readonly zooming: boolean;
   readonly onError: (id: string, url: string) => void;

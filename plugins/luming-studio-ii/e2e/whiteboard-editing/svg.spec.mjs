@@ -8,6 +8,7 @@ import {
   readCanvas,
   readSvgBodies,
   readSvgSourceDialog,
+  rejectDetachedSvgDecode,
   screenshot,
   test,
 } from "../support/studio.mjs";
@@ -42,6 +43,7 @@ const diagrams = ["页面内容线框", "指令内容线框"].map((name, index) 
     <text x="52" y="402" fill="#2d3142" font-family="sans-serif" font-size="18">下一层 · 保留最后一行和底部留白</text>
   </svg>`,
 }));
+const overviewDiagrams = diagrams.map((item, index) => ({ ...item, x: index * 6600 }));
 
 function button(scope, name) {
   return scope.getByRole("button", { name, exact: true });
@@ -227,17 +229,20 @@ async function previewFormats(page) {
   return (await readSvgBodies(page)).map(({ format, ready }) => (ready ? format : null));
 }
 
+async function waitForOverviewPreviews(studio, board) {
+  const ids = overviewDiagrams.map(({ id }) => id);
+  await expect
+    .poll(() => studio.readPreparedSvgPreviews(board, ids, 256), { timeout: 15000 })
+    .toBe(overviewDiagrams.length);
+}
+
 test("[EDIT-SVG-07] 概览显示已生成的预览，选中后读取真实 SVG 源码", async ({
   page,
   studio,
 }, testInfo) => {
-  const objects = diagrams.map((item, index) => ({ ...item, x: index * 6600 }));
-  const [figure] = objects;
-  const board = await studio.seedSvgBoard("SVG 预览概览", objects);
-  const ids = objects.map(({ id }) => id);
-  await expect
-    .poll(() => studio.readPreparedSvgPreviews(board, ids, 256), { timeout: 15000 })
-    .toBe(objects.length);
+  const [figure] = overviewDiagrams;
+  const board = await studio.seedSvgBoard("SVG 预览概览", overviewDiagrams);
+  await waitForOverviewPreviews(studio, board);
   const reads = observeSvgPayloadReads(page, studio);
 
   await page.goto(board.url);
@@ -277,20 +282,9 @@ test("[EDIT-SVG-09] 连续放大后恢复原 SVG，缩回概览时重新显示�
   page,
   studio,
 }, testInfo) => {
-  const objects = diagrams.map((item, index) => ({ ...item, x: index * 6600 }));
-  const [figure] = objects;
-  const board = await studio.seedSvgBoard("SVG 连续缩放", objects);
-  await expect
-    .poll(
-      () =>
-        studio.readPreparedSvgPreviews(
-          board,
-          objects.map(({ id }) => id),
-          256,
-        ),
-      { timeout: 15000 },
-    )
-    .toBe(2);
+  const [figure] = overviewDiagrams;
+  const board = await studio.seedSvgBoard("SVG 连续缩放", overviewDiagrams);
+  await waitForOverviewPreviews(studio, board);
   await page.goto(board.url);
   await expect.poll(() => previewFormats(page)).toEqual(["preview", "preview"]);
   const image = page.getByRole("img", { name: figure.label, exact: true });
@@ -311,4 +305,41 @@ test("[EDIT-SVG-09] 连续放大后恢复原 SVG，缩回概览时重新显示�
   await button(page, "缩放菜单").click();
   await page.getByRole("menuitem", { name: "适应白板", exact: true }).click();
   await expect.poll(() => previewFormats(page)).toEqual(["preview", "preview"]);
+});
+
+test("[EDIT-SVG-10] 离屏预解码失败后，全屏仍可从缓存切到原 SVG", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const [figure] = overviewDiagrams;
+  const board = await studio.seedSvgBoard("SVG 全屏加载", overviewDiagrams);
+  await waitForOverviewPreviews(studio, board);
+  await rejectDetachedSvgDecode(page);
+  await page.goto(board.url);
+  await expect.poll(() => previewFormats(page)).toEqual(["preview", "preview"]);
+
+  await selectObject(page, studio, figure.id);
+  await button(page, "全屏观看选区").click();
+  const ratio = page.getByRole("textbox", { name: "全屏缩放比例", exact: true });
+  await ratio.fill("180");
+  await ratio.press("Enter");
+  await expect(ratio).toHaveValue("180");
+  const image = page.getByRole("img", { name: figure.label, exact: true });
+  await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml/u);
+  await expect(image).toHaveJSProperty("complete", true);
+  await screenshot(page, testInfo, "svg-fullscreen-after-detached-decode-failure");
+});
+
+test("[EDIT-SVG-11] 全屏观看远隔的多张图解时显示原 SVG", async ({ page, studio }, testInfo) => {
+  const board = await studio.seedSvgBoard("SVG 多选全屏", overviewDiagrams);
+  await waitForOverviewPreviews(studio, board);
+  await page.goto(board.url);
+  await expect.poll(() => previewFormats(page)).toEqual(["preview", "preview"]);
+
+  await page.getByRole("region", { name: board.title, exact: true }).press("ControlOrMeta+a");
+  await button(page, "全屏观看选区").click();
+  const ratio = page.getByRole("textbox", { name: "全屏缩放比例", exact: true });
+  await expect(ratio).toHaveValue(/^1[5-9](?:\.\d+)?$/u);
+  await expect.poll(() => previewFormats(page)).toEqual(["svg", "svg"]);
+  await screenshot(page, testInfo, "svg-multiple-originals-in-fullscreen");
 });
