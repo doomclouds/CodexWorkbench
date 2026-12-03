@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "luming-skills",
-  "version": "0.1.7",
-  "description": "用于问题澄清、任务深化、工程设计与实施、架构与 Lint 审查、并行派工、编程和中文写作的九项 Luming 技能。",
+  "version": "0.1.8",
+  "description": "十二项 Luming 技能，用于整理需求和协作习惯，编写提示词、中文文稿与技能说明，讲解代码，审查架构与变更影响，核验性能数据并防止同类错误再犯。",
   "author": {
     "name": "doomclouds"
   },
@@ -13,7 +13,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Luming Skills",
-        "shortDescription": "问题澄清、任务深化、工程设计与实施、架构与 Lint 审查、并行派工、编程准则和中文写作",
+        "shortDescription": "需求与协作、中文文稿和技能说明、代码讲解、工程审查和防止错误复发",
         "developerName": "doomclouds",
         "category": "Productivity",
         "composerIcon": "./assets/icon.png",

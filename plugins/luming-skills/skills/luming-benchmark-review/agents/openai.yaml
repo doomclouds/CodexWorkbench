@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 性能基准核验"
+  short_description: "检查两组数据测了什么、结果是否正确，判断能否据此说更快或更慢"
+  default_prompt: "请使用 $luming-benchmark-review 看看这次测速能支持什么结论。"
+policy:
+  allow_implicit_invocation: false

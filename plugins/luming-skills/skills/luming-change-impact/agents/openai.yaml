@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 变更影响审查"
+  short_description: "查一份改动影响了哪些功能、调用方或旧数据，并给出源码或运行依据"
+  default_prompt: "请使用 $luming-change-impact 审查这份改动，说明什么情况下会影响现有功能，以及你怎样核实。"
+policy:
+  allow_implicit_invocation: false

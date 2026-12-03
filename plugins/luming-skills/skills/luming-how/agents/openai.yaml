@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 讲清代码怎么运行"
+  short_description: "从一次实际操作讲清执行顺序、数据去向和可见结果，附上关键源码位置"
+  default_prompt: "请使用 $luming-how，讲清这项操作从哪里开始、数据交给了谁、结果是怎样产生的。"
+policy:
+  allow_implicit_invocation: true

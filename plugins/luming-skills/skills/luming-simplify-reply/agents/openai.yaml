@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 用大白话重说"
+  short_description: "把助手刚才的回复说简单些，保留决定结论的数字、条件和还没核实的地方"
+  default_prompt: "请用 $luming-simplify-reply 把你刚才的答复说简单点。"
+policy:
+  allow_implicit_invocation: false

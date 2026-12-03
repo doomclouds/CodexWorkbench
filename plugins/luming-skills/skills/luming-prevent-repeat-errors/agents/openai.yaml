@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 防止同类错误再犯"
+  short_description: "从几次真实错误查出共同原因，给出能拦住旧错且让正常用法通过的改法"
+  default_prompt: "请使用 $luming-prevent-repeat-errors，查清这类错误为何反复出现，说明怎么拦住它、怎么验证。"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 整理我的协作习惯"
+  short_description: "从你指定的材料找出长期协作习惯，说明每条约定的依据和适合放在哪里"
+  default_prompt: "请用 $luming-capture-preferences 整理这些材料里我的协作习惯，给我看看哪些值得长期保留。"
+policy:
+  allow_implicit_invocation: false

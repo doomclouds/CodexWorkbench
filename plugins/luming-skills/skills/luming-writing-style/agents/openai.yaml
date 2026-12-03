@@ -1,4 +1,4 @@
 interface:
   display_name: "Luming · 回复与写作"
-  short_description: "用自然的中文组织回复和文稿，按读者用途取舍，保持作者口吻和事实准确"
-  default_prompt: "请使用 $luming-writing-style 整理这次回复或文稿，先回应读者关心的问题，再写清依据和条件。"
+  short_description: "用自然的中文写回复、文稿和技能说明，让读者看懂用途、做法和适用条件"
+  default_prompt: "请用 $luming-writing-style 润色这段回复、文稿或技能说明，保留原意，让第一次看到它的人也能读懂。"
