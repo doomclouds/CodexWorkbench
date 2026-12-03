@@ -4,7 +4,7 @@
 
 首个插件是 [文献库](plugins/agentero-library/README.md)，当前版本为 **0.5.0**：复用 Agentero CLI／MCP，在当前对话旁阅读 PDF、整理关联笔记和修订论文 Markdown。提供多级笔记目录、可拖动阅读分栏、多页批注附加到 Codex 原生输入框，以及明暗主题和回收站入口。
 
-[Luming Skills](plugins/luming-skills/README.md) 提供十二项技能，涵盖需求与协作、中文文稿和技能说明、代码讲解与编程。工程审查包括架构与 Lint、变更影响、性能数据和反复出现的错误。
+[Luming Skills](plugins/luming-skills/README.md) 提供十三项技能，涵盖需求与协作、中文文稿和技能说明、代码讲解与编程。工程技能可用来审查架构和变更影响、核验性能数据、为新约定设计护栏，以及排查反复出现的错误。
 
 ## 安装插件
 
