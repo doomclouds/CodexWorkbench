@@ -201,12 +201,11 @@ export function BoardSvgSourceEditor({ editor, onRestoreFocus }: BoardSvgSourceE
   if (edit.mode !== 'legacy') {
     return (
       <SvgSourceDialog
-        mode={edit.mode}
-        draft={{ title: edit.target.object.label, source: edit.source }}
+        source={edit.source}
         saving={busy}
         disabled={!editor.canEdit}
         error={error}
-        onChange={({ source }) => editor.change(source)}
+        onChange={editor.change}
         onSave={editor.save}
         onClose={editor.close}
         onRestoreFocus={onRestoreFocus}

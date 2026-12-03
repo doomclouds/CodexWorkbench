@@ -1,21 +1,20 @@
 import { useState } from 'react';
 import type { BoardEditReceipt } from '../../data/whiteboard/index.js';
 import type { CanvasViewport } from '../../ui/domain/canvas/index.js';
-import { SvgSourceDialog, type SvgSourceDraft } from './SvgSourceDialog.js';
+import { SvgSourceDialog } from './SvgSourceDialog.js';
 import type { useGeometryEdits } from './geometry-session.js';
 
 type GeometryEditing = ReturnType<typeof useGeometryEdits>;
 type AppliedEdit = Extract<BoardEditReceipt, { kind: 'applied' }>;
 
-const initialTitle = 'SVG 图解';
 const insertionMargin = 80;
 
 export function useBoardSvgCreation() {
-  const [draft, setDraft] = useState<SvgSourceDraft>();
+  const [draft, setDraft] = useState<string>();
   const [submitted, setSubmitted] = useState(false);
 
   function handleOpen() {
-    setDraft({ title: initialTitle, source: '' });
+    setDraft('');
     setSubmitted(false);
   }
 
@@ -35,7 +34,7 @@ export function useBoardSvgCreation() {
       geometry.retryEdit();
       return;
     }
-    if (!canInsert || !draft?.source.trim()) {
+    if (!canInsert || !draft?.trim()) {
       return;
     }
 
@@ -45,7 +44,7 @@ export function useBoardSvgCreation() {
       interactionId: 'create-svg',
       object: {
         kind: 'svg',
-        label: draft.title.trim() || initialTitle,
+        label: 'SVG 图解',
         geometry: {
           x: (insertionMargin - viewport.x) / viewport.zoom,
           y: (insertionMargin - viewport.y) / viewport.zoom,
@@ -53,7 +52,7 @@ export function useBoardSvgCreation() {
           height: 720,
           rotation: 0,
         },
-        metadata: { source: draft.source },
+        metadata: { source: draft },
       },
     });
   }
@@ -77,7 +76,7 @@ export function BoardSvgCreation({
   onRestoreFocus,
 }: BoardSvgCreationProps) {
   const { draft, submitted } = creation;
-  if (!draft) {
+  if (draft === undefined) {
     return null;
   }
 
@@ -87,8 +86,7 @@ export function BoardSvgCreation({
 
   return (
     <SvgSourceDialog
-      mode="create"
-      draft={draft}
+      source={draft}
       saving={submitted && busy}
       retryOriginal={submitted && state.kind === 'unknown'}
       error={error}

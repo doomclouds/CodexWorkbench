@@ -12,7 +12,7 @@ import {
   test,
 } from "../support/studio.mjs";
 
-const label = "部署流程 SVG";
+const label = "SVG 图解";
 const legacyId = "archived-html";
 const legacyLabel = "早期发布图解";
 const colors = { original: [197, 41, 64], updated: [40, 122, 200] };
@@ -130,14 +130,17 @@ test("[EDIT-SVG-01] 白板新建并编辑 SVG 源码，重开仍渲染而且保�
     await button(page, "新建 SVG 图解").click();
     await expect(sourceField(opened)).toBeVisible();
     await screenshot(page, testInfo, "svg-source-dialog");
+    await expect(opened.getByRole("textbox")).toHaveCount(1);
+    await expect(sourceField(opened)).toHaveValue("");
+    await expect(sourceField(opened)).toBeFocused();
+    await expect(button(opened, "保存")).toBeDisabled();
     expect(await readSvgSourceDialog(opened)).toEqual({
       visibleTitleCount: 1,
-      placeholder: "粘贴完整的 SVG 源码",
+      placeholder: "",
     });
-    await opened.getByRole("textbox", { name: "SVG 图解名称", exact: true }).fill(label);
     await sourceField(opened).fill(first);
     await screenshot(page, testInfo, "svg-source-before-create");
-    await button(opened, "保存 SVG").click();
+    await button(opened, "保存").click();
     await expect(opened).toBeHidden();
     await expect
       .poll(() => objectByLabel(studio, board, label))
@@ -151,7 +154,7 @@ test("[EDIT-SVG-01] 白板新建并编辑 SVG 源码，重开仍渲染而且保�
     await button(page, "编辑 SVG 源码").click();
     await expect(sourceField(opened)).toHaveValue(first);
     await sourceField(opened).fill(second);
-    await button(opened, "保存 SVG").click();
+    await button(opened, "保存").click();
     await expect(opened).toBeHidden();
     await expect
       .poll(() => objectByLabel(studio, board, label))
@@ -192,7 +195,7 @@ test("[EDIT-SVG-02] 旧 HTML 打开后保持静态，可查看原文并原位转
     await button(dialog(page, "原始 HTML"), "转为 SVG").click();
     const opened = dialog(page, "SVG 源码");
     await sourceField(opened).fill(second);
-    await button(opened, "保存 SVG").click();
+    await button(opened, "保存").click();
     await expect(opened).toBeHidden();
     await page.reload();
     await visibleSvg(page, studio, legacyId, legacyLabel, "updated");

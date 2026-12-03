@@ -343,10 +343,10 @@ test('keeps the SVG draft and retries the original command after an unknown repl
     const field = required<HTMLTextAreaElement>(app.host, 'dialog[open] textarea');
     expect(field.value).toBe(svgSource);
     await app.update(() => typeText(field, changedSvg));
-    await app.click('保存 SVG');
+    await app.click('保存');
     expect(field.value).toBe(changedSvg);
     expect(app.host.querySelector('dialog[open]')).not.toBeNull();
-    await app.click('保存 SVG');
+    await app.click('保存');
 
     expect(writes[0]).toMatchObject({
       objectId,
@@ -378,7 +378,7 @@ test('reports a stale SVG save and keeps the attempted source in the dialog', as
     await app.click('编辑 SVG 源码');
     const field = required<HTMLTextAreaElement>(app.host, 'dialog[open] textarea');
     await app.update(() => typeText(field, changedSvg));
-    await app.click('保存 SVG');
+    await app.click('保存');
 
     expect(writes).toHaveLength(1);
     expect(required(app.host, 'dialog[open]').textContent).toContain('正文已被其他操作修改。');
@@ -402,7 +402,7 @@ test('converts a legacy diagram to SVG with the same object ID and explicit vers
     await app.click('转为 SVG');
     const field = required<HTMLTextAreaElement>(app.host, 'dialog[open] textarea');
     await app.update(() => typeText(field, svgSource));
-    await app.click('保存 SVG');
+    await app.click('保存');
 
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({

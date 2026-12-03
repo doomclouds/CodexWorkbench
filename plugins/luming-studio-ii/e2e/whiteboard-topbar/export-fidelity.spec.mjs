@@ -334,7 +334,7 @@ async function updatePlate(page, modern) {
     await source
       .getByRole("textbox", { name: "SVG 源码", exact: true })
       .fill(versionPlate("#298160"));
-    await source.getByRole("button", { name: "保存 SVG", exact: true }).click();
+    await source.getByRole("button", { name: "保存", exact: true }).click();
     await expect(source).toBeHidden();
     return;
   }
