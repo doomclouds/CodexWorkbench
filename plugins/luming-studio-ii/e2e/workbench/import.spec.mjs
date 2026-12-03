@@ -18,7 +18,7 @@ function openBoard(page, title) {
 }
 
 function openedBoardId(page, studio) {
-  const key = studio.edition === "initial" ? "artifactId" : "board";
+  const key = "board";
   return new URL(page.url()).searchParams.get(key);
 }
 
@@ -125,9 +125,7 @@ test("[WB-IMPORT-03] 请求失败后显式重试同一文件并只生成一块�
   await selectFromNewWork(page, "v4");
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible();
-  if (studio.edition === "ii") {
-    await expect(alert).toHaveText("暂未确认导入结果，请先检查工作台。");
-  }
+  await expect(alert).toHaveText("暂未确认导入结果，请先检查工作台。");
   await expect(openBoard(page, backupTitle)).toHaveCount(0);
   expect(openedBoardId(page, studio)).toBeNull();
   await screenshot(page, testInfo, "archive-request-failed");
@@ -187,22 +185,15 @@ test("[WB-IMPORT-05] 上传已完成时丢失回执，检查已保存的唯一�
 
   await failNextArchiveImport(page, studio, "after");
   await selectFromNewWork(page, "v4");
-  if (studio.edition === "initial") {
-    await expect(page.getByRole("alert")).toBeVisible();
-    expect(openedBoardId(page, studio)).toBeNull();
-    await screenshot(page, testInfo, "archive-receipt-lost");
-    await page.reload();
-  } else {
-    await expectArchiveContent(page, original);
-    await expect(page.getByRole("alert")).toHaveCount(0);
-    await screenshot(page, testInfo, "archive-receipt-lost");
-    await returnToWorkbench(page, studio);
-  }
+  await expectArchiveContent(page, original);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await screenshot(page, testInfo, "archive-receipt-lost");
+  await returnToWorkbench(page, studio);
 
   await expect(openBoard(page, backupTitle)).toHaveCount(1);
   await screenshot(page, testInfo, "archive-receipt-saved-once");
   await observe(testInfo, "archive-receipt-saved-once", {
     uploadsPersisted: 1,
-    recovery: studio.edition === "initial" ? "刷新工作台看到已导入作品" : "自动核对回执并打开作品",
+    recovery: "自动核对回执并打开作品",
   });
 });

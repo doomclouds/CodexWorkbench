@@ -180,13 +180,11 @@ Web 构建在原有控件库输出之外提供 `apps/web/dist/app/`。部署该�
 
 Web 根路径进入工作台。搜索、排序和分页从 `BoardCatalogService` 读取目录摘要。新建白板通过命令 ID 获取回执，目录、空白场景、创建者权限和成功回执一起提交。打开白板后使用既有的 `WhiteboardService`，`?board=<白板 ID>` 可直接定位白板。
 
-工作台、画布和对象的界面沿用原版 Studio 0.3.2。源码使用 Studio II 的公开能力契约，视觉验收使用同一场景、主题和视口做实屏对照。
-
 工作台、白板和回收站通过 `apps/web/src/app/routes.ts` 登记。架构 Lint 校验页面目录和装配入口。跨页的操作通知由 `apps/web/src/app/shell/operation-notice/` 呈现。
 
 ### 导入作品
 
-工作台的「＋」菜单接收版本为 `4` 的 `.studio.zip`。从初代迁入的白板保留最终板面及其引用的素材。Studio II 导出的「完整作品备份」同时包含可恢复的历史、批注、冻结来源和历史引用的素材。导入后生成独立白板，导入者成为所有者，需要共享时重新邀请成员。
+工作台的「＋」菜单接收版本为 `4` 的 `.studio.zip`。导入旧版备份会保留最后保存的板面及其素材。Studio II 导出的「完整作品备份」同时包含可恢复的历史、批注、冻结来源和历史引用的素材。导入后生成独立白板，导入者成为所有者，需要共享时重新邀请成员。
 
 服务端先验证归档，在同一个 SQLite 事务中写入白板、素材索引、恢复记录和命令回执。用同一命令 ID 重试可以取回原结果。单项素材上限为 20 MiB，归档文件上限为 128 MiB。
 
@@ -206,7 +204,7 @@ Web 根路径进入工作台。搜索、排序和分页从 `BoardCatalogService`
 
 `e2e/` 按用户流程组织，默认在 `ii` Playwright 项目运行 Studio II 预构建包。每个用例有单独的浏览器上下文、本机端口和临时数据目录。回收站组从工作台入口开始，覆盖浏览、选择、恢复、永久删除、清空和重启验证。
 
-`e2e/support/` 管理运行时、测试数据和截图。用例通过共享夹具创建合成白板，再使用可访问名称操作页面。两代通过同名观测记录实际表现，报告根据观测和测试结果判断一致性。
+`e2e/support/` 管理运行时、测试数据和截图。用例通过共享夹具创建合成白板，再使用可访问名称操作页面。
 
 `check:e2e` 纳入仓库 `pnpm check`。用例直接访问数据库或业务 API、改写浏览器内部状态、硬编码导航目标或跳过用例都会触发错误。共享夹具可在重试用例中中断一次目录读取，后续请求和页面反馈由真实运行包处理。
 
@@ -216,18 +214,10 @@ pnpm --filter @codexworkbench/luming-studio-ii test:e2e recycle-bin
 pnpm --filter @codexworkbench/luming-studio-ii test:e2e workbench
 ```
 
-初代可作为显式对照。将 `LUMING_STUDIO_E2E_INITIAL_ROOT` 设为任意可独立运行的初代插件包根路径，包内包含 `runtime/server.mjs`。追加 `--project initial` 单跑初代，追加 `--with-initial` 跑两版。以下是 PowerShell 示例。
+工作台按浏览与导航、展示与偏好、新建白板、作品管理、复制分享链接和文件导入六个业务区验收。导入回执丢失的用例验证恢复路径，并检查同一归档只导入一份。
 
-```powershell
-$env:LUMING_STUDIO_E2E_INITIAL_ROOT = 'C:/studio-baselines/luming-studio'
-pnpm --filter @codexworkbench/luming-studio-ii test:e2e workbench --project initial
-pnpm --filter @codexworkbench/luming-studio-ii test:e2e workbench --with-initial
-```
-
-工作台按浏览与导航、展示与偏好、新建白板、作品管理、复制分享链接和文件导入六个业务区验收。各版本断言自己的工作台名称、操作和保存结果。导入回执丢失的用例验证各版本的恢复路径，并检查同一归档只导入一份。
-
-指定分组的截图、失败 trace 和 Playwright JSON 写入 `artifacts/luming-studio-ii/v<版本>/e2e/<分组>/run/`。离线对照报告保存在对应分组的 `report.html`。
+指定分组的截图、失败 trace 和 Playwright JSON 写入 `artifacts/luming-studio-ii/v<版本>/e2e/<分组>/run/`。
 
 ## 性能基准
 
-用同源合成白板测开板、拖动、平移、缩放、保存及保留历史的服务写入。默认运行 Studio II，可传入冻结的初代插件包作同机对照。命令、计时边界和离线 HTML 报告位置见[白板性能基准](benchmarks/README.md)。
+用合成白板测开板、拖动、平移、缩放、保存及保留历史的服务写入。命令、计时边界和离线 HTML 报告位置见[白板性能基准](benchmarks/README.md)。

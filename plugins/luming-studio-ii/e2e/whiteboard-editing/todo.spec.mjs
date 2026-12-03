@@ -161,15 +161,13 @@ test("[EDIT-TODO-01] 60% 缩放保留可读的四条任务和进度，并能展�
       rows.push(text);
     }
   }
-  expect(rows).toEqual(studio.edition === "ii" ? reviewTasks : []);
-  if (studio.edition === "ii") {
-    const preview = card.getByRole("list", { name: "任务预览", exact: true });
-    await expect(preview.getByRole("listitem")).toHaveCount(4);
-    await expect(preview.getByRole("img", { name: "已完成", exact: true })).toHaveCount(2);
-    await expect(preview.getByRole("checkbox")).toHaveCount(0);
-    for (const text of reviewTasks) {
-      await expect(taskText(preview, text)).toBeInViewport({ ratio: 0.9 });
-    }
+  expect(rows).toEqual(reviewTasks);
+  const preview = card.getByRole("list", { name: "任务预览", exact: true });
+  await expect(preview.getByRole("listitem")).toHaveCount(4);
+  await expect(preview.getByRole("img", { name: "已完成", exact: true })).toHaveCount(2);
+  await expect(preview.getByRole("checkbox")).toHaveCount(0);
+  for (const text of reviewTasks) {
+    await expect(taskText(preview, text)).toBeInViewport({ ratio: 0.9 });
   }
   await observe(testInfo, "todo-60-percent", { rows, complete: 2, total: 4 });
   await screenshot(page, testInfo, "todo-compact-at-60");
@@ -396,19 +394,17 @@ test("[EDIT-TODO-07] 35% 缩放下待办标题、任务和操作清晰可用", a
   await expect(check).toBeChecked();
   await expect(button(card, "添加任务")).toBeVisible();
 
-  const layout = await readTodoPresentation(card, studio);
+  const layout = await readTodoPresentation(card);
   expect(layout.zoom).toBeCloseTo(0.35, 2);
   expect(layout.task.screenFont).toBeGreaterThan(0);
-  if (studio.edition === "ii") {
-    expect(layout.title.screenFont).toBeGreaterThanOrEqual(13.9);
-    expect(layout.task.screenFont).toBeGreaterThanOrEqual(11.9);
-    expect(layout.count.screenFont).toBeGreaterThanOrEqual(10.9);
-    expect(layout.add.screenFont).toBeGreaterThanOrEqual(11.9);
-    expect(layout.row.height).toBeGreaterThanOrEqual(26.9);
-    expect(layout.checkbox.width).toBeGreaterThanOrEqual(15.9);
-    expect(layout.checkboxHit.width).toBeGreaterThanOrEqual(23.9);
-    expect(layout.checkboxHit.height).toBeGreaterThanOrEqual(23.9);
-  }
+  expect(layout.title.screenFont).toBeGreaterThanOrEqual(13.9);
+  expect(layout.task.screenFont).toBeGreaterThanOrEqual(11.9);
+  expect(layout.count.screenFont).toBeGreaterThanOrEqual(10.9);
+  expect(layout.add.screenFont).toBeGreaterThanOrEqual(11.9);
+  expect(layout.row.height).toBeGreaterThanOrEqual(26.9);
+  expect(layout.checkbox.width).toBeGreaterThanOrEqual(15.9);
+  expect(layout.checkboxHit.width).toBeGreaterThanOrEqual(23.9);
+  expect(layout.checkboxHit.height).toBeGreaterThanOrEqual(23.9);
   await observe(testInfo, "todo-layout-at-35", layout);
   await screenshot(page, testInfo, "todo-reading-at-35");
 
@@ -420,7 +416,7 @@ test("[EDIT-TODO-07] 35% 缩放下待办标题、任务和操作清晰可用", a
   await button(card, "编辑清单标题：" + taskTitle).click();
   const titleEditor = textbox(card, "任务清单标题");
   await expect(titleEditor).toBeFocused();
-  const titleInput = (await readTodoPresentation(card, studio)).title;
+  const titleInput = (await readTodoPresentation(card)).title;
   expect(titleInput.screenFont).toBeCloseTo(layout.title.screenFont);
   await screenshot(page, testInfo, "todo-title-input-at-35");
   const renamed = "会签任务清单";
@@ -431,7 +427,7 @@ test("[EDIT-TODO-07] 35% 缩放下待办标题、任务和操作清晰可用", a
   await button(selected, "编辑任务：检查范围").click();
   const taskEditor = textbox(selected, "任务文字");
   await expect(taskEditor).toBeFocused();
-  const taskInput = (await readTodoPresentation(selected, studio)).task;
+  const taskInput = (await readTodoPresentation(selected)).task;
   expect(taskInput.screenFont).toBeCloseTo(layout.task.screenFont);
   await taskEditor.fill("核对低倍显示");
   await screenshot(page, testInfo, "todo-task-input-at-35");
@@ -441,7 +437,7 @@ test("[EDIT-TODO-07] 35% 缩放下待办标题、任务和操作清晰可用", a
   await button(selected, "添加任务").click();
   const addEditor = textbox(selected, "新增任务");
   await expect(addEditor).toBeFocused();
-  const addInput = (await readTodoPresentation(selected, studio)).add;
+  const addInput = (await readTodoPresentation(selected)).add;
   expect(addInput.screenFont).toBeCloseTo(layout.add.screenFont);
   await enterText(selected, "新增任务", "保存新任务");
   await expect.poll(() => savedTexts(studio, board)).toContain("保存新任务");

@@ -15,7 +15,6 @@ const whiteboardFixtureSpecs = new Set(
     "whiteboard-basics/objects",
     "whiteboard-basics/objects-media",
     "whiteboard-basics/persistence",
-    "whiteboard-editing/html",
     "whiteboard-editing/svg",
     "whiteboard-editing/document",
     "whiteboard-editing/document-recovery",
@@ -77,7 +76,6 @@ const scopedFixtureImports = new Map(
       ["chooseBoardMedia", "imageLoaded", "mediaDisplaySize", "mediaPlaying"],
     ],
     ["whiteboard-basics/persistence", ["controlNextCanvasSave", "enableCanvasClipboard"]],
-    ["whiteboard-editing/html", ["embedFrame"]],
     [
       "whiteboard-editing/svg",
       [
@@ -107,23 +105,10 @@ const scopedFixtureImports = new Map(
       ["controlNextTodoSave", "readTodoPresentation", "workbenchLinkProbe"],
     ],
     ["whiteboard-editing/object-loading", ["holdObjectPayloads", "readObjectLoading"]],
-    ["whiteboard-editing/rich-gestures", ["embedFrame", "workbenchLinkProbe"]],
     ["whiteboard-editing/organization", ["enableCanvasClipboard"]],
     ["whiteboard-editing/inline-editing", ["holdNextInlineTextRefresh", "holdNextInlineTextWrite"]],
-    [
-      "whiteboard-editing/reading-controls",
-      [
-        "countOverviewEmbeds",
-        "embedFrame",
-        "observeEmbedPayloadReads",
-        "observeEmbedViewport",
-        "observeViewingFrames",
-        "observeViewingLayers",
-        "readViewingInk",
-        "workbenchLinkProbe",
-      ],
-    ],
-    ["whiteboard-editing/zoom-visibility", ["readZoomDetails", "holdNextCanvasMove", "embedFrame"]],
+    ["whiteboard-editing/reading-controls", ["readViewingInk", "workbenchLinkProbe"]],
+    ["whiteboard-editing/zoom-visibility", ["readZoomDetails", "holdNextCanvasMove"]],
     [
       "whiteboard-editing/canvas-extras",
       ["workbenchLinkProbe", "readPeerCursors", "readPlacementPreview", "controlNextTextSave"],
@@ -153,8 +138,6 @@ const scopedFixtureImports = new Map(
       [
         "countCanvasEmbeds",
         "workbenchLinkProbe",
-        "embedFrame",
-        "chooseHtmlFile",
         "chooseBoardMedia",
         "mediaDisplaySize",
         "mediaPlaying",
@@ -363,7 +346,9 @@ function isBrowserCall(source, { callee }) {
 
   if (callee.type === "Identifier") {
     const definition = definitionOf(source, callee);
-    return definition?.type === "ImportBinding" && definition.node.imported?.name === "embedFrame";
+    return (
+      definition?.type === "ImportBinding" && definition.node.imported?.name === "htmlPageFrame"
+    );
   }
 
   return false;

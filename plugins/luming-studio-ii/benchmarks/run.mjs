@@ -2,11 +2,10 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { arch, cpus, platform, release, totalmem } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
-import { initialRootVariable } from "../e2e/support/initial-baseline.mjs";
 import { launchStudio } from "../e2e/support/runtime.mjs";
 import { measureRound } from "./browser/driver.mjs";
 import { makeBenchmarkFixture, seedBenchmarkBoard } from "./fixtures.mjs";
@@ -52,7 +51,7 @@ function parseChoices(values, supported, name) {
 function options() {
   const { values } = parseArgs({
     options: {
-      "initial-root": { type: "string" },
+      list: { type: "boolean" },
       rounds: { type: "string" },
       warmups: { type: "string" },
       smoke: { type: "boolean" },
@@ -61,7 +60,6 @@ function options() {
     },
   });
   const smoke = values.smoke ?? false;
-  const initial = values["initial-root"];
   const selectedProfiles = parseChoices(values.profile, profiles, "profile");
   const defaultViews = smoke || !selectedProfiles.includes("small") ? browserViews : views;
 
@@ -71,14 +69,8 @@ function options() {
     warmups: parseCount(values.warmups ?? (smoke ? "0" : "2"), 0, "warmups"),
     profiles: selectedProfiles,
     views: values.view ? parseChoices(values.view, views, "view") : defaultViews,
-    initialRoot: initial ? resolve(initial) : undefined,
+    list: values.list ?? false,
   };
-}
-
-async function editionFingerprints(initialRoot) {
-  const ii = await fingerprintRuntime("ii", pluginRoot);
-
-  return initialRoot ? [await fingerprintRuntime("initial", initialRoot), ii] : [ii];
 }
 
 function environment(browser, settings) {
@@ -191,7 +183,6 @@ async function runAttempt({ browser, board, homeUrl, group, previous, index, dir
         page,
         homeUrl,
         board,
-        edition: group.edition,
         view: group.view,
         direction,
       });
@@ -218,9 +209,9 @@ async function runAttempt({ browser, board, homeUrl, group, previous, index, dir
   }
 }
 
-async function runCase({ browser, fixture, edition, view, settings, directory, stopping }) {
+async function runCase({ browser, fixture, view, settings, directory, stopping }) {
   const group = {
-    edition,
+    edition: "ii",
     profile: fixture.profile,
     view,
     expectedRounds: settings.rounds,
@@ -232,14 +223,13 @@ async function runCase({ browser, fixture, edition, view, settings, directory, s
     group.metrics = retainedMetrics;
   }
 
-  const label = `${edition} / ${fixture.profile} / ${view}`;
+  const label = `Studio II / ${fixture.profile} / ${view}`;
   let runtime;
   try {
-    runtime = await launchStudio(edition);
+    runtime = await launchStudio("ii");
     if (view === "retained") {
       const { rounds, warmups } = settings;
       const outcome = await runRetainedCase({
-        edition,
         runtime,
         fixture,
         rounds,
@@ -251,10 +241,10 @@ async function runCase({ browser, fixture, edition, view, settings, directory, s
       return { ...group, ...outcome };
     }
 
-    const board = await seedBenchmarkBoard(edition, runtime, fixture);
+    const board = await seedBenchmarkBoard(runtime, fixture);
     group.seed = board.verification;
     const initial = await board.readTarget();
-    const transport = createRetainedTransport(edition, runtime, stopping);
+    const transport = createRetainedTransport(runtime, stopping);
     let previous = initial;
     for (let index = 1 - settings.warmups; index <= settings.rounds; index++) {
       stopping.throwIfAborted();
@@ -353,12 +343,19 @@ function createWorkloads(settings) {
 
 async function run() {
   const settings = options();
-  if (settings.initialRoot) {
-    process.env[initialRootVariable] = settings.initialRoot;
+  const { fixtures, cases: workloads } = createWorkloads(settings);
+  if (settings.list) {
+    for (const { fixture, view } of workloads) {
+      process.stdout.write(
+        `${fixture.profile} / ${view} · ${settings.rounds} rounds · ${settings.warmups} warmups\n`,
+      );
+    }
+
+    return;
   }
 
-  const editions = await editionFingerprints(settings.initialRoot);
-  const version = editions.at(-1).version;
+  const runtimeFingerprint = await fingerprintRuntime("ii", pluginRoot);
+  const { version } = runtimeFingerprint;
   const root = join(repositoryRoot, "artifacts", "luming-studio-ii", `v${version}`, "benchmarks");
   const startedAt = new Date().toISOString();
   await mkdir(root, { recursive: true });
@@ -367,22 +364,21 @@ async function run() {
   );
   await mkdir(join(directory, "screenshots"));
   process.stdout.write(`Benchmark output: ${directory}\n`);
-  const { fixtures, cases: workloads } = createWorkloads(settings);
   const browser = await chromium.launch(browserOptions);
   const results = {
     schema: 1,
     startedAt,
     mode: settings.mode,
     environment: environment(browser, settings),
-    editions,
+    editions: [runtimeFingerprint],
     fixtures: fixtures.map(fixtureSummary),
     cases: [],
     rows: [],
     screenshots: [],
     notes: [
-      "两个版本串行运行，按视口交替执行顺序。每个版本、数据档和视口使用独立临时数据目录。",
+      "不同数据档和视口串行运行。每组使用独立临时数据目录。",
       "浏览器使用同一无头 Chrome 与本机回环服务，通过现有 E2E 本地代理访问发布包。冷开重建浏览器上下文，服务保持运行。热开在同一上下文返回工作台后重开。",
-      "两组开板都从真实工作台按应用默认相机进入。交互前通过缩放菜单切到 100% 或适应白板。原始数据记录了两代实际相机和持久化位移。",
+      "两组开板都从真实工作台按应用默认相机进入。交互前通过缩放菜单切到 100% 或适应白板。原始数据记录实际相机和持久化位移。",
       "历史档从同一 100 对象合成板通过公开写入填到 200 版。移动、改字和新增分别从发出 HTTP 请求计时到完整解码回执。填窗、历史及结果回读都在计时外。",
       "帧间隔是 requestAnimationFrame 回调的采样，慢帧定义为超过 50 ms。失败与超时保留在原始结果中，时延分位按无穷值占位，帧分位使用观察到的有效间隔。",
       "种板、持久位置回读、下一轮坐标复位和截图都在计时窗之外。报表的限制包括无头运行、单机和本机网络。",
@@ -393,26 +389,22 @@ async function run() {
   const stop = () => controller.abort(new Error("Benchmark interrupted."));
   process.once("SIGINT", stop);
   try {
-    for (const [position, { fixture, view }] of workloads.entries()) {
-      const sequence = position % 2 === 0 ? editions : editions.toReversed();
-      for (const { id: edition } of sequence) {
-        controller.signal.throwIfAborted();
-        const group = await runCase({
-          browser,
-          fixture,
-          edition,
-          view,
-          settings,
-          directory,
-          stopping: controller.signal,
-        });
-        results.cases.push(group);
-        results.rows = comparisonRows(results.cases);
-        results.screenshots.push(
-          ...group.rounds.flatMap(({ screenshot }) => (screenshot ? [screenshot] : [])),
-        );
-        await saveResults(directory, results);
-      }
+    for (const { fixture, view } of workloads) {
+      controller.signal.throwIfAborted();
+      const group = await runCase({
+        browser,
+        fixture,
+        view,
+        settings,
+        directory,
+        stopping: controller.signal,
+      });
+      results.cases.push(group);
+      results.rows = comparisonRows(results.cases);
+      results.screenshots.push(
+        ...group.rounds.flatMap(({ screenshot }) => (screenshot ? [screenshot] : [])),
+      );
+      await saveResults(directory, results);
     }
   } catch (error) {
     results.error = errorText(error);
@@ -422,10 +414,8 @@ async function run() {
     await browser.close();
   }
 
-  const fingerprints = await editionFingerprints(settings.initialRoot);
-  results.runtimeVerified = fingerprints.every(
-    ({ packageSha256 }, index) => packageSha256 === editions[index].packageSha256,
-  );
+  const finalFingerprint = await fingerprintRuntime("ii", pluginRoot);
+  results.runtimeVerified = finalFingerprint.packageSha256 === runtimeFingerprint.packageSha256;
   results.finishedAt = new Date().toISOString();
   await saveResults(directory, results);
   await writeBenchmarkReport(results, directory);

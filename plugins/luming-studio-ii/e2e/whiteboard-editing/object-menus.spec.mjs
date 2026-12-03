@@ -1,6 +1,7 @@
 import { expect, observe, readCanvas, screenshot, test } from "../support/studio.mjs";
 
 const fixtureId = "menu-shape";
+const historicalSourceAction = "查看原始 HTML";
 const commonActions = [
   "剪切",
   "复制",
@@ -80,9 +81,7 @@ async function mouseDrag(page, from, to, button = "left") {
 }
 
 function canvas(page, studio, board) {
-  return studio.edition === "initial"
-    ? page.getByLabel("白板画布", { exact: true })
-    : page.getByRole("region", { name: board.title, exact: true });
+  return page.getByRole("region", { name: board.title, exact: true });
 }
 
 async function rightClick(page, target) {
@@ -157,8 +156,7 @@ test("[EDIT-MENU-01] 短窗屏边菜单可滚到底部，键盘操作后归还�
   await page.keyboard.press("ArrowDown");
   await expect(action(popup, "复制")).toBeFocused();
   await closeMenu(page, popup);
-  const expectedFocus = studio.edition === "ii";
-  await expect.poll(async () => (await readCanvas(page, studio)).focused).toBe(expectedFocus);
+  await expect.poll(async () => (await readCanvas(page, studio)).focused).toBe(true);
 
   await page.emulateMedia({ colorScheme: "light" });
   const more = toolbar(page).getByRole("button", { name: "更多操作", exact: true });
@@ -175,7 +173,7 @@ test("[EDIT-MENU-01] 短窗屏边菜单可滚到底部，键盘操作后归还�
   await observe(testInfo, "short-object-menu", {
     contextMenuFitsAtEdge: true,
     homeAndEndScrollItems: true,
-    returnsFocusToCanvas: expectedFocus,
+    returnsFocusToCanvas: true,
     opensSelectionMenuByKeyboard: true,
     tabClosesSelectionMenu: true,
   });
@@ -259,10 +257,10 @@ const contentRows = [
     items: [{ id: "item-one", text: "确认菜单", checked: false }],
   }),
   menuRow("html", "HTML 菜单样例", { html: "<main><h2>合成 HTML 图解</h2></main>" }, [
-    ["button", "编辑 HTML 源码"],
+    ["button", historicalSourceAction],
   ]),
   menuRow("diagram", "图解菜单样例", { html: "<main><h2>合成流程图</h2></main>" }, [
-    ["button", "编辑 HTML 源码"],
+    ["button", historicalSourceAction],
   ]),
   menuRow("chart", "图表菜单样例", {
     html: "<main><h2>合成图表</h2><meter value='0.5'></meter></main>",
@@ -465,31 +463,21 @@ test("[EDIT-MENU-05] 表格、文档、待办、HTML、图解及图表逐项核�
   studio,
 }, testInfo) => {
   const board = await openBoard(page, studio, "内容对象菜单矩阵", layoutRows(contentRows));
-  const modern = studio.edition === "ii";
-  const sourceAction = modern ? "查看原始 HTML" : "编辑 HTML 源码";
-  const rows = contentRows.map((row) => ({
-    ...row,
-    controls: row.controls.map(([role, name]) => [
-      role,
-      name === "编辑 HTML 源码" ? sourceAction : name,
-    ]),
-  }));
-
-  for (const row of rows) {
+  for (const row of contentRows) {
     await test.step(row.label, () => checkSelectedNative(page, studio, board, row));
   }
 
-  const html = rows.find(({ kind }) => kind === "html");
+  const html = contentRows.find(({ kind }) => kind === "html");
   await selectFrame(page, studio, html);
-  await toolbar(page).getByRole("button", { name: sourceAction, exact: true }).click();
+  await toolbar(page).getByRole("button", { name: historicalSourceAction, exact: true }).click();
   const source = page.getByRole("dialog", {
-    name: modern ? "原始 HTML" : "编辑 HTML 源码",
+    name: "原始 HTML",
     exact: true,
   });
   await expect(source).toBeVisible();
   await screenshot(page, testInfo, "open-object-source-editor");
-  await source.getByRole("button", { name: modern ? "关闭" : "取消", exact: true }).click();
+  await source.getByRole("button", { name: "关闭", exact: true }).click();
   await expect(source).toBeHidden();
-  await observe(testInfo, "content-menu-matrix", menuObservation(rows, "selection"));
+  await observe(testInfo, "content-menu-matrix", menuObservation(contentRows, "selection"));
   await observe(testInfo, "html-source-action", { opensFromSelection: true, cancelCloses: true });
 });

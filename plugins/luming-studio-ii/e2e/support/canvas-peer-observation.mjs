@@ -1,13 +1,5 @@
-const markerFor = {
-  initial: ".studio-remote-cursor",
-  ii: ".room-presence-cursor",
-};
-
-export function readPeerCursors(page, studio) {
-  const selector = markerFor[studio.edition];
-  if (!selector) {
-    throw new Error("Unknown Studio edition for peer cursor measurement.");
-  }
+export function readPeerCursors(page) {
+  const selector = ".room-presence-cursor";
 
   return page.locator(selector).evaluateAll((nodes) =>
     nodes.map((marker) => {
@@ -17,22 +9,14 @@ export function readPeerCursors(page, studio) {
   );
 }
 
-const placementPreviewFor = {
-  initial: '.studio-placement-ghost [data-element-id="placement-ghost"]',
-  ii: "[data-canvas-draft]",
-};
 const previewKinds = new Set(["shape", "sticker", "table", "document", "text", "todo"]);
 
-export function readPlacementPreview(page, studio, kind = "shape") {
-  const selector = placementPreviewFor[studio.edition];
-  if (!selector || !previewKinds.has(kind)) {
-    throw new Error("Unknown Studio edition or placement preview kind.");
+export function readPlacementPreview(page, kind = "shape") {
+  if (!previewKinds.has(kind)) {
+    throw new Error("Unknown placement preview kind.");
   }
 
-  const initial = studio.edition === "initial";
-  const prefix = initial ? ".studio-element-" : ".studio-ui-canvas-object--";
-  const preview =
-    initial && kind === "document" ? ".studio-document-placement" : selector + prefix + kind;
+  const preview = "[data-canvas-draft].studio-ui-canvas-object--" + kind;
 
   return page.locator(preview).evaluateAll((nodes) => {
     const preview = nodes[0];
@@ -47,15 +31,9 @@ export function readPlacementPreview(page, studio, kind = "shape") {
     const rows = table ? Array.from(table.rows, (row) => row.cells.length) : [];
     const cell = table?.rows[0]?.cells[0];
     const cellStyle = cell && getComputedStyle(cell);
-    const document =
-      preview.querySelector(".studio-document-placement-preview") ??
-      preview.closest(".studio-document-placement");
-    const textLine = preview.querySelector(
-      ".studio-text-preview, .studio-ui-canvas-text-placement",
-    );
-    const progress = preview.querySelector(
-      ".studio-todo-count, .studio-object-todo__placement-count",
-    );
+    const document = preview.querySelector(".studio-document-placement-preview");
+    const textLine = preview.querySelector(".studio-ui-canvas-text-placement");
+    const progress = preview.querySelector(".studio-object-todo__placement-count");
 
     return {
       x,

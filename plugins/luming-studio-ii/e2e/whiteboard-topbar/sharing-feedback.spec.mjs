@@ -143,7 +143,7 @@ async function openNoteList(page) {
 }
 
 function memberAction(page, studio, name) {
-  const label = studio.edition === "initial" ? "管理成员：" + name : name + "的访问权限";
+  const label = name + "的访问权限";
 
   return button(page, label);
 }
@@ -151,7 +151,7 @@ function memberAction(page, studio, name) {
 async function chooseMemberRole(page, studio, name, role) {
   const control = memberAction(page, studio, name);
   await control.click();
-  const roleItem = studio.edition === "initial" ? "menuitemradio" : "menuitem";
+  const roleItem = "menuitem";
   await page.getByRole(roleItem, { name: role, exact: true }).click();
   await expect(control).toContainText(role);
 }
@@ -224,9 +224,7 @@ test("[TOPBAR-SHARE-02] 所有者更改成员角色、移除访问并恢复同�
     await openShare(page);
     let guestReads;
     const guest = await joinViaRole(page, probe, board, "editor", (view) => {
-      if (studio.edition === "ii") {
-        guestReads = observeGuestAccessReads(view, studio);
-      }
+      guestReads = observeGuestAccessReads(view, studio);
     });
     await closeShare(page);
     await openShare(page);
@@ -308,10 +306,8 @@ test("[TOPBAR-NOTE-01] 切换备注模式，从对象创建讨论并用顶部列
   await threadText(page, text).click();
   await expect(page.getByRole("textbox", { name: "回复批注：" + text, exact: true })).toBeVisible();
   await screenshot(page, testInfo, "topbar-note-list-open");
-  if (studio.edition === "ii") {
-    await button(page, "备注操作").click();
-    await menuItem(page, "定位备注").click();
-  }
+  await button(page, "备注操作").click();
+  await menuItem(page, "定位备注").click();
 
   await expect(notePin(page, text)).toBeInViewport();
   await page.reload();
@@ -337,10 +333,8 @@ test("[TOPBAR-NOTE-02] 列表筛选作者和我发起，回复、解决及删除
     await closeShare(page);
     await postBoardNote(page, studio, own);
     await postBoardNote(guest, studio, peer, true);
-    if (studio.edition === "ii") {
-      expect(await noteColor(page, own)).toBe(await noteColor(guest, own));
-      expect(await noteColor(page, peer)).toBe(await noteColor(guest, peer));
-    }
+    expect(await noteColor(page, own)).toBe(await noteColor(guest, own));
+    expect(await noteColor(page, peer)).toBe(await noteColor(guest, peer));
     await openNoteList(page);
     await expect(threadText(page, own)).toBeVisible();
     await expect(threadText(page, peer)).toBeVisible();
@@ -370,7 +364,7 @@ test("[TOPBAR-NOTE-02] 列表筛选作者和我发起，回复、解决及删除
     await button(noteList(page), "备注操作").click();
     await menuItem(page, "删除备注线程").click();
     const deletion = noteList(page).getByRole("group", { name: "删除备注确认" });
-    await button(deletion, studio.edition === "initial" ? "删除" : "确认删除").click();
+    await button(deletion, "确认删除").click();
     await expect(threadText(page, peer)).toHaveCount(0);
 
     await page.reload();
@@ -395,7 +389,6 @@ test("[TOPBAR-NOTE-09] 访客请求附加后，房主当前备注列表收到待
   browser,
   studio,
 }, testInfo) => {
-  const initial = studio.edition === "initial";
   const text = "请把当前架构评审的备注附加到对话";
   const probe = await workbenchLinkProbe({ page, browser, studio });
   try {
@@ -405,40 +398,26 @@ test("[TOPBAR-NOTE-09] 访客请求附加后，房主当前备注列表收到待
     await closeShare(page);
     await openNoteList(page);
     const pending = button(noteList(page), "待附加");
-    if (initial) {
-      await expect(pending).toHaveCount(0);
-    } else {
-      await pending.click();
-      await expect(pending).toHaveAttribute("aria-pressed", "true");
-      await expect(threadText(page, "暂无待附加备注")).toBeVisible();
-      await expect(noteList(page).getByText(/来宾在备注菜单选择/u)).toBeVisible();
-    }
+    await pending.click();
+    await expect(pending).toHaveAttribute("aria-pressed", "true");
+    await expect(threadText(page, "暂无待附加备注")).toBeVisible();
+    await expect(noteList(page).getByText(/来宾在备注菜单选择/u)).toBeVisible();
     await screenshot(page, testInfo, "topbar-note-before-attachment-request");
 
     await test.step("评论访客提交附加请求", async () => {
       await postBoardNote(guest, studio, text, true);
       await expect(notePin(page, text)).toBeVisible();
-      if (!initial) {
-        await expect(threadText(page, text)).toHaveCount(0);
-      }
+      await expect(threadText(page, text)).toHaveCount(0);
       await openNoteList(guest);
       await threadText(guest, text).click();
       await button(noteList(guest), "备注操作").click();
-      const request = menuItem(guest, initial ? "附加到对话" : "请求房主附加到 Codex");
+      const request = menuItem(guest, "请求房主附加到 Codex");
       await expect(request).toBeVisible();
       await request.click();
-      await expect(
-        guest.getByText(
-          initial ? "请求已提交，等待房主附加到对话。" : "已请求房主在 Codex 中附加。",
-        ),
-      ).toBeVisible();
+      await expect(guest.getByText("已请求房主在 Codex 中附加。")).toBeVisible();
     });
     await expect(threadText(page, text)).toBeVisible();
-    if (initial) {
-      await expect(page.getByRole("status", { name: "1 条备注待附加", exact: true })).toBeVisible();
-    } else {
-      await expect(pending).toHaveAttribute("aria-pressed", "true");
-    }
+    await expect(pending).toHaveAttribute("aria-pressed", "true");
     await screenshot(page, testInfo, "topbar-note-owner-pending-live");
 
     await threadText(page, text).click();
@@ -457,7 +436,7 @@ test("[TOPBAR-NOTE-09] 访客请求附加后，房主当前备注列表收到待
     await screenshot(page, testInfo, "topbar-note-owner-pending-resolved");
     await observe(testInfo, "topbar-note-pending-attachment", {
       appearedWithoutRefresh: true,
-      pendingFilter: !initial,
+      pendingFilter: !false,
       visibleWithResolvedHidden: true,
     });
   } finally {
@@ -589,9 +568,7 @@ test("[TOPBAR-NOTE-03] 备注移出画布顶边时顶栏仍可操作", async ({ 
   }
 
   await drag(lower, upper);
-  if (studio.edition === "ii") {
-    await expect(pin).toHaveCount(0);
-  }
+  await expect(pin).toHaveCount(0);
   await screenshot(page, testInfo, "note-with-anchor-above-canvas");
   await openNoteList(page);
   await expect(threadText(page, text)).toBeVisible();
@@ -741,9 +718,7 @@ test("[TOPBAR-NOTE-04] 文档优先精确引用，标题和留白可回退到对
     await ensurePointNotes(page);
     await page.getByText(excerpt, { exact: true }).click();
     await checkNoteDraft(page, excerpt);
-    if (studio.edition === "ii") {
-      await expect(noteDraft(page)).toContainText("文档段落 · " + noteDocumentTitle);
-    }
+    await expect(noteDraft(page)).toContainText("文档段落 · " + noteDocumentTitle);
     await screenshot(
       page,
       testInfo,
@@ -752,34 +727,32 @@ test("[TOPBAR-NOTE-04] 文档优先精确引用，标题和留白可回退到对
     await closeNoteDraft(page);
   }
 
-  if (studio.edition === "ii") {
-    const active = page.getByRole("button", { name: "备注", exact: true, pressed: true });
-    if (await active.count()) {
-      await active.click();
-    }
-    await button(page, "返回画板").click();
-    await expect(page.getByText(tableCell, { exact: true })).toBeVisible();
-    await ensurePointNotes(page);
-    const header = page.getByText(noteDocumentTitle, { exact: true });
-    await expect(header).toBeVisible();
-    await header.click();
-    await checkNoteDraft(page, "文档 · " + noteDocumentTitle);
-    await expect(noteDraft(page)).not.toContainText(noteParagraph);
-    await closeNoteDraft(page);
-
-    await ensurePointNotes(page);
-    await clickNativeNotePoint(page, studio, "note-doc", 0.56, 0.84);
-    await checkNoteDraft(page, "文档 · " + noteDocumentTitle);
-    await expect(noteDraft(page)).not.toContainText(noteParagraph);
-    await screenshot(page, testInfo, "note-document-whitespace");
-    await closeNoteDraft(page);
+  const active = page.getByRole("button", { name: "备注", exact: true, pressed: true });
+  if (await active.count()) {
+    await active.click();
   }
+  await button(page, "返回画板").click();
+  await expect(page.getByText(tableCell, { exact: true })).toBeVisible();
+  await ensurePointNotes(page);
+  const header = page.getByText(noteDocumentTitle, { exact: true });
+  await expect(header).toBeVisible();
+  await header.click();
+  await checkNoteDraft(page, "文档 · " + noteDocumentTitle);
+  await expect(noteDraft(page)).not.toContainText(noteParagraph);
+  await closeNoteDraft(page);
+
+  await ensurePointNotes(page);
+  await clickNativeNotePoint(page, studio, "note-doc", 0.56, 0.84);
+  await checkNoteDraft(page, "文档 · " + noteDocumentTitle);
+  await expect(noteDraft(page)).not.toContainText(noteParagraph);
+  await screenshot(page, testInfo, "note-document-whitespace");
+  await closeNoteDraft(page);
 
   expect((await studio.readBoard(board)).objects).toEqual(before.objects);
   await observe(testInfo, "note-document-targets", {
     editingExited: true,
     headingAndParagraph: true,
-    objectFallback: studio.edition === "ii",
+    objectFallback: true,
   });
 });
 
@@ -789,7 +762,7 @@ test("[TOPBAR-NOTE-05] 表头、单元格和边缘在选中前后都能添加表
 }, testInfo) => {
   const board = await openNativeNotes(page, studio);
   const before = await studio.readBoard(board);
-  const tableLabel = studio.edition === "ii" ? "表格 · 排期表格" : "表格";
+  const tableLabel = "表格 · 排期表格";
 
   await ensurePointNotes(page);
   await page.getByText(tableHeading, { exact: true }).click();
@@ -812,24 +785,20 @@ test("[TOPBAR-NOTE-05] 表头、单元格和边缘在选中前后都能添加表
   await clickNativeNotePoint(page, studio, "note-table", 0.985, 0.52);
   await checkNoteDraft(page, tableLabel);
   await screenshot(page, testInfo, "note-table-edge");
-  if (studio.edition === "ii") {
-    const message = "待发送的表格备注";
-    await noteEditor(page).fill(message);
-    await clickNativeNotePoint(page, studio, "note-doc", 0.56, 0.84);
-    await expect(noteEditor(page)).toHaveValue(message);
-    await expect(noteDraft(page)).toContainText(tableLabel);
-    await expect(noteDraft(page)).toContainText("已有未发送的备注草稿");
-    await button(noteDraft(page), "取消").click();
-    await expect(noteEditor(page)).toHaveCount(0);
-  } else {
-    await closeNoteDraft(page);
-  }
+  const message = "待发送的表格备注";
+  await noteEditor(page).fill(message);
+  await clickNativeNotePoint(page, studio, "note-doc", 0.56, 0.84);
+  await expect(noteEditor(page)).toHaveValue(message);
+  await expect(noteDraft(page)).toContainText(tableLabel);
+  await expect(noteDraft(page)).toContainText("已有未发送的备注草稿");
+  await button(noteDraft(page), "取消").click();
+  await expect(noteEditor(page)).toHaveCount(0);
   expect((await studio.readBoard(board)).objects).toEqual(before.objects);
   await observe(testInfo, "note-table-targets", {
     headerUnselected: true,
     cellSelected: true,
     edge: true,
-    retainedDraft: studio.edition === "ii",
+    retainedDraft: true,
     objectsUnchanged: true,
   });
 });
@@ -839,16 +808,13 @@ test("[TOPBAR-NOTE-06] 待办正文仍精确，待办标题和其他白板对象
   studio,
 }, testInfo) => {
   await openNativeNotes(page, studio);
-  const modern = studio.edition === "ii";
-  const todoLabel = modern ? "任务清单 · " + noteTodoTitle : noteTodoTitle;
+  const todoLabel = "任务清单 · " + noteTodoTitle;
   const embedLabel = "网页嵌入 · 说明嵌入卡片";
   const embedNote = "已保存的静态嵌入对象备注";
   await ensurePointNotes(page);
   await page.getByText(noteTodoItem, { exact: true }).click();
   await checkNoteDraft(page, noteTodoItem);
-  if (modern) {
-    await expect(noteDraft(page)).toContainText("待办事项 · " + noteTodoTitle);
-  }
+  await expect(noteDraft(page)).toContainText("待办事项 · " + noteTodoTitle);
   await closeNoteDraft(page);
 
   for (const [label, target] of [
@@ -868,24 +834,18 @@ test("[TOPBAR-NOTE-06] 待办正文仍精确，待办标题和其他白板对象
 
   await ensurePointNotes(page);
   await clickNativeNotePoint(page, studio, "note-html", 0.31, 0.19);
-  await checkNoteDraft(page, modern ? embedLabel : "交付说明");
+  await checkNoteDraft(page, embedLabel);
   await screenshot(page, testInfo, "note-embedded-content");
-  if (modern) {
-    await saveBoardNote(page, embedNote);
-    await expect(notePin(page, embedNote)).toBeVisible();
-  } else {
-    await closeNoteDraft(page);
-  }
+  await saveBoardNote(page, embedNote);
+  await expect(notePin(page, embedNote)).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("发布节点", { exact: true })).toBeVisible();
-  if (modern) {
-    await expect(notePin(page, embedNote)).toBeVisible();
-    await screenshot(page, testInfo, "note-embedded-object-persisted");
-  }
+  await expect(notePin(page, embedNote)).toBeVisible();
+  await screenshot(page, testInfo, "note-embedded-object-persisted");
   await ensurePointNotes(page);
   await clickNativeNotePoint(page, studio, "note-html", 0.52, 0.75);
-  await checkNoteDraft(page, modern ? embedLabel : "补充说明");
+  await checkNoteDraft(page, embedLabel);
   await closeNoteDraft(page);
   await observe(testInfo, "note-native-targets", { todo: true, embed: true, shape: true });
 });
@@ -894,7 +854,6 @@ test("[TOPBAR-NOTE-07] 图片与链接正文可备注，视频退出备注后恢
   page,
   studio,
 }, testInfo) => {
-  const initial = studio.edition === "initial";
   const board = await studio.seedBasicBoard({
     title: "媒体对象备注命中",
     objects: [
@@ -927,43 +886,37 @@ test("[TOPBAR-NOTE-07] 图片与链接正文可备注，视频退出备注后恢
     ],
   });
   await page.goto(board.url);
-  const canvas = page.getByLabel(initial ? "白板画布" : board.title, { exact: true });
+  const canvas = page.getByLabel(board.title, { exact: true });
   const nativeVideo = { naturalWidth: 16, naturalHeight: 16, controls: true };
   await expect.poll(() => mediaDisplaySize(canvas)).toMatchObject(nativeVideo);
 
   await ensurePointNotes(page);
   await clickNativeNotePoint(page, studio, "note-image", 0.5, 0.44);
-  await checkNoteDraft(page, initial ? "图片" : "图片 · 评审样图");
+  await checkNoteDraft(page, "图片 · 评审样图");
   await closeNoteDraft(page);
 
   await ensurePointNotes(page);
   await page.getByText("参考说明", { exact: true }).click();
-  await checkNoteDraft(page, initial ? "参考说明" : "链接 · 参考说明");
+  await checkNoteDraft(page, "链接 · 参考说明");
   await closeNoteDraft(page);
 
   await ensurePointNotes(page);
-  if (initial) {
-    await clickNativeNotePoint(page, studio, "note-video", 0.055, 0.92);
-    await expect(noteEditor(page)).toHaveCount(0);
-    await page.reload();
-  } else {
-    await expect
-      .poll(() => mediaDisplaySize(canvas))
-      .toMatchObject({
-        ...nativeVideo,
-        controls: false,
-      });
-    await clickNativeNotePoint(page, studio, "note-video", 0.5, 0.44);
-    await checkNoteDraft(page, "视频 · 播放样例");
-    await screenshot(page, testInfo, "note-video-surface");
-    await closeNoteDraft(page);
+  await expect
+    .poll(() => mediaDisplaySize(canvas))
+    .toMatchObject({
+      ...nativeVideo,
+      controls: false,
+    });
+  await clickNativeNotePoint(page, studio, "note-video", 0.5, 0.44);
+  await checkNoteDraft(page, "视频 · 播放样例");
+  await screenshot(page, testInfo, "note-video-surface");
+  await closeNoteDraft(page);
 
-    await ensurePointNotes(page);
-    await clickNativeNotePoint(page, studio, "note-video", 0.055, 0.92);
-    await checkNoteDraft(page, "视频 · 播放样例");
-    await closeNoteDraft(page);
-    await page.getByRole("button", { name: "备注", exact: true, pressed: true }).click();
-  }
+  await ensurePointNotes(page);
+  await clickNativeNotePoint(page, studio, "note-video", 0.055, 0.92);
+  await checkNoteDraft(page, "视频 · 播放样例");
+  await closeNoteDraft(page);
+  await page.getByRole("button", { name: "备注", exact: true, pressed: true }).click();
 
   await expect.poll(() => mediaDisplaySize(canvas)).toMatchObject(nativeVideo);
   await clickNativeNotePoint(page, studio, "note-video", 0.5, 0.5);
@@ -972,7 +925,7 @@ test("[TOPBAR-NOTE-07] 图片与链接正文可备注，视频退出备注后恢
   await observe(testInfo, "media-note-targets", {
     image: true,
     link: true,
-    videoControlsAreaPoint: !initial,
+    videoControlsAreaPoint: !false,
     nativePlayback: true,
   });
 });

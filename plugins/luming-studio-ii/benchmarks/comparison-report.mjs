@@ -11,11 +11,9 @@ import { metrics } from "./results.mjs";
 
 const rounds = 30;
 const objectCount = 2_000;
-const targetRatio = 0.7;
 const frameBudgetMs = 50;
 const profile = "near";
 const view = "overview";
-const editionIds = ["initial", "ii"];
 const transportFields = ["node", "chromium", "channel", "headless", "timeoutMs", "workers"];
 const machineFields = ["os", "cpu", "logicalCpus", "ramGiB", "dpr"];
 const measurementNotes = [
@@ -47,10 +45,10 @@ const labels = {
   "save-ui": "松手到界面显示「已保存」",
   "save-http": "松手到 HTTP 响应结束",
 };
-const columns = ["V1 重测", "V2 优化前", "V2 优化后"];
+const columns = ["基准运行", "对照运行"];
 const sources = [
-  { filename: "before-results.json", label: "首轮原始 JSON" },
-  { filename: "after-results.json", label: "同机复测原始 JSON" },
+  { filename: "before-results.json", label: "基准运行原始 JSON" },
+  { filename: "after-results.json", label: "对照运行原始 JSON" },
 ];
 const dateFormat = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai",
@@ -62,14 +60,12 @@ function scope(record) {
   return record.profile === profile && record.view === view;
 }
 
-function edition(run, id) {
-  return run.editions.find((item) => item.id === id);
+function studioPackage(run) {
+  return run.editions.find(({ id }) => id === "ii");
 }
 
-function workCases(run) {
-  const scenarios = run.cases.filter(scope);
-
-  return editionIds.map((id) => scenarios.find((item) => item.edition === id));
+function workCase(run) {
+  return run.cases.find((entry) => entry.edition === "ii" && scope(entry));
 }
 
 function fixture(run) {
@@ -98,7 +94,7 @@ function hasMatchingSeeds(run) {
     return false;
   }
 
-  return workCases(run).every((scenario) => matchesSeed(input, scenario));
+  return matchesSeed(input, workCase(run));
 }
 
 function hasPlannedRounds(run) {
@@ -108,20 +104,16 @@ function hasPlannedRounds(run) {
     return false;
   }
 
-  return workCases(run).every((scenario) => {
-    const expectedRounds = scenario?.expectedRounds === rounds;
-    const actualRounds = scenario?.rounds?.length === rounds;
-    const warmups = scenario?.warmups?.length === warmupsPerCase;
+  const scenario = workCase(run);
+  const expectedRounds = scenario?.expectedRounds === rounds;
+  const actualRounds = scenario?.rounds?.length === rounds;
+  const warmups = scenario?.warmups?.length === warmupsPerCase;
 
-    return expectedRounds && actualRounds && warmups;
-  });
+  return expectedRounds && actualRounds && warmups;
 }
 
 function hasVerifiedPackages(run) {
-  return (
-    run.runtimeVerified === true &&
-    editionIds.every((id) => knownDigest(edition(run, id)?.packageSha256))
-  );
+  return run.runtimeVerified === true && knownDigest(studioPackage(run)?.packageSha256);
 }
 
 function hasComparableEnvironment(run) {
@@ -135,12 +127,18 @@ function sameFields(first, second, fields) {
   return fields.every((key) => first[key] !== undefined && first[key] === second[key]);
 }
 
-function sameMethods(before, after) {
-  return measurementNotes.every((pattern) => {
-    const current = after.notes.find((note) => pattern.test(note));
-    const prior = before.notes.find((note) => pattern.test(note));
+function methodSentences({ notes }) {
+  return notes.flatMap((note) => note.split("。"));
+}
 
-    return typeof current === "string" && current === prior;
+function sameMethods(before, after) {
+  const previous = methodSentences(before);
+  const current = methodSentences(after);
+
+  return measurementNotes.every((pattern) => {
+    const sentence = current.find((note) => pattern.test(note));
+
+    return sentence !== undefined && sentence === previous.find((note) => pattern.test(note));
   });
 }
 
@@ -151,40 +149,39 @@ function compareSetup(before, after) {
   const newDigest = fixture(after)?.archiveSha256;
 
   return [
-    { label: "两版复测导入同一 2,000 对象白板", passed: hasMatchingSeeds(after), current: true },
-    { label: "两版复测计时轮次与预热", passed: hasPlannedRounds(after), current: true },
-    { label: "复测 Chrome 视口和串行配置", passed: hasComparableEnvironment(after), current: true },
-    { label: "复测运行前后包指纹一致", passed: hasVerifiedPackages(after), current: true },
     {
-      label: "首轮原白板归档与复测 SHA-256 一致",
+      label: "两次运行的工作量与种板校验通过",
+      passed: hasMatchingSeeds(before) && hasMatchingSeeds(after),
+    },
+    {
+      label: "两次运行的白板归档 SHA-256 一致",
       passed: sameDigest(oldDigest, newDigest),
     },
     {
-      label: "首轮种板、轮次和指纹验证通过",
-      passed: hasMatchingSeeds(before) && hasPlannedRounds(before) && hasVerifiedPackages(before),
+      label: "两次运行的样本轮数与预热一致",
+      passed:
+        hasPlannedRounds(before) &&
+        hasPlannedRounds(after) &&
+        oldEnv.warmupsPerCase === newEnv.warmupsPerCase,
     },
     {
-      label: "首轮与复测的浏览器、Node.js 和串行配置一致",
-      passed: sameFields(oldEnv, newEnv, transportFields),
+      label: "各次运行前后包指纹一致",
+      passed: hasVerifiedPackages(before) && hasVerifiedPackages(after),
     },
     {
-      label: "首轮与复测的主机、设备像素比和视口一致",
+      label: "浏览器、Node.js 和串行配置一致",
+      passed:
+        hasComparableEnvironment(before) &&
+        hasComparableEnvironment(after) &&
+        sameFields(oldEnv, newEnv, transportFields),
+    },
+    {
+      label: "主机、设备像素比和视口一致",
       passed:
         sameFields(oldEnv, newEnv, machineFields) &&
         sameFields(oldEnv.viewport ?? {}, newEnv.viewport ?? {}, ["width", "height"]),
     },
-    {
-      label: "首轮与复测预热次数一致",
-      passed: sameFields(oldEnv, newEnv, ["warmupsPerCase"]),
-    },
-    { label: "首轮与复测的观测和计时口径一致", passed: sameMethods(before, after) },
-    {
-      label: "首轮与复测使用同一 V1 发布包",
-      passed: sameDigest(
-        edition(before, "initial")?.packageSha256,
-        edition(after, "initial")?.packageSha256,
-      ),
-    },
+    { label: "观测和计时口径一致", passed: sameMethods(before, after) },
   ];
 }
 
@@ -205,49 +202,35 @@ function difference(before, after, comparable) {
   return null;
 }
 
-function target(currentV1, primary, comparable) {
-  if (primary && comparable && complete(currentV1)) {
-    return currentV1.p95 * targetRatio;
-  }
-
-  return null;
-}
-
-function metricRow(metric, before, after, currentComparable, priorComparable) {
-  const v1 = after?.initial ?? null;
+function metricRow(metric, before, after, { comparable, currentVerified }) {
   const prior = before?.ii ?? null;
-  const v2 = after?.ii ?? null;
+  const current = after?.ii ?? null;
   const primary = primaryMetrics.has(metric);
   const frame = metric.endsWith("-frames");
-  const validV2 = currentComparable && complete(v2);
-  const targetMs = target(v1, primary, currentComparable);
 
   return {
     metric,
-    v1,
     prior,
-    v2,
+    current,
     primary,
     frame,
-    targetMs,
-    pass30: targetMs !== null && validV2 ? v2.p95 <= targetMs : null,
-    pass50: frame && validV2 ? v2.p95 <= frameBudgetMs : null,
-    deltaInitialMs: difference(v1, v2, currentComparable),
-    deltaPriorMs: difference(prior, v2, priorComparable),
+    pass50: frame && currentVerified && complete(current) ? current.p95 <= frameBudgetMs : null,
+    deltaMs: difference(prior, current, comparable),
   };
 }
 
 export function buildBenchmarkComparison(before, after) {
   const checks = compareSetup(before, after);
-  const currentComparable = checks.filter(({ current }) => current).every(({ passed }) => passed);
-  const priorComparable = checks.every(({ passed }) => passed);
+  const comparable = checks.every(({ passed }) => passed);
+  const currentVerified =
+    hasMatchingSeeds(after) && hasPlannedRounds(after) && hasVerifiedPackages(after);
   const oldRows = new Map(before.rows.filter(scope).map((row) => [row.metric, row]));
   const newRows = new Map(after.rows.filter(scope).map((row) => [row.metric, row]));
   const rows = metrics.map((metric) =>
-    metricRow(metric, oldRows.get(metric), newRows.get(metric), currentComparable, priorComparable),
+    metricRow(metric, oldRows.get(metric), newRows.get(metric), { comparable, currentVerified }),
   );
 
-  return { rows, checks, currentComparable, priorComparable };
+  return { rows, checks, comparable };
 }
 
 function stats(summary, label, frame) {
@@ -288,15 +271,13 @@ function targetStatus(pass, label) {
 }
 
 function tableRow(record) {
-  const { metric, v1, prior, v2, frame, primary, targetMs, pass30, pass50 } = record;
-  const targetLabel = targetMs === null ? "30%" : `30%（≤ ${reportNumber(targetMs)} ms）`;
-  const goal = primary ? targetStatus(pass30, targetLabel) : "";
-  const frames = frame ? targetStatus(pass50, "20 Hz（≤ 50 ms）") : "";
+  const { metric, prior, current, frame, primary, pass50, deltaMs } = record;
+  const budget = frame ? targetStatus(pass50, "20 Hz（≤ 50 ms）") : "";
 
   return `<tr><th scope="row">${labels[metric]}</th>
-    ${stats(v1, columns[0], frame)}${stats(prior, columns[1], frame)}${stats(v2, columns[2], frame)}
-    ${renderDelta(record.deltaInitialMs, v1, "较 V1 重测")}${renderDelta(record.deltaPriorMs, prior, "较 V2 优化前")}
-    ${primary ? `<td class="targets">${goal}${frames}</td>` : ""}</tr>`;
+    ${stats(prior, columns[0], frame)}${stats(current, columns[1], frame)}
+    ${renderDelta(deltaMs, prior, "p95 变化")}
+    ${primary ? `<td class="targets">${budget}</td>` : ""}</tr>`;
 }
 
 function table(rows, primary) {
@@ -305,47 +286,40 @@ function table(rows, primary) {
   );
 
   return `<table class="measurement comparison-metrics"><thead><tr><th scope="col">观测项</th>
-    ${headings.join("")}<th scope="col">较 V1</th><th scope="col">较优化前</th>
-    ${primary ? '<th scope="col">p95 目标</th>' : ""}</tr></thead>
+    ${headings.join("")}<th scope="col">p95 变化</th>
+    ${primary ? '<th scope="col">帧预算</th>' : ""}</tr></thead>
     <tbody>${rows.map(tableRow).join("\n")}</tbody></table>`;
 }
 
-function achieved(rows, field) {
-  return rows.filter((record) => record[field] === true).length;
-}
-
-function summaryText(comparison) {
-  const primary = comparison.rows.filter(({ primary }) => primary);
-  const frames = primary.filter(({ frame }) => frame);
-  const gains = achieved(primary, "pass30");
-  const frameGoals = achieved(frames, "pass50");
-  if (!comparison.currentComparable) {
-    return "2,000 对象整板视角。复测的可比条件有待确认，详见下方核对记录。";
+function summaryText({ rows, comparable }) {
+  const scopeLabel = "2,000 对象整板视角。";
+  if (!comparable) {
+    return `${scopeLabel}两次运行的可比条件有待确认，详见下方核对记录。`;
   }
 
-  const skipped = primary.filter(({ pass30 }) => pass30 === null).length;
-  const pending = skipped > 0 ? `计时样本需要复核的主要指标有 ${skipped} 项。` : "";
+  const measured = rows.filter(({ deltaMs }) => deltaMs !== null);
+  const lower = measured.filter(({ deltaMs }) => deltaMs < 0).length;
+  const frames = rows.filter(({ frame }) => frame);
+  const within = frames.filter(({ pass50 }) => pass50).length;
 
-  return `2,000 对象整板视角。V2 优化后，${gains}/${primary.length} 项主要指标达到 V1 重测 p95 的 70% 以内，${frameGoals}/${frames.length} 项帧间隔 p95 达到 50 ms 预算。${pending}`;
+  return `${scopeLabel}${lower}/${measured.length} 项可比指标的 p95 下降，${within}/${frames.length} 项帧间隔 p95 达到 50 ms 预算。`;
 }
 
 function section(title, explanation, rows, primary) {
-  const observationsComplete = rows.every((row) => [row.v1, row.prior, row.v2].every(complete));
-  const primaryGoalsMet = rows.every(({ pass30, frame, pass50 }) => pass30 && (!frame || pass50));
-  const passed = primary ? primaryGoalsMet && observationsComplete : observationsComplete;
+  const passed = rows.every(({ deltaMs }) => deltaMs !== null);
   const index = primary ? 0 : 1;
 
   return {
     title,
     summary: [explanation, `BENCHMARK_MEASUREMENTS_${index}`],
     status: passed ? "done" : "partial",
-    statusText: passed ? "已验证" : "见逐项状态",
+    statusText: passed ? "已核对" : "见逐项状态",
     data: table(rows, primary),
   };
 }
 
-function runLine(run, editionId, label) {
-  const build = edition(run, editionId);
+function runLine(run, label) {
+  const build = studioPackage(run);
   const { viewport, dpr, node, chromium } = run.environment;
   const when = dateFormat.format(new Date(run.finishedAt));
   const info = `${viewport?.width} × ${viewport?.height} · DPR ${dpr} · Chrome ${chromium} · Node.js ${node}`;
@@ -375,9 +349,9 @@ function verification(comparison, before, after, qa) {
 
   return {
     summary: [
-      "主要指标的 30% 目标按 V2 优化后 p95 ≤ 0.70 × 同时重测的 V1 p95 判断。20 Hz 的 50 ms 帧间隔预算独立判断。p95 降幅用各自的原始 p95 计算。",
+      "p95 变化为对照运行减基准运行。按 20 Hz 的 50 ms 帧间隔预算单独检查对照运行。",
       "开板沿用各版本的默认相机。拖动、平移和缩放从适应整板开始。帧间隔采样采用 requestAnimationFrame，慢帧为超过 50 ms 的有效间隔。",
-      "HTTP 项为松手到网络响应结束，V1 观测 artifact_apply，V2 观测 MoveObjects。界面保存、网络回执和持久位置回读是三个不同检查点。",
+      "HTTP 项为松手到 MoveObjects 网络响应结束。界面保存、网络回执和持久位置回读是三个不同检查点。",
       "同机浏览器在无头模式下访问本机回环服务。实际显示器刷新、Codex 宿主和跨设备网络的性能需要另外采集。",
       ...(qa.notes ?? []),
     ],
@@ -386,19 +360,18 @@ function verification(comparison, before, after, qa) {
         label: "本轮机器",
         value: `${runEnv.os} · ${runEnv.cpu} · ${runEnv.ramGiB} GiB · ${rounds}`,
       },
-      runLine(after, "initial", columns[0]),
-      runLine(before, "ii", columns[1]),
-      runLine(after, "ii", columns[2]),
-      archiveLine(before, "首轮白板归档"),
-      archiveLine(after, "复测白板归档"),
+      runLine(before, columns[0]),
+      runLine(after, columns[1]),
+      archiveLine(before, "基准运行白板归档"),
+      archiveLine(after, "对照运行白板归档"),
       ...config,
       ...(qa.checks ?? []),
     ],
   };
 }
 
-function shotFor(run, directory, id, label) {
-  const shot = run.screenshots.filter(scope).find(({ edition }) => edition === id);
+function shotFor(run, directory, label) {
+  const shot = run.screenshots.find((entry) => entry.edition === "ii" && scope(entry));
   if (!shot) {
     return undefined;
   }
@@ -420,9 +393,8 @@ export async function writeBenchmarkComparisonReport(previous, current, director
   const [before, after] = await Promise.all([inputs(previous), inputs(current)]);
   const comparison = buildBenchmarkComparison(before, after);
   const pictures = await Promise.all([
-    shotFor(after, dirname(current), "initial", columns[0]),
-    shotFor(before, dirname(previous), "ii", columns[1]),
-    shotFor(after, dirname(current), "ii", columns[2]),
+    shotFor(before, dirname(previous), columns[0]),
+    shotFor(after, dirname(current), columns[1]),
   ]);
   const actualPictures = pictures.filter(Boolean);
   const mainRows = comparison.rows.filter(({ primary }) => primary);
@@ -451,11 +423,11 @@ export async function writeBenchmarkComparisonReport(previous, current, director
   });
   const report = {
     project: "Luming Studio II",
-    title: "整板交互性能三版对照",
+    title: "整板交互性能对照",
     summary: summaryText(comparison),
-    delivery: comparison.priorComparable
-      ? "V1 重测与 V2 优化后来自同一次运行，V2 优化前沿用首轮的整板数据。"
-      : "V1 重测与 V2 优化后来自同一次运行。首轮条件差异已标注，历史数值供参考。",
+    delivery: comparison.comparable
+      ? "两份 Studio II 结果的测试数据、运行环境和观测口径已核对。"
+      : "可比条件差异已标注，两次测量值可分别查看。",
     sections,
     verification: verification(comparison, before, after, qa),
     date: dateFormat.format(new Date(after.finishedAt)),

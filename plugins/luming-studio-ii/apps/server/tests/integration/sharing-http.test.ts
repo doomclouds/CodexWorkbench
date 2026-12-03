@@ -114,7 +114,7 @@ function sendGuest<Input extends DescMessage>(
   scope: Scope,
   method: DescMethodUnary<Input>,
   input: MessageInitShape<Input>,
-  init?: HeadersInit,
+  init?: RequestInit['headers'],
 ) {
   const headers = new Headers(init);
   headers.set('content-type', type);

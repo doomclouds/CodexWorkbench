@@ -1,21 +1,21 @@
 # 白板性能基准
 
-2,000 对象整板概览的三版对照复用首轮 V2 原始数据。先在同一台机器上复跑初代和当前版本，再生成 HTML。报告逐项比较 p95，显示相对当次 V1 的 30% 耗时下降目标、20 Hz 帧预算和两版原始结果。
-
-```powershell
-pnpm --filter @codexworkbench/luming-studio-ii benchmark --profile near --view overview --initial-root ../luming-studio
-node plugins/luming-studio-ii/benchmarks/comparison-report.mjs $baselineResults $currentResults $reportDirectory
-```
-
-从仓库根目录运行。前提是已有插件运行包和 Chrome。默认测 Studio II，提供初代包目录即同时测两版。初代包也可以在插件目录之外。
+从仓库根目录运行，实际计时需要已构建的 Studio II 运行包和 Chrome。
 
 ```powershell
 pnpm --filter @codexworkbench/luming-studio-ii check:benchmarks
-pnpm --filter @codexworkbench/luming-studio-ii benchmark --smoke --initial-root ../luming-studio
-pnpm --filter @codexworkbench/luming-studio-ii benchmark --initial-root ../luming-studio
+node plugins/luming-studio-ii/benchmarks/run.mjs --list
+pnpm --filter @codexworkbench/luming-studio-ii benchmark --smoke
+pnpm --filter @codexworkbench/luming-studio-ii benchmark
 ```
 
-`--initial-root` 的相对路径以 Studio II 插件目录为基准。正式运行默认每组 2 次预热和 30 次计时。可用 `--rounds` 和 `--warmups` 修改轮数，用 `--profile small` 或 `--profile near` 限定对象规模，用 `--view normal`、`--view overview` 或 `--view retained` 限定场景。功能 E2E 和性能基准各有独立入口，日常 `pnpm check` 只执行基准的 Lint、格式和自测。
+正式运行默认每组 2 次预热和 30 次计时。可用 `--rounds` 和 `--warmups` 修改轮数，用 `--profile small` 或 `--profile near` 限定对象规模，用 `--view normal`、`--view overview` 或 `--view retained` 限定场景。`--list` 仅打印运行组、预热和计时轮数。功能 E2E 和性能基准各有独立入口，日常 `pnpm check` 只执行基准的 Lint、格式和自测。
+
+要比较两次 Studio II 的 2,000 对象整板概览，在同一台机器上分别运行待测版本的 `benchmark --profile near --view overview`。将两次运行的 `results.json` 传给报告生成器。两个运行包可以是同一版本，也可以是不同 Studio II 版本，报告会核对负载、运行环境、计时口径、运行包指纹和样本完整性。
+
+```powershell
+node plugins/luming-studio-ii/benchmarks/comparison-report.mjs $baselineResults $currentResults $reportDirectory
+```
 
 ## 负载与口径
 
@@ -25,4 +25,4 @@ pnpm --filter @codexworkbench/luming-studio-ii benchmark --initial-root ../lumin
 - 浏览器保存从松手开始，分别记录网络响应结束和界面「已保存」。各轮从同一目标坐标启动，坐标复位、持久化回读和截图在计时外执行。
 - 200 版历史组导入同一块 100 对象白板，通过真实保存补足历史，然后按顺序测移动对象、改字和新增形状，分别计时到公开 HTTP 响应完整解码。提交版次、内容和历史连续性通过公开接口回读。
 
-结果写入 `artifacts/luming-studio-ii/<版本>/benchmarks/<运行目录>/`。`report.html` 可离线打开，`results.json` 保存每轮测量、失败和环境信息。时延分位采用最近秩，失败和超时按无穷值排列。帧分位使用有效帧，动作失败数单独记录。比较性能时使用同一设备、运行包和参数，保留首次失败及复测记录。
+结果写入 `artifacts/luming-studio-ii/<版本>/benchmarks/<运行目录>/`。`report.html` 可离线打开，`results.json` 保存每轮测量、失败和环境信息。时延分位采用最近秩，失败和超时按无穷值排列。帧分位使用有效帧，动作失败数单独记录。比较性能时使用同一设备和参数，并核对各自运行包指纹，保留首次失败及复测记录。

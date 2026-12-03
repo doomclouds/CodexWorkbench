@@ -33,16 +33,16 @@ test("keeps actual failures, retries and missing coverage visible in the offline
   const directory = await reportDirectory(t);
   const screenshot = { name: "scene-dialog", contentType: "image/png" };
   const pass = [
-    execution("initial", [attempt("passed", [{ ...screenshot, body: png.toString("base64") }])]),
+    execution("baseline", [attempt("passed", [{ ...screenshot, body: png.toString("base64") }])]),
     execution("ii", [attempt("passed", [{ ...screenshot, path: "shot.png" }])]),
   ];
-  const initialFails = execution(
-    "initial",
+  const baselineFails = execution(
+    "baseline",
     [attempt("failed", [], "Expected an element at https://private.invalid/guest?token=example")],
     "expected",
     "failed",
   );
-  const retries = execution("initial", [attempt("timedOut"), attempt("passed")], "flaky");
+  const retries = execution("baseline", [attempt("timedOut"), attempt("passed")], "flaky");
   const results = {
     suites: [
       {
@@ -53,7 +53,7 @@ test("keeps actual failures, retries and missing coverage visible in the offline
               {
                 title: "[B] 预期失败仍是失败",
                 tests: [
-                  initialFails,
+                  baselineFails,
                   execution("ii", [attempt("passed", [{ ...screenshot, path: "absent.png" }])]),
                 ],
               },
@@ -73,7 +73,7 @@ test("keeps actual failures, retries and missing coverage visible in the offline
     title: "验收",
     scope: "测试样板",
     targets: [
-      { project: "initial", label: "初代", result: "results.json" },
+      { project: "baseline", label: "Studio II 基线", result: "results.json" },
       { project: "ii", label: "Studio II", result: "results.json" },
     ],
     caseFile: "coverage.json",
@@ -101,14 +101,14 @@ test("keeps actual failures, retries and missing coverage visible in the offline
   assert.deepEqual(await readFile(resolve(directory, comparison.before.path)), png);
   assert.deepEqual(await readFile(resolve(directory, comparison.after.path)), png);
   assert.equal(byId.get("B").status, "partial");
-  assert.match(byId.get("B").summary[0], /初代 失败.*Studio II 通过/u);
+  assert.match(byId.get("B").summary[0], /Studio II 基线 失败.*Studio II 通过/u);
   assert.match(byId.get("B").details.paragraphs.join(" "), /附件无法读取/u);
   assert.equal(byId.get("C").status, "partial");
   assert.match(byId.get("C").details.paragraphs.join(" "), /超时 → 通过/u);
   assert.equal(byId.get("D").status, "pending");
   assert.match(byId.get("D").details.paragraphs[0], /打开页面/u);
   assert.equal(report.sections.at(-1).status, "pending");
-  assert.match(report.summary, /初代 通过 1，失败 1，重试中有失败 1，跳过 0，未执行 1/u);
+  assert.match(report.summary, /Studio II 基线 通过 1，失败 1，重试中有失败 1，跳过 0，未执行 1/u);
   assert.doesNotMatch(converted, /private\.invalid|token=example/u);
 });
 
@@ -121,11 +121,11 @@ test("compares JSON values structurally and writes a report before returning str
       body: Buffer.from(JSON.stringify(value)).toString("base64"),
     };
   }
-  function spec(id, initial, ii) {
+  function spec(id, baseline, ii) {
     return {
       title: "[" + id + "] 比较",
       tests: [
-        execution("initial", [attempt("passed", initial)]),
+        execution("baseline", [attempt("passed", baseline)]),
         execution("ii", [attempt("passed", ii)]),
       ],
     };
@@ -155,7 +155,7 @@ test("compares JSON values structurally and writes a report before returning str
     title: "验收",
     scope: "测试样板",
     targets: [
-      { project: "initial", label: "初代", result: "results.json" },
+      { project: "baseline", label: "Studio II 基线", result: "results.json" },
       { project: "ii", label: "Studio II", result: "results.json" },
     ],
     cases: [
@@ -163,7 +163,7 @@ test("compares JSON values structurally and writes a report before returning str
       ...["F", "G"].map((id) => ({
         id,
         versionExpectations: {
-          "parity-page": { initial: { saved: true }, ii: { verified: true } },
+          "parity-page": { baseline: { saved: true }, ii: { verified: true } },
         },
       })),
     ],
@@ -194,7 +194,7 @@ test("compares JSON values structurally and writes a report before returning str
   assert.equal(byId.get("G").statusText, "差异待修");
   assert.match(
     byId.get("B").details.paragraphs.join(" "),
-    /初代 · \{"page":60\} Studio II · \{"page":30\}/u,
+    /Studio II 基线 · \{"page":60\} Studio II · \{"page":30\}/u,
   );
   assert.match(report.summary, /^一致性验收未通过。/u);
   assert.match(report.summary, /发现差异 2 项，待验或有冲突 3 项/u);

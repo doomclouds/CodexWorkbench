@@ -14,23 +14,6 @@ const { WhiteboardService } = requireServer(
 );
 const step = 12;
 
-async function moveInitial(runtime, board, object) {
-  const command = {
-    artifactId: board.id,
-    operationId: randomUUID(),
-    expectedVersions: { [object.id]: object.version },
-    operations: [{ op: "update", id: object.id, changes: { x: object.x + step } }],
-    summary: "移动元素",
-  };
-  const response = await runtime.request("/api/tools/artifact_apply", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(command),
-  });
-  const reply = await response.json();
-  assert.ok(response.ok && reply.ok, "Seeded initial-edition movement must apply.");
-}
-
 async function moveCurrent(call, board, object) {
   const { receipt } = await call(WhiteboardService.method.moveObjects, {
     boardId: board.id,
@@ -52,11 +35,7 @@ export async function recordVersionMoves(runtime, edition, board, count) {
   for (let index = 0; index < count; index++) {
     const object = snapshot.objects.find(({ id }) => id === objectId);
     assert.ok(object && !object.locked, "The fixture object must remain available to move.");
-    if (edition === "initial") {
-      await moveInitial(runtime, board, object);
-    } else {
-      await moveCurrent(call, board, object);
-    }
+    await moveCurrent(call, board, object);
 
     const next = await readBoard(board);
     assert.ok(next.revision > snapshot.revision, "A fixture edit must create a saved version.");

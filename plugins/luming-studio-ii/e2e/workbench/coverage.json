@@ -92,7 +92,7 @@
       "id": "WB-DISPLAY-04",
       "steps": ["打开含空白板和有内容板的工作台", "等待两张真实封面解码", "切换到列表"],
       "expected": "空白板显示 960×540 SVG，内边距为 14px。有内容的卡片显示已保存的内容，列表不挂载封面。",
-      "notes": ["内容板封面保留两版各自的静态缩略渲染。截图可对照显示效果。"],
+      "notes": ["内容板封面通过静态缩略图呈现。截图记录显示效果。"],
       "observations": {
         "parity-saved-cover": "空白板封面的解码状态、像素尺寸及内边距"
       }
@@ -282,15 +282,9 @@
         "parity-archive-invalid": "无效文件的实际提示与工作台状态",
         "parity-archive-reselected": "取消、出错和更换有效包后的行为"
       },
-      "notes": [
-        "初代对这个坏包报告文件目录无效。Studio II 为无效归档使用统一提示。两版都保留工作台，且可更换文件。"
-      ],
+      "notes": ["无效归档使用统一提示。工作台保持打开，用户可更换文件。"],
       "versionExpectations": {
         "parity-archive-invalid": {
-          "initial": {
-            "error": "备份 ZIP 文件目录无效。",
-            "workbenchStayedOpen": true
-          },
           "ii": {
             "error": "无法读取此作品备份。",
             "workbenchStayedOpen": true
@@ -306,15 +300,9 @@
         "parity-archive-request-failed": "请求失败提示和重试前的导入数量",
         "parity-archive-retry-saved": "显式重试方式及导入结果数"
       },
-      "notes": [
-        "初代提示服务连接失败。Studio II 提醒先检查工作台，因为上传中断后可能尚未获得服务端回执。测试同时核对两版显式重试后都只有一份作品。"
-      ],
+      "notes": ["上传中断后先检查工作台。测试核对显式重试后只有一份作品。"],
       "versionExpectations": {
         "parity-archive-request-failed": {
-          "initial": {
-            "error": "无法连接作品服务，请重试或重新打开页面。",
-            "importedBeforeRetry": 0
-          },
           "ii": {
             "error": "暂未确认导入结果，请先检查工作台。",
             "importedBeforeRetry": 0
@@ -337,17 +325,13 @@
     },
     {
       "id": "WB-IMPORT-05",
-      "steps": ["向实际后端上传 V4", "在服务端完成写入后丢弃回执", "按各版本恢复流程查看工作台"],
-      "expected": "两版都只持久化一次。初代通过刷新找回作品，Studio II 自动核对原回执并打开作品。",
+      "steps": ["向实际后端上传 V4", "在服务端完成写入后丢弃回执", "等待工作台核对原回执"],
+      "expected": "工作台自动核对原回执并打开作品，且只持久化一次。",
       "observations": {
         "parity-archive-receipt-saved-once": "回执丢失后的恢复方式和实际保存次数"
       },
       "versionExpectations": {
         "parity-archive-receipt-saved-once": {
-          "initial": {
-            "uploadsPersisted": 1,
-            "recovery": "刷新工作台看到已导入作品"
-          },
           "ii": {
             "uploadsPersisted": 1,
             "recovery": "自动核对回执并打开作品"

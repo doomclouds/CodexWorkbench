@@ -41,15 +41,14 @@ export function beginObservation(page, options) {
     function startSave() {
       receiptObserver = new PerformanceObserver(trackReceipt);
       receiptObserver.observe({ type: "resource" });
-      const node = status();
-      const region = spec.saveParent ? document.querySelector(spec.saveParent) : node;
+      const region = status();
       if (!region) {
         return;
       }
 
       statusObserver = new MutationObserver(trackSave);
       statusObserver.observe(region, {
-        attributeFilter: ["aria-label", "data-save-status"],
+        attributeFilter: ["aria-label", "data-status"],
         attributeOldValue: true,
         characterData: true,
         characterDataOldValue: true,

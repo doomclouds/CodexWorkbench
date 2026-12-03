@@ -145,19 +145,12 @@ test("[EDIT-LINE-01] 自动连线按四边端口出入，反向对象也能获�
     upward: tangentState(view, upward),
   };
   expectDirection(rays.upward);
-  if (studio.edition === "initial") {
-    expect(rays.reverse.end).toBeLessThan(-0.98);
-    expect(Math.abs(rays.perpendicular.end)).toBeLessThan(0.02);
-    expect(rays.backwards.start).toBeLessThan(-0.98);
-    expect(rays.backwards.end).toBeLessThan(-0.98);
-  } else {
-    expect(rays.reverse.arrow).toBeDefined();
-    expect(rays.perpendicular.arrow).toBeDefined();
-    expect(rays.backwards.arrow).toBeDefined();
-    expectDirection(rays.reverse);
-    expectDirection(rays.perpendicular);
-    expectDirection(rays.backwards);
-  }
+  expect(rays.reverse.arrow).toBeDefined();
+  expect(rays.perpendicular.arrow).toBeDefined();
+  expect(rays.backwards.arrow).toBeDefined();
+  expectDirection(rays.reverse);
+  expectDirection(rays.perpendicular);
+  expectDirection(rays.backwards);
 
   await screenshot(page, testInfo, "four-side-automatic-routes");
   await observe(
@@ -192,9 +185,7 @@ test("[EDIT-LINE-02] 移动、旋转或重连对象后按当前端口方向重�
     .toBeLessThan(first.x);
   const moved = await readCanvas(page, studio);
   const movedRays = tangentState(moved, edge);
-  if (studio.edition === "ii") {
-    expectDirection(movedRays);
-  }
+  expectDirection(movedRays);
   await screenshot(page, testInfo, "line-follows-moved-opposite-side");
 
   const pivot = center(find(moved, second.id).box);
@@ -211,25 +202,20 @@ test("[EDIT-LINE-02] 移动、旋转或重连对象后按当前端口方向重�
   const rotation = (await read(second.id)).rotation;
   const rotatedRays = tangentState(rotated, edge, 0, rotation);
   expect(await read(edge.id)).toMatchObject({ start: edge.start, end: edge.end });
-  if (studio.edition === "ii") {
-    expectDirection(rotatedRays);
-  }
+  expectDirection(rotatedRays);
   await screenshot(page, testInfo, "line-follows-rotated-port");
 
   const pick = find(rotated, edge.id).pathPoints[2];
   await page.mouse.click(pick.x, pick.y);
-  const endpoint = button(page, studio.edition === "initial" ? "连接线终点位置" : "连线终点");
+  const endpoint = button(page, "连线终点");
   await expect(endpoint).toBeVisible();
   const destination = find(rotated, third.id).box;
-  const inside = studio.edition === "initial";
-  const top = { x: destination.x + destination.width / 2, y: destination.y + (inside ? 4 : -12) };
+  const top = { x: destination.x + destination.width / 2, y: destination.y + -12 };
   await drag(page, center(await endpoint.boundingBox()), top);
-  const rebound = { ...edge, end: { objectId: third.id, port: inside ? "left" : "top" } };
+  const rebound = { ...edge, end: { objectId: third.id, port: "top" } };
   await expect.poll(() => read(edge.id)).toMatchObject({ start: edge.start, end: rebound.end });
   const reboundRays = tangentState(await readCanvas(page, studio), rebound);
-  if (studio.edition === "ii") {
-    expectDirection(reboundRays);
-  }
+  expectDirection(reboundRays);
   await screenshot(page, testInfo, "line-after-reconnecting");
   await observe(testInfo, "move-rotate-reconnect-tangents", {
     movedRays: observedDirections(movedRays),
@@ -266,9 +252,7 @@ test("[EDIT-LINE-03] 重叠邻接和显式折点保留真实箭头方向及原�
   const tight = tangentState(view, adjacent);
   const fixed = tangentState(view, manual);
   expectDirection(fixed);
-  if (studio.edition === "ii") {
-    expectDirection(tight);
-  }
+  expectDirection(tight);
   const before = find(view, manual.id).pathPoints;
   await screenshot(page, testInfo, "nearby-ports-and-manual-bends");
   await page.reload();

@@ -1,5 +1,4 @@
 import {
-  embedFrame,
   holdNextCanvasMove,
   expect,
   observe,
@@ -276,7 +275,7 @@ test("[EDIT-ZOOM-01] 5% 到 200% 的标签可读性和富内容呈现随视口�
   const board = await studio.seedBasicBoard({ title: "混合内容缩放样板", objects: mixed });
   const saved = await studio.readBoard(board);
   const measurements = [];
-  const sectionFont = studio.edition === "initial" ? 12 : 14;
+  const sectionFont = 14;
   for (const { name, viewport, colorScheme } of profiles) {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ colorScheme });
@@ -289,7 +288,7 @@ test("[EDIT-ZOOM-01] 5% 到 200% 的标签可读性和富内容呈现随视口�
       if (percent === 25) {
         await expect
           .poll(async () => {
-            const details = await readZoomDetails(page, studio);
+            const details = await readZoomDetails(page);
             return {
               document: item(details, document.id)?.document?.width > 0,
               todo: item(details, todo.id)?.todo?.width > 0,
@@ -311,14 +310,13 @@ test("[EDIT-ZOOM-01] 5% 到 200% 的标签可读性和富内容呈现随视口�
       };
       await checks
         .poll(
-          async () =>
-            settledDetails(await readZoomDetails(page, studio), frame, percent, sectionFont),
+          async () => settledDetails(await readZoomDetails(page), frame, percent, sectionFont),
           {
             timeout: 1600,
           },
         )
         .toEqual(expected);
-      const details = await readZoomDetails(page, studio);
+      const details = await readZoomDetails(page);
       measurements.push({
         profile: name,
         percent,
@@ -431,7 +429,7 @@ test("[EDIT-ZOOM-02] 60% 窄短窗口选中 HTML 时菜单界限与入口可用�
   const path = item(frame.objects, connection.id).pathPoints;
   const midpoint = path[2];
   await page.mouse.click(midpoint.x, midpoint.y);
-  const handleName = studio.edition === "initial" ? "连接线终点位置" : "连线终点";
+  const handleName = "连线终点";
   const handle = button(page, handleName);
   await expect(handle).toBeVisible();
   const handleBox = await handle.boundingBox();
@@ -454,21 +452,8 @@ function architectureCaptionFonts({ section, object, following, document, todo }
   };
 }
 
-function checkArchitectureCaptions(
-  { object, following, document, todo },
-  expected,
-  percent,
-  initial,
-) {
-  if (initial && percent < 50) {
-    expect(object.htmlCaption).toBeNull();
-    expect(object.hoverTitle).toContain(expected.diagram.label);
-  } else {
-    expect(object.htmlCaption?.text).toBe(expected.diagram.label);
-  }
-  if (initial) {
-    return;
-  }
+function checkArchitectureCaptions({ object, following, document, todo }, expected, percent) {
+  expect(object.htmlCaption?.text).toBe(expected.diagram.label);
 
   expect(object.htmlCaption.screenFont).toBeGreaterThanOrEqual(11.75);
   expect(following?.htmlCaption?.text).toBe(expected.nextDiagram.label);
@@ -511,21 +496,16 @@ async function openCloseEmbedRows(page, studio, colorScheme, percent) {
     title: "紧凑 HTML 图解两排",
     objects: closeEmbedRows.map((row) => ({
       ...row,
-      html:
-        studio.edition === "ii"
-          ? row.html.replace("<button>查看步骤</button>", "<p>查看步骤</p>")
-          : row.html,
+      html: row.html.replace("<button>查看步骤</button>", "<p>查看步骤</p>"),
     })),
   });
   await openBoard(page, board);
   await setPercent(page, studio, percent);
   await expect
     .poll(async () => {
-      const fit = ({ htmlCaption }) =>
-        htmlCaption &&
-        (studio.edition === "initial" || Math.abs(htmlCaption.screenFont - 12) < 0.05);
+      const fit = ({ htmlCaption }) => htmlCaption && Math.abs(htmlCaption.screenFont - 12) < 0.05;
 
-      return (await readZoomDetails(page, studio)).filter(fit).length;
+      return (await readZoomDetails(page)).filter(fit).length;
     })
     .toBe(closeEmbedRows.length);
 
@@ -536,25 +516,17 @@ test("[EDIT-ZOOM-06] 59% 两排历史图解的标题留区不遮正文，选区�
   page,
   studio,
 }, testInfo) => {
-  const board = await openCloseEmbedRows(page, studio, "dark", 59);
+  await openCloseEmbedRows(page, studio, "dark", 59);
   for (const { label } of closeEmbedRows) {
-    if (studio.edition === "ii") {
-      await expect(page.getByRole("img", { name: label, exact: true })).toBeVisible();
-    } else {
-      const frame = embedFrame(page, label);
-      await expect(frame.getByRole("heading", { name: "图解正文 · " + label })).toBeVisible();
-      await expect(button(frame, "查看步骤")).toBeVisible();
-    }
+    await expect(page.getByRole("img", { name: label, exact: true })).toBeVisible();
   }
 
-  const rows = await readZoomDetails(page, studio);
+  const rows = await readZoomDetails(page);
   await screenshot(page, testInfo, "embed-captions-59");
   await observe(testInfo, "embed-caption-bounds-59", rows);
-  if (studio.edition === "ii") {
-    for (const { id } of closeEmbedRows) {
-      const { html, htmlCaption } = item(rows, id);
-      expect(html.y - (htmlCaption.box.y + htmlCaption.box.height)).toBeGreaterThanOrEqual(-0.5);
-    }
+  for (const { id } of closeEmbedRows) {
+    const { html, htmlCaption } = item(rows, id);
+    expect(html.y - (htmlCaption.box.y + htmlCaption.box.height)).toBeGreaterThanOrEqual(-0.5);
   }
 
   const target = closeEmbedRows[2];
@@ -562,26 +534,11 @@ test("[EDIT-ZOOM-06] 59% 两排历史图解的标题留区不遮正文，选区�
   const toolbar = page.getByRole("toolbar", { name: "选区格式", exact: true });
   await expect(toolbar.getByText(target.label, { exact: true })).toBeVisible();
   await screenshot(page, testInfo, "embed-captions-59-selected");
-  if (studio.edition === "ii") {
-    await button(page, "查看原始 HTML").click();
-    const viewer = page.getByRole("dialog", { name: "原始 HTML", exact: true });
-    await expect(viewer.getByLabel("原始 HTML 源码", { exact: true })).toContainText(target.label);
-    await button(viewer, "关闭").click();
-    await expect(viewer).toBeHidden();
-    return;
-  }
-  await button(page, "编辑 HTML 源码").click();
-  const editor = page.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
-  const title = editor.getByRole("textbox", { name: "HTML 区域名称", exact: true });
-  await expect(title).toHaveValue(target.label);
-  const renamed = "下排 · 标题已修改";
-  await title.fill(renamed);
-  await button(editor, "保存源码").click();
-  await expect
-    .poll(
-      async () => (await studio.readBoard(board)).objects.find(({ id }) => id === target.id)?.label,
-    )
-    .toBe(renamed);
+  await button(page, "查看原始 HTML").click();
+  const viewer = page.getByRole("dialog", { name: "原始 HTML", exact: true });
+  await expect(viewer.getByLabel("原始 HTML 源码", { exact: true })).toContainText(target.label);
+  await button(viewer, "关闭").click();
+  await expect(viewer).toBeHidden();
 });
 
 for (const theme of ["dark", "light"]) {
@@ -590,20 +547,18 @@ for (const theme of ["dark", "light"]) {
     studio,
   }, testInfo) => {
     await openCloseEmbedRows(page, studio, theme, 13);
-    const rows = await readZoomDetails(page, studio);
+    const rows = await readZoomDetails(page);
     const top = item(rows, closeEmbedRows[0].id).htmlCaption;
     const bottom = item(rows, closeEmbedRows[2].id).htmlCaption;
     await screenshot(page, testInfo, `embed-captions-13-${theme}`);
     await observe(testInfo, "embed-caption-theme-13", { top, bottom });
-    if (studio.edition === "ii") {
-      expect(top.placement).toBe("above");
-      expect(bottom.placement).toBe("inside");
-      expect(top.background).toBe(bottom.background);
-      expect(top.foreground).toBe(bottom.foreground);
-      expect(top.background).toBe(theme === "dark" ? "rgb(36, 37, 39)" : "rgb(255, 255, 255)");
-      expect(top.foreground).toBe(theme === "dark" ? "rgb(238, 238, 238)" : "rgb(32, 33, 36)");
-      expect(top.box.height).toBeCloseTo(bottom.box.height, 0);
-    }
+    expect(top.placement).toBe("above");
+    expect(bottom.placement).toBe("inside");
+    expect(top.background).toBe(bottom.background);
+    expect(top.foreground).toBe(bottom.foreground);
+    expect(top.background).toBe(theme === "dark" ? "rgb(36, 37, 39)" : "rgb(255, 255, 255)");
+    expect(top.foreground).toBe(theme === "dark" ? "rgb(238, 238, 238)" : "rgb(32, 33, 36)");
+    expect(top.box.height).toBeCloseTo(bottom.box.height, 0);
   });
 }
 
@@ -655,7 +610,6 @@ test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在�
     objects: [enclosing, nested, diagram, nextDiagram, designDoc, releaseTodo],
   });
   const saved = await studio.readBoard(board);
-  const initial = studio.edition === "initial";
   const titles = [];
   await openBoard(page, board);
 
@@ -663,18 +617,18 @@ test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在�
     await setPercent(page, studio, percent);
     await expect
       .poll(async () => {
-        const details = await readZoomDetails(page, studio);
+        const details = await readZoomDetails(page);
         const title = item(details, nested.id)?.section;
         const neighbor = item(details, diagram.id)?.object;
         return (
           title &&
           neighbor &&
-          Math.round(title.screenFont) === (initial ? 12 : 14) &&
+          Math.round(title.screenFont) === 14 &&
           title.box.x + title.box.width <= neighbor.x
         );
       })
       .toBe(true);
-    const view = await readZoomDetails(page, studio);
+    const view = await readZoomDetails(page);
     const object = item(view, diagram.id);
     const rendered = {
       section: item(view, nested.id),
@@ -685,12 +639,7 @@ test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在�
     };
     titles.push(architectureCaptionFonts(rendered, percent));
     await screenshot(page, testInfo, `architecture-overview-${percent}`);
-    checkArchitectureCaptions(
-      rendered,
-      { diagram, nextDiagram, designDoc, releaseTodo },
-      percent,
-      initial,
-    );
+    checkArchitectureCaptions(rendered, { diagram, nextDiagram, designDoc, releaseTodo }, percent);
     const pick = center(object.object);
     await page.mouse.move(pick.x, pick.y);
     await page.mouse.click(pick.x, pick.y);
@@ -698,7 +647,7 @@ test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在�
     const toolbar = page.getByRole("toolbar", { name: "选区格式", exact: true });
     const selectedTitle = toolbar.getByText(diagram.label, { exact: true });
     await expect(selectedTitle).toBeInViewport({ ratio: 1 });
-    await expect(selectedTitle).toHaveCSS("font-size", initial ? "12px" : "13px");
+    await expect(selectedTitle).toHaveCSS("font-size", "13px");
     await screenshot(page, testInfo, `architecture-caption-${percent}`);
     const { bounds } = await readCanvas(page, studio);
     await page.mouse.click(bounds.x + 16, bounds.y + bounds.height - 50);
@@ -765,7 +714,7 @@ test("[EDIT-ZOOM-05] 低倍下分区标题输入可见且可确认保存", async
     await setPercent(page, studio, percent);
     await expect
       .poll(async () => {
-        const data = item(await readZoomDetails(page, studio), target.id);
+        const data = item(await readZoomDetails(page), target.id);
         if (percent === 5) {
           return data?.section === null;
         }
@@ -783,7 +732,7 @@ test("[EDIT-ZOOM-05] 低倍下分区标题输入可见且可确认保存", async
     await expect(editor).toBeFocused();
     await editor.fill("");
     await expect(editor).toBeFocused();
-    const blank = item(await readZoomDetails(page, studio), target.id)?.sectionEditor;
+    const blank = item(await readZoomDetails(page), target.id)?.sectionEditor;
     expect(blank).toBeTruthy();
     await screenshot(page, testInfo, `section-editor-empty-${percent}`);
     const name = `分区编辑已确认 ${percent}`;
@@ -791,13 +740,11 @@ test("[EDIT-ZOOM-05] 低倍下分区标题输入可见且可确认保存", async
     await expect(editor).toBeFocused();
     await screenshot(page, testInfo, `section-editor-text-${percent}`);
     await observe(testInfo, `section-editor-${percent}`, blank);
-    if (studio.edition === "ii") {
-      expect(blank.screenFont).toBeGreaterThanOrEqual(13.9);
-      expect(blank.box.width).toBeGreaterThanOrEqual(143.9);
-      expect(blank.hit).toBe(true);
-      expect(blank.background).not.toBe("rgba(0, 0, 0, 0)");
-      expect(blank.background).not.toBe(blank.foreground);
-    }
+    expect(blank.screenFont).toBeGreaterThanOrEqual(13.9);
+    expect(blank.box.width).toBeGreaterThanOrEqual(143.9);
+    expect(blank.hit).toBe(true);
+    expect(blank.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(blank.background).not.toBe(blank.foreground);
 
     if (target === wide) {
       await page.getByText(member.label, { exact: true }).click({ trial: true });

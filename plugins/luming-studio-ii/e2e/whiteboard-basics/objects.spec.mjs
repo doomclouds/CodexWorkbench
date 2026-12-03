@@ -31,7 +31,7 @@ function tool(page, name) {
 }
 
 function canvas(page, studio, board) {
-  return page.getByLabel(studio.edition === "initial" ? "白板画布" : board.title, { exact: true });
+  return page.getByLabel(board.title, { exact: true });
 }
 
 function label(page, name) {
@@ -122,24 +122,20 @@ test("[WB-OBJECT-01] 形状轮廓和填充线宽随对象保存", async ({ page,
   await changeFill(page, "绿色");
   await savedObject(studio, board, { kind: "shape", fill: "#AEE2AB" });
   await button(page, "边框与线条").click();
-  if (studio.edition === "ii") {
+  {
     const input = await lineWidth(page, 6, "Enter");
     await savedObject(studio, board, { kind: "shape", strokeWidth: 6 });
     await expect(input).toBeEditable();
     await expect(input).toBeFocused();
     await input.fill("7");
     await input.press("Enter");
-  } else {
-    await lineWidth(page, 7);
   }
   await savedObject(studio, board, { kind: "shape", outline: "document", strokeWidth: 7 });
-  if (studio.edition === "ii") {
+  {
     const input = page.getByRole("spinbutton", { name: "线条宽度" });
     await expect(input).toBeEditable();
     await expect(input).toBeFocused();
     await expect(button(page, "虚线")).toBeVisible();
-  } else if (!(await button(page, "虚线").isVisible())) {
-    await button(page, "边框与线条").click();
   }
   const beforeDash = (await studio.readBoard(board)).revision;
   await button(page, "虚线").click();
@@ -236,14 +232,11 @@ test("[WB-OBJECT-03] 笔迹自由曲线与直线保存墨色和宽度", async ({
   const viewport = canvas(page, studio, board);
   await tool(page, "画笔").click();
   await button(page, "墨色 蓝色").click();
-  const save =
-    studio.edition === "ii"
-      ? await controlNextCanvasSave(page, studio, {
-          boardId: board.id,
-          action: "create",
-          mode: "hold",
-        })
-      : undefined;
+  const save = await controlNextCanvasSave(page, studio, {
+    boardId: board.id,
+    action: "create",
+    mode: "hold",
+  });
 
   try {
     await drawStroke(page, viewport, false);
@@ -318,7 +311,7 @@ test("[WB-OBJECT-04] 连线端点样式和分区标题从菜单真实写回", as
   await expect(editor(page)).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("QA", { delay: 40 });
-  if (studio.edition === "ii") {
+  {
     await savedObject(studio, board, { id: section.id, text: "QA" });
   }
   await expect(editor(page)).toBeFocused();
@@ -419,10 +412,6 @@ async function waitForTableSave(page, studio, board, previousRevision) {
 }
 
 async function expectTableBounds(page, studio, grid) {
-  if (studio.edition === "initial") {
-    return;
-  }
-
   const controls = page.getByRole("toolbar", { name: "表格操作", exact: true });
   await expect
     .poll(async () => {
@@ -495,7 +484,7 @@ test("[WB-OBJECT-06] 表格行列单元格焦点和列宽重开后保留", async
   await expect(table.getByRole("columnheader")).toHaveCount(3);
   await waitForTableSave(page, studio, board, revision);
   await expectTableBounds(page, studio, table);
-  if (studio.edition === "ii") {
+  {
     await button(page, "缩放菜单").click();
     await page.getByRole("menuitem", { name: "75%", exact: true }).click();
     await expectTableBounds(page, studio, table);
@@ -593,7 +582,7 @@ test("[WB-OBJECT-10] 自定义墨色跨对象复用并可移除和撤销重做",
   await expect(swatch).toBeVisible();
   await savedObject(studio, board, { id: second.id, stroke: customInk });
   await changePaletteHistory(page, studio, board, "Control+Shift+z");
-  if (studio.edition === "ii") {
+  {
     await changePaletteHistory(page, studio, board, "Control+z");
     await openInkPalette(page, second.label);
     const beforeKeyboardRemove = (await studio.readBoard(board)).revision;

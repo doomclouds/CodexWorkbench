@@ -75,10 +75,7 @@ export async function readBoardDownload(page, download, format) {
 }
 
 export async function downloadBoardExport(page, studio, formatButton) {
-  const dialog =
-    studio.edition === "ii"
-      ? page.getByRole("dialog", { name: "下载导出文件", exact: true })
-      : undefined;
+  const dialog = page.getByRole("dialog", { name: "下载导出文件", exact: true });
 
   if (dialog && formatButton) {
     await formatButton.click();
@@ -96,9 +93,6 @@ export async function downloadBoardExport(page, studio, formatButton) {
 }
 
 export async function failNextBoardExport(page, studio) {
-  const path =
-    studio.edition === "initial"
-      ? "/api/tools/artifact_export"
-      : "/luming.studio.v1.WhiteboardService/ExportBoard";
+  const path = "/luming.studio.v1.WhiteboardService/ExportBoard";
   await page.route(new URL(path, studio.url).href, (route) => route.abort(), { times: 1 });
 }

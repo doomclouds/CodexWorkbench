@@ -158,19 +158,17 @@ test("[EDIT-TEXT-01] 放大编辑形状和便签时保留选区格式入口，�
     await expect(objectLabel(page, object.label)).toHaveCSS("font-weight", "700");
   }
 
-  if (studio.edition === "ii") {
-    await expect(objectLabel(page, shape.label)).toHaveCSS("color", "rgb(17, 24, 39)");
-    await expect(objectLabel(page, note.label)).toHaveCSS("color", "rgb(17, 24, 39)");
-    await beginEditing(page, note.label);
-    await linkRoundTrip(page, studio, board, note, testInfo);
-    const sectionBoard = await studio.seedBasicBoard({ title: "分区链接验收", objects: [section] });
-    await page.goto(sectionBoard.url);
-    await objectLabel(page, section.label).click();
-    await page.getByRole("button", { name: "更多操作", exact: true }).click();
-    await page.getByRole("menuitem", { name: /^重命名分区/u }).click();
-    await expect(editor(page)).toBeFocused();
-    await linkRoundTrip(page, studio, sectionBoard, section, testInfo);
-  }
+  await expect(objectLabel(page, shape.label)).toHaveCSS("color", "rgb(17, 24, 39)");
+  await expect(objectLabel(page, note.label)).toHaveCSS("color", "rgb(17, 24, 39)");
+  await beginEditing(page, note.label);
+  await linkRoundTrip(page, studio, board, note, testInfo);
+  const sectionBoard = await studio.seedBasicBoard({ title: "分区链接验收", objects: [section] });
+  await page.goto(sectionBoard.url);
+  await objectLabel(page, section.label).click();
+  await page.getByRole("button", { name: "更多操作", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^重命名分区/u }).click();
+  await expect(editor(page)).toBeFocused();
+  await linkRoundTrip(page, studio, sectionBoard, section, testInfo);
 
   await observe(testInfo, "inline-format-entry", { embeddedToolbar: false, boldSaved: 2 });
 });
@@ -182,10 +180,10 @@ test("[EDIT-TEXT-02] 暂停输入与确认正文刷新期间可以直接续写",
   const board = await studio.seedBasicBoard({ title: "连续输入验收", objects: [shape, note] });
   await page.goto(board.url);
   await beginEditing(page, shape.label);
-  const gate =
-    studio.edition === "ii"
-      ? await holdNextInlineTextRefresh(page, studio, { boardId: board.id, objectId: shape.id })
-      : undefined;
+  const gate = await holdNextInlineTextRefresh(page, studio, {
+    boardId: board.id,
+    objectId: shape.id,
+  });
   const draft = "abc";
   const continuation = "，不用再点一次";
   try {
@@ -214,9 +212,7 @@ test("[EDIT-TEXT-02] 暂停输入与确认正文刷新期间可以直接续写",
     await page.reload();
     await expect(objectLabel(page, draft + continuation)).toBeVisible();
     await screenshot(page, testInfo, "inline-continuation-reopened");
-    if (studio.edition === "ii") {
-      await editTextDuringColorChange(page, studio, board, draft + continuation);
-    }
+    await editTextDuringColorChange(page, studio, board, draft + continuation);
     await observe(testInfo, "inline-resumes-after-pause", {
       refocus: false,
       continuationSaved: true,

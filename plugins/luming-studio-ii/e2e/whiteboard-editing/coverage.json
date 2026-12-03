@@ -6,12 +6,6 @@
   ],
   "groups": [
     {
-      "id": "EDIT-HTML",
-      "title": "初代 HTML 图解兼容验收",
-      "file": "html.spec.mjs",
-      "entries": ["从真实历史归档打开可互动图解，重开后复核保存的计数。"]
-    },
-    {
       "id": "EDIT-SVG",
       "title": "SVG 源码对象与存量 HTML 迁移",
       "file": "svg.spec.mjs",
@@ -52,8 +46,7 @@
       "file": "rich-gestures.spec.mjs",
       "entries": [
         "历史 HTML 图解在 5%／25%／60%／100% 画布坐标移动",
-        "文档和待办的标题把手与视口导航",
-        "初代比较覆盖 HTML 内部交互、滚动和锁定"
+        "文档和待办的标题把手与视口导航"
       ],
       "basics": [
         "WB-GEO-01",
@@ -125,7 +118,6 @@
       "entries": [
         "右上角共享计时、两页同步、加减、暂停、重开和复位",
         "单对象与混合选区全屏观看、适配、相机与焦点返回",
-        "初代比较覆盖 HTML 正文焦点与全屏返回",
         "临时荧光笔、淡出、清除、只读访客和窄窗明暗显示"
       ],
       "basics": ["WB-VIEW-04", "WB-VIEW-07", "WB-GEO-02"]
@@ -239,14 +231,6 @@
       }
     },
     {
-      "id": "EDIT-HTML-04",
-      "steps": ["打开嵌入内容", "点击沙箱内的按钮并滚动内部文档", "刷新确认已保存的交互值"],
-      "expected": "内容交互在嵌入区域内进行，滚动保持独立，重开恢复已提交状态。",
-      "observations": {
-        "parity-html-frame": "按钮交互、独立滚动与持久化嵌入状态"
-      }
-    },
-    {
       "id": "EDIT-DOC-01",
       "steps": [
         "从欢迎区放置文档",
@@ -345,22 +329,15 @@
         "在选中待办的条件下核对控件位置及写入权限",
         "实际开启任务、段落备注后取消，退出再确认"
       ],
-      "expected": "两代卡片外框保持位置，任务与段落可以取为备注目标。Studio II 保留控件布局并暂停写操作，退出后恢复。",
+      "expected": "卡片外框保持位置，任务与段落可以取为备注目标。保留控件布局并暂停写操作，退出后恢复。",
       "notes": [
-        "初代备注态移除部分待办控件。Studio II 保留原位置及尺寸，暂时禁用移动、展开、勾选和文档写入口。用页头按钮或数字 9 切换作为测试触发，验收点在对象自身。"
+        "保留原位置及尺寸，暂时禁用移动、展开、勾选和文档写入口。用页头按钮或数字 9 切换，验收点在对象自身。"
       ],
       "observations": {
         "parity-native-annotation-layout": "三个倍率、卡片外框、待办控件、任务与段落及持久版次"
       },
       "versionExpectations": {
         "parity-native-annotation-layout": {
-          "initial": {
-            "zoom": [36, 60, 100],
-            "stableCardFrames": true,
-            "stableTodoControls": false,
-            "taskAndParagraphTargets": true,
-            "persistedRevisionUnchanged": true
-          },
           "ii": {
             "zoom": [36, 60, 100],
             "stableCardFrames": true,
@@ -380,20 +357,12 @@
         "退出备注模式后继续编辑和重试，重新打开核对"
       ],
       "expected": "备注模式暂停写入且保留未提交草稿。Studio II 保持原编辑器挂载且暂时只读，退出后可继续编辑，再确认写入。",
-      "notes": [
-        "初代切入备注时把编辑器换成文档阅读视图，退出后需重新进入编辑。Studio II 在原编辑器暂停输入，退出仍从原草稿续写。"
-      ],
+      "notes": ["备注模式在原编辑器暂停输入，退出后仍可从原草稿续写。"],
       "observations": {
         "parity-native-annotation-document-draft": "编辑器挂载、数字键输入、标题写入和草稿持久化"
       },
       "versionExpectations": {
         "parity-native-annotation-document-draft": {
-          "initial": {
-            "editorKeptMounted": false,
-            "shortcutStayedInEditor": true,
-            "titleWritePaused": true,
-            "draftPreservedAndSaved": true
-          },
           "ii": {
             "editorKeptMounted": true,
             "shortcutStayedInEditor": true,
@@ -406,20 +375,13 @@
     {
       "id": "EDIT-TODO-01",
       "steps": ["打开有四条任务的已保存白板", "缩放到 60% 并核对各条文字", "展开清单检查进度"],
-      "expected": "60% 时两代的完成进度均可见，展开后都能阅读完整清单。Studio II 同时展示缩略状态的短任务行。",
+      "expected": "60% 时完成进度及短任务行可见，展开后可阅读完整清单。",
       "observations": {
         "parity-todo-60-percent": "60% 下的任务内容、完成数量和总数"
       },
-      "notes": [
-        "同一合成清单的初代缩略状态只显示进度。Studio II 留出足够空间展示四条只读短行，展开后仍有完整任务。"
-      ],
+      "notes": ["缩略状态展示四条只读短行，展开后仍可查看完整任务。"],
       "versionExpectations": {
         "parity-todo-60-percent": {
-          "initial": {
-            "rows": [],
-            "complete": 2,
-            "total": 4
-          },
           "ii": {
             "rows": ["确认发布范围", "核对白板正文", "验证拖动后保存", "刷新确认保存位置"],
             "complete": 2,
@@ -456,7 +418,7 @@
         "按可用路径核对保存",
         "读取实际新版本"
       ],
-      "expected": "服务已经写入时，两代均可核对回执并恢复勾选结果，最终只新增一版。",
+      "expected": "服务已经写入时核对回执并恢复勾选结果，最终只新增一版。",
       "observations": {
         "parity-todo-lost-receipt": "是否手动核对回执与新增版次数"
       }
@@ -468,46 +430,12 @@
         "从可用地域拖动对象",
         "读回对应世界坐标"
       ],
-      "expected": "对照四档下真实可用的移动入口及对象位移。",
+      "expected": "核对四档下真实可用的移动入口及对象位移。",
       "observations": {
         "parity-html-grip-at-four-zoom-levels": "四档倍率下历史图解的可见宽度与已保存位移"
       },
       "versionExpectations": {
         "parity-html-grip-at-four-zoom-levels": {
-          "initial": [
-            {
-              "percent": 5,
-              "objectCssWidth": 18,
-              "moved": {
-                "x": 200,
-                "y": 100
-              }
-            },
-            {
-              "percent": 25,
-              "objectCssWidth": 90,
-              "moved": {
-                "x": -200,
-                "y": -100
-              }
-            },
-            {
-              "percent": 60,
-              "objectCssWidth": 216,
-              "moved": {
-                "x": 200,
-                "y": 100
-              }
-            },
-            {
-              "percent": 100,
-              "objectCssWidth": 360,
-              "moved": {
-                "x": -200,
-                "y": -100
-              }
-            }
-          ],
           "ii": [
             {
               "percent": 5,
@@ -546,31 +474,6 @@
       }
     },
     {
-      "id": "EDIT-MOVE-02",
-      "steps": ["选中 HTML 对象并操作正文首行", "尝试普通滚轮", "从内容区域使用缩放与平移手势"],
-      "expected": "按钮和普通滚动由内容处理。画布级手势在相应触发条件下继续作用。",
-      "observations": {
-        "parity-html-body-input-ownership": "内容首行点击、内部滚动与画布导航"
-      },
-      "versionExpectations": {
-        "parity-html-body-input-ownership": {
-          "initial": {
-            "wheelStayedInFrame": true,
-            "gesturePan": true,
-            "topChecked": false
-          },
-          "ii": {
-            "wheelStayedInFrame": true,
-            "gesturePan": true,
-            "topChecked": true
-          }
-        }
-      },
-      "notes": [
-        "初代的对象顶部拖动命中区覆盖正文首行。Studio II 的框外把手保留正文首行按钮的实际点击。"
-      ]
-    },
-    {
       "id": "EDIT-MOVE-03",
       "steps": ["打开带原生文档和待办的板", "从各标题把手拖动", "检查实时位置与持久化的正文"],
       "expected": "两个对象可从各自标题移动，正文内容及任务维持。",
@@ -585,25 +488,12 @@
         "从正文容器左内边距触发画布手势",
         "核对实际相机与存储位置"
       ],
-      "expected": "按取样位置和角色对照视口与存储。Studio II 的手势作用到相机，对象几何未写入。",
+      "expected": "从不同位置取样并核对视口和存储。手势移动相机，对象几何保持原样。",
       "observations": {
         "parity-native-canvas-navigation": "原生对象的输入归属与持久化位置"
       },
       "versionExpectations": {
         "parity-native-canvas-navigation": {
-          "initial": {
-            "geometryRevisions": 1,
-            "focusedSpace": [
-              {
-                "id": "mixed-document",
-                "panned": false
-              },
-              {
-                "id": "mixed-todo",
-                "panned": true
-              }
-            ]
-          },
           "ii": {
             "geometryRevisions": 0,
             "focusedSpace": [
@@ -619,17 +509,7 @@
           }
         }
       },
-      "notes": [
-        "初代聚焦文档后通过 Space 拖动会提交一笔对象移动。Studio II 将相同手势交还相机，没有改变对象几何版次。"
-      ]
-    },
-    {
-      "id": "EDIT-MOVE-05",
-      "steps": ["打开位置锁定的 HTML", "操作正文并验证不可移动", "在独立只读访客会话操作内容"],
-      "expected": "位置锁和访客两种条件保持对象几何不变，合法内容交互可用。",
-      "observations": {
-        "parity-locked-embed-content": "几何锁定与只读访客的内容交互"
-      }
+      "notes": ["文档聚焦时，Space 拖动移动相机，对象几何版次保持原样。"]
     },
     {
       "id": "EDIT-ORG-01",
@@ -645,11 +525,6 @@
       },
       "versionExpectations": {
         "parity-nested-locks": {
-          "initial": {
-            "jointUnlock": true,
-            "unlockedAfterReload": true,
-            "individualUnlock": true
-          },
           "ii": {
             "jointUnlock": true,
             "unlockedAfterReload": true,
@@ -657,9 +532,7 @@
           }
         }
       },
-      "notes": [
-        "初代允许单独解锁子对象自己的锁。Studio II 保留显式父分区的继承锁，选中父子能一起解除。"
-      ]
+      "notes": ["保留显式父分区的继承锁，选中父子能一起解除。"]
     },
     {
       "id": "EDIT-ORG-02",
@@ -680,17 +553,12 @@
     {
       "id": "EDIT-ORG-04",
       "steps": ["从菜单移除分区边框", "核对子对象位置与关联", "对拆框操作执行撤销"],
-      "expected": "拆框保留子对象的实际位置。撤销恢复分区及原有关联。记录两代留存的分区链接。",
+      "expected": "拆框保留子对象的实际位置，并解除父分区链接。撤销恢复分区及原有关联。",
       "observations": {
         "parity-section-dissolve": "子位置、父链接和撤销后的关联"
       },
       "versionExpectations": {
         "parity-section-dissolve": {
-          "initial": {
-            "childPositionHeld": true,
-            "undoRestoresParent": true,
-            "parentLinkCleared": false
-          },
           "ii": {
             "childPositionHeld": true,
             "undoRestoresParent": true,
@@ -698,9 +566,7 @@
           }
         }
       },
-      "notes": [
-        "拆框后初代的旧父链接还在，Studio II 实际解除关系。两代均保留子对象位置，撤销恢复原父链接。"
-      ]
+      "notes": ["拆框后解除父分区链接并保留子对象位置，撤销恢复父链接。"]
     },
     {
       "id": "EDIT-ORG-05",
@@ -716,12 +582,6 @@
       },
       "versionExpectations": {
         "parity-undo-layer-order": {
-          "initial": {
-            "directions": ["上移一层", "下移一层", "置于顶层", "置于底层"],
-            "acrossWindows": true,
-            "reopenedOrder": ["a", "c", "b"],
-            "boundaryRevisionDelta": 1
-          },
           "ii": {
             "directions": ["上移一层", "下移一层", "置于顶层", "置于底层"],
             "acrossWindows": true,
@@ -730,9 +590,7 @@
           }
         }
       },
-      "notes": [
-        "对已在顶层对象再次置顶，初代保存额外一版。Studio II 顺序未变时已认可操作但无需写入新版本。"
-      ]
+      "notes": ["再次置顶时，已经在顶层的对象保持原顺序和版次。"]
     },
     {
       "id": "EDIT-ORG-06",
@@ -750,37 +608,13 @@
     {
       "id": "EDIT-LINE-01",
       "steps": ["打开含右、上和底端口与反向排列的板", "对每条连线量测首末切线", "保留同状态截图"],
-      "expected": "根据端口与路由条件，记录两代真实出入方向，端点控制对应到可验证的屏幕切线。",
+      "expected": "按端口与路由条件核对实际出入方向及屏幕切线。",
       "observations": {
         "parity-automatic-port-tangents": "各路线的实际首末切线"
       },
-      "notes": [
-        "初代三类反例按实际切线记录，旧箭头未另取向量。Studio II 按源端口朝外、目标端口朝内的方向连线，各箭头顺着相应的路径末端。"
-      ],
+      "notes": ["连线从源端口朝外、向目标端口朝内，各箭头顺着相应的路径末端。"],
       "versionExpectations": {
         "parity-automatic-port-tangents": {
-          "initial": {
-            "reverse": {
-              "start": "对齐",
-              "end": "反向",
-              "arrow": null
-            },
-            "perpendicular": {
-              "start": "对齐",
-              "end": "垂直",
-              "arrow": null
-            },
-            "backwards": {
-              "start": "反向",
-              "end": "反向",
-              "arrow": null
-            },
-            "upward": {
-              "start": "对齐",
-              "end": "对齐",
-              "arrow": null
-            }
-          },
           "ii": {
             "reverse": {
               "start": "对齐",
@@ -813,30 +647,9 @@
       "observations": {
         "parity-move-rotate-reconnect-tangents": "移动、旋转、重绑的首末方向和持久字段"
       },
-      "notes": [
-        "两代实际旋转 42° 后检查端口。重绑分别使用其支持的命中点，初代在对象内保持左侧，Studio II 在外侧吸附上端口。"
-      ],
+      "notes": ["实际旋转 42° 后检查端口。在对象外侧重绑时吸附到上端口。"],
       "versionExpectations": {
         "parity-move-rotate-reconnect-tangents": {
-          "initial": {
-            "movedRays": {
-              "start": "反向",
-              "end": "反向",
-              "arrow": null
-            },
-            "rotatedRays": {
-              "start": "反向",
-              "end": "斜向",
-              "arrow": null
-            },
-            "reboundRays": {
-              "start": "对齐",
-              "end": "对齐",
-              "arrow": null
-            },
-            "reboundPort": "left",
-            "rotation": 42
-          },
           "ii": {
             "movedRays": {
               "start": "对齐",
@@ -866,24 +679,9 @@
       "observations": {
         "parity-overlap-and-manual-tangents": "邻接箭头、显式折点和持久状态"
       },
-      "notes": [
-        "邻接重叠样板的初代末端切线垂直于指定端口，Studio II 按端口重新配路。手动折点在两代均刷新读回。"
-      ],
+      "notes": ["邻接重叠样板按端口重新配路。刷新后仍保留手动折点。"],
       "versionExpectations": {
         "parity-overlap-and-manual-tangents": {
-          "initial": {
-            "tight": {
-              "start": "对齐",
-              "end": "垂直",
-              "arrow": null
-            },
-            "fixed": {
-              "start": "对齐",
-              "end": "对齐",
-              "arrow": null
-            },
-            "retainedExplicitBends": true
-          },
           "ii": {
             "tight": {
               "start": "对齐",
@@ -913,13 +711,6 @@
       },
       "versionExpectations": {
         "parity-short-object-menu": {
-          "initial": {
-            "contextMenuFitsAtEdge": true,
-            "homeAndEndScrollItems": true,
-            "opensSelectionMenuByKeyboard": true,
-            "tabClosesSelectionMenu": true,
-            "returnsFocusToCanvas": false
-          },
           "ii": {
             "contextMenuFitsAtEdge": true,
             "homeAndEndScrollItems": true,
@@ -929,7 +720,7 @@
           }
         }
       },
-      "notes": ["短窗右键菜单聚焦内部动作后按 Esc，两代均关闭。Studio II 还会把焦点交还画布。"]
+      "notes": ["窄窗口的右键菜单聚焦内部动作后，按 Esc 关闭并把焦点交还画布。"]
     },
     {
       "id": "EDIT-MENU-02",
@@ -969,7 +760,7 @@
       "steps": [
         "分别选择表格、文档、待办、HTML、历史 diagram 与 chart",
         "打开更多菜单，核对移动和各自专用项",
-        "实际编辑 HTML 源码入口并取消"
+        "打开原始 HTML 源码查看后关闭"
       ],
       "expected": "6 类富内容对象逐项检查。表格和文档提供相应填充入口，HTML 与带源码图解按对象类型显示源码操作。",
       "observations": {
@@ -1031,18 +822,6 @@
       }
     },
     {
-      "id": "EDIT-VIEW-09",
-      "steps": [
-        "全屏观看 HTML 图解并点击正文按钮",
-        "确认按钮获得焦点后按 Escape",
-        "核对全屏退出、画布视角以及入口焦点"
-      ],
-      "expected": "正文收到 Escape 后退出全屏，画布恢复原视角，焦点回到全屏入口。",
-      "observations": {
-        "viewing-escape-with-child-focus": "HTML 正文有焦点时的全屏退出结果"
-      }
-    },
-    {
       "id": "EDIT-ZOOM-01",
       "steps": [
         "导入混合对象",
@@ -1088,7 +867,7 @@
         "测量白板标题与图解正文的显示区",
         "点击下排标题，从选区打开源码入口"
       ],
-      "expected": "两排图解的正文与白板标题各有显示区。点击下排标题后，Studio II 可读取旧源码，初代可编辑并保存标题。",
+      "expected": "两排图解的正文与白板标题各有显示区。点击下排标题后可读取旧源码。",
       "observations": {
         "parity-embed-caption-bounds-59": "四张图解的标题与正文边界"
       }
@@ -1160,9 +939,7 @@
       "observations": {
         "parity-web-viewport-reopen-state": "离开重开与浏览器刷新的视口恢复"
       },
-      "notes": [
-        "本次两代独立 Web 的往返和刷新都重新按板内容适配。该观测与此前独立验证的 Codex 面板恢复模式分开。"
-      ]
+      "notes": ["独立 Web 的往返和刷新都重新按板内容适配。"]
     },
     {
       "id": "EDIT-EXTRA-04",
@@ -1172,7 +949,7 @@
         "拖住对象时观察预览，松手后读取持久结果"
       ],
       "expected": "查看者可见真实光标与临时拖动。拖住时存储保持，松手后更新版次和位置。",
-      "notes": ["初代侧用虚线幽灵展示预览，Studio II 暂时移动实像。两代都在松手时才写入。"]
+      "notes": ["拖动期间移动对象实像，松手时才写入。"]
     },
     {
       "id": "EDIT-EXTRA-05",
@@ -1182,9 +959,7 @@
         "应用已比较的草稿并确认保存"
       ],
       "expected": "保存前中断不会改正式白板。重载后可找到并应用本机草稿，正文按真实读回校验。",
-      "notes": [
-        "初代比较后可回到文字续编并另行确认。Studio II 通过比较过的草稿恢复，随后从存储读回。"
-      ]
+      "notes": ["从已比较的草稿恢复后，可从存储读回。"]
     },
     {
       "id": "EDIT-EXTRA-06",

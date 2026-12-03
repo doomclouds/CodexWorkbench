@@ -151,14 +151,6 @@ for (const profile of [
         objects: buildObjects(profile.scale),
       });
 
-      if (studio.edition === "initial") {
-        await page.goto(board.url);
-        await expect
-          .poll(async () => (await readCanvas(page, studio)).objects.map(({ kind }) => kind))
-          .toEqual(expect.arrayContaining(["document", "todo", "table"]));
-        await screenshot(page, testInfo, "initial-ready-" + profile.theme);
-        return;
-      }
       const payloads = await holdObjectPayloads(page, studio);
       await page.goto(board.url);
       try {

@@ -238,9 +238,9 @@ async function verifyContent(runtime, seed, byId, fixture) {
   return { content, image };
 }
 
-export async function seedBenchmarkBoard(edition, runtime, fixture) {
+export async function seedBenchmarkBoard(runtime, fixture) {
   assert.equal(sha256(fixture.archive), fixture.archiveSha256, "The benchmark archive changed.");
-  const boards = createBoardFixtures(edition, runtime);
+  const boards = createBoardFixtures("ii", runtime);
   const board = await boards.seedArchive(fixture.archive);
   const seed = boardObjects(fixture.profile);
   const seen = new Set();

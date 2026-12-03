@@ -24,9 +24,7 @@ async function openBoard(page, studio, title) {
   const [board] = await studio.seedBoards([{ title }]);
   await page.goto(board.url);
   await expect(page.getByRole("textbox", { name: "白板名称", exact: true })).toHaveValue(title);
-  const canvas = page
-    .getByLabel("白板画布", { exact: true })
-    .or(page.getByRole("region", { name: title, exact: true }));
+  const canvas = page.getByRole("region", { name: title, exact: true });
   await expect(canvas).toBeVisible();
   await expect(tool(page, "选择")).toHaveAttribute("aria-pressed", "true");
   const camera = await readCanvas(page, studio);
@@ -67,14 +65,11 @@ async function typeThroughFirstSave(page, studio, board) {
   const input = inlineText(page);
   await expect(input).toBeFocused();
   await page.keyboard.type("abc", { delay: 40 });
-  if (studio.edition === "ii") {
-    await expect
-      .poll(
-        async () =>
-          (await studio.readBoard(board)).objects.find(({ kind }) => kind === "text")?.text,
-      )
-      .toBe("abc");
-  }
+  await expect
+    .poll(
+      async () => (await studio.readBoard(board)).objects.find(({ kind }) => kind === "text")?.text,
+    )
+    .toBe("abc");
   await expect(input).toBeFocused();
 }
 

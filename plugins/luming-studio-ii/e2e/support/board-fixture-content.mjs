@@ -75,65 +75,6 @@ export function portableContent(object, sourceBoardId) {
   }
 }
 
-function initialTodoItem({ id, text, checked = false, sourceRef }) {
-  const source = sourceRef && {
-    boardId: sourceRef.artifactId,
-    objectId: sourceRef.elementId,
-    blockId: sourceRef.blockId,
-    itemId: sourceRef.itemId,
-    version: sourceRef.version,
-  };
-
-  return { id, text, checked, sourceRef: source };
-}
-
-export function initialContent(object, kind) {
-  const { data = {} } = object;
-  if (embeds.has(kind)) {
-    return { html: object.html, state: object.state, sourceRevision: object.sourceRevision };
-  }
-
-  switch (kind) {
-    case "document":
-      return {
-        document: {
-          schemaVersion: object.document.schemaVersion,
-          blocks: object.document.blocks.map(portableBlock),
-        },
-      };
-    case "todo":
-      return { items: (data.items ?? []).map(initialTodoItem) };
-    case "table":
-      return { rows: data.rows, rowIds: data.rowIds, columnIds: data.columnIds, head: data.head };
-    case "image":
-      return {
-        src: object.src,
-        href: object.href,
-        crop: object.crop,
-        naturalSize: data.naturalWidth
-          ? { width: data.naturalWidth, height: data.naturalHeight }
-          : undefined,
-      };
-    case "video":
-      return { src: object.video, poster: object.src };
-    case "link":
-      return { href: object.href };
-    case "sticker":
-      return { stickerIconId: data.stickerIconId };
-    case "ink":
-      return { points: object.points ?? [] };
-    default:
-      return {
-        color: object.color,
-        fontFamily: object.fontFamily,
-        fontSize: object.fontSize,
-        textAlign: object.textAlign,
-        bold: object.bold,
-        italic: object.italic,
-      };
-  }
-}
-
 function versionNumber(value) {
   return value === undefined ? undefined : Number(value);
 }

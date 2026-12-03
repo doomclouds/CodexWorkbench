@@ -24,13 +24,13 @@ description: "在 CodexWorkbench 运行或交付浏览器端到端测试时使�
 | `results.json` | 核对 project、用例结果和附件记录 |
 | `evidence/`、`run.log` | 原始用例证据和执行日志 |
 
-记录命令退出码和新生成的 `results.json`。按实际用例汇报通过、失败、跳过和重试后的波动，区分选跑与全量。正式验收和初代对照按各自的 project 统计。
+记录命令退出码和新生成的 `results.json`。按实际用例汇报通过、失败、跳过和重试后的波动，区分选跑与全量。
 
 打开报告确认列表、测试详情、代表性截图及已有失败附件可读。需要本机 HTTP 预览时用对应包的 `playwright show-report <playwright 目录>`。交付时给出 `playwright/index.html` 的绝对路径链接和简短结论，说明影响结论的未验范围。运行数据与报告遵循项目的 `artifacts/` 忽略规则。
 
 ## Studio II 示例
 
-[现有 Playwright 配置](../../../plugins/luming-studio-ii/e2e/playwright.config.mjs)已设置三种 reporter。默认只运行 `ii`。需要初代对照时，按 [Studio II E2E 说明](../../../plugins/luming-studio-ii/README.md#studio-ii-e2e)显式设置归档包和 project。
+[Studio II 的 Playwright 配置](../../../plugins/luming-studio-ii/e2e/playwright.config.mjs)已设置三种 reporter，使用 `ii` 项目。
 
 以下 PowerShell 示例从仓库根目录运行工作台组，并为本次运行建立独立目录。在单独的 PowerShell 进程中执行。
 

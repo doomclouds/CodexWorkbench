@@ -224,13 +224,9 @@ async function moveStart(page, studio, object) {
   const view = pick((await readCanvas(page, studio)).objects, object.id);
   const embedGrip = embedGripLabels.get(object.kind);
   if (embedGrip) {
-    if (studio.edition === "ii") {
-      const { x, y } = point(view.box);
-      await page.mouse.click(x, y);
-      return gripCenter(page, embedGrip);
-    }
-
-    return point(view.titleBox ?? view.box, 0.45, view.titleBox ? 0.5 : 0.05);
+    const { x, y } = point(view.box);
+    await page.mouse.click(x, y);
+    return gripCenter(page, embedGrip);
   }
   if (gripLabels.has(object.kind)) {
     return gripCenter(page, gripLabels.get(object.kind));
@@ -282,17 +278,12 @@ async function syncGesture({
   const snapshot = await studio.readBoard(board);
   const before = pick(snapshot.objects, object.id);
   const displayed = worldBox(await readCanvas(peer, studio), object.id);
-  const ghost = peer.getByLabel(/正在调整对象$/u);
   await dragPointer(actor, start, offset, async () => {
-    if (studio.edition === "initial") {
-      await expect(ghost).toBeVisible();
-    } else {
-      await expect
-        .poll(async () =>
-          pixelsBetween(worldBox(await readCanvas(peer, studio), object.id), displayed),
-        )
-        .toBeGreaterThan(12);
-    }
+    await expect
+      .poll(async () =>
+        pixelsBetween(worldBox(await readCanvas(peer, studio), object.id), displayed),
+      )
+      .toBeGreaterThan(12);
 
     expect((await studio.readBoard(board)).revision).toBe(snapshot.revision);
     await record?.();
@@ -308,24 +299,6 @@ async function syncGesture({
     )
     .toBeGreaterThan(12);
 
-  if (studio.edition === "initial") {
-    await expect(ghost).toHaveCount(0);
-  }
-
-  const accepted = worldBox(await readCanvas(actor, studio), object.id);
-  await expectPosition(peer, studio, object.id, accepted);
-
-  return accepted;
-}
-
-async function moveLegacyVideo({ actor, peer, studio, board, object }) {
-  await selectVideo(actor, studio, object.id);
-  await expect(button(actor, "调整元素大小 se")).toBeVisible();
-  const before = pick((await studio.readBoard(board)).objects, object.id);
-  await actor.keyboard.press("Shift+ArrowRight");
-  await expect
-    .poll(async () => pick((await studio.readBoard(board)).objects, object.id).x)
-    .toBeGreaterThan(before.x);
   const accepted = worldBox(await readCanvas(actor, studio), object.id);
   await expectPosition(peer, studio, object.id, accepted);
 
@@ -339,7 +312,7 @@ async function resizeStart(page, studio, { id, kind }) {
     await selectObject(page, studio, id);
   }
 
-  const label = studio.edition === "initial" ? "调整元素大小 se" : "缩放右下角";
+  const label = "缩放右下角";
 
   return gripCenter(page, label);
 }
@@ -361,13 +334,7 @@ for (const { id, title, samples } of cases) {
         for (const [index, object] of objects.entries()) {
           const actor = index % 2 === 0 ? page : guest;
           const peer = actor === page ? guest : page;
-          const keyboardMove = studio.edition === "initial" && object.kind === "video";
           await test.step("移动 " + object.label, async () => {
-            if (keyboardMove) {
-              saved.set(object.id, await moveLegacyVideo({ actor, peer, studio, board, object }));
-              return;
-            }
-
             const start = await moveStart(actor, studio, object);
             if (object.kind === "video") {
               await screenshot(actor, testInfo, "geometry-selected-video-drag-handle");
@@ -391,8 +358,7 @@ for (const { id, title, samples } of cases) {
               }),
             );
           });
-          const legacyFixedCard = studio.edition === "initial" && object.kind === "link";
-          const resizeSupported = object.kind !== "connector" && !legacyFixedCard;
+          const resizeSupported = object.kind !== "connector" && !false;
           if (resizeSupported) {
             await test.step("缩放 " + object.label, async () => {
               const start = await resizeStart(peer, studio, object);
@@ -416,8 +382,8 @@ for (const { id, title, samples } of cases) {
             kind: object.kind,
             outline: object.outline,
             mover: actor === page ? "owner" : "editor",
-            move: keyboardMove ? "keyboard" : "drag",
-            liveMovePreview: !keyboardMove,
+            move: "drag",
+            liveMovePreview: !false,
             resize: resizeSupported,
           });
         }
@@ -590,7 +556,7 @@ test("[COLLAB-GEOM-06] 编辑者旋转图形，房主看到连线随端口更新
   try {
     const prior = worldBox(await readCanvas(page, studio), "attached");
     await selectObject(guest, studio, "turning");
-    const rotationLabel = studio.edition === "initial" ? "旋转所选元素 ne" : "旋转所选对象 ne";
+    const rotationLabel = "旋转所选对象 ne";
     const start = await gripCenter(guest, rotationLabel);
     const pivot = await paintedPoint(guest, studio, "turning", 0.5, 0.5);
     const angle = (31 * Math.PI) / 180;

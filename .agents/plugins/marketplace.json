@@ -17,12 +17,6 @@
       "category": "Productivity"
     },
     {
-      "name": "luming-studio",
-      "source": { "source": "local", "path": "./plugins/luming-studio" },
-      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
-      "category": "Productivity"
-    },
-    {
       "name": "luming-studio-ii",
       "source": { "source": "local", "path": "./plugins/luming-studio-ii" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },

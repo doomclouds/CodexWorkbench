@@ -22,15 +22,13 @@ function record(page, revision) {
 
 async function openHistory(page, studio, count) {
   const board = await studio.seedBasicBoard({ title: "版本历史验收", objects });
-  const before = await studio.readBoard(board);
   const versions = await studio.seedVersionMoves(board, count);
   await page.goto(board.url);
   await button(page, "版本历史").click();
   const latest = versions.at(-1);
   await expect(record(page, latest.revision)).toBeVisible();
 
-  const baseline = { revision: before.revision, x: before.objects[0].x };
-  const first = studio.edition === "initial" ? baseline : versions[0];
+  const first = versions[0];
 
   return { board, first, latest };
 }
@@ -73,19 +71,17 @@ test("[TOPBAR-HIST-01] 版本改动、预览和恢复确认", async ({ page, stu
 
 test("[TOPBAR-HIST-02] 浏览更早历史并在分页失败后重试", async ({ page, studio }, testInfo) => {
   const { board, first, latest } = await openHistory(page, studio, 32);
-  if (studio.edition === "ii") {
-    const older = button(page, "加载更早版本");
-    await expect(record(page, first.revision)).toHaveCount(0);
-    await expect(older).toBeVisible();
-    await failNextOlderVersions(page, studio, board);
-    await older.click();
-    const retry = button(page, "重试加载更早版本");
-    await expect(retry).toBeVisible();
-    await expect(record(page, latest.revision)).toHaveCount(1);
-    await screenshot(page, testInfo, "older-versions-retry");
-    await retry.click();
-    await expect(older).toHaveCount(0);
-  }
+  const older = button(page, "加载更早版本");
+  await expect(record(page, first.revision)).toHaveCount(0);
+  await expect(older).toBeVisible();
+  await failNextOlderVersions(page, studio, board);
+  await older.click();
+  const retry = button(page, "重试加载更早版本");
+  await expect(retry).toBeVisible();
+  await expect(record(page, latest.revision)).toHaveCount(1);
+  await screenshot(page, testInfo, "older-versions-retry");
+  await retry.click();
+  await expect(older).toHaveCount(0);
 
   await expect(record(page, first.revision)).toBeVisible();
   await expect(record(page, latest.revision)).toHaveCount(1);
@@ -94,7 +90,7 @@ test("[TOPBAR-HIST-02] 浏览更早历史并在分页失败后重试", async ({ 
   await observe(testInfo, "older-versions", {
     initialRecordsRetained: true,
     oldestRecordAvailable: true,
-    paged: studio.edition === "ii",
+    paged: true,
   });
 });
 
@@ -102,41 +98,37 @@ test("[TOPBAR-HIST-03] 预览顶栏和历史快照导出", async ({ page, studio
   const { board, first, latest } = await openHistory(page, studio, 3);
   await previewVersion(page, first.revision);
   await screenshot(page, testInfo, "version-preview-toolbar");
-  if (studio.edition === "ii") {
-    const preview = page.getByLabel("历史版本预览", { exact: true });
-    await preview.getByText("发布方案", { exact: true }).click();
-    const exportTrigger = button(preview, "导出历史版本");
-    await expect(button(preview, "导出 JSON")).toHaveCount(0);
-    await exportTrigger.click();
-    const menu = page.getByRole("dialog", { name: "导出历史版本", exact: true });
-    const scope = menu.getByRole("combobox", { name: "导出范围", exact: true });
-    await expect(scope).toBeFocused();
-    await scope.selectOption("selection");
-    await screenshot(page, testInfo, "version-export-formats");
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      button(menu, "导出 JSON").click(),
-    ]);
-    const exported = await readBoardDownload(page, download, "json");
-    const data = JSON.parse(exported.text);
-    expect(data.board.revision).toBe(String(first.revision));
-    expect(data.objects).toHaveLength(1);
-    expect(data.objects[0]).toMatchObject({
-      objectId: "plan",
-      geometry: { x: first.x },
-    });
-    await expect(menu).toHaveCount(0);
-    await expect(exportTrigger).toBeFocused();
-  } else {
-    await expect(button(page, "导出历史版本")).toHaveCount(0);
-  }
+  const preview = page.getByLabel("历史版本预览", { exact: true });
+  await preview.getByText("发布方案", { exact: true }).click();
+  const exportTrigger = button(preview, "导出历史版本");
+  await expect(button(preview, "导出 JSON")).toHaveCount(0);
+  await exportTrigger.click();
+  const menu = page.getByRole("dialog", { name: "导出历史版本", exact: true });
+  const scope = menu.getByRole("combobox", { name: "导出范围", exact: true });
+  await expect(scope).toBeFocused();
+  await scope.selectOption("selection");
+  await screenshot(page, testInfo, "version-export-formats");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    button(menu, "导出 JSON").click(),
+  ]);
+  const exported = await readBoardDownload(page, download, "json");
+  const data = JSON.parse(exported.text);
+  expect(data.board.revision).toBe(String(first.revision));
+  expect(data.objects).toHaveLength(1);
+  expect(data.objects[0]).toMatchObject({
+    objectId: "plan",
+    geometry: { x: first.x },
+  });
+  await expect(menu).toHaveCount(0);
+  await expect(exportTrigger).toBeFocused();
 
   await button(page, "退出预览").click();
   await expect(button(page, "退出预览")).toHaveCount(0);
   expect((await studio.readBoard(board)).revision).toBe(latest.revision);
   await observe(testInfo, "version-export", {
     initialPreviewAvailable: true,
-    historyExportAvailable: studio.edition === "ii",
+    historyExportAvailable: true,
     liveVersionPreserved: true,
   });
 });

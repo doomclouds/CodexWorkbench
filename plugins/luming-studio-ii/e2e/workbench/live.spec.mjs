@@ -50,15 +50,6 @@ test("[WB-LIVE-01] 外部新建、改名、保存及回收恢复自动更新同�
   page,
   studio,
 }, testInfo) => {
-  if (studio.edition === "initial") {
-    await page.goto(studio.url);
-    await expect(
-      page.getByRole("heading", { name: studio.workbenchTitle, exact: true }),
-    ).toBeVisible();
-
-    return;
-  }
-
   const [edited, stable] = await studio.seedBoards([
     { title: "实时目录正文", withContent: true },
     { title: "实时目录参照" },

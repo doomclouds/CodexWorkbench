@@ -20,14 +20,7 @@ export { readSvgBodies, readSvgSourceDialog } from "./svg.mjs";
 export { controlNextTextSave } from "./canvas-persistence.mjs";
 export { holdObjectPayloads, readObjectLoading } from "./object-payloads.mjs";
 export { chooseBoardMedia, mediaDisplaySize, mediaPlaying } from "./media.mjs";
-export {
-  chooseHtmlFile,
-  countCanvasEmbeds,
-  countOverviewEmbeds,
-  embedFrame,
-  inspectEmbedPaint,
-  observeEmbedPayloadReads,
-} from "./embed.mjs";
+export { countCanvasEmbeds, inspectEmbedPaint } from "./embed.mjs";
 export { htmlPageFrame } from "./html-page.mjs";
 export { chooseDocumentImage, readDocumentDownload } from "./document-download.mjs";
 export { failNextDocumentSave, holdNextDocumentSave } from "./document-failure.mjs";
@@ -46,20 +39,20 @@ export {
 export const test = base.extend({
   async studio({}, use, testInfo) {
     const edition = testInfo.project.name;
-    const workbenchTitle = edition === "initial" ? "Luming Studio" : "Luming Studio II";
+    const workbenchTitle = "Luming Studio II";
     const overlays = testInfo.file
       .replaceAll("\\", "/")
       .endsWith("/whiteboard-topbar/overlays.spec.mjs");
-    const runtime = await launchStudio(edition, { agentSuggestions: overlays && edition === "ii" });
+    const runtime = await launchStudio(edition, { agentSuggestions: overlays });
     try {
       const studio = registerWorkbenchLinkRuntime(
         {
-          edition,
+          edition: runtime.edition,
           url: runtime.url,
           workbenchTitle,
           workbenchBackLabel: "返回 " + workbenchTitle,
           ...createBoardFixtures(edition, runtime),
-          ...(edition === "ii" ? createHtmlPageFixtures(runtime) : {}),
+          ...createHtmlPageFixtures(runtime),
           seedBoards: (descriptors) => seedBoards(edition, runtime, descriptors),
           seedSvgBoard: (title, objects) => seedSvgBoard(runtime, title, objects),
           seedVersionMoves: (board, count) => recordVersionMoves(runtime, edition, board, count),
@@ -101,10 +94,7 @@ export function focused(locator) {
 }
 
 function catalogUrl(studio, method) {
-  const path =
-    studio.edition === "initial"
-      ? "/api/tools/artifact_list"
-      : "/luming.studio.v1.BoardCatalogService/" + method;
+  const path = "/luming.studio.v1.BoardCatalogService/" + method;
 
   return new URL(path, studio.url).href;
 }
@@ -138,10 +128,7 @@ export async function interceptNextBoardCreation(page, studio, mode) {
     throw new TypeError("Unsupported test mode for new board requests.");
   }
 
-  const legacy = studio.edition === "initial";
-  const path = legacy
-    ? "/api/tools/artifact_manage"
-    : "/luming.studio.v1.BoardCatalogService/CreateBoard";
+  const path = "/luming.studio.v1.BoardCatalogService/CreateBoard";
   const received = Promise.withResolvers();
   const release = Promise.withResolvers();
   const finished = Promise.withResolvers();
@@ -149,7 +136,7 @@ export async function interceptNextBoardCreation(page, studio, mode) {
     new URL(path, studio.url).href,
     async (route) => {
       const request = route.request();
-      if (request.method() !== "POST" || (legacy && request.postDataJSON()?.action !== "create")) {
+      if (request.method() !== "POST") {
         await route.continue();
         received.reject(new Error("Expected the next board request to create a whiteboard."));
         finished.resolve();
@@ -190,11 +177,6 @@ export { controlNextThumbnail } from "./thumbnails.mjs";
 export { readCanvas } from "./canvas-presentation.mjs";
 export { readZoomDetails } from "./zoom-presentation.mjs";
 export { readViewingInk } from "./reading-ink.mjs";
-export {
-  observeEmbedViewport,
-  observeViewingFrames,
-  observeViewingLayers,
-} from "./viewing-frames.mjs";
 export {
   controlNextCanvasSave,
   enableCanvasClipboard,

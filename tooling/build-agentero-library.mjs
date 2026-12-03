@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { collectLicenses } from './collect-agentero-licenses.mjs';
 import { sdkProtocolDebugPlugin } from './app-sdk-debug.mjs';
 import { inlineLibraryFaviconPlugin } from './build-agentero-branding.mjs';
-import { lintTooling } from './lint-luming-studio.mjs';
+import { lintTooling } from './lint-tooling.mjs';
 
 await lintTooling();
 

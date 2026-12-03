@@ -34,7 +34,7 @@ pnpm --filter @codexworkbench/luming-studio-ii exec playwright install chromium 
 pnpm --filter @codexworkbench/luming-studio-ii test:e2e workbench --project ii --workers 1 --grep 'WB-LIVE-01|WB-BROWSE-10|WB-MANAGE-05'
 ```
 
-需要继续 V1 对照时，带上曾用于验收的冻结 `0.3.2` 包，将 `LUMING_STUDIO_E2E_INITIAL_ROOT` 指向新机上的包根目录。性能对照在同一台新机重测两版。入口和测试范围见 [Studio II E2E](../plugins/luming-studio-ii/README.md#studio-ii-e2e)。
+入口和测试范围见 [Studio II E2E](../plugins/luming-studio-ii/README.md#studio-ii-e2e)。
 
 验收实际 Codex 宿主时，从包含交接提交的商城安装 `1.0.4`，在新机完成登录和授权。使用合成白板检查打开与重开、归档图片和 Context。双机局域网用独立访客验证邀请、权限和协作。
 

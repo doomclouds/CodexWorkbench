@@ -11,55 +11,6 @@ const archiveFixture = new URL(
 const fixtureContent = { contentText: "发布准备", contentImage: "发布指标样例" };
 const zipType = "application/zip";
 
-export async function initialPost(runtime, path, type, body) {
-  const response = await runtime.request(path, {
-    method: "POST",
-    headers: { "content-type": type },
-    body,
-  });
-  const result = await response.json();
-  assert.ok(response.ok && result.ok, `${path}: ${response.status} ${result.error?.message ?? ""}`);
-  assert.ok(result.data?.artifact?.id, `${path}: missing artifact`);
-  return result.data;
-}
-
-async function seedInitialBoard(runtime, { title, pinned, trashed }, archive) {
-  async function manage(arguments_) {
-    const { artifact } = await initialPost(
-      runtime,
-      "/api/tools/artifact_manage",
-      "application/json",
-      JSON.stringify(arguments_),
-    );
-
-    return artifact;
-  }
-
-  let artifact = archive
-    ? (await initialPost(runtime, "/api/import", zipType, archive)).artifact
-    : await manage({ action: "create", type: "whiteboard", title });
-
-  function change(action, value) {
-    return manage({
-      action,
-      artifactId: artifact.id,
-      expectedRevision: artifact.revision,
-      ...value,
-    });
-  }
-
-  if (archive) {
-    artifact = await change("rename", { title });
-  }
-  if (pinned) {
-    artifact = await change("pin", { pinned: true });
-  }
-  if (trashed) {
-    artifact = await change("trash");
-  }
-  return { id: artifact.id, title: artifact.title };
-}
-
 export function createIiFixtureProtocol(runtime) {
   const { create, fromBinary, toBinary } = requireServer("@bufbuild/protobuf");
 
@@ -165,12 +116,11 @@ function iiSeeder(runtime) {
 }
 
 export async function seedBoards(edition, runtime, descriptors) {
-  assert.ok(edition === "initial" || edition === "ii", `Unknown Studio edition: ${edition}`);
+  assert.equal(edition, "ii", `Unknown Studio edition: ${edition}`);
   const archive = descriptors.some(({ withContent }) => withContent)
     ? await readFile(archiveFixture)
     : undefined;
-  const seed =
-    edition === "initial" ? seedInitialBoard.bind(undefined, runtime) : iiSeeder(runtime);
+  const seed = iiSeeder(runtime);
   const seeded = [];
 
   for (const descriptor of descriptors) {
@@ -178,7 +128,7 @@ export async function seedBoards(edition, runtime, descriptors) {
     const board = await seed(descriptor, content);
     assert.equal(board.title, descriptor.title, "Seeded board title");
     const url = new URL(runtime.url);
-    url.searchParams.set(edition === "initial" ? "artifactId" : "board", board.id);
+    url.searchParams.set("board", board.id);
     seeded.push({ ...board, url: url.href, ...(content && fixtureContent) });
   }
 

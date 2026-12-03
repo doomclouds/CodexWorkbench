@@ -12,20 +12,6 @@ export function registerWorkbenchLinkRuntime(studio, runtime) {
   return studio;
 }
 
-async function readInitialSharing(runtime, boardId) {
-  const response = await runtime.request("/api/tools/artifact_share", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ artifactId: boardId, action: "status" }),
-  });
-  assert.equal(response.status, 200, "Read initial sharing state");
-  const result = await response.json();
-  assert.equal(result.ok, true, "Initial sharing state is available");
-  const { enabled, access, links } = result.data;
-
-  return { enabled, scope: access, links };
-}
-
 async function readCurrentSharing(runtime, boardId) {
   const { create, fromBinary, toBinary } = requireServer("@bufbuild/protobuf");
   const { BoardSharingService, SharingRole, SharingScope } = requireServer(
@@ -80,18 +66,15 @@ async function readGuestViews(runtime, boardId, name) {
   };
 }
 
-function verifiedGuestLink(copied, state, boardId, edition, role) {
+function verifiedGuestLink(copied, state, boardId, role) {
   assert.ok(invitationRoles.has(role), "Expected a supported invitation role");
   assert.ok(
     copied && copied === state.links?.[role],
     "Clipboard must contain this board's invitation link for the requested role",
   );
   const url = URL.parse(copied);
-  const boardKey = edition === "initial" ? "artifactId" : "board";
-  const invite =
-    edition === "initial"
-      ? url?.searchParams.get("share")
-      : new URLSearchParams(url?.hash.slice(1)).get("invite");
+  const boardKey = "board";
+  const invite = new URLSearchParams(url?.hash.slice(1)).get("invite");
   const local = url?.protocol === "http:" && url.hostname === "127.0.0.1" && Boolean(url.port);
   const valid = local && !url.username && !url.password && !url.searchParams.has("token");
   assert.ok(
@@ -121,9 +104,7 @@ export async function workbenchLinkProbe({ page, browser, studio }) {
   }, clipboardBinding);
 
   function readSharing(board) {
-    return studio.edition === "initial"
-      ? readInitialSharing(runtime, board.id)
-      : readCurrentSharing(runtime, board.id);
+    return readCurrentSharing(runtime, board.id);
   }
 
   async function releaseGuestPort() {
@@ -144,7 +125,7 @@ export async function workbenchLinkProbe({ page, browser, studio }) {
     async checkpoint(board, role = "viewer") {
       const state = await readSharing(board);
       const copied = copies.at(-1);
-      verifiedGuestLink(copied, state, board.id, studio.edition, role);
+      verifiedGuestLink(copied, state, board.id, role);
 
       return { scope: state.scope, role, sameAsFirst: copied === copies[0] };
     },
@@ -152,7 +133,7 @@ export async function workbenchLinkProbe({ page, browser, studio }) {
       assert.equal(studio.edition, "ii", "Sharing restart uses a Studio II fixture");
       assert.equal(portBlocker, undefined, "Release the previous port blocker");
       const state = await readSharing(board);
-      const invite = verifiedGuestLink(copies.at(-1), state, board.id, studio.edition, role);
+      const invite = verifiedGuestLink(copies.at(-1), state, board.id, role);
       const blocker = createServer((socket) => socket.destroy());
       portBlocker = blocker;
       await runtime.restart(
@@ -169,7 +150,7 @@ export async function workbenchLinkProbe({ page, browser, studio }) {
     releaseGuestPort,
     async openGuest(board, { role = "viewer", viewport } = {}) {
       const state = await readSharing(board);
-      const invite = verifiedGuestLink(copies.at(-1), state, board.id, studio.edition, role);
+      const invite = verifiedGuestLink(copies.at(-1), state, board.id, role);
       const guestContext = await browser.newContext({ locale: "zh-CN", viewport });
       contexts.add(guestContext);
       const guest = await guestContext.newPage();

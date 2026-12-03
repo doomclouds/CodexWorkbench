@@ -57,13 +57,9 @@ function downloadDialog(page) {
 }
 
 async function expectDelivered(page, studio, trigger) {
-  if (studio.edition === "initial") {
-    await expect(page.getByText("导出已生成。", { exact: true })).toBeVisible();
-  } else {
-    await expect(downloadDialog(page)).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-    await expect(page.getByText(/已发起下载/u)).toHaveCount(0);
-  }
+  await expect(downloadDialog(page)).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(page.getByText(/已发起下载/u)).toHaveCount(0);
 }
 
 async function addNote(page) {
@@ -86,20 +82,18 @@ test("[TOPBAR-EXPORT-01] 从分享导出真实 JSON 与 PNG，并能按文件名
   await openBoard(page, studio);
   const panel = await openExport(page);
   const jsonFormat = button(panel, formats.json);
-  if (studio.edition === "ii") {
-    const downloads = [];
-    page.on("download", (download) => downloads.push(download.suggestedFilename()));
-    await jsonFormat.click();
-    const dialog = downloadDialog(page);
-    await expect(dialog.getByText(title + ".json", { exact: true })).toBeVisible();
-    await expect(button(dialog, "下载")).toBeEnabled();
-    expect(downloads).toEqual([]);
-    await screenshot(page, testInfo, "json-download-dialog");
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(jsonFormat).toBeFocused();
-    expect(downloads).toEqual([]);
-  }
+  const downloads = [];
+  page.on("download", (download) => downloads.push(download.suggestedFilename()));
+  await jsonFormat.click();
+  const dialog = downloadDialog(page);
+  await expect(dialog.getByText(title + ".json", { exact: true })).toBeVisible();
+  await expect(button(dialog, "下载")).toBeEnabled();
+  expect(downloads).toEqual([]);
+  await screenshot(page, testInfo, "json-download-dialog");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(jsonFormat).toBeFocused();
+  expect(downloads).toEqual([]);
   const json = await exportedFile(page, studio, jsonFormat, "json");
   expect(json.filename).toBe(title + ".json");
   expect(json.mimeType).toBe("application/json");
@@ -153,13 +147,11 @@ test("[TOPBAR-EXPORT-03] 导出失败可见，重试后只收到一份真实文�
   expect(downloads).toEqual([]);
   await screenshot(page, testInfo, "export-failed");
 
-  if (studio.edition === "ii") {
-    const dialog = downloadDialog(page);
-    await button(dialog, "重试导出").click();
-    await expect(dialog.getByText(title + ".json", { exact: true })).toBeVisible();
-    expect(downloads).toEqual([]);
-  }
-  const retry = studio.edition === "initial" ? format : undefined;
+  const dialog = downloadDialog(page);
+  await button(dialog, "重试导出").click();
+  await expect(dialog.getByText(title + ".json", { exact: true })).toBeVisible();
+  expect(downloads).toEqual([]);
+  const retry = undefined;
   const json = await exportedFile(page, studio, retry, "json");
   expect(json.filename).toBe(title + ".json");
   expect(downloads).toEqual([json.filename]);

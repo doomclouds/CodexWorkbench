@@ -11,9 +11,7 @@ function button(scope, name) {
 }
 
 function canvas(page, studio) {
-  return studio.edition === "initial"
-    ? page.getByLabel("白板画布", { exact: true })
-    : page.getByRole("region", { name: emptyTitle, exact: true });
+  return page.getByRole("region", { name: emptyTitle, exact: true });
 }
 
 function boardTitle(page) {
@@ -123,7 +121,7 @@ test.describe("白板入口与视口", () => {
     await openFromWorkbench(page, studio, emptyTitle);
     await expect(page.getByText("从一个想法开始", { exact: true })).toBeVisible();
     await expect(button(page, "添加文档")).toBeEnabled();
-    const diagramAction = studio.edition === "initial" ? "添加 HTML 图解" : "新建 SVG 图解";
+    const diagramAction = "新建 SVG 图解";
     await expect(button(page, diagramAction)).toBeEnabled();
     await expect(page.getByRole("toolbar", { name: "白板工具" })).toBeVisible();
     await screenshot(page, testInfo, "whiteboard-empty-light");
@@ -298,11 +296,7 @@ test.describe("白板入口与视口", () => {
     const resized = sampleBox(after);
     expect(resized.x + u * resized.width).toBeCloseTo(pointer.x, 0);
     expect(resized.y + v * resized.height).toBeCloseTo(pointer.y, 0);
-    if (studio.edition === "ii") {
-      await expect
-        .poll(async () => (await readCanvas(page, studio)).worldTransformHint)
-        .toBe(false);
-    }
+    await expect.poll(async () => (await readCanvas(page, studio)).worldTransformHint).toBe(false);
     await screenshot(page, testInfo, "whiteboard-wheel-anchor");
   });
 

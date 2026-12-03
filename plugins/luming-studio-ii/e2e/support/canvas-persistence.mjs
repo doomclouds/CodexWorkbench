@@ -8,37 +8,11 @@ const { BoardEditService } = requireServer(
 const { WhiteboardService } = requireServer(
   "@codexworkbench/luming-studio-ii-contracts/whiteboard/service",
 );
-const legacySummaries = {
-  move: "移动元素",
-  duplicate: "复制元素",
-  create: "添加元素",
-  embedSource: "保存 HTML 源码",
-};
-const legacy = {
-  path: "/api/tools/artifact_apply",
-  readRequest(request, action) {
-    const body = request.postDataJSON();
-    if (body?.summary !== legacySummaries[action]) {
-      return;
-    }
+const canvasActions = new Set(["move", "duplicate", "create"]);
 
-    return { boardId: body.artifactId, commandId: body.operationId };
-  },
-  async assertApplied(response, commandId, boardId) {
-    const reply = await response.json();
-    const data = reply.data;
-    const compactReceipt = data?.operationId === commandId;
-    const fullReceipt = data?.board?.artifact?.id === boardId && !!data.historyEntry?.id;
-    if (reply.ok !== true || (!compactReceipt && !fullReceipt)) {
-      throw new Error("The isolated initial-edition save was not confirmed.");
-    }
-  },
-};
-
-function modernContract(action) {
+function canvasSaveContract(action) {
   const methods = {
     move: WhiteboardService.method.moveObjects,
-    embedSource: BoardEditService.method.editObjectContent,
   };
   const method = methods[action] ?? BoardEditService.method.editBoardGeometry;
 
@@ -46,7 +20,7 @@ function modernContract(action) {
     path: "/" + method.parent.typeName + "/" + method.name,
     readRequest(request) {
       const body = fromBinary(method.input, request.postDataBuffer());
-      const operation = action === "embedSource" ? body.edit : body.operation;
+      const operation = body.operation;
       if (action !== "move" && operation?.case !== action) {
         return;
       }
@@ -112,14 +86,14 @@ export async function enableCanvasClipboard(page, studio) {
 }
 
 export async function controlNextCanvasSave(page, studio, { boardId, action, mode }) {
-  if (!Object.hasOwn(legacySummaries, action) || !["before", "after", "hold"].includes(mode)) {
+  if (!canvasActions.has(action) || !["before", "after", "hold"].includes(mode)) {
     throw new TypeError("Select a registered whiteboard mutation and test mode.");
   }
   if (typeof boardId !== "string" || !boardId) {
     throw new TypeError("A seeded board ID is required.");
   }
 
-  const contract = studio.edition === "initial" ? legacy : modernContract(action);
+  const contract = canvasSaveContract(action);
   const url = new URL(contract.path, studio.url).href;
   const observed = Promise.withResolvers();
   const release = Promise.withResolvers();
@@ -183,18 +157,7 @@ export async function controlNextCanvasSave(page, studio, { boardId, action, mod
   };
 }
 
-function requestedTextSave(request, edition, method) {
-  if (edition === "initial") {
-    const body = request.postDataJSON();
-    const operation = body?.operations?.[0];
-    const updatesText = operation?.op === "update" && typeof operation.changes?.text === "string";
-    if (body?.summary === "编辑文字" && body.operations?.length === 1 && updatesText) {
-      return { boardId: body.artifactId, objectId: operation.id };
-    }
-
-    return;
-  }
-
+function requestedTextSave(request, method) {
   const body = fromBinary(method.input, request.postDataBuffer());
   if (body.edit.case === "text") {
     return { boardId: body.boardId, objectId: body.objectId };
@@ -214,17 +177,14 @@ export async function controlNextTextSave(page, studio, { boardId, objectId }) {
   }
 
   const method = BoardEditService.method.editObjectContent;
-  const path =
-    studio.edition === "initial" ? legacy.path : `/${method.parent.typeName}/${method.name}`;
+  const path = `/${method.parent.typeName}/${method.name}`;
   const observed = Promise.withResolvers();
   let blocked = false;
 
   await page.route(new URL(path, origin).href, async (route) => {
     const request = route.request();
     const save =
-      !blocked && request.method() === "POST"
-        ? requestedTextSave(request, studio.edition, method)
-        : undefined;
+      !blocked && request.method() === "POST" ? requestedTextSave(request, method) : undefined;
 
     if (save?.boardId !== boardId || save.objectId !== objectId) {
       await route.continue();

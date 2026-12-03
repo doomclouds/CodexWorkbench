@@ -7,14 +7,10 @@ const { GetBoardThumbnailResponseSchema } = requireServer(
   "@codexworkbench/luming-studio-ii-contracts/catalog/service",
 );
 
-async function serveCorruptPreview(route, initial) {
+async function serveCorruptPreview(route) {
   const response = await route.fetch({ maxRedirects: 0 });
   assert.ok(response.ok(), "The real authorized thumbnail request must succeed");
   const broken = Buffer.from("This fixture is not an SVG image.");
-  if (initial) {
-    await route.fulfill({ response, body: broken, contentType: "image/svg+xml" });
-    return;
-  }
 
   const preview = fromBinary(GetBoardThumbnailResponseSchema, await response.body());
   assert.ok(preview.thumbnail, "The fixture must have a saved cover");
@@ -28,23 +24,19 @@ async function serveCorruptPreview(route, initial) {
 export async function controlNextThumbnail(page, studio, mode) {
   assert.ok(mode === "hold" || mode === "corrupt");
   const origin = new URL(studio.url).origin;
-  const initial = studio.edition === "initial";
-  const path = initial
-    ? "/api/thumbnails/"
-    : "/luming.studio.v1.BoardCatalogService/GetBoardThumbnail";
+  const path = "/luming.studio.v1.BoardCatalogService/GetBoardThumbnail";
   const { promise, resolve: release } = Promise.withResolvers();
   let requested = false;
 
   await page.route(
-    (url) =>
-      url.origin === origin && (initial ? url.pathname.startsWith(path) : url.pathname === path),
+    (url) => url.origin === origin && url.pathname === path,
     async (route) => {
       requested = true;
       if (mode === "hold") {
         await promise;
         await route.continue();
       } else {
-        await serveCorruptPreview(route, initial);
+        await serveCorruptPreview(route);
       }
     },
     { times: 1 },

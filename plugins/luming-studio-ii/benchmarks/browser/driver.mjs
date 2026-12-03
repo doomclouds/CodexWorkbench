@@ -8,24 +8,13 @@ import {
   waitForObservation,
 } from "./observe.mjs";
 
-const editions = {
-  initial: {
-    root: ".studio-canvas-viewport[aria-label='白板画布']",
-    world: ".studio-canvas-world",
-    id: "data-element-id",
-    status: ".studio-save-status",
-    savePath: "/api/tools/artifact_apply",
-    back: "返回 Luming Studio",
-  },
-  ii: {
-    root: "[data-canvas-root]:not([data-canvas-presentation])",
-    world: ".studio-canvas__world",
-    id: "data-canvas-object",
-    status: ".whiteboard-chrome__status [role='status']",
-    saveParent: ".whiteboard-chrome__status",
-    savePath: "/luming.studio.v1.WhiteboardService/MoveObjects",
-    back: "返回 Luming Studio II",
-  },
+const config = {
+  root: "[data-canvas-root]:not([data-canvas-presentation])",
+  world: ".studio-canvas__world",
+  id: "data-canvas-object",
+  status: ".whiteboard-chrome__status[role='status']",
+  savePath: "/luming.studio.v1.WhiteboardService/MoveObjects",
+  back: "返回 Luming Studio II",
 };
 const timeoutMs = 12_000;
 const steps = 18;
@@ -280,9 +269,7 @@ async function motion(page, spec, view, target, kind, direction) {
   };
 }
 
-function openOptions(edition, board) {
-  const config = editions[edition];
-  assert.ok(config, "Unknown browser benchmark edition.");
+function openOptions(board) {
   assert.match(board.targetId, /^[a-zA-Z0-9_-]+$/u, "Expected a synthetic move target ID.");
 
   return {
@@ -312,8 +299,8 @@ function deltaFor(before, after) {
     : undefined;
 }
 
-export async function measureRound({ page, homeUrl, board, edition, view, direction }) {
-  const spec = openOptions(edition, board);
+export async function measureRound({ page, homeUrl, board, view, direction }) {
+  const spec = openOptions(board);
   const samples = [];
   const observation = { viewportMode: view, direction };
   page.setDefaultTimeout(timeoutMs);

@@ -142,7 +142,7 @@ async function prepareHistory(transport, board, stopping) {
   return { history, preparationMs: performance.now() - start };
 }
 
-export async function runRetainedCase({ edition, runtime, fixture, rounds, warmups, stopping }) {
+export async function runRetainedCase({ runtime, fixture, rounds, warmups, stopping }) {
   const group = { warmups: [], rounds: [] };
   try {
     assert.ok(
@@ -150,9 +150,9 @@ export async function runRetainedCase({ edition, runtime, fixture, rounds, warmu
       "Leave room for one added shape per round.",
     );
     stopping.throwIfAborted();
-    const board = await seedBenchmarkBoard(edition, runtime, fixture);
-    const boards = createBoardFixtures(edition, runtime);
-    const transport = createRetainedTransport(edition, runtime, stopping);
+    const board = await seedBenchmarkBoard(runtime, fixture);
+    const boards = createBoardFixtures("ii", runtime);
+    const transport = createRetainedTransport(runtime, stopping);
     const { history, preparationMs } = await prepareHistory(transport, board, stopping);
     group.seed = { ...board.verification, history, preparationMs };
     let before = await boards.readBoard(board, new Set([retainedTextId]));

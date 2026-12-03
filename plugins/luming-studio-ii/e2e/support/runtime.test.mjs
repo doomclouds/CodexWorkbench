@@ -13,10 +13,9 @@ test("the Studio II browser proxy only adds the published HTML page POST operati
     "ListHtmlPageRevisions",
   ]) {
     const url = new URL(base + method);
-    assert.equal(allowedRoute(url, "POST", false), true);
-    assert.equal(allowedRoute(url, "GET", false), false);
-    assert.equal(allowedRoute(url, "POST", true), false);
+    assert.equal(allowedRoute(url, "POST"), true);
+    assert.equal(allowedRoute(url, "GET"), false);
   }
 
-  assert.equal(allowedRoute(new URL(base + "PrivateRead"), "POST", false), false);
+  assert.equal(allowedRoute(new URL(base + "PrivateRead"), "POST"), false);
 });

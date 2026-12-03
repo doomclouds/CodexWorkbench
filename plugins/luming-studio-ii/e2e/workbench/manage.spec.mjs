@@ -41,7 +41,7 @@ async function openRename(page, title) {
 }
 
 function boardIdAt(page, studio) {
-  const key = studio.edition === "initial" ? "artifactId" : "board";
+  const key = "board";
 
   return new URL(page.url()).searchParams.get(key);
 }
@@ -223,10 +223,6 @@ test("[WB-MANAGE-05] 两个标签改名时旧对话框保留先提交的名称",
     await second.input.fill(confirmed);
     await button(second.dialog, "保存").click();
     await expect(openButton(peer, confirmed)).toBeVisible();
-    if (studio.edition === "initial") {
-      await expect(first.input).toHaveValue(draft);
-      return;
-    }
 
     const liveRow = page.getByRole("button", {
       name: "打开白板：" + confirmed,

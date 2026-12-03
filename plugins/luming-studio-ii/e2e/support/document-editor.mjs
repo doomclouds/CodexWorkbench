@@ -25,7 +25,7 @@ export async function holdDocumentEditorChunk(page, studio) {
 }
 
 export function readDocumentPaper(page, studio, title) {
-  const name = studio.edition === "initial" ? "文档正文：" + title : "文档正文";
+  const name = "文档正文";
   return page.getByLabel(name, { exact: true }).evaluate((body) => {
     const paper = body.firstElementChild;
     const surface = body.closest(".studio-document-surface");

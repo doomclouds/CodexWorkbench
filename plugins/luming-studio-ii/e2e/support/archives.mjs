@@ -37,10 +37,7 @@ export async function chooseArchive(page, action, fixture) {
 }
 
 function importUrl(studio) {
-  const path =
-    studio.edition === "initial"
-      ? "/api/import"
-      : "/luming.studio.v1.BoardArchiveService/ImportBoardArchive";
+  const path = "/luming.studio.v1.BoardArchiveService/ImportBoardArchive";
 
   return new URL(path, studio.url).href;
 }

@@ -3,13 +3,9 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { strToU8, zipSync } from "fflate";
 import { materializeBoardAssets } from "./board-fixture-assets.mjs";
-import {
-  createIiContentReader,
-  initialContent,
-  portableContent,
-} from "./board-fixture-content.mjs";
+import { createIiContentReader, portableContent } from "./board-fixture-content.mjs";
 import { mixedBoard } from "./board-fixture-presets.mjs";
-import { createIiFixtureProtocol, initialPost } from "./boards.mjs";
+import { createIiFixtureProtocol } from "./boards.mjs";
 
 const requireServer = createRequire(new URL("../../apps/server/package.json", import.meta.url));
 const zipType = "application/zip";
@@ -20,7 +16,6 @@ const legacyTypes = new Map([
   ["connector", "arrow"],
   ["ink", "stroke"],
 ]);
-const nativeKinds = new Map([...legacyTypes].map(([kind, type]) => [type, kind]));
 const defaultBoard = {
   title: "基础白板",
   objects: [
@@ -227,79 +222,6 @@ export function encodeFixtureBoardArchive({ title, artifactId, objects, entries,
   );
 }
 
-function initialEndpoint(value, port) {
-  if (typeof value === "string") {
-    return { objectId: value, port };
-  }
-
-  if (Array.isArray(value)) {
-    const [x, y] = value;
-
-    return { x, y };
-  }
-}
-
-function initialConnector({ from, fromSide, to, toSide, heads, head, bends }) {
-  return {
-    start: initialEndpoint(from, fromSide),
-    end: initialEndpoint(to, toSide),
-    heads: {
-      start: heads?.[0] ?? (head === "both" ? "arrow" : "none"),
-      end: heads?.[1] ?? (head === "none" ? "none" : "arrow"),
-    },
-    bends: bends ?? [],
-  };
-}
-
-function initialObject(object) {
-  const {
-    id,
-    type,
-    x,
-    y,
-    w,
-    h,
-    rotation,
-    locked,
-    groupId,
-    parentId,
-    text,
-    label,
-    fill,
-    hollow,
-    stroke,
-    strokeWidth,
-    version,
-    kind: outline,
-  } = object;
-  const video = type === "image" && typeof object.video === "string";
-  const kind = video ? "video" : (nativeKinds.get(type) ?? type);
-  return {
-    id,
-    kind,
-    x,
-    y,
-    width: w,
-    height: h,
-    rotation: rotation ?? 0,
-    locked: locked ?? false,
-    groupId,
-    parentId,
-    label: label ?? text ?? "",
-    text: label ?? text ?? "",
-    fill,
-    stroke,
-    strokeWidth,
-    version,
-    geometryVersion: version,
-    payloadVersion: version,
-    outline: kind === "shape" ? outline : undefined,
-    transparent: kind === "section" ? Boolean(hollow || fill === "transparent") : undefined,
-    ...(kind === "connector" && initialConnector(object)),
-    ...initialContent(object, kind),
-  };
-}
-
 function iiEndpoint(endpoint) {
   const { attachment, point } = endpoint ?? {};
   if (attachment) {
@@ -355,59 +277,6 @@ function iiObject(object, payload, content) {
     text: payload?.body.case === "text" ? payload.body.value.text : label,
     ...(geometryDetail.case === "connector" && iiConnector(geometryDetail.value)),
     ...content(payload, geometry),
-  };
-}
-
-function initialBoardFixtures(runtime) {
-  let session;
-  function readSession() {
-    session ??= runtime.request("/api/session", { method: "GET" }).then(async (response) => {
-      assert.equal(response.status, 200, "Expected the isolated Studio session.");
-      return response.json();
-    });
-
-    return session;
-  }
-
-  return {
-    async importBoard(archive) {
-      const { artifact } = await initialPost(runtime, "/api/import", zipType, archive);
-      return { id: artifact.id, title: artifact.title };
-    },
-    async readBoard({ id }) {
-      const [{ artifact, elements }, { actor }] = await Promise.all([
-        initialPost(
-          runtime,
-          "/api/tools/artifact_read",
-          "application/json",
-          JSON.stringify({ artifactId: id, mode: "board" }),
-        ),
-        readSession(),
-      ]);
-      assert.equal(artifact.id, id);
-      assert.ok(Array.isArray(elements), "Expected the saved whiteboard projection.");
-      const trashed = Boolean(artifact.trashedAt);
-      const canEdit = !trashed && (actor.role === "owner" || actor.role === "editor");
-
-      return {
-        title: artifact.title,
-        revision: artifact.revision,
-        access: { canEdit, trashed },
-        objects: elements.map(initialObject),
-      };
-    },
-    async readPosition({ id }, objectId) {
-      const search = new URLSearchParams({ artifactId: id, check: "scene" });
-      const response = await runtime.request(`/api/sync?${search}`);
-      assert.equal(response.status, 200, "Expected the isolated Studio scene.");
-      const { artifactId, revision, scene } = await response.json();
-      assert.equal(artifactId, id);
-      const position = scene.units.find((unit) => (unit.element ?? unit.geometry).id === objectId);
-      assert.ok(position, `Missing saved object ${objectId}.`);
-      const { x, y, version } = position.element ?? position.geometry;
-
-      return { x, y, revision, version };
-    },
   };
 }
 
@@ -516,13 +385,14 @@ function iiBoardFixtures(runtime) {
 }
 
 export function createBoardFixtures(edition, runtime) {
+  assert.equal(edition, "ii", "Expected the Studio II board fixture");
   const { importBoard, readBoard, readPosition, readConvertedEmbedSource } =
-    edition === "initial" ? initialBoardFixtures(runtime) : iiBoardFixtures(runtime);
+    iiBoardFixtures(runtime);
 
   async function seedArchive(archive) {
     const board = await importBoard(archive);
     const url = new URL(runtime.url);
-    url.searchParams.set(edition === "initial" ? "artifactId" : "board", board.id);
+    url.searchParams.set("board", board.id);
 
     return { ...board, url: url.href };
   }

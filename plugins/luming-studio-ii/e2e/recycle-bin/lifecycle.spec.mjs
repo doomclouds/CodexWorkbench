@@ -29,7 +29,7 @@ async function moveToTrash(page, title) {
 }
 
 async function expectBoardId(page, studio, boardId) {
-  const key = studio.edition === "initial" ? "artifactId" : "board";
+  const key = "board";
   await expect.poll(() => new URL(page.url()).searchParams.get(key)).toBe(boardId);
 }
 
@@ -44,7 +44,7 @@ async function visitBoardUrl(page, board, inspect) {
 }
 
 async function expectBoardUnavailable(page, studio, board) {
-  const message = studio.edition === "initial" ? "作品暂时无法读取" : "无法打开白板";
+  const message = "无法打开白板";
   await visitBoardUrl(page, board, async (direct) => {
     await expect(direct.getByText(message, { exact: true })).toBeVisible();
   });

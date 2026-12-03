@@ -44,9 +44,8 @@ test("[TOPBAR-OVERLAY-01] 备注列表中的私人建议可预览和清除，未
   studio,
 }, testInfo) => {
   const board = await studio.seedBasicBoard({ title: "顶栏私人建议验收", objects: [object] });
-  const initial = studio.edition === "initial";
   const before = await studio.readBoard(board);
-  const proposal = initial ? undefined : await seedTopbarSuggestion(studio, board, object.id);
+  const proposal = await seedTopbarSuggestion(studio, board, object.id);
 
   await page.goto(board.url);
   await expect(page.getByText(object.label, { exact: true })).toBeVisible();
@@ -103,16 +102,10 @@ test("[TOPBAR-OVERLAY-02] Agent 工作区出现后可跟随、停止并由房主
   studio,
 }, testInfo) => {
   const board = await studio.seedBasicBoard({ title: "顶栏 Agent 工作区验收", objects: [object] });
-  const initial = studio.edition === "initial";
   await page.goto(board.url);
   await expect(page.getByText(object.label, { exact: true })).toBeVisible();
   const release = page.getByRole("button", { name: /^结束此工作区/u });
   await expect(release).toHaveCount(0);
-
-  if (initial) {
-    await observe(testInfo, "agent-workspace", { verified: "初代未启动 Agent 工作区" });
-    return;
-  }
 
   const { label, progress, complete, disconnect } = await seedTopbarAgentWorkspace(
     studio,
@@ -191,14 +184,6 @@ test("[TOPBAR-OVERLAY-03] 窄屏整板概览可完整显示并操作工作区结
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(board.url);
   const zoom = button(page, "缩放菜单");
-  if (studio.edition === "initial") {
-    await expect(page.getByRole("textbox", { name: "白板名称" })).toHaveValue(title);
-    await expect(zoom).toHaveText("5%");
-    await expect(page.getByRole("button", { name: /^结束此工作区/u })).toHaveCount(0);
-    await observe(testInfo, "agent-overview-release", { verified: "初代未启动 Agent 工作区" });
-
-    return;
-  }
 
   const canvas = page.getByRole("region", { name: title, exact: true });
   await expect(canvas).toBeVisible();

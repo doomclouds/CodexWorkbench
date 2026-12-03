@@ -13,43 +13,6 @@ const { BoardHistoryService } = requireServer(
 const { WhiteboardService } = requireServer(
   "@codexworkbench/luming-studio-ii-contracts/whiteboard/service",
 );
-const initialPath = "/api/tools/artifact_apply";
-
-function initialOperation(work) {
-  if (work.kind === "add") {
-    const { id, label, geometry, fill } = work.shape;
-    const { x, y, width: w, height: h } = geometry;
-
-    return {
-      op: "add",
-      element: { id, type: "shape", kind: "rounded", text: label, x, y, w, h, fill },
-    };
-  }
-
-  const changes =
-    work.kind === "move"
-      ? { x: work.object.x + work.dx, y: work.object.y + (work.dy ?? 0) }
-      : { text: work.text };
-
-  return { op: "update", id: work.object.id, changes };
-}
-
-function initialWrite({ boardId, commandId, revision, work }) {
-  const addressed =
-    work.kind === "add"
-      ? { expectedRevision: revision }
-      : { expectedVersions: { [work.object.id]: work.object.version } };
-
-  return JSON.stringify({
-    artifactId: boardId,
-    operationId: commandId,
-    merge: "safe",
-    receiptFormat: "units-v1",
-    ...addressed,
-    operations: [initialOperation(work)],
-    summary: `性能基准 ${work.kind}`,
-  });
-}
 
 function textEdit(command, work) {
   return {
@@ -96,37 +59,13 @@ const iiWrites = {
   add: [BoardEditService.method.editBoardGeometry, shapeEdit],
 };
 
-async function post(runtime, path, contentType, body, signal) {
+async function post(runtime, path, body, signal) {
   return runtime.request(path, {
     method: "POST",
-    headers: { "content-type": contentType },
+    headers: { "content-type": "application/protobuf" },
     body,
     signal,
   });
-}
-
-async function timedInitialWrite(runtime, input, signal) {
-  const body = initialWrite(input);
-  const started = performance.now();
-  const response = await post(runtime, initialPath, "application/json", body, signal);
-  const raw = await response.text();
-  const reply = JSON.parse(raw);
-  const ms = performance.now() - started;
-  assert.ok(
-    response.ok && reply.ok,
-    `HTTP ${response.status}: ${reply.error?.message ?? "write failed"}`,
-  );
-  const artifact = reply.data?.artifact ?? reply.data?.board?.artifact;
-  const revision = artifact?.revision;
-  assert.equal(artifact?.id, input.boardId);
-  assert.equal(revision, input.revision + 1, "Expected the next committed board revision.");
-
-  return {
-    ms,
-    revision,
-    requestBytes: Buffer.byteLength(body),
-    responseBytes: Buffer.byteLength(raw),
-  };
 }
 
 async function timedIiWrite(runtime, input, signal) {
@@ -135,7 +74,7 @@ async function timedIiWrite(runtime, input, signal) {
   const path = `/${method.parent.typeName}/${method.name}`;
   const body = toBinary(method.input, create(method.input, prepare({ boardId, commandId }, work)));
   const started = performance.now();
-  const response = await post(runtime, path, "application/protobuf", body, signal);
+  const response = await post(runtime, path, body, signal);
   const raw = new Uint8Array(await response.arrayBuffer());
   assert.equal(response.status, 200, path);
   const { receipt } = fromBinary(method.output, raw);
@@ -152,21 +91,6 @@ async function timedIiWrite(runtime, input, signal) {
   assert.equal(revision, input.revision + 1, "Expected the next committed board revision.");
 
   return { ms, revision, requestBytes: body.byteLength, responseBytes: raw.byteLength };
-}
-
-async function initialVersions(runtime, boardId, signal) {
-  const body = JSON.stringify({ artifactId: boardId, mode: "history" });
-  const response = await post(
-    runtime,
-    "/api/tools/artifact_read",
-    "application/json",
-    body,
-    signal,
-  );
-  const reply = await response.json();
-  assert.ok(response.ok && reply.ok, "Expected the initial Studio board versions.");
-
-  return reply.data.history.map(({ revision }) => revision).reverse();
 }
 
 async function iiVersions(runtime, boardId, signal) {
@@ -187,11 +111,9 @@ async function iiVersions(runtime, boardId, signal) {
   return versions;
 }
 
-export function createRetainedTransport(edition, runtime, signal) {
-  const initial = edition === "initial";
-
+export function createRetainedTransport(runtime, signal) {
   return {
-    write: (input) => (initial ? timedInitialWrite : timedIiWrite)(runtime, input, signal),
-    versions: (boardId) => (initial ? initialVersions : iiVersions)(runtime, boardId, signal),
+    write: (input) => timedIiWrite(runtime, input, signal),
+    versions: (boardId) => iiVersions(runtime, boardId, signal),
   };
 }

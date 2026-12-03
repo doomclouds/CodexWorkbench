@@ -100,13 +100,12 @@ export function comparisonRows(cases) {
         profile: retry.profile,
         view: retry.view,
         metric,
-        initial: null,
         ii: null,
       };
       const samples = retry.rounds.flatMap(({ samples }) =>
         samples.filter((sample) => sample.metric === metric),
       );
-      row[retry.edition] = { ...summarize(metric, samples), planned: retry.expectedRounds };
+      row.ii = { ...summarize(metric, samples), planned: retry.expectedRounds };
       groups.set(key, row);
     }
   }

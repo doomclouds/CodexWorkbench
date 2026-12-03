@@ -73,16 +73,12 @@ test("[WB-OBJECT-07] 上传矢量图片，裁剪后重开，并显示不支持�
   });
   const close = crop.getByRole("button", { name: "关闭裁剪", exact: true });
   await expect(close).toBeInViewport({ ratio: 1 });
-  if (studio.edition === "ii") {
-    await expect(close).toBeFocused();
-    await close.press("Tab");
-    await expect(zoom).toBeFocused();
-  }
+  await expect(close).toBeFocused();
+  await close.press("Tab");
+  await expect(zoom).toBeFocused();
   await zoom.press("Escape");
   await expect(crop).toBeHidden();
-  if (studio.edition === "ii") {
-    await expect(page.getByRole("button", { name: "裁剪图片", exact: true })).toBeFocused();
-  }
+  await expect(page.getByRole("button", { name: "裁剪图片", exact: true })).toBeFocused();
   await openCrop(page, image);
   await crop.getByRole("button", { name: "保存裁剪", exact: true }).click();
   await expect(crop).toBeHidden();
@@ -93,7 +89,7 @@ test("[WB-OBJECT-07] 上传矢量图片，裁剪后重开，并显示不支持�
   await expect(image).toHaveCount(1);
   await expect(page.getByRole("img", { name: "无法读取.txt", exact: true })).toHaveCount(0);
   await screenshot(page, testInfo, "picture-upload-error-light");
-  const dismiss = studio.edition === "initial" ? "移除上传草稿" : "关闭";
+  const dismiss = "关闭";
   await page.getByRole("button", { name: dismiss, exact: true }).click();
   await expect(error).toBeHidden();
   await page.reload();
@@ -136,10 +132,7 @@ test("[WB-OBJECT-08] 视频采用默认显示尺寸，且重开后仍能真实�
   const [board] = await studio.seedBoards([{ title: "视频播放白板" }]);
   await page.goto(board.url);
   await openMediaPicker(page, "video");
-  const canvas =
-    studio.edition === "initial"
-      ? page.getByLabel("白板画布", { exact: true })
-      : page.getByRole("region", { name: board.title, exact: true });
+  const canvas = page.getByRole("region", { name: board.title, exact: true });
   await expect
     .poll(() => mediaDisplaySize(canvas))
     .toMatchObject({ naturalWidth: 16, naturalHeight: 16, controls: true });
@@ -176,7 +169,7 @@ async function openLinkDialog(page, studio) {
   const tools = page.getByRole("toolbar", { name: "白板工具", exact: true });
   await tools.getByRole("button", { name: "形状", exact: true }).click();
   await page.getByRole("button", { name: "链接", exact: true }).click();
-  const name = studio.edition === "initial" ? "添加链接" : "链接";
+  const name = "链接";
   const dialog = page.getByRole("dialog", { name, exact: true });
   await expect(dialog).toBeVisible();
 

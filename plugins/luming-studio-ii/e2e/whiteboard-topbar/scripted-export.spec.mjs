@@ -104,29 +104,25 @@ test("[TOPBAR-FID-SCRIPT-01] 旧脚本图解的整板和选区导出不会执行
   const svg = await imageFor(page, studio, panel, "svg");
   expect(png.width).toBeGreaterThan(scripted.width);
   expect(svg.width).toBeGreaterThan(scripted.width);
-  if (studio.edition === "ii") {
-    assertStaticExport(png);
-    assertStaticExport(svg);
-    expect(png.counts.neighbor).toBeGreaterThan(1_000);
-    expect(svg.markup).toContain(scripted.label);
-    expect(svg.markup).not.toContain("<script");
-    expect(svg.markup).not.toContain("data-studio-png-region");
-  }
+  assertStaticExport(png);
+  assertStaticExport(svg);
+  expect(png.counts.neighbor).toBeGreaterThan(1_000);
+  expect(svg.markup).toContain(scripted.label);
+  expect(svg.markup).not.toContain("<script");
+  expect(svg.markup).not.toContain("data-studio-png-region");
 
   await screenshot(page, testInfo, "scripted-whole-board-export");
   let selectionExcludesNeighbor = false;
-  if (studio.edition === "ii") {
-    await page.keyboard.press("Escape");
-    await selectScripted(page, studio);
-    const selectedPanel = await panelFor(page);
-    await selectedPanel.getByRole("combobox", { name: "导出范围" }).selectOption("selection");
-    const selection = await imageFor(page, studio, selectedPanel, "png");
-    assertStaticExport(selection);
-    expect(selection.counts.neighbor).toBe(0);
-    expect(selection.width).toBeLessThan(png.width);
-    selectionExcludesNeighbor = true;
-    await screenshot(page, testInfo, "scripted-selection-export");
-  }
+  await page.keyboard.press("Escape");
+  await selectScripted(page, studio);
+  const selectedPanel = await panelFor(page);
+  await selectedPanel.getByRole("combobox", { name: "导出范围" }).selectOption("selection");
+  const selection = await imageFor(page, studio, selectedPanel, "png");
+  assertStaticExport(selection);
+  expect(selection.counts.neighbor).toBe(0);
+  expect(selection.width).toBeLessThan(png.width);
+  selectionExcludesNeighbor = true;
+  await screenshot(page, testInfo, "scripted-selection-export");
   await observe(testInfo, "scripted-actual-download", {
     png: paintedContents(png),
     svg: paintedContents(svg),

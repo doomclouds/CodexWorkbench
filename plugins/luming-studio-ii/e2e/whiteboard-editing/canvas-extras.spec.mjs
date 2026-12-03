@@ -201,7 +201,7 @@ test("[EDIT-EXTRA-04] 第二窗口看见房主光标和拖动预览，松手后�
     const priorGuestBox = objectBox(await readCanvas(guest, studio));
     const pointer = awayFromObjects(ownerView);
     await page.mouse.move(pointer.x, pointer.y);
-    await expect.poll(async () => (await readPeerCursors(guest, studio)).length).toBeGreaterThan(0);
+    await expect.poll(async () => (await readPeerCursors(guest)).length).toBeGreaterThan(0);
     await screenshot(guest, testInfo, "observer-canvas-cursor");
 
     const source = center(objectBox(ownerView));
@@ -210,13 +210,9 @@ test("[EDIT-EXTRA-04] 第二窗口看见房主光标和拖动预览，松手后�
     await page.mouse.down();
     try {
       await page.mouse.move(source.x + 92, source.y + 44, { steps: 6 });
-      if (studio.edition === "initial") {
-        await expect(ghost).toBeVisible();
-      } else {
-        await expect
-          .poll(async () => objectBox(await readCanvas(guest, studio)).x)
-          .toBeGreaterThan(priorGuestBox.x + 25);
-      }
+      await expect
+        .poll(async () => objectBox(await readCanvas(guest, studio)).x)
+        .toBeGreaterThan(priorGuestBox.x + 25);
 
       expect(await studio.readBoard(board)).toEqual(before);
       await screenshot(guest, testInfo, "observer-live-drag-preview");
@@ -258,13 +254,9 @@ test("[EDIT-EXTRA-05] 一次文字保存未送达后重载，从本机草稿恢�
   await editor.fill(draft);
   await button(page.getByRole("toolbar", { name: "白板工具" }), "选择").click();
   await failure.observed;
-  if (studio.edition === "ii") {
-    const notices = page.getByRole("region", { name: "操作通知", exact: true });
-    await expect(notices.getByRole("alert")).toContainText("正文保存结果未知");
-    await expect(button(notices, "重试保存文字")).toBeVisible();
-  } else {
-    await expect(button(page, "核对上次保存").first()).toBeVisible();
-  }
+  const notices = page.getByRole("region", { name: "操作通知", exact: true });
+  await expect(notices.getByRole("alert")).toContainText("正文保存结果未知");
+  await expect(button(notices, "重试保存文字")).toBeVisible();
   expect((await studio.readBoard(board)).objects.find((item) => item.id === textId)?.text).toBe(
     original,
   );
@@ -272,36 +264,19 @@ test("[EDIT-EXTRA-05] 一次文字保存未送达后重载，从本机草稿恢�
   await expect(initialText).toBeVisible();
 
   const apply = button(page, "应用已比较的草稿");
-  if (studio.edition === "ii") {
-    await button(page, "本机草稿").click();
-    await button(page, "文字草稿 · " + textId).click();
-  } else {
-    await button(page, "比较本机草稿").click();
-    const comparison = page.getByRole("dialog", { name: "比较本机草稿", exact: true });
-    await expect(comparison.getByRole("textbox", { name: "当前已保存内容" })).toHaveValue(
-      new RegExp(original),
-    );
-    await expect(comparison.getByRole("textbox", { name: "本机草稿" })).toHaveValue(
-      new RegExp(draft),
-    );
-    await button(comparison, "恢复为本视图草稿").click();
-  }
+  await button(page, "本机草稿").click();
+  await button(page, "文字草稿 · " + textId).click();
 
   await expect(apply).toBeEnabled();
   await screenshot(page, testInfo, "text-draft-recovery-entry");
   await apply.click();
-  if (studio.edition === "initial") {
-    await expect(editor).toHaveText(draft);
-  } else {
-    await expect
-      .poll(
-        async () =>
-          (await studio.readBoard(board)).objects.find((item) => item.id === textId)?.text,
-      )
-      .toBe(draft);
-    await page.reload();
-    await expect(page.getByText(draft, { exact: true })).toBeVisible();
-  }
+  await expect
+    .poll(
+      async () => (await studio.readBoard(board)).objects.find((item) => item.id === textId)?.text,
+    )
+    .toBe(draft);
+  await page.reload();
+  await expect(page.getByText(draft, { exact: true })).toBeVisible();
 
   await screenshot(page, testInfo, "text-draft-recovered");
 });
@@ -375,10 +350,8 @@ test("[EDIT-EXTRA-06] 放置形状时显示随缩放变化的预览，只有点�
   const before = await readCanvas(page, studio);
   const pointer = { x: before.bounds.x + 240, y: before.bounds.y + 210 };
   await page.mouse.move(pointer.x, pointer.y);
-  await expect
-    .poll(async () => (await readPlacementPreview(page, studio))?.width ?? 0)
-    .toBeGreaterThan(0);
-  const preview = await readPlacementPreview(page, studio);
+  await expect.poll(async () => (await readPlacementPreview(page))?.width ?? 0).toBeGreaterThan(0);
+  const preview = await readPlacementPreview(page);
   expect(preview.x).toBeCloseTo(pointer.x, 0);
   expect(preview.y).toBeCloseTo(pointer.y, 0);
   const unplaced = await studio.readBoard(board);
@@ -394,7 +367,7 @@ test("[EDIT-EXTRA-06] 放置形状时显示随缩放变化的预览，只有点�
 
   await expect.poll(async () => (await readCanvas(page, studio)).zoom).toBeGreaterThan(before.zoom);
   await expect
-    .poll(async () => (await readPlacementPreview(page, studio))?.width ?? 0)
+    .poll(async () => (await readPlacementPreview(page))?.width ?? 0)
     .toBeGreaterThan(preview.width);
   await expect(tool).toHaveAttribute("aria-pressed", "true");
   expect(await studio.readBoard(board)).toEqual(unplaced);
@@ -402,7 +375,7 @@ test("[EDIT-EXTRA-06] 放置形状时显示随缩放变化的预览，只有点�
   await expect
     .poll(async () => (await studio.readBoard(board)).objects.map(({ kind }) => kind))
     .toEqual(["shape"]);
-  await expect.poll(() => readPlacementPreview(page, studio)).toBeNull();
+  await expect.poll(() => readPlacementPreview(page)).toBeNull();
   await screenshot(page, testInfo, "placement-after-click");
 });
 
@@ -450,9 +423,9 @@ test("[EDIT-EXTRA-08] 36% 下文字、贴纸、表格、待办和文档保留真
   await button(tools, "文字").click();
   await page.mouse.move(blank.x, blank.y);
   await expect
-    .poll(async () => (await readPlacementPreview(page, studio, "text"))?.textLineWidth)
+    .poll(async () => (await readPlacementPreview(page, "text"))?.textLineWidth)
     .toBeGreaterThan(55);
-  const text = await readPlacementPreview(page, studio, "text");
+  const text = await readPlacementPreview(page, "text");
   expect(text.x).toBeCloseTo(blank.x, 0);
   expect(text.y).toBeCloseTo(blank.y, 0);
   await screenshot(page, testInfo, "placement-text-at-36");
@@ -461,9 +434,9 @@ test("[EDIT-EXTRA-08] 36% 下文字、贴纸、表格、待办和文档保留真
   await button(page, "贴纸 爱心").click();
   await page.mouse.move(blank.x, blank.y);
   await expect
-    .poll(async () => (await readPlacementPreview(page, studio, "sticker"))?.sticker)
+    .poll(async () => (await readPlacementPreview(page, "sticker"))?.sticker)
     .toBe("heart");
-  const heart = await readPlacementPreview(page, studio, "sticker");
+  const heart = await readPlacementPreview(page, "sticker");
   expect(heart.iconWidth).toBeGreaterThan(15);
   expect(heart.x).toBeCloseTo(blank.x, 0);
   expect(heart.y).toBeCloseTo(blank.y, 0);
@@ -473,9 +446,9 @@ test("[EDIT-EXTRA-08] 36% 下文字、贴纸、表格、待办和文档保留真
   await button(page, "表格").click();
   await page.mouse.move(htmlPoint.x, htmlPoint.y);
   await expect
-    .poll(async () => (await readPlacementPreview(page, studio, "table"))?.rows)
+    .poll(async () => (await readPlacementPreview(page, "table"))?.rows)
     .toEqual([3, 3, 3]);
-  const grid = await readPlacementPreview(page, studio, "table");
+  const grid = await readPlacementPreview(page, "table");
   expect(grid.x).toBeCloseTo(htmlPoint.x, 0);
   expect(grid.y).toBeCloseTo(htmlPoint.y, 0);
   expect(grid.width).toBeGreaterThan(160);
@@ -486,9 +459,9 @@ test("[EDIT-EXTRA-08] 36% 下文字、贴纸、表格、待办和文档保留真
   await button(page, "添加任务清单").click();
   await page.mouse.move(htmlPoint.x, htmlPoint.y);
   await expect
-    .poll(async () => (await readPlacementPreview(page, studio, "todo"))?.progress)
+    .poll(async () => (await readPlacementPreview(page, "todo"))?.progress)
     .toBe("0/0 完成");
-  const todo = await readPlacementPreview(page, studio, "todo");
+  const todo = await readPlacementPreview(page, "todo");
   expect(todo.x).toBeCloseTo(htmlPoint.x, 0);
   expect(todo.y).toBeCloseTo(htmlPoint.y, 0);
   expect(todo.width).toBeGreaterThan(185);
@@ -503,9 +476,9 @@ test("[EDIT-EXTRA-08] 36% 下文字、贴纸、表格、待办和文档保留真
   await button(page, "添加文档区域").click();
   await page.mouse.move(htmlPoint.x, htmlPoint.y);
   await expect
-    .poll(async () => (await readPlacementPreview(page, studio, "document"))?.documentBorder)
+    .poll(async () => (await readPlacementPreview(page, "document"))?.documentBorder)
     .toBe("dashed");
-  const document = await readPlacementPreview(page, studio, "document");
+  const document = await readPlacementPreview(page, "document");
   expect(document.x).toBeCloseTo(htmlPoint.x, 0);
   expect(document.y).toBeCloseTo(htmlPoint.y, 0);
   expect(document.width).toBeGreaterThan(235);

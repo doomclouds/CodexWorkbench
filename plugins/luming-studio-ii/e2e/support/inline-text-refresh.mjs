@@ -24,8 +24,7 @@ function readRequest(route, method) {
 
 export async function holdNextInlineTextWrite(page, studio, { boardId, objectId }) {
   const current = new URL(page.url());
-  const initial = studio.edition === "initial";
-  const queryKey = initial ? "artifactId" : "board";
+  const queryKey = "board";
   assert.equal(current.searchParams.get(queryKey), boardId);
   const origin = new URL(current.origin);
   assert.equal(origin.protocol, "http:");
@@ -33,9 +32,7 @@ export async function holdNextInlineTextWrite(page, studio, { boardId, objectId 
   const write = BoardEditService.method.editObjectContent;
   const received = Promise.withResolvers();
   const release = Promise.withResolvers();
-  const endpoint = initial
-    ? new URL("/api/tools/artifact_apply", origin).href
-    : rpcUrl(origin, write);
+  const endpoint = rpcUrl(origin, write);
   let holding = false;
   await page.route(endpoint, async (route) => {
     if (holding || route.request().method() !== "POST") {
@@ -43,7 +40,7 @@ export async function holdNextInlineTextWrite(page, studio, { boardId, objectId 
       return;
     }
 
-    const request = initial ? readInitialTextWrite(route) : readRequest(route, write);
+    const request = readRequest(route, write);
     if (request?.boardId !== boardId || request.objectId !== objectId) {
       await route.continue();
       return;
@@ -56,15 +53,6 @@ export async function holdNextInlineTextWrite(page, studio, { boardId, objectId 
   });
 
   return { received: received.promise, release: release.resolve };
-}
-
-function readInitialTextWrite(route) {
-  const body = route.request().postDataJSON();
-  const operation = body?.operations?.[0];
-  const writesText = operation?.op === "update" && typeof operation.changes?.text === "string";
-  if (body?.summary === "编辑文字" && body.operations?.length === 1 && writesText) {
-    return { boardId: body.artifactId, objectId: operation.id };
-  }
 }
 
 export async function holdNextInlineTextRefresh(page, studio, { boardId, objectId }) {

@@ -18,10 +18,14 @@ async function runtimeFiles(directory, path = "") {
 }
 
 export async function fingerprintRuntime(edition, directory) {
+  if (edition !== "ii") {
+    throw new Error("Expected a Studio II runtime.");
+  }
+
   const manifest = JSON.parse(await readFile(join(directory, "plugin.json"), "utf8"));
   const runtime = join(directory, "runtime");
   const files = await runtimeFiles(runtime);
-  const entrypoint = edition === "initial" ? "server.mjs" : "backend.mjs";
+  const entrypoint = "backend.mjs";
   if (!files.includes(entrypoint)) {
     throw new Error(`Studio runtime entry is missing: ${entrypoint}`);
   }
@@ -38,7 +42,7 @@ export async function fingerprintRuntime(edition, directory) {
 
   return {
     id: edition,
-    name: edition === "initial" ? "V1" : "V2",
+    name: "Studio II",
     version: manifest.version,
     packageSha256: createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex"),
     files: fingerprint,

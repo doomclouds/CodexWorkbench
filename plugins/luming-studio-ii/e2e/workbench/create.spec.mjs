@@ -20,7 +20,7 @@ const back = (page, studio) =>
 const titleField = (page) => page.getByRole("textbox", { name: "白板名称", exact: true });
 
 function boardId(page, studio) {
-  const parameter = studio.edition === "initial" ? "artifactId" : "board";
+  const parameter = "board";
 
   return new URL(page.url()).searchParams.get(parameter);
 }
@@ -29,7 +29,7 @@ async function expectEmptyBoard(page, studio) {
   await expect(titleField(page)).toHaveValue(newTitle);
   await expect(page.getByText("从一个想法开始", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "添加文档", exact: true })).toBeEnabled();
-  const diagramAction = studio.edition === "initial" ? "添加 HTML 图解" : "新建 SVG 图解";
+  const diagramAction = "新建 SVG 图解";
   await expect(page.getByRole("button", { name: diagramAction, exact: true })).toBeEnabled();
   await expect.poll(() => boardId(page, studio)).toBeTruthy();
 
@@ -116,7 +116,7 @@ test("[WB-CREATE-04] 请求写入前中断后可以重试且只保留一次创�
   const fault = await interceptNextBoardCreation(page, studio, "reject");
   await card(page).click();
   await fault.received;
-  const retryLabel = studio.edition === "initial" ? "重试" : "重试原创建";
+  const retryLabel = "重试原创建";
   const retry = page.getByRole("button", { name: retryLabel, exact: true });
   await expect(retry).toBeVisible();
   await expect(openBoard(page, newTitle)).toHaveCount(0);

@@ -27,13 +27,13 @@ function documentTitle(page) {
 }
 
 function reader(page, studio, title) {
-  return page.getByLabel(studio.edition === "initial" ? "文档正文：" + title : "文档正文", {
+  return page.getByLabel("文档正文", {
     exact: true,
   });
 }
 
 function viewport(page, studio, board) {
-  return page.getByLabel(studio.edition === "initial" ? "白板画布" : board.title, { exact: true });
+  return page.getByLabel(board.title, { exact: true });
 }
 
 function paragraph(id, content) {
@@ -104,7 +104,7 @@ test("[EDIT-DOC-11] 冷加载保留阅读位置，取消后重新编辑聚焦正
   page,
   studio,
 }, testInfo) => {
-  const hold = studio.edition === "ii" ? await holdDocumentEditorChunk(page, studio) : undefined;
+  const hold = await holdDocumentEditorChunk(page, studio);
   try {
     const { content } = await openColdEditorReader(page, studio);
     const before = await readDocumentPaper(page, studio, coldEditorTitle);
@@ -131,11 +131,9 @@ test("[EDIT-DOC-11] 冷加载保留阅读位置，取消后重新编辑聚焦正
     await expect(composer(page)).toContainText("编辑状态验收段落");
     const after = await readDocumentPaper(page, studio, coldEditorTitle);
     expect(after).toMatchObject({ width: before.width, height: before.height });
-    if (studio.edition === "ii") {
-      expect(before.visibleBlock).toBeTruthy();
-      expect(after.caretBlock).toBe(before.visibleBlock);
-      expect(after.scrollTop).toBeGreaterThan(0);
-    }
+    expect(before.visibleBlock).toBeTruthy();
+    expect(after.caretBlock).toBe(before.visibleBlock);
+    expect(after.scrollTop).toBeGreaterThan(0);
     await screenshot(page, testInfo, "editor-module-ready");
     await observe(testInfo, "cold-editor-paper", { before, after });
     await enterReading(page);
@@ -148,7 +146,7 @@ test("[EDIT-DOC-11] 冷加载保留阅读位置，取消后重新编辑聚焦正
 
 test("[EDIT-DOC-12] 编辑器加载失败后仍可阅读并返回画板", async ({ page, studio }, testInfo) => {
   await page.setViewportSize({ width: 400, height: 720 });
-  const hold = studio.edition === "ii" ? await holdDocumentEditorChunk(page, studio) : undefined;
+  const hold = await holdDocumentEditorChunk(page, studio);
   try {
     const { board, content } = await openColdEditorReader(page, studio);
     const revision = (await studio.readBoard(board)).revision;
@@ -414,15 +412,13 @@ test("[EDIT-DOC-04] 文档内取消链接弹窗、保存链接并上传图片", 
   const before = (await studio.readBoard(board)).revision;
   await beginEditing(page);
 
-  let address = await activateLinkEditor(page, linkText, studio.edition === "ii");
+  let address = await activateLinkEditor(page, linkText, true);
   await address.press("Escape");
   await expect(address).toHaveCount(0);
   await expect(composer(page)).toBeVisible();
   await expect(composer(page).getByRole("link", { name: linkText, exact: true })).toHaveCount(0);
   await screenshot(page, testInfo, "link-cancel-retains-document-editor");
-  if (studio.edition === "ii") {
-    await verifyNarrowFormattingToolbar(page, linkText);
-  }
+  await verifyNarrowFormattingToolbar(page, linkText);
 
   address = await activateLinkEditor(page, linkText);
   await address.fill(board.url);
@@ -507,12 +503,10 @@ test("[EDIT-DOC-05] 对象内下载全文 HTML 与块 JSON", async ({ page, stud
     },
   });
 
-  if (studio.edition === "ii") {
-    const markdown = await downloadDocument(page, "全文 Markdown", "md");
-    expect(markdown.filename).toBe(title + ".md");
-    expect(markdown.text).toContain("# " + title + "\n\n# 发布目标");
-    expect(markdown.text).toContain("正文含 \\<普通\\> &amp; 签名。");
-  }
+  const markdown = await downloadDocument(page, "全文 Markdown", "md");
+  expect(markdown.filename).toBe(title + ".md");
+  expect(markdown.text).toContain("# " + title + "\n\n# 发布目标");
+  expect(markdown.text).toContain("正文含 \\<普通\\> &amp; 签名。");
 
   await observe(testInfo, "document-file-downloads", {
     html: true,
@@ -631,22 +625,6 @@ test("[EDIT-DOC-07] 只读访客可以阅读、展开和查找文档", async ({
 });
 
 async function recoverDocumentDraft(page, studio, title, testInfo) {
-  if (studio.edition === "initial") {
-    await documentTitle(page).click();
-    await beginEditing(page);
-    await page
-      .getByRole("region", { name: "文档：" + title, exact: true })
-      .getByRole("button", { name: /^比较.*草稿$/u })
-      .click();
-    const comparison = page.getByRole("dialog", { name: "比较本机草稿", exact: true });
-    await expect(comparison).toContainText("重开的本机草稿");
-    await screenshot(page, testInfo, "document-local-draft-comparison");
-    await button(page, "恢复为本视图草稿").click();
-    await button(page, "保存已比较的草稿").click();
-
-    return;
-  }
-
   await button(page, "本机草稿").click();
   const list = page.getByRole("list", { name: "上次未确认的草稿", exact: true });
   await list.getByRole("button").click();
@@ -778,13 +756,9 @@ test("[EDIT-DOC-09] 备注模式保留文档与待办布局，并禁用写入", 
     await expect(notes).toHaveAttribute("aria-pressed", "true");
     expect(await documentBody.boundingBox()).toEqual(bodyBefore);
     expect(await todo.boundingBox()).toEqual(todoBefore);
-    if (studio.edition === "ii") {
-      await expect(moveTaskList).toBeDisabled();
-      await expect(expandTaskList).toBeDisabled();
-      expect(await expandTaskList.boundingBox()).toEqual(expansionBefore);
-    } else {
-      await expect(expandTaskList).toHaveCount(0);
-    }
+    await expect(moveTaskList).toBeDisabled();
+    await expect(expandTaskList).toBeDisabled();
+    expect(await expandTaskList.boundingBox()).toEqual(expansionBefore);
     if (zoom === 36 || zoom === 60) {
       await screenshot(page, testInfo, "note-mode-cards-" + zoom);
     }
@@ -804,13 +778,9 @@ test("[EDIT-DOC-09] 备注模式保留文档与待办布局，并禁用写入", 
   await expect(notes).toHaveAttribute("aria-pressed", "true");
   const annotateTask = button(todo, "备注任务：" + noteTask);
   await expect(annotateTask).toBeEnabled();
-  if (studio.edition === "ii") {
-    await expect(complete).toBeDisabled();
-    expect(await annotateTask.boundingBox()).toEqual(before);
-    await expect(button(page, "编辑文档")).toBeDisabled();
-  } else {
-    await expect(complete).toHaveCount(0);
-  }
+  await expect(complete).toBeDisabled();
+  expect(await annotateTask.boundingBox()).toEqual(before);
+  await expect(button(page, "编辑文档")).toBeDisabled();
   await screenshot(page, testInfo, "note-mode-todo-during");
   await annotateTask.press("Enter");
   await cancelTargetNote(page);
@@ -830,7 +800,7 @@ test("[EDIT-DOC-09] 备注模式保留文档与待办布局，并禁用写入", 
   await observe(testInfo, "native-annotation-layout", {
     zoom: [36, 60, 100],
     stableCardFrames: true,
-    stableTodoControls: studio.edition === "ii",
+    stableTodoControls: true,
     taskAndParagraphTargets: true,
     persistedRevisionUnchanged: true,
   });
@@ -859,25 +829,14 @@ test("[EDIT-DOC-10] 展开文档在备注模式保留未提交的正文", async 
   await expect(button(page, "返回画板")).toBeVisible();
   await expect(documentTitle(page)).not.toBeEditable();
   await expect(reader(page, studio, noteDocumentTitle)).toContainText(source + "9");
-  if (studio.edition === "ii") {
-    await expect(composer(page)).toBeVisible();
-    await expect(composer(page)).toHaveAttribute("contenteditable", "false");
-    await expect(retry).toBeDisabled();
-  } else {
-    await expect(composer(page)).toHaveCount(0);
-  }
+  await expect(composer(page)).toBeVisible();
+  await expect(composer(page)).toHaveAttribute("contenteditable", "false");
+  await expect(retry).toBeDisabled();
   expect((await studio.readBoard(board)).revision).toBe(current);
   await screenshot(page, testInfo, "note-mode-keeps-document-draft");
 
-  if (studio.edition === "ii") {
-    await composer(page).press("Escape");
-  } else {
-    await notes.click();
-  }
+  await composer(page).press("Escape");
   await expect(notes).toHaveAttribute("aria-pressed", "false");
-  if (studio.edition === "initial") {
-    await beginEditing(page);
-  }
   await expect(composer(page)).toBeEditable();
   await expect(composer(page)).toContainText(source + "9");
   await expect(retry).toBeEnabled();
@@ -886,7 +845,7 @@ test("[EDIT-DOC-10] 展开文档在备注模式保留未提交的正文", async 
   await page.reload();
   await expect(reader(page, studio, noteDocumentTitle)).toContainText(source + "9");
   await observe(testInfo, "native-annotation-document-draft", {
-    editorKeptMounted: studio.edition === "ii",
+    editorKeptMounted: true,
     shortcutStayedInEditor: true,
     titleWritePaused: true,
     draftPreservedAndSaved: true,
@@ -965,7 +924,7 @@ test.describe("编辑过渡与工作台切换", () => {
         },
       ],
     });
-    const gate = studio.edition === "ii" ? await holdDocumentEditorChunk(page, studio) : undefined;
+    const gate = await holdDocumentEditorChunk(page, studio);
     try {
       const firstTitle = "开始打开后离开的甲文档";
       const firstBody = "甲文档原来的正文";

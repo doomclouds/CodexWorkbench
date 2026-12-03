@@ -49,11 +49,8 @@ function summary(p95, frames) {
   };
 }
 
-function run({ initialValues = {}, iiValues = {} } = {}) {
-  const editions = [
-    { id: "initial", version: "0.3.2", packageSha256: "d".repeat(64) },
-    { id: "ii", version: "1.0.0", packageSha256: "e".repeat(64) },
-  ];
+function run({ values = {}, version = "1.0.17", fingerprint = "e" } = {}) {
+  const editions = [{ id: "ii", version, packageSha256: fingerprint.repeat(64) }];
 
   return {
     schema: 1,
@@ -80,54 +77,44 @@ function run({ initialValues = {}, iiValues = {} } = {}) {
     rows: metrics.map((metric) => ({
       ...scopes,
       metric,
-      initial: summary(initialValues[metric] ?? 100, metric.endsWith("-frames")),
-      ii: summary(iiValues[metric] ?? 100, metric.endsWith("-frames")),
+      ii: summary(values[metric] ?? 100, metric.endsWith("-frames")),
     })),
     screenshots: [],
   };
 }
 
-test("uses the freshly measured V1 p95 for the 30 percent target and keeps frame targets separate", () => {
-  const before = run({ initialValues: { "drag-latency": 90 }, iiValues: { "drag-latency": 200 } });
+test("compares Studio II releases and checks the current frame budget separately", () => {
+  const before = run({ values: { "drag-latency": 90 } });
   const after = run({
-    initialValues: { "pan-frames": 30 },
-    iiValues: { "drag-latency": 70, "pan-frames": 50, "zoom-frames": 51 },
+    version: "1.0.18",
+    fingerprint: "f",
+    values: { "drag-latency": 70, "pan-frames": 50, "zoom-frames": 51 },
   });
   const report = buildBenchmarkComparison(before, after);
   const row = (metric) => report.rows.find((item) => item.metric === metric);
 
-  assert.equal(report.currentComparable, true);
-  assert.equal(report.priorComparable, true);
+  assert.equal(report.comparable, true);
   assert.equal(report.rows.length, 12);
-  assert.equal(row("drag-latency").targetMs, 70);
-  assert.equal(row("drag-latency").pass30, true);
+  assert.equal(row("drag-latency").deltaMs, -20);
   assert.equal(row("drag-latency").pass50, null);
-  assert.equal(row("drag-latency").deltaInitialMs, -30);
-  assert.equal(row("drag-latency").deltaPriorMs, -130);
-  assert.equal(row("pan-frames").pass30, false);
   assert.equal(row("pan-frames").pass50, true);
-  assert.equal(row("zoom-frames").pass30, true);
   assert.equal(row("zoom-frames").pass50, false);
-  assert.equal(row("cold-ready").pass30, null);
 });
 
-test("holds historical deltas when archive, environment, or measurement method differ", () => {
+test("holds deltas when the archive, environment or measurement method differs", () => {
   const before = run();
   before.fixtures[0].archiveSha256 = "f".repeat(64);
   before.environment.dpr = 2;
   before.notes[2] = "其他画面探针";
-  const report = buildBenchmarkComparison(before, run({ iiValues: { "save-ui": 20 } }));
+  const report = buildBenchmarkComparison(before, run({ values: { "save-ui": 20 } }));
   const save = report.rows.find(({ metric }) => metric === "save-ui");
 
-  assert.equal(report.currentComparable, true);
-  assert.equal(report.priorComparable, false);
-  assert.equal(save.pass30, true);
-  assert.equal(save.deltaInitialMs, -80);
-  assert.equal(save.deltaPriorMs, null);
+  assert.equal(report.comparable, false);
+  assert.equal(save.deltaMs, null);
   assert.ok(report.checks.filter(({ passed }) => passed === false).length >= 3);
 });
 
-test("keeps failed metrics and blocks percentage claims when a current sample or fixture is invalid", () => {
+test("retains failed measurements and rejects incomplete comparison rounds", () => {
   const before = run();
   const after = run();
   const drag = after.rows.find(({ metric }) => metric === "drag-latency");
@@ -136,17 +123,24 @@ test("keeps failed metrics and blocks percentage claims when a current sample or
     ({ metric }) => metric === "drag-latency",
   );
 
-  assert.equal(failure.v2.p99, "Infinity");
-  assert.equal(failure.v2.timeouts, 1);
-  assert.equal(failure.pass30, null);
-  assert.equal(failure.deltaInitialMs, null);
-  assert.equal(failure.deltaPriorMs, null);
+  assert.equal(failure.current.p99, "Infinity");
+  assert.equal(failure.current.timeouts, 1);
+  assert.equal(failure.deltaMs, null);
 
   after.cases[0].seed.geometrySha256 = "f".repeat(64);
-  after.cases[1].rounds.pop();
+  after.cases[0].rounds.pop();
   const report = buildBenchmarkComparison(before, after);
 
-  assert.equal(report.currentComparable, false);
-  assert.equal(report.priorComparable, false);
-  assert.equal(report.rows.find(({ metric }) => metric === "pan-latency").pass30, null);
+  assert.equal(report.comparable, false);
+  assert.equal(report.rows.find(({ metric }) => metric === "pan-latency").deltaMs, null);
+  assert.equal(report.rows.find(({ metric }) => metric === "pan-frames").pass50, null);
+});
+
+test("keeps comparable Studio II measurements from repeated runs", () => {
+  const before = run();
+  before.notes[1] += " 旧报告额外说明。";
+  const report = buildBenchmarkComparison(before, run());
+
+  assert.equal(report.comparable, true);
+  assert.equal(report.rows.find(({ metric }) => metric === "drag-latency").deltaMs, 0);
 });

@@ -7,26 +7,18 @@ const { BoardEditService } = requireServer(
 );
 const todoEdit = BoardEditService.method.editObjectContent;
 
-function requestBoard(request, initial) {
+function requestBoard(request) {
   if (request.method() !== "POST") {
     return undefined;
-  }
-
-  if (initial) {
-    const { artifactId, operations } = request.postDataJSON();
-    return operations?.some(({ op }) => op === "todo") ? artifactId : undefined;
   }
 
   const { boardId, edit } = fromBinary(todoEdit.input, request.postDataBuffer());
   return edit.case === "todo" ? boardId : undefined;
 }
 
-async function committed(response, initial) {
+async function committed(response) {
   if (!response.ok()) {
     return false;
-  }
-  if (initial) {
-    return (await response.json()).ok === true;
   }
 
   const reply = fromBinary(todoEdit.output, new Uint8Array(await response.body()));
@@ -38,16 +30,13 @@ export async function controlNextTodoSave(page, studio, { boardId, mode }) {
     throw new TypeError("Select a seeded whiteboard and an approved Todo save mode.");
   }
 
-  const initial = studio.edition === "initial";
-  const path = initial
-    ? "/api/tools/artifact_apply"
-    : "/" + todoEdit.parent.typeName + "/" + todoEdit.name;
+  const path = "/" + todoEdit.parent.typeName + "/" + todoEdit.name;
   const url = new URL(path, studio.url).href;
   const observed = Promise.withResolvers();
   const finished = Promise.withResolvers();
   let intercepted = false;
   await page.route(url, async (route) => {
-    if (intercepted || requestBoard(route.request(), initial) !== boardId) {
+    if (intercepted || requestBoard(route.request()) !== boardId) {
       await route.continue();
       return;
     }
@@ -64,7 +53,7 @@ export async function controlNextTodoSave(page, studio, { boardId, mode }) {
       }
 
       const response = await route.fetch({ timeout: 8_000, maxRedirects: 0 });
-      if (!(await committed(response, initial))) {
+      if (!(await committed(response))) {
         throw new Error("The isolated Todo edit was not committed.");
       }
 

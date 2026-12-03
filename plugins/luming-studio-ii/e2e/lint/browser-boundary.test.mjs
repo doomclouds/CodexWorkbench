@@ -179,7 +179,6 @@ const whiteboardScopedFixtures = [
     ["chooseBoardMedia", "imageLoaded", "mediaDisplaySize", "mediaPlaying"],
   ],
   ["whiteboard-basics/persistence", ["controlNextCanvasSave", "enableCanvasClipboard"]],
-  ["whiteboard-editing/html", ["embedFrame"]],
   [
     "whiteboard-editing/svg",
     [
@@ -204,22 +203,9 @@ const whiteboardScopedFixtures = [
     ],
   ],
   ["whiteboard-editing/todo", ["controlNextTodoSave", "workbenchLinkProbe"]],
-  ["whiteboard-editing/rich-gestures", ["embedFrame", "workbenchLinkProbe"]],
   ["whiteboard-editing/organization", ["enableCanvasClipboard"]],
   ["whiteboard-editing/inline-editing", ["holdNextInlineTextRefresh", "holdNextInlineTextWrite"]],
-  [
-    "whiteboard-editing/reading-controls",
-    [
-      "countOverviewEmbeds",
-      "embedFrame",
-      "observeEmbedPayloadReads",
-      "observeEmbedViewport",
-      "observeViewingFrames",
-      "observeViewingLayers",
-      "readViewingInk",
-      "workbenchLinkProbe",
-    ],
-  ],
+  ["whiteboard-editing/reading-controls", ["readViewingInk", "workbenchLinkProbe"]],
   ["whiteboard-editing/zoom-visibility", ["readZoomDetails", "holdNextCanvasMove"]],
   [
     "whiteboard-editing/canvas-extras",
@@ -245,8 +231,6 @@ const whiteboardScopedFixtures = [
     [
       "countCanvasEmbeds",
       "workbenchLinkProbe",
-      "embedFrame",
-      "chooseHtmlFile",
       "chooseBoardMedia",
       "mediaDisplaySize",
       "mediaPlaying",
@@ -306,7 +290,6 @@ const whiteboardFiles = [
   "whiteboard-basics/objects",
   "whiteboard-basics/objects-media",
   "whiteboard-basics/persistence",
-  "whiteboard-editing/html",
   "whiteboard-editing/svg",
   "whiteboard-editing/document",
   "whiteboard-editing/todo",
@@ -378,7 +361,9 @@ test("limits the retained HTML source read to the whiteboard SVG conversion scen
   const direct = scenario("  await studio.readConvertedEmbedSource(board, 'old-figure');");
   assert.deepEqual(await messages(direct, "whiteboard-editing/svg.spec.mjs"), []);
   assert.deepEqual(
-    (await messages(direct, "whiteboard-editing/html.spec.mjs")).map(({ messageId }) => messageId),
+    (await messages(direct, "whiteboard-editing/document.spec.mjs")).map(
+      ({ messageId }) => messageId,
+    ),
     ["fixtureMethod"],
   );
   const aliased = scenario(
@@ -396,7 +381,9 @@ test("limits the native SVG seeder to the SVG scenario", async () => {
   );
   assert.deepEqual(await messages(direct, "whiteboard-editing/svg.spec.mjs"), []);
   assert.deepEqual(
-    (await messages(direct, "whiteboard-editing/html.spec.mjs")).map(({ messageId }) => messageId),
+    (await messages(direct, "whiteboard-editing/document.spec.mjs")).map(
+      ({ messageId }) => messageId,
+    ),
     ["fixtureMethod"],
   );
   const aliased = scenario('  const seed = studio.seedSvgBoard; await seed("SVG", []);');
@@ -471,13 +458,13 @@ test("keeps semantic selector rules on a native media link popup", async () => {
   );
 });
 
-test("allows the HTML helper to expose the frame through semantic browser actions", async () => {
-  const file = "whiteboard-editing/html.spec.mjs";
+test("allows the HTML page helper to expose the frame through semantic browser actions", async () => {
+  const file = "workbench/html-pages.spec.mjs";
   const allowed =
-    importFixture(["embedFrame"]) +
+    importFixture(["htmlPageFrame"]) +
     "\n" +
     scenario(
-      "  const frame = embedFrame(page, 'Sample');\n" +
+      "  const frame = htmlPageFrame(page);\n" +
         "  await frame.getByRole('button', { name: 'Next' }).click();",
     );
   const rejected = scenario(
@@ -491,10 +478,10 @@ test("allows the HTML helper to expose the frame through semantic browser action
     ["selector", "selector", "browserInternal"],
   );
   const aliased =
-    importFixture(["embedFrame", "test"]) +
+    importFixture(["htmlPageFrame", "test"]) +
     "\n\n" +
     "test('opens the fixture iframe', async ({ page }) => {\n" +
-    "  const frame = embedFrame(page, 'Sample');\n" +
+    "  const frame = htmlPageFrame(page);\n" +
     "  await frame['lo' + 'cator']('#file');\n" +
     "});\n";
   assert.deepEqual(

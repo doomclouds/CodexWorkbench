@@ -94,17 +94,6 @@ function completed(summary) {
   );
 }
 
-function p95Difference({ initial, ii }) {
-  if (!completed(initial) || !completed(ii)) {
-    return null;
-  }
-  if (!Number.isFinite(initial.p95) || !Number.isFinite(ii.p95)) {
-    return null;
-  }
-
-  return Math.round((ii.p95 - initial.p95) * 100) / 100;
-}
-
 function frameBudgetSummary(rows) {
   const budgetMs = 50;
   const frames = rows.filter(({ metric, ii }) => metric.endsWith("-frames") && completed(ii));
@@ -123,22 +112,7 @@ function frameBudgetSummary(rows) {
     ? `2,000 对象整板概览的慢帧占比为${portions.join("、")}。`
     : "";
 
-  return `按 20 Hz 的 50 ms 帧预算，V2 有 ${within}/${frames.length} 组帧间隔 p95 在预算内。${overviewText}`;
-}
-
-function comparison(record) {
-  const difference = p95Difference(record);
-  if (difference === null) {
-    return "—";
-  }
-
-  const sign = difference > 0 ? "+" : "";
-  const css = { "-1": "comparison-lower", 1: "comparison-higher" }[Math.sign(difference)] ?? "";
-  const baseline = record.initial.p95;
-  const percent = difference === 0 ? 0 : ((record.ii.p95 - baseline) / baseline) * 100;
-  const fraction = baseline > 0 ? ` · ${sign}${number(percent)}%` : "";
-
-  return `<span class="${css}">${sign}${number(difference)} ms${fraction}</span>`;
+  return `按 20 Hz 的 50 ms 帧预算，本次有 ${within}/${frames.length} 组帧间隔 p95 在预算内。${overviewText}`;
 }
 
 function measurementCell(summary, label, frames) {
@@ -174,51 +148,33 @@ function locationName(profile, view, fixtures) {
   return `${profileName(profile, fixtures)} · ${scopes[view] ?? view}`;
 }
 
-function displayTable(rows, fixtures, stableRuntime) {
+function displayTable(rows, fixtures) {
   if (!rows.length) {
     return "<p>本次运行无此项采样。</p>";
   }
 
-  const body = rows.map((record) => {
-    const { metric, profile, view, initial, ii } = record;
+  const body = rows.map(({ metric, profile, view, ii }) => {
     const frames = metric.endsWith("-frames");
     const name = escapeHtml(measurements[metric] ?? metric);
     const location = escapeHtml(locationName(profile, view, fixtures));
-    const difference = stableRuntime ? comparison(record) : "—";
 
     return `<tr><th scope="row">${name}<small>${location}</small></th>
-      ${measurementCell(initial, "V1", frames)}${measurementCell(ii, "V2", frames)}
-      <td class="comparison">${difference}</td></tr>`;
+      ${measurementCell(ii, "Studio II", frames)}</tr>`;
   });
 
   return `<table class="measurement"><thead><tr><th scope="col">观测项</th>
-    <th scope="col">V1 · p50 / p95 / p99（ms）</th><th scope="col">V2 · p50 / p95 / p99（ms）</th>
-    <th scope="col">p95 变化</th></tr></thead><tbody>${body.join("\n")}</tbody></table>`;
-}
-
-function fullyObserved(row, hasInitial) {
-  return completed(row.ii) && (!hasInitial || completed(row.initial));
+    <th scope="col">p50 / p95 / p99（ms）</th></tr></thead><tbody>${body.join("\n")}</tbody></table>`;
 }
 
 function summarize(results) {
-  const hasInitial = results.editions.some((edition) => edition.id === "initial");
-  const successful = results.rows.filter((row) => fullyObserved(row, hasInitial));
+  const successful = results.rows.filter(({ ii }) => completed(ii));
   const kind = results.mode === "smoke" ? "冒烟运行" : "基线运行";
-  const edition = hasInitial ? "V1 与 V2 同机对照" : "V2 独立测量";
-  const scope = `${kind} · ${edition}，${successful.length}/${results.rows.length} 组观测完成全部尝试。`;
+  const scope = `${kind} · ${successful.length}/${results.rows.length} 组观测完成全部尝试。`;
   if (results.runtimeVerified === false) {
     return `${scope}运行前后的运行包指纹不同，结果需要复测。`;
   }
 
-  const differences = successful.map(p95Difference).filter(Number.isFinite);
-  const lower = differences.filter((value) => value < 0).length;
-  const higher = differences.filter((value) => value > 0).length;
-  const same = differences.length - lower - higher;
-  const direction = differences.length
-    ? `按报表精度，V2 的 p95 有 ${lower} 组较短、${higher} 组较长、${same} 组相同。`
-    : "";
-
-  return `${scope}${frameBudgetSummary(results.rows)}${direction}`;
+  return `${scope}${frameBudgetSummary(results.rows)}`;
 }
 
 function stringify(value) {
@@ -245,10 +201,12 @@ function verificationRows(results) {
 
     return [];
   });
-  const packageItems = editions.map(({ name, version, packageSha256 }) => ({
-    label: `${name} 运行包`,
-    value: `${version} · SHA-256 ${packageSha256}`,
-  }));
+  const packageItems = editions
+    .filter(({ id }) => id === "ii")
+    .map(({ name, version, packageSha256 }) => ({
+      label: `${name} 运行包`,
+      value: `${version} · SHA-256 ${packageSha256}`,
+    }));
   const fixtureItems = fixtures.map(
     ({ profile, historyVersions, archiveSha256, archiveBytes }) => ({
       label: `${profileName(profile, fixtures)} · ${historyVersions ?? 1} 版 · 白板包`,
@@ -269,12 +227,7 @@ function verificationRows(results) {
   return rows;
 }
 
-export async function readBenchmarkScreenshot(
-  directory,
-  { edition, profile, view, file },
-  fixtures,
-  label,
-) {
+export async function readBenchmarkScreenshot(directory, { profile, view, file }, fixtures, label) {
   const root = await realpath(directory);
   const path = await realpath(resolve(root, file));
   const child = relative(root, path);
@@ -287,7 +240,7 @@ export async function readBenchmarkScreenshot(
     throw new Error(`Unsupported benchmark screenshot: ${file}`);
   }
 
-  const name = label ?? (edition === "initial" ? "V1" : "V2");
+  const name = label ?? "Studio II";
 
   return {
     path,
@@ -298,13 +251,12 @@ export async function readBenchmarkScreenshot(
 }
 
 function prepareSections(results, pictures) {
-  const hasInitial = results.editions.some((edition) => edition.id === "initial");
   const stableRuntime = results.runtimeVerified !== false;
   const sections = groups.map(([name, pattern, description], index) => {
     const rows = results.rows.filter((row) => pattern.test(row.metric));
-    const allCompleted = rows.length > 0 && rows.every((row) => fullyObserved(row, hasInitial));
+    const allCompleted = rows.length > 0 && rows.every(({ ii }) => completed(ii));
     const observed = stableRuntime && allCompleted;
-    const data = displayTable(rows, results.fixtures, stableRuntime);
+    const data = displayTable(rows, results.fixtures);
 
     return {
       title: name,
@@ -476,7 +428,7 @@ export async function writeBenchmarkReport(results, directory) {
     project: "Luming Studio II",
     title,
     summary: summarize(results),
-    delivery: "耗时越低越好。差值以 V2 减 V1 计算，需要两边都完整采样且运行前后指纹一致。",
+    delivery: "报告记录本次运行的实测分位、失败和超时。",
     sections: prepareSections(results, pictures),
     verification: { summary: results.notes, rows: verificationRows(results) },
     date: dateFormat.format(new Date(results.finishedAt)),

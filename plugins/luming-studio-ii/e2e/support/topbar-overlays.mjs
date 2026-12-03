@@ -23,7 +23,7 @@ export function registerTopbarOverlayRuntime(studio, runtime) {
 
 export async function seedTopbarSuggestion(studio, board, objectId) {
   const runtime = runtimes.get(studio);
-  assert.ok(runtime && studio.edition === "ii", "The isolated suggestion fixture is required");
+  assert.ok(runtime, "The isolated suggestion fixture is required");
   const { call } = createIiFixtureProtocol(runtime);
   const { createBoardReviewSource, submitBoardSuggestion } = BoardSuggestionService.method;
   const boardId = board.id;
@@ -77,7 +77,7 @@ export async function seedTopbarSuggestion(studio, board, objectId) {
 
 export async function seedTopbarAgentWorkspace(studio, board, objectId, label = "检查发布区对象") {
   const runtime = runtimes.get(studio);
-  assert.ok(runtime && studio.edition === "ii", "The isolated Agent workspace fixture is required");
+  assert.ok(runtime, "The isolated Agent workspace fixture is required");
   const { changeAgentActivity } = BoardRoomService.method;
   const taskId = randomUUID();
   async function change(action) {

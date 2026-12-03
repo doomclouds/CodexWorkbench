@@ -50,15 +50,9 @@ async function expectHome(page, studio) {
 }
 
 async function expectEmptyHome(page, studio) {
-  if (studio.edition === "ii") {
-    const library = page.getByRole("region", { name: "全部作品", exact: true });
-    await expect(library.getByText("此文件夹为空", { exact: true })).toBeVisible();
-    await expect(button(library, "打开文件夹：作品库")).toHaveAttribute("aria-current", "page");
-  } else {
-    const empty = workbench(page);
-    await expect(empty.getByRole("heading", { name: "从第一块白板开始" })).toBeVisible();
-    await expect(button(empty, "新建白板")).toBeEnabled();
-  }
+  const library = page.getByRole("region", { name: "全部作品", exact: true });
+  await expect(library.getByText("此文件夹为空", { exact: true })).toBeVisible();
+  await expect(button(library, "打开文件夹：作品库")).toHaveAttribute("aria-current", "page");
 }
 
 async function visibleDirectoryState(page, studio) {
@@ -168,16 +162,14 @@ test.describe("工作台浏览与导航", () => {
     });
     await screenshot(page, testInfo, "workbench-pinned-return");
 
-    if (studio.edition === "ii") {
-      await pickScope(page, "已固定");
-      await expect(board(page, beta)).toHaveCount(0);
-      await page.reload();
-      await expect(button(page, "打开文件夹：作品库")).toHaveAttribute("aria-current", "page");
-      const librarySearch = await openSearch(page);
-      await librarySearch.fill("Beta");
-      await expect(board(page, beta)).toBeVisible();
-      await expect(board(page, alpha)).toHaveCount(0);
-    }
+    await pickScope(page, "已固定");
+    await expect(board(page, beta)).toHaveCount(0);
+    await page.reload();
+    await expect(button(page, "打开文件夹：作品库")).toHaveAttribute("aria-current", "page");
+    const librarySearch = await openSearch(page);
+    await librarySearch.fill("Beta");
+    await expect(board(page, beta)).toBeVisible();
+    await expect(board(page, alpha)).toHaveCount(0);
   });
 
   test("[WB-BROWSE-04] 最近列表先展示固定作品，再按更新顺序展示普通作品", async ({
@@ -189,16 +181,12 @@ test.describe("工作台浏览与导航", () => {
     const newest = "最新普通板";
     await studio.seedBoards([{ title: pinned, pinned: true }, { title: old }]);
     await page.goto(studio.url);
-    if (studio.edition === "ii") {
-      await pickScope(page, "最近作品");
-    }
+    await pickScope(page, "最近作品");
     await expect(board(page, pinned)).toBeVisible();
     await expect(board(page, old)).toBeVisible();
     await studio.seedBoards([{ title: newest }]);
     await page.reload();
-    if (studio.edition === "ii") {
-      await pickScope(page, "最近作品");
-    }
+    await pickScope(page, "最近作品");
     await expect(board(page, newest)).toBeVisible();
     await expect(works(page)).toHaveCount(3);
     await expect(works(page).getByRole("heading", { level: 3 })).toHaveText([pinned, newest, old]);
@@ -212,9 +200,7 @@ test.describe("工作台浏览与导航", () => {
     const titles = Array.from({ length: 62 }, (_, index) => `分页工作板 ${index + 1}`);
     await studio.seedBoards(titles.map((title) => ({ title })));
     await page.goto(studio.url);
-    if (studio.edition === "ii") {
-      await pickScope(page, "最近作品");
-    }
+    await pickScope(page, "最近作品");
 
     const rows = works(page);
     const more = button(workbench(page), "加载更多");
@@ -249,9 +235,7 @@ test.describe("工作台浏览与导航", () => {
     await studio.seedBoards([{ title: alpha }, { title: beta }]);
     await page.goto(studio.url);
     await expectHome(page, studio);
-    if (studio.edition === "ii") {
-      await button(page, "切换为卡片视图").click();
-    }
+    await button(page, "切换为卡片视图").click();
     await expect(button(page, "切换为列表视图")).toBeVisible();
 
     await board(page, alpha).click();
@@ -312,9 +296,7 @@ test.describe("工作台浏览与导航", () => {
     const titles = Array.from({ length: 62 }, (_, index) => `续页重试样板 ${index + 1}`);
     await studio.seedBoards(titles.map((title) => ({ title })));
     await page.goto(studio.url);
-    if (studio.edition === "ii") {
-      await pickScope(page, "最近作品");
-    }
+    await pickScope(page, "最近作品");
     const more = button(workbench(page), "加载更多");
     const retry = button(page, "重试");
     await expect(more).toBeVisible();
@@ -362,9 +344,6 @@ test.describe("工作台浏览与导航", () => {
     await studio.seedBoards([{ title: existing }]);
     await page.goto(studio.url);
     await expect(board(page, existing)).toBeVisible();
-    if (studio.edition === "initial") {
-      return;
-    }
 
     await pickScope(page, "最近作品");
     await failNextWorkbenchRead(page, studio);

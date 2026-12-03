@@ -184,15 +184,14 @@ test("[WB-SELECT-02] 正反框选等价，透明分区内部可精确框选", as
 
   const inner = objectBox(scene, c);
   await drag(page, corner(inner, 14, false), corner(inner, 14, true));
-  const precise = studio.edition === "ii";
-  await expectSelection(page, studio, precise ? [c] : [c, section]);
+  await expectSelection(page, studio, [c]);
   await screenshot(page, testInfo, "inside-transparent-section-marquee");
   await clickPoint(page, blank(scene));
   await clickPoint(page, position(inner));
   await expectSelection(page, studio, [c]);
   await observe(testInfo, "transparent-marquee", {
     forwardAndReverse: true,
-    includesUncrossedSection: !precise,
+    includesUncrossedSection: !true,
   });
 });
 
@@ -206,8 +205,7 @@ test("[WB-SELECT-03] 重叠命中最上层，核对透明分区内部、边和�
   await expectSelection(page, studio, [b]);
   const frame = objectBox(scene, section);
   await clickPoint(page, position(frame, 0.92, 0.85));
-  const passesThrough = studio.edition === "ii";
-  await expectSelection(page, studio, passesThrough ? [] : [section]);
+  await expectSelection(page, studio, []);
   await screenshot(page, testInfo, "transparent-section-empty-interior");
   await clickPoint(page, blank(scene));
   await expectSelection(page, studio, []);
@@ -219,7 +217,7 @@ test("[WB-SELECT-03] 重叠命中最上层，核对透明分区内部、边和�
   await screenshot(page, testInfo, "transparent-section-title-selected");
   await observe(testInfo, "hit-targets", {
     topmost: b,
-    sectionInteriorTarget: passesThrough ? null : section,
+    sectionInteriorTarget: null,
     edgeAndTitle: section,
   });
 });

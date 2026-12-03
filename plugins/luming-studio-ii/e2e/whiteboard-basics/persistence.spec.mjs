@@ -134,7 +134,7 @@ function savedNotice(page) {
 }
 
 function retryMove(page) {
-  return page.getByRole("button", { name: /^(重试原(操作|移动)|核对上次保存)$/u });
+  return page.getByRole("button", { name: /^重试原(操作|移动)$/u });
 }
 
 async function historyAction(page, name) {
@@ -300,26 +300,12 @@ test("[WB-SAVE-04] 移动请求未送达，提示失败并核对未提交结果"
   await fault.observed;
   const retry = retryMove(page);
   await expect(retry).toBeEnabled();
-  await expect(
-    page.getByText(studio.edition === "initial" ? /^保存异常$/u : /^保存结果未知/u),
-  ).toBeVisible();
+  await expect(page.getByText(/^保存结果未知/u)).toBeVisible();
   const recovery = await retry.innerText();
   expect(await studio.readBoard(board)).toEqual(initial);
   await screenshot(page, testInfo, "unsubmitted-move-retry");
 
   await retry.click();
-  if (studio.edition === "initial") {
-    await expect(retry).toBeEnabled();
-    expect(fault.requests()).toHaveLength(1);
-    expect(await studio.readBoard(board)).toEqual(initial);
-    await observe(testInfo, "unsubmitted-move-recovery", {
-      recovery,
-      mutationRequests: fault.requests().length,
-      extraRevisions: 0,
-    });
-    await screenshot(page, testInfo, "unsubmitted-move-result");
-    return;
-  }
 
   const saved = await expectMoved(studio, board, savedObject(initial, shapeA.id));
   await expect(savedNotice(page)).toBeVisible();
@@ -410,16 +396,10 @@ test("[WB-SAVE-06] 保存中切换选区与菜单，迟到成功回执保留新�
     const confirmedSelection = (await readCanvas(page, studio)).selection;
     const selectionRetained = JSON.stringify(confirmedSelection) === JSON.stringify(selected);
     const menuRetained = await menu.isVisible();
-    const shouldRetain = studio.edition === "ii";
-    expect(selectionRetained).toBe(shouldRetain);
-    expect(menuRetained).toBe(shouldRetain);
+    expect(selectionRetained).toBe(true);
+    expect(menuRetained).toBe(true);
     await observe(testInfo, "late-duplicate-selection", { selectionRetained, menuRetained });
     await screenshot(page, testInfo, "newer-selection-after-save");
-
-    if (!shouldRetain) {
-      await selectObject(page, studio, shapeB.id);
-      await button(page, "更多操作").click();
-    }
 
     await menu.getByRole("menuitem", { name: /^删除/u }).click();
     await expectSavedObjects(studio, board, [shapeA.id, copy.id]);

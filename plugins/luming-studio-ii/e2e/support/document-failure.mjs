@@ -7,19 +7,9 @@ const { BoardEditService } = requireServer(
 );
 const { editObjectContent } = BoardEditService.method;
 
-function documentWrite(request, boardId, initial) {
+function documentWrite(request, boardId) {
   if (request.method() !== "POST") {
     return false;
-  }
-
-  if (initial) {
-    const body = request.postDataJSON();
-
-    if (body?.artifactId === boardId && body.operations?.some(({ op }) => op === "document")) {
-      return { commandId: body.operationId };
-    }
-
-    return undefined;
   }
 
   const bytes = request.postDataBuffer();
@@ -31,15 +21,12 @@ function documentWrite(request, boardId, initial) {
 }
 
 export async function failNextDocumentSave(page, studio, board) {
-  const initial = studio.edition === "initial";
-  const path = initial
-    ? "/api/tools/artifact_apply"
-    : "/" + editObjectContent.parent.typeName + "/" + editObjectContent.name;
+  const path = "/" + editObjectContent.parent.typeName + "/" + editObjectContent.name;
   const url = new URL(path, studio.url).href;
   let intercepted = false;
 
   async function fail(route) {
-    if (intercepted || !documentWrite(route.request(), board.id, initial)) {
+    if (intercepted || !documentWrite(route.request(), board.id)) {
       await route.fallback();
 
       return;
@@ -48,9 +35,7 @@ export async function failNextDocumentSave(page, studio, board) {
     intercepted = true;
     await route.fulfill({
       status: 503,
-      ...(initial
-        ? { json: { ok: false, error: { code: "UNAVAILABLE", message: "本次文档保存未送达。" } } }
-        : {}),
+      ...{},
     });
     await page.unroute(url, fail);
   }
@@ -61,10 +46,7 @@ export async function failNextDocumentSave(page, studio, board) {
 }
 
 export async function holdNextDocumentSave(page, studio, board) {
-  const initial = studio.edition === "initial";
-  const path = initial
-    ? "/api/tools/artifact_apply"
-    : "/" + editObjectContent.parent.typeName + "/" + editObjectContent.name;
+  const path = "/" + editObjectContent.parent.typeName + "/" + editObjectContent.name;
   const url = new URL(path, studio.url).href;
   const arrived = Promise.withResolvers();
   const canApply = Promise.withResolvers();
@@ -73,7 +55,7 @@ export async function holdNextDocumentSave(page, studio, board) {
   const commands = [];
   let intercepted = false;
   await page.route(url, async (route) => {
-    const document = documentWrite(route.request(), board.id, initial);
+    const document = documentWrite(route.request(), board.id);
     if (document) {
       commands.push(document.commandId);
     }
@@ -91,10 +73,9 @@ export async function holdNextDocumentSave(page, studio, board) {
         throw new Error("The isolated document save returned HTTP " + response.status() + ".");
       }
 
-      const succeeded = initial
-        ? (await response.json()).ok === true
-        : fromBinary(editObjectContent.output, new Uint8Array(await response.body())).receipt
-            ?.outcome.case === "applied";
+      const succeeded =
+        fromBinary(editObjectContent.output, new Uint8Array(await response.body())).receipt?.outcome
+          .case === "applied";
 
       if (!succeeded) {
         throw new Error("The first isolated document save was not applied.");

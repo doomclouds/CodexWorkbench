@@ -1,13 +1,7 @@
-const viewport = {
-  initial: ".studio-canvas-viewport[aria-label='白板画布']",
-  ii: "[data-canvas-root]:not([data-canvas-presentation])",
-};
-
-export function readZoomDetails(page, studio) {
-  return page.locator(viewport[studio.edition]).evaluate((root, legacy) => {
-    const selector = legacy ? "[data-element-id]" : "[data-canvas-object]";
-    const idAttribute = legacy ? "data-element-id" : "data-canvas-object";
-    const world = root.querySelector(legacy ? ".studio-canvas-world" : ".studio-canvas__world");
+export function readZoomDetails(page) {
+  return page.locator("[data-canvas-root]:not([data-canvas-presentation])").evaluate((root) => {
+    const selector = "[data-canvas-object]";
+    const world = root.querySelector(".studio-canvas__world");
     const zoom = new DOMMatrixReadOnly(getComputedStyle(world).transform).a;
 
     function bounds(element) {
@@ -43,7 +37,7 @@ export function readZoomDetails(page, studio) {
     }
 
     function sectionEditor(element) {
-      const title = element.querySelector(".studio-section-title,[data-canvas-section-title]");
+      const title = element.querySelector("[data-canvas-section-title]");
       const field = title?.querySelector("[contenteditable='true']");
       const box = bounds(field);
       if (!box?.width || !box.height) {
@@ -66,9 +60,7 @@ export function readZoomDetails(page, studio) {
     }
 
     function htmlCaption(element) {
-      const selector = legacy
-        ? ".studio-html-caption"
-        : "[data-canvas-embed-caption],.studio-ui-canvas-embedded-title:has(strong)";
+      const selector = "[data-canvas-embed-caption],.studio-ui-canvas-embedded-title:has(strong)";
       const layout = caption(element, selector, "strong");
       if (layout) {
         const node = element.querySelector(selector);
@@ -91,18 +83,15 @@ export function readZoomDetails(page, studio) {
       const video = element.querySelector("video");
 
       return {
-        id: element.getAttribute(idAttribute),
+        id: element.getAttribute("data-canvas-object"),
         object: bounds(element),
-        label: caption(element, ".studio-element-text,.studio-ui-canvas-object-label"),
-        section: caption(element, ".studio-section-title,[data-canvas-section-title]"),
+        label: caption(element, ".studio-ui-canvas-object-label"),
+        section: caption(element, "[data-canvas-section-title]"),
         sectionEditor: sectionEditor(element),
         htmlCaption: htmlCaption(element) ?? null,
         hoverTitle: element.getAttribute("title"),
         documentTitle: caption(element, ".studio-document-title"),
-        todoTitle: caption(
-          element,
-          legacy ? ".studio-todo-title" : ".studio-object-todo__title > :is(h3, button)",
-        ),
+        todoTitle: caption(element, ".studio-object-todo__title > :is(h3, button)"),
         document: bounds(element.querySelector("[aria-label^='文档正文']")),
         todo: bounds(element.querySelector("progress,[role='progressbar']")),
         html: bounds(html),
@@ -114,5 +103,5 @@ export function readZoomDetails(page, studio) {
         },
       };
     });
-  }, studio.edition === "initial");
+  });
 }

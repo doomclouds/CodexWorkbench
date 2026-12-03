@@ -50,12 +50,12 @@ async function openGeometryBoard(page, studio, objects = [primary]) {
 }
 
 function resizeHandle(page, studio, name) {
-  const label = studio.edition === "initial" ? "调整元素大小 " + name : handleLabels[name];
+  const label = handleLabels[name];
   return page.getByRole("button", { name: label, exact: true });
 }
 
 function rotateHandle(page, studio, name) {
-  const label = studio.edition === "initial" ? "旋转所选元素 " : "旋转所选对象 ";
+  const label = "旋转所选对象 ";
   return page.getByRole("button", { name: label + name, exact: true });
 }
 

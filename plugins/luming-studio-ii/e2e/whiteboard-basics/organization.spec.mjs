@@ -366,15 +366,10 @@ test("[WB-ORG-05] 锁定分区后单独拖动内部对象并核对保存位置",
   const before = await studio.readBoard(board);
   const from = center(await visibleBox(page, studio, "child"));
   await drag(page, from);
-  const after =
-    studio.edition === "initial"
-      ? await settledMove(studio, board, before, "child")
-      : await studio.readBoard(board);
+  const after = await studio.readBoard(board);
   const member = positionDelta(before, after, "child");
   expectSameDelta(positionDelta(before, after, "locked-section"), { x: 0, y: 0 });
-  if (studio.edition === "ii") {
-    expectSameDelta(member, { x: 0, y: 0 });
-  }
+  expectSameDelta(member, { x: 0, y: 0 });
   await page.reload();
   await visibleBox(page, studio, "child");
   expect((await studio.readBoard(board)).objects).toEqual(after.objects);

@@ -4,7 +4,7 @@ import studio from "../../../tooling/studio-lint/script-plugin.mjs";
 import { errorHandlingSyntax, scriptRules } from "../../../tooling/studio-lint/script-rules.mjs";
 
 const publicRuntime = {
-  regex: "(?:^|/)(?:src/|runtime/|luming-studio/)",
+  regex: "(?:^|/)(?:src/|runtime/)",
   message: "Use the isolated runtime launcher or public fixture protocols.",
 };
 const browserSyntax = [

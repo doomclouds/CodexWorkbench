@@ -30,12 +30,10 @@ test("permits real input, page observation and isolated fixture setup in their r
   );
 });
 
-test("rejects production internals and a source dependency on the archived edition", async () => {
-  for (const source of ["../apps/server/src/index.ts", "../../luming-studio/benchmarks/seed.mjs"]) {
-    assert.deepEqual(await rules(`import ${JSON.stringify(source)};`, "benchmarks/run.mjs"), [
-      "no-restricted-imports",
-    ]);
-  }
+test("rejects imports of production internals", async () => {
+  assert.deepEqual(await rules('import "../apps/server/src/index.ts";', "benchmarks/run.mjs"), [
+    "no-restricted-imports",
+  ]);
 });
 
 test("rejects fixture imports, direct requests, mocked routes, fixed waits and synthetic input in measured flows", async () => {

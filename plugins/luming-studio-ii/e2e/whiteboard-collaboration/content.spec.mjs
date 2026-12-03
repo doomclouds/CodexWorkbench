@@ -1,6 +1,5 @@
 import {
   countCanvasEmbeds,
-  embedFrame,
   expect,
   holdNextInlineTextWrite,
   mediaDisplaySize,
@@ -33,7 +32,7 @@ function visibleText(scope, text) {
 }
 
 function viewport(page, studio, board) {
-  return page.getByLabel(studio.edition === "initial" ? "白板画布" : board.title, { exact: true });
+  return page.getByLabel(board.title, { exact: true });
 }
 
 function object(kind, id, label, x, y, width = 205, height = 130) {
@@ -103,10 +102,10 @@ const inlineObjects = [
 test("[COLLAB-CONTENT-01] 编辑访客和房主实时交换文字、形状、便签、分区和旧字符贴纸", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   await withEditor(
-    { page: owner, browser, studio: edition },
+    { page: owner, browser, studio: ownerStudio },
     { title: "行内协作验收", objects: inlineObjects },
     async ({ page, guest, studio, board }) => {
       const updates = [
@@ -174,7 +173,7 @@ test("[COLLAB-CONTENT-01] 编辑访客和房主实时交换文字、形状、便
 const documentTitle = "协作纪要";
 
 function reader(page, studio) {
-  return page.getByLabel(studio.edition === "initial" ? "文档正文：" + documentTitle : "文档正文", {
+  return page.getByLabel("文档正文", {
     exact: true,
   });
 }
@@ -194,7 +193,7 @@ async function appendDocument(page, value) {
 test("[COLLAB-CONTENT-02] 两端交替编辑文档，阅读中的另一端实时看到正文", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   const seed = {
     title: "文档协作验收",
@@ -209,7 +208,7 @@ test("[COLLAB-CONTENT-02] 两端交替编辑文档，阅读中的另一端实时
     ],
   };
   await withEditor(
-    { page: owner, browser, studio: edition },
+    { page: owner, browser, studio: ownerStudio },
     seed,
     async ({ page, guest, studio }) => {
       await button(page, "展开文档").click();
@@ -245,7 +244,7 @@ async function expandTodo(page) {
 test("[COLLAB-CONTENT-03] 两端实时看到待办新增、改名和完成状态", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   const seed = {
     title: "待办协作验收",
@@ -257,7 +256,7 @@ test("[COLLAB-CONTENT-03] 两端实时看到待办新增、改名和完成状态
     ],
   };
   await withEditor(
-    { page: owner, browser, studio: edition },
+    { page: owner, browser, studio: ownerStudio },
     seed,
     async ({ page, guest, studio, board }) => {
       const ownerList = await expandTodo(page);
@@ -318,7 +317,7 @@ async function changeCell(page, row, column, from, to) {
 test("[COLLAB-CONTENT-04] 表格单元格和新增行实时同步并在重新打开后保留", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   const seed = {
     title: "表格协作验收",
@@ -334,7 +333,7 @@ test("[COLLAB-CONTENT-04] 表格单元格和新增行实时同步并在重新打
       },
     ],
   };
-  await withEditor({ page: owner, browser, studio: edition }, seed, async ({ page, guest }) => {
+  await withEditor({ page: owner, browser, studio: ownerStudio }, seed, async ({ page, guest }) => {
     await expect(grid(page)).toBeVisible();
     await changeCell(guest, 2, 1, "预算待核对", "访客复核预算");
     await expect(visibleText(grid(page), "访客复核预算")).toBeVisible();
@@ -352,7 +351,6 @@ test("[COLLAB-CONTENT-04] 表格单元格和新增行实时同步并在重新打
   });
 });
 
-const embedTitle = "协作互动图解";
 const embedSource = `<!doctype html><meta charset="utf-8">
 <h1>协作投票</h1><button type="button" id="vote">投一票</button><p id="count"></p>
 <script>
@@ -379,54 +377,10 @@ async function selectObject(page, studio, id) {
   );
 }
 
-test(
-  "[COLLAB-CONTENT-05] HTML 交互状态和源码在不同会话实时同步",
-  { tag: "@initial-html-interaction" },
-  async ({ page: owner, browser, studio: edition }, testInfo) => {
-    const seed = {
-      title: "图解协作验收",
-      objects: [
-        { ...object("html", "team-html", embedTitle, 180, 135, 620, 365), html: embedSource },
-      ],
-    };
-    await withEditor(
-      { page: owner, browser, studio: edition },
-      seed,
-      async ({ page, guest, studio, board }) => {
-        const owner = embedFrame(page, embedTitle);
-        const peer = embedFrame(guest, embedTitle);
-        await selectObject(guest, studio, "team-html");
-        await button(peer, "投一票").click();
-        await expect(visibleText(owner, "票数：1")).toBeVisible();
-        await selectObject(page, studio, "team-html");
-        await button(owner, "投一票").click();
-        await expect(visibleText(peer, "票数：2")).toBeVisible();
-        await persisted(studio, board, { id: "team-html", state: { votes: 2 } });
-        await selectObject(guest, studio, "team-html");
-        await button(guest, "编辑 HTML 源码").click();
-        const edit = guest.getByRole("dialog", { name: "编辑 HTML 源码", exact: true });
-        const updated = embedSource.replace("协作投票", "实时变更的投票图解");
-        await textbox(edit, "HTML 源码").fill(updated);
-        await button(edit, "保存源码").click();
-        await expect(owner.getByRole("heading", { name: "实时变更的投票图解" })).toBeVisible();
-        await persisted(studio, board, { id: "team-html", html: updated });
-        await screenshot(page, testInfo, "owner-embed-live");
-        await guest.reload();
-        await expect(peer.getByRole("heading", { name: "实时变更的投票图解" })).toBeVisible();
-        await observe(testInfo, "embed-content", {
-          stateUpdates: 2,
-          sourceUpdated: true,
-          reopened: true,
-        });
-      },
-    );
-  },
-);
-
 test("[COLLAB-CONTENT-06] 远程会话看到链接、图片裁剪与可播放视频", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   const seed = {
     title: "媒体协作验收",
@@ -442,7 +396,7 @@ test("[COLLAB-CONTENT-06] 远程会话看到链接、图片裁剪与可播放视
     ],
   };
   await withEditor(
-    { page: owner, browser, studio: edition },
+    { page: owner, browser, studio: ownerStudio },
     seed,
     async ({ page, guest, studio, board }) => {
       await expect
@@ -475,7 +429,7 @@ test("[COLLAB-CONTENT-06] 远程会话看到链接、图片裁剪与可播放视
       await button(guest.getByRole("toolbar", { name: "白板工具" }), "形状").click();
       await button(guest, "链接").click();
       const link = guest.getByRole("dialog", {
-        name: studio.edition === "initial" ? "添加链接" : "链接",
+        name: "链接",
         exact: true,
       });
       await textbox(link, "名称").fill(linkName);
@@ -487,7 +441,7 @@ test("[COLLAB-CONTENT-06] 远程会话看到链接、图片裁剪与可播放视
       );
       await visibleText(page, linkName).dblclick();
       const linkEditor = page.getByRole("dialog", {
-        name: studio.edition === "initial" ? "添加链接" : "链接",
+        name: "链接",
         exact: true,
       });
       const updatedName = "房主更新的协作网页";
@@ -524,7 +478,7 @@ test("[COLLAB-CONTENT-06] 远程会话看到链接、图片裁剪与可播放视
 test("[COLLAB-CONTENT-08] 连接线标题和图形贴纸同步到另一端并可重新打开", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   const seed = {
     title: "连接线和贴纸协作验收",
@@ -537,19 +491,15 @@ test("[COLLAB-CONTENT-08] 连接线标题和图形贴纸同步到另一端并可
     ],
   };
   await withEditor(
-    { page: owner, browser, studio: edition },
+    { page: owner, browser, studio: ownerStudio },
     seed,
     async ({ page, guest, studio, board }) => {
       const name = "房主更新流程";
       const { objects } = await readCanvas(page, studio);
       const { pathPoints } = objects.find(({ id }) => id === "team-line");
       const { x, y } = pathPoints[1];
-      if (studio.edition === "initial") {
-        await page.mouse.dblclick(x, y);
-      } else {
-        await page.mouse.click(x, y);
-        await page.keyboard.press("Enter");
-      }
+      await page.mouse.click(x, y);
+      await page.keyboard.press("Enter");
 
       const editor = textbox(page, "连接线文字");
       await expect(editor).toBeFocused();
@@ -580,7 +530,7 @@ test("[COLLAB-CONTENT-08] 连接线标题和图形贴纸同步到另一端并可
 test("[COLLAB-CONTENT-09] 历史图解与图表按实际支持的方式在协作会话中显示", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   const diagram = "会签历史图解";
   const chart = "会签历史图表";
@@ -595,47 +545,25 @@ test("[COLLAB-CONTENT-09] 历史图解与图表按实际支持的方式在协作
     ],
   };
   await withEditor(
-    { page: owner, browser, studio: edition },
+    { page: owner, browser, studio: ownerStudio },
     seed,
     async ({ page, guest, studio, board }) => {
-      const modern = studio.edition === "ii";
-      if (modern) {
-        for (const viewer of [page, guest]) {
-          await expect(viewer.getByRole("img", { name: diagram, exact: true })).toBeVisible();
-          await expect(visibleText(viewer, "旧 HTML 图解")).toBeVisible();
-          await expect.poll(() => countCanvasEmbeds(viewer)).toBe(0);
-        }
-        await persisted(studio, board, { id: "team-chart", html: embedSource });
-        await guest.reload();
-        await expect(guest.getByRole("img", { name: diagram, exact: true })).toBeVisible();
-        await expect.poll(() => countCanvasEmbeds(guest)).toBe(0);
-        await screenshot(guest, testInfo, "guest-historical-embed-static");
-        await observe(testInfo, "historical-embed-content", {
-          staticPreview: true,
-          reopened: true,
-        });
-
-        return;
+      for (const viewer of [page, guest]) {
+        await expect(viewer.getByRole("img", { name: diagram, exact: true })).toBeVisible();
+        await expect(visibleText(viewer, "旧 HTML 图解")).toBeVisible();
+        await expect.poll(() => countCanvasEmbeds(viewer)).toBe(0);
       }
-      await expect(
-        embedFrame(page, diagram).getByRole("heading", { name: "历史图解正文" }),
-      ).toBeVisible();
-      await expect(
-        embedFrame(guest, diagram).getByRole("heading", { name: "历史图解正文" }),
-      ).toBeVisible();
-
-      await expect(visibleText(guest, chart)).toBeVisible();
-      await selectObject(guest, studio, "team-chart");
-      await expect(button(guest, "编辑 HTML 源码")).toHaveCount(0);
-      await screenshot(page, testInfo, "owner-historical-embed-types");
-      await page.reload();
-      await expect(
-        embedFrame(page, diagram).getByRole("heading", { name: "历史图解正文" }),
-      ).toBeVisible();
+      await persisted(studio, board, { id: "team-chart", html: embedSource });
+      await guest.reload();
+      await expect(guest.getByRole("img", { name: diagram, exact: true })).toBeVisible();
+      await expect.poll(() => countCanvasEmbeds(guest)).toBe(0);
+      await screenshot(guest, testInfo, "guest-historical-embed-static");
       await observe(testInfo, "historical-embed-content", {
-        staticPreview: false,
+        staticPreview: true,
         reopened: true,
       });
+
+      return;
     },
   );
 });
@@ -643,14 +571,14 @@ test("[COLLAB-CONTENT-09] 历史图解与图表按实际支持的方式在协作
 test("[COLLAB-CONTENT-07] 同一对象旧正文提交被拒，保留访客草稿和新版本", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   const seed = {
     title: "正文并发协作验收",
     objects: [object("text", "shared-text", originalText, 140, 130, 400)],
   };
   await withEditor(
-    { page: owner, browser, studio: edition },
+    { page: owner, browser, studio: ownerStudio },
     seed,
     async ({ page, guest, studio, board }) => {
       const fault = await holdNextInlineTextWrite(guest, studio, {
@@ -677,18 +605,14 @@ test("[COLLAB-CONTENT-07] 同一对象旧正文提交被拒，保留访客草稿
         await expect(visibleText(page, winningText)).toBeVisible();
         const notices = guest.getByRole("region", { name: "操作通知", exact: true });
         const conflict = "正文已被其他操作修改。";
-        if (studio.edition === "ii") {
-          await expect(notices.getByRole("alert").filter({ hasText: conflict })).toHaveCount(1);
-          await expect(visibleText(viewport(guest, studio, board), conflict)).toHaveCount(0);
-          await expect(button(notices, "重试保存文字")).toHaveCount(0);
-        }
+        await expect(notices.getByRole("alert").filter({ hasText: conflict })).toHaveCount(1);
+        await expect(visibleText(viewport(guest, studio, board), conflict)).toHaveCount(0);
+        await expect(button(notices, "重试保存文字")).toHaveCount(0);
         await screenshot(guest, testInfo, "guest-stale-draft-retained");
-        if (studio.edition === "ii") {
-          await button(notices, "放弃文字修改").click();
-          await expect(draft).toBeHidden();
-          await expect(visibleText(notices, conflict)).toHaveCount(0);
-          await expect(visibleText(guest, winningText)).toBeVisible();
-        }
+        await button(notices, "放弃文字修改").click();
+        await expect(draft).toBeHidden();
+        await expect(visibleText(notices, conflict)).toHaveCount(0);
+        await expect(visibleText(guest, winningText)).toBeVisible();
       } finally {
         fault.release();
       }
@@ -728,14 +652,14 @@ async function savedInk(studio, board) {
 test("[COLLAB-CONTENT-10] 两端手绘笔迹传到对方并在刷新后保持完整", async ({
   page: owner,
   browser,
-  studio: edition,
+  studio: ownerStudio,
 }, testInfo) => {
   const seed = {
     title: "手绘协作验收",
     objects: [object("text", "team-ink-target", "手绘交流", 675, 105)],
   };
   await withEditor(
-    { page: owner, browser, studio: edition },
+    { page: owner, browser, studio: ownerStudio },
     seed,
     async ({ page, guest, studio, board }) => {
       await drawInk(guest, studio, board, 0);

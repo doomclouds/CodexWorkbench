@@ -115,18 +115,10 @@ test("[EDIT-ORG-01] 继承锁可从上级解除，选中父子后能一次解除
   await open(page, board);
   const child = await point(page, studio, "child");
   await page.mouse.click(child.x, child.y, { button: "right" });
-  const initial = studio.edition === "initial";
-  if (initial) {
-    await menuAction(page, unlock).click();
-    await expect.poll(() => locks(studio, board)).toEqual([true, false]);
-    await history(page, "撤销");
-    await expect.poll(() => locks(studio, board)).toEqual([true, true]);
-  } else {
-    await expect(menuAction(page, /由分区锁定/u)).toBeDisabled();
-    await expect(menuAction(page, "置于顶层")).toBeDisabled();
-    await screenshot(page, testInfo, "inherited-lock-menu");
-    await page.keyboard.press("Escape");
-  }
+  await expect(menuAction(page, /由分区锁定/u)).toBeDisabled();
+  await expect(menuAction(page, "置于顶层")).toBeDisabled();
+  await screenshot(page, testInfo, "inherited-lock-menu");
+  await page.keyboard.press("Escape");
 
   await contextual(page, child, "全选");
   await contextual(page, child, unlock);
@@ -139,7 +131,7 @@ test("[EDIT-ORG-01] 继承锁可从上级解除，选中父子后能一次解除
   await point(page, studio, "child");
   expect(await locks(studio, board)).toEqual([false, false]);
   await observe(testInfo, "nested-locks", {
-    individualUnlock: initial,
+    individualUnlock: false,
     jointUnlock: true,
     unlockedAfterReload: true,
   });
@@ -266,9 +258,7 @@ test("[EDIT-ORG-04] 拆除分区保留子对象的位置，撤销恢复分区和
   await contextual(page, await point(page, studio, "frame", true), /^删除(?:\s|$)/u);
   await expect.poll(async () => positions(await studio.readBoard(board))).toEqual(unchanged);
   const detached = find(await studio.readBoard(board), "member").parentId;
-  if (studio.edition === "ii") {
-    expect(detached).toBeUndefined();
-  }
+  expect(detached).toBeUndefined();
   await history(page, "撤销");
   await expect
     .poll(async () => positions(await studio.readBoard(board)))
@@ -326,7 +316,7 @@ test("[EDIT-ORG-05] 四种层序命令均可撤销重做，并同步到另一窗
 
     const revision = (await studio.readBoard(board)).revision;
     await contextual(page, await point(page, studio, "c"), "置于顶层");
-    const delta = studio.edition === "initial" ? 1 : 0;
+    const delta = 0;
     await expect.poll(async () => (await studio.readBoard(board)).revision).toBe(revision + delta);
     await expect(page.getByRole("alert").filter({ hasText: "编辑未保存" })).toHaveCount(0);
     const persisted = ["a", "c", "b"];

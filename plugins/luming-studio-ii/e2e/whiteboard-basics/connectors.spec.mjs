@@ -47,18 +47,10 @@ const mixedConnection = {
   bends: [365, 170, 365, 285],
 };
 const names = {
-  initial: {
-    port: "连接点 right",
-    end: "连接线终点位置",
-    bend: "连接线折点 1",
-    rotate: /^旋转所选元素/u,
-  },
-  ii: {
-    port: "从右端口连线",
-    end: "连线终点",
-    bend: "连线折点 1",
-    rotate: /^旋转所选对象/u,
-  },
+  port: "从右端口连线",
+  end: "连线终点",
+  bend: "连线折点 1",
+  rotate: /^旋转所选对象/u,
 };
 
 function button(page, name) {
@@ -138,7 +130,7 @@ test("[WB-EDGE-01] 自由拉线后编辑折点、两端符号与标签并持久�
   const original = await savedConnection(studio, board);
   expect(original.start.objectId).toBeUndefined();
   expect(original.end.objectId).toBeUndefined();
-  const bend = button(page, names[studio.edition].bend);
+  const bend = button(page, names.bend);
   await expect(bend).toBeVisible();
   await screenshot(page, testInfo, "free-line-handles");
 
@@ -199,7 +191,7 @@ test("[WB-EDGE-02] 端口拉线连接目标，重新绑定后可解除绑定", a
   await openBoard(page, studio, board, source.id);
   const origin = center((await rendered(page, studio, source.id)).box);
   await page.mouse.click(origin.x, origin.y);
-  const port = button(page, names[studio.edition].port);
+  const port = button(page, names.port);
   await expect(port).toBeVisible();
   const to = (await rendered(page, studio, target.id)).box;
   await drag(page, center(await port.boundingBox()), { x: to.x - 5, y: to.y + to.height / 2 });
@@ -212,12 +204,12 @@ test("[WB-EDGE-02] 端口拉线连接目标，重新绑定后可解除绑定", a
   const connection = await savedConnection(studio, board);
   await screenshot(page, testInfo, "bound-right-to-left");
 
-  const end = button(page, names[studio.edition].end);
+  const end = button(page, names.end);
   await expect(end).toBeVisible();
   const next = (await rendered(page, studio, alternate.id)).box;
   const reboundX = next.x + next.width / 2;
   await drag(page, center(await end.boundingBox()), { x: reboundX, y: next.y + 4 });
-  const reboundPort = studio.edition === "initial" ? "left" : undefined;
+  const reboundPort = undefined;
   await expect
     .poll(() => savedConnection(studio, board, connection.id))
     .toMatchObject({
@@ -227,14 +219,9 @@ test("[WB-EDGE-02] 端口拉线连接目标，重新绑定后可解除绑定", a
   await screenshot(page, testInfo, "endpoint-rebound");
 
   await drag(page, center(await end.boundingBox()), { x: reboundX, y: next.y - 12 });
-  const explicitTop = studio.edition === "ii";
   await expect
     .poll(async () => (await savedConnection(studio, board, connection.id)).end)
-    .toMatchObject(
-      explicitTop
-        ? { objectId: alternate.id, port: "top" }
-        : { x: expect.any(Number), y: expect.any(Number) },
-    );
+    .toMatchObject({ objectId: alternate.id, port: "top" });
   await screenshot(page, testInfo, "endpoint-top-port-released");
 
   const { bounds } = await readCanvas(page, studio);
@@ -259,7 +246,7 @@ test("[WB-EDGE-02] 端口拉线连接目标，重新绑定后可解除绑定", a
   await observe(testInfo, "endpoint-bindings", {
     originalTargetPort: "left",
     reboundPort: reboundPort ?? "automatic",
-    explicitTopPortAtSameOutsidePoint: explicitTop,
+    explicitTopPortAtSameOutsidePoint: true,
     releasedEndpointIsFree: true,
     preservedSourceBinding: true,
   });
@@ -275,7 +262,7 @@ test("[WB-EDGE-03] 点击端口快建，单次撤销和重做一起移除或还�
   await openBoard(page, studio, board, source.id);
   const origin = center((await rendered(page, studio, source.id)).box);
   await page.mouse.click(origin.x, origin.y);
-  await button(page, names[studio.edition].port).click();
+  await button(page, names.port).click();
   await expect.poll(async () => (await studio.readBoard(board)).objects.length).toBe(3);
   const created = await readCreated();
   const addedShape = created.find(({ kind }) => kind === "shape");
@@ -329,7 +316,7 @@ test("[WB-EDGE-03] 点击端口快建，单次撤销和重做一起移除或还�
   await button(page, "选择").click();
   const reopenedOrigin = center((await rendered(page, studio, source.id)).box);
   await page.mouse.click(reopenedOrigin.x, reopenedOrigin.y);
-  await button(page, names[studio.edition].port).click();
+  await button(page, names.port).click();
   await expect.poll(async () => (await studio.readBoard(board)).objects.length).toBe(5);
   const colored = (await studio.readBoard(board)).objects.find(
     ({ kind, id }) => kind === "connector" && id !== addedConnection.id,
@@ -379,7 +366,7 @@ test("[WB-EDGE-04] 已绑定线端跟随目标移动和旋转，端点离屏时�
 
   const pivot = center((await rendered(page, studio, target.id)).box);
   await page.mouse.click(pivot.x, pivot.y);
-  const rotate = button(page, names[studio.edition].rotate).first();
+  const rotate = button(page, names.rotate).first();
   await expect(rotate).toBeVisible();
   const handle = center(await rotate.boundingBox());
   await drag(page, handle, {
@@ -418,7 +405,7 @@ test("[WB-EDGE-04] 已绑定线端跟随目标移动和旋转，端点离屏时�
     .find(({ x }) => x > canvas.bounds.x + 70 && x < canvas.bounds.x + canvas.bounds.width - 50);
   expect(hit).toBeDefined();
   await page.mouse.click(hit.x, hit.y);
-  await expect(button(page, names[studio.edition].end)).toBeVisible();
+  await expect(button(page, names.end)).toBeVisible();
   await screenshot(page, testInfo, "visible-line-hit-with-offscreen-end");
   await observe(testInfo, "bound-line-follows-target", {
     movedTargetChangedPath: true,
@@ -441,8 +428,8 @@ test("[WB-EDGE-05] 混选旋转保留线端绑定并转动自由端和手动折�
   const pathBefore = (await rendered(page, studio, mixedConnection.id)).pathPoints;
   const middle = pathBefore[2];
   await page.mouse.click(middle.x, middle.y);
-  const rotate = button(page, names[studio.edition].rotate).first();
-  await expect(button(page, names[studio.edition].end)).toBeVisible();
+  const rotate = button(page, names.rotate).first();
+  await expect(button(page, names.end)).toBeVisible();
   await expect(rotate).toHaveCount(0);
 
   const origin = center((await rendered(page, studio, source.id)).box);
@@ -453,7 +440,7 @@ test("[WB-EDGE-05] 混选旋转保留线端绑定并转动自由端和手动折�
     .poll(async () => (await readCanvas(page, studio)).selection?.width ?? 0)
     .toBeGreaterThan(230);
   await expect(rotate).toBeVisible();
-  await expect(button(page, names[studio.edition].end)).toHaveCount(0);
+  await expect(button(page, names.end)).toHaveCount(0);
   await screenshot(page, testInfo, "mixed-selection-rotation-before");
 
   const view = await readCanvas(page, studio);

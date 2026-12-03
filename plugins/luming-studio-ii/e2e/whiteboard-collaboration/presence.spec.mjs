@@ -46,7 +46,7 @@ async function openPresenceBoard(
     await expect.poll(probe.copyCount).toBe(1);
     await probe.checkpoint(board, "editor");
     if (!leaveSharingOpen) {
-      await button(page, studio.edition === "ii" ? "关闭分享" : "关闭" + board.title).click();
+      await button(page, "关闭分享").click();
     }
   } catch (error) {
     await probe.close();
@@ -102,10 +102,7 @@ async function moveCursor(page, studio, point) {
 async function expectCursor(page, studio, name, point) {
   await expect
     .poll(async () => {
-      const [view, cursors] = await Promise.all([
-        readCanvas(page, studio),
-        readPeerCursors(page, studio),
-      ]);
+      const [view, cursors] = await Promise.all([readCanvas(page, studio), readPeerCursors(page)]);
       const cursor = cursors.find((candidate) => candidate.name === name);
       const expected = projectPoint(view, point);
       return cursor ? Math.hypot(cursor.x - expected.x, cursor.y - expected.y) : Infinity;
@@ -126,19 +123,19 @@ async function checkGuests(page, names) {
 async function startFollowing(page, studio, name) {
   await button(page, "此刻在这里").click();
   const menu = participantMenu(page);
-  const follow = button(menu, studio.edition === "ii" ? "跟随 " + name : "跟随");
+  const follow = button(menu, "跟随 " + name);
   await expect(follow).toBeEnabled();
   await follow.click();
   await expect(page.getByText(new RegExp("正在跟随 " + name, "u"))).toBeVisible();
 }
 
-function followZoom(local, remote, edition) {
+function followZoom(local, remote) {
   const ratio = Math.min(
     local.bounds.width / remote.bounds.width,
     local.bounds.height / remote.bounds.height,
   );
   const zoom = remote.zoom * ratio;
-  return edition === "ii" ? Math.max(0.05, Math.min(8, zoom)) : Math.max(0.1, Math.min(4, zoom));
+  return Math.max(0.05, Math.min(8, zoom));
 }
 
 async function expectFollowView(page, studio, leader) {
@@ -148,7 +145,7 @@ async function expectFollowView(page, studio, leader) {
       const current = await readCanvas(page, studio);
       const center = centerOfView(current);
       const shift = Math.hypot(center.x - expectedCenter.x, center.y - expectedCenter.y);
-      const scale = Math.abs(current.zoom - followZoom(current, leader, studio.edition));
+      const scale = Math.abs(current.zoom - followZoom(current, leader));
       return shift < 4 && scale < 0.025;
     })
     .toBe(true);
@@ -202,18 +199,13 @@ test("[COLLAB-PRESENCE-05] 复制链接保留分享面板位置", async ({
     await expect.poll(probe.copyCount).toBe(2);
     await probe.checkpoint(board, "viewer");
 
-    if (studio.edition === "ii") {
-      const copied = viewer.getByText("已复制", { exact: true });
-      await expect(copied).toBeVisible();
-      await expect(editor.getByText("已复制", { exact: true })).toBeHidden();
-      expect(await positions()).toEqual(before);
-      await screenshot(page, testInfo, "copy-feedback-on-button");
-      await expect(copied).toBeHidden();
-      expect(await positions()).toEqual(before);
-    } else {
-      await expect(viewer).toBeVisible();
-      await screenshot(page, testInfo, "initial-copy-feedback");
-    }
+    const copied = viewer.getByText("已复制", { exact: true });
+    await expect(copied).toBeVisible();
+    await expect(editor.getByText("已复制", { exact: true })).toBeHidden();
+    expect(await positions()).toEqual(before);
+    await screenshot(page, testInfo, "copy-feedback-on-button");
+    await expect(copied).toBeHidden();
+    expect(await positions()).toEqual(before);
   } finally {
     await probe.close();
   }
@@ -241,11 +233,11 @@ test("[COLLAB-PRESENCE-01] 两位编辑者的独立光标按画板坐标显示�
 
     await guestA.mouse.move(40, 12);
     await expect
-      .poll(async () => (await readPeerCursors(page, studio)).map(({ name }) => name))
+      .poll(async () => (await readPeerCursors(page)).map(({ name }) => name))
       .toEqual([secondEditorName]);
     await guestB.close();
     await expect
-      .poll(async () => (await readPeerCursors(page, studio)).length, {
+      .poll(async () => (await readPeerCursors(page)).length, {
         timeout: roomExpiryTimeout,
       })
       .toBe(0);
@@ -281,13 +273,9 @@ test("[COLLAB-PRESENCE-02] 编辑者拖动预览实时到达，松手后才写�
     await guest.mouse.down();
     try {
       await guest.mouse.move(origin.x + 108, origin.y + 52, { steps: 8 });
-      if (studio.edition === "initial") {
-        await expect(page.getByLabel(/正在调整对象$/u)).toBeVisible();
-      } else {
-        await expect
-          .poll(async () => sampleBox(await readCanvas(page, studio)).x)
-          .toBeGreaterThan(initial.x + 50);
-      }
+      await expect
+        .poll(async () => sampleBox(await readCanvas(page, studio)).x)
+        .toBeGreaterThan(initial.x + 50);
       expect(await persisted()).toEqual(before);
       await screenshot(page, testInfo, "owner-sees-move-before-commit");
     } finally {
@@ -368,25 +356,23 @@ test("[COLLAB-PRESENCE-04] 暂离时清理临时画面，重连后恢复视角�
     const cursor = { x: sample.x + 45, y: sample.y + 38 };
     await moveCursor(guest, studio, cursor);
     await expectCursor(page, studio, editorName, cursor);
-    if (studio.edition === "ii") {
-      await setRoomConnectionOffline(page, studio, true);
-      try {
-        await moveCursor(page, studio, { x: sample.x + 12, y: sample.y + 18 });
-        await expect(page.getByText("正在重新连接白板 · 暂停跟随 " + editorName)).toBeVisible();
-        await expect.poll(async () => (await readPeerCursors(page, studio)).length).toBe(0);
-        await screenshot(page, testInfo, "owner-offline-follow-pauses");
-        await pan(guest, studio, 110, 72);
-      } finally {
-        await setRoomConnectionOffline(page, studio, false);
-      }
-      await expect(page.getByText("正在跟随 " + editorName + " 的视角")).toBeVisible();
-      await expectFollowView(page, studio, await readCanvas(guest, studio));
-      await screenshot(page, testInfo, "owner-reconnect-restores-follow");
+    await setRoomConnectionOffline(page, studio, true);
+    try {
+      await moveCursor(page, studio, { x: sample.x + 12, y: sample.y + 18 });
+      await expect(page.getByText("正在重新连接白板 · 暂停跟随 " + editorName)).toBeVisible();
+      await expect.poll(async () => (await readPeerCursors(page)).length).toBe(0);
+      await screenshot(page, testInfo, "owner-offline-follow-pauses");
+      await pan(guest, studio, 110, 72);
+    } finally {
+      await setRoomConnectionOffline(page, studio, false);
     }
+    await expect(page.getByText("正在跟随 " + editorName + " 的视角")).toBeVisible();
+    await expectFollowView(page, studio, await readCanvas(guest, studio));
+    await screenshot(page, testInfo, "owner-reconnect-restores-follow");
 
     await guest.close();
     await expect(button(page, "停止跟随")).toBeHidden({ timeout: roomExpiryTimeout });
-    await expect.poll(async () => (await readPeerCursors(page, studio)).length).toBe(0);
+    await expect.poll(async () => (await readPeerCursors(page)).length).toBe(0);
     await observe(testInfo, "removed-peer-does-not-leave-follow-or-cursor", {
       departureClearsFollow: true,
       departureClearsCursor: true,
@@ -407,11 +393,6 @@ test("[COLLAB-PRESENCE-08] 无跟随时重连只更新顶栏状态，保留窄�
 
   const saved = page.getByRole("status", { name: "已保存", exact: true });
   await expect(saved).toBeVisible();
-  if (studio.edition === "initial") {
-    await observe(testInfo, "initial-chrome-saved", { status: await saved.textContent() });
-
-    return;
-  }
 
   const canvas = page.getByRole("region", { name: title, exact: true });
   const reconnecting = page.getByRole("status", { name: "正在重新连接白板", exact: true });
@@ -471,21 +452,19 @@ test("[COLLAB-PRESENCE-06] 分享面板保持打开时更新成员在线和最�
     await screenshot(page, testInfo, "open-share-member-reconnects");
 
     let finalTab = guest;
-    if (studio.edition === "ii") {
-      finalTab = await room.openGuestTab(guest);
-      await expect(finalTab.getByText(sample.label, { exact: true })).toBeVisible();
-      await expect.poll(() => room.guestViews(editorName)).toEqual({ actors: 1, views: 2 });
-      await screenshot(page, testInfo, "open-share-member-two-tabs");
-      await guest.close();
-      await expect
-        .poll(() => room.guestViews(editorName), { timeout: 2500 })
-        .toEqual({ actors: 1, views: 1 });
-      await expect(online).toBeVisible();
-    }
+    finalTab = await room.openGuestTab(guest);
+    await expect(finalTab.getByText(sample.label, { exact: true })).toBeVisible();
+    await expect.poll(() => room.guestViews(editorName)).toEqual({ actors: 1, views: 2 });
+    await screenshot(page, testInfo, "open-share-member-two-tabs");
+    await guest.close();
+    await expect
+      .poll(() => room.guestViews(editorName), { timeout: 2500 })
+      .toEqual({ actors: 1, views: 1 });
+    await expect(online).toBeVisible();
 
     await finalTab.close();
     await expect(online).toBeHidden({
-      timeout: studio.edition === "ii" ? 2500 : roomExpiryTimeout + 5000,
+      timeout: 2500,
     });
     await expect(offline).toBeVisible();
     await expect(member).toBeVisible();
