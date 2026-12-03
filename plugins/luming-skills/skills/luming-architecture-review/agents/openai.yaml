@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 架构与 Lint 审查"
+  short_description: "从真实需求推导目标架构，查找全库重复实现与跨层依赖，验证 Lint 并给出治理顺序"
+  default_prompt: "使用 $luming-architecture-review 审查整个代码库的架构设计和 Lint 设计。按真实需求描出目标架构，对照七项原则找出现状差距，用正反例验证关键规则，给出按优先级排列、可分批验收的优化建议。"
+policy:
+  allow_implicit_invocation: false
