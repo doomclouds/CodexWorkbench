@@ -67,16 +67,18 @@ export function SvgSourceDialog({
             onValueChange={(title) => onChange({ ...draft, title })}
           />
         )}
-        <TextArea
-          ref={editor}
-          label="SVG 源码"
-          placeholder="粘贴完整的 SVG 源码"
-          rows={14}
-          spellCheck={false}
-          value={draft.source}
-          disabled={inputsLocked}
-          onValueChange={(source) => onChange({ ...draft, source })}
-        />
+        <div className="whiteboard-editor__svg-source-field">
+          <TextArea
+            ref={editor}
+            label="SVG 源码"
+            placeholder="粘贴完整的 SVG 源码"
+            rows={14}
+            spellCheck={false}
+            value={draft.source}
+            disabled={inputsLocked}
+            onValueChange={(source) => onChange({ ...draft, source })}
+          />
+        </div>
         {error && <StatusText message={error} tone="error" announcement="assertive" />}
         <div className="whiteboard-editor__source-actions">
           <Button label="取消" disabled={saving} onActivate={onClose} />

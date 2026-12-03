@@ -29,7 +29,7 @@ function SvgObjectView({ source, label }: SvgObjectProps) {
   if (!resource || failed === resource) {
     const message = source ? 'SVG 图解无法显示。' : '正在读取 SVG 源码。';
     return (
-      <div className="studio-ui-svg-object">
+      <div className="studio-ui-svg-object" data-svg-loading={source ? undefined : ''}>
         <StatusText message={message} />
       </div>
     );

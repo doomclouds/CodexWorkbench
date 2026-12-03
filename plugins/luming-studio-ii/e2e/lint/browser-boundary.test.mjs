@@ -180,7 +180,17 @@ const whiteboardScopedFixtures = [
   ],
   ["whiteboard-basics/persistence", ["controlNextCanvasSave", "enableCanvasClipboard"]],
   ["whiteboard-editing/html", ["embedFrame"]],
-  ["whiteboard-editing/svg", ["countCanvasEmbeds", "htmlPageFrame", "inspectEmbedPaint"]],
+  [
+    "whiteboard-editing/svg",
+    [
+      "countCanvasEmbeds",
+      "holdObjectPayloads",
+      "htmlPageFrame",
+      "inspectEmbedPaint",
+      "readSvgBodies",
+      "readSvgSourceDialog",
+    ],
+  ],
   [
     "whiteboard-editing/document",
     [
@@ -374,6 +384,22 @@ test("limits the retained HTML source read to the whiteboard SVG conversion scen
   const aliased = scenario(
     "  const read = studio.readConvertedEmbedSource; await read(board, 'old-figure');",
   );
+  assert.deepEqual(
+    (await messages(aliased, "whiteboard-editing/svg.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
+  );
+});
+
+test("limits the native SVG seeder to the SVG scenario", async () => {
+  const direct = scenario(
+    '  const svg = await studio.seedSvgBoard("SVG", []); await page.goto(svg.url);',
+  );
+  assert.deepEqual(await messages(direct, "whiteboard-editing/svg.spec.mjs"), []);
+  assert.deepEqual(
+    (await messages(direct, "whiteboard-editing/html.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
+  );
+  const aliased = scenario('  const seed = studio.seedSvgBoard; await seed("SVG", []);');
   assert.deepEqual(
     (await messages(aliased, "whiteboard-editing/svg.spec.mjs")).map(({ messageId }) => messageId),
     ["fixtureMethod"],

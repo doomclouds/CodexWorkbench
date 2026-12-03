@@ -184,6 +184,15 @@
   gap: 12px;
 }
 
+.whiteboard-editor__svg-source-field .studio-ui-field__label {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .whiteboard-editor__source-actions {
   display: flex;
   flex-wrap: wrap;
