@@ -227,6 +227,10 @@ function readInitialPayload(
   }
 
   const bodyKind = requireField(value.body.case, 'Initial payload body');
+  if (bodyKind === 'embed') {
+    throw new HttpRequestError(400, 'Legacy whiteboard HTML is no longer supported');
+  }
+
   const converted = toJson(ObjectPayloadSchema, value);
   const data =
     converted && typeof converted === 'object' && !Array.isArray(converted)

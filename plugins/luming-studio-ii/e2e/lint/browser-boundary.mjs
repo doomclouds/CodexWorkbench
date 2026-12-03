@@ -36,7 +36,6 @@ const whiteboardFixtureSpecs = new Set(
     "whiteboard-topbar/sharing-recovery",
     "whiteboard-topbar/overlays",
     "whiteboard-topbar/export-fidelity",
-    "whiteboard-topbar/scripted-export",
     "whiteboard-collaboration/presence",
     "whiteboard-collaboration/geometry",
     "whiteboard-collaboration/content",
@@ -44,8 +43,8 @@ const whiteboardFixtureSpecs = new Set(
 );
 const scopedFixtureMethods = new Map([
   ["seedSvgBoard", pathOfSpec("whiteboard-editing/svg")],
+  ["readPreparedSvgPreviews", pathOfSpec("whiteboard-editing/svg")],
   ["seedVersionMoves", pathOfSpec("whiteboard-topbar/history")],
-  ["readConvertedEmbedSource", pathOfSpec("whiteboard-editing/svg")],
   ["seedHtmlPage", pathOfSpec("workbench/html-pages")],
   ["saveHtmlPage", pathOfSpec("workbench/html-pages")],
 ]);
@@ -79,10 +78,10 @@ const scopedFixtureImports = new Map(
     [
       "whiteboard-editing/svg",
       [
-        "countCanvasEmbeds",
         "holdObjectPayloads",
-        "htmlPageFrame",
-        "inspectEmbedPaint",
+        "inspectCanvasObjectPaint",
+        "missingSvgPreviews",
+        "observeSvgPayloadReads",
         "readSvgBodies",
         "readSvgSourceDialog",
       ],
@@ -127,7 +126,6 @@ const scopedFixtureImports = new Map(
     ],
     ["whiteboard-topbar/overlays", ["seedTopbarSuggestion", "seedTopbarAgentWorkspace"]],
     ["whiteboard-topbar/export-fidelity", ["downloadBoardExport", "inspectBoardExport"]],
-    ["whiteboard-topbar/scripted-export", ["downloadBoardExport", "inspectBoardExport"]],
     [
       "whiteboard-collaboration/presence",
       ["workbenchLinkProbe", "readPeerCursors", "readPlacementPreview", "setRoomConnectionOffline"],
@@ -136,7 +134,6 @@ const scopedFixtureImports = new Map(
     [
       "whiteboard-collaboration/content",
       [
-        "countCanvasEmbeds",
         "workbenchLinkProbe",
         "chooseBoardMedia",
         "mediaDisplaySize",

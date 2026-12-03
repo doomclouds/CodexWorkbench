@@ -51,6 +51,8 @@ message FeedbackDocumentAnchor {
 }
 
 message FeedbackHtmlAnchor {
+  option deprecated = true;
+
   repeated string node_ids = 1;
   optional uint64 source_revision = 2;
 }
@@ -64,7 +66,7 @@ message FeedbackContentPoint {
   oneof content {
     FeedbackDocumentAnchor document = 6;
     string todo_item_id = 7;
-    FeedbackHtmlAnchor html = 8;
+    FeedbackHtmlAnchor html = 8 [deprecated = true];
   }
 }
 

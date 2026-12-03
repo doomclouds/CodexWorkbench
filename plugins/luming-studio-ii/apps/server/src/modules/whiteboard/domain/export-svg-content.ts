@@ -349,21 +349,6 @@ function svgSourceMarkup(object: BoardObject, source: JsonValue | undefined) {
   return `<image width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" href="${uri}"/>`;
 }
 
-function legacyEmbedPlaceholder(object: BoardObject) {
-  const { width, height } = object.geometry;
-  const label = object.label || '旧 HTML 图解';
-  const caption = svgLabel(
-    label,
-    Math.max(width - 24, 0),
-    Math.max(height - 16, 0),
-    {},
-    false,
-    'literal',
-  );
-
-  return `<rect width="${width}" height="${height}" rx="4" fill="#f5f5f5" stroke="#bfc0c0"/><g transform="translate(12 8)">${caption}</g>`;
-}
-
 export function svgContent(
   object: BoardObject,
   payload: PayloadRecord | undefined,
@@ -375,12 +360,6 @@ export function svgContent(
   switch (object.kind) {
     case 'svg':
       return payload?.bodyKind === 'svg' ? svgSourceMarkup(object, data.source) : undefined;
-    case 'html':
-    case 'diagram':
-    case 'chart':
-      return payload?.bodyKind === 'embed'
-        ? (svgSourceMarkup(object, data.html) ?? legacyEmbedPlaceholder(object))
-        : undefined;
     case 'image':
     case 'video':
       return svgImage(object, data, assets);

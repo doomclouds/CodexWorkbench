@@ -7,7 +7,7 @@ import {
   type CanvasProps,
   type CanvasViewport,
 } from '../../ui/domain/canvas/index.js';
-import { studioObjectExtensions } from '../../ui/domain/objects/index.js';
+import { studioObjectExtensions, SvgPreviewDisplay } from '../../ui/domain/objects/index.js';
 import {
   DocumentCanvasAssets,
   DocumentCanvasDraftPublisher,
@@ -36,6 +36,7 @@ import { readFeedbackView, useWorkspaceAnnotation } from './use-workspace-annota
 import { useWorkspaceEditing } from './use-workspace-editing.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { useWorkspaceTransfers } from './use-workspace-transfers.js';
+import { useSvgPreviews } from './use-svg-previews.js';
 import {
   BoardViewReporter,
   readInitialWorkspaceView,
@@ -64,6 +65,10 @@ export interface WhiteboardEditorSurfaceProps {
 }
 
 type SceneProjection = NonNullable<ReturnType<typeof projectScene>>;
+
+function sourcePending(id: string | undefined, payloadById: ReadonlyMap<string, unknown>) {
+  return id !== undefined && !payloadById.has(id);
+}
 
 interface BoardWorkspaceProps {
   readonly state: WhiteboardReadyState;
@@ -196,14 +201,12 @@ function BoardWorkspace({
   const editingSelection = useWorkspaceSelection({
     initialSelectedIds: initial.selectedIds,
     projection,
-    payloads: state.payloads,
   });
   const {
     selected,
     selection,
     selectedObjects,
     selectionLocks,
-    selectedHtmlId,
     menuAnchor,
     dismissMenu,
     objectEdit,
@@ -218,6 +221,13 @@ function BoardWorkspace({
     handleFormatObject,
     onRenameSection,
   } = editingSelection;
+  const svgPreviews = useSvgPreviews(
+    board,
+    service,
+    features.prepareSvgPreview,
+    selection,
+    session,
+  );
   const projected = useMemo(
     () => projectPayloads(projection, state.payloads),
     [projection, state.payloads],
@@ -349,7 +359,6 @@ function BoardWorkspace({
   const svgEditor = useBoardSvgSourceEditor({
     submit: handleObjectIntent,
     canEdit: editingReady && online && mayEdit,
-    onSaveLegacyHtml: features.onSaveLegacyHtml,
   });
 
   function handleEditObject(id: string) {
@@ -504,7 +513,7 @@ function BoardWorkspace({
       canEdit={canEdit}
       onOpenViewing={(trigger) => handleOpenViewing(selection, trigger)}
       onEditObject={handleEditObject}
-      selectedHtmlId={selectedHtmlId}
+      svgSourcePending={sourcePending(svgPreviews.selectedId, projected.payloadById)}
       onAction={geometry.handleSelectionAction}
       moreOpen={menuAnchor !== null}
       onOpenMore={handleSelectionMenu}
@@ -542,61 +551,67 @@ function BoardWorkspace({
     );
 
     return (
-      <WorkspaceCanvas
-        viewOnly={viewOnly}
-        annotating={annotationActive}
-        input={{
-          ref: canvasRef,
-          viewId: board.boardId,
-          label: title,
-          scene: viewOnly ? projected.scene : canvasScene,
-          selection: canvasSelection,
-          tool,
-          penStyle: { stroke: penColor, width: canvasPenWidth },
-          fitOnMount: hasOpeningObjects && features.fitOnMount,
-          initialViewport: initial.viewport,
-          viewportRequest,
-          showGrid,
-          presentation: scope,
-          selectionActions,
-          canEdit,
-          canDraw,
-          pendingResizeObjectId: online && !annotationActive ? pendingPlacement?.id : undefined,
-          nudgeSave: online && !annotationActive ? move.nudgeSave : undefined,
-          canEditExpandedObject: canEditExpanded,
-          pendingEdits,
-          objectExtensions: editService ? studioObjectExtensions : moveExtensions,
-          payloadById: projected.payloadById,
-          onSelectionChange: changeSelection,
-          onToolChange: handleToolChange,
-          onContextMenu: handleContextMenu,
-          blankDoubleClickPlacement: textExtension.placement,
-          editObjectRequest: objectEdit,
-          formatObjectRequest,
-          onEditIntent: handleEdit,
-          canWriteObject: content.canWriteObject,
-          onObjectIntent: handleObjectIntent,
-          downloadFile: features.downloadObjectFile,
-          annotationActive,
-          onAnnotateContent:
-            renderFeedback && canComment ? annotation.onAnnotateContent : undefined,
-          contentTracking: contentTracking.tracking,
-          nativeSourceRequest,
-          onOpenNativeSource: openNativeSource,
-          nativeSourceLabel,
-          onOpenPresentation: handleOpenViewing,
-          onClosePresentation: exit,
-          onViewportChange: setViewport,
-          onViewportPreview: publishPreview,
-          onViewportSizeChange: setViewportSize,
-          onViewportNavigation: viewOnly ? undefined : room?.onStopFollowing,
-          onWorldPointerChange: viewOnly ? undefined : room?.onCursorChange,
-          onGesturePreviewChange: room?.onGesturePreviewChange,
-          onObjectEditingChange: room ? handleObjectEditing : undefined,
-          remoteGesturePreviews: room?.remoteGesturePreviews,
-          onVisibleObjectsChange: session.observeVisible,
-        }}
-      />
+      <SvgPreviewDisplay.Provider value={svgPreviews.display}>
+        <WorkspaceCanvas
+          viewOnly={viewOnly}
+          annotating={annotationActive}
+          input={{
+            ref: canvasRef,
+            viewId: board.boardId,
+            label: title,
+            scene: viewOnly ? projected.scene : canvasScene,
+            selection: canvasSelection,
+            tool,
+            penStyle: { stroke: penColor, width: canvasPenWidth },
+            fitOnMount: hasOpeningObjects && features.fitOnMount,
+            initialViewport: initial.viewport,
+            viewportRequest,
+            showGrid,
+            presentation: scope,
+            selectionActions,
+            canEdit,
+            canDraw,
+            pendingResizeObjectId: online && !annotationActive ? pendingPlacement?.id : undefined,
+            nudgeSave: online && !annotationActive ? move.nudgeSave : undefined,
+            canEditExpandedObject: canEditExpanded,
+            pendingEdits,
+            objectExtensions: editService ? studioObjectExtensions : moveExtensions,
+            payloadById: projected.payloadById,
+            onSelectionChange: changeSelection,
+            onToolChange: handleToolChange,
+            onContextMenu: handleContextMenu,
+            blankDoubleClickPlacement: textExtension.placement,
+            editObjectRequest: objectEdit,
+            formatObjectRequest,
+            onEditIntent: handleEdit,
+            canWriteObject: content.canWriteObject,
+            onObjectIntent: handleObjectIntent,
+            downloadFile: features.downloadObjectFile,
+            annotationActive,
+            onAnnotateContent:
+              renderFeedback && canComment ? annotation.onAnnotateContent : undefined,
+            contentTracking: contentTracking.tracking,
+            nativeSourceRequest,
+            onOpenNativeSource: openNativeSource,
+            nativeSourceLabel,
+            onOpenPresentation: handleOpenViewing,
+            onClosePresentation: exit,
+            onViewportChange: setViewport,
+            onViewportPreview: publishPreview,
+            onViewportSizeChange: setViewportSize,
+            onViewportNavigation: viewOnly ? undefined : room?.onStopFollowing,
+            onWorldPointerChange: viewOnly ? undefined : room?.onCursorChange,
+            onGesturePreviewChange: room?.onGesturePreviewChange,
+            onObjectEditingChange: room ? handleObjectEditing : undefined,
+            remoteGesturePreviews: room?.remoteGesturePreviews,
+            onVisibleObjectsChange: svgPreviews.observeViewport
+              ? undefined
+              : session.observeVisible,
+            onVisibleViewportChange: svgPreviews.observeViewport,
+            immediateStaticZoom: svgPreviews.immediateStaticZoom,
+          }}
+        />
+      </SvgPreviewDisplay.Provider>
     );
   }
   const exportAnchor = panels.exportAnchor;
@@ -859,7 +874,6 @@ function BoardWorkspace({
             title,
             revision: board.revision,
             selectedIds: selection,
-            selectedHtmlId,
           }}
           render={renderExport}
           onClose={panels.closeExport}

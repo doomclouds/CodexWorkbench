@@ -7,7 +7,6 @@ import {
   optionalString,
   record,
   remapContent,
-  remapMarkup,
   remapSource,
   requiredId,
   sequence,
@@ -194,20 +193,6 @@ function cropValue(value: unknown) {
   };
 }
 
-function embedPayload(element: ArchiveData, title: string, resolveSource: SourceResolver) {
-  const html = optionalString(element.html, 'embed markup');
-
-  return {
-    title,
-    html: html === undefined ? undefined : remapMarkup(html, resolveSource),
-    sourceRevision:
-      element.sourceRevision === undefined
-        ? undefined
-        : unsignedInteger(element.sourceRevision, 'embed source revision'),
-    state: remapContent(element.state, resolveSource),
-  };
-}
-
 export interface SceneContentContext {
   readonly geometry: SceneGeometry;
   readonly kind: string;
@@ -237,10 +222,6 @@ export function payloadFor(
       return { bodyKind: 'todo', data: todoPayload(element.data, label, origin) };
     case 'table':
       return { bodyKind: 'table', data: tablePayload(element.data, label) };
-    case 'html':
-    case 'diagram':
-    case 'chart':
-      return { bodyKind: 'embed', data: embedPayload(element, label, resolveSource) };
     case 'image':
       return {
         bodyKind: 'image',

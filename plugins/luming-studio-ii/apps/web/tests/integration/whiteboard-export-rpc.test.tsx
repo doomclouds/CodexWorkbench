@@ -199,6 +199,20 @@ test('emits an SVG download from the frozen browser layout response', async () =
   });
 });
 
+test('passes only native region fields to the browser renderer', async () => {
+  const regions = browserSource.regions.map((region) => ({ ...region, scripted: true }));
+  const exportBoard = createWhiteboardExportService(
+    respond({ result: { case: 'browserPng', value: { ...browserSource, regions } } }),
+    async (received) => {
+      expect(received.regions).toEqual(browserSource.regions);
+
+      return renderedPng;
+    },
+  );
+
+  await expect(exportBoard({ ...request, format: 'png' })).resolves.toMatchObject({ kind: 'file' });
+});
+
 test('rejects an unexpected revision and non-image PNG bytes before downloading', async () => {
   const exportBoard = createWhiteboardExportService(
     respond({ result: { case: 'browserPng', value: browserSource } }),

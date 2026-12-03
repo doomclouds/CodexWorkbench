@@ -36,7 +36,7 @@ import {
   prepareBoardVideo,
   readCanvasClipboard,
   readArchivedDocumentAsset,
-  readArchivedHtmlAsset,
+  prepareSvgPreview,
   readDocumentImageFile,
   readPreferences,
   readStudioGuestEntry,
@@ -121,7 +121,7 @@ createRoot(container).render(
     clipboard={{ writeText: copyShareLink, readText: readCanvasClipboard }}
     localDrafts={{ actorId: 'owner', storage: createBoardDraftStorage(createCommandId) }}
     readDocumentAsset={readArchivedDocumentAsset}
-    readLegacyHtmlAsset={readArchivedHtmlAsset}
+    prepareSvgPreview={prepareSvgPreview}
     readDocumentImageFile={readDocumentImageFile}
     editService={editService}
     historyService={historyService}

@@ -93,8 +93,8 @@ function visibleRichText(text: string) {
     .join('\n');
 }
 
-function htmlText(html: string) {
-  const source = parse(html);
+function markupText(markup: string) {
+  const source = parse(markup);
   const nodes: (DefaultTreeAdapterMap['node'] | 'break')[] = [source];
   const text: string[] = [];
   for (let node = nodes.pop(); node; node = nodes.pop()) {
@@ -165,14 +165,10 @@ function* payloadSources(payload: ObjectPayload | undefined): Generator<SearchSo
     case 'table':
       yield* tableSources(body.value.grid);
       break;
-    case 'embed':
-      if (body.value.html) {
-        yield { text: htmlText(body.value.html) };
-      }
-      break;
     case 'svg':
-      yield { text: htmlText(body.value.source) };
+      yield { text: markupText(body.value.source) };
       break;
+    case 'embed':
     case 'extension':
     case 'image':
     case 'ink':

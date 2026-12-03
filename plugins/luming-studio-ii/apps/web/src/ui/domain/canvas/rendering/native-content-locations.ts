@@ -68,10 +68,6 @@ function useNativeContentLocations(
       const locations = new Map<string, CanvasContentLocation>();
       for (const request of requests) {
         const { target, reveal } = request;
-        if (target.kind === 'html') {
-          continue;
-        }
-
         const id = target.kind === 'todo' ? target.itemId : target.blockIds[0];
         const node = id && nodes.get(id);
         if (!node) {

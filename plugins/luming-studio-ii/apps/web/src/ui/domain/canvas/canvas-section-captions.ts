@@ -1,19 +1,10 @@
-import {
-  embedCaptionGap,
-  embedCaptionHeight,
-  hasEmbedCaption,
-  minimumEmbedBodyHeight,
-  sectionOverview,
-  usesSectionOverview,
-  type EmbedCaptionPlacement,
-} from './adapters/caption-metrics.js';
+import { sectionOverview, usesSectionOverview } from './adapters/caption-metrics.js';
 import type { CanvasGeometry, CanvasObject, CanvasRect } from './contracts.js';
 import type { ProjectedCanvasObject, SceneIndex } from './scene/index.js';
 import { rectContainsRect } from './viewport/index.js';
 
 interface CaptionLayout {
   readonly sectionWidths: ReadonlyMap<string, number>;
-  readonly embedPlacements: ReadonlyMap<string, EmbedCaptionPlacement>;
 }
 
 function above(geometry: CanvasGeometry, height: number, gap: number): CanvasRect {
@@ -40,12 +31,6 @@ function eligibleSection({ object, geometry }: ProjectedCanvasObject, zoom: numb
     geometry.width * zoom >= sectionOverview.minimumWidth && geometry.height * zoom >= 12;
 
   return object.kind === 'section' && Boolean(object.label.trim()) && fits;
-}
-
-function eligibleEmbed({ object, geometry }: ProjectedCanvasObject, zoom: number) {
-  const fits = geometry.width * zoom >= 64 && geometry.height * zoom >= 20;
-
-  return hasEmbedCaption(object.kind) && Boolean(object.label.trim()) && fits;
 }
 
 function bodyBlocks(
@@ -94,61 +79,6 @@ function sectionWidth(index: SceneIndex, section: ProjectedCanvasObject, zoom: n
   return candidate.width;
 }
 
-function embedBands({ geometry }: ProjectedCanvasObject, zoom: number) {
-  const height = embedCaptionHeight / zoom;
-  const gap = embedCaptionGap / zoom;
-  const { x, y, width } = geometry;
-
-  return {
-    above: above(geometry, height, gap),
-    inside: { x, y, width, height },
-  };
-}
-
-function embedPlacement(
-  index: SceneIndex,
-  embedded: ProjectedCanvasObject,
-  zoom: number,
-  sectionWidths: CaptionLayout['sectionWidths'],
-) {
-  const bands = embedBands(embedded, zoom);
-  const lift = Math.max((sectionOverview.height + sectionOverview.gap) / zoom, 35);
-  const height = bands.above.height + embedCaptionGap / zoom + bands.inside.height + lift;
-  const neighbors = index.queryEntries({ ...bands.above, height });
-  const rank = index.getEntry(embedded.object.id)?.layer ?? Infinity;
-
-  function blocked(band: CanvasRect, external: boolean) {
-    return neighbors.some(({ projected, bounds, layer }) => {
-      const { object } = projected;
-      if (object.id === embedded.object.id) {
-        return false;
-      }
-      if (bodyBlocks(object, bounds, embedded.geometry, band)) {
-        return true;
-      }
-
-      if (eligibleSection(projected, zoom)) {
-        const title = sectionBand(projected, zoom);
-        const width = sectionWidths.get(object.id) ?? title.width;
-
-        return width > 0 && intersects({ ...title, width }, band);
-      }
-
-      const canBlock = external && layer < rank && eligibleEmbed(projected, zoom);
-
-      return canBlock && intersects(embedBands(projected, zoom).above, band);
-    });
-  }
-
-  if (!blocked(bands.above, true)) {
-    return 'above';
-  }
-
-  const bodyFits = embedded.geometry.height * zoom >= embedCaptionHeight + minimumEmbedBodyHeight;
-
-  return bodyFits && !blocked(bands.inside, false) ? 'inside' : undefined;
-}
-
 function sectionCaptionWidths(
   index: SceneIndex,
   objects: readonly ProjectedCanvasObject[],
@@ -179,18 +109,5 @@ export function canvasCaptionLayout(
   zoom: number,
 ): CaptionLayout {
   const sectionWidths = sectionCaptionWidths(index, objects, zoom);
-  const embedPlacements = new Map<string, EmbedCaptionPlacement>();
-
-  for (const embedded of objects) {
-    if (!eligibleEmbed(embedded, zoom)) {
-      continue;
-    }
-
-    const placement = embedPlacement(index, embedded, zoom, sectionWidths);
-    if (placement) {
-      embedPlacements.set(embedded.object.id, placement);
-    }
-  }
-
-  return { sectionWidths, embedPlacements };
+  return { sectionWidths };
 }

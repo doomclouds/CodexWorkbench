@@ -29,7 +29,7 @@ function getObject(
            p.payload_version
     FROM board_objects AS o
     LEFT JOIN object_payloads AS p ON p.board_id = o.board_id AND p.object_id = o.object_id
-    WHERE o.board_id = ? AND o.object_id = ?
+    WHERE o.board_id = ? AND o.object_id = ? AND o.kind NOT IN ('html', 'diagram', 'chart')
   `);
   statement.setReadBigInts(true);
   const row = statement.get(boardId, objectId);

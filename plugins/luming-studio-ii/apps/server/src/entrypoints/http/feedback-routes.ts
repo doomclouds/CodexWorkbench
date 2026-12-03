@@ -77,11 +77,10 @@ function readContent(content: FeedbackContentPoint['content']): FeedbackContentU
     case 'todoItemId':
       return { kind: 'todo', itemId: requireId(content.value) };
     case 'html':
-      return {
-        kind: 'html',
-        nodeIds: content.value.nodeIds,
-        sourceRevision: requireVersion(content.value.sourceRevision),
-      };
+      throw new HttpRequestError(
+        400,
+        'Legacy whiteboard HTML feedback anchors are no longer supported.',
+      );
     case undefined:
       throw new HttpRequestError(400, 'Feedback content anchor unit is required.');
   }
@@ -213,11 +212,6 @@ function writeContent(
       return { case: 'document', value: { blockIds: [...unit.blockIds] } };
     case 'todo':
       return { case: 'todoItemId', value: unit.itemId };
-    case 'html':
-      return {
-        case: 'html',
-        value: { nodeIds: [...unit.nodeIds], sourceRevision: unit.sourceRevision },
-      };
   }
 }
 

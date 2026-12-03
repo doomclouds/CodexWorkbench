@@ -63,10 +63,18 @@ export function useCanvasFrame(
   options: {
     onViewportChange?: (viewport: CanvasViewport) => void;
     onViewportPreview?: (viewport: CanvasViewport) => void;
+    onRetainedViewport?: (viewport: CanvasViewport) => void;
     shouldHoldViewport: (previous: CanvasViewport, next: CanvasViewport) => boolean;
+    immediateStaticZoom?: boolean;
   },
 ) {
-  const { onViewportChange, onViewportPreview, shouldHoldViewport } = options;
+  const {
+    onViewportChange,
+    onViewportPreview,
+    onRetainedViewport,
+    shouldHoldViewport,
+    immediateStaticZoom,
+  } = options;
   const [snapshot, setSnapshot] = useState<CanvasFrameSnapshot>(() => {
     const viewport = normalizeViewport(initialViewport);
 
@@ -165,11 +173,14 @@ export function useCanvasFrame(
     present(current.current.viewport, current.current.continuousZoom);
     committed.current = current.current;
     const frame = current.current;
+    const liveDetail = immediateStaticZoom && frame.continuousZoom;
     const retainWindow =
       frame.continuousZoom && canHoldViewport.current(rendered.current.viewport, frame.viewport);
 
     if (!retainWindow) {
-      publish(frame);
+      publish(frame, liveDetail);
+    } else if (liveDetail) {
+      onRetainedViewport?.(frame.viewport);
     }
 
     const preview = retainWindow ? previewObserver.current : undefined;
@@ -178,7 +189,7 @@ export function useCanvasFrame(
     } else {
       reportViewport(frame.viewport);
     }
-  }, [present, publish, reportViewport]);
+  }, [immediateStaticZoom, onRetainedViewport, present, publish, reportViewport]);
 
   const schedule = useCallback(() => {
     const view = root.current?.ownerDocument.defaultView;

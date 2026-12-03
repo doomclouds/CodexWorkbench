@@ -13,7 +13,8 @@ export {
 export { createServiceLifecycle } from './service-lifecycle.js';
 export { createMcpSpool } from './mcp-spool.js';
 export { createMcpFileAccess } from './mcp-files.js';
-export { renderSvgPng, validateSvgUpload } from './png-renderer/index.js';
+export { renderSvgPng, renderSvgPreviewPng, validateSvgUpload } from './png-renderer/index.js';
+export { createSvgPreviewCache } from './svg-preview/index.js';
 
 export type SqliteConnection = Pick<DatabaseSync, 'exec' | 'prepare'>;
 export type SqliteRow = Record<string, SQLOutputValue>;

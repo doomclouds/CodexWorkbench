@@ -38,7 +38,6 @@ const shapes = new Set<string>([
 
 const contentKinds = new Set<string>([
   'native',
-  'html',
   'svg',
   'document',
   'todo',
@@ -46,8 +45,6 @@ const contentKinds = new Set<string>([
   'image',
   'video',
   'link',
-  'diagram',
-  'chart',
   'text',
   'note',
   'sticker',
@@ -256,17 +253,6 @@ function projectPayloadValue(
   switch (kind) {
     case 'document':
       return { ...value, version };
-    case 'embed': {
-      const sourceRevision = value.sourceRevision;
-
-      return {
-        ...value,
-        id,
-        version,
-        sourceRevision:
-          typeof sourceRevision === 'bigint' ? safeVersion(sourceRevision) : sourceRevision,
-      };
-    }
     case 'todo':
       return projectTodoValue(value, id, version);
     case 'table':

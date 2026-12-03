@@ -15,7 +15,6 @@ export interface CatalogThumbnailObject extends Point {
   readonly appearance?: string;
   readonly detail?: string;
   readonly content?: JsonRecord;
-  readonly html?: string;
   readonly image?: string;
 }
 
@@ -269,12 +268,6 @@ function detailedContent(
     const graphic = renderThumbnailSticker(object.content?.stickerId, dimensions(frame));
 
     return graphic ?? previewLabel(textValue(object.content?.fallback) || object.label, frame);
-  }
-  if (object.html) {
-    const { x, y } = frame;
-    const size = `width="${object.width}" height="${object.height}"`;
-
-    return `${shape}<g transform="translate(${x} ${y}) scale(${scale})"><foreignObject ${size} style="overflow:hidden">${object.html}</foreignObject></g>`;
   }
   if (object.image && inlineImage.test(object.image)) {
     return shape + previewImage(object.image, object.content, frame);

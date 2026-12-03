@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { encodeFixtureBoardArchive } from "./board-fixtures.mjs";
 
 const archiveFixture = new URL(
   "../../apps/server/tests/fixtures/archives/legacy-v4.studio.zip",
@@ -12,6 +13,47 @@ async function archiveFiles(fixture) {
         name: "legacy-v4.studio.zip",
         mimeType: "application/zip",
         buffer: await readFile(archiveFixture),
+      };
+    case "retired-object":
+      return {
+        name: "retired-object.studio.zip",
+        mimeType: "application/zip",
+        buffer: Buffer.from(
+          encodeFixtureBoardArchive({
+            artifactId: "retired-object-archive",
+            title: "包含退役对象的白板",
+            entries: {},
+            index: {},
+            objects: [
+              {
+                id: "retired-card",
+                kind: "html",
+                label: "退役网页对象",
+                x: 100,
+                y: 100,
+                width: 320,
+                height: 180,
+              },
+            ],
+            encodeNativeObject: ({ id, kind, label, x, y, width, height }) => ({
+              id,
+              type: kind,
+              text: label,
+              x,
+              y,
+              w: width,
+              h: height,
+              version: 1,
+              studioII: {
+                kind,
+                geometryVersion: "0",
+                payloadVersion: "0",
+                bodyKind: "embed",
+                data: { title: label, html: "<p>已保存的旧版对象</p>" },
+              },
+            }),
+          }),
+        ),
       };
     case "invalid":
       return {

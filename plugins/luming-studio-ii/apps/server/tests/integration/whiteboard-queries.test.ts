@@ -29,7 +29,41 @@ import {
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const server = useWhiteboardTestServer();
-const { getBoardScene, getCommandReceipt, getObjectPayloads } = WhiteboardService.method;
+const { getBoardScene, getCommandReceipt, getObjectPayloads, getSvgPreviews } =
+  WhiteboardService.method;
+const previewTarget = { objectId: documentId, payloadVersion: 0n, edge: 256 };
+
+test('counts preview misses and accepts multiple sizes for one source version', async () => {
+  const result = await callWhiteboard(server.address, viewerId, getSvgPreviews, {
+    boardId: mainBoardId,
+    targets: [previewTarget, { ...previewTarget, edge: 640 }, { ...previewTarget, edge: 1024 }],
+  });
+  expect(result).toMatchObject({ boardId: mainBoardId, processedCount: 3, previews: [] });
+});
+
+test.each([
+  ['missing version', [{ ...previewTarget, payloadVersion: undefined }]],
+  ['unknown size', [{ ...previewTarget, edge: 512 }]],
+  ['duplicate size', [previewTarget, { ...previewTarget, payloadVersion: 1n }]],
+  [
+    'too many targets',
+    Array.from({ length: 97 }, (_, id) => ({ ...previewTarget, objectId: 'svg-' + id })),
+  ],
+])('rejects an SVG preview query with %s', async (_label, targets) => {
+  const response = await sendWhiteboardRequest(server.address, viewerId, getSvgPreviews, {
+    boardId: mainBoardId,
+    targets,
+  });
+  expect(response.status).toBe(400);
+});
+
+test('requires board membership before reading an empty preview batch', async () => {
+  const request = { boardId: mainBoardId };
+  const denied = await sendWhiteboardRequest(server.address, outsiderId, getSvgPreviews, request);
+  expect(denied.status).toBe(403);
+  const allowed = await callWhiteboard(server.address, viewerId, getSvgPreviews, request);
+  expect(allowed).toMatchObject({ boardId: mainBoardId, processedCount: 0, previews: [] });
+});
 
 test('advertises budgeted reads and defers the current stored payload that exceeds the budget', async () => {
   const { boundedPayloadRead } = await callWhiteboard(server.address, editorId, getBoardScene, {

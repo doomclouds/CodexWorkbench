@@ -905,7 +905,7 @@ test('places the original table from the shape menu, edits a cell and reopens th
   }
 });
 
-test('keeps HTML selection actions in the original order and opens the existing source editor', async () => {
+test('orders SVG selection commands and opens its source editor', async () => {
   const prototype = HTMLDialogElement.prototype;
   const hasModalSupport = typeof prototype.showModal === 'function';
   if (!hasModalSupport) {
@@ -925,23 +925,24 @@ test('keeps HTML selection actions in the original order and opens the existing 
     });
   }
 
-  const html = {
+  const source = '<svg xmlns="http://www.w3.org/2000/svg"><title>当前报表</title></svg>';
+  const svg = {
     ...baseObject,
-    id: 'selected-html',
-    kind: 'html',
+    id: 'selected-svg',
+    kind: 'svg',
     label: '报表图解',
     payloadVersion: 0n,
     geometry: { ...bounds, width: 380, height: 240 },
   };
   const app = geometryFixture({
-    initialObjects: [html],
+    initialObjects: [svg],
     initialPayloads: [
       {
-        id: html.id,
+        id: svg.id,
         version: 0n,
         body: {
-          kind: 'embed',
-          value: { title: html.label, html: '<p>当前报表</p>', sourceRevision: 1 },
+          kind: 'svg',
+          value: { source },
         },
       },
     ],
@@ -952,13 +953,12 @@ test('keeps HTML selection actions in the original order and opens the existing 
     await app.drag({ x: 70, y: 70 }, { x: 70, y: 70 });
     const toolbar = app.host.querySelector<HTMLElement>('[data-canvas-selection-actions]');
     if (!toolbar) {
-      throw new Error('The selected HTML frame must have its own toolbar.');
+      throw new Error('The selected SVG must have its own toolbar.');
     }
 
-    expect(toolbar.querySelector('[title="报表图解"]')?.textContent).toBe('报表图解');
     expect(
       [...toolbar.querySelectorAll('button')].map((control) => control.getAttribute('aria-label')),
-    ).toEqual(['全屏观看选区', '查看原始 HTML', '锁定元素', '图层顺序', '更多操作']);
+    ).toEqual(['全屏观看选区', '编辑 SVG 源码', '锁定元素', '图层顺序', '更多操作']);
 
     await app.click('图层顺序');
     await app.update(() => {
@@ -982,9 +982,11 @@ test('keeps HTML selection actions in the original order and opens the existing 
           new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
         );
     });
-    await app.update(() => button(toolbar, '查看原始 HTML').click());
-    expect(app.host.querySelector('dialog[open]')?.textContent).toContain('原始 HTML');
-    expect(app.host.querySelector('dialog[open] pre')?.textContent).toBe('<p>当前报表</p>');
+    await app.update(() => button(toolbar, '编辑 SVG 源码').click());
+    expect(app.host.querySelector('dialog[open]')?.textContent).toContain('SVG 源码');
+    expect(app.host.querySelector<HTMLTextAreaElement>('dialog[open] textarea')?.value).toBe(
+      source,
+    );
   } finally {
     app.dispose();
     if (!hasModalSupport) {

@@ -1,5 +1,5 @@
 import { exportConnector } from './vector-geometry/export-geometry.js';
-import { renderExportHtml, renderExportHtmlSource } from './export-html.js';
+import { renderExportHtml } from './export-html.js';
 import { renderExportSvg } from './vector-geometry/export-svg.js';
 import {
   maxExportFileBytes,
@@ -149,14 +149,6 @@ export function renderExportFile(
       return renderVectorFile(snapshot, format, command);
     case 'html':
       return encodeFile(snapshot, renderExportHtml(snapshot), 'html', 'text/html');
-    case 'html-source':
-      return encodeFile(
-        snapshot,
-        renderExportHtmlSource(snapshot),
-        'html',
-        'text/html',
-        snapshot.objects[0]?.label || snapshot.board.title,
-      );
     case 'json':
       return encodeFile(snapshot, jsonExport(snapshot), 'json', 'application/json');
   }

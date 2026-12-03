@@ -388,10 +388,11 @@ test("[EDIT-EXTRA-08] 36% 下文字、贴纸、表格、待办和文档保留真
     objects: [
       object,
       {
-        id: "preview-html",
-        kind: "html",
-        label: "已有 HTML",
-        html: "<main><button>HTML 卡片</button></main>",
+        id: "preview-svg",
+        kind: "svg",
+        label: "已有 SVG",
+        source:
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 240"><rect width="440" height="240" fill="teal"/></svg>',
         x: 820,
         y: 185,
         width: 440,
@@ -415,8 +416,8 @@ test("[EDIT-EXTRA-08] 36% 下文字、贴纸、表格、待办和文档保留真
 
   await expect(button(page, "缩放菜单")).toHaveText("36%");
   const view = await readCanvas(page, studio);
-  const html = view.objects.find(({ id }) => id === "preview-html");
-  const htmlPoint = center(html.box);
+  const svg = view.objects.find(({ id }) => id === "preview-svg");
+  const svgPoint = center(svg.box);
   const original = await studio.readBoard(board);
   const blank = { x: view.bounds.x + 355, y: view.bounds.y + 194 };
   const tools = page.getByRole("toolbar", { name: "白板工具" });
@@ -444,49 +445,49 @@ test("[EDIT-EXTRA-08] 36% 下文字、贴纸、表格、待办和文档保留真
 
   await button(tools, "形状").click();
   await button(page, "表格").click();
-  await page.mouse.move(htmlPoint.x, htmlPoint.y);
+  await page.mouse.move(svgPoint.x, svgPoint.y);
   await expect
     .poll(async () => (await readPlacementPreview(page, "table"))?.rows)
     .toEqual([3, 3, 3]);
   const grid = await readPlacementPreview(page, "table");
-  expect(grid.x).toBeCloseTo(htmlPoint.x, 0);
-  expect(grid.y).toBeCloseTo(htmlPoint.y, 0);
+  expect(grid.x).toBeCloseTo(svgPoint.x, 0);
+  expect(grid.y).toBeCloseTo(svgPoint.y, 0);
   expect(grid.width).toBeGreaterThan(160);
   expect(grid.gridLines).toEqual(["solid", "solid"]);
-  await screenshot(page, testInfo, "placement-table-over-html-at-36");
+  await screenshot(page, testInfo, "placement-table-over-svg-at-36");
 
   await button(tools, "形状").click();
   await button(page, "添加任务清单").click();
-  await page.mouse.move(htmlPoint.x, htmlPoint.y);
+  await page.mouse.move(svgPoint.x, svgPoint.y);
   await expect
     .poll(async () => (await readPlacementPreview(page, "todo"))?.progress)
     .toBe("0/0 完成");
   const todo = await readPlacementPreview(page, "todo");
-  expect(todo.x).toBeCloseTo(htmlPoint.x, 0);
-  expect(todo.y).toBeCloseTo(htmlPoint.y, 0);
+  expect(todo.x).toBeCloseTo(svgPoint.x, 0);
+  expect(todo.y).toBeCloseTo(svgPoint.y, 0);
   expect(todo.width).toBeGreaterThan(185);
   expect(todo.height).toBeGreaterThan(145);
   expect(todo.progressWidth).toBeGreaterThan(15);
   expect(todo.text).toMatch(/任务清单/u);
-  await screenshot(page, testInfo, "placement-todo-over-html-at-36");
+  await screenshot(page, testInfo, "placement-todo-over-svg-at-36");
 
   await page.emulateMedia({ colorScheme: "light" });
   await button(tools, "选择").click();
   await button(tools, "形状").click();
   await button(page, "添加文档区域").click();
-  await page.mouse.move(htmlPoint.x, htmlPoint.y);
+  await page.mouse.move(svgPoint.x, svgPoint.y);
   await expect
     .poll(async () => (await readPlacementPreview(page, "document"))?.documentBorder)
     .toBe("dashed");
   const document = await readPlacementPreview(page, "document");
-  expect(document.x).toBeCloseTo(htmlPoint.x, 0);
-  expect(document.y).toBeCloseTo(htmlPoint.y, 0);
+  expect(document.x).toBeCloseTo(svgPoint.x, 0);
+  expect(document.y).toBeCloseTo(svgPoint.y, 0);
   expect(document.width).toBeGreaterThan(235);
   expect(document.height).toBeGreaterThan(195);
   expect(document.iconWidth).toBeGreaterThan(4);
   expect(document.text).toMatch(/文档/u);
   expect(document.text).not.toMatch(/暂未取得文档正文/u);
-  await screenshot(page, testInfo, "placement-document-over-html-at-36-light");
+  await screenshot(page, testInfo, "placement-document-over-svg-at-36-light");
 
   expect(await studio.readBoard(board)).toEqual(original);
 });

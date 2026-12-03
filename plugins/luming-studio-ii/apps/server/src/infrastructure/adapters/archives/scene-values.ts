@@ -1,7 +1,4 @@
-import {
-  rewriteAssetMarkup,
-  rewriteAssetTextValues,
-} from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
+import { rewriteAssetTextValues } from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
 
 export type ArchiveData = Readonly<Record<string, unknown>>;
 export type SourceResolver = (source: string, kind: 'reference' | 'text') => string;
@@ -81,10 +78,6 @@ export function remapSource(value: unknown, name: string, resolveSource: SourceR
   const source = optionalString(value, name);
 
   return source ? resolveSource(source, 'reference') : source;
-}
-
-export function remapMarkup(text: string, resolveSource: SourceResolver): string {
-  return rewriteAssetMarkup(text, (source) => resolveSource(source, 'text'));
 }
 
 export function remapContent(value: unknown, resolveSource: SourceResolver): unknown {

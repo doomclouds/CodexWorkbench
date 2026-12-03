@@ -15,7 +15,7 @@ const documentSpecifier = '@codexworkbench/luming-studio-ii-web/ui/domain/object
 const editsProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 const stickerArtwork = '@codexworkbench/luming-studio-ii-whiteboard-shared/stickers';
 const richTextFormat = '@codexworkbench/luming-studio-ii-whiteboard-shared/rich-text';
-const editingFamilies = ['table', 'embed', 'sticker', 'media'];
+const editingFamilies = ['table', 'svg', 'sticker', 'media'];
 
 const rejected = [
   [
@@ -49,9 +49,14 @@ const rejected = [
     embeddedMarkup,
   ],
   [
-    'SVG importing the executable embed family',
+    'SVG importing a retired object family',
     source + 'svg/SvgObject.tsx',
     "import { embedExtension } from '../embed/index.js';",
+  ],
+  [
+    'reintroducing a retired object family implementation',
+    source + 'embed/host.ts',
+    'export const supported = true;',
   ],
   ...editingFamilies.map((family) => [
     family + ' registration importing the generated edit protocol',
@@ -162,46 +167,14 @@ const rejected = [
     "import { create } from '../../../src/ui/domain/objects/document/editor.js';",
   ],
   [
-    'embed unit imports the component',
-    'tests/unit/objects/embed.test.ts',
-    "import { EmbedObject } from '../../../src/ui/domain/objects/embed/EmbedObject.js';",
-  ],
-  [
     'replacing the real document in a contract test',
     testDocument,
     `import { vi as runner } from 'vitest';\nrunner.mock('${documentSpecifier}', factory);`,
     'canvas/no-test-replacement',
   ],
   ['network from an object', source + 'todo/model.ts', 'window.fetch(path);', browser],
-  ['network from the embed adapter', source + 'embed/host.ts', 'window.fetch(path);', browser],
   [
-    'injecting HTML into the object tree',
-    source + 'embed/EmbedObject.tsx',
-    '<div dangerouslySetInnerHTML={{ __html: source }} />;',
-  ],
-  [
-    'writing overview HTML into the document',
-    source + 'embed/overview-preview.ts',
-    'document.body.innerHTML = source;',
-  ],
-  [
-    'disguising the live document as the preview template',
-    source + 'embed/overview-preview.ts',
-    'const template = document.body;\ntemplate.innerHTML = source;',
-  ],
-  [
-    'creating a live preview document',
-    source + 'embed/overview-preview.ts',
-    'frame.srcdoc = source;',
-  ],
-  [
-    'storage from the embed adapter',
-    source + 'embed/host.ts',
-    'window.localStorage.getItem(key);',
-    browser,
-  ],
-  [
-    'postMessage outside the embed adapter',
+    'whiteboard objects posting messages directly',
     source + 'todo/model.ts',
     'window.postMessage(msg);',
     browser,
@@ -257,18 +230,9 @@ const accepted = [
   ],
   [source + 'document/editor.tsx', "import { BlockNoteEditor } from '@blocknote/core';"],
   [source + 'todo/TodoObject.tsx', "import { Button } from '../../../base/index.js';"],
-  [source + 'embed/host.ts', 'window.parent.postMessage(message, targetOrigin);'],
-  [
-    source + 'embed/overview-preview.ts',
-    "const template = document.createElement('template');\ntemplate.innerHTML = source;",
-  ],
   [
     testDocument,
     "import { DocumentObject } from '../../../src/ui/domain/objects/document/index.js';",
-  ],
-  [
-    'tests/unit/objects/embed.test.ts',
-    "import { frameDocument } from '../../../src/ui/domain/objects/embed/runtime.js';",
   ],
 ];
 

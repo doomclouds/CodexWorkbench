@@ -10,7 +10,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import type { WhiteboardPost } from './contracts.js';
 
-export type ExportBoardFormat = 'png' | 'svg' | 'html' | 'html-source' | 'json' | 'zip';
+export type ExportBoardFormat = 'png' | 'svg' | 'html' | 'json' | 'zip';
 
 export type ExportBoardScope =
   | { readonly kind: 'whole' }
@@ -59,9 +59,16 @@ export type ExportBoard = (
 ) => Promise<ExportBoardResult>;
 
 type BrowserVectorFormat = Extract<ExportBoardFormat, 'png' | 'svg'>;
+type BrowserVectorRegion = Pick<
+  ExportBoardBrowserPng['regions'][number],
+  'index' | 'html' | 'width' | 'height'
+>;
+type BrowserVectorSource = Omit<ExportBoardBrowserPng, '$typeName' | 'regions'> & {
+  readonly regions: readonly BrowserVectorRegion[];
+};
 
 export type RenderBrowserVectorExport = (
-  source: ExportBoardBrowserPng,
+  source: BrowserVectorSource,
   format: BrowserVectorFormat,
   signal?: AbortSignal,
 ) => Promise<Uint8Array>;
@@ -70,7 +77,6 @@ const formats = {
   png: { mimeType: 'image/png', suffix: '.png' },
   svg: { mimeType: 'image/svg+xml', suffix: '.svg' },
   html: { mimeType: 'text/html', suffix: '.html' },
-  'html-source': { mimeType: 'text/html', suffix: '.html' },
   json: { mimeType: 'application/json', suffix: '.json' },
   zip: { mimeType: 'application/zip', suffix: '.studio.zip' },
 } as const;
@@ -78,7 +84,6 @@ const formats = {
 export const wireFormats = {
   png: BoardExportFormat.PNG,
   html: BoardExportFormat.HTML,
-  'html-source': BoardExportFormat.HTML_SOURCE,
   json: BoardExportFormat.JSON,
   svg: BoardExportFormat.SVG,
   zip: BoardExportFormat.ZIP,
@@ -138,7 +143,7 @@ export async function readBrowserVectorFile(
   render: RenderBrowserVectorExport | undefined,
   signal?: AbortSignal,
 ): Promise<ExportBoardFile> {
-  const { filename, revision, svgTemplate, regions } = source;
+  const { filename, revision, width, height, svgTemplate, regions } = source;
   if (revision !== expectedRevision) {
     throw new Error('导出文件版次与请求不一致。');
   }
@@ -155,7 +160,12 @@ export async function readBrowserVectorFile(
   }
 
   signal?.throwIfAborted();
-  const content = await render(source, format, signal);
+  const layout = regions.map(({ index, html, width, height }) => ({ index, html, width, height }));
+  const content = await render(
+    { filename, revision, width, height, svgTemplate, regions: layout },
+    format,
+    signal,
+  );
   signal?.throwIfAborted();
   if (format === 'png' && !pngSignature.every((byte, index) => byte === content[index])) {
     throw new Error('浏览器未返回有效的 PNG 图片。');

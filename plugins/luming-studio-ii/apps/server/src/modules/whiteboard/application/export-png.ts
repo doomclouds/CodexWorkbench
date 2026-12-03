@@ -1,38 +1,12 @@
-import {
-  maxExportFileBytes,
-  type BoardExportPngRegion,
-  type ExportBoardResult,
-} from '../domain/index.js';
+import { maxExportFileBytes, type ExportBoardResult } from '../domain/index.js';
 
-export type SvgPngRenderer = (
-  svg: string,
-  regions?: readonly BoardExportPngRegion[],
-) => Promise<Uint8Array | undefined>;
+export type SvgPngRenderer = (svg: string) => Promise<Uint8Array | undefined>;
 
 export async function renderExportPng(
   source: ExportBoardResult,
   render: SvgPngRenderer | undefined,
   assertAccess: () => void,
 ): Promise<ExportBoardResult> {
-  if (source.kind === 'browserPng') {
-    if (!render || source.regions.some((region) => !region.staticSource || region.scripted)) {
-      return source;
-    }
-
-    const content = await render(source.svgTemplate, source.regions);
-    assertAccess();
-    if (!content?.byteLength || content.byteLength > maxExportFileBytes) {
-      return source;
-    }
-
-    return {
-      kind: 'file',
-      filename: source.filename,
-      revision: source.revision,
-      mimeType: 'image/png',
-      content,
-    };
-  }
   if (source.kind !== 'file') {
     return source;
   }

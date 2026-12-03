@@ -22,6 +22,7 @@ const guestRequestHeaders = { 'x-luming-guest': '1', 'content-type': protobufCon
 export { createBoardDraftStorage } from './board-drafts.js';
 export { prepareBoardImage } from './board-image.js';
 export { prepareBoardVideo } from './board-video.js';
+export { prepareSvgPreview } from './svg-previews.js';
 export { renderBrowserVectorExport } from './board-vector.js';
 export {
   boardRoomClock,
@@ -128,12 +129,6 @@ async function readArchivedAsset(
 
 export function readArchivedDocumentAsset(boardId: string, source: string, signal?: AbortSignal) {
   return readArchivedAsset(boardId, source, (mimeType) => mimeType.startsWith('image/'), signal);
-}
-
-export function readArchivedHtmlAsset(boardId: string, source: string) {
-  return readArchivedAsset(boardId, source, (mimeType) =>
-    /^(?:audio|image|video)\//iu.test(mimeType),
-  );
 }
 
 export function writeStudioLocation(location: StudioLocation) {

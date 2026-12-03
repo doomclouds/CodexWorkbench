@@ -81,7 +81,6 @@ export interface BoardExportContext {
   readonly title: string;
   readonly revision: bigint;
   readonly selectedIds: readonly string[];
-  readonly selectedHtmlId?: string;
 }
 
 export interface BoardExportFrame {
@@ -224,7 +223,18 @@ interface BoardMediaFrame {
   readonly onUploadReady: (upload: BoardMediaUpload | undefined) => void;
 }
 
+interface PreparedSvgPreview {
+  readonly url: string;
+  readonly width: number;
+  readonly height: number;
+  readonly release: () => void;
+}
+
 export interface WhiteboardEditorFeatures {
+  readonly prepareSvgPreview?: (
+    bytes: Uint8Array,
+    signal: AbortSignal,
+  ) => Promise<PreparedSvgPreview>;
   readonly fitOnMount?: boolean;
   readonly initialBoardView?: InitialBoardView;
   readonly theme?: {
@@ -233,10 +243,6 @@ export interface WhiteboardEditorFeatures {
   };
   readonly Viewing: ComponentType<BoardViewingFrame>;
   readonly editService?: WhiteboardEditService;
-  readonly onSaveLegacyHtml?: (input: {
-    readonly title: string;
-    readonly source: string;
-  }) => Promise<void>;
   readonly downloadObjectFile?: CanvasProps['downloadFile'];
   readonly readDocumentAsset?: DocumentCanvasAssetAccess['readAsset'];
   readonly uploadDocumentImage?: DocumentCanvasAssetAccess['uploadImage'];

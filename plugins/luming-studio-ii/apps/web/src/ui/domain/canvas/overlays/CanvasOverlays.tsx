@@ -190,7 +190,7 @@ function SelectionOutline({
 }: SelectionOutlineProps) {
   const resizeHandles = [...cornerHandles, ...selectedResizeEdges(selected, cornerResizeOnly)];
   const singleKind = selected.length === 1 ? selected[0]?.object.kind : undefined;
-  const outsideResize = singleKind === 'document' || singleKind === 'todo' || singleKind === 'html';
+  const outsideResize = singleKind === 'document' || singleKind === 'todo';
   const showStaticCorners =
     !allowResize &&
     (lockedSelection ||

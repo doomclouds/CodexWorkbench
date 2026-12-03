@@ -6,7 +6,12 @@ import type {
   FeedbackThreadStatus,
 } from '../../../modules/feedback/ports/index.js';
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
-import { feedbackJson, readAttachment, readSelectionSnapshot } from './attachment-values.js';
+import {
+  feedbackJson,
+  isRetiredFeedbackObject,
+  readAttachment,
+  readSelectionSnapshot,
+} from './attachment-values.js';
 import { decodeFeedbackContentUnit, encodeFeedbackContentUnit } from './content-source.js';
 import { insertMessage, messageColumns, readMessage } from './messages.js';
 import { readFinite, readText, readUnsigned } from './stored-values.js';
@@ -18,7 +23,7 @@ const selectThreads = `
   FROM feedback_threads AS t
   JOIN feedback_messages AS m
     ON m.board_id = t.board_id AND m.thread_id = t.thread_id AND m.position = 0
-  LEFT JOIN board_objects AS live ON live.board_id = t.board_id AND live.object_id = t.object_id
+  LEFT JOIN board_objects AS live ON live.board_id = t.board_id AND live.object_id = t.object_id AND live.kind NOT IN ('html', 'diagram', 'chart')
   LEFT JOIN feedback_content_anchors AS content
     ON content.board_id = t.board_id AND content.thread_id = t.thread_id
 `;
@@ -50,21 +55,34 @@ function readAnchor(row: SqliteRow): FeedbackAnchor {
     y: readFinite(row.frozen_y, 'frozen_y'),
   };
 
+  const frozenExcerpt =
+    row.frozen_excerpt === null ? undefined : readText(row.frozen_excerpt, 'frozen_excerpt');
+  const boardAnchor = (): FeedbackAnchor => ({
+    target: { kind: 'board', point: frozenPoint },
+    sourceBoardRevision,
+    frozenPoint,
+    frozenExcerpt,
+    targetMissing: false,
+  });
+
   if (row.selection_json !== null) {
-    return {
-      ...readSelectionSnapshot(row.selection_json),
-      sourceBoardRevision,
-      frozenPoint,
-      targetMissing: false,
-    };
+    const selection = readSelectionSnapshot(row.selection_json);
+
+    return selection.target.objects.length || selection.target.bounds
+      ? { ...selection, sourceBoardRevision, frozenPoint, targetMissing: false }
+      : boardAnchor();
   }
-  if (row.object_id === null) {
-    return {
-      target: { kind: 'board', point: frozenPoint },
-      sourceBoardRevision,
-      frozenPoint,
-      targetMissing: false,
-    };
+  if (row.object_id === null || isRetiredFeedbackObject(row.object_kind)) {
+    return boardAnchor();
+  }
+
+  const content =
+    row.content_payload_version === null
+      ? undefined
+      : decodeFeedbackContentUnit(row.content_unit_json);
+
+  if (!content && row.content_payload_version !== null) {
+    return boardAnchor();
   }
 
   const point = {
@@ -73,23 +91,21 @@ function readAnchor(row: SqliteRow): FeedbackAnchor {
     v: readFinite(row.object_v, 'object_v'),
     geometryVersion: readUnsigned(row.object_geometry_version, 'object_geometry_version'),
   };
-  const target: FeedbackAnchor['target'] =
-    row.content_payload_version === null
-      ? { ...point, kind: 'object' }
-      : {
-          ...point,
-          kind: 'content',
-          payloadVersion: readUnsigned(row.content_payload_version, 'content_payload_version'),
-          content: decodeFeedbackContentUnit(row.content_unit_json),
-        };
+  const target: FeedbackAnchor['target'] = content
+    ? {
+        ...point,
+        kind: 'content',
+        payloadVersion: readUnsigned(row.content_payload_version, 'content_payload_version'),
+        content,
+      }
+    : { ...point, kind: 'object' };
 
   return {
     target,
     sourceBoardRevision,
     frozenPoint,
     frozenObject: readFrozenObject(row),
-    frozenExcerpt:
-      row.frozen_excerpt === null ? undefined : readText(row.frozen_excerpt, 'frozen_excerpt'),
+    frozenExcerpt,
     targetMissing: row.live_object_id === null,
   };
 }

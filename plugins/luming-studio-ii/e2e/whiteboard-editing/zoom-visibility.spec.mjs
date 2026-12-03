@@ -62,15 +62,16 @@ const todo = {
   height: 180,
   items: [{ id: "zoom-todo-1", text: "核对缩放", checked: true }],
 };
-const embed = {
-  id: "zoom-html",
-  kind: "html",
+const svg = {
+  id: "zoom-svg",
+  kind: "svg",
   label: "发布进展图解",
   x: 708,
   y: 430,
   width: 242,
   height: 180,
-  html: '<main style="background:#23304d;color:white;padding:16px"><h2>发布进展</h2><button type="button">里程碑</button></main>',
+  source:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 190"><rect width="320" height="190" fill="#23304d"/></svg>',
 };
 const image = {
   id: "zoom-image",
@@ -92,7 +93,7 @@ const video = {
   height: 110,
   mediaFixture: "blue-frame",
 };
-const mixed = [section, shape, peer, connection, document, todo, embed, image, video];
+const mixed = [section, shape, peer, connection, document, todo, svg, image, video];
 const profiles = [
   { name: "desktop-dark", viewport: { width: 1366, height: 820 }, colorScheme: "dark" },
   { name: "narrow-light", viewport: { width: 390, height: 620 }, colorScheme: "light" },
@@ -292,12 +293,12 @@ test("[EDIT-ZOOM-01] 5% 到 200% 的标签可读性和富内容呈现随视口�
             return {
               document: item(details, document.id)?.document?.width > 0,
               todo: item(details, todo.id)?.todo?.width > 0,
-              html: item(details, embed.id)?.html?.width > 0,
+              svg: item(details, svg.id)?.renderedImage?.width > 0,
               image: item(details, image.id)?.renderedImage?.width > 0,
               video: item(details, video.id)?.video?.bounds.width > 0,
             };
           })
-          .toEqual({ document: true, todo: true, html: true, image: true, video: true });
+          .toEqual({ document: true, todo: true, svg: true, image: true, video: true });
       }
       const checks = expect.configure({ soft: true });
       const expected = {
@@ -351,13 +352,13 @@ async function checkSelectionToolbar(page, studio) {
   return { items, horizontalOverflow };
 }
 
-test("[EDIT-ZOOM-02] 60% 窄短窗口选中 HTML 时菜单界限与入口可用，低倍率手柄保持可操作大小", async ({
+test("[EDIT-ZOOM-02] 60% 窄短窗口选中 SVG 时菜单界限与入口可用，低倍率手柄保持可操作大小", async ({
   page,
   studio,
 }, testInfo) => {
   const longTitle = "发布进展图解、里程碑与交付风险的长期架构验收记录";
   const objects = [
-    { ...embed, label: longTitle, x: 399, y: 146 },
+    { ...svg, label: longTitle, x: 399, y: 246 },
     { ...shape, x: 90, y: 360 },
     { ...peer, x: 730, y: 360 },
     { ...connection, x: 242, y: 400, width: 488 },
@@ -367,23 +368,23 @@ test("[EDIT-ZOOM-02] 60% 窄短窗口选中 HTML 时菜单界限与入口可用�
   await page.emulateMedia({ colorScheme: "light" });
   await openBoard(page, board);
   await setPercent(page, studio, 60);
-  await page.getByText(longTitle, { exact: true }).click();
+  const caption = page.getByText(longTitle, { exact: true });
+  await expect(caption).toBeInViewport({ ratio: 1 });
+  await caption.click();
   const desktop = await checkSelectionToolbar(page, studio);
-  await expect(desktop.items.getByText(longTitle, { exact: true })).toHaveAttribute(
-    "title",
-    longTitle,
-  );
-  await screenshot(page, testInfo, "html-selection-actions-desktop-60");
+  await expect(button(desktop.items, "编辑 SVG 源码")).toBeEnabled();
+  await screenshot(page, testInfo, "svg-selection-actions-desktop-60");
   await page.reload();
   const viewport = { width: 420, height: 345 };
   await page.setViewportSize(viewport);
   await openBoard(page, board);
   await setPercent(page, studio, 60);
-  await page.getByText(longTitle, { exact: true }).click();
+  await caption.click();
   await expect.poll(async () => Boolean((await readCanvas(page, studio)).selection)).toBe(true);
   const beforeFit = await readCanvas(page, studio);
-  expect(Math.abs(beforeFit.selection.width - embed.width * beforeFit.zoom)).toBeLessThan(4);
+  expect(Math.abs(beforeFit.selection.width - svg.width * beforeFit.zoom)).toBeLessThan(4);
   const { items, horizontalOverflow } = await checkSelectionToolbar(page, studio);
+  await expect(button(items, "编辑 SVG 源码")).toBeEnabled();
   const more = button(items, "更多操作");
   await expect(more).toBeVisible();
   await expect(more).toBeInViewport({ ratio: 1 });
@@ -404,21 +405,21 @@ test("[EDIT-ZOOM-02] 60% 窄短窗口选中 HTML 时菜单界限与入口可用�
     narrowHorizontalOverflow: horizontalOverflow,
     viewport,
   });
-  await screenshot(page, testInfo, "html-selection-actions-60");
+  await screenshot(page, testInfo, "svg-selection-actions-60");
   expect.soft(toolbarFits).toBe(true);
   expect.soft(menuFits).toBe(true);
   await fitItem.scrollIntoViewIfNeeded();
   await expect(fitItem).toBeInViewport({ ratio: 1 });
-  await screenshot(page, testInfo, "html-selection-actions-60-scrolled");
+  await screenshot(page, testInfo, "svg-selection-actions-60-scrolled");
   await fitItem.click();
   await expect(menu).toBeHidden();
-  const focus = center(await objectBox(page, studio, embed.id));
+  const focus = center(await objectBox(page, studio, svg.id));
   const centerOfCanvas = center(beforeFit.bounds);
   expect(focus.x).toBeCloseTo(centerOfCanvas.x, 0);
   expect(focus.y).toBeCloseTo(centerOfCanvas.y, 0);
   await zoomAction(page, "适应白板");
   const fittedBoard = await readCanvas(page, studio);
-  for (const id of [embed.id, shape.id, peer.id]) {
+  for (const id of [svg.id, shape.id, peer.id]) {
     expect(viewportContains(fittedBoard.bounds, item(fittedBoard.objects, id).box)).toBe(true);
   }
   await setPercent(page, studio, 25);
@@ -427,8 +428,8 @@ test("[EDIT-ZOOM-02] 60% 窄短窗口选中 HTML 时菜单界限与入口可用�
   await expect.poll(async () => (await readCanvas(page, studio)).selection).toBeNull();
   const frame = await readCanvas(page, studio);
   const path = item(frame.objects, connection.id).pathPoints;
-  const midpoint = path[2];
-  await page.mouse.click(midpoint.x, midpoint.y);
+  const [start, , midpoint] = path;
+  await page.mouse.click((start.x + midpoint.x) / 2, start.y);
   const handleName = "连线终点";
   const handle = button(page, handleName);
   await expect(handle).toBeVisible();
@@ -441,26 +442,16 @@ test("[EDIT-ZOOM-02] 60% 窄短窗口选中 HTML 时菜单界限与入口可用�
   await screenshot(page, testInfo, "connector-handles-25");
 });
 
-function architectureCaptionFonts({ section, object, following, document, todo }, percent) {
+function architectureCaptionFonts({ section, document, todo }, percent) {
   return {
     percent,
     section: section?.section?.screenFont,
-    html: object?.htmlCaption?.screenFont ?? null,
-    nextHtml: following?.htmlCaption?.screenFont ?? null,
     document: document?.documentTitle?.screenFont ?? null,
     todo: todo?.todoTitle?.screenFont ?? null,
   };
 }
 
-function checkArchitectureCaptions({ object, following, document, todo }, expected, percent) {
-  expect(object.htmlCaption?.text).toBe(expected.diagram.label);
-
-  expect(object.htmlCaption.screenFont).toBeGreaterThanOrEqual(11.75);
-  expect(following?.htmlCaption?.text).toBe(expected.nextDiagram.label);
-  expect(following.htmlCaption.box.y).toBeGreaterThanOrEqual(
-    object.object.y + object.object.height - 1,
-  );
-
+function checkArchitectureCaptions({ document, todo }, expected, percent) {
   if (percent >= 18) {
     expect(document?.documentTitle?.screenFont).toBeGreaterThanOrEqual(11.75);
     expect(todo?.todoTitle?.screenFont).toBeGreaterThanOrEqual(11.75);
@@ -468,98 +459,6 @@ function checkArchitectureCaptions({ object, following, document, todo }, expect
     expect(document?.hoverTitle).toBe(expected.designDoc.label);
     expect(todo?.hoverTitle).toBe(expected.releaseTodo.label);
   }
-}
-
-const closeEmbedRows = [
-  { id: "caption-nw", label: "上排 · 方案", x: 100, y: 160 },
-  { id: "caption-ne", label: "上排 · 指令", x: 794, y: 160 },
-  { id: "caption-sw", label: "下排 · 用例", x: 100, y: 604 },
-  { id: "caption-se", label: "下排 · 执行", x: 794, y: 604 },
-].map(({ id, label, x, y }) => ({
-  id,
-  label,
-  kind: "html",
-  x,
-  y,
-  width: 650,
-  height: 420,
-  html: `<style>
-    body { margin: 0; background: #dceaf8; color: #14213d; font-family: sans-serif; }
-    main { padding: 2px 12px 80px; }
-    h1 { margin: 0; font-size: 24px; }
-  </style><main><h1>图解正文 · ${label}</h1><button>查看步骤</button></main>`,
-}));
-
-async function openCloseEmbedRows(page, studio, colorScheme, percent) {
-  await page.emulateMedia({ colorScheme });
-  const board = await studio.seedBasicBoard({
-    title: "紧凑 HTML 图解两排",
-    objects: closeEmbedRows.map((row) => ({
-      ...row,
-      html: row.html.replace("<button>查看步骤</button>", "<p>查看步骤</p>"),
-    })),
-  });
-  await openBoard(page, board);
-  await setPercent(page, studio, percent);
-  await expect
-    .poll(async () => {
-      const fit = ({ htmlCaption }) => htmlCaption && Math.abs(htmlCaption.screenFont - 12) < 0.05;
-
-      return (await readZoomDetails(page)).filter(fit).length;
-    })
-    .toBe(closeEmbedRows.length);
-
-  return board;
-}
-
-test("[EDIT-ZOOM-06] 59% 两排历史图解的标题留区不遮正文，选区可打开源码", async ({
-  page,
-  studio,
-}, testInfo) => {
-  await openCloseEmbedRows(page, studio, "dark", 59);
-  for (const { label } of closeEmbedRows) {
-    await expect(page.getByRole("img", { name: label, exact: true })).toBeVisible();
-  }
-
-  const rows = await readZoomDetails(page);
-  await screenshot(page, testInfo, "embed-captions-59");
-  await observe(testInfo, "embed-caption-bounds-59", rows);
-  for (const { id } of closeEmbedRows) {
-    const { html, htmlCaption } = item(rows, id);
-    expect(html.y - (htmlCaption.box.y + htmlCaption.box.height)).toBeGreaterThanOrEqual(-0.5);
-  }
-
-  const target = closeEmbedRows[2];
-  await page.getByText(target.label, { exact: true }).click();
-  const toolbar = page.getByRole("toolbar", { name: "选区格式", exact: true });
-  await expect(toolbar.getByText(target.label, { exact: true })).toBeVisible();
-  await screenshot(page, testInfo, "embed-captions-59-selected");
-  await button(page, "查看原始 HTML").click();
-  const viewer = page.getByRole("dialog", { name: "原始 HTML", exact: true });
-  await expect(viewer.getByLabel("原始 HTML 源码", { exact: true })).toContainText(target.label);
-  await button(viewer, "关闭").click();
-  await expect(viewer).toBeHidden();
-});
-
-for (const theme of ["dark", "light"]) {
-  test(`[EDIT-ZOOM-07] 13% 下框内和框外的 HTML 标题使用同一底色 · ${theme}`, async ({
-    page,
-    studio,
-  }, testInfo) => {
-    await openCloseEmbedRows(page, studio, theme, 13);
-    const rows = await readZoomDetails(page);
-    const top = item(rows, closeEmbedRows[0].id).htmlCaption;
-    const bottom = item(rows, closeEmbedRows[2].id).htmlCaption;
-    await screenshot(page, testInfo, `embed-captions-13-${theme}`);
-    await observe(testInfo, "embed-caption-theme-13", { top, bottom });
-    expect(top.placement).toBe("above");
-    expect(bottom.placement).toBe("inside");
-    expect(top.background).toBe(bottom.background);
-    expect(top.foreground).toBe(bottom.foreground);
-    expect(top.background).toBe(theme === "dark" ? "rgb(36, 37, 39)" : "rgb(255, 255, 255)");
-    expect(top.foreground).toBe(theme === "dark" ? "rgb(238, 238, 238)" : "rgb(32, 33, 36)");
-    expect(top.box.height).toBeCloseTo(bottom.box.height, 0);
-  });
 }
 
 test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在低倍率下可辨认", async ({
@@ -586,7 +485,7 @@ test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在�
     height: 950,
   };
   const diagram = {
-    ...embed,
+    ...svg,
     id: "architecture-diagram",
     label: "系统边界和部署层级",
     parentId: enclosing.id,
@@ -612,6 +511,7 @@ test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在�
   const saved = await studio.readBoard(board);
   const titles = [];
   await openBoard(page, board);
+  const diagrams = [diagram, nextDiagram];
 
   for (const percent of [5, 18, 25, 50]) {
     await setPercent(page, studio, percent);
@@ -630,24 +530,28 @@ test("[EDIT-ZOOM-04] 架构白板中图解、文档、待办和分区标题在�
       .toBe(true);
     const view = await readZoomDetails(page);
     const object = item(view, diagram.id);
+    for (const { label } of diagrams) {
+      await expect(page.getByRole("img", { name: label, exact: true })).toBeVisible();
+    }
     const rendered = {
       section: item(view, nested.id),
-      object,
-      following: item(view, nextDiagram.id),
       document: item(view, designDoc.id),
       todo: item(view, releaseTodo.id),
     };
     titles.push(architectureCaptionFonts(rendered, percent));
     await screenshot(page, testInfo, `architecture-overview-${percent}`);
-    checkArchitectureCaptions(rendered, { diagram, nextDiagram, designDoc, releaseTodo }, percent);
+    checkArchitectureCaptions(rendered, { designDoc, releaseTodo }, percent);
     const pick = center(object.object);
     await page.mouse.move(pick.x, pick.y);
     await page.mouse.click(pick.x, pick.y);
-    await expect.poll(async () => Boolean((await readCanvas(page, studio)).selection)).toBe(true);
     const toolbar = page.getByRole("toolbar", { name: "选区格式", exact: true });
-    const selectedTitle = toolbar.getByText(diagram.label, { exact: true });
-    await expect(selectedTitle).toBeInViewport({ ratio: 1 });
-    await expect(selectedTitle).toHaveCSS("font-size", "13px");
+    const sourceAction = button(toolbar, "编辑 SVG 源码");
+    await expect(sourceAction).toBeInViewport({ ratio: 1 });
+    await expect(sourceAction).toBeDisabled();
+    await expect(button(toolbar, "解锁元素")).toBeEnabled();
+    const selected = center((await readCanvas(page, studio)).selection);
+    expect(selected.x).toBeCloseTo(pick.x, 0);
+    expect(selected.y).toBeCloseTo(pick.y, 0);
     await screenshot(page, testInfo, `architecture-caption-${percent}`);
     const { bounds } = await readCanvas(page, studio);
     await page.mouse.click(bounds.x + 16, bounds.y + bounds.height - 50);
@@ -680,7 +584,7 @@ test("[EDIT-ZOOM-05] 低倍下分区标题输入可见且可确认保存", async
     fontSize: 32,
   };
   const occluder = {
-    ...embed,
+    ...svg,
     id: "neighboring-diagram",
     label: "相邻图解",
     x: 342,

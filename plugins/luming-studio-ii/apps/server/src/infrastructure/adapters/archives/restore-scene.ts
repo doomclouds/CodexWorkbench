@@ -15,7 +15,12 @@ import {
   type ArchiveData,
   type SourceResolver,
 } from './scene-values.js';
-import { indexArchiveObjects, prepareArchiveObject, type ArchiveSceneObject } from './scene.js';
+import {
+  indexArchiveObjects,
+  isRetiredCanvasObject,
+  prepareArchiveObject,
+  type ArchiveSceneObject,
+} from './scene.js';
 
 type VersionKind = ArchiveHistorySnapshot['kind'];
 
@@ -26,15 +31,12 @@ const nativeKinds = new Set([
   'text',
   'image',
   'video',
-  'html',
   'svg',
   'document',
   'table',
   'link',
   'note',
   'sticker',
-  'diagram',
-  'chart',
   'todo',
   'section',
   'ink',
@@ -48,7 +50,6 @@ const payloadKinds = new Set([
   'todo',
   'table',
   'link',
-  'embed',
   'svg',
   'ink',
   'sticker',
@@ -213,6 +214,10 @@ function nativeObject(
   const objectId = requiredId(data.id, 'object ID');
   const payloadVersion = optionalVersion(native.payloadVersion, 'payload version');
   const bodyKind = optionalString(native.bodyKind, 'object content kind');
+  if (isRetiredCanvasObject(kind) || bodyKind === 'embed') {
+    throw new ArchiveObjectError('Archive contains retired whiteboard HTML objects.');
+  }
+
   const invalidObject = !nativeKinds.has(kind) || !objectIdentifier.test(objectId);
   const unknownBody = bodyKind !== undefined && !payloadKinds.has(bodyKind);
   const missingVersion = (bodyKind === undefined) !== (payloadVersion === undefined);

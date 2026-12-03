@@ -21,22 +21,19 @@ import {
 import type { ProjectedCanvasObject, SceneIndex } from './scene/index.js';
 import { projectMoveWithinWindow } from './scene/move-preview.js';
 import { expandSelectionIds } from './selection/index.js';
-import { getViewportBounds, rectContainsRect, rectsIntersect } from './viewport/index.js';
+import {
+  getViewportBounds,
+  rectContainsRect,
+  rectsIntersect,
+  rectsOverlapArea,
+} from './viewport/index.js';
 import type { CanvasViewportSize } from './viewport/index.js';
 
 const viewOverscan = 128;
 const windowBucket = 64;
 const visitedOffscreenBodyLimit = 256;
 const noObjectChanges: ReadonlyMap<string, CanvasObjectChange> = new Map();
-const visitedBodyKinds = new Set<CanvasObjectKind>([
-  'html',
-  'diagram',
-  'chart',
-  'document',
-  'todo',
-  'table',
-  'video',
-]);
+const visitedBodyKinds = new Set<CanvasObjectKind>(['document', 'todo', 'table', 'video']);
 
 export function editableTarget(
   index: SceneIndex,
@@ -134,14 +131,6 @@ function hasCachedBody(
   }
   if (!visitedBodyKinds.has(kind) || !registry.get(kind)?.View) {
     return false;
-  }
-
-  if (kind === 'diagram' || kind === 'chart') {
-    const value = payload.value;
-
-    return Boolean(
-      value && typeof value === 'object' && 'html' in value && typeof value.html === 'string',
-    );
   }
 
   return true;
@@ -333,7 +322,8 @@ export function useCanvasModel(
 
     const ids: string[] = [];
     for (const entry of foreground ?? windowed) {
-      if (rectsIntersect(sceneObjectBounds(index, entry), visibleBounds)) {
+      const overlaps = entry.object.kind === 'svg' ? rectsOverlapArea : rectsIntersect;
+      if (overlaps(sceneObjectBounds(index, entry), visibleBounds)) {
         ids.push(entry.object.id);
       }
     }

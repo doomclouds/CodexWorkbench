@@ -16,15 +16,10 @@ export function hasBoardSuggestionAssetReference(
   switch (operation.kind) {
     case 'document':
       return hasPayloadAssetReference('document', operation.data, source);
-    case 'embedSource':
-      return hasPayloadAssetReference('embed', { html: operation.html }, source);
-    case 'embedState':
-      return hasPayloadAssetReference('embed', { state: operation.state }, source);
     case 'link':
       return hasPayloadAssetReference('link', { href: operation.href }, source);
     case 'crop':
     case 'svgSource':
-    case 'convertEmbedToSvg':
     case 'sticker':
     case 'table':
     case 'text':

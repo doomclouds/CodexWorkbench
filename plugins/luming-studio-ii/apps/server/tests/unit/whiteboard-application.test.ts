@@ -22,6 +22,72 @@ function move(...ids: string[]): MoveCommand {
 }
 
 describe('Whiteboard queries', () => {
+  it('serves only current SVG preview entries in a bounded processed prefix without reading source', async () => {
+    const current = { kind: 'svg', payloadVersion: 7n };
+    const repository = new TestWhiteboardRepository([
+      object('oversized', current),
+      object('cache-hit', current),
+      object('another-hit', current),
+      object('cache-miss', current),
+    ]);
+    const misses: string[] = [];
+    const png = new Uint8Array(300_000);
+    const application = createWhiteboardApplication(repository, undefined, {
+      svgPreviewCache: {
+        read: async (_board, { objectId }) => {
+          if (objectId === 'oversized') {
+            return new Uint8Array(512 * 1024);
+          }
+
+          return objectId === 'cache-miss' ? undefined : png;
+        },
+        enqueue: (_board, objectId) => {
+          misses.push(objectId);
+        },
+      },
+    });
+    const target = (objectId: string, payloadVersion = 7n) => ({
+      objectId,
+      payloadVersion,
+      edge: 256,
+    });
+    const targets = ['oversized', 'cache-hit', 'another-hit', 'cache-miss'].map((id) => target(id));
+    const first = await application.getSvgPreviews?.(viewer, boardId, targets);
+    expect(first).toEqual({
+      processedCount: 2,
+      previews: [{ ...target('cache-hit'), png }],
+    });
+    const tail = await application.getSvgPreviews?.(viewer, boardId, [
+      target('another-hit', 6n),
+      target('cache-miss'),
+    ]);
+    expect(tail).toEqual({ processedCount: 2, previews: [] });
+    expect(misses).toEqual(['cache-miss']);
+    expect(repository.payloadQueries).toEqual([]);
+  });
+
+  it('rechecks board access after reading a cached preview', async () => {
+    const repository = new TestWhiteboardRepository([
+      object('diagram', { kind: 'svg', payloadVersion: 7n }),
+    ]);
+    const application = createWhiteboardApplication(repository, undefined, {
+      svgPreviewCache: {
+        read: async () => {
+          repository.access.delete(viewer.id);
+          return new Uint8Array(32);
+        },
+        enqueue: () => undefined,
+      },
+    });
+
+    await expect(
+      application.getSvgPreviews?.(viewer, boardId, [
+        { objectId: 'diagram', payloadVersion: 7n, edge: 256 },
+      ]),
+    ).rejects.toThrow(WhiteboardAccessError);
+    expect(repository.payloadQueries).toEqual([]);
+  });
+
   it('budgets current payload bytes before decoding an oversized batch and always advances one object', () => {
     class SizedRepository extends TestWhiteboardRepository {
       payloadByteSize(_boardId: string, ids: readonly string[]) {

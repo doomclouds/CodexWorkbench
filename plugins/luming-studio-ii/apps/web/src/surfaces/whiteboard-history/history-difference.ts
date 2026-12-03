@@ -49,7 +49,7 @@ function textChange(
     return;
   }
 
-  const field = before.kind === 'embed' ? 'html' : 'text';
+  const field = before.kind === 'svg' ? 'source' : 'text';
   const first = before.value[field];
   const last = after.value[field];
   if (typeof first !== 'string' || typeof last !== 'string') {

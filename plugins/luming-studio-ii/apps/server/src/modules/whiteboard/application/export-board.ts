@@ -18,33 +18,6 @@ type CapturedExport = BoardExportSnapshot | BoardExportRejection | BoardExportSt
 const maxExportObjects = 10000;
 const maxSnapshotObjects = 20000;
 
-function captureHtmlSource(
-  reader: WhiteboardReader,
-  board: BoardExportSnapshot['board'],
-  objectIds: readonly string[],
-): CapturedExport {
-  const [objectId] = objectIds;
-  if (objectIds.length !== 1 || !objectId) {
-    return { kind: 'rejected', reason: 'invalidSelection' };
-  }
-
-  const [object] = reader.getObjects(board.boardId, [objectId]);
-  if (!object) {
-    return { kind: 'rejected', reason: 'invalidSelection' };
-  }
-  if (object.kind !== 'html' && object.kind !== 'diagram' && object.kind !== 'chart') {
-    return { kind: 'rejected', reason: 'unsupported' };
-  }
-
-  return {
-    board,
-    objects: [object],
-    geometry: new Map([[objectId, object]]),
-    payloads: reader.getPayloads(board.boardId, [objectId]),
-    assets: new Map(),
-  };
-}
-
 function captureSnapshot(
   reader: WhiteboardReader,
   command: ExportRenderCommand,
@@ -52,11 +25,6 @@ function captureSnapshot(
 ): CapturedExport {
   if (board.revision !== command.expectedRevision) {
     return { kind: 'stale', revision: board.revision };
-  }
-  if (command.format === 'html-source') {
-    return command.scope.kind === 'selection'
-      ? captureHtmlSource(reader, board, command.scope.objectIds)
-      : { kind: 'rejected', reason: 'invalidSelection' };
   }
 
   const objects = reader.listObjects(command.boardId, maxSnapshotObjects + 1);

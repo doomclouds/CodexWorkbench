@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react';
-import type { WhiteboardReadyState } from '../../data/whiteboard/index.js';
 import type { ActionMenuAnchor } from '../../ui/base/index.js';
 import type { CanvasInlineFormat, CanvasPoint, CanvasProps } from '../../ui/domain/canvas/index.js';
 import type { projectScene } from './canvas-projection.js';
@@ -20,32 +19,14 @@ function selectedSection(objects: ReturnType<typeof selectedObjectsFor>) {
   return objects.length === 1 && first?.kind === 'section' ? first : undefined;
 }
 
-function selectedHtmlObjectId(
-  objects: ReturnType<typeof selectedObjectsFor>,
-  payloads: WhiteboardReadyState['payloads'],
-) {
-  const [object] = objects;
-  if (objects.length !== 1 || !object) {
-    return undefined;
-  }
-  if (object.kind !== 'html' && object.kind !== 'diagram' && object.kind !== 'chart') {
-    return undefined;
-  }
-
-  const body = payloads.get(object.id)?.body;
-  return body?.kind === 'embed' && typeof body.value.html === 'string' ? object.id : undefined;
-}
-
 interface WorkspaceSelectionOptions {
   readonly initialSelectedIds: readonly string[];
   readonly projection: SceneProjection;
-  readonly payloads: WhiteboardReadyState['payloads'];
 }
 
 export function useWorkspaceSelection({
   initialSelectedIds,
   projection,
-  payloads,
 }: WorkspaceSelectionOptions) {
   const [selected, setSelected] = useState(initialSelectedIds);
   const [menuAnchor, setMenuAnchor] = useState<ActionMenuAnchor | null>(null);
@@ -61,7 +42,6 @@ export function useWorkspaceSelection({
   );
   const selectedObjects = selectedObjectsFor(projection, selection);
   const selectionLocks = describeSelectionLocks(selectedObjects, projection.objectsById);
-  const selectedHtmlId = selectedHtmlObjectId(selectedObjects, payloads);
 
   function readSelectionEpoch() {
     return selectionEpoch.current;
@@ -132,7 +112,6 @@ export function useWorkspaceSelection({
     selection,
     selectedObjects,
     selectionLocks,
-    selectedHtmlId,
     menuAnchor,
     dismissMenu,
     objectEdit,

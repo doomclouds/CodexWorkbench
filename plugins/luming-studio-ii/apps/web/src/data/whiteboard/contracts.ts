@@ -74,12 +74,12 @@ export interface WhiteboardScene {
   readonly customColors?: readonly string[];
   readonly objects: readonly WhiteboardObject[];
   readonly boundedPayloadRead?: boolean;
+  readonly svgPreviews?: boolean;
 }
 
 export type WhiteboardContentKind =
   | 'text'
   | 'document'
-  | 'embed'
   | 'svg'
   | 'todo'
   | 'table'
@@ -152,6 +152,19 @@ export type WhiteboardPost = (
   signal?: AbortSignal,
 ) => Promise<Uint8Array>;
 
+export type SvgPreviewEdge = 256 | 640 | 1024;
+
+export interface SvgPreviewTarget {
+  readonly objectId: string;
+  readonly payloadVersion: bigint;
+  readonly edge: SvgPreviewEdge;
+}
+
+export interface SvgPreviewPage {
+  readonly processedCount: number;
+  readonly previews: readonly (SvgPreviewTarget & { readonly png: Uint8Array })[];
+}
+
 export interface WhiteboardService {
   getScene(boardId: string, signal?: AbortSignal): Promise<WhiteboardScene>;
   getPayloads(
@@ -164,6 +177,11 @@ export interface WhiteboardService {
     ids: readonly string[],
     signal?: AbortSignal,
   ): Promise<{ results: readonly WhiteboardPayloadResult[]; processed: number }>;
+  readonly getSvgPreviews?: (
+    boardId: string,
+    targets: readonly SvgPreviewTarget[],
+    signal?: AbortSignal,
+  ) => Promise<SvgPreviewPage>;
   moveObjects(command: WhiteboardMoveCommand, signal?: AbortSignal): Promise<WhiteboardMoveReceipt>;
   getReceipt(
     boardId: string,

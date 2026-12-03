@@ -155,14 +155,6 @@ function contentFields(element: BoardObject, data: JsonObject): Fields {
       return imageFields(data);
     case 'video':
       return { video: data.src, src: data.poster };
-    case 'html':
-    case 'diagram':
-    case 'chart':
-      return {
-        html: data.html,
-        sourceRevision: legacyVersion(data.sourceRevision),
-        state: data.state,
-      };
     case 'sticker':
       return { data: { stickerIconId: data.stickerId } };
     case 'link':

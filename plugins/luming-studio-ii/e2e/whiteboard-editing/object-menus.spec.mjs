@@ -1,7 +1,7 @@
 import { expect, observe, readCanvas, screenshot, test } from "../support/studio.mjs";
 
 const fixtureId = "menu-shape";
-const historicalSourceAction = "查看原始 HTML";
+const svgSourceAction = "编辑 SVG 源码";
 const commonActions = [
   "剪切",
   "复制",
@@ -256,15 +256,15 @@ const contentRows = [
   menuRow("todo", "待办菜单样例", {
     items: [{ id: "item-one", text: "确认菜单", checked: false }],
   }),
-  menuRow("html", "HTML 菜单样例", { html: "<main><h2>合成 HTML 图解</h2></main>" }, [
-    ["button", historicalSourceAction],
-  ]),
-  menuRow("diagram", "图解菜单样例", { html: "<main><h2>合成流程图</h2></main>" }, [
-    ["button", historicalSourceAction],
-  ]),
-  menuRow("chart", "图表菜单样例", {
-    html: "<main><h2>合成图表</h2><meter value='0.5'></meter></main>",
-  }),
+  menuRow(
+    "svg",
+    "SVG 菜单样例",
+    {
+      source:
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect width="100" height="60" fill="teal"/></svg>',
+    },
+    [["button", svgSourceAction]],
+  ),
 ];
 
 function layoutRows(rows) {
@@ -323,7 +323,7 @@ async function checkSpecificControls(page, row) {
     await expect(toolbar(page).getByRole(role, { name, exact: true })).toBeVisible();
   }
   const labels = new Set(row.controls.map(([, name]) => name));
-  for (const name of ["裁剪图片", "编辑 HTML 源码"]) {
+  for (const name of ["裁剪图片", svgSourceAction]) {
     await expect(toolbar(page).getByRole("button", { name, exact: true })).toHaveCount(
       labels.has(name) ? 1 : 0,
     );
@@ -458,7 +458,7 @@ test("[EDIT-MENU-04] 图片、矢量图片、视频和链接在选区菜单可�
   await observe(testInfo, "svg-crop-available", { opensFromSelection: true, cancelCloses: true });
 });
 
-test("[EDIT-MENU-05] 表格、文档、待办、HTML、图解及图表逐项核对菜单和移动", async ({
+test("[EDIT-MENU-05] 表格、文档、待办和 SVG 逐项核对菜单和移动", async ({
   page,
   studio,
 }, testInfo) => {
@@ -467,17 +467,14 @@ test("[EDIT-MENU-05] 表格、文档、待办、HTML、图解及图表逐项核�
     await test.step(row.label, () => checkSelectedNative(page, studio, board, row));
   }
 
-  const html = contentRows.find(({ kind }) => kind === "html");
-  await selectFrame(page, studio, html);
-  await toolbar(page).getByRole("button", { name: historicalSourceAction, exact: true }).click();
-  const source = page.getByRole("dialog", {
-    name: "原始 HTML",
-    exact: true,
-  });
+  const svg = contentRows.find(({ kind }) => kind === "svg");
+  await selectFrame(page, studio, svg);
+  await toolbar(page).getByRole("button", { name: svgSourceAction, exact: true }).click();
+  const source = page.getByRole("dialog", { name: "SVG 源码", exact: true });
   await expect(source).toBeVisible();
   await screenshot(page, testInfo, "open-object-source-editor");
-  await source.getByRole("button", { name: "关闭", exact: true }).click();
+  await source.getByRole("button", { name: "取消", exact: true }).click();
   await expect(source).toBeHidden();
   await observe(testInfo, "content-menu-matrix", menuObservation(contentRows, "selection"));
-  await observe(testInfo, "html-source-action", { opensFromSelection: true, cancelCloses: true });
+  await observe(testInfo, "svg-source-action", { opensFromSelection: true, cancelCloses: true });
 });

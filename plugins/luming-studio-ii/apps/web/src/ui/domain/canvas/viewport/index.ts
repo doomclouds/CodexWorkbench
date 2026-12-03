@@ -181,6 +181,17 @@ export function rectsIntersect(a: CanvasRect, b: CanvasRect): boolean {
   return overlapsX && a.y <= b.y + b.height && a.y + a.height >= b.y;
 }
 
+export function rectsOverlapArea(a: CanvasRect, b: CanvasRect): boolean {
+  if (!isValidRect(a) || !isValidRect(b)) {
+    return false;
+  }
+
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+
+  return width > 0 && height > 0;
+}
+
 export function rectContainsRect(outer: CanvasRect, inner: CanvasRect): boolean {
   if (!isValidRect(outer) || !isValidRect(inner)) {
     return false;

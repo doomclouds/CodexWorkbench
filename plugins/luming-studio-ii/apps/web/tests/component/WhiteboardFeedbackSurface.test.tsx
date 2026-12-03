@@ -506,7 +506,6 @@ test('creates a real document-block anchor and locates its resolved position', a
 test.each([
   { content: { kind: 'document', blockIds: ['paragraph'] }, caption: '文档段落' },
   { content: { kind: 'todo', itemId: 'task' }, caption: '待办事项' },
-  { content: { kind: 'html', nodeIds: ['node'], sourceRevision: 1n }, caption: 'HTML 内部选区' },
 ] as const)('keeps the precise $caption location while posting', async ({ content, caption }) => {
   const object = { ...card, kind: content.kind, label: '评审记录' };
   const target = {

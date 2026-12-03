@@ -1,10 +1,10 @@
 import {
-  countCanvasEmbeds,
   expect,
   holdObjectPayloads,
-  htmlPageFrame,
-  inspectEmbedPaint,
+  inspectCanvasObjectPaint,
+  missingSvgPreviews,
   observe,
+  observeSvgPayloadReads,
   readCanvas,
   readSvgBodies,
   readSvgSourceDialog,
@@ -13,33 +13,10 @@ import {
 } from "../support/studio.mjs";
 
 const label = "SVG 图解";
-const legacyId = "archived-html";
-const legacyLabel = "早期发布图解";
 const colors = { original: [197, 41, 64], updated: [40, 122, 200] };
 const first =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="#c52940"/></svg>';
 const second = first.replace("#c52940", "#287ac8");
-const legacySource = `<main>
-  <h1>独立发布页面</h1><button id="increment">运行按钮</button><p id="status">等待运行</p>
-  <script>document.getElementById('increment').addEventListener('click', () => {
-    document.getElementById('status').textContent = '脚本已执行';
-  });</script>
-</main>`;
-const legacyBoard = {
-  title: "历史 HTML 白板",
-  objects: [
-    {
-      id: legacyId,
-      kind: "html",
-      label: legacyLabel,
-      html: legacySource,
-      x: 130,
-      y: 110,
-      width: 640,
-      height: 360,
-    },
-  ],
-};
 const diagrams = ["页面内容线框", "指令内容线框"].map((name, index) => ({
   id: "outline-" + index,
   label: name,
@@ -97,24 +74,12 @@ async function selectObject(page, studio, id) {
 async function visibleSvg(page, studio, id, name, color) {
   await expect(page.getByRole("img", { name, exact: true })).toBeVisible();
   await expect
-    .poll(async () => (await inspectEmbedPaint(page, studio, id, colors)).counts[color])
+    .poll(async () => (await inspectCanvasObjectPaint(page, studio, id, colors)).counts[color])
     .toBeGreaterThan(100);
-  await expect.poll(() => countCanvasEmbeds(page)).toBe(0);
 }
 
 async function svgReadiness(page) {
   return (await readSvgBodies(page)).map(({ ready }) => ready);
-}
-
-async function originalSource(page, studio, board) {
-  await page.goto(board.url);
-  await expect(page.getByText("旧 HTML 图解", { exact: true })).toBeVisible();
-  await expect.poll(() => countCanvasEmbeds(page)).toBe(0);
-  await selectObject(page, studio, legacyId);
-  await button(page, "查看原始 HTML").click();
-  const opened = dialog(page, "原始 HTML");
-  await expect(opened.getByLabel("原始 HTML 源码", { exact: true })).toHaveText(legacySource);
-  await expect.poll(() => countCanvasEmbeds(page)).toBe(0);
 }
 
 test("[EDIT-SVG-01] 白板新建并编辑 SVG 源码，重开仍渲染而且保留位置", async ({
@@ -177,76 +142,6 @@ test("[EDIT-SVG-01] 白板新建并编辑 SVG 源码，重开仍渲染而且保�
   });
 });
 
-test("[EDIT-SVG-02] 旧 HTML 打开后保持静态，可查看原文并原位转换成 SVG", async ({
-  page,
-  studio,
-}, testInfo) => {
-  const board = await studio.seedBasicBoard(legacyBoard);
-  await test.step("从真实历史归档打开并读取静态旧图解的原文", async () => {
-    await originalSource(page, studio, board);
-    await expect
-      .poll(() => objectByLabel(studio, board, legacyLabel))
-      .toMatchObject({ kind: "html", html: legacySource });
-    await screenshot(page, testInfo, "archived-html-source-readonly");
-  });
-  const original = await objectByLabel(studio, board, legacyLabel);
-
-  await test.step("选择转换并读回原对象的坐标和新源码", async () => {
-    await button(dialog(page, "原始 HTML"), "转为 SVG").click();
-    const opened = dialog(page, "SVG 源码");
-    await sourceField(opened).fill(second);
-    await button(opened, "保存").click();
-    await expect(opened).toBeHidden();
-    await page.reload();
-    await visibleSvg(page, studio, legacyId, legacyLabel, "updated");
-    await expect
-      .poll(() => objectByLabel(studio, board, legacyLabel))
-      .toMatchObject({
-        id: original.id,
-        x: original.x,
-        y: original.y,
-        width: original.width,
-        height: original.height,
-        kind: "svg",
-        source: second,
-      });
-    await expect
-      .poll(() => studio.readConvertedEmbedSource(board, legacyId))
-      .toMatchObject({
-        objectId: legacyId,
-        embed: { html: legacySource },
-      });
-    await screenshot(page, testInfo, "archived-html-converted-to-svg");
-  });
-});
-
-test("[EDIT-SVG-03] 旧 HTML 可另存为独立页面，旧白板仍保持静态", async ({
-  page,
-  studio,
-}, testInfo) => {
-  const board = await studio.seedBasicBoard(legacyBoard);
-  await originalSource(page, studio, board);
-
-  await test.step("从原文对话框将 HTML 另存为独立作品并验证运行", async () => {
-    await button(dialog(page, "原始 HTML"), "另存为 HTML 页面").click();
-    await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBeTruthy();
-    const frame = htmlPageFrame(page);
-    await expect(frame.getByRole("heading", { name: "独立发布页面", exact: true })).toBeVisible();
-    await button(frame, "运行按钮").click();
-    await expect(frame.getByText("脚本已执行", { exact: true })).toBeVisible();
-    await screenshot(page, testInfo, "legacy-html-runs-as-page");
-  });
-
-  await test.step("重新打开原白板并核对旧对象未执行", async () => {
-    await page.goto(board.url);
-    await expect(page.getByText("旧 HTML 图解", { exact: true })).toBeVisible();
-    await expect.poll(() => countCanvasEmbeds(page)).toBe(0);
-    await expect
-      .poll(() => objectByLabel(studio, board, legacyLabel))
-      .toMatchObject({ id: legacyId, kind: "html", html: legacySource });
-  });
-});
-
 for (const { id, theme } of [
   { id: "04", theme: "dark" },
   { id: "05", theme: "light" },
@@ -257,6 +152,7 @@ for (const { id, theme } of [
   }, testInfo) => {
     await page.emulateMedia({ colorScheme: theme });
     const board = await studio.seedSvgBoard("SVG 纸面加载检查", diagrams);
+    await missingSvgPreviews(page, studio);
     const payloads = await holdObjectPayloads(page, studio);
     await page.goto(board.url);
     try {
@@ -291,7 +187,9 @@ test("[EDIT-SVG-06] 正常倍率和低于 25% 时保留 SVG 图解底部", async
   async function capture(mode) {
     const bodies = await readSvgBodies(page);
     const paint = await Promise.all(
-      diagrams.map(({ id }) => inspectEmbedPaint(page, studio, id, { bottom: [255, 222, 176] })),
+      diagrams.map(({ id }) =>
+        inspectCanvasObjectPaint(page, studio, id, { bottom: [255, 222, 176] }),
+      ),
     );
     await screenshot(page, testInfo, "svg-fit-" + mode);
     await observe(testInfo, "svg-fit-" + mode, { bodies, paint });
@@ -323,4 +221,35 @@ test("[EDIT-SVG-06] 正常倍率和低于 25% 时保留 SVG 图解底部", async
       expect(counts.bottom).toBeGreaterThan(100);
     }
   }
+});
+
+async function previewFormats(page) {
+  return (await readSvgBodies(page)).map(({ format, ready }) => (ready ? format : null));
+}
+
+test("[EDIT-SVG-07] 概览显示已生成的预览，选中后读取真实 SVG 源码", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const objects = diagrams.map((item, index) => ({ ...item, x: index * 4100 }));
+  const [figure] = objects;
+  const board = await studio.seedSvgBoard("SVG 预览概览", objects);
+  const ids = objects.map(({ id }) => id);
+  await expect
+    .poll(() => studio.readPreparedSvgPreviews(board, ids, 256), { timeout: 15000 })
+    .toBe(objects.length);
+  const reads = observeSvgPayloadReads(page, studio);
+
+  await page.goto(board.url);
+  await expect.poll(() => previewFormats(page)).toEqual(["preview", "preview"]);
+  expect(reads()).toEqual([]);
+  await screenshot(page, testInfo, "svg-overview-preview");
+
+  await selectObject(page, studio, figure.id);
+  await expect.poll(reads).toContain(figure.id);
+  await button(page, "编辑 SVG 源码").click();
+  const opened = dialog(page, "SVG 源码");
+  await expect(sourceField(opened)).toHaveValue(figure.source);
+  expect(new Set(reads())).toEqual(new Set([figure.id]));
+  await screenshot(page, testInfo, "svg-original-source-from-preview");
 });

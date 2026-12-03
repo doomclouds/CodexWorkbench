@@ -1,5 +1,4 @@
 import {
-  countCanvasEmbeds,
   expect,
   holdNextInlineTextWrite,
   mediaDisplaySize,
@@ -351,17 +350,6 @@ test("[COLLAB-CONTENT-04] 表格单元格和新增行实时同步并在重新打
   });
 });
 
-const embedSource = `<!doctype html><meta charset="utf-8">
-<h1>协作投票</h1><button type="button" id="vote">投一票</button><p id="count"></p>
-<script>
-const show = (value) => { document.getElementById('count').textContent = '票数：' + (value?.votes ?? 0); };
-show(studioEmbed.load()); studioEmbed.onLoad(show);
-document.getElementById('vote').addEventListener('click', () => {
-  const next = { votes: (studioEmbed.load()?.votes ?? 0) + 1 };
-  studioEmbed.save(next); show(next);
-});
-</script>`;
-
 async function selectObject(page, studio, id) {
   await expect
     .poll(async () =>
@@ -523,47 +511,6 @@ test("[COLLAB-CONTENT-08] 连接线标题和图形贴纸同步到另一端并可
         graphicInserted: true,
         reopened: true,
       });
-    },
-  );
-});
-
-test("[COLLAB-CONTENT-09] 历史图解与图表按实际支持的方式在协作会话中显示", async ({
-  page: owner,
-  browser,
-  studio: ownerStudio,
-}, testInfo) => {
-  const diagram = "会签历史图解";
-  const chart = "会签历史图表";
-  const seed = {
-    title: "历史图解类型协作验收",
-    objects: [
-      {
-        ...object("diagram", "team-diagram", diagram, 90, 125, 450, 330),
-        html: "<h1>历史图解正文</h1>",
-      },
-      { ...object("chart", "team-chart", chart, 635, 125, 450, 330), html: embedSource },
-    ],
-  };
-  await withEditor(
-    { page: owner, browser, studio: ownerStudio },
-    seed,
-    async ({ page, guest, studio, board }) => {
-      for (const viewer of [page, guest]) {
-        await expect(viewer.getByRole("img", { name: diagram, exact: true })).toBeVisible();
-        await expect(visibleText(viewer, "旧 HTML 图解")).toBeVisible();
-        await expect.poll(() => countCanvasEmbeds(viewer)).toBe(0);
-      }
-      await persisted(studio, board, { id: "team-chart", html: embedSource });
-      await guest.reload();
-      await expect(guest.getByRole("img", { name: diagram, exact: true })).toBeVisible();
-      await expect.poll(() => countCanvasEmbeds(guest)).toBe(0);
-      await screenshot(guest, testInfo, "guest-historical-embed-static");
-      await observe(testInfo, "historical-embed-content", {
-        staticPreview: true,
-        reopened: true,
-      });
-
-      return;
     },
   );
 });

@@ -85,7 +85,6 @@ const libraryConfig = {
         'canvas-ui': entry('./src/ui/domain/canvas/index.ts'),
         'studio-objects': entry('./src/ui/domain/objects/index.ts'),
         'document-object': entry('./src/ui/domain/objects/document/index.ts'),
-        'embed-object': entry('./src/ui/domain/objects/embed/index.ts'),
         'media-object': entry('./src/ui/domain/objects/media/index.ts'),
         'sticker-object': entry('./src/ui/domain/objects/sticker/index.ts'),
         'table-object': entry('./src/ui/domain/objects/table/index.ts'),

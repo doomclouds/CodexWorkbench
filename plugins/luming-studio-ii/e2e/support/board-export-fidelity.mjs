@@ -71,17 +71,13 @@ async function inspectHtml(page, bytes) {
         : route.abort(),
     );
     await preview.goto(url.href);
-    const surface = await preview.evaluate(() => ({
+    return await preview.evaluate(() => ({
       text: document.body.innerText,
       rows: document.querySelectorAll("table tr").length,
       pictures: document.querySelectorAll("img, svg image").length,
       videos: document.querySelectorAll("video").length,
       embedded: document.querySelectorAll("iframe").length,
     }));
-    const frames = preview.frames().filter((frame) => frame !== preview.mainFrame());
-    const rendered = await Promise.all(frames.map((frame) => frame.locator("body").innerText()));
-
-    return { ...surface, rendered };
   } finally {
     await preview.close();
   }

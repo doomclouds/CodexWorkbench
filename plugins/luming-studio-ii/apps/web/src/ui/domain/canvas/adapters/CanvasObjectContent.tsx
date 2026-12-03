@@ -2,12 +2,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { ResolvedConnection } from '../connectors/geometry.js';
 import type { CanvasGeometry, CanvasObjectCapabilities, CanvasObjectDraft } from '../contracts.js';
 import type { CanvasPrimitiveFrameProps } from './built-in-frames.js';
-import {
-  embedCaptionFont,
-  embedCaptionGap,
-  embedCaptionHeight,
-  type EmbedCaptionPlacement,
-} from './caption-metrics.js';
+import { embedCaptionGap, embedCaptionHeight } from './caption-metrics.js';
 import './CanvasObjectContent.css';
 
 interface CanvasObjectContentProps {
@@ -23,39 +18,29 @@ interface CanvasObjectContentProps {
   readonly locked: boolean;
   readonly selected: boolean;
   readonly sectionCaptionWidth?: number;
-  readonly embedCaption?: EmbedCaptionPlacement;
   readonly mode: CanvasObjectCapabilities['content'];
   readonly Frame?: ComponentType<CanvasPrimitiveFrameProps>;
 }
 
 const draggableBodyKinds = new Set<CanvasObjectDraft['kind']>(['link', 'image', 'table']);
-const namedFrames = new Map<CanvasObjectDraft['kind'], string>([
-  ['html', 'HTML 图解'],
-  ['diagram', '图解'],
-  ['chart', '图表'],
-  ['video', '视频'],
-]);
+const namedFrames = new Map<CanvasObjectDraft['kind'], string>([['video', '视频']]);
 
 function FrameDragCaption({
   object,
   zoom,
   canEdit,
   locked,
-  embedCaption,
-}: Pick<CanvasObjectContentProps, 'object' | 'zoom' | 'canEdit' | 'locked' | 'embedCaption'>) {
+}: Pick<CanvasObjectContentProps, 'object' | 'zoom' | 'canEdit' | 'locked'>) {
   const scale = 1 / zoom;
   const name = namedFrames.get(object.kind) ?? '嵌入对象';
-  const inside = embedCaption === 'inside';
 
   return (
     <div
       className="studio-ui-canvas-embedded-title"
-      data-canvas-external-title={inside ? undefined : ''}
+      data-canvas-external-title=""
       style={{
-        insetBlockEnd: inside ? undefined : `calc(100% + ${embedCaptionGap * scale}px)`,
-        insetBlockStart: inside ? 0 : undefined,
+        insetBlockEnd: `calc(100% + ${embedCaptionGap * scale}px)`,
         transform: `scale(${scale})`,
-        transformOrigin: inside ? 'left top' : undefined,
       }}
     >
       <button
@@ -86,40 +71,6 @@ function FrameDragCaption({
   );
 }
 
-function EmbedCaption({
-  label,
-  placement,
-  zoom,
-  grip,
-}: {
-  readonly label: string;
-  readonly placement: EmbedCaptionPlacement;
-  readonly zoom: number;
-  readonly grip: boolean;
-}) {
-  const above = placement === 'above';
-  const gap = embedCaptionGap / zoom;
-  const height = embedCaptionHeight / zoom;
-
-  return (
-    <strong
-      className="studio-ui-canvas-embed-caption"
-      data-canvas-embed-caption={placement}
-      data-canvas-external-title={above ? '' : undefined}
-      style={{
-        fontSize: embedCaptionFont(zoom) / zoom,
-        lineHeight: `${height}px`,
-        insetBlockEnd: above ? `calc(100% + ${gap}px)` : undefined,
-        paddingInlineStart: (grip ? embedCaptionHeight + 6 : 4) / zoom,
-        paddingInlineEnd: 4 / zoom,
-      }}
-      title={label}
-    >
-      {label}
-    </strong>
-  );
-}
-
 export function CanvasObjectContent({
   object,
   geometry,
@@ -133,7 +84,6 @@ export function CanvasObjectContent({
   locked,
   selected,
   sectionCaptionWidth,
-  embedCaption,
   mode,
   Frame,
 }: CanvasObjectContentProps) {
@@ -164,9 +114,6 @@ export function CanvasObjectContent({
     <>
       {primitive}
       {!ownsFrame && <div className="studio-ui-canvas-native-title">{object.label}</div>}
-      {embedCaption && ownsFrame && (
-        <EmbedCaption label={object.label} placement={embedCaption} zoom={zoom} grip={hasGrip} />
-      )}
       <div
         className="studio-ui-canvas-native-content"
         data-canvas-native={interactive ? '' : undefined}
@@ -177,13 +124,7 @@ export function CanvasObjectContent({
         {content}
       </div>
       {hasGrip && (
-        <FrameDragCaption
-          object={object}
-          zoom={zoom}
-          canEdit={canEdit}
-          locked={locked}
-          embedCaption={embedCaption}
-        />
+        <FrameDragCaption object={object} zoom={zoom} canEdit={canEdit} locked={locked} />
       )}
     </>
   );

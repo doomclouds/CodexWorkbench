@@ -8,12 +8,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { expect, test } from 'vitest';
 import { pngImage } from '../fixtures/board-image-bytes.js';
-import { legacyEmbedBackup } from '../support/backup-restoration-database.js';
-import {
-  callWhiteboard,
-  importTestArchive,
-  sendWhiteboardRequest,
-} from '../support/whiteboard-client.js';
+import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
 import {
   documentId,
   documentContent,
@@ -295,62 +290,6 @@ function embeddedSvg(markup: string) {
 
   return decodeURIComponent(encoded);
 }
-
-test('exports archived HTML as a static placeholder while preserving the exact source download', async () => {
-  const html =
-    '<!doctype html><html><body><p>Offline diagram</p><script>window.loaded=true</script></body></html>';
-  const boardId = await importTestArchive(
-    server.address,
-    editorId,
-    'import-offline-html',
-    await legacyEmbedBackup({ objectId: 'html-card', title: 'Offline', html }),
-  );
-  const current = { ...request, boardId };
-  const web = await callWhiteboard(server.address, editorId, exportBoard, {
-    ...current,
-    format: BoardExportFormat.HTML,
-  });
-  assert.equal(web.result.case, 'file');
-  expect(web.result.value).toMatchObject({
-    filename: 'Offline.html',
-    mimeType: 'text/html',
-    revision: 0n,
-  });
-  const contents = new TextDecoder().decode(web.result.value.content);
-  expect(contents).toContain('Offline');
-  expect(contents).not.toContain('Offline diagram');
-  expect(contents).not.toMatch(/<iframe\b|<script\b/u);
-
-  const source = await callWhiteboard(server.address, editorId, exportBoard, {
-    ...current,
-    scope: { case: 'selection', value: { objectIds: ['html-card'] } },
-    format: BoardExportFormat.HTML_SOURCE,
-  });
-  assert.equal(source.result.case, 'file');
-  expect(source.result.value).toMatchObject({
-    filename: 'Offline.html',
-    mimeType: 'text/html',
-    content: new TextEncoder().encode(html),
-  });
-
-  const selection = await callWhiteboard(server.address, editorId, exportBoard, {
-    ...current,
-    scope: { case: 'selection', value: { objectIds: ['html-card'] } },
-    format: BoardExportFormat.HTML,
-  });
-  assert.equal(selection.result.case, 'file');
-  const selected = new TextDecoder().decode(selection.result.value.content);
-  expect(selected).toContain('Offline');
-  expect(selected).not.toContain('Offline diagram');
-  expect(selected).not.toMatch(/<iframe\b|<script\b/u);
-
-  const png = await callWhiteboard(server.address, editorId, exportBoard, {
-    ...current,
-    format: BoardExportFormat.PNG,
-  });
-  assert.equal(png.result.case, 'file');
-  expect(png.result.value).toMatchObject({ filename: 'Offline.png', revision: 0n });
-});
 
 test('keeps a source SVG and managed media in live and historical selection exports', async () => {
   const attach = await callWhiteboard(

@@ -51,10 +51,7 @@ describe('Canvas selection chrome', () => {
       if (this.hasAttribute('data-canvas-section-title')) {
         return titleBounds;
       }
-      if (
-        this.hasAttribute('data-canvas-external-title') ||
-        this.getAttribute('aria-label') === '移动 HTML 图解'
-      ) {
+      if (this.hasAttribute('data-canvas-external-title')) {
         return titleBounds;
       }
 
@@ -187,42 +184,10 @@ describe('Canvas selection chrome', () => {
     expect(toolbar?.style.top).toBe('70px');
   });
 
-  it('keeps the external HTML grip clear when its caption text is below the readable scale', () => {
-    titleBounds = new DOMRect(80, 88, 24, 24);
-    renderCanvas({
-      scene: {
-        ...scene,
-        objects: [
-          {
-            id: 'card',
-            kind: 'html',
-            label: '缩略图解',
-            geometry: { x: 0, y: 0, width: 360, height: 280, rotation: 0 },
-            version: 1,
-          },
-        ],
-      },
-      initialViewport: { x: 80, y: 120, zoom: 0.05 },
-      objectExtensions: studioObjectExtensions,
-      payloadById: new Map([
-        [
-          'card',
-          { version: 1, value: { id: 'card', version: 1, html: '<input type="checkbox">' } },
-        ],
-      ]),
-      selectionActions: <button>观看选区</button>,
-    });
-    const toolbar = fixture.host.querySelector<HTMLElement>('[data-canvas-selection-actions]');
-    const grip = fixture.host.querySelector('[aria-label="移动 HTML 图解"]');
-    expect(grip).not.toBeNull();
-    expect(grip?.parentElement?.textContent).toBe('');
-    expect(toolbar?.style.top).toBe('38px');
-  });
-
-  it('places readable names on dense embeds while keeping chapters above them', () => {
+  it('keeps section titles and native content names readable in an overview', () => {
     const item = (
       id: string,
-      kind: 'section' | 'html' | 'diagram' | 'chart' | 'document' | 'todo',
+      kind: 'section' | 'document' | 'todo',
       x: number,
       y: number,
       width: number,
@@ -232,97 +197,30 @@ describe('Canvas selection chrome', () => {
       ...scene,
       objects: [
         item('outer', 'section', 0, 0, 5000, 5000),
-        item('chart', 'chart', 200, 0, 1440, 800),
-        item('diagram', 'diagram', 200, 880, 1440, 780),
-        item('html', 'html', 2200, 900, 1440, 800),
-        item('short-html', 'html', 2200, 1724, 1440, 420),
-        item('tiny-html', 'html', 3900, 900, 400, 400),
         item('document', 'document', 3900, 1500, 400, 400),
         item('todo', 'todo', 3900, 2100, 400, 400),
         item('first-section', 'section', 0, 2800, 2200, 1200),
         item('second-section', 'section', 1900, 2800, 2400, 1200),
       ],
     };
-    const payloadById = new Map([
-      ['chart', { version: 1, value: { id: 'chart', version: 1, html: '<details></details>' } }],
-    ]);
-    const props = {
+    renderCanvas({
       scene: denseScene,
       initialViewport: { x: 80, y: 120, zoom: 0.05 },
       objectExtensions: studioObjectExtensions,
-      payloadById,
-    };
-    renderCanvas({ ...props, selection: [] });
+      selection: [],
+    });
 
     function frame(id: string) {
-      return fixture.host.querySelector(`[data-canvas-object="${id}"]`);
+      return fixture.host.querySelector('[data-canvas-object="' + id + '"]');
     }
 
-    function caption(id: string) {
-      return frame(id)?.querySelector<HTMLElement>('[data-canvas-embed-caption]');
-    }
-
-    const placements = [
-      ['chart', 'inside'],
-      ['diagram', 'inside'],
-      ['html', 'above'],
-    ] as const;
-
-    for (const [id, placement] of placements) {
-      expect(caption(id)?.getAttribute('data-canvas-embed-caption')).toBe(placement);
-      expect(caption(id)?.style.fontSize).toBe('240px');
-      expect(caption(id)?.textContent).toBe(id);
-    }
-    expect(caption('tiny-html')).toBeNull();
-    expect(caption('short-html')).toBeNull();
-    for (const id of ['tiny-html', 'short-html', 'document', 'todo']) {
+    for (const id of ['document', 'todo']) {
       expect(frame(id)?.getAttribute('title')).toBe(id);
     }
     const outerTitle = frame('outer')?.querySelector<HTMLElement>('[data-canvas-section-title]');
     expect(outerTitle?.style.getPropertyValue('--studio-ui-section-overview-font')).toBe('280px');
     const clipped = frame('second-section')?.querySelector('[data-canvas-section-title]');
     expect(clipped?.getAttribute('data-canvas-caption-below-threshold')).toBe('true');
-
-    const placeholder = frame('chart')?.querySelector('.studio-ui-embed--placeholder');
-    expect(placeholder?.textContent).toBe('旧 HTML 图解');
-    expect(frame('chart')?.querySelector('iframe')).toBeNull();
-    renderCanvas({ ...props, selection: ['chart'] });
-    expect(frame('chart')?.querySelector('.studio-ui-embed--placeholder')).toBe(placeholder);
-    expect(frame('chart')?.querySelector('iframe')).toBeNull();
-    expect(frame('chart')?.querySelector('[aria-label="移动 图表"]')).not.toBeNull();
-    expect(caption('chart')?.textContent).toBe('chart');
-  });
-
-  it('uses the space above the selected HTML grip in a short viewport', () => {
-    canvasBounds = new DOMRect(0, 0, 420, 290);
-    controlBounds = new DOMRect(274, 12, 132, 38);
-    dockBounds = new DOMRect(65, 229, 289, 45);
-    handleBounds = new DOMRect(126, 80, 168, 132);
-    titleBounds = new DOMRect(137, 59, 118, 22);
-    toolbarWidth = 298;
-    renderCanvas({
-      scene: {
-        ...scene,
-        objects: [
-          {
-            id: 'card',
-            kind: 'html',
-            label: '缩略图解',
-            geometry: { x: 137, y: 91, width: 144, height: 108, rotation: 0 },
-            version: 1,
-          },
-        ],
-      },
-      objectExtensions: studioObjectExtensions,
-      payloadById: new Map([
-        ['card', { version: 1, value: { id: 'card', version: 1, html: '<p>图解</p>' } }],
-      ]),
-      selectionActions: <button>更多操作</button>,
-    });
-    const toolbar = fixture.host.querySelector<HTMLElement>('[data-canvas-selection-actions]');
-    expect(toolbar?.style.visibility).toBe('visible');
-    expect(toolbar?.style.top).toBe('13px');
-    expect(toolbar?.style.maxInlineSize).toBe('258px');
   });
 
   it('places a full toolbar above the selection without measuring text ranges in distant rows', () => {

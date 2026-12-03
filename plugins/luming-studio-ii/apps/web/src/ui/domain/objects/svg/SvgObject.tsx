@@ -7,7 +7,7 @@ interface SvgObjectProps {
   readonly label: string;
 }
 
-function svgResource(source: string | undefined) {
+export function svgResource(source: string | undefined) {
   if (!source) {
     return undefined;
   }

@@ -55,7 +55,11 @@ async function buildRuntime() {
 
   await bundle({
     absWorkingDir: serverRoot,
-    entryPoints: { server: 'src/bootstrap/mcp-main.ts', backend: 'src/bootstrap/main.ts' },
+    entryPoints: {
+      server: 'src/bootstrap/mcp-main.ts',
+      backend: 'src/bootstrap/main.ts',
+      'svg-preview-worker': 'src/bootstrap/svg-preview-worker.ts',
+    },
     outdir: runtimePath,
     outExtension: { '.js': '.mjs' },
     bundle: true,
@@ -799,7 +803,11 @@ async function verifyClosedWorkbenchFolderTools(client) {
   return { folderId: archive, boardIds };
 }
 
-async function verifyNativeSvgSource(client, boardId) {
+async function verifyNativeSvgSource(client, rpc, boardId) {
+  const { WhiteboardService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/whiteboard/service',
+  );
+  const { getBoardScene, getSvgPreviews } = WhiteboardService.method;
   const invoke = (name, args) => client.callTool({ name, arguments: args });
   const taskId = 'packaged-native-svg';
   const objectId = 'packaged-svg-code';
@@ -839,6 +847,42 @@ async function verifyNativeSvgSource(client, boardId) {
   const read = { boardId, elementId: objectId, mode: 'source' };
   const original = await invoke('artifact_read', read);
   assert.equal(original.structuredContent?.data?.svg, source);
+  const { svgPreviews } = await rpc(WhiteboardService, getBoardScene, { boardId });
+  assert.equal(svgPreviews, true);
+  async function readPreview(payloadVersion) {
+    const target = { objectId, payloadVersion: BigInt(payloadVersion), edge: 256 };
+    const deadline = performance.now() + 5000;
+    do {
+      const response = await rpc(WhiteboardService, getSvgPreviews, {
+        boardId,
+        targets: [target],
+      });
+      assert.equal(response.boardId, boardId);
+      assert.equal(response.processedCount, 1);
+      const [preview] = response.previews;
+      if (preview) {
+        assert.deepEqual(
+          {
+            objectId: preview.objectId,
+            payloadVersion: preview.payloadVersion,
+            edge: preview.edge,
+          },
+          target,
+        );
+        const png = Buffer.from(preview.png);
+        assert.equal(png.readUInt32BE(0), 0x89504e47);
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [256, 144]);
+
+        return png;
+      }
+
+      await delay(50);
+    } while (performance.now() < deadline);
+
+    throw new Error('The packaged SVG worker did not prepare a preview.');
+  }
+  const originalVersion = original.structuredContent.data.sourceRevision;
+  const originalPreview = await readPreview(originalVersion);
   const nextSource = source.replace('#f5f5f5', '#2d3142');
   const save = await invoke('artifact_apply', {
     boardId,
@@ -849,14 +893,22 @@ async function verifyNativeSvgSource(client, boardId) {
       {
         content: {
           objectId,
-          expectedPayloadVersion: original.structuredContent.data.sourceRevision,
+          expectedPayloadVersion: originalVersion,
           svgSource: { source: nextSource },
         },
       },
     ],
   });
   assert.ok(save.structuredContent?.data?.receipt?.applied);
-  assert.equal((await invoke('artifact_read', read)).structuredContent?.data?.svg, nextSource);
+  const saved = await invoke('artifact_read', read);
+  assert.equal(saved.structuredContent?.data?.svg, nextSource);
+  const stale = await rpc(WhiteboardService, getSvgPreviews, {
+    boardId,
+    targets: [{ objectId, payloadVersion: BigInt(originalVersion), edge: 256 }],
+  });
+  assert.deepEqual(stale.previews, []);
+  const savedPreview = await readPreview(saved.structuredContent.data.sourceRevision);
+  assert.notDeepEqual(savedPreview, originalPreview);
   await invoke('artifact_activity', { action: 'end', boardId, taskId, generation });
 }
 
@@ -871,7 +923,7 @@ async function protocolSmoke(client, dataRoot, install) {
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
   await verifySuggestionRoundtrip(client, sessionId, rpc, reviewBoard, dataRoot);
   await verifyModelReadingAndWriting(client, rpc, reviewBoard);
-  await verifyNativeSvgSource(client, reviewBoard);
+  await verifyNativeSvgSource(client, rpc, reviewBoard);
   await verifyManagedGuestAssetSnapshot(rpc, boardId, install);
   await client.callTool({
     name: 'studio_app_request',

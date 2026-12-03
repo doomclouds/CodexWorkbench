@@ -5,7 +5,6 @@ import type {
   CatalogThumbnailRead,
 } from '../../../modules/catalog/ports/index.js';
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
-import { sanitizeThumbnailHtml } from './thumbnail-html.js';
 
 const maximumObjects = 160;
 const maximumDetailedObjects = 32;
@@ -71,7 +70,7 @@ function readBounds(connection: SqliteConnection, boardId: string) {
       MIN(y - CASE WHEN rotation = 0 THEN 0.0 ELSE width / 2.0 END) AS top,
       MAX(x + width + CASE WHEN rotation = 0 THEN 0.0 ELSE height / 2.0 END) AS right,
       MAX(y + height + CASE WHEN rotation = 0 THEN 0.0 ELSE width / 2.0 END) AS bottom
-    FROM board_objects WHERE board_id = ?
+    FROM board_objects WHERE board_id = ? AND kind NOT IN ('html', 'diagram', 'chart')
   `)
     .get(boardId);
 
@@ -99,7 +98,7 @@ function readRows(connection: SqliteConnection, boardId: string, total: number) 
         SELECT slot + 1 FROM slots WHERE slot + 1 < ?2
       ), ordered AS (
       SELECT object_id, ROW_NUMBER() OVER (ORDER BY layer_index, object_id) - 1 AS slot
-      FROM board_objects WHERE board_id = ?1
+      FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart')
     ), sampled AS (
         SELECT ordered.* FROM ordered JOIN slots
           ON ordered.slot = CAST(slots.slot * ?3 / ?2 AS INTEGER)
@@ -180,7 +179,6 @@ function readObject(row: SqliteRow): CatalogThumbnailObject {
 }
 
 const payloadKinds = new Map([
-  ['html', 'embed'],
   ['document', 'document'],
   ['todo', 'todo'],
   ['sticker', 'sticker'],
@@ -203,7 +201,7 @@ function readDetailedObjects(
   `);
   let remaining = maximumPayloadBytes;
 
-  return objects.map((object, index) => {
+  return objects.map((object) => {
     const bodyKind = payloadKinds.get(object.kind);
     if (!bodyKind || remaining === 0) {
       return object;
@@ -221,15 +219,11 @@ function readDetailedObjects(
     }
 
     const data = value as Readonly<Record<string, unknown>>;
-    const { html, src } = data;
+    const { src } = data;
 
     return {
       ...object,
-      content: object.kind === 'html' ? undefined : data,
-      html:
-        object.kind === 'html' && typeof html === 'string'
-          ? sanitizeThumbnailHtml(html, index)
-          : undefined,
+      content: data,
       image: object.kind === 'image' ? findImage(src) : undefined,
     };
   });

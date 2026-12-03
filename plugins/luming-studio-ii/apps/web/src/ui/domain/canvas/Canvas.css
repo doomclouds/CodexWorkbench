@@ -75,49 +75,11 @@
 .studio-canvas[data-canvas-annotating='true'][data-tool='select']
   > .studio-canvas__composite-scope
   > .studio-canvas__world
-  > [data-canvas-object]:hover:not(:has(:is(iframe, [data-canvas-content-unit]):hover)) {
+  > [data-canvas-object]:hover:not(:has([data-canvas-content-unit]:hover)) {
   outline: 2px solid var(--canvas-annotation-ink);
   outline-offset: 2px;
 }
 
 .studio-canvas__composite-scope {
   pointer-events: none;
-}
-
-.studio-canvas__composite-scope[data-canvas-composite] {
-  contain: layout;
-  overflow: clip;
-}
-
-.studio-canvas__composite-scope::view-transition {
-  overflow: clip;
-  pointer-events: none;
-}
-
-.studio-canvas__composite-scope::view-transition-group(root) {
-  animation: none;
-}
-
-.studio-canvas__composite-scope::view-transition-new(root) {
-  display: none;
-}
-
-.studio-canvas__composite-scope::view-transition-old(root) {
-  animation: studio-canvas-hold 30s linear both;
-  mix-blend-mode: normal;
-  transform-origin: 0 0;
-}
-
-.studio-canvas__world[data-canvas-frozen] {
-  content-visibility: hidden;
-  visibility: hidden;
-}
-
-@keyframes studio-canvas-hold {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.9999;
-  }
 }

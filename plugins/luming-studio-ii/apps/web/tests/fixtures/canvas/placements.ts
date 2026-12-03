@@ -39,7 +39,6 @@ export const placementPresets = [...shapePlacement, ...objectPlacement];
 
 const galleryRows = [
   ['text', 'note', 'sticker', 'link', 'image', 'video'],
-  ['diagram', 'chart'],
   shapePlacement.map(({ id }) => id),
 ];
 

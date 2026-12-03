@@ -8,7 +8,6 @@ import {
   test,
 } from "../support/studio.mjs";
 
-const html = "<main><h1>已保存的图解</h1></main>";
 const darkPaper = "#162534";
 const samples = [
   { kind: "document", label: "空白文档", document: { schemaVersion: 1, blocks: [] } },
@@ -39,9 +38,6 @@ const samples = [
       ["任务", "未完成"],
     ],
   },
-  { kind: "html", label: "网页图解", html },
-  { kind: "diagram", label: "内联图解", html },
-  { kind: "chart", label: "数据图表", html },
   { kind: "image", label: "配图", mediaFixture: "board-svg" },
   { kind: "video", label: "无海报视频", mediaFixture: "blue-frame" },
   { kind: "link", label: "参考链接", href: "https://example.test/reference" },
@@ -53,17 +49,7 @@ const samples = [
   { kind: "ink", label: "画笔轨迹", stroke: "#2e638f", strokeWidth: 3 },
   { kind: "sticker", label: "爱心贴纸", stickerIconId: "heart" },
 ];
-const bodyKinds = new Set([
-  "document",
-  "todo",
-  "table",
-  "html",
-  "diagram",
-  "chart",
-  "image",
-  "video",
-  "link",
-]);
+const bodyKinds = new Set(["document", "todo", "table", "image", "video", "link"]);
 const bodyIds = samples.filter(({ kind }) => bodyKinds.has(kind)).map(({ id, kind }) => id ?? kind);
 
 function buildObjects(scale) {
@@ -98,15 +84,6 @@ function waitingLook(dark) {
   for (const id of ["document", "document-colored", "todo", "todo-colored"]) {
     result[id].waitingPaint = id.endsWith("colored") ? "rgb(22, 37, 52)" : "rgb(239, 239, 239)";
   }
-  for (const id of ["html", "diagram", "chart"]) {
-    Object.assign(result[id], {
-      waiting: true,
-      waitingPaint: "rgb(245, 245, 245)",
-      iframe: false,
-      legacyPlaceholder: false,
-      legacyPreview: false,
-    });
-  }
   for (const id of ["image", "video"]) {
     result[id].waitingPaint = dark ? "rgb(57, 62, 83)" : "rgb(236, 236, 236)";
     result[id].waitingMessage = expect.stringContaining("正在加载媒体");
@@ -115,18 +92,11 @@ function waitingLook(dark) {
   return result;
 }
 
-function loadedLook(legacyPlaceholder) {
+function loadedLook() {
   const result = Object.fromEntries(
     bodyIds.map((id) => [id, { ownsFrame: true, genericTitle: false, waiting: false }]),
   );
 
-  for (const id of ["html", "diagram", "chart"]) {
-    Object.assign(result[id], {
-      iframe: false,
-      legacyPlaceholder,
-      legacyPreview: !legacyPlaceholder,
-    });
-  }
   result.image.imageReady = true;
   result.video.videoReady = true;
   return result;
@@ -176,9 +146,7 @@ for (const profile of [
           await screenshot(page, testInfo, "payload-failure-light");
           await retry.click();
         }
-        await expect
-          .poll(() => readObjectLoading(page))
-          .toMatchObject(loadedLook(profile.scale > 1));
+        await expect.poll(() => readObjectLoading(page)).toMatchObject(loadedLook());
         const after = await readCanvas(page, studio);
         expect(cardBoxes(after)).toEqual(cardBoxes(before));
         expect(after.zoom).toBeCloseTo(profile.theme === "dark" ? 0.05 : 1, 2);

@@ -65,6 +65,7 @@ import {
   type BoardContentChange,
 } from '../modules/whiteboard/application/index.js';
 import { createRoomWorkspaceScope } from './room-workspace-scope.js';
+import { createBoardSvgPreviewCache, type SvgPreviewRuntime } from './svg-preview-cache.js';
 
 type GuestWebOptions = Parameters<typeof createBoundGuestWeb>[0];
 
@@ -80,6 +81,7 @@ type HttpServer = ReturnType<typeof createWhiteboardHttpServer>;
 
 export interface WhiteboardServerOptions {
   readonly databasePath: string;
+  readonly svgPreviews?: SvgPreviewRuntime;
   readonly resolveActor: HttpOptions['resolveActor'];
   readonly onError: HttpOptions['onError'];
   readonly serviceLifecycle?: HttpOptions['serviceLifecycle'];
@@ -161,6 +163,10 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
   let httpOptions: HttpOptions;
   let rooms: RoomsApplication;
   let sharing: SharingApplication;
+  let svgPreviews: ReturnType<typeof createBoardSvgPreviewCache> | undefined;
+  const enqueueSvg = (boardId: string, objectId: string, payloadVersion: bigint) =>
+    svgPreviews?.enqueue(boardId, objectId, payloadVersion);
+  const enqueueBoard = (boardId: string) => svgPreviews?.enqueueBoard(boardId);
   const boardChanges = {
     publish: (change: BoardContentChange) =>
       rooms.publishContentChange(toRoomContentChange(change)),
@@ -172,9 +178,15 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       database,
       catalogChanges.publish,
       ownerDisplayName,
+      enqueueSvg,
     );
+
+    if (options.svgPreviews) {
+      svgPreviews = createBoardSvgPreviewCache(repository, options.svgPreviews, options.onError);
+    }
     const application = createWhiteboardApplication(repository, Date.now, {
       boardChanges,
+      svgPreviewCache: svgPreviews,
       renderPng: renderSvgPng,
       exportArchive: createBoardBackup(
         repository,
@@ -188,12 +200,14 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       (object) => validateImportedObject(object, isWhiteboardSvgSource),
       (edit, source) => hasBoardSuggestionAssetReference(decodeBoardSuggestionEdit(edit), source),
       catalogChanges.publish,
+      enqueueBoard,
     );
     const catalog = createCatalogRepository(
       database,
       recordBoardLifecycleVersion,
       recordAgentBoardCreationVersion,
       catalogChanges.publish,
+      enqueueBoard,
     );
     const catalogApplication = createCatalogApplication(catalog, {
       newBoardId: randomUUID,
@@ -218,7 +232,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       onChanged: (boardId) => rooms.publishDiscussionChange(boardId, 'feedbackChanged'),
     });
     const suggestions = createBoardSuggestionApplication(
-      createBoardSuggestionRepository(database, catalogChanges.publish),
+      createBoardSuggestionRepository(database, catalogChanges.publish, enqueueSvg),
       {
         decodeEdit: decodeBoardSuggestionEdit,
         now: Date.now,
@@ -338,7 +352,11 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
         await stopListening(server);
       }
     } finally {
-      database.close();
+      try {
+        await svgPreviews?.close();
+      } finally {
+        database.close();
+      }
     }
   }
 

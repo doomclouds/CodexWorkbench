@@ -110,6 +110,21 @@ test('round trips SVG source as editable whiteboard content', () => {
   });
 });
 
+test('round trips SVG preview requests and completed prefixes with independent source versions', () => {
+  const targets = [
+    { objectId, payloadVersion: '0', edge: 256 },
+    { objectId, payloadVersion: '0', edge: 640 },
+    { objectId: 'other-svg', payloadVersion, edge: 1024 },
+  ];
+  assertRoundTrip('GetSvgPreviewsRequest', { boardId, targets });
+  assertRoundTrip('GetSvgPreviewsResponse', {
+    boardId,
+    previews: [{ ...targets[0], png: 'iVBORw0KGgo=' }],
+    processedCount: 2,
+  });
+  assertRoundTrip('GetBoardSceneResponse', { scene: { boardId }, svgPreviews: true });
+});
+
 test('round trips separate HTML page source and typed workspace entries', () => {
   const htmlPage = { pageId: 'page-one', title: '例会', entryVersion: '2', canManage: true };
   assertRoundTrip('SaveHtmlPageRequest', {
@@ -257,10 +272,40 @@ test('declares the request, response and streaming direction of every Studio RPC
         'GetCommandReceipt',
         'ExportBoard',
         'GetConvertedEmbedSource',
+        'GetSvgPreviews',
       ],
     ],
   ]);
   assert.deepEqual(services.map(({ name }) => name).sort(), [...methodsByService.keys()]);
+  const whiteboard = services.find(({ name }) => name === 'WhiteboardService');
+  const retiredSource = whiteboard?.method.find(({ name }) => name === 'GetConvertedEmbedSource');
+  assert.equal(retiredSource?.options?.deprecated, true);
+
+  const messages = new Map(
+    descriptor.file.flatMap((file) => (file.messageType ?? []).map((message) => [message.name, message])),
+  );
+  for (const [message, field, number] of [
+    ['ObjectPayload', 'embed', 4],
+    ['EditObjectContentRequest', 'embed_source', 9],
+    ['EditObjectContentRequest', 'embed_state', 10],
+    ['EditObjectContentRequest', 'convert_embed_to_svg', 16],
+    ['FeedbackContentPoint', 'html', 8],
+    ['ExportPngRegion', 'scripted', 5],
+  ]) {
+    const entry = messages.get(message)?.field.find(({ name }) => name === field);
+    assert.equal(entry?.number, number, message + '.' + field);
+    assert.equal(entry?.options?.deprecated, true, message + '.' + field);
+  }
+  const enums = new Map(
+    descriptor.file.flatMap((file) => (file.enumType ?? []).map((value) => [value.name, value])),
+  );
+  const formats = enums.get('BoardExportFormat')?.value;
+  const rawHtml = formats?.find(({ name }) => name === 'BOARD_EXPORT_FORMAT_HTML_SOURCE');
+  assert.equal(rawHtml?.number, 6);
+  assert.equal(rawHtml?.options?.deprecated, true);
+  const exportedHtml = formats?.find(({ name }) => name === 'BOARD_EXPORT_FORMAT_HTML');
+  assert.equal(exportedHtml?.number, 4);
+  assert.ok(!exportedHtml?.options?.deprecated);
 
   for (const service of services) {
     const signatures = service.method.map(
@@ -444,7 +489,7 @@ test('preserves native content commands and independent table width checks', () 
   });
 });
 
-test('uses the existing embedded payload on a geometry creation command', () => {
+test('preserves the embedded payload tag in an old geometry creation message', () => {
   const title = 'HTML 图解';
   const html = '<!doctype html><html lang="zh-CN"><p>流程预览</p></html>';
   assertRoundTrip('EditBoardGeometryRequest', {

@@ -1,25 +1,34 @@
-import { fromJson, type MessageInitShape } from '@bufbuild/protobuf';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardEditRejectionReason,
   BoardEditService,
-  SaveEmbedStateSchema,
   type EditObjectContentRequestSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
+import { BoardHistoryService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
+import type { BoardScene } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
 import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { expect, test } from 'vitest';
-import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
-import { editorId, mainBoardId, viewerId } from '../support/whiteboard-database.js';
+import { callWhiteboard } from '../support/whiteboard-client.js';
+import {
+  documentId,
+  editorId,
+  lockedId,
+  mainBoardId,
+  shapeId,
+  viewerId,
+} from '../support/whiteboard-database.js';
 import {
   assetPath,
-  chartId,
-  embedId,
   imageId,
   legacyStickerId,
   lockedImageId,
   metadataConnectorId,
   metadataConnectorLabel,
+  readRetiredEmbedRows,
+  retiredEmbedId,
   seedMetadataConnector,
   seedNativeObjects,
+  seedRetiredEmbedObject,
   stickerId,
   tableId,
 } from '../support/whiteboard-native-content-fixture.js';
@@ -30,7 +39,8 @@ type ContentEdit = ContentRequest['edit'];
 
 const server = useWhiteboardTestServer();
 const { editObjectContent, reverseBoardEdit } = BoardEditService.method;
-const { getBoardScene, getObjectPayloads } = WhiteboardService.method;
+const { getBoardScene, getObjectPayloads, moveObjects } = WhiteboardService.method;
+const { getBoardVersionPayloads, getBoardVersionScene } = BoardHistoryService.method;
 const originalWidth = 480;
 const initialColumns = ['col-1', 'col-2'];
 const extendedColumns = [...initialColumns, 'col-3'];
@@ -73,6 +83,76 @@ async function expectMetadataConnector(revision: bigint) {
   });
   expect(connector?.payloadVersion).toBeUndefined();
 }
+
+function expectNativeScene(scene: BoardScene | undefined, revision: bigint, shapeX: number) {
+  expect(scene?.boardRevision).toBe(revision);
+  expect(scene?.objects.map(({ objectId }) => objectId)).toEqual([
+    shapeId,
+    documentId,
+    lockedId,
+    metadataConnectorId,
+  ]);
+  expect(scene?.objects[0]?.geometry?.x).toBe(shapeX);
+  const detail = scene?.objects[3]?.geometryDetail;
+  expect(detail).toMatchObject({
+    case: 'connector',
+    value: {
+      start: { point: { x: 12, y: 28 } },
+      end: { attachment: { objectId: lockedId } },
+    },
+  });
+
+  if (detail?.case !== 'connector') {
+    throw new Error('Expected the surviving connector.');
+  }
+
+  expect(detail.value.start?.attachment).toBeUndefined();
+}
+
+test.each(['html', 'diagram', 'chart'] as const)(
+  'omits a stored %s object and its attachment from live and historical reads',
+  async (kind) => {
+    seedRetiredEmbedObject(server.databasePath, kind);
+    const before = readRetiredEmbedRows(server.databasePath);
+    expect(before).toMatchObject({ kind, body_kind: 'embed' });
+
+    const boardId = mainBoardId;
+    const { receipt } = await callWhiteboard(server.address, editorId, moveObjects, {
+      boardId,
+      commandId: 'move-after-retired-object',
+      targets: [{ objectId: shapeId, expectedGeometryVersion: 0n }],
+      delta: { dx: 50, dy: 0 },
+    });
+    expect(receipt?.outcome.case).toBe('applied');
+
+    const live = await callWhiteboard(server.address, viewerId, getBoardScene, { boardId });
+    expectNativeScene(live.scene, 1n, 66);
+    const revision = 0n;
+    const archived = await callWhiteboard(server.address, viewerId, getBoardVersionScene, {
+      boardId,
+      revision,
+    });
+    expectNativeScene(archived.scene, revision, 16);
+
+    const args = { boardId, objectIds: [retiredEmbedId, documentId] };
+    const payloads = await callWhiteboard(server.address, viewerId, getObjectPayloads, args);
+    const historical = await callWhiteboard(server.address, viewerId, getBoardVersionPayloads, {
+      ...args,
+      revision,
+    });
+
+    for (const { results } of [payloads, historical]) {
+      expect(results).toMatchObject([
+        { objectId: retiredEmbedId, result: { case: 'unavailable' } },
+        {
+          objectId: documentId,
+          result: { case: 'payload', value: { body: { case: 'document' } } },
+        },
+      ]);
+    }
+    expect(readRetiredEmbedRows(server.databasePath)).toEqual(before);
+  },
+);
 
 test('materializes imported connector text on first edit and rejects stale edits after undo', async () => {
   seedMetadataConnector(server.databasePath);
@@ -250,98 +330,6 @@ test('compares table frame width and preserves both versions across a receipt re
       },
     },
   });
-});
-
-const savedState = fromJson(SaveEmbedStateSchema, { state: { step: 2 } });
-const stateEdit = { case: 'embedState', value: savedState } as const;
-const updateSource = {
-  case: 'embedSource',
-  value: { title: 'Updated demo', html: '<p>Updated</p>', expectedSourceRevision: 0n },
-} as const;
-
-test.each(['html', 'diagram'] as const)(
-  'saves %s state independently and requires current source and payload versions',
-  async (kind) => {
-    seedNativeObjects(server.databasePath, false, kind);
-    const state = await editContent(embedId, 'write-embed-state', 0n, stateEdit);
-    expect(state.receipt?.outcome.case).toBe('applied');
-
-    const source = await editContent(embedId, 'write-embed-source', 1n, updateSource);
-    expect(source.receipt?.outcome).toMatchObject({
-      case: 'applied',
-      value: {
-        changedObjects: [{ objectId: embedId, kind, label: 'Updated demo', geometryVersion: 0n }],
-        changedPayloads: [
-          {
-            objectId: embedId,
-            result: {
-              case: 'payload',
-              value: {
-                payloadVersion: 2n,
-                body: { case: 'embed', value: { sourceRevision: 1n, state: savedState.state } },
-              },
-            },
-          },
-        ],
-      },
-    });
-
-    const oldSource = await editContent(embedId, 'old-embed-source', 2n, updateSource);
-    const oldState = await editContent(embedId, 'old-embed-state', 0n, stateEdit);
-    expect(oldSource.receipt?.outcome.case).toBe('conflict');
-    expect(oldState.receipt?.outcome.case).toBe('conflict');
-  },
-);
-
-test('persists historical chart state and rejects source editing', async () => {
-  seedNativeObjects(server.databasePath, false);
-  const chart = await editContent(chartId, 'chart-state', 0n, stateEdit);
-  expect(chart.receipt?.outcome.case).toBe('applied');
-  const payload = await readPayload(chartId);
-  expect(payload.results[0]?.result).toMatchObject({
-    case: 'payload',
-    value: {
-      payloadVersion: 1n,
-      body: { case: 'embed', value: { sourceRevision: 0n, state: savedState.state } },
-    },
-  });
-
-  const source = await editContent(chartId, 'chart-source', 1n, updateSource);
-  expect(source.receipt?.outcome).toMatchObject({
-    case: 'rejected',
-    value: { reason: BoardEditRejectionReason.UNSUPPORTED_KIND },
-  });
-});
-
-test('rejects non-object and oversized HTML state', async () => {
-  seedNativeObjects(server.databasePath, false);
-  const nonObject = fromJson(SaveEmbedStateSchema, { state: [1, 2] });
-  const large = fromJson(SaveEmbedStateSchema, { state: { text: 'x'.repeat(65_536) } });
-  const invalid = await editContent(embedId, 'embed-array', 0n, {
-    case: 'embedState',
-    value: nonObject,
-  });
-  const oversized = await editContent(embedId, 'embed-large', 0n, {
-    case: 'embedState',
-    value: large,
-  });
-  expect(invalid.receipt?.outcome).toMatchObject({
-    case: 'rejected',
-    value: { reason: BoardEditRejectionReason.INVALID_EDIT },
-  });
-  expect(oversized.receipt?.outcome).toMatchObject({
-    case: 'rejected',
-    value: { reason: BoardEditRejectionReason.TOO_LARGE },
-  });
-
-  const missing = await sendWhiteboardRequest(server.address, editorId, editObjectContent, {
-    boardId: mainBoardId,
-    objectId: embedId,
-    commandId: 'missing-source-version',
-    expectedPayloadVersion: 0n,
-    edit: { case: 'embedSource', value: { title: 'Demo', html: '<p>Text</p>' } },
-  });
-  expect(missing.status).toBe(400);
 });
 
 test('selects known sticker IDs and saves the matching board label', async () => {

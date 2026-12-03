@@ -6,6 +6,7 @@ import { materializeBoardAssets } from "./board-fixture-assets.mjs";
 import { createIiContentReader, portableContent } from "./board-fixture-content.mjs";
 import { mixedBoard } from "./board-fixture-presets.mjs";
 import { createIiFixtureProtocol } from "./boards.mjs";
+import { appendSvgObjects } from "./svg.mjs";
 
 const requireServer = createRequire(new URL("../../apps/server/package.json", import.meta.url));
 const zipType = "application/zip";
@@ -150,15 +151,21 @@ const boardPresets = new Map([
   ["mixed", mixedBoard],
 ]);
 
-async function boardArchive(preset) {
-  const { title, objects: descriptors } = boardPresets.get(preset) ?? preset;
+async function boardArchive(title, descriptors) {
   const artifactId = "basic-whiteboard-e2e";
   const assets = await materializeBoardAssets(descriptors, artifactId);
 
   return encodeFixtureBoardArchive({ title, artifactId, ...assets });
 }
 
-export function encodeFixtureBoardArchive({ title, artifactId, objects, entries, index: assets }) {
+export function encodeFixtureBoardArchive({
+  title,
+  artifactId,
+  objects,
+  entries,
+  index: assets,
+  encodeNativeObject,
+}) {
   const date = "2026-01-01T00:00:00.000Z";
   const artifact = {
     id: artifactId,
@@ -177,6 +184,12 @@ export function encodeFixtureBoardArchive({ title, artifactId, objects, entries,
     createdAt: date,
     changedIds: objects.map(({ id }) => id),
     summary: "Create synthetic board",
+    studioII: encodeNativeObject && {
+      actorId: "fixture-owner",
+      savedAtMillis: Date.parse(date),
+      kind: "baseline",
+      changedObjectCount: objects.length,
+    },
   };
   const properties = {
     schemaVersion: 2,
@@ -185,13 +198,10 @@ export function encodeFixtureBoardArchive({ title, artifactId, objects, entries,
     operations: [],
     assets,
     sharing: { enabled: false, generation: 0, tokens: {} },
+    ...(encodeNativeObject && { studioII: { version: 1, revision: "0" } }),
   };
-  const payloads = [
-    entry,
-    artifact,
-    { style },
-    ...objects.map((object) => portableObject(object, artifactId)),
-  ];
+  const encodeObject = encodeNativeObject ?? ((object) => portableObject(object, artifactId));
+  const payloads = [entry, artifact, { style }, ...objects.map(encodeObject)];
   const index = [["artifact", 1]];
   for (const [field, value] of Object.entries(properties)) {
     index.push([field, payloads.length]);
@@ -287,7 +297,7 @@ function iiBoardFixtures(runtime) {
   const { ObjectPayloadUnavailableReason, WhiteboardService } = requireServer(
     "@codexworkbench/luming-studio-ii-contracts/whiteboard/service",
   );
-  const { getBoardScene, getObjectPayloads, getConvertedEmbedSource } = WhiteboardService.method;
+  const { getBoardScene, getObjectPayloads } = WhiteboardService.method;
   const { post, call, outcome } = createIiFixtureProtocol(runtime);
   const content = createIiContentReader();
   async function readPayloads(boardId, objects, payloadIds) {
@@ -378,16 +388,12 @@ function iiBoardFixtures(runtime) {
         geometryVersion: Number(object.geometryVersion),
       };
     },
-    readConvertedEmbedSource({ id: boardId }, objectId) {
-      return call(getConvertedEmbedSource, { boardId, objectId });
-    },
   };
 }
 
 export function createBoardFixtures(edition, runtime) {
   assert.equal(edition, "ii", "Expected the Studio II board fixture");
-  const { importBoard, readBoard, readPosition, readConvertedEmbedSource } =
-    iiBoardFixtures(runtime);
+  const { importBoard, readBoard, readPosition } = iiBoardFixtures(runtime);
 
   async function seedArchive(archive) {
     const board = await importBoard(archive);
@@ -399,13 +405,23 @@ export function createBoardFixtures(edition, runtime) {
 
   return {
     async seedBasicBoard(preset = "basic") {
-      return seedArchive(await boardArchive(preset));
+      const { title, objects } = boardPresets.get(preset) ?? preset;
+      const svgObjects = objects.filter(({ kind }) => kind === "svg");
+      const archive = await boardArchive(
+        title,
+        objects.filter(({ kind }) => kind !== "svg"),
+      );
+      const board = await seedArchive(archive);
+      if (svgObjects.length) {
+        await appendSvgObjects(runtime, board, svgObjects);
+      }
+
+      return board;
     },
     seedArchive,
     readBoard(board, payloadIds) {
       return readBoard(typeof board === "string" ? { id: board } : board, payloadIds);
     },
     readPosition,
-    readConvertedEmbedSource,
   };
 }

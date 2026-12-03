@@ -18,12 +18,10 @@ import {
 import { expect, test } from 'vitest';
 import { pngImage, svgImage } from '../fixtures/board-image-bytes.js';
 import { rejectArchiveAssetDeletion, removedArchiveAsset } from '../support/archive-database.js';
-import { legacyEmbedArchiveId, legacyEmbedBackup } from '../support/backup-restoration-database.js';
 import { grantCatalogEditor } from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
   callWhiteboard,
-  importTestArchive,
   sendWhiteboardRequest,
 } from '../support/whiteboard-client.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
@@ -488,45 +486,10 @@ function assertExampleBlocks(
   );
 }
 
-test('retains converted HTML resources and feedback links across a backup without changing examples', async () => {
-  const objectId = 'markup';
-  const markupAssetId = 'for-markup';
-  const archiveSource = '/assets/' + legacyEmbedArchiveId + '/' + markupAssetId;
-  const example = archiveSource + '-example';
-  const external = 'https://example.test/?next=' + example;
-  const markup = (src: string) =>
-    `<p>${example}</p><a href="${external}">External</a><a href="/assets/docs/manual">Manual</a><img src=${src} srcset="${src} 1x,${src} 2x"><style>.bg{background:url(${src})}</style><script>const asset = '${src}';</script>`;
-
-  const title = 'HTML';
-  const boardId = await importTestArchive(
-    server.address,
-    owner,
-    'markup-and-feedback',
-    await legacyEmbedBackup({
-      objectId,
-      title,
-      html: markup(archiveSource),
-      assets: new Map([[markupAssetId, { bytes: pngImage, mimeType: 'image/png' }]]),
-    }),
-  );
-  const htmlAsset = { assetId: markupAssetId };
+test('retains feedback assets across a backup without changing URL examples', async () => {
+  const boardId = await board(owner, 'backup-feedback-asset');
   const feedbackAsset = await addAsset(boardId, 'for-feedback');
-  const { receipt } = await callWhiteboard(server.address, owner, editObjectContent, {
-    boardId,
-    commandId: 'convert-markup',
-    objectId,
-    expectedPayloadVersion: 0n,
-    edit: {
-      case: 'convertEmbedToSvg',
-      value: {
-        source:
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><rect width="180" height="100"/></svg>',
-        expectedGeometryVersion: 0n,
-        expectedSourceRevision: 0n,
-      },
-    },
-  });
-  assert.equal(receipt?.outcome.case, 'applied');
+  const example = feedbackAsset.src + '-example';
   const feedbackText = (src: string) => `See ${src} or ${example}.`;
   const { receipt: feedback } = await callWhiteboard(
     server.address,
@@ -545,25 +508,13 @@ test('retains converted HTML resources and feedback links across a backup withou
     },
   );
   assert.equal(feedback?.outcome.case, 'applied');
-  for (const asset of [htmlAsset, feedbackAsset]) {
-    expect((await remove(boardId, asset.assetId)).result).toEqual({
-      case: 'rejected',
-      value: BoardAssetRejection.REFERENCE_IN_USE,
-    });
-  }
+  expect((await remove(boardId, feedbackAsset.assetId)).result).toEqual({
+    case: 'rejected',
+    value: BoardAssetRejection.REFERENCE_IN_USE,
+  });
 
-  const restored = await backupAndImport(boardId, 1n, 'restore-html-and-feedback');
-  const restoredHtml = await callWhiteboard(
-    server.address,
-    owner,
-    WhiteboardService.method.getConvertedEmbedSource,
-    {
-      boardId: restored,
-      objectId,
-    },
-  );
-  const restoredSource = (assetId: string) => `/studio-archive-assets/${restored}/${assetId}`;
-  expect(restoredHtml.embed?.html).toBe(markup(restoredSource(htmlAsset.assetId)));
+  const restored = await backupAndImport(boardId, 0n, 'restore-feedback-asset');
+  const restoredSource = `/studio-archive-assets/${restored}/${feedbackAsset.assetId}`;
   const { threads } = await callWhiteboard(
     server.address,
     owner,
@@ -572,8 +523,6 @@ test('retains converted HTML resources and feedback links across a backup withou
       boardId: restored,
     },
   );
-  expect(threads[0]?.first?.text).toBe(feedbackText(restoredSource(feedbackAsset.assetId)));
-  for (const asset of [htmlAsset, feedbackAsset]) {
-    expect((await readAsset(restoredSource(asset.assetId))).status).toBe(200);
-  }
+  expect(threads[0]?.first?.text).toBe(feedbackText(restoredSource));
+  expect((await readAsset(restoredSource)).status).toBe(200);
 });

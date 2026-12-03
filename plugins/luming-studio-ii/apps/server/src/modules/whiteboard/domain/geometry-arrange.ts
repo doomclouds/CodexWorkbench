@@ -15,7 +15,6 @@ interface LayoutScope {
 
 const gap = 24;
 const sectionLabelHeight = 35.5;
-const htmlLabelHeight = 32;
 const notTidied = new Set(['connector', 'ink', 'section']);
 
 function boundsOf(points: readonly Point[]): Geometry {
@@ -41,12 +40,12 @@ function objectPoints(
   }
 
   const corners = geometryCorners(object.geometry);
-  if (!includeLabels || (kind !== 'section' && kind !== 'html')) {
+  if (!includeLabels || kind !== 'section') {
     return corners;
   }
 
   const { x, y } = boundsOf(corners);
-  const titleHeight = kind === 'section' ? sectionLabelHeight : htmlLabelHeight;
+  const titleHeight = sectionLabelHeight;
 
   return [...corners, { x, y: y - titleHeight }];
 }

@@ -4,7 +4,7 @@ import { seedBoards } from "./boards.mjs";
 import { recordVersionMoves } from "./history-topbar.mjs";
 import { createHtmlPageFixtures } from "./html-page.mjs";
 import { launchStudio } from "./runtime.mjs";
-import { seedSvgBoard } from "./svg.mjs";
+import { readPreparedSvgPreviews, seedSvgBoard } from "./svg.mjs";
 import { registerTopbarOverlayRuntime } from "./topbar-overlays.mjs";
 import { registerWorkbenchLinkRuntime } from "./workbench-link.mjs";
 
@@ -16,11 +16,16 @@ export { downloadBoardExport, failNextBoardExport, readBoardDownload } from "./b
 export { seedTopbarAgentWorkspace, seedTopbarSuggestion } from "./topbar-overlays.mjs";
 export { inspectBoardExport } from "./board-export-fidelity.mjs";
 export { readPeerCursors, readPlacementPreview } from "./canvas-peer-observation.mjs";
-export { readSvgBodies, readSvgSourceDialog } from "./svg.mjs";
+export {
+  missingSvgPreviews,
+  observeSvgPayloadReads,
+  readSvgBodies,
+  readSvgSourceDialog,
+} from "./svg.mjs";
 export { controlNextTextSave } from "./canvas-persistence.mjs";
 export { holdObjectPayloads, readObjectLoading } from "./object-payloads.mjs";
 export { chooseBoardMedia, mediaDisplaySize, mediaPlaying } from "./media.mjs";
-export { countCanvasEmbeds, inspectEmbedPaint } from "./embed.mjs";
+export { inspectCanvasObjectPaint } from "./canvas-object-paint.mjs";
 export { htmlPageFrame } from "./html-page.mjs";
 export { chooseDocumentImage, readDocumentDownload } from "./document-download.mjs";
 export { failNextDocumentSave, holdNextDocumentSave } from "./document-failure.mjs";
@@ -55,6 +60,8 @@ export const test = base.extend({
           ...createHtmlPageFixtures(runtime),
           seedBoards: (descriptors) => seedBoards(edition, runtime, descriptors),
           seedSvgBoard: (title, objects) => seedSvgBoard(runtime, title, objects),
+          readPreparedSvgPreviews: (board, ids, edge) =>
+            readPreparedSvgPreviews(runtime, board, ids, edge),
           seedVersionMoves: (board, count) => recordVersionMoves(runtime, edition, board, count),
           restart: () => runtime.restart(),
         },

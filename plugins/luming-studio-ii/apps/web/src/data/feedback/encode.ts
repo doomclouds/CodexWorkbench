@@ -21,11 +21,6 @@ function encodeContent(
       return { case: 'document', value: { blockIds: [...unit.blockIds] } };
     case 'todo':
       return { case: 'todoItemId', value: unit.itemId };
-    case 'html':
-      return {
-        case: 'html',
-        value: { nodeIds: [...unit.nodeIds], sourceRevision: unit.sourceRevision },
-      };
   }
 }
 

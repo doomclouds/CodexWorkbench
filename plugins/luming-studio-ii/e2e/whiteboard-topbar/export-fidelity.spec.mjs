@@ -9,13 +9,11 @@ import {
 } from "../support/studio.mjs";
 
 const colors = {
-  html: [209, 44, 100],
-  diagram: [181, 68, 151],
-  chart: [30, 114, 226],
+  svg: [181, 68, 151],
   image: [33, 122, 119],
   video: [0, 0, 253],
 };
-const embed = (label, fill) =>
+const svg = (label, fill) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 188 138"><title>${label}</title><rect width="188" height="138" fill="${fill}"/></svg>`;
 
 const samples = [
@@ -40,9 +38,7 @@ const samples = [
     naturalSize: { width: 120, height: 90 },
   },
   { kind: "video", label: "无海报视频", mediaFixture: "blue-frame" },
-  { kind: "html", label: "网页图解", html: embed("可读的 HTML 布局", "#d12c64") },
-  { kind: "diagram", label: "原生图解", html: embed("可读的图解布局", "#b54497") },
-  { kind: "chart", label: "数据图表", html: embed("可读的图表布局", "#1e72e2") },
+  { kind: "svg", label: "原生图解", source: svg("可读的图解布局", "#b54497") },
   {
     kind: "table",
     label: "交付表格",
@@ -151,7 +147,7 @@ test("[TOPBAR-FID-01] 混合白板导出 PNG 和 SVG，解码核对媒体及图�
   await screenshot(page, testInfo, "full-board-formats");
 });
 
-test("[TOPBAR-FID-02] 打开实际导出的整板网页，并核对静态图解和选区范围", async ({
+test("[TOPBAR-FID-02] 打开实际导出的整板网页，并核对 SVG 图解和选区范围", async ({
   page,
   studio,
 }, testInfo) => {
@@ -160,11 +156,10 @@ test("[TOPBAR-FID-02] 打开实际导出的整板网页，并核对静态图解�
   const html = await exported(page, studio, panel, /^整板网页/u, "html");
   expect(html.text).toContain("实际文档正文");
   expect(html.text).toContain("实际待办内容");
-  expect(html.pictures).toBeGreaterThan(0);
   expect(html.videos).toBe(1);
   expect(html.rows).toBe(2);
   expect(html.embedded).toBe(0);
-  expect(html.pictures).toBeGreaterThanOrEqual(4);
+  expect(html.pictures).toBeGreaterThanOrEqual(2);
 
   await screenshot(page, testInfo, "html-export-finished");
   await page.keyboard.press("Escape");
@@ -188,81 +183,21 @@ test("[TOPBAR-FID-02] 打开实际导出的整板网页，并核对静态图解�
   });
 });
 
-const staticCssColors = {
-  rootPaper: [29, 61, 94],
-  legendMarker: [235, 68, 132],
-  svgHtmlNode: [16, 168, 109],
-  ordinarySvg: [244, 160, 37],
-};
-const staticCssEmbed = {
-  id: "static-css-fidelity",
-  kind: "html",
-  label: "静态图解导出边界",
-  x: 100,
-  y: 110,
-  width: 440,
-  height: 340,
-  html: `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><style>
-html { background: #1d3d5e; color: white; }
-body { margin: 0; }
-.legend { margin: 12px; }
-.legend::before { content: ""; display: inline-block; width: 56px; height: 27px; background: #eb4484; margin-right: 8px; }
-svg { display: block; margin: 12px; }
-</style></head><body><main>
-<p class="legend">分层图例</p>
-<svg xmlns="http://www.w3.org/2000/svg" width="200" height="86">
-  <rect x="10" y="10" width="55" height="55" fill="#f4a025" />
-  <foreignObject x="82" y="9" width="105" height="52">
-    <div xmlns="http://www.w3.org/1999/xhtml" style="height:52px;background:#10a86d">HTML 节点</div>
-  </foreignObject>
-</svg>
-</main></body></html>`,
-};
-
-test("[TOPBAR-FID-03] 历史复杂 HTML 的导出不执行浏览器布局或脚本", async ({
-  page,
-  studio,
-}, testInfo) => {
-  await openMixedBoard(page, studio, [staticCssEmbed]);
-  const panel = await openPanel(page);
-  const offline = await exported(page, studio, panel, /^整板网页/u, "html");
-  expect(offline.embedded).toBe(0);
-  expect(offline.text).toContain(staticCssEmbed.label);
-  const png = await exported(page, studio, panel, /^PNG 图片/u, "png", staticCssColors);
-  const svg = await exported(page, studio, panel, /^SVG 图片/u, "svg", staticCssColors);
-  await observe(testInfo, "static-embed-exported-pixels", { png: png.counts, svg: svg.counts });
-  for (const { counts } of [png, svg]) {
-    expect(Object.values(counts)).toEqual([0, 0, 0, 0]);
-  }
-  expect(svg.markup).toContain(staticCssEmbed.label);
-  expect(svg.markup).not.toContain("foreignObject");
-
-  await page.keyboard.press("Escape");
-  await screenshot(page, testInfo, "static-embed-source-appearance");
-});
-
 const historyColors = {
   oldPlate: [211, 49, 111],
   currentPlate: [41, 129, 96],
   inlineAsset: [42, 173, 234],
   neighbor: [232, 130, 31],
 };
-const historyBadge =
-  "data:image/svg+xml," +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="82" height="42"><rect width="82" height="42" fill="#2aadea" /></svg>',
-  );
 const oldPlate = {
   id: "historical-fidelity-plate",
-  kind: "html",
+  kind: "svg",
   label: "版本图解",
   x: 90,
   y: 120,
   width: 260,
   height: 160,
-  html: `<style>body{margin:0}.paper{box-sizing:border-box;width:100%;height:160px;background:#d3316f;padding:12px}</style>
-<main class="paper"><h2>旧版源图解</h2><img alt="合法内联素材" src="${historyBadge}" /></main>`,
+  source: versionPlate("#d3316f"),
 };
 
 function versionPlate(color) {
@@ -310,30 +245,20 @@ async function selectPlate(page, studio, surface = page) {
   await page.mouse.click(hit.x + Math.min(hit.width / 2, 24), hit.y + Math.min(hit.height / 2, 9));
 }
 
-async function updatePlate(page) {
-  {
-    await page.getByRole("button", { name: "查看原始 HTML", exact: true }).click();
-    const original = page.getByRole("dialog", { name: "原始 HTML", exact: true });
-    await original.getByRole("button", { name: "转为 SVG", exact: true }).click();
-    const source = page.getByRole("dialog", { name: "SVG 源码", exact: true });
-    await source
-      .getByRole("textbox", { name: "SVG 源码", exact: true })
-      .fill(versionPlate("#298160"));
-    await source.getByRole("button", { name: "保存", exact: true }).click();
-    await expect(source).toBeHidden();
-    return;
-  }
-}
-
 test("[TOPBAR-FID-04] 历史下载按旧版内容保留图解像素并裁到实际选区", async ({
   page,
   studio,
 }, testInfo) => {
-  const original = { ...oldPlate, html: versionPlate("#d3316f") };
-  const board = await openMixedBoard(page, studio, [original, historicalNeighbor]);
+  const board = await openMixedBoard(page, studio, [oldPlate, historicalNeighbor]);
   const baseline = await studio.readBoard(board);
   await selectPlate(page, studio);
-  await updatePlate(page);
+  await page.getByRole("button", { name: "编辑 SVG 源码", exact: true }).click();
+  const source = page.getByRole("dialog", { name: "SVG 源码", exact: true });
+  await source
+    .getByRole("textbox", { name: "SVG 源码", exact: true })
+    .fill(versionPlate("#298160"));
+  await source.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(source).toBeHidden();
   await expect
     .poll(async () => (await studio.readBoard(board)).revision)
     .toBeGreaterThan(baseline.revision);

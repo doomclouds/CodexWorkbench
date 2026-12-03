@@ -166,30 +166,6 @@ async function readResource(
   return sourcePage(Buffer.from(bytes).toString('base64'), 'base64', base, page);
 }
 
-async function readConvertedSource(data: ArtifactReadData, args: ReadArguments) {
-  const { boardId, elementId } = args;
-  if (!elementId) {
-    throw invalidArgument('请指定已转换图解的对象 ID。');
-  }
-
-  const source = await data.convertedSource(elementId, parseRevision(args.conversionRevision));
-  const revision = source.conversionRevision.toString();
-
-  return sourcePage(
-    source.embed.html ?? '',
-    'html',
-    {
-      boardId,
-      elementId,
-      conversionRevision: revision,
-      sourceRevision: source.sourceRevision?.toString(),
-      payloadVersion: source.payloadVersion?.toString(),
-      hasSavedState: source.embed.state !== undefined,
-    },
-    readPage(args, revision, contentBytes),
-  );
-}
-
 async function readArtifact(
   options: ModelToolOptions,
   args: ReadArguments,
@@ -205,9 +181,6 @@ async function readArtifact(
   }
 
   const data = new ArtifactReadData(options, args.boardId, signal);
-  if (args.mode === 'converted-source') {
-    return readConvertedSource(data, args);
-  }
   if (args.mode === 'history') {
     return readHistory(data, args);
   }
@@ -269,7 +242,7 @@ export function registerArtifactRead(
     {
       title: '按精确范围读取白板',
       description:
-        '按明确的白板、对象、修订或备注读取内容。summary、search 和 region 用于定位。source 读取 SVG 或旧图解源码。converted-source 供房主读取原位转换为 SVG 前留存的 HTML。history 和 diff 核对修订，operation-receipt 核对写入。源码以 nextCursor 分页。',
+        '按明确的白板、对象、修订或备注读取内容。summary、search 和 region 用于定位。source 读取 SVG 源码或对象内容。history 和 diff 核对修订，operation-receipt 核对写入。源码以 nextCursor 分页。',
       inputSchema: artifactReadSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },

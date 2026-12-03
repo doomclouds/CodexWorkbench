@@ -49,9 +49,9 @@ export const initialScene: CanvasScene = {
       version: 1,
     },
     {
-      id: 'html',
-      kind: 'html',
-      label: 'HTML 预览',
+      id: 'svg',
+      kind: 'svg',
+      label: 'SVG 预览',
       geometry: { x: 736, y: 84, width: 288, height: 220, rotation: 0 },
       version: 1,
     },

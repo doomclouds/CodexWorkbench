@@ -12,8 +12,6 @@ const maxAssetBytes = 20 * 1024 * 1024;
 const encodingChunkBytes = 24 * 1024;
 const assetPrefix = '/studio-archive-assets/';
 const assetSource = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
-const embeddedSource =
-  /(?:\b(?:src|href|poster)\s*=\s*["']|\burl\(\s*["']?)(\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=["'\s)])/gu;
 
 function addAssetSource(sources: Set<string>, source: JsonValue | undefined) {
   if (typeof source === 'string' && source.startsWith(assetPrefix)) {
@@ -41,19 +39,6 @@ function documentAssets(sources: Set<string>, blocks: JsonValue | undefined) {
   }
 }
 
-function embedAssets(sources: Set<string>, markup: JsonValue | undefined) {
-  if (typeof markup !== 'string') {
-    return;
-  }
-
-  for (const match of markup.matchAll(embeddedSource)) {
-    const source = match[1];
-    if (source) {
-      sources.add(source);
-    }
-  }
-}
-
 function collectSources(payloads: readonly PayloadRecord[], format: ExportRenderCommand['format']) {
   const sources = new Set<string>();
   const fullContent = format === 'json' || format === 'html';
@@ -72,8 +57,6 @@ function collectSources(payloads: readonly PayloadRecord[], format: ExportRender
       case 'document':
         documentAssets(sources, data.blocks);
         break;
-      case 'embed':
-        embedAssets(sources, data.html);
     }
   }
 

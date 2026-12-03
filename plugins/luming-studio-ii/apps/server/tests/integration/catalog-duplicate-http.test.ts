@@ -29,7 +29,6 @@ import {
   grantCopyViewer,
   htmlObjectId,
   imageObjectId,
-  mixedCopyMarkup,
   removeCopyAssets,
   seedCopyReferences,
   todoObjectId,
@@ -147,9 +146,9 @@ async function trashSource(boardId: string, expectedEntryVersion: bigint | undef
 async function assertRewrittenContents(boardId: string, sourceBoardId: string, copiedPath: string) {
   const { results } = await callProtobuf(server.address, owner, getObjectPayloads, {
     boardId,
-    objectIds: [documentObjectId, todoObjectId, htmlObjectId],
+    objectIds: [documentObjectId, todoObjectId],
   });
-  const [document, todo, embed] = results.map(({ result }) => {
+  const [document, todo] = results.map(({ result }) => {
     assert.equal(result.case, 'payload');
     expect(result.value.payloadVersion).toBe(0n);
 
@@ -176,17 +175,6 @@ async function assertRewrittenContents(boardId: string, sourceBoardId: string, c
     { itemId: 'foreign-source', sourceRef: { boardId: foreignSource, version: 6n } },
   ]);
   expect(todo.value.items[0]?.sourceRef?.version).toBeUndefined();
-
-  assert.equal(embed?.case, 'embed');
-  expect(embed.value.html).toBe(mixedCopyMarkup(copiedPath, sourceBoardId));
-  expect(embed.value.state).toMatchObject({
-    kind: {
-      case: 'structValue',
-      value: {
-        fields: { image: { kind: { case: 'stringValue', value: `Use ${copiedPath} here` } } },
-      },
-    },
-  });
 }
 
 test('copies an edited imported board as an independent baseline with rewritten assets and TODO links', async () => {
@@ -237,6 +225,12 @@ test('copies an edited imported board as an independent baseline with rewritten 
     payloadVersion: object.payloadVersion === undefined ? undefined : 0n,
   }));
   expect(copied.scene?.objects).toEqual(expected);
+  expect(original.scene?.objects.some(({ objectId }) => objectId === htmlObjectId)).toBe(false);
+  const retired = await callProtobuf(server.address, owner, getObjectPayloads, {
+    boardId,
+    objectIds: [htmlObjectId],
+  });
+  expect(retired.results[0]?.result.case).toBe('unavailable');
   expect(
     copied.scene?.objects.find(({ objectId }) => objectId === releaseShapeId)?.geometry?.x,
   ).toBe(114);

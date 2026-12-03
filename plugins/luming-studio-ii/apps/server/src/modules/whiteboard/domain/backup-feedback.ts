@@ -4,12 +4,14 @@ type BackupRow = BoardBackupDetails['feedback']['threads'][number];
 type Element = Readonly<Record<string, unknown>>;
 type ActorFor = (id: string, name?: string) => BoardBackupActor;
 
+const retiredObjectKinds = new Set<unknown>(['html', 'diagram', 'chart']);
+
 function anchor(thread: BackupRow, content?: BackupRow, elementVersion?: number) {
   const { object_id: objectId, object_u: u, object_v: v, frozen_x: x, frozen_y: y } = thread;
   const pin = { coordinateSpace: 'board', x, y };
   const validPin = Math.abs(Number(x)) <= 10_000_000 && Math.abs(Number(y)) <= 10_000_000;
   const boardPin = validPin ? pin : undefined;
-  if (typeof objectId !== 'string') {
+  if (typeof objectId !== 'string' || retiredObjectKinds.has(thread.object_kind)) {
     return { coordinateSpace: 'board' as const, x, y, pin: boardPin };
   }
 
@@ -47,14 +49,7 @@ function anchor(thread: BackupRow, content?: BackupRow, elementVersion?: number)
     };
   }
   if (unit.kind === 'html') {
-    return {
-      ...element,
-      coordinateSpace: 'html' as const,
-      regionId: objectId,
-      targetIds: unit.nodeIds,
-      sourceRevision: Math.max(1, Number(unit.sourceRevision)),
-      excerpt,
-    };
+    return { coordinateSpace: 'board' as const, x, y, pin: boardPin };
   }
 
   return element;
@@ -113,7 +108,7 @@ export function legacyBackupFeedback(
     const element = typeof objectId === 'string' ? findTarget(revision, objectId) : undefined;
     const elementVersion = typeof element?.version === 'number' ? element.version : undefined;
     const target = anchor(thread, anchors.get(id), elementVersion);
-    if (typeof objectId === 'string') {
+    if (typeof objectId === 'string' && target.coordinateSpace !== 'board') {
       const snapshot = element ?? frozenElement(thread);
       const source = {
         version: snapshot.version,
@@ -121,16 +116,7 @@ export function legacyBackupFeedback(
         feedbackId: id,
         element: snapshot,
       };
-      sources[id] = [
-        target.coordinateSpace === 'html' && typeof snapshot.html === 'string'
-          ? {
-              ...source,
-              html: snapshot.html,
-              regionId: objectId,
-              sourceRevision: target.sourceRevision,
-            }
-          : { ...source, elementId: objectId },
-      ];
+      sources[id] = [{ ...source, elementId: objectId }];
     }
 
     return [

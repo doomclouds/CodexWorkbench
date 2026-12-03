@@ -176,6 +176,7 @@ async function importCurrent(
   command: ArchiveImportCommand,
   validate: ValidateNativeObject,
   onChanged?: () => void,
+  onBoardImported?: (boardId: string) => void,
 ): Promise<ArchiveImportReceipt> {
   let archive: StagedCurrentArchive;
   try {
@@ -195,6 +196,7 @@ async function importCurrent(
 
     if (receipt.outcome.kind === 'imported' && receipt.outcome.boardId === command.boardId) {
       onChanged?.();
+      onBoardImported?.(command.boardId);
     }
 
     return receipt;
@@ -208,11 +210,13 @@ export function createArchiveImportRepository(
   validate: ValidateNativeObject,
   checkSuggestionAsset: SuggestionAssetReferenceCheck,
   onChanged?: () => void,
+  onBoardImported?: (boardId: string) => void,
 ): ArchiveImportPort {
   database.write((connection) => connection.exec(archiveSchema));
 
   return {
-    importCurrent: (command) => importCurrent(database, command, validate, onChanged),
+    importCurrent: (command) =>
+      importCurrent(database, command, validate, onChanged, onBoardImported),
     getReceipt: (actorId, commandId) =>
       database.read((connection) => readReceipt(connection, actorId, commandId)?.receipt),
     getAsset: (actorId, boardId, assetId, allowTrashedOwner) =>

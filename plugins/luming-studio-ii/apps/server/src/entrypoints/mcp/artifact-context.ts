@@ -118,11 +118,6 @@ function contentFocus(anchor: FeedbackAnchor): ContentFocus | undefined {
     case 'todoItemId':
       return { kind: 'todo', id: content.value };
     case 'html':
-      return {
-        kind: 'html',
-        ids: content.value.nodeIds,
-        sourceRevision: content.value.sourceRevision,
-      };
     case undefined:
       return undefined;
   }
@@ -378,7 +373,7 @@ function representObjects(
       content.push(namedText(object, parts.text));
       provided.add('text');
     }
-    const source = parts?.source?.svg ?? parts?.source?.html;
+    const source = parts?.source?.svg;
     if (requested.includes('source') && source) {
       content.push(namedText(object, source));
       provided.add('source');
@@ -647,7 +642,7 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
     {
       title: '读取白板上下文',
       description:
-        '按任务从已保存的白板范围或备注来源读取概要、正文、结构、保存态图、原图或源码。保存态图支持基本静态 HTML 块、有限 CSS 和内联 SVG，完整浏览器排版或脚本图解会返回 browserRequired。大范围按返回游标续读。',
+        '按任务从已保存的白板范围或备注来源读取概要、正文、结构、保存态图、原图或源码。需要浏览器排版的内容会返回 browserRequired。大范围按返回游标续读。',
       inputSchema: contextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },

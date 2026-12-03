@@ -76,7 +76,7 @@ test("[WB-IMPORT-01] 从工作台文件选择导入 V4，保留正文和素材�
   await expectArchiveContent(page, original);
 });
 
-test("[WB-IMPORT-02] 取消选择和无效 ZIP 均保留工作台，换文件后能导入", async ({
+test("[WB-IMPORT-02] 取消选择、无效 ZIP 和退役对象均保留工作台，换文件后能导入", async ({
   page,
   studio,
 }, testInfo) => {
@@ -101,6 +101,12 @@ test("[WB-IMPORT-02] 取消选择和无效 ZIP 均保留工作台，换文件后
     error: await alert.innerText(),
     workbenchStayedOpen: true,
   });
+
+  await selectFromNewWork(page, "retired-object");
+  await expect(alert).toContainText("此作品备份包含暂不支持的内容。");
+  await expect(openBoard(page, "包含退役对象的白板")).toHaveCount(0);
+  expect(openedBoardId(page, studio)).toBeNull();
+  await screenshot(page, testInfo, "archive-retired-object-rejected");
 
   await selectFromNewWork(page, "v4");
   await expectArchiveContent(page, original);

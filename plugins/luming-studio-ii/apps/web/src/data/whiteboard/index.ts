@@ -1,4 +1,7 @@
 export type {
+  SvgPreviewEdge,
+  SvgPreviewPage,
+  SvgPreviewTarget,
   WhiteboardAppearance,
   WhiteboardConnection,
   WhiteboardConnectionEndpoint,

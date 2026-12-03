@@ -37,8 +37,6 @@ export function validFeedbackContentUnit(unit: FeedbackContentUnit): boolean {
       return validIds(unit.blockIds);
     case 'todo':
       return validId(unit.itemId);
-    case 'html':
-      return unit.sourceRevision >= 0n && validIds(unit.nodeIds);
   }
 }
 
@@ -113,18 +111,6 @@ function todoUnit(data: Record<string, unknown>, itemId: string): string | undef
   }
 }
 
-function storedSourceRevision(value: unknown): bigint | undefined {
-  if (value === undefined) {
-    return 0n;
-  }
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
-    return BigInt(value);
-  }
-  if (typeof value === 'string' && /^\d{1,20}$/u.test(value)) {
-    return BigInt(value);
-  }
-}
-
 function contentExcerpt(
   unit: FeedbackContentUnit,
   source: FeedbackContentSource,
@@ -139,14 +125,6 @@ function contentExcerpt(
       return source.kind === 'document' ? documentUnits(data, unit.blockIds) : undefined;
     case 'todo':
       return source.kind === 'todo' ? todoUnit(data, unit.itemId) : undefined;
-    case 'html': {
-      const sameSource =
-        source.kind === 'embed' &&
-        storedSourceRevision(data.sourceRevision) === unit.sourceRevision;
-      const nodes = new Set(source.htmlNodeIds);
-
-      return sameSource && unit.nodeIds.every((id) => nodes.has(id)) ? '' : undefined;
-    }
   }
 }
 
@@ -168,13 +146,7 @@ export function freezeFeedbackContent(
   if (source?.payloadVersion !== target.payloadVersion) {
     return { kind: 'rejected', reason: 'targetChanged', currentVersion: source?.payloadVersion };
   }
-
-  const compatible =
-    target.content.kind === 'html'
-      ? htmlObjectKinds.has(objectKind)
-      : objectKind === target.content.kind;
-
-  if (!compatible) {
+  if (objectKind !== target.content.kind) {
     return { kind: 'rejected', reason: 'invalidAnchor' };
   }
 
@@ -184,5 +156,3 @@ export function freezeFeedbackContent(
     ? { kind: 'rejected', reason: 'targetChanged', currentVersion: source.payloadVersion }
     : { frozenExcerpt: text || undefined };
 }
-
-const htmlObjectKinds = new Set(['html', 'diagram', 'chart']);

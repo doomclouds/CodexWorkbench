@@ -3,30 +3,100 @@ import { createRequire } from "node:module";
 import { createIiFixtureProtocol, seedBoards } from "./boards.mjs";
 
 const requireServer = createRequire(new URL("../../apps/server/package.json", import.meta.url));
+const { WhiteboardService } = requireServer(
+  "@codexworkbench/luming-studio-ii-contracts/whiteboard/service",
+);
+const { getBoardScene, getObjectPayloads, getSvgPreviews } = WhiteboardService.method;
+
+function rpcUrl(studio, method) {
+  return new URL("/" + method.parent.typeName + "/" + method.name, studio.url).href;
+}
+
+export async function readPreparedSvgPreviews(runtime, board, ids, edge) {
+  const { call } = createIiFixtureProtocol(runtime);
+  const { scene } = await call(getBoardScene, { boardId: board.id });
+  const targets = scene.objects
+    .filter(({ objectId }) => ids.includes(objectId))
+    .map(({ objectId, payloadVersion }) => ({ objectId, payloadVersion, edge }));
+  const { previews } = await call(getSvgPreviews, { boardId: board.id, targets });
+
+  return previews.length;
+}
+
+export async function missingSvgPreviews(page, studio) {
+  const { create, fromBinary, toBinary } = requireServer("@bufbuild/protobuf");
+  await page.route(rpcUrl(studio, getSvgPreviews), (route) => {
+    const input = fromBinary(getSvgPreviews.input, route.request().postDataBuffer());
+    const response = create(getSvgPreviews.output, {
+      boardId: input.boardId,
+      processedCount: input.targets.length,
+    });
+
+    return route.fulfill({
+      contentType: "application/protobuf",
+      body: Buffer.from(toBinary(getSvgPreviews.output, response)),
+    });
+  });
+}
+
+export function observeSvgPayloadReads(page, studio) {
+  const { fromBinary } = requireServer("@bufbuild/protobuf");
+  const url = rpcUrl(studio, getObjectPayloads);
+  const ids = [];
+  page.on("request", (request) => {
+    const body = request.url() === url && request.postDataBuffer();
+    if (body) {
+      ids.push(...fromBinary(getObjectPayloads.input, body).objectIds);
+    }
+  });
+
+  return () => ids;
+}
 
 export async function seedSvgBoard(runtime, title, objects) {
   const [board] = await seedBoards("ii", runtime, [{ title }]);
+  await appendSvgObjects(runtime, board, objects);
+
+  return board;
+}
+
+export async function appendSvgObjects(runtime, board, objects) {
   const { BoardEditService } = requireServer(
     "@codexworkbench/luming-studio-ii-contracts/whiteboard/edits",
   );
   const { call, outcome } = createIiFixtureProtocol(runtime);
 
-  for (const { id: objectId, label, source, ...geometry } of objects) {
+  for (const { id: objectId, label, source, parentId, locked, ...geometry } of objects) {
     const response = await call(BoardEditService.method.editBoardGeometry, {
       boardId: board.id,
       commandId: randomUUID(),
       operation: {
         case: "create",
         value: {
-          object: { objectId, kind: "svg", label, geometry },
+          object: { objectId, kind: "svg", label, geometry, parentId },
           initialPayload: { objectId, body: { case: "svg", value: { source } } },
         },
       },
     });
-    outcome(response, "applied");
+    const applied = outcome(response, "applied");
+    if (locked) {
+      const { geometryVersion } = applied.changedObjects.find(
+        (entry) => entry.objectId === objectId,
+      );
+      const response = await call(BoardEditService.method.editBoardGeometry, {
+        boardId: board.id,
+        commandId: randomUUID(),
+        operation: {
+          case: "changeLock",
+          value: {
+            targets: [{ objectId, expectedGeometryVersion: geometryVersion }],
+            locked: true,
+          },
+        },
+      });
+      outcome(response, "applied");
+    }
   }
-
-  return board;
 }
 
 export function readSvgSourceDialog(dialog) {
@@ -49,10 +119,16 @@ export function readSvgBodies(page) {
       const status = body.querySelector(".studio-ui-status-text");
       const box = body.getBoundingClientRect();
       const imageBox = image?.getBoundingClientRect();
+      const src = image?.getAttribute("src") ?? "";
+      let format = src.startsWith("data:image/svg+xml") ? "svg" : null;
+      if (/^(?:blob:|data:image\/png)/u.test(src)) {
+        format = "preview";
+      }
       return {
         backgroundColor,
         statusColor: status && getComputedStyle(status).color,
         ready: Boolean(image?.complete && image.naturalWidth),
+        format,
         fits: Boolean(
           imageBox &&
           imageBox.top >= box.top - 0.5 &&

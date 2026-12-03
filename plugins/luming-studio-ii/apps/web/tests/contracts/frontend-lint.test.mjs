@@ -87,6 +87,18 @@ const actualPages = [
 
 const accepted = [
   [
+    'src/data/whiteboard/protocol/svg-previews.ts',
+    `import { WhiteboardService } from '${protocol}';`,
+  ],
+  [
+    'src/surfaces/whiteboard-editor/use-svg-previews.ts',
+    "import type { WhiteboardService } from '../../data/whiteboard/index.js';",
+  ],
+  [
+    'src/platform/browser/svg-previews.ts',
+    'const preview = URL.createObjectURL(blob); URL.revokeObjectURL(preview);',
+  ],
+  [
     routes,
     "import { HtmlPage } from '../pages/html-page/index.js';\n" +
       actualPages.replace(
@@ -316,6 +328,23 @@ const accepted = [
 ];
 
 const rejected = [
+  [
+    'keeps SVG preview transport out of the editor surface',
+    'src/surfaces/whiteboard-editor/use-svg-previews.ts',
+    `import { WhiteboardService } from '${protocol}';`,
+  ],
+  [
+    'keeps transient SVG preview URLs in the browser platform',
+    'src/surfaces/whiteboard-editor/use-svg-previews.ts',
+    'const preview = URL.createObjectURL(blob);',
+    'base/no-browser-io',
+  ],
+  [
+    'keeps SVG preview network requests out of the SVG view',
+    'src/ui/domain/objects/svg/SvgObject.tsx',
+    'const preview = fetch(path);',
+    'no-restricted-globals',
+  ],
   [
     'the HTML page composing a whiteboard editing Surface',
     htmlPage,

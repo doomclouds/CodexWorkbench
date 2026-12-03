@@ -1,5 +1,4 @@
 import { documentExtension } from './document/index.js';
-import { chartExtension, diagramExtension, htmlExtension } from './embed/index.js';
 import { imageExtension, linkExtension, videoExtension } from './media/index.js';
 import { stickerExtension } from './sticker/index.js';
 import { svgExtension } from './svg/index.js';
@@ -13,6 +12,15 @@ import {
 } from './text/index.js';
 import { todoExtension } from './todo/index.js';
 
+export {
+  largestSvgPreview,
+  svgDisplayPixels,
+  SvgPreviewDisplay,
+  svgPreviewEdge,
+  svgSourceWarmupEdge,
+} from './svg/index.js';
+export type { SvgPreviewImage } from './svg/index.js';
+
 export const studioObjectExtensions = Object.freeze([
   shapeExtension,
   sectionExtension,
@@ -21,9 +29,6 @@ export const studioObjectExtensions = Object.freeze([
   noteExtension,
   stickerExtension,
   svgExtension,
-  htmlExtension,
-  diagramExtension,
-  chartExtension,
   documentExtension,
   todoExtension,
   tableExtension,

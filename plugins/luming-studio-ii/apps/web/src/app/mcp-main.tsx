@@ -28,6 +28,7 @@ import {
   downloadBoardFile,
   observeBoardRoomVisibility,
   prepareBoardImage,
+  prepareSvgPreview,
   prepareBoardVideo,
   readCanvasClipboard,
   readDocumentImageFile,
@@ -198,7 +199,7 @@ async function mount(bridge: Bridge) {
       readDocumentAsset={(boardId, source, signal) =>
         bridge.assets.readImage(boardId, source, signal)
       }
-      readLegacyHtmlAsset={bridge.assets.readBoardAsset}
+      prepareSvgPreview={prepareSvgPreview}
       readDocumentImageFile={readDocumentImageFile}
       prepareImage={prepareBoardImage}
       prepareVideo={prepareBoardVideo}

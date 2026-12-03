@@ -4,7 +4,7 @@
 
 ## 读取和提交
 
-用 `artifact_read mode: "objects", ids` 取得保存态 `items[].object` 和 `items[].payload`。概要用于找 ID 和坐标，`source` 可分段取得较大的 HTML 或 JSON 原文。读取范围、版本和游标见[有界读取](agent-reading.md#先定位再读取)。
+用 `artifact_read mode: "objects", ids` 取得保存态 `items[].object` 和 `items[].payload`。概要用于找 ID 和坐标，`source` 可分段取得较大的 SVG 或 JSON 原文。读取范围、版本和游标见[有界读取](agent-reading.md#先定位再读取)。
 
 实际写入前通过 `artifact_activity` 声明目标工作区。`artifact_apply` 使用 `boardId`、稳定 `taskId`、当前 `generation`、稳定 `commandId` 与有序 `operations`。每项是 II 的 Protobuf JSON，只有 `geometry` 或 `content` 一个分支。外层已给白板和命令 ID，内层沿用该请求上下文。读出的 `geometryVersion` 作为 `expectedGeometryVersion`，读出的 `payloadVersion` 作为 `expectedPayloadVersion`。`uint64` 以十进制字符串传入。收到拒绝或冲突先核对原回执与目标现状。
 
@@ -83,7 +83,7 @@
 
 ## 名称与标题
 
-整板标题由 `artifact_manage` 的 `title` 管理。HTML 区域、文档和分区的外层名称写入对象 `label`。HTML 创建时 `initialPayload.embed.title` 与外层名称保持一致，文档正文使用 `document.title`。正文标题应服从内容的层次，外层名称用于定位对象。采用用户给的名称或有实际含义的简短主题，如「录制入口与路径设置」「验收记录 · 导出与恢复」。
+整板标题由 `artifact_manage` 的 `title` 管理。SVG 图解、文档和分区的外层名称写入对象 `label`，文档正文使用 `document.title`。正文标题应服从内容的层次，外层名称用于定位对象。采用用户给的名称或有实际含义的简短主题，如「录制入口与路径设置」「验收记录 · 导出与恢复」。
 
 对象已有可辨识标题时可省略重复的独立文字。多个对象公用的章节标题、导语或独立说明按实际换行高度安排。占用范围包含框外标题、分区名和留白。读回 `object.label` 与实际正文标题并检查画面。仅改源码或某段正文时保留原名称。
 
@@ -129,9 +129,7 @@
 
 使用 Diagram Design 的语义主题、文字层级、正交连线和图种布局。保留 `<title>`、说明及区内唯一的 `data-studio-id`。使用系统字体和同一图内的局部引用。提交前检查脚本、活动文档、事件属性、外部地址及 `data:` 资源。
 
-创建、转换或调整图解时，按实际正文区域核对图面边界与画布验收。[SVG 图解的统一画幅](whiteboard-craft.md#svg-图解的统一画幅)
-
-旧 HTML 图解通过原对象与历史继续读取。房主确认转换后，提交 `content.convertEmbedToSvg: {source, expectedGeometryVersion, expectedSourceRevision}`，并带实际正文版本。转换保留对象 ID，原 HTML 可用 `artifact_read mode: "converted-source"` 分页取回。见[旧 HTML 图解与反馈](html-feedback.md)。
+创建或调整图解时，按实际正文区域核对图面边界与画布验收。[SVG 图解的统一画幅](whiteboard-craft.md#svg-图解的统一画幅)
 
 ### 文档区域
 

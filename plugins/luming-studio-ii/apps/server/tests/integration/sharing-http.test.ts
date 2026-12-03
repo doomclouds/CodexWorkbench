@@ -51,7 +51,7 @@ const stranger = 'sharing-stranger';
 const type = 'application/protobuf';
 const timeout = 5_000;
 const { createBoard, listBoards, manageBoard } = BoardCatalogService.method;
-const { getBoardScene, getObjectPayloads } = WhiteboardService.method;
+const { getBoardScene, getObjectPayloads, getSvgPreviews } = WhiteboardService.method;
 const { applyFeedback, listThreads } = FeedbackService.method;
 const { attachBoardImage } = BoardEditService.method;
 const share = BoardSharingService.method;
@@ -265,6 +265,34 @@ test('keeps invitations local until the owner opens LAN, and denies catalog and 
   await update(boardId, 'local-after-lan', 2n, scopeOperation(SharingScope.LOCAL));
   expect((await guestScene(boardId, cookie)).status).toBe(403);
   expect((await guestScene(boardId, cookie, 'local')).status).toBe(200);
+});
+
+test('allows SVG preview reads only within the guest session and keeps the Agent route private', async () => {
+  const boardId = await board('SVG preview share');
+  const foreignId = await board('Another SVG preview share');
+  await update(boardId, 'publish', 0n, scopeOperation(SharingScope.LAN));
+  await update(foreignId, 'publish', 0n, scopeOperation(SharingScope.LAN));
+  const issued = await invitation(boardId, SharingRole.VIEWER);
+  const { cookie } = await join(boardId, issued, 'Viewer');
+
+  const allowed = await sendGuest('lan', getSvgPreviews, { boardId }, { cookie });
+  expect(await decodeGuest(allowed, getSvgPreviews.output)).toMatchObject({
+    boardId,
+    processedCount: 0,
+    previews: [],
+  });
+  const denied = await sendGuest('lan', getSvgPreviews, { boardId: foreignId }, { cookie });
+  expect(denied.status).toBe(403);
+  const anonymous = await sendGuest('lan', getSvgPreviews, { boardId });
+  expect(anonymous.status).toBe(401);
+
+  const agent = await sendWhiteboardRequest(
+    server.owner,
+    agentPrincipalPrefix + owner,
+    getSvgPreviews,
+    { boardId },
+  );
+  expect(agent.status).toBe(403);
 });
 
 test('scopes cookie sessions, access tiers and asset bytes to each whiteboard', async () => {

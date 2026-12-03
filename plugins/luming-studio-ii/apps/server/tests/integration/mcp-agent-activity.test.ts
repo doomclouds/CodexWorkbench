@@ -6,6 +6,7 @@ import {
   type ChangeAgentActivityRequest,
 } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
+import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Buffer } from 'node:buffer';
@@ -351,6 +352,43 @@ test('decodes a panel room wait with its own schema and authorizes the session b
     if (body instanceof Uint8Array) {
       expect(fromBinary(method.input, body)).toMatchObject(input);
     }
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('forwards an SVG preview request only for the board of its MCP App session', async () => {
+  const fixture = await mcpFixture();
+  const method = WhiteboardService.method.getSvgPreviews;
+  const targets = [{ objectId: 'diagram-1', payloadVersion: 0n, edge: 256 }];
+  try {
+    const open = await fixture.client.callTool({ name: 'studio_open', arguments: { boardId } });
+    expect(open.isError).not.toBe(true);
+
+    function query(board: string) {
+      const bytes = toBinary(method.input, create(method.input, { boardId: board, targets }));
+
+      return fixture.client.callTool({
+        name: 'studio_app_request',
+        arguments: {
+          version: 1,
+          action: 'request',
+          sessionId: '11111111-1111-4111-8111-000000000001',
+          service: WhiteboardService.typeName,
+          method: method.name,
+          body: Buffer.from(bytes).toString('base64'),
+        },
+      });
+    }
+
+    expect((await query('another-board')).isError).toBe(true);
+    expect((await query(boardId))._meta?.response).toMatchObject({ status: 403 });
+    expect(fixture.ownerRequests).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        route: '/luming.studio.v1.WhiteboardService/GetSvgPreviews',
+      }),
+    ]);
   } finally {
     await fixture.close();
   }

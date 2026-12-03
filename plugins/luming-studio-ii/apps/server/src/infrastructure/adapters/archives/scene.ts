@@ -29,16 +29,19 @@ const kinds = new Set([
   'shape',
   'text',
   'image',
-  'html',
   'document',
   'table',
   'link',
   'note',
   'sticker',
-  'diagram',
-  'chart',
   'todo',
 ]);
+const retiredKinds = new Set(['html', 'diagram', 'chart']);
+
+export function isRetiredCanvasObject(kind: string): boolean {
+  return retiredKinds.has(kind);
+}
+
 const renamedKinds = new Map([
   ['container', 'section'],
   ['stroke', 'ink'],
@@ -48,6 +51,9 @@ const objectIdentifier = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
 
 function sceneKind(element: ArchiveData): string {
   const type = stringValue(element.type, 'object type');
+  if (isRetiredCanvasObject(type)) {
+    throw new ArchiveObjectError('Archive contains retired whiteboard HTML objects.');
+  }
   if (type === 'image' && element.video) {
     return 'video';
   }

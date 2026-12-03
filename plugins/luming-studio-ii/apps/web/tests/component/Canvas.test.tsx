@@ -214,6 +214,66 @@ describe('Canvas', () => {
     }
   });
 
+  it('updates static preview visibility and hit testing during a retained zoom window', async () => {
+    const visual: CanvasViewport[] = [];
+    const visible: (readonly string[])[] = [];
+    const targets: CanvasScene = {
+      ...scene,
+      objects: [
+        {
+          id: 'middle',
+          kind: 'svg',
+          label: '中央',
+          version: 1,
+          geometry: { x: 100, y: 70, width: 80, height: 65, rotation: 0 },
+        },
+        {
+          id: 'edge',
+          kind: 'svg',
+          label: '边上',
+          version: 1,
+          geometry: { x: 695, y: 70, width: 45, height: 65, rotation: 0 },
+        },
+      ],
+    };
+    const canvas = renderCanvas({
+      scene: targets,
+      immediateStaticZoom: true,
+      onViewportPreview: (viewport) => {
+        visual.push(viewport);
+      },
+      onVisibleViewportChange: (ids) => {
+        visible.push(ids);
+      },
+    });
+    canvas.onViewportChange.mockClear();
+    for (let index = 0; index < 2; index += 1) {
+      act(() => {
+        wheel(canvas.root, { deltaY: -120, ctrlKey: true, clientX: 360, clientY: 250 });
+      });
+      await flushFrame();
+    }
+    expect(visual).toHaveLength(2);
+    expect(visible.at(-1)).toEqual(['middle']);
+    expect(canvas.onViewportChange).not.toHaveBeenCalled();
+
+    const latest = visual.at(-1)!;
+    const worldPoint = { x: 134, y: 91 };
+    const pointer = {
+      x: latest.x + worldPoint.x * latest.zoom,
+      y: latest.y + worldPoint.y * latest.zoom,
+    };
+    drag(canvas.root, pointer, pointer);
+
+    expect(canvas.onSelectionChange).toHaveBeenLastCalledWith(['middle']);
+    act(() => {
+      wheel(canvas.root, { deltaX: 20 });
+    });
+    await flushFrame();
+
+    expect(canvas.onViewportChange).toHaveBeenLastCalledWith({ ...latest, x: latest.x - 20 });
+  });
+
   it('emits only temporary geometry while dragging then clears it on cancel', async () => {
     const preview = vi.fn<(gesture: CanvasGesturePreview | undefined) => void>();
     const { root, onEditIntent } = renderCanvas({ onGesturePreviewChange: preview });

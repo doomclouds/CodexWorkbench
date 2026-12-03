@@ -16,12 +16,7 @@ export interface FeedbackObjectTarget extends FeedbackObjectPosition {
 
 export type FeedbackContentUnit =
   | { readonly kind: 'document'; readonly blockIds: readonly string[] }
-  | { readonly kind: 'todo'; readonly itemId: string }
-  | {
-      readonly kind: 'html';
-      readonly nodeIds: readonly string[];
-      readonly sourceRevision: bigint;
-    };
+  | { readonly kind: 'todo'; readonly itemId: string };
 
 export interface FeedbackContentTarget extends FeedbackObjectPosition {
   readonly kind: 'content';

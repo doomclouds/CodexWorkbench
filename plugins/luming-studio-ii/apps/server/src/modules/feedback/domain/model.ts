@@ -18,12 +18,7 @@ export interface FeedbackPoint {
 
 export type FeedbackContentUnit =
   | { readonly kind: 'document'; readonly blockIds: readonly string[] }
-  | { readonly kind: 'todo'; readonly itemId: string }
-  | {
-      readonly kind: 'html';
-      readonly nodeIds: readonly string[];
-      readonly sourceRevision: bigint;
-    };
+  | { readonly kind: 'todo'; readonly itemId: string };
 
 interface FeedbackObjectLocation {
   readonly objectId: string;
@@ -62,7 +57,6 @@ export interface FeedbackContentSource {
   readonly kind: string;
   readonly payloadVersion: bigint;
   readonly data: unknown;
-  readonly htmlNodeIds?: readonly string[];
 }
 
 export interface FeedbackFrozenObject extends FeedbackPoint {

@@ -26,17 +26,13 @@ import {
   publishBoardVersion,
   readBoardVersion,
   readBoardVersions,
+  readRetiredVersionIds,
   readVersionObjects,
   readVersionPayloadByteSize,
   readVersionPayloads,
   recordObjectHistory,
 } from './board-history-storage.js';
 import { decodeReceiptObject, decodeSceneObject } from './board-object-storage.js';
-import {
-  convertedEmbedSourcesSchema,
-  listConvertedEmbedSources,
-  readConvertedEmbedSource,
-} from './converted-embed-sources.js';
 import { parseStoredObjectPayload } from '../payload-codec/index.js';
 import {
   decodeJson,
@@ -47,6 +43,12 @@ import {
   storedText,
   storedVersion,
 } from './stored-values.js';
+import {
+  detachRetiredObjects,
+  isRetiredObject,
+  readRetiredIds,
+  retiredKinds,
+} from './retired-objects.js';
 import { whiteboardSchema } from './whiteboard-schema.js';
 import {
   boardSuggestionsSchema,
@@ -73,7 +75,7 @@ const scopedScene = `
   ${sceneFields}
   FROM board_objects AS o
   ${payloadVersionJoin}
-  WHERE o.board_id = ?
+  WHERE o.board_id = ? AND o.kind NOT IN ${retiredKinds}
 `;
 const listScene = `${scopedScene} ${sceneOrder}`;
 const listGroup = `${scopedScene} AND o.group_id = ? ${sceneOrder}`;
@@ -83,6 +85,7 @@ const listTargets = `
   FROM (SELECT DISTINCT value AS object_id FROM json_each(?)) AS target
   CROSS JOIN board_objects AS o ON o.board_id = ? AND o.object_id = target.object_id
   ${payloadVersionJoin}
+  WHERE o.kind NOT IN ${retiredKinds}
   ${sceneOrder}
 `;
 
@@ -152,13 +155,16 @@ export function validateImportedObject(
 
 function readObjects(
   connection: SqliteConnection,
+  boardId: string,
   statement: string,
   ...params: (string | number)[]
 ): BoardObject[] {
   const query = connection.prepare(statement);
   query.setReadBigInts(true);
 
-  return query.all(...params).map(decodeSceneObject);
+  return detachRetiredObjects(query.all(...params).map(decodeSceneObject), () =>
+    readRetiredIds(connection, boardId),
+  );
 }
 
 function readBoard(connection: SqliteConnection, boardId: string): BoardHeader | undefined {
@@ -188,7 +194,7 @@ function readPayloads(
   const query = connection.prepare(`
     SELECT object_id, payload_version, body_kind, body_json
     FROM object_payloads
-    WHERE board_id = ? AND object_id IN (SELECT value FROM json_each(?))
+    WHERE board_id = ? AND body_kind <> 'embed' AND object_id IN (SELECT value FROM json_each(?))
   `);
   query.setReadBigInts(true);
 
@@ -216,7 +222,7 @@ function readPayloadByteSize(
   const query = connection.prepare(`
     SELECT coalesce(sum(octet_length(body_json)), 0) AS total_bytes
     FROM object_payloads
-    WHERE board_id = ? AND object_id IN (SELECT value FROM json_each(?))
+    WHERE board_id = ? AND body_kind <> 'embed' AND object_id IN (SELECT value FROM json_each(?))
   `);
   query.setReadBigInts(true);
 
@@ -297,6 +303,10 @@ function readReceipt(
   }
 
   const data = storedRecord(decodeJson(row.receipt_json, 'receipt_json'), 'receipt_json');
+  const boardRevision = storedDecimalVersion(data.boardRevision, 'boardRevision');
+  const objects = storedArray(data.objects, 'objects')
+    .map(decodeReceiptObject)
+    .filter((object) => !isRetiredObject(object));
 
   return {
     signature: storedText(row.signature, 'signature'),
@@ -305,8 +315,10 @@ function readReceipt(
       commandId,
       outcome: {
         kind: 'applied',
-        boardRevision: storedDecimalVersion(data.boardRevision, 'boardRevision'),
-        objects: storedArray(data.objects, 'objects').map(decodeReceiptObject),
+        boardRevision,
+        objects: detachRetiredObjects(objects, () =>
+          readRetiredVersionIds(connection, boardId, boardRevision),
+        ),
       },
     },
   };
@@ -383,20 +395,16 @@ function createReader(connection: SqliteConnection, ownerDisplayName?: string): 
     getBoardCustomColors: (boardId) => readBoardCustomColors(connection, boardId),
     getBackupMetadata: (boardId, actorId) => readBackupMetadata(connection, boardId, actorId),
     getBackupDetails: (boardId) => readBackupDetails(connection, boardId),
-    getConvertedEmbedSource: (boardId, objectId, conversionRevision) =>
-      readConvertedEmbedSource(connection, boardId, objectId, conversionRevision),
-    listConvertedEmbedSources: (boardId, maximumBytes) =>
-      listConvertedEmbedSources(connection, boardId, maximumBytes),
     getBackupAsset: (boardId, assetId, maximumBytes) =>
       readBackupAsset(connection, boardId, assetId, maximumBytes),
     listObjects: (boardId, limit) =>
       limit === undefined
-        ? readObjects(connection, listScene, boardId)
-        : readObjects(connection, listScene + ' LIMIT ?', boardId, limit),
+        ? readObjects(connection, boardId, listScene, boardId)
+        : readObjects(connection, boardId, listScene + ' LIMIT ?', boardId, limit),
     getObjects: (boardId, objectIds) =>
       objectIds.length === 0
         ? []
-        : readObjects(connection, listTargets, JSON.stringify(objectIds), boardId),
+        : readObjects(connection, boardId, listTargets, JSON.stringify(objectIds), boardId),
     getPayloads: (boardId, objectIds) => readPayloads(connection, boardId, objectIds),
     payloadByteSize: (boardId, ids, revision) =>
       readPayloadByteSize(connection, boardId, ids, revision),
@@ -412,6 +420,8 @@ function createReader(connection: SqliteConnection, ownerDisplayName?: string): 
       readBoardVersion(connection, boardId, revision, ownerDisplayName),
     listVersionObjects: (boardId, revision, objectIds) =>
       readVersionObjects(connection, boardId, revision, objectIds),
+    hasRetiredObjectsAt: (boardId, revision, ids) =>
+      ids.length > 0 && readRetiredVersionIds(connection, boardId, revision, ids).size > 0,
     getVersionPayloads: (boardId, revision, objectIds) =>
       readVersionPayloads(connection, boardId, revision, objectIds),
   };
@@ -448,7 +458,7 @@ function readRelatedConnectors(
   `;
   const targets = JSON.stringify(ids);
 
-  return readObjects(connection, query, targets, boardId, targets, boardId, boardId);
+  return readObjects(connection, boardId, query, targets, boardId, targets, boardId, boardId);
 }
 
 function createPlanningReader(
@@ -458,15 +468,19 @@ function createPlanningReader(
 
   return {
     ...reader,
-    listGroupObjects: (boardId, groupId) => readObjects(connection, listGroup, boardId, groupId),
+    listGroupObjects: (boardId, groupId) =>
+      readObjects(connection, boardId, listGroup, boardId, groupId),
     listChildObjects: (boardId, parentId) =>
-      readObjects(connection, listChildren, boardId, parentId),
+      readObjects(connection, boardId, listChildren, boardId, parentId),
     hasUsedObjectId: (boardId, objectId) => hasUsedObjectId(connection, boardId, objectId),
     listRelatedConnectors: (boardId, ids) => readRelatedConnectors(connection, boardId, ids),
   };
 }
 
-function createWriter(connection: SqliteConnection, markChange: () => void): BoardEditWriter {
+function createWriter(
+  connection: SqliteConnection,
+  markChange: (boardId?: string, payloads?: readonly PayloadRecord[]) => void,
+): BoardEditWriter {
   const reader = createPlanningReader(connection);
 
   return {
@@ -489,7 +503,7 @@ function createWriter(connection: SqliteConnection, markChange: () => void): Boa
       );
 
       if (outcome.boardRevision > board.revision) {
-        markChange();
+        markChange(board.boardId, outcome.payloads);
       }
 
       return outcome;
@@ -498,16 +512,27 @@ function createWriter(connection: SqliteConnection, markChange: () => void): Boa
   };
 }
 
+type SvgCommitted = (boardId: string, objectId: string, payloadVersion: bigint) => void;
+
 function writeBoardChanges<T>(
   database: SqliteDatabase,
   onChanged: (() => void) | undefined,
   work: (writer: BoardEditWriter, connection: SqliteConnection) => T,
+  onSvgCommitted?: SvgCommitted,
 ): T {
   let changed = false;
+  const svgChanges: Parameters<SvgCommitted>[] = [];
   const result = database.write((connection) =>
     work(
-      createWriter(connection, () => {
+      createWriter(connection, (boardId, payloads) => {
         changed = true;
+        if (onSvgCommitted && boardId && payloads) {
+          for (const { bodyKind, objectId, payloadVersion } of payloads) {
+            if (bodyKind === 'svg') {
+              svgChanges.push([boardId, objectId, payloadVersion]);
+            }
+          }
+        }
       }),
       connection,
     ),
@@ -515,6 +540,9 @@ function writeBoardChanges<T>(
 
   if (changed) {
     onChanged?.();
+  }
+  for (const target of svgChanges) {
+    onSvgCommitted?.(...target);
   }
 
   return result;
@@ -524,23 +552,24 @@ export function createWhiteboardRepository(
   database: SqliteDatabase,
   onChanged?: () => void,
   ownerDisplayName?: string,
+  onSvgCommitted?: SvgCommitted,
 ): BoardEditRepository {
   database.write((connection) => {
     connection.exec(whiteboardSchema);
     connection.exec(boardEditSchema);
-    connection.exec(convertedEmbedSourcesSchema);
     initializeBoardHistory(connection);
   });
 
   return {
     read: (work) => database.read((connection) => work(createReader(connection, ownerDisplayName))),
-    write: (work) => writeBoardChanges(database, onChanged, work),
+    write: (work) => writeBoardChanges(database, onChanged, work, onSvgCommitted),
   };
 }
 
 export function createBoardSuggestionRepository(
   database: SqliteDatabase,
   onChanged?: () => void,
+  onSvgCommitted?: SvgCommitted,
 ): BoardSuggestionRepository {
   database.write((connection) => connection.exec(boardSuggestionsSchema));
 
@@ -550,12 +579,16 @@ export function createBoardSuggestionRepository(
         work({ ...createPlanningReader(connection), ...createSuggestionQueries(connection) }),
       ),
     write: (work) =>
-      writeBoardChanges(database, onChanged, (writer, connection) =>
-        work({
-          ...writer,
-          ...createSuggestionQueries(connection),
-          ...createSuggestionMutations(connection),
-        }),
+      writeBoardChanges(
+        database,
+        onChanged,
+        (writer, connection) =>
+          work({
+            ...writer,
+            ...createSuggestionQueries(connection),
+            ...createSuggestionMutations(connection),
+          }),
+        onSvgCommitted,
       ),
   };
 }

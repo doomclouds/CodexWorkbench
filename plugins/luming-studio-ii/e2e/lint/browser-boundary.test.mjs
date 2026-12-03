@@ -182,10 +182,10 @@ const whiteboardScopedFixtures = [
   [
     "whiteboard-editing/svg",
     [
-      "countCanvasEmbeds",
       "holdObjectPayloads",
-      "htmlPageFrame",
-      "inspectEmbedPaint",
+      "inspectCanvasObjectPaint",
+      "missingSvgPreviews",
+      "observeSvgPayloadReads",
       "readSvgBodies",
       "readSvgSourceDialog",
     ],
@@ -220,7 +220,6 @@ const whiteboardScopedFixtures = [
   ],
   ["whiteboard-topbar/overlays", ["seedTopbarSuggestion", "seedTopbarAgentWorkspace"]],
   ["whiteboard-topbar/export-fidelity", ["downloadBoardExport", "inspectBoardExport"]],
-  ["whiteboard-topbar/scripted-export", ["downloadBoardExport", "inspectBoardExport"]],
   [
     "whiteboard-collaboration/presence",
     ["workbenchLinkProbe", "readPeerCursors", "readPlacementPreview", "setRoomConnectionOffline"],
@@ -229,7 +228,6 @@ const whiteboardScopedFixtures = [
   [
     "whiteboard-collaboration/content",
     [
-      "countCanvasEmbeds",
       "workbenchLinkProbe",
       "chooseBoardMedia",
       "mediaDisplaySize",
@@ -307,7 +305,6 @@ const whiteboardFiles = [
   "whiteboard-topbar/sharing-feedback",
   "whiteboard-topbar/overlays",
   "whiteboard-topbar/export-fidelity",
-  "whiteboard-topbar/scripted-export",
   "whiteboard-collaboration/presence",
   "whiteboard-collaboration/geometry",
   "whiteboard-collaboration/content",
@@ -357,24 +354,6 @@ test("limits a versioned fixture to direct calls from the history scenario", asy
   );
 });
 
-test("limits the retained HTML source read to the whiteboard SVG conversion scenario", async () => {
-  const direct = scenario("  await studio.readConvertedEmbedSource(board, 'old-figure');");
-  assert.deepEqual(await messages(direct, "whiteboard-editing/svg.spec.mjs"), []);
-  assert.deepEqual(
-    (await messages(direct, "whiteboard-editing/document.spec.mjs")).map(
-      ({ messageId }) => messageId,
-    ),
-    ["fixtureMethod"],
-  );
-  const aliased = scenario(
-    "  const read = studio.readConvertedEmbedSource; await read(board, 'old-figure');",
-  );
-  assert.deepEqual(
-    (await messages(aliased, "whiteboard-editing/svg.spec.mjs")).map(({ messageId }) => messageId),
-    ["fixtureMethod"],
-  );
-});
-
 test("limits the native SVG seeder to the SVG scenario", async () => {
   const direct = scenario(
     '  const svg = await studio.seedSvgBoard("SVG", []); await page.goto(svg.url);',
@@ -389,6 +368,17 @@ test("limits the native SVG seeder to the SVG scenario", async () => {
   const aliased = scenario('  const seed = studio.seedSvgBoard; await seed("SVG", []);');
   assert.deepEqual(
     (await messages(aliased, "whiteboard-editing/svg.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
+  );
+});
+
+test("keeps prepared SVG preview reads in the SVG scenario", async () => {
+  const direct = scenario('  await studio.readPreparedSvgPreviews(board, ["diagram"], 256);');
+  assert.deepEqual(await messages(direct, "whiteboard-editing/svg.spec.mjs"), []);
+  assert.deepEqual(
+    (await messages(direct, "whiteboard-editing/document.spec.mjs")).map(
+      ({ messageId }) => messageId,
+    ),
     ["fixtureMethod"],
   );
 });

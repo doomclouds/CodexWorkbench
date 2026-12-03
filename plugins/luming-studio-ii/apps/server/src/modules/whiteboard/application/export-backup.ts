@@ -1,7 +1,6 @@
 import {
   readBoardAssetSource,
   rewriteAssetText,
-  rewritePayloadAssetReferences,
   type ResolveAssetReference,
 } from '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
 import {
@@ -250,27 +249,6 @@ class BackupCapture {
 
     return objects.map((object) => this.encodeObject(object));
   }
-
-  convertedEmbedSources() {
-    if (!this.reader.listConvertedEmbedSources) {
-      return [];
-    }
-
-    const sources = this.reader.listConvertedEmbedSources(this.boardId, this.remainingPayload);
-    if (!sources) {
-      throw new BackupError('tooLarge');
-    }
-
-    return sources.map(
-      ({ objectId, conversionRevision, payloadVersion, sourceRevision, embed }) => ({
-        objectId,
-        conversionRevision: conversionRevision.toString(),
-        payloadVersion: payloadVersion.toString(),
-        sourceRevision: sourceRevision.toString(),
-        embed: rewritePayloadAssetReferences('embed', embed, this.resolveAsset),
-      }),
-    );
-  }
 }
 
 function currentVersion(board: BoardHeader): BoardVersionSummary {
@@ -388,7 +366,6 @@ function capture(
     (revision, objectId) =>
       historyElements.get(revision)?.find((element) => element.id === objectId),
   );
-  const convertedEmbedSources = builder.convertedEmbedSources();
   const assetIndex = Object.fromEntries(
     [...builder.assets].map(([id, asset]) => [
       id,
@@ -410,7 +387,6 @@ function capture(
       actors: [...authors.values()],
       feedback,
       reviewSources: details?.reviewSources ?? { sources: [], targetSnapshots: [] },
-      ...(convertedEmbedSources.length && { convertedEmbedSources }),
     },
   };
   const nativeInks = reader

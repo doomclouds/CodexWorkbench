@@ -14,16 +14,13 @@ const coordinate = z.number().min(-10_000_000).max(10_000_000);
 
 export const feedbackAnchor = z
   .object({
-    coordinateSpace: z
-      .enum(['board', 'element', 'html', 'document', 'todo', 'selection'])
-      .optional(),
+    coordinateSpace: z.enum(['board', 'element', 'document', 'todo', 'selection']).optional(),
     objectId: artifactIdentifier.optional(),
     elementIds: z.array(artifactIdentifier).min(1).max(100).optional(),
     regionId: artifactIdentifier.optional(),
     geometryVersion: artifactVersion.optional(),
     payloadVersion: artifactVersion.optional(),
     sourceVersion: artifactVersion.optional(),
-    sourceRevision: artifactVersion.optional(),
     expectedBoardRevision: artifactVersion.optional(),
     x: coordinate.optional(),
     y: coordinate.optional(),
@@ -32,7 +29,6 @@ export const feedbackAnchor = z
     u: normalized.optional(),
     v: normalized.optional(),
     blockIds: z.array(artifactIdentifier).min(1).max(100).optional(),
-    targetIds: z.array(artifactIdentifier).min(1).max(100).optional(),
     itemId: artifactIdentifier.optional(),
   })
   .strict();
@@ -69,16 +65,13 @@ async function readObject(
   return scene?.objects.find((object) => object.objectId === objectId);
 }
 
-function normalizedPoint(anchor: Anchor, observed: ObservedObject) {
+function normalizedPoint(anchor: Anchor) {
   if (anchor.u !== undefined && anchor.v !== undefined) {
     return { u: anchor.u, v: anchor.v };
   }
 
-  const fromPixels = anchor.coordinateSpace === 'html' && observed?.geometry;
-  const width = fromPixels ? fromPixels.width : 1;
-  const height = fromPixels ? fromPixels.height : 1;
-  const u = anchor.u ?? (anchor.x === undefined ? 0.5 : anchor.x / width);
-  const v = anchor.v ?? (anchor.y === undefined ? 0.5 : anchor.y / height);
+  const u = anchor.u ?? anchor.x ?? 0.5;
+  const v = anchor.v ?? anchor.y ?? 0.5;
   if (!normalized.safeParse(u).success || !normalized.safeParse(v).success) {
     throw invalidArgument('请指定对象内有效的 u/v 相对位置。');
   }
@@ -100,14 +93,6 @@ function contentTarget(anchor: Anchor): Content {
       }
 
       return { case: 'todoItemId', value: anchor.itemId };
-    case 'html': {
-      const sourceRevision = modelVersion(anchor.sourceRevision);
-      if (!anchor.targetIds || sourceRevision === undefined) {
-        throw invalidArgument('HTML 内容备注需要 targetIds 和 sourceRevision。');
-      }
-
-      return { case: 'html', value: { nodeIds: anchor.targetIds, sourceRevision } };
-    }
     case 'board':
     case 'element':
     case 'selection':
@@ -128,7 +113,7 @@ function groupPoint(anchor: Anchor, primary: ObservedObject) {
     throw invalidArgument('缺少分组首个对象的位置，请重新读取选区。');
   }
 
-  const { u, v } = normalizedPoint(anchor, primary);
+  const { u, v } = normalizedPoint(anchor);
   const horizontal = (u - 0.5) * geometry.width;
   const vertical = (v - 0.5) * geometry.height;
   const rotation = (geometry.rotation * Math.PI) / 180;
@@ -197,21 +182,11 @@ async function groupFeedbackTarget(
 }
 
 function needsObservation(
-  anchor: Anchor,
   geometryVersion: bigint | undefined,
   payloadVersion: bigint | undefined,
   content: Content,
 ) {
-  const unnormalized =
-    (anchor.u === undefined && anchor.x !== undefined) ||
-    (anchor.v === undefined && anchor.y !== undefined);
-  const pixels = anchor.coordinateSpace === 'html' && unnormalized;
-
-  return (
-    geometryVersion === undefined ||
-    (content !== undefined && payloadVersion === undefined) ||
-    pixels
-  );
+  return geometryVersion === undefined || (content !== undefined && payloadVersion === undefined);
 }
 
 interface ObjectAnchor {
@@ -229,11 +204,11 @@ async function objectFeedbackTarget(
 ): Promise<Target> {
   const geometryVersion = modelVersion(anchor.geometryVersion ?? versions?.[objectId]);
   const payloadVersion = modelVersion(anchor.payloadVersion ?? anchor.sourceVersion);
-  const observed = needsObservation(anchor, geometryVersion, payloadVersion, content)
+  const observed = needsObservation(geometryVersion, payloadVersion, content)
     ? await readObject(options, boardId, objectId, signal)
     : undefined;
   const point = {
-    ...normalizedPoint(anchor, observed),
+    ...normalizedPoint(anchor),
     objectId,
     geometryVersion: geometryVersion ?? observed?.geometryVersion,
   };

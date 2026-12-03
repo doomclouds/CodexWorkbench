@@ -21,6 +21,7 @@ import {
   rejectArchiveReceiptInserts,
   retainedArchiveChunks,
 } from '../support/archive-database.js';
+import { legacyEmbedBackup } from '../support/backup-restoration-database.js';
 import { actorHeader, callWhiteboard as callProtobuf } from '../support/whiteboard-client.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
@@ -37,7 +38,7 @@ const obsoleteArchive = new URL('obsolete-v3.studio.zip', fixtures);
 const documentPathsArchive = new URL('document-paths-v4.studio.zip', fixtures);
 const requestTimeoutMs = 5_000;
 
-async function upload(file: URL, commandId: string, actorId: string | null = ownerId) {
+async function upload(file: URL | Uint8Array, commandId: string, actorId: string | null = ownerId) {
   const headers = new Headers({
     'content-type': 'application/zip',
     'x-studio-command-id': commandId,
@@ -50,7 +51,7 @@ async function upload(file: URL, commandId: string, actorId: string | null = own
   return fetch(new URL(archivePath, server.address), {
     method: 'POST',
     headers,
-    body: await readFile(file),
+    body: file instanceof URL ? await readFile(file) : Buffer.from(file),
     signal: AbortSignal.timeout(requestTimeoutMs),
   });
 }
@@ -184,7 +185,6 @@ test('preserves the imported document, native layers and archived image in SVG a
   const [document] = regions;
   assert.ok(document);
   expect(document).toMatchObject({ width: 505, height: 302 });
-  expect(document.scripted).toBeUndefined();
   expect(document.html).toContain('<header>发布方案</header>');
   expect(document.html).toContain('<h2>试一试</h2>');
   expect(document.html).toContain('刷新页面，确认卡片保留在拖动后的位置。');
@@ -234,6 +234,27 @@ test('rejects older backup formats and exposes the same rejection through receip
     commandId,
   });
   expect(lookup.result).toEqual({ case: 'receipt', value: receipt });
+});
+
+test('rejects a current-format ZIP with retired HTML before publishing a board or source bytes', async () => {
+  const archive = await legacyEmbedBackup({
+    objectId: 'retired-html',
+    title: 'Archived diagram',
+    html: '<p>Private archive content</p>',
+  });
+  assert.ok(archive);
+  const before = archiveRowCounts(server.databasePath);
+  assert.ok(before);
+  const receipt = await importReceipt(await upload(archive, 'reject-retired-html'));
+  expect(receipt.outcome).toMatchObject({
+    case: 'rejected',
+    value: { reason: ArchiveImportRejectionReason.INCOMPATIBLE_CONTENT },
+  });
+  expect(archiveRowCounts(server.databasePath)).toEqual({
+    ...before,
+    receipts: Number(before.receipts) + 1,
+  });
+  expect((await listImportedBoards()).boards).toEqual([]);
 });
 
 test('replays an imported receipt across server restarts and scopes command identity to its actor', async () => {

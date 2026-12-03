@@ -79,7 +79,6 @@ test('lays out the complete saved document and table and prepares posterless loc
     expect(video?.html).toContain(
       '<video data-studio-export-video src="data:video/webm;base64,AA=="',
     );
-    expect(result.regions.every(({ scripted }) => scripted === undefined)).toBe(true);
   }
 
   expect(repository.reads).toEqual(['photo', 'video', 'photo', 'video']);

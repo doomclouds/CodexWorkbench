@@ -25,7 +25,6 @@ export interface WhiteboardExportContext {
   readonly title: string;
   readonly revision: bigint;
   readonly selectedIds: readonly string[];
-  readonly selectedHtmlId?: string;
 }
 
 export interface WhiteboardExportSurfaceProps {
@@ -63,7 +62,7 @@ const formats: readonly ExportOption[] = [
   {
     format: 'html',
     label: '整板网页（HTML）',
-    description: '导出整块白板的已保存内容，不含协作评论和历史。网页中的交互状态仅保存在本页内存。',
+    description: '导出整块白板的已保存内容，不含协作评论和历史。',
   },
   { format: 'json', label: '白板文件 (.json)' },
 ];
@@ -77,7 +76,6 @@ const htmlSelection = {
   label: '选区网页（HTML）',
   description: '导出选中对象的已保存内容，不含协作评论和历史。',
 } as const;
-const htmlSource = { format: 'html-source', label: 'HTML 源码' } as const;
 
 const rejectionMessages: Record<ExportBoardRejection, string> = {
   invalidSelection: '部分选中对象已发生变化。请重新选择导出范围。',
@@ -113,7 +111,7 @@ function ExportFormatButton({ option, buttonRef, disabled, onExport }: ExportFor
   const { format, label, description } = option;
   const isBackup = format === 'zip';
   const Icon = isBackup ? Archive : Download;
-  const extension = format === 'html-source' ? 'HTML' : format.toUpperCase();
+  const extension = format.toUpperCase();
 
   return (
     <button
@@ -173,11 +171,6 @@ function OpenExport({
   const hostConfirms = download.confirmation === 'host';
   const selectionCount = context.selectedIds.length;
   const selectionUnavailable = scope === 'selection' && selectionCount === 0;
-  const exportHtmlSource =
-    scope === 'selection' &&
-    selectionCount === 1 &&
-    context.selectedHtmlId === context.selectedIds[0];
-
   useLayoutEffect(() => () => pending.current?.abort(), []);
 
   function handleCloseDownload() {
@@ -258,9 +251,6 @@ function OpenExport({
     const { format } = option;
     const unavailable = selectionUnavailable && supportsSelection(format);
     if (selection || pending.current || unavailable) {
-      return;
-    }
-    if (format === 'html-source' && !exportHtmlSource) {
       return;
     }
 
@@ -353,7 +343,6 @@ function OpenExport({
         {formats.map((option) =>
           renderFormat(option.format === 'html' && scope === 'selection' ? htmlSelection : option),
         )}
-        {exportHtmlSource && renderFormat(htmlSource)}
       </div>
       {canBackup && renderFormat(backup)}
       {hostConfirms && (

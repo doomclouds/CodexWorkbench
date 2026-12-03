@@ -45,7 +45,7 @@ interface SelectionObjectControlsProps {
   readonly textStyleById?: ReadonlyMap<string, SelectionTextStyle>;
   readonly customColors?: readonly string[];
   readonly onEditObject?: (id: string) => void;
-  readonly selectedHtmlId?: string;
+  readonly svgSourcePending?: boolean;
   readonly onFormatObject?: (id: string, format: CanvasInlineFormat) => void;
   readonly onAction: (action: GeometrySelectionAction, ids: readonly string[]) => void;
 }
@@ -68,10 +68,7 @@ const textKinds = new Set<CanvasObjectKind>(['shape', 'text', 'note', 'section',
 const fillKinds = new Set<CanvasObjectKind>(['shape', 'note', 'section', 'table', 'document']);
 const borderKinds = new Set<CanvasObjectKind>(['shape', 'ink', 'connector', 'section']);
 const formKinds = new Set<CanvasObjectKind>(['shape', 'text']);
-const regionNames = new Map([
-  ['html', 'HTML 图解'],
-  ['diagram', '图解'],
-  ['chart', '图表'],
+const readingTitles = new Map([
   ['document', '文档'],
   ['todo', '任务清单'],
 ]);
@@ -587,7 +584,7 @@ function ObjectControls({
   canEdit,
   disabled,
   onEditObject,
-  selectedHtmlId,
+  svgSourcePending,
   onAction,
 }: Omit<SelectionObjectControlsProps, 'selection'> & { readonly selected?: CanvasObject }) {
   if (!selected) {
@@ -602,7 +599,7 @@ function ObjectControls({
         className="whiteboard-editor__selection-icon"
         aria-label="编辑 SVG 源码"
         title="编辑 SVG 源码"
-        disabled={locked || disabled}
+        disabled={locked || disabled || svgSourcePending}
         onClick={() => onEditObject(id)}
       >
         <Braces size={18} />
@@ -610,27 +607,14 @@ function ObjectControls({
     );
   }
 
-  const region = regionNames.get(kind);
-  if (region) {
-    const title = label || region;
+  const readingTitle = readingTitles.get(kind);
+  if (readingTitle) {
+    const title = label || readingTitle;
+
     return (
-      <>
-        <span className="whiteboard-editor__selection-label" title={title}>
-          {title}
-        </span>
-        {id === selectedHtmlId && canEdit && onEditObject && (
-          <button
-            type="button"
-            className="whiteboard-editor__selection-icon"
-            aria-label="查看原始 HTML"
-            title="查看原始 HTML"
-            disabled={disabled}
-            onClick={() => onEditObject(id)}
-          >
-            <Braces size={18} />
-          </button>
-        )}
-      </>
+      <span className="whiteboard-editor__selection-label" title={title}>
+        {title}
+      </span>
     );
   }
   if (kind === 'connector' && canEdit) {
@@ -663,7 +647,7 @@ export function GeometrySelectionObjectControls({
   customColors,
   onAction,
   onEditObject,
-  selectedHtmlId,
+  svgSourcePending,
   onFormatObject,
 }: SelectionObjectControlsProps) {
   const selected = selection.length === 1 ? selection[0] : undefined;
@@ -674,7 +658,7 @@ export function GeometrySelectionObjectControls({
       disabled={disabled}
       onAction={onAction}
       onEditObject={onEditObject}
-      selectedHtmlId={selectedHtmlId}
+      svgSourcePending={svgSourcePending}
     />
   );
 

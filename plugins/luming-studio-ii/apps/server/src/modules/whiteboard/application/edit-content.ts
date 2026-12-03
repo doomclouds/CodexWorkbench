@@ -1,15 +1,12 @@
 import {
   canAdvanceVersion,
   editDocumentContent,
-  editEmbedSource,
-  editEmbedState,
   editImageCrop,
   editLinkContent,
   editStickerContent,
   editTableContent,
   editTextContent,
   editTodoContent,
-  embedSourceRevision,
   geometryInWorld,
   validateSvgSource,
   type BoardEditDecision,
@@ -120,10 +117,6 @@ function validTodoSource(
 
 function contentKinds(kind: ContentOperation['kind']) {
   switch (kind) {
-    case 'embedSource':
-    case 'embedState':
-    case 'convertEmbedToSvg':
-      return { objectKind: 'html', bodyKind: 'embed' };
     case 'svgSource':
       return { objectKind: 'svg', bodyKind: 'svg' };
     case 'crop':
@@ -138,19 +131,8 @@ function contentKinds(kind: ContentOperation['kind']) {
   }
 }
 
-function objectTakesContent(kind: string, expected: string, operation: ContentOperation['kind']) {
-  if (kind === expected) {
-    return true;
-  }
-  if (expected === 'text') {
-    return textObjects.has(kind);
-  }
-
-  const diagram = expected === 'html' && kind === 'diagram';
-  const chart =
-    (operation === 'embedState' || operation === 'convertEmbedToSvg') && kind === 'chart';
-
-  return diagram || chart;
+function objectTakesContent(kind: string, expected: string) {
+  return kind === expected || (expected === 'text' && textObjects.has(kind));
 }
 
 const textObjects = new Set(['note', 'shape', 'section', 'connector']);
@@ -193,7 +175,7 @@ function assetLookup(writer: BoardEditPlanningReader, boardId: string) {
 
 function updatedPayload(
   { writer, boardId, object, current }: ContentEditScope,
-  operation: Exclude<ContentOperation, { readonly kind: 'convertEmbedToSvg' }>,
+  operation: ContentOperation,
 ): ContentPayloadDecision {
   switch (operation.kind) {
     case 'document':
@@ -214,10 +196,6 @@ function updatedPayload(
         operation,
         contentGeometryLocked(writer, boardId, object),
       );
-    case 'embedSource':
-      return editEmbedSource(current, operation);
-    case 'embedState':
-      return editEmbedState(current, object.label, operation.state);
     case 'svgSource': {
       const result = validateSvgSource(operation.source);
 
@@ -245,52 +223,6 @@ function contentVersionConflict(
     boardRevision: board.revision,
     objects: [object],
     payloads: [current],
-  };
-}
-
-function convertEmbedToSvg(
-  { writer, boardId, object, current }: ContentEditScope,
-  board: BoardHeader,
-  operation: Extract<ContentOperation, { readonly kind: 'convertEmbedToSvg' }>,
-): BoardEditDecision {
-  const sourceRevision = embedSourceRevision(current);
-  if (sourceRevision === undefined) {
-    return { kind: 'rejected', reason: 'versionUnavailable' };
-  }
-  if (
-    object.geometryVersion !== operation.expectedGeometryVersion ||
-    sourceRevision !== operation.expectedSourceRevision
-  ) {
-    return contentVersionConflict(board, object, current);
-  }
-  if (contentGeometryLocked(writer, boardId, object)) {
-    return { kind: 'rejected', reason: 'geometryLocked' };
-  }
-  if (!canAdvanceVersion(object.geometryVersion)) {
-    return { kind: 'rejected', reason: 'versionUnavailable' };
-  }
-
-  const validated = validateSvgSource(operation.source);
-  if (validated.kind === 'rejected') {
-    return validated;
-  }
-
-  const payloadVersion = current.payloadVersion + 1n;
-
-  return {
-    kind: 'changes',
-    objects: [
-      { ...object, kind: 'svg', geometryVersion: object.geometryVersion + 1n, payloadVersion },
-    ],
-    payloads: [{ ...current, bodyKind: 'svg', payloadVersion, data: validated.data }],
-    convertedEmbedSources: [
-      {
-        objectId: object.objectId,
-        payloadVersion: current.payloadVersion,
-        sourceRevision,
-        embed: current.data,
-      },
-    ],
   };
 }
 
@@ -360,10 +292,6 @@ function planPayloadReplacement(
   board: BoardHeader,
   operation: ContentOperation,
 ): BoardEditDecision {
-  if (operation.kind === 'convertEmbedToSvg') {
-    return convertEmbedToSvg(scope, board, operation);
-  }
-
   const { object, current } = scope;
   const planned = updatedPayload(scope, operation);
   if (planned.kind === 'rejected') {
@@ -409,7 +337,7 @@ export function planContentEdit(
   }
 
   const { objectKind, bodyKind } = contentKinds(operation.kind);
-  if (!objectTakesContent(object.kind, objectKind, operation.kind)) {
+  if (!objectTakesContent(object.kind, objectKind)) {
     return { kind: 'rejected', reason: 'unsupportedKind' };
   }
 

@@ -172,6 +172,16 @@ test('keeps the panel operation contract in the MCP entrypoint', async () => {
   deepEqual(await inspect(whiteboard + 'application/index.ts', panel), denied);
 });
 
+test('allows worker threads only at the SVG preview worker boundary', async () => {
+  const worker = "import { Worker } from 'node:worker_threads';";
+  const channel = "import { parentPort } from 'node:worker_threads';";
+  deepEqual(await inspect('src/infrastructure/platform/svg-preview/renderer.ts', worker), []);
+  deepEqual(await inspect('src/bootstrap/svg-preview-worker.ts', channel), []);
+  const denied = [{ messageId: 'dependency', ruleId: boundaryRule }];
+  deepEqual(await inspect(whiteboard + 'application/index.ts', worker), denied);
+  deepEqual(await inspect('src/infrastructure/platform/png-renderer/index.ts', worker), denied);
+});
+
 test('rejects an unregistered adapter owner and imports into it', async () => {
   deepEqual(
     await inspect(
@@ -418,13 +428,6 @@ const permitted = [
   [
     'src/infrastructure/platform/png-renderer/index.ts',
     "import { Resvg } from '@resvg/resvg-wasm';",
-  ],
-  ['src/infrastructure/platform/export-static-html.ts', "import { parse } from 'parse5';"],
-  ['src/infrastructure/adapters/feedback/content-source.ts', "import { parse } from 'parse5';"],
-  [catalogAdapter + 'thumbnail-html.ts', "import { parse } from 'parse5';"],
-  [
-    whiteboard + 'domain/embed-resource-validation.ts',
-    "import { parse } from 'parse5';\nimport { tokenize } from '@csstools/css-tokenizer';",
   ],
   [
     whiteboard + 'domain/export-html-content.ts',

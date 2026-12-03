@@ -2,12 +2,8 @@ import type { FeedbackTarget } from '../../data/feedback/index.js';
 import type { FeedbackCanvasObject } from './contracts.js';
 
 const objectLabels: Readonly<Record<string, string>> = {
-  chart: '图表',
   connector: '连接线',
-  diagram: '图解',
   document: '文档',
-  embed: '网页嵌入',
-  html: '网页嵌入',
   image: '图片',
   ink: '笔迹',
   link: '链接',
@@ -15,13 +11,14 @@ const objectLabels: Readonly<Record<string, string>> = {
   section: '分区',
   shape: '形状',
   sticker: '贴纸',
+  svg: 'SVG 图解',
   table: '表格',
   text: '文字',
   todo: '任务清单',
   video: '视频',
 };
 
-const contentLabels = { document: '文档段落', todo: '待办事项', html: 'HTML 内部选区' };
+const contentLabels = { document: '文档段落', todo: '待办事项' };
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 function truncate(text: string, max: number) {

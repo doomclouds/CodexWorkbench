@@ -55,6 +55,7 @@ export const panelArchiveImportPath = '/' + archiveService + '/' + archiveMethod
 const allowedPanelOperations: readonly PanelOperation[] = [
   boardOperation(WhiteboardService.method.getBoardScene),
   boardOperation(WhiteboardService.method.getObjectPayloads),
+  boardOperation(WhiteboardService.method.getSvgPreviews),
   boardOperation(WhiteboardService.method.moveObjects),
   boardOperation(WhiteboardService.method.getCommandReceipt),
   boardOperation(WhiteboardService.method.exportBoard),

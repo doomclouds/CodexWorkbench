@@ -266,6 +266,10 @@ const mcpTestLibraries = new Set([
 const mcpRuntime = 'src/infrastructure/platform/mcp-runtime';
 const mcpRuntimeBuiltins = new Set(['child_process', 'readline', 'process']);
 const serviceLifecycle = 'src/infrastructure/platform/service-lifecycle';
+const svgPreviewThreadOwners = new Set([
+  'src/bootstrap/svg-preview-worker',
+  'src/infrastructure/platform/svg-preview/renderer',
+]);
 const protocols = new Set([
   protocolPrefix + 'scene',
   protocolPrefix + 'payload',
@@ -365,16 +369,11 @@ const privateLibraries = new Map([
   ['@connectrpc/connect', new Set([roomStreamRoute, roomStreamTest])],
   ['@connectrpc/connect-node', new Set([roomStreamRoute, roomStreamTest])],
   ['proper-lockfile', new Set([mcpRuntime])],
-  ['@csstools/css-tokenizer', new Set([whiteboard + 'domain/embed-resource-validation'])],
   [
     'parse5',
     new Set([
-      adapterRoot + 'feedback/content-source',
-      adapterRoot + 'catalog/thumbnail-html',
-      'src/infrastructure/platform/export-static-html',
       'src/entrypoints/mcp/artifact-context-content',
       'src/entrypoints/mcp/artifact-read-search',
-      whiteboard + 'domain/embed-resource-validation',
     ]),
   ],
   [
@@ -430,6 +429,9 @@ function allowsLocal(sourceLayer, targetPath, typeOnly, from) {
 }
 
 function allowsBuiltin(layer, name, from, node) {
+  if (name === 'worker_threads') {
+    return svgPreviewThreadOwners.has(from);
+  }
   if (layer === 'http' && (name === 'net' || name === 'http')) {
     return (
       isErasedModuleReference(node) ||

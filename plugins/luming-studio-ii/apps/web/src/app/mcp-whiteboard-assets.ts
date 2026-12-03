@@ -81,7 +81,6 @@ async function resolveMcpPayload(
         next = { ...value, document: { ...content, blocks } };
         break;
       }
-      case 'embed':
       case 'extension':
       case 'link':
       case 'sticker':

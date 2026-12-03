@@ -26,8 +26,6 @@ const operations = new Map<string, readonly CanvasObjectKind[]>([
   ['document.commit', ['document']],
   ['todo.edit', ['todo']],
   ['table.save', ['table']],
-  ['embed.save-source', ['html', 'diagram', 'chart']],
-  ['embed.save-state', ['html', 'diagram', 'chart']],
   ['media.crop', ['image']],
   ['sticker.select', ['sticker']],
   ['text.commit', ['shape', 'section', 'connector', 'text', 'note']],
@@ -124,21 +122,6 @@ function changeBody(
 
       return next && { ...next, id: intent.objectId, version };
     }
-    case 'embed.save-source': {
-      const expected = changed.expectedSourceRevision;
-
-      return typeof expected === 'number' && expected === prior.sourceRevision
-        ? {
-            ...prior,
-            title: changed.title,
-            html: changed.html,
-            sourceRevision: expected + 1,
-            version,
-          }
-        : undefined;
-    }
-    case 'embed.save-state':
-      return { ...prior, state: changed.state, version };
     case 'media.crop':
       return { ...prior, crop: changed.crop, naturalSize: changed.naturalSize };
     case 'sticker.select':

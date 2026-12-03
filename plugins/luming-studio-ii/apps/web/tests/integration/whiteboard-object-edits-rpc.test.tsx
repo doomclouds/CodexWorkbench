@@ -1,5 +1,5 @@
-import { create, fromBinary, fromJson, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
-import { NullValue, ValueSchema } from '@bufbuild/protobuf/wkt';
+import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
+import { NullValue } from '@bufbuild/protobuf/wkt';
 import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import type { ObjectPayloadSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import { expect, test } from 'vitest';
@@ -103,67 +103,6 @@ test('preserves table cells, ordered IDs, header presence and width compare-and-
     ],
   });
 });
-
-test('keeps an HTML source compare-and-swap independent of the content version', async () => {
-  const value = { title: '发布清单', html: '<p>发布清单</p>', expectedSourceRevision: 0n };
-  const expectedPayloadVersion = 9n;
-  const edits = createWhiteboardEditService(async (_path, bytes) => {
-    expect(fromBinary(method.input, bytes)).toMatchObject({
-      expectedPayloadVersion,
-      edit: { case: 'embedSource', value },
-    });
-
-    return saveReceipt(
-      { case: 'embed', value: { title: value.title, html: value.html, sourceRevision: 1n } },
-      identity,
-      expectedPayloadVersion + 1n,
-    );
-  });
-
-  await expect(
-    edits.editContent({ ...command, expectedPayloadVersion, edit: { kind: 'embedSource', value } }),
-  ).resolves.toMatchObject({
-    kind: 'applied',
-    payloads: [
-      {
-        kind: 'loaded',
-        payload: {
-          version: expectedPayloadVersion + 1n,
-          body: {
-            kind: 'embed',
-            value: { title: value.title, html: value.html, sourceRevision: 1n },
-          },
-        },
-      },
-    ],
-  });
-});
-
-test.each([null, { selected: false, filters: [0, null, ''] }])(
-  'roundtrips an explicitly saved HTML state',
-  async (value) => {
-    const state = fromJson(ValueSchema, value);
-    const edits = createWhiteboardEditService(async (_path, bytes) => {
-      expect(fromBinary(method.input, bytes)).toMatchObject({
-        edit: { case: 'embedState', value: { state } },
-      });
-
-      return saveReceipt({ case: 'embed', value: { state, sourceRevision: 7n } });
-    });
-
-    await expect(
-      edits.editContent({ ...command, edit: { kind: 'embedState', value } }),
-    ).resolves.toMatchObject({
-      kind: 'applied',
-      payloads: [
-        {
-          kind: 'loaded',
-          payload: { body: { kind: 'embed', value: { state: value, sourceRevision: 7n } } },
-        },
-      ],
-    });
-  },
-);
 
 test('confirms the selected sticker and validates the mutation receipt identity', async () => {
   const stickerId = 'sparkle';

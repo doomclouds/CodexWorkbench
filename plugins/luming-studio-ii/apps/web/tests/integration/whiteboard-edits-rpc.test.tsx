@@ -201,18 +201,19 @@ test('encodes the guarded source port and requires both IDs in an adjacent creat
   await expect(edits.editGeometry(command)).rejects.toThrow('did not confirm creation');
 });
 
-test('writes an HTML diagram as version-zero embedded source through the geometry API', async () => {
-  const diagramId = 'release-html-diagram';
+test('writes an SVG diagram as version-zero source through the geometry API', async () => {
+  const diagramId = 'release-svg-diagram';
   const title = '图解';
-  const html = '<!doctype html><html lang="zh-CN"><p>发布</p></html>';
+  const source =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><title>发布</title></svg>';
   const edits = createWhiteboardEditService(async (_path, bytes) => {
     expect(fromBinary(editBoardGeometry.input, bytes)).toMatchObject({
       ...identity,
       operation: {
         case: 'create',
         value: {
-          object: { objectId: diagramId, kind: 'html', label: title, geometry: boardGeometry },
-          initialPayload: { body: { case: 'embed', value: { title, html, sourceRevision: 0n } } },
+          object: { objectId: diagramId, kind: 'svg', label: title, geometry: boardGeometry },
+          initialPayload: { body: { case: 'svg', value: { source } } },
         },
       },
     });
@@ -227,7 +228,7 @@ test('writes an HTML diagram as version-zero embedded source through the geometr
             changedObjects: [
               {
                 objectId: diagramId,
-                kind: 'html',
+                kind: 'svg',
                 label: title,
                 geometry: boardGeometry,
                 geometryVersion: 0n,
@@ -241,7 +242,7 @@ test('writes an HTML diagram as version-zero embedded source through the geometr
                   case: 'payload',
                   value: {
                     payloadVersion: 0n,
-                    body: { case: 'embed', value: { title, html, sourceRevision: 0n } },
+                    body: { case: 'svg', value: { source } },
                   },
                 },
               },
@@ -257,8 +258,8 @@ test('writes an HTML diagram as version-zero embedded source through the geometr
       ...identity,
       operation: {
         kind: 'create',
-        object: { id: diagramId, kind: 'html', label: title, geometry: boardGeometry },
-        initialPayload: { kind: 'embed', value: { title, html } },
+        object: { id: diagramId, kind: 'svg', label: title, geometry: boardGeometry },
+        initialPayload: { kind: 'svg', value: { source } },
       },
     }),
   ).resolves.toMatchObject({
@@ -269,7 +270,7 @@ test('writes an HTML diagram as version-zero embedded source through the geometr
         payload: {
           id: diagramId,
           version: 0n,
-          body: { kind: 'embed', value: { title, html, sourceRevision: 0n } },
+          body: { kind: 'svg', value: { source } },
         },
       },
     ],

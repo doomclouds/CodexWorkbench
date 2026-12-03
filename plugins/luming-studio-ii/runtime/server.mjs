@@ -6,7 +6,7 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x, {
-  get: (a2, b) => (typeof require !== "undefined" ? require : a2)[b]
+  get: (a, b) => (typeof require !== "undefined" ? require : a)[b]
 }) : x)(function(x) {
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x + '" is not supported');
@@ -142,22 +142,22 @@ var require_code = __commonJS({
         i++;
       }
     }
-    function mergeExprItems(a2, b) {
+    function mergeExprItems(a, b) {
       if (b === '""')
-        return a2;
-      if (a2 === '""')
+        return a;
+      if (a === '""')
         return b;
-      if (typeof a2 == "string") {
-        if (b instanceof Name || a2[a2.length - 1] !== '"')
+      if (typeof a == "string") {
+        if (b instanceof Name || a[a.length - 1] !== '"')
           return;
         if (typeof b != "string")
-          return `${a2.slice(0, -1)}${b}"`;
+          return `${a.slice(0, -1)}${b}"`;
         if (b[0] === '"')
-          return a2.slice(0, -1) + b.slice(1);
+          return a.slice(0, -1) + b.slice(1);
         return;
       }
-      if (typeof b == "string" && b[0] === '"' && !(a2 instanceof Name))
-        return `"${a2}${b.slice(1)}`;
+      if (typeof b == "string" && b[0] === '"' && !(a instanceof Name))
+        return `"${a}${b.slice(1)}`;
       return;
     }
     function strConcat(c12, c2) {
@@ -515,17 +515,17 @@ var require_codegen = __commonJS({
         this.nodes = nodes;
       }
       render(opts) {
-        return this.nodes.reduce((code, n2) => code + n2.render(opts), "");
+        return this.nodes.reduce((code, n) => code + n.render(opts), "");
       }
       optimizeNodes() {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
-          const n2 = nodes[i].optimizeNodes();
-          if (Array.isArray(n2))
-            nodes.splice(i, 1, ...n2);
-          else if (n2)
-            nodes[i] = n2;
+          const n = nodes[i].optimizeNodes();
+          if (Array.isArray(n))
+            nodes.splice(i, 1, ...n);
+          else if (n)
+            nodes[i] = n;
           else
             nodes.splice(i, 1);
         }
@@ -535,16 +535,16 @@ var require_codegen = __commonJS({
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
-          const n2 = nodes[i];
-          if (n2.optimizeNames(names, constants2))
+          const n = nodes[i];
+          if (n.optimizeNames(names, constants2))
             continue;
-          subtractNames(names, n2.names);
+          subtractNames(names, n.names);
           nodes.splice(i, 1);
         }
         return nodes.length > 0 ? this : void 0;
       }
       get names() {
-        return this.nodes.reduce((names, n2) => addNames(names, n2.names), {});
+        return this.nodes.reduce((names, n) => addNames(names, n.names), {});
       }
     };
     var BlockNode = class extends ParentNode {
@@ -955,8 +955,8 @@ var require_codegen = __commonJS({
       endFunc() {
         return this._endBlockNode(Func);
       }
-      optimize(n2 = 1) {
-        while (n2-- > 0) {
+      optimize(n = 1) {
+        while (n-- > 0) {
           this._root.optimizeNodes();
           this._root.optimizeNames(this._root.names, this._constants);
         }
@@ -970,19 +970,19 @@ var require_codegen = __commonJS({
         this._nodes.push(node2);
       }
       _endBlockNode(N1, N2) {
-        const n2 = this._currNode;
-        if (n2 instanceof N1 || N2 && n2 instanceof N2) {
+        const n = this._currNode;
+        if (n instanceof N1 || N2 && n instanceof N2) {
           this._nodes.pop();
           return this;
         }
         throw new Error(`CodeGen: not in block "${N2 ? `${N1.kind}/${N2.kind}` : N1.kind}"`);
       }
       _elseNode(node2) {
-        const n2 = this._currNode;
-        if (!(n2 instanceof If)) {
+        const n = this._currNode;
+        if (!(n instanceof If)) {
           throw new Error('CodeGen: "else" without "if"');
         }
-        this._currNode = n2.else = node2;
+        this._currNode = n.else = node2;
         return this;
       }
       get _root() {
@@ -999,8 +999,8 @@ var require_codegen = __commonJS({
     };
     exports.CodeGen = CodeGen;
     function addNames(names, from) {
-      for (const n2 in from)
-        names[n2] = (names[n2] || 0) + (from[n2] || 0);
+      for (const n in from)
+        names[n] = (names[n] || 0) + (from[n] || 0);
       return names;
     }
     function addExprNames(names, from) {
@@ -1020,11 +1020,11 @@ var require_codegen = __commonJS({
           items.push(c);
         return items;
       }, []));
-      function replaceName(n2) {
-        const c = constants2[n2.str];
-        if (c === void 0 || names[n2.str] !== 1)
-          return n2;
-        delete names[n2.str];
+      function replaceName(n) {
+        const c = constants2[n.str];
+        if (c === void 0 || names[n.str] !== 1)
+          return n;
+        delete names[n.str];
         return c;
       }
       function canOptimize(e) {
@@ -1032,8 +1032,8 @@ var require_codegen = __commonJS({
       }
     }
     function subtractNames(names, from) {
-      for (const n2 in from)
-        names[n2] = (names[n2] || 0) - (from[n2] || 0);
+      for (const n in from)
+        names[n] = (names[n] || 0) - (from[n] || 0);
     }
     function not(x) {
       return typeof x == "boolean" || typeof x == "number" || x === null ? !x : (0, code_1._)`!${par(x)}`;
@@ -1684,10 +1684,10 @@ var require_defaults = __commonJS({
     var codegen_1 = require_codegen();
     var util_1 = require_util();
     function assignDefaults(it, ty) {
-      const { properties: properties2, items } = it.schema;
-      if (ty === "object" && properties2) {
-        for (const key in properties2) {
-          assignDefault(it, key, properties2[key].default);
+      const { properties, items } = it.schema;
+      if (ty === "object" && properties) {
+        for (const key in properties) {
+          assignDefault(it, key, properties[key].default);
         }
       } else if (ty === "array" && Array.isArray(items)) {
         items.forEach((sch, i) => assignDefault(it, i, sch.default));
@@ -1730,8 +1730,8 @@ var require_code2 = __commonJS({
       });
     }
     exports.checkReportMissingProp = checkReportMissingProp;
-    function checkMissingProp({ gen, data, it: { opts } }, properties2, missing) {
-      return (0, codegen_1.or)(...properties2.map((prop) => (0, codegen_1.and)(noPropertyInData(gen, data, prop, opts.ownProperties), (0, codegen_1._)`${missing} = ${prop}`)));
+    function checkMissingProp({ gen, data, it: { opts } }, properties, missing) {
+      return (0, codegen_1.or)(...properties.map((prop) => (0, codegen_1.and)(noPropertyInData(gen, data, prop, opts.ownProperties), (0, codegen_1._)`${missing} = ${prop}`)));
     }
     exports.checkMissingProp = checkMissingProp;
     function reportMissingProp(cxt, missing) {
@@ -1785,13 +1785,13 @@ var require_code2 = __commonJS({
     exports.callValidateCode = callValidateCode;
     var newRegExp = (0, codegen_1._)`new RegExp`;
     function usePattern({ gen, it: { opts } }, pattern) {
-      const u2 = opts.unicodeRegExp ? "u" : "";
+      const u = opts.unicodeRegExp ? "u" : "";
       const { regExp } = opts.code;
-      const rx = regExp(pattern, u2);
+      const rx = regExp(pattern, u);
       return gen.scopeValue("pattern", {
         key: rx.toString(),
         ref: rx,
-        code: (0, codegen_1._)`${regExp.code === "new RegExp" ? newRegExp : (0, util_2.useFunc)(gen, regExp)}(${pattern}, ${u2})`
+        code: (0, codegen_1._)`${regExp.code === "new RegExp" ? newRegExp : (0, util_2.useFunc)(gen, regExp)}(${pattern}, ${u})`
       });
     }
     exports.usePattern = usePattern;
@@ -2050,33 +2050,33 @@ var require_subschema = __commonJS({
 var require_fast_deep_equal = __commonJS({
   "../../../../node_modules/.pnpm/fast-deep-equal@3.1.3/node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
-    module.exports = function equal(a2, b) {
-      if (a2 === b) return true;
-      if (a2 && b && typeof a2 == "object" && typeof b == "object") {
-        if (a2.constructor !== b.constructor) return false;
-        var length3, i, keys;
-        if (Array.isArray(a2)) {
-          length3 = a2.length;
-          if (length3 != b.length) return false;
-          for (i = length3; i-- !== 0; )
-            if (!equal(a2[i], b[i])) return false;
+    module.exports = function equal(a, b) {
+      if (a === b) return true;
+      if (a && b && typeof a == "object" && typeof b == "object") {
+        if (a.constructor !== b.constructor) return false;
+        var length2, i, keys;
+        if (Array.isArray(a)) {
+          length2 = a.length;
+          if (length2 != b.length) return false;
+          for (i = length2; i-- !== 0; )
+            if (!equal(a[i], b[i])) return false;
           return true;
         }
-        if (a2.constructor === RegExp) return a2.source === b.source && a2.flags === b.flags;
-        if (a2.valueOf !== Object.prototype.valueOf) return a2.valueOf() === b.valueOf();
-        if (a2.toString !== Object.prototype.toString) return a2.toString() === b.toString();
-        keys = Object.keys(a2);
-        length3 = keys.length;
-        if (length3 !== Object.keys(b).length) return false;
-        for (i = length3; i-- !== 0; )
+        if (a.constructor === RegExp) return a.source === b.source && a.flags === b.flags;
+        if (a.valueOf !== Object.prototype.valueOf) return a.valueOf() === b.valueOf();
+        if (a.toString !== Object.prototype.toString) return a.toString() === b.toString();
+        keys = Object.keys(a);
+        length2 = keys.length;
+        if (length2 !== Object.keys(b).length) return false;
+        for (i = length2; i-- !== 0; )
           if (!Object.prototype.hasOwnProperty.call(b, keys[i])) return false;
-        for (i = length3; i-- !== 0; ) {
+        for (i = length2; i-- !== 0; ) {
           var key = keys[i];
-          if (!equal(a2[key], b[key])) return false;
+          if (!equal(a[key], b[key])) return false;
         }
         return true;
       }
-      return a2 !== a2 && b !== b;
+      return a !== a && b !== b;
     };
   }
 });
@@ -5131,11 +5131,11 @@ var require_ucs2length = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
       const len = str.length;
-      let length3 = 0;
+      let length2 = 0;
       let pos = 0;
       let value;
       while (pos < len) {
-        length3++;
+        length2++;
         value = str.charCodeAt(pos++);
         if (value >= 55296 && value <= 56319 && pos < len) {
           value = str.charCodeAt(pos);
@@ -5143,7 +5143,7 @@ var require_ucs2length = __commonJS({
             pos++;
         }
       }
-      return length3;
+      return length2;
     }
     exports.default = ucs2length;
     ucs2length.code = 'require("ajv/dist/runtime/ucs2length").default';
@@ -5202,12 +5202,12 @@ var require_pattern = __commonJS({
       error: error62,
       code(cxt) {
         const { gen, data, $data, schema, schemaCode, it } = cxt;
-        const u2 = it.opts.unicodeRegExp ? "u" : "";
+        const u = it.opts.unicodeRegExp ? "u" : "";
         if ($data) {
           const { regExp } = it.opts.code;
           const regExpCode = regExp.code === "new RegExp" ? (0, codegen_1._)`new RegExp` : (0, util_1.useFunc)(gen, regExp);
           const valid = gen.let("valid");
-          gen.try(() => gen.assign(valid, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u2}).test(${data})`), () => gen.assign(valid, false));
+          gen.try(() => gen.assign(valid, (0, codegen_1._)`${regExpCode}(${schemaCode}, ${u}).test(${data})`), () => gen.assign(valid, false));
           cxt.fail$data((0, codegen_1._)`!${valid}`);
         } else {
           const regExp = (0, code_1.usePattern)(cxt, schema);
@@ -5650,10 +5650,10 @@ var require_items = __commonJS({
       });
       function checkStrictTuple(sch) {
         const { opts, errSchemaPath } = it;
-        const l2 = schArr.length;
-        const fullTuple = l2 === sch.minItems && (l2 === sch.maxItems || sch[extraItems] === false);
+        const l = schArr.length;
+        const fullTuple = l === sch.minItems && (l === sch.maxItems || sch[extraItems] === false);
         if (opts.strictTuples && !fullTuple) {
-          const msg = `"${keyword}" is ${l2}-tuple, but minItems or maxItems/${extraItems} are not specified or different at path "${errSchemaPath}"`;
+          const msg = `"${keyword}" is ${l}-tuple, but minItems or maxItems/${extraItems} are not specified or different at path "${errSchemaPath}"`;
           (0, util_1.checkStrictMode)(it, msg, opts.strictTuples);
         }
       }
@@ -6077,11 +6077,11 @@ var require_properties = __commonJS({
         if (it.opts.unevaluated && allProps.length && it.props !== true) {
           it.props = util_1.mergeEvaluated.props(gen, (0, util_1.toHash)(allProps), it.props);
         }
-        const properties2 = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
-        if (properties2.length === 0)
+        const properties = allProps.filter((p) => !(0, util_1.alwaysValidSchema)(it, schema[p]));
+        if (properties.length === 0)
           return;
         const valid = gen.name("valid");
-        for (const prop of properties2) {
+        for (const prop of properties) {
           if (hasDefault(prop)) {
             applyPropertySchema(prop);
           } else {
@@ -7267,7 +7267,7 @@ var require_polyfills = __commonJS({
     var constants2 = __require("constants");
     var origCwd = process.cwd;
     var cwd = null;
-    var platform2 = process.env.GRACEFUL_FS_PLATFORM || process.platform;
+    var platform3 = process.env.GRACEFUL_FS_PLATFORM || process.platform;
     process.cwd = function() {
       if (!cwd)
         cwd = origCwd.call(process);
@@ -7279,9 +7279,9 @@ var require_polyfills = __commonJS({
     }
     if (typeof process.chdir === "function") {
       chdir = process.chdir;
-      process.chdir = function(d2) {
+      process.chdir = function(d) {
         cwd = null;
-        chdir.call(process, d2);
+        chdir.call(process, d);
       };
       if (Object.setPrototypeOf) Object.setPrototypeOf(process.chdir, chdir);
     }
@@ -7326,7 +7326,7 @@ var require_polyfills = __commonJS({
         fs.lchownSync = function() {
         };
       }
-      if (platform2 === "win32") {
+      if (platform3 === "win32") {
         fs.rename = typeof fs.rename !== "function" ? fs.rename : (function(fs$rename) {
           function rename2(from, to, cb) {
             var start = Date.now();
@@ -7353,29 +7353,29 @@ var require_polyfills = __commonJS({
         })(fs.rename);
       }
       fs.read = typeof fs.read !== "function" ? fs.read : (function(fs$read) {
-        function read(fd, buffer, offset2, length3, position, callback_) {
+        function read(fd, buffer, offset2, length2, position, callback_) {
           var callback;
           if (callback_ && typeof callback_ === "function") {
             var eagCounter = 0;
             callback = function(er, _, __) {
               if (er && er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
-                return fs$read.call(fs, fd, buffer, offset2, length3, position, callback);
+                return fs$read.call(fs, fd, buffer, offset2, length2, position, callback);
               }
               callback_.apply(this, arguments);
             };
           }
-          return fs$read.call(fs, fd, buffer, offset2, length3, position, callback);
+          return fs$read.call(fs, fd, buffer, offset2, length2, position, callback);
         }
         if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
         return read;
       })(fs.read);
       fs.readSync = typeof fs.readSync !== "function" ? fs.readSync : /* @__PURE__ */ (function(fs$readSync) {
-        return function(fd, buffer, offset2, length3, position) {
+        return function(fd, buffer, offset2, length2, position) {
           var eagCounter = 0;
           while (true) {
             try {
-              return fs$readSync.call(fs, fd, buffer, offset2, length3, position);
+              return fs$readSync.call(fs, fd, buffer, offset2, length2, position);
             } catch (er) {
               if (er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
@@ -7572,7 +7572,7 @@ var require_legacy_streams = __commonJS({
         this.bufferSize = 64 * 1024;
         options = options || {};
         var keys = Object.keys(options);
-        for (var index = 0, length3 = keys.length; index < length3; index++) {
+        for (var index = 0, length2 = keys.length; index < length2; index++) {
           var key = keys[index];
           this[key] = options[key];
         }
@@ -7620,7 +7620,7 @@ var require_legacy_streams = __commonJS({
         this.bytesWritten = 0;
         options = options || {};
         var keys = Object.keys(options);
-        for (var index = 0, length3 = keys.length; index < length3; index++) {
+        for (var index = 0, length2 = keys.length; index < length2; index++) {
           var key = keys[index];
           this[key] = options[key];
         }
@@ -8205,8 +8205,8 @@ var require_retry = __commonJS({
       if (options && options.forever && !timeouts.length) {
         timeouts.push(this.createTimeout(i, opts));
       }
-      timeouts.sort(function(a2, b) {
-        return a2 - b;
+      timeouts.sort(function(a, b) {
+        return a - b;
       });
       return timeouts;
     };
@@ -8809,12 +8809,12 @@ var require_proper_lockfile = __commonJS({
     var lockfile2 = require_lockfile();
     var { toPromise, toSync, toSyncOptions } = require_adapter();
     async function lock(file2, options) {
-      const release = await toPromise(lockfile2.lock)(file2, options);
-      return toPromise(release);
+      const release2 = await toPromise(lockfile2.lock)(file2, options);
+      return toPromise(release2);
     }
     function lockSync(file2, options) {
-      const release = toSync(lockfile2.lock)(file2, toSyncOptions(options));
-      return toSync(release);
+      const release2 = toSync(lockfile2.lock)(file2, toSyncOptions(options));
+      return toSync(release2);
     }
     function unlock(file2, options) {
       return toPromise(lockfile2.unlock)(file2, options);
@@ -8857,8 +8857,8 @@ var blue = "#8eb5dc";
 var green = "#b3c894";
 var pink = "#e9a9c7";
 var purple = "#bab0da";
-function path(d2, fill = "none") {
-  return { kind: "path", d: d2, fill };
+function path(d, fill = "none") {
+  return { kind: "path", d, fill };
 }
 function circle(cx, cy, r, fill) {
   return { kind: "circle", cx, cy, r, fill };
@@ -9332,21 +9332,21 @@ function parseInlineText(text, inherited = {}) {
     }
     if (text[index] === "*" || text[index] === "_") {
       const opening = /^(?:\*+|_+)/.exec(text.slice(index))[0];
-      const length3 = opening.length;
-      const end = length3 <= 3 ? findClosingEmphasis(text, index + length3, opening) : void 0;
+      const length2 = opening.length;
+      const end = length2 <= 3 ? findClosingEmphasis(text, index + length2, opening) : void 0;
       if (end !== void 0) {
         segments.push(
-          ...parseInlineText(text.slice(index + length3, end), {
+          ...parseInlineText(text.slice(index + length2, end), {
             ...inherited,
-            ...length3 >= 2 ? { bold: true } : {},
-            ...length3 === 1 || length3 === 3 ? { italic: true } : {}
+            ...length2 >= 2 ? { bold: true } : {},
+            ...length2 === 1 || length2 === 3 ? { italic: true } : {}
           })
         );
-        index = end + length3;
+        index = end + length2;
         continue;
       }
       push(opening);
-      index += length3;
+      index += length2;
       continue;
     }
     push(character);
@@ -9425,8759 +9425,8 @@ var defaultTableRows = [
 ];
 var defaultTableColumnCount = defaultTableRows[0].length;
 
-// ../../../../node_modules/.pnpm/@csstools+css-tokenizer@4.0.2/node_modules/@csstools/css-tokenizer/dist/index.mjs
-var n = "undefined" != typeof globalThis && "structuredClone" in globalThis;
-var u;
-var a;
-var d;
-!(function(e) {
-  e.Comment = "comment", e.AtKeyword = "at-keyword-token", e.BadString = "bad-string-token", e.BadURL = "bad-url-token", e.CDC = "CDC-token", e.CDO = "CDO-token", e.Colon = "colon-token", e.Comma = "comma-token", e.Delim = "delim-token", e.Dimension = "dimension-token", e.EOF = "EOF-token", e.Function = "function-token", e.Hash = "hash-token", e.Ident = "ident-token", e.Number = "number-token", e.Percentage = "percentage-token", e.Semicolon = "semicolon-token", e.String = "string-token", e.URL = "url-token", e.Whitespace = "whitespace-token", e.OpenParen = "(-token", e.CloseParen = ")-token", e.OpenSquare = "[-token", e.CloseSquare = "]-token", e.OpenCurly = "{-token", e.CloseCurly = "}-token", e.UnicodeRange = "unicode-range-token";
-})(u || (u = {})), (function(e) {
-  e.Integer = "integer", e.Number = "number";
-})(a || (a = {})), (function(e) {
-  e.Unrestricted = "unrestricted", e.ID = "id";
-})(d || (d = {}));
-var l = Object.values(u);
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/unicode.js
-var UNDEFINED_CODE_POINTS = /* @__PURE__ */ new Set([
-  65534,
-  65535,
-  131070,
-  131071,
-  196606,
-  196607,
-  262142,
-  262143,
-  327678,
-  327679,
-  393214,
-  393215,
-  458750,
-  458751,
-  524286,
-  524287,
-  589822,
-  589823,
-  655358,
-  655359,
-  720894,
-  720895,
-  786430,
-  786431,
-  851966,
-  851967,
-  917502,
-  917503,
-  983038,
-  983039,
-  1048574,
-  1048575,
-  1114110,
-  1114111
-]);
-var REPLACEMENT_CHARACTER = "\uFFFD";
-var CODE_POINTS;
-(function(CODE_POINTS2) {
-  CODE_POINTS2[CODE_POINTS2["EOF"] = -1] = "EOF";
-  CODE_POINTS2[CODE_POINTS2["NULL"] = 0] = "NULL";
-  CODE_POINTS2[CODE_POINTS2["TABULATION"] = 9] = "TABULATION";
-  CODE_POINTS2[CODE_POINTS2["CARRIAGE_RETURN"] = 13] = "CARRIAGE_RETURN";
-  CODE_POINTS2[CODE_POINTS2["LINE_FEED"] = 10] = "LINE_FEED";
-  CODE_POINTS2[CODE_POINTS2["FORM_FEED"] = 12] = "FORM_FEED";
-  CODE_POINTS2[CODE_POINTS2["SPACE"] = 32] = "SPACE";
-  CODE_POINTS2[CODE_POINTS2["EXCLAMATION_MARK"] = 33] = "EXCLAMATION_MARK";
-  CODE_POINTS2[CODE_POINTS2["QUOTATION_MARK"] = 34] = "QUOTATION_MARK";
-  CODE_POINTS2[CODE_POINTS2["AMPERSAND"] = 38] = "AMPERSAND";
-  CODE_POINTS2[CODE_POINTS2["APOSTROPHE"] = 39] = "APOSTROPHE";
-  CODE_POINTS2[CODE_POINTS2["HYPHEN_MINUS"] = 45] = "HYPHEN_MINUS";
-  CODE_POINTS2[CODE_POINTS2["SOLIDUS"] = 47] = "SOLIDUS";
-  CODE_POINTS2[CODE_POINTS2["DIGIT_0"] = 48] = "DIGIT_0";
-  CODE_POINTS2[CODE_POINTS2["DIGIT_9"] = 57] = "DIGIT_9";
-  CODE_POINTS2[CODE_POINTS2["SEMICOLON"] = 59] = "SEMICOLON";
-  CODE_POINTS2[CODE_POINTS2["LESS_THAN_SIGN"] = 60] = "LESS_THAN_SIGN";
-  CODE_POINTS2[CODE_POINTS2["EQUALS_SIGN"] = 61] = "EQUALS_SIGN";
-  CODE_POINTS2[CODE_POINTS2["GREATER_THAN_SIGN"] = 62] = "GREATER_THAN_SIGN";
-  CODE_POINTS2[CODE_POINTS2["QUESTION_MARK"] = 63] = "QUESTION_MARK";
-  CODE_POINTS2[CODE_POINTS2["LATIN_CAPITAL_A"] = 65] = "LATIN_CAPITAL_A";
-  CODE_POINTS2[CODE_POINTS2["LATIN_CAPITAL_Z"] = 90] = "LATIN_CAPITAL_Z";
-  CODE_POINTS2[CODE_POINTS2["RIGHT_SQUARE_BRACKET"] = 93] = "RIGHT_SQUARE_BRACKET";
-  CODE_POINTS2[CODE_POINTS2["GRAVE_ACCENT"] = 96] = "GRAVE_ACCENT";
-  CODE_POINTS2[CODE_POINTS2["LATIN_SMALL_A"] = 97] = "LATIN_SMALL_A";
-  CODE_POINTS2[CODE_POINTS2["LATIN_SMALL_Z"] = 122] = "LATIN_SMALL_Z";
-})(CODE_POINTS || (CODE_POINTS = {}));
-var SEQUENCES = {
-  DASH_DASH: "--",
-  CDATA_START: "[CDATA[",
-  DOCTYPE: "doctype",
-  SCRIPT: "script",
-  PUBLIC: "public",
-  SYSTEM: "system"
-};
-function isSurrogate(cp) {
-  return cp >= 55296 && cp <= 57343;
-}
-function isSurrogatePair(cp) {
-  return cp >= 56320 && cp <= 57343;
-}
-function getSurrogatePairCodePoint(cp1, cp2) {
-  return (cp1 - 55296) * 1024 + 9216 + cp2;
-}
-function isControlCodePoint(cp) {
-  return cp !== 32 && cp !== 10 && cp !== 13 && cp !== 9 && cp !== 12 && cp >= 1 && cp <= 31 || cp >= 127 && cp <= 159;
-}
-function isUndefinedCodePoint(cp) {
-  return cp >= 64976 && cp <= 65007 || UNDEFINED_CODE_POINTS.has(cp);
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/error-codes.js
-var ERR;
-(function(ERR2) {
-  ERR2["controlCharacterInInputStream"] = "control-character-in-input-stream";
-  ERR2["noncharacterInInputStream"] = "noncharacter-in-input-stream";
-  ERR2["surrogateInInputStream"] = "surrogate-in-input-stream";
-  ERR2["nonVoidHtmlElementStartTagWithTrailingSolidus"] = "non-void-html-element-start-tag-with-trailing-solidus";
-  ERR2["endTagWithAttributes"] = "end-tag-with-attributes";
-  ERR2["endTagWithTrailingSolidus"] = "end-tag-with-trailing-solidus";
-  ERR2["unexpectedSolidusInTag"] = "unexpected-solidus-in-tag";
-  ERR2["unexpectedNullCharacter"] = "unexpected-null-character";
-  ERR2["unexpectedQuestionMarkInsteadOfTagName"] = "unexpected-question-mark-instead-of-tag-name";
-  ERR2["invalidFirstCharacterOfTagName"] = "invalid-first-character-of-tag-name";
-  ERR2["unexpectedEqualsSignBeforeAttributeName"] = "unexpected-equals-sign-before-attribute-name";
-  ERR2["missingEndTagName"] = "missing-end-tag-name";
-  ERR2["unexpectedCharacterInAttributeName"] = "unexpected-character-in-attribute-name";
-  ERR2["unknownNamedCharacterReference"] = "unknown-named-character-reference";
-  ERR2["missingSemicolonAfterCharacterReference"] = "missing-semicolon-after-character-reference";
-  ERR2["unexpectedCharacterAfterDoctypeSystemIdentifier"] = "unexpected-character-after-doctype-system-identifier";
-  ERR2["unexpectedCharacterInUnquotedAttributeValue"] = "unexpected-character-in-unquoted-attribute-value";
-  ERR2["eofBeforeTagName"] = "eof-before-tag-name";
-  ERR2["eofInTag"] = "eof-in-tag";
-  ERR2["missingAttributeValue"] = "missing-attribute-value";
-  ERR2["missingWhitespaceBetweenAttributes"] = "missing-whitespace-between-attributes";
-  ERR2["missingWhitespaceAfterDoctypePublicKeyword"] = "missing-whitespace-after-doctype-public-keyword";
-  ERR2["missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers"] = "missing-whitespace-between-doctype-public-and-system-identifiers";
-  ERR2["missingWhitespaceAfterDoctypeSystemKeyword"] = "missing-whitespace-after-doctype-system-keyword";
-  ERR2["missingQuoteBeforeDoctypePublicIdentifier"] = "missing-quote-before-doctype-public-identifier";
-  ERR2["missingQuoteBeforeDoctypeSystemIdentifier"] = "missing-quote-before-doctype-system-identifier";
-  ERR2["missingDoctypePublicIdentifier"] = "missing-doctype-public-identifier";
-  ERR2["missingDoctypeSystemIdentifier"] = "missing-doctype-system-identifier";
-  ERR2["abruptDoctypePublicIdentifier"] = "abrupt-doctype-public-identifier";
-  ERR2["abruptDoctypeSystemIdentifier"] = "abrupt-doctype-system-identifier";
-  ERR2["cdataInHtmlContent"] = "cdata-in-html-content";
-  ERR2["incorrectlyOpenedComment"] = "incorrectly-opened-comment";
-  ERR2["eofInScriptHtmlCommentLikeText"] = "eof-in-script-html-comment-like-text";
-  ERR2["eofInDoctype"] = "eof-in-doctype";
-  ERR2["nestedComment"] = "nested-comment";
-  ERR2["abruptClosingOfEmptyComment"] = "abrupt-closing-of-empty-comment";
-  ERR2["eofInComment"] = "eof-in-comment";
-  ERR2["incorrectlyClosedComment"] = "incorrectly-closed-comment";
-  ERR2["eofInCdata"] = "eof-in-cdata";
-  ERR2["absenceOfDigitsInNumericCharacterReference"] = "absence-of-digits-in-numeric-character-reference";
-  ERR2["nullCharacterReference"] = "null-character-reference";
-  ERR2["surrogateCharacterReference"] = "surrogate-character-reference";
-  ERR2["characterReferenceOutsideUnicodeRange"] = "character-reference-outside-unicode-range";
-  ERR2["controlCharacterReference"] = "control-character-reference";
-  ERR2["noncharacterCharacterReference"] = "noncharacter-character-reference";
-  ERR2["missingWhitespaceBeforeDoctypeName"] = "missing-whitespace-before-doctype-name";
-  ERR2["missingDoctypeName"] = "missing-doctype-name";
-  ERR2["invalidCharacterSequenceAfterDoctypeName"] = "invalid-character-sequence-after-doctype-name";
-  ERR2["duplicateAttribute"] = "duplicate-attribute";
-  ERR2["nonConformingDoctype"] = "non-conforming-doctype";
-  ERR2["missingDoctype"] = "missing-doctype";
-  ERR2["misplacedDoctype"] = "misplaced-doctype";
-  ERR2["endTagWithoutMatchingOpenElement"] = "end-tag-without-matching-open-element";
-  ERR2["closingOfElementWithOpenChildElements"] = "closing-of-element-with-open-child-elements";
-  ERR2["disallowedContentInNoscriptInHead"] = "disallowed-content-in-noscript-in-head";
-  ERR2["openElementsLeftAfterEof"] = "open-elements-left-after-eof";
-  ERR2["abandonedHeadElementChild"] = "abandoned-head-element-child";
-  ERR2["misplacedStartTagForHeadElement"] = "misplaced-start-tag-for-head-element";
-  ERR2["nestedNoscriptInHead"] = "nested-noscript-in-head";
-  ERR2["eofInElementThatCanContainOnlyText"] = "eof-in-element-that-can-contain-only-text";
-})(ERR || (ERR = {}));
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tokenizer/preprocessor.js
-var DEFAULT_BUFFER_WATERLINE = 1 << 16;
-var Preprocessor = class {
-  constructor(handler) {
-    this.handler = handler;
-    this.html = "";
-    this.pos = -1;
-    this.lastGapPos = -2;
-    this.gapStack = [];
-    this.skipNextNewLine = false;
-    this.lastChunkWritten = false;
-    this.endOfChunkHit = false;
-    this.bufferWaterline = DEFAULT_BUFFER_WATERLINE;
-    this.isEol = false;
-    this.lineStartPos = 0;
-    this.droppedBufferSize = 0;
-    this.line = 1;
-    this.lastErrOffset = -1;
-  }
-  /** The column on the current line. If we just saw a gap (eg. a surrogate pair), return the index before. */
-  get col() {
-    return this.pos - this.lineStartPos + Number(this.lastGapPos !== this.pos);
-  }
-  /** The index in `html` at which the current code point starts (the high surrogate of a pair). */
-  get codePointStart() {
-    return this.pos - Number(this.lastGapPos === this.pos);
-  }
-  /** The offset of the current code point, before the second unit of a surrogate pair. */
-  get offset() {
-    return this.droppedBufferSize + this.codePointStart;
-  }
-  getError(code, cpOffset) {
-    const { line, col, offset: offset2 } = this;
-    const startCol = col + cpOffset;
-    const startOffset = offset2 + cpOffset;
-    return {
-      code,
-      startLine: line,
-      endLine: line,
-      startCol,
-      endCol: startCol,
-      startOffset,
-      endOffset: startOffset
-    };
-  }
-  _err(code) {
-    if (this.handler.onParseError && this.lastErrOffset !== this.offset) {
-      this.lastErrOffset = this.offset;
-      this.handler.onParseError(this.getError(code, 0));
-    }
-  }
-  _addGap() {
-    this.gapStack.push(this.lastGapPos);
-    this.lastGapPos = this.pos;
-  }
-  _processSurrogate(cp) {
-    if (this.pos !== this.html.length - 1) {
-      const nextCp = this.html.charCodeAt(this.pos + 1);
-      if (!isSurrogatePair(cp) && isSurrogatePair(nextCp)) {
-        this.pos++;
-        this._addGap();
-        return getSurrogatePairCodePoint(cp, nextCp);
-      }
-    } else if (!this.lastChunkWritten) {
-      this.endOfChunkHit = true;
-      return CODE_POINTS.EOF;
-    }
-    this._err(ERR.surrogateInInputStream);
-    return cp;
-  }
-  willDropParsedChunk() {
-    return this.pos > this.bufferWaterline;
-  }
-  /**
-   * Drop the parsed input, except for the current code point and the `keep` code units before it. The gap history is
-   * reset, so the kept units must contain no preprocessing gap.
-   */
-  dropParsedChunk(keep = 0) {
-    if (this.willDropParsedChunk()) {
-      const droppedSize = this.offset - this.droppedBufferSize - keep;
-      this.html = this.html.substring(droppedSize);
-      this.lineStartPos -= droppedSize;
-      this.droppedBufferSize += droppedSize;
-      this.pos -= droppedSize;
-      this.lastGapPos = -2;
-      this.gapStack.length = 0;
-      if (this.pos > keep)
-        this._addGap();
-    }
-  }
-  write(chunk, isLastChunk) {
-    if (this.html.length > 0) {
-      this.html += chunk;
-    } else {
-      this.html = chunk;
-    }
-    this.endOfChunkHit = false;
-    this.lastChunkWritten = isLastChunk;
-  }
-  insertHtmlAtCurrentPos(chunk) {
-    this.html = this.html.substring(0, this.pos + 1) + chunk + this.html.substring(this.pos + 1);
-    this.endOfChunkHit = false;
-  }
-  startsWith(pattern, caseSensitive) {
-    if (this.pos + pattern.length > this.html.length) {
-      this.endOfChunkHit = !this.lastChunkWritten;
-      return false;
-    }
-    if (caseSensitive) {
-      return this.html.startsWith(pattern, this.pos);
-    }
-    for (let i = 0; i < pattern.length; i++) {
-      const cp = this.html.charCodeAt(this.pos + i) | 32;
-      if (cp !== pattern.charCodeAt(i)) {
-        return false;
-      }
-    }
-    return true;
-  }
-  peek(offset2) {
-    const pos = this.pos + offset2;
-    if (pos >= this.html.length) {
-      this.endOfChunkHit = !this.lastChunkWritten;
-      return CODE_POINTS.EOF;
-    }
-    const code = this.html.charCodeAt(pos);
-    return code === CODE_POINTS.CARRIAGE_RETURN ? CODE_POINTS.LINE_FEED : code;
-  }
-  advance() {
-    this.pos++;
-    if (this.isEol) {
-      this.isEol = false;
-      this.line++;
-      this.lineStartPos = this.pos;
-    }
-    if (this.pos >= this.html.length) {
-      this.endOfChunkHit = !this.lastChunkWritten;
-      return CODE_POINTS.EOF;
-    }
-    let cp = this.html.charCodeAt(this.pos);
-    if (cp === CODE_POINTS.CARRIAGE_RETURN) {
-      this.isEol = true;
-      this.skipNextNewLine = true;
-      return CODE_POINTS.LINE_FEED;
-    }
-    if (cp === CODE_POINTS.LINE_FEED) {
-      this.isEol = true;
-      if (this.skipNextNewLine) {
-        this.line--;
-        this.skipNextNewLine = false;
-        this._addGap();
-        return this.advance();
-      }
-    }
-    this.skipNextNewLine = false;
-    if (isSurrogate(cp)) {
-      cp = this._processSurrogate(cp);
-    }
-    const isCommonValidRange = this.handler.onParseError === null || cp > 31 && cp < 127 || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.CARRIAGE_RETURN || cp > 159 && cp < 64976;
-    if (!isCommonValidRange) {
-      this._checkForProblematicCharacters(cp);
-    }
-    return cp;
-  }
-  _checkForProblematicCharacters(cp) {
-    if (isControlCodePoint(cp)) {
-      this._err(ERR.controlCharacterInInputStream);
-    } else if (isUndefinedCodePoint(cp)) {
-      this._err(ERR.noncharacterInInputStream);
-    }
-  }
-  retreat(count) {
-    this.pos -= count;
-    while (this.pos < this.lastGapPos) {
-      this.lastGapPos = this.gapStack.pop();
-      this.pos--;
-    }
-    this.isEol = false;
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/token.js
-var TokenType;
-(function(TokenType2) {
-  TokenType2[TokenType2["CHARACTER"] = 0] = "CHARACTER";
-  TokenType2[TokenType2["NULL_CHARACTER"] = 1] = "NULL_CHARACTER";
-  TokenType2[TokenType2["WHITESPACE_CHARACTER"] = 2] = "WHITESPACE_CHARACTER";
-  TokenType2[TokenType2["START_TAG"] = 3] = "START_TAG";
-  TokenType2[TokenType2["END_TAG"] = 4] = "END_TAG";
-  TokenType2[TokenType2["COMMENT"] = 5] = "COMMENT";
-  TokenType2[TokenType2["DOCTYPE"] = 6] = "DOCTYPE";
-  TokenType2[TokenType2["EOF"] = 7] = "EOF";
-  TokenType2[TokenType2["HIBERNATION"] = 8] = "HIBERNATION";
-})(TokenType || (TokenType = {}));
-function getTokenAttr(token, attrName) {
-  for (let i = token.attrs.length - 1; i >= 0; i--) {
-    if (token.attrs[i].name === attrName) {
-      return token.attrs[i].value;
-    }
-  }
-  return null;
-}
-
-// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/decode-codepoint.js
-var c1 = [
-  8364,
-  0,
-  8218,
-  402,
-  8222,
-  8230,
-  8224,
-  8225,
-  710,
-  8240,
-  352,
-  8249,
-  338,
-  0,
-  381,
-  0,
-  0,
-  8216,
-  8217,
-  8220,
-  8221,
-  8226,
-  8211,
-  8212,
-  732,
-  8482,
-  353,
-  8250,
-  339,
-  0,
-  382,
-  376
-];
-function isInvalidCodePoint(codePoint) {
-  return codePoint === 0 || codePoint >= 55296 && codePoint <= 57343 || codePoint > 1114111;
-}
-function replaceCodePoint(codePoint) {
-  if (isInvalidCodePoint(codePoint)) {
-    return 65533;
-  }
-  if (codePoint >= 128 && codePoint <= 159) {
-    return c1[codePoint - 128] || codePoint;
-  }
-  return codePoint;
-}
-
-// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/generated/decode-data-html.js
-var htmlDecodeData = ["Q=\xA8`p0AEligMPacutebrevecircyfrgravelphamacrndogonpfpplyFunctionringscrsigntildeumlBackslashrvwedcyecausernoullistafropfrevescrumpeqCHcyOPYacutepitalDifferentialDyleyscaronedilirconintdotedillanterDotfrhiircleDotMinusPlusTimeslockwiseContourIntegralseCurlyDoubleQuoteQuoteolonengruentinttourIntegralpfroductunterClockwiseContourIntegralrossscrupCapDDotrahdJcyScyZcyaggerrrshvcaronyeltafriacriticalAcuteDotubleAcuteGraveTildemondfferentialDopftDotEqualubleContourIntegralDotwnArrowLeftArrowRightArrowTeeongLeftArrowRightArrowRightArrowRightArrowTeeUpArrowDownArrowVerticalBarwnArrowBarUpArrowBreveLeftRightVectorTeeVectorVectorBarRightTeeVectorVectorBarTeeArrowarrowscrtrokENGTHacutecaronircydotfrgravelementmacrptySmallSquareVerySmallSquareogonpfpsilonqualTildeilibriumscrimtaumlxistsponentialEFcyfrilledSmallSquareVerySmallSquareopfrAlluriertrfscrGJcyTammadbrevecedilircydotfrgopfreaterEqualLessFullEqualGreaterLessSlantEqualTildescrtHARDcyacektcircfrilbertSpaceopfrizontalLinescrtrokumpDownHumpEqualIEcyJligOcyacutecircydotfrgravemacrginaryIpliesntegralrsectionvisibleCommaTimesogonpftascrtildeukcymlJcircyfropfscrercyukcyKHcyJcyappacedilyfropfscrLJcyTacutembdangplacetrfrrcaronedilyeftAngleBracketrrowBarRightArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorRightArrowVectorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowrightarrowssEqualGreaterFullEqualGreaterLessSlantEqualTildefrleftarrowmidotongLeftArrowRightArrowRightArrowleftarrowrightarrowrightarrowpfwerLeftArrowRightArrowscrhtroktMapcyediumSpacellintrffrinusPlusopfscruNJcyacutecaronedilyegativeMediumSpaceThickSpacenSpaceVeryThinSpacestedGreaterGreaterLessLesswLinefroBreaknBreakingSpacepftCongruentupCapDoubleVerticalBarElementqualTildexistsGreaterEqualFullEqualGreaterLessSlantEqualTildeHumpDownHumpEqualLeftTriangleBarEqualssEqualGreaterLessSlantEqualTildeNestedGreaterGreaterLessLessPrecedesEqualSlantEqualReverseElementightTriangleBarEqualSquareSubsetEqualpersetEqualubsetEqualcceedsEqualSlantEqualTildepersetEqualTildeEqualFullEqualTildeVerticalBarscrtildeuOEligacutecircydblacfrgravemacregaicronopfpenCurlyDoubleQuoteQuoterscrlashtildemesumlverBarraceketParenthesisPartialDcyfrhiilusMinusoincareplanepfrecedesEqualSlantEqualTildeimeoductportionalscriQUOTfropfscrRBarrEGacutengrrtlcaronedilyeverseElementquilibriumUpEquilibriumfrhoightAngleBracketrrowBarLeftArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowopfundImpliesrightarrowscrhuleDelayedSHCHcycyOFTcyacutecaronedilircyfrhortDownArrowLeftArrowRightArrowUpArrowigmamallCircleopfqrtuareIntersectionSubsetEqualpersetEqualUnionscrtarubsetEqualcceedsEqualSlantEqualTildehThatmpersetEqualsetTHORNRADESHcycyabucaronedilyfrhereforetaickSpacenSpaceildeEqualFullEqualTildeopfripleDotscrtrokUacuterrocirbrcyevecircydblacfrgravemacrnderBarraceketParenthesisionPlusogonpfpArrowBarDownArrowDownArrowEquilibriumTeeArrowarrowdownarrowperLeftArrowRightArrowsilonringscrtildeumlVDashbarcydashleerbarticalBarLineSeparatorTildeyThinSpacefropfscrvdashWcircedgefropfscrXfriopfscrYAcyIcyUcyacutecircyfropfscrumlZHcyacutecaronydoteroWidthSpacetafropfscraacutebrevecEdircuteyeligfrgravelefsymphphamacrlgpndanddslopevgelemsdaabcdefghrtvbdsphtzarrogonpfpEacireidosproxeqringscrtympeqtildeumlwconintintbNotackcongepsilonprimesimeqrveewedgebrktbrkcongydquoecausemptyvpsirnoutahweenfrigcapircupodotplustimessqcuptartriangledownupuplusveewedgekarowlacklozengesquaretriangledownleftrightnkk12434ocknequivotopfttomwtiexDLRlrHDUduULRlrVHLRhlrboxdLRlrhDUduminusplustimesuLRlrvHLRhlrprimerevevbarscremiimeolbhsubulletmpEeqcacutepandbrcupcapupdotsretoncapsronedilircupssmdotedilmptyvnterdotfrhcyeckmarkiirEceqlearrowleftrightdRSastcircdashefnintmidscirlubsuitoloneqmmatpfnlementxesngdotintpfrodysrrarrossscrubepetdotudarrlreprsclarrppbrcapcapupdotorsrarrmlyeqprecsuccveewedgerenvearrowleftrightveewedwconintintylctydArrHaraggerlethrrshvbkarowlaccaronydaggerrrotseqegltamptyvfishtrharlriamondsuitsegammasinvideontimesonxjcylcornropollarpfteqdotminusplussquareublebarwedgewnarrowdownarrowsharpoonleftrightrbkarowcornropscryoltroktdotrifuarrharwanglezcyigrarreDDototacutestercaronircolonydotefDotrgravesdotlinterslsdotmacrptysetvsp134ngspogonpfparsllussilonvqcircolonsimlantgtrlessualsestivDDvparslrDotarrscrdotimtahumlroxclistpectationonentialefallingdotseqcyemalefiligligligriligjliglatligtnsnofopfrallkvpartintrac123456823534584556878slownscrgElacutemmadpbrevecircydotelqqslantsccdotollesfrggimeljcylEajnEapproxeqqsimopfravescrimeltccirdotlParquestrapproxrrdoteqlessqlesslesssimvertneqqnEhArrairsplfmiltrdcyrcirwbarcirceartsuitlliprconfrksearowwarowoarrmthtokleftarrowrightarrowpfrbarscrlashtrokybullpheniacutecircyecyxclffrgraveiiintntnfinotajligmacrgelinepartthofpedncarefintieodottcalegersrcallarhkprodocygonpftaprodquestscrinEdotsvvtildeukcymljcircyfrmathopfscrercyukcykappavcedilyfrgreenhcyjcyopfscrlAarrrrtailBarrEgHaracuteemptyvgranmbdangdlepquorrbfsfshklpplsimtltailesbarrbrkracekkeslducaronedililubydcaquorrdharusharsheftarrowtailharpoondownupleftarrowsrightarrowsharpoonssquigarrowthreetimesgqqslantsccdotorgessapproxdoteqgtrqgtrgtrsimfishtloorrgEhardulblkjcylarrcornerhardtrimidotoustachenEapproxeqqsimoangrrbrkngleftarrowrightarrowmapstorightarrowoparrowleftrightparflustimeswastbarzengefparltrarrcornerhardmtrisaquocrhimegqbuortroktccirdothreeimeslarrquestrPariefurdsharuharvertneqqnEmDDotacrletesepstodownleftuprkercommaydasheasuredanglefrhoicrodastcirdotnusbdulcpdrnplusodelspfpscrtposultimapmapnGgtvLeftarrowrightarrowltvRightarrowVDashdashablacutengpEidosproxturalsbspumpecapronedilongdotupydasheArrarhkrowdotquivsearimxistsfrgEeqqslantssimtrhArrarrparisdvjcylArrEarrdreftarrowrightarrowqqslantsssimtriemidopftinEdotvabcnivabcparallelsltolintrcueeceqrArrarrcwightarrowtriesccueerhortmidparallelimeqmidparqsubepeubEeseteqqcceqpEeseteqqtglildelgrianglelefteqrightequmerospvDashHarrapdashgetinfinlArretrierArrtriesimwArrarhkrownearoSacutestcircydashblacivotsoldeligfcirrgonravethbarmintlarrcirrossinetmacregaicrondnusopfparerplusrarrderoffmigoforslopevscrlasholtildemesasumlvbarparallelsimltcyercntiodmilptenkfrhivmmatoneitchforkvlanckhkvusacirbcirdouemnsimtwomointintpfundrEapcueecapproxcurlyeqeqnapproxeqqsimsimimesnEapsimodfalarlinesurfptosimurelscriuncspqfrintopfprimescruaternionsintesteqotrAarrrrtailBarrHaraceutedicemptyvngdelequorrapbfscfshklpplsimtlwtailionalsbarrbrkracekkeslducaronedililubydcaldharquorshealinepartsctgfishtloorrhardulovightarrowtailharpoondownupleftarrowsharpoonsrightarrowssquigarrowthreetimesngsingdotseqlarrharmmoustachenmidoangrrbrkparflustimespargtpolintrarrsaquocrhqbuorthreeimesriefltriuluharxsacutebquocEaproncueedilircnEapsimpolintsimydotbeeArrarhkrowctmiswartminusnxtfrownharpchcyyortmidparallelyigmafvmdoteqgElEneplusrarrlarrmallsetminusshpeparslidletesoftcylbarpfpadesuitrqcapsupssubeseteqpesetequareffrarrscretmnmiletarftarfraightepsilonphinsubEdotedotmultnEeplusrarrseteqqneqqimubpccapproxcurlyeqeqnapproxeqqsimsimmngp123EdotsubedothsolublarrmultnEeplusseteqqneqqimubpwArrarhkrownwarzligtargetubrkcaronedilydotelrecfrhere4foretasymvickapproxsimnspkapsimornildemesbardntoeapbotcirforksaprimeradeiangledownlefteqqrighteqdoteminusplussbtimepeziumscryhcytrokwixtoheadleftarrowrightarrowuArrHaracuterrbrcyevecircydarrblacharfishtrgraveharlrblklcornerroptrimacrlogonpfparrowdownarrowharpoonleftrightlussihlonuparrowsrcornerropingtriscrtdotilderifuarrmlwanglevArrBarvDashangrtrepsilonkappanothingphiiroptorhosigmaubsetneqqpsetneqqthetariangleleftrightcydasheebareqlliprbartfrltrinsubpopfproprtriscrubnEepnEezigzagwcircedbargeqierpfropfpreathscrxcapircupdtrifrhArrarrilArrarrmapnisodotpflustimerArrarrscrqcupuplustriveewedgeyacuteycircyenfricyopfscrucymlzacutecaronydoteetrftafrhcyigrarropfscrwjnjC(D%D($(D'%$$ED($'$'$%$'%E$/D'$F%'D(D&#,%%&&$%$)%+%%$E$F$'$&$(#'D&$(%$&4%($(E'%&%($&$)%*$%$%$+)()')($:&5-($'($%*&&&/%%&)%@$'$F$%&&#%%)$&$&$&$(%%%&$(%$$%&%$E$2.&0,.(.(&'%.$F%$&&&(%6)&+*),---&*/1---)-.&)*+,).%*,&,*'('2+,+)1&'1,)2&'&*('($F%'#&D%D($(E&%$$&$ED($)$'%1(2$'%E$)$'((&+$&%%$%D&$(%-#&$E$3)2$F%'%+$&#'D$$'($$($(%&%$$&$E$$$F$./'*,***'*-*($F$$#)$'%$$'$%$.$&%/$&%'$.'(#'$'$&D(D'%$$&$%D($$%&&*%($%&('+%/,($'%E%%$&$($'E%#(%$$E$F$F%'$'#'$&$'$(%$$E$F$F#'D$$(%'%%%+%%$(%'%$$2(',&,-'*'0).+)1&'('-,)'&*(*)(*/&/('/),))/&')-&'('-%1','*'''-'($E$$%+$($/+-'-',+-'-%E%/(-$&%$%'$$#&$%$-%*$E$+$F$&$$#'$($(%'%$$5+-.)+0%5)+%($E$)%1%%%$&,'(&4&*''+H'(&*-(-L-J-'-M-(&O*H&/2F2((%*(***G*M*(&W,K&+.H.-&1'/3F3(&O2(.I4('H,(().H.-.H(I.(&(+(+,+(&.$FD($$#(D(D'%$$($ED($'%&%($F$6,($$$FE'D(&&D&$)('+&'.#+$%$E$%$$$+$/%%$$%)+(+-+(%&%(&*-%$F%$C'$E$&$F#(D%$(%%%%'%$(%'%$$$%/+-*0$%$%$3)'-&-,(*(0*.,)2&(((&+(+))*0&0((/*,*)0&().&(($&%-$-$&%$$-#)%%$($($$%'%'%&%$$E$0(,(-(*$'$-$F$&%')/))/(+)1()($F$&$%&&)(%)+(+-+(&(%$%$&(+(&&C($'$'%%$%%$$(%'%$$E$+&%%K&)$'(((,(($F$+$F%'C)%%''$'&&D'%$$($ED($'$*)',&(.%&('$'%E$)*&*,%,%.%&((%(%,%/(-%%'&$'$F$(D&#($&$%$'($$%%'&$'*+'+,+(&-$E$F$F$(#($'$E$F$F#F$$$F$F#'$&$&D($'%$$E$F$F$&#'$($(%$$&$0%%$%$&$FC)$($$%D%$E&E&%$D'$$%DD($)&%%&$'&%E$$%&&&$&(&$%$&$&%&&)%*$*$*$*$*$*$*$&%(%*$&&'$&'$'%E$$%$%'%$%%%%%')%D'$F%$%&(%D(D&$*%&#'$*'*'('&*%%'&&)%$&''$'%$$'$()$%(%&%'%%&$&'$E$('&'%&''''(&('&&/.%&(&&&($($.()(+0'0'0(&%%&'$&%%&$E&G%%$F%$&&%'%&'$'$'$&$'$'$'$'$&%'$'$'$&$'$'$'$'$'$'$&&&%'$'$'$&$'$'$'$'$&(&'&(&%'$'$'$&$'$'$'$'$'$'$$($'E'$F%&%%'$%%'$''$&'%%%'$'$($#)%$&&&(&&'%&&&D%&&%$'&&E'%&%&(%$&D'%(E%'($E$&%&('%$$%&$&$'%'..()%*$*&*'*'&$&(&&&'$'(&$'($)$%&($&$'%'))&%%'&&&%E&&F$'%$'%&$F%%'$&$'$$'$))$%&&%%')$%$&(&&'%&&&%&D%')$&+*'(&((F&&.-(%&%&$*%&$(#'$&$(%'%%%%'$$)%&$(%$$$%(&%%(D%%&%($(%D$''$$&'&*''$%$%(%&%$F&)*&&$&$(&&$(%E%$&%(&&(&'&)%/%*'-'..($*%'&&$F&$%%%'$'%%'$$'%&$)$&%)#(%%D(%'$(%%G$%'%$$&$$$'%D$$E'%$&&$$%)%$%$&&$'%&(&($%%'%($$%%%$'%E$&'%%&%%'&'$$(&'%&&**'%'&&&%(%%)$'%&$&%&%%$%E$D&%%$&%&%,&,#0$%$($(%&&&%D$'$G$&%&%&$&$F%'&$'$$*D(($H$($($($'%($G%($($'%'%($'%&%%&$F#%%$$(%&($%$$($'%$$&$$%$%$&$&(%$&%&&)$*$&D'%$E$$%$$'$&$$%$%$%$$%%%''%$&$'$%&$F$'$&%%'$'$D$%%&%%&%'%(%*'%&&&)((&'&&$K%E#'$(%%%'%'&$'&'$$&$'$()&%'%'$E$*&($'%'%.'-%E%'$F%'%'$(%'C)$$E&%$$&E&$%%DD($$%'&%%'%&$'$'&%''''&%%%%&$$%'%&(&%'%$&&&(''&(&'$&%&%E%%$'D($F%%'$'&'$($'$$$%'$'E%#(%$$E$'$F$F%'$'#(($$(%$$E$($&$&$F$F#(%%%'$'$$%$$&$(%)%'%'%%'$'%%$E&%%'$(%'%'%'%'%'&'%%$&&&$'D$'%&%'($&%'&)$$(%'&%%%%$$&%&($%(&(%%$$%*,''..%'-'-1$,+,-'-%$%$&$&(%$&%&&)$*$&D'%&*'&'()''&'&$(%'%D$$%$$''$($%&$&$$%&%)%'%&$(%')'$%%%''%$&$'$%&$'&%%&%.+-')'-%.,(%&&D&&%(%'&&%$&'&$$&'%$'%)%&($%$%&$(%E%$%%'$'$%%&%($%'D$%%&%%&%'%'%'%(%'&$'$'$$*&'$K%E#(D&%%&$'&%$&&)')')%%'$(%$$'$/$E$%D'%$&&&&F&%&($($)$$&%%$($(%E$$$F%'$$%)%&#F%D&D$,(-%D%D&D$-$(%'$'%'%E%$&D&E&%&'%&(%*$D&%F(D$&&&%'%&(F%%%$$'$$%&%''$(%%F%'%'&E%')$$E$E%$&$'D'H&D%&%$&$$'%&%&$$%$&$%$$&$'%D%&%%%$&*(-&$'D'H&D'$%&%$&%($$&$FE$&%(D(F(%)$)$&%(%)$)$$&'('E'D%(%$&&&D'$(E$'%&(D(D%,%&($$%&&&D&D%*)+%%'$($%&%&%((%%%'D'$'F*%,D&%(E&$'D'$'F*%,D$&E'%%%.0%,(1%$$%$&&&%$(%'%E%'%E&D%(%'&D&D'F%'&G%F$'%''$(%%'#%D(%%$&G$%$$'%'%%%%%'$'$'%D$&E'%$$'%$$&$'%&&'%&%$$'%&%(&$&&$F$&%&%&$$%&%$&%(%F$F$%'%%%(%$$&E'%%D(&&)%D&$'#&F$''&&'$&$$%$(&&&&&$&'$E$%&$%'%&$$%*%$$()$'%%%'''$'&'%($'$G%'&'&$$$*%EE&$$%$%%%&%$&$')'*'%'*(&(&'&%&($%%&%&&%%&(''''&$'%%&%'$F%$$(#F$&$F$($F$-'&%&(%E%#(%%%'$'$&$F&&%&%)%%'$'$'%E&%%'%'$(%'$'%'%'%'%'&'%'$%'&%('$'%&%'($&%'&)$$(%'&%%%%$$&%(%&($%%$&'&'''$%%E$$(%'%D$''$($%$&$$,-'(./%(-,+(.(-(-%%%-$'%&%$$()'$'$'&%%&%&&D&&%($&'%%)$'$(%E%$%%&%($$(%'%%'$'$''$)$$#)$'$$%$%%&&%&%$&&%&%%&%&&%)%&%$$&'$'$$'%''$(%E%%%%'%)'$%%$E&&$'%'&$%)(+E$$'($($%$&&&$'$&$'$&$'$&%&'&'$'$/&&%)%%&%%$&$'D$(%$&$'%%E$()&&$$'(D&%(D%&($(&+%'$($(&+%%$&&($&$$'$F%'%'%'$&'$%0+&&%$%&$&&&$'&&'&%'$&'&'&&)%+$)&,$'%'%($%%')'*'%'*(&(&'&%$%%%$F$F$F$&$&&'&&$'&&'(%&'&'&%'$&'&&)%+$)&,$'%'%($$'%''$(%%'D'#)%$$&$(%'%$$&$($E$(('&%(&($%,(&&&%&&&E&$'E&($)%($%%$&%$&&&&&D'&%%$($'%)+'+'/%+$+(0%&&&$&(&'&%&'%)$F&$%&%'$'%1*-#'$&D(%%$'&&D'%$$'%'%&$(%DD($''$%&$()%&&%&$'E$$'%E$)%,%.,(%&%%'$'&%+$()%&&%&%&$F$'%'%%'$$'E%$)#'$&'$$'$(%+&(&*&&'$'(&$'%&('K/D(J/D&('..($%$'$%&&&%%'%'&$$E$'$G'D$F$'$'$F%G(D&F(D$)#($(&%($%'$E$F$$$$%'$F#'%&%%$'$E$'%&$$$'%&$&$&$'%E&&%'$'%&$F%'$(%&$&$(C)&$$'%$D%$E$&$F$F$&E%#)$(%$$&$(%%$E$&$)$F$F$%%%0@0000H8H40H000047P00P@001000@0B0HP@:H9T8P000LB8d@800@I0<110000QQ8400P10030005940@410020000Q02000@0200000@P0101@8000440400000000808000000000@00000000P`0000000040400@0004<000000000008000030000000000P020T400020@0@00000000000000000000000000P0000000400400000400220080000100000000000000000P000000000000P000000@00402000000000@00000000000000000000040000000000000", '\xC6&\xC1\u0102\xC2\u0410\u{1D504}\xC0\u0391\u0100\u2A53\u0104\u{1D538}\u2061\xC5\u{1D49C}\u2254\xC3\xC4\u2216\u2AE7\u2306\u0411\u2235\u212C\u0392\u{1D505}\u{1D539}\u02D8\u212C\u224E\u0427\xA9\u0106\u22D2\u2145\u212D\u010C\xC7\u0108\u2230\u010A\xB8\xB7\u212D\u03A7\u2299\u2296\u2295\u2297\u2232\u201D\u2019\u2237\u2A74\u2261\u222F\u222E\u2102\u2210\u2233\u2A2F\u{1D49E}\u22D3\u224D\u2145\u2911\u0402\u0405\u040F\u2021\u21A1\u2AE4\u010E\u0414\u2207\u0394\u{1D507}\xB4\u02D9\u02DD`\u02DC\u22C4\u2146\u{1D53B}\xA8\u20DC\u2250\u222F\xA8\u21D3\u21D0\u21D4\u2AE4\u27F8\u27FA\u27F9\u21D2\u22A8\u21D1\u21D5\u2225\u2193\u2913\u21F5\u0311\u2950\u295E\u21BD\u2956\u295F\u21C1\u2957\u22A4\u21A7\u21D3\u{1D49F}\u0110\u014A\xD0\xC9\u011A\xCA\u042D\u0116\u{1D508}\xC8\u2208\u0112\u25FB\u25AB\u0118\u{1D53C}\u0395\u2A75\u2242\u21CC\u2130\u2A73\u0397\xCB\u2203\u2147\u0424\u{1D509}\u25FC\u25AA\u{1D53D}\u2200\u2131\u2131\u0403>\u0393\u03DC\u011E\u0122\u011C\u0413\u0120\u{1D50A}\u22D9\u{1D53E}\u2265\u22DB\u2267\u2AA2\u2277\u2A7E\u2273\u{1D4A2}\u226B\u042A\u02C7^\u0124\u210C\u210B\u210D\u2500\u210B\u0126\u224E\u224F\u0415\u0132\u0401\xCD\xCE\u0418\u0130\u2111\xCC\u2111\u012A\u2148\u21D2\u222C\u222B\u22C2\u2063\u2062\u012E\u{1D540}\u0399\u2110\u0128\u0406\xCF\u0134\u0419\u{1D50D}\u{1D541}\u{1D4A5}\u0408\u0404\u0425\u040C\u039A\u0136\u041A\u{1D50E}\u{1D542}\u{1D4A6}\u0409<\u0139\u039B\u27EA\u2112\u219E\u013D\u013B\u041B\u27E8\u2190\u21E4\u21C6\u2308\u27E6\u2961\u21C3\u2959\u230A\u2194\u294E\u22A3\u21A4\u295A\u22B2\u29CF\u22B4\u2951\u2960\u21BF\u2958\u21BC\u2952\u21D0\u21D4\u22DA\u2266\u2276\u2AA1\u2A7D\u2272\u{1D50F}\u22D8\u21DA\u013F\u27F5\u27F7\u27F6\u27F8\u27FA\u27F9\u{1D543}\u2199\u2198\u2112\u21B0\u0141\u226A\u2905\u041C\u205F\u2133\u{1D510}\u2213\u{1D544}\u2133\u039C\u040A\u0143\u0147\u0145\u041D\u200B\u200B\u200B\u200B\u226B\u226A\n\u{1D511}\u2060\xA0\u2115\u2AEC\u2262\u226D\u2226\u2209\u2260\u2242\u0338\u2204\u226F\u2271\u2267\u0338\u226B\u0338\u2279\u2A7E\u0338\u2275\u224E\u0338\u224F\u0338\u22EA\u29CF\u0338\u22EC\u226E\u2270\u2278\u226A\u0338\u2A7D\u0338\u2274\u2AA2\u0338\u2AA1\u0338\u2280\u2AAF\u0338\u22E0\u220C\u22EB\u29D0\u0338\u22ED\u228F\u0338\u22E2\u2290\u0338\u22E3\u2282\u20D2\u2288\u2281\u2AB0\u0338\u22E1\u227F\u0338\u2283\u20D2\u2289\u2241\u2244\u2247\u2249\u2224\u{1D4A9}\xD1\u039D\u0152\xD3\xD4\u041E\u0150\u{1D512}\xD2\u014C\u03A9\u039F\u{1D546}\u201C\u2018\u2A54\u{1D4AA}\xD8\xD5\u2A37\xD6\u203E\u23DE\u23B4\u23DC\u2202\u041F\u{1D513}\u03A6\u03A0\xB1\u210C\u2119\u2ABB\u227A\u2AAF\u227C\u227E\u2033\u220F\u2237\u221D\u{1D4AB}\u03A8"\u{1D514}\u211A\u{1D4AC}\u2910\xAE\u0154\u27EB\u21A0\u2916\u0158\u0156\u0420\u211C\u220B\u21CB\u296F\u211C\u03A1\u27E9\u2192\u21E5\u21C4\u2309\u27E7\u295D\u21C2\u2955\u230B\u22A2\u21A6\u295B\u22B3\u29D0\u22B5\u294F\u295C\u21BE\u2954\u21C0\u2953\u21D2\u211D\u2970\u21DB\u211B\u21B1\u29F4\u0429\u0428\u042C\u015A\u2ABC\u0160\u015E\u015C\u0421\u{1D516}\u2193\u2190\u2192\u2191\u03A3\u2218\u{1D54A}\u221A\u25A1\u2293\u228F\u2291\u2290\u2292\u2294\u{1D4AE}\u22C6\u22D0\u22D0\u2286\u227B\u2AB0\u227D\u227F\u220B\u2211\u22D1\u2283\u2287\u22D1\xDE\u2122\u040B\u0426	\u03A4\u0164\u0162\u0422\u{1D517}\u2234\u0398\u205F\u200A\u2009\u223C\u2243\u2245\u2248\u{1D54B}\u20DB\u{1D4AF}\u0166\xDA\u219F\u2949\u040E\u016C\xDB\u0423\u0170\u{1D518}\xD9\u016A_\u23DF\u23B5\u23DD\u22C3\u228E\u0172\u{1D54C}\u2191\u2912\u21C5\u2195\u296E\u22A5\u21A5\u21D1\u21D5\u2196\u2197\u03D2\u03A5\u016E\u{1D4B0}\u0168\xDC\u22AB\u2AEB\u0412\u22A9\u2AE6\u22C1\u2016\u2016\u2223|\u2758\u2240\u200A\u{1D519}\u{1D54D}\u{1D4B1}\u22AA\u0174\u22C0\u{1D51A}\u{1D54E}\u{1D4B2}\u{1D51B}\u039E\u{1D54F}\u{1D4B3}\u042F\u0407\u042E\xDD\u0176\u042B\u{1D51C}\u{1D550}\u{1D4B4}\u0178\u0416\u0179\u017D\u0417\u017B\u200B\u0396\u2128\u2124\u{1D4B5}\xE1\u0103\u223E\u223E\u0333\u223F\xE2\xB4\u0430\xE6\u2061\u{1D51E}\xE0\u2135\u2135\u03B1\u0101\u2A3F&\u2227\u2A55\u2A5C\u2A58\u2A5A\u2220\u29A4\u2220\u2221\u29A8\u29A9\u29AA\u29AB\u29AC\u29AD\u29AE\u29AF\u221F\u22BE\u299D\u2222\xC5\u237C\u0105\u{1D552}\u2248\u2A70\u2A6F\u224A\u224B\'\u2248\u224A\xE5\u{1D4B6}*\u2248\u224D\xE3\xE4\u2233\u2A11\u2AED\u224C\u03F6\u2035\u223D\u22CD\u22BD\u2305\u2305\u23B5\u23B6\u224C\u0431\u201E\u2235\u2235\u29B0\u03F6\u212C\u03B2\u2136\u226C\u{1D51F}\u22C2\u25EF\u22C3\u2A00\u2A01\u2A02\u2A06\u2605\u25BD\u25B3\u2A04\u22C1\u22C0\u290D\u29EB\u25AA\u25B4\u25BE\u25C2\u25B8\u2423\u2592\u2591\u2593\u2588=\u20E5\u2261\u20E5\u2310\u{1D553}\u22A5\u22A5\u22C8\u2557\u2554\u2556\u2553\u2550\u2566\u2569\u2564\u2567\u255D\u255A\u255C\u2559\u2551\u256C\u2563\u2560\u256B\u2562\u255F\u29C9\u2555\u2552\u2510\u250C\u2500\u2565\u2568\u252C\u2534\u229F\u229E\u22A0\u255B\u2558\u2518\u2514\u2502\u256A\u2561\u255E\u253C\u2524\u251C\u2035\u02D8\xA6\u{1D4B7}\u204F\u223D\u22CD\\\u29C5\u27C8\u2022\u2022\u224E\u2AAE\u224F\u224F\u0107\u2229\u2A44\u2A49\u2A4B\u2A47\u2A40\u2229\uFE00\u2041\u02C7\u2A4D\u010D\xE7\u0109\u2A4C\u2A50\u010B\xB8\u29B2\xA2\xB7\u{1D520}\u0447\u2713\u2713\u03C7\u25CB\u29C3\u02C6\u2257\u21BA\u21BB\xAE\u24C8\u229B\u229A\u229D\u2257\u2A10\u2AEF\u29C2\u2663\u2663:\u2254\u2254,@\u2201\u2218\u2201\u2102\u2245\u2A6D\u222E\u{1D554}\u2210\xA9\u2117\u21B5\u2717\u{1D4B8}\u2ACF\u2AD1\u2AD0\u2AD2\u22EF\u2938\u2935\u22DE\u22DF\u21B6\u293D\u222A\u2A48\u2A46\u2A4A\u228D\u2A45\u222A\uFE00\u21B7\u293C\u22DE\u22DF\u22CE\u22CF\xA4\u21B6\u21B7\u22CE\u22CF\u2232\u2231\u232D\u21D3\u2965\u2020\u2138\u2193\u2010\u22A3\u290F\u02DD\u010F\u0434\u2146\u2021\u21CA\u2A77\xB0\u03B4\u29B1\u297F\u{1D521}\u21C3\u21C2\u22C4\u22C4\u2666\u2666\xA8\u03DD\u22F2\xF7\xF7\u22C7\u22C7\u0452\u231E\u230D$\u{1D555}\u02D9\u2250\u2251\u2238\u2214\u22A1\u2306\u2193\u21CA\u21C3\u21C2\u2910\u231F\u230C\u{1D4B9}\u0455\u29F6\u0111\u22F1\u25BF\u25BE\u21F5\u296F\u29A6\u045F\u27FF\u2A77\u2251\xE9\u2A6E\u011B\u2256\xEA\u2255\u044D\u0117\u2147\u2252\u{1D522}\u2A9A\xE8\u2A96\u2A98\u2A99\u23E7\u2113\u2A95\u2A97\u0113\u2205\u2205\u2205\u2003\u2004\u2005\u014B\u2002\u0119\u{1D556}\u22D5\u29E3\u2A71\u03B5\u03B5\u03F5\u2256\u2255\u2242\u2A96\u2A95=\u225F\u2261\u2A78\u29E5\u2253\u2971\u212F\u2250\u2242\u03B7\xF0\xEB\u20AC!\u2203\u2130\u2147\u2252\u0444\u2640\uFB03\uFB00\uFB04\u{1D523}\uFB01fj\u266D\uFB02\u25B1\u0192\u{1D557}\u2200\u22D4\u2AD9\u2A0D\xBD\u2153\xBC\u2155\u2159\u215B\u2154\u2156\xBE\u2157\u215C\u2158\u215A\u215D\u215E\u2044\u2322\u{1D4BB}\u2267\u2A8C\u01F5\u03B3\u03DD\u2A86\u011F\u011D\u0433\u0121\u2265\u22DB\u2265\u2267\u2A7E\u2A7E\u2AA9\u2A80\u2A82\u2A84\u22DB\uFE00\u2A94\u{1D524}\u226B\u22D9\u2137\u0453\u2277\u2A92\u2AA5\u2AA4\u2269\u2A8A\u2A8A\u2A88\u2A88\u2269\u22E7\u{1D558}`\u210A\u2273\u2A8E\u2A90>\u2AA7\u2A7A\u22D7\u2995\u2A7C\u2A86\u2978\u22D7\u22DB\u2A8C\u2277\u2273\u2269\uFE00\u2269\uFE00\u21D4\u200A\xBD\u210B\u044A\u2194\u2948\u21AD\u210F\u0125\u2665\u2665\u2026\u22B9\u{1D525}\u2925\u2926\u21FF\u223B\u21A9\u21AA\u{1D559}\u2015\u{1D4BD}\u210F\u0127\u2043\u2010\xED\u2063\xEE\u0438\u0435\xA1\u21D4\u{1D526}\xEC\u2148\u2A0C\u222D\u29DC\u2129\u0133\u012B\u2111\u2110\u2111\u0131\u22B7\u01B5\u2208\u2105\u221E\u29DD\u0131\u222B\u22BA\u2124\u22BA\u2A17\u2A3C\u0451\u012F\u{1D55A}\u03B9\u2A3C\xBF\u{1D4BE}\u2208\u22F9\u22F5\u22F4\u22F3\u2208\u2062\u0129\u0456\xEF\u0135\u0439\u{1D527}\u0237\u{1D55B}\u{1D4BF}\u0458\u0454\u03BA\u03F0\u0137\u043A\u{1D528}\u0138\u0445\u045C\u{1D55C}\u{1D4C0}\u21DA\u21D0\u291B\u290E\u2266\u2A8B\u2962\u013A\u29B4\u2112\u03BB\u27E8\u2991\u27E8\u2A85\xAB\u2190\u21E4\u291F\u291D\u21A9\u21AB\u2939\u2973\u21A2\u2AAB\u2919\u2AAD\u2AAD\uFE00\u290C\u2772{[\u298B\u298F\u298D\u013E\u013C\u2308{\u043B\u2936\u201C\u201E\u2967\u294B\u21B2\u2264\u2190\u21A2\u21BD\u21BC\u21C7\u2194\u21C6\u21CB\u21AD\u22CB\u22DA\u2264\u2266\u2A7D\u2A7D\u2AA8\u2A7F\u2A81\u2A83\u22DA\uFE00\u2A93\u2A85\u22D6\u22DA\u2A8B\u2276\u2272\u297C\u230A\u{1D529}\u2276\u2A91\u21BD\u21BC\u296A\u2584\u0459\u226A\u21C7\u231E\u296B\u25FA\u0140\u23B0\u23B0\u2268\u2A89\u2A89\u2A87\u2A87\u2268\u22E6\u27EC\u21FD\u27E6\u27F5\u27F7\u27FC\u27F6\u21AB\u21AC\u2985\u{1D55D}\u2A2D\u2A34\u2217_\u25CA\u25CA\u29EB(\u2993\u21C6\u231F\u21CB\u296D\u200E\u22BF\u2039\u{1D4C1}\u21B0\u2272\u2A8D\u2A8F[\u2018\u201A\u0142<\u2AA6\u2A79\u22D6\u22CB\u22C9\u2976\u2A7B\u2996\u25C3\u22B4\u25C2\u294A\u2966\u2268\uFE00\u2268\uFE00\u223A\xAF\u2642\u2720\u2720\u21A6\u21A6\u21A7\u21A4\u21A5\u25AE\u2A29\u043C\u2014\u2221\u{1D52A}\u2127\xB5\u2223*\u2AF0\xB7\u2212\u229F\u2238\u2A2A\u2ADB\u2026\u2213\u22A7\u{1D55E}\u2213\u{1D4C2}\u223E\u03BC\u22B8\u22B8\u22D9\u0338\u226B\u20D2\u226B\u0338\u21CD\u21CE\u22D8\u0338\u226A\u20D2\u226A\u0338\u21CF\u22AF\u22AE\u2207\u0144\u2220\u20D2\u2249\u2A70\u0338\u224B\u0338\u0149\u2249\u266E\u266E\u2115\xA0\u224E\u0338\u224F\u0338\u2A43\u0148\u0146\u2247\u2A6D\u0338\u2A42\u043D\u2013\u2260\u21D7\u2924\u2197\u2197\u2250\u0338\u2262\u2928\u2242\u0338\u2204\u2204\u{1D52B}\u2267\u0338\u2271\u2271\u2267\u0338\u2A7E\u0338\u2A7E\u0338\u2275\u226F\u226F\u21CE\u21AE\u2AF2\u220B\u22FC\u22FA\u220B\u045A\u21CD\u2266\u0338\u219A\u2025\u2270\u219A\u21AE\u2270\u2266\u0338\u2A7D\u0338\u2A7D\u0338\u226E\u2274\u226E\u22EA\u22EC\u2224\u{1D55F}\xAC\u2209\u22F9\u0338\u22F5\u0338\u2209\u22F7\u22F6\u220C\u220C\u22FE\u22FD\u2226\u2226\u2AFD\u20E5\u2202\u0338\u2A14\u2280\u22E0\u2AAF\u0338\u2280\u2AAF\u0338\u21CF\u219B\u2933\u0338\u219D\u0338\u219B\u22EB\u22ED\u2281\u22E1\u2AB0\u0338\u{1D4C3}\u2224\u2226\u2241\u2244\u2244\u2224\u2226\u22E2\u22E3\u2284\u2AC5\u0338\u2288\u2282\u20D2\u2288\u2AC5\u0338\u2281\u2AB0\u0338\u2285\u2AC6\u0338\u2289\u2283\u20D2\u2289\u2AC6\u0338\u2279\xF1\u2278\u22EA\u22EC\u22EB\u22ED\u03BD#\u2116\u2007\u22AD\u2904\u224D\u20D2\u22AC\u2265\u20D2>\u20D2\u29DE\u2902\u2264\u20D2<\u20D2\u22B4\u20D2\u2903\u22B5\u20D2\u223C\u20D2\u21D6\u2923\u2196\u2196\u2927\u24C8\xF3\u229B\u229A\xF4\u043E\u229D\u0151\u2A38\u2299\u29BC\u0153\u29BF\u{1D52C}\u02DB\xF2\u29C1\u29B5\u03A9\u222E\u21BA\u29BE\u29BB\u203E\u29C0\u014D\u03C9\u03BF\u29B6\u2296\u{1D560}\u29B7\u29B9\u2295\u2228\u21BB\u2A5D\u2134\u2134\xAA\xBA\u22B6\u2A56\u2A57\u2A5B\u2134\xF8\u2298\xF5\u2297\u2A36\xF6\u233D\u2225\xB6\u2225\u2AF3\u2AFD\u2202\u043F%.\u2030\u22A5\u2031\u{1D52D}\u03C6\u03D5\u2133\u260E\u03C0\u22D4\u03D6\u210F\u210E\u210F+\u2A23\u229E\u2A22\u2214\u2A25\u2A72\xB1\u2A26\u2A27\xB1\u2A15\u{1D561}\xA3\u227A\u2AB3\u2AB7\u227C\u2AAF\u227A\u2AB7\u227C\u2AAF\u2AB9\u2AB5\u22E8\u227E\u2032\u2119\u2AB5\u2AB9\u22E8\u220F\u232E\u2312\u2313\u221D\u221D\u227E\u22B0\u{1D4C5}\u03C8\u2008\u{1D52E}\u2A0C\u{1D562}\u2057\u{1D4C6}\u210D\u2A16?\u225F"\u21DB\u21D2\u291C\u290F\u2964\u223D\u0331\u0155\u221A\u29B3\u27E9\u2992\u29A5\u27E9\xBB\u2192\u2975\u21E5\u2920\u2933\u291E\u21AA\u21AC\u2945\u2974\u21A3\u219D\u291A\u2236\u211A\u290D\u2773}]\u298C\u298E\u2990\u0159\u0157\u2309}\u0440\u2937\u2969\u201D\u201D\u21B3\u211C\u211B\u211C\u211D\u25AD\xAE\u297D\u230B\u{1D52F}\u21C1\u21C0\u296C\u03C1\u03F1\u2192\u21A3\u21C1\u21C0\u21C4\u21CC\u21C9\u219D\u22CC\u02DA\u2253\u21C4\u21CC\u200F\u23B1\u23B1\u2AEE\u27ED\u21FE\u27E7\u2986\u{1D563}\u2A2E\u2A35)\u2994\u2A12\u21C9\u203A\u{1D4C7}\u21B1]\u2019\u2019\u22CC\u22CA\u25B9\u22B5\u25B8\u29CE\u2968\u211E\u015B\u201A\u227B\u2AB4\u2AB8\u0161\u227D\u2AB0\u015F\u015D\u2AB6\u2ABA\u22E9\u2A13\u227F\u0441\u22C5\u22A1\u2A66\u21D8\u2925\u2198\u2198\xA7;\u2929\u2216\u2216\u2736\u{1D530}\u2322\u266F\u0449\u0448\u2223\u2225\xAD\u03C3\u03C2\u03C2\u223C\u2A6A\u2243\u2243\u2A9E\u2AA0\u2A9D\u2A9F\u2246\u2A24\u2972\u2190\u2216\u2A33\u29E4\u2223\u2323\u2AAA\u2AAC\u2AAC\uFE00\u044C/\u29C4\u233F\u{1D564}\u2660\u2660\u2225\u2293\u2293\uFE00\u2294\u2294\uFE00\u228F\u2291\u228F\u2291\u2290\u2292\u2290\u2292\u25A1\u25A1\u25AA\u25AA\u2192\u{1D4C8}\u2216\u2323\u22C6\u2606\u2605\u03F5\u03D5\xAF\u2282\u2AC5\u2ABD\u2286\u2AC3\u2AC1\u2ACB\u228A\u2ABF\u2979\u2282\u2286\u2AC5\u228A\u2ACB\u2AC7\u2AD5\u2AD3\u227B\u2AB8\u227D\u2AB0\u2ABA\u2AB6\u22E9\u227F\u2211\u266A\u2283\xB9\xB2\xB3\u2AC6\u2ABE\u2AD8\u2287\u2AC4\u27C9\u2AD7\u297B\u2AC2\u2ACC\u228B\u2AC0\u2283\u2287\u2AC6\u228B\u2ACC\u2AC8\u2AD4\u2AD6\u21D9\u2926\u2199\u2199\u292A\xDF\u2316\u03C4\u23B4\u0165\u0163\u0442\u20DB\u2315\u{1D531}\u2234\u2234\u03B8\u03D1\u03D1\u2248\u223C\u2009\u2248\u223C\xFE\u02DC\xD7\u22A0\u2A31\u2A30\u222D\u2928\u22A4\u2336\u2AF1\u{1D565}\u2ADA\u2929\u2034\u2122\u25B5\u25BF\u25C3\u22B4\u225C\u25B9\u22B5\u25EC\u225C\u2A3A\u2A39\u29CD\u2A3B\u23E2\u{1D4C9}\u0446\u045B\u0167\u226C\u219E\u21A0\u21D1\u2963\xFA\u2191\u045E\u016D\xFB\u0443\u21C5\u0171\u296E\u297E\u{1D532}\xF9\u21BF\u21BE\u2580\u231C\u231C\u230F\u25F8\u016B\xA8\u0173\u{1D566}\u2191\u2195\u21BF\u21BE\u228E\u03C5\u03D2\u03C5\u21C8\u231D\u231D\u230E\u016F\u25F9\u{1D4CA}\u22F0\u0169\u25B5\u25B4\u21C8\xFC\u29A7\u21D5\u2AE8\u2AE9\u22A8\u299C\u03F5\u03F0\u2205\u03D5\u03D6\u221D\u2195\u03F1\u03C2\u228A\uFE00\u2ACB\uFE00\u228B\uFE00\u2ACC\uFE00\u03D1\u22B2\u22B3\u0432\u22A2\u2228\u22BB\u225A\u22EE||\u{1D533}\u22B2\u2282\u20D2\u2283\u20D2\u{1D567}\u221D\u22B3\u{1D4CB}\u2ACB\uFE00\u228A\uFE00\u2ACC\uFE00\u228B\uFE00\u299A\u0175\u2A5F\u2227\u2259\u2118\u{1D534}\u{1D568}\u2118\u2240\u2240\u{1D4CC}\u22C2\u25EF\u22C3\u25BD\u{1D535}\u27FA\u27F7\u03BE\u27F8\u27F5\u27FC\u22FB\u2A00\u{1D569}\u2A01\u2A02\u27F9\u27F6\u{1D4CD}\u2A06\u2A04\u25B3\u22C1\u22C0\xFD\u044F\u0177\u044B\xA5\u{1D536}\u0457\u{1D56A}\u{1D4CE}\u044E\xFF\u017A\u017E\u0437\u017C\u2128\u03B6\u{1D537}\u0436\u21DD\u{1D56B}\u{1D4CF}\u200D\u200C'];
-
-// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/internal/decode-data-format.js
-var META_BIAS = 35;
-var HEADER_BIAS = 48;
-var HEADER_LENGTH = 6;
-var CHOICE_BITS_PER_CHAR = 6;
-var BUCKET_HASH_1 = 2654435761;
-var BUCKET_HASH_2 = 2246822507;
-var PAIR_TABLE_SIZE = 1024;
-var CHAR_REMAP = (() => {
-  const remap = new Uint8Array(128);
-  for (let code = 48; code <= 57; code++)
-    remap[code] = code - 47;
-  for (let code = 65; code <= 90; code++)
-    remap[code] = code - 54;
-  for (let code = 97; code <= 122; code++)
-    remap[code] = code - 60;
-  return remap;
-})();
-function exactKey(text, nameStart, length3) {
-  return text.charCodeAt(nameStart) << 25 | text.charCodeAt(nameStart + 1) << 18 | text.charCodeAt(nameStart + length3 - 2) << 11 | CHAR_REMAP[text.charCodeAt(nameStart + length3 - 1)] << 5 | length3;
-}
-function pairIndex(c0, c12) {
-  return (c0 * 3 << 3 ^ c12) & PAIR_TABLE_SIZE - 1;
-}
-function bucketOne(key, buckets) {
-  return (Math.imul(key, BUCKET_HASH_1) >>> 16) * buckets >>> 16;
-}
-function bucketTwo(key, buckets) {
-  return (Math.imul(key, BUCKET_HASH_2) >>> 16) * buckets >>> 16;
-}
-function initDecodeData(packed) {
-  const [data, values] = packed;
-  const nameCount = data.charCodeAt(0) - HEADER_BIAS << 6 | data.charCodeAt(1) - HEADER_BIAS;
-  const suffixesLength = data.charCodeAt(2) - HEADER_BIAS << 6 | data.charCodeAt(3) - HEADER_BIAS;
-  const buckets = data.charCodeAt(4) - HEADER_BIAS << 6 | data.charCodeAt(5) - HEADER_BIAS;
-  const metaStart = HEADER_LENGTH + suffixesLength;
-  const choicesStart = metaStart + 2 * nameCount;
-  const slotCount = 2 * buckets;
-  const keys = new Int32Array(slotCount);
-  const slotMidOff = new Uint16Array(slotCount);
-  const slotValue = new Uint16Array(slotCount);
-  const lengthBits = new Uint32Array(PAIR_TABLE_SIZE);
-  const middleOffsets = /* @__PURE__ */ new Map();
-  const middles = [];
-  let name2 = "";
-  let suffixOffset = HEADER_LENGTH;
-  let valueOffset = 0;
-  for (let index = 0; index < nameCount; index++) {
-    const meta0 = data.charCodeAt(metaStart + 2 * index) - META_BIAS;
-    const meta1 = data.charCodeAt(metaStart + 2 * index + 1) - META_BIAS;
-    const prefixLength = meta0 & 31;
-    const length3 = prefixLength + (meta1 & 31);
-    const valueLength = (meta1 >> 5) + 1;
-    name2 = name2.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length3 - prefixLength);
-    suffixOffset += length3 - prefixLength;
-    const key = exactKey(name2, 0, length3);
-    const choice = data.charCodeAt(choicesStart + Math.floor(index / CHOICE_BITS_PER_CHAR)) - HEADER_BIAS & 1 << index % CHOICE_BITS_PER_CHAR;
-    let slot = 2 * (choice === 0 ? bucketOne : bucketTwo)(key, buckets);
-    if (keys[slot] !== 0)
-      slot += 1;
-    keys[slot] = key;
-    if (length3 > 4) {
-      const middle = name2.slice(2, length3 - 2);
-      const existing = middleOffsets.get(middle);
-      if (existing === void 0) {
-        middleOffsets.set(middle, middles.length);
-        slotMidOff[slot] = middles.length;
-        for (let middleIndex = 0; middleIndex < middle.length; middleIndex += 2) {
-          middles.push(middle.charCodeAt(middleIndex) | middle.charCodeAt(middleIndex + 1) << 16);
-        }
-      } else {
-        slotMidOff[slot] = existing;
-      }
-    }
-    const pair = pairIndex(name2.charCodeAt(0), name2.charCodeAt(1));
-    lengthBits[pair] |= length3 <= 16 ? 1 << length3 - 2 : 32768;
-    if ((meta0 & 32) !== 0) {
-      lengthBits[pair] |= 1 << length3 - 2 + 16;
-    }
-    slotValue[slot] = valueOffset << 2 | valueLength - 1 | (meta0 & 32) >> 4;
-    valueOffset += valueLength;
-  }
-  return {
-    keys,
-    buckets,
-    slotMidOff,
-    slotValue,
-    values,
-    lengthBits,
-    middles: new Uint32Array(middles)
-  };
-}
-
-// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/decode.js
-var CHAR_NUM = 35;
-var CHAR_SEMI = 59;
-var CHAR_EQUALS = 61;
-var CHAR_ZERO = 48;
-var CHAR_LOWER_A = 97;
-var CHAR_LOWER_X = 120;
-var CHAR_UPPER_A = 65;
-var TO_LOWER_BIT = 32;
-function isNumber(code) {
-  return code - CHAR_ZERO >>> 0 <= 9;
-}
-function isAlphaNumeric(code) {
-  return isNumber(code) || (code | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
-}
-function isEntityInAttributeInvalidEnd(code) {
-  return code === CHAR_EQUALS || isAlphaNumeric(code);
-}
-var DecodingMode;
-(function(DecodingMode2) {
-  DecodingMode2[DecodingMode2["Legacy"] = 0] = "Legacy";
-  DecodingMode2[DecodingMode2["Strict"] = 1] = "Strict";
-  DecodingMode2[DecodingMode2["Attribute"] = 2] = "Attribute";
-})(DecodingMode || (DecodingMode = {}));
-var htmlDecode = /* @__PURE__ */ initDecodeData(htmlDecodeData);
-var htmlKeys = /* @__PURE__ */ (() => htmlDecode.keys)();
-var htmlBuckets = /* @__PURE__ */ (() => htmlDecode.buckets)();
-var htmlSlotMidOff = /* @__PURE__ */ (() => htmlDecode.slotMidOff)();
-var htmlLengthBits = /* @__PURE__ */ (() => htmlDecode.lengthBits)();
-var htmlMiddles = /* @__PURE__ */ (() => htmlDecode.middles)();
-var htmlSlotValue = /* @__PURE__ */ (() => htmlDecode.slotValue)();
-var htmlValues = /* @__PURE__ */ (() => htmlDecode.values)();
-function findSlotHtml(text, start, length3) {
-  const c0 = text.charCodeAt(start);
-  const c12 = text.charCodeAt(start + 1);
-  const c2 = text.charCodeAt(start + length3 - 2);
-  const c3 = text.charCodeAt(start + length3 - 1);
-  if ((c0 | c12 | c2 | c3) > 127)
-    return -1;
-  const key = c0 << 25 | c12 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length3;
-  let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
-  for (let attempt = 0; ; attempt++) {
-    if (htmlKeys[slot] === key && (length3 <= 4 || isMidMatchHtml(slot, text, start, length3))) {
-      return slot;
-    }
-    if (htmlKeys[slot + 1] === key && (length3 <= 4 || isMidMatchHtml(slot + 1, text, start, length3))) {
-      return slot + 1;
-    }
-    if (attempt === 1)
-      return -1;
-    slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
-  }
-}
-function isMidMatchHtml(slot, text, start, length3) {
-  let wordIndex = htmlSlotMidOff[slot];
-  let index = start + 2;
-  const end = start + length3 - 2;
-  while (index + 1 < end) {
-    if ((text.charCodeAt(index) | text.charCodeAt(index + 1) << 16) !== htmlMiddles[wordIndex++])
-      return false;
-    index += 2;
-  }
-  return index === end || text.charCodeAt(index) === (htmlMiddles[wordIndex] & 65535);
-}
-var numericDigits = /* @__PURE__ */ (() => {
-  const digits = new Uint8Array(128).fill(255);
-  for (let digit = 0; digit < 10; digit++) {
-    digits[CHAR_ZERO + digit] = digit;
-  }
-  for (let digit = 0; digit < 6; digit++) {
-    digits[CHAR_UPPER_A + digit] = digit + 10;
-    digits[CHAR_LOWER_A + digit] = digit + 10;
-  }
-  return digits;
-})();
-function findLegacySlot(input2, start, maxLength) {
-  let legacy = htmlLengthBits[pairIndex(input2.charCodeAt(start), input2.charCodeAt(start + 1))] >>> 16 & 31;
-  while (legacy !== 0) {
-    const top = 31 - Math.clz32(legacy);
-    legacy ^= 1 << top;
-    if (top + 2 > maxLength)
-      continue;
-    const slot = findSlotHtml(input2, start, top + 2);
-    if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0) {
-      return slot << 3 | top + 2;
-    }
-  }
-  return -1;
-}
-function findLongClassMatch(input2, start, mode) {
-  const length3 = input2.slice(start, start + 32).indexOf(";");
-  if (length3 - 2 >>> 0 <= 29) {
-    const slot = findSlotHtml(input2, start, length3);
-    if (slot >= 0)
-      return slot << 6 | length3 + 1;
-  }
-  if (mode !== DecodingMode.Strict) {
-    const packed = findLegacySlot(input2, start, Math.min(31, input2.length - start));
-    if (packed >= 0) {
-      const length4 = packed & 7;
-      if (mode !== DecodingMode.Attribute || start + length4 >= input2.length || !isEntityInAttributeInvalidEnd(input2.charCodeAt(start + length4)))
-        return packed >> 3 << 6 | length4;
-    }
-  }
-  return -1;
-}
-var STATE_ENTITY_START = 0;
-var STATE_NUMERIC_START = 1;
-var STATE_NUMERIC_DECIMAL = 2;
-var STATE_NUMERIC_HEX = 3;
-var STATE_NAMED_ENTITY = 4;
-var EntityDecoderBase = class {
-  emitCodePoint;
-  errors;
-  /** The current state of the decoder. */
-  state = STATE_ENTITY_START;
-  /** Characters that were consumed while parsing an entity. */
-  consumed = 1;
-  /** Accumulated numeric code point, or a packed partial XML name. */
-  result = 0;
-  /** The mode in which the decoder is operating. */
-  decodeMode = DecodingMode.Strict;
-  /** Replacement rules for numeric character references. */
-  replaceNumericCodePoint = replaceCodePoint;
-  constructor(emitCodePoint, errors) {
-    this.emitCodePoint = emitCodePoint;
-    this.errors = errors;
-  }
-  /**
-   * Switches between the numeric decimal and hexadecimal states.
-   *
-   * Equivalent to the `Numeric character reference state` in the HTML spec.
-   * @param input The string containing the entity (or a continuation of the entity).
-   * @param offset The current offset.
-   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
-   */
-  stateNumericStart(input2, offset2) {
-    if (offset2 >= input2.length) {
-      return -1;
-    }
-    if ((input2.charCodeAt(offset2) | TO_LOWER_BIT) === CHAR_LOWER_X) {
-      this.state = STATE_NUMERIC_HEX;
-      this.consumed += 1;
-      return this.stateNumericHex(input2, offset2 + 1);
-    }
-    this.state = STATE_NUMERIC_DECIMAL;
-    return this.stateNumericDecimal(input2, offset2);
-  }
-  /**
-   * Parses a hexadecimal numeric entity.
-   *
-   * Equivalent to the `Hexadecimal character reference state` in the HTML spec.
-   * @param input The string containing the entity (or a continuation of the entity).
-   * @param offset The current offset.
-   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
-   */
-  stateNumericHex(input2, offset2) {
-    const inputLength = input2.length;
-    let { result, consumed } = this;
-    let index = offset2;
-    while (index < inputLength) {
-      const char = input2.charCodeAt(index);
-      const digit = numericDigits[char];
-      if (digit <= 15) {
-        result = result * 16 + digit;
-      } else {
-        this.result = result;
-        this.consumed = consumed;
-        return this.emitNumericEntity(char, 3);
-      }
-      consumed += 1;
-      index += 1;
-    }
-    this.result = result;
-    this.consumed = consumed;
-    return -1;
-  }
-  /**
-   * Parses a decimal numeric entity.
-   *
-   * Equivalent to the `Decimal character reference state` in the HTML spec.
-   * @param input The string containing the entity (or a continuation of the entity).
-   * @param offset The current offset.
-   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
-   */
-  stateNumericDecimal(input2, offset2) {
-    const inputLength = input2.length;
-    let { result, consumed } = this;
-    let index = offset2;
-    while (index < inputLength) {
-      const digit = input2.charCodeAt(index) - CHAR_ZERO;
-      if (digit >>> 0 > 9) {
-        this.result = result;
-        this.consumed = consumed;
-        return this.emitNumericEntity(digit + CHAR_ZERO, 2);
-      }
-      result = result * 10 + digit;
-      consumed += 1;
-      index += 1;
-    }
-    this.result = result;
-    this.consumed = consumed;
-    return -1;
-  }
-  /**
-   * Validate and emit a numeric entity.
-   *
-   * Implements the logic from the `Hexadecimal character reference start
-   * state` and `Numeric character reference end state` in the HTML spec.
-   * @param lastCp The last code point of the entity. Used to see if the
-   *               entity was terminated with a semicolon.
-   * @param expectedLength The minimum number of characters that should be
-   *                       consumed. Used to validate that at least one digit
-   *                       was consumed.
-   * @returns The number of characters that were consumed.
-   */
-  emitNumericEntity(lastCp, expectedLength) {
-    if (this.consumed <= expectedLength) {
-      this.errors?.absenceOfDigitsInNumericCharacterReference(this.consumed);
-      return 0;
-    }
-    if (lastCp === CHAR_SEMI) {
-      this.consumed += 1;
-    } else if (this.decodeMode === DecodingMode.Strict) {
-      return 0;
-    }
-    this.emitCodePoint(this.replaceNumericCodePoint(this.result), this.consumed);
-    if (this.errors) {
-      if (lastCp !== CHAR_SEMI) {
-        this.errors.missingSemicolonAfterCharacterReference();
-      }
-      this.errors.validateNumericCharacterReference(this.result);
-    }
-    return this.consumed;
-  }
-  /**
-   * Resets the instance to make it reusable.
-   * @param decodeMode Entity decoding mode to use.
-   */
-  startEntity(decodeMode) {
-    this.decodeMode = decodeMode;
-    this.state = STATE_ENTITY_START;
-    this.result = 0;
-    this.consumed = 1;
-  }
-  /**
-   * Write an entity to the decoder. This can be called multiple times with partial entities.
-   * If the entity is incomplete, the decoder will return -1.
-   * @param input The string containing the entity (or a continuation of the entity).
-   * @param offset The offset at which the entity begins. Should be 0 if this is not the first call.
-   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
-   */
-  write(input2, offset2) {
-    switch (this.state) {
-      case STATE_ENTITY_START: {
-        if (input2.charCodeAt(offset2) === CHAR_NUM) {
-          this.state = STATE_NUMERIC_START;
-          this.consumed += 1;
-          return this.stateNumericStart(input2, offset2 + 1);
-        }
-        this.state = STATE_NAMED_ENTITY;
-        return this.stateNamedEntity(input2, offset2);
-      }
-      case STATE_NUMERIC_START: {
-        return this.stateNumericStart(input2, offset2);
-      }
-      case STATE_NUMERIC_DECIMAL: {
-        return this.stateNumericDecimal(input2, offset2);
-      }
-      case STATE_NUMERIC_HEX: {
-        return this.stateNumericHex(input2, offset2);
-      }
-      default: {
-        return this.stateNamedEntity(input2, offset2);
-      }
-    }
-  }
-  /**
-   * Signal to the parser that the end of the input was reached.
-   *
-   * Remaining data will be emitted and relevant errors will be produced.
-   * @returns The number of characters consumed.
-   */
-  end() {
-    switch (this.state) {
-      case STATE_NAMED_ENTITY: {
-        return this.endNamedEntity();
-      }
-      // Otherwise, emit a numeric entity if we have one.
-      case STATE_NUMERIC_DECIMAL: {
-        return this.emitNumericEntity(0, 2);
-      }
-      case STATE_NUMERIC_HEX: {
-        return this.emitNumericEntity(0, 3);
-      }
-      case STATE_NUMERIC_START: {
-        this.errors?.absenceOfDigitsInNumericCharacterReference(this.consumed);
-        return 0;
-      }
-      default: {
-        return 0;
-      }
-    }
-  }
-};
-var HtmlEntityDecoder = class extends EntityDecoderBase {
-  /** Total name characters seen for the current named entity. */
-  runLength = 0;
-  /** Reused for ASCII alphanumerics; the 32nd character rules out an exact match. */
-  nameBuffer = new Uint8Array(32);
-  /**
-   * Emit the replacement for a matched slot. Values are at most two
-   * UTF-16 code units; like previous versions, each unit is emitted as
-   * its own callback (surrogate halves included).
-   * @param slot The matched slot.
-   */
-  emitSlot(slot) {
-    const packed = htmlSlotValue[slot];
-    const off = packed >> 2;
-    this.emitCodePoint(htmlValues.charCodeAt(off), this.consumed);
-    if ((packed & 1) !== 0) {
-      this.emitCodePoint(htmlValues.charCodeAt(off + 1), this.consumed);
-    }
-  }
-  startEntity(decodeMode) {
-    super.startEntity(decodeMode);
-    this.runLength = 0;
-  }
-  stateNamedEntity(input2, offset2) {
-    const inputLength = input2.length;
-    if (this.runLength === 0 && offset2 + 17 <= inputLength) {
-      const c0 = input2.charCodeAt(offset2);
-      const pair = pairIndex(c0, input2.charCodeAt(offset2 + 1));
-      const bits = htmlLengthBits[pair];
-      if ((bits & 32768) !== 0 && offset2 + 32 <= inputLength) {
-        const packed = findLongClassMatch(input2, offset2, this.decodeMode);
-        if (packed >= 0) {
-          const length3 = packed & 63;
-          this.consumed = length3 + 1;
-          this.emitSlot(packed >> 6);
-          if (input2.charCodeAt(offset2 + length3 - 1) !== CHAR_SEMI) {
-            this.errors?.missingSemicolonAfterCharacterReference();
-          }
-          return this.consumed;
-        }
-        return 0;
-      }
-      let probed = bits & 32767;
-      while (probed !== 0) {
-        const low = probed & -probed;
-        probed ^= low;
-        const length3 = 33 - Math.clz32(low);
-        if (input2.charCodeAt(offset2 + length3) === CHAR_SEMI) {
-          const slot = findSlotHtml(input2, offset2, length3);
-          if (slot >= 0) {
-            this.consumed = length3 + 2;
-            this.emitSlot(slot);
-            return this.consumed;
-          }
-        }
-      }
-      if ((bits & 32768) === 0) {
-        if (this.decodeMode !== DecodingMode.Strict) {
-          const packed = findLegacySlot(input2, offset2, 31);
-          if (packed >= 0) {
-            const matchLength = packed & 7;
-            const next = input2.charCodeAt(offset2 + matchLength);
-            if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next)) {
-              return 0;
-            }
-            this.consumed = matchLength + 1;
-            this.emitSlot(packed >> 3);
-            this.errors?.missingSemicolonAfterCharacterReference();
-            return this.consumed;
-          }
-        }
-        return 0;
-      }
-    }
-    let index = offset2;
-    let { runLength } = this;
-    let terminator = -1;
-    const scanEnd = Math.min(inputLength, offset2 + 32 - runLength);
-    while (index < scanEnd) {
-      const char = input2.charCodeAt(index);
-      if (!isAlphaNumeric(char)) {
-        terminator = char;
-        break;
-      }
-      this.nameBuffer[runLength++] = char;
-      index++;
-    }
-    if (terminator < 0 && runLength < 32) {
-      this.runLength = runLength;
-      return -1;
-    }
-    if (terminator === CHAR_SEMI && runLength - 2 >>> 0 <= 29) {
-      const slot = findBufferedHtmlSlot(this.nameBuffer, runLength);
-      if (slot >= 0) {
-        this.consumed = runLength + 2;
-        this.emitSlot(slot);
-        return this.consumed;
-      }
-    }
-    if (this.decodeMode !== DecodingMode.Strict && runLength >= 2) {
-      const packed = findBufferedLegacySlot(this.nameBuffer, runLength);
-      if (packed >= 0) {
-        const length3 = packed & 7;
-        const next = length3 < runLength ? this.nameBuffer[length3] : terminator;
-        if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next))
-          return 0;
-        this.consumed = length3 + 1;
-        this.emitSlot(packed >> 3);
-        this.errors?.missingSemicolonAfterCharacterReference();
-        return this.consumed;
-      }
-    }
-    return 0;
-  }
-  endNamedEntity() {
-    if (this.decodeMode === DecodingMode.Strict || this.runLength < 2) {
-      return 0;
-    }
-    const packed = findBufferedLegacySlot(this.nameBuffer, this.runLength);
-    if (packed < 0)
-      return 0;
-    if (this.decodeMode === DecodingMode.Attribute && (packed & 7) < this.runLength) {
-      return 0;
-    }
-    this.consumed = (packed & 7) + 1;
-    this.emitSlot(packed >> 3);
-    this.errors?.missingSemicolonAfterCharacterReference();
-    return this.consumed;
-  }
-};
-function findBufferedHtmlSlot(buffer, length3) {
-  const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length3 - 2] << 11 | CHAR_REMAP[buffer[length3 - 1]] << 5 | length3;
-  let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
-  for (let attempt = 0; ; attempt++) {
-    if (htmlKeys[slot] === key && (length3 <= 4 || isBufferedMiddle(slot, buffer, length3)))
-      return slot;
-    if (htmlKeys[slot + 1] === key && (length3 <= 4 || isBufferedMiddle(slot + 1, buffer, length3)))
-      return slot + 1;
-    if (attempt === 1)
-      return -1;
-    slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
-  }
-}
-function isBufferedMiddle(slot, buffer, length3) {
-  let wordIndex = htmlSlotMidOff[slot];
-  let index = 2;
-  const end = length3 - 2;
-  while (index + 1 < end) {
-    if ((buffer[index] | buffer[index + 1] << 16) !== htmlMiddles[wordIndex++])
-      return false;
-    index += 2;
-  }
-  return index === end || buffer[index] === (htmlMiddles[wordIndex] & 65535);
-}
-function findBufferedLegacySlot(buffer, length3) {
-  let legacy = htmlLengthBits[pairIndex(buffer[0], buffer[1])] >>> 16 & 31;
-  while (legacy !== 0) {
-    const top = 31 - Math.clz32(legacy);
-    legacy ^= 1 << top;
-    if (top + 2 > length3)
-      continue;
-    const slot = findBufferedHtmlSlot(buffer, top + 2);
-    if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0)
-      return slot << 3 | top + 2;
-  }
-  return -1;
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/html.js
-var NS;
-(function(NS2) {
-  NS2["HTML"] = "http://www.w3.org/1999/xhtml";
-  NS2["MATHML"] = "http://www.w3.org/1998/Math/MathML";
-  NS2["SVG"] = "http://www.w3.org/2000/svg";
-  NS2["XLINK"] = "http://www.w3.org/1999/xlink";
-  NS2["XML"] = "http://www.w3.org/XML/1998/namespace";
-  NS2["XMLNS"] = "http://www.w3.org/2000/xmlns/";
-})(NS || (NS = {}));
-var ATTRS;
-(function(ATTRS2) {
-  ATTRS2["TYPE"] = "type";
-  ATTRS2["ACTION"] = "action";
-  ATTRS2["ENCODING"] = "encoding";
-  ATTRS2["PROMPT"] = "prompt";
-  ATTRS2["NAME"] = "name";
-  ATTRS2["COLOR"] = "color";
-  ATTRS2["FACE"] = "face";
-  ATTRS2["SIZE"] = "size";
-})(ATTRS || (ATTRS = {}));
-var DOCUMENT_MODE;
-(function(DOCUMENT_MODE2) {
-  DOCUMENT_MODE2["NO_QUIRKS"] = "no-quirks";
-  DOCUMENT_MODE2["QUIRKS"] = "quirks";
-  DOCUMENT_MODE2["LIMITED_QUIRKS"] = "limited-quirks";
-})(DOCUMENT_MODE || (DOCUMENT_MODE = {}));
-var TAG_NAMES;
-(function(TAG_NAMES2) {
-  TAG_NAMES2["A"] = "a";
-  TAG_NAMES2["ADDRESS"] = "address";
-  TAG_NAMES2["ANNOTATION_XML"] = "annotation-xml";
-  TAG_NAMES2["APPLET"] = "applet";
-  TAG_NAMES2["AREA"] = "area";
-  TAG_NAMES2["ARTICLE"] = "article";
-  TAG_NAMES2["ASIDE"] = "aside";
-  TAG_NAMES2["B"] = "b";
-  TAG_NAMES2["BASE"] = "base";
-  TAG_NAMES2["BASEFONT"] = "basefont";
-  TAG_NAMES2["BGSOUND"] = "bgsound";
-  TAG_NAMES2["BIG"] = "big";
-  TAG_NAMES2["BLOCKQUOTE"] = "blockquote";
-  TAG_NAMES2["BODY"] = "body";
-  TAG_NAMES2["BR"] = "br";
-  TAG_NAMES2["BUTTON"] = "button";
-  TAG_NAMES2["CAPTION"] = "caption";
-  TAG_NAMES2["CENTER"] = "center";
-  TAG_NAMES2["CODE"] = "code";
-  TAG_NAMES2["COL"] = "col";
-  TAG_NAMES2["COLGROUP"] = "colgroup";
-  TAG_NAMES2["DD"] = "dd";
-  TAG_NAMES2["DESC"] = "desc";
-  TAG_NAMES2["DETAILS"] = "details";
-  TAG_NAMES2["DIALOG"] = "dialog";
-  TAG_NAMES2["DIR"] = "dir";
-  TAG_NAMES2["DIV"] = "div";
-  TAG_NAMES2["DL"] = "dl";
-  TAG_NAMES2["DT"] = "dt";
-  TAG_NAMES2["EM"] = "em";
-  TAG_NAMES2["EMBED"] = "embed";
-  TAG_NAMES2["FIELDSET"] = "fieldset";
-  TAG_NAMES2["FIGCAPTION"] = "figcaption";
-  TAG_NAMES2["FIGURE"] = "figure";
-  TAG_NAMES2["FONT"] = "font";
-  TAG_NAMES2["FOOTER"] = "footer";
-  TAG_NAMES2["FOREIGN_OBJECT"] = "foreignObject";
-  TAG_NAMES2["FORM"] = "form";
-  TAG_NAMES2["FRAME"] = "frame";
-  TAG_NAMES2["FRAMESET"] = "frameset";
-  TAG_NAMES2["H1"] = "h1";
-  TAG_NAMES2["H2"] = "h2";
-  TAG_NAMES2["H3"] = "h3";
-  TAG_NAMES2["H4"] = "h4";
-  TAG_NAMES2["H5"] = "h5";
-  TAG_NAMES2["H6"] = "h6";
-  TAG_NAMES2["HEAD"] = "head";
-  TAG_NAMES2["HEADER"] = "header";
-  TAG_NAMES2["HGROUP"] = "hgroup";
-  TAG_NAMES2["HR"] = "hr";
-  TAG_NAMES2["HTML"] = "html";
-  TAG_NAMES2["I"] = "i";
-  TAG_NAMES2["IMG"] = "img";
-  TAG_NAMES2["IMAGE"] = "image";
-  TAG_NAMES2["INPUT"] = "input";
-  TAG_NAMES2["IFRAME"] = "iframe";
-  TAG_NAMES2["KEYGEN"] = "keygen";
-  TAG_NAMES2["LABEL"] = "label";
-  TAG_NAMES2["LI"] = "li";
-  TAG_NAMES2["LINK"] = "link";
-  TAG_NAMES2["LISTING"] = "listing";
-  TAG_NAMES2["MAIN"] = "main";
-  TAG_NAMES2["MALIGNMARK"] = "malignmark";
-  TAG_NAMES2["MARQUEE"] = "marquee";
-  TAG_NAMES2["MATH"] = "math";
-  TAG_NAMES2["MENU"] = "menu";
-  TAG_NAMES2["META"] = "meta";
-  TAG_NAMES2["MGLYPH"] = "mglyph";
-  TAG_NAMES2["MI"] = "mi";
-  TAG_NAMES2["MO"] = "mo";
-  TAG_NAMES2["MN"] = "mn";
-  TAG_NAMES2["MS"] = "ms";
-  TAG_NAMES2["MTEXT"] = "mtext";
-  TAG_NAMES2["NAV"] = "nav";
-  TAG_NAMES2["NOBR"] = "nobr";
-  TAG_NAMES2["NOFRAMES"] = "noframes";
-  TAG_NAMES2["NOEMBED"] = "noembed";
-  TAG_NAMES2["NOSCRIPT"] = "noscript";
-  TAG_NAMES2["OBJECT"] = "object";
-  TAG_NAMES2["OL"] = "ol";
-  TAG_NAMES2["OPTGROUP"] = "optgroup";
-  TAG_NAMES2["OPTION"] = "option";
-  TAG_NAMES2["P"] = "p";
-  TAG_NAMES2["PARAM"] = "param";
-  TAG_NAMES2["PLAINTEXT"] = "plaintext";
-  TAG_NAMES2["PRE"] = "pre";
-  TAG_NAMES2["RB"] = "rb";
-  TAG_NAMES2["RP"] = "rp";
-  TAG_NAMES2["RT"] = "rt";
-  TAG_NAMES2["RTC"] = "rtc";
-  TAG_NAMES2["RUBY"] = "ruby";
-  TAG_NAMES2["S"] = "s";
-  TAG_NAMES2["SCRIPT"] = "script";
-  TAG_NAMES2["SEARCH"] = "search";
-  TAG_NAMES2["SECTION"] = "section";
-  TAG_NAMES2["SELECT"] = "select";
-  TAG_NAMES2["SOURCE"] = "source";
-  TAG_NAMES2["SMALL"] = "small";
-  TAG_NAMES2["SPAN"] = "span";
-  TAG_NAMES2["STRIKE"] = "strike";
-  TAG_NAMES2["STRONG"] = "strong";
-  TAG_NAMES2["STYLE"] = "style";
-  TAG_NAMES2["SUB"] = "sub";
-  TAG_NAMES2["SUMMARY"] = "summary";
-  TAG_NAMES2["SUP"] = "sup";
-  TAG_NAMES2["TABLE"] = "table";
-  TAG_NAMES2["TBODY"] = "tbody";
-  TAG_NAMES2["TEMPLATE"] = "template";
-  TAG_NAMES2["TEXTAREA"] = "textarea";
-  TAG_NAMES2["TFOOT"] = "tfoot";
-  TAG_NAMES2["TD"] = "td";
-  TAG_NAMES2["TH"] = "th";
-  TAG_NAMES2["THEAD"] = "thead";
-  TAG_NAMES2["TITLE"] = "title";
-  TAG_NAMES2["TR"] = "tr";
-  TAG_NAMES2["TRACK"] = "track";
-  TAG_NAMES2["TT"] = "tt";
-  TAG_NAMES2["U"] = "u";
-  TAG_NAMES2["UL"] = "ul";
-  TAG_NAMES2["SVG"] = "svg";
-  TAG_NAMES2["VAR"] = "var";
-  TAG_NAMES2["WBR"] = "wbr";
-  TAG_NAMES2["XMP"] = "xmp";
-})(TAG_NAMES || (TAG_NAMES = {}));
-var TAG_ID;
-(function(TAG_ID2) {
-  TAG_ID2[TAG_ID2["UNKNOWN"] = 0] = "UNKNOWN";
-  TAG_ID2[TAG_ID2["A"] = 1] = "A";
-  TAG_ID2[TAG_ID2["ADDRESS"] = 2] = "ADDRESS";
-  TAG_ID2[TAG_ID2["ANNOTATION_XML"] = 3] = "ANNOTATION_XML";
-  TAG_ID2[TAG_ID2["APPLET"] = 4] = "APPLET";
-  TAG_ID2[TAG_ID2["AREA"] = 5] = "AREA";
-  TAG_ID2[TAG_ID2["ARTICLE"] = 6] = "ARTICLE";
-  TAG_ID2[TAG_ID2["ASIDE"] = 7] = "ASIDE";
-  TAG_ID2[TAG_ID2["B"] = 8] = "B";
-  TAG_ID2[TAG_ID2["BASE"] = 9] = "BASE";
-  TAG_ID2[TAG_ID2["BASEFONT"] = 10] = "BASEFONT";
-  TAG_ID2[TAG_ID2["BGSOUND"] = 11] = "BGSOUND";
-  TAG_ID2[TAG_ID2["BIG"] = 12] = "BIG";
-  TAG_ID2[TAG_ID2["BLOCKQUOTE"] = 13] = "BLOCKQUOTE";
-  TAG_ID2[TAG_ID2["BODY"] = 14] = "BODY";
-  TAG_ID2[TAG_ID2["BR"] = 15] = "BR";
-  TAG_ID2[TAG_ID2["BUTTON"] = 16] = "BUTTON";
-  TAG_ID2[TAG_ID2["CAPTION"] = 17] = "CAPTION";
-  TAG_ID2[TAG_ID2["CENTER"] = 18] = "CENTER";
-  TAG_ID2[TAG_ID2["CODE"] = 19] = "CODE";
-  TAG_ID2[TAG_ID2["COL"] = 20] = "COL";
-  TAG_ID2[TAG_ID2["COLGROUP"] = 21] = "COLGROUP";
-  TAG_ID2[TAG_ID2["DD"] = 22] = "DD";
-  TAG_ID2[TAG_ID2["DESC"] = 23] = "DESC";
-  TAG_ID2[TAG_ID2["DETAILS"] = 24] = "DETAILS";
-  TAG_ID2[TAG_ID2["DIALOG"] = 25] = "DIALOG";
-  TAG_ID2[TAG_ID2["DIR"] = 26] = "DIR";
-  TAG_ID2[TAG_ID2["DIV"] = 27] = "DIV";
-  TAG_ID2[TAG_ID2["DL"] = 28] = "DL";
-  TAG_ID2[TAG_ID2["DT"] = 29] = "DT";
-  TAG_ID2[TAG_ID2["EM"] = 30] = "EM";
-  TAG_ID2[TAG_ID2["EMBED"] = 31] = "EMBED";
-  TAG_ID2[TAG_ID2["FIELDSET"] = 32] = "FIELDSET";
-  TAG_ID2[TAG_ID2["FIGCAPTION"] = 33] = "FIGCAPTION";
-  TAG_ID2[TAG_ID2["FIGURE"] = 34] = "FIGURE";
-  TAG_ID2[TAG_ID2["FONT"] = 35] = "FONT";
-  TAG_ID2[TAG_ID2["FOOTER"] = 36] = "FOOTER";
-  TAG_ID2[TAG_ID2["FOREIGN_OBJECT"] = 37] = "FOREIGN_OBJECT";
-  TAG_ID2[TAG_ID2["FORM"] = 38] = "FORM";
-  TAG_ID2[TAG_ID2["FRAME"] = 39] = "FRAME";
-  TAG_ID2[TAG_ID2["FRAMESET"] = 40] = "FRAMESET";
-  TAG_ID2[TAG_ID2["H1"] = 41] = "H1";
-  TAG_ID2[TAG_ID2["H2"] = 42] = "H2";
-  TAG_ID2[TAG_ID2["H3"] = 43] = "H3";
-  TAG_ID2[TAG_ID2["H4"] = 44] = "H4";
-  TAG_ID2[TAG_ID2["H5"] = 45] = "H5";
-  TAG_ID2[TAG_ID2["H6"] = 46] = "H6";
-  TAG_ID2[TAG_ID2["HEAD"] = 47] = "HEAD";
-  TAG_ID2[TAG_ID2["HEADER"] = 48] = "HEADER";
-  TAG_ID2[TAG_ID2["HGROUP"] = 49] = "HGROUP";
-  TAG_ID2[TAG_ID2["HR"] = 50] = "HR";
-  TAG_ID2[TAG_ID2["HTML"] = 51] = "HTML";
-  TAG_ID2[TAG_ID2["I"] = 52] = "I";
-  TAG_ID2[TAG_ID2["IMG"] = 53] = "IMG";
-  TAG_ID2[TAG_ID2["IMAGE"] = 54] = "IMAGE";
-  TAG_ID2[TAG_ID2["INPUT"] = 55] = "INPUT";
-  TAG_ID2[TAG_ID2["IFRAME"] = 56] = "IFRAME";
-  TAG_ID2[TAG_ID2["KEYGEN"] = 57] = "KEYGEN";
-  TAG_ID2[TAG_ID2["LABEL"] = 58] = "LABEL";
-  TAG_ID2[TAG_ID2["LI"] = 59] = "LI";
-  TAG_ID2[TAG_ID2["LINK"] = 60] = "LINK";
-  TAG_ID2[TAG_ID2["LISTING"] = 61] = "LISTING";
-  TAG_ID2[TAG_ID2["MAIN"] = 62] = "MAIN";
-  TAG_ID2[TAG_ID2["MALIGNMARK"] = 63] = "MALIGNMARK";
-  TAG_ID2[TAG_ID2["MARQUEE"] = 64] = "MARQUEE";
-  TAG_ID2[TAG_ID2["MATH"] = 65] = "MATH";
-  TAG_ID2[TAG_ID2["MENU"] = 66] = "MENU";
-  TAG_ID2[TAG_ID2["META"] = 67] = "META";
-  TAG_ID2[TAG_ID2["MGLYPH"] = 68] = "MGLYPH";
-  TAG_ID2[TAG_ID2["MI"] = 69] = "MI";
-  TAG_ID2[TAG_ID2["MO"] = 70] = "MO";
-  TAG_ID2[TAG_ID2["MN"] = 71] = "MN";
-  TAG_ID2[TAG_ID2["MS"] = 72] = "MS";
-  TAG_ID2[TAG_ID2["MTEXT"] = 73] = "MTEXT";
-  TAG_ID2[TAG_ID2["NAV"] = 74] = "NAV";
-  TAG_ID2[TAG_ID2["NOBR"] = 75] = "NOBR";
-  TAG_ID2[TAG_ID2["NOFRAMES"] = 76] = "NOFRAMES";
-  TAG_ID2[TAG_ID2["NOEMBED"] = 77] = "NOEMBED";
-  TAG_ID2[TAG_ID2["NOSCRIPT"] = 78] = "NOSCRIPT";
-  TAG_ID2[TAG_ID2["OBJECT"] = 79] = "OBJECT";
-  TAG_ID2[TAG_ID2["OL"] = 80] = "OL";
-  TAG_ID2[TAG_ID2["OPTGROUP"] = 81] = "OPTGROUP";
-  TAG_ID2[TAG_ID2["OPTION"] = 82] = "OPTION";
-  TAG_ID2[TAG_ID2["P"] = 83] = "P";
-  TAG_ID2[TAG_ID2["PARAM"] = 84] = "PARAM";
-  TAG_ID2[TAG_ID2["PLAINTEXT"] = 85] = "PLAINTEXT";
-  TAG_ID2[TAG_ID2["PRE"] = 86] = "PRE";
-  TAG_ID2[TAG_ID2["RB"] = 87] = "RB";
-  TAG_ID2[TAG_ID2["RP"] = 88] = "RP";
-  TAG_ID2[TAG_ID2["RT"] = 89] = "RT";
-  TAG_ID2[TAG_ID2["RTC"] = 90] = "RTC";
-  TAG_ID2[TAG_ID2["RUBY"] = 91] = "RUBY";
-  TAG_ID2[TAG_ID2["S"] = 92] = "S";
-  TAG_ID2[TAG_ID2["SCRIPT"] = 93] = "SCRIPT";
-  TAG_ID2[TAG_ID2["SEARCH"] = 94] = "SEARCH";
-  TAG_ID2[TAG_ID2["SECTION"] = 95] = "SECTION";
-  TAG_ID2[TAG_ID2["SELECT"] = 96] = "SELECT";
-  TAG_ID2[TAG_ID2["SOURCE"] = 97] = "SOURCE";
-  TAG_ID2[TAG_ID2["SMALL"] = 98] = "SMALL";
-  TAG_ID2[TAG_ID2["SPAN"] = 99] = "SPAN";
-  TAG_ID2[TAG_ID2["STRIKE"] = 100] = "STRIKE";
-  TAG_ID2[TAG_ID2["STRONG"] = 101] = "STRONG";
-  TAG_ID2[TAG_ID2["STYLE"] = 102] = "STYLE";
-  TAG_ID2[TAG_ID2["SUB"] = 103] = "SUB";
-  TAG_ID2[TAG_ID2["SUMMARY"] = 104] = "SUMMARY";
-  TAG_ID2[TAG_ID2["SUP"] = 105] = "SUP";
-  TAG_ID2[TAG_ID2["TABLE"] = 106] = "TABLE";
-  TAG_ID2[TAG_ID2["TBODY"] = 107] = "TBODY";
-  TAG_ID2[TAG_ID2["TEMPLATE"] = 108] = "TEMPLATE";
-  TAG_ID2[TAG_ID2["TEXTAREA"] = 109] = "TEXTAREA";
-  TAG_ID2[TAG_ID2["TFOOT"] = 110] = "TFOOT";
-  TAG_ID2[TAG_ID2["TD"] = 111] = "TD";
-  TAG_ID2[TAG_ID2["TH"] = 112] = "TH";
-  TAG_ID2[TAG_ID2["THEAD"] = 113] = "THEAD";
-  TAG_ID2[TAG_ID2["TITLE"] = 114] = "TITLE";
-  TAG_ID2[TAG_ID2["TR"] = 115] = "TR";
-  TAG_ID2[TAG_ID2["TRACK"] = 116] = "TRACK";
-  TAG_ID2[TAG_ID2["TT"] = 117] = "TT";
-  TAG_ID2[TAG_ID2["U"] = 118] = "U";
-  TAG_ID2[TAG_ID2["UL"] = 119] = "UL";
-  TAG_ID2[TAG_ID2["SVG"] = 120] = "SVG";
-  TAG_ID2[TAG_ID2["VAR"] = 121] = "VAR";
-  TAG_ID2[TAG_ID2["WBR"] = 122] = "WBR";
-  TAG_ID2[TAG_ID2["XMP"] = 123] = "XMP";
-})(TAG_ID || (TAG_ID = {}));
-var TAG_NAME_TO_ID = /* @__PURE__ */ new Map([
-  [TAG_NAMES.A, TAG_ID.A],
-  [TAG_NAMES.ADDRESS, TAG_ID.ADDRESS],
-  [TAG_NAMES.ANNOTATION_XML, TAG_ID.ANNOTATION_XML],
-  [TAG_NAMES.APPLET, TAG_ID.APPLET],
-  [TAG_NAMES.AREA, TAG_ID.AREA],
-  [TAG_NAMES.ARTICLE, TAG_ID.ARTICLE],
-  [TAG_NAMES.ASIDE, TAG_ID.ASIDE],
-  [TAG_NAMES.B, TAG_ID.B],
-  [TAG_NAMES.BASE, TAG_ID.BASE],
-  [TAG_NAMES.BASEFONT, TAG_ID.BASEFONT],
-  [TAG_NAMES.BGSOUND, TAG_ID.BGSOUND],
-  [TAG_NAMES.BIG, TAG_ID.BIG],
-  [TAG_NAMES.BLOCKQUOTE, TAG_ID.BLOCKQUOTE],
-  [TAG_NAMES.BODY, TAG_ID.BODY],
-  [TAG_NAMES.BR, TAG_ID.BR],
-  [TAG_NAMES.BUTTON, TAG_ID.BUTTON],
-  [TAG_NAMES.CAPTION, TAG_ID.CAPTION],
-  [TAG_NAMES.CENTER, TAG_ID.CENTER],
-  [TAG_NAMES.CODE, TAG_ID.CODE],
-  [TAG_NAMES.COL, TAG_ID.COL],
-  [TAG_NAMES.COLGROUP, TAG_ID.COLGROUP],
-  [TAG_NAMES.DD, TAG_ID.DD],
-  [TAG_NAMES.DESC, TAG_ID.DESC],
-  [TAG_NAMES.DETAILS, TAG_ID.DETAILS],
-  [TAG_NAMES.DIALOG, TAG_ID.DIALOG],
-  [TAG_NAMES.DIR, TAG_ID.DIR],
-  [TAG_NAMES.DIV, TAG_ID.DIV],
-  [TAG_NAMES.DL, TAG_ID.DL],
-  [TAG_NAMES.DT, TAG_ID.DT],
-  [TAG_NAMES.EM, TAG_ID.EM],
-  [TAG_NAMES.EMBED, TAG_ID.EMBED],
-  [TAG_NAMES.FIELDSET, TAG_ID.FIELDSET],
-  [TAG_NAMES.FIGCAPTION, TAG_ID.FIGCAPTION],
-  [TAG_NAMES.FIGURE, TAG_ID.FIGURE],
-  [TAG_NAMES.FONT, TAG_ID.FONT],
-  [TAG_NAMES.FOOTER, TAG_ID.FOOTER],
-  [TAG_NAMES.FOREIGN_OBJECT, TAG_ID.FOREIGN_OBJECT],
-  [TAG_NAMES.FORM, TAG_ID.FORM],
-  [TAG_NAMES.FRAME, TAG_ID.FRAME],
-  [TAG_NAMES.FRAMESET, TAG_ID.FRAMESET],
-  [TAG_NAMES.H1, TAG_ID.H1],
-  [TAG_NAMES.H2, TAG_ID.H2],
-  [TAG_NAMES.H3, TAG_ID.H3],
-  [TAG_NAMES.H4, TAG_ID.H4],
-  [TAG_NAMES.H5, TAG_ID.H5],
-  [TAG_NAMES.H6, TAG_ID.H6],
-  [TAG_NAMES.HEAD, TAG_ID.HEAD],
-  [TAG_NAMES.HEADER, TAG_ID.HEADER],
-  [TAG_NAMES.HGROUP, TAG_ID.HGROUP],
-  [TAG_NAMES.HR, TAG_ID.HR],
-  [TAG_NAMES.HTML, TAG_ID.HTML],
-  [TAG_NAMES.I, TAG_ID.I],
-  [TAG_NAMES.IMG, TAG_ID.IMG],
-  [TAG_NAMES.IMAGE, TAG_ID.IMAGE],
-  [TAG_NAMES.INPUT, TAG_ID.INPUT],
-  [TAG_NAMES.IFRAME, TAG_ID.IFRAME],
-  [TAG_NAMES.KEYGEN, TAG_ID.KEYGEN],
-  [TAG_NAMES.LABEL, TAG_ID.LABEL],
-  [TAG_NAMES.LI, TAG_ID.LI],
-  [TAG_NAMES.LINK, TAG_ID.LINK],
-  [TAG_NAMES.LISTING, TAG_ID.LISTING],
-  [TAG_NAMES.MAIN, TAG_ID.MAIN],
-  [TAG_NAMES.MALIGNMARK, TAG_ID.MALIGNMARK],
-  [TAG_NAMES.MARQUEE, TAG_ID.MARQUEE],
-  [TAG_NAMES.MATH, TAG_ID.MATH],
-  [TAG_NAMES.MENU, TAG_ID.MENU],
-  [TAG_NAMES.META, TAG_ID.META],
-  [TAG_NAMES.MGLYPH, TAG_ID.MGLYPH],
-  [TAG_NAMES.MI, TAG_ID.MI],
-  [TAG_NAMES.MO, TAG_ID.MO],
-  [TAG_NAMES.MN, TAG_ID.MN],
-  [TAG_NAMES.MS, TAG_ID.MS],
-  [TAG_NAMES.MTEXT, TAG_ID.MTEXT],
-  [TAG_NAMES.NAV, TAG_ID.NAV],
-  [TAG_NAMES.NOBR, TAG_ID.NOBR],
-  [TAG_NAMES.NOFRAMES, TAG_ID.NOFRAMES],
-  [TAG_NAMES.NOEMBED, TAG_ID.NOEMBED],
-  [TAG_NAMES.NOSCRIPT, TAG_ID.NOSCRIPT],
-  [TAG_NAMES.OBJECT, TAG_ID.OBJECT],
-  [TAG_NAMES.OL, TAG_ID.OL],
-  [TAG_NAMES.OPTGROUP, TAG_ID.OPTGROUP],
-  [TAG_NAMES.OPTION, TAG_ID.OPTION],
-  [TAG_NAMES.P, TAG_ID.P],
-  [TAG_NAMES.PARAM, TAG_ID.PARAM],
-  [TAG_NAMES.PLAINTEXT, TAG_ID.PLAINTEXT],
-  [TAG_NAMES.PRE, TAG_ID.PRE],
-  [TAG_NAMES.RB, TAG_ID.RB],
-  [TAG_NAMES.RP, TAG_ID.RP],
-  [TAG_NAMES.RT, TAG_ID.RT],
-  [TAG_NAMES.RTC, TAG_ID.RTC],
-  [TAG_NAMES.RUBY, TAG_ID.RUBY],
-  [TAG_NAMES.S, TAG_ID.S],
-  [TAG_NAMES.SCRIPT, TAG_ID.SCRIPT],
-  [TAG_NAMES.SEARCH, TAG_ID.SEARCH],
-  [TAG_NAMES.SECTION, TAG_ID.SECTION],
-  [TAG_NAMES.SELECT, TAG_ID.SELECT],
-  [TAG_NAMES.SOURCE, TAG_ID.SOURCE],
-  [TAG_NAMES.SMALL, TAG_ID.SMALL],
-  [TAG_NAMES.SPAN, TAG_ID.SPAN],
-  [TAG_NAMES.STRIKE, TAG_ID.STRIKE],
-  [TAG_NAMES.STRONG, TAG_ID.STRONG],
-  [TAG_NAMES.STYLE, TAG_ID.STYLE],
-  [TAG_NAMES.SUB, TAG_ID.SUB],
-  [TAG_NAMES.SUMMARY, TAG_ID.SUMMARY],
-  [TAG_NAMES.SUP, TAG_ID.SUP],
-  [TAG_NAMES.TABLE, TAG_ID.TABLE],
-  [TAG_NAMES.TBODY, TAG_ID.TBODY],
-  [TAG_NAMES.TEMPLATE, TAG_ID.TEMPLATE],
-  [TAG_NAMES.TEXTAREA, TAG_ID.TEXTAREA],
-  [TAG_NAMES.TFOOT, TAG_ID.TFOOT],
-  [TAG_NAMES.TD, TAG_ID.TD],
-  [TAG_NAMES.TH, TAG_ID.TH],
-  [TAG_NAMES.THEAD, TAG_ID.THEAD],
-  [TAG_NAMES.TITLE, TAG_ID.TITLE],
-  [TAG_NAMES.TR, TAG_ID.TR],
-  [TAG_NAMES.TRACK, TAG_ID.TRACK],
-  [TAG_NAMES.TT, TAG_ID.TT],
-  [TAG_NAMES.U, TAG_ID.U],
-  [TAG_NAMES.UL, TAG_ID.UL],
-  [TAG_NAMES.SVG, TAG_ID.SVG],
-  [TAG_NAMES.VAR, TAG_ID.VAR],
-  [TAG_NAMES.WBR, TAG_ID.WBR],
-  [TAG_NAMES.XMP, TAG_ID.XMP]
-]);
-function getTagID(tagName) {
-  var _a3;
-  return (_a3 = TAG_NAME_TO_ID.get(tagName)) !== null && _a3 !== void 0 ? _a3 : TAG_ID.UNKNOWN;
-}
-var $ = TAG_ID;
-var SPECIAL_ELEMENTS = {
-  [NS.HTML]: /* @__PURE__ */ new Set([
-    $.ADDRESS,
-    $.APPLET,
-    $.AREA,
-    $.ARTICLE,
-    $.ASIDE,
-    $.BASE,
-    $.BASEFONT,
-    $.BGSOUND,
-    $.BLOCKQUOTE,
-    $.BODY,
-    $.BR,
-    $.BUTTON,
-    $.CAPTION,
-    $.CENTER,
-    $.COL,
-    $.COLGROUP,
-    $.DD,
-    $.DETAILS,
-    $.DIR,
-    $.DIV,
-    $.DL,
-    $.DT,
-    $.EMBED,
-    $.FIELDSET,
-    $.FIGCAPTION,
-    $.FIGURE,
-    $.FOOTER,
-    $.FORM,
-    $.FRAME,
-    $.FRAMESET,
-    $.H1,
-    $.H2,
-    $.H3,
-    $.H4,
-    $.H5,
-    $.H6,
-    $.HEAD,
-    $.HEADER,
-    $.HGROUP,
-    $.HR,
-    $.HTML,
-    $.IFRAME,
-    $.IMG,
-    $.INPUT,
-    $.LI,
-    $.LINK,
-    $.LISTING,
-    $.MAIN,
-    $.MARQUEE,
-    $.MENU,
-    $.META,
-    $.NAV,
-    $.NOEMBED,
-    $.NOFRAMES,
-    $.NOSCRIPT,
-    $.OBJECT,
-    $.OL,
-    $.P,
-    $.PARAM,
-    $.PLAINTEXT,
-    $.PRE,
-    $.SCRIPT,
-    $.SECTION,
-    $.SELECT,
-    $.SOURCE,
-    $.STYLE,
-    $.SUMMARY,
-    $.TABLE,
-    $.TBODY,
-    $.TD,
-    $.TEMPLATE,
-    $.TEXTAREA,
-    $.TFOOT,
-    $.TH,
-    $.THEAD,
-    $.TITLE,
-    $.TR,
-    $.TRACK,
-    $.UL,
-    $.WBR,
-    $.XMP
-  ]),
-  [NS.MATHML]: /* @__PURE__ */ new Set([$.MI, $.MO, $.MN, $.MS, $.MTEXT, $.ANNOTATION_XML]),
-  [NS.SVG]: /* @__PURE__ */ new Set([$.TITLE, $.FOREIGN_OBJECT, $.DESC]),
-  [NS.XLINK]: /* @__PURE__ */ new Set(),
-  [NS.XML]: /* @__PURE__ */ new Set(),
-  [NS.XMLNS]: /* @__PURE__ */ new Set()
-};
-var NUMBERED_HEADERS = /* @__PURE__ */ new Set([$.H1, $.H2, $.H3, $.H4, $.H5, $.H6]);
-var UNESCAPED_TEXT = /* @__PURE__ */ new Set([
-  TAG_NAMES.STYLE,
-  TAG_NAMES.SCRIPT,
-  TAG_NAMES.XMP,
-  TAG_NAMES.IFRAME,
-  TAG_NAMES.NOEMBED,
-  TAG_NAMES.NOFRAMES,
-  TAG_NAMES.PLAINTEXT
-]);
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tokenizer/index.js
-var ATTR_NAME_SET_THRESHOLD = 64;
-var State;
-(function(State2) {
-  State2[State2["DATA"] = 0] = "DATA";
-  State2[State2["RCDATA"] = 1] = "RCDATA";
-  State2[State2["RAWTEXT"] = 2] = "RAWTEXT";
-  State2[State2["SCRIPT_DATA"] = 3] = "SCRIPT_DATA";
-  State2[State2["PLAINTEXT"] = 4] = "PLAINTEXT";
-  State2[State2["TAG_OPEN"] = 5] = "TAG_OPEN";
-  State2[State2["END_TAG_OPEN"] = 6] = "END_TAG_OPEN";
-  State2[State2["TAG_NAME"] = 7] = "TAG_NAME";
-  State2[State2["RCDATA_LESS_THAN_SIGN"] = 8] = "RCDATA_LESS_THAN_SIGN";
-  State2[State2["RCDATA_END_TAG_OPEN"] = 9] = "RCDATA_END_TAG_OPEN";
-  State2[State2["RCDATA_END_TAG_NAME"] = 10] = "RCDATA_END_TAG_NAME";
-  State2[State2["RAWTEXT_LESS_THAN_SIGN"] = 11] = "RAWTEXT_LESS_THAN_SIGN";
-  State2[State2["RAWTEXT_END_TAG_OPEN"] = 12] = "RAWTEXT_END_TAG_OPEN";
-  State2[State2["RAWTEXT_END_TAG_NAME"] = 13] = "RAWTEXT_END_TAG_NAME";
-  State2[State2["SCRIPT_DATA_LESS_THAN_SIGN"] = 14] = "SCRIPT_DATA_LESS_THAN_SIGN";
-  State2[State2["SCRIPT_DATA_END_TAG_OPEN"] = 15] = "SCRIPT_DATA_END_TAG_OPEN";
-  State2[State2["SCRIPT_DATA_END_TAG_NAME"] = 16] = "SCRIPT_DATA_END_TAG_NAME";
-  State2[State2["SCRIPT_DATA_ESCAPE_START"] = 17] = "SCRIPT_DATA_ESCAPE_START";
-  State2[State2["SCRIPT_DATA_ESCAPE_START_DASH"] = 18] = "SCRIPT_DATA_ESCAPE_START_DASH";
-  State2[State2["SCRIPT_DATA_ESCAPED"] = 19] = "SCRIPT_DATA_ESCAPED";
-  State2[State2["SCRIPT_DATA_ESCAPED_DASH"] = 20] = "SCRIPT_DATA_ESCAPED_DASH";
-  State2[State2["SCRIPT_DATA_ESCAPED_DASH_DASH"] = 21] = "SCRIPT_DATA_ESCAPED_DASH_DASH";
-  State2[State2["SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN"] = 22] = "SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN";
-  State2[State2["SCRIPT_DATA_ESCAPED_END_TAG_OPEN"] = 23] = "SCRIPT_DATA_ESCAPED_END_TAG_OPEN";
-  State2[State2["SCRIPT_DATA_ESCAPED_END_TAG_NAME"] = 24] = "SCRIPT_DATA_ESCAPED_END_TAG_NAME";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPE_START"] = 25] = "SCRIPT_DATA_DOUBLE_ESCAPE_START";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED"] = 26] = "SCRIPT_DATA_DOUBLE_ESCAPED";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_DASH"] = 27] = "SCRIPT_DATA_DOUBLE_ESCAPED_DASH";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH"] = 28] = "SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN"] = 29] = "SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPE_END"] = 30] = "SCRIPT_DATA_DOUBLE_ESCAPE_END";
-  State2[State2["BEFORE_ATTRIBUTE_NAME"] = 31] = "BEFORE_ATTRIBUTE_NAME";
-  State2[State2["ATTRIBUTE_NAME"] = 32] = "ATTRIBUTE_NAME";
-  State2[State2["AFTER_ATTRIBUTE_NAME"] = 33] = "AFTER_ATTRIBUTE_NAME";
-  State2[State2["BEFORE_ATTRIBUTE_VALUE"] = 34] = "BEFORE_ATTRIBUTE_VALUE";
-  State2[State2["ATTRIBUTE_VALUE_DOUBLE_QUOTED"] = 35] = "ATTRIBUTE_VALUE_DOUBLE_QUOTED";
-  State2[State2["ATTRIBUTE_VALUE_SINGLE_QUOTED"] = 36] = "ATTRIBUTE_VALUE_SINGLE_QUOTED";
-  State2[State2["ATTRIBUTE_VALUE_UNQUOTED"] = 37] = "ATTRIBUTE_VALUE_UNQUOTED";
-  State2[State2["AFTER_ATTRIBUTE_VALUE_QUOTED"] = 38] = "AFTER_ATTRIBUTE_VALUE_QUOTED";
-  State2[State2["SELF_CLOSING_START_TAG"] = 39] = "SELF_CLOSING_START_TAG";
-  State2[State2["BOGUS_COMMENT"] = 40] = "BOGUS_COMMENT";
-  State2[State2["MARKUP_DECLARATION_OPEN"] = 41] = "MARKUP_DECLARATION_OPEN";
-  State2[State2["COMMENT_START"] = 42] = "COMMENT_START";
-  State2[State2["COMMENT_START_DASH"] = 43] = "COMMENT_START_DASH";
-  State2[State2["COMMENT"] = 44] = "COMMENT";
-  State2[State2["COMMENT_LESS_THAN_SIGN"] = 45] = "COMMENT_LESS_THAN_SIGN";
-  State2[State2["COMMENT_LESS_THAN_SIGN_BANG"] = 46] = "COMMENT_LESS_THAN_SIGN_BANG";
-  State2[State2["COMMENT_LESS_THAN_SIGN_BANG_DASH"] = 47] = "COMMENT_LESS_THAN_SIGN_BANG_DASH";
-  State2[State2["COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH"] = 48] = "COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH";
-  State2[State2["COMMENT_END_DASH"] = 49] = "COMMENT_END_DASH";
-  State2[State2["COMMENT_END"] = 50] = "COMMENT_END";
-  State2[State2["COMMENT_END_BANG"] = 51] = "COMMENT_END_BANG";
-  State2[State2["DOCTYPE"] = 52] = "DOCTYPE";
-  State2[State2["BEFORE_DOCTYPE_NAME"] = 53] = "BEFORE_DOCTYPE_NAME";
-  State2[State2["DOCTYPE_NAME"] = 54] = "DOCTYPE_NAME";
-  State2[State2["AFTER_DOCTYPE_NAME"] = 55] = "AFTER_DOCTYPE_NAME";
-  State2[State2["AFTER_DOCTYPE_PUBLIC_KEYWORD"] = 56] = "AFTER_DOCTYPE_PUBLIC_KEYWORD";
-  State2[State2["BEFORE_DOCTYPE_PUBLIC_IDENTIFIER"] = 57] = "BEFORE_DOCTYPE_PUBLIC_IDENTIFIER";
-  State2[State2["DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED"] = 58] = "DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED";
-  State2[State2["DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED"] = 59] = "DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED";
-  State2[State2["AFTER_DOCTYPE_PUBLIC_IDENTIFIER"] = 60] = "AFTER_DOCTYPE_PUBLIC_IDENTIFIER";
-  State2[State2["BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS"] = 61] = "BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS";
-  State2[State2["AFTER_DOCTYPE_SYSTEM_KEYWORD"] = 62] = "AFTER_DOCTYPE_SYSTEM_KEYWORD";
-  State2[State2["BEFORE_DOCTYPE_SYSTEM_IDENTIFIER"] = 63] = "BEFORE_DOCTYPE_SYSTEM_IDENTIFIER";
-  State2[State2["DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED"] = 64] = "DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED";
-  State2[State2["DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED"] = 65] = "DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED";
-  State2[State2["AFTER_DOCTYPE_SYSTEM_IDENTIFIER"] = 66] = "AFTER_DOCTYPE_SYSTEM_IDENTIFIER";
-  State2[State2["BOGUS_DOCTYPE"] = 67] = "BOGUS_DOCTYPE";
-  State2[State2["CDATA_SECTION"] = 68] = "CDATA_SECTION";
-  State2[State2["CDATA_SECTION_BRACKET"] = 69] = "CDATA_SECTION_BRACKET";
-  State2[State2["CDATA_SECTION_END"] = 70] = "CDATA_SECTION_END";
-  State2[State2["CHARACTER_REFERENCE"] = 71] = "CHARACTER_REFERENCE";
-  State2[State2["AMBIGUOUS_AMPERSAND"] = 72] = "AMBIGUOUS_AMPERSAND";
-})(State || (State = {}));
-var TokenizerMode = {
-  DATA: State.DATA,
-  RCDATA: State.RCDATA,
-  RAWTEXT: State.RAWTEXT,
-  SCRIPT_DATA: State.SCRIPT_DATA,
-  PLAINTEXT: State.PLAINTEXT,
-  CDATA_SECTION: State.CDATA_SECTION
-};
-function isAsciiDigit(cp) {
-  return cp >= CODE_POINTS.DIGIT_0 && cp <= CODE_POINTS.DIGIT_9;
-}
-function isAsciiUpper(cp) {
-  return cp >= CODE_POINTS.LATIN_CAPITAL_A && cp <= CODE_POINTS.LATIN_CAPITAL_Z;
-}
-function isAsciiLower(cp) {
-  return cp >= CODE_POINTS.LATIN_SMALL_A && cp <= CODE_POINTS.LATIN_SMALL_Z;
-}
-function isAsciiLetter(cp) {
-  return isAsciiLower(cp) || isAsciiUpper(cp);
-}
-function isAsciiAlphaNumeric(cp) {
-  return isAsciiLetter(cp) || isAsciiDigit(cp);
-}
-function toAsciiLower(cp) {
-  return cp + 32;
-}
-function isWhitespace(cp) {
-  return cp === CODE_POINTS.SPACE || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.TABULATION || cp === CODE_POINTS.FORM_FEED || cp === CODE_POINTS.CARRIAGE_RETURN;
-}
-function isScriptDataDoubleEscapeSequenceEnd(cp) {
-  return isWhitespace(cp) || cp === CODE_POINTS.SOLIDUS || cp === CODE_POINTS.GREATER_THAN_SIGN;
-}
-function getErrorForNumericCharacterReference(code) {
-  if (code === CODE_POINTS.NULL) {
-    return ERR.nullCharacterReference;
-  } else if (code > 1114111) {
-    return ERR.characterReferenceOutsideUnicodeRange;
-  } else if (isSurrogate(code)) {
-    return ERR.surrogateCharacterReference;
-  } else if (isUndefinedCodePoint(code)) {
-    return ERR.noncharacterCharacterReference;
-  } else if (isControlCodePoint(code) || code === CODE_POINTS.CARRIAGE_RETURN) {
-    return ERR.controlCharacterReference;
-  }
-  return null;
-}
-var Tokenizer = class {
-  constructor(options, handler) {
-    this.options = options;
-    this.handler = handler;
-    this.paused = false;
-    this.inLoop = false;
-    this.inForeignNode = false;
-    this.lastStartTagName = "";
-    this.active = false;
-    this.state = State.DATA;
-    this.returnState = State.DATA;
-    this.entityStartPos = 0;
-    this.consumedAfterSnapshot = -1;
-    this.currentCharacterToken = null;
-    this.currentToken = null;
-    this.currentAttr = { name: "", value: "" };
-    this.currentAttrLocation = null;
-    this.currentAttrNames = null;
-    this.runStart = 0;
-    this.runEnd = 0;
-    this.preprocessor = new Preprocessor(handler);
-    this.currentLocation = this.getCurrentLocation(-1);
-    this.entityDecoder = new HtmlEntityDecoder((cp, consumed) => {
-      this.preprocessor.pos = this.entityStartPos + consumed - 1;
-      if (!this._isCharacterReferenceInAttribute()) {
-        this._ensureCharacterToken(isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER);
-      }
-      this._extendRunWith(String.fromCodePoint(cp), 0);
-      this.entityStartPos = this.preprocessor.pos - consumed + 1;
-    }, handler.onParseError ? {
-      missingSemicolonAfterCharacterReference: () => {
-        this._err(ERR.missingSemicolonAfterCharacterReference, 1);
-      },
-      absenceOfDigitsInNumericCharacterReference: (consumed) => {
-        this._err(ERR.absenceOfDigitsInNumericCharacterReference, this.entityStartPos - this.preprocessor.pos + consumed);
-      },
-      validateNumericCharacterReference: (code) => {
-        const error62 = getErrorForNumericCharacterReference(code);
-        if (error62)
-          this._err(error62, 1);
-      }
-    } : void 0);
-  }
-  //Errors
-  _err(code, cpOffset = 0) {
-    var _a3, _b;
-    (_b = (_a3 = this.handler).onParseError) === null || _b === void 0 ? void 0 : _b.call(_a3, this.preprocessor.getError(code, cpOffset));
-  }
-  // NOTE: `offset` may never run across line boundaries.
-  getCurrentLocation(offset2) {
-    if (!this.options.sourceCodeLocationInfo) {
-      return null;
-    }
-    return {
-      startLine: this.preprocessor.line,
-      startCol: this.preprocessor.col - offset2,
-      startOffset: this.preprocessor.offset - offset2,
-      endLine: -1,
-      endCol: -1,
-      endOffset: -1
-    };
-  }
-  _runParsingLoop() {
-    if (this.inLoop)
-      return;
-    this.inLoop = true;
-    while (this.active && !this.paused) {
-      this.consumedAfterSnapshot = 0;
-      const cp = this._consume();
-      if (!this._ensureHibernation()) {
-        this._callState(cp);
-      }
-    }
-    this.inLoop = false;
-  }
-  //API
-  /** Emit buffered character tokens without completing the current token or emitting EOF. */
-  flushCharacters() {
-    var _a3;
-    if (this.inLoop) {
-      throw new Error("Cannot flush characters from a tokenizer callback");
-    }
-    const location = (_a3 = this.currentCharacterToken) === null || _a3 === void 0 ? void 0 : _a3.location;
-    let nextLocation = null;
-    if (location) {
-      nextLocation = this.getCharacterTokenEndLocation(location);
-      this.currentLocation = nextLocation;
-    }
-    this.inLoop = true;
-    try {
-      this._emitCurrentCharacterToken(nextLocation);
-    } finally {
-      this.inLoop = false;
-    }
-    this._runParsingLoop();
-  }
-  getCharacterTokenEndLocation(location) {
-    const endOffset = this.getCharacterTokenEndOffset();
-    const html = this.preprocessor.html.slice(location.startOffset - this.preprocessor.droppedBufferSize, endOffset - this.preprocessor.droppedBufferSize);
-    let line = location.startLine;
-    let lastLineBreak = -1;
-    for (let i = html.indexOf("\n"); i !== -1; i = html.indexOf("\n", i + 1)) {
-      line++;
-      lastLineBreak = i;
-    }
-    for (let i = html.indexOf("\r"); i !== -1; i = html.indexOf("\r", i + 1)) {
-      if (html.charCodeAt(i + 1) !== CODE_POINTS.LINE_FEED) {
-        line++;
-        lastLineBreak = Math.max(lastLineBreak, i);
-      }
-    }
-    return {
-      startLine: line,
-      startCol: lastLineBreak === -1 ? location.startCol + html.length : html.length - lastLineBreak,
-      startOffset: endOffset,
-      endLine: -1,
-      endCol: -1,
-      endOffset: -1
-    };
-  }
-  // Return the input boundary before any unfinished token or buffered delimiter.
-  getCharacterTokenEndOffset() {
-    var _a3;
-    const end = this.preprocessor.droppedBufferSize + this.preprocessor.pos + 1;
-    const tokenLocation = (_a3 = this.currentToken) === null || _a3 === void 0 ? void 0 : _a3.location;
-    switch (this.state) {
-      case State.TAG_OPEN:
-      case State.RCDATA_LESS_THAN_SIGN:
-      case State.RAWTEXT_LESS_THAN_SIGN:
-      case State.SCRIPT_DATA_LESS_THAN_SIGN:
-      case State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN:
-      case State.CDATA_SECTION_BRACKET: {
-        return end - 1;
-      }
-      case State.END_TAG_OPEN:
-      case State.MARKUP_DECLARATION_OPEN:
-      case State.RCDATA_END_TAG_OPEN:
-      case State.RCDATA_END_TAG_NAME:
-      case State.RAWTEXT_END_TAG_OPEN:
-      case State.RAWTEXT_END_TAG_NAME:
-      case State.SCRIPT_DATA_END_TAG_OPEN:
-      case State.SCRIPT_DATA_END_TAG_NAME:
-      case State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN:
-      case State.SCRIPT_DATA_ESCAPED_END_TAG_NAME:
-      case State.CDATA_SECTION_END: {
-        return end - 2;
-      }
-      case State.CHARACTER_REFERENCE: {
-        return this._isCharacterReferenceInAttribute() && tokenLocation ? tokenLocation.startOffset : this.preprocessor.droppedBufferSize + this.entityStartPos;
-      }
-      case State.DOCTYPE:
-      case State.BEFORE_DOCTYPE_NAME: {
-        return this.currentLocation.startOffset;
-      }
-      default: {
-        if (tokenLocation && (this.state === State.TAG_NAME || this.state >= State.BEFORE_ATTRIBUTE_NAME && this.state <= State.BOGUS_COMMENT || this.state >= State.COMMENT_START && this.state <= State.BOGUS_DOCTYPE)) {
-          return tokenLocation.startOffset;
-        }
-        return end;
-      }
-    }
-  }
-  pause() {
-    this.paused = true;
-  }
-  resume(writeCallback) {
-    if (!this.paused) {
-      throw new Error("Parser was already resumed");
-    }
-    this.paused = false;
-    if (this.inLoop)
-      return;
-    this._runParsingLoop();
-    if (!this.paused) {
-      writeCallback === null || writeCallback === void 0 ? void 0 : writeCallback();
-    }
-  }
-  write(chunk, isLastChunk, writeCallback) {
-    this.active = true;
-    this.preprocessor.write(chunk, isLastChunk);
-    this._runParsingLoop();
-    if (!this.paused) {
-      writeCallback === null || writeCallback === void 0 ? void 0 : writeCallback();
-    }
-  }
-  insertHtmlAtCurrentPos(chunk) {
-    this.active = true;
-    this.preprocessor.insertHtmlAtCurrentPos(chunk);
-    this._runParsingLoop();
-  }
-  /** @internal Flush completed streaming text without splitting an unfinished token. */
-  flushCurrentCharacterToken() {
-    if (this.paused || this.active || !this.currentCharacterToken || this.currentToken || this.state === State.DOCTYPE || this.state === State.BEFORE_DOCTYPE_NAME || !this.preprocessor.willDropParsedChunk()) {
-      return;
-    }
-    const pending = this.preprocessor.droppedBufferSize + this.preprocessor.pos + 1 - this.getCharacterTokenEndOffset();
-    this.preprocessor.advance();
-    this.currentLocation = this.getCurrentLocation(pending);
-    this.preprocessor.retreat(1);
-    this._emitCurrentCharacterToken(this.currentLocation);
-    this._createCharacterToken(TokenType.CHARACTER);
-    this.preprocessor.dropParsedChunk(Math.max(pending - 1, 0));
-    this.entityStartPos = this.preprocessor.pos + 1 - pending;
-  }
-  //Hibernation
-  _ensureHibernation() {
-    if (this.preprocessor.endOfChunkHit) {
-      this.preprocessor.retreat(this.consumedAfterSnapshot);
-      this.consumedAfterSnapshot = 0;
-      this.active = false;
-      return true;
-    }
-    return false;
-  }
-  //Consumption
-  _consume() {
-    this.consumedAfterSnapshot++;
-    return this.preprocessor.advance();
-  }
-  _advanceBy(count) {
-    this.consumedAfterSnapshot += count;
-    for (let i = 0; i < count; i++) {
-      this.preprocessor.advance();
-    }
-  }
-  _consumeSequenceIfMatch(pattern, caseSensitive) {
-    if (this.preprocessor.startsWith(pattern, caseSensitive)) {
-      this._advanceBy(pattern.length - 1);
-      return true;
-    }
-    return false;
-  }
-  //Token creation
-  _createStartTagToken() {
-    this._flushRun("");
-    this.currentToken = {
-      type: TokenType.START_TAG,
-      tagName: "",
-      tagID: TAG_ID.UNKNOWN,
-      selfClosing: false,
-      ackSelfClosing: false,
-      attrs: [],
-      location: this.getCurrentLocation(1)
-    };
-  }
-  _createEndTagToken() {
-    this._flushRun("");
-    this.currentToken = {
-      type: TokenType.END_TAG,
-      tagName: "",
-      tagID: TAG_ID.UNKNOWN,
-      selfClosing: false,
-      ackSelfClosing: false,
-      attrs: [],
-      location: this.getCurrentLocation(2)
-    };
-  }
-  _createCommentToken(offset2) {
-    this._flushRun("");
-    this.currentToken = {
-      type: TokenType.COMMENT,
-      data: "",
-      location: this.getCurrentLocation(offset2)
-    };
-  }
-  _createDoctypeToken(initialName) {
-    this._flushRun("");
-    this.currentToken = {
-      type: TokenType.DOCTYPE,
-      name: initialName,
-      forceQuirks: false,
-      publicId: null,
-      systemId: null,
-      location: this.currentLocation
-    };
-  }
-  _createCharacterToken(type) {
-    if (this.currentLocation) {
-      const start = this.currentLocation.startOffset - this.preprocessor.droppedBufferSize;
-      if (this.preprocessor.html[start] === "\n" && this.preprocessor.html[start - 1] === "\r") {
-        this.currentLocation.startOffset++;
-      }
-    }
-    this.currentCharacterToken = {
-      type,
-      chars: "",
-      location: this.currentLocation
-    };
-  }
-  //Tag attributes
-  _createAttr(attrNameFirstCh) {
-    this._flushRun("");
-    this.currentAttr = {
-      name: attrNameFirstCh,
-      value: ""
-    };
-    this.currentAttrLocation = this.getCurrentLocation(0);
-  }
-  _leaveAttrName() {
-    var _a3;
-    var _b;
-    const token = this.currentToken;
-    const { name: name2 } = this.currentAttr;
-    const names = this.currentAttrNames;
-    let duplicate;
-    if (names === null) {
-      duplicate = getTokenAttr(token, name2) !== null;
-      if (!duplicate && token.attrs.length === ATTR_NAME_SET_THRESHOLD) {
-        this.currentAttrNames = new Set(token.attrs.map((attr) => attr.name)).add(name2);
-      }
-    } else {
-      duplicate = names.has(name2);
-      if (!duplicate)
-        names.add(name2);
-    }
-    if (duplicate) {
-      this._err(ERR.duplicateAttribute);
-    } else {
-      token.attrs.push(this.currentAttr);
-      if (token.location && this.currentAttrLocation) {
-        const attrLocations = (_a3 = (_b = token.location).attrs) !== null && _a3 !== void 0 ? _a3 : _b.attrs = /* @__PURE__ */ Object.create(null);
-        attrLocations[this.currentAttr.name] = this.currentAttrLocation;
-        this._leaveAttrValue();
-      }
-    }
-  }
-  _leaveAttrValue() {
-    if (this.currentAttrLocation) {
-      this.currentAttrLocation.endLine = this.preprocessor.line;
-      this.currentAttrLocation.endCol = this.preprocessor.col;
-      this.currentAttrLocation.endOffset = this.preprocessor.offset;
-    }
-  }
-  /**
-   * Append the pending run and `text` to the attribute value, comment data or character token being built.
-   * The run is a string of its own: V8 copies a slice of fewer than 13 characters but lets a longer one share
-   * the input's buffer, which would keep that buffer alive for as long as any attribute value or text cut from
-   * it is; a concatenation is flattened into a buffer of its own when it is sliced.
-   */
-  _flushRun(text) {
-    if (this.runEnd === this.runStart && text.length === 0) {
-      return;
-    }
-    const slice = this.preprocessor.html.slice(this.runStart, this.runEnd);
-    const run = (slice.length < 13 ? slice : ` ${slice}`.slice(1)) + text;
-    const token = this.currentToken;
-    this.runStart = this.runEnd;
-    if (token === null) {
-      this.currentCharacterToken.chars += run;
-    } else if (token.type === TokenType.COMMENT) {
-      token.data += run;
-    } else {
-      this.currentAttr.value += run;
-    }
-  }
-  /** Extend the pending run by the current input code point, read as `cp`, or flush it and start a new one. */
-  _extendRun(cp) {
-    const { preprocessor } = this;
-    if (cp === CODE_POINTS.LINE_FEED && preprocessor.html.charCodeAt(preprocessor.pos) !== CODE_POINTS.LINE_FEED) {
-      this._flushRun("\n");
-      this.runStart = preprocessor.pos + 1;
-    } else {
-      const start = preprocessor.pos - Number(cp > 65535);
-      if (start !== this.runEnd) {
-        this._flushRun("");
-        this.runStart = start;
-      }
-    }
-    this.runEnd = preprocessor.pos + 1;
-  }
-  /**
-   * Extend the pending run by `text`, the input that ends `cpOffset` code points after the current one, or flush
-   * the run and append `text` where the input differs (a NUL replacement, a decoded reference, a dropped chunk).
-   */
-  _extendRunWith(text, cpOffset) {
-    const { preprocessor } = this;
-    const start = preprocessor.codePointStart + 1 + cpOffset - text.length;
-    if (start >= 0 && preprocessor.html.startsWith(text, start)) {
-      if (start !== this.runEnd) {
-        this._flushRun("");
-        this.runStart = start;
-      }
-    } else {
-      this._flushRun(text);
-      this.runStart = start + text.length;
-    }
-    this.runEnd = start + text.length;
-  }
-  //Token emission
-  prepareToken(ct) {
-    this._emitCurrentCharacterToken(ct.location);
-    this.currentToken = null;
-    if (ct.location) {
-      ct.location.endLine = this.preprocessor.line;
-      ct.location.endCol = this.preprocessor.col + 1;
-      ct.location.endOffset = this.preprocessor.offset + 1;
-    }
-    this.currentLocation = this.getCurrentLocation(-1);
-  }
-  emitCurrentTagToken() {
-    const ct = this.currentToken;
-    this.currentAttrNames = null;
-    this.prepareToken(ct);
-    ct.tagID = getTagID(ct.tagName);
-    if (ct.type === TokenType.START_TAG) {
-      this.lastStartTagName = ct.tagName;
-      this.handler.onStartTag(ct);
-    } else {
-      if (ct.attrs.length > 0) {
-        this._err(ERR.endTagWithAttributes);
-      }
-      if (ct.selfClosing) {
-        this._err(ERR.endTagWithTrailingSolidus);
-      }
-      this.handler.onEndTag(ct);
-    }
-    this.preprocessor.dropParsedChunk();
-  }
-  emitCurrentComment(ct) {
-    this.prepareToken(ct);
-    this.handler.onComment(ct);
-    this.preprocessor.dropParsedChunk();
-  }
-  emitCurrentDoctype(ct) {
-    this.prepareToken(ct);
-    this.handler.onDoctype(ct);
-    this.preprocessor.dropParsedChunk();
-  }
-  _emitCurrentCharacterToken(nextLocation) {
-    this._flushRun("");
-    if (this.currentCharacterToken) {
-      if (nextLocation && this.currentCharacterToken.location) {
-        this.currentCharacterToken.location.endLine = nextLocation.startLine;
-        this.currentCharacterToken.location.endCol = nextLocation.startCol;
-        this.currentCharacterToken.location.endOffset = nextLocation.startOffset;
-      }
-      switch (this.currentCharacterToken.type) {
-        case TokenType.CHARACTER: {
-          this.handler.onCharacter(this.currentCharacterToken);
-          break;
-        }
-        case TokenType.NULL_CHARACTER: {
-          this.handler.onNullCharacter(this.currentCharacterToken);
-          break;
-        }
-        case TokenType.WHITESPACE_CHARACTER: {
-          this.handler.onWhitespaceCharacter(this.currentCharacterToken);
-          break;
-        }
-      }
-      this.currentCharacterToken = null;
-    }
-  }
-  _emitEOFToken() {
-    var _a3, _b;
-    const location = this.getCurrentLocation(0);
-    if (location) {
-      location.endLine = location.startLine;
-      location.endCol = location.startCol;
-      location.endOffset = location.startOffset;
-    }
-    this._emitCurrentCharacterToken((_b = (_a3 = this.currentToken) === null || _a3 === void 0 ? void 0 : _a3.location) !== null && _b !== void 0 ? _b : location);
-    this.handler.onEof({ type: TokenType.EOF, location });
-    this.active = false;
-  }
-  //Characters emission
-  //OPTIMIZATION: The specification uses only one type of character token (one token per character).
-  //This causes a huge memory overhead and a lot of unnecessary parser loops. parse5 uses 3 groups of characters.
-  //If we have a sequence of characters that belong to the same group, the parser can process it
-  //as a single solid character token.
-  //So, there are 3 types of character tokens in parse5:
-  //1)TokenType.NULL_CHARACTER - \u0000-character sequences (e.g. '\u0000\u0000\u0000')
-  //2)TokenType.WHITESPACE_CHARACTER - any whitespace/new-line character sequences (e.g. '\n  \r\t   \f')
-  //3)TokenType.CHARACTER - any character sequence which don't belong to groups 1 and 2 (e.g. 'abcdef1234@@#$%^')
-  /** Make the current character token one of `type`, emitting the current one if it has another type. */
-  _ensureCharacterToken(type) {
-    if (this.currentCharacterToken) {
-      if (this.currentCharacterToken.type === type) {
-        return;
-      }
-      this.currentLocation = this.getCurrentLocation(0);
-      this._emitCurrentCharacterToken(this.currentLocation);
-      this.preprocessor.dropParsedChunk();
-    }
-    this._createCharacterToken(type);
-  }
-  /** Emit the current input code point, read as `cp`. */
-  _emitCodePoint(cp) {
-    const type = isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER;
-    const token = this.currentCharacterToken;
-    if (token === null || token.type !== type) {
-      this._ensureCharacterToken(type);
-    }
-    this._extendRun(cp);
-  }
-  //NOTE: used when we emit characters explicitly.
-  //This is always for non-whitespace and non-null characters, which allows us to avoid additional checks.
-  // Negative `cpOffset` values locate text emitted before the current input character.
-  _emitChars(ch, cpOffset = 0) {
-    if (this.options.sourceCodeLocationInfo && cpOffset !== 0 && this.currentCharacterToken && this.currentCharacterToken.type !== TokenType.CHARACTER) {
-      this.currentLocation = this.getCurrentLocation(ch.length - 1 - cpOffset);
-      this._emitCurrentCharacterToken(this.currentLocation);
-      this._createCharacterToken(TokenType.CHARACTER);
-    } else {
-      this._ensureCharacterToken(TokenType.CHARACTER);
-    }
-    this._extendRunWith(ch, cpOffset);
-  }
-  // Character reference helpers
-  _startCharacterReference() {
-    this.returnState = this.state;
-    this.state = State.CHARACTER_REFERENCE;
-    this.entityStartPos = this.preprocessor.pos;
-    this.entityDecoder.startEntity(this._isCharacterReferenceInAttribute() ? DecodingMode.Attribute : DecodingMode.Legacy);
-  }
-  _isCharacterReferenceInAttribute() {
-    return this.returnState === State.ATTRIBUTE_VALUE_DOUBLE_QUOTED || this.returnState === State.ATTRIBUTE_VALUE_SINGLE_QUOTED || this.returnState === State.ATTRIBUTE_VALUE_UNQUOTED;
-  }
-  _flushCodePointConsumedAsCharacterReference(cp) {
-    if (this._isCharacterReferenceInAttribute()) {
-      this._extendRun(cp);
-    } else {
-      this._emitCodePoint(cp);
-    }
-  }
-  // Calling states this way turns out to be much faster than any other approach.
-  _callState(cp) {
-    switch (this.state) {
-      case State.DATA: {
-        this._stateData(cp);
-        break;
-      }
-      case State.RCDATA: {
-        this._stateRcdata(cp);
-        break;
-      }
-      case State.RAWTEXT: {
-        this._stateRawtext(cp);
-        break;
-      }
-      case State.SCRIPT_DATA: {
-        this._stateScriptData(cp);
-        break;
-      }
-      case State.PLAINTEXT: {
-        this._statePlaintext(cp);
-        break;
-      }
-      case State.TAG_OPEN: {
-        this._stateTagOpen(cp);
-        break;
-      }
-      case State.END_TAG_OPEN: {
-        this._stateEndTagOpen(cp);
-        break;
-      }
-      case State.TAG_NAME: {
-        this._stateTagName(cp);
-        break;
-      }
-      case State.RCDATA_LESS_THAN_SIGN: {
-        this._stateRcdataLessThanSign(cp);
-        break;
-      }
-      case State.RCDATA_END_TAG_OPEN: {
-        this._stateRcdataEndTagOpen(cp);
-        break;
-      }
-      case State.RCDATA_END_TAG_NAME: {
-        this._stateRcdataEndTagName(cp);
-        break;
-      }
-      case State.RAWTEXT_LESS_THAN_SIGN: {
-        this._stateRawtextLessThanSign(cp);
-        break;
-      }
-      case State.RAWTEXT_END_TAG_OPEN: {
-        this._stateRawtextEndTagOpen(cp);
-        break;
-      }
-      case State.RAWTEXT_END_TAG_NAME: {
-        this._stateRawtextEndTagName(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_LESS_THAN_SIGN: {
-        this._stateScriptDataLessThanSign(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_END_TAG_OPEN: {
-        this._stateScriptDataEndTagOpen(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_END_TAG_NAME: {
-        this._stateScriptDataEndTagName(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPE_START: {
-        this._stateScriptDataEscapeStart(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPE_START_DASH: {
-        this._stateScriptDataEscapeStartDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED: {
-        this._stateScriptDataEscaped(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_DASH: {
-        this._stateScriptDataEscapedDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_DASH_DASH: {
-        this._stateScriptDataEscapedDashDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN: {
-        this._stateScriptDataEscapedLessThanSign(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN: {
-        this._stateScriptDataEscapedEndTagOpen(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_END_TAG_NAME: {
-        this._stateScriptDataEscapedEndTagName(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPE_START: {
-        this._stateScriptDataDoubleEscapeStart(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPED: {
-        this._stateScriptDataDoubleEscaped(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH: {
-        this._stateScriptDataDoubleEscapedDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH: {
-        this._stateScriptDataDoubleEscapedDashDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN: {
-        this._stateScriptDataDoubleEscapedLessThanSign(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPE_END: {
-        this._stateScriptDataDoubleEscapeEnd(cp);
-        break;
-      }
-      case State.BEFORE_ATTRIBUTE_NAME: {
-        this._stateBeforeAttributeName(cp);
-        break;
-      }
-      case State.ATTRIBUTE_NAME: {
-        this._stateAttributeName(cp);
-        break;
-      }
-      case State.AFTER_ATTRIBUTE_NAME: {
-        this._stateAfterAttributeName(cp);
-        break;
-      }
-      case State.BEFORE_ATTRIBUTE_VALUE: {
-        this._stateBeforeAttributeValue(cp);
-        break;
-      }
-      case State.ATTRIBUTE_VALUE_DOUBLE_QUOTED: {
-        this._stateAttributeValueDoubleQuoted(cp);
-        break;
-      }
-      case State.ATTRIBUTE_VALUE_SINGLE_QUOTED: {
-        this._stateAttributeValueSingleQuoted(cp);
-        break;
-      }
-      case State.ATTRIBUTE_VALUE_UNQUOTED: {
-        this._stateAttributeValueUnquoted(cp);
-        break;
-      }
-      case State.AFTER_ATTRIBUTE_VALUE_QUOTED: {
-        this._stateAfterAttributeValueQuoted(cp);
-        break;
-      }
-      case State.SELF_CLOSING_START_TAG: {
-        this._stateSelfClosingStartTag(cp);
-        break;
-      }
-      case State.BOGUS_COMMENT: {
-        this._stateBogusComment(cp);
-        break;
-      }
-      case State.MARKUP_DECLARATION_OPEN: {
-        this._stateMarkupDeclarationOpen(cp);
-        break;
-      }
-      case State.COMMENT_START: {
-        this._stateCommentStart(cp);
-        break;
-      }
-      case State.COMMENT_START_DASH: {
-        this._stateCommentStartDash(cp);
-        break;
-      }
-      case State.COMMENT: {
-        this._stateComment(cp);
-        break;
-      }
-      case State.COMMENT_LESS_THAN_SIGN: {
-        this._stateCommentLessThanSign(cp);
-        break;
-      }
-      case State.COMMENT_LESS_THAN_SIGN_BANG: {
-        this._stateCommentLessThanSignBang(cp);
-        break;
-      }
-      case State.COMMENT_LESS_THAN_SIGN_BANG_DASH: {
-        this._stateCommentLessThanSignBangDash(cp);
-        break;
-      }
-      case State.COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH: {
-        this._stateCommentLessThanSignBangDashDash(cp);
-        break;
-      }
-      case State.COMMENT_END_DASH: {
-        this._stateCommentEndDash(cp);
-        break;
-      }
-      case State.COMMENT_END: {
-        this._stateCommentEnd(cp);
-        break;
-      }
-      case State.COMMENT_END_BANG: {
-        this._stateCommentEndBang(cp);
-        break;
-      }
-      case State.DOCTYPE: {
-        this._stateDoctype(cp);
-        break;
-      }
-      case State.BEFORE_DOCTYPE_NAME: {
-        this._stateBeforeDoctypeName(cp);
-        break;
-      }
-      case State.DOCTYPE_NAME: {
-        this._stateDoctypeName(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_NAME: {
-        this._stateAfterDoctypeName(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_PUBLIC_KEYWORD: {
-        this._stateAfterDoctypePublicKeyword(cp);
-        break;
-      }
-      case State.BEFORE_DOCTYPE_PUBLIC_IDENTIFIER: {
-        this._stateBeforeDoctypePublicIdentifier(cp);
-        break;
-      }
-      case State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED: {
-        this._stateDoctypePublicIdentifierDoubleQuoted(cp);
-        break;
-      }
-      case State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED: {
-        this._stateDoctypePublicIdentifierSingleQuoted(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER: {
-        this._stateAfterDoctypePublicIdentifier(cp);
-        break;
-      }
-      case State.BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS: {
-        this._stateBetweenDoctypePublicAndSystemIdentifiers(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_SYSTEM_KEYWORD: {
-        this._stateAfterDoctypeSystemKeyword(cp);
-        break;
-      }
-      case State.BEFORE_DOCTYPE_SYSTEM_IDENTIFIER: {
-        this._stateBeforeDoctypeSystemIdentifier(cp);
-        break;
-      }
-      case State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED: {
-        this._stateDoctypeSystemIdentifierDoubleQuoted(cp);
-        break;
-      }
-      case State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED: {
-        this._stateDoctypeSystemIdentifierSingleQuoted(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER: {
-        this._stateAfterDoctypeSystemIdentifier(cp);
-        break;
-      }
-      case State.BOGUS_DOCTYPE: {
-        this._stateBogusDoctype(cp);
-        break;
-      }
-      case State.CDATA_SECTION: {
-        this._stateCdataSection(cp);
-        break;
-      }
-      case State.CDATA_SECTION_BRACKET: {
-        this._stateCdataSectionBracket(cp);
-        break;
-      }
-      case State.CDATA_SECTION_END: {
-        this._stateCdataSectionEnd(cp);
-        break;
-      }
-      case State.CHARACTER_REFERENCE: {
-        this._stateCharacterReference();
-        break;
-      }
-      case State.AMBIGUOUS_AMPERSAND: {
-        this._stateAmbiguousAmpersand(cp);
-        break;
-      }
-      default: {
-        throw new Error("Unknown state");
-      }
-    }
-  }
-  // State machine
-  // Data state
-  //------------------------------------------------------------------
-  _stateData(cp) {
-    switch (cp) {
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.TAG_OPEN;
-        break;
-      }
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitCodePoint(cp);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  //  RCDATA state
-  //------------------------------------------------------------------
-  _stateRcdata(cp) {
-    switch (cp) {
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.RCDATA_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // RAWTEXT state
-  //------------------------------------------------------------------
-  _stateRawtext(cp) {
-    switch (cp) {
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.RAWTEXT_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data state
-  //------------------------------------------------------------------
-  _stateScriptData(cp) {
-    switch (cp) {
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // PLAINTEXT state
-  //------------------------------------------------------------------
-  _statePlaintext(cp) {
-    switch (cp) {
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Tag open state
-  //------------------------------------------------------------------
-  _stateTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this._createStartTagToken();
-      this.state = State.TAG_NAME;
-      this._stateTagName(cp);
-    } else
-      switch (cp) {
-        case CODE_POINTS.EXCLAMATION_MARK: {
-          this.state = State.MARKUP_DECLARATION_OPEN;
-          break;
-        }
-        case CODE_POINTS.SOLIDUS: {
-          this.state = State.END_TAG_OPEN;
-          break;
-        }
-        case CODE_POINTS.QUESTION_MARK: {
-          this._err(ERR.unexpectedQuestionMarkInsteadOfTagName);
-          this._createCommentToken(1);
-          this.state = State.BOGUS_COMMENT;
-          this._stateBogusComment(cp);
-          break;
-        }
-        case CODE_POINTS.EOF: {
-          this._err(ERR.eofBeforeTagName);
-          this._emitChars("<", -1);
-          this._emitEOFToken();
-          break;
-        }
-        default: {
-          this._err(ERR.invalidFirstCharacterOfTagName);
-          this._emitChars("<", -1);
-          this.state = State.DATA;
-          this._stateData(cp);
-        }
-      }
-  }
-  // End tag open state
-  //------------------------------------------------------------------
-  _stateEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this._createEndTagToken();
-      this.state = State.TAG_NAME;
-      this._stateTagName(cp);
-    } else
-      switch (cp) {
-        case CODE_POINTS.GREATER_THAN_SIGN: {
-          this._err(ERR.missingEndTagName);
-          this.state = State.DATA;
-          break;
-        }
-        case CODE_POINTS.EOF: {
-          this._err(ERR.eofBeforeTagName);
-          this._emitChars("</", -1);
-          this._emitEOFToken();
-          break;
-        }
-        default: {
-          this._err(ERR.invalidFirstCharacterOfTagName);
-          this._createCommentToken(2);
-          this.state = State.BOGUS_COMMENT;
-          this._stateBogusComment(cp);
-        }
-      }
-  }
-  // Tag name state
-  //------------------------------------------------------------------
-  _stateTagName(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        break;
-      }
-      case CODE_POINTS.SOLIDUS: {
-        this.state = State.SELF_CLOSING_START_TAG;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token.tagName += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token.tagName += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
-      }
-    }
-  }
-  // RCDATA less-than sign state
-  //------------------------------------------------------------------
-  _stateRcdataLessThanSign(cp) {
-    if (cp === CODE_POINTS.SOLIDUS) {
-      this.state = State.RCDATA_END_TAG_OPEN;
-    } else {
-      this._emitChars("<", -1);
-      this.state = State.RCDATA;
-      this._stateRcdata(cp);
-    }
-  }
-  // RCDATA end tag open state
-  //------------------------------------------------------------------
-  _stateRcdataEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this.state = State.RCDATA_END_TAG_NAME;
-      this._stateRcdataEndTagName(cp);
-    } else {
-      this._emitChars("</", -1);
-      this.state = State.RCDATA;
-      this._stateRcdata(cp);
-    }
-  }
-  handleSpecialEndTag(_cp) {
-    if (!this.preprocessor.startsWith(this.lastStartTagName, false)) {
-      return !this._ensureHibernation();
-    }
-    this._createEndTagToken();
-    const token = this.currentToken;
-    token.tagName = this.lastStartTagName;
-    const cp = this.preprocessor.peek(this.lastStartTagName.length);
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this._advanceBy(this.lastStartTagName.length);
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        return false;
-      }
-      case CODE_POINTS.SOLIDUS: {
-        this._advanceBy(this.lastStartTagName.length);
-        this.state = State.SELF_CLOSING_START_TAG;
-        return false;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._advanceBy(this.lastStartTagName.length);
-        this.emitCurrentTagToken();
-        this.state = State.DATA;
-        return false;
-      }
-      default: {
-        this.currentToken = null;
-        return !this._ensureHibernation();
-      }
-    }
-  }
-  // RCDATA end tag name state
-  //------------------------------------------------------------------
-  _stateRcdataEndTagName(cp) {
-    if (this.handleSpecialEndTag(cp)) {
-      this._emitChars("</", -1);
-      this.state = State.RCDATA;
-      this._stateRcdata(cp);
-    }
-  }
-  // RAWTEXT less-than sign state
-  //------------------------------------------------------------------
-  _stateRawtextLessThanSign(cp) {
-    if (cp === CODE_POINTS.SOLIDUS) {
-      this.state = State.RAWTEXT_END_TAG_OPEN;
-    } else {
-      this._emitChars("<", -1);
-      this.state = State.RAWTEXT;
-      this._stateRawtext(cp);
-    }
-  }
-  // RAWTEXT end tag open state
-  //------------------------------------------------------------------
-  _stateRawtextEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this.state = State.RAWTEXT_END_TAG_NAME;
-      this._stateRawtextEndTagName(cp);
-    } else {
-      this._emitChars("</", -1);
-      this.state = State.RAWTEXT;
-      this._stateRawtext(cp);
-    }
-  }
-  // RAWTEXT end tag name state
-  //------------------------------------------------------------------
-  _stateRawtextEndTagName(cp) {
-    if (this.handleSpecialEndTag(cp)) {
-      this._emitChars("</", -1);
-      this.state = State.RAWTEXT;
-      this._stateRawtext(cp);
-    }
-  }
-  // Script data less-than sign state
-  //------------------------------------------------------------------
-  _stateScriptDataLessThanSign(cp) {
-    switch (cp) {
-      case CODE_POINTS.SOLIDUS: {
-        this.state = State.SCRIPT_DATA_END_TAG_OPEN;
-        break;
-      }
-      case CODE_POINTS.EXCLAMATION_MARK: {
-        this.state = State.SCRIPT_DATA_ESCAPE_START;
-        this._emitChars("<!");
-        break;
-      }
-      default: {
-        this._emitChars("<", -1);
-        this.state = State.SCRIPT_DATA;
-        this._stateScriptData(cp);
-      }
-    }
-  }
-  // Script data end tag open state
-  //------------------------------------------------------------------
-  _stateScriptDataEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this.state = State.SCRIPT_DATA_END_TAG_NAME;
-      this._stateScriptDataEndTagName(cp);
-    } else {
-      this._emitChars("</", -1);
-      this.state = State.SCRIPT_DATA;
-      this._stateScriptData(cp);
-    }
-  }
-  // Script data end tag name state
-  //------------------------------------------------------------------
-  _stateScriptDataEndTagName(cp) {
-    if (this.handleSpecialEndTag(cp)) {
-      this._emitChars("</", -1);
-      this.state = State.SCRIPT_DATA;
-      this._stateScriptData(cp);
-    }
-  }
-  // Script data escape start state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapeStart(cp) {
-    if (cp === CODE_POINTS.HYPHEN_MINUS) {
-      this.state = State.SCRIPT_DATA_ESCAPE_START_DASH;
-      this._emitChars("-");
-    } else {
-      this.state = State.SCRIPT_DATA;
-      this._stateScriptData(cp);
-    }
-  }
-  // Script data escape start dash state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapeStartDash(cp) {
-    if (cp === CODE_POINTS.HYPHEN_MINUS) {
-      this.state = State.SCRIPT_DATA_ESCAPED_DASH_DASH;
-      this._emitChars("-");
-    } else {
-      this.state = State.SCRIPT_DATA;
-      this._stateScriptData(cp);
-    }
-  }
-  // Script data escaped state
-  //------------------------------------------------------------------
-  _stateScriptDataEscaped(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.SCRIPT_DATA_ESCAPED_DASH;
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data escaped dash state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedDash(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.SCRIPT_DATA_ESCAPED_DASH_DASH;
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.state = State.SCRIPT_DATA_ESCAPED;
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this.state = State.SCRIPT_DATA_ESCAPED;
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data escaped dash dash state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedDashDash(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA;
-        this._emitChars(">");
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.state = State.SCRIPT_DATA_ESCAPED;
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this.state = State.SCRIPT_DATA_ESCAPED;
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data escaped less-than sign state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedLessThanSign(cp) {
-    if (cp === CODE_POINTS.SOLIDUS) {
-      this.state = State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN;
-    } else if (isAsciiLetter(cp)) {
-      this._emitChars("<", -1);
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPE_START;
-      this._stateScriptDataDoubleEscapeStart(cp);
-    } else {
-      this._emitChars("<", -1);
-      this.state = State.SCRIPT_DATA_ESCAPED;
-      this._stateScriptDataEscaped(cp);
-    }
-  }
-  // Script data escaped end tag open state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this.state = State.SCRIPT_DATA_ESCAPED_END_TAG_NAME;
-      this._stateScriptDataEscapedEndTagName(cp);
-    } else {
-      this._emitChars("</", -1);
-      this.state = State.SCRIPT_DATA_ESCAPED;
-      this._stateScriptDataEscaped(cp);
-    }
-  }
-  // Script data escaped end tag name state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedEndTagName(cp) {
-    if (this.handleSpecialEndTag(cp)) {
-      this._emitChars("</", -1);
-      this.state = State.SCRIPT_DATA_ESCAPED;
-      this._stateScriptDataEscaped(cp);
-    }
-  }
-  // Script data double escape start state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapeStart(cp) {
-    if (this.preprocessor.startsWith(SEQUENCES.SCRIPT, false) && isScriptDataDoubleEscapeSequenceEnd(this.preprocessor.peek(SEQUENCES.SCRIPT.length))) {
-      this._emitCodePoint(cp);
-      for (let i = 0; i < SEQUENCES.SCRIPT.length; i++) {
-        this._emitCodePoint(this._consume());
-      }
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-    } else if (!this._ensureHibernation()) {
-      this.state = State.SCRIPT_DATA_ESCAPED;
-      this._stateScriptDataEscaped(cp);
-    }
-  }
-  // Script data double escaped state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscaped(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH;
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
-        this._emitChars("<");
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data double escaped dash state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapedDash(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH;
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
-        this._emitChars("<");
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data double escaped dash dash state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapedDashDash(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
-        this._emitChars("<");
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA;
-        this._emitChars(">");
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data double escaped less-than sign state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapedLessThanSign(cp) {
-    if (cp === CODE_POINTS.SOLIDUS) {
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPE_END;
-      this._emitChars("/");
-    } else {
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-      this._stateScriptDataDoubleEscaped(cp);
-    }
-  }
-  // Script data double escape end state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapeEnd(cp) {
-    if (this.preprocessor.startsWith(SEQUENCES.SCRIPT, false) && isScriptDataDoubleEscapeSequenceEnd(this.preprocessor.peek(SEQUENCES.SCRIPT.length))) {
-      this._emitCodePoint(cp);
-      for (let i = 0; i < SEQUENCES.SCRIPT.length; i++) {
-        this._emitCodePoint(this._consume());
-      }
-      this.state = State.SCRIPT_DATA_ESCAPED;
-    } else if (!this._ensureHibernation()) {
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-      this._stateScriptDataDoubleEscaped(cp);
-    }
-  }
-  // Before attribute name state
-  //------------------------------------------------------------------
-  _stateBeforeAttributeName(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.SOLIDUS:
-      case CODE_POINTS.GREATER_THAN_SIGN:
-      case CODE_POINTS.EOF: {
-        this.state = State.AFTER_ATTRIBUTE_NAME;
-        this._stateAfterAttributeName(cp);
-        break;
-      }
-      case CODE_POINTS.EQUALS_SIGN: {
-        this._err(ERR.unexpectedEqualsSignBeforeAttributeName);
-        this._createAttr("=");
-        this.state = State.ATTRIBUTE_NAME;
-        break;
-      }
-      default: {
-        this._createAttr("");
-        this.state = State.ATTRIBUTE_NAME;
-        this._stateAttributeName(cp);
-      }
-    }
-  }
-  // Attribute name state
-  //------------------------------------------------------------------
-  _stateAttributeName(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED:
-      case CODE_POINTS.SOLIDUS:
-      case CODE_POINTS.GREATER_THAN_SIGN:
-      case CODE_POINTS.EOF: {
-        this._leaveAttrName();
-        this.state = State.AFTER_ATTRIBUTE_NAME;
-        this._stateAfterAttributeName(cp);
-        break;
-      }
-      case CODE_POINTS.EQUALS_SIGN: {
-        this._leaveAttrName();
-        this.state = State.BEFORE_ATTRIBUTE_VALUE;
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK:
-      case CODE_POINTS.APOSTROPHE:
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this._err(ERR.unexpectedCharacterInAttributeName);
-        this.currentAttr.name += String.fromCodePoint(cp);
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.currentAttr.name += REPLACEMENT_CHARACTER;
-        break;
-      }
-      default: {
-        this.currentAttr.name += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
-      }
-    }
-  }
-  // After attribute name state
-  //------------------------------------------------------------------
-  _stateAfterAttributeName(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.SOLIDUS: {
-        this.state = State.SELF_CLOSING_START_TAG;
-        break;
-      }
-      case CODE_POINTS.EQUALS_SIGN: {
-        this.state = State.BEFORE_ATTRIBUTE_VALUE;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._createAttr("");
-        this.state = State.ATTRIBUTE_NAME;
-        this._stateAttributeName(cp);
-      }
-    }
-  }
-  // Before attribute value state
-  //------------------------------------------------------------------
-  _stateBeforeAttributeValue(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        this.state = State.ATTRIBUTE_VALUE_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        this.state = State.ATTRIBUTE_VALUE_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingAttributeValue);
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      default: {
-        this.state = State.ATTRIBUTE_VALUE_UNQUOTED;
-        this._stateAttributeValueUnquoted(cp);
-      }
-    }
-  }
-  // Attribute value (double-quoted) state
-  //------------------------------------------------------------------
-  _stateAttributeValueDoubleQuoted(cp) {
-    switch (cp) {
-      case CODE_POINTS.QUOTATION_MARK: {
-        this.state = State.AFTER_ATTRIBUTE_VALUE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // Attribute value (single-quoted) state
-  //------------------------------------------------------------------
-  _stateAttributeValueSingleQuoted(cp) {
-    switch (cp) {
-      case CODE_POINTS.APOSTROPHE: {
-        this.state = State.AFTER_ATTRIBUTE_VALUE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // Attribute value (unquoted) state
-  //------------------------------------------------------------------
-  _stateAttributeValueUnquoted(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this._leaveAttrValue();
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        break;
-      }
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._leaveAttrValue();
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK:
-      case CODE_POINTS.APOSTROPHE:
-      case CODE_POINTS.LESS_THAN_SIGN:
-      case CODE_POINTS.EQUALS_SIGN:
-      case CODE_POINTS.GRAVE_ACCENT: {
-        this._err(ERR.unexpectedCharacterInUnquotedAttributeValue);
-        this._extendRun(cp);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // After attribute value (quoted) state
-  //------------------------------------------------------------------
-  _stateAfterAttributeValueQuoted(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this._leaveAttrValue();
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        break;
-      }
-      case CODE_POINTS.SOLIDUS: {
-        this._leaveAttrValue();
-        this.state = State.SELF_CLOSING_START_TAG;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._leaveAttrValue();
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingWhitespaceBetweenAttributes);
-        this._leaveAttrValue();
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        this._stateBeforeAttributeName(cp);
-      }
-    }
-  }
-  // Self-closing start tag state
-  //------------------------------------------------------------------
-  _stateSelfClosingStartTag(cp) {
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        const token = this.currentToken;
-        token.selfClosing = true;
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.unexpectedSolidusInTag);
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        this._stateBeforeAttributeName(cp);
-      }
-    }
-  }
-  // Bogus comment state
-  //------------------------------------------------------------------
-  _stateBogusComment(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentComment(token);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this.emitCurrentComment(token);
-        this._emitEOFToken();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // Markup declaration open state
-  //------------------------------------------------------------------
-  _stateMarkupDeclarationOpen(cp) {
-    if (this._consumeSequenceIfMatch(SEQUENCES.DASH_DASH, true)) {
-      this._createCommentToken(SEQUENCES.DASH_DASH.length + 1);
-      this.state = State.COMMENT_START;
-    } else if (this._consumeSequenceIfMatch(SEQUENCES.DOCTYPE, false)) {
-      this.currentLocation = this.getCurrentLocation(SEQUENCES.DOCTYPE.length + 1);
-      this.state = State.DOCTYPE;
-    } else if (this._consumeSequenceIfMatch(SEQUENCES.CDATA_START, true)) {
-      if (this.inForeignNode) {
-        this.state = State.CDATA_SECTION;
-      } else {
-        this._err(ERR.cdataInHtmlContent);
-        this._createCommentToken(SEQUENCES.CDATA_START.length + 1);
-        this.currentToken.data = "[CDATA[";
-        this.state = State.BOGUS_COMMENT;
-      }
-    } else if (!this._ensureHibernation()) {
-      this._err(ERR.incorrectlyOpenedComment);
-      this._createCommentToken(2);
-      this.state = State.BOGUS_COMMENT;
-      this._stateBogusComment(cp);
-    }
-  }
-  // Comment start state
-  //------------------------------------------------------------------
-  _stateCommentStart(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.COMMENT_START_DASH;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptClosingOfEmptyComment);
-        this.state = State.DATA;
-        const token = this.currentToken;
-        this.emitCurrentComment(token);
-        break;
-      }
-      default: {
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment start dash state
-  //------------------------------------------------------------------
-  _stateCommentStartDash(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.COMMENT_END;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptClosingOfEmptyComment);
-        this.state = State.DATA;
-        this.emitCurrentComment(token);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRunWith("-", -1);
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment state
-  //------------------------------------------------------------------
-  _stateComment(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.COMMENT_END_DASH;
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this._extendRunWith("<", 0);
-        this.state = State.COMMENT_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // Comment less-than sign state
-  //------------------------------------------------------------------
-  _stateCommentLessThanSign(cp) {
-    switch (cp) {
-      case CODE_POINTS.EXCLAMATION_MARK: {
-        this._extendRunWith("!", 0);
-        this.state = State.COMMENT_LESS_THAN_SIGN_BANG;
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this._extendRunWith("<", 0);
-        break;
-      }
-      default: {
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment less-than sign bang state
-  //------------------------------------------------------------------
-  _stateCommentLessThanSignBang(cp) {
-    if (cp === CODE_POINTS.HYPHEN_MINUS) {
-      this.state = State.COMMENT_LESS_THAN_SIGN_BANG_DASH;
-    } else {
-      this.state = State.COMMENT;
-      this._stateComment(cp);
-    }
-  }
-  // Comment less-than sign bang dash state
-  //------------------------------------------------------------------
-  _stateCommentLessThanSignBangDash(cp) {
-    if (cp === CODE_POINTS.HYPHEN_MINUS) {
-      this.state = State.COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH;
-    } else {
-      this.state = State.COMMENT_END_DASH;
-      this._stateCommentEndDash(cp);
-    }
-  }
-  // Comment less-than sign bang dash dash state
-  //------------------------------------------------------------------
-  _stateCommentLessThanSignBangDashDash(cp) {
-    if (cp !== CODE_POINTS.GREATER_THAN_SIGN && cp !== CODE_POINTS.EOF) {
-      this._err(ERR.nestedComment);
-    }
-    this.state = State.COMMENT_END;
-    this._stateCommentEnd(cp);
-  }
-  // Comment end dash state
-  //------------------------------------------------------------------
-  _stateCommentEndDash(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.COMMENT_END;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRunWith("-", -1);
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment end state
-  //------------------------------------------------------------------
-  _stateCommentEnd(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentComment(token);
-        break;
-      }
-      case CODE_POINTS.EXCLAMATION_MARK: {
-        this.state = State.COMMENT_END_BANG;
-        break;
-      }
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this._extendRunWith("-", -2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRunWith("--", -1);
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment end bang state
-  //------------------------------------------------------------------
-  _stateCommentEndBang(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this._extendRunWith("--!", -1);
-        this.state = State.COMMENT_END_DASH;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.incorrectlyClosedComment);
-        this.state = State.DATA;
-        this.emitCurrentComment(token);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRunWith("--!", -1);
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // DOCTYPE state
-  //------------------------------------------------------------------
-  _stateDoctype(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BEFORE_DOCTYPE_NAME;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.BEFORE_DOCTYPE_NAME;
-        this._stateBeforeDoctypeName(cp);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        this._createDoctypeToken(null);
-        const token = this.currentToken;
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingWhitespaceBeforeDoctypeName);
-        this.state = State.BEFORE_DOCTYPE_NAME;
-        this._stateBeforeDoctypeName(cp);
-      }
-    }
-  }
-  // Before DOCTYPE name state
-  //------------------------------------------------------------------
-  _stateBeforeDoctypeName(cp) {
-    if (isAsciiUpper(cp)) {
-      this._createDoctypeToken(String.fromCharCode(toAsciiLower(cp)));
-      this.state = State.DOCTYPE_NAME;
-    } else
-      switch (cp) {
-        case CODE_POINTS.SPACE:
-        case CODE_POINTS.LINE_FEED:
-        case CODE_POINTS.TABULATION:
-        case CODE_POINTS.FORM_FEED: {
-          break;
-        }
-        case CODE_POINTS.NULL: {
-          this._err(ERR.unexpectedNullCharacter);
-          this._createDoctypeToken(REPLACEMENT_CHARACTER);
-          this.state = State.DOCTYPE_NAME;
-          break;
-        }
-        case CODE_POINTS.GREATER_THAN_SIGN: {
-          this._err(ERR.missingDoctypeName);
-          this._createDoctypeToken(null);
-          const token = this.currentToken;
-          token.forceQuirks = true;
-          this.emitCurrentDoctype(token);
-          this.state = State.DATA;
-          break;
-        }
-        case CODE_POINTS.EOF: {
-          this._err(ERR.eofInDoctype);
-          this._createDoctypeToken(null);
-          const token = this.currentToken;
-          token.forceQuirks = true;
-          this.emitCurrentDoctype(token);
-          this._emitEOFToken();
-          break;
-        }
-        default: {
-          this._createDoctypeToken(String.fromCodePoint(cp));
-          this.state = State.DOCTYPE_NAME;
-        }
-      }
-  }
-  // DOCTYPE name state
-  //------------------------------------------------------------------
-  _stateDoctypeName(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.AFTER_DOCTYPE_NAME;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token);
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token.name += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token.name += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
-      }
-    }
-  }
-  // After DOCTYPE name state
-  //------------------------------------------------------------------
-  _stateAfterDoctypeName(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        if (this._consumeSequenceIfMatch(SEQUENCES.PUBLIC, false)) {
-          this.state = State.AFTER_DOCTYPE_PUBLIC_KEYWORD;
-        } else if (this._consumeSequenceIfMatch(SEQUENCES.SYSTEM, false)) {
-          this.state = State.AFTER_DOCTYPE_SYSTEM_KEYWORD;
-        } else if (!this._ensureHibernation()) {
-          this._err(ERR.invalidCharacterSequenceAfterDoctypeName);
-          token.forceQuirks = true;
-          this.state = State.BOGUS_DOCTYPE;
-          this._stateBogusDoctype(cp);
-        }
-      }
-    }
-  }
-  // After DOCTYPE public keyword state
-  //------------------------------------------------------------------
-  _stateAfterDoctypePublicKeyword(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BEFORE_DOCTYPE_PUBLIC_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        this._err(ERR.missingWhitespaceAfterDoctypePublicKeyword);
-        token.publicId = "";
-        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        this._err(ERR.missingWhitespaceAfterDoctypePublicKeyword);
-        token.publicId = "";
-        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingDoctypePublicIdentifier);
-        token.forceQuirks = true;
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypePublicIdentifier);
-        token.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // Before DOCTYPE public identifier state
-  //------------------------------------------------------------------
-  _stateBeforeDoctypePublicIdentifier(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        token.publicId = "";
-        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        token.publicId = "";
-        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingDoctypePublicIdentifier);
-        token.forceQuirks = true;
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypePublicIdentifier);
-        token.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // DOCTYPE public identifier (double-quoted) state
-  //------------------------------------------------------------------
-  _stateDoctypePublicIdentifierDoubleQuoted(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.QUOTATION_MARK: {
-        this.state = State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token.publicId += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptDoctypePublicIdentifier);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token.publicId += String.fromCodePoint(cp);
-      }
-    }
-  }
-  // DOCTYPE public identifier (single-quoted) state
-  //------------------------------------------------------------------
-  _stateDoctypePublicIdentifierSingleQuoted(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.APOSTROPHE: {
-        this.state = State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token.publicId += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptDoctypePublicIdentifier);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token.publicId += String.fromCodePoint(cp);
-      }
-    }
-  }
-  // After DOCTYPE public identifier state
-  //------------------------------------------------------------------
-  _stateAfterDoctypePublicIdentifier(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token);
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        this._err(ERR.missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers);
-        token.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        this._err(ERR.missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers);
-        token.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
-        token.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // Between DOCTYPE public and system identifiers state
-  //------------------------------------------------------------------
-  _stateBetweenDoctypePublicAndSystemIdentifiers(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.emitCurrentDoctype(token);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        token.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        token.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
-        token.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // After DOCTYPE system keyword state
-  //------------------------------------------------------------------
-  _stateAfterDoctypeSystemKeyword(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BEFORE_DOCTYPE_SYSTEM_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        this._err(ERR.missingWhitespaceAfterDoctypeSystemKeyword);
-        token.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        this._err(ERR.missingWhitespaceAfterDoctypeSystemKeyword);
-        token.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingDoctypeSystemIdentifier);
-        token.forceQuirks = true;
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
-        token.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // Before DOCTYPE system identifier state
-  //------------------------------------------------------------------
-  _stateBeforeDoctypeSystemIdentifier(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        token.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        token.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingDoctypeSystemIdentifier);
-        token.forceQuirks = true;
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
-        token.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // DOCTYPE system identifier (double-quoted) state
-  //------------------------------------------------------------------
-  _stateDoctypeSystemIdentifierDoubleQuoted(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.QUOTATION_MARK: {
-        this.state = State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token.systemId += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptDoctypeSystemIdentifier);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token.systemId += String.fromCodePoint(cp);
-      }
-    }
-  }
-  // DOCTYPE system identifier (single-quoted) state
-  //------------------------------------------------------------------
-  _stateDoctypeSystemIdentifierSingleQuoted(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.APOSTROPHE: {
-        this.state = State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token.systemId += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptDoctypeSystemIdentifier);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token.systemId += String.fromCodePoint(cp);
-      }
-    }
-  }
-  // After DOCTYPE system identifier state
-  //------------------------------------------------------------------
-  _stateAfterDoctypeSystemIdentifier(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.emitCurrentDoctype(token);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token.forceQuirks = true;
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.unexpectedCharacterAfterDoctypeSystemIdentifier);
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // Bogus DOCTYPE state
-  //------------------------------------------------------------------
-  _stateBogusDoctype(cp) {
-    const token = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.emitCurrentDoctype(token);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this.emitCurrentDoctype(token);
-        this._emitEOFToken();
-        break;
-      }
-      default:
-    }
-  }
-  // CDATA section state
-  //------------------------------------------------------------------
-  _stateCdataSection(cp) {
-    switch (cp) {
-      case CODE_POINTS.RIGHT_SQUARE_BRACKET: {
-        this.state = State.CDATA_SECTION_BRACKET;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInCdata);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // CDATA section bracket state
-  //------------------------------------------------------------------
-  _stateCdataSectionBracket(cp) {
-    if (cp === CODE_POINTS.RIGHT_SQUARE_BRACKET) {
-      this.state = State.CDATA_SECTION_END;
-    } else {
-      this._emitChars("]", -1);
-      this.state = State.CDATA_SECTION;
-      this._stateCdataSection(cp);
-    }
-  }
-  // CDATA section end state
-  //------------------------------------------------------------------
-  _stateCdataSectionEnd(cp) {
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.RIGHT_SQUARE_BRACKET: {
-        this._emitChars("]", -2);
-        break;
-      }
-      default: {
-        this._emitChars("]]", -1);
-        this.state = State.CDATA_SECTION;
-        this._stateCdataSection(cp);
-      }
-    }
-  }
-  // Character reference state
-  //------------------------------------------------------------------
-  _stateCharacterReference() {
-    let length3 = this.entityDecoder.write(this.preprocessor.html, this.preprocessor.pos);
-    if (length3 < 0) {
-      if (this.preprocessor.lastChunkWritten) {
-        length3 = this.entityDecoder.end();
-      } else {
-        this.active = false;
-        this.preprocessor.pos = this.preprocessor.html.length - 1;
-        this.consumedAfterSnapshot = 0;
-        this.preprocessor.endOfChunkHit = true;
-        return;
-      }
-    }
-    if (length3 === 0) {
-      this.preprocessor.pos = this.entityStartPos;
-      this._flushCodePointConsumedAsCharacterReference(CODE_POINTS.AMPERSAND);
-      this.state = !this._isCharacterReferenceInAttribute() && isAsciiAlphaNumeric(this.preprocessor.peek(1)) ? State.AMBIGUOUS_AMPERSAND : this.returnState;
-    } else {
-      this.state = this.returnState;
-    }
-  }
-  // Ambiguos ampersand state
-  //------------------------------------------------------------------
-  _stateAmbiguousAmpersand(cp) {
-    if (isAsciiAlphaNumeric(cp)) {
-      this._flushCodePointConsumedAsCharacterReference(cp);
-    } else {
-      if (cp === CODE_POINTS.SEMICOLON) {
-        this._err(ERR.unknownNamedCharacterReference);
-      }
-      this.state = this.returnState;
-      this._callState(cp);
-    }
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/open-element-stack.js
-var IMPLICIT_END_TAG_REQUIRED = /* @__PURE__ */ new Set([TAG_ID.DD, TAG_ID.DT, TAG_ID.LI, TAG_ID.OPTGROUP, TAG_ID.OPTION, TAG_ID.P, TAG_ID.RB, TAG_ID.RP, TAG_ID.RT, TAG_ID.RTC]);
-var IMPLICIT_END_TAG_REQUIRED_THOROUGHLY = /* @__PURE__ */ new Set([
-  ...IMPLICIT_END_TAG_REQUIRED,
-  TAG_ID.CAPTION,
-  TAG_ID.COLGROUP,
-  TAG_ID.TBODY,
-  TAG_ID.TD,
-  TAG_ID.TFOOT,
-  TAG_ID.TH,
-  TAG_ID.THEAD,
-  TAG_ID.TR
-]);
-var INDEX_DEPTH = 64;
-var SVG_KEYS = 256;
-var MATHML_KEYS = 512;
-var NAME_KEYS = 768;
-var NUMBERED_HEADERS2 = [TAG_ID.H1, TAG_ID.H2, TAG_ID.H3, TAG_ID.H4, TAG_ID.H5, TAG_ID.H6];
-var TABLE_BODIES = [TAG_ID.TBODY, TAG_ID.TFOOT, TAG_ID.THEAD];
-var TABLE_ROW_CONTEXT = [TAG_ID.TR, TAG_ID.TEMPLATE, TAG_ID.HTML];
-var TABLE_BODY_CONTEXT = [...TABLE_BODIES, TAG_ID.TEMPLATE, TAG_ID.HTML];
-var TABLE_CONTEXT = [TAG_ID.TABLE, TAG_ID.TEMPLATE, TAG_ID.HTML];
-var TABLE_CELLS = [TAG_ID.TD, TAG_ID.TH];
-var SPECIAL = 1;
-var LIST_ITEM_BOUNDARY = 2;
-var SCOPE = 4;
-var LIST_ITEM_SCOPE = 8;
-var BUTTON_SCOPE = 16;
-var TABLE_SCOPE = 32;
-var KEY_CLASSES = new Uint8Array(NAME_KEYS);
-for (const [ns, offset2] of [
-  [NS.HTML, 0],
-  [NS.SVG, SVG_KEYS],
-  [NS.MATHML, MATHML_KEYS]
-]) {
-  for (const tn of SPECIAL_ELEMENTS[ns]) {
-    KEY_CLASSES[offset2 + tn] = ns === NS.HTML && (tn === TAG_ID.ADDRESS || tn === TAG_ID.DIV || tn === TAG_ID.P) ? SPECIAL : SPECIAL | LIST_ITEM_BOUNDARY;
-  }
-}
-for (const key of [
-  TAG_ID.APPLET,
-  TAG_ID.CAPTION,
-  TAG_ID.HTML,
-  TAG_ID.MARQUEE,
-  TAG_ID.OBJECT,
-  TAG_ID.TABLE,
-  TAG_ID.TD,
-  TAG_ID.TEMPLATE,
-  TAG_ID.TH,
-  SVG_KEYS + TAG_ID.DESC,
-  SVG_KEYS + TAG_ID.FOREIGN_OBJECT,
-  SVG_KEYS + TAG_ID.TITLE,
-  MATHML_KEYS + TAG_ID.ANNOTATION_XML,
-  MATHML_KEYS + TAG_ID.MI,
-  MATHML_KEYS + TAG_ID.MN,
-  MATHML_KEYS + TAG_ID.MO,
-  MATHML_KEYS + TAG_ID.MS,
-  MATHML_KEYS + TAG_ID.MTEXT
-]) {
-  KEY_CLASSES[key] |= SCOPE | LIST_ITEM_SCOPE | BUTTON_SCOPE;
-}
-KEY_CLASSES[TAG_ID.OL] |= LIST_ITEM_SCOPE;
-KEY_CLASSES[TAG_ID.UL] |= LIST_ITEM_SCOPE;
-KEY_CLASSES[TAG_ID.BUTTON] |= BUTTON_SCOPE;
-KEY_CLASSES[TAG_ID.TABLE] |= TABLE_SCOPE;
-KEY_CLASSES[TAG_ID.HTML] |= TABLE_SCOPE;
-var FORMATTING_TAGS = new Uint8Array(NAME_KEYS);
-for (const tn of [TAG_ID.A, TAG_ID.B, TAG_ID.BIG, TAG_ID.CODE, TAG_ID.EM, TAG_ID.FONT, TAG_ID.I, TAG_ID.NOBR, TAG_ID.S, TAG_ID.SMALL, TAG_ID.STRIKE, TAG_ID.STRONG, TAG_ID.TT, TAG_ID.U]) {
-  FORMATTING_TAGS[tn] = 1;
-}
-function tagKey(ns, tagID) {
-  if (tagID === TAG_ID.UNKNOWN)
-    return -1;
-  switch (ns) {
-    case NS.HTML: {
-      return tagID;
-    }
-    case NS.SVG: {
-      return SVG_KEYS + tagID;
-    }
-    case NS.MATHML: {
-      return MATHML_KEYS + tagID;
-    }
-    default: {
-      return -1;
-    }
-  }
-}
-var OpenElementStack = class {
-  get currentTmplContentOrNode() {
-    return this._isInTemplate() ? this.treeAdapter.getTemplateContent(this.current) : this.current;
-  }
-  constructor(document, treeAdapter, handler) {
-    this.treeAdapter = treeAdapter;
-    this.handler = handler;
-    this.items = [];
-    this.tagIDs = [];
-    this.stackTop = -1;
-    this.depth = 0;
-    this.tmplCount = 0;
-    this.currentTagId = TAG_ID.UNKNOWN;
-    this.indexed = false;
-    this.below = [];
-    this.above = [];
-    this.keys = [];
-    this.keyPrev = [];
-    this.keyNext = [];
-    this.keyTops = new Int32Array(0);
-    this.specials = [];
-    this.listItemBoundaries = [];
-    this.scopeBoundaries = [];
-    this.htmlSlots = [];
-    this.formattingSlots = /* @__PURE__ */ new Map();
-    this.current = document;
-  }
-  /** The slot of an open element, or -1. */
-  _indexOf(element) {
-    if (this.indexed) {
-      const idx = this.formattingSlots.get(element);
-      if (idx !== void 0)
-        return idx;
-      if (FORMATTING_TAGS[getTagID(this.treeAdapter.getTagName(element))])
-        return -1;
-    }
-    return this.items.lastIndexOf(element, this.stackTop);
-  }
-  /** The slot of the open element below the one at `idx`, or -1. */
-  slotBelow(idx) {
-    return this.indexed ? this.below[idx] : idx - 1;
-  }
-  /** The slot of the open element above the one at `idx`, or -1. */
-  slotAbove(idx) {
-    if (this.indexed)
-      return this.above[idx];
-    return idx === this.stackTop ? -1 : idx + 1;
-  }
-  //Update current element
-  _isInTemplate() {
-    return this.currentTagId === TAG_ID.TEMPLATE && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML;
-  }
-  _updateCurrentElement() {
-    this.current = this.items[this.stackTop];
-    this.currentTagId = this.tagIDs[this.stackTop];
-  }
-  //Index
-  _nameKey(ns, tagName, create2) {
-    var _a3, _b;
-    const name2 = `${ns} ${tagName}`;
-    let key = (_a3 = this.nameKeys) === null || _a3 === void 0 ? void 0 : _a3.get(name2);
-    if (key === void 0 && create2) {
-      (_b = this.nameKeys) !== null && _b !== void 0 ? _b : this.nameKeys = /* @__PURE__ */ new Map();
-      key = NAME_KEYS + this.nameKeys.size;
-      this.nameKeys.set(name2, key);
-      if (key === this.keyTops.length) {
-        const keyTops = new Int32Array(2 * key).fill(-1);
-        keyTops.set(this.keyTops);
-        this.keyTops = keyTops;
-      }
-    }
-    return key !== null && key !== void 0 ? key : -1;
-  }
-  /** Indexes the open elements once the stack is `INDEX_DEPTH` deep. */
-  _indexAll() {
-    this.indexed = true;
-    this.keyTops = new Int32Array(NAME_KEYS).fill(-1);
-    for (let i = 0; i <= this.stackTop; i++)
-      this._index(i, i - 1);
-  }
-  /** Indexes the element at `slot`, above the open element at `belowIdx`. */
-  _index(slot, belowIdx) {
-    const element = this.items[slot];
-    const tagID = this.tagIDs[slot];
-    const ns = this.treeAdapter.getNamespaceURI(element);
-    let key = tagKey(ns, tagID);
-    if (key === -1)
-      key = this._nameKey(ns, this.treeAdapter.getTagName(element), true);
-    const keyPrev = this.keyTops[key];
-    this.keys[slot] = key;
-    this.keyPrev[slot] = keyPrev;
-    this.keyNext[slot] = -1;
-    if (keyPrev !== -1)
-      this.keyNext[keyPrev] = slot;
-    this.keyTops[key] = slot;
-    this.above[slot] = -1;
-    this._link(slot, belowIdx, ns === NS.HTML);
-    if (FORMATTING_TAGS[tagID])
-      this.formattingSlots.set(element, slot);
-  }
-  /** Puts the indexed element at `slot` above the one at `belowIdx`, and counts the elements of each class. */
-  _link(slot, belowIdx, isHtml) {
-    const key = this.keys[slot];
-    const classes = key < NAME_KEYS ? KEY_CLASSES[key] : 0;
-    this.below[slot] = belowIdx;
-    if (belowIdx === -1) {
-      this.specials[slot] = classes & SPECIAL;
-      this.listItemBoundaries[slot] = (classes & LIST_ITEM_BOUNDARY) >> 1;
-      this.scopeBoundaries[slot] = (classes & SCOPE) >> 2;
-      this.htmlSlots[slot] = isHtml ? slot : -1;
-    } else {
-      this.above[belowIdx] = slot;
-      this.specials[slot] = this.specials[belowIdx] + (classes & SPECIAL);
-      this.listItemBoundaries[slot] = this.listItemBoundaries[belowIdx] + ((classes & LIST_ITEM_BOUNDARY) >> 1);
-      this.scopeBoundaries[slot] = this.scopeBoundaries[belowIdx] + ((classes & SCOPE) >> 2);
-      this.htmlSlots[slot] = isHtml ? slot : this.htmlSlots[belowIdx];
-    }
-  }
-  /** Takes the element at `slot` out of the index, except for the links between slots. */
-  _unindex(slot) {
-    const key = this.keys[slot];
-    const keyPrev = this.keyPrev[slot];
-    const keyNext = this.keyNext[slot];
-    if (keyPrev !== -1)
-      this.keyNext[keyPrev] = keyNext;
-    if (keyNext === -1)
-      this.keyTops[key] = keyPrev;
-    else
-      this.keyPrev[keyNext] = keyPrev;
-    if (FORMATTING_TAGS[this.tagIDs[slot]])
-      this.formattingSlots.delete(this.items[slot]);
-  }
-  /** Moves the indexed element at `from` down to the free slot `to`, keeping its key chain in order. */
-  _move(from, to) {
-    const element = this.items[from];
-    const key = this.keys[from];
-    const keyPrev = this.keyPrev[from];
-    const keyNext = this.keyNext[from];
-    this.items[to] = element;
-    this.tagIDs[to] = this.tagIDs[from];
-    this.keys[to] = key;
-    this.keyPrev[to] = keyPrev;
-    this.keyNext[to] = keyNext;
-    if (keyPrev !== -1)
-      this.keyNext[keyPrev] = to;
-    if (keyNext === -1)
-      this.keyTops[key] = to;
-    else
-      this.keyPrev[keyNext] = to;
-    if (FORMATTING_TAGS[this.tagIDs[to]])
-      this.formattingSlots.set(element, to);
-  }
-  //Search by tag
-  /** The slot of the topmost open HTML element with this tag, or -1. */
-  indexOfTopmost(tagID) {
-    if (this.indexed)
-      return this.keyTops[tagID];
-    for (let i = this.stackTop; i >= 0; i--) {
-      if (this.tagIDs[i] === tagID && this.treeAdapter.getNamespaceURI(this.items[i]) === NS.HTML)
-        return i;
-    }
-    return -1;
-  }
-  /** The slot of the topmost open HTML element with any of these tags, or -1. */
-  indexOfTopmostOf(tagIDs) {
-    if (this.indexed) {
-      let top = -1;
-      for (const tagID of tagIDs) {
-        if (this.keyTops[tagID] > top)
-          top = this.keyTops[tagID];
-      }
-      return top;
-    }
-    for (let i = this.stackTop; i >= 0; i--) {
-      if (tagIDs.includes(this.tagIDs[i]) && this.treeAdapter.getNamespaceURI(this.items[i]) === NS.HTML)
-        return i;
-    }
-    return -1;
-  }
-  /** The slot of the topmost open element in this namespace with this tag name, or -1. */
-  indexOfTopmostByName(ns, tagName) {
-    if (this.indexed) {
-      let key = tagKey(ns, getTagID(tagName));
-      if (key === -1)
-        key = this._nameKey(ns, tagName, false);
-      return key === -1 ? -1 : this.keyTops[key];
-    }
-    for (let i = this.stackTop; i >= 0; i--) {
-      const element = this.items[i];
-      if (this.treeAdapter.getTagName(element) === tagName && this.treeAdapter.getNamespaceURI(element) === ns) {
-        return i;
-      }
-    }
-    return -1;
-  }
-  /** The slot of the topmost open HTML element, or -1. */
-  indexOfTopmostHtmlElement() {
-    if (this.indexed)
-      return this.stackTop === -1 ? -1 : this.htmlSlots[this.stackTop];
-    let i = this.stackTop;
-    while (i >= 0 && this.treeAdapter.getNamespaceURI(this.items[i]) !== NS.HTML)
-      i--;
-    return i;
-  }
-  /** Whether an element of the classes is open above the slot `idx`, on a stack that is not indexed. */
-  _hasAbove(idx, classes) {
-    for (let i = this.stackTop; i > idx; i--) {
-      const key = tagKey(this.treeAdapter.getNamespaceURI(this.items[i]), this.tagIDs[i]);
-      if (key !== -1 && KEY_CLASSES[key] & classes)
-        return true;
-    }
-    return false;
-  }
-  /** Whether a special element is open above the slot `idx`. */
-  hasSpecialElementAbove(idx) {
-    return this.indexed ? this.specials[this.stackTop] !== this.specials[idx] : this._hasAbove(idx, SPECIAL);
-  }
-  /** Whether a special element other than HTML `address`, `div` and `p` is open above the slot `idx`. */
-  hasListItemBoundaryAbove(idx) {
-    return this.indexed ? this.listItemBoundaries[this.stackTop] !== this.listItemBoundaries[idx] : this._hasAbove(idx, LIST_ITEM_BOUNDARY);
-  }
-  //Mutations
-  push(element, tagID) {
-    const belowIdx = this.stackTop;
-    this.stackTop++;
-    this.depth++;
-    this.items[this.stackTop] = element;
-    this.current = element;
-    this.tagIDs[this.stackTop] = tagID;
-    this.currentTagId = tagID;
-    if (this.indexed)
-      this._index(this.stackTop, belowIdx);
-    else if (this.depth === INDEX_DEPTH)
-      this._indexAll();
-    if (this._isInTemplate()) {
-      this.tmplCount++;
-    }
-    this.handler.onItemPush(element, tagID, true);
-  }
-  /** Pops the current element without calling the handler. */
-  _popCurrent() {
-    if (this.tmplCount > 0 && this._isInTemplate()) {
-      this.tmplCount--;
-    }
-    if (this.indexed) {
-      this._unindex(this.stackTop);
-      this.stackTop = this.below[this.stackTop];
-      if (this.stackTop !== -1)
-        this.above[this.stackTop] = -1;
-    } else {
-      this.stackTop--;
-    }
-    this.depth--;
-    this._updateCurrentElement();
-  }
-  pop() {
-    const popped = this.current;
-    this._popCurrent();
-    this.handler.onItemPop(popped, true);
-  }
-  replace(oldElement, newElement) {
-    const idx = this._indexOf(oldElement);
-    this.items[idx] = newElement;
-    if (this.indexed && FORMATTING_TAGS[this.tagIDs[idx]]) {
-      this.formattingSlots.delete(oldElement);
-      this.formattingSlots.set(newElement, idx);
-    }
-    if (idx === this.stackTop) {
-      this.current = newElement;
-    }
-  }
-  /**
-   * The adoption agency's last stack step: removes the formatting element at `formattingIdx` and opens `element`
-   * directly above the furthest block at `furthestBlockIdx`. On an indexed stack, only formatting elements the agency
-   * kept are still open between them; the furthest block, with those directly below it, moves down by one slot, and
-   * `element` takes the furthest block's slot. No open element above the furthest block moves, and as all these
-   * elements are HTML elements and only the furthest block is special, the counts above it stay the same.
-   */
-  replaceFormattingElement(formattingIdx, furthestBlockIdx, element, tagID) {
-    const formattingElement = this.items[formattingIdx];
-    if (!this.indexed) {
-      this.items.splice(formattingIdx, 1);
-      this.tagIDs.splice(formattingIdx, 1);
-      this.handler.onItemPop(formattingElement, false);
-      this.items.splice(furthestBlockIdx, 0, element);
-      this.tagIDs.splice(furthestBlockIdx, 0, tagID);
-      if (furthestBlockIdx === this.stackTop)
-        this._updateCurrentElement();
-      if (this.current && this.currentTagId !== void 0) {
-        this.handler.onItemPush(this.current, this.currentTagId, furthestBlockIdx === this.stackTop);
-      }
-      return;
-    }
-    const key = this.keys[formattingIdx];
-    const belowIdx = this.below[formattingIdx];
-    const aboveIdx = this.above[furthestBlockIdx];
-    const kept = [];
-    for (let i = this.above[formattingIdx]; i !== furthestBlockIdx; i = this.above[i])
-      kept.push(i);
-    const keyNext = this.keyNext[formattingIdx];
-    this._unindex(formattingIdx);
-    this.items[formattingIdx] = void 0;
-    this.handler.onItemPop(formattingElement, false);
-    let free = furthestBlockIdx - 1;
-    while (kept.length > 0 && kept[kept.length - 1] === free) {
-      kept.pop();
-      free--;
-    }
-    for (let i = free + 1; i <= furthestBlockIdx; i++)
-      this._move(i, i - 1);
-    const keyPrev = keyNext === -1 ? this.keyTops[key] : this.keyPrev[keyNext];
-    this.items[furthestBlockIdx] = element;
-    this.tagIDs[furthestBlockIdx] = tagID;
-    this.keys[furthestBlockIdx] = key;
-    this.keyPrev[furthestBlockIdx] = keyPrev;
-    this.keyNext[furthestBlockIdx] = keyNext;
-    if (keyPrev !== -1)
-      this.keyNext[keyPrev] = furthestBlockIdx;
-    if (keyNext === -1)
-      this.keyTops[key] = furthestBlockIdx;
-    else
-      this.keyPrev[keyNext] = furthestBlockIdx;
-    if (FORMATTING_TAGS[tagID])
-      this.formattingSlots.set(element, furthestBlockIdx);
-    let prev = belowIdx;
-    for (const i of kept) {
-      this._link(i, prev, true);
-      prev = i;
-    }
-    for (let i = free; i < furthestBlockIdx; i++) {
-      this._link(i, prev, true);
-      prev = i;
-    }
-    this._link(furthestBlockIdx, prev, true);
-    if (aboveIdx === -1)
-      this._updateCurrentElement();
-    if (this.current && this.currentTagId !== void 0) {
-      this.handler.onItemPush(this.current, this.currentTagId, aboveIdx === -1);
-    }
-  }
-  popUntilTagNamePopped(tagName) {
-    this.shortenToLength(Math.max(this.indexOfTopmost(tagName), 0));
-  }
-  shortenToLength(idx) {
-    while (this.stackTop >= idx) {
-      const popped = this.current;
-      this._popCurrent();
-      this.handler.onItemPop(popped, this.stackTop < idx);
-    }
-  }
-  popUntilElementPopped(element) {
-    const idx = this._indexOf(element);
-    this.shortenToLength(Math.max(idx, 0));
-  }
-  popUntilNumberedHeaderPopped() {
-    this.shortenToLength(Math.max(this.indexOfTopmostOf(NUMBERED_HEADERS2), 0));
-  }
-  popUntilTableCellPopped() {
-    this.shortenToLength(Math.max(this.indexOfTopmostOf(TABLE_CELLS), 0));
-  }
-  popAllUpToHtmlElement() {
-    this.tmplCount = 0;
-    this.shortenToLength(1);
-  }
-  clearBackToTableContext() {
-    this.shortenToLength(this.indexOfTopmostOf(TABLE_CONTEXT) + 1);
-  }
-  clearBackToTableBodyContext() {
-    this.shortenToLength(this.indexOfTopmostOf(TABLE_BODY_CONTEXT) + 1);
-  }
-  clearBackToTableRowContext() {
-    this.shortenToLength(this.indexOfTopmostOf(TABLE_ROW_CONTEXT) + 1);
-  }
-  remove(element) {
-    const idx = this._indexOf(element);
-    if (idx !== -1)
-      this.removeAt(idx);
-  }
-  /** Removes the open element at the slot `idx`; on an indexed stack, the elements above it keep their slots. */
-  removeAt(idx) {
-    if (idx === this.stackTop) {
-      this.pop();
-      return;
-    }
-    const element = this.items[idx];
-    this.depth--;
-    if (this.indexed) {
-      const classes = this.keys[idx] < NAME_KEYS ? KEY_CLASSES[this.keys[idx]] : 0;
-      const belowIdx = this.below[idx];
-      const aboveIdx = this.above[idx];
-      this._unindex(idx);
-      this.items[idx] = void 0;
-      this.below[aboveIdx] = belowIdx;
-      if (belowIdx !== -1)
-        this.above[belowIdx] = aboveIdx;
-      if (classes !== 0) {
-        for (let i = aboveIdx; i !== -1; i = this.above[i]) {
-          this.specials[i] -= classes & SPECIAL;
-          this.listItemBoundaries[i] -= (classes & LIST_ITEM_BOUNDARY) >> 1;
-          this.scopeBoundaries[i] -= (classes & SCOPE) >> 2;
-        }
-      }
-      const html = belowIdx === -1 ? -1 : this.htmlSlots[belowIdx];
-      for (let i = aboveIdx; i !== -1 && this.htmlSlots[i] === idx; i = this.above[i]) {
-        this.htmlSlots[i] = html;
-      }
-    } else {
-      this.items.splice(idx, 1);
-      this.tagIDs.splice(idx, 1);
-      this.stackTop--;
-      this._updateCurrentElement();
-    }
-    this.handler.onItemPop(element, false);
-  }
-  //Search
-  tryPeekProperlyNestedBodyElement() {
-    return this.stackTop >= 1 && this.tagIDs[1] === TAG_ID.BODY ? this.items[1] : null;
-  }
-  contains(element) {
-    return this._indexOf(element) > -1;
-  }
-  getCommonAncestor(element) {
-    const idx = this._indexOf(element);
-    const belowIdx = idx === -1 ? -1 : this.slotBelow(idx);
-    return belowIdx === -1 ? null : this.items[belowIdx];
-  }
-  isRootHtmlElementCurrent() {
-    return this.stackTop === 0 && this.tagIDs[0] === TAG_ID.HTML;
-  }
-  //Element in scope
-  /**
-   * On an indexed stack: whether no element of the `scope` class is open above the slot `target`. A target that is not
-   * open is in scope only on a stack without such an element, as a scan from the top would end there.
-   */
-  _isInScope(target2, scope3) {
-    let boundary = -1;
-    switch (scope3) {
-      case LIST_ITEM_SCOPE: {
-        boundary = Math.max(this.keyTops[TAG_ID.OL], this.keyTops[TAG_ID.UL]);
-        break;
-      }
-      case BUTTON_SCOPE: {
-        boundary = this.keyTops[TAG_ID.BUTTON];
-        break;
-      }
-      case TABLE_SCOPE: {
-        boundary = Math.max(this.keyTops[TAG_ID.TABLE], this.keyTops[TAG_ID.HTML]);
-        return target2 === -1 ? boundary === -1 : target2 >= boundary;
-      }
-      default:
-    }
-    return target2 === -1 ? boundary === -1 && (this.stackTop === -1 || this.scopeBoundaries[this.stackTop] === 0) : target2 >= boundary && this.scopeBoundaries[this.stackTop] === this.scopeBoundaries[target2];
-  }
-  /**
-   * On a stack that is not indexed: whether an HTML element with the tag, or one of the tags, and if passed the element
-   * itself, is open above every element of the `scope` class; true if neither is open.
-   */
-  _scanScope(tagID, tagIDs, scope3, element) {
-    for (let i = this.stackTop; i >= 0; i--) {
-      const key = tagKey(this.treeAdapter.getNamespaceURI(this.items[i]), this.tagIDs[i]);
-      if (key === -1)
-        continue;
-      if ((tagIDs ? tagIDs.includes(key) : key === tagID) && (!element || this.items[i] === element))
-        return true;
-      if (KEY_CLASSES[key] & scope3)
-        return false;
-    }
-    return true;
-  }
-  /** If `element` is passed, only that element (which has to be a `tagName` element) is looked for. */
-  hasInScope(tagName, element) {
-    if (!this.indexed)
-      return this._scanScope(tagName, null, SCOPE, element);
-    return this._isInScope(element ? this._indexOf(element) : this.keyTops[tagName], SCOPE);
-  }
-  hasInListItemScope(tagName) {
-    return this.indexed ? this._isInScope(this.keyTops[tagName], LIST_ITEM_SCOPE) : this._scanScope(tagName, null, LIST_ITEM_SCOPE);
-  }
-  hasInButtonScope(tagName) {
-    return this.indexed ? this._isInScope(this.keyTops[tagName], BUTTON_SCOPE) : this._scanScope(tagName, null, BUTTON_SCOPE);
-  }
-  hasNumberedHeaderInScope() {
-    return this.indexed ? this._isInScope(this.indexOfTopmostOf(NUMBERED_HEADERS2), SCOPE) : this._scanScope(TAG_ID.UNKNOWN, NUMBERED_HEADERS2, SCOPE);
-  }
-  hasInTableScope(tagName) {
-    return this.indexed ? this._isInScope(this.keyTops[tagName], TABLE_SCOPE) : this._scanScope(tagName, null, TABLE_SCOPE);
-  }
-  hasTableBodyContextInTableScope() {
-    return this.indexed ? this._isInScope(this.indexOfTopmostOf(TABLE_BODIES), TABLE_SCOPE) : this._scanScope(TAG_ID.UNKNOWN, TABLE_BODIES, TABLE_SCOPE);
-  }
-  hasInSelectScope(tagName) {
-    for (let i = this.stackTop; i >= 0; i = this.slotBelow(i)) {
-      if (this.treeAdapter.getNamespaceURI(this.items[i]) !== NS.HTML) {
-        continue;
-      }
-      switch (this.tagIDs[i]) {
-        case tagName: {
-          return true;
-        }
-        case TAG_ID.OPTION:
-        case TAG_ID.OPTGROUP: {
-          break;
-        }
-        default: {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-  //Implied end tags
-  generateImpliedEndTags() {
-    while (this.currentTagId !== void 0 && IMPLICIT_END_TAG_REQUIRED.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
-      this.pop();
-    }
-  }
-  generateImpliedEndTagsThoroughly() {
-    while (this.currentTagId !== void 0 && IMPLICIT_END_TAG_REQUIRED_THOROUGHLY.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
-      this.pop();
-    }
-  }
-  generateImpliedEndTagsWithExclusion(exclusionId) {
-    while (this.currentTagId !== void 0 && this.currentTagId !== exclusionId && IMPLICIT_END_TAG_REQUIRED_THOROUGHLY.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
-      this.pop();
-    }
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/formatting-element-list.js
-var NOAH_ARK_CAPACITY = 3;
-var EntryType;
-(function(EntryType2) {
-  EntryType2[EntryType2["Marker"] = 0] = "Marker";
-  EntryType2[EntryType2["Element"] = 1] = "Element";
-})(EntryType || (EntryType = {}));
-var FormattingElementList = class {
-  constructor() {
-    this.newest = null;
-    this.bookmark = null;
-    this.index = null;
-    this.elementEntries = /* @__PURE__ */ new Map();
-  }
-  /** Returns the entry's ark, or null if the entries after the last marker are not indexed. */
-  _insertElementEntry(element, token, older) {
-    const newer = older === null ? null : older.newer;
-    const entry = {
-      type: EntryType.Element,
-      element,
-      token,
-      older,
-      newer,
-      ark: null,
-      olderSameTag: null,
-      newerSameTag: null
-    };
-    if (newer === null) {
-      this.newest = entry;
-    } else {
-      newer.older = entry;
-    }
-    if (older !== null) {
-      older.newer = entry;
-    }
-    return this.index === null ? null : this._addToIndex(this.index, entry);
-  }
-  _addToIndex(index, entry) {
-    const { tagName, attrs } = entry.token;
-    const key = tagName + attrs.map(({ name: name2, value }) => `\0${name2}\0${value}`).sort().join("");
-    let ark = index.arks.get(key);
-    if (ark === void 0) {
-      ark = { entries: [], key };
-      index.arks.set(key, ark);
-    }
-    ark.entries.push(entry);
-    entry.ark = ark;
-    this.elementEntries.set(entry.element, entry);
-    let head2 = index.tagNames.get(tagName);
-    if (head2 === void 0) {
-      head2 = { olderSameTag: null };
-      index.tagNames.set(tagName, head2);
-    }
-    entry.olderSameTag = head2.olderSameTag;
-    entry.newerSameTag = head2;
-    if (head2.olderSameTag !== null) {
-      head2.olderSameTag.newerSameTag = entry;
-    }
-    head2.olderSameTag = entry;
-    return ark;
-  }
-  //Mutations
-  insertMarker() {
-    if (this.index === null) {
-      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
-        this.elementEntries.set(entry.element, entry);
-      }
-    }
-    const marker = {
-      type: EntryType.Marker,
-      older: this.newest,
-      newer: null,
-      outerIndex: this.index
-    };
-    if (this.newest !== null) {
-      this.newest.newer = marker;
-    }
-    this.newest = marker;
-    this.index = null;
-  }
-  pushElement(element, token) {
-    if (this.index === null) {
-      let oldest = null;
-      let count = 0;
-      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
-        oldest = entry;
-        count++;
-      }
-      if (count >= NOAH_ARK_CAPACITY) {
-        this.index = { arks: /* @__PURE__ */ new Map(), tagNames: /* @__PURE__ */ new Map() };
-        for (let entry = oldest; entry !== null && entry.type === EntryType.Element; entry = entry.newer) {
-          this._addToIndex(this.index, entry);
-        }
-      }
-    }
-    const ark = this._insertElementEntry(element, token, this.newest);
-    if (ark !== null && ark.entries.length > NOAH_ARK_CAPACITY) {
-      this.removeEntry(ark.entries[0]);
-    }
-  }
-  insertElementAfterBookmark(element, token) {
-    const { bookmark } = this;
-    this.bookmark = null;
-    this._insertElementEntry(element, token, bookmark);
-  }
-  removeEntry(entry) {
-    var _a3;
-    if (entry.newer === null ? this.newest !== entry : entry.newer.older !== entry) {
-      return;
-    }
-    this.elementEntries.delete(entry.element);
-    if (entry.newer === null) {
-      this.newest = entry.older;
-    } else {
-      entry.newer.older = entry.older;
-    }
-    if (entry.older !== null) {
-      entry.older.newer = entry.newer;
-    }
-    if (entry.ark !== null) {
-      const { entries, key } = entry.ark;
-      entries.splice(entries.indexOf(entry), 1);
-      if (entries.length === 0)
-        (_a3 = this.index) === null || _a3 === void 0 ? void 0 : _a3.arks.delete(key);
-    }
-    if (entry.newerSameTag !== null) {
-      entry.newerSameTag.olderSameTag = entry.olderSameTag;
-      if (entry.olderSameTag !== null) {
-        entry.olderSameTag.newerSameTag = entry.newerSameTag;
-      }
-    }
-  }
-  replaceElement(entry, element) {
-    if (this.elementEntries.delete(entry.element)) {
-      this.elementEntries.set(element, entry);
-    }
-    entry.element = element;
-  }
-  /**
-   * Clears the list of formatting elements up to the last marker.
-   *
-   * @see https://html.spec.whatwg.org/multipage/parsing.html#clear-the-list-of-active-formatting-elements-up-to-the-last-marker
-   */
-  clearToLastMarker() {
-    let marker = this.newest;
-    for (; marker !== null && marker.type === EntryType.Element; marker = marker.older) {
-      this.elementEntries.delete(marker.element);
-    }
-    this.newest = marker === null ? null : marker.older;
-    this.index = marker === null ? null : marker.outerIndex;
-    if (this.newest !== null) {
-      this.newest.newer = null;
-    }
-  }
-  //Search
-  getElementEntryInScopeWithTagName(tagName) {
-    var _a3, _b;
-    if (this.index !== null) {
-      return (_b = (_a3 = this.index.tagNames.get(tagName)) === null || _a3 === void 0 ? void 0 : _a3.olderSameTag) !== null && _b !== void 0 ? _b : null;
-    }
-    for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
-      if (entry.token.tagName === tagName) {
-        return entry;
-      }
-    }
-    return null;
-  }
-  getElementEntry(element) {
-    if (this.index === null) {
-      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
-        if (entry.element === element) {
-          return entry;
-        }
-      }
-    }
-    return this.elementEntries.get(element);
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tree-adapters/default.js
-var attrListIndexes = /* @__PURE__ */ new WeakMap();
-var defaultTreeAdapter = {
-  //Node construction
-  createDocument() {
-    return {
-      nodeName: "#document",
-      mode: DOCUMENT_MODE.NO_QUIRKS,
-      childNodes: []
-    };
-  },
-  createDocumentFragment() {
-    return {
-      nodeName: "#document-fragment",
-      childNodes: []
-    };
-  },
-  createElement(tagName, namespaceURI, attrs) {
-    return {
-      nodeName: tagName,
-      tagName,
-      attrs,
-      namespaceURI,
-      childNodes: [],
-      parentNode: null
-    };
-  },
-  createCommentNode(data) {
-    return {
-      nodeName: "#comment",
-      data,
-      parentNode: null
-    };
-  },
-  createTextNode(value) {
-    return {
-      nodeName: "#text",
-      value,
-      parentNode: null
-    };
-  },
-  //Tree mutation
-  appendChild(parentNode, newNode) {
-    parentNode.childNodes.push(newNode);
-    newNode.parentNode = parentNode;
-  },
-  insertBefore(parentNode, newNode, referenceNode) {
-    const { childNodes } = parentNode;
-    const insertionIdx = childNodes[childNodes.length - 1] === referenceNode ? childNodes.length - 1 : childNodes.indexOf(referenceNode);
-    childNodes.splice(insertionIdx, 0, newNode);
-    newNode.parentNode = parentNode;
-  },
-  setTemplateContent(templateElement, contentElement) {
-    templateElement.content = contentElement;
-  },
-  getTemplateContent(templateElement) {
-    return templateElement.content;
-  },
-  setDocumentType(document, name2, publicId, systemId) {
-    const doctypeNode = document.childNodes.find((node2) => node2.nodeName === "#documentType");
-    if (doctypeNode) {
-      doctypeNode.name = name2;
-      doctypeNode.publicId = publicId;
-      doctypeNode.systemId = systemId;
-    } else {
-      const node2 = {
-        nodeName: "#documentType",
-        name: name2,
-        publicId,
-        systemId,
-        parentNode: null
-      };
-      defaultTreeAdapter.appendChild(document, node2);
-    }
-  },
-  setDocumentMode(document, mode) {
-    document.mode = mode;
-  },
-  getDocumentMode(document) {
-    return document.mode;
-  },
-  detachNode(node2) {
-    if (node2.parentNode) {
-      const { childNodes } = node2.parentNode;
-      const idx = childNodes[childNodes.length - 1] === node2 ? childNodes.length - 1 : childNodes.indexOf(node2);
-      childNodes.splice(idx, 1);
-      node2.parentNode = null;
-    }
-  },
-  insertText(parentNode, text) {
-    if (parentNode.childNodes.length > 0) {
-      const prevNode = parentNode.childNodes[parentNode.childNodes.length - 1];
-      if (defaultTreeAdapter.isTextNode(prevNode)) {
-        prevNode.value += text;
-        return;
-      }
-    }
-    defaultTreeAdapter.appendChild(parentNode, defaultTreeAdapter.createTextNode(text));
-  },
-  insertTextBefore(parentNode, text, referenceNode) {
-    const { childNodes } = parentNode;
-    const referenceIdx = childNodes[childNodes.length - 1] === referenceNode ? childNodes.length - 1 : childNodes.indexOf(referenceNode);
-    const prevNode = childNodes[referenceIdx - 1];
-    if (prevNode && defaultTreeAdapter.isTextNode(prevNode)) {
-      prevNode.value += text;
-    } else {
-      defaultTreeAdapter.insertBefore(parentNode, defaultTreeAdapter.createTextNode(text), referenceNode);
-    }
-  },
-  /**
-   * Keeps the recipient's names between merges as a map from name to position. The map is rebuilt when the list changed
-   * length or has a repeated name, or when a merged name it holds no longer names the entry at that position. A name that
-   * other code gives an existing entry between two merges is missed otherwise, and merging it appends it a second time.
-   */
-  adoptAttributes(recipient, attrs) {
-    if (attrs.length === 0 || attrs === recipient.attrs)
-      return;
-    const cached2 = attrListIndexes.get(recipient.attrs);
-    const isIndexed = (cached2 === null || cached2 === void 0 ? void 0 : cached2.size) === recipient.attrs.length && attrs.every(({ name: name2 }) => {
-      var _a3;
-      const index = cached2.get(name2);
-      return index === void 0 || ((_a3 = recipient.attrs[index]) === null || _a3 === void 0 ? void 0 : _a3.name) === name2;
-    });
-    const recipientAttrsMap = isIndexed ? cached2 : /* @__PURE__ */ new Map();
-    if (!isIndexed) {
-      for (let i = 0; i < recipient.attrs.length; i++) {
-        const attr = recipient.attrs[i];
-        if (attr !== void 0)
-          recipientAttrsMap.set(attr.name, i);
-      }
-      attrListIndexes.set(recipient.attrs, recipientAttrsMap);
-    }
-    const adoptedFrom = recipient.attrs.length;
-    for (let j = 0; j < attrs.length; j++) {
-      if (!recipientAttrsMap.has(attrs[j].name)) {
-        recipient.attrs.push(attrs[j]);
-      }
-    }
-    for (let j = adoptedFrom; j < recipient.attrs.length; j++) {
-      recipientAttrsMap.set(recipient.attrs[j].name, j);
-    }
-    if (recipientAttrsMap.size !== recipient.attrs.length) {
-      attrListIndexes.delete(recipient.attrs);
-    }
-  },
-  //Tree traversing
-  getFirstChild(node2) {
-    return node2.childNodes[0];
-  },
-  getChildNodes(node2) {
-    return node2.childNodes;
-  },
-  getParentNode(node2) {
-    return node2.parentNode;
-  },
-  getAttrList(element) {
-    return element.attrs;
-  },
-  //Node data
-  getTagName(element) {
-    return element.tagName;
-  },
-  getNamespaceURI(element) {
-    return element.namespaceURI;
-  },
-  getTextNodeContent(textNode) {
-    return textNode.value;
-  },
-  getCommentNodeContent(commentNode) {
-    return commentNode.data;
-  },
-  getDocumentTypeNodeName(doctypeNode) {
-    return doctypeNode.name;
-  },
-  getDocumentTypeNodePublicId(doctypeNode) {
-    return doctypeNode.publicId;
-  },
-  getDocumentTypeNodeSystemId(doctypeNode) {
-    return doctypeNode.systemId;
-  },
-  //Node types
-  isTextNode(node2) {
-    return node2.nodeName === "#text";
-  },
-  isCommentNode(node2) {
-    return node2.nodeName === "#comment";
-  },
-  isDocumentTypeNode(node2) {
-    return node2.nodeName === "#documentType";
-  },
-  isElementNode(node2) {
-    return Object.prototype.hasOwnProperty.call(node2, "tagName");
-  },
-  // Source code location
-  setNodeSourceCodeLocation(node2, location) {
-    node2.sourceCodeLocation = location;
-  },
-  getNodeSourceCodeLocation(node2) {
-    return node2.sourceCodeLocation;
-  },
-  updateNodeSourceCodeLocation(node2, endLocation) {
-    node2.sourceCodeLocation = { ...node2.sourceCodeLocation, ...endLocation };
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/doctype.js
-var VALID_DOCTYPE_NAME = "html";
-var VALID_SYSTEM_ID = "about:legacy-compat";
-var QUIRKS_MODE_SYSTEM_ID = "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd";
-var QUIRKS_MODE_PUBLIC_ID_PREFIXES = [
-  "+//silmaril//dtd html pro v0r11 19970101//",
-  "-//as//dtd html 3.0 aswedit + extensions//",
-  "-//advasoft ltd//dtd html 3.0 aswedit + extensions//",
-  "-//ietf//dtd html 2.0 level 1//",
-  "-//ietf//dtd html 2.0 level 2//",
-  "-//ietf//dtd html 2.0 strict level 1//",
-  "-//ietf//dtd html 2.0 strict level 2//",
-  "-//ietf//dtd html 2.0 strict//",
-  "-//ietf//dtd html 2.0//",
-  "-//ietf//dtd html 2.1e//",
-  "-//ietf//dtd html 3.0//",
-  "-//ietf//dtd html 3.2 final//",
-  "-//ietf//dtd html 3.2//",
-  "-//ietf//dtd html 3//",
-  "-//ietf//dtd html level 0//",
-  "-//ietf//dtd html level 1//",
-  "-//ietf//dtd html level 2//",
-  "-//ietf//dtd html level 3//",
-  "-//ietf//dtd html strict level 0//",
-  "-//ietf//dtd html strict level 1//",
-  "-//ietf//dtd html strict level 2//",
-  "-//ietf//dtd html strict level 3//",
-  "-//ietf//dtd html strict//",
-  "-//ietf//dtd html//",
-  "-//metrius//dtd metrius presentational//",
-  "-//microsoft//dtd internet explorer 2.0 html strict//",
-  "-//microsoft//dtd internet explorer 2.0 html//",
-  "-//microsoft//dtd internet explorer 2.0 tables//",
-  "-//microsoft//dtd internet explorer 3.0 html strict//",
-  "-//microsoft//dtd internet explorer 3.0 html//",
-  "-//microsoft//dtd internet explorer 3.0 tables//",
-  "-//netscape comm. corp.//dtd html//",
-  "-//netscape comm. corp.//dtd strict html//",
-  "-//o'reilly and associates//dtd html 2.0//",
-  "-//o'reilly and associates//dtd html extended 1.0//",
-  "-//o'reilly and associates//dtd html extended relaxed 1.0//",
-  "-//sq//dtd html 2.0 hotmetal + extensions//",
-  "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
-  "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
-  "-//spyglass//dtd html 2.0 extended//",
-  "-//sun microsystems corp.//dtd hotjava html//",
-  "-//sun microsystems corp.//dtd hotjava strict html//",
-  "-//w3c//dtd html 3 1995-03-24//",
-  "-//w3c//dtd html 3.2 draft//",
-  "-//w3c//dtd html 3.2 final//",
-  "-//w3c//dtd html 3.2//",
-  "-//w3c//dtd html 3.2s draft//",
-  "-//w3c//dtd html 4.0 frameset//",
-  "-//w3c//dtd html 4.0 transitional//",
-  "-//w3c//dtd html experimental 19960712//",
-  "-//w3c//dtd html experimental 970421//",
-  "-//w3c//dtd w3 html//",
-  "-//w3o//dtd w3 html 3.0//",
-  "-//webtechs//dtd mozilla html 2.0//",
-  "-//webtechs//dtd mozilla html//"
-];
-var QUIRKS_MODE_NO_SYSTEM_ID_PUBLIC_ID_PREFIXES = [
-  ...QUIRKS_MODE_PUBLIC_ID_PREFIXES,
-  "-//w3c//dtd html 4.01 frameset//",
-  "-//w3c//dtd html 4.01 transitional//"
-];
-var QUIRKS_MODE_PUBLIC_IDS = /* @__PURE__ */ new Set([
-  "-//w3o//dtd w3 html strict 3.0//en//",
-  "-/w3c/dtd html 4.0 transitional/en",
-  "html"
-]);
-var LIMITED_QUIRKS_PUBLIC_ID_PREFIXES = ["-//w3c//dtd xhtml 1.0 frameset//", "-//w3c//dtd xhtml 1.0 transitional//"];
-var LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES = [
-  ...LIMITED_QUIRKS_PUBLIC_ID_PREFIXES,
-  "-//w3c//dtd html 4.01 frameset//",
-  "-//w3c//dtd html 4.01 transitional//"
-];
-function hasPrefix(publicId, prefixes) {
-  return prefixes.some((prefix) => publicId.startsWith(prefix));
-}
-function isConforming(token) {
-  return token.name === VALID_DOCTYPE_NAME && token.publicId === null && (token.systemId === null || token.systemId === VALID_SYSTEM_ID);
-}
-function getDocumentMode(token) {
-  if (token.name !== VALID_DOCTYPE_NAME) {
-    return DOCUMENT_MODE.QUIRKS;
-  }
-  const { systemId } = token;
-  if (systemId && systemId.toLowerCase() === QUIRKS_MODE_SYSTEM_ID) {
-    return DOCUMENT_MODE.QUIRKS;
-  }
-  let { publicId } = token;
-  if (publicId !== null) {
-    publicId = publicId.toLowerCase();
-    if (QUIRKS_MODE_PUBLIC_IDS.has(publicId)) {
-      return DOCUMENT_MODE.QUIRKS;
-    }
-    let prefixes = systemId === null ? QUIRKS_MODE_NO_SYSTEM_ID_PUBLIC_ID_PREFIXES : QUIRKS_MODE_PUBLIC_ID_PREFIXES;
-    if (hasPrefix(publicId, prefixes)) {
-      return DOCUMENT_MODE.QUIRKS;
-    }
-    prefixes = systemId === null ? LIMITED_QUIRKS_PUBLIC_ID_PREFIXES : LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES;
-    if (hasPrefix(publicId, prefixes)) {
-      return DOCUMENT_MODE.LIMITED_QUIRKS;
-    }
-  }
-  return DOCUMENT_MODE.NO_QUIRKS;
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/foreign-content.js
-var MIME_TYPES = {
-  TEXT_HTML: "text/html",
-  APPLICATION_XML: "application/xhtml+xml"
-};
-var DEFINITION_URL_ATTR = "definitionurl";
-var ADJUSTED_DEFINITION_URL_ATTR = "definitionURL";
-var SVG_ATTRS_ADJUSTMENT_MAP = new Map([
-  "attributeName",
-  "attributeType",
-  "baseFrequency",
-  "baseProfile",
-  "calcMode",
-  "clipPathUnits",
-  "diffuseConstant",
-  "edgeMode",
-  "filterUnits",
-  "glyphRef",
-  "gradientTransform",
-  "gradientUnits",
-  "kernelMatrix",
-  "kernelUnitLength",
-  "keyPoints",
-  "keySplines",
-  "keyTimes",
-  "lengthAdjust",
-  "limitingConeAngle",
-  "markerHeight",
-  "markerUnits",
-  "markerWidth",
-  "maskContentUnits",
-  "maskUnits",
-  "numOctaves",
-  "pathLength",
-  "patternContentUnits",
-  "patternTransform",
-  "patternUnits",
-  "pointsAtX",
-  "pointsAtY",
-  "pointsAtZ",
-  "preserveAlpha",
-  "preserveAspectRatio",
-  "primitiveUnits",
-  "refX",
-  "refY",
-  "repeatCount",
-  "repeatDur",
-  "requiredExtensions",
-  "requiredFeatures",
-  "specularConstant",
-  "specularExponent",
-  "spreadMethod",
-  "startOffset",
-  "stdDeviation",
-  "stitchTiles",
-  "surfaceScale",
-  "systemLanguage",
-  "tableValues",
-  "targetX",
-  "targetY",
-  "textLength",
-  "viewBox",
-  "viewTarget",
-  "xChannelSelector",
-  "yChannelSelector",
-  "zoomAndPan"
-].map((attr) => [attr.toLowerCase(), attr]));
-var XML_ATTRS_ADJUSTMENT_MAP = /* @__PURE__ */ new Map([
-  ["xlink:actuate", { prefix: "xlink", name: "actuate", namespace: NS.XLINK }],
-  ["xlink:arcrole", { prefix: "xlink", name: "arcrole", namespace: NS.XLINK }],
-  ["xlink:href", { prefix: "xlink", name: "href", namespace: NS.XLINK }],
-  ["xlink:role", { prefix: "xlink", name: "role", namespace: NS.XLINK }],
-  ["xlink:show", { prefix: "xlink", name: "show", namespace: NS.XLINK }],
-  ["xlink:title", { prefix: "xlink", name: "title", namespace: NS.XLINK }],
-  ["xlink:type", { prefix: "xlink", name: "type", namespace: NS.XLINK }],
-  ["xml:lang", { prefix: "xml", name: "lang", namespace: NS.XML }],
-  ["xml:space", { prefix: "xml", name: "space", namespace: NS.XML }],
-  ["xmlns", { prefix: "", name: "xmlns", namespace: NS.XMLNS }],
-  ["xmlns:xlink", { prefix: "xmlns", name: "xlink", namespace: NS.XMLNS }]
-]);
-var SVG_TAG_NAMES_ADJUSTMENT_MAP = new Map([
-  "altGlyph",
-  "altGlyphDef",
-  "altGlyphItem",
-  "animateColor",
-  "animateMotion",
-  "animateTransform",
-  "clipPath",
-  "feBlend",
-  "feColorMatrix",
-  "feComponentTransfer",
-  "feComposite",
-  "feConvolveMatrix",
-  "feDiffuseLighting",
-  "feDisplacementMap",
-  "feDistantLight",
-  "feFlood",
-  "feFuncA",
-  "feFuncB",
-  "feFuncG",
-  "feFuncR",
-  "feGaussianBlur",
-  "feImage",
-  "feMerge",
-  "feMergeNode",
-  "feMorphology",
-  "feOffset",
-  "fePointLight",
-  "feSpecularLighting",
-  "feSpotLight",
-  "feTile",
-  "feTurbulence",
-  "foreignObject",
-  "glyphRef",
-  "linearGradient",
-  "radialGradient",
-  "textPath"
-].map((tn) => [tn.toLowerCase(), tn]));
-var EXITS_FOREIGN_CONTENT = /* @__PURE__ */ new Set([
-  TAG_ID.B,
-  TAG_ID.BIG,
-  TAG_ID.BLOCKQUOTE,
-  TAG_ID.BODY,
-  TAG_ID.BR,
-  TAG_ID.CENTER,
-  TAG_ID.CODE,
-  TAG_ID.DD,
-  TAG_ID.DIV,
-  TAG_ID.DL,
-  TAG_ID.DT,
-  TAG_ID.EM,
-  TAG_ID.EMBED,
-  TAG_ID.H1,
-  TAG_ID.H2,
-  TAG_ID.H3,
-  TAG_ID.H4,
-  TAG_ID.H5,
-  TAG_ID.H6,
-  TAG_ID.HEAD,
-  TAG_ID.HR,
-  TAG_ID.I,
-  TAG_ID.IMG,
-  TAG_ID.LI,
-  TAG_ID.LISTING,
-  TAG_ID.MENU,
-  TAG_ID.META,
-  TAG_ID.NOBR,
-  TAG_ID.OL,
-  TAG_ID.P,
-  TAG_ID.PRE,
-  TAG_ID.RUBY,
-  TAG_ID.S,
-  TAG_ID.SMALL,
-  TAG_ID.SPAN,
-  TAG_ID.STRONG,
-  TAG_ID.STRIKE,
-  TAG_ID.SUB,
-  TAG_ID.SUP,
-  TAG_ID.TABLE,
-  TAG_ID.TT,
-  TAG_ID.U,
-  TAG_ID.UL,
-  TAG_ID.VAR
-]);
-function causesExit(startTagToken) {
-  const tn = startTagToken.tagID;
-  const isFontWithAttrs = tn === TAG_ID.FONT && startTagToken.attrs.some(({ name: name2 }) => name2 === ATTRS.COLOR || name2 === ATTRS.SIZE || name2 === ATTRS.FACE);
-  return isFontWithAttrs || EXITS_FOREIGN_CONTENT.has(tn);
-}
-function adjustTokenMathMLAttrs(token) {
-  for (let i = 0; i < token.attrs.length; i++) {
-    if (token.attrs[i].name === DEFINITION_URL_ATTR) {
-      token.attrs[i].name = ADJUSTED_DEFINITION_URL_ATTR;
-      break;
-    }
-  }
-}
-function adjustTokenSVGAttrs(token) {
-  for (let i = 0; i < token.attrs.length; i++) {
-    const adjustedAttrName = SVG_ATTRS_ADJUSTMENT_MAP.get(token.attrs[i].name);
-    if (adjustedAttrName != null) {
-      token.attrs[i].name = adjustedAttrName;
-    }
-  }
-}
-function adjustTokenXMLAttrs(token) {
-  for (let i = 0; i < token.attrs.length; i++) {
-    const adjustedAttrEntry = XML_ATTRS_ADJUSTMENT_MAP.get(token.attrs[i].name);
-    if (adjustedAttrEntry) {
-      token.attrs[i].prefix = adjustedAttrEntry.prefix;
-      token.attrs[i].name = adjustedAttrEntry.name;
-      token.attrs[i].namespace = adjustedAttrEntry.namespace;
-    }
-  }
-}
-function adjustTokenSVGTagName(token) {
-  const adjustedTagName = SVG_TAG_NAMES_ADJUSTMENT_MAP.get(token.tagName);
-  if (adjustedTagName != null) {
-    token.tagName = adjustedTagName;
-    token.tagID = getTagID(token.tagName);
-  }
-}
-function isMathMLTextIntegrationPoint(tn, ns) {
-  return ns === NS.MATHML && (tn === TAG_ID.MI || tn === TAG_ID.MO || tn === TAG_ID.MN || tn === TAG_ID.MS || tn === TAG_ID.MTEXT);
-}
-function isHtmlIntegrationPoint(tn, ns, attrs) {
-  if (ns === NS.MATHML && tn === TAG_ID.ANNOTATION_XML) {
-    for (let i = 0; i < attrs.length; i++) {
-      if (attrs[i].name === ATTRS.ENCODING) {
-        const value = attrs[i].value.toLowerCase();
-        return value === MIME_TYPES.TEXT_HTML || value === MIME_TYPES.APPLICATION_XML;
-      }
-    }
-  }
-  return ns === NS.SVG && (tn === TAG_ID.FOREIGN_OBJECT || tn === TAG_ID.DESC || tn === TAG_ID.TITLE);
-}
-function isIntegrationPoint(tn, ns, attrs, foreignNS) {
-  return (!foreignNS || foreignNS === NS.HTML) && isHtmlIntegrationPoint(tn, ns, attrs) || (!foreignNS || foreignNS === NS.MATHML) && isMathMLTextIntegrationPoint(tn, ns);
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/index.js
-var INSERTION_MODE_TAGS = [
-  TAG_ID.TR,
-  TAG_ID.TBODY,
-  TAG_ID.THEAD,
-  TAG_ID.TFOOT,
-  TAG_ID.CAPTION,
-  TAG_ID.COLGROUP,
-  TAG_ID.TABLE,
-  TAG_ID.FRAMESET,
-  TAG_ID.SELECT,
-  TAG_ID.TEMPLATE,
-  TAG_ID.TD,
-  TAG_ID.TH,
-  TAG_ID.HEAD,
-  TAG_ID.BODY,
-  TAG_ID.HTML
-];
-var HIDDEN_INPUT_TYPE = "hidden";
-var EMPTY_ATTRS = [];
-var AA_OUTER_LOOP_ITER = 8;
-var AA_INNER_LOOP_ITER = 3;
-var InsertionMode;
-(function(InsertionMode2) {
-  InsertionMode2[InsertionMode2["INITIAL"] = 0] = "INITIAL";
-  InsertionMode2[InsertionMode2["BEFORE_HTML"] = 1] = "BEFORE_HTML";
-  InsertionMode2[InsertionMode2["BEFORE_HEAD"] = 2] = "BEFORE_HEAD";
-  InsertionMode2[InsertionMode2["IN_HEAD"] = 3] = "IN_HEAD";
-  InsertionMode2[InsertionMode2["IN_HEAD_NO_SCRIPT"] = 4] = "IN_HEAD_NO_SCRIPT";
-  InsertionMode2[InsertionMode2["AFTER_HEAD"] = 5] = "AFTER_HEAD";
-  InsertionMode2[InsertionMode2["IN_BODY"] = 6] = "IN_BODY";
-  InsertionMode2[InsertionMode2["TEXT"] = 7] = "TEXT";
-  InsertionMode2[InsertionMode2["IN_TABLE"] = 8] = "IN_TABLE";
-  InsertionMode2[InsertionMode2["IN_TABLE_TEXT"] = 9] = "IN_TABLE_TEXT";
-  InsertionMode2[InsertionMode2["IN_CAPTION"] = 10] = "IN_CAPTION";
-  InsertionMode2[InsertionMode2["IN_COLUMN_GROUP"] = 11] = "IN_COLUMN_GROUP";
-  InsertionMode2[InsertionMode2["IN_TABLE_BODY"] = 12] = "IN_TABLE_BODY";
-  InsertionMode2[InsertionMode2["IN_ROW"] = 13] = "IN_ROW";
-  InsertionMode2[InsertionMode2["IN_CELL"] = 14] = "IN_CELL";
-  InsertionMode2[InsertionMode2["IN_SELECT"] = 15] = "IN_SELECT";
-  InsertionMode2[InsertionMode2["IN_SELECT_IN_TABLE"] = 16] = "IN_SELECT_IN_TABLE";
-  InsertionMode2[InsertionMode2["IN_TEMPLATE"] = 17] = "IN_TEMPLATE";
-  InsertionMode2[InsertionMode2["AFTER_BODY"] = 18] = "AFTER_BODY";
-  InsertionMode2[InsertionMode2["IN_FRAMESET"] = 19] = "IN_FRAMESET";
-  InsertionMode2[InsertionMode2["AFTER_FRAMESET"] = 20] = "AFTER_FRAMESET";
-  InsertionMode2[InsertionMode2["AFTER_AFTER_BODY"] = 21] = "AFTER_AFTER_BODY";
-  InsertionMode2[InsertionMode2["AFTER_AFTER_FRAMESET"] = 22] = "AFTER_AFTER_FRAMESET";
-})(InsertionMode || (InsertionMode = {}));
-var BASE_LOC = {
-  startLine: -1,
-  startCol: -1,
-  startOffset: -1,
-  endLine: -1,
-  endCol: -1,
-  endOffset: -1
-};
-var TABLE_STRUCTURE_TAGS = /* @__PURE__ */ new Set([TAG_ID.TABLE, TAG_ID.TBODY, TAG_ID.TFOOT, TAG_ID.THEAD, TAG_ID.TR]);
-var defaultParserOptions = {
-  scriptingEnabled: true,
-  sourceCodeLocationInfo: false,
-  treeAdapter: defaultTreeAdapter,
-  onParseError: null
-};
-var Parser = class {
-  constructor(options, document, fragmentContext = null, scriptHandler = null) {
-    this.fragmentContext = fragmentContext;
-    this.scriptHandler = scriptHandler;
-    this.currentToken = null;
-    this.stopped = false;
-    this.insertionMode = InsertionMode.INITIAL;
-    this.originalInsertionMode = InsertionMode.INITIAL;
-    this.headElement = null;
-    this.formElement = null;
-    this.currentNotInHTML = false;
-    this.tmplInsertionModeStack = [];
-    this.pendingCharacterTokens = [];
-    this.hasNonWhitespacePendingCharacterToken = false;
-    this.framesetOk = true;
-    this.skipNextNewLine = false;
-    this.fosterParentingEnabled = false;
-    this.options = {
-      ...defaultParserOptions,
-      ...options
-    };
-    this.treeAdapter = this.options.treeAdapter;
-    this.onParseError = this.options.onParseError;
-    if (this.onParseError) {
-      this.options.sourceCodeLocationInfo = true;
-    }
-    this.document = document !== null && document !== void 0 ? document : this.treeAdapter.createDocument();
-    this.tokenizer = new Tokenizer(this.options, this);
-    this.activeFormattingElements = new FormattingElementList();
-    this.fragmentContextID = fragmentContext ? getTagID(this.treeAdapter.getTagName(fragmentContext)) : TAG_ID.UNKNOWN;
-    this._setContextModes(fragmentContext !== null && fragmentContext !== void 0 ? fragmentContext : this.document, this.fragmentContextID);
-    this.openElements = new OpenElementStack(this.document, this.treeAdapter, this);
-  }
-  // API
-  static parse(html, options) {
-    const parser = new this(options);
-    parser.tokenizer.write(html, true);
-    return parser.document;
-  }
-  static getFragmentParser(fragmentContext, options) {
-    const opts = {
-      ...defaultParserOptions,
-      ...options
-    };
-    fragmentContext !== null && fragmentContext !== void 0 ? fragmentContext : fragmentContext = opts.treeAdapter.createElement(TAG_NAMES.TEMPLATE, NS.HTML, []);
-    const documentMock = opts.treeAdapter.createElement("documentmock", NS.HTML, []);
-    const parser = new this(opts, documentMock, fragmentContext);
-    if (parser.fragmentContextID === TAG_ID.TEMPLATE) {
-      parser.tmplInsertionModeStack.push(InsertionMode.IN_TEMPLATE);
-    }
-    parser._initTokenizerForFragmentParsing();
-    parser._insertFakeRootElement();
-    parser._resetInsertionMode();
-    parser._findFormInFragmentContext();
-    return parser;
-  }
-  getFragment() {
-    const rootElement = this.treeAdapter.getFirstChild(this.document);
-    const fragment = this.treeAdapter.createDocumentFragment();
-    this._adoptNodes(rootElement, fragment);
-    return fragment;
-  }
-  //Errors
-  /** @internal */
-  _err(token, code, beforeToken) {
-    var _a3;
-    if (!this.onParseError)
-      return;
-    const loc = (_a3 = token.location) !== null && _a3 !== void 0 ? _a3 : BASE_LOC;
-    const err = {
-      code,
-      startLine: loc.startLine,
-      startCol: loc.startCol,
-      startOffset: loc.startOffset,
-      endLine: beforeToken ? loc.startLine : loc.endLine,
-      endCol: beforeToken ? loc.startCol : loc.endCol,
-      endOffset: beforeToken ? loc.startOffset : loc.endOffset
-    };
-    this.onParseError(err);
-  }
-  //Stack events
-  /** @internal */
-  onItemPush(node2, tid, isTop) {
-    var _a3, _b;
-    (_b = (_a3 = this.treeAdapter).onItemPush) === null || _b === void 0 ? void 0 : _b.call(_a3, node2);
-    if (isTop && this.openElements.stackTop > 0)
-      this._setContextModes(node2, tid);
-  }
-  /** @internal */
-  onItemPop(node2, isTop) {
-    var _a3, _b, _c;
-    if (this.options.sourceCodeLocationInfo) {
-      this._setEndLocation(node2, this.currentToken);
-    }
-    (_b = (_a3 = this.treeAdapter).onItemPop) === null || _b === void 0 ? void 0 : _b.call(_a3, node2, this.openElements.current);
-    (_c = this.annotationXmlIntegrationPoints) === null || _c === void 0 ? void 0 : _c.delete(node2);
-    if (isTop) {
-      let current;
-      let currentTagId;
-      if (this.openElements.stackTop === 0 && this.fragmentContext) {
-        current = this.fragmentContext;
-        currentTagId = this.fragmentContextID;
-      } else {
-        ({ current, currentTagId } = this.openElements);
-      }
-      this._setContextModes(current, currentTagId);
-    }
-  }
-  _setContextModes(current, tid) {
-    const isHTML = current === this.document || current && this.treeAdapter.getNamespaceURI(current) === NS.HTML;
-    this.currentNotInHTML = !isHTML;
-    this.tokenizer.inForeignNode = !isHTML && current !== void 0 && tid !== void 0 && !this._isIntegrationPoint(tid, current);
-  }
-  /** @protected */
-  _switchToTextParsing(currentToken, nextTokenizerState) {
-    this._insertElement(currentToken, NS.HTML);
-    this.tokenizer.state = nextTokenizerState;
-    this.originalInsertionMode = this.insertionMode;
-    this.insertionMode = InsertionMode.TEXT;
-  }
-  switchToPlaintextParsing() {
-    this.insertionMode = InsertionMode.TEXT;
-    this.originalInsertionMode = InsertionMode.IN_BODY;
-    this.tokenizer.state = TokenizerMode.PLAINTEXT;
-  }
-  //Fragment parsing
-  /** @protected */
-  _getAdjustedCurrentElement() {
-    return this.openElements.stackTop === 0 && this.fragmentContext ? this.fragmentContext : this.openElements.current;
-  }
-  /** @protected */
-  _findFormInFragmentContext() {
-    let node2 = this.fragmentContext;
-    while (node2) {
-      if (this.treeAdapter.getTagName(node2) === TAG_NAMES.FORM && this.treeAdapter.getNamespaceURI(node2) === NS.HTML) {
-        this.formElement = node2;
-        break;
-      }
-      node2 = this.treeAdapter.getParentNode(node2);
-    }
-  }
-  _initTokenizerForFragmentParsing() {
-    if (!this.fragmentContext || this.treeAdapter.getNamespaceURI(this.fragmentContext) !== NS.HTML) {
-      return;
-    }
-    switch (this.fragmentContextID) {
-      case TAG_ID.TITLE:
-      case TAG_ID.TEXTAREA: {
-        this.tokenizer.state = TokenizerMode.RCDATA;
-        break;
-      }
-      case TAG_ID.STYLE:
-      case TAG_ID.XMP:
-      case TAG_ID.IFRAME:
-      case TAG_ID.NOEMBED:
-      case TAG_ID.NOFRAMES:
-      case TAG_ID.NOSCRIPT: {
-        this.tokenizer.state = TokenizerMode.RAWTEXT;
-        break;
-      }
-      case TAG_ID.SCRIPT: {
-        this.tokenizer.state = TokenizerMode.SCRIPT_DATA;
-        break;
-      }
-      case TAG_ID.PLAINTEXT: {
-        this.tokenizer.state = TokenizerMode.PLAINTEXT;
-        break;
-      }
-      default:
-    }
-  }
-  //Tree mutation
-  /** @protected */
-  _setDocumentType(token) {
-    const name2 = token.name || "";
-    const publicId = token.publicId || "";
-    const systemId = token.systemId || "";
-    this.treeAdapter.setDocumentType(this.document, name2, publicId, systemId);
-    if (token.location) {
-      const documentChildren = this.treeAdapter.getChildNodes(this.document);
-      const docTypeNode = documentChildren.find((node2) => this.treeAdapter.isDocumentTypeNode(node2));
-      if (docTypeNode) {
-        this.treeAdapter.setNodeSourceCodeLocation(docTypeNode, token.location);
-      }
-    }
-  }
-  /** @protected */
-  _attachElementToTree(element, location, insertionLocation) {
-    if (this.options.sourceCodeLocationInfo) {
-      const loc = location && {
-        ...location,
-        startTag: location
-      };
-      this.treeAdapter.setNodeSourceCodeLocation(element, loc);
-    }
-    if (insertionLocation.beforeElement) {
-      this.treeAdapter.insertBefore(insertionLocation.parent, element, insertionLocation.beforeElement);
-    } else {
-      this.treeAdapter.appendChild(insertionLocation.parent, element);
-    }
-  }
-  /** @protected */
-  _getInsertionLocation() {
-    var _a3;
-    if (this._shouldFosterParentOnInsertion()) {
-      return this._findFosterParentingLocation();
-    }
-    return {
-      parent: (_a3 = this.openElements.currentTmplContentOrNode) !== null && _a3 !== void 0 ? _a3 : this.document,
-      beforeElement: null
-    };
-  }
-  /** @protected */
-  _createElement(tagName, namespaceURI, attrs, intendedParent) {
-    var _a3, _b;
-    const element = this.treeAdapter.createElement(tagName, namespaceURI, attrs);
-    (_b = (_a3 = this.treeAdapter).onElementCreated) === null || _b === void 0 ? void 0 : _b.call(_a3, element, {
-      intendedParent,
-      formElement: this.formElement,
-      isInTemplate: this.openElements.tmplCount > 0
-    });
-    return element;
-  }
-  /**
-   * For self-closing tags. Add an element to the tree, but skip adding it
-   * to the stack.
-   */
-  /** @protected */
-  _appendElement(token, namespaceURI) {
-    const insertionLocation = this._getInsertionLocation();
-    const element = this._createElement(token.tagName, namespaceURI, token.attrs, insertionLocation.parent);
-    this._attachElementToTree(element, token.location, insertionLocation);
-  }
-  /** @protected */
-  _insertElement(token, namespaceURI) {
-    const insertionLocation = this._getInsertionLocation();
-    const element = this._createElement(token.tagName, namespaceURI, token.attrs, insertionLocation.parent);
-    this._attachElementToTree(element, token.location, insertionLocation);
-    this.openElements.push(element, token.tagID);
-  }
-  /** @protected */
-  _insertFakeElement(tagName, tagID) {
-    const insertionLocation = this._getInsertionLocation();
-    const element = this._createElement(tagName, NS.HTML, [], insertionLocation.parent);
-    this._attachElementToTree(element, null, insertionLocation);
-    this.openElements.push(element, tagID);
-  }
-  /** @protected */
-  _insertTemplate(token) {
-    const insertionLocation = this._getInsertionLocation();
-    const tmpl = this._createElement(token.tagName, NS.HTML, token.attrs, insertionLocation.parent);
-    const content = this.treeAdapter.createDocumentFragment();
-    this.treeAdapter.setTemplateContent(tmpl, content);
-    this._attachElementToTree(tmpl, token.location, insertionLocation);
-    this.openElements.push(tmpl, token.tagID);
-    if (this.options.sourceCodeLocationInfo)
-      this.treeAdapter.setNodeSourceCodeLocation(content, null);
-  }
-  /** @protected */
-  _insertFakeRootElement() {
-    const element = this._createElement(TAG_NAMES.HTML, NS.HTML, [], this.document);
-    if (this.options.sourceCodeLocationInfo)
-      this.treeAdapter.setNodeSourceCodeLocation(element, null);
-    this.treeAdapter.appendChild(this.document, element);
-    this.openElements.push(element, TAG_ID.HTML);
-  }
-  /** @protected */
-  _appendCommentNode(token, parent) {
-    const commentNode = this.treeAdapter.createCommentNode(token.data);
-    this.treeAdapter.appendChild(parent, commentNode);
-    if (this.options.sourceCodeLocationInfo) {
-      this.treeAdapter.setNodeSourceCodeLocation(commentNode, token.location);
-    }
-  }
-  /** @protected */
-  _insertCharacters(token) {
-    let parent;
-    let beforeElement;
-    if (this._shouldFosterParentOnInsertion()) {
-      ({ parent, beforeElement } = this._findFosterParentingLocation());
-      if (beforeElement) {
-        this.treeAdapter.insertTextBefore(parent, token.chars, beforeElement);
-      } else {
-        this.treeAdapter.insertText(parent, token.chars);
-      }
-    } else {
-      parent = this.openElements.currentTmplContentOrNode;
-      this.treeAdapter.insertText(parent, token.chars);
-    }
-    if (!token.location)
-      return;
-    const siblings = this.treeAdapter.getChildNodes(parent);
-    const textNodeIdx = beforeElement ? siblings.lastIndexOf(beforeElement) : siblings.length;
-    const textNode = siblings[textNodeIdx - 1];
-    const tnLoc = this.treeAdapter.getNodeSourceCodeLocation(textNode);
-    if (tnLoc) {
-      const { endLine, endCol, endOffset } = token.location;
-      this.treeAdapter.updateNodeSourceCodeLocation(textNode, { endLine, endCol, endOffset });
-    } else if (this.options.sourceCodeLocationInfo) {
-      this.treeAdapter.setNodeSourceCodeLocation(textNode, token.location);
-    }
-  }
-  /** @protected */
-  _adoptNodes(donor, recipient) {
-    const children = [...this.treeAdapter.getChildNodes(donor)];
-    for (let i = children.length - 1; i >= 0; i--) {
-      this.treeAdapter.detachNode(children[i]);
-    }
-    for (const child of children) {
-      this.treeAdapter.appendChild(recipient, child);
-    }
-  }
-  /** @protected */
-  _setEndLocation(element, closingToken) {
-    if (this.treeAdapter.getNodeSourceCodeLocation(element) && closingToken.location) {
-      const ctLoc = closingToken.location;
-      const tn = this.treeAdapter.getTagName(element);
-      const endLoc = (
-        // NOTE: For cases like <p> <p> </p> - First 'p' closes without a closing
-        // tag and for cases like <td> <p> </td> - 'p' closes without a closing tag.
-        closingToken.type === TokenType.END_TAG && tn === closingToken.tagName ? {
-          endTag: { ...ctLoc },
-          endLine: ctLoc.endLine,
-          endCol: ctLoc.endCol,
-          endOffset: ctLoc.endOffset
-        } : {
-          endLine: ctLoc.startLine,
-          endCol: ctLoc.startCol,
-          endOffset: ctLoc.startOffset
-        }
-      );
-      this.treeAdapter.updateNodeSourceCodeLocation(element, endLoc);
-    }
-  }
-  //Token processing
-  shouldProcessStartTagTokenInForeignContent(token) {
-    if (!this.currentNotInHTML)
-      return false;
-    let current;
-    let currentTagId;
-    if (this.openElements.stackTop === 0 && this.fragmentContext) {
-      current = this.fragmentContext;
-      currentTagId = this.fragmentContextID;
-    } else {
-      ({ current, currentTagId } = this.openElements);
-    }
-    if (token.tagID === TAG_ID.SVG && this.treeAdapter.getTagName(current) === TAG_NAMES.ANNOTATION_XML && this.treeAdapter.getNamespaceURI(current) === NS.MATHML) {
-      return false;
-    }
-    return (
-      // Check that `current` is not an integration point for HTML or MathML elements.
-      this.tokenizer.inForeignNode || // If it _is_ an integration point, then we might have to check that it is not an HTML
-      // integration point.
-      (token.tagID === TAG_ID.MGLYPH || token.tagID === TAG_ID.MALIGNMARK) && currentTagId !== void 0 && !this._isIntegrationPoint(currentTagId, current, NS.HTML)
-    );
-  }
-  /** @protected */
-  _processToken(token) {
-    switch (token.type) {
-      case TokenType.CHARACTER: {
-        this.onCharacter(token);
-        break;
-      }
-      case TokenType.NULL_CHARACTER: {
-        this.onNullCharacter(token);
-        break;
-      }
-      case TokenType.COMMENT: {
-        this.onComment(token);
-        break;
-      }
-      case TokenType.DOCTYPE: {
-        this.onDoctype(token);
-        break;
-      }
-      case TokenType.START_TAG: {
-        this._processStartTag(token);
-        break;
-      }
-      case TokenType.END_TAG: {
-        this.onEndTag(token);
-        break;
-      }
-      case TokenType.EOF: {
-        this.onEof(token);
-        break;
-      }
-      case TokenType.WHITESPACE_CHARACTER: {
-        this.onWhitespaceCharacter(token);
-        break;
-      }
-    }
-  }
-  /** @protected */
-  _isIntegrationPoint(tid, element, foreignNS) {
-    var _a3;
-    const ns = this.treeAdapter.getNamespaceURI(element);
-    if (tid === TAG_ID.ANNOTATION_XML && ns === NS.MATHML && foreignNS !== NS.MATHML) {
-      const verdicts = (_a3 = this.annotationXmlIntegrationPoints) !== null && _a3 !== void 0 ? _a3 : this.annotationXmlIntegrationPoints = /* @__PURE__ */ new Map();
-      let isIntegrationPoint2 = verdicts.get(element);
-      if (isIntegrationPoint2 === void 0) {
-        isIntegrationPoint2 = isIntegrationPoint(tid, ns, this.treeAdapter.getAttrList(element));
-        verdicts.set(element, isIntegrationPoint2);
-      }
-      return isIntegrationPoint2;
-    }
-    return isIntegrationPoint(tid, ns, EMPTY_ATTRS, foreignNS);
-  }
-  //Active formatting elements reconstruction
-  /** @protected */
-  _reconstructActiveFormattingElements() {
-    let oldest = null;
-    for (let entry = this.activeFormattingElements.newest; entry !== null && entry.type === EntryType.Element && !this.openElements.contains(entry.element); entry = entry.older) {
-      oldest = entry;
-    }
-    for (let entry = oldest; entry !== null && entry.type === EntryType.Element; entry = entry.newer) {
-      this._insertElement(entry.token, this.treeAdapter.getNamespaceURI(entry.element));
-      this.activeFormattingElements.replaceElement(entry, this.openElements.current);
-    }
-  }
-  //Close elements
-  /** @protected */
-  _closeTableCell() {
-    this.openElements.generateImpliedEndTags();
-    this.openElements.popUntilTableCellPopped();
-    this.activeFormattingElements.clearToLastMarker();
-    this.insertionMode = InsertionMode.IN_ROW;
-  }
-  /** @protected */
-  _closePElement() {
-    this.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.P);
-    this.openElements.popUntilTagNamePopped(TAG_ID.P);
-  }
-  //Insertion modes
-  /** @protected */
-  _resetInsertionMode() {
-    const i = this.openElements.indexOfTopmostOf(INSERTION_MODE_TAGS);
-    const tn = i === 0 && this.fragmentContext ? this.fragmentContextID : this.openElements.tagIDs[i];
-    const node2 = i === 0 && this.fragmentContext ? this.fragmentContext : this.openElements.items[i];
-    if (node2 !== void 0 && this.treeAdapter.getNamespaceURI(node2) === NS.HTML) {
-      switch (tn) {
-        case TAG_ID.TR: {
-          this.insertionMode = InsertionMode.IN_ROW;
-          return;
-        }
-        case TAG_ID.TBODY:
-        case TAG_ID.THEAD:
-        case TAG_ID.TFOOT: {
-          this.insertionMode = InsertionMode.IN_TABLE_BODY;
-          return;
-        }
-        case TAG_ID.CAPTION: {
-          this.insertionMode = InsertionMode.IN_CAPTION;
-          return;
-        }
-        case TAG_ID.COLGROUP: {
-          this.insertionMode = InsertionMode.IN_COLUMN_GROUP;
-          return;
-        }
-        case TAG_ID.TABLE: {
-          this.insertionMode = InsertionMode.IN_TABLE;
-          return;
-        }
-        case TAG_ID.BODY: {
-          this.insertionMode = InsertionMode.IN_BODY;
-          return;
-        }
-        case TAG_ID.FRAMESET: {
-          this.insertionMode = InsertionMode.IN_FRAMESET;
-          return;
-        }
-        case TAG_ID.SELECT: {
-          this._resetInsertionModeForSelect(i);
-          return;
-        }
-        case TAG_ID.TEMPLATE: {
-          this.insertionMode = this.tmplInsertionModeStack[this.tmplInsertionModeStack.length - 1];
-          return;
-        }
-        case TAG_ID.HTML: {
-          this.insertionMode = this.headElement ? InsertionMode.AFTER_HEAD : InsertionMode.BEFORE_HEAD;
-          return;
-        }
-        case TAG_ID.TD:
-        case TAG_ID.TH: {
-          if (i > 0) {
-            this.insertionMode = InsertionMode.IN_CELL;
-            return;
-          }
-          break;
-        }
-        case TAG_ID.HEAD: {
-          if (i > 0) {
-            this.insertionMode = InsertionMode.IN_HEAD;
-            return;
-          }
-          break;
-        }
-      }
-    }
-    this.insertionMode = InsertionMode.IN_BODY;
-  }
-  /** @protected */
-  _resetInsertionModeForSelect(selectIdx) {
-    if (selectIdx > 0) {
-      const tableIdx = this.openElements.indexOfTopmost(TAG_ID.TABLE);
-      if (tableIdx > 0 && tableIdx > this.openElements.indexOfTopmost(TAG_ID.TEMPLATE)) {
-        this.insertionMode = InsertionMode.IN_SELECT_IN_TABLE;
-        return;
-      }
-    }
-    this.insertionMode = InsertionMode.IN_SELECT;
-  }
-  //Foster parenting
-  /** @protected */
-  _isElementCausesFosterParenting(tn) {
-    return TABLE_STRUCTURE_TAGS.has(tn);
-  }
-  /** @protected */
-  _shouldFosterParentOnInsertion() {
-    return this.fosterParentingEnabled && this.openElements.currentTagId !== void 0 && this._isElementCausesFosterParenting(this.openElements.currentTagId);
-  }
-  /** @protected */
-  _findFosterParentingLocation() {
-    const { openElements } = this;
-    const tableIdx = openElements.indexOfTopmost(TAG_ID.TABLE);
-    const templateIdx = openElements.indexOfTopmost(TAG_ID.TEMPLATE);
-    if (templateIdx > tableIdx) {
-      return {
-        parent: this.treeAdapter.getTemplateContent(openElements.items[templateIdx]),
-        beforeElement: null
-      };
-    }
-    if (tableIdx !== -1) {
-      const table = openElements.items[tableIdx];
-      const parent = this.treeAdapter.getParentNode(table);
-      if (parent) {
-        return { parent, beforeElement: table };
-      }
-      return { parent: openElements.items[openElements.slotBelow(tableIdx)], beforeElement: null };
-    }
-    return { parent: openElements.items[0], beforeElement: null };
-  }
-  /** @protected */
-  _fosterParentElement(element) {
-    const location = this._findFosterParentingLocation();
-    if (location.beforeElement) {
-      this.treeAdapter.insertBefore(location.parent, element, location.beforeElement);
-    } else {
-      this.treeAdapter.appendChild(location.parent, element);
-    }
-  }
-  //Special elements
-  /** @protected */
-  _isSpecialElement(element, id5) {
-    const ns = this.treeAdapter.getNamespaceURI(element);
-    return SPECIAL_ELEMENTS[ns].has(id5);
-  }
-  /** @internal */
-  onCharacter(token) {
-    this.skipNextNewLine = false;
-    if (this.tokenizer.inForeignNode) {
-      characterInForeignContent(this, token);
-      return;
-    }
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        tokenBeforeHtml(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        tokenBeforeHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        tokenInHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        tokenInHeadNoScript(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        tokenAfterHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_BODY:
-      case InsertionMode.IN_CAPTION:
-      case InsertionMode.IN_CELL:
-      case InsertionMode.IN_TEMPLATE: {
-        characterInBody(this, token);
-        break;
-      }
-      case InsertionMode.TEXT:
-      case InsertionMode.IN_SELECT:
-      case InsertionMode.IN_SELECT_IN_TABLE: {
-        this._insertCharacters(token);
-        break;
-      }
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW: {
-        characterInTable(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        characterInTableText(this, token);
-        break;
-      }
-      case InsertionMode.IN_COLUMN_GROUP: {
-        tokenInColumnGroup(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        tokenAfterBody(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY: {
-        tokenAfterAfterBody(this, token);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onNullCharacter(token) {
-    this.skipNextNewLine = false;
-    if (this.tokenizer.inForeignNode) {
-      nullCharacterInForeignContent(this, token);
-      return;
-    }
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        tokenBeforeHtml(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        tokenBeforeHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        tokenInHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        tokenInHeadNoScript(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        tokenAfterHead(this, token);
-        break;
-      }
-      case InsertionMode.TEXT: {
-        this._insertCharacters(token);
-        break;
-      }
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW: {
-        characterInTable(this, token);
-        break;
-      }
-      case InsertionMode.IN_COLUMN_GROUP: {
-        tokenInColumnGroup(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        tokenAfterBody(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY: {
-        tokenAfterAfterBody(this, token);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onComment(token) {
-    this.skipNextNewLine = false;
-    if (this.currentNotInHTML) {
-      appendComment(this, token);
-      return;
-    }
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL:
-      case InsertionMode.BEFORE_HTML:
-      case InsertionMode.BEFORE_HEAD:
-      case InsertionMode.IN_HEAD:
-      case InsertionMode.IN_HEAD_NO_SCRIPT:
-      case InsertionMode.AFTER_HEAD:
-      case InsertionMode.IN_BODY:
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_CAPTION:
-      case InsertionMode.IN_COLUMN_GROUP:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW:
-      case InsertionMode.IN_CELL:
-      case InsertionMode.IN_SELECT:
-      case InsertionMode.IN_SELECT_IN_TABLE:
-      case InsertionMode.IN_TEMPLATE:
-      case InsertionMode.IN_FRAMESET:
-      case InsertionMode.AFTER_FRAMESET: {
-        appendComment(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        appendCommentToRootHtmlElement(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY:
-      case InsertionMode.AFTER_AFTER_FRAMESET: {
-        appendCommentToDocument(this, token);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onDoctype(token) {
-    this.skipNextNewLine = false;
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        doctypeInInitialMode(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD:
-      case InsertionMode.IN_HEAD:
-      case InsertionMode.IN_HEAD_NO_SCRIPT:
-      case InsertionMode.AFTER_HEAD: {
-        this._err(token, ERR.misplacedDoctype);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onStartTag(token) {
-    this.skipNextNewLine = false;
-    this.currentToken = token;
-    this._processStartTag(token);
-    if (token.selfClosing && !token.ackSelfClosing) {
-      this._err(token, ERR.nonVoidHtmlElementStartTagWithTrailingSolidus);
-    }
-  }
-  /**
-   * Processes a given start tag.
-   *
-   * `onStartTag` checks if a self-closing tag was recognized. When a token
-   * is moved inbetween multiple insertion modes, this check for self-closing
-   * could lead to false positives. To avoid this, `_processStartTag` is used
-   * for nested calls.
-   *
-   * @param token The token to process.
-   * @protected
-   */
-  _processStartTag(token) {
-    if (this.shouldProcessStartTagTokenInForeignContent(token)) {
-      startTagInForeignContent(this, token);
-    } else {
-      this._startTagOutsideForeignContent(token);
-    }
-  }
-  /** @protected */
-  _startTagOutsideForeignContent(token) {
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        startTagBeforeHtml(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        startTagBeforeHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        startTagInHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        startTagInHeadNoScript(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        startTagAfterHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_BODY: {
-        startTagInBody(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE: {
-        startTagInTable(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token);
-        break;
-      }
-      case InsertionMode.IN_CAPTION: {
-        startTagInCaption(this, token);
-        break;
-      }
-      case InsertionMode.IN_COLUMN_GROUP: {
-        startTagInColumnGroup(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE_BODY: {
-        startTagInTableBody(this, token);
-        break;
-      }
-      case InsertionMode.IN_ROW: {
-        startTagInRow(this, token);
-        break;
-      }
-      case InsertionMode.IN_CELL: {
-        startTagInCell(this, token);
-        break;
-      }
-      case InsertionMode.IN_SELECT: {
-        startTagInSelect(this, token);
-        break;
-      }
-      case InsertionMode.IN_SELECT_IN_TABLE: {
-        startTagInSelectInTable(this, token);
-        break;
-      }
-      case InsertionMode.IN_TEMPLATE: {
-        startTagInTemplate(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        startTagAfterBody(this, token);
-        break;
-      }
-      case InsertionMode.IN_FRAMESET: {
-        startTagInFrameset(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_FRAMESET: {
-        startTagAfterFrameset(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY: {
-        startTagAfterAfterBody(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_FRAMESET: {
-        startTagAfterAfterFrameset(this, token);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onEndTag(token) {
-    this.skipNextNewLine = false;
-    this.currentToken = token;
-    if (this.currentNotInHTML) {
-      endTagInForeignContent(this, token);
-    } else {
-      this._endTagOutsideForeignContent(token);
-    }
-  }
-  /** @protected */
-  _endTagOutsideForeignContent(token) {
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        endTagBeforeHtml(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        endTagBeforeHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        endTagInHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        endTagInHeadNoScript(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        endTagAfterHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_BODY: {
-        endTagInBody(this, token);
-        break;
-      }
-      case InsertionMode.TEXT: {
-        endTagInText(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE: {
-        endTagInTable(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token);
-        break;
-      }
-      case InsertionMode.IN_CAPTION: {
-        endTagInCaption(this, token);
-        break;
-      }
-      case InsertionMode.IN_COLUMN_GROUP: {
-        endTagInColumnGroup(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE_BODY: {
-        endTagInTableBody(this, token);
-        break;
-      }
-      case InsertionMode.IN_ROW: {
-        endTagInRow(this, token);
-        break;
-      }
-      case InsertionMode.IN_CELL: {
-        endTagInCell(this, token);
-        break;
-      }
-      case InsertionMode.IN_SELECT: {
-        endTagInSelect(this, token);
-        break;
-      }
-      case InsertionMode.IN_SELECT_IN_TABLE: {
-        endTagInSelectInTable(this, token);
-        break;
-      }
-      case InsertionMode.IN_TEMPLATE: {
-        endTagInTemplate(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        endTagAfterBody(this, token);
-        break;
-      }
-      case InsertionMode.IN_FRAMESET: {
-        endTagInFrameset(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_FRAMESET: {
-        endTagAfterFrameset(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY: {
-        tokenAfterAfterBody(this, token);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onEof(token) {
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        tokenBeforeHtml(this, token);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        tokenBeforeHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        tokenInHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        tokenInHeadNoScript(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        tokenAfterHead(this, token);
-        break;
-      }
-      case InsertionMode.IN_BODY:
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_CAPTION:
-      case InsertionMode.IN_COLUMN_GROUP:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW:
-      case InsertionMode.IN_CELL:
-      case InsertionMode.IN_SELECT:
-      case InsertionMode.IN_SELECT_IN_TABLE: {
-        eofInBody(this, token);
-        break;
-      }
-      case InsertionMode.TEXT: {
-        eofInText(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token);
-        break;
-      }
-      case InsertionMode.IN_TEMPLATE: {
-        eofInTemplate(this, token);
-        break;
-      }
-      case InsertionMode.AFTER_BODY:
-      case InsertionMode.IN_FRAMESET:
-      case InsertionMode.AFTER_FRAMESET:
-      case InsertionMode.AFTER_AFTER_BODY:
-      case InsertionMode.AFTER_AFTER_FRAMESET: {
-        stopParsing(this, token);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onWhitespaceCharacter(token) {
-    if (this.skipNextNewLine) {
-      this.skipNextNewLine = false;
-      if (token.chars.charCodeAt(0) === CODE_POINTS.LINE_FEED) {
-        if (token.chars.length === 1) {
-          return;
-        }
-        token.chars = token.chars.substr(1);
-      }
-    }
-    if (this.tokenizer.inForeignNode) {
-      this._insertCharacters(token);
-      return;
-    }
-    switch (this.insertionMode) {
-      case InsertionMode.IN_HEAD:
-      case InsertionMode.IN_HEAD_NO_SCRIPT:
-      case InsertionMode.AFTER_HEAD:
-      case InsertionMode.TEXT:
-      case InsertionMode.IN_COLUMN_GROUP:
-      case InsertionMode.IN_SELECT:
-      case InsertionMode.IN_SELECT_IN_TABLE:
-      case InsertionMode.IN_FRAMESET:
-      case InsertionMode.AFTER_FRAMESET: {
-        this._insertCharacters(token);
-        break;
-      }
-      case InsertionMode.IN_BODY:
-      case InsertionMode.IN_CAPTION:
-      case InsertionMode.IN_CELL:
-      case InsertionMode.IN_TEMPLATE:
-      case InsertionMode.AFTER_BODY:
-      case InsertionMode.AFTER_AFTER_BODY:
-      case InsertionMode.AFTER_AFTER_FRAMESET: {
-        whitespaceCharacterInBody(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW: {
-        characterInTable(this, token);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        whitespaceCharacterInTableText(this, token);
-        break;
-      }
-      default:
-    }
-  }
-};
-function aaObtainFormattingElementEntry(p, token) {
-  let formattingElementEntry = p.activeFormattingElements.getElementEntryInScopeWithTagName(token.tagName);
-  if (formattingElementEntry) {
-    if (!p.openElements.contains(formattingElementEntry.element)) {
-      p.activeFormattingElements.removeEntry(formattingElementEntry);
-      formattingElementEntry = null;
-    } else if (!p.openElements.hasInScope(token.tagID, formattingElementEntry.element)) {
-      formattingElementEntry = null;
-    }
-  } else {
-    genericEndTagInBody(p, token);
-  }
-  return formattingElementEntry;
-}
-function aaObtainFurthestBlock(p, formattingElementEntry) {
-  const { openElements } = p;
-  const formattingIdx = openElements._indexOf(formattingElementEntry.element);
-  for (let idx = openElements.slotAbove(formattingIdx); idx !== -1; idx = openElements.slotAbove(idx)) {
-    if (p._isSpecialElement(openElements.items[idx], openElements.tagIDs[idx])) {
-      return idx;
-    }
-  }
-  openElements.shortenToLength(formattingIdx);
-  p.activeFormattingElements.removeEntry(formattingElementEntry);
-  return -1;
-}
-function aaInnerLoop(p, furthestBlockIdx, formattingElement) {
-  const furthestBlock = p.openElements.items[furthestBlockIdx];
-  let lastElement = furthestBlock;
-  let nextIdx = p.openElements.slotBelow(furthestBlockIdx);
-  const intendedParent = p.openElements.getCommonAncestor(formattingElement);
-  for (let i = 0, idx = nextIdx; p.openElements.items[idx] !== formattingElement; i++, idx = nextIdx) {
-    let element = p.openElements.items[idx];
-    nextIdx = p.openElements.slotBelow(idx);
-    const elementEntry = p.activeFormattingElements.getElementEntry(element);
-    const counterOverflow = elementEntry && i >= AA_INNER_LOOP_ITER;
-    const shouldRemoveFromOpenElements = !elementEntry || counterOverflow;
-    if (shouldRemoveFromOpenElements) {
-      if (counterOverflow) {
-        p.activeFormattingElements.removeEntry(elementEntry);
-      }
-      p.openElements.removeAt(idx);
-    } else {
-      element = aaRecreateElementFromEntry(p, elementEntry, intendedParent);
-      if (lastElement === furthestBlock) {
-        p.activeFormattingElements.bookmark = elementEntry;
-      }
-      p.treeAdapter.detachNode(lastElement);
-      p.treeAdapter.appendChild(element, lastElement);
-      lastElement = element;
-    }
-  }
-  return lastElement;
-}
-function aaRecreateElementFromEntry(p, elementEntry, intendedParent) {
-  const ns = p.treeAdapter.getNamespaceURI(elementEntry.element);
-  const newElement = p._createElement(elementEntry.token.tagName, ns, elementEntry.token.attrs, intendedParent);
-  p.openElements.replace(elementEntry.element, newElement);
-  p.activeFormattingElements.replaceElement(elementEntry, newElement);
-  return newElement;
-}
-function aaInsertLastNodeInCommonAncestor(p, commonAncestor, lastElement) {
-  const tn = p.treeAdapter.getTagName(commonAncestor);
-  const tid = getTagID(tn);
-  if (p._isElementCausesFosterParenting(tid)) {
-    p._fosterParentElement(lastElement);
-  } else {
-    const ns = p.treeAdapter.getNamespaceURI(commonAncestor);
-    if (tid === TAG_ID.TEMPLATE && ns === NS.HTML) {
-      commonAncestor = p.treeAdapter.getTemplateContent(commonAncestor);
-    }
-    p.treeAdapter.appendChild(commonAncestor, lastElement);
-  }
-}
-function aaReplaceFormattingElement(p, furthestBlock, formattingElementEntry) {
-  const ns = p.treeAdapter.getNamespaceURI(formattingElementEntry.element);
-  const { token } = formattingElementEntry;
-  const newElement = p._createElement(token.tagName, ns, token.attrs, furthestBlock);
-  p._adoptNodes(furthestBlock, newElement);
-  p.treeAdapter.appendChild(furthestBlock, newElement);
-  p.activeFormattingElements.insertElementAfterBookmark(newElement, token);
-  p.activeFormattingElements.removeEntry(formattingElementEntry);
-  const formattingIdx = p.openElements._indexOf(formattingElementEntry.element);
-  let furthestBlockIdx = p.openElements.slotAbove(formattingIdx);
-  while (p.openElements.items[furthestBlockIdx] !== furthestBlock) {
-    furthestBlockIdx = p.openElements.slotAbove(furthestBlockIdx);
-  }
-  p.openElements.replaceFormattingElement(formattingIdx, furthestBlockIdx, newElement, token.tagID);
-}
-function callAdoptionAgency(p, token) {
-  const { current, currentTagId } = p.openElements;
-  if (currentTagId === token.tagID && p.treeAdapter.getNamespaceURI(current) === NS.HTML && !p.activeFormattingElements.getElementEntry(current)) {
-    p.openElements.pop();
-    return;
-  }
-  for (let i = 0; i < AA_OUTER_LOOP_ITER; i++) {
-    const formattingElementEntry = aaObtainFormattingElementEntry(p, token);
-    if (!formattingElementEntry) {
-      break;
-    }
-    const furthestBlockIdx = aaObtainFurthestBlock(p, formattingElementEntry);
-    if (furthestBlockIdx === -1) {
-      break;
-    }
-    const furthestBlock = p.openElements.items[furthestBlockIdx];
-    p.activeFormattingElements.bookmark = formattingElementEntry;
-    const lastElement = aaInnerLoop(p, furthestBlockIdx, formattingElementEntry.element);
-    const commonAncestor = p.openElements.getCommonAncestor(formattingElementEntry.element);
-    p.treeAdapter.detachNode(lastElement);
-    if (commonAncestor)
-      aaInsertLastNodeInCommonAncestor(p, commonAncestor, lastElement);
-    aaReplaceFormattingElement(p, furthestBlock, formattingElementEntry);
-  }
-}
-function appendComment(p, token) {
-  p._appendCommentNode(token, p.openElements.currentTmplContentOrNode);
-}
-function appendCommentToRootHtmlElement(p, token) {
-  p._appendCommentNode(token, p.openElements.items[0]);
-}
-function appendCommentToDocument(p, token) {
-  p._appendCommentNode(token, p.document);
-}
-function stopParsing(p, token) {
-  p.stopped = true;
-  if (token.location) {
-    const target2 = p.fragmentContext ? 0 : 2;
-    for (let i = p.openElements.stackTop; i >= target2; i = p.openElements.slotBelow(i)) {
-      p._setEndLocation(p.openElements.items[i], token);
-    }
-    if (!p.fragmentContext && p.openElements.stackTop >= 0) {
-      const htmlElement = p.openElements.items[0];
-      const htmlLocation = p.treeAdapter.getNodeSourceCodeLocation(htmlElement);
-      if (htmlLocation && !htmlLocation.endTag) {
-        p._setEndLocation(htmlElement, token);
-        if (p.openElements.stackTop >= 1) {
-          const bodyElement = p.openElements.items[1];
-          const bodyLocation = p.treeAdapter.getNodeSourceCodeLocation(bodyElement);
-          if (bodyLocation && !bodyLocation.endTag) {
-            p._setEndLocation(bodyElement, token);
-          }
-        }
-      }
-    }
-  }
-}
-function doctypeInInitialMode(p, token) {
-  p._setDocumentType(token);
-  const mode = token.forceQuirks ? DOCUMENT_MODE.QUIRKS : getDocumentMode(token);
-  if (!isConforming(token)) {
-    p._err(token, ERR.nonConformingDoctype);
-  }
-  p.treeAdapter.setDocumentMode(p.document, mode);
-  p.insertionMode = InsertionMode.BEFORE_HTML;
-}
-function tokenInInitialMode(p, token) {
-  p._err(token, ERR.missingDoctype, true);
-  p.treeAdapter.setDocumentMode(p.document, DOCUMENT_MODE.QUIRKS);
-  p.insertionMode = InsertionMode.BEFORE_HTML;
-  p._processToken(token);
-}
-function startTagBeforeHtml(p, token) {
-  if (token.tagID === TAG_ID.HTML) {
-    p._insertElement(token, NS.HTML);
-    p.insertionMode = InsertionMode.BEFORE_HEAD;
-  } else {
-    tokenBeforeHtml(p, token);
-  }
-}
-function endTagBeforeHtml(p, token) {
-  const tn = token.tagID;
-  if (tn === TAG_ID.HTML || tn === TAG_ID.HEAD || tn === TAG_ID.BODY || tn === TAG_ID.BR) {
-    tokenBeforeHtml(p, token);
-  }
-}
-function tokenBeforeHtml(p, token) {
-  p._insertFakeRootElement();
-  p.insertionMode = InsertionMode.BEFORE_HEAD;
-  p._processToken(token);
-}
-function startTagBeforeHead(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.HEAD: {
-      p._insertElement(token, NS.HTML);
-      p.headElement = p.openElements.current;
-      p.insertionMode = InsertionMode.IN_HEAD;
-      break;
-    }
-    default: {
-      tokenBeforeHead(p, token);
-    }
-  }
-}
-function endTagBeforeHead(p, token) {
-  const tn = token.tagID;
-  if (tn === TAG_ID.HEAD || tn === TAG_ID.BODY || tn === TAG_ID.HTML || tn === TAG_ID.BR) {
-    tokenBeforeHead(p, token);
-  } else {
-    p._err(token, ERR.endTagWithoutMatchingOpenElement);
-  }
-}
-function tokenBeforeHead(p, token) {
-  p._insertFakeElement(TAG_NAMES.HEAD, TAG_ID.HEAD);
-  p.headElement = p.openElements.current;
-  p.insertionMode = InsertionMode.IN_HEAD;
-  p._processToken(token);
-}
-function startTagInHead(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.BASE:
-    case TAG_ID.BASEFONT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.LINK:
-    case TAG_ID.META: {
-      p._appendElement(token, NS.HTML);
-      token.ackSelfClosing = true;
-      break;
-    }
-    case TAG_ID.TITLE: {
-      p._switchToTextParsing(token, TokenizerMode.RCDATA);
-      break;
-    }
-    case TAG_ID.NOSCRIPT: {
-      if (p.options.scriptingEnabled) {
-        p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
-      } else {
-        p._insertElement(token, NS.HTML);
-        p.insertionMode = InsertionMode.IN_HEAD_NO_SCRIPT;
-      }
-      break;
-    }
-    case TAG_ID.NOFRAMES:
-    case TAG_ID.STYLE: {
-      p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
-      break;
-    }
-    case TAG_ID.SCRIPT: {
-      p._switchToTextParsing(token, TokenizerMode.SCRIPT_DATA);
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      p._insertTemplate(token);
-      p.activeFormattingElements.insertMarker();
-      p.framesetOk = false;
-      p.insertionMode = InsertionMode.IN_TEMPLATE;
-      p.tmplInsertionModeStack.push(InsertionMode.IN_TEMPLATE);
-      break;
-    }
-    case TAG_ID.HEAD: {
-      p._err(token, ERR.misplacedStartTagForHeadElement);
-      break;
-    }
-    default: {
-      tokenInHead(p, token);
-    }
-  }
-}
-function endTagInHead(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HEAD: {
-      p.openElements.pop();
-      p.insertionMode = InsertionMode.AFTER_HEAD;
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.BR:
-    case TAG_ID.HTML: {
-      tokenInHead(p, token);
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token);
-      break;
-    }
-    default: {
-      p._err(token, ERR.endTagWithoutMatchingOpenElement);
-    }
-  }
-}
-function templateEndTagInHead(p, token) {
-  if (p.openElements.tmplCount > 0) {
-    p.openElements.generateImpliedEndTagsThoroughly();
-    if (p.openElements.currentTagId !== TAG_ID.TEMPLATE) {
-      p._err(token, ERR.closingOfElementWithOpenChildElements);
-    }
-    p.openElements.popUntilTagNamePopped(TAG_ID.TEMPLATE);
-    p.activeFormattingElements.clearToLastMarker();
-    p.tmplInsertionModeStack.pop();
-    p._resetInsertionMode();
-  } else {
-    p._err(token, ERR.endTagWithoutMatchingOpenElement);
-  }
-}
-function tokenInHead(p, token) {
-  p.openElements.pop();
-  p.insertionMode = InsertionMode.AFTER_HEAD;
-  p._processToken(token);
-}
-function startTagInHeadNoScript(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.BASEFONT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.HEAD:
-    case TAG_ID.LINK:
-    case TAG_ID.META:
-    case TAG_ID.NOFRAMES:
-    case TAG_ID.STYLE: {
-      startTagInHead(p, token);
-      break;
-    }
-    case TAG_ID.NOSCRIPT: {
-      p._err(token, ERR.nestedNoscriptInHead);
-      break;
-    }
-    default: {
-      tokenInHeadNoScript(p, token);
-    }
-  }
-}
-function endTagInHeadNoScript(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.NOSCRIPT: {
-      p.openElements.pop();
-      p.insertionMode = InsertionMode.IN_HEAD;
-      break;
-    }
-    case TAG_ID.BR: {
-      tokenInHeadNoScript(p, token);
-      break;
-    }
-    default: {
-      p._err(token, ERR.endTagWithoutMatchingOpenElement);
-    }
-  }
-}
-function tokenInHeadNoScript(p, token) {
-  const errCode = token.type === TokenType.EOF ? ERR.openElementsLeftAfterEof : ERR.disallowedContentInNoscriptInHead;
-  p._err(token, errCode);
-  p.openElements.pop();
-  p.insertionMode = InsertionMode.IN_HEAD;
-  p._processToken(token);
-}
-function startTagAfterHead(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.BODY: {
-      p._insertElement(token, NS.HTML);
-      p.framesetOk = false;
-      p.insertionMode = InsertionMode.IN_BODY;
-      break;
-    }
-    case TAG_ID.FRAMESET: {
-      p._insertElement(token, NS.HTML);
-      p.insertionMode = InsertionMode.IN_FRAMESET;
-      break;
-    }
-    case TAG_ID.BASE:
-    case TAG_ID.BASEFONT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.LINK:
-    case TAG_ID.META:
-    case TAG_ID.NOFRAMES:
-    case TAG_ID.SCRIPT:
-    case TAG_ID.STYLE:
-    case TAG_ID.TEMPLATE:
-    case TAG_ID.TITLE: {
-      p._err(token, ERR.abandonedHeadElementChild);
-      p.openElements.push(p.headElement, TAG_ID.HEAD);
-      startTagInHead(p, token);
-      p.openElements.remove(p.headElement);
-      break;
-    }
-    case TAG_ID.HEAD: {
-      p._err(token, ERR.misplacedStartTagForHeadElement);
-      break;
-    }
-    default: {
-      tokenAfterHead(p, token);
-    }
-  }
-}
-function endTagAfterHead(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.BODY:
-    case TAG_ID.HTML:
-    case TAG_ID.BR: {
-      tokenAfterHead(p, token);
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token);
-      break;
-    }
-    default: {
-      p._err(token, ERR.endTagWithoutMatchingOpenElement);
-    }
-  }
-}
-function tokenAfterHead(p, token) {
-  p._insertFakeElement(TAG_NAMES.BODY, TAG_ID.BODY);
-  p.insertionMode = InsertionMode.IN_BODY;
-  modeInBody(p, token);
-}
-function modeInBody(p, token) {
-  switch (token.type) {
-    case TokenType.CHARACTER: {
-      characterInBody(p, token);
-      break;
-    }
-    case TokenType.WHITESPACE_CHARACTER: {
-      whitespaceCharacterInBody(p, token);
-      break;
-    }
-    case TokenType.COMMENT: {
-      appendComment(p, token);
-      break;
-    }
-    case TokenType.START_TAG: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TokenType.END_TAG: {
-      endTagInBody(p, token);
-      break;
-    }
-    case TokenType.EOF: {
-      eofInBody(p, token);
-      break;
-    }
-    default:
-  }
-}
-function whitespaceCharacterInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  p._insertCharacters(token);
-}
-function characterInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  p._insertCharacters(token);
-  p.framesetOk = false;
-}
-function htmlStartTagInBody(p, token) {
-  if (p.openElements.tmplCount === 0) {
-    p.treeAdapter.adoptAttributes(p.openElements.items[0], token.attrs);
-  }
-}
-function bodyStartTagInBody(p, token) {
-  const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
-  if (bodyElement && p.openElements.tmplCount === 0) {
-    p.framesetOk = false;
-    p.treeAdapter.adoptAttributes(bodyElement, token.attrs);
-  }
-}
-function framesetStartTagInBody(p, token) {
-  const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
-  if (p.framesetOk && bodyElement) {
-    p.treeAdapter.detachNode(bodyElement);
-    p.openElements.popAllUpToHtmlElement();
-    p._insertElement(token, NS.HTML);
-    p.insertionMode = InsertionMode.IN_FRAMESET;
-  }
-}
-function addressStartTagInBody(p, token) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token, NS.HTML);
-}
-function numberedHeaderStartTagInBody(p, token) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  if (p.openElements.currentTagId !== void 0 && NUMBERED_HEADERS.has(p.openElements.currentTagId)) {
-    p.openElements.pop();
-  }
-  p._insertElement(token, NS.HTML);
-}
-function preStartTagInBody(p, token) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token, NS.HTML);
-  p.skipNextNewLine = true;
-  p.framesetOk = false;
-}
-function formStartTagInBody(p, token) {
-  const inTemplate = p.openElements.tmplCount > 0;
-  if (!p.formElement || inTemplate) {
-    if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-      p._closePElement();
-    }
-    p._insertElement(token, NS.HTML);
-    if (!inTemplate) {
-      p.formElement = p.openElements.current;
-    }
-  }
-}
-function listItemStartTagInBody(p, token) {
-  p.framesetOk = false;
-  const idx = token.tagID === TAG_ID.LI ? p.openElements.indexOfTopmost(TAG_ID.LI) : Math.max(p.openElements.indexOfTopmost(TAG_ID.DD), p.openElements.indexOfTopmost(TAG_ID.DT));
-  if (idx !== -1 && !p.openElements.hasListItemBoundaryAbove(idx)) {
-    const elementId = p.openElements.tagIDs[idx];
-    p.openElements.generateImpliedEndTagsWithExclusion(elementId);
-    p.openElements.popUntilTagNamePopped(elementId);
-  }
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token, NS.HTML);
-}
-function plaintextStartTagInBody(p, token) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token, NS.HTML);
-  p.tokenizer.state = TokenizerMode.PLAINTEXT;
-}
-function buttonStartTagInBody(p, token) {
-  if (p.openElements.hasInScope(TAG_ID.BUTTON)) {
-    p.openElements.generateImpliedEndTags();
-    p.openElements.popUntilTagNamePopped(TAG_ID.BUTTON);
-  }
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token, NS.HTML);
-  p.framesetOk = false;
-}
-function aStartTagInBody(p, token) {
-  const activeElementEntry = p.activeFormattingElements.getElementEntryInScopeWithTagName(TAG_NAMES.A);
-  if (activeElementEntry) {
-    callAdoptionAgency(p, token);
-    p.openElements.remove(activeElementEntry.element);
-    p.activeFormattingElements.removeEntry(activeElementEntry);
-  }
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token, NS.HTML);
-  p.activeFormattingElements.pushElement(p.openElements.current, token);
-}
-function bStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token, NS.HTML);
-  p.activeFormattingElements.pushElement(p.openElements.current, token);
-}
-function nobrStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  if (p.openElements.hasInScope(TAG_ID.NOBR)) {
-    callAdoptionAgency(p, token);
-    p._reconstructActiveFormattingElements();
-  }
-  p._insertElement(token, NS.HTML);
-  p.activeFormattingElements.pushElement(p.openElements.current, token);
-}
-function appletStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token, NS.HTML);
-  p.activeFormattingElements.insertMarker();
-  p.framesetOk = false;
-}
-function tableStartTagInBody(p, token) {
-  if (p.treeAdapter.getDocumentMode(p.document) !== DOCUMENT_MODE.QUIRKS && p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token, NS.HTML);
-  p.framesetOk = false;
-  p.insertionMode = InsertionMode.IN_TABLE;
-}
-function areaStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  p._appendElement(token, NS.HTML);
-  p.framesetOk = false;
-  token.ackSelfClosing = true;
-}
-function isHiddenInput(token) {
-  const inputType = getTokenAttr(token, ATTRS.TYPE);
-  return inputType != null && inputType.toLowerCase() === HIDDEN_INPUT_TYPE;
-}
-function inputStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  p._appendElement(token, NS.HTML);
-  if (!isHiddenInput(token)) {
-    p.framesetOk = false;
-  }
-  token.ackSelfClosing = true;
-}
-function paramStartTagInBody(p, token) {
-  p._appendElement(token, NS.HTML);
-  token.ackSelfClosing = true;
-}
-function hrStartTagInBody(p, token) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._appendElement(token, NS.HTML);
-  p.framesetOk = false;
-  token.ackSelfClosing = true;
-}
-function imageStartTagInBody(p, token) {
-  token.tagName = TAG_NAMES.IMG;
-  token.tagID = TAG_ID.IMG;
-  areaStartTagInBody(p, token);
-}
-function textareaStartTagInBody(p, token) {
-  p._insertElement(token, NS.HTML);
-  p.skipNextNewLine = true;
-  p.tokenizer.state = TokenizerMode.RCDATA;
-  p.originalInsertionMode = p.insertionMode;
-  p.framesetOk = false;
-  p.insertionMode = InsertionMode.TEXT;
-}
-function xmpStartTagInBody(p, token) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._reconstructActiveFormattingElements();
-  p.framesetOk = false;
-  p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
-}
-function iframeStartTagInBody(p, token) {
-  p.framesetOk = false;
-  p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
-}
-function rawTextStartTagInBody(p, token) {
-  p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
-}
-function selectStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token, NS.HTML);
-  p.framesetOk = false;
-  p.insertionMode = p.insertionMode === InsertionMode.IN_TABLE || p.insertionMode === InsertionMode.IN_CAPTION || p.insertionMode === InsertionMode.IN_TABLE_BODY || p.insertionMode === InsertionMode.IN_ROW || p.insertionMode === InsertionMode.IN_CELL ? InsertionMode.IN_SELECT_IN_TABLE : InsertionMode.IN_SELECT;
-}
-function optgroupStartTagInBody(p, token) {
-  if (p.openElements.currentTagId === TAG_ID.OPTION) {
-    p.openElements.pop();
-  }
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token, NS.HTML);
-}
-function rbStartTagInBody(p, token) {
-  if (p.openElements.hasInScope(TAG_ID.RUBY)) {
-    p.openElements.generateImpliedEndTags();
-  }
-  p._insertElement(token, NS.HTML);
-}
-function rtStartTagInBody(p, token) {
-  if (p.openElements.hasInScope(TAG_ID.RUBY)) {
-    p.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.RTC);
-  }
-  p._insertElement(token, NS.HTML);
-}
-function mathStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  adjustTokenMathMLAttrs(token);
-  adjustTokenXMLAttrs(token);
-  if (token.selfClosing) {
-    p._appendElement(token, NS.MATHML);
-  } else {
-    p._insertElement(token, NS.MATHML);
-  }
-  token.ackSelfClosing = true;
-}
-function svgStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  adjustTokenSVGAttrs(token);
-  adjustTokenXMLAttrs(token);
-  if (token.selfClosing) {
-    p._appendElement(token, NS.SVG);
-  } else {
-    p._insertElement(token, NS.SVG);
-  }
-  token.ackSelfClosing = true;
-}
-function genericStartTagInBody(p, token) {
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token, NS.HTML);
-}
-function startTagInBody(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.I:
-    case TAG_ID.S:
-    case TAG_ID.B:
-    case TAG_ID.U:
-    case TAG_ID.EM:
-    case TAG_ID.TT:
-    case TAG_ID.BIG:
-    case TAG_ID.CODE:
-    case TAG_ID.FONT:
-    case TAG_ID.SMALL:
-    case TAG_ID.STRIKE:
-    case TAG_ID.STRONG: {
-      bStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.A: {
-      aStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.H1:
-    case TAG_ID.H2:
-    case TAG_ID.H3:
-    case TAG_ID.H4:
-    case TAG_ID.H5:
-    case TAG_ID.H6: {
-      numberedHeaderStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.P:
-    case TAG_ID.DL:
-    case TAG_ID.OL:
-    case TAG_ID.UL:
-    case TAG_ID.DIV:
-    case TAG_ID.DIR:
-    case TAG_ID.NAV:
-    case TAG_ID.MAIN:
-    case TAG_ID.MENU:
-    case TAG_ID.ASIDE:
-    case TAG_ID.CENTER:
-    case TAG_ID.FIGURE:
-    case TAG_ID.FOOTER:
-    case TAG_ID.HEADER:
-    case TAG_ID.HGROUP:
-    case TAG_ID.DIALOG:
-    case TAG_ID.DETAILS:
-    case TAG_ID.ADDRESS:
-    case TAG_ID.ARTICLE:
-    case TAG_ID.SEARCH:
-    case TAG_ID.SECTION:
-    case TAG_ID.SUMMARY:
-    case TAG_ID.FIELDSET:
-    case TAG_ID.BLOCKQUOTE:
-    case TAG_ID.FIGCAPTION: {
-      addressStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.LI:
-    case TAG_ID.DD:
-    case TAG_ID.DT: {
-      listItemStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.BR:
-    case TAG_ID.IMG:
-    case TAG_ID.WBR:
-    case TAG_ID.AREA:
-    case TAG_ID.EMBED:
-    case TAG_ID.KEYGEN: {
-      areaStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.HR: {
-      hrStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.RB:
-    case TAG_ID.RTC: {
-      rbStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.RT:
-    case TAG_ID.RP: {
-      rtStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.PRE:
-    case TAG_ID.LISTING: {
-      preStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.XMP: {
-      xmpStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.SVG: {
-      svgStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.HTML: {
-      htmlStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.BASE:
-    case TAG_ID.LINK:
-    case TAG_ID.META:
-    case TAG_ID.STYLE:
-    case TAG_ID.TITLE:
-    case TAG_ID.SCRIPT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.BASEFONT:
-    case TAG_ID.TEMPLATE: {
-      startTagInHead(p, token);
-      break;
-    }
-    case TAG_ID.BODY: {
-      bodyStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.FORM: {
-      formStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.NOBR: {
-      nobrStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.MATH: {
-      mathStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.TABLE: {
-      tableStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.INPUT: {
-      inputStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.PARAM:
-    case TAG_ID.TRACK:
-    case TAG_ID.SOURCE: {
-      paramStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.IMAGE: {
-      imageStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.BUTTON: {
-      buttonStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.APPLET:
-    case TAG_ID.OBJECT:
-    case TAG_ID.MARQUEE: {
-      appletStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.IFRAME: {
-      iframeStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.SELECT: {
-      selectStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.OPTION:
-    case TAG_ID.OPTGROUP: {
-      optgroupStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.NOEMBED:
-    case TAG_ID.NOFRAMES: {
-      rawTextStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.FRAMESET: {
-      framesetStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.TEXTAREA: {
-      textareaStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.NOSCRIPT: {
-      if (p.options.scriptingEnabled) {
-        rawTextStartTagInBody(p, token);
-      } else {
-        genericStartTagInBody(p, token);
-      }
-      break;
-    }
-    case TAG_ID.PLAINTEXT: {
-      plaintextStartTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.COL:
-    case TAG_ID.TH:
-    case TAG_ID.TD:
-    case TAG_ID.TR:
-    case TAG_ID.HEAD:
-    case TAG_ID.FRAME:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COLGROUP: {
-      break;
-    }
-    default: {
-      genericStartTagInBody(p, token);
-    }
-  }
-}
-function bodyEndTagInBody(p, token) {
-  if (p.openElements.hasInScope(TAG_ID.BODY)) {
-    p.insertionMode = InsertionMode.AFTER_BODY;
-    if (p.options.sourceCodeLocationInfo) {
-      const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
-      if (bodyElement) {
-        p._setEndLocation(bodyElement, token);
-      }
-    }
-  }
-}
-function htmlEndTagInBody(p, token) {
-  if (p.openElements.hasInScope(TAG_ID.BODY)) {
-    p.insertionMode = InsertionMode.AFTER_BODY;
-    endTagAfterBody(p, token);
-  }
-}
-function addressEndTagInBody(p, token) {
-  const tn = token.tagID;
-  if (p.openElements.hasInScope(tn)) {
-    p.openElements.generateImpliedEndTags();
-    p.openElements.popUntilTagNamePopped(tn);
-  }
-}
-function formEndTagInBody(p) {
-  const inTemplate = p.openElements.tmplCount > 0;
-  const { formElement } = p;
-  if (!inTemplate) {
-    p.formElement = null;
-  }
-  if ((formElement || inTemplate) && p.openElements.hasInScope(TAG_ID.FORM)) {
-    p.openElements.generateImpliedEndTags();
-    if (inTemplate) {
-      p.openElements.popUntilTagNamePopped(TAG_ID.FORM);
-    } else if (formElement) {
-      p.openElements.remove(formElement);
-    }
-  }
-}
-function pEndTagInBody(p) {
-  if (!p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._insertFakeElement(TAG_NAMES.P, TAG_ID.P);
-  }
-  p._closePElement();
-}
-function liEndTagInBody(p) {
-  if (p.openElements.hasInListItemScope(TAG_ID.LI)) {
-    p.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.LI);
-    p.openElements.popUntilTagNamePopped(TAG_ID.LI);
-  }
-}
-function ddEndTagInBody(p, token) {
-  const tn = token.tagID;
-  if (p.openElements.hasInScope(tn)) {
-    p.openElements.generateImpliedEndTagsWithExclusion(tn);
-    p.openElements.popUntilTagNamePopped(tn);
-  }
-}
-function numberedHeaderEndTagInBody(p) {
-  if (p.openElements.hasNumberedHeaderInScope()) {
-    p.openElements.generateImpliedEndTags();
-    p.openElements.popUntilNumberedHeaderPopped();
-  }
-}
-function appletEndTagInBody(p, token) {
-  const tn = token.tagID;
-  if (p.openElements.hasInScope(tn)) {
-    p.openElements.generateImpliedEndTags();
-    p.openElements.popUntilTagNamePopped(tn);
-    p.activeFormattingElements.clearToLastMarker();
-  }
-}
-function brEndTagInBody(p) {
-  p._reconstructActiveFormattingElements();
-  p._insertFakeElement(TAG_NAMES.BR, TAG_ID.BR);
-  p.openElements.pop();
-  p.framesetOk = false;
-}
-function genericEndTagInBody(p, token) {
-  const tid = token.tagID;
-  const i = tid === TAG_ID.UNKNOWN ? p.openElements.indexOfTopmostByName(NS.HTML, token.tagName) : p.openElements.indexOfTopmost(tid);
-  if (i > 0 && !p.openElements.hasSpecialElementAbove(i)) {
-    p.openElements.generateImpliedEndTagsWithExclusion(tid);
-    if (p.openElements.stackTop >= i)
-      p.openElements.shortenToLength(i);
-  }
-}
-function endTagInBody(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.A:
-    case TAG_ID.B:
-    case TAG_ID.I:
-    case TAG_ID.S:
-    case TAG_ID.U:
-    case TAG_ID.EM:
-    case TAG_ID.TT:
-    case TAG_ID.BIG:
-    case TAG_ID.CODE:
-    case TAG_ID.FONT:
-    case TAG_ID.NOBR:
-    case TAG_ID.SMALL:
-    case TAG_ID.STRIKE:
-    case TAG_ID.STRONG: {
-      callAdoptionAgency(p, token);
-      break;
-    }
-    case TAG_ID.P: {
-      pEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.DL:
-    case TAG_ID.UL:
-    case TAG_ID.OL:
-    case TAG_ID.DIR:
-    case TAG_ID.DIV:
-    case TAG_ID.NAV:
-    case TAG_ID.PRE:
-    case TAG_ID.MAIN:
-    case TAG_ID.MENU:
-    case TAG_ID.ASIDE:
-    case TAG_ID.BUTTON:
-    case TAG_ID.CENTER:
-    case TAG_ID.FIGURE:
-    case TAG_ID.FOOTER:
-    case TAG_ID.HEADER:
-    case TAG_ID.HGROUP:
-    case TAG_ID.DIALOG:
-    case TAG_ID.ADDRESS:
-    case TAG_ID.ARTICLE:
-    case TAG_ID.DETAILS:
-    case TAG_ID.SEARCH:
-    case TAG_ID.SECTION:
-    case TAG_ID.SUMMARY:
-    case TAG_ID.LISTING:
-    case TAG_ID.FIELDSET:
-    case TAG_ID.BLOCKQUOTE:
-    case TAG_ID.FIGCAPTION: {
-      addressEndTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.LI: {
-      liEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.DD:
-    case TAG_ID.DT: {
-      ddEndTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.H1:
-    case TAG_ID.H2:
-    case TAG_ID.H3:
-    case TAG_ID.H4:
-    case TAG_ID.H5:
-    case TAG_ID.H6: {
-      numberedHeaderEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.BR: {
-      brEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.BODY: {
-      bodyEndTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.HTML: {
-      htmlEndTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.FORM: {
-      formEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.APPLET:
-    case TAG_ID.OBJECT:
-    case TAG_ID.MARQUEE: {
-      appletEndTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token);
-      break;
-    }
-    default: {
-      genericEndTagInBody(p, token);
-    }
-  }
-}
-function eofInBody(p, token) {
-  if (p.tmplInsertionModeStack.length > 0) {
-    eofInTemplate(p, token);
-  } else {
-    stopParsing(p, token);
-  }
-}
-function endTagInText(p, token) {
-  var _a3;
-  if (token.tagID === TAG_ID.SCRIPT) {
-    (_a3 = p.scriptHandler) === null || _a3 === void 0 ? void 0 : _a3.call(p, p.openElements.current);
-  }
-  p.openElements.pop();
-  p.insertionMode = p.originalInsertionMode;
-}
-function eofInText(p, token) {
-  p._err(token, ERR.eofInElementThatCanContainOnlyText);
-  p.openElements.pop();
-  p.insertionMode = p.originalInsertionMode;
-  p.onEof(token);
-}
-function characterInTable(p, token) {
-  if (p.openElements.currentTagId !== void 0 && TABLE_STRUCTURE_TAGS.has(p.openElements.currentTagId)) {
-    p.pendingCharacterTokens.length = 0;
-    p.hasNonWhitespacePendingCharacterToken = false;
-    p.originalInsertionMode = p.insertionMode;
-    p.insertionMode = InsertionMode.IN_TABLE_TEXT;
-    switch (token.type) {
-      case TokenType.CHARACTER: {
-        characterInTableText(p, token);
-        break;
-      }
-      case TokenType.WHITESPACE_CHARACTER: {
-        whitespaceCharacterInTableText(p, token);
-        break;
-      }
-    }
-  } else {
-    tokenInTable(p, token);
-  }
-}
-function captionStartTagInTable(p, token) {
-  p.openElements.clearBackToTableContext();
-  p.activeFormattingElements.insertMarker();
-  p._insertElement(token, NS.HTML);
-  p.insertionMode = InsertionMode.IN_CAPTION;
-}
-function colgroupStartTagInTable(p, token) {
-  p.openElements.clearBackToTableContext();
-  p._insertElement(token, NS.HTML);
-  p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
-}
-function colStartTagInTable(p, token) {
-  p.openElements.clearBackToTableContext();
-  p._insertFakeElement(TAG_NAMES.COLGROUP, TAG_ID.COLGROUP);
-  p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
-  startTagInColumnGroup(p, token);
-}
-function tbodyStartTagInTable(p, token) {
-  p.openElements.clearBackToTableContext();
-  p._insertElement(token, NS.HTML);
-  p.insertionMode = InsertionMode.IN_TABLE_BODY;
-}
-function tdStartTagInTable(p, token) {
-  p.openElements.clearBackToTableContext();
-  p._insertFakeElement(TAG_NAMES.TBODY, TAG_ID.TBODY);
-  p.insertionMode = InsertionMode.IN_TABLE_BODY;
-  startTagInTableBody(p, token);
-}
-function tableStartTagInTable(p, token) {
-  if (p.openElements.hasInTableScope(TAG_ID.TABLE)) {
-    p.openElements.popUntilTagNamePopped(TAG_ID.TABLE);
-    p._resetInsertionMode();
-    p._processStartTag(token);
-  }
-}
-function inputStartTagInTable(p, token) {
-  if (isHiddenInput(token)) {
-    p._appendElement(token, NS.HTML);
-  } else {
-    tokenInTable(p, token);
-  }
-  token.ackSelfClosing = true;
-}
-function formStartTagInTable(p, token) {
-  if (!p.formElement && p.openElements.tmplCount === 0) {
-    p._insertElement(token, NS.HTML);
-    p.formElement = p.openElements.current;
-    p.openElements.pop();
-  }
-}
-function startTagInTable(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.TD:
-    case TAG_ID.TH:
-    case TAG_ID.TR: {
-      tdStartTagInTable(p, token);
-      break;
-    }
-    case TAG_ID.STYLE:
-    case TAG_ID.SCRIPT:
-    case TAG_ID.TEMPLATE: {
-      startTagInHead(p, token);
-      break;
-    }
-    case TAG_ID.COL: {
-      colStartTagInTable(p, token);
-      break;
-    }
-    case TAG_ID.FORM: {
-      formStartTagInTable(p, token);
-      break;
-    }
-    case TAG_ID.TABLE: {
-      tableStartTagInTable(p, token);
-      break;
-    }
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      tbodyStartTagInTable(p, token);
-      break;
-    }
-    case TAG_ID.INPUT: {
-      inputStartTagInTable(p, token);
-      break;
-    }
-    case TAG_ID.CAPTION: {
-      captionStartTagInTable(p, token);
-      break;
-    }
-    case TAG_ID.COLGROUP: {
-      colgroupStartTagInTable(p, token);
-      break;
-    }
-    default: {
-      tokenInTable(p, token);
-    }
-  }
-}
-function endTagInTable(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.TABLE: {
-      if (p.openElements.hasInTableScope(TAG_ID.TABLE)) {
-        p.openElements.popUntilTagNamePopped(TAG_ID.TABLE);
-        p._resetInsertionMode();
-      }
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token);
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML:
-    case TAG_ID.TBODY:
-    case TAG_ID.TD:
-    case TAG_ID.TFOOT:
-    case TAG_ID.TH:
-    case TAG_ID.THEAD:
-    case TAG_ID.TR: {
-      break;
-    }
-    default: {
-      tokenInTable(p, token);
-    }
-  }
-}
-function tokenInTable(p, token) {
-  const savedFosterParentingState = p.fosterParentingEnabled;
-  p.fosterParentingEnabled = true;
-  modeInBody(p, token);
-  p.fosterParentingEnabled = savedFosterParentingState;
-}
-function whitespaceCharacterInTableText(p, token) {
-  p.pendingCharacterTokens.push(token);
-}
-function characterInTableText(p, token) {
-  p.pendingCharacterTokens.push(token);
-  p.hasNonWhitespacePendingCharacterToken = true;
-}
-function tokenInTableText(p, token) {
-  let i = 0;
-  if (p.hasNonWhitespacePendingCharacterToken) {
-    for (; i < p.pendingCharacterTokens.length; i++) {
-      tokenInTable(p, p.pendingCharacterTokens[i]);
-    }
-  } else {
-    for (; i < p.pendingCharacterTokens.length; i++) {
-      p._insertCharacters(p.pendingCharacterTokens[i]);
-    }
-  }
-  p.insertionMode = p.originalInsertionMode;
-  p._processToken(token);
-}
-var TABLE_VOID_ELEMENTS = /* @__PURE__ */ new Set([TAG_ID.CAPTION, TAG_ID.COL, TAG_ID.COLGROUP, TAG_ID.TBODY, TAG_ID.TD, TAG_ID.TFOOT, TAG_ID.TH, TAG_ID.THEAD, TAG_ID.TR]);
-function startTagInCaption(p, token) {
-  const tn = token.tagID;
-  if (TABLE_VOID_ELEMENTS.has(tn)) {
-    if (p.openElements.hasInTableScope(TAG_ID.CAPTION)) {
-      p.openElements.generateImpliedEndTags();
-      p.openElements.popUntilTagNamePopped(TAG_ID.CAPTION);
-      p.activeFormattingElements.clearToLastMarker();
-      p.insertionMode = InsertionMode.IN_TABLE;
-      startTagInTable(p, token);
-    }
-  } else {
-    startTagInBody(p, token);
-  }
-}
-function endTagInCaption(p, token) {
-  const tn = token.tagID;
-  switch (tn) {
-    case TAG_ID.CAPTION:
-    case TAG_ID.TABLE: {
-      if (p.openElements.hasInTableScope(TAG_ID.CAPTION)) {
-        p.openElements.generateImpliedEndTags();
-        p.openElements.popUntilTagNamePopped(TAG_ID.CAPTION);
-        p.activeFormattingElements.clearToLastMarker();
-        p.insertionMode = InsertionMode.IN_TABLE;
-        if (tn === TAG_ID.TABLE) {
-          endTagInTable(p, token);
-        }
-      }
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML:
-    case TAG_ID.TBODY:
-    case TAG_ID.TD:
-    case TAG_ID.TFOOT:
-    case TAG_ID.TH:
-    case TAG_ID.THEAD:
-    case TAG_ID.TR: {
-      break;
-    }
-    default: {
-      endTagInBody(p, token);
-    }
-  }
-}
-function startTagInColumnGroup(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.COL: {
-      p._appendElement(token, NS.HTML);
-      token.ackSelfClosing = true;
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      startTagInHead(p, token);
-      break;
-    }
-    default: {
-      tokenInColumnGroup(p, token);
-    }
-  }
-}
-function endTagInColumnGroup(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.COLGROUP: {
-      if (p.openElements.currentTagId === TAG_ID.COLGROUP) {
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE;
-      }
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token);
-      break;
-    }
-    case TAG_ID.COL: {
-      break;
-    }
-    default: {
-      tokenInColumnGroup(p, token);
-    }
-  }
-}
-function tokenInColumnGroup(p, token) {
-  if (p.openElements.currentTagId === TAG_ID.COLGROUP) {
-    p.openElements.pop();
-    p.insertionMode = InsertionMode.IN_TABLE;
-    p._processToken(token);
-  }
-}
-function startTagInTableBody(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.TR: {
-      p.openElements.clearBackToTableBodyContext();
-      p._insertElement(token, NS.HTML);
-      p.insertionMode = InsertionMode.IN_ROW;
-      break;
-    }
-    case TAG_ID.TH:
-    case TAG_ID.TD: {
-      p.openElements.clearBackToTableBodyContext();
-      p._insertFakeElement(TAG_NAMES.TR, TAG_ID.TR);
-      p.insertionMode = InsertionMode.IN_ROW;
-      startTagInRow(p, token);
-      break;
-    }
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      if (p.openElements.hasTableBodyContextInTableScope()) {
-        p.openElements.clearBackToTableBodyContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE;
-        startTagInTable(p, token);
-      }
-      break;
-    }
-    default: {
-      startTagInTable(p, token);
-    }
-  }
-}
-function endTagInTableBody(p, token) {
-  const tn = token.tagID;
-  switch (token.tagID) {
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      if (p.openElements.hasInTableScope(tn)) {
-        p.openElements.clearBackToTableBodyContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE;
-      }
-      break;
-    }
-    case TAG_ID.TABLE: {
-      if (p.openElements.hasTableBodyContextInTableScope()) {
-        p.openElements.clearBackToTableBodyContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE;
-        endTagInTable(p, token);
-      }
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML:
-    case TAG_ID.TD:
-    case TAG_ID.TH:
-    case TAG_ID.TR: {
-      break;
-    }
-    default: {
-      endTagInTable(p, token);
-    }
-  }
-}
-function startTagInRow(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.TH:
-    case TAG_ID.TD: {
-      p.openElements.clearBackToTableRowContext();
-      p._insertElement(token, NS.HTML);
-      p.insertionMode = InsertionMode.IN_CELL;
-      p.activeFormattingElements.insertMarker();
-      break;
-    }
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD:
-    case TAG_ID.TR: {
-      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
-        p.openElements.clearBackToTableRowContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE_BODY;
-        startTagInTableBody(p, token);
-      }
-      break;
-    }
-    default: {
-      startTagInTable(p, token);
-    }
-  }
-}
-function endTagInRow(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.TR: {
-      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
-        p.openElements.clearBackToTableRowContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE_BODY;
-      }
-      break;
-    }
-    case TAG_ID.TABLE: {
-      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
-        p.openElements.clearBackToTableRowContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE_BODY;
-        endTagInTableBody(p, token);
-      }
-      break;
-    }
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      if (p.openElements.hasInTableScope(token.tagID) || p.openElements.hasInTableScope(TAG_ID.TR)) {
-        p.openElements.clearBackToTableRowContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE_BODY;
-        endTagInTableBody(p, token);
-      }
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML:
-    case TAG_ID.TD:
-    case TAG_ID.TH: {
-      break;
-    }
-    default: {
-      endTagInTable(p, token);
-    }
-  }
-}
-function startTagInCell(p, token) {
-  const tn = token.tagID;
-  if (TABLE_VOID_ELEMENTS.has(tn)) {
-    if (p.openElements.hasInTableScope(TAG_ID.TD) || p.openElements.hasInTableScope(TAG_ID.TH)) {
-      p._closeTableCell();
-      startTagInRow(p, token);
-    }
-  } else {
-    startTagInBody(p, token);
-  }
-}
-function endTagInCell(p, token) {
-  const tn = token.tagID;
-  switch (tn) {
-    case TAG_ID.TD:
-    case TAG_ID.TH: {
-      if (p.openElements.hasInTableScope(tn)) {
-        p.openElements.generateImpliedEndTags();
-        p.openElements.popUntilTagNamePopped(tn);
-        p.activeFormattingElements.clearToLastMarker();
-        p.insertionMode = InsertionMode.IN_ROW;
-      }
-      break;
-    }
-    case TAG_ID.TABLE:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD:
-    case TAG_ID.TR: {
-      if (p.openElements.hasInTableScope(tn)) {
-        p._closeTableCell();
-        endTagInRow(p, token);
-      }
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML: {
-      break;
-    }
-    default: {
-      endTagInBody(p, token);
-    }
-  }
-}
-function startTagInSelect(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.OPTION: {
-      if (p.openElements.currentTagId === TAG_ID.OPTION) {
-        p.openElements.pop();
-      }
-      p._insertElement(token, NS.HTML);
-      break;
-    }
-    case TAG_ID.OPTGROUP: {
-      if (p.openElements.currentTagId === TAG_ID.OPTION) {
-        p.openElements.pop();
-      }
-      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
-        p.openElements.pop();
-      }
-      p._insertElement(token, NS.HTML);
-      break;
-    }
-    case TAG_ID.HR: {
-      if (p.openElements.currentTagId === TAG_ID.OPTION) {
-        p.openElements.pop();
-      }
-      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
-        p.openElements.pop();
-      }
-      p._appendElement(token, NS.HTML);
-      token.ackSelfClosing = true;
-      break;
-    }
-    case TAG_ID.INPUT:
-    case TAG_ID.KEYGEN:
-    case TAG_ID.TEXTAREA:
-    case TAG_ID.SELECT: {
-      if (p.openElements.hasInSelectScope(TAG_ID.SELECT)) {
-        p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
-        p._resetInsertionMode();
-        if (token.tagID !== TAG_ID.SELECT) {
-          p._processStartTag(token);
-        }
-      }
-      break;
-    }
-    case TAG_ID.SCRIPT:
-    case TAG_ID.TEMPLATE: {
-      startTagInHead(p, token);
-      break;
-    }
-    default:
-  }
-}
-function endTagInSelect(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.OPTGROUP: {
-      if (p.openElements.stackTop > 0 && p.openElements.currentTagId === TAG_ID.OPTION && p.openElements.tagIDs[p.openElements.slotBelow(p.openElements.stackTop)] === TAG_ID.OPTGROUP) {
-        p.openElements.pop();
-      }
-      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
-        p.openElements.pop();
-      }
-      break;
-    }
-    case TAG_ID.OPTION: {
-      if (p.openElements.currentTagId === TAG_ID.OPTION) {
-        p.openElements.pop();
-      }
-      break;
-    }
-    case TAG_ID.SELECT: {
-      if (p.openElements.hasInSelectScope(TAG_ID.SELECT)) {
-        p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
-        p._resetInsertionMode();
-      }
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token);
-      break;
-    }
-    default:
-  }
-}
-function startTagInSelectInTable(p, token) {
-  const tn = token.tagID;
-  if (tn === TAG_ID.CAPTION || tn === TAG_ID.TABLE || tn === TAG_ID.TBODY || tn === TAG_ID.TFOOT || tn === TAG_ID.THEAD || tn === TAG_ID.TR || tn === TAG_ID.TD || tn === TAG_ID.TH) {
-    p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
-    p._resetInsertionMode();
-    p._processStartTag(token);
-  } else {
-    startTagInSelect(p, token);
-  }
-}
-function endTagInSelectInTable(p, token) {
-  const tn = token.tagID;
-  if (tn === TAG_ID.CAPTION || tn === TAG_ID.TABLE || tn === TAG_ID.TBODY || tn === TAG_ID.TFOOT || tn === TAG_ID.THEAD || tn === TAG_ID.TR || tn === TAG_ID.TD || tn === TAG_ID.TH) {
-    if (p.openElements.hasInTableScope(tn)) {
-      p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
-      p._resetInsertionMode();
-      p.onEndTag(token);
-    }
-  } else {
-    endTagInSelect(p, token);
-  }
-}
-function startTagInTemplate(p, token) {
-  switch (token.tagID) {
-    // First, handle tags that can start without a mode change
-    case TAG_ID.BASE:
-    case TAG_ID.BASEFONT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.LINK:
-    case TAG_ID.META:
-    case TAG_ID.NOFRAMES:
-    case TAG_ID.SCRIPT:
-    case TAG_ID.STYLE:
-    case TAG_ID.TEMPLATE:
-    case TAG_ID.TITLE: {
-      startTagInHead(p, token);
-      break;
-    }
-    // Re-process the token in the appropriate mode
-    case TAG_ID.CAPTION:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_TABLE;
-      p.insertionMode = InsertionMode.IN_TABLE;
-      startTagInTable(p, token);
-      break;
-    }
-    case TAG_ID.COL: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_COLUMN_GROUP;
-      p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
-      startTagInColumnGroup(p, token);
-      break;
-    }
-    case TAG_ID.TR: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_TABLE_BODY;
-      p.insertionMode = InsertionMode.IN_TABLE_BODY;
-      startTagInTableBody(p, token);
-      break;
-    }
-    case TAG_ID.TD:
-    case TAG_ID.TH: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_ROW;
-      p.insertionMode = InsertionMode.IN_ROW;
-      startTagInRow(p, token);
-      break;
-    }
-    default: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_BODY;
-      p.insertionMode = InsertionMode.IN_BODY;
-      startTagInBody(p, token);
-    }
-  }
-}
-function endTagInTemplate(p, token) {
-  if (token.tagID === TAG_ID.TEMPLATE) {
-    templateEndTagInHead(p, token);
-  }
-}
-function eofInTemplate(p, token) {
-  if (p.openElements.tmplCount > 0) {
-    do {
-      p.openElements.popUntilTagNamePopped(TAG_ID.TEMPLATE);
-      p.activeFormattingElements.clearToLastMarker();
-      p.tmplInsertionModeStack.pop();
-    } while (p.openElements.tmplCount > 0);
-    p._resetInsertionMode();
-    p.onEof(token);
-  } else {
-    stopParsing(p, token);
-  }
-}
-function startTagAfterBody(p, token) {
-  if (token.tagID === TAG_ID.HTML) {
-    startTagInBody(p, token);
-  } else {
-    tokenAfterBody(p, token);
-  }
-}
-function endTagAfterBody(p, token) {
-  var _a3;
-  if (token.tagID === TAG_ID.HTML) {
-    if (!p.fragmentContext) {
-      p.insertionMode = InsertionMode.AFTER_AFTER_BODY;
-    }
-    if (p.options.sourceCodeLocationInfo && p.openElements.tagIDs[0] === TAG_ID.HTML) {
-      p._setEndLocation(p.openElements.items[0], token);
-      const bodyElement = p.openElements.items[1];
-      if (bodyElement && !((_a3 = p.treeAdapter.getNodeSourceCodeLocation(bodyElement)) === null || _a3 === void 0 ? void 0 : _a3.endTag)) {
-        p._setEndLocation(bodyElement, token);
-      }
-    }
-  } else {
-    tokenAfterBody(p, token);
-  }
-}
-function tokenAfterBody(p, token) {
-  p.insertionMode = InsertionMode.IN_BODY;
-  modeInBody(p, token);
-}
-function startTagInFrameset(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.FRAMESET: {
-      p._insertElement(token, NS.HTML);
-      break;
-    }
-    case TAG_ID.FRAME: {
-      p._appendElement(token, NS.HTML);
-      token.ackSelfClosing = true;
-      break;
-    }
-    case TAG_ID.NOFRAMES: {
-      startTagInHead(p, token);
-      break;
-    }
-    default:
-  }
-}
-function endTagInFrameset(p, token) {
-  if (token.tagID === TAG_ID.FRAMESET && !p.openElements.isRootHtmlElementCurrent()) {
-    p.openElements.pop();
-    if (!p.fragmentContext && p.openElements.currentTagId !== TAG_ID.FRAMESET) {
-      p.insertionMode = InsertionMode.AFTER_FRAMESET;
-    }
-  }
-}
-function startTagAfterFrameset(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.NOFRAMES: {
-      startTagInHead(p, token);
-      break;
-    }
-    default:
-  }
-}
-function endTagAfterFrameset(p, token) {
-  if (token.tagID === TAG_ID.HTML) {
-    p.insertionMode = InsertionMode.AFTER_AFTER_FRAMESET;
-  }
-}
-function startTagAfterAfterBody(p, token) {
-  if (token.tagID === TAG_ID.HTML) {
-    startTagInBody(p, token);
-  } else {
-    tokenAfterAfterBody(p, token);
-  }
-}
-function tokenAfterAfterBody(p, token) {
-  p.insertionMode = InsertionMode.IN_BODY;
-  modeInBody(p, token);
-}
-function startTagAfterAfterFrameset(p, token) {
-  switch (token.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token);
-      break;
-    }
-    case TAG_ID.NOFRAMES: {
-      startTagInHead(p, token);
-      break;
-    }
-    default:
-  }
-}
-function nullCharacterInForeignContent(p, token) {
-  token.chars = REPLACEMENT_CHARACTER;
-  p._insertCharacters(token);
-}
-function characterInForeignContent(p, token) {
-  p._insertCharacters(token);
-  p.framesetOk = false;
-}
-function popUntilHtmlOrIntegrationPoint(p) {
-  while (p.treeAdapter.getNamespaceURI(p.openElements.current) !== NS.HTML && p.openElements.currentTagId !== void 0 && !p._isIntegrationPoint(p.openElements.currentTagId, p.openElements.current)) {
-    p.openElements.pop();
-  }
-}
-function startTagInForeignContent(p, token) {
-  if (causesExit(token)) {
-    popUntilHtmlOrIntegrationPoint(p);
-    p._startTagOutsideForeignContent(token);
-  } else {
-    const current = p._getAdjustedCurrentElement();
-    const currentNs = p.treeAdapter.getNamespaceURI(current);
-    if (currentNs === NS.MATHML) {
-      adjustTokenMathMLAttrs(token);
-    } else if (currentNs === NS.SVG) {
-      adjustTokenSVGTagName(token);
-      adjustTokenSVGAttrs(token);
-    }
-    adjustTokenXMLAttrs(token);
-    if (token.selfClosing) {
-      p._appendElement(token, currentNs);
-    } else {
-      p._insertElement(token, currentNs);
-    }
-    token.ackSelfClosing = true;
-  }
-}
-function endTagInForeignContent(p, token) {
-  if (token.tagID === TAG_ID.P || token.tagID === TAG_ID.BR) {
-    popUntilHtmlOrIntegrationPoint(p);
-    p._endTagOutsideForeignContent(token);
-    return;
-  }
-  if (p.openElements.stackTop === 0)
-    return;
-  const { tagName } = token;
-  const adjustedTagName = SVG_TAG_NAMES_ADJUSTMENT_MAP.get(tagName);
-  const contextNs = p.fragmentContext ? p.treeAdapter.getNamespaceURI(p.fragmentContext) : NS.HTML;
-  const i = Math.max(p.openElements.indexOfTopmostByName(NS.SVG, tagName), p.openElements.indexOfTopmostByName(NS.MATHML, tagName), adjustedTagName === void 0 ? -1 : p.openElements.indexOfTopmostByName(NS.SVG, adjustedTagName), contextNs === NS.HTML || contextNs === NS.SVG || contextNs === NS.MATHML ? -1 : p.openElements.indexOfTopmostByName(contextNs, tagName));
-  if (i > p.openElements.indexOfTopmostHtmlElement()) {
-    token.tagName = p.treeAdapter.getTagName(p.openElements.items[i]);
-    p.openElements.shortenToLength(i);
-  } else {
-    p._endTagOutsideForeignContent(token);
-  }
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/serializer/index.js
-var VOID_ELEMENTS = /* @__PURE__ */ new Set([
-  TAG_NAMES.AREA,
-  TAG_NAMES.BASE,
-  TAG_NAMES.BASEFONT,
-  TAG_NAMES.BGSOUND,
-  TAG_NAMES.BR,
-  TAG_NAMES.COL,
-  TAG_NAMES.EMBED,
-  TAG_NAMES.FRAME,
-  TAG_NAMES.HR,
-  TAG_NAMES.IMG,
-  TAG_NAMES.INPUT,
-  TAG_NAMES.KEYGEN,
-  TAG_NAMES.LINK,
-  TAG_NAMES.META,
-  TAG_NAMES.PARAM,
-  TAG_NAMES.SOURCE,
-  TAG_NAMES.TRACK,
-  TAG_NAMES.WBR
-]);
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/index.js
-function parse(html, options) {
-  return Parser.parse(html, options);
-}
-
 // src/modules/whiteboard/domain/object-content-edits-todo.ts
 var encoder3 = new TextEncoder();
-
-// src/modules/whiteboard/domain/object-content-edits-embed.ts
-var maxStateBytes = 64 * 1024;
-var largestVersion = (1n << 63n) - 1n;
-var encoder4 = new TextEncoder();
 
 // src/modules/whiteboard/domain/object-content-edits-media.ts
 var maxStickerFallbackLength = 64 * 1024;
@@ -18201,11 +9450,14 @@ var maximumVideoBytes = 20 * 1024 * 1024;
 var boardWritePayloadLimit = 32n * 1024n * 1024n;
 
 // src/modules/whiteboard/domain/geometry-style.ts
-var encoder5 = new TextEncoder();
+var encoder4 = new TextEncoder();
 
 // src/modules/whiteboard/application/export-assets.ts
 var maxAssetBytes = 20 * 1024 * 1024;
 var encodingChunkBytes = 24 * 1024;
+
+// src/modules/whiteboard/application/svg-previews.ts
+var maximumBytes = 512 * 1024;
 
 // src/modules/whiteboard/application/export-backup.ts
 var maxStoredPayload = 64n * 1024n * 1024n;
@@ -18673,9 +9925,9 @@ function isReflectList(arg, field) {
   var _a3, _b, _c, _d;
   if (isObject(arg) && unsafeLocal in arg && "add" in arg && "field" in arg && typeof arg.field == "function") {
     if (field !== void 0) {
-      const a2 = field;
+      const a = field;
       const b = arg.field();
-      return a2.listKind == b.listKind && a2.scalar === b.scalar && ((_a3 = a2.message) === null || _a3 === void 0 ? void 0 : _a3.typeName) === ((_b = b.message) === null || _b === void 0 ? void 0 : _b.typeName) && ((_c = a2.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
+      return a.listKind == b.listKind && a.scalar === b.scalar && ((_a3 = a.message) === null || _a3 === void 0 ? void 0 : _a3.typeName) === ((_b = b.message) === null || _b === void 0 ? void 0 : _b.typeName) && ((_c = a.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
     }
     return true;
   }
@@ -18685,8 +9937,8 @@ function isReflectMap(arg, field) {
   var _a3, _b, _c, _d;
   if (isObject(arg) && unsafeLocal in arg && "has" in arg && "field" in arg && typeof arg.field == "function") {
     if (field !== void 0) {
-      const a2 = field, b = arg.field();
-      return a2.mapKey === b.mapKey && a2.mapKind == b.mapKind && a2.scalar === b.scalar && ((_a3 = a2.message) === null || _a3 === void 0 ? void 0 : _a3.typeName) === ((_b = b.message) === null || _b === void 0 ? void 0 : _b.typeName) && ((_c = a2.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
+      const a = field, b = arg.field();
+      return a.mapKey === b.mapKey && a.mapKind == b.mapKind && a.scalar === b.scalar && ((_a3 = a.message) === null || _a3 === void 0 ? void 0 : _a3.typeName) === ((_b = b.message) === null || _b === void 0 ? void 0 : _b.typeName) && ((_c = a.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
     }
     return true;
   }
@@ -18758,7 +10010,7 @@ var INIT_MAP = 2;
 var INIT_ONEOF = 3;
 function compileCreate(desc) {
   const typeName = desc.typeName;
-  const { properties: properties2, prototype } = compileInitMessage(desc);
+  const { properties, prototype } = compileInitMessage(desc);
   return (init) => {
     let message;
     if (prototype !== void 0) {
@@ -18767,8 +10019,8 @@ function compileCreate(desc) {
     } else {
       message = { $typeName: typeName };
     }
-    for (let i = 0; i < properties2.length; i++) {
-      const property = properties2[i];
+    for (let i = 0; i < properties.length; i++) {
+      const property = properties[i];
       const name2 = property.name;
       const initValue = init === null || init === void 0 ? void 0 : init[name2];
       switch (property.kind) {
@@ -18816,13 +10068,13 @@ function compileCreate(desc) {
 }
 function compileInitMessage(desc) {
   var _a3, _b;
-  const properties2 = [];
+  const properties = [];
   const prototype = {};
   const usePrototype = needsPrototypeChain(desc);
   for (const member of desc.members) {
     const name2 = member.localName;
     if (member.kind == "oneof") {
-      properties2.push({
+      properties.push({
         name: name2,
         kind: INIT_ONEOF,
         constant: void 0,
@@ -18832,7 +10084,7 @@ function compileInitMessage(desc) {
     }
     switch (member.fieldKind) {
       case "message": {
-        properties2.push({
+        properties.push({
           name: name2,
           kind: INIT_SINGULAR,
           constant: void 0,
@@ -18841,7 +10093,7 @@ function compileInitMessage(desc) {
         break;
       }
       case "list": {
-        properties2.push({
+        properties.push({
           name: name2,
           kind: INIT_LIST,
           constant: void 0,
@@ -18850,7 +10102,7 @@ function compileInitMessage(desc) {
         break;
       }
       case "map": {
-        properties2.push({
+        properties.push({
           name: name2,
           kind: INIT_MAP,
           constant: void 0,
@@ -18860,7 +10112,7 @@ function compileInitMessage(desc) {
       }
       default: {
         const zeroValue = createZeroValue(member);
-        properties2.push({
+        properties.push({
           name: name2,
           kind: INIT_SINGULAR,
           constant: member.presence == IMPLICIT2 ? zeroValue : void 0,
@@ -18874,7 +10126,7 @@ function compileInitMessage(desc) {
     }
   }
   return {
-    properties: properties2,
+    properties,
     prototype: usePrototype ? prototype : void 0
   };
 }
@@ -19928,7 +11180,7 @@ var ReflectMessageImpl = class {
     if (cached2) {
       return cached2;
     }
-    const sortedFields = this.desc.fields.concat().sort((a2, b) => a2.number - b.number);
+    const sortedFields = this.desc.fields.concat().sort((a, b) => a.number - b.number);
     messageSortedFields.set(this.desc, sortedFields);
     return sortedFields;
   }
@@ -20213,9 +11465,9 @@ function mapKeyToReflect(key, type) {
     case ScalarType.UINT32:
     case ScalarType.SFIXED32:
     case ScalarType.SINT32: {
-      const n2 = Number.parseInt(key);
-      if (Number.isFinite(n2)) {
-        return n2;
+      const n = Number.parseInt(key);
+      if (Number.isFinite(n)) {
+        return n;
       }
       break;
     }
@@ -20493,11 +11745,11 @@ function parseTextFormatScalarValue(type, value) {
     case ScalarType.STRING:
       return value;
     case ScalarType.BYTES: {
-      const u2 = unescapeBytesDefaultValue(value);
-      if (u2 === false) {
+      const u = unescapeBytesDefaultValue(value);
+      if (u === false) {
         throw new Error(`cannot parse ${ScalarType[type]} default value: ${value}`);
       }
-      return u2;
+      return u;
     }
     case ScalarType.INT64:
     case ScalarType.SFIXED64:
@@ -20541,10 +11793,10 @@ function unescapeBytesDefaultValue(str) {
       this.tail = this.tail.substring(1);
       return true;
     },
-    take(n2) {
-      if (this.tail.length >= n2) {
-        const r = this.tail.substring(0, n2);
-        this.tail = this.tail.substring(n2);
+    take(n) {
+      if (this.tail.length >= n) {
+        const r = this.tail.substring(0, n);
+        this.tail = this.tail.substring(n);
         return r;
       }
       return false;
@@ -20589,11 +11841,11 @@ function unescapeBytesDefaultValue(str) {
               if (t === false) {
                 return false;
               }
-              const n2 = parseInt(s + t, 8);
-              if (Number.isNaN(n2)) {
+              const n = parseInt(s + t, 8);
+              if (Number.isNaN(n)) {
                 return false;
               }
-              b.push(n2);
+              b.push(n);
               break;
             }
             case "x": {
@@ -20602,11 +11854,11 @@ function unescapeBytesDefaultValue(str) {
               if (t === false) {
                 return false;
               }
-              const n2 = parseInt(s + t, 16);
-              if (Number.isNaN(n2)) {
+              const n = parseInt(s + t, 16);
+              if (Number.isNaN(n)) {
                 return false;
               }
-              b.push(n2);
+              b.push(n);
               break;
             }
             case "u": {
@@ -20615,13 +11867,13 @@ function unescapeBytesDefaultValue(str) {
               if (t === false) {
                 return false;
               }
-              const n2 = parseInt(s + t, 16);
-              if (Number.isNaN(n2)) {
+              const n = parseInt(s + t, 16);
+              if (Number.isNaN(n)) {
                 return false;
               }
               const chunk = new Uint8Array(4);
               const view = new DataView(chunk.buffer);
-              view.setInt32(0, n2, true);
+              view.setInt32(0, n, true);
               b.push(chunk[0], chunk[1], chunk[2], chunk[3]);
               break;
             }
@@ -21762,12 +13014,12 @@ function compileMessage(desc) {
   return compiled;
 }
 function compileMessageReader(descString, fieldReaders) {
-  return (message, reader, ctx, length3) => {
+  return (message, reader, ctx, length2) => {
     var _a3;
     if (++ctx.depth > ctx.recursionLimit) {
       throw new Error(`cannot decode ${descString} from binary: maximum recursion depth of ${ctx.recursionLimit} reached`);
     }
-    const end = reader.pos + length3;
+    const end = reader.pos + length2;
     const unknownFields = (_a3 = message.$unknown) !== null && _a3 !== void 0 ? _a3 : [];
     while (reader.pos < end) {
       const [fieldNo, wireType] = reader.tag();
@@ -22098,7 +13350,7 @@ function compiledWriter(desc) {
 }
 function compileMessage2(desc) {
   const typeName = desc.typeName;
-  const sortedFields = desc.fields.concat().sort((a2, b) => a2.number - b.number);
+  const sortedFields = desc.fields.concat().sort((a, b) => a.number - b.number);
   const foreignField = sortedFields[0];
   const fieldWriters = [];
   const compiled = (writer, opts, message) => {
@@ -22342,8 +13594,8 @@ function compileMapKeyConverter(type) {
       };
     default:
       return (key) => {
-        const n2 = Number.parseInt(key);
-        return Number.isFinite(n2) ? n2 : key;
+        const n = Number.parseInt(key);
+        return Number.isFinite(n) ? n : key;
       };
   }
 }
@@ -22590,7 +13842,7 @@ function compileMessage3(desc) {
     compiledWriters2.set(desc, compiledWriter4);
     return compiledWriter4;
   }
-  const sortedFields = desc.fields.concat().sort((a2, b) => a2.number - b.number);
+  const sortedFields = desc.fields.concat().sort((a, b) => a.number - b.number);
   const foreignField = sortedFields[0];
   const fieldWriters = [];
   const compiledWriter3 = (opts, message) => {
@@ -23827,7 +15079,7 @@ var BendAxisSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_s
 var BendAxis = /* @__PURE__ */ tsEnum(BendAxisSchema);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_payload_pb.js
-var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKZBQoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIvCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkSAASLQoEdG9kbxgFIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVG9kb1BheWxvYWRIABIvCgV0YWJsZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVGFibGVQYXlsb2FkSAASLwoFaW1hZ2UYByABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlUGF5bG9hZEgAEi8KBXZpZGVvGAggASgLMh4ubHVtaW5nLnN0dWRpby52MS5WaWRlb1BheWxvYWRIABItCgRsaW5rGAkgASgLMh0ubHVtaW5nLnN0dWRpby52MS5MaW5rUGF5bG9hZEgAEjMKB3N0aWNrZXIYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlN0aWNrZXJQYXlsb2FkSAASKwoDaW5rGAsgASgLMhwubHVtaW5nLnN0dWRpby52MS5JbmtQYXlsb2FkSAASNwoJZXh0ZW5zaW9uGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHRlbnNpb25QYXlsb2FkSAASKwoDc3ZnGA0gASgLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQYXlsb2FkSABCBgoEYm9keUISChBfcGF5bG9hZF92ZXJzaW9uIvUBCgtUZXh0UGF5bG9hZBIMCgR0ZXh0GAEgASgJEhIKBWNvbG9yGAIgASgJSACIAQESGAoLZm9udF9mYW1pbHkYAyABKAlIAYgBARIWCglmb250X3NpemUYBCABKAFIAogBARIuCgVhbGlnbhgFIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuVGV4dEFsaWdubWVudBIRCgRib2xkGAYgASgISAOIAQESEwoGaXRhbGljGAcgASgISASIAQFCCAoGX2NvbG9yQg4KDF9mb250X2ZhbWlseUIMCgpfZm9udF9zaXplQgcKBV9ib2xkQgkKB19pdGFsaWMiaQoPRG9jdW1lbnRQYXlsb2FkEg0KBXRpdGxlGAEgASgJEhYKDnNjaGVtYV92ZXJzaW9uGAIgASgNEi8KBmJsb2NrcxgDIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKzAQoNRG9jdW1lbnRCbG9jaxIQCghibG9ja19pZBgBIAEoCRIMCgR0eXBlGAIgASgJEiYKBXByb3BzGAMgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBInCgdjb250ZW50GAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlEjEKCGNoaWxkcmVuGAUgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudEJsb2NrIqEBCgxFbWJlZFBheWxvYWQSEgoFdGl0bGUYASABKAlIAIgBARIRCgRodG1sGAIgASgJSAGIAQESHAoPc291cmNlX3JldmlzaW9uGAMgASgESAKIAQESJQoFc3RhdGUYBCABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWVCCAoGX3RpdGxlQgcKBV9odG1sQhIKEF9zb3VyY2VfcmV2aXNpb24iHAoKU3ZnUGF5bG9hZBIOCgZzb3VyY2UYASABKAkiRwoLVG9kb1BheWxvYWQSDQoFdGl0bGUYASABKAkSKQoFaXRlbXMYAiADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9JdGVtIm8KCFRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSDAoEdGV4dBgCIAEoCRIPCgdjaGVja2VkGAMgASgIEjMKCnNvdXJjZV9yZWYYBCABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9Tb3VyY2VSZWYirgEKDVRvZG9Tb3VyY2VSZWYSFQoIYm9hcmRfaWQYASABKAlIAIgBARIRCglvYmplY3RfaWQYAiABKAkSFQoIYmxvY2tfaWQYAyABKAlIAYgBARIUCgdpdGVtX2lkGAQgASgJSAKIAQESFAoHdmVyc2lvbhgFIAEoBEgDiAEBQgsKCV9ib2FyZF9pZEILCglfYmxvY2tfaWRCCgoIX2l0ZW1faWRCCgoIX3ZlcnNpb24iVQoMVGFibGVQYXlsb2FkEhEKBHRleHQYASABKAlIAIgBARIpCgRncmlkGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5UYWJsZUdyaWRCBwoFX3RleHQijQEKCVRhYmxlR3JpZBIoCgRyb3dzGAEgAygLMhoubHVtaW5nLnN0dWRpby52MS5UYWJsZVJvdxIPCgdyb3dfaWRzGAIgAygJEhIKCmNvbHVtbl9pZHMYAyADKAkSFQoNY29sdW1uX3dpZHRocxgEIAMoARIRCgRoZWFkGAUgASgISACIAQFCBwoFX2hlYWQiNgoIVGFibGVSb3cSKgoFY2VsbHMYASADKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlQ2VsbCJ+CglUYWJsZUNlbGwSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhQKCmJvb2xfdmFsdWUYAyABKAhIABIwCgpudWxsX3ZhbHVlGAQgASgOMhouZ29vZ2xlLnByb3RvYnVmLk51bGxWYWx1ZUgAQgcKBXZhbHVlIqIBCgxJbWFnZVBheWxvYWQSEAoDc3JjGAEgASgJSACIAQESEQoEaHJlZhgCIAEoCUgBiAEBEikKBGNyb3AYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlQ3JvcBIxCgxuYXR1cmFsX3NpemUYBCABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlU2l6ZUIGCgRfc3JjQgcKBV9ocmVmIi8KCUltYWdlQ3JvcBIMCgR6b29tGAEgASgBEgkKAXgYAiABKAESCQoBeRgDIAEoASIqCglJbWFnZVNpemUSDQoFd2lkdGgYASABKA0SDgoGaGVpZ2h0GAIgASgNIkgKDFZpZGVvUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARITCgZwb3N0ZXIYAiABKAlIAYgBAUIGCgRfc3JjQgkKB19wb3N0ZXIiKQoLTGlua1BheWxvYWQSEQoEaHJlZhgBIAEoCUgAiAEBQgcKBV9ocmVmIlwKDlN0aWNrZXJQYXlsb2FkEhcKCnN0aWNrZXJfaWQYASABKAlIAIgBARIVCghmYWxsYmFjaxgCIAEoCUgBiAEBQg0KC19zdGlja2VyX2lkQgsKCV9mYWxsYmFjayI1CgpJbmtQYXlsb2FkEicKBnBvaW50cxgBIAMoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQiMwoQRXh0ZW5zaW9uUGF5bG9hZBIRCglzY2hlbWFfaWQYASABKAkSDAoEZGF0YRgCIAEoDCp9Cg1UZXh0QWxpZ25tZW50Eh4KGlRFWFRfQUxJR05NRU5UX1VOU1BFQ0lGSUVEEAASFwoTVEVYVF9BTElHTk1FTlRfTEVGVBABEhkKFVRFWFRfQUxJR05NRU5UX0NFTlRFUhACEhgKFFRFWFRfQUxJR05NRU5UX1JJR0hUEANiBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
+var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKdBQoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIzCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkQgIYAUgAEi0KBHRvZG8YBSABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QYXlsb2FkSAASLwoFdGFibGUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZEgAEi8KBWltYWdlGAcgASgLMh4ubHVtaW5nLnN0dWRpby52MS5JbWFnZVBheWxvYWRIABIvCgV2aWRlbxgIIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVmlkZW9QYXlsb2FkSAASLQoEbGluaxgJIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuTGlua1BheWxvYWRIABIzCgdzdGlja2VyGAogASgLMiAubHVtaW5nLnN0dWRpby52MS5TdGlja2VyUGF5bG9hZEgAEisKA2luaxgLIAEoCzIcLmx1bWluZy5zdHVkaW8udjEuSW5rUGF5bG9hZEgAEjcKCWV4dGVuc2lvbhgMIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXh0ZW5zaW9uUGF5bG9hZEgAEisKA3N2ZxgNIAEoCzIcLmx1bWluZy5zdHVkaW8udjEuU3ZnUGF5bG9hZEgAQgYKBGJvZHlCEgoQX3BheWxvYWRfdmVyc2lvbiL1AQoLVGV4dFBheWxvYWQSDAoEdGV4dBgBIAEoCRISCgVjb2xvchgCIAEoCUgAiAEBEhgKC2ZvbnRfZmFtaWx5GAMgASgJSAGIAQESFgoJZm9udF9zaXplGAQgASgBSAKIAQESLgoFYWxpZ24YBSABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLlRleHRBbGlnbm1lbnQSEQoEYm9sZBgGIAEoCEgDiAEBEhMKBml0YWxpYxgHIAEoCEgEiAEBQggKBl9jb2xvckIOCgxfZm9udF9mYW1pbHlCDAoKX2ZvbnRfc2l6ZUIHCgVfYm9sZEIJCgdfaXRhbGljImkKD0RvY3VtZW50UGF5bG9hZBINCgV0aXRsZRgBIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgCIAEoDRIvCgZibG9ja3MYAyADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkRvY3VtZW50QmxvY2siswEKDURvY3VtZW50QmxvY2sSEAoIYmxvY2tfaWQYASABKAkSDAoEdHlwZRgCIAEoCRImCgVwcm9wcxgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoHY29udGVudBgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZRIxCghjaGlsZHJlbhgFIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKlAQoMRW1iZWRQYXlsb2FkEhIKBXRpdGxlGAEgASgJSACIAQESEQoEaHRtbBgCIAEoCUgBiAEBEhwKD3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgCiAEBEiUKBXN0YXRlGAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlOgIYAUIICgZfdGl0bGVCBwoFX2h0bWxCEgoQX3NvdXJjZV9yZXZpc2lvbiIcCgpTdmdQYXlsb2FkEg4KBnNvdXJjZRgBIAEoCSJHCgtUb2RvUGF5bG9hZBINCgV0aXRsZRgBIAEoCRIpCgVpdGVtcxgCIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0l0ZW0ibwoIVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEg8KB2NoZWNrZWQYAyABKAgSMwoKc291cmNlX3JlZhgEIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuVG9kb1NvdXJjZVJlZiKuAQoNVG9kb1NvdXJjZVJlZhIVCghib2FyZF9pZBgBIAEoCUgAiAEBEhEKCW9iamVjdF9pZBgCIAEoCRIVCghibG9ja19pZBgDIAEoCUgBiAEBEhQKB2l0ZW1faWQYBCABKAlIAogBARIUCgd2ZXJzaW9uGAUgASgESAOIAQFCCwoJX2JvYXJkX2lkQgsKCV9ibG9ja19pZEIKCghfaXRlbV9pZEIKCghfdmVyc2lvbiJVCgxUYWJsZVBheWxvYWQSEQoEdGV4dBgBIAEoCUgAiAEBEikKBGdyaWQYAiABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlR3JpZEIHCgVfdGV4dCKNAQoJVGFibGVHcmlkEigKBHJvd3MYASADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUm93Eg8KB3Jvd19pZHMYAiADKAkSEgoKY29sdW1uX2lkcxgDIAMoCRIVCg1jb2x1bW5fd2lkdGhzGAQgAygBEhEKBGhlYWQYBSABKAhIAIgBAUIHCgVfaGVhZCI2CghUYWJsZVJvdxIqCgVjZWxscxgBIAMoCzIbLmx1bWluZy5zdHVkaW8udjEuVGFibGVDZWxsIn4KCVRhYmxlQ2VsbBIOCgR0ZXh0GAEgASgJSAASEAoGbnVtYmVyGAIgASgBSAASFAoKYm9vbF92YWx1ZRgDIAEoCEgAEjAKCm51bGxfdmFsdWUYBCABKA4yGi5nb29nbGUucHJvdG9idWYuTnVsbFZhbHVlSABCBwoFdmFsdWUiogEKDEltYWdlUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARIRCgRocmVmGAIgASgJSAGIAQESKQoEY3JvcBgDIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgEIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplQgYKBF9zcmNCBwoFX2hyZWYiLwoJSW1hZ2VDcm9wEgwKBHpvb20YASABKAESCQoBeBgCIAEoARIJCgF5GAMgASgBIioKCUltYWdlU2l6ZRINCgV3aWR0aBgBIAEoDRIOCgZoZWlnaHQYAiABKA0iSAoMVmlkZW9QYXlsb2FkEhAKA3NyYxgBIAEoCUgAiAEBEhMKBnBvc3RlchgCIAEoCUgBiAEBQgYKBF9zcmNCCQoHX3Bvc3RlciIpCgtMaW5rUGF5bG9hZBIRCgRocmVmGAEgASgJSACIAQFCBwoFX2hyZWYiXAoOU3RpY2tlclBheWxvYWQSFwoKc3RpY2tlcl9pZBgBIAEoCUgAiAEBEhUKCGZhbGxiYWNrGAIgASgJSAGIAQFCDQoLX3N0aWNrZXJfaWRCCwoJX2ZhbGxiYWNrIjUKCklua1BheWxvYWQSJwoGcG9pbnRzGAEgAygLMhcubHVtaW5nLnN0dWRpby52MS5Qb2ludCIzChBFeHRlbnNpb25QYXlsb2FkEhEKCXNjaGVtYV9pZBgBIAEoCRIMCgRkYXRhGAIgASgMKn0KDVRleHRBbGlnbm1lbnQSHgoaVEVYVF9BTElHTk1FTlRfVU5TUEVDSUZJRUQQABIXChNURVhUX0FMSUdOTUVOVF9MRUZUEAESGQoVVEVYVF9BTElHTk1FTlRfQ0VOVEVSEAISGAoUVEVYVF9BTElHTk1FTlRfUklHSFQQA2IGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
 var ObjectPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 0);
 var DocumentBlockSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 3);
 var TodoItemSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 7);
@@ -23835,7 +15087,7 @@ var TextAlignmentSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whitebo
 var TextAlignment = /* @__PURE__ */ tsEnum(TextAlignmentSchema);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_service_pb.js
-var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ/Ch5HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEQoJb2JqZWN0X2lkGAIgASgJEiAKE2NvbnZlcnNpb25fcmV2aXNpb24YAyABKARIAIgBAUIWChRfY29udmVyc2lvbl9yZXZpc2lvbiKBAgofR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXNwb25zZRIRCglvYmplY3RfaWQYASABKAkSIAoTY29udmVyc2lvbl9yZXZpc2lvbhgCIAEoBEgAiAEBEhwKD3BheWxvYWRfdmVyc2lvbhgDIAEoBEgBiAEBEhwKD3NvdXJjZV9yZXZpc2lvbhgEIAEoBEgCiAEBEi0KBWVtYmVkGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5FbWJlZFBheWxvYWRCFgoUX2NvbnZlcnNpb25fcmV2aXNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkISChBfc291cmNlX3JldmlzaW9uIuUCChJFeHBvcnRCb2FyZFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKARIAYgBARIzCgV3aG9sZRgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V2hvbGVCb2FyZEgAEjsKCXNlbGVjdGlvbhgEIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTZWxlY3Rpb25IABIzCgZmb3JtYXQYBSABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRXhwb3J0Rm9ybWF0EjkKCXJlY3RhbmdsZRgGIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZWN0YW5nbGUSEgoFc2NhbGUYByABKAFIAogBAUIHCgVzY29wZUIUChJfZXhwZWN0ZWRfcmV2aXNpb25CCAoGX3NjYWxlIhIKEEV4cG9ydFdob2xlQm9hcmQiKgoURXhwb3J0Qm9hcmRTZWxlY3Rpb24SEgoKb2JqZWN0X2lkcxgBIAMoCSJLChRFeHBvcnRCb2FyZFJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIoICChNFeHBvcnRCb2FyZFJlc3BvbnNlEjEKBGZpbGUYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkRmlsZUgAEjMKBXN0YWxlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFN0YWxlSAASOQoIcmVqZWN0ZWQYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVqZWN0ZWRIABI+Cgticm93c2VyX3BuZxgEIAEoCzInLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRCcm93c2VyUG5nSABCCAoGcmVzdWx0IqQBChVFeHBvcnRCb2FyZEJyb3dzZXJQbmcSEAoIZmlsZW5hbWUYASABKAkSEAoIcmV2aXNpb24YAiABKAQSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhQKDHN2Z190ZW1wbGF0ZRgFIAEoCRIyCgdyZWdpb25zGAYgAygLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRQbmdSZWdpb24icQoPRXhwb3J0UG5nUmVnaW9uEg0KBWluZGV4GAEgASgNEgwKBGh0bWwYAiABKAkSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhUKCHNjcmlwdGVkGAUgASgISACIAQFCCwoJX3NjcmlwdGVkIlkKD0V4cG9ydEJvYXJkRmlsZRIQCghmaWxlbmFtZRgBIAEoCRIRCgltaW1lX3R5cGUYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSDwoHY29udGVudBgEIAEoDCIkChBFeHBvcnRCb2FyZFN0YWxlEhAKCHJldmlzaW9uGAEgASgEIlMKE0V4cG9ydEJvYXJkUmVqZWN0ZWQSPAoGcmVhc29uGAEgASgOMiwubHVtaW5nLnN0dWRpby52MS5Cb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbiIoChRHZXRCb2FyZFNjZW5lUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCSJiChVHZXRCb2FyZFNjZW5lUmVzcG9uc2USKwoFc2NlbmUYASABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2NlbmUSHAoUYm91bmRlZF9wYXlsb2FkX3JlYWQYAiABKAgigAEKGEdldE9iamVjdFBheWxvYWRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpvYmplY3RfaWRzGAIgAygJEiMKFm1heF9wYXlsb2FkX2pzb25fYnl0ZXMYAyABKA1IAIgBAUIZChdfbWF4X3BheWxvYWRfanNvbl9ieXRlcyKCAQoZR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRIQCghib2FyZF9pZBgBIAEoCRI2CgdyZXN1bHRzGAIgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhsKE2RlZmVycmVkX29iamVjdF9pZHMYAyADKAkiqQEKE09iamVjdFBheWxvYWRSZXN1bHQSEQoJb2JqZWN0X2lkGAEgASgJEjIKB3BheWxvYWQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRIABJBCgt1bmF2YWlsYWJsZRgDIAEoCzIqLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlSABCCAoGcmVzdWx0IlwKGE9iamVjdFBheWxvYWRVbmF2YWlsYWJsZRJACgZyZWFzb24YASABKA4yMC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRVbmF2YWlsYWJsZVJlYXNvbiKVAQoSTW92ZU9iamVjdHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSKgoFZGVsdGEYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVEZWx0YRItCgd0YXJnZXRzGAQgAygLMhwubHVtaW5nLnN0dWRpby52MS5Nb3ZlVGFyZ2V0IiMKCU1vdmVEZWx0YRIKCgJkeBgBIAEoARIKCgJkeRgCIAEoASJlCgpNb3ZlVGFyZ2V0EhEKCW9iamVjdF9pZBgBIAEoCRImChlleHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uGAIgASgESACIAQFCHAoaX2V4cGVjdGVkX2dlb21ldHJ5X3ZlcnNpb24iSAoTTW92ZU9iamVjdHNSZXNwb25zZRIxCgdyZWNlaXB0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdCLbAQoOQ29tbWFuZFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIwCgdhcHBsaWVkGAMgASgLMh0ubHVtaW5nLnN0dWRpby52MS5Nb3ZlQXBwbGllZEgAEjIKCGNvbmZsaWN0GAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlQ29uZmxpY3RIABIyCghyZWplY3RlZBgFIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZVJlamVjdGVkSABCCQoHb3V0Y29tZSJwCgtNb3ZlQXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjEKB29iamVjdHMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhQhEKD19ib2FyZF9yZXZpc2lvbiLLAQoMTW92ZUNvbmZsaWN0EjQKBnJlYXNvbhgBIAEoDjIkLmx1bWluZy5zdHVkaW8udjEuTW92ZUNvbmZsaWN0UmVhc29uEhsKDmJvYXJkX3JldmlzaW9uGAIgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRIaChJtaXNzaW5nX29iamVjdF9pZHMYBCADKAlCEQoPX2JvYXJkX3JldmlzaW9uIkUKDE1vdmVSZWplY3RlZBI1CgZyZWFzb24YASABKA4yJS5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVSZWplY3Rpb25SZWFzb24iQAoYR2V0Q29tbWFuZFJlY2VpcHRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkinwEKGUdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiQQoZQ29tbWFuZFJlY2VpcHROb3RSZWNvcmRlZBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJKvABChFCb2FyZEV4cG9ydEZvcm1hdBIjCh9CT0FSRF9FWFBPUlRfRk9STUFUX1VOU1BFQ0lGSUVEEAASHAoYQk9BUkRfRVhQT1JUX0ZPUk1BVF9KU09OEAESGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9TVkcQAhIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1BORxADEhwKGEJPQVJEX0VYUE9SVF9GT1JNQVRfSFRNTBAEEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfWklQEAUSIwofQk9BUkRfRVhQT1JUX0ZPUk1BVF9IVE1MX1NPVVJDRRAGKpECChpCb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbhItCilCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEjMKL0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfU0VMRUNUSU9OEAESLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURUQQAhIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9BU1NFVF9VTkFWQUlMQUJMRRADEisKJ0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAEKrwBCh5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24SMQotT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLworT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX05PVF9GT1VORBABEjYKMk9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNVUFBPUlRFRF9LSU5EEAIqlwEKEk1vdmVDb25mbGljdFJlYXNvbhIkCiBNT1ZFX0NPTkZMSUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEjEKLU1PVkVfQ09ORkxJQ1RfUkVBU09OX0dFT01FVFJZX1ZFUlNJT05fQ0hBTkdFRBABEigKJE1PVkVfQ09ORkxJQ1RfUkVBU09OX1RBUkdFVFNfQ0hBTkdFRBACKuABChNNb3ZlUmVqZWN0aW9uUmVhc29uEiUKIU1PVkVfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiMKH01PVkVfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIpCiVNT1ZFX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAISJgoiTU9WRV9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfTU9WRRADEioKJk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQyiQUKEVdoaXRlYm9hcmRTZXJ2aWNlEmAKDUdldEJvYXJkU2NlbmUSJi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2NlbmVSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVzcG9uc2USbAoRR2V0T2JqZWN0UGF5bG9hZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRJaCgtNb3ZlT2JqZWN0cxIkLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlT2JqZWN0c1Jlc3BvbnNlEmwKEUdldENvbW1hbmRSZWNlaXB0EioubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USWgoLRXhwb3J0Qm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZXNwb25zZRJ+ChdHZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZRIwLmx1bWluZy5zdHVkaW8udjEuR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
+var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKDAQoeR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhEKCW9iamVjdF9pZBgCIAEoCRIgChNjb252ZXJzaW9uX3JldmlzaW9uGAMgASgESACIAQE6AhgBQhYKFF9jb252ZXJzaW9uX3JldmlzaW9uIoUCCh9HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlc3BvbnNlEhEKCW9iamVjdF9pZBgBIAEoCRIgChNjb252ZXJzaW9uX3JldmlzaW9uGAIgASgESACIAQESHAoPcGF5bG9hZF92ZXJzaW9uGAMgASgESAGIAQESHAoPc291cmNlX3JldmlzaW9uGAQgASgESAKIAQESLQoFZW1iZWQYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkVtYmVkUGF5bG9hZDoCGAFCFgoUX2NvbnZlcnNpb25fcmV2aXNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkISChBfc291cmNlX3JldmlzaW9uIuUCChJFeHBvcnRCb2FyZFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKARIAYgBARIzCgV3aG9sZRgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V2hvbGVCb2FyZEgAEjsKCXNlbGVjdGlvbhgEIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTZWxlY3Rpb25IABIzCgZmb3JtYXQYBSABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRXhwb3J0Rm9ybWF0EjkKCXJlY3RhbmdsZRgGIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZWN0YW5nbGUSEgoFc2NhbGUYByABKAFIAogBAUIHCgVzY29wZUIUChJfZXhwZWN0ZWRfcmV2aXNpb25CCAoGX3NjYWxlIhIKEEV4cG9ydFdob2xlQm9hcmQiKgoURXhwb3J0Qm9hcmRTZWxlY3Rpb24SEgoKb2JqZWN0X2lkcxgBIAMoCSJLChRFeHBvcnRCb2FyZFJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIoICChNFeHBvcnRCb2FyZFJlc3BvbnNlEjEKBGZpbGUYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkRmlsZUgAEjMKBXN0YWxlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFN0YWxlSAASOQoIcmVqZWN0ZWQYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVqZWN0ZWRIABI+Cgticm93c2VyX3BuZxgEIAEoCzInLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRCcm93c2VyUG5nSABCCAoGcmVzdWx0IqQBChVFeHBvcnRCb2FyZEJyb3dzZXJQbmcSEAoIZmlsZW5hbWUYASABKAkSEAoIcmV2aXNpb24YAiABKAQSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhQKDHN2Z190ZW1wbGF0ZRgFIAEoCRIyCgdyZWdpb25zGAYgAygLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRQbmdSZWdpb24idQoPRXhwb3J0UG5nUmVnaW9uEg0KBWluZGV4GAEgASgNEgwKBGh0bWwYAiABKAkSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhkKCHNjcmlwdGVkGAUgASgIQgIYAUgAiAEBQgsKCV9zY3JpcHRlZCJZCg9FeHBvcnRCb2FyZEZpbGUSEAoIZmlsZW5hbWUYASABKAkSEQoJbWltZV90eXBlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEg8KB2NvbnRlbnQYBCABKAwiJAoQRXhwb3J0Qm9hcmRTdGFsZRIQCghyZXZpc2lvbhgBIAEoBCJTChNFeHBvcnRCb2FyZFJlamVjdGVkEjwKBnJlYXNvbhgBIAEoDjIsLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFeHBvcnRSZWplY3Rpb25SZWFzb24iKAoUR2V0Qm9hcmRTY2VuZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkieAoVR2V0Qm9hcmRTY2VuZVJlc3BvbnNlEisKBXNjZW5lGAEgASgLMhwubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNjZW5lEhwKFGJvdW5kZWRfcGF5bG9hZF9yZWFkGAIgASgIEhQKDHN2Z19wcmV2aWV3cxgDIAEoCCJlChBTdmdQcmV2aWV3VGFyZ2V0EhEKCW9iamVjdF9pZBgBIAEoCRIcCg9wYXlsb2FkX3ZlcnNpb24YAiABKARIAIgBARIMCgRlZGdlGAMgASgNQhIKEF9wYXlsb2FkX3ZlcnNpb24iXgoVR2V0U3ZnUHJldmlld3NSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEjMKB3RhcmdldHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlN2Z1ByZXZpZXdUYXJnZXQibAoKU3ZnUHJldmlldxIRCglvYmplY3RfaWQYASABKAkSHAoPcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQESDAoEZWRnZRgDIAEoDRILCgNwbmcYBCABKAxCEgoQX3BheWxvYWRfdmVyc2lvbiJzChZHZXRTdmdQcmV2aWV3c1Jlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEi4KCHByZXZpZXdzGAIgAygLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQcmV2aWV3EhcKD3Byb2Nlc3NlZF9jb3VudBgDIAEoDSKAAQoYR2V0T2JqZWN0UGF5bG9hZHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCm9iamVjdF9pZHMYAiADKAkSIwoWbWF4X3BheWxvYWRfanNvbl9ieXRlcxgDIAEoDUgAiAEBQhkKF19tYXhfcGF5bG9hZF9qc29uX2J5dGVzIoIBChlHZXRPYmplY3RQYXlsb2Fkc1Jlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEjYKB3Jlc3VsdHMYAiADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRSZXN1bHQSGwoTZGVmZXJyZWRfb2JqZWN0X2lkcxgDIAMoCSKpAQoTT2JqZWN0UGF5bG9hZFJlc3VsdBIRCglvYmplY3RfaWQYASABKAkSMgoHcGF5bG9hZBgCIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZEgAEkEKC3VuYXZhaWxhYmxlGAMgASgLMioubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVIAEIICgZyZXN1bHQiXAoYT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlEkAKBnJlYXNvbhgBIAEoDjIwLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlUmVhc29uIpUBChJNb3ZlT2JqZWN0c1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIqCgVkZWx0YRgDIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuTW92ZURlbHRhEi0KB3RhcmdldHMYBCADKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVUYXJnZXQiIwoJTW92ZURlbHRhEgoKAmR4GAEgASgBEgoKAmR5GAIgASgBImUKCk1vdmVUYXJnZXQSEQoJb2JqZWN0X2lkGAEgASgJEiYKGWV4cGVjdGVkX2dlb21ldHJ5X3ZlcnNpb24YAiABKARIAIgBAUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbiJIChNNb3ZlT2JqZWN0c1Jlc3BvbnNlEjEKB3JlY2VpcHQYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0ItsBCg5Db21tYW5kUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjAKB2FwcGxpZWQYAyABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVBcHBsaWVkSAASMgoIY29uZmxpY3QYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVDb25mbGljdEgAEjIKCHJlamVjdGVkGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlUmVqZWN0ZWRIAEIJCgdvdXRjb21lInAKC01vdmVBcHBsaWVkEhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESMQoHb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGFCEQoPX2JvYXJkX3JldmlzaW9uIssBCgxNb3ZlQ29uZmxpY3QSNAoGcmVhc29uGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Nb3ZlQ29uZmxpY3RSZWFzb24SGwoOYm9hcmRfcmV2aXNpb24YAiABKARIAIgBARI5Cg9jdXJyZW50X29iamVjdHMYAyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhEhoKEm1pc3Npbmdfb2JqZWN0X2lkcxgEIAMoCUIRCg9fYm9hcmRfcmV2aXNpb24iRQoMTW92ZVJlamVjdGVkEjUKBnJlYXNvbhgBIAEoDjIlLmx1bWluZy5zdHVkaW8udjEuTW92ZVJlamVjdGlvblJlYXNvbiJAChhHZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSKfAQoZR2V0Q29tbWFuZFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCJBChlDb21tYW5kUmVjZWlwdE5vdFJlY29yZGVkEhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkq9AEKEUJvYXJkRXhwb3J0Rm9ybWF0EiMKH0JPQVJEX0VYUE9SVF9GT1JNQVRfVU5TUEVDSUZJRUQQABIcChhCT0FSRF9FWFBPUlRfRk9STUFUX0pTT04QARIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1NWRxACEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfUE5HEAMSHAoYQk9BUkRfRVhQT1JUX0ZPUk1BVF9IVE1MEAQSGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9aSVAQBRInCh9CT0FSRF9FWFBPUlRfRk9STUFUX0hUTUxfU09VUkNFEAYaAggBKpECChpCb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbhItCilCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEjMKL0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfU0VMRUNUSU9OEAESLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURUQQAhIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9BU1NFVF9VTkFWQUlMQUJMRRADEisKJ0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAEKrwBCh5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24SMQotT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLworT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX05PVF9GT1VORBABEjYKMk9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNVUFBPUlRFRF9LSU5EEAIqlwEKEk1vdmVDb25mbGljdFJlYXNvbhIkCiBNT1ZFX0NPTkZMSUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEjEKLU1PVkVfQ09ORkxJQ1RfUkVBU09OX0dFT01FVFJZX1ZFUlNJT05fQ0hBTkdFRBABEigKJE1PVkVfQ09ORkxJQ1RfUkVBU09OX1RBUkdFVFNfQ0hBTkdFRBACKuABChNNb3ZlUmVqZWN0aW9uUmVhc29uEiUKIU1PVkVfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiMKH01PVkVfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIpCiVNT1ZFX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAISJgoiTU9WRV9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfTU9WRRADEioKJk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQy9AUKEVdoaXRlYm9hcmRTZXJ2aWNlEmAKDUdldEJvYXJkU2NlbmUSJi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2NlbmVSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVzcG9uc2USbAoRR2V0T2JqZWN0UGF5bG9hZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRJaCgtNb3ZlT2JqZWN0cxIkLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlT2JqZWN0c1Jlc3BvbnNlEmwKEUdldENvbW1hbmRSZWNlaXB0EioubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USWgoLRXhwb3J0Qm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZXNwb25zZRKDAQoXR2V0Q29udmVydGVkRW1iZWRTb3VyY2USMC5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbnZlcnRlZEVtYmVkU291cmNlUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXNwb25zZSIDiAIBEmMKDkdldFN2Z1ByZXZpZXdzEicubHVtaW5nLnN0dWRpby52MS5HZXRTdmdQcmV2aWV3c1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkdldFN2Z1ByZXZpZXdzUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
 var BoardExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 0);
 var BoardExportFormat = /* @__PURE__ */ tsEnum(BoardExportFormatSchema);
 var BoardExportRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 1);
@@ -23845,7 +15097,7 @@ var MoveRejectionReason = /* @__PURE__ */ tsEnum(MoveRejectionReasonSchema);
 var WhiteboardService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_whiteboard_service, 0);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_edits_pb.js
-var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiqAYKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEjkKDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlSAASNwoLZW1iZWRfc3RhdGUYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVFbWJlZFN0YXRlSAASOQoHc3RpY2tlchgLIAEoCzImLmx1bWluZy5zdHVkaW8udjEuU2VsZWN0U3RpY2tlckNvbnRlbnRIABIwCgRjcm9wGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Dcm9wQm9hcmRJbWFnZUgAEi8KBGxpbmsYDSABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVCb2FyZExpbmtIABIyCgpzdmdfc291cmNlGA8gASgLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQYXlsb2FkSAASQwoUY29udmVydF9lbWJlZF90b19zdmcYECABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNvbnZlcnRFbWJlZFRvU3ZnSAASHgoRZGVsZXRlX2VtcHR5X3RleHQYDiABKAhIAogBAUIGCgRlZGl0QhsKGV9leHBlY3RlZF9wYXlsb2FkX3ZlcnNpb25CFAoSX2RlbGV0ZV9lbXB0eV90ZXh0Iq0BChFDb252ZXJ0RW1iZWRUb1N2ZxIOCgZzb3VyY2UYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiUKGGV4cGVjdGVkX3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgBiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uQhsKGV9leHBlY3RlZF9zb3VyY2VfcmV2aXNpb24iLAoNU2F2ZUJvYXJkTGluaxINCgV0aXRsZRgBIAEoCRIMCgRocmVmGAIgASgJInsKEFNhdmVUYWJsZUNvbnRlbnQSLQoFdGFibGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZBI4Cgx3aWR0aF9jaGFuZ2UYAiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlV2lkdGhDaGFuZ2UiOQoQVGFibGVXaWR0aENoYW5nZRIWCg5leHBlY3RlZF93aWR0aBgBIAEoARINCgV3aWR0aBgCIAEoASJyCg9TYXZlRW1iZWRTb3VyY2USDQoFdGl0bGUYASABKAkSDAoEaHRtbBgCIAEoCRIlChhleHBlY3RlZF9zb3VyY2VfcmV2aXNpb24YAyABKARIAIgBAUIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIjcKDlNhdmVFbWJlZFN0YXRlEiUKBXN0YXRlGAEgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrbBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI0CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCzKnBgoQQm9hcmRFZGl0U2VydmljZRJsChFFZGl0Qm9hcmRHZW9tZXRyeRIqLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEmwKEUVkaXRPYmplY3RDb250ZW50EioubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRPYmplY3RDb250ZW50UmVzcG9uc2USaQoQQXR0YWNoQm9hcmRJbWFnZRIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRJbWFnZVJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXNwb25zZRJpChBBdHRhY2hCb2FyZFZpZGVvEikubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZFZpZGVvUmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1Jlc3BvbnNlEoEBChhVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2USMS5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlc3BvbnNlEmkKEFJldmVyc2VCb2FyZEVkaXQSKS5sdW1pbmcuc3R1ZGlvLnYxLlJldmVyc2VCb2FyZEVkaXRSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVzcG9uc2UScgoTR2V0Qm9hcmRFZGl0UmVjZWlwdBIsLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRFZGl0UmVjZWlwdFJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
+var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQitAYKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEj0KDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlQgIYAUgAEjsKC2VtYmVkX3N0YXRlGAogASgLMiAubHVtaW5nLnN0dWRpby52MS5TYXZlRW1iZWRTdGF0ZUICGAFIABI5CgdzdGlja2VyGAsgASgLMiYubHVtaW5nLnN0dWRpby52MS5TZWxlY3RTdGlja2VyQ29udGVudEgAEjAKBGNyb3AYDCABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNyb3BCb2FyZEltYWdlSAASLwoEbGluaxgNIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuU2F2ZUJvYXJkTGlua0gAEjIKCnN2Z19zb3VyY2UYDyABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLlN2Z1BheWxvYWRIABJHChRjb252ZXJ0X2VtYmVkX3RvX3N2ZxgQIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ29udmVydEVtYmVkVG9TdmdCAhgBSAASHgoRZGVsZXRlX2VtcHR5X3RleHQYDiABKAhIAogBAUIGCgRlZGl0QhsKGV9leHBlY3RlZF9wYXlsb2FkX3ZlcnNpb25CFAoSX2RlbGV0ZV9lbXB0eV90ZXh0IrEBChFDb252ZXJ0RW1iZWRUb1N2ZxIOCgZzb3VyY2UYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiUKGGV4cGVjdGVkX3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgBiAEBOgIYAUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbkIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIiwKDVNhdmVCb2FyZExpbmsSDQoFdGl0bGUYASABKAkSDAoEaHJlZhgCIAEoCSJ7ChBTYXZlVGFibGVDb250ZW50Ei0KBXRhYmxlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5UYWJsZVBheWxvYWQSOAoMd2lkdGhfY2hhbmdlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5UYWJsZVdpZHRoQ2hhbmdlIjkKEFRhYmxlV2lkdGhDaGFuZ2USFgoOZXhwZWN0ZWRfd2lkdGgYASABKAESDQoFd2lkdGgYAiABKAEidgoPU2F2ZUVtYmVkU291cmNlEg0KBXRpdGxlGAEgASgJEgwKBGh0bWwYAiABKAkSJQoYZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uGAMgASgESACIAQE6AhgBQhsKGV9leHBlY3RlZF9zb3VyY2VfcmV2aXNpb24iOwoOU2F2ZUVtYmVkU3RhdGUSJQoFc3RhdGUYASABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWU6AhgBIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrfBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI4CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCxoCCAEypwYKEEJvYXJkRWRpdFNlcnZpY2USbAoRRWRpdEJvYXJkR2VvbWV0cnkSKi5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXNwb25zZRJsChFFZGl0T2JqZWN0Q29udGVudBIqLmx1bWluZy5zdHVkaW8udjEuRWRpdE9iamVjdENvbnRlbnRSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlc3BvbnNlEmkKEEF0dGFjaEJvYXJkSW1hZ2USKS5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZEltYWdlUmVzcG9uc2USaQoQQXR0YWNoQm9hcmRWaWRlbxIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1JlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRKBAQoYVXBsb2FkQm9hcmREb2N1bWVudEltYWdlEjEubHVtaW5nLnN0dWRpby52MS5VcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5VcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRJpChBSZXZlcnNlQm9hcmRFZGl0EikubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEnIKE0dldEJvYXJkRWRpdFJlY2VpcHQSLC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZEVkaXRSZWNlaXB0UmVzcG9uc2ViBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
 var BoardTransformKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 0);
 var BoardTransformKind = /* @__PURE__ */ tsEnum(BoardTransformKindSchema);
 var BoardLayerDirectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 1);
@@ -23888,8 +15140,7 @@ var rejection = {
   versionUnavailable: BoardEditRejectionReason.VERSION_UNAVAILABLE,
   tooLarge: BoardEditRejectionReason.TOO_LARGE,
   invalidImage: BoardEditRejectionReason.INVALID_IMAGE,
-  invalidVideo: BoardEditRejectionReason.INVALID_VIDEO,
-  inlineHtmlResource: BoardEditRejectionReason.INLINE_HTML_RESOURCE
+  invalidVideo: BoardEditRejectionReason.INVALID_VIDEO
 };
 
 // src/entrypoints/http/request.ts
@@ -24012,7 +15263,7 @@ var boardImageRoutePath = "/" + BoardEditService.typeName + "/" + attachBoardIma
 var boardImageRequestLimit = 20 * 1024 * 1024 + 32 * 1024;
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/feedback_service_pb.js
-var file_luming_studio_v1_feedback_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL2ZlZWRiYWNrX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiJQoNRmVlZGJhY2tQb2ludBIJCgF4GAEgASgBEgkKAXkYAiABKAEicgoTRmVlZGJhY2tPYmplY3RQb2ludBIRCglvYmplY3RfaWQYASABKAkSCQoBdRgCIAEoARIJCgF2GAMgASgBEh0KEGdlb21ldHJ5X3ZlcnNpb24YBCABKARIAIgBAUITChFfZ2VvbWV0cnlfdmVyc2lvbiKPAQoURmVlZGJhY2tTb3VyY2VPYmplY3QSEQoJb2JqZWN0X2lkGAEgASgJEh0KEGdlb21ldHJ5X3ZlcnNpb24YAiABKARIAIgBARIcCg9wYXlsb2FkX3ZlcnNpb24YAyABKARIAYgBAUITChFfZ2VvbWV0cnlfdmVyc2lvbkISChBfcGF5bG9hZF92ZXJzaW9uIkUKDkZlZWRiYWNrQm91bmRzEgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEi9QEKFkZlZWRiYWNrU2VsZWN0aW9uUG9pbnQSLgoFcG9pbnQYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUG9pbnQSMAoGYm91bmRzGAIgASgLMiAubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0JvdW5kcxI3CgdvYmplY3RzGAMgAygLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1NvdXJjZU9iamVjdBIkChdleHBlY3RlZF9ib2FyZF9yZXZpc2lvbhgEIAEoBEgAiAEBQhoKGF9leHBlY3RlZF9ib2FyZF9yZXZpc2lvbiIrChZGZWVkYmFja0RvY3VtZW50QW5jaG9yEhEKCWJsb2NrX2lkcxgBIAMoCSJYChJGZWVkYmFja0h0bWxBbmNob3ISEAoIbm9kZV9pZHMYASADKAkSHAoPc291cmNlX3JldmlzaW9uGAIgASgESACIAQFCEgoQX3NvdXJjZV9yZXZpc2lvbiK8AgoURmVlZGJhY2tDb250ZW50UG9pbnQSEQoJb2JqZWN0X2lkGAEgASgJEgkKAXUYAiABKAESCQoBdhgDIAEoARIdChBnZW9tZXRyeV92ZXJzaW9uGAQgASgESAGIAQESHAoPcGF5bG9hZF92ZXJzaW9uGAUgASgESAKIAQESPAoIZG9jdW1lbnQYBiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrRG9jdW1lbnRBbmNob3JIABIWCgx0b2RvX2l0ZW1faWQYByABKAlIABI0CgRodG1sGAggASgLMiQubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0h0bWxBbmNob3JIAEIJCgdjb250ZW50QhMKEV9nZW9tZXRyeV92ZXJzaW9uQhIKEF9wYXlsb2FkX3ZlcnNpb24ilwIKFEZlZWRiYWNrQW5jaG9yVGFyZ2V0EjYKC2JvYXJkX3BvaW50GAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1BvaW50SAASPQoMb2JqZWN0X3BvaW50GAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja09iamVjdFBvaW50SAASPwoNY29udGVudF9wb2ludBgDIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tDb250ZW50UG9pbnRIABI9CglzZWxlY3Rpb24YBCABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrU2VsZWN0aW9uUG9pbnRIAEIICgZ0YXJnZXQiegoURmVlZGJhY2tGcm96ZW5PYmplY3QSDAoEa2luZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIJCgF4GAMgASgBEgkKAXkYBCABKAESDQoFd2lkdGgYBSABKAESDgoGaGVpZ2h0GAYgASgBEhAKCHJvdGF0aW9uGAcgASgBIokBChRGZWVkYmFja0Zyb3plblRhcmdldBI5CglyZWZlcmVuY2UYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrU291cmNlT2JqZWN0EjYKBm9iamVjdBgCIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tGcm96ZW5PYmplY3Qi5QIKDkZlZWRiYWNrQW5jaG9yEjYKBnRhcmdldBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBbmNob3JUYXJnZXQSHQoVc291cmNlX2JvYXJkX3JldmlzaW9uGAIgASgEEjUKDGZyb3plbl9wb2ludBgDIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tQb2ludBI9Cg1mcm96ZW5fb2JqZWN0GAQgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0Zyb3plbk9iamVjdBIWCg50YXJnZXRfbWlzc2luZxgFIAEoCBIbCg5mcm96ZW5fZXhjZXJwdBgGIAEoCUgAiAEBEj4KDmZyb3plbl90YXJnZXRzGAcgAygLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0Zyb3plblRhcmdldEIRCg9fZnJvemVuX2V4Y2VycHQi6wEKD0ZlZWRiYWNrTWVzc2FnZRISCgptZXNzYWdlX2lkGAEgASgJEhcKD2F1dGhvcl9hY3Rvcl9pZBgCIAEoCRIaChJhdXRob3JlZF9ieV92aWV3ZXIYAyABKAgSDAoEdGV4dBgEIAEoCRIZChFjcmVhdGVkX2F0X21pbGxpcxgFIAEoBBIZChF1cGRhdGVkX2F0X21pbGxpcxgGIAEoBBIPCgd2ZXJzaW9uGAcgASgEEhAKCGNhbl9lZGl0GAggASgIEhgKC2F1dGhvcl9uYW1lGAkgASgJSACIAQFCDgoMX2F1dGhvcl9uYW1lIuMCCg5GZWVkYmFja1RocmVhZBIRCgl0aHJlYWRfaWQYASABKAkSNgoGc3RhdHVzGAIgASgOMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZFN0YXR1cxIwCgZhbmNob3IYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQW5jaG9yEjAKBWZpcnN0GAQgASgLMiEubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja01lc3NhZ2USDwoHdmVyc2lvbhgFIAEoBBIZChF1cGRhdGVkX2F0X21pbGxpcxgGIAEoBBITCgtyZXBseV9jb3VudBgHIAEoDRITCgtjYW5fcmVzb2x2ZRgIIAEoCBISCgpjYW5fZGVsZXRlGAkgASgIEjgKCmF0dGFjaG1lbnQYCiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQXR0YWNobWVudCJ6ChJGZWVkYmFja0F0dGFjaG1lbnQSEgoKcmVxdWVzdF9pZBgBIAEoCRI4CgVzdGF0ZRgCIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBdHRhY2htZW50U3RhdGUSFgoOdGhyZWFkX3ZlcnNpb24YAyABKAQi+wEKEkxpc3RUaHJlYWRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIRCglwYWdlX3NpemUYAiABKA0SEwoGY3Vyc29yGAMgASgJSACIAQESNgoGc3RhdHVzGAQgASgOMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZFN0YXR1cxIcCg9hdXRob3JfYWN0b3JfaWQYBSABKAlIAYgBARIaChJhdXRob3JlZF9ieV92aWV3ZXIYBiABKAgSGgoScGVuZGluZ19hdHRhY2htZW50GAcgASgIQgkKB19jdXJzb3JCEgoQX2F1dGhvcl9hY3Rvcl9pZCKFAQoTTGlzdFRocmVhZHNSZXNwb25zZRIxCgd0aHJlYWRzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZBIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhEKCWNhbl93cml0ZRgDIAEoCEIOCgxfbmV4dF9jdXJzb3IiagoQR2V0VGhyZWFkUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBQgkKB19jdXJzb3IitgEKEUdldFRocmVhZFJlc3BvbnNlEjAKBnRocmVhZBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tUaHJlYWQSMgoHcmVwbGllcxgCIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tNZXNzYWdlEhgKC25leHRfY3Vyc29yGAMgASgJSACIAQESEQoJY2FuX3dyaXRlGAQgASgIQg4KDF9uZXh0X2N1cnNvciJWCg5GZWVkYmFja0NyZWF0ZRI2CgZhbmNob3IYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQW5jaG9yVGFyZ2V0EgwKBHRleHQYAiABKAkiMAoNRmVlZGJhY2tSZXBseRIRCgl0aHJlYWRfaWQYASABKAkSDAoEdGV4dBgCIAEoCSKHAQoMRmVlZGJhY2tFZGl0EhEKCXRocmVhZF9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEiUKGGV4cGVjdGVkX21lc3NhZ2VfdmVyc2lvbhgDIAEoBEgAiAEBEgwKBHRleHQYBCABKAlCGwoZX2V4cGVjdGVkX21lc3NhZ2VfdmVyc2lvbiJrChRGZWVkYmFja1RocmVhZENoYW5nZRIRCgl0aHJlYWRfaWQYASABKAkSJAoXZXhwZWN0ZWRfdGhyZWFkX3ZlcnNpb24YAiABKARIAIgBAUIaChhfZXhwZWN0ZWRfdGhyZWFkX3ZlcnNpb24icAoZRmVlZGJhY2tSZXF1ZXN0QXR0YWNobWVudBIRCgl0aHJlYWRfaWQYASABKAkSJAoXZXhwZWN0ZWRfdGhyZWFkX3ZlcnNpb24YAiABKARIAIgBAUIaChhfZXhwZWN0ZWRfdGhyZWFkX3ZlcnNpb24iQAoXRmVlZGJhY2tBdHRhY2htZW50Q2xhaW0SEQoJdGhyZWFkX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkiVAoZRmVlZGJhY2tBdHRhY2htZW50Q29uZmlybRIRCgl0aHJlYWRfaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCRIQCghjbGFpbV9pZBgDIAEoCSK4BQoUQXBwbHlGZWVkYmFja1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIyCgZjcmVhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQ3JlYXRlSAASMAoFcmVwbHkYBCABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVwbHlIABIuCgRlZGl0GAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0VkaXRIABI5CgdyZXNvbHZlGAYgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZENoYW5nZUgAEjgKBnJlb3BlbhgHIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tUaHJlYWRDaGFuZ2VIABI4CgZkZWxldGUYCCABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkQ2hhbmdlSAASSQoScmVxdWVzdF9hdHRhY2htZW50GAkgASgLMisubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlcXVlc3RBdHRhY2htZW50SAASRQoQY2xhaW1fYXR0YWNobWVudBgKIAEoCzIpLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBdHRhY2htZW50Q2xhaW1IABJJChJjb25maXJtX2F0dGFjaG1lbnQYCyABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQXR0YWNobWVudENvbmZpcm1IABJLChZyZXNldF9hdHRhY2htZW50X2NsYWltGAwgASgLMikubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0F0dGFjaG1lbnRDbGFpbUgAQgsKCW9wZXJhdGlvbiJLChVBcHBseUZlZWRiYWNrUmVzcG9uc2USMgoHcmVjZWlwdBgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tSZWNlaXB0IqcBCg9GZWVkYmFja0FwcGxpZWQSEQoJdGhyZWFkX2lkGAEgASgJEhYKDnRocmVhZF92ZXJzaW9uGAIgASgEEhcKCm1lc3NhZ2VfaWQYAyABKAlIAIgBARIcCg9tZXNzYWdlX3ZlcnNpb24YBCABKARIAYgBARIPCgdkZWxldGVkGAUgASgIQg0KC19tZXNzYWdlX2lkQhIKEF9tZXNzYWdlX3ZlcnNpb24ifwoQRmVlZGJhY2tSZWplY3RlZBI5CgZyZWFzb24YASABKA4yKS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVqZWN0aW9uUmVhc29uEhwKD2N1cnJlbnRfdmVyc2lvbhgCIAEoBEgAiAEBQhIKEF9jdXJyZW50X3ZlcnNpb24isAEKD0ZlZWRiYWNrUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjQKB2FwcGxpZWQYAyABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQXBwbGllZEgAEjYKCHJlamVjdGVkGAQgASgLMiIubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlamVjdGVkSABCCQoHb3V0Y29tZSJBChlHZXRGZWVkYmFja1JlY2VpcHRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkiMAoaRmVlZGJhY2tSZWNlaXB0Tm90UmVjb3JkZWQSEgoKY29tbWFuZF9pZBgBIAEoCSKiAQoaR2V0RmVlZGJhY2tSZWNlaXB0UmVzcG9uc2USNAoHcmVjZWlwdBgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tSZWNlaXB0SAASRAoMbm90X3JlY29yZGVkGAIgASgLMiwubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCqEAQoURmVlZGJhY2tUaHJlYWRTdGF0dXMSJgoiRkVFREJBQ0tfVEhSRUFEX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0ZFRURCQUNLX1RIUkVBRF9TVEFUVVNfT1BFThABEiMKH0ZFRURCQUNLX1RIUkVBRF9TVEFUVVNfUkVTT0xWRUQQAiq6AQoXRmVlZGJhY2tBdHRhY2htZW50U3RhdGUSKQolRkVFREJBQ0tfQVRUQUNITUVOVF9TVEFURV9VTlNQRUNJRklFRBAAEiUKIUZFRURCQUNLX0FUVEFDSE1FTlRfU1RBVEVfUEVORElORxABEiUKIUZFRURCQUNLX0FUVEFDSE1FTlRfU1RBVEVfQ0xBSU1FRBACEiYKIkZFRURCQUNLX0FUVEFDSE1FTlRfU1RBVEVfQVRUQUNIRUQQAyqvAwoXRmVlZGJhY2tSZWplY3Rpb25SZWFzb24SKQolRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9URVhUEAESLAooRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0FOQ0hPUhACEiwKKEZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fVEFSR0VUX0NIQU5HRUQQAxInCiNGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX05PVF9GT1VORBAEEicKI0ZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAUSLQopRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX0NIQU5HRUQQBhIuCipGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBxIwCixGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX0FUVEFDSE1FTlRfQ0xBSU1FRBAIMpYDCg9GZWVkYmFja1NlcnZpY2USWgoLTGlzdFRocmVhZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUaHJlYWRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTGlzdFRocmVhZHNSZXNwb25zZRJUCglHZXRUaHJlYWQSIi5sdW1pbmcuc3R1ZGlvLnYxLkdldFRocmVhZFJlcXVlc3QaIy5sdW1pbmcuc3R1ZGlvLnYxLkdldFRocmVhZFJlc3BvbnNlEmAKDUFwcGx5RmVlZGJhY2sSJi5sdW1pbmcuc3R1ZGlvLnYxLkFwcGx5RmVlZGJhY2tSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5BcHBseUZlZWRiYWNrUmVzcG9uc2USbwoSR2V0RmVlZGJhY2tSZWNlaXB0EisubHVtaW5nLnN0dWRpby52MS5HZXRGZWVkYmFja1JlY2VpcHRSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5HZXRGZWVkYmFja1JlY2VpcHRSZXNwb25zZWIGcHJvdG8z");
+var file_luming_studio_v1_feedback_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL2ZlZWRiYWNrX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiJQoNRmVlZGJhY2tQb2ludBIJCgF4GAEgASgBEgkKAXkYAiABKAEicgoTRmVlZGJhY2tPYmplY3RQb2ludBIRCglvYmplY3RfaWQYASABKAkSCQoBdRgCIAEoARIJCgF2GAMgASgBEh0KEGdlb21ldHJ5X3ZlcnNpb24YBCABKARIAIgBAUITChFfZ2VvbWV0cnlfdmVyc2lvbiKPAQoURmVlZGJhY2tTb3VyY2VPYmplY3QSEQoJb2JqZWN0X2lkGAEgASgJEh0KEGdlb21ldHJ5X3ZlcnNpb24YAiABKARIAIgBARIcCg9wYXlsb2FkX3ZlcnNpb24YAyABKARIAYgBAUITChFfZ2VvbWV0cnlfdmVyc2lvbkISChBfcGF5bG9hZF92ZXJzaW9uIkUKDkZlZWRiYWNrQm91bmRzEgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEi9QEKFkZlZWRiYWNrU2VsZWN0aW9uUG9pbnQSLgoFcG9pbnQYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUG9pbnQSMAoGYm91bmRzGAIgASgLMiAubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0JvdW5kcxI3CgdvYmplY3RzGAMgAygLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1NvdXJjZU9iamVjdBIkChdleHBlY3RlZF9ib2FyZF9yZXZpc2lvbhgEIAEoBEgAiAEBQhoKGF9leHBlY3RlZF9ib2FyZF9yZXZpc2lvbiIrChZGZWVkYmFja0RvY3VtZW50QW5jaG9yEhEKCWJsb2NrX2lkcxgBIAMoCSJcChJGZWVkYmFja0h0bWxBbmNob3ISEAoIbm9kZV9pZHMYASADKAkSHAoPc291cmNlX3JldmlzaW9uGAIgASgESACIAQE6AhgBQhIKEF9zb3VyY2VfcmV2aXNpb24iwAIKFEZlZWRiYWNrQ29udGVudFBvaW50EhEKCW9iamVjdF9pZBgBIAEoCRIJCgF1GAIgASgBEgkKAXYYAyABKAESHQoQZ2VvbWV0cnlfdmVyc2lvbhgEIAEoBEgBiAEBEhwKD3BheWxvYWRfdmVyc2lvbhgFIAEoBEgCiAEBEjwKCGRvY3VtZW50GAYgASgLMigubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0RvY3VtZW50QW5jaG9ySAASFgoMdG9kb19pdGVtX2lkGAcgASgJSAASOAoEaHRtbBgIIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tIdG1sQW5jaG9yQgIYAUgAQgkKB2NvbnRlbnRCEwoRX2dlb21ldHJ5X3ZlcnNpb25CEgoQX3BheWxvYWRfdmVyc2lvbiKXAgoURmVlZGJhY2tBbmNob3JUYXJnZXQSNgoLYm9hcmRfcG9pbnQYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUG9pbnRIABI9CgxvYmplY3RfcG9pbnQYAiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrT2JqZWN0UG9pbnRIABI/Cg1jb250ZW50X3BvaW50GAMgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0NvbnRlbnRQb2ludEgAEj0KCXNlbGVjdGlvbhgEIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tTZWxlY3Rpb25Qb2ludEgAQggKBnRhcmdldCJ6ChRGZWVkYmFja0Zyb3plbk9iamVjdBIMCgRraW5kGAEgASgJEg0KBWxhYmVsGAIgASgJEgkKAXgYAyABKAESCQoBeRgEIAEoARINCgV3aWR0aBgFIAEoARIOCgZoZWlnaHQYBiABKAESEAoIcm90YXRpb24YByABKAEiiQEKFEZlZWRiYWNrRnJvemVuVGFyZ2V0EjkKCXJlZmVyZW5jZRgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tTb3VyY2VPYmplY3QSNgoGb2JqZWN0GAIgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0Zyb3plbk9iamVjdCLlAgoORmVlZGJhY2tBbmNob3ISNgoGdGFyZ2V0GAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0FuY2hvclRhcmdldBIdChVzb3VyY2VfYm9hcmRfcmV2aXNpb24YAiABKAQSNQoMZnJvemVuX3BvaW50GAMgASgLMh8ubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1BvaW50Ej0KDWZyb3plbl9vYmplY3QYBCABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrRnJvemVuT2JqZWN0EhYKDnRhcmdldF9taXNzaW5nGAUgASgIEhsKDmZyb3plbl9leGNlcnB0GAYgASgJSACIAQESPgoOZnJvemVuX3RhcmdldHMYByADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrRnJvemVuVGFyZ2V0QhEKD19mcm96ZW5fZXhjZXJwdCLrAQoPRmVlZGJhY2tNZXNzYWdlEhIKCm1lc3NhZ2VfaWQYASABKAkSFwoPYXV0aG9yX2FjdG9yX2lkGAIgASgJEhoKEmF1dGhvcmVkX2J5X3ZpZXdlchgDIAEoCBIMCgR0ZXh0GAQgASgJEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAUgASgEEhkKEXVwZGF0ZWRfYXRfbWlsbGlzGAYgASgEEg8KB3ZlcnNpb24YByABKAQSEAoIY2FuX2VkaXQYCCABKAgSGAoLYXV0aG9yX25hbWUYCSABKAlIAIgBAUIOCgxfYXV0aG9yX25hbWUi4wIKDkZlZWRiYWNrVGhyZWFkEhEKCXRocmVhZF9pZBgBIAEoCRI2CgZzdGF0dXMYAiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkU3RhdHVzEjAKBmFuY2hvchgDIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBbmNob3ISMAoFZmlyc3QYBCABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrTWVzc2FnZRIPCgd2ZXJzaW9uGAUgASgEEhkKEXVwZGF0ZWRfYXRfbWlsbGlzGAYgASgEEhMKC3JlcGx5X2NvdW50GAcgASgNEhMKC2Nhbl9yZXNvbHZlGAggASgIEhIKCmNhbl9kZWxldGUYCSABKAgSOAoKYXR0YWNobWVudBgKIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBdHRhY2htZW50InoKEkZlZWRiYWNrQXR0YWNobWVudBISCgpyZXF1ZXN0X2lkGAEgASgJEjgKBXN0YXRlGAIgASgOMikubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0F0dGFjaG1lbnRTdGF0ZRIWCg50aHJlYWRfdmVyc2lvbhgDIAEoBCL7AQoSTGlzdFRocmVhZHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZjdXJzb3IYAyABKAlIAIgBARI2CgZzdGF0dXMYBCABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkU3RhdHVzEhwKD2F1dGhvcl9hY3Rvcl9pZBgFIAEoCUgBiAEBEhoKEmF1dGhvcmVkX2J5X3ZpZXdlchgGIAEoCBIaChJwZW5kaW5nX2F0dGFjaG1lbnQYByABKAhCCQoHX2N1cnNvckISChBfYXV0aG9yX2FjdG9yX2lkIoUBChNMaXN0VGhyZWFkc1Jlc3BvbnNlEjEKB3RocmVhZHMYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkEhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESEQoJY2FuX3dyaXRlGAMgASgIQg4KDF9uZXh0X2N1cnNvciJqChBHZXRUaHJlYWRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQFCCQoHX2N1cnNvciK2AQoRR2V0VGhyZWFkUmVzcG9uc2USMAoGdGhyZWFkGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZBIyCgdyZXBsaWVzGAIgAygLMiEubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja01lc3NhZ2USGAoLbmV4dF9jdXJzb3IYAyABKAlIAIgBARIRCgljYW5fd3JpdGUYBCABKAhCDgoMX25leHRfY3Vyc29yIlYKDkZlZWRiYWNrQ3JlYXRlEjYKBmFuY2hvchgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBbmNob3JUYXJnZXQSDAoEdGV4dBgCIAEoCSIwCg1GZWVkYmFja1JlcGx5EhEKCXRocmVhZF9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJIocBCgxGZWVkYmFja0VkaXQSEQoJdGhyZWFkX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkSJQoYZXhwZWN0ZWRfbWVzc2FnZV92ZXJzaW9uGAMgASgESACIAQESDAoEdGV4dBgEIAEoCUIbChlfZXhwZWN0ZWRfbWVzc2FnZV92ZXJzaW9uImsKFEZlZWRiYWNrVGhyZWFkQ2hhbmdlEhEKCXRocmVhZF9pZBgBIAEoCRIkChdleHBlY3RlZF90aHJlYWRfdmVyc2lvbhgCIAEoBEgAiAEBQhoKGF9leHBlY3RlZF90aHJlYWRfdmVyc2lvbiJwChlGZWVkYmFja1JlcXVlc3RBdHRhY2htZW50EhEKCXRocmVhZF9pZBgBIAEoCRIkChdleHBlY3RlZF90aHJlYWRfdmVyc2lvbhgCIAEoBEgAiAEBQhoKGF9leHBlY3RlZF90aHJlYWRfdmVyc2lvbiJAChdGZWVkYmFja0F0dGFjaG1lbnRDbGFpbRIRCgl0aHJlYWRfaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSJUChlGZWVkYmFja0F0dGFjaG1lbnRDb25maXJtEhEKCXRocmVhZF9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEhAKCGNsYWltX2lkGAMgASgJIrgFChRBcHBseUZlZWRiYWNrUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjIKBmNyZWF0ZRgDIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tDcmVhdGVIABIwCgVyZXBseRgEIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tSZXBseUgAEi4KBGVkaXQYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrRWRpdEgAEjkKB3Jlc29sdmUYBiABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkQ2hhbmdlSAASOAoGcmVvcGVuGAcgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZENoYW5nZUgAEjgKBmRlbGV0ZRgIIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tUaHJlYWRDaGFuZ2VIABJJChJyZXF1ZXN0X2F0dGFjaG1lbnQYCSABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVxdWVzdEF0dGFjaG1lbnRIABJFChBjbGFpbV9hdHRhY2htZW50GAogASgLMikubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0F0dGFjaG1lbnRDbGFpbUgAEkkKEmNvbmZpcm1fYXR0YWNobWVudBgLIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBdHRhY2htZW50Q29uZmlybUgAEksKFnJlc2V0X2F0dGFjaG1lbnRfY2xhaW0YDCABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQXR0YWNobWVudENsYWltSABCCwoJb3BlcmF0aW9uIksKFUFwcGx5RmVlZGJhY2tSZXNwb25zZRIyCgdyZWNlaXB0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlY2VpcHQipwEKD0ZlZWRiYWNrQXBwbGllZBIRCgl0aHJlYWRfaWQYASABKAkSFgoOdGhyZWFkX3ZlcnNpb24YAiABKAQSFwoKbWVzc2FnZV9pZBgDIAEoCUgAiAEBEhwKD21lc3NhZ2VfdmVyc2lvbhgEIAEoBEgBiAEBEg8KB2RlbGV0ZWQYBSABKAhCDQoLX21lc3NhZ2VfaWRCEgoQX21lc3NhZ2VfdmVyc2lvbiJ/ChBGZWVkYmFja1JlamVjdGVkEjkKBnJlYXNvbhgBIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tSZWplY3Rpb25SZWFzb24SHAoPY3VycmVudF92ZXJzaW9uGAIgASgESACIAQFCEgoQX2N1cnJlbnRfdmVyc2lvbiKwAQoPRmVlZGJhY2tSZWNlaXB0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSNAoHYXBwbGllZBgDIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBcHBsaWVkSAASNgoIcmVqZWN0ZWQYBCABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVqZWN0ZWRIAEIJCgdvdXRjb21lIkEKGUdldEZlZWRiYWNrUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSIwChpGZWVkYmFja1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIqIBChpHZXRGZWVkYmFja1JlY2VpcHRSZXNwb25zZRI0CgdyZWNlaXB0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlY2VpcHRIABJECgxub3RfcmVjb3JkZWQYAiABKAsyLC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVjZWlwdE5vdFJlY29yZGVkSABCCAoGcmVzdWx0KoQBChRGZWVkYmFja1RocmVhZFN0YXR1cxImCiJGRUVEQkFDS19USFJFQURfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHwobRkVFREJBQ0tfVEhSRUFEX1NUQVRVU19PUEVOEAESIwofRkVFREJBQ0tfVEhSRUFEX1NUQVRVU19SRVNPTFZFRBACKroBChdGZWVkYmFja0F0dGFjaG1lbnRTdGF0ZRIpCiVGRUVEQkFDS19BVFRBQ0hNRU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASJQohRkVFREJBQ0tfQVRUQUNITUVOVF9TVEFURV9QRU5ESU5HEAESJQohRkVFREJBQ0tfQVRUQUNITUVOVF9TVEFURV9DTEFJTUVEEAISJgoiRkVFREJBQ0tfQVRUQUNITUVOVF9TVEFURV9BVFRBQ0hFRBADKq8DChdGZWVkYmFja1JlamVjdGlvblJlYXNvbhIpCiVGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RFWFQQARIsCihGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQU5DSE9SEAISLAooRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9UQVJHRVRfQ0hBTkdFRBADEicKI0ZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fTk9UX0ZPVU5EEAQSJwojRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QBRItCilGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX1ZFUlNJT05fQ0hBTkdFRBAGEi4KKkZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRAHEjAKLEZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fQVRUQUNITUVOVF9DTEFJTUVEEAgylgMKD0ZlZWRiYWNrU2VydmljZRJaCgtMaXN0VGhyZWFkcxIkLmx1bWluZy5zdHVkaW8udjEuTGlzdFRocmVhZHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5MaXN0VGhyZWFkc1Jlc3BvbnNlElQKCUdldFRocmVhZBIiLmx1bWluZy5zdHVkaW8udjEuR2V0VGhyZWFkUmVxdWVzdBojLmx1bWluZy5zdHVkaW8udjEuR2V0VGhyZWFkUmVzcG9uc2USYAoNQXBwbHlGZWVkYmFjaxImLmx1bWluZy5zdHVkaW8udjEuQXBwbHlGZWVkYmFja1JlcXVlc3QaJy5sdW1pbmcuc3R1ZGlvLnYxLkFwcGx5RmVlZGJhY2tSZXNwb25zZRJvChJHZXRGZWVkYmFja1JlY2VpcHQSKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEZlZWRiYWNrUmVjZWlwdFJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkdldEZlZWRiYWNrUmVjZWlwdFJlc3BvbnNlYgZwcm90bzM");
 var FeedbackAnchorSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_feedback_service, 11);
 var FeedbackThreadStatusSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_feedback_service, 0);
 var FeedbackThreadStatus = /* @__PURE__ */ tsEnum(FeedbackThreadStatusSchema);
@@ -24058,7 +15309,6 @@ var formatByWire = /* @__PURE__ */ new Map([
   [BoardExportFormat.SVG, "svg"],
   [BoardExportFormat.PNG, "png"],
   [BoardExportFormat.HTML, "html"],
-  [BoardExportFormat.HTML_SOURCE, "html-source"],
   [BoardExportFormat.ZIP, "zip"]
 ]);
 
@@ -24199,6 +15449,7 @@ function path2(method5) {
 var paths = /* @__PURE__ */ new Map([
   [path2(WhiteboardService.method.getBoardScene), "read"],
   [path2(WhiteboardService.method.getObjectPayloads), "read"],
+  [path2(WhiteboardService.method.getSvgPreviews), "read"],
   [path2(WhiteboardService.method.exportBoard), "read"],
   [path2(WhiteboardService.method.moveObjects), "edit"],
   [path2(WhiteboardService.method.getCommandReceipt), "edit"],
@@ -24304,12 +15555,6 @@ function responseFailure(status) {
   }
   if (status === 413) {
     return refusal("TOO_LARGE", "\u5EFA\u8BAE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u63D0\u4EA4\u9650\u5236\u3002");
-  }
-  if (status === 422) {
-    return refusal(
-      "INLINE_HTML_RESOURCE",
-      "HTML \u542B\u6709\u65B0\u589E\u7684 data: \u8D44\u6E90\u3002\u8BF7\u6539\u7528\u7CFB\u7EDF\u56DE\u9000\u5B57\u4F53\u6216\u5DF2\u5BFC\u5165\u7684\u767D\u677F\u7D20\u6750\u3002"
-    );
   }
   if (status >= 500) {
     return refusal("UNAVAILABLE", "\u672C\u673A\u767D\u677F\u670D\u52A1\u6682\u65F6\u65E0\u6CD5\u63A5\u6536\u5EFA\u8BAE\u3002");
@@ -27182,21 +18427,21 @@ var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
     });
   }
 };
-function mergeValues(a2, b) {
-  const aType = getParsedType(a2);
+function mergeValues(a, b) {
+  const aType = getParsedType(a);
   const bType = getParsedType(b);
-  if (a2 === b) {
-    return { valid: true, data: a2 };
+  if (a === b) {
+    return { valid: true, data: a };
   } else if (aType === ZodParsedType.object && bType === ZodParsedType.object) {
     const bKeys = util.objectKeys(b);
-    const sharedKeys = util.objectKeys(a2).filter((key) => bKeys.indexOf(key) !== -1);
-    const newObj = { ...a2, ...b };
+    const sharedKeys = util.objectKeys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const newObj = { ...a, ...b };
     if (Object.prototype.hasOwnProperty.call(newObj, "__proto__"))
       delete newObj.__proto__;
     for (const key of sharedKeys) {
       if (key === "__proto__")
         continue;
-      const sharedValue = mergeValues(a2[key], b[key]);
+      const sharedValue = mergeValues(a[key], b[key]);
       if (!sharedValue.valid) {
         return { valid: false };
       }
@@ -27204,12 +18449,12 @@ function mergeValues(a2, b) {
     }
     return { valid: true, data: newObj };
   } else if (aType === ZodParsedType.array && bType === ZodParsedType.array) {
-    if (a2.length !== b.length) {
+    if (a.length !== b.length) {
       return { valid: false };
     }
     const newArray = [];
-    for (let index = 0; index < a2.length; index++) {
-      const itemA = a2[index];
+    for (let index = 0; index < a.length; index++) {
+      const itemA = a[index];
       const itemB = b[index];
       const sharedValue = mergeValues(itemA, itemB);
       if (!sharedValue.valid) {
@@ -27218,8 +18463,8 @@ function mergeValues(a2, b) {
       newArray.push(sharedValue.data);
     }
     return { valid: true, data: newArray };
-  } else if (aType === ZodParsedType.date && bType === ZodParsedType.date && +a2 === +b) {
-    return { valid: true, data: a2 };
+  } else if (aType === ZodParsedType.date && bType === ZodParsedType.date && +a === +b) {
+    return { valid: true, data: a };
   } else {
     return { valid: false };
   }
@@ -28171,9 +19416,9 @@ var ZodPipeline = class _ZodPipeline extends ZodType {
       }
     }
   }
-  static create(a2, b) {
+  static create(a, b) {
     return new _ZodPipeline({
-      in: a2,
+      in: a,
       out: b,
       typeName: ZodFirstPartyTypeKind.ZodPipeline
     });
@@ -28565,7 +19810,7 @@ __export(core_exports2, {
   memoizer: () => memoizer,
   mergeValues: () => mergeValues2,
   meta: () => meta,
-  parse: () => parse2,
+  parse: () => parse,
   parseAsync: () => parseAsync,
   parseURLObject: () => parseURLObject,
   prettifyError: () => prettifyError,
@@ -28848,10 +20093,10 @@ function promiseAllObject(promisesObj) {
     return resolvedObj;
   });
 }
-function randomString(length3 = 10) {
+function randomString(length2 = 10) {
   const chars = "abcdefghijklmnopqrstuvwxyz";
   let str = "";
-  for (let i = 0; i < length3; i++) {
+  for (let i = 0; i < length2; i++) {
     str += chars[Math.floor(Math.random() * chars.length)];
   }
   return str;
@@ -29115,24 +20360,24 @@ function safeExtend(schema, shape) {
   }
   return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
 }
-function merge(a2, b) {
+function merge(a, b) {
   if (!b?._zod?.def) {
     throw new Error("Invalid input to merge: expected an object schema. To merge a plain shape, use `.extend()`.");
   }
-  if (a2._zod.def.checks?.length) {
+  if (a._zod.def.checks?.length) {
     throw new Error(".merge() cannot be used on object schemas containing refinements. Use .safeExtend() instead.");
   }
   const newShape = {};
-  mirrorShape(newShape, a2, Reflect.ownKeys(sourceShape(a2)));
+  mirrorShape(newShape, a, Reflect.ownKeys(sourceShape(a)));
   mirrorShape(newShape, b, Reflect.ownKeys(sourceShape(b)));
-  const def = mergeDefs(a2._zod.def, {
+  const def = mergeDefs(a._zod.def, {
     shape: newShape,
     get catchall() {
       return b._zod.def.catchall;
     },
     checks: b._zod.def.checks ?? []
   });
-  return clone(a2, def);
+  return clone(a, def);
 }
 function partial(Class2, schema, mask, name2 = "partial") {
   const currDef = schema._zod.def;
@@ -29189,10 +20434,10 @@ function unwrapMessage(message) {
 function sizeCaps(defChecks) {
   const caps = [];
   for (const ch of defChecks ?? []) {
-    const d2 = ch._zod.def;
-    if (!/_(length|size)$|_equals$/.test(d2.check))
+    const d = ch._zod.def;
+    if (!/_(length|size)$|_equals$/.test(d.check))
       break;
-    const max = d2.maximum ?? d2.length ?? d2.size;
+    const max = d.maximum ?? d.length ?? d.size;
     if (max >= 0)
       caps.push([max, ch]);
   }
@@ -29756,7 +21001,7 @@ function toDotPath(_path) {
 }
 function prettifyError(error62) {
   const lines = [];
-  const issues = [...error62.issues].sort((a2, b) => (a2.path ?? []).length - (b.path ?? []).length);
+  const issues = [...error62.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue3 of issues) {
     lines.push(`\u2716 ${issue3.message}`);
     if (issue3.path?.length)
@@ -29785,7 +21030,7 @@ var _parse = (_Err) => {
   };
   return fn;
 };
-var parse2 = /* @__PURE__ */ _parse($ZodRealError);
+var parse = /* @__PURE__ */ _parse($ZodRealError);
 var _parseAsync = (_Err) => {
   const fn = async (schema, value, _ctx, params) => {
     const ctx = _ctx ? { ..._ctx, async: true } : { async: true };
@@ -29999,8 +21244,8 @@ var ulid = /^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$/;
 var xid = /^[0-9a-vA-V]{20}$/;
 var ksuid = /^[A-Za-z0-9]{27}$/;
 var nanoid = /^[a-zA-Z0-9_-]{21}$/;
-function nanoidOfLength(length3) {
-  return new RegExp(`^[a-zA-Z0-9_-]{${length3}}$`);
+function nanoidOfLength(length2) {
+  return new RegExp(`^[a-zA-Z0-9_-]{${length2}}$`);
 }
 var duration = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
 var extendedDuration = /^[-+]?P(?!$)(?:(?:[-+]?\d+Y)|(?:[-+]?\d+[.,]\d+Y$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:(?:[-+]?\d+W)|(?:[-+]?\d+[.,]\d+W$))?(?:(?:[-+]?\d+D)|(?:[-+]?\d+[.,]\d+D$))?(?:T(?=[\d+-])(?:(?:[-+]?\d+H)|(?:[-+]?\d+[.,]\d+H$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:[-+]?\d+(?:[.,]\d+)?S)?)??$/;
@@ -30078,8 +21323,8 @@ var hex = /^[0-9a-fA-F]*$/;
 function fixedBase64(bodyLength, padding) {
   return new RegExp(`^[A-Za-z0-9+/]{${bodyLength}}${padding}$`);
 }
-function fixedBase64url(length3) {
-  return new RegExp(`^[A-Za-z0-9_-]{${length3}}$`);
+function fixedBase64url(length2) {
+  return new RegExp(`^[A-Za-z0-9_-]{${length2}}$`);
 }
 var md5_hex = /^[0-9a-fA-F]{32}$/;
 var md5_base64 = /* @__PURE__ */ fixedBase64(22, "==");
@@ -30342,8 +21587,8 @@ var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (ins
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
-    const length3 = typeof input2 === "string" && units > def.maximum ? codePointLength(input2) : units;
-    if (length3 <= def.maximum)
+    const length2 = typeof input2 === "string" && units > def.maximum ? codePointLength(input2) : units;
+    if (length2 <= def.maximum)
       return;
     const origin = getLengthableOrigin(input2);
     payload.issues.push({
@@ -30364,8 +21609,8 @@ var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (ins
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
-    const length3 = typeof input2 === "string" && units >= def.minimum && units < def.minimum * 2 ? codePointLength(input2) : units;
-    if (length3 >= def.minimum)
+    const length2 = typeof input2 === "string" && units >= def.minimum && units < def.minimum * 2 ? codePointLength(input2) : units;
+    if (length2 >= def.minimum)
       return;
     const origin = getLengthableOrigin(input2);
     payload.issues.push({
@@ -30386,11 +21631,11 @@ var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals"
   inst._zod.check = (payload) => {
     const input2 = payload.value;
     const units = input2.length;
-    const length3 = typeof input2 === "string" && units >= def.length && units <= def.length * 2 ? codePointLength(input2) : units;
-    if (length3 === def.length)
+    const length2 = typeof input2 === "string" && units >= def.length && units <= def.length * 2 ? codePointLength(input2) : units;
+    if (length2 === def.length)
       return;
     const origin = getLengthableOrigin(input2);
-    const tooBig = length3 > def.length;
+    const tooBig = length2 > def.length;
     payload.issues.push({
       origin,
       ...tooBig ? { code: "too_big", maximum: def.length } : { code: "too_small", minimum: def.length },
@@ -31082,11 +22327,11 @@ var $ZodE164 = /* @__PURE__ */ $constructor("$ZodE164", (inst, def) => {
 });
 var CC_SANITIZE = /[- ]/g;
 function isLuhnAlgo(digits) {
-  let length3 = digits.length;
+  let length2 = digits.length;
   let bit = 1;
   let sum = 0;
-  while (length3) {
-    const value = digits.charCodeAt(--length3) - 48;
+  while (length2) {
+    const value = digits.charCodeAt(--length2) - 48;
     bit ^= 1;
     sum += bit ? [0, 2, 4, 6, 8, 1, 3, 5, 7, 9][value] : value;
   }
@@ -31381,10 +22626,10 @@ function capSize(inst, size) {
   const cap = Math.min(...caps.map((c) => c[0]));
   const parse4 = inst._zod.parse;
   inst._zod.parse = (payload, ctx) => {
-    const n2 = size(payload.value);
-    if (n2 > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
+    const n = size(payload.value);
+    if (n > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
       for (const [max, ch] of sizeCaps(inst._zod.def.checks)) {
-        if (n2 > max && ch._zod.def.when(payload)) {
+        if (n > max && ch._zod.def.when(payload)) {
           const start = payload.issues.length;
           ch._zod.check(payload);
           payload.issues[start].continue = false;
@@ -31983,23 +23228,23 @@ var $ZodIntersection = /* @__PURE__ */ $constructor("$ZodIntersection", (inst, d
     return handleIntersectionResults(payload, left, right);
   };
 });
-function mergeValues2(a2, b) {
-  if (a2 === b) {
-    return { valid: true, data: a2 };
+function mergeValues2(a, b) {
+  if (a === b) {
+    return { valid: true, data: a };
   }
-  if (a2 instanceof Date && b instanceof Date && +a2 === +b) {
-    return { valid: true, data: a2 };
+  if (a instanceof Date && b instanceof Date && +a === +b) {
+    return { valid: true, data: a };
   }
-  if (isPlainObject(a2) && isPlainObject(b)) {
+  if (isPlainObject(a) && isPlainObject(b)) {
     const bKeys = Object.keys(b);
-    const sharedKeys = Object.keys(a2).filter((key) => bKeys.indexOf(key) !== -1);
-    const newObj = { ...a2, ...b };
+    const sharedKeys = Object.keys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const newObj = { ...a, ...b };
     if (Object.prototype.hasOwnProperty.call(newObj, "__proto__"))
       delete newObj.__proto__;
     for (const key of sharedKeys) {
       if (key === "__proto__")
         continue;
-      const sharedValue = mergeValues2(a2[key], b[key]);
+      const sharedValue = mergeValues2(a[key], b[key]);
       if (!sharedValue.valid) {
         return {
           valid: false,
@@ -32010,13 +23255,13 @@ function mergeValues2(a2, b) {
     }
     return { valid: true, data: newObj };
   }
-  if (Array.isArray(a2) && Array.isArray(b)) {
-    if (a2.length !== b.length) {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) {
       return { valid: false, mergeErrorPath: [] };
     }
     const newArray = [];
-    for (let index = 0; index < a2.length; index++) {
-      const itemA = a2[index];
+    for (let index = 0; index < a.length; index++) {
+      const itemA = a[index];
       const itemB = b[index];
       const sharedValue = mergeValues2(itemA, itemB);
       if (!sharedValue.valid) {
@@ -32849,12 +24094,12 @@ function leafPattern(schema) {
   let minimum;
   let maximum;
   for (const ch of def.checks ?? []) {
-    const d2 = ch._zod.def;
-    if (d2.pattern)
-      pattern = d2.pattern;
-    isInt || (isInt = !!d2.format?.includes("int"));
-    const lo = d2.minimum ?? d2.length;
-    const hi = d2.maximum ?? d2.length;
+    const d = ch._zod.def;
+    if (d.pattern)
+      pattern = d.pattern;
+    isInt || (isInt = !!d.format?.includes("int"));
+    const lo = d.minimum ?? d.length;
+    const hi = d.maximum ?? d.length;
     if (lo !== void 0 && (minimum === void 0 || lo > minimum))
       minimum = lo;
     if (hi !== void 0 && (maximum === void 0 || hi < maximum))
@@ -32938,10 +24183,10 @@ var $ZodFunction = /* @__PURE__ */ $constructor("$ZodFunction", (inst, def) => {
       throw new Error("implement() must be called with a function");
     }
     return Object.defineProperty(function(...args) {
-      const parsedArgs = inst._def.input ? parse2(inst._def.input, args) : args;
+      const parsedArgs = inst._def.input ? parse(inst._def.input, args) : args;
       const result = Reflect.apply(func, this, parsedArgs);
       if (inst._def.output) {
-        return parse2(inst._def.output, result);
+        return parse(inst._def.output, result);
       }
       return result;
     }, "_zod", { value: inst._zod, enumerable: false });
@@ -33015,10 +24260,10 @@ var $ZodPromise = /* @__PURE__ */ $constructor("$ZodPromise", (inst, def) => {
 var $ZodLazy = /* @__PURE__ */ $constructor("$ZodLazy", (inst, def) => {
   $ZodType.init(inst, def);
   defineLazy(inst._zod, "innerType", () => {
-    const d2 = def;
-    if (!d2._cachedInner)
-      d2._cachedInner = def.getter();
-    return d2._cachedInner;
+    const d = def;
+    if (!d._cachedInner)
+      d._cachedInner = def.getter();
+    return d._cachedInner;
   });
   defineLazyInternal(inst, "pattern", (zod) => zod.innerType?._zod?.pattern);
   defineLazyInternal(inst, "propValues", (zod) => zod.innerType?._zod?.propValues);
@@ -41735,16 +32980,16 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
     if (propSchema._zod.optin !== void 0) {
       const outputVar2 = newVar(ctx);
       doc.write(`let ${outputVar2} = (() => {`);
-      doc.indented((d2) => {
-        const outputAccessor = compileChild(d2, ctx, propSchema, inputVar);
-        d2.write(`return ${outputAccessor};`);
+      doc.indented((d) => {
+        const outputAccessor = compileChild(d, ctx, propSchema, inputVar);
+        d.write(`return ${outputAccessor};`);
       });
       doc.write(`})();`);
       if (propSchema._zod.optout === "optional") {
         doc.write(`if (${outputVar2} === INVALID) {`);
-        doc.indented((d2) => {
-          d2.write(`if (${kx} in ${accessor}) return INVALID;`);
-          d2.write(`${outputVar2} = undefined;`);
+        doc.indented((d) => {
+          d.write(`if (${kx} in ${accessor}) return INVALID;`);
+          d.write(`${outputVar2} = undefined;`);
         });
         doc.write(`}`);
       } else {
@@ -41767,8 +33012,8 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
     if (catchallType === "never") {
       const condition = keys.map((k) => `k !== ${esc(k)}`).join(" && ") || "true";
       doc.write(`for (const k in ${accessor}) {`);
-      doc.indented((d2) => {
-        d2.write(`if (${condition}) return INVALID;`);
+      doc.indented((d) => {
+        d.write(`if (${condition}) return INVALID;`);
       });
       doc.write(`}`);
     } else if ((catchallType === "unknown" || catchallType === "any") && !catchall._zod.def.checks?.length) {
@@ -41783,13 +33028,13 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
     if (unknownKeysMode === "schema") {
       const knownSet = keys.length > 0 ? addConstant(ctx, new Set(keys)) : null;
       doc.write(`for (const k in ${accessor}) {`);
-      doc.indented((d2) => {
-        d2.write(`if (k === "__proto__") continue;`);
+      doc.indented((d) => {
+        d.write(`if (k === "__proto__") continue;`);
         if (knownSet)
-          d2.write(`if (${knownSet}.has(k)) continue;`);
+          d.write(`if (${knownSet}.has(k)) continue;`);
         const valVar = newVar(ctx);
-        d2.write(`const ${valVar} = ${accessor}[k];`);
-        compileChild(d2, ctx, catchall, valVar, false);
+        d.write(`const ${valVar} = ${accessor}[k];`);
+        compileChild(d, ctx, catchall, valVar, false);
       });
       doc.write(`}`);
     }
@@ -41815,17 +33060,17 @@ function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
   if (unknownKeysMode !== "none") {
     const knownSet = keys.length > 0 ? addConstant(ctx, new Set(keys)) : null;
     doc.write(`for (const k in ${accessor}) {`);
-    doc.indented((d2) => {
-      d2.write(`if (k === "__proto__") continue;`);
+    doc.indented((d) => {
+      d.write(`if (k === "__proto__") continue;`);
       if (knownSet)
-        d2.write(`if (${knownSet}.has(k)) continue;`);
+        d.write(`if (${knownSet}.has(k)) continue;`);
       if (unknownKeysMode === "passthrough") {
-        d2.write(`${outputVar}[k] = ${accessor}[k];`);
+        d.write(`${outputVar}[k] = ${accessor}[k];`);
       } else {
         const valVar = newVar(ctx);
-        d2.write(`const ${valVar} = ${accessor}[k];`);
-        const catchallOut = compileChild(d2, ctx, catchall, valVar);
-        d2.write(`${outputVar}[k] = ${catchallOut};`);
+        d.write(`const ${valVar} = ${accessor}[k];`);
+        const catchallOut = compileChild(d, ctx, catchall, valVar);
+        d.write(`${outputVar}[k] = ${catchallOut};`);
       }
     });
     doc.write(`}`);
@@ -41842,19 +33087,19 @@ function generateOptionalCheck(doc, ctx, schema, accessor, buildsValue = true) {
     const branchVar = newVar(ctx);
     doc.write(`let ${outputVar2};`);
     doc.write(`if (${accessor} === undefined) {`);
-    doc.indented((d2) => {
-      d2.write(`const ${branchVar} = (() => {`);
-      d2.indented((d22) => {
-        const innerOutput = generateCheck(d22, ctx, def.innerType, accessor);
-        d22.write(`return ${innerOutput};`);
+    doc.indented((d) => {
+      d.write(`const ${branchVar} = (() => {`);
+      d.indented((d2) => {
+        const innerOutput = generateCheck(d2, ctx, def.innerType, accessor);
+        d2.write(`return ${innerOutput};`);
       });
-      d2.write(`})();`);
-      d2.write(`if (${branchVar} !== INVALID) ${outputVar2} = ${branchVar};`);
+      d.write(`})();`);
+      d.write(`if (${branchVar} !== INVALID) ${outputVar2} = ${branchVar};`);
     });
     doc.write(`} else {`);
-    doc.indented((d2) => {
-      const innerOutput = generateCheck(d2, ctx, def.innerType, accessor);
-      d2.write(`${outputVar2} = ${innerOutput};`);
+    doc.indented((d) => {
+      const innerOutput = generateCheck(d, ctx, def.innerType, accessor);
+      d.write(`${outputVar2} = ${innerOutput};`);
     });
     doc.write(`}`);
     return outputVar2;
@@ -41863,10 +33108,10 @@ function generateOptionalCheck(doc, ctx, schema, accessor, buildsValue = true) {
   if (outputVar)
     doc.write(`let ${outputVar};`);
   doc.write(`if (${accessor} !== undefined) {`);
-  doc.indented((d2) => {
-    const innerOutput = generateCheck(d2, ctx, def.innerType, accessor, buildsValue);
+  doc.indented((d) => {
+    const innerOutput = generateCheck(d, ctx, def.innerType, accessor, buildsValue);
     if (outputVar && innerOutput !== null)
-      d2.write(`${outputVar} = ${innerOutput};`);
+      d.write(`${outputVar} = ${innerOutput};`);
   });
   doc.write(`}`);
   return outputVar;
@@ -41989,10 +33234,10 @@ function generateNullableCheck(doc, ctx, schema, accessor, buildsValue = true) {
   if (outputVar)
     doc.write(`let ${outputVar} = null;`);
   doc.write(`if (${accessor} !== null) {`);
-  doc.indented((d2) => {
-    const innerOutput = generateCheck(d2, ctx, def.innerType, accessor, buildsValue);
+  doc.indented((d) => {
+    const innerOutput = generateCheck(d, ctx, def.innerType, accessor, buildsValue);
     if (outputVar && innerOutput !== null)
-      d2.write(`${outputVar} = ${innerOutput};`);
+      d.write(`${outputVar} = ${innerOutput};`);
   });
   doc.write(`}`);
   return outputVar;
@@ -42012,11 +33257,11 @@ function generateArrayCheck(doc, ctx, schema, accessor, buildsValue = true) {
   if (outputVar)
     doc.write(`const ${outputVar} = new Array(${accessor}.length);`);
   doc.write(`for (let ${iVar} = 0; ${iVar} < ${accessor}.length; ${iVar}++) {`);
-  doc.indented((d2) => {
-    d2.write(`const ${elemVar} = ${accessor}[${iVar}];`);
-    const elemOutput = compileChild(d2, ctx, def.element, elemVar, buildsValue);
+  doc.indented((d) => {
+    d.write(`const ${elemVar} = ${accessor}[${iVar}];`);
+    const elemOutput = compileChild(d, ctx, def.element, elemVar, buildsValue);
     if (outputVar && elemOutput !== null)
-      d2.write(`${outputVar}[${iVar}] = ${elemOutput};`);
+      d.write(`${outputVar}[${iVar}] = ${elemOutput};`);
   });
   doc.write(`}`);
   return outputVar;
@@ -42083,21 +33328,21 @@ function generateDefaultCheck(doc, ctx, schema, accessor) {
     const cloneFn = addConstant(ctx, shallowClone);
     doc.write(`let ${outputVar};`);
     doc.write(`if (${accessor} === undefined) {`);
-    doc.indented((d2) => {
-      d2.write(`${outputVar} = ${cloneFn}(${defaultFn}());`);
+    doc.indented((d) => {
+      d.write(`${outputVar} = ${cloneFn}(${defaultFn}());`);
     });
     doc.write(`} else {`);
-    doc.indented((d2) => {
-      const innerOutput = generateCheck(d2, ctx, def.innerType, accessor);
-      d2.write(`${outputVar} = ${innerOutput} === undefined ? ${cloneFn}(${defaultFn}()) : ${innerOutput};`);
+    doc.indented((d) => {
+      const innerOutput = generateCheck(d, ctx, def.innerType, accessor);
+      d.write(`${outputVar} = ${innerOutput} === undefined ? ${cloneFn}(${defaultFn}()) : ${innerOutput};`);
     });
     doc.write(`}`);
   } else {
     doc.write(`let ${outputVar};`);
     doc.write(`if (${accessor} !== undefined) {`);
-    doc.indented((d2) => {
-      const innerOutput = generateCheck(d2, ctx, def.innerType, accessor);
-      d2.write(`${outputVar} = ${innerOutput};`);
+    doc.indented((d) => {
+      const innerOutput = generateCheck(d, ctx, def.innerType, accessor);
+      d.write(`${outputVar} = ${innerOutput};`);
     });
     doc.write(`}`);
   }
@@ -42129,33 +33374,33 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
     const itemSchema = items[i];
     if (i >= optoutStart) {
       doc.write(`if (${outputVar}.length === ${i}) {`);
-      doc.indented((d2) => {
-        d2.write(`if (${i} < ${accessor}.length) {`);
-        d2.indented((d22) => {
+      doc.indented((d) => {
+        d.write(`if (${i} < ${accessor}.length) {`);
+        d.indented((d2) => {
           const elemVar = newVar(ctx);
-          d22.write(`const ${elemVar} = ${accessor}[${i}];`);
-          const elemOutput = compileChild(d22, ctx, itemSchema, elemVar);
-          d22.write(`${outputVar}[${i}] = ${elemOutput};`);
+          d2.write(`const ${elemVar} = ${accessor}[${i}];`);
+          const elemOutput = compileChild(d2, ctx, itemSchema, elemVar);
+          d2.write(`${outputVar}[${i}] = ${elemOutput};`);
         });
-        d2.write(`} else {`);
-        d2.indented((d22) => {
+        d.write(`} else {`);
+        d.indented((d2) => {
           if (dropsWhenAbsent(itemSchema)) {
-            d22.write(`${outputVar}.length = ${i};`);
+            d2.write(`${outputVar}.length = ${i};`);
             return;
           }
           const elemVar = newVar(ctx);
           const branchVar = newVar(ctx);
-          d22.write(`const ${elemVar} = undefined;`);
-          d22.write(`const ${branchVar} = (() => {`);
-          d22.indented((d3) => {
+          d2.write(`const ${elemVar} = undefined;`);
+          d2.write(`const ${branchVar} = (() => {`);
+          d2.indented((d3) => {
             const elemOutput = compileChild(d3, ctx, itemSchema, elemVar);
             d3.write(`return ${elemOutput};`);
           });
-          d22.write(`})();`);
-          d22.write(`if (${branchVar} === INVALID || ${branchVar} === undefined) ${outputVar}.length = ${i};`);
-          d22.write(`else ${outputVar}[${i}] = ${branchVar};`);
+          d2.write(`})();`);
+          d2.write(`if (${branchVar} === INVALID || ${branchVar} === undefined) ${outputVar}.length = ${i};`);
+          d2.write(`else ${outputVar}[${i}] = ${branchVar};`);
         });
-        d2.write(`}`);
+        d.write(`}`);
       });
       doc.write(`}`);
     } else {
@@ -42169,10 +33414,10 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
     const iVar = newVar(ctx);
     const elemVar = newVar(ctx);
     doc.write(`for (let ${iVar} = ${items.length}; ${iVar} < ${accessor}.length; ${iVar}++) {`);
-    doc.indented((d2) => {
-      d2.write(`const ${elemVar} = ${accessor}[${iVar}];`);
-      const elemOutput = compileChild(d2, ctx, rest, elemVar);
-      d2.write(`${outputVar}[${iVar}] = ${elemOutput};`);
+    doc.indented((d) => {
+      d.write(`const ${elemVar} = ${accessor}[${iVar}];`);
+      const elemOutput = compileChild(d, ctx, rest, elemVar);
+      d.write(`${outputVar}[${iVar}] = ${elemOutput};`);
     });
     doc.write(`}`);
   }
@@ -42218,9 +33463,9 @@ function generateUnionCheck(doc, ctx, schema, accessor) {
     } else {
       doc.write(`if (${outputVar} === INVALID) ${outputVar} = (() => {`);
     }
-    doc.indented((d2) => {
-      const branchOutput = generateCheck(d2, ctx, opt, accessor);
-      d2.write(`return ${branchOutput};`);
+    doc.indented((d) => {
+      const branchOutput = generateCheck(d, ctx, opt, accessor);
+      d.write(`return ${branchOutput};`);
     });
     doc.write(`})();`);
   }
@@ -42255,9 +33500,9 @@ function generateDiscriminatedUnionCheck(doc, ctx, def, accessor) {
     const conditions = Array.from(values, (value) => literalEquality(ctx, discVar, value));
     const prefix = firstBranch ? "if" : "else if";
     doc.write(`${prefix} (${conditions.join(" || ")}) {`);
-    doc.indented((d2) => {
-      const branchOutput = generateCheck(d2, ctx, option2, accessor);
-      d2.write(`${outputVar} = ${branchOutput};`);
+    doc.indented((d) => {
+      const branchOutput = generateCheck(d, ctx, option2, accessor);
+      d.write(`${outputVar} = ${branchOutput};`);
     });
     doc.write(`}`);
     firstBranch = false;
@@ -42328,12 +33573,12 @@ function generateRecordCheck(doc, ctx, schema, accessor) {
     }
     const knownKeysConst = addConstant(ctx, new Set(inputKeys));
     doc.write(`for (const ${kVar} in ${accessor}) {`);
-    doc.indented((d2) => {
-      d2.write(`if (${knownKeysConst}.has(${kVar})) continue;`);
+    doc.indented((d) => {
+      d.write(`if (${knownKeysConst}.has(${kVar})) continue;`);
       if (recordDef.mode === "loose") {
-        d2.write(`if (${kVar} !== "__proto__") ${outputVar}[${kVar}] = ${accessor}[${kVar}];`);
+        d.write(`if (${kVar} !== "__proto__") ${outputVar}[${kVar}] = ${accessor}[${kVar}];`);
       } else {
-        d2.write(`return INVALID;`);
+        d.write(`return INVALID;`);
       }
     });
     doc.write(`}`);
@@ -42349,26 +33594,26 @@ function generateRecordCheck(doc, ctx, schema, accessor) {
     const keyFast = addConstant(ctx, keyFn);
     const numericConst = addConstant(ctx, number);
     const outKeyVar = newVar(ctx);
-    emitOwnKeys(doc, ctx, accessor, kVar, (d2) => {
-      d2.write(`let ${outKeyVar} = ${keyFast}(${kVar});`);
-      d2.write(`if (${outKeyVar} === INVALID && typeof ${kVar} === "string" && ${numericConst}.test(${kVar})) ${outKeyVar} = ${keyFast}(Number(${kVar}));`);
+    emitOwnKeys(doc, ctx, accessor, kVar, (d) => {
+      d.write(`let ${outKeyVar} = ${keyFast}(${kVar});`);
+      d.write(`if (${outKeyVar} === INVALID && typeof ${kVar} === "string" && ${numericConst}.test(${kVar})) ${outKeyVar} = ${keyFast}(Number(${kVar}));`);
       if (isLoose) {
-        d2.write(`if (${outKeyVar} === INVALID) { ${outputVar}[${kVar}] = ${accessor}[${kVar}]; continue; }`);
+        d.write(`if (${outKeyVar} === INVALID) { ${outputVar}[${kVar}] = ${accessor}[${kVar}]; continue; }`);
       } else {
-        d2.write(`if (${outKeyVar} === INVALID) return INVALID;`);
+        d.write(`if (${outKeyVar} === INVALID) return INVALID;`);
       }
-      d2.write(`if (${outKeyVar} === "__proto__") continue;`);
+      d.write(`if (${outKeyVar} === "__proto__") continue;`);
       const valueVar = newVar(ctx);
-      d2.write(`const ${valueVar} = ${accessor}[${kVar}];`);
-      const valOutput = compileChild(d2, ctx, def.valueType, valueVar);
-      d2.write(`${outputVar}[${outKeyVar}] = ${valOutput};`);
+      d.write(`const ${valueVar} = ${accessor}[${kVar}];`);
+      const valOutput = compileChild(d, ctx, def.valueType, valueVar);
+      d.write(`${outputVar}[${outKeyVar}] = ${valOutput};`);
     });
     return outputVar;
   }
-  emitOwnKeys(doc, ctx, accessor, kVar, (d2) => {
-    d2.write(`const ${valVar} = ${accessor}[${kVar}];`);
-    const valOutput = compileChild(d2, ctx, def.valueType, valVar);
-    d2.write(`${outputVar}[${kVar}] = ${valOutput};`);
+  emitOwnKeys(doc, ctx, accessor, kVar, (d) => {
+    d.write(`const ${valVar} = ${accessor}[${kVar}];`);
+    const valOutput = compileChild(d, ctx, def.valueType, valVar);
+    d.write(`${outputVar}[${kVar}] = ${valOutput};`);
   }, `return INVALID;`);
   return outputVar;
 }
@@ -42380,20 +33625,20 @@ function emitOwnKeys(doc, ctx, accessor, kVar, body, onSymbol) {
   doc.write(`const ${symsVar} = Object.getOwnPropertySymbols(${accessor});`);
   doc.write(`const ${keysVar} = Object.getOwnPropertyNames(${accessor});`);
   doc.write(`for (let ${iVar} = 0; ${iVar} < ${keysVar}.length; ${iVar}++) {`);
-  doc.indented((d2) => {
-    d2.write(`const ${kVar} = ${keysVar}[${iVar}];`);
-    d2.write(`if (${kVar} === "__proto__" || !${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
-    body(d2);
+  doc.indented((d) => {
+    d.write(`const ${kVar} = ${keysVar}[${iVar}];`);
+    d.write(`if (${kVar} === "__proto__" || !${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
+    body(d);
   });
   doc.write(`}`);
   doc.write(`for (let ${iVar} = 0; ${iVar} < ${symsVar}.length; ${iVar}++) {`);
-  doc.indented((d2) => {
-    d2.write(`const ${kVar} = ${symsVar}[${iVar}];`);
-    d2.write(`if (!${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
+  doc.indented((d) => {
+    d.write(`const ${kVar} = ${symsVar}[${iVar}];`);
+    d.write(`if (!${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
     if (onSymbol)
-      d2.write(onSymbol);
+      d.write(onSymbol);
     else
-      body(d2);
+      body(d);
   });
   doc.write(`}`);
 }
@@ -42411,10 +33656,10 @@ function generateMapCheck(doc, ctx, schema, accessor) {
   const valVar = newVar(ctx);
   doc.write(`const ${outputVar} = new Map();`);
   doc.write(`for (const [${kVar}, ${valVar}] of ${accessor}) {`);
-  doc.indented((d2) => {
-    const keyOutput = generateCheck(d2, ctx, def.keyType, kVar);
-    const valOutput = generateCheck(d2, ctx, def.valueType, valVar);
-    d2.write(`${outputVar}.set(${keyOutput}, ${valOutput});`);
+  doc.indented((d) => {
+    const keyOutput = generateCheck(d, ctx, def.keyType, kVar);
+    const valOutput = generateCheck(d, ctx, def.valueType, valVar);
+    d.write(`${outputVar}.set(${keyOutput}, ${valOutput});`);
   });
   doc.write(`}`);
   return outputVar;
@@ -42427,9 +33672,9 @@ function generateSetCheck(doc, ctx, schema, accessor) {
   const valVar = newVar(ctx);
   doc.write(`const ${outputVar} = new Set();`);
   doc.write(`for (const ${valVar} of ${accessor}) {`);
-  doc.indented((d2) => {
-    const valOutput = generateCheck(d2, ctx, def.valueType, valVar);
-    d2.write(`${outputVar}.add(${valOutput});`);
+  doc.indented((d) => {
+    const valOutput = generateCheck(d, ctx, def.valueType, valVar);
+    d.write(`${outputVar}.add(${valOutput});`);
   });
   doc.write(`}`);
   return outputVar;
@@ -42453,14 +33698,14 @@ function generateLazyCheck(doc, ctx, schema, accessor) {
   const getterConst = addUserConstant(ctx, def.getter);
   const cacheConst = addConstant(ctx, { parser: null });
   doc.write(`if (!${cacheConst}.parser) {`);
-  doc.indented((d2) => {
-    d2.write(`const inner = ${getterConst}();`);
-    d2.write(`${cacheConst}.parser = function(input) {`);
-    d2.indented((d22) => {
-      d22.write(`const result = inner._zod.run({ value: input, issues: [] }, {});`);
-      d22.write(`return result.issues.length === 0 ? result.value : INVALID;`);
+  doc.indented((d) => {
+    d.write(`const inner = ${getterConst}();`);
+    d.write(`${cacheConst}.parser = function(input) {`);
+    d.indented((d2) => {
+      d2.write(`const result = inner._zod.run({ value: input, issues: [] }, {});`);
+      d2.write(`return result.issues.length === 0 ? result.value : INVALID;`);
     });
-    d2.write(`};`);
+    d.write(`};`);
   });
   doc.write(`}`);
   const outputVar = newVar(ctx);
@@ -42528,18 +33773,18 @@ function generateCatchCheck(doc, ctx, schema, accessor) {
   }
   const outputVar = newVar(ctx);
   doc.write(`let ${outputVar} = (() => {`);
-  doc.indented((d2) => {
-    const innerOut = compileChild(d2, ctx, def.innerType, accessor);
-    d2.write(`return ${innerOut};`);
+  doc.indented((d) => {
+    const innerOut = compileChild(d, ctx, def.innerType, accessor);
+    d.write(`return ${innerOut};`);
   });
   doc.write(`})();`);
   const innerConst = addConstant(ctx, def.innerType);
   const catchConst = addUserConstant(ctx, def.catchValue);
   const catchHelperConst = addConstant(ctx, runtimeCatch);
   doc.write(`if (${outputVar} === INVALID) {`);
-  doc.indented((d2) => {
-    d2.write(`${outputVar} = ${catchHelperConst}(${innerConst}, ${catchConst}, ${accessor});`);
-    d2.write(`if (${outputVar} === INVALID) return INVALID;`);
+  doc.indented((d) => {
+    d.write(`${outputVar} = ${catchHelperConst}(${innerConst}, ${catchConst}, ${accessor});`);
+    d.write(`if (${outputVar} === INVALID) return INVALID;`);
   });
   doc.write(`}`);
   return outputVar;
@@ -43160,11 +34405,11 @@ function _minLength(minimum, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _length(length3, params) {
+function _length(length2, params) {
   return new $ZodCheckLengthEquals({
     check: "length_equals",
     ...normalizeParams(params),
-    length: length3
+    length: length2
   });
 }
 // @__NO_SIDE_EFFECTS__
@@ -43865,11 +35110,11 @@ function foldObjects(members2) {
     }
     objects.push(member);
   }
-  const properties2 = {};
+  const properties = {};
   const required4 = /* @__PURE__ */ new Set();
   for (const object3 of objects) {
     for (const key in object3.properties) {
-      if (Object.prototype.hasOwnProperty.call(properties2, key))
+      if (Object.prototype.hasOwnProperty.call(properties, key))
         continue;
       const parts = [];
       for (const other of objects) {
@@ -43880,12 +35125,12 @@ function foldObjects(members2) {
           parts.push(part);
       }
       const merged = parts.length === 1 ? parts[0] : foldObjects(parts) ?? { allOf: parts };
-      assignProp(properties2, key, merged);
+      assignProp(properties, key, merged);
     }
     for (const key of object3.required ?? [])
       required4.add(key);
   }
-  const folded = { type: "object", properties: properties2 };
+  const folded = { type: "object", properties };
   if (required4.size)
     folded.required = [...required4];
   if (objects.every((object3) => object3.additionalProperties === false)) {
@@ -44544,7 +35789,7 @@ var unionProcessor = (schema, ctx, json2, params) => {
 };
 var intersectionProcessor = (schema, ctx, json2, params) => {
   const def = schema._zod.def;
-  const a2 = processSchema(def.left, ctx, {
+  const a = processSchema(def.left, ctx, {
     ...params,
     path: [...params.path, "allOf", 0]
   });
@@ -44554,7 +35799,7 @@ var intersectionProcessor = (schema, ctx, json2, params) => {
   });
   const isSimpleIntersection = (val) => "allOf" in val && Object.keys(val).length === 1;
   const allOf = [
-    ...isSimpleIntersection(a2) ? a2.allOf : [a2],
+    ...isSimpleIntersection(a) ? a.allOf : [a],
     ...isSimpleIntersection(b) ? b.allOf : [b]
   ];
   json2.allOf = allOf;
@@ -45001,7 +36246,7 @@ var ZodMiniType = /* @__PURE__ */ $constructor("ZodMiniType", (inst, def) => {
     own(this, "with", value);
   },
   parse(data, params) {
-    return parse2(this, data, params, { callee: this.parse });
+    return parse(this, data, params, { callee: this.parse });
   },
   parseAsync(data, params) {
     return parseAsync(this, data, params, { callee: this.parseAsync });
@@ -45564,7 +36809,7 @@ __export(external_exports, {
   optional: () => optional,
   output: () => output,
   overwrite: () => _overwrite,
-  parse: () => parse3,
+  parse: () => parse2,
   parseAsync: () => parseAsync2,
   partialRecord: () => partialRecord,
   pipe: () => pipe,
@@ -45892,7 +37137,7 @@ var ZodRealError = /* @__PURE__ */ $constructor("ZodError", initializer2, void 0
 });
 
 // ../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/parse.js
-var parse3 = /* @__PURE__ */ _parse(ZodRealError);
+var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse3 = /* @__PURE__ */ _safeParse(ZodRealError);
 var safeParseAsync3 = /* @__PURE__ */ _safeParseAsync(ZodRealError);
@@ -45979,11 +37224,11 @@ var ZodType2 = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   transform(tx) {
     return pipe(this, transform(tx));
   },
-  default(d2) {
-    return _default2(this, d2);
+  default(d) {
+    return _default2(this, d);
   },
-  prefault(d2) {
-    return prefault(this, d2);
+  prefault(d) {
+    return prefault(this, d);
   },
   catch(params) {
     return _catch2(this, params);
@@ -46029,7 +37274,7 @@ var ZodType2 = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
     util_exports.own(this, "~standard", value);
   },
   parse: function _parse2(data, params) {
-    return parse3(this, data, params, { callee: _parse2 });
+    return parse2(this, data, params, { callee: _parse2 });
   },
   parseAsync: async function _parseAsync2(data, params) {
     return await parseAsync2(this, data, params, { callee: _parseAsync2 });
@@ -46694,17 +37939,17 @@ var ZodArray2 = /* @__PURE__ */ $constructor("ZodArray", (inst, def) => {
   inst._zod.processJSONSchema = (ctx, json2, params) => arrayProcessor(inst, ctx, json2, params);
   inst.element = def.element;
 }, {
-  min(n2, params) {
-    return this.check(_minLength(n2, params));
+  min(n, params) {
+    return this.check(_minLength(n, params));
   },
   nonempty(params) {
     return this.check(_minLength(1, params));
   },
-  max(n2, params) {
-    return this.check(_maxLength(n2, params));
+  max(n, params) {
+    return this.check(_maxLength(n, params));
   },
-  length(n2, params) {
-    return this.check(_length(n2, params));
+  length(n, params) {
+    return this.check(_length(n, params));
   },
   unwrap() {
     return this.element;
@@ -47661,8 +38906,8 @@ function containsRef(value) {
     return Object.values(sub).some(containsRef);
   });
 }
-function plural(n2) {
-  return n2 === 1 ? "element" : "elements";
+function plural(n) {
+  return n === 1 ? "element" : "elements";
 }
 function checkArrayGuards(arraySchema, guards) {
   const guard = z.transform((value) => value).check((payload) => {
@@ -47913,10 +39158,10 @@ function convertBaseSchema(schema, ctx) {
     }
     case "object": {
       const shape = {};
-      const properties2 = schema.properties || {};
+      const properties = schema.properties || {};
       const requiredSet = new Set(schema.required || []);
       const additionalSchema = typeof schema.additionalProperties === "object" ? convertSchema(schema.additionalProperties, ctx) : void 0;
-      for (const [key, propSchema] of Object.entries(properties2)) {
+      for (const [key, propSchema] of Object.entries(properties)) {
         const propZodSchema = convertSchema(propSchema, ctx);
         assignProp(shape, key, requiredSet.has(key) ? propZodSchema : propZodSchema.optional());
       }
@@ -50560,7 +41805,7 @@ function parseUnionDef(def, refs) {
       }
     }, []);
     if (types.length === options.length) {
-      const uniqueTypes = types.filter((x, i, a2) => a2.indexOf(x) === i);
+      const uniqueTypes = types.filter((x, i, a) => a.indexOf(x) === i);
       return {
         type: uniqueTypes.length > 1 ? uniqueTypes : uniqueTypes[0],
         enum: options.reduce((acc, x) => {
@@ -50764,16 +42009,16 @@ var parsePipelineDef = (def, refs) => {
   } else if (refs.pipeStrategy === "output") {
     return parseDef(def.out._def, refs);
   }
-  const a2 = parseDef(def.in._def, {
+  const a = parseDef(def.in._def, {
     ...refs,
     currentPath: [...refs.currentPath, "allOf", "0"]
   });
   const b = parseDef(def.out._def, {
     ...refs,
-    currentPath: [...refs.currentPath, "allOf", a2 ? "1" : "0"]
+    currentPath: [...refs.currentPath, "allOf", a ? "1" : "0"]
   });
   return {
-    allOf: [a2, b].filter((x) => x !== void 0)
+    allOf: [a, b].filter((x) => x !== void 0)
   };
 };
 
@@ -53802,7 +45047,7 @@ function tooLarge(message) {
 
 // src/entrypoints/mcp/agent-activity.ts
 var rpc = BoardRoomService.method.changeAgentActivity;
-var maximumBytes = 32 * 1024;
+var maximumBytes2 = 32 * 1024;
 var cleanupMillis = 2e3;
 var coordinateLimit = 1e7;
 var boardId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
@@ -53917,11 +45162,11 @@ async function readActivityReply(response) {
   if (!reader) {
     throw new BridgeError("UNAVAILABLE", "\u767D\u677F\u5DE5\u4F5C\u533A\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u7ED3\u679C\u3002");
   }
-  const bytes = new Uint8Array(maximumBytes);
+  const bytes = new Uint8Array(maximumBytes2);
   let size = 0;
   try {
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-      if (size + chunk.value.byteLength > maximumBytes) {
+      if (size + chunk.value.byteLength > maximumBytes2) {
         await reader.cancel();
         throw tooLarge("\u5DE5\u4F5C\u533A\u7ED3\u679C\u8D85\u8FC7\u4F53\u79EF\u9650\u5236\u3002");
       }
@@ -53974,7 +45219,7 @@ function registerAgentActivity(server2, options) {
   async function send(identity, action, signal) {
     signal.throwIfAborted();
     const bytes = toBinary(rpc.input, create(rpc.input, { ...identity, agentId, action }));
-    if (bytes.byteLength > maximumBytes) {
+    if (bytes.byteLength > maximumBytes2) {
       throw tooLarge("\u5DE5\u4F5C\u533A\u8BF7\u6C42\u8D85\u8FC7\u4F53\u79EF\u9650\u5236\u3002");
     }
     return dispatch(bytes, signal);
@@ -54261,7 +45506,7 @@ function registerArtifactApply(server2, options) {
     "artifact_apply",
     {
       title: "\u63D0\u4EA4\u5DE5\u4F5C\u533A\u5185\u7684\u767D\u677F\u4FEE\u6539",
-      description: "\u4F7F\u7528 artifact_activity \u7684 taskId \u4E0E generation \u539F\u5B50\u63D0\u4EA4\u5DE5\u4F5C\u8303\u56F4\u5185\u7684\u4FEE\u6539\u3002operations \u6BCF\u9879\u4E3A Protobuf JSON geometry \u6216 content\u3002\u65B0\u5EFA\u56FE\u89E3\u7528 kind=svg \u4E0E geometry.create.initialPayload.svg.source \u76F4\u63A5\u4F20\u9759\u6001 SVG \u6E90\u7801\uFF0C\u6539\u6E90\u7528 content.svgSource\uFF0C\u65E7\u56FE\u89E3\u53EF\u7528 content.convertEmbedToSvg \u539F\u4F4D\u8F6C\u6362\u3002\u521B\u5EFA kind=section \u7684\u5206\u533A\u5FC5\u586B geometry.create.object.section\u3002\u72EC\u7ACB HTML \u4F5C\u54C1\u7528 html_page_manage\u3002\u4EE5 receipt.applied.boardRevision \u6838\u5BF9\u4FDD\u5B58\u7ED3\u679C\uFF0C\u5931\u8054\u5148\u67E5\u539F operation-receipt\u3002",
+      description: "\u4F7F\u7528 artifact_activity \u7684 taskId \u4E0E generation \u539F\u5B50\u63D0\u4EA4\u5DE5\u4F5C\u8303\u56F4\u5185\u7684\u4FEE\u6539\u3002operations \u6BCF\u9879\u4E3A Protobuf JSON geometry \u6216 content\u3002\u65B0\u5EFA\u56FE\u89E3\u7528 kind=svg \u4E0E geometry.create.initialPayload.svg.source \u76F4\u63A5\u4F20\u9759\u6001 SVG \u6E90\u7801\uFF0C\u6539\u6E90\u7528 content.svgSource\u3002\u521B\u5EFA kind=section \u7684\u5206\u533A\u5FC5\u586B geometry.create.object.section\u3002\u72EC\u7ACB HTML \u4F5C\u54C1\u7528 html_page_manage\u3002\u4EE5 receipt.applied.boardRevision \u6838\u5BF9\u4FDD\u5B58\u7ED3\u679C\uFF0C\u5931\u8054\u5148\u67E5\u539F operation-receipt\u3002",
       inputSchema: artifactApplySchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
     },
@@ -54298,6 +45543,8738 @@ function registerArtifactApply(server2, options) {
       }
     }
   );
+}
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/unicode.js
+var UNDEFINED_CODE_POINTS = /* @__PURE__ */ new Set([
+  65534,
+  65535,
+  131070,
+  131071,
+  196606,
+  196607,
+  262142,
+  262143,
+  327678,
+  327679,
+  393214,
+  393215,
+  458750,
+  458751,
+  524286,
+  524287,
+  589822,
+  589823,
+  655358,
+  655359,
+  720894,
+  720895,
+  786430,
+  786431,
+  851966,
+  851967,
+  917502,
+  917503,
+  983038,
+  983039,
+  1048574,
+  1048575,
+  1114110,
+  1114111
+]);
+var REPLACEMENT_CHARACTER = "\uFFFD";
+var CODE_POINTS;
+(function(CODE_POINTS2) {
+  CODE_POINTS2[CODE_POINTS2["EOF"] = -1] = "EOF";
+  CODE_POINTS2[CODE_POINTS2["NULL"] = 0] = "NULL";
+  CODE_POINTS2[CODE_POINTS2["TABULATION"] = 9] = "TABULATION";
+  CODE_POINTS2[CODE_POINTS2["CARRIAGE_RETURN"] = 13] = "CARRIAGE_RETURN";
+  CODE_POINTS2[CODE_POINTS2["LINE_FEED"] = 10] = "LINE_FEED";
+  CODE_POINTS2[CODE_POINTS2["FORM_FEED"] = 12] = "FORM_FEED";
+  CODE_POINTS2[CODE_POINTS2["SPACE"] = 32] = "SPACE";
+  CODE_POINTS2[CODE_POINTS2["EXCLAMATION_MARK"] = 33] = "EXCLAMATION_MARK";
+  CODE_POINTS2[CODE_POINTS2["QUOTATION_MARK"] = 34] = "QUOTATION_MARK";
+  CODE_POINTS2[CODE_POINTS2["AMPERSAND"] = 38] = "AMPERSAND";
+  CODE_POINTS2[CODE_POINTS2["APOSTROPHE"] = 39] = "APOSTROPHE";
+  CODE_POINTS2[CODE_POINTS2["HYPHEN_MINUS"] = 45] = "HYPHEN_MINUS";
+  CODE_POINTS2[CODE_POINTS2["SOLIDUS"] = 47] = "SOLIDUS";
+  CODE_POINTS2[CODE_POINTS2["DIGIT_0"] = 48] = "DIGIT_0";
+  CODE_POINTS2[CODE_POINTS2["DIGIT_9"] = 57] = "DIGIT_9";
+  CODE_POINTS2[CODE_POINTS2["SEMICOLON"] = 59] = "SEMICOLON";
+  CODE_POINTS2[CODE_POINTS2["LESS_THAN_SIGN"] = 60] = "LESS_THAN_SIGN";
+  CODE_POINTS2[CODE_POINTS2["EQUALS_SIGN"] = 61] = "EQUALS_SIGN";
+  CODE_POINTS2[CODE_POINTS2["GREATER_THAN_SIGN"] = 62] = "GREATER_THAN_SIGN";
+  CODE_POINTS2[CODE_POINTS2["QUESTION_MARK"] = 63] = "QUESTION_MARK";
+  CODE_POINTS2[CODE_POINTS2["LATIN_CAPITAL_A"] = 65] = "LATIN_CAPITAL_A";
+  CODE_POINTS2[CODE_POINTS2["LATIN_CAPITAL_Z"] = 90] = "LATIN_CAPITAL_Z";
+  CODE_POINTS2[CODE_POINTS2["RIGHT_SQUARE_BRACKET"] = 93] = "RIGHT_SQUARE_BRACKET";
+  CODE_POINTS2[CODE_POINTS2["GRAVE_ACCENT"] = 96] = "GRAVE_ACCENT";
+  CODE_POINTS2[CODE_POINTS2["LATIN_SMALL_A"] = 97] = "LATIN_SMALL_A";
+  CODE_POINTS2[CODE_POINTS2["LATIN_SMALL_Z"] = 122] = "LATIN_SMALL_Z";
+})(CODE_POINTS || (CODE_POINTS = {}));
+var SEQUENCES = {
+  DASH_DASH: "--",
+  CDATA_START: "[CDATA[",
+  DOCTYPE: "doctype",
+  SCRIPT: "script",
+  PUBLIC: "public",
+  SYSTEM: "system"
+};
+function isSurrogate(cp) {
+  return cp >= 55296 && cp <= 57343;
+}
+function isSurrogatePair(cp) {
+  return cp >= 56320 && cp <= 57343;
+}
+function getSurrogatePairCodePoint(cp1, cp2) {
+  return (cp1 - 55296) * 1024 + 9216 + cp2;
+}
+function isControlCodePoint(cp) {
+  return cp !== 32 && cp !== 10 && cp !== 13 && cp !== 9 && cp !== 12 && cp >= 1 && cp <= 31 || cp >= 127 && cp <= 159;
+}
+function isUndefinedCodePoint(cp) {
+  return cp >= 64976 && cp <= 65007 || UNDEFINED_CODE_POINTS.has(cp);
+}
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/error-codes.js
+var ERR;
+(function(ERR2) {
+  ERR2["controlCharacterInInputStream"] = "control-character-in-input-stream";
+  ERR2["noncharacterInInputStream"] = "noncharacter-in-input-stream";
+  ERR2["surrogateInInputStream"] = "surrogate-in-input-stream";
+  ERR2["nonVoidHtmlElementStartTagWithTrailingSolidus"] = "non-void-html-element-start-tag-with-trailing-solidus";
+  ERR2["endTagWithAttributes"] = "end-tag-with-attributes";
+  ERR2["endTagWithTrailingSolidus"] = "end-tag-with-trailing-solidus";
+  ERR2["unexpectedSolidusInTag"] = "unexpected-solidus-in-tag";
+  ERR2["unexpectedNullCharacter"] = "unexpected-null-character";
+  ERR2["unexpectedQuestionMarkInsteadOfTagName"] = "unexpected-question-mark-instead-of-tag-name";
+  ERR2["invalidFirstCharacterOfTagName"] = "invalid-first-character-of-tag-name";
+  ERR2["unexpectedEqualsSignBeforeAttributeName"] = "unexpected-equals-sign-before-attribute-name";
+  ERR2["missingEndTagName"] = "missing-end-tag-name";
+  ERR2["unexpectedCharacterInAttributeName"] = "unexpected-character-in-attribute-name";
+  ERR2["unknownNamedCharacterReference"] = "unknown-named-character-reference";
+  ERR2["missingSemicolonAfterCharacterReference"] = "missing-semicolon-after-character-reference";
+  ERR2["unexpectedCharacterAfterDoctypeSystemIdentifier"] = "unexpected-character-after-doctype-system-identifier";
+  ERR2["unexpectedCharacterInUnquotedAttributeValue"] = "unexpected-character-in-unquoted-attribute-value";
+  ERR2["eofBeforeTagName"] = "eof-before-tag-name";
+  ERR2["eofInTag"] = "eof-in-tag";
+  ERR2["missingAttributeValue"] = "missing-attribute-value";
+  ERR2["missingWhitespaceBetweenAttributes"] = "missing-whitespace-between-attributes";
+  ERR2["missingWhitespaceAfterDoctypePublicKeyword"] = "missing-whitespace-after-doctype-public-keyword";
+  ERR2["missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers"] = "missing-whitespace-between-doctype-public-and-system-identifiers";
+  ERR2["missingWhitespaceAfterDoctypeSystemKeyword"] = "missing-whitespace-after-doctype-system-keyword";
+  ERR2["missingQuoteBeforeDoctypePublicIdentifier"] = "missing-quote-before-doctype-public-identifier";
+  ERR2["missingQuoteBeforeDoctypeSystemIdentifier"] = "missing-quote-before-doctype-system-identifier";
+  ERR2["missingDoctypePublicIdentifier"] = "missing-doctype-public-identifier";
+  ERR2["missingDoctypeSystemIdentifier"] = "missing-doctype-system-identifier";
+  ERR2["abruptDoctypePublicIdentifier"] = "abrupt-doctype-public-identifier";
+  ERR2["abruptDoctypeSystemIdentifier"] = "abrupt-doctype-system-identifier";
+  ERR2["cdataInHtmlContent"] = "cdata-in-html-content";
+  ERR2["incorrectlyOpenedComment"] = "incorrectly-opened-comment";
+  ERR2["eofInScriptHtmlCommentLikeText"] = "eof-in-script-html-comment-like-text";
+  ERR2["eofInDoctype"] = "eof-in-doctype";
+  ERR2["nestedComment"] = "nested-comment";
+  ERR2["abruptClosingOfEmptyComment"] = "abrupt-closing-of-empty-comment";
+  ERR2["eofInComment"] = "eof-in-comment";
+  ERR2["incorrectlyClosedComment"] = "incorrectly-closed-comment";
+  ERR2["eofInCdata"] = "eof-in-cdata";
+  ERR2["absenceOfDigitsInNumericCharacterReference"] = "absence-of-digits-in-numeric-character-reference";
+  ERR2["nullCharacterReference"] = "null-character-reference";
+  ERR2["surrogateCharacterReference"] = "surrogate-character-reference";
+  ERR2["characterReferenceOutsideUnicodeRange"] = "character-reference-outside-unicode-range";
+  ERR2["controlCharacterReference"] = "control-character-reference";
+  ERR2["noncharacterCharacterReference"] = "noncharacter-character-reference";
+  ERR2["missingWhitespaceBeforeDoctypeName"] = "missing-whitespace-before-doctype-name";
+  ERR2["missingDoctypeName"] = "missing-doctype-name";
+  ERR2["invalidCharacterSequenceAfterDoctypeName"] = "invalid-character-sequence-after-doctype-name";
+  ERR2["duplicateAttribute"] = "duplicate-attribute";
+  ERR2["nonConformingDoctype"] = "non-conforming-doctype";
+  ERR2["missingDoctype"] = "missing-doctype";
+  ERR2["misplacedDoctype"] = "misplaced-doctype";
+  ERR2["endTagWithoutMatchingOpenElement"] = "end-tag-without-matching-open-element";
+  ERR2["closingOfElementWithOpenChildElements"] = "closing-of-element-with-open-child-elements";
+  ERR2["disallowedContentInNoscriptInHead"] = "disallowed-content-in-noscript-in-head";
+  ERR2["openElementsLeftAfterEof"] = "open-elements-left-after-eof";
+  ERR2["abandonedHeadElementChild"] = "abandoned-head-element-child";
+  ERR2["misplacedStartTagForHeadElement"] = "misplaced-start-tag-for-head-element";
+  ERR2["nestedNoscriptInHead"] = "nested-noscript-in-head";
+  ERR2["eofInElementThatCanContainOnlyText"] = "eof-in-element-that-can-contain-only-text";
+})(ERR || (ERR = {}));
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tokenizer/preprocessor.js
+var DEFAULT_BUFFER_WATERLINE = 1 << 16;
+var Preprocessor = class {
+  constructor(handler) {
+    this.handler = handler;
+    this.html = "";
+    this.pos = -1;
+    this.lastGapPos = -2;
+    this.gapStack = [];
+    this.skipNextNewLine = false;
+    this.lastChunkWritten = false;
+    this.endOfChunkHit = false;
+    this.bufferWaterline = DEFAULT_BUFFER_WATERLINE;
+    this.isEol = false;
+    this.lineStartPos = 0;
+    this.droppedBufferSize = 0;
+    this.line = 1;
+    this.lastErrOffset = -1;
+  }
+  /** The column on the current line. If we just saw a gap (eg. a surrogate pair), return the index before. */
+  get col() {
+    return this.pos - this.lineStartPos + Number(this.lastGapPos !== this.pos);
+  }
+  /** The index in `html` at which the current code point starts (the high surrogate of a pair). */
+  get codePointStart() {
+    return this.pos - Number(this.lastGapPos === this.pos);
+  }
+  /** The offset of the current code point, before the second unit of a surrogate pair. */
+  get offset() {
+    return this.droppedBufferSize + this.codePointStart;
+  }
+  getError(code, cpOffset) {
+    const { line, col, offset: offset2 } = this;
+    const startCol = col + cpOffset;
+    const startOffset = offset2 + cpOffset;
+    return {
+      code,
+      startLine: line,
+      endLine: line,
+      startCol,
+      endCol: startCol,
+      startOffset,
+      endOffset: startOffset
+    };
+  }
+  _err(code) {
+    if (this.handler.onParseError && this.lastErrOffset !== this.offset) {
+      this.lastErrOffset = this.offset;
+      this.handler.onParseError(this.getError(code, 0));
+    }
+  }
+  _addGap() {
+    this.gapStack.push(this.lastGapPos);
+    this.lastGapPos = this.pos;
+  }
+  _processSurrogate(cp) {
+    if (this.pos !== this.html.length - 1) {
+      const nextCp = this.html.charCodeAt(this.pos + 1);
+      if (!isSurrogatePair(cp) && isSurrogatePair(nextCp)) {
+        this.pos++;
+        this._addGap();
+        return getSurrogatePairCodePoint(cp, nextCp);
+      }
+    } else if (!this.lastChunkWritten) {
+      this.endOfChunkHit = true;
+      return CODE_POINTS.EOF;
+    }
+    this._err(ERR.surrogateInInputStream);
+    return cp;
+  }
+  willDropParsedChunk() {
+    return this.pos > this.bufferWaterline;
+  }
+  /**
+   * Drop the parsed input, except for the current code point and the `keep` code units before it. The gap history is
+   * reset, so the kept units must contain no preprocessing gap.
+   */
+  dropParsedChunk(keep = 0) {
+    if (this.willDropParsedChunk()) {
+      const droppedSize = this.offset - this.droppedBufferSize - keep;
+      this.html = this.html.substring(droppedSize);
+      this.lineStartPos -= droppedSize;
+      this.droppedBufferSize += droppedSize;
+      this.pos -= droppedSize;
+      this.lastGapPos = -2;
+      this.gapStack.length = 0;
+      if (this.pos > keep)
+        this._addGap();
+    }
+  }
+  write(chunk, isLastChunk) {
+    if (this.html.length > 0) {
+      this.html += chunk;
+    } else {
+      this.html = chunk;
+    }
+    this.endOfChunkHit = false;
+    this.lastChunkWritten = isLastChunk;
+  }
+  insertHtmlAtCurrentPos(chunk) {
+    this.html = this.html.substring(0, this.pos + 1) + chunk + this.html.substring(this.pos + 1);
+    this.endOfChunkHit = false;
+  }
+  startsWith(pattern, caseSensitive) {
+    if (this.pos + pattern.length > this.html.length) {
+      this.endOfChunkHit = !this.lastChunkWritten;
+      return false;
+    }
+    if (caseSensitive) {
+      return this.html.startsWith(pattern, this.pos);
+    }
+    for (let i = 0; i < pattern.length; i++) {
+      const cp = this.html.charCodeAt(this.pos + i) | 32;
+      if (cp !== pattern.charCodeAt(i)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  peek(offset2) {
+    const pos = this.pos + offset2;
+    if (pos >= this.html.length) {
+      this.endOfChunkHit = !this.lastChunkWritten;
+      return CODE_POINTS.EOF;
+    }
+    const code = this.html.charCodeAt(pos);
+    return code === CODE_POINTS.CARRIAGE_RETURN ? CODE_POINTS.LINE_FEED : code;
+  }
+  advance() {
+    this.pos++;
+    if (this.isEol) {
+      this.isEol = false;
+      this.line++;
+      this.lineStartPos = this.pos;
+    }
+    if (this.pos >= this.html.length) {
+      this.endOfChunkHit = !this.lastChunkWritten;
+      return CODE_POINTS.EOF;
+    }
+    let cp = this.html.charCodeAt(this.pos);
+    if (cp === CODE_POINTS.CARRIAGE_RETURN) {
+      this.isEol = true;
+      this.skipNextNewLine = true;
+      return CODE_POINTS.LINE_FEED;
+    }
+    if (cp === CODE_POINTS.LINE_FEED) {
+      this.isEol = true;
+      if (this.skipNextNewLine) {
+        this.line--;
+        this.skipNextNewLine = false;
+        this._addGap();
+        return this.advance();
+      }
+    }
+    this.skipNextNewLine = false;
+    if (isSurrogate(cp)) {
+      cp = this._processSurrogate(cp);
+    }
+    const isCommonValidRange = this.handler.onParseError === null || cp > 31 && cp < 127 || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.CARRIAGE_RETURN || cp > 159 && cp < 64976;
+    if (!isCommonValidRange) {
+      this._checkForProblematicCharacters(cp);
+    }
+    return cp;
+  }
+  _checkForProblematicCharacters(cp) {
+    if (isControlCodePoint(cp)) {
+      this._err(ERR.controlCharacterInInputStream);
+    } else if (isUndefinedCodePoint(cp)) {
+      this._err(ERR.noncharacterInInputStream);
+    }
+  }
+  retreat(count) {
+    this.pos -= count;
+    while (this.pos < this.lastGapPos) {
+      this.lastGapPos = this.gapStack.pop();
+      this.pos--;
+    }
+    this.isEol = false;
+  }
+};
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/token.js
+var TokenType;
+(function(TokenType2) {
+  TokenType2[TokenType2["CHARACTER"] = 0] = "CHARACTER";
+  TokenType2[TokenType2["NULL_CHARACTER"] = 1] = "NULL_CHARACTER";
+  TokenType2[TokenType2["WHITESPACE_CHARACTER"] = 2] = "WHITESPACE_CHARACTER";
+  TokenType2[TokenType2["START_TAG"] = 3] = "START_TAG";
+  TokenType2[TokenType2["END_TAG"] = 4] = "END_TAG";
+  TokenType2[TokenType2["COMMENT"] = 5] = "COMMENT";
+  TokenType2[TokenType2["DOCTYPE"] = 6] = "DOCTYPE";
+  TokenType2[TokenType2["EOF"] = 7] = "EOF";
+  TokenType2[TokenType2["HIBERNATION"] = 8] = "HIBERNATION";
+})(TokenType || (TokenType = {}));
+function getTokenAttr(token, attrName) {
+  for (let i = token.attrs.length - 1; i >= 0; i--) {
+    if (token.attrs[i].name === attrName) {
+      return token.attrs[i].value;
+    }
+  }
+  return null;
+}
+
+// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/decode-codepoint.js
+var c1 = [
+  8364,
+  0,
+  8218,
+  402,
+  8222,
+  8230,
+  8224,
+  8225,
+  710,
+  8240,
+  352,
+  8249,
+  338,
+  0,
+  381,
+  0,
+  0,
+  8216,
+  8217,
+  8220,
+  8221,
+  8226,
+  8211,
+  8212,
+  732,
+  8482,
+  353,
+  8250,
+  339,
+  0,
+  382,
+  376
+];
+function isInvalidCodePoint(codePoint) {
+  return codePoint === 0 || codePoint >= 55296 && codePoint <= 57343 || codePoint > 1114111;
+}
+function replaceCodePoint(codePoint) {
+  if (isInvalidCodePoint(codePoint)) {
+    return 65533;
+  }
+  if (codePoint >= 128 && codePoint <= 159) {
+    return c1[codePoint - 128] || codePoint;
+  }
+  return codePoint;
+}
+
+// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/generated/decode-data-html.js
+var htmlDecodeData = ["Q=\xA8`p0AEligMPacutebrevecircyfrgravelphamacrndogonpfpplyFunctionringscrsigntildeumlBackslashrvwedcyecausernoullistafropfrevescrumpeqCHcyOPYacutepitalDifferentialDyleyscaronedilirconintdotedillanterDotfrhiircleDotMinusPlusTimeslockwiseContourIntegralseCurlyDoubleQuoteQuoteolonengruentinttourIntegralpfroductunterClockwiseContourIntegralrossscrupCapDDotrahdJcyScyZcyaggerrrshvcaronyeltafriacriticalAcuteDotubleAcuteGraveTildemondfferentialDopftDotEqualubleContourIntegralDotwnArrowLeftArrowRightArrowTeeongLeftArrowRightArrowRightArrowRightArrowTeeUpArrowDownArrowVerticalBarwnArrowBarUpArrowBreveLeftRightVectorTeeVectorVectorBarRightTeeVectorVectorBarTeeArrowarrowscrtrokENGTHacutecaronircydotfrgravelementmacrptySmallSquareVerySmallSquareogonpfpsilonqualTildeilibriumscrimtaumlxistsponentialEFcyfrilledSmallSquareVerySmallSquareopfrAlluriertrfscrGJcyTammadbrevecedilircydotfrgopfreaterEqualLessFullEqualGreaterLessSlantEqualTildescrtHARDcyacektcircfrilbertSpaceopfrizontalLinescrtrokumpDownHumpEqualIEcyJligOcyacutecircydotfrgravemacrginaryIpliesntegralrsectionvisibleCommaTimesogonpftascrtildeukcymlJcircyfropfscrercyukcyKHcyJcyappacedilyfropfscrLJcyTacutembdangplacetrfrrcaronedilyeftAngleBracketrrowBarRightArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorRightArrowVectorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowrightarrowssEqualGreaterFullEqualGreaterLessSlantEqualTildefrleftarrowmidotongLeftArrowRightArrowRightArrowleftarrowrightarrowrightarrowpfwerLeftArrowRightArrowscrhtroktMapcyediumSpacellintrffrinusPlusopfscruNJcyacutecaronedilyegativeMediumSpaceThickSpacenSpaceVeryThinSpacestedGreaterGreaterLessLesswLinefroBreaknBreakingSpacepftCongruentupCapDoubleVerticalBarElementqualTildexistsGreaterEqualFullEqualGreaterLessSlantEqualTildeHumpDownHumpEqualLeftTriangleBarEqualssEqualGreaterLessSlantEqualTildeNestedGreaterGreaterLessLessPrecedesEqualSlantEqualReverseElementightTriangleBarEqualSquareSubsetEqualpersetEqualubsetEqualcceedsEqualSlantEqualTildepersetEqualTildeEqualFullEqualTildeVerticalBarscrtildeuOEligacutecircydblacfrgravemacregaicronopfpenCurlyDoubleQuoteQuoterscrlashtildemesumlverBarraceketParenthesisPartialDcyfrhiilusMinusoincareplanepfrecedesEqualSlantEqualTildeimeoductportionalscriQUOTfropfscrRBarrEGacutengrrtlcaronedilyeverseElementquilibriumUpEquilibriumfrhoightAngleBracketrrowBarLeftArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowopfundImpliesrightarrowscrhuleDelayedSHCHcycyOFTcyacutecaronedilircyfrhortDownArrowLeftArrowRightArrowUpArrowigmamallCircleopfqrtuareIntersectionSubsetEqualpersetEqualUnionscrtarubsetEqualcceedsEqualSlantEqualTildehThatmpersetEqualsetTHORNRADESHcycyabucaronedilyfrhereforetaickSpacenSpaceildeEqualFullEqualTildeopfripleDotscrtrokUacuterrocirbrcyevecircydblacfrgravemacrnderBarraceketParenthesisionPlusogonpfpArrowBarDownArrowDownArrowEquilibriumTeeArrowarrowdownarrowperLeftArrowRightArrowsilonringscrtildeumlVDashbarcydashleerbarticalBarLineSeparatorTildeyThinSpacefropfscrvdashWcircedgefropfscrXfriopfscrYAcyIcyUcyacutecircyfropfscrumlZHcyacutecaronydoteroWidthSpacetafropfscraacutebrevecEdircuteyeligfrgravelefsymphphamacrlgpndanddslopevgelemsdaabcdefghrtvbdsphtzarrogonpfpEacireidosproxeqringscrtympeqtildeumlwconintintbNotackcongepsilonprimesimeqrveewedgebrktbrkcongydquoecausemptyvpsirnoutahweenfrigcapircupodotplustimessqcuptartriangledownupuplusveewedgekarowlacklozengesquaretriangledownleftrightnkk12434ocknequivotopfttomwtiexDLRlrHDUduULRlrVHLRhlrboxdLRlrhDUduminusplustimesuLRlrvHLRhlrprimerevevbarscremiimeolbhsubulletmpEeqcacutepandbrcupcapupdotsretoncapsronedilircupssmdotedilmptyvnterdotfrhcyeckmarkiirEceqlearrowleftrightdRSastcircdashefnintmidscirlubsuitoloneqmmatpfnlementxesngdotintpfrodysrrarrossscrubepetdotudarrlreprsclarrppbrcapcapupdotorsrarrmlyeqprecsuccveewedgerenvearrowleftrightveewedwconintintylctydArrHaraggerlethrrshvbkarowlaccaronydaggerrrotseqegltamptyvfishtrharlriamondsuitsegammasinvideontimesonxjcylcornropollarpfteqdotminusplussquareublebarwedgewnarrowdownarrowsharpoonleftrightrbkarowcornropscryoltroktdotrifuarrharwanglezcyigrarreDDototacutestercaronircolonydotefDotrgravesdotlinterslsdotmacrptysetvsp134ngspogonpfparsllussilonvqcircolonsimlantgtrlessualsestivDDvparslrDotarrscrdotimtahumlroxclistpectationonentialefallingdotseqcyemalefiligligligriligjliglatligtnsnofopfrallkvpartintrac123456823534584556878slownscrgElacutemmadpbrevecircydotelqqslantsccdotollesfrggimeljcylEajnEapproxeqqsimopfravescrimeltccirdotlParquestrapproxrrdoteqlessqlesslesssimvertneqqnEhArrairsplfmiltrdcyrcirwbarcirceartsuitlliprconfrksearowwarowoarrmthtokleftarrowrightarrowpfrbarscrlashtrokybullpheniacutecircyecyxclffrgraveiiintntnfinotajligmacrgelinepartthofpedncarefintieodottcalegersrcallarhkprodocygonpftaprodquestscrinEdotsvvtildeukcymljcircyfrmathopfscrercyukcykappavcedilyfrgreenhcyjcyopfscrlAarrrrtailBarrEgHaracuteemptyvgranmbdangdlepquorrbfsfshklpplsimtltailesbarrbrkracekkeslducaronedililubydcaquorrdharusharsheftarrowtailharpoondownupleftarrowsrightarrowsharpoonssquigarrowthreetimesgqqslantsccdotorgessapproxdoteqgtrqgtrgtrsimfishtloorrgEhardulblkjcylarrcornerhardtrimidotoustachenEapproxeqqsimoangrrbrkngleftarrowrightarrowmapstorightarrowoparrowleftrightparflustimeswastbarzengefparltrarrcornerhardmtrisaquocrhimegqbuortroktccirdothreeimeslarrquestrPariefurdsharuharvertneqqnEmDDotacrletesepstodownleftuprkercommaydasheasuredanglefrhoicrodastcirdotnusbdulcpdrnplusodelspfpscrtposultimapmapnGgtvLeftarrowrightarrowltvRightarrowVDashdashablacutengpEidosproxturalsbspumpecapronedilongdotupydasheArrarhkrowdotquivsearimxistsfrgEeqqslantssimtrhArrarrparisdvjcylArrEarrdreftarrowrightarrowqqslantsssimtriemidopftinEdotvabcnivabcparallelsltolintrcueeceqrArrarrcwightarrowtriesccueerhortmidparallelimeqmidparqsubepeubEeseteqqcceqpEeseteqqtglildelgrianglelefteqrightequmerospvDashHarrapdashgetinfinlArretrierArrtriesimwArrarhkrownearoSacutestcircydashblacivotsoldeligfcirrgonravethbarmintlarrcirrossinetmacregaicrondnusopfparerplusrarrderoffmigoforslopevscrlasholtildemesasumlvbarparallelsimltcyercntiodmilptenkfrhivmmatoneitchforkvlanckhkvusacirbcirdouemnsimtwomointintpfundrEapcueecapproxcurlyeqeqnapproxeqqsimsimimesnEapsimodfalarlinesurfptosimurelscriuncspqfrintopfprimescruaternionsintesteqotrAarrrrtailBarrHaraceutedicemptyvngdelequorrapbfscfshklpplsimtlwtailionalsbarrbrkracekkeslducaronedililubydcaldharquorshealinepartsctgfishtloorrhardulovightarrowtailharpoondownupleftarrowsharpoonsrightarrowssquigarrowthreetimesngsingdotseqlarrharmmoustachenmidoangrrbrkparflustimespargtpolintrarrsaquocrhqbuorthreeimesriefltriuluharxsacutebquocEaproncueedilircnEapsimpolintsimydotbeeArrarhkrowctmiswartminusnxtfrownharpchcyyortmidparallelyigmafvmdoteqgElEneplusrarrlarrmallsetminusshpeparslidletesoftcylbarpfpadesuitrqcapsupssubeseteqpesetequareffrarrscretmnmiletarftarfraightepsilonphinsubEdotedotmultnEeplusrarrseteqqneqqimubpccapproxcurlyeqeqnapproxeqqsimsimmngp123EdotsubedothsolublarrmultnEeplusseteqqneqqimubpwArrarhkrownwarzligtargetubrkcaronedilydotelrecfrhere4foretasymvickapproxsimnspkapsimornildemesbardntoeapbotcirforksaprimeradeiangledownlefteqqrighteqdoteminusplussbtimepeziumscryhcytrokwixtoheadleftarrowrightarrowuArrHaracuterrbrcyevecircydarrblacharfishtrgraveharlrblklcornerroptrimacrlogonpfparrowdownarrowharpoonleftrightlussihlonuparrowsrcornerropingtriscrtdotilderifuarrmlwanglevArrBarvDashangrtrepsilonkappanothingphiiroptorhosigmaubsetneqqpsetneqqthetariangleleftrightcydasheebareqlliprbartfrltrinsubpopfproprtriscrubnEepnEezigzagwcircedbargeqierpfropfpreathscrxcapircupdtrifrhArrarrilArrarrmapnisodotpflustimerArrarrscrqcupuplustriveewedgeyacuteycircyenfricyopfscrucymlzacutecaronydoteetrftafrhcyigrarropfscrwjnjC(D%D($(D'%$$ED($'$'$%$'%E$/D'$F%'D(D&#,%%&&$%$)%+%%$E$F$'$&$(#'D&$(%$&4%($(E'%&%($&$)%*$%$%$+)()')($:&5-($'($%*&&&/%%&)%@$'$F$%&&#%%)$&$&$&$(%%%&$(%$$%&%$E$2.&0,.(.(&'%.$F%$&&&(%6)&+*),---&*/1---)-.&)*+,).%*,&,*'('2+,+)1&'1,)2&'&*('($F%'#&D%D($(E&%$$&$ED($)$'%1(2$'%E$)$'((&+$&%%$%D&$(%-#&$E$3)2$F%'%+$&#'D$$'($$($(%&%$$&$E$$$F$./'*,***'*-*($F$$#)$'%$$'$%$.$&%/$&%'$.'(#'$'$&D(D'%$$&$%D($$%&&*%($%&('+%/,($'%E%%$&$($'E%#(%$$E$F$F%'$'#'$&$'$(%$$E$F$F#'D$$(%'%%%+%%$(%'%$$2(',&,-'*'0).+)1&'('-,)'&*(*)(*/&/('/),))/&')-&'('-%1','*'''-'($E$$%+$($/+-'-',+-'-%E%/(-$&%$%'$$#&$%$-%*$E$+$F$&$$#'$($(%'%$$5+-.)+0%5)+%($E$)%1%%%$&,'(&4&*''+H'(&*-(-L-J-'-M-(&O*H&/2F2((%*(***G*M*(&W,K&+.H.-&1'/3F3(&O2(.I4('H,(().H.-.H(I.(&(+(+,+(&.$FD($$#(D(D'%$$($ED($'%&%($F$6,($$$FE'D(&&D&$)('+&'.#+$%$E$%$$$+$/%%$$%)+(+-+(%&%(&*-%$F%$C'$E$&$F#(D%$(%%%%'%$(%'%$$$%/+-*0$%$%$3)'-&-,(*(0*.,)2&(((&+(+))*0&0((/*,*)0&().&(($&%-$-$&%$$-#)%%$($($$%'%'%&%$$E$0(,(-(*$'$-$F$&%')/))/(+)1()($F$&$%&&)(%)+(+-+(&(%$%$&(+(&&C($'$'%%$%%$$(%'%$$E$+&%%K&)$'(((,(($F$+$F%'C)%%''$'&&D'%$$($ED($'$*)',&(.%&('$'%E$)*&*,%,%.%&((%(%,%/(-%%'&$'$F$(D&#($&$%$'($$%%'&$'*+'+,+(&-$E$F$F$(#($'$E$F$F#F$$$F$F#'$&$&D($'%$$E$F$F$&#'$($(%$$&$0%%$%$&$FC)$($$%D%$E&E&%$D'$$%DD($)&%%&$'&%E$$%&&&$&(&$%$&$&%&&)%*$*$*$*$*$*$*$&%(%*$&&'$&'$'%E$$%$%'%$%%%%%')%D'$F%$%&(%D(D&$*%&#'$*'*'('&*%%'&&)%$&''$'%$$'$()$%(%&%'%%&$&'$E$('&'%&''''(&('&&/.%&(&&&($($.()(+0'0'0(&%%&'$&%%&$E&G%%$F%$&&%'%&'$'$'$&$'$'$'$'$&%'$'$'$&$'$'$'$'$'$'$&&&%'$'$'$&$'$'$'$'$&(&'&(&%'$'$'$&$'$'$'$'$'$'$$($'E'$F%&%%'$%%'$''$&'%%%'$'$($#)%$&&&(&&'%&&&D%&&%$'&&E'%&%&(%$&D'%(E%'($E$&%&('%$$%&$&$'%'..()%*$*&*'*'&$&(&&&'$'(&$'($)$%&($&$'%'))&%%'&&&%E&&F$'%$'%&$F%%'$&$'$$'$))$%&&%%')$%$&(&&'%&&&%&D%')$&+*'(&((F&&.-(%&%&$*%&$(#'$&$(%'%%%%'$$)%&$(%$$$%(&%%(D%%&%($(%D$''$$&'&*''$%$%(%&%$F&)*&&$&$(&&$(%E%$&%(&&(&'&)%/%*'-'..($*%'&&$F&$%%%'$'%%'$$'%&$)$&%)#(%%D(%'$(%%G$%'%$$&$$$'%D$$E'%$&&$$%)%$%$&&$'%&(&($%%'%($$%%%$'%E$&'%%&%%'&'$$(&'%&&**'%'&&&%(%%)$'%&$&%&%%$%E$D&%%$&%&%,&,#0$%$($(%&&&%D$'$G$&%&%&$&$F%'&$'$$*D(($H$($($($'%($G%($($'%'%($'%&%%&$F#%%$$(%&($%$$($'%$$&$$%$%$&$&(%$&%&&)$*$&D'%$E$$%$$'$&$$%$%$%$$%%%''%$&$'$%&$F$'$&%%'$'$D$%%&%%&%'%(%*'%&&&)((&'&&$K%E#'$(%%%'%'&$'&'$$&$'$()&%'%'$E$*&($'%'%.'-%E%'$F%'%'$(%'C)$$E&%$$&E&$%%DD($$%'&%%'%&$'$'&%''''&%%%%&$$%'%&(&%'%$&&&(''&(&'$&%&%E%%$'D($F%%'$'&'$($'$$$%'$'E%#(%$$E$'$F$F%'$'#(($$(%$$E$($&$&$F$F#(%%%'$'$$%$$&$(%)%'%'%%'$'%%$E&%%'$(%'%'%'%'%'&'%%$&&&$'D$'%&%'($&%'&)$$(%'&%%%%$$&%&($%(&(%%$$%*,''..%'-'-1$,+,-'-%$%$&$&(%$&%&&)$*$&D'%&*'&'()''&'&$(%'%D$$%$$''$($%&$&$$%&%)%'%&$(%')'$%%%''%$&$'$%&$'&%%&%.+-')'-%.,(%&&D&&%(%'&&%$&'&$$&'%$'%)%&($%$%&$(%E%$%%'$'$%%&%($%'D$%%&%%&%'%'%'%(%'&$'$'$$*&'$K%E#(D&%%&$'&%$&&)')')%%'$(%$$'$/$E$%D'%$&&&&F&%&($($)$$&%%$($(%E$$$F%'$$%)%&#F%D&D$,(-%D%D&D$-$(%'$'%'%E%$&D&E&%&'%&(%*$D&%F(D$&&&%'%&(F%%%$$'$$%&%''$(%%F%'%'&E%')$$E$E%$&$'D'H&D%&%$&$$'%&%&$$%$&$%$$&$'%D%&%%%$&*(-&$'D'H&D'$%&%$&%($$&$FE$&%(D(F(%)$)$&%(%)$)$$&'('E'D%(%$&&&D'$(E$'%&(D(D%,%&($$%&&&D&D%*)+%%'$($%&%&%((%%%'D'$'F*%,D&%(E&$'D'$'F*%,D$&E'%%%.0%,(1%$$%$&&&%$(%'%E%'%E&D%(%'&D&D'F%'&G%F$'%''$(%%'#%D(%%$&G$%$$'%'%%%%%'$'$'%D$&E'%$$'%$$&$'%&&'%&%$$'%&%(&$&&$F$&%&%&$$%&%$&%(%F$F$%'%%%(%$$&E'%%D(&&)%D&$'#&F$''&&'$&$$%$(&&&&&$&'$E$%&$%'%&$$%*%$$()$'%%%'''$'&'%($'$G%'&'&$$$*%EE&$$%$%%%&%$&$')'*'%'*(&(&'&%&($%%&%&&%%&(''''&$'%%&%'$F%$$(#F$&$F$($F$-'&%&(%E%#(%%%'$'$&$F&&%&%)%%'$'$'%E&%%'%'$(%'$'%'%'%'%'&'%'$%'&%('$'%&%'($&%'&)$$(%'&%%%%$$&%(%&($%%$&'&'''$%%E$$(%'%D$''$($%$&$$,-'(./%(-,+(.(-(-%%%-$'%&%$$()'$'$'&%%&%&&D&&%($&'%%)$'$(%E%$%%&%($$(%'%%'$'$''$)$$#)$'$$%$%%&&%&%$&&%&%%&%&&%)%&%$$&'$'$$'%''$(%E%%%%'%)'$%%$E&&$'%'&$%)(+E$$'($($%$&&&$'$&$'$&$'$&%&'&'$'$/&&%)%%&%%$&$'D$(%$&$'%%E$()&&$$'(D&%(D%&($(&+%'$($(&+%%$&&($&$$'$F%'%'%'$&'$%0+&&%$%&$&&&$'&&'&%'$&'&'&&)%+$)&,$'%'%($%%')'*'%'*(&(&'&%$%%%$F$F$F$&$&&'&&$'&&'(%&'&'&%'$&'&&)%+$)&,$'%'%($$'%''$(%%'D'#)%$$&$(%'%$$&$($E$(('&%(&($%,(&&&%&&&E&$'E&($)%($%%$&%$&&&&&D'&%%$($'%)+'+'/%+$+(0%&&&$&(&'&%&'%)$F&$%&%'$'%1*-#'$&D(%%$'&&D'%$$'%'%&$(%DD($''$%&$()%&&%&$'E$$'%E$)%,%.,(%&%%'$'&%+$()%&&%&%&$F$'%'%%'$$'E%$)#'$&'$$'$(%+&(&*&&'$'(&$'%&('K/D(J/D&('..($%$'$%&&&%%'%'&$$E$'$G'D$F$'$'$F%G(D&F(D$)#($(&%($%'$E$F$$$$%'$F#'%&%%$'$E$'%&$$$'%&$&$&$'%E&&%'$'%&$F%'$(%&$&$(C)&$$'%$D%$E$&$F$F$&E%#)$(%$$&$(%%$E$&$)$F$F$%%%0@0000H8H40H000047P00P@001000@0B0HP@:H9T8P000LB8d@800@I0<110000QQ8400P10030005940@410020000Q02000@0200000@P0101@8000440400000000808000000000@00000000P`0000000040400@0004<000000000008000030000000000P020T400020@0@00000000000000000000000000P0000000400400000400220080000100000000000000000P000000000000P000000@00402000000000@00000000000000000000040000000000000", '\xC6&\xC1\u0102\xC2\u0410\u{1D504}\xC0\u0391\u0100\u2A53\u0104\u{1D538}\u2061\xC5\u{1D49C}\u2254\xC3\xC4\u2216\u2AE7\u2306\u0411\u2235\u212C\u0392\u{1D505}\u{1D539}\u02D8\u212C\u224E\u0427\xA9\u0106\u22D2\u2145\u212D\u010C\xC7\u0108\u2230\u010A\xB8\xB7\u212D\u03A7\u2299\u2296\u2295\u2297\u2232\u201D\u2019\u2237\u2A74\u2261\u222F\u222E\u2102\u2210\u2233\u2A2F\u{1D49E}\u22D3\u224D\u2145\u2911\u0402\u0405\u040F\u2021\u21A1\u2AE4\u010E\u0414\u2207\u0394\u{1D507}\xB4\u02D9\u02DD`\u02DC\u22C4\u2146\u{1D53B}\xA8\u20DC\u2250\u222F\xA8\u21D3\u21D0\u21D4\u2AE4\u27F8\u27FA\u27F9\u21D2\u22A8\u21D1\u21D5\u2225\u2193\u2913\u21F5\u0311\u2950\u295E\u21BD\u2956\u295F\u21C1\u2957\u22A4\u21A7\u21D3\u{1D49F}\u0110\u014A\xD0\xC9\u011A\xCA\u042D\u0116\u{1D508}\xC8\u2208\u0112\u25FB\u25AB\u0118\u{1D53C}\u0395\u2A75\u2242\u21CC\u2130\u2A73\u0397\xCB\u2203\u2147\u0424\u{1D509}\u25FC\u25AA\u{1D53D}\u2200\u2131\u2131\u0403>\u0393\u03DC\u011E\u0122\u011C\u0413\u0120\u{1D50A}\u22D9\u{1D53E}\u2265\u22DB\u2267\u2AA2\u2277\u2A7E\u2273\u{1D4A2}\u226B\u042A\u02C7^\u0124\u210C\u210B\u210D\u2500\u210B\u0126\u224E\u224F\u0415\u0132\u0401\xCD\xCE\u0418\u0130\u2111\xCC\u2111\u012A\u2148\u21D2\u222C\u222B\u22C2\u2063\u2062\u012E\u{1D540}\u0399\u2110\u0128\u0406\xCF\u0134\u0419\u{1D50D}\u{1D541}\u{1D4A5}\u0408\u0404\u0425\u040C\u039A\u0136\u041A\u{1D50E}\u{1D542}\u{1D4A6}\u0409<\u0139\u039B\u27EA\u2112\u219E\u013D\u013B\u041B\u27E8\u2190\u21E4\u21C6\u2308\u27E6\u2961\u21C3\u2959\u230A\u2194\u294E\u22A3\u21A4\u295A\u22B2\u29CF\u22B4\u2951\u2960\u21BF\u2958\u21BC\u2952\u21D0\u21D4\u22DA\u2266\u2276\u2AA1\u2A7D\u2272\u{1D50F}\u22D8\u21DA\u013F\u27F5\u27F7\u27F6\u27F8\u27FA\u27F9\u{1D543}\u2199\u2198\u2112\u21B0\u0141\u226A\u2905\u041C\u205F\u2133\u{1D510}\u2213\u{1D544}\u2133\u039C\u040A\u0143\u0147\u0145\u041D\u200B\u200B\u200B\u200B\u226B\u226A\n\u{1D511}\u2060\xA0\u2115\u2AEC\u2262\u226D\u2226\u2209\u2260\u2242\u0338\u2204\u226F\u2271\u2267\u0338\u226B\u0338\u2279\u2A7E\u0338\u2275\u224E\u0338\u224F\u0338\u22EA\u29CF\u0338\u22EC\u226E\u2270\u2278\u226A\u0338\u2A7D\u0338\u2274\u2AA2\u0338\u2AA1\u0338\u2280\u2AAF\u0338\u22E0\u220C\u22EB\u29D0\u0338\u22ED\u228F\u0338\u22E2\u2290\u0338\u22E3\u2282\u20D2\u2288\u2281\u2AB0\u0338\u22E1\u227F\u0338\u2283\u20D2\u2289\u2241\u2244\u2247\u2249\u2224\u{1D4A9}\xD1\u039D\u0152\xD3\xD4\u041E\u0150\u{1D512}\xD2\u014C\u03A9\u039F\u{1D546}\u201C\u2018\u2A54\u{1D4AA}\xD8\xD5\u2A37\xD6\u203E\u23DE\u23B4\u23DC\u2202\u041F\u{1D513}\u03A6\u03A0\xB1\u210C\u2119\u2ABB\u227A\u2AAF\u227C\u227E\u2033\u220F\u2237\u221D\u{1D4AB}\u03A8"\u{1D514}\u211A\u{1D4AC}\u2910\xAE\u0154\u27EB\u21A0\u2916\u0158\u0156\u0420\u211C\u220B\u21CB\u296F\u211C\u03A1\u27E9\u2192\u21E5\u21C4\u2309\u27E7\u295D\u21C2\u2955\u230B\u22A2\u21A6\u295B\u22B3\u29D0\u22B5\u294F\u295C\u21BE\u2954\u21C0\u2953\u21D2\u211D\u2970\u21DB\u211B\u21B1\u29F4\u0429\u0428\u042C\u015A\u2ABC\u0160\u015E\u015C\u0421\u{1D516}\u2193\u2190\u2192\u2191\u03A3\u2218\u{1D54A}\u221A\u25A1\u2293\u228F\u2291\u2290\u2292\u2294\u{1D4AE}\u22C6\u22D0\u22D0\u2286\u227B\u2AB0\u227D\u227F\u220B\u2211\u22D1\u2283\u2287\u22D1\xDE\u2122\u040B\u0426	\u03A4\u0164\u0162\u0422\u{1D517}\u2234\u0398\u205F\u200A\u2009\u223C\u2243\u2245\u2248\u{1D54B}\u20DB\u{1D4AF}\u0166\xDA\u219F\u2949\u040E\u016C\xDB\u0423\u0170\u{1D518}\xD9\u016A_\u23DF\u23B5\u23DD\u22C3\u228E\u0172\u{1D54C}\u2191\u2912\u21C5\u2195\u296E\u22A5\u21A5\u21D1\u21D5\u2196\u2197\u03D2\u03A5\u016E\u{1D4B0}\u0168\xDC\u22AB\u2AEB\u0412\u22A9\u2AE6\u22C1\u2016\u2016\u2223|\u2758\u2240\u200A\u{1D519}\u{1D54D}\u{1D4B1}\u22AA\u0174\u22C0\u{1D51A}\u{1D54E}\u{1D4B2}\u{1D51B}\u039E\u{1D54F}\u{1D4B3}\u042F\u0407\u042E\xDD\u0176\u042B\u{1D51C}\u{1D550}\u{1D4B4}\u0178\u0416\u0179\u017D\u0417\u017B\u200B\u0396\u2128\u2124\u{1D4B5}\xE1\u0103\u223E\u223E\u0333\u223F\xE2\xB4\u0430\xE6\u2061\u{1D51E}\xE0\u2135\u2135\u03B1\u0101\u2A3F&\u2227\u2A55\u2A5C\u2A58\u2A5A\u2220\u29A4\u2220\u2221\u29A8\u29A9\u29AA\u29AB\u29AC\u29AD\u29AE\u29AF\u221F\u22BE\u299D\u2222\xC5\u237C\u0105\u{1D552}\u2248\u2A70\u2A6F\u224A\u224B\'\u2248\u224A\xE5\u{1D4B6}*\u2248\u224D\xE3\xE4\u2233\u2A11\u2AED\u224C\u03F6\u2035\u223D\u22CD\u22BD\u2305\u2305\u23B5\u23B6\u224C\u0431\u201E\u2235\u2235\u29B0\u03F6\u212C\u03B2\u2136\u226C\u{1D51F}\u22C2\u25EF\u22C3\u2A00\u2A01\u2A02\u2A06\u2605\u25BD\u25B3\u2A04\u22C1\u22C0\u290D\u29EB\u25AA\u25B4\u25BE\u25C2\u25B8\u2423\u2592\u2591\u2593\u2588=\u20E5\u2261\u20E5\u2310\u{1D553}\u22A5\u22A5\u22C8\u2557\u2554\u2556\u2553\u2550\u2566\u2569\u2564\u2567\u255D\u255A\u255C\u2559\u2551\u256C\u2563\u2560\u256B\u2562\u255F\u29C9\u2555\u2552\u2510\u250C\u2500\u2565\u2568\u252C\u2534\u229F\u229E\u22A0\u255B\u2558\u2518\u2514\u2502\u256A\u2561\u255E\u253C\u2524\u251C\u2035\u02D8\xA6\u{1D4B7}\u204F\u223D\u22CD\\\u29C5\u27C8\u2022\u2022\u224E\u2AAE\u224F\u224F\u0107\u2229\u2A44\u2A49\u2A4B\u2A47\u2A40\u2229\uFE00\u2041\u02C7\u2A4D\u010D\xE7\u0109\u2A4C\u2A50\u010B\xB8\u29B2\xA2\xB7\u{1D520}\u0447\u2713\u2713\u03C7\u25CB\u29C3\u02C6\u2257\u21BA\u21BB\xAE\u24C8\u229B\u229A\u229D\u2257\u2A10\u2AEF\u29C2\u2663\u2663:\u2254\u2254,@\u2201\u2218\u2201\u2102\u2245\u2A6D\u222E\u{1D554}\u2210\xA9\u2117\u21B5\u2717\u{1D4B8}\u2ACF\u2AD1\u2AD0\u2AD2\u22EF\u2938\u2935\u22DE\u22DF\u21B6\u293D\u222A\u2A48\u2A46\u2A4A\u228D\u2A45\u222A\uFE00\u21B7\u293C\u22DE\u22DF\u22CE\u22CF\xA4\u21B6\u21B7\u22CE\u22CF\u2232\u2231\u232D\u21D3\u2965\u2020\u2138\u2193\u2010\u22A3\u290F\u02DD\u010F\u0434\u2146\u2021\u21CA\u2A77\xB0\u03B4\u29B1\u297F\u{1D521}\u21C3\u21C2\u22C4\u22C4\u2666\u2666\xA8\u03DD\u22F2\xF7\xF7\u22C7\u22C7\u0452\u231E\u230D$\u{1D555}\u02D9\u2250\u2251\u2238\u2214\u22A1\u2306\u2193\u21CA\u21C3\u21C2\u2910\u231F\u230C\u{1D4B9}\u0455\u29F6\u0111\u22F1\u25BF\u25BE\u21F5\u296F\u29A6\u045F\u27FF\u2A77\u2251\xE9\u2A6E\u011B\u2256\xEA\u2255\u044D\u0117\u2147\u2252\u{1D522}\u2A9A\xE8\u2A96\u2A98\u2A99\u23E7\u2113\u2A95\u2A97\u0113\u2205\u2205\u2205\u2003\u2004\u2005\u014B\u2002\u0119\u{1D556}\u22D5\u29E3\u2A71\u03B5\u03B5\u03F5\u2256\u2255\u2242\u2A96\u2A95=\u225F\u2261\u2A78\u29E5\u2253\u2971\u212F\u2250\u2242\u03B7\xF0\xEB\u20AC!\u2203\u2130\u2147\u2252\u0444\u2640\uFB03\uFB00\uFB04\u{1D523}\uFB01fj\u266D\uFB02\u25B1\u0192\u{1D557}\u2200\u22D4\u2AD9\u2A0D\xBD\u2153\xBC\u2155\u2159\u215B\u2154\u2156\xBE\u2157\u215C\u2158\u215A\u215D\u215E\u2044\u2322\u{1D4BB}\u2267\u2A8C\u01F5\u03B3\u03DD\u2A86\u011F\u011D\u0433\u0121\u2265\u22DB\u2265\u2267\u2A7E\u2A7E\u2AA9\u2A80\u2A82\u2A84\u22DB\uFE00\u2A94\u{1D524}\u226B\u22D9\u2137\u0453\u2277\u2A92\u2AA5\u2AA4\u2269\u2A8A\u2A8A\u2A88\u2A88\u2269\u22E7\u{1D558}`\u210A\u2273\u2A8E\u2A90>\u2AA7\u2A7A\u22D7\u2995\u2A7C\u2A86\u2978\u22D7\u22DB\u2A8C\u2277\u2273\u2269\uFE00\u2269\uFE00\u21D4\u200A\xBD\u210B\u044A\u2194\u2948\u21AD\u210F\u0125\u2665\u2665\u2026\u22B9\u{1D525}\u2925\u2926\u21FF\u223B\u21A9\u21AA\u{1D559}\u2015\u{1D4BD}\u210F\u0127\u2043\u2010\xED\u2063\xEE\u0438\u0435\xA1\u21D4\u{1D526}\xEC\u2148\u2A0C\u222D\u29DC\u2129\u0133\u012B\u2111\u2110\u2111\u0131\u22B7\u01B5\u2208\u2105\u221E\u29DD\u0131\u222B\u22BA\u2124\u22BA\u2A17\u2A3C\u0451\u012F\u{1D55A}\u03B9\u2A3C\xBF\u{1D4BE}\u2208\u22F9\u22F5\u22F4\u22F3\u2208\u2062\u0129\u0456\xEF\u0135\u0439\u{1D527}\u0237\u{1D55B}\u{1D4BF}\u0458\u0454\u03BA\u03F0\u0137\u043A\u{1D528}\u0138\u0445\u045C\u{1D55C}\u{1D4C0}\u21DA\u21D0\u291B\u290E\u2266\u2A8B\u2962\u013A\u29B4\u2112\u03BB\u27E8\u2991\u27E8\u2A85\xAB\u2190\u21E4\u291F\u291D\u21A9\u21AB\u2939\u2973\u21A2\u2AAB\u2919\u2AAD\u2AAD\uFE00\u290C\u2772{[\u298B\u298F\u298D\u013E\u013C\u2308{\u043B\u2936\u201C\u201E\u2967\u294B\u21B2\u2264\u2190\u21A2\u21BD\u21BC\u21C7\u2194\u21C6\u21CB\u21AD\u22CB\u22DA\u2264\u2266\u2A7D\u2A7D\u2AA8\u2A7F\u2A81\u2A83\u22DA\uFE00\u2A93\u2A85\u22D6\u22DA\u2A8B\u2276\u2272\u297C\u230A\u{1D529}\u2276\u2A91\u21BD\u21BC\u296A\u2584\u0459\u226A\u21C7\u231E\u296B\u25FA\u0140\u23B0\u23B0\u2268\u2A89\u2A89\u2A87\u2A87\u2268\u22E6\u27EC\u21FD\u27E6\u27F5\u27F7\u27FC\u27F6\u21AB\u21AC\u2985\u{1D55D}\u2A2D\u2A34\u2217_\u25CA\u25CA\u29EB(\u2993\u21C6\u231F\u21CB\u296D\u200E\u22BF\u2039\u{1D4C1}\u21B0\u2272\u2A8D\u2A8F[\u2018\u201A\u0142<\u2AA6\u2A79\u22D6\u22CB\u22C9\u2976\u2A7B\u2996\u25C3\u22B4\u25C2\u294A\u2966\u2268\uFE00\u2268\uFE00\u223A\xAF\u2642\u2720\u2720\u21A6\u21A6\u21A7\u21A4\u21A5\u25AE\u2A29\u043C\u2014\u2221\u{1D52A}\u2127\xB5\u2223*\u2AF0\xB7\u2212\u229F\u2238\u2A2A\u2ADB\u2026\u2213\u22A7\u{1D55E}\u2213\u{1D4C2}\u223E\u03BC\u22B8\u22B8\u22D9\u0338\u226B\u20D2\u226B\u0338\u21CD\u21CE\u22D8\u0338\u226A\u20D2\u226A\u0338\u21CF\u22AF\u22AE\u2207\u0144\u2220\u20D2\u2249\u2A70\u0338\u224B\u0338\u0149\u2249\u266E\u266E\u2115\xA0\u224E\u0338\u224F\u0338\u2A43\u0148\u0146\u2247\u2A6D\u0338\u2A42\u043D\u2013\u2260\u21D7\u2924\u2197\u2197\u2250\u0338\u2262\u2928\u2242\u0338\u2204\u2204\u{1D52B}\u2267\u0338\u2271\u2271\u2267\u0338\u2A7E\u0338\u2A7E\u0338\u2275\u226F\u226F\u21CE\u21AE\u2AF2\u220B\u22FC\u22FA\u220B\u045A\u21CD\u2266\u0338\u219A\u2025\u2270\u219A\u21AE\u2270\u2266\u0338\u2A7D\u0338\u2A7D\u0338\u226E\u2274\u226E\u22EA\u22EC\u2224\u{1D55F}\xAC\u2209\u22F9\u0338\u22F5\u0338\u2209\u22F7\u22F6\u220C\u220C\u22FE\u22FD\u2226\u2226\u2AFD\u20E5\u2202\u0338\u2A14\u2280\u22E0\u2AAF\u0338\u2280\u2AAF\u0338\u21CF\u219B\u2933\u0338\u219D\u0338\u219B\u22EB\u22ED\u2281\u22E1\u2AB0\u0338\u{1D4C3}\u2224\u2226\u2241\u2244\u2244\u2224\u2226\u22E2\u22E3\u2284\u2AC5\u0338\u2288\u2282\u20D2\u2288\u2AC5\u0338\u2281\u2AB0\u0338\u2285\u2AC6\u0338\u2289\u2283\u20D2\u2289\u2AC6\u0338\u2279\xF1\u2278\u22EA\u22EC\u22EB\u22ED\u03BD#\u2116\u2007\u22AD\u2904\u224D\u20D2\u22AC\u2265\u20D2>\u20D2\u29DE\u2902\u2264\u20D2<\u20D2\u22B4\u20D2\u2903\u22B5\u20D2\u223C\u20D2\u21D6\u2923\u2196\u2196\u2927\u24C8\xF3\u229B\u229A\xF4\u043E\u229D\u0151\u2A38\u2299\u29BC\u0153\u29BF\u{1D52C}\u02DB\xF2\u29C1\u29B5\u03A9\u222E\u21BA\u29BE\u29BB\u203E\u29C0\u014D\u03C9\u03BF\u29B6\u2296\u{1D560}\u29B7\u29B9\u2295\u2228\u21BB\u2A5D\u2134\u2134\xAA\xBA\u22B6\u2A56\u2A57\u2A5B\u2134\xF8\u2298\xF5\u2297\u2A36\xF6\u233D\u2225\xB6\u2225\u2AF3\u2AFD\u2202\u043F%.\u2030\u22A5\u2031\u{1D52D}\u03C6\u03D5\u2133\u260E\u03C0\u22D4\u03D6\u210F\u210E\u210F+\u2A23\u229E\u2A22\u2214\u2A25\u2A72\xB1\u2A26\u2A27\xB1\u2A15\u{1D561}\xA3\u227A\u2AB3\u2AB7\u227C\u2AAF\u227A\u2AB7\u227C\u2AAF\u2AB9\u2AB5\u22E8\u227E\u2032\u2119\u2AB5\u2AB9\u22E8\u220F\u232E\u2312\u2313\u221D\u221D\u227E\u22B0\u{1D4C5}\u03C8\u2008\u{1D52E}\u2A0C\u{1D562}\u2057\u{1D4C6}\u210D\u2A16?\u225F"\u21DB\u21D2\u291C\u290F\u2964\u223D\u0331\u0155\u221A\u29B3\u27E9\u2992\u29A5\u27E9\xBB\u2192\u2975\u21E5\u2920\u2933\u291E\u21AA\u21AC\u2945\u2974\u21A3\u219D\u291A\u2236\u211A\u290D\u2773}]\u298C\u298E\u2990\u0159\u0157\u2309}\u0440\u2937\u2969\u201D\u201D\u21B3\u211C\u211B\u211C\u211D\u25AD\xAE\u297D\u230B\u{1D52F}\u21C1\u21C0\u296C\u03C1\u03F1\u2192\u21A3\u21C1\u21C0\u21C4\u21CC\u21C9\u219D\u22CC\u02DA\u2253\u21C4\u21CC\u200F\u23B1\u23B1\u2AEE\u27ED\u21FE\u27E7\u2986\u{1D563}\u2A2E\u2A35)\u2994\u2A12\u21C9\u203A\u{1D4C7}\u21B1]\u2019\u2019\u22CC\u22CA\u25B9\u22B5\u25B8\u29CE\u2968\u211E\u015B\u201A\u227B\u2AB4\u2AB8\u0161\u227D\u2AB0\u015F\u015D\u2AB6\u2ABA\u22E9\u2A13\u227F\u0441\u22C5\u22A1\u2A66\u21D8\u2925\u2198\u2198\xA7;\u2929\u2216\u2216\u2736\u{1D530}\u2322\u266F\u0449\u0448\u2223\u2225\xAD\u03C3\u03C2\u03C2\u223C\u2A6A\u2243\u2243\u2A9E\u2AA0\u2A9D\u2A9F\u2246\u2A24\u2972\u2190\u2216\u2A33\u29E4\u2223\u2323\u2AAA\u2AAC\u2AAC\uFE00\u044C/\u29C4\u233F\u{1D564}\u2660\u2660\u2225\u2293\u2293\uFE00\u2294\u2294\uFE00\u228F\u2291\u228F\u2291\u2290\u2292\u2290\u2292\u25A1\u25A1\u25AA\u25AA\u2192\u{1D4C8}\u2216\u2323\u22C6\u2606\u2605\u03F5\u03D5\xAF\u2282\u2AC5\u2ABD\u2286\u2AC3\u2AC1\u2ACB\u228A\u2ABF\u2979\u2282\u2286\u2AC5\u228A\u2ACB\u2AC7\u2AD5\u2AD3\u227B\u2AB8\u227D\u2AB0\u2ABA\u2AB6\u22E9\u227F\u2211\u266A\u2283\xB9\xB2\xB3\u2AC6\u2ABE\u2AD8\u2287\u2AC4\u27C9\u2AD7\u297B\u2AC2\u2ACC\u228B\u2AC0\u2283\u2287\u2AC6\u228B\u2ACC\u2AC8\u2AD4\u2AD6\u21D9\u2926\u2199\u2199\u292A\xDF\u2316\u03C4\u23B4\u0165\u0163\u0442\u20DB\u2315\u{1D531}\u2234\u2234\u03B8\u03D1\u03D1\u2248\u223C\u2009\u2248\u223C\xFE\u02DC\xD7\u22A0\u2A31\u2A30\u222D\u2928\u22A4\u2336\u2AF1\u{1D565}\u2ADA\u2929\u2034\u2122\u25B5\u25BF\u25C3\u22B4\u225C\u25B9\u22B5\u25EC\u225C\u2A3A\u2A39\u29CD\u2A3B\u23E2\u{1D4C9}\u0446\u045B\u0167\u226C\u219E\u21A0\u21D1\u2963\xFA\u2191\u045E\u016D\xFB\u0443\u21C5\u0171\u296E\u297E\u{1D532}\xF9\u21BF\u21BE\u2580\u231C\u231C\u230F\u25F8\u016B\xA8\u0173\u{1D566}\u2191\u2195\u21BF\u21BE\u228E\u03C5\u03D2\u03C5\u21C8\u231D\u231D\u230E\u016F\u25F9\u{1D4CA}\u22F0\u0169\u25B5\u25B4\u21C8\xFC\u29A7\u21D5\u2AE8\u2AE9\u22A8\u299C\u03F5\u03F0\u2205\u03D5\u03D6\u221D\u2195\u03F1\u03C2\u228A\uFE00\u2ACB\uFE00\u228B\uFE00\u2ACC\uFE00\u03D1\u22B2\u22B3\u0432\u22A2\u2228\u22BB\u225A\u22EE||\u{1D533}\u22B2\u2282\u20D2\u2283\u20D2\u{1D567}\u221D\u22B3\u{1D4CB}\u2ACB\uFE00\u228A\uFE00\u2ACC\uFE00\u228B\uFE00\u299A\u0175\u2A5F\u2227\u2259\u2118\u{1D534}\u{1D568}\u2118\u2240\u2240\u{1D4CC}\u22C2\u25EF\u22C3\u25BD\u{1D535}\u27FA\u27F7\u03BE\u27F8\u27F5\u27FC\u22FB\u2A00\u{1D569}\u2A01\u2A02\u27F9\u27F6\u{1D4CD}\u2A06\u2A04\u25B3\u22C1\u22C0\xFD\u044F\u0177\u044B\xA5\u{1D536}\u0457\u{1D56A}\u{1D4CE}\u044E\xFF\u017A\u017E\u0437\u017C\u2128\u03B6\u{1D537}\u0436\u21DD\u{1D56B}\u{1D4CF}\u200D\u200C'];
+
+// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/internal/decode-data-format.js
+var META_BIAS = 35;
+var HEADER_BIAS = 48;
+var HEADER_LENGTH = 6;
+var CHOICE_BITS_PER_CHAR = 6;
+var BUCKET_HASH_1 = 2654435761;
+var BUCKET_HASH_2 = 2246822507;
+var PAIR_TABLE_SIZE = 1024;
+var CHAR_REMAP = (() => {
+  const remap = new Uint8Array(128);
+  for (let code = 48; code <= 57; code++)
+    remap[code] = code - 47;
+  for (let code = 65; code <= 90; code++)
+    remap[code] = code - 54;
+  for (let code = 97; code <= 122; code++)
+    remap[code] = code - 60;
+  return remap;
+})();
+function exactKey(text, nameStart, length2) {
+  return text.charCodeAt(nameStart) << 25 | text.charCodeAt(nameStart + 1) << 18 | text.charCodeAt(nameStart + length2 - 2) << 11 | CHAR_REMAP[text.charCodeAt(nameStart + length2 - 1)] << 5 | length2;
+}
+function pairIndex(c0, c12) {
+  return (c0 * 3 << 3 ^ c12) & PAIR_TABLE_SIZE - 1;
+}
+function bucketOne(key, buckets) {
+  return (Math.imul(key, BUCKET_HASH_1) >>> 16) * buckets >>> 16;
+}
+function bucketTwo(key, buckets) {
+  return (Math.imul(key, BUCKET_HASH_2) >>> 16) * buckets >>> 16;
+}
+function initDecodeData(packed) {
+  const [data, values] = packed;
+  const nameCount = data.charCodeAt(0) - HEADER_BIAS << 6 | data.charCodeAt(1) - HEADER_BIAS;
+  const suffixesLength = data.charCodeAt(2) - HEADER_BIAS << 6 | data.charCodeAt(3) - HEADER_BIAS;
+  const buckets = data.charCodeAt(4) - HEADER_BIAS << 6 | data.charCodeAt(5) - HEADER_BIAS;
+  const metaStart = HEADER_LENGTH + suffixesLength;
+  const choicesStart = metaStart + 2 * nameCount;
+  const slotCount = 2 * buckets;
+  const keys = new Int32Array(slotCount);
+  const slotMidOff = new Uint16Array(slotCount);
+  const slotValue = new Uint16Array(slotCount);
+  const lengthBits = new Uint32Array(PAIR_TABLE_SIZE);
+  const middleOffsets = /* @__PURE__ */ new Map();
+  const middles = [];
+  let name2 = "";
+  let suffixOffset = HEADER_LENGTH;
+  let valueOffset = 0;
+  for (let index = 0; index < nameCount; index++) {
+    const meta0 = data.charCodeAt(metaStart + 2 * index) - META_BIAS;
+    const meta1 = data.charCodeAt(metaStart + 2 * index + 1) - META_BIAS;
+    const prefixLength = meta0 & 31;
+    const length2 = prefixLength + (meta1 & 31);
+    const valueLength = (meta1 >> 5) + 1;
+    name2 = name2.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length2 - prefixLength);
+    suffixOffset += length2 - prefixLength;
+    const key = exactKey(name2, 0, length2);
+    const choice = data.charCodeAt(choicesStart + Math.floor(index / CHOICE_BITS_PER_CHAR)) - HEADER_BIAS & 1 << index % CHOICE_BITS_PER_CHAR;
+    let slot = 2 * (choice === 0 ? bucketOne : bucketTwo)(key, buckets);
+    if (keys[slot] !== 0)
+      slot += 1;
+    keys[slot] = key;
+    if (length2 > 4) {
+      const middle = name2.slice(2, length2 - 2);
+      const existing = middleOffsets.get(middle);
+      if (existing === void 0) {
+        middleOffsets.set(middle, middles.length);
+        slotMidOff[slot] = middles.length;
+        for (let middleIndex = 0; middleIndex < middle.length; middleIndex += 2) {
+          middles.push(middle.charCodeAt(middleIndex) | middle.charCodeAt(middleIndex + 1) << 16);
+        }
+      } else {
+        slotMidOff[slot] = existing;
+      }
+    }
+    const pair = pairIndex(name2.charCodeAt(0), name2.charCodeAt(1));
+    lengthBits[pair] |= length2 <= 16 ? 1 << length2 - 2 : 32768;
+    if ((meta0 & 32) !== 0) {
+      lengthBits[pair] |= 1 << length2 - 2 + 16;
+    }
+    slotValue[slot] = valueOffset << 2 | valueLength - 1 | (meta0 & 32) >> 4;
+    valueOffset += valueLength;
+  }
+  return {
+    keys,
+    buckets,
+    slotMidOff,
+    slotValue,
+    values,
+    lengthBits,
+    middles: new Uint32Array(middles)
+  };
+}
+
+// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/decode.js
+var CHAR_NUM = 35;
+var CHAR_SEMI = 59;
+var CHAR_EQUALS = 61;
+var CHAR_ZERO = 48;
+var CHAR_LOWER_A = 97;
+var CHAR_LOWER_X = 120;
+var CHAR_UPPER_A = 65;
+var TO_LOWER_BIT = 32;
+function isNumber(code) {
+  return code - CHAR_ZERO >>> 0 <= 9;
+}
+function isAlphaNumeric(code) {
+  return isNumber(code) || (code | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
+}
+function isEntityInAttributeInvalidEnd(code) {
+  return code === CHAR_EQUALS || isAlphaNumeric(code);
+}
+var DecodingMode;
+(function(DecodingMode2) {
+  DecodingMode2[DecodingMode2["Legacy"] = 0] = "Legacy";
+  DecodingMode2[DecodingMode2["Strict"] = 1] = "Strict";
+  DecodingMode2[DecodingMode2["Attribute"] = 2] = "Attribute";
+})(DecodingMode || (DecodingMode = {}));
+var htmlDecode = /* @__PURE__ */ initDecodeData(htmlDecodeData);
+var htmlKeys = /* @__PURE__ */ (() => htmlDecode.keys)();
+var htmlBuckets = /* @__PURE__ */ (() => htmlDecode.buckets)();
+var htmlSlotMidOff = /* @__PURE__ */ (() => htmlDecode.slotMidOff)();
+var htmlLengthBits = /* @__PURE__ */ (() => htmlDecode.lengthBits)();
+var htmlMiddles = /* @__PURE__ */ (() => htmlDecode.middles)();
+var htmlSlotValue = /* @__PURE__ */ (() => htmlDecode.slotValue)();
+var htmlValues = /* @__PURE__ */ (() => htmlDecode.values)();
+function findSlotHtml(text, start, length2) {
+  const c0 = text.charCodeAt(start);
+  const c12 = text.charCodeAt(start + 1);
+  const c2 = text.charCodeAt(start + length2 - 2);
+  const c3 = text.charCodeAt(start + length2 - 1);
+  if ((c0 | c12 | c2 | c3) > 127)
+    return -1;
+  const key = c0 << 25 | c12 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length2;
+  let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
+  for (let attempt = 0; ; attempt++) {
+    if (htmlKeys[slot] === key && (length2 <= 4 || isMidMatchHtml(slot, text, start, length2))) {
+      return slot;
+    }
+    if (htmlKeys[slot + 1] === key && (length2 <= 4 || isMidMatchHtml(slot + 1, text, start, length2))) {
+      return slot + 1;
+    }
+    if (attempt === 1)
+      return -1;
+    slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
+  }
+}
+function isMidMatchHtml(slot, text, start, length2) {
+  let wordIndex = htmlSlotMidOff[slot];
+  let index = start + 2;
+  const end = start + length2 - 2;
+  while (index + 1 < end) {
+    if ((text.charCodeAt(index) | text.charCodeAt(index + 1) << 16) !== htmlMiddles[wordIndex++])
+      return false;
+    index += 2;
+  }
+  return index === end || text.charCodeAt(index) === (htmlMiddles[wordIndex] & 65535);
+}
+var numericDigits = /* @__PURE__ */ (() => {
+  const digits = new Uint8Array(128).fill(255);
+  for (let digit = 0; digit < 10; digit++) {
+    digits[CHAR_ZERO + digit] = digit;
+  }
+  for (let digit = 0; digit < 6; digit++) {
+    digits[CHAR_UPPER_A + digit] = digit + 10;
+    digits[CHAR_LOWER_A + digit] = digit + 10;
+  }
+  return digits;
+})();
+function findLegacySlot(input2, start, maxLength) {
+  let legacy = htmlLengthBits[pairIndex(input2.charCodeAt(start), input2.charCodeAt(start + 1))] >>> 16 & 31;
+  while (legacy !== 0) {
+    const top = 31 - Math.clz32(legacy);
+    legacy ^= 1 << top;
+    if (top + 2 > maxLength)
+      continue;
+    const slot = findSlotHtml(input2, start, top + 2);
+    if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0) {
+      return slot << 3 | top + 2;
+    }
+  }
+  return -1;
+}
+function findLongClassMatch(input2, start, mode) {
+  const length2 = input2.slice(start, start + 32).indexOf(";");
+  if (length2 - 2 >>> 0 <= 29) {
+    const slot = findSlotHtml(input2, start, length2);
+    if (slot >= 0)
+      return slot << 6 | length2 + 1;
+  }
+  if (mode !== DecodingMode.Strict) {
+    const packed = findLegacySlot(input2, start, Math.min(31, input2.length - start));
+    if (packed >= 0) {
+      const length3 = packed & 7;
+      if (mode !== DecodingMode.Attribute || start + length3 >= input2.length || !isEntityInAttributeInvalidEnd(input2.charCodeAt(start + length3)))
+        return packed >> 3 << 6 | length3;
+    }
+  }
+  return -1;
+}
+var STATE_ENTITY_START = 0;
+var STATE_NUMERIC_START = 1;
+var STATE_NUMERIC_DECIMAL = 2;
+var STATE_NUMERIC_HEX = 3;
+var STATE_NAMED_ENTITY = 4;
+var EntityDecoderBase = class {
+  emitCodePoint;
+  errors;
+  /** The current state of the decoder. */
+  state = STATE_ENTITY_START;
+  /** Characters that were consumed while parsing an entity. */
+  consumed = 1;
+  /** Accumulated numeric code point, or a packed partial XML name. */
+  result = 0;
+  /** The mode in which the decoder is operating. */
+  decodeMode = DecodingMode.Strict;
+  /** Replacement rules for numeric character references. */
+  replaceNumericCodePoint = replaceCodePoint;
+  constructor(emitCodePoint, errors) {
+    this.emitCodePoint = emitCodePoint;
+    this.errors = errors;
+  }
+  /**
+   * Switches between the numeric decimal and hexadecimal states.
+   *
+   * Equivalent to the `Numeric character reference state` in the HTML spec.
+   * @param input The string containing the entity (or a continuation of the entity).
+   * @param offset The current offset.
+   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
+   */
+  stateNumericStart(input2, offset2) {
+    if (offset2 >= input2.length) {
+      return -1;
+    }
+    if ((input2.charCodeAt(offset2) | TO_LOWER_BIT) === CHAR_LOWER_X) {
+      this.state = STATE_NUMERIC_HEX;
+      this.consumed += 1;
+      return this.stateNumericHex(input2, offset2 + 1);
+    }
+    this.state = STATE_NUMERIC_DECIMAL;
+    return this.stateNumericDecimal(input2, offset2);
+  }
+  /**
+   * Parses a hexadecimal numeric entity.
+   *
+   * Equivalent to the `Hexadecimal character reference state` in the HTML spec.
+   * @param input The string containing the entity (or a continuation of the entity).
+   * @param offset The current offset.
+   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
+   */
+  stateNumericHex(input2, offset2) {
+    const inputLength = input2.length;
+    let { result, consumed } = this;
+    let index = offset2;
+    while (index < inputLength) {
+      const char = input2.charCodeAt(index);
+      const digit = numericDigits[char];
+      if (digit <= 15) {
+        result = result * 16 + digit;
+      } else {
+        this.result = result;
+        this.consumed = consumed;
+        return this.emitNumericEntity(char, 3);
+      }
+      consumed += 1;
+      index += 1;
+    }
+    this.result = result;
+    this.consumed = consumed;
+    return -1;
+  }
+  /**
+   * Parses a decimal numeric entity.
+   *
+   * Equivalent to the `Decimal character reference state` in the HTML spec.
+   * @param input The string containing the entity (or a continuation of the entity).
+   * @param offset The current offset.
+   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
+   */
+  stateNumericDecimal(input2, offset2) {
+    const inputLength = input2.length;
+    let { result, consumed } = this;
+    let index = offset2;
+    while (index < inputLength) {
+      const digit = input2.charCodeAt(index) - CHAR_ZERO;
+      if (digit >>> 0 > 9) {
+        this.result = result;
+        this.consumed = consumed;
+        return this.emitNumericEntity(digit + CHAR_ZERO, 2);
+      }
+      result = result * 10 + digit;
+      consumed += 1;
+      index += 1;
+    }
+    this.result = result;
+    this.consumed = consumed;
+    return -1;
+  }
+  /**
+   * Validate and emit a numeric entity.
+   *
+   * Implements the logic from the `Hexadecimal character reference start
+   * state` and `Numeric character reference end state` in the HTML spec.
+   * @param lastCp The last code point of the entity. Used to see if the
+   *               entity was terminated with a semicolon.
+   * @param expectedLength The minimum number of characters that should be
+   *                       consumed. Used to validate that at least one digit
+   *                       was consumed.
+   * @returns The number of characters that were consumed.
+   */
+  emitNumericEntity(lastCp, expectedLength) {
+    if (this.consumed <= expectedLength) {
+      this.errors?.absenceOfDigitsInNumericCharacterReference(this.consumed);
+      return 0;
+    }
+    if (lastCp === CHAR_SEMI) {
+      this.consumed += 1;
+    } else if (this.decodeMode === DecodingMode.Strict) {
+      return 0;
+    }
+    this.emitCodePoint(this.replaceNumericCodePoint(this.result), this.consumed);
+    if (this.errors) {
+      if (lastCp !== CHAR_SEMI) {
+        this.errors.missingSemicolonAfterCharacterReference();
+      }
+      this.errors.validateNumericCharacterReference(this.result);
+    }
+    return this.consumed;
+  }
+  /**
+   * Resets the instance to make it reusable.
+   * @param decodeMode Entity decoding mode to use.
+   */
+  startEntity(decodeMode) {
+    this.decodeMode = decodeMode;
+    this.state = STATE_ENTITY_START;
+    this.result = 0;
+    this.consumed = 1;
+  }
+  /**
+   * Write an entity to the decoder. This can be called multiple times with partial entities.
+   * If the entity is incomplete, the decoder will return -1.
+   * @param input The string containing the entity (or a continuation of the entity).
+   * @param offset The offset at which the entity begins. Should be 0 if this is not the first call.
+   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
+   */
+  write(input2, offset2) {
+    switch (this.state) {
+      case STATE_ENTITY_START: {
+        if (input2.charCodeAt(offset2) === CHAR_NUM) {
+          this.state = STATE_NUMERIC_START;
+          this.consumed += 1;
+          return this.stateNumericStart(input2, offset2 + 1);
+        }
+        this.state = STATE_NAMED_ENTITY;
+        return this.stateNamedEntity(input2, offset2);
+      }
+      case STATE_NUMERIC_START: {
+        return this.stateNumericStart(input2, offset2);
+      }
+      case STATE_NUMERIC_DECIMAL: {
+        return this.stateNumericDecimal(input2, offset2);
+      }
+      case STATE_NUMERIC_HEX: {
+        return this.stateNumericHex(input2, offset2);
+      }
+      default: {
+        return this.stateNamedEntity(input2, offset2);
+      }
+    }
+  }
+  /**
+   * Signal to the parser that the end of the input was reached.
+   *
+   * Remaining data will be emitted and relevant errors will be produced.
+   * @returns The number of characters consumed.
+   */
+  end() {
+    switch (this.state) {
+      case STATE_NAMED_ENTITY: {
+        return this.endNamedEntity();
+      }
+      // Otherwise, emit a numeric entity if we have one.
+      case STATE_NUMERIC_DECIMAL: {
+        return this.emitNumericEntity(0, 2);
+      }
+      case STATE_NUMERIC_HEX: {
+        return this.emitNumericEntity(0, 3);
+      }
+      case STATE_NUMERIC_START: {
+        this.errors?.absenceOfDigitsInNumericCharacterReference(this.consumed);
+        return 0;
+      }
+      default: {
+        return 0;
+      }
+    }
+  }
+};
+var HtmlEntityDecoder = class extends EntityDecoderBase {
+  /** Total name characters seen for the current named entity. */
+  runLength = 0;
+  /** Reused for ASCII alphanumerics; the 32nd character rules out an exact match. */
+  nameBuffer = new Uint8Array(32);
+  /**
+   * Emit the replacement for a matched slot. Values are at most two
+   * UTF-16 code units; like previous versions, each unit is emitted as
+   * its own callback (surrogate halves included).
+   * @param slot The matched slot.
+   */
+  emitSlot(slot) {
+    const packed = htmlSlotValue[slot];
+    const off = packed >> 2;
+    this.emitCodePoint(htmlValues.charCodeAt(off), this.consumed);
+    if ((packed & 1) !== 0) {
+      this.emitCodePoint(htmlValues.charCodeAt(off + 1), this.consumed);
+    }
+  }
+  startEntity(decodeMode) {
+    super.startEntity(decodeMode);
+    this.runLength = 0;
+  }
+  stateNamedEntity(input2, offset2) {
+    const inputLength = input2.length;
+    if (this.runLength === 0 && offset2 + 17 <= inputLength) {
+      const c0 = input2.charCodeAt(offset2);
+      const pair = pairIndex(c0, input2.charCodeAt(offset2 + 1));
+      const bits = htmlLengthBits[pair];
+      if ((bits & 32768) !== 0 && offset2 + 32 <= inputLength) {
+        const packed = findLongClassMatch(input2, offset2, this.decodeMode);
+        if (packed >= 0) {
+          const length2 = packed & 63;
+          this.consumed = length2 + 1;
+          this.emitSlot(packed >> 6);
+          if (input2.charCodeAt(offset2 + length2 - 1) !== CHAR_SEMI) {
+            this.errors?.missingSemicolonAfterCharacterReference();
+          }
+          return this.consumed;
+        }
+        return 0;
+      }
+      let probed = bits & 32767;
+      while (probed !== 0) {
+        const low = probed & -probed;
+        probed ^= low;
+        const length2 = 33 - Math.clz32(low);
+        if (input2.charCodeAt(offset2 + length2) === CHAR_SEMI) {
+          const slot = findSlotHtml(input2, offset2, length2);
+          if (slot >= 0) {
+            this.consumed = length2 + 2;
+            this.emitSlot(slot);
+            return this.consumed;
+          }
+        }
+      }
+      if ((bits & 32768) === 0) {
+        if (this.decodeMode !== DecodingMode.Strict) {
+          const packed = findLegacySlot(input2, offset2, 31);
+          if (packed >= 0) {
+            const matchLength = packed & 7;
+            const next = input2.charCodeAt(offset2 + matchLength);
+            if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next)) {
+              return 0;
+            }
+            this.consumed = matchLength + 1;
+            this.emitSlot(packed >> 3);
+            this.errors?.missingSemicolonAfterCharacterReference();
+            return this.consumed;
+          }
+        }
+        return 0;
+      }
+    }
+    let index = offset2;
+    let { runLength } = this;
+    let terminator = -1;
+    const scanEnd = Math.min(inputLength, offset2 + 32 - runLength);
+    while (index < scanEnd) {
+      const char = input2.charCodeAt(index);
+      if (!isAlphaNumeric(char)) {
+        terminator = char;
+        break;
+      }
+      this.nameBuffer[runLength++] = char;
+      index++;
+    }
+    if (terminator < 0 && runLength < 32) {
+      this.runLength = runLength;
+      return -1;
+    }
+    if (terminator === CHAR_SEMI && runLength - 2 >>> 0 <= 29) {
+      const slot = findBufferedHtmlSlot(this.nameBuffer, runLength);
+      if (slot >= 0) {
+        this.consumed = runLength + 2;
+        this.emitSlot(slot);
+        return this.consumed;
+      }
+    }
+    if (this.decodeMode !== DecodingMode.Strict && runLength >= 2) {
+      const packed = findBufferedLegacySlot(this.nameBuffer, runLength);
+      if (packed >= 0) {
+        const length2 = packed & 7;
+        const next = length2 < runLength ? this.nameBuffer[length2] : terminator;
+        if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next))
+          return 0;
+        this.consumed = length2 + 1;
+        this.emitSlot(packed >> 3);
+        this.errors?.missingSemicolonAfterCharacterReference();
+        return this.consumed;
+      }
+    }
+    return 0;
+  }
+  endNamedEntity() {
+    if (this.decodeMode === DecodingMode.Strict || this.runLength < 2) {
+      return 0;
+    }
+    const packed = findBufferedLegacySlot(this.nameBuffer, this.runLength);
+    if (packed < 0)
+      return 0;
+    if (this.decodeMode === DecodingMode.Attribute && (packed & 7) < this.runLength) {
+      return 0;
+    }
+    this.consumed = (packed & 7) + 1;
+    this.emitSlot(packed >> 3);
+    this.errors?.missingSemicolonAfterCharacterReference();
+    return this.consumed;
+  }
+};
+function findBufferedHtmlSlot(buffer, length2) {
+  const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length2 - 2] << 11 | CHAR_REMAP[buffer[length2 - 1]] << 5 | length2;
+  let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
+  for (let attempt = 0; ; attempt++) {
+    if (htmlKeys[slot] === key && (length2 <= 4 || isBufferedMiddle(slot, buffer, length2)))
+      return slot;
+    if (htmlKeys[slot + 1] === key && (length2 <= 4 || isBufferedMiddle(slot + 1, buffer, length2)))
+      return slot + 1;
+    if (attempt === 1)
+      return -1;
+    slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
+  }
+}
+function isBufferedMiddle(slot, buffer, length2) {
+  let wordIndex = htmlSlotMidOff[slot];
+  let index = 2;
+  const end = length2 - 2;
+  while (index + 1 < end) {
+    if ((buffer[index] | buffer[index + 1] << 16) !== htmlMiddles[wordIndex++])
+      return false;
+    index += 2;
+  }
+  return index === end || buffer[index] === (htmlMiddles[wordIndex] & 65535);
+}
+function findBufferedLegacySlot(buffer, length2) {
+  let legacy = htmlLengthBits[pairIndex(buffer[0], buffer[1])] >>> 16 & 31;
+  while (legacy !== 0) {
+    const top = 31 - Math.clz32(legacy);
+    legacy ^= 1 << top;
+    if (top + 2 > length2)
+      continue;
+    const slot = findBufferedHtmlSlot(buffer, top + 2);
+    if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0)
+      return slot << 3 | top + 2;
+  }
+  return -1;
+}
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/html.js
+var NS;
+(function(NS2) {
+  NS2["HTML"] = "http://www.w3.org/1999/xhtml";
+  NS2["MATHML"] = "http://www.w3.org/1998/Math/MathML";
+  NS2["SVG"] = "http://www.w3.org/2000/svg";
+  NS2["XLINK"] = "http://www.w3.org/1999/xlink";
+  NS2["XML"] = "http://www.w3.org/XML/1998/namespace";
+  NS2["XMLNS"] = "http://www.w3.org/2000/xmlns/";
+})(NS || (NS = {}));
+var ATTRS;
+(function(ATTRS2) {
+  ATTRS2["TYPE"] = "type";
+  ATTRS2["ACTION"] = "action";
+  ATTRS2["ENCODING"] = "encoding";
+  ATTRS2["PROMPT"] = "prompt";
+  ATTRS2["NAME"] = "name";
+  ATTRS2["COLOR"] = "color";
+  ATTRS2["FACE"] = "face";
+  ATTRS2["SIZE"] = "size";
+})(ATTRS || (ATTRS = {}));
+var DOCUMENT_MODE;
+(function(DOCUMENT_MODE2) {
+  DOCUMENT_MODE2["NO_QUIRKS"] = "no-quirks";
+  DOCUMENT_MODE2["QUIRKS"] = "quirks";
+  DOCUMENT_MODE2["LIMITED_QUIRKS"] = "limited-quirks";
+})(DOCUMENT_MODE || (DOCUMENT_MODE = {}));
+var TAG_NAMES;
+(function(TAG_NAMES2) {
+  TAG_NAMES2["A"] = "a";
+  TAG_NAMES2["ADDRESS"] = "address";
+  TAG_NAMES2["ANNOTATION_XML"] = "annotation-xml";
+  TAG_NAMES2["APPLET"] = "applet";
+  TAG_NAMES2["AREA"] = "area";
+  TAG_NAMES2["ARTICLE"] = "article";
+  TAG_NAMES2["ASIDE"] = "aside";
+  TAG_NAMES2["B"] = "b";
+  TAG_NAMES2["BASE"] = "base";
+  TAG_NAMES2["BASEFONT"] = "basefont";
+  TAG_NAMES2["BGSOUND"] = "bgsound";
+  TAG_NAMES2["BIG"] = "big";
+  TAG_NAMES2["BLOCKQUOTE"] = "blockquote";
+  TAG_NAMES2["BODY"] = "body";
+  TAG_NAMES2["BR"] = "br";
+  TAG_NAMES2["BUTTON"] = "button";
+  TAG_NAMES2["CAPTION"] = "caption";
+  TAG_NAMES2["CENTER"] = "center";
+  TAG_NAMES2["CODE"] = "code";
+  TAG_NAMES2["COL"] = "col";
+  TAG_NAMES2["COLGROUP"] = "colgroup";
+  TAG_NAMES2["DD"] = "dd";
+  TAG_NAMES2["DESC"] = "desc";
+  TAG_NAMES2["DETAILS"] = "details";
+  TAG_NAMES2["DIALOG"] = "dialog";
+  TAG_NAMES2["DIR"] = "dir";
+  TAG_NAMES2["DIV"] = "div";
+  TAG_NAMES2["DL"] = "dl";
+  TAG_NAMES2["DT"] = "dt";
+  TAG_NAMES2["EM"] = "em";
+  TAG_NAMES2["EMBED"] = "embed";
+  TAG_NAMES2["FIELDSET"] = "fieldset";
+  TAG_NAMES2["FIGCAPTION"] = "figcaption";
+  TAG_NAMES2["FIGURE"] = "figure";
+  TAG_NAMES2["FONT"] = "font";
+  TAG_NAMES2["FOOTER"] = "footer";
+  TAG_NAMES2["FOREIGN_OBJECT"] = "foreignObject";
+  TAG_NAMES2["FORM"] = "form";
+  TAG_NAMES2["FRAME"] = "frame";
+  TAG_NAMES2["FRAMESET"] = "frameset";
+  TAG_NAMES2["H1"] = "h1";
+  TAG_NAMES2["H2"] = "h2";
+  TAG_NAMES2["H3"] = "h3";
+  TAG_NAMES2["H4"] = "h4";
+  TAG_NAMES2["H5"] = "h5";
+  TAG_NAMES2["H6"] = "h6";
+  TAG_NAMES2["HEAD"] = "head";
+  TAG_NAMES2["HEADER"] = "header";
+  TAG_NAMES2["HGROUP"] = "hgroup";
+  TAG_NAMES2["HR"] = "hr";
+  TAG_NAMES2["HTML"] = "html";
+  TAG_NAMES2["I"] = "i";
+  TAG_NAMES2["IMG"] = "img";
+  TAG_NAMES2["IMAGE"] = "image";
+  TAG_NAMES2["INPUT"] = "input";
+  TAG_NAMES2["IFRAME"] = "iframe";
+  TAG_NAMES2["KEYGEN"] = "keygen";
+  TAG_NAMES2["LABEL"] = "label";
+  TAG_NAMES2["LI"] = "li";
+  TAG_NAMES2["LINK"] = "link";
+  TAG_NAMES2["LISTING"] = "listing";
+  TAG_NAMES2["MAIN"] = "main";
+  TAG_NAMES2["MALIGNMARK"] = "malignmark";
+  TAG_NAMES2["MARQUEE"] = "marquee";
+  TAG_NAMES2["MATH"] = "math";
+  TAG_NAMES2["MENU"] = "menu";
+  TAG_NAMES2["META"] = "meta";
+  TAG_NAMES2["MGLYPH"] = "mglyph";
+  TAG_NAMES2["MI"] = "mi";
+  TAG_NAMES2["MO"] = "mo";
+  TAG_NAMES2["MN"] = "mn";
+  TAG_NAMES2["MS"] = "ms";
+  TAG_NAMES2["MTEXT"] = "mtext";
+  TAG_NAMES2["NAV"] = "nav";
+  TAG_NAMES2["NOBR"] = "nobr";
+  TAG_NAMES2["NOFRAMES"] = "noframes";
+  TAG_NAMES2["NOEMBED"] = "noembed";
+  TAG_NAMES2["NOSCRIPT"] = "noscript";
+  TAG_NAMES2["OBJECT"] = "object";
+  TAG_NAMES2["OL"] = "ol";
+  TAG_NAMES2["OPTGROUP"] = "optgroup";
+  TAG_NAMES2["OPTION"] = "option";
+  TAG_NAMES2["P"] = "p";
+  TAG_NAMES2["PARAM"] = "param";
+  TAG_NAMES2["PLAINTEXT"] = "plaintext";
+  TAG_NAMES2["PRE"] = "pre";
+  TAG_NAMES2["RB"] = "rb";
+  TAG_NAMES2["RP"] = "rp";
+  TAG_NAMES2["RT"] = "rt";
+  TAG_NAMES2["RTC"] = "rtc";
+  TAG_NAMES2["RUBY"] = "ruby";
+  TAG_NAMES2["S"] = "s";
+  TAG_NAMES2["SCRIPT"] = "script";
+  TAG_NAMES2["SEARCH"] = "search";
+  TAG_NAMES2["SECTION"] = "section";
+  TAG_NAMES2["SELECT"] = "select";
+  TAG_NAMES2["SOURCE"] = "source";
+  TAG_NAMES2["SMALL"] = "small";
+  TAG_NAMES2["SPAN"] = "span";
+  TAG_NAMES2["STRIKE"] = "strike";
+  TAG_NAMES2["STRONG"] = "strong";
+  TAG_NAMES2["STYLE"] = "style";
+  TAG_NAMES2["SUB"] = "sub";
+  TAG_NAMES2["SUMMARY"] = "summary";
+  TAG_NAMES2["SUP"] = "sup";
+  TAG_NAMES2["TABLE"] = "table";
+  TAG_NAMES2["TBODY"] = "tbody";
+  TAG_NAMES2["TEMPLATE"] = "template";
+  TAG_NAMES2["TEXTAREA"] = "textarea";
+  TAG_NAMES2["TFOOT"] = "tfoot";
+  TAG_NAMES2["TD"] = "td";
+  TAG_NAMES2["TH"] = "th";
+  TAG_NAMES2["THEAD"] = "thead";
+  TAG_NAMES2["TITLE"] = "title";
+  TAG_NAMES2["TR"] = "tr";
+  TAG_NAMES2["TRACK"] = "track";
+  TAG_NAMES2["TT"] = "tt";
+  TAG_NAMES2["U"] = "u";
+  TAG_NAMES2["UL"] = "ul";
+  TAG_NAMES2["SVG"] = "svg";
+  TAG_NAMES2["VAR"] = "var";
+  TAG_NAMES2["WBR"] = "wbr";
+  TAG_NAMES2["XMP"] = "xmp";
+})(TAG_NAMES || (TAG_NAMES = {}));
+var TAG_ID;
+(function(TAG_ID2) {
+  TAG_ID2[TAG_ID2["UNKNOWN"] = 0] = "UNKNOWN";
+  TAG_ID2[TAG_ID2["A"] = 1] = "A";
+  TAG_ID2[TAG_ID2["ADDRESS"] = 2] = "ADDRESS";
+  TAG_ID2[TAG_ID2["ANNOTATION_XML"] = 3] = "ANNOTATION_XML";
+  TAG_ID2[TAG_ID2["APPLET"] = 4] = "APPLET";
+  TAG_ID2[TAG_ID2["AREA"] = 5] = "AREA";
+  TAG_ID2[TAG_ID2["ARTICLE"] = 6] = "ARTICLE";
+  TAG_ID2[TAG_ID2["ASIDE"] = 7] = "ASIDE";
+  TAG_ID2[TAG_ID2["B"] = 8] = "B";
+  TAG_ID2[TAG_ID2["BASE"] = 9] = "BASE";
+  TAG_ID2[TAG_ID2["BASEFONT"] = 10] = "BASEFONT";
+  TAG_ID2[TAG_ID2["BGSOUND"] = 11] = "BGSOUND";
+  TAG_ID2[TAG_ID2["BIG"] = 12] = "BIG";
+  TAG_ID2[TAG_ID2["BLOCKQUOTE"] = 13] = "BLOCKQUOTE";
+  TAG_ID2[TAG_ID2["BODY"] = 14] = "BODY";
+  TAG_ID2[TAG_ID2["BR"] = 15] = "BR";
+  TAG_ID2[TAG_ID2["BUTTON"] = 16] = "BUTTON";
+  TAG_ID2[TAG_ID2["CAPTION"] = 17] = "CAPTION";
+  TAG_ID2[TAG_ID2["CENTER"] = 18] = "CENTER";
+  TAG_ID2[TAG_ID2["CODE"] = 19] = "CODE";
+  TAG_ID2[TAG_ID2["COL"] = 20] = "COL";
+  TAG_ID2[TAG_ID2["COLGROUP"] = 21] = "COLGROUP";
+  TAG_ID2[TAG_ID2["DD"] = 22] = "DD";
+  TAG_ID2[TAG_ID2["DESC"] = 23] = "DESC";
+  TAG_ID2[TAG_ID2["DETAILS"] = 24] = "DETAILS";
+  TAG_ID2[TAG_ID2["DIALOG"] = 25] = "DIALOG";
+  TAG_ID2[TAG_ID2["DIR"] = 26] = "DIR";
+  TAG_ID2[TAG_ID2["DIV"] = 27] = "DIV";
+  TAG_ID2[TAG_ID2["DL"] = 28] = "DL";
+  TAG_ID2[TAG_ID2["DT"] = 29] = "DT";
+  TAG_ID2[TAG_ID2["EM"] = 30] = "EM";
+  TAG_ID2[TAG_ID2["EMBED"] = 31] = "EMBED";
+  TAG_ID2[TAG_ID2["FIELDSET"] = 32] = "FIELDSET";
+  TAG_ID2[TAG_ID2["FIGCAPTION"] = 33] = "FIGCAPTION";
+  TAG_ID2[TAG_ID2["FIGURE"] = 34] = "FIGURE";
+  TAG_ID2[TAG_ID2["FONT"] = 35] = "FONT";
+  TAG_ID2[TAG_ID2["FOOTER"] = 36] = "FOOTER";
+  TAG_ID2[TAG_ID2["FOREIGN_OBJECT"] = 37] = "FOREIGN_OBJECT";
+  TAG_ID2[TAG_ID2["FORM"] = 38] = "FORM";
+  TAG_ID2[TAG_ID2["FRAME"] = 39] = "FRAME";
+  TAG_ID2[TAG_ID2["FRAMESET"] = 40] = "FRAMESET";
+  TAG_ID2[TAG_ID2["H1"] = 41] = "H1";
+  TAG_ID2[TAG_ID2["H2"] = 42] = "H2";
+  TAG_ID2[TAG_ID2["H3"] = 43] = "H3";
+  TAG_ID2[TAG_ID2["H4"] = 44] = "H4";
+  TAG_ID2[TAG_ID2["H5"] = 45] = "H5";
+  TAG_ID2[TAG_ID2["H6"] = 46] = "H6";
+  TAG_ID2[TAG_ID2["HEAD"] = 47] = "HEAD";
+  TAG_ID2[TAG_ID2["HEADER"] = 48] = "HEADER";
+  TAG_ID2[TAG_ID2["HGROUP"] = 49] = "HGROUP";
+  TAG_ID2[TAG_ID2["HR"] = 50] = "HR";
+  TAG_ID2[TAG_ID2["HTML"] = 51] = "HTML";
+  TAG_ID2[TAG_ID2["I"] = 52] = "I";
+  TAG_ID2[TAG_ID2["IMG"] = 53] = "IMG";
+  TAG_ID2[TAG_ID2["IMAGE"] = 54] = "IMAGE";
+  TAG_ID2[TAG_ID2["INPUT"] = 55] = "INPUT";
+  TAG_ID2[TAG_ID2["IFRAME"] = 56] = "IFRAME";
+  TAG_ID2[TAG_ID2["KEYGEN"] = 57] = "KEYGEN";
+  TAG_ID2[TAG_ID2["LABEL"] = 58] = "LABEL";
+  TAG_ID2[TAG_ID2["LI"] = 59] = "LI";
+  TAG_ID2[TAG_ID2["LINK"] = 60] = "LINK";
+  TAG_ID2[TAG_ID2["LISTING"] = 61] = "LISTING";
+  TAG_ID2[TAG_ID2["MAIN"] = 62] = "MAIN";
+  TAG_ID2[TAG_ID2["MALIGNMARK"] = 63] = "MALIGNMARK";
+  TAG_ID2[TAG_ID2["MARQUEE"] = 64] = "MARQUEE";
+  TAG_ID2[TAG_ID2["MATH"] = 65] = "MATH";
+  TAG_ID2[TAG_ID2["MENU"] = 66] = "MENU";
+  TAG_ID2[TAG_ID2["META"] = 67] = "META";
+  TAG_ID2[TAG_ID2["MGLYPH"] = 68] = "MGLYPH";
+  TAG_ID2[TAG_ID2["MI"] = 69] = "MI";
+  TAG_ID2[TAG_ID2["MO"] = 70] = "MO";
+  TAG_ID2[TAG_ID2["MN"] = 71] = "MN";
+  TAG_ID2[TAG_ID2["MS"] = 72] = "MS";
+  TAG_ID2[TAG_ID2["MTEXT"] = 73] = "MTEXT";
+  TAG_ID2[TAG_ID2["NAV"] = 74] = "NAV";
+  TAG_ID2[TAG_ID2["NOBR"] = 75] = "NOBR";
+  TAG_ID2[TAG_ID2["NOFRAMES"] = 76] = "NOFRAMES";
+  TAG_ID2[TAG_ID2["NOEMBED"] = 77] = "NOEMBED";
+  TAG_ID2[TAG_ID2["NOSCRIPT"] = 78] = "NOSCRIPT";
+  TAG_ID2[TAG_ID2["OBJECT"] = 79] = "OBJECT";
+  TAG_ID2[TAG_ID2["OL"] = 80] = "OL";
+  TAG_ID2[TAG_ID2["OPTGROUP"] = 81] = "OPTGROUP";
+  TAG_ID2[TAG_ID2["OPTION"] = 82] = "OPTION";
+  TAG_ID2[TAG_ID2["P"] = 83] = "P";
+  TAG_ID2[TAG_ID2["PARAM"] = 84] = "PARAM";
+  TAG_ID2[TAG_ID2["PLAINTEXT"] = 85] = "PLAINTEXT";
+  TAG_ID2[TAG_ID2["PRE"] = 86] = "PRE";
+  TAG_ID2[TAG_ID2["RB"] = 87] = "RB";
+  TAG_ID2[TAG_ID2["RP"] = 88] = "RP";
+  TAG_ID2[TAG_ID2["RT"] = 89] = "RT";
+  TAG_ID2[TAG_ID2["RTC"] = 90] = "RTC";
+  TAG_ID2[TAG_ID2["RUBY"] = 91] = "RUBY";
+  TAG_ID2[TAG_ID2["S"] = 92] = "S";
+  TAG_ID2[TAG_ID2["SCRIPT"] = 93] = "SCRIPT";
+  TAG_ID2[TAG_ID2["SEARCH"] = 94] = "SEARCH";
+  TAG_ID2[TAG_ID2["SECTION"] = 95] = "SECTION";
+  TAG_ID2[TAG_ID2["SELECT"] = 96] = "SELECT";
+  TAG_ID2[TAG_ID2["SOURCE"] = 97] = "SOURCE";
+  TAG_ID2[TAG_ID2["SMALL"] = 98] = "SMALL";
+  TAG_ID2[TAG_ID2["SPAN"] = 99] = "SPAN";
+  TAG_ID2[TAG_ID2["STRIKE"] = 100] = "STRIKE";
+  TAG_ID2[TAG_ID2["STRONG"] = 101] = "STRONG";
+  TAG_ID2[TAG_ID2["STYLE"] = 102] = "STYLE";
+  TAG_ID2[TAG_ID2["SUB"] = 103] = "SUB";
+  TAG_ID2[TAG_ID2["SUMMARY"] = 104] = "SUMMARY";
+  TAG_ID2[TAG_ID2["SUP"] = 105] = "SUP";
+  TAG_ID2[TAG_ID2["TABLE"] = 106] = "TABLE";
+  TAG_ID2[TAG_ID2["TBODY"] = 107] = "TBODY";
+  TAG_ID2[TAG_ID2["TEMPLATE"] = 108] = "TEMPLATE";
+  TAG_ID2[TAG_ID2["TEXTAREA"] = 109] = "TEXTAREA";
+  TAG_ID2[TAG_ID2["TFOOT"] = 110] = "TFOOT";
+  TAG_ID2[TAG_ID2["TD"] = 111] = "TD";
+  TAG_ID2[TAG_ID2["TH"] = 112] = "TH";
+  TAG_ID2[TAG_ID2["THEAD"] = 113] = "THEAD";
+  TAG_ID2[TAG_ID2["TITLE"] = 114] = "TITLE";
+  TAG_ID2[TAG_ID2["TR"] = 115] = "TR";
+  TAG_ID2[TAG_ID2["TRACK"] = 116] = "TRACK";
+  TAG_ID2[TAG_ID2["TT"] = 117] = "TT";
+  TAG_ID2[TAG_ID2["U"] = 118] = "U";
+  TAG_ID2[TAG_ID2["UL"] = 119] = "UL";
+  TAG_ID2[TAG_ID2["SVG"] = 120] = "SVG";
+  TAG_ID2[TAG_ID2["VAR"] = 121] = "VAR";
+  TAG_ID2[TAG_ID2["WBR"] = 122] = "WBR";
+  TAG_ID2[TAG_ID2["XMP"] = 123] = "XMP";
+})(TAG_ID || (TAG_ID = {}));
+var TAG_NAME_TO_ID = /* @__PURE__ */ new Map([
+  [TAG_NAMES.A, TAG_ID.A],
+  [TAG_NAMES.ADDRESS, TAG_ID.ADDRESS],
+  [TAG_NAMES.ANNOTATION_XML, TAG_ID.ANNOTATION_XML],
+  [TAG_NAMES.APPLET, TAG_ID.APPLET],
+  [TAG_NAMES.AREA, TAG_ID.AREA],
+  [TAG_NAMES.ARTICLE, TAG_ID.ARTICLE],
+  [TAG_NAMES.ASIDE, TAG_ID.ASIDE],
+  [TAG_NAMES.B, TAG_ID.B],
+  [TAG_NAMES.BASE, TAG_ID.BASE],
+  [TAG_NAMES.BASEFONT, TAG_ID.BASEFONT],
+  [TAG_NAMES.BGSOUND, TAG_ID.BGSOUND],
+  [TAG_NAMES.BIG, TAG_ID.BIG],
+  [TAG_NAMES.BLOCKQUOTE, TAG_ID.BLOCKQUOTE],
+  [TAG_NAMES.BODY, TAG_ID.BODY],
+  [TAG_NAMES.BR, TAG_ID.BR],
+  [TAG_NAMES.BUTTON, TAG_ID.BUTTON],
+  [TAG_NAMES.CAPTION, TAG_ID.CAPTION],
+  [TAG_NAMES.CENTER, TAG_ID.CENTER],
+  [TAG_NAMES.CODE, TAG_ID.CODE],
+  [TAG_NAMES.COL, TAG_ID.COL],
+  [TAG_NAMES.COLGROUP, TAG_ID.COLGROUP],
+  [TAG_NAMES.DD, TAG_ID.DD],
+  [TAG_NAMES.DESC, TAG_ID.DESC],
+  [TAG_NAMES.DETAILS, TAG_ID.DETAILS],
+  [TAG_NAMES.DIALOG, TAG_ID.DIALOG],
+  [TAG_NAMES.DIR, TAG_ID.DIR],
+  [TAG_NAMES.DIV, TAG_ID.DIV],
+  [TAG_NAMES.DL, TAG_ID.DL],
+  [TAG_NAMES.DT, TAG_ID.DT],
+  [TAG_NAMES.EM, TAG_ID.EM],
+  [TAG_NAMES.EMBED, TAG_ID.EMBED],
+  [TAG_NAMES.FIELDSET, TAG_ID.FIELDSET],
+  [TAG_NAMES.FIGCAPTION, TAG_ID.FIGCAPTION],
+  [TAG_NAMES.FIGURE, TAG_ID.FIGURE],
+  [TAG_NAMES.FONT, TAG_ID.FONT],
+  [TAG_NAMES.FOOTER, TAG_ID.FOOTER],
+  [TAG_NAMES.FOREIGN_OBJECT, TAG_ID.FOREIGN_OBJECT],
+  [TAG_NAMES.FORM, TAG_ID.FORM],
+  [TAG_NAMES.FRAME, TAG_ID.FRAME],
+  [TAG_NAMES.FRAMESET, TAG_ID.FRAMESET],
+  [TAG_NAMES.H1, TAG_ID.H1],
+  [TAG_NAMES.H2, TAG_ID.H2],
+  [TAG_NAMES.H3, TAG_ID.H3],
+  [TAG_NAMES.H4, TAG_ID.H4],
+  [TAG_NAMES.H5, TAG_ID.H5],
+  [TAG_NAMES.H6, TAG_ID.H6],
+  [TAG_NAMES.HEAD, TAG_ID.HEAD],
+  [TAG_NAMES.HEADER, TAG_ID.HEADER],
+  [TAG_NAMES.HGROUP, TAG_ID.HGROUP],
+  [TAG_NAMES.HR, TAG_ID.HR],
+  [TAG_NAMES.HTML, TAG_ID.HTML],
+  [TAG_NAMES.I, TAG_ID.I],
+  [TAG_NAMES.IMG, TAG_ID.IMG],
+  [TAG_NAMES.IMAGE, TAG_ID.IMAGE],
+  [TAG_NAMES.INPUT, TAG_ID.INPUT],
+  [TAG_NAMES.IFRAME, TAG_ID.IFRAME],
+  [TAG_NAMES.KEYGEN, TAG_ID.KEYGEN],
+  [TAG_NAMES.LABEL, TAG_ID.LABEL],
+  [TAG_NAMES.LI, TAG_ID.LI],
+  [TAG_NAMES.LINK, TAG_ID.LINK],
+  [TAG_NAMES.LISTING, TAG_ID.LISTING],
+  [TAG_NAMES.MAIN, TAG_ID.MAIN],
+  [TAG_NAMES.MALIGNMARK, TAG_ID.MALIGNMARK],
+  [TAG_NAMES.MARQUEE, TAG_ID.MARQUEE],
+  [TAG_NAMES.MATH, TAG_ID.MATH],
+  [TAG_NAMES.MENU, TAG_ID.MENU],
+  [TAG_NAMES.META, TAG_ID.META],
+  [TAG_NAMES.MGLYPH, TAG_ID.MGLYPH],
+  [TAG_NAMES.MI, TAG_ID.MI],
+  [TAG_NAMES.MO, TAG_ID.MO],
+  [TAG_NAMES.MN, TAG_ID.MN],
+  [TAG_NAMES.MS, TAG_ID.MS],
+  [TAG_NAMES.MTEXT, TAG_ID.MTEXT],
+  [TAG_NAMES.NAV, TAG_ID.NAV],
+  [TAG_NAMES.NOBR, TAG_ID.NOBR],
+  [TAG_NAMES.NOFRAMES, TAG_ID.NOFRAMES],
+  [TAG_NAMES.NOEMBED, TAG_ID.NOEMBED],
+  [TAG_NAMES.NOSCRIPT, TAG_ID.NOSCRIPT],
+  [TAG_NAMES.OBJECT, TAG_ID.OBJECT],
+  [TAG_NAMES.OL, TAG_ID.OL],
+  [TAG_NAMES.OPTGROUP, TAG_ID.OPTGROUP],
+  [TAG_NAMES.OPTION, TAG_ID.OPTION],
+  [TAG_NAMES.P, TAG_ID.P],
+  [TAG_NAMES.PARAM, TAG_ID.PARAM],
+  [TAG_NAMES.PLAINTEXT, TAG_ID.PLAINTEXT],
+  [TAG_NAMES.PRE, TAG_ID.PRE],
+  [TAG_NAMES.RB, TAG_ID.RB],
+  [TAG_NAMES.RP, TAG_ID.RP],
+  [TAG_NAMES.RT, TAG_ID.RT],
+  [TAG_NAMES.RTC, TAG_ID.RTC],
+  [TAG_NAMES.RUBY, TAG_ID.RUBY],
+  [TAG_NAMES.S, TAG_ID.S],
+  [TAG_NAMES.SCRIPT, TAG_ID.SCRIPT],
+  [TAG_NAMES.SEARCH, TAG_ID.SEARCH],
+  [TAG_NAMES.SECTION, TAG_ID.SECTION],
+  [TAG_NAMES.SELECT, TAG_ID.SELECT],
+  [TAG_NAMES.SOURCE, TAG_ID.SOURCE],
+  [TAG_NAMES.SMALL, TAG_ID.SMALL],
+  [TAG_NAMES.SPAN, TAG_ID.SPAN],
+  [TAG_NAMES.STRIKE, TAG_ID.STRIKE],
+  [TAG_NAMES.STRONG, TAG_ID.STRONG],
+  [TAG_NAMES.STYLE, TAG_ID.STYLE],
+  [TAG_NAMES.SUB, TAG_ID.SUB],
+  [TAG_NAMES.SUMMARY, TAG_ID.SUMMARY],
+  [TAG_NAMES.SUP, TAG_ID.SUP],
+  [TAG_NAMES.TABLE, TAG_ID.TABLE],
+  [TAG_NAMES.TBODY, TAG_ID.TBODY],
+  [TAG_NAMES.TEMPLATE, TAG_ID.TEMPLATE],
+  [TAG_NAMES.TEXTAREA, TAG_ID.TEXTAREA],
+  [TAG_NAMES.TFOOT, TAG_ID.TFOOT],
+  [TAG_NAMES.TD, TAG_ID.TD],
+  [TAG_NAMES.TH, TAG_ID.TH],
+  [TAG_NAMES.THEAD, TAG_ID.THEAD],
+  [TAG_NAMES.TITLE, TAG_ID.TITLE],
+  [TAG_NAMES.TR, TAG_ID.TR],
+  [TAG_NAMES.TRACK, TAG_ID.TRACK],
+  [TAG_NAMES.TT, TAG_ID.TT],
+  [TAG_NAMES.U, TAG_ID.U],
+  [TAG_NAMES.UL, TAG_ID.UL],
+  [TAG_NAMES.SVG, TAG_ID.SVG],
+  [TAG_NAMES.VAR, TAG_ID.VAR],
+  [TAG_NAMES.WBR, TAG_ID.WBR],
+  [TAG_NAMES.XMP, TAG_ID.XMP]
+]);
+function getTagID(tagName) {
+  var _a3;
+  return (_a3 = TAG_NAME_TO_ID.get(tagName)) !== null && _a3 !== void 0 ? _a3 : TAG_ID.UNKNOWN;
+}
+var $ = TAG_ID;
+var SPECIAL_ELEMENTS = {
+  [NS.HTML]: /* @__PURE__ */ new Set([
+    $.ADDRESS,
+    $.APPLET,
+    $.AREA,
+    $.ARTICLE,
+    $.ASIDE,
+    $.BASE,
+    $.BASEFONT,
+    $.BGSOUND,
+    $.BLOCKQUOTE,
+    $.BODY,
+    $.BR,
+    $.BUTTON,
+    $.CAPTION,
+    $.CENTER,
+    $.COL,
+    $.COLGROUP,
+    $.DD,
+    $.DETAILS,
+    $.DIR,
+    $.DIV,
+    $.DL,
+    $.DT,
+    $.EMBED,
+    $.FIELDSET,
+    $.FIGCAPTION,
+    $.FIGURE,
+    $.FOOTER,
+    $.FORM,
+    $.FRAME,
+    $.FRAMESET,
+    $.H1,
+    $.H2,
+    $.H3,
+    $.H4,
+    $.H5,
+    $.H6,
+    $.HEAD,
+    $.HEADER,
+    $.HGROUP,
+    $.HR,
+    $.HTML,
+    $.IFRAME,
+    $.IMG,
+    $.INPUT,
+    $.LI,
+    $.LINK,
+    $.LISTING,
+    $.MAIN,
+    $.MARQUEE,
+    $.MENU,
+    $.META,
+    $.NAV,
+    $.NOEMBED,
+    $.NOFRAMES,
+    $.NOSCRIPT,
+    $.OBJECT,
+    $.OL,
+    $.P,
+    $.PARAM,
+    $.PLAINTEXT,
+    $.PRE,
+    $.SCRIPT,
+    $.SECTION,
+    $.SELECT,
+    $.SOURCE,
+    $.STYLE,
+    $.SUMMARY,
+    $.TABLE,
+    $.TBODY,
+    $.TD,
+    $.TEMPLATE,
+    $.TEXTAREA,
+    $.TFOOT,
+    $.TH,
+    $.THEAD,
+    $.TITLE,
+    $.TR,
+    $.TRACK,
+    $.UL,
+    $.WBR,
+    $.XMP
+  ]),
+  [NS.MATHML]: /* @__PURE__ */ new Set([$.MI, $.MO, $.MN, $.MS, $.MTEXT, $.ANNOTATION_XML]),
+  [NS.SVG]: /* @__PURE__ */ new Set([$.TITLE, $.FOREIGN_OBJECT, $.DESC]),
+  [NS.XLINK]: /* @__PURE__ */ new Set(),
+  [NS.XML]: /* @__PURE__ */ new Set(),
+  [NS.XMLNS]: /* @__PURE__ */ new Set()
+};
+var NUMBERED_HEADERS = /* @__PURE__ */ new Set([$.H1, $.H2, $.H3, $.H4, $.H5, $.H6]);
+var UNESCAPED_TEXT = /* @__PURE__ */ new Set([
+  TAG_NAMES.STYLE,
+  TAG_NAMES.SCRIPT,
+  TAG_NAMES.XMP,
+  TAG_NAMES.IFRAME,
+  TAG_NAMES.NOEMBED,
+  TAG_NAMES.NOFRAMES,
+  TAG_NAMES.PLAINTEXT
+]);
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tokenizer/index.js
+var ATTR_NAME_SET_THRESHOLD = 64;
+var State;
+(function(State2) {
+  State2[State2["DATA"] = 0] = "DATA";
+  State2[State2["RCDATA"] = 1] = "RCDATA";
+  State2[State2["RAWTEXT"] = 2] = "RAWTEXT";
+  State2[State2["SCRIPT_DATA"] = 3] = "SCRIPT_DATA";
+  State2[State2["PLAINTEXT"] = 4] = "PLAINTEXT";
+  State2[State2["TAG_OPEN"] = 5] = "TAG_OPEN";
+  State2[State2["END_TAG_OPEN"] = 6] = "END_TAG_OPEN";
+  State2[State2["TAG_NAME"] = 7] = "TAG_NAME";
+  State2[State2["RCDATA_LESS_THAN_SIGN"] = 8] = "RCDATA_LESS_THAN_SIGN";
+  State2[State2["RCDATA_END_TAG_OPEN"] = 9] = "RCDATA_END_TAG_OPEN";
+  State2[State2["RCDATA_END_TAG_NAME"] = 10] = "RCDATA_END_TAG_NAME";
+  State2[State2["RAWTEXT_LESS_THAN_SIGN"] = 11] = "RAWTEXT_LESS_THAN_SIGN";
+  State2[State2["RAWTEXT_END_TAG_OPEN"] = 12] = "RAWTEXT_END_TAG_OPEN";
+  State2[State2["RAWTEXT_END_TAG_NAME"] = 13] = "RAWTEXT_END_TAG_NAME";
+  State2[State2["SCRIPT_DATA_LESS_THAN_SIGN"] = 14] = "SCRIPT_DATA_LESS_THAN_SIGN";
+  State2[State2["SCRIPT_DATA_END_TAG_OPEN"] = 15] = "SCRIPT_DATA_END_TAG_OPEN";
+  State2[State2["SCRIPT_DATA_END_TAG_NAME"] = 16] = "SCRIPT_DATA_END_TAG_NAME";
+  State2[State2["SCRIPT_DATA_ESCAPE_START"] = 17] = "SCRIPT_DATA_ESCAPE_START";
+  State2[State2["SCRIPT_DATA_ESCAPE_START_DASH"] = 18] = "SCRIPT_DATA_ESCAPE_START_DASH";
+  State2[State2["SCRIPT_DATA_ESCAPED"] = 19] = "SCRIPT_DATA_ESCAPED";
+  State2[State2["SCRIPT_DATA_ESCAPED_DASH"] = 20] = "SCRIPT_DATA_ESCAPED_DASH";
+  State2[State2["SCRIPT_DATA_ESCAPED_DASH_DASH"] = 21] = "SCRIPT_DATA_ESCAPED_DASH_DASH";
+  State2[State2["SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN"] = 22] = "SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN";
+  State2[State2["SCRIPT_DATA_ESCAPED_END_TAG_OPEN"] = 23] = "SCRIPT_DATA_ESCAPED_END_TAG_OPEN";
+  State2[State2["SCRIPT_DATA_ESCAPED_END_TAG_NAME"] = 24] = "SCRIPT_DATA_ESCAPED_END_TAG_NAME";
+  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPE_START"] = 25] = "SCRIPT_DATA_DOUBLE_ESCAPE_START";
+  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED"] = 26] = "SCRIPT_DATA_DOUBLE_ESCAPED";
+  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_DASH"] = 27] = "SCRIPT_DATA_DOUBLE_ESCAPED_DASH";
+  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH"] = 28] = "SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH";
+  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN"] = 29] = "SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN";
+  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPE_END"] = 30] = "SCRIPT_DATA_DOUBLE_ESCAPE_END";
+  State2[State2["BEFORE_ATTRIBUTE_NAME"] = 31] = "BEFORE_ATTRIBUTE_NAME";
+  State2[State2["ATTRIBUTE_NAME"] = 32] = "ATTRIBUTE_NAME";
+  State2[State2["AFTER_ATTRIBUTE_NAME"] = 33] = "AFTER_ATTRIBUTE_NAME";
+  State2[State2["BEFORE_ATTRIBUTE_VALUE"] = 34] = "BEFORE_ATTRIBUTE_VALUE";
+  State2[State2["ATTRIBUTE_VALUE_DOUBLE_QUOTED"] = 35] = "ATTRIBUTE_VALUE_DOUBLE_QUOTED";
+  State2[State2["ATTRIBUTE_VALUE_SINGLE_QUOTED"] = 36] = "ATTRIBUTE_VALUE_SINGLE_QUOTED";
+  State2[State2["ATTRIBUTE_VALUE_UNQUOTED"] = 37] = "ATTRIBUTE_VALUE_UNQUOTED";
+  State2[State2["AFTER_ATTRIBUTE_VALUE_QUOTED"] = 38] = "AFTER_ATTRIBUTE_VALUE_QUOTED";
+  State2[State2["SELF_CLOSING_START_TAG"] = 39] = "SELF_CLOSING_START_TAG";
+  State2[State2["BOGUS_COMMENT"] = 40] = "BOGUS_COMMENT";
+  State2[State2["MARKUP_DECLARATION_OPEN"] = 41] = "MARKUP_DECLARATION_OPEN";
+  State2[State2["COMMENT_START"] = 42] = "COMMENT_START";
+  State2[State2["COMMENT_START_DASH"] = 43] = "COMMENT_START_DASH";
+  State2[State2["COMMENT"] = 44] = "COMMENT";
+  State2[State2["COMMENT_LESS_THAN_SIGN"] = 45] = "COMMENT_LESS_THAN_SIGN";
+  State2[State2["COMMENT_LESS_THAN_SIGN_BANG"] = 46] = "COMMENT_LESS_THAN_SIGN_BANG";
+  State2[State2["COMMENT_LESS_THAN_SIGN_BANG_DASH"] = 47] = "COMMENT_LESS_THAN_SIGN_BANG_DASH";
+  State2[State2["COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH"] = 48] = "COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH";
+  State2[State2["COMMENT_END_DASH"] = 49] = "COMMENT_END_DASH";
+  State2[State2["COMMENT_END"] = 50] = "COMMENT_END";
+  State2[State2["COMMENT_END_BANG"] = 51] = "COMMENT_END_BANG";
+  State2[State2["DOCTYPE"] = 52] = "DOCTYPE";
+  State2[State2["BEFORE_DOCTYPE_NAME"] = 53] = "BEFORE_DOCTYPE_NAME";
+  State2[State2["DOCTYPE_NAME"] = 54] = "DOCTYPE_NAME";
+  State2[State2["AFTER_DOCTYPE_NAME"] = 55] = "AFTER_DOCTYPE_NAME";
+  State2[State2["AFTER_DOCTYPE_PUBLIC_KEYWORD"] = 56] = "AFTER_DOCTYPE_PUBLIC_KEYWORD";
+  State2[State2["BEFORE_DOCTYPE_PUBLIC_IDENTIFIER"] = 57] = "BEFORE_DOCTYPE_PUBLIC_IDENTIFIER";
+  State2[State2["DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED"] = 58] = "DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED";
+  State2[State2["DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED"] = 59] = "DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED";
+  State2[State2["AFTER_DOCTYPE_PUBLIC_IDENTIFIER"] = 60] = "AFTER_DOCTYPE_PUBLIC_IDENTIFIER";
+  State2[State2["BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS"] = 61] = "BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS";
+  State2[State2["AFTER_DOCTYPE_SYSTEM_KEYWORD"] = 62] = "AFTER_DOCTYPE_SYSTEM_KEYWORD";
+  State2[State2["BEFORE_DOCTYPE_SYSTEM_IDENTIFIER"] = 63] = "BEFORE_DOCTYPE_SYSTEM_IDENTIFIER";
+  State2[State2["DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED"] = 64] = "DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED";
+  State2[State2["DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED"] = 65] = "DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED";
+  State2[State2["AFTER_DOCTYPE_SYSTEM_IDENTIFIER"] = 66] = "AFTER_DOCTYPE_SYSTEM_IDENTIFIER";
+  State2[State2["BOGUS_DOCTYPE"] = 67] = "BOGUS_DOCTYPE";
+  State2[State2["CDATA_SECTION"] = 68] = "CDATA_SECTION";
+  State2[State2["CDATA_SECTION_BRACKET"] = 69] = "CDATA_SECTION_BRACKET";
+  State2[State2["CDATA_SECTION_END"] = 70] = "CDATA_SECTION_END";
+  State2[State2["CHARACTER_REFERENCE"] = 71] = "CHARACTER_REFERENCE";
+  State2[State2["AMBIGUOUS_AMPERSAND"] = 72] = "AMBIGUOUS_AMPERSAND";
+})(State || (State = {}));
+var TokenizerMode = {
+  DATA: State.DATA,
+  RCDATA: State.RCDATA,
+  RAWTEXT: State.RAWTEXT,
+  SCRIPT_DATA: State.SCRIPT_DATA,
+  PLAINTEXT: State.PLAINTEXT,
+  CDATA_SECTION: State.CDATA_SECTION
+};
+function isAsciiDigit(cp) {
+  return cp >= CODE_POINTS.DIGIT_0 && cp <= CODE_POINTS.DIGIT_9;
+}
+function isAsciiUpper(cp) {
+  return cp >= CODE_POINTS.LATIN_CAPITAL_A && cp <= CODE_POINTS.LATIN_CAPITAL_Z;
+}
+function isAsciiLower(cp) {
+  return cp >= CODE_POINTS.LATIN_SMALL_A && cp <= CODE_POINTS.LATIN_SMALL_Z;
+}
+function isAsciiLetter(cp) {
+  return isAsciiLower(cp) || isAsciiUpper(cp);
+}
+function isAsciiAlphaNumeric(cp) {
+  return isAsciiLetter(cp) || isAsciiDigit(cp);
+}
+function toAsciiLower(cp) {
+  return cp + 32;
+}
+function isWhitespace(cp) {
+  return cp === CODE_POINTS.SPACE || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.TABULATION || cp === CODE_POINTS.FORM_FEED || cp === CODE_POINTS.CARRIAGE_RETURN;
+}
+function isScriptDataDoubleEscapeSequenceEnd(cp) {
+  return isWhitespace(cp) || cp === CODE_POINTS.SOLIDUS || cp === CODE_POINTS.GREATER_THAN_SIGN;
+}
+function getErrorForNumericCharacterReference(code) {
+  if (code === CODE_POINTS.NULL) {
+    return ERR.nullCharacterReference;
+  } else if (code > 1114111) {
+    return ERR.characterReferenceOutsideUnicodeRange;
+  } else if (isSurrogate(code)) {
+    return ERR.surrogateCharacterReference;
+  } else if (isUndefinedCodePoint(code)) {
+    return ERR.noncharacterCharacterReference;
+  } else if (isControlCodePoint(code) || code === CODE_POINTS.CARRIAGE_RETURN) {
+    return ERR.controlCharacterReference;
+  }
+  return null;
+}
+var Tokenizer = class {
+  constructor(options, handler) {
+    this.options = options;
+    this.handler = handler;
+    this.paused = false;
+    this.inLoop = false;
+    this.inForeignNode = false;
+    this.lastStartTagName = "";
+    this.active = false;
+    this.state = State.DATA;
+    this.returnState = State.DATA;
+    this.entityStartPos = 0;
+    this.consumedAfterSnapshot = -1;
+    this.currentCharacterToken = null;
+    this.currentToken = null;
+    this.currentAttr = { name: "", value: "" };
+    this.currentAttrLocation = null;
+    this.currentAttrNames = null;
+    this.runStart = 0;
+    this.runEnd = 0;
+    this.preprocessor = new Preprocessor(handler);
+    this.currentLocation = this.getCurrentLocation(-1);
+    this.entityDecoder = new HtmlEntityDecoder((cp, consumed) => {
+      this.preprocessor.pos = this.entityStartPos + consumed - 1;
+      if (!this._isCharacterReferenceInAttribute()) {
+        this._ensureCharacterToken(isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER);
+      }
+      this._extendRunWith(String.fromCodePoint(cp), 0);
+      this.entityStartPos = this.preprocessor.pos - consumed + 1;
+    }, handler.onParseError ? {
+      missingSemicolonAfterCharacterReference: () => {
+        this._err(ERR.missingSemicolonAfterCharacterReference, 1);
+      },
+      absenceOfDigitsInNumericCharacterReference: (consumed) => {
+        this._err(ERR.absenceOfDigitsInNumericCharacterReference, this.entityStartPos - this.preprocessor.pos + consumed);
+      },
+      validateNumericCharacterReference: (code) => {
+        const error62 = getErrorForNumericCharacterReference(code);
+        if (error62)
+          this._err(error62, 1);
+      }
+    } : void 0);
+  }
+  //Errors
+  _err(code, cpOffset = 0) {
+    var _a3, _b;
+    (_b = (_a3 = this.handler).onParseError) === null || _b === void 0 ? void 0 : _b.call(_a3, this.preprocessor.getError(code, cpOffset));
+  }
+  // NOTE: `offset` may never run across line boundaries.
+  getCurrentLocation(offset2) {
+    if (!this.options.sourceCodeLocationInfo) {
+      return null;
+    }
+    return {
+      startLine: this.preprocessor.line,
+      startCol: this.preprocessor.col - offset2,
+      startOffset: this.preprocessor.offset - offset2,
+      endLine: -1,
+      endCol: -1,
+      endOffset: -1
+    };
+  }
+  _runParsingLoop() {
+    if (this.inLoop)
+      return;
+    this.inLoop = true;
+    while (this.active && !this.paused) {
+      this.consumedAfterSnapshot = 0;
+      const cp = this._consume();
+      if (!this._ensureHibernation()) {
+        this._callState(cp);
+      }
+    }
+    this.inLoop = false;
+  }
+  //API
+  /** Emit buffered character tokens without completing the current token or emitting EOF. */
+  flushCharacters() {
+    var _a3;
+    if (this.inLoop) {
+      throw new Error("Cannot flush characters from a tokenizer callback");
+    }
+    const location = (_a3 = this.currentCharacterToken) === null || _a3 === void 0 ? void 0 : _a3.location;
+    let nextLocation = null;
+    if (location) {
+      nextLocation = this.getCharacterTokenEndLocation(location);
+      this.currentLocation = nextLocation;
+    }
+    this.inLoop = true;
+    try {
+      this._emitCurrentCharacterToken(nextLocation);
+    } finally {
+      this.inLoop = false;
+    }
+    this._runParsingLoop();
+  }
+  getCharacterTokenEndLocation(location) {
+    const endOffset = this.getCharacterTokenEndOffset();
+    const html = this.preprocessor.html.slice(location.startOffset - this.preprocessor.droppedBufferSize, endOffset - this.preprocessor.droppedBufferSize);
+    let line = location.startLine;
+    let lastLineBreak = -1;
+    for (let i = html.indexOf("\n"); i !== -1; i = html.indexOf("\n", i + 1)) {
+      line++;
+      lastLineBreak = i;
+    }
+    for (let i = html.indexOf("\r"); i !== -1; i = html.indexOf("\r", i + 1)) {
+      if (html.charCodeAt(i + 1) !== CODE_POINTS.LINE_FEED) {
+        line++;
+        lastLineBreak = Math.max(lastLineBreak, i);
+      }
+    }
+    return {
+      startLine: line,
+      startCol: lastLineBreak === -1 ? location.startCol + html.length : html.length - lastLineBreak,
+      startOffset: endOffset,
+      endLine: -1,
+      endCol: -1,
+      endOffset: -1
+    };
+  }
+  // Return the input boundary before any unfinished token or buffered delimiter.
+  getCharacterTokenEndOffset() {
+    var _a3;
+    const end = this.preprocessor.droppedBufferSize + this.preprocessor.pos + 1;
+    const tokenLocation = (_a3 = this.currentToken) === null || _a3 === void 0 ? void 0 : _a3.location;
+    switch (this.state) {
+      case State.TAG_OPEN:
+      case State.RCDATA_LESS_THAN_SIGN:
+      case State.RAWTEXT_LESS_THAN_SIGN:
+      case State.SCRIPT_DATA_LESS_THAN_SIGN:
+      case State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN:
+      case State.CDATA_SECTION_BRACKET: {
+        return end - 1;
+      }
+      case State.END_TAG_OPEN:
+      case State.MARKUP_DECLARATION_OPEN:
+      case State.RCDATA_END_TAG_OPEN:
+      case State.RCDATA_END_TAG_NAME:
+      case State.RAWTEXT_END_TAG_OPEN:
+      case State.RAWTEXT_END_TAG_NAME:
+      case State.SCRIPT_DATA_END_TAG_OPEN:
+      case State.SCRIPT_DATA_END_TAG_NAME:
+      case State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN:
+      case State.SCRIPT_DATA_ESCAPED_END_TAG_NAME:
+      case State.CDATA_SECTION_END: {
+        return end - 2;
+      }
+      case State.CHARACTER_REFERENCE: {
+        return this._isCharacterReferenceInAttribute() && tokenLocation ? tokenLocation.startOffset : this.preprocessor.droppedBufferSize + this.entityStartPos;
+      }
+      case State.DOCTYPE:
+      case State.BEFORE_DOCTYPE_NAME: {
+        return this.currentLocation.startOffset;
+      }
+      default: {
+        if (tokenLocation && (this.state === State.TAG_NAME || this.state >= State.BEFORE_ATTRIBUTE_NAME && this.state <= State.BOGUS_COMMENT || this.state >= State.COMMENT_START && this.state <= State.BOGUS_DOCTYPE)) {
+          return tokenLocation.startOffset;
+        }
+        return end;
+      }
+    }
+  }
+  pause() {
+    this.paused = true;
+  }
+  resume(writeCallback) {
+    if (!this.paused) {
+      throw new Error("Parser was already resumed");
+    }
+    this.paused = false;
+    if (this.inLoop)
+      return;
+    this._runParsingLoop();
+    if (!this.paused) {
+      writeCallback === null || writeCallback === void 0 ? void 0 : writeCallback();
+    }
+  }
+  write(chunk, isLastChunk, writeCallback) {
+    this.active = true;
+    this.preprocessor.write(chunk, isLastChunk);
+    this._runParsingLoop();
+    if (!this.paused) {
+      writeCallback === null || writeCallback === void 0 ? void 0 : writeCallback();
+    }
+  }
+  insertHtmlAtCurrentPos(chunk) {
+    this.active = true;
+    this.preprocessor.insertHtmlAtCurrentPos(chunk);
+    this._runParsingLoop();
+  }
+  /** @internal Flush completed streaming text without splitting an unfinished token. */
+  flushCurrentCharacterToken() {
+    if (this.paused || this.active || !this.currentCharacterToken || this.currentToken || this.state === State.DOCTYPE || this.state === State.BEFORE_DOCTYPE_NAME || !this.preprocessor.willDropParsedChunk()) {
+      return;
+    }
+    const pending = this.preprocessor.droppedBufferSize + this.preprocessor.pos + 1 - this.getCharacterTokenEndOffset();
+    this.preprocessor.advance();
+    this.currentLocation = this.getCurrentLocation(pending);
+    this.preprocessor.retreat(1);
+    this._emitCurrentCharacterToken(this.currentLocation);
+    this._createCharacterToken(TokenType.CHARACTER);
+    this.preprocessor.dropParsedChunk(Math.max(pending - 1, 0));
+    this.entityStartPos = this.preprocessor.pos + 1 - pending;
+  }
+  //Hibernation
+  _ensureHibernation() {
+    if (this.preprocessor.endOfChunkHit) {
+      this.preprocessor.retreat(this.consumedAfterSnapshot);
+      this.consumedAfterSnapshot = 0;
+      this.active = false;
+      return true;
+    }
+    return false;
+  }
+  //Consumption
+  _consume() {
+    this.consumedAfterSnapshot++;
+    return this.preprocessor.advance();
+  }
+  _advanceBy(count) {
+    this.consumedAfterSnapshot += count;
+    for (let i = 0; i < count; i++) {
+      this.preprocessor.advance();
+    }
+  }
+  _consumeSequenceIfMatch(pattern, caseSensitive) {
+    if (this.preprocessor.startsWith(pattern, caseSensitive)) {
+      this._advanceBy(pattern.length - 1);
+      return true;
+    }
+    return false;
+  }
+  //Token creation
+  _createStartTagToken() {
+    this._flushRun("");
+    this.currentToken = {
+      type: TokenType.START_TAG,
+      tagName: "",
+      tagID: TAG_ID.UNKNOWN,
+      selfClosing: false,
+      ackSelfClosing: false,
+      attrs: [],
+      location: this.getCurrentLocation(1)
+    };
+  }
+  _createEndTagToken() {
+    this._flushRun("");
+    this.currentToken = {
+      type: TokenType.END_TAG,
+      tagName: "",
+      tagID: TAG_ID.UNKNOWN,
+      selfClosing: false,
+      ackSelfClosing: false,
+      attrs: [],
+      location: this.getCurrentLocation(2)
+    };
+  }
+  _createCommentToken(offset2) {
+    this._flushRun("");
+    this.currentToken = {
+      type: TokenType.COMMENT,
+      data: "",
+      location: this.getCurrentLocation(offset2)
+    };
+  }
+  _createDoctypeToken(initialName) {
+    this._flushRun("");
+    this.currentToken = {
+      type: TokenType.DOCTYPE,
+      name: initialName,
+      forceQuirks: false,
+      publicId: null,
+      systemId: null,
+      location: this.currentLocation
+    };
+  }
+  _createCharacterToken(type) {
+    if (this.currentLocation) {
+      const start = this.currentLocation.startOffset - this.preprocessor.droppedBufferSize;
+      if (this.preprocessor.html[start] === "\n" && this.preprocessor.html[start - 1] === "\r") {
+        this.currentLocation.startOffset++;
+      }
+    }
+    this.currentCharacterToken = {
+      type,
+      chars: "",
+      location: this.currentLocation
+    };
+  }
+  //Tag attributes
+  _createAttr(attrNameFirstCh) {
+    this._flushRun("");
+    this.currentAttr = {
+      name: attrNameFirstCh,
+      value: ""
+    };
+    this.currentAttrLocation = this.getCurrentLocation(0);
+  }
+  _leaveAttrName() {
+    var _a3;
+    var _b;
+    const token = this.currentToken;
+    const { name: name2 } = this.currentAttr;
+    const names = this.currentAttrNames;
+    let duplicate;
+    if (names === null) {
+      duplicate = getTokenAttr(token, name2) !== null;
+      if (!duplicate && token.attrs.length === ATTR_NAME_SET_THRESHOLD) {
+        this.currentAttrNames = new Set(token.attrs.map((attr) => attr.name)).add(name2);
+      }
+    } else {
+      duplicate = names.has(name2);
+      if (!duplicate)
+        names.add(name2);
+    }
+    if (duplicate) {
+      this._err(ERR.duplicateAttribute);
+    } else {
+      token.attrs.push(this.currentAttr);
+      if (token.location && this.currentAttrLocation) {
+        const attrLocations = (_a3 = (_b = token.location).attrs) !== null && _a3 !== void 0 ? _a3 : _b.attrs = /* @__PURE__ */ Object.create(null);
+        attrLocations[this.currentAttr.name] = this.currentAttrLocation;
+        this._leaveAttrValue();
+      }
+    }
+  }
+  _leaveAttrValue() {
+    if (this.currentAttrLocation) {
+      this.currentAttrLocation.endLine = this.preprocessor.line;
+      this.currentAttrLocation.endCol = this.preprocessor.col;
+      this.currentAttrLocation.endOffset = this.preprocessor.offset;
+    }
+  }
+  /**
+   * Append the pending run and `text` to the attribute value, comment data or character token being built.
+   * The run is a string of its own: V8 copies a slice of fewer than 13 characters but lets a longer one share
+   * the input's buffer, which would keep that buffer alive for as long as any attribute value or text cut from
+   * it is; a concatenation is flattened into a buffer of its own when it is sliced.
+   */
+  _flushRun(text) {
+    if (this.runEnd === this.runStart && text.length === 0) {
+      return;
+    }
+    const slice = this.preprocessor.html.slice(this.runStart, this.runEnd);
+    const run = (slice.length < 13 ? slice : ` ${slice}`.slice(1)) + text;
+    const token = this.currentToken;
+    this.runStart = this.runEnd;
+    if (token === null) {
+      this.currentCharacterToken.chars += run;
+    } else if (token.type === TokenType.COMMENT) {
+      token.data += run;
+    } else {
+      this.currentAttr.value += run;
+    }
+  }
+  /** Extend the pending run by the current input code point, read as `cp`, or flush it and start a new one. */
+  _extendRun(cp) {
+    const { preprocessor } = this;
+    if (cp === CODE_POINTS.LINE_FEED && preprocessor.html.charCodeAt(preprocessor.pos) !== CODE_POINTS.LINE_FEED) {
+      this._flushRun("\n");
+      this.runStart = preprocessor.pos + 1;
+    } else {
+      const start = preprocessor.pos - Number(cp > 65535);
+      if (start !== this.runEnd) {
+        this._flushRun("");
+        this.runStart = start;
+      }
+    }
+    this.runEnd = preprocessor.pos + 1;
+  }
+  /**
+   * Extend the pending run by `text`, the input that ends `cpOffset` code points after the current one, or flush
+   * the run and append `text` where the input differs (a NUL replacement, a decoded reference, a dropped chunk).
+   */
+  _extendRunWith(text, cpOffset) {
+    const { preprocessor } = this;
+    const start = preprocessor.codePointStart + 1 + cpOffset - text.length;
+    if (start >= 0 && preprocessor.html.startsWith(text, start)) {
+      if (start !== this.runEnd) {
+        this._flushRun("");
+        this.runStart = start;
+      }
+    } else {
+      this._flushRun(text);
+      this.runStart = start + text.length;
+    }
+    this.runEnd = start + text.length;
+  }
+  //Token emission
+  prepareToken(ct) {
+    this._emitCurrentCharacterToken(ct.location);
+    this.currentToken = null;
+    if (ct.location) {
+      ct.location.endLine = this.preprocessor.line;
+      ct.location.endCol = this.preprocessor.col + 1;
+      ct.location.endOffset = this.preprocessor.offset + 1;
+    }
+    this.currentLocation = this.getCurrentLocation(-1);
+  }
+  emitCurrentTagToken() {
+    const ct = this.currentToken;
+    this.currentAttrNames = null;
+    this.prepareToken(ct);
+    ct.tagID = getTagID(ct.tagName);
+    if (ct.type === TokenType.START_TAG) {
+      this.lastStartTagName = ct.tagName;
+      this.handler.onStartTag(ct);
+    } else {
+      if (ct.attrs.length > 0) {
+        this._err(ERR.endTagWithAttributes);
+      }
+      if (ct.selfClosing) {
+        this._err(ERR.endTagWithTrailingSolidus);
+      }
+      this.handler.onEndTag(ct);
+    }
+    this.preprocessor.dropParsedChunk();
+  }
+  emitCurrentComment(ct) {
+    this.prepareToken(ct);
+    this.handler.onComment(ct);
+    this.preprocessor.dropParsedChunk();
+  }
+  emitCurrentDoctype(ct) {
+    this.prepareToken(ct);
+    this.handler.onDoctype(ct);
+    this.preprocessor.dropParsedChunk();
+  }
+  _emitCurrentCharacterToken(nextLocation) {
+    this._flushRun("");
+    if (this.currentCharacterToken) {
+      if (nextLocation && this.currentCharacterToken.location) {
+        this.currentCharacterToken.location.endLine = nextLocation.startLine;
+        this.currentCharacterToken.location.endCol = nextLocation.startCol;
+        this.currentCharacterToken.location.endOffset = nextLocation.startOffset;
+      }
+      switch (this.currentCharacterToken.type) {
+        case TokenType.CHARACTER: {
+          this.handler.onCharacter(this.currentCharacterToken);
+          break;
+        }
+        case TokenType.NULL_CHARACTER: {
+          this.handler.onNullCharacter(this.currentCharacterToken);
+          break;
+        }
+        case TokenType.WHITESPACE_CHARACTER: {
+          this.handler.onWhitespaceCharacter(this.currentCharacterToken);
+          break;
+        }
+      }
+      this.currentCharacterToken = null;
+    }
+  }
+  _emitEOFToken() {
+    var _a3, _b;
+    const location = this.getCurrentLocation(0);
+    if (location) {
+      location.endLine = location.startLine;
+      location.endCol = location.startCol;
+      location.endOffset = location.startOffset;
+    }
+    this._emitCurrentCharacterToken((_b = (_a3 = this.currentToken) === null || _a3 === void 0 ? void 0 : _a3.location) !== null && _b !== void 0 ? _b : location);
+    this.handler.onEof({ type: TokenType.EOF, location });
+    this.active = false;
+  }
+  //Characters emission
+  //OPTIMIZATION: The specification uses only one type of character token (one token per character).
+  //This causes a huge memory overhead and a lot of unnecessary parser loops. parse5 uses 3 groups of characters.
+  //If we have a sequence of characters that belong to the same group, the parser can process it
+  //as a single solid character token.
+  //So, there are 3 types of character tokens in parse5:
+  //1)TokenType.NULL_CHARACTER - \u0000-character sequences (e.g. '\u0000\u0000\u0000')
+  //2)TokenType.WHITESPACE_CHARACTER - any whitespace/new-line character sequences (e.g. '\n  \r\t   \f')
+  //3)TokenType.CHARACTER - any character sequence which don't belong to groups 1 and 2 (e.g. 'abcdef1234@@#$%^')
+  /** Make the current character token one of `type`, emitting the current one if it has another type. */
+  _ensureCharacterToken(type) {
+    if (this.currentCharacterToken) {
+      if (this.currentCharacterToken.type === type) {
+        return;
+      }
+      this.currentLocation = this.getCurrentLocation(0);
+      this._emitCurrentCharacterToken(this.currentLocation);
+      this.preprocessor.dropParsedChunk();
+    }
+    this._createCharacterToken(type);
+  }
+  /** Emit the current input code point, read as `cp`. */
+  _emitCodePoint(cp) {
+    const type = isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER;
+    const token = this.currentCharacterToken;
+    if (token === null || token.type !== type) {
+      this._ensureCharacterToken(type);
+    }
+    this._extendRun(cp);
+  }
+  //NOTE: used when we emit characters explicitly.
+  //This is always for non-whitespace and non-null characters, which allows us to avoid additional checks.
+  // Negative `cpOffset` values locate text emitted before the current input character.
+  _emitChars(ch, cpOffset = 0) {
+    if (this.options.sourceCodeLocationInfo && cpOffset !== 0 && this.currentCharacterToken && this.currentCharacterToken.type !== TokenType.CHARACTER) {
+      this.currentLocation = this.getCurrentLocation(ch.length - 1 - cpOffset);
+      this._emitCurrentCharacterToken(this.currentLocation);
+      this._createCharacterToken(TokenType.CHARACTER);
+    } else {
+      this._ensureCharacterToken(TokenType.CHARACTER);
+    }
+    this._extendRunWith(ch, cpOffset);
+  }
+  // Character reference helpers
+  _startCharacterReference() {
+    this.returnState = this.state;
+    this.state = State.CHARACTER_REFERENCE;
+    this.entityStartPos = this.preprocessor.pos;
+    this.entityDecoder.startEntity(this._isCharacterReferenceInAttribute() ? DecodingMode.Attribute : DecodingMode.Legacy);
+  }
+  _isCharacterReferenceInAttribute() {
+    return this.returnState === State.ATTRIBUTE_VALUE_DOUBLE_QUOTED || this.returnState === State.ATTRIBUTE_VALUE_SINGLE_QUOTED || this.returnState === State.ATTRIBUTE_VALUE_UNQUOTED;
+  }
+  _flushCodePointConsumedAsCharacterReference(cp) {
+    if (this._isCharacterReferenceInAttribute()) {
+      this._extendRun(cp);
+    } else {
+      this._emitCodePoint(cp);
+    }
+  }
+  // Calling states this way turns out to be much faster than any other approach.
+  _callState(cp) {
+    switch (this.state) {
+      case State.DATA: {
+        this._stateData(cp);
+        break;
+      }
+      case State.RCDATA: {
+        this._stateRcdata(cp);
+        break;
+      }
+      case State.RAWTEXT: {
+        this._stateRawtext(cp);
+        break;
+      }
+      case State.SCRIPT_DATA: {
+        this._stateScriptData(cp);
+        break;
+      }
+      case State.PLAINTEXT: {
+        this._statePlaintext(cp);
+        break;
+      }
+      case State.TAG_OPEN: {
+        this._stateTagOpen(cp);
+        break;
+      }
+      case State.END_TAG_OPEN: {
+        this._stateEndTagOpen(cp);
+        break;
+      }
+      case State.TAG_NAME: {
+        this._stateTagName(cp);
+        break;
+      }
+      case State.RCDATA_LESS_THAN_SIGN: {
+        this._stateRcdataLessThanSign(cp);
+        break;
+      }
+      case State.RCDATA_END_TAG_OPEN: {
+        this._stateRcdataEndTagOpen(cp);
+        break;
+      }
+      case State.RCDATA_END_TAG_NAME: {
+        this._stateRcdataEndTagName(cp);
+        break;
+      }
+      case State.RAWTEXT_LESS_THAN_SIGN: {
+        this._stateRawtextLessThanSign(cp);
+        break;
+      }
+      case State.RAWTEXT_END_TAG_OPEN: {
+        this._stateRawtextEndTagOpen(cp);
+        break;
+      }
+      case State.RAWTEXT_END_TAG_NAME: {
+        this._stateRawtextEndTagName(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_LESS_THAN_SIGN: {
+        this._stateScriptDataLessThanSign(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_END_TAG_OPEN: {
+        this._stateScriptDataEndTagOpen(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_END_TAG_NAME: {
+        this._stateScriptDataEndTagName(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_ESCAPE_START: {
+        this._stateScriptDataEscapeStart(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_ESCAPE_START_DASH: {
+        this._stateScriptDataEscapeStartDash(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_ESCAPED: {
+        this._stateScriptDataEscaped(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_ESCAPED_DASH: {
+        this._stateScriptDataEscapedDash(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_ESCAPED_DASH_DASH: {
+        this._stateScriptDataEscapedDashDash(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN: {
+        this._stateScriptDataEscapedLessThanSign(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN: {
+        this._stateScriptDataEscapedEndTagOpen(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_ESCAPED_END_TAG_NAME: {
+        this._stateScriptDataEscapedEndTagName(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_DOUBLE_ESCAPE_START: {
+        this._stateScriptDataDoubleEscapeStart(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_DOUBLE_ESCAPED: {
+        this._stateScriptDataDoubleEscaped(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH: {
+        this._stateScriptDataDoubleEscapedDash(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH: {
+        this._stateScriptDataDoubleEscapedDashDash(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN: {
+        this._stateScriptDataDoubleEscapedLessThanSign(cp);
+        break;
+      }
+      case State.SCRIPT_DATA_DOUBLE_ESCAPE_END: {
+        this._stateScriptDataDoubleEscapeEnd(cp);
+        break;
+      }
+      case State.BEFORE_ATTRIBUTE_NAME: {
+        this._stateBeforeAttributeName(cp);
+        break;
+      }
+      case State.ATTRIBUTE_NAME: {
+        this._stateAttributeName(cp);
+        break;
+      }
+      case State.AFTER_ATTRIBUTE_NAME: {
+        this._stateAfterAttributeName(cp);
+        break;
+      }
+      case State.BEFORE_ATTRIBUTE_VALUE: {
+        this._stateBeforeAttributeValue(cp);
+        break;
+      }
+      case State.ATTRIBUTE_VALUE_DOUBLE_QUOTED: {
+        this._stateAttributeValueDoubleQuoted(cp);
+        break;
+      }
+      case State.ATTRIBUTE_VALUE_SINGLE_QUOTED: {
+        this._stateAttributeValueSingleQuoted(cp);
+        break;
+      }
+      case State.ATTRIBUTE_VALUE_UNQUOTED: {
+        this._stateAttributeValueUnquoted(cp);
+        break;
+      }
+      case State.AFTER_ATTRIBUTE_VALUE_QUOTED: {
+        this._stateAfterAttributeValueQuoted(cp);
+        break;
+      }
+      case State.SELF_CLOSING_START_TAG: {
+        this._stateSelfClosingStartTag(cp);
+        break;
+      }
+      case State.BOGUS_COMMENT: {
+        this._stateBogusComment(cp);
+        break;
+      }
+      case State.MARKUP_DECLARATION_OPEN: {
+        this._stateMarkupDeclarationOpen(cp);
+        break;
+      }
+      case State.COMMENT_START: {
+        this._stateCommentStart(cp);
+        break;
+      }
+      case State.COMMENT_START_DASH: {
+        this._stateCommentStartDash(cp);
+        break;
+      }
+      case State.COMMENT: {
+        this._stateComment(cp);
+        break;
+      }
+      case State.COMMENT_LESS_THAN_SIGN: {
+        this._stateCommentLessThanSign(cp);
+        break;
+      }
+      case State.COMMENT_LESS_THAN_SIGN_BANG: {
+        this._stateCommentLessThanSignBang(cp);
+        break;
+      }
+      case State.COMMENT_LESS_THAN_SIGN_BANG_DASH: {
+        this._stateCommentLessThanSignBangDash(cp);
+        break;
+      }
+      case State.COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH: {
+        this._stateCommentLessThanSignBangDashDash(cp);
+        break;
+      }
+      case State.COMMENT_END_DASH: {
+        this._stateCommentEndDash(cp);
+        break;
+      }
+      case State.COMMENT_END: {
+        this._stateCommentEnd(cp);
+        break;
+      }
+      case State.COMMENT_END_BANG: {
+        this._stateCommentEndBang(cp);
+        break;
+      }
+      case State.DOCTYPE: {
+        this._stateDoctype(cp);
+        break;
+      }
+      case State.BEFORE_DOCTYPE_NAME: {
+        this._stateBeforeDoctypeName(cp);
+        break;
+      }
+      case State.DOCTYPE_NAME: {
+        this._stateDoctypeName(cp);
+        break;
+      }
+      case State.AFTER_DOCTYPE_NAME: {
+        this._stateAfterDoctypeName(cp);
+        break;
+      }
+      case State.AFTER_DOCTYPE_PUBLIC_KEYWORD: {
+        this._stateAfterDoctypePublicKeyword(cp);
+        break;
+      }
+      case State.BEFORE_DOCTYPE_PUBLIC_IDENTIFIER: {
+        this._stateBeforeDoctypePublicIdentifier(cp);
+        break;
+      }
+      case State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED: {
+        this._stateDoctypePublicIdentifierDoubleQuoted(cp);
+        break;
+      }
+      case State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED: {
+        this._stateDoctypePublicIdentifierSingleQuoted(cp);
+        break;
+      }
+      case State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER: {
+        this._stateAfterDoctypePublicIdentifier(cp);
+        break;
+      }
+      case State.BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS: {
+        this._stateBetweenDoctypePublicAndSystemIdentifiers(cp);
+        break;
+      }
+      case State.AFTER_DOCTYPE_SYSTEM_KEYWORD: {
+        this._stateAfterDoctypeSystemKeyword(cp);
+        break;
+      }
+      case State.BEFORE_DOCTYPE_SYSTEM_IDENTIFIER: {
+        this._stateBeforeDoctypeSystemIdentifier(cp);
+        break;
+      }
+      case State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED: {
+        this._stateDoctypeSystemIdentifierDoubleQuoted(cp);
+        break;
+      }
+      case State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED: {
+        this._stateDoctypeSystemIdentifierSingleQuoted(cp);
+        break;
+      }
+      case State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER: {
+        this._stateAfterDoctypeSystemIdentifier(cp);
+        break;
+      }
+      case State.BOGUS_DOCTYPE: {
+        this._stateBogusDoctype(cp);
+        break;
+      }
+      case State.CDATA_SECTION: {
+        this._stateCdataSection(cp);
+        break;
+      }
+      case State.CDATA_SECTION_BRACKET: {
+        this._stateCdataSectionBracket(cp);
+        break;
+      }
+      case State.CDATA_SECTION_END: {
+        this._stateCdataSectionEnd(cp);
+        break;
+      }
+      case State.CHARACTER_REFERENCE: {
+        this._stateCharacterReference();
+        break;
+      }
+      case State.AMBIGUOUS_AMPERSAND: {
+        this._stateAmbiguousAmpersand(cp);
+        break;
+      }
+      default: {
+        throw new Error("Unknown state");
+      }
+    }
+  }
+  // State machine
+  // Data state
+  //------------------------------------------------------------------
+  _stateData(cp) {
+    switch (cp) {
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.TAG_OPEN;
+        break;
+      }
+      case CODE_POINTS.AMPERSAND: {
+        this._startCharacterReference();
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._emitCodePoint(cp);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  //  RCDATA state
+  //------------------------------------------------------------------
+  _stateRcdata(cp) {
+    switch (cp) {
+      case CODE_POINTS.AMPERSAND: {
+        this._startCharacterReference();
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.RCDATA_LESS_THAN_SIGN;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // RAWTEXT state
+  //------------------------------------------------------------------
+  _stateRawtext(cp) {
+    switch (cp) {
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.RAWTEXT_LESS_THAN_SIGN;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // Script data state
+  //------------------------------------------------------------------
+  _stateScriptData(cp) {
+    switch (cp) {
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA_LESS_THAN_SIGN;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // PLAINTEXT state
+  //------------------------------------------------------------------
+  _statePlaintext(cp) {
+    switch (cp) {
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // Tag open state
+  //------------------------------------------------------------------
+  _stateTagOpen(cp) {
+    if (isAsciiLetter(cp)) {
+      this._createStartTagToken();
+      this.state = State.TAG_NAME;
+      this._stateTagName(cp);
+    } else
+      switch (cp) {
+        case CODE_POINTS.EXCLAMATION_MARK: {
+          this.state = State.MARKUP_DECLARATION_OPEN;
+          break;
+        }
+        case CODE_POINTS.SOLIDUS: {
+          this.state = State.END_TAG_OPEN;
+          break;
+        }
+        case CODE_POINTS.QUESTION_MARK: {
+          this._err(ERR.unexpectedQuestionMarkInsteadOfTagName);
+          this._createCommentToken(1);
+          this.state = State.BOGUS_COMMENT;
+          this._stateBogusComment(cp);
+          break;
+        }
+        case CODE_POINTS.EOF: {
+          this._err(ERR.eofBeforeTagName);
+          this._emitChars("<", -1);
+          this._emitEOFToken();
+          break;
+        }
+        default: {
+          this._err(ERR.invalidFirstCharacterOfTagName);
+          this._emitChars("<", -1);
+          this.state = State.DATA;
+          this._stateData(cp);
+        }
+      }
+  }
+  // End tag open state
+  //------------------------------------------------------------------
+  _stateEndTagOpen(cp) {
+    if (isAsciiLetter(cp)) {
+      this._createEndTagToken();
+      this.state = State.TAG_NAME;
+      this._stateTagName(cp);
+    } else
+      switch (cp) {
+        case CODE_POINTS.GREATER_THAN_SIGN: {
+          this._err(ERR.missingEndTagName);
+          this.state = State.DATA;
+          break;
+        }
+        case CODE_POINTS.EOF: {
+          this._err(ERR.eofBeforeTagName);
+          this._emitChars("</", -1);
+          this._emitEOFToken();
+          break;
+        }
+        default: {
+          this._err(ERR.invalidFirstCharacterOfTagName);
+          this._createCommentToken(2);
+          this.state = State.BOGUS_COMMENT;
+          this._stateBogusComment(cp);
+        }
+      }
+  }
+  // Tag name state
+  //------------------------------------------------------------------
+  _stateTagName(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this.state = State.BEFORE_ATTRIBUTE_NAME;
+        break;
+      }
+      case CODE_POINTS.SOLIDUS: {
+        this.state = State.SELF_CLOSING_START_TAG;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.DATA;
+        this.emitCurrentTagToken();
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        token.tagName += REPLACEMENT_CHARACTER;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInTag);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        token.tagName += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
+      }
+    }
+  }
+  // RCDATA less-than sign state
+  //------------------------------------------------------------------
+  _stateRcdataLessThanSign(cp) {
+    if (cp === CODE_POINTS.SOLIDUS) {
+      this.state = State.RCDATA_END_TAG_OPEN;
+    } else {
+      this._emitChars("<", -1);
+      this.state = State.RCDATA;
+      this._stateRcdata(cp);
+    }
+  }
+  // RCDATA end tag open state
+  //------------------------------------------------------------------
+  _stateRcdataEndTagOpen(cp) {
+    if (isAsciiLetter(cp)) {
+      this.state = State.RCDATA_END_TAG_NAME;
+      this._stateRcdataEndTagName(cp);
+    } else {
+      this._emitChars("</", -1);
+      this.state = State.RCDATA;
+      this._stateRcdata(cp);
+    }
+  }
+  handleSpecialEndTag(_cp) {
+    if (!this.preprocessor.startsWith(this.lastStartTagName, false)) {
+      return !this._ensureHibernation();
+    }
+    this._createEndTagToken();
+    const token = this.currentToken;
+    token.tagName = this.lastStartTagName;
+    const cp = this.preprocessor.peek(this.lastStartTagName.length);
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this._advanceBy(this.lastStartTagName.length);
+        this.state = State.BEFORE_ATTRIBUTE_NAME;
+        return false;
+      }
+      case CODE_POINTS.SOLIDUS: {
+        this._advanceBy(this.lastStartTagName.length);
+        this.state = State.SELF_CLOSING_START_TAG;
+        return false;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._advanceBy(this.lastStartTagName.length);
+        this.emitCurrentTagToken();
+        this.state = State.DATA;
+        return false;
+      }
+      default: {
+        this.currentToken = null;
+        return !this._ensureHibernation();
+      }
+    }
+  }
+  // RCDATA end tag name state
+  //------------------------------------------------------------------
+  _stateRcdataEndTagName(cp) {
+    if (this.handleSpecialEndTag(cp)) {
+      this._emitChars("</", -1);
+      this.state = State.RCDATA;
+      this._stateRcdata(cp);
+    }
+  }
+  // RAWTEXT less-than sign state
+  //------------------------------------------------------------------
+  _stateRawtextLessThanSign(cp) {
+    if (cp === CODE_POINTS.SOLIDUS) {
+      this.state = State.RAWTEXT_END_TAG_OPEN;
+    } else {
+      this._emitChars("<", -1);
+      this.state = State.RAWTEXT;
+      this._stateRawtext(cp);
+    }
+  }
+  // RAWTEXT end tag open state
+  //------------------------------------------------------------------
+  _stateRawtextEndTagOpen(cp) {
+    if (isAsciiLetter(cp)) {
+      this.state = State.RAWTEXT_END_TAG_NAME;
+      this._stateRawtextEndTagName(cp);
+    } else {
+      this._emitChars("</", -1);
+      this.state = State.RAWTEXT;
+      this._stateRawtext(cp);
+    }
+  }
+  // RAWTEXT end tag name state
+  //------------------------------------------------------------------
+  _stateRawtextEndTagName(cp) {
+    if (this.handleSpecialEndTag(cp)) {
+      this._emitChars("</", -1);
+      this.state = State.RAWTEXT;
+      this._stateRawtext(cp);
+    }
+  }
+  // Script data less-than sign state
+  //------------------------------------------------------------------
+  _stateScriptDataLessThanSign(cp) {
+    switch (cp) {
+      case CODE_POINTS.SOLIDUS: {
+        this.state = State.SCRIPT_DATA_END_TAG_OPEN;
+        break;
+      }
+      case CODE_POINTS.EXCLAMATION_MARK: {
+        this.state = State.SCRIPT_DATA_ESCAPE_START;
+        this._emitChars("<!");
+        break;
+      }
+      default: {
+        this._emitChars("<", -1);
+        this.state = State.SCRIPT_DATA;
+        this._stateScriptData(cp);
+      }
+    }
+  }
+  // Script data end tag open state
+  //------------------------------------------------------------------
+  _stateScriptDataEndTagOpen(cp) {
+    if (isAsciiLetter(cp)) {
+      this.state = State.SCRIPT_DATA_END_TAG_NAME;
+      this._stateScriptDataEndTagName(cp);
+    } else {
+      this._emitChars("</", -1);
+      this.state = State.SCRIPT_DATA;
+      this._stateScriptData(cp);
+    }
+  }
+  // Script data end tag name state
+  //------------------------------------------------------------------
+  _stateScriptDataEndTagName(cp) {
+    if (this.handleSpecialEndTag(cp)) {
+      this._emitChars("</", -1);
+      this.state = State.SCRIPT_DATA;
+      this._stateScriptData(cp);
+    }
+  }
+  // Script data escape start state
+  //------------------------------------------------------------------
+  _stateScriptDataEscapeStart(cp) {
+    if (cp === CODE_POINTS.HYPHEN_MINUS) {
+      this.state = State.SCRIPT_DATA_ESCAPE_START_DASH;
+      this._emitChars("-");
+    } else {
+      this.state = State.SCRIPT_DATA;
+      this._stateScriptData(cp);
+    }
+  }
+  // Script data escape start dash state
+  //------------------------------------------------------------------
+  _stateScriptDataEscapeStartDash(cp) {
+    if (cp === CODE_POINTS.HYPHEN_MINUS) {
+      this.state = State.SCRIPT_DATA_ESCAPED_DASH_DASH;
+      this._emitChars("-");
+    } else {
+      this.state = State.SCRIPT_DATA;
+      this._stateScriptData(cp);
+    }
+  }
+  // Script data escaped state
+  //------------------------------------------------------------------
+  _stateScriptDataEscaped(cp) {
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this.state = State.SCRIPT_DATA_ESCAPED_DASH;
+        this._emitChars("-");
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInScriptHtmlCommentLikeText);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // Script data escaped dash state
+  //------------------------------------------------------------------
+  _stateScriptDataEscapedDash(cp) {
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this.state = State.SCRIPT_DATA_ESCAPED_DASH_DASH;
+        this._emitChars("-");
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this.state = State.SCRIPT_DATA_ESCAPED;
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInScriptHtmlCommentLikeText);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this.state = State.SCRIPT_DATA_ESCAPED;
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // Script data escaped dash dash state
+  //------------------------------------------------------------------
+  _stateScriptDataEscapedDashDash(cp) {
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this._emitChars("-");
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA;
+        this._emitChars(">");
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this.state = State.SCRIPT_DATA_ESCAPED;
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInScriptHtmlCommentLikeText);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this.state = State.SCRIPT_DATA_ESCAPED;
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // Script data escaped less-than sign state
+  //------------------------------------------------------------------
+  _stateScriptDataEscapedLessThanSign(cp) {
+    if (cp === CODE_POINTS.SOLIDUS) {
+      this.state = State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN;
+    } else if (isAsciiLetter(cp)) {
+      this._emitChars("<", -1);
+      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPE_START;
+      this._stateScriptDataDoubleEscapeStart(cp);
+    } else {
+      this._emitChars("<", -1);
+      this.state = State.SCRIPT_DATA_ESCAPED;
+      this._stateScriptDataEscaped(cp);
+    }
+  }
+  // Script data escaped end tag open state
+  //------------------------------------------------------------------
+  _stateScriptDataEscapedEndTagOpen(cp) {
+    if (isAsciiLetter(cp)) {
+      this.state = State.SCRIPT_DATA_ESCAPED_END_TAG_NAME;
+      this._stateScriptDataEscapedEndTagName(cp);
+    } else {
+      this._emitChars("</", -1);
+      this.state = State.SCRIPT_DATA_ESCAPED;
+      this._stateScriptDataEscaped(cp);
+    }
+  }
+  // Script data escaped end tag name state
+  //------------------------------------------------------------------
+  _stateScriptDataEscapedEndTagName(cp) {
+    if (this.handleSpecialEndTag(cp)) {
+      this._emitChars("</", -1);
+      this.state = State.SCRIPT_DATA_ESCAPED;
+      this._stateScriptDataEscaped(cp);
+    }
+  }
+  // Script data double escape start state
+  //------------------------------------------------------------------
+  _stateScriptDataDoubleEscapeStart(cp) {
+    if (this.preprocessor.startsWith(SEQUENCES.SCRIPT, false) && isScriptDataDoubleEscapeSequenceEnd(this.preprocessor.peek(SEQUENCES.SCRIPT.length))) {
+      this._emitCodePoint(cp);
+      for (let i = 0; i < SEQUENCES.SCRIPT.length; i++) {
+        this._emitCodePoint(this._consume());
+      }
+      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
+    } else if (!this._ensureHibernation()) {
+      this.state = State.SCRIPT_DATA_ESCAPED;
+      this._stateScriptDataEscaped(cp);
+    }
+  }
+  // Script data double escaped state
+  //------------------------------------------------------------------
+  _stateScriptDataDoubleEscaped(cp) {
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH;
+        this._emitChars("-");
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
+        this._emitChars("<");
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInScriptHtmlCommentLikeText);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // Script data double escaped dash state
+  //------------------------------------------------------------------
+  _stateScriptDataDoubleEscapedDash(cp) {
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH;
+        this._emitChars("-");
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
+        this._emitChars("<");
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInScriptHtmlCommentLikeText);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // Script data double escaped dash dash state
+  //------------------------------------------------------------------
+  _stateScriptDataDoubleEscapedDashDash(cp) {
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this._emitChars("-");
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
+        this._emitChars("<");
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.SCRIPT_DATA;
+        this._emitChars(">");
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
+        this._emitChars(REPLACEMENT_CHARACTER);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInScriptHtmlCommentLikeText);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // Script data double escaped less-than sign state
+  //------------------------------------------------------------------
+  _stateScriptDataDoubleEscapedLessThanSign(cp) {
+    if (cp === CODE_POINTS.SOLIDUS) {
+      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPE_END;
+      this._emitChars("/");
+    } else {
+      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
+      this._stateScriptDataDoubleEscaped(cp);
+    }
+  }
+  // Script data double escape end state
+  //------------------------------------------------------------------
+  _stateScriptDataDoubleEscapeEnd(cp) {
+    if (this.preprocessor.startsWith(SEQUENCES.SCRIPT, false) && isScriptDataDoubleEscapeSequenceEnd(this.preprocessor.peek(SEQUENCES.SCRIPT.length))) {
+      this._emitCodePoint(cp);
+      for (let i = 0; i < SEQUENCES.SCRIPT.length; i++) {
+        this._emitCodePoint(this._consume());
+      }
+      this.state = State.SCRIPT_DATA_ESCAPED;
+    } else if (!this._ensureHibernation()) {
+      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
+      this._stateScriptDataDoubleEscaped(cp);
+    }
+  }
+  // Before attribute name state
+  //------------------------------------------------------------------
+  _stateBeforeAttributeName(cp) {
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        break;
+      }
+      case CODE_POINTS.SOLIDUS:
+      case CODE_POINTS.GREATER_THAN_SIGN:
+      case CODE_POINTS.EOF: {
+        this.state = State.AFTER_ATTRIBUTE_NAME;
+        this._stateAfterAttributeName(cp);
+        break;
+      }
+      case CODE_POINTS.EQUALS_SIGN: {
+        this._err(ERR.unexpectedEqualsSignBeforeAttributeName);
+        this._createAttr("=");
+        this.state = State.ATTRIBUTE_NAME;
+        break;
+      }
+      default: {
+        this._createAttr("");
+        this.state = State.ATTRIBUTE_NAME;
+        this._stateAttributeName(cp);
+      }
+    }
+  }
+  // Attribute name state
+  //------------------------------------------------------------------
+  _stateAttributeName(cp) {
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED:
+      case CODE_POINTS.SOLIDUS:
+      case CODE_POINTS.GREATER_THAN_SIGN:
+      case CODE_POINTS.EOF: {
+        this._leaveAttrName();
+        this.state = State.AFTER_ATTRIBUTE_NAME;
+        this._stateAfterAttributeName(cp);
+        break;
+      }
+      case CODE_POINTS.EQUALS_SIGN: {
+        this._leaveAttrName();
+        this.state = State.BEFORE_ATTRIBUTE_VALUE;
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK:
+      case CODE_POINTS.APOSTROPHE:
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this._err(ERR.unexpectedCharacterInAttributeName);
+        this.currentAttr.name += String.fromCodePoint(cp);
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this.currentAttr.name += REPLACEMENT_CHARACTER;
+        break;
+      }
+      default: {
+        this.currentAttr.name += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
+      }
+    }
+  }
+  // After attribute name state
+  //------------------------------------------------------------------
+  _stateAfterAttributeName(cp) {
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        break;
+      }
+      case CODE_POINTS.SOLIDUS: {
+        this.state = State.SELF_CLOSING_START_TAG;
+        break;
+      }
+      case CODE_POINTS.EQUALS_SIGN: {
+        this.state = State.BEFORE_ATTRIBUTE_VALUE;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.DATA;
+        this.emitCurrentTagToken();
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInTag);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._createAttr("");
+        this.state = State.ATTRIBUTE_NAME;
+        this._stateAttributeName(cp);
+      }
+    }
+  }
+  // Before attribute value state
+  //------------------------------------------------------------------
+  _stateBeforeAttributeValue(cp) {
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK: {
+        this.state = State.ATTRIBUTE_VALUE_DOUBLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.APOSTROPHE: {
+        this.state = State.ATTRIBUTE_VALUE_SINGLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.missingAttributeValue);
+        this.state = State.DATA;
+        this.emitCurrentTagToken();
+        break;
+      }
+      default: {
+        this.state = State.ATTRIBUTE_VALUE_UNQUOTED;
+        this._stateAttributeValueUnquoted(cp);
+      }
+    }
+  }
+  // Attribute value (double-quoted) state
+  //------------------------------------------------------------------
+  _stateAttributeValueDoubleQuoted(cp) {
+    switch (cp) {
+      case CODE_POINTS.QUOTATION_MARK: {
+        this.state = State.AFTER_ATTRIBUTE_VALUE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.AMPERSAND: {
+        this._startCharacterReference();
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInTag);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._extendRun(cp);
+      }
+    }
+  }
+  // Attribute value (single-quoted) state
+  //------------------------------------------------------------------
+  _stateAttributeValueSingleQuoted(cp) {
+    switch (cp) {
+      case CODE_POINTS.APOSTROPHE: {
+        this.state = State.AFTER_ATTRIBUTE_VALUE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.AMPERSAND: {
+        this._startCharacterReference();
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInTag);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._extendRun(cp);
+      }
+    }
+  }
+  // Attribute value (unquoted) state
+  //------------------------------------------------------------------
+  _stateAttributeValueUnquoted(cp) {
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this._leaveAttrValue();
+        this.state = State.BEFORE_ATTRIBUTE_NAME;
+        break;
+      }
+      case CODE_POINTS.AMPERSAND: {
+        this._startCharacterReference();
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._leaveAttrValue();
+        this.state = State.DATA;
+        this.emitCurrentTagToken();
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK:
+      case CODE_POINTS.APOSTROPHE:
+      case CODE_POINTS.LESS_THAN_SIGN:
+      case CODE_POINTS.EQUALS_SIGN:
+      case CODE_POINTS.GRAVE_ACCENT: {
+        this._err(ERR.unexpectedCharacterInUnquotedAttributeValue);
+        this._extendRun(cp);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInTag);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._extendRun(cp);
+      }
+    }
+  }
+  // After attribute value (quoted) state
+  //------------------------------------------------------------------
+  _stateAfterAttributeValueQuoted(cp) {
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this._leaveAttrValue();
+        this.state = State.BEFORE_ATTRIBUTE_NAME;
+        break;
+      }
+      case CODE_POINTS.SOLIDUS: {
+        this._leaveAttrValue();
+        this.state = State.SELF_CLOSING_START_TAG;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._leaveAttrValue();
+        this.state = State.DATA;
+        this.emitCurrentTagToken();
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInTag);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.missingWhitespaceBetweenAttributes);
+        this._leaveAttrValue();
+        this.state = State.BEFORE_ATTRIBUTE_NAME;
+        this._stateBeforeAttributeName(cp);
+      }
+    }
+  }
+  // Self-closing start tag state
+  //------------------------------------------------------------------
+  _stateSelfClosingStartTag(cp) {
+    switch (cp) {
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        const token = this.currentToken;
+        token.selfClosing = true;
+        this.state = State.DATA;
+        this.emitCurrentTagToken();
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInTag);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.unexpectedSolidusInTag);
+        this.state = State.BEFORE_ATTRIBUTE_NAME;
+        this._stateBeforeAttributeName(cp);
+      }
+    }
+  }
+  // Bogus comment state
+  //------------------------------------------------------------------
+  _stateBogusComment(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.DATA;
+        this.emitCurrentComment(token);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this.emitCurrentComment(token);
+        this._emitEOFToken();
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
+        break;
+      }
+      default: {
+        this._extendRun(cp);
+      }
+    }
+  }
+  // Markup declaration open state
+  //------------------------------------------------------------------
+  _stateMarkupDeclarationOpen(cp) {
+    if (this._consumeSequenceIfMatch(SEQUENCES.DASH_DASH, true)) {
+      this._createCommentToken(SEQUENCES.DASH_DASH.length + 1);
+      this.state = State.COMMENT_START;
+    } else if (this._consumeSequenceIfMatch(SEQUENCES.DOCTYPE, false)) {
+      this.currentLocation = this.getCurrentLocation(SEQUENCES.DOCTYPE.length + 1);
+      this.state = State.DOCTYPE;
+    } else if (this._consumeSequenceIfMatch(SEQUENCES.CDATA_START, true)) {
+      if (this.inForeignNode) {
+        this.state = State.CDATA_SECTION;
+      } else {
+        this._err(ERR.cdataInHtmlContent);
+        this._createCommentToken(SEQUENCES.CDATA_START.length + 1);
+        this.currentToken.data = "[CDATA[";
+        this.state = State.BOGUS_COMMENT;
+      }
+    } else if (!this._ensureHibernation()) {
+      this._err(ERR.incorrectlyOpenedComment);
+      this._createCommentToken(2);
+      this.state = State.BOGUS_COMMENT;
+      this._stateBogusComment(cp);
+    }
+  }
+  // Comment start state
+  //------------------------------------------------------------------
+  _stateCommentStart(cp) {
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this.state = State.COMMENT_START_DASH;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.abruptClosingOfEmptyComment);
+        this.state = State.DATA;
+        const token = this.currentToken;
+        this.emitCurrentComment(token);
+        break;
+      }
+      default: {
+        this.state = State.COMMENT;
+        this._stateComment(cp);
+      }
+    }
+  }
+  // Comment start dash state
+  //------------------------------------------------------------------
+  _stateCommentStartDash(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this.state = State.COMMENT_END;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.abruptClosingOfEmptyComment);
+        this.state = State.DATA;
+        this.emitCurrentComment(token);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInComment);
+        this.emitCurrentComment(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._extendRunWith("-", -1);
+        this.state = State.COMMENT;
+        this._stateComment(cp);
+      }
+    }
+  }
+  // Comment state
+  //------------------------------------------------------------------
+  _stateComment(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this.state = State.COMMENT_END_DASH;
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this._extendRunWith("<", 0);
+        this.state = State.COMMENT_LESS_THAN_SIGN;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInComment);
+        this.emitCurrentComment(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._extendRun(cp);
+      }
+    }
+  }
+  // Comment less-than sign state
+  //------------------------------------------------------------------
+  _stateCommentLessThanSign(cp) {
+    switch (cp) {
+      case CODE_POINTS.EXCLAMATION_MARK: {
+        this._extendRunWith("!", 0);
+        this.state = State.COMMENT_LESS_THAN_SIGN_BANG;
+        break;
+      }
+      case CODE_POINTS.LESS_THAN_SIGN: {
+        this._extendRunWith("<", 0);
+        break;
+      }
+      default: {
+        this.state = State.COMMENT;
+        this._stateComment(cp);
+      }
+    }
+  }
+  // Comment less-than sign bang state
+  //------------------------------------------------------------------
+  _stateCommentLessThanSignBang(cp) {
+    if (cp === CODE_POINTS.HYPHEN_MINUS) {
+      this.state = State.COMMENT_LESS_THAN_SIGN_BANG_DASH;
+    } else {
+      this.state = State.COMMENT;
+      this._stateComment(cp);
+    }
+  }
+  // Comment less-than sign bang dash state
+  //------------------------------------------------------------------
+  _stateCommentLessThanSignBangDash(cp) {
+    if (cp === CODE_POINTS.HYPHEN_MINUS) {
+      this.state = State.COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH;
+    } else {
+      this.state = State.COMMENT_END_DASH;
+      this._stateCommentEndDash(cp);
+    }
+  }
+  // Comment less-than sign bang dash dash state
+  //------------------------------------------------------------------
+  _stateCommentLessThanSignBangDashDash(cp) {
+    if (cp !== CODE_POINTS.GREATER_THAN_SIGN && cp !== CODE_POINTS.EOF) {
+      this._err(ERR.nestedComment);
+    }
+    this.state = State.COMMENT_END;
+    this._stateCommentEnd(cp);
+  }
+  // Comment end dash state
+  //------------------------------------------------------------------
+  _stateCommentEndDash(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this.state = State.COMMENT_END;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInComment);
+        this.emitCurrentComment(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._extendRunWith("-", -1);
+        this.state = State.COMMENT;
+        this._stateComment(cp);
+      }
+    }
+  }
+  // Comment end state
+  //------------------------------------------------------------------
+  _stateCommentEnd(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.DATA;
+        this.emitCurrentComment(token);
+        break;
+      }
+      case CODE_POINTS.EXCLAMATION_MARK: {
+        this.state = State.COMMENT_END_BANG;
+        break;
+      }
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this._extendRunWith("-", -2);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInComment);
+        this.emitCurrentComment(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._extendRunWith("--", -1);
+        this.state = State.COMMENT;
+        this._stateComment(cp);
+      }
+    }
+  }
+  // Comment end bang state
+  //------------------------------------------------------------------
+  _stateCommentEndBang(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.HYPHEN_MINUS: {
+        this._extendRunWith("--!", -1);
+        this.state = State.COMMENT_END_DASH;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.incorrectlyClosedComment);
+        this.state = State.DATA;
+        this.emitCurrentComment(token);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInComment);
+        this.emitCurrentComment(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._extendRunWith("--!", -1);
+        this.state = State.COMMENT;
+        this._stateComment(cp);
+      }
+    }
+  }
+  // DOCTYPE state
+  //------------------------------------------------------------------
+  _stateDoctype(cp) {
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this.state = State.BEFORE_DOCTYPE_NAME;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.BEFORE_DOCTYPE_NAME;
+        this._stateBeforeDoctypeName(cp);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        this._createDoctypeToken(null);
+        const token = this.currentToken;
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.missingWhitespaceBeforeDoctypeName);
+        this.state = State.BEFORE_DOCTYPE_NAME;
+        this._stateBeforeDoctypeName(cp);
+      }
+    }
+  }
+  // Before DOCTYPE name state
+  //------------------------------------------------------------------
+  _stateBeforeDoctypeName(cp) {
+    if (isAsciiUpper(cp)) {
+      this._createDoctypeToken(String.fromCharCode(toAsciiLower(cp)));
+      this.state = State.DOCTYPE_NAME;
+    } else
+      switch (cp) {
+        case CODE_POINTS.SPACE:
+        case CODE_POINTS.LINE_FEED:
+        case CODE_POINTS.TABULATION:
+        case CODE_POINTS.FORM_FEED: {
+          break;
+        }
+        case CODE_POINTS.NULL: {
+          this._err(ERR.unexpectedNullCharacter);
+          this._createDoctypeToken(REPLACEMENT_CHARACTER);
+          this.state = State.DOCTYPE_NAME;
+          break;
+        }
+        case CODE_POINTS.GREATER_THAN_SIGN: {
+          this._err(ERR.missingDoctypeName);
+          this._createDoctypeToken(null);
+          const token = this.currentToken;
+          token.forceQuirks = true;
+          this.emitCurrentDoctype(token);
+          this.state = State.DATA;
+          break;
+        }
+        case CODE_POINTS.EOF: {
+          this._err(ERR.eofInDoctype);
+          this._createDoctypeToken(null);
+          const token = this.currentToken;
+          token.forceQuirks = true;
+          this.emitCurrentDoctype(token);
+          this._emitEOFToken();
+          break;
+        }
+        default: {
+          this._createDoctypeToken(String.fromCodePoint(cp));
+          this.state = State.DOCTYPE_NAME;
+        }
+      }
+  }
+  // DOCTYPE name state
+  //------------------------------------------------------------------
+  _stateDoctypeName(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this.state = State.AFTER_DOCTYPE_NAME;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.DATA;
+        this.emitCurrentDoctype(token);
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        token.name += REPLACEMENT_CHARACTER;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        token.name += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
+      }
+    }
+  }
+  // After DOCTYPE name state
+  //------------------------------------------------------------------
+  _stateAfterDoctypeName(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.DATA;
+        this.emitCurrentDoctype(token);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        if (this._consumeSequenceIfMatch(SEQUENCES.PUBLIC, false)) {
+          this.state = State.AFTER_DOCTYPE_PUBLIC_KEYWORD;
+        } else if (this._consumeSequenceIfMatch(SEQUENCES.SYSTEM, false)) {
+          this.state = State.AFTER_DOCTYPE_SYSTEM_KEYWORD;
+        } else if (!this._ensureHibernation()) {
+          this._err(ERR.invalidCharacterSequenceAfterDoctypeName);
+          token.forceQuirks = true;
+          this.state = State.BOGUS_DOCTYPE;
+          this._stateBogusDoctype(cp);
+        }
+      }
+    }
+  }
+  // After DOCTYPE public keyword state
+  //------------------------------------------------------------------
+  _stateAfterDoctypePublicKeyword(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this.state = State.BEFORE_DOCTYPE_PUBLIC_IDENTIFIER;
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK: {
+        this._err(ERR.missingWhitespaceAfterDoctypePublicKeyword);
+        token.publicId = "";
+        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.APOSTROPHE: {
+        this._err(ERR.missingWhitespaceAfterDoctypePublicKeyword);
+        token.publicId = "";
+        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.missingDoctypePublicIdentifier);
+        token.forceQuirks = true;
+        this.state = State.DATA;
+        this.emitCurrentDoctype(token);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.missingQuoteBeforeDoctypePublicIdentifier);
+        token.forceQuirks = true;
+        this.state = State.BOGUS_DOCTYPE;
+        this._stateBogusDoctype(cp);
+      }
+    }
+  }
+  // Before DOCTYPE public identifier state
+  //------------------------------------------------------------------
+  _stateBeforeDoctypePublicIdentifier(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK: {
+        token.publicId = "";
+        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.APOSTROPHE: {
+        token.publicId = "";
+        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.missingDoctypePublicIdentifier);
+        token.forceQuirks = true;
+        this.state = State.DATA;
+        this.emitCurrentDoctype(token);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.missingQuoteBeforeDoctypePublicIdentifier);
+        token.forceQuirks = true;
+        this.state = State.BOGUS_DOCTYPE;
+        this._stateBogusDoctype(cp);
+      }
+    }
+  }
+  // DOCTYPE public identifier (double-quoted) state
+  //------------------------------------------------------------------
+  _stateDoctypePublicIdentifierDoubleQuoted(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.QUOTATION_MARK: {
+        this.state = State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        token.publicId += REPLACEMENT_CHARACTER;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.abruptDoctypePublicIdentifier);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this.state = State.DATA;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        token.publicId += String.fromCodePoint(cp);
+      }
+    }
+  }
+  // DOCTYPE public identifier (single-quoted) state
+  //------------------------------------------------------------------
+  _stateDoctypePublicIdentifierSingleQuoted(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.APOSTROPHE: {
+        this.state = State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        token.publicId += REPLACEMENT_CHARACTER;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.abruptDoctypePublicIdentifier);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this.state = State.DATA;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        token.publicId += String.fromCodePoint(cp);
+      }
+    }
+  }
+  // After DOCTYPE public identifier state
+  //------------------------------------------------------------------
+  _stateAfterDoctypePublicIdentifier(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this.state = State.BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.DATA;
+        this.emitCurrentDoctype(token);
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK: {
+        this._err(ERR.missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers);
+        token.systemId = "";
+        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.APOSTROPHE: {
+        this._err(ERR.missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers);
+        token.systemId = "";
+        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
+        token.forceQuirks = true;
+        this.state = State.BOGUS_DOCTYPE;
+        this._stateBogusDoctype(cp);
+      }
+    }
+  }
+  // Between DOCTYPE public and system identifiers state
+  //------------------------------------------------------------------
+  _stateBetweenDoctypePublicAndSystemIdentifiers(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.emitCurrentDoctype(token);
+        this.state = State.DATA;
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK: {
+        token.systemId = "";
+        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.APOSTROPHE: {
+        token.systemId = "";
+        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
+        token.forceQuirks = true;
+        this.state = State.BOGUS_DOCTYPE;
+        this._stateBogusDoctype(cp);
+      }
+    }
+  }
+  // After DOCTYPE system keyword state
+  //------------------------------------------------------------------
+  _stateAfterDoctypeSystemKeyword(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        this.state = State.BEFORE_DOCTYPE_SYSTEM_IDENTIFIER;
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK: {
+        this._err(ERR.missingWhitespaceAfterDoctypeSystemKeyword);
+        token.systemId = "";
+        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.APOSTROPHE: {
+        this._err(ERR.missingWhitespaceAfterDoctypeSystemKeyword);
+        token.systemId = "";
+        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.missingDoctypeSystemIdentifier);
+        token.forceQuirks = true;
+        this.state = State.DATA;
+        this.emitCurrentDoctype(token);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
+        token.forceQuirks = true;
+        this.state = State.BOGUS_DOCTYPE;
+        this._stateBogusDoctype(cp);
+      }
+    }
+  }
+  // Before DOCTYPE system identifier state
+  //------------------------------------------------------------------
+  _stateBeforeDoctypeSystemIdentifier(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        break;
+      }
+      case CODE_POINTS.QUOTATION_MARK: {
+        token.systemId = "";
+        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.APOSTROPHE: {
+        token.systemId = "";
+        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.missingDoctypeSystemIdentifier);
+        token.forceQuirks = true;
+        this.state = State.DATA;
+        this.emitCurrentDoctype(token);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
+        token.forceQuirks = true;
+        this.state = State.BOGUS_DOCTYPE;
+        this._stateBogusDoctype(cp);
+      }
+    }
+  }
+  // DOCTYPE system identifier (double-quoted) state
+  //------------------------------------------------------------------
+  _stateDoctypeSystemIdentifierDoubleQuoted(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.QUOTATION_MARK: {
+        this.state = State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        token.systemId += REPLACEMENT_CHARACTER;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.abruptDoctypeSystemIdentifier);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this.state = State.DATA;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        token.systemId += String.fromCodePoint(cp);
+      }
+    }
+  }
+  // DOCTYPE system identifier (single-quoted) state
+  //------------------------------------------------------------------
+  _stateDoctypeSystemIdentifierSingleQuoted(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.APOSTROPHE: {
+        this.state = State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        token.systemId += REPLACEMENT_CHARACTER;
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this._err(ERR.abruptDoctypeSystemIdentifier);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this.state = State.DATA;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        token.systemId += String.fromCodePoint(cp);
+      }
+    }
+  }
+  // After DOCTYPE system identifier state
+  //------------------------------------------------------------------
+  _stateAfterDoctypeSystemIdentifier(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.SPACE:
+      case CODE_POINTS.LINE_FEED:
+      case CODE_POINTS.TABULATION:
+      case CODE_POINTS.FORM_FEED: {
+        break;
+      }
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.emitCurrentDoctype(token);
+        this.state = State.DATA;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInDoctype);
+        token.forceQuirks = true;
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._err(ERR.unexpectedCharacterAfterDoctypeSystemIdentifier);
+        this.state = State.BOGUS_DOCTYPE;
+        this._stateBogusDoctype(cp);
+      }
+    }
+  }
+  // Bogus DOCTYPE state
+  //------------------------------------------------------------------
+  _stateBogusDoctype(cp) {
+    const token = this.currentToken;
+    switch (cp) {
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.emitCurrentDoctype(token);
+        this.state = State.DATA;
+        break;
+      }
+      case CODE_POINTS.NULL: {
+        this._err(ERR.unexpectedNullCharacter);
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this.emitCurrentDoctype(token);
+        this._emitEOFToken();
+        break;
+      }
+      default:
+    }
+  }
+  // CDATA section state
+  //------------------------------------------------------------------
+  _stateCdataSection(cp) {
+    switch (cp) {
+      case CODE_POINTS.RIGHT_SQUARE_BRACKET: {
+        this.state = State.CDATA_SECTION_BRACKET;
+        break;
+      }
+      case CODE_POINTS.EOF: {
+        this._err(ERR.eofInCdata);
+        this._emitEOFToken();
+        break;
+      }
+      default: {
+        this._emitCodePoint(cp);
+      }
+    }
+  }
+  // CDATA section bracket state
+  //------------------------------------------------------------------
+  _stateCdataSectionBracket(cp) {
+    if (cp === CODE_POINTS.RIGHT_SQUARE_BRACKET) {
+      this.state = State.CDATA_SECTION_END;
+    } else {
+      this._emitChars("]", -1);
+      this.state = State.CDATA_SECTION;
+      this._stateCdataSection(cp);
+    }
+  }
+  // CDATA section end state
+  //------------------------------------------------------------------
+  _stateCdataSectionEnd(cp) {
+    switch (cp) {
+      case CODE_POINTS.GREATER_THAN_SIGN: {
+        this.state = State.DATA;
+        break;
+      }
+      case CODE_POINTS.RIGHT_SQUARE_BRACKET: {
+        this._emitChars("]", -2);
+        break;
+      }
+      default: {
+        this._emitChars("]]", -1);
+        this.state = State.CDATA_SECTION;
+        this._stateCdataSection(cp);
+      }
+    }
+  }
+  // Character reference state
+  //------------------------------------------------------------------
+  _stateCharacterReference() {
+    let length2 = this.entityDecoder.write(this.preprocessor.html, this.preprocessor.pos);
+    if (length2 < 0) {
+      if (this.preprocessor.lastChunkWritten) {
+        length2 = this.entityDecoder.end();
+      } else {
+        this.active = false;
+        this.preprocessor.pos = this.preprocessor.html.length - 1;
+        this.consumedAfterSnapshot = 0;
+        this.preprocessor.endOfChunkHit = true;
+        return;
+      }
+    }
+    if (length2 === 0) {
+      this.preprocessor.pos = this.entityStartPos;
+      this._flushCodePointConsumedAsCharacterReference(CODE_POINTS.AMPERSAND);
+      this.state = !this._isCharacterReferenceInAttribute() && isAsciiAlphaNumeric(this.preprocessor.peek(1)) ? State.AMBIGUOUS_AMPERSAND : this.returnState;
+    } else {
+      this.state = this.returnState;
+    }
+  }
+  // Ambiguos ampersand state
+  //------------------------------------------------------------------
+  _stateAmbiguousAmpersand(cp) {
+    if (isAsciiAlphaNumeric(cp)) {
+      this._flushCodePointConsumedAsCharacterReference(cp);
+    } else {
+      if (cp === CODE_POINTS.SEMICOLON) {
+        this._err(ERR.unknownNamedCharacterReference);
+      }
+      this.state = this.returnState;
+      this._callState(cp);
+    }
+  }
+};
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/open-element-stack.js
+var IMPLICIT_END_TAG_REQUIRED = /* @__PURE__ */ new Set([TAG_ID.DD, TAG_ID.DT, TAG_ID.LI, TAG_ID.OPTGROUP, TAG_ID.OPTION, TAG_ID.P, TAG_ID.RB, TAG_ID.RP, TAG_ID.RT, TAG_ID.RTC]);
+var IMPLICIT_END_TAG_REQUIRED_THOROUGHLY = /* @__PURE__ */ new Set([
+  ...IMPLICIT_END_TAG_REQUIRED,
+  TAG_ID.CAPTION,
+  TAG_ID.COLGROUP,
+  TAG_ID.TBODY,
+  TAG_ID.TD,
+  TAG_ID.TFOOT,
+  TAG_ID.TH,
+  TAG_ID.THEAD,
+  TAG_ID.TR
+]);
+var INDEX_DEPTH = 64;
+var SVG_KEYS = 256;
+var MATHML_KEYS = 512;
+var NAME_KEYS = 768;
+var NUMBERED_HEADERS2 = [TAG_ID.H1, TAG_ID.H2, TAG_ID.H3, TAG_ID.H4, TAG_ID.H5, TAG_ID.H6];
+var TABLE_BODIES = [TAG_ID.TBODY, TAG_ID.TFOOT, TAG_ID.THEAD];
+var TABLE_ROW_CONTEXT = [TAG_ID.TR, TAG_ID.TEMPLATE, TAG_ID.HTML];
+var TABLE_BODY_CONTEXT = [...TABLE_BODIES, TAG_ID.TEMPLATE, TAG_ID.HTML];
+var TABLE_CONTEXT = [TAG_ID.TABLE, TAG_ID.TEMPLATE, TAG_ID.HTML];
+var TABLE_CELLS = [TAG_ID.TD, TAG_ID.TH];
+var SPECIAL = 1;
+var LIST_ITEM_BOUNDARY = 2;
+var SCOPE = 4;
+var LIST_ITEM_SCOPE = 8;
+var BUTTON_SCOPE = 16;
+var TABLE_SCOPE = 32;
+var KEY_CLASSES = new Uint8Array(NAME_KEYS);
+for (const [ns, offset2] of [
+  [NS.HTML, 0],
+  [NS.SVG, SVG_KEYS],
+  [NS.MATHML, MATHML_KEYS]
+]) {
+  for (const tn of SPECIAL_ELEMENTS[ns]) {
+    KEY_CLASSES[offset2 + tn] = ns === NS.HTML && (tn === TAG_ID.ADDRESS || tn === TAG_ID.DIV || tn === TAG_ID.P) ? SPECIAL : SPECIAL | LIST_ITEM_BOUNDARY;
+  }
+}
+for (const key of [
+  TAG_ID.APPLET,
+  TAG_ID.CAPTION,
+  TAG_ID.HTML,
+  TAG_ID.MARQUEE,
+  TAG_ID.OBJECT,
+  TAG_ID.TABLE,
+  TAG_ID.TD,
+  TAG_ID.TEMPLATE,
+  TAG_ID.TH,
+  SVG_KEYS + TAG_ID.DESC,
+  SVG_KEYS + TAG_ID.FOREIGN_OBJECT,
+  SVG_KEYS + TAG_ID.TITLE,
+  MATHML_KEYS + TAG_ID.ANNOTATION_XML,
+  MATHML_KEYS + TAG_ID.MI,
+  MATHML_KEYS + TAG_ID.MN,
+  MATHML_KEYS + TAG_ID.MO,
+  MATHML_KEYS + TAG_ID.MS,
+  MATHML_KEYS + TAG_ID.MTEXT
+]) {
+  KEY_CLASSES[key] |= SCOPE | LIST_ITEM_SCOPE | BUTTON_SCOPE;
+}
+KEY_CLASSES[TAG_ID.OL] |= LIST_ITEM_SCOPE;
+KEY_CLASSES[TAG_ID.UL] |= LIST_ITEM_SCOPE;
+KEY_CLASSES[TAG_ID.BUTTON] |= BUTTON_SCOPE;
+KEY_CLASSES[TAG_ID.TABLE] |= TABLE_SCOPE;
+KEY_CLASSES[TAG_ID.HTML] |= TABLE_SCOPE;
+var FORMATTING_TAGS = new Uint8Array(NAME_KEYS);
+for (const tn of [TAG_ID.A, TAG_ID.B, TAG_ID.BIG, TAG_ID.CODE, TAG_ID.EM, TAG_ID.FONT, TAG_ID.I, TAG_ID.NOBR, TAG_ID.S, TAG_ID.SMALL, TAG_ID.STRIKE, TAG_ID.STRONG, TAG_ID.TT, TAG_ID.U]) {
+  FORMATTING_TAGS[tn] = 1;
+}
+function tagKey(ns, tagID) {
+  if (tagID === TAG_ID.UNKNOWN)
+    return -1;
+  switch (ns) {
+    case NS.HTML: {
+      return tagID;
+    }
+    case NS.SVG: {
+      return SVG_KEYS + tagID;
+    }
+    case NS.MATHML: {
+      return MATHML_KEYS + tagID;
+    }
+    default: {
+      return -1;
+    }
+  }
+}
+var OpenElementStack = class {
+  get currentTmplContentOrNode() {
+    return this._isInTemplate() ? this.treeAdapter.getTemplateContent(this.current) : this.current;
+  }
+  constructor(document, treeAdapter, handler) {
+    this.treeAdapter = treeAdapter;
+    this.handler = handler;
+    this.items = [];
+    this.tagIDs = [];
+    this.stackTop = -1;
+    this.depth = 0;
+    this.tmplCount = 0;
+    this.currentTagId = TAG_ID.UNKNOWN;
+    this.indexed = false;
+    this.below = [];
+    this.above = [];
+    this.keys = [];
+    this.keyPrev = [];
+    this.keyNext = [];
+    this.keyTops = new Int32Array(0);
+    this.specials = [];
+    this.listItemBoundaries = [];
+    this.scopeBoundaries = [];
+    this.htmlSlots = [];
+    this.formattingSlots = /* @__PURE__ */ new Map();
+    this.current = document;
+  }
+  /** The slot of an open element, or -1. */
+  _indexOf(element) {
+    if (this.indexed) {
+      const idx = this.formattingSlots.get(element);
+      if (idx !== void 0)
+        return idx;
+      if (FORMATTING_TAGS[getTagID(this.treeAdapter.getTagName(element))])
+        return -1;
+    }
+    return this.items.lastIndexOf(element, this.stackTop);
+  }
+  /** The slot of the open element below the one at `idx`, or -1. */
+  slotBelow(idx) {
+    return this.indexed ? this.below[idx] : idx - 1;
+  }
+  /** The slot of the open element above the one at `idx`, or -1. */
+  slotAbove(idx) {
+    if (this.indexed)
+      return this.above[idx];
+    return idx === this.stackTop ? -1 : idx + 1;
+  }
+  //Update current element
+  _isInTemplate() {
+    return this.currentTagId === TAG_ID.TEMPLATE && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML;
+  }
+  _updateCurrentElement() {
+    this.current = this.items[this.stackTop];
+    this.currentTagId = this.tagIDs[this.stackTop];
+  }
+  //Index
+  _nameKey(ns, tagName, create2) {
+    var _a3, _b;
+    const name2 = `${ns} ${tagName}`;
+    let key = (_a3 = this.nameKeys) === null || _a3 === void 0 ? void 0 : _a3.get(name2);
+    if (key === void 0 && create2) {
+      (_b = this.nameKeys) !== null && _b !== void 0 ? _b : this.nameKeys = /* @__PURE__ */ new Map();
+      key = NAME_KEYS + this.nameKeys.size;
+      this.nameKeys.set(name2, key);
+      if (key === this.keyTops.length) {
+        const keyTops = new Int32Array(2 * key).fill(-1);
+        keyTops.set(this.keyTops);
+        this.keyTops = keyTops;
+      }
+    }
+    return key !== null && key !== void 0 ? key : -1;
+  }
+  /** Indexes the open elements once the stack is `INDEX_DEPTH` deep. */
+  _indexAll() {
+    this.indexed = true;
+    this.keyTops = new Int32Array(NAME_KEYS).fill(-1);
+    for (let i = 0; i <= this.stackTop; i++)
+      this._index(i, i - 1);
+  }
+  /** Indexes the element at `slot`, above the open element at `belowIdx`. */
+  _index(slot, belowIdx) {
+    const element = this.items[slot];
+    const tagID = this.tagIDs[slot];
+    const ns = this.treeAdapter.getNamespaceURI(element);
+    let key = tagKey(ns, tagID);
+    if (key === -1)
+      key = this._nameKey(ns, this.treeAdapter.getTagName(element), true);
+    const keyPrev = this.keyTops[key];
+    this.keys[slot] = key;
+    this.keyPrev[slot] = keyPrev;
+    this.keyNext[slot] = -1;
+    if (keyPrev !== -1)
+      this.keyNext[keyPrev] = slot;
+    this.keyTops[key] = slot;
+    this.above[slot] = -1;
+    this._link(slot, belowIdx, ns === NS.HTML);
+    if (FORMATTING_TAGS[tagID])
+      this.formattingSlots.set(element, slot);
+  }
+  /** Puts the indexed element at `slot` above the one at `belowIdx`, and counts the elements of each class. */
+  _link(slot, belowIdx, isHtml) {
+    const key = this.keys[slot];
+    const classes = key < NAME_KEYS ? KEY_CLASSES[key] : 0;
+    this.below[slot] = belowIdx;
+    if (belowIdx === -1) {
+      this.specials[slot] = classes & SPECIAL;
+      this.listItemBoundaries[slot] = (classes & LIST_ITEM_BOUNDARY) >> 1;
+      this.scopeBoundaries[slot] = (classes & SCOPE) >> 2;
+      this.htmlSlots[slot] = isHtml ? slot : -1;
+    } else {
+      this.above[belowIdx] = slot;
+      this.specials[slot] = this.specials[belowIdx] + (classes & SPECIAL);
+      this.listItemBoundaries[slot] = this.listItemBoundaries[belowIdx] + ((classes & LIST_ITEM_BOUNDARY) >> 1);
+      this.scopeBoundaries[slot] = this.scopeBoundaries[belowIdx] + ((classes & SCOPE) >> 2);
+      this.htmlSlots[slot] = isHtml ? slot : this.htmlSlots[belowIdx];
+    }
+  }
+  /** Takes the element at `slot` out of the index, except for the links between slots. */
+  _unindex(slot) {
+    const key = this.keys[slot];
+    const keyPrev = this.keyPrev[slot];
+    const keyNext = this.keyNext[slot];
+    if (keyPrev !== -1)
+      this.keyNext[keyPrev] = keyNext;
+    if (keyNext === -1)
+      this.keyTops[key] = keyPrev;
+    else
+      this.keyPrev[keyNext] = keyPrev;
+    if (FORMATTING_TAGS[this.tagIDs[slot]])
+      this.formattingSlots.delete(this.items[slot]);
+  }
+  /** Moves the indexed element at `from` down to the free slot `to`, keeping its key chain in order. */
+  _move(from, to) {
+    const element = this.items[from];
+    const key = this.keys[from];
+    const keyPrev = this.keyPrev[from];
+    const keyNext = this.keyNext[from];
+    this.items[to] = element;
+    this.tagIDs[to] = this.tagIDs[from];
+    this.keys[to] = key;
+    this.keyPrev[to] = keyPrev;
+    this.keyNext[to] = keyNext;
+    if (keyPrev !== -1)
+      this.keyNext[keyPrev] = to;
+    if (keyNext === -1)
+      this.keyTops[key] = to;
+    else
+      this.keyPrev[keyNext] = to;
+    if (FORMATTING_TAGS[this.tagIDs[to]])
+      this.formattingSlots.set(element, to);
+  }
+  //Search by tag
+  /** The slot of the topmost open HTML element with this tag, or -1. */
+  indexOfTopmost(tagID) {
+    if (this.indexed)
+      return this.keyTops[tagID];
+    for (let i = this.stackTop; i >= 0; i--) {
+      if (this.tagIDs[i] === tagID && this.treeAdapter.getNamespaceURI(this.items[i]) === NS.HTML)
+        return i;
+    }
+    return -1;
+  }
+  /** The slot of the topmost open HTML element with any of these tags, or -1. */
+  indexOfTopmostOf(tagIDs) {
+    if (this.indexed) {
+      let top = -1;
+      for (const tagID of tagIDs) {
+        if (this.keyTops[tagID] > top)
+          top = this.keyTops[tagID];
+      }
+      return top;
+    }
+    for (let i = this.stackTop; i >= 0; i--) {
+      if (tagIDs.includes(this.tagIDs[i]) && this.treeAdapter.getNamespaceURI(this.items[i]) === NS.HTML)
+        return i;
+    }
+    return -1;
+  }
+  /** The slot of the topmost open element in this namespace with this tag name, or -1. */
+  indexOfTopmostByName(ns, tagName) {
+    if (this.indexed) {
+      let key = tagKey(ns, getTagID(tagName));
+      if (key === -1)
+        key = this._nameKey(ns, tagName, false);
+      return key === -1 ? -1 : this.keyTops[key];
+    }
+    for (let i = this.stackTop; i >= 0; i--) {
+      const element = this.items[i];
+      if (this.treeAdapter.getTagName(element) === tagName && this.treeAdapter.getNamespaceURI(element) === ns) {
+        return i;
+      }
+    }
+    return -1;
+  }
+  /** The slot of the topmost open HTML element, or -1. */
+  indexOfTopmostHtmlElement() {
+    if (this.indexed)
+      return this.stackTop === -1 ? -1 : this.htmlSlots[this.stackTop];
+    let i = this.stackTop;
+    while (i >= 0 && this.treeAdapter.getNamespaceURI(this.items[i]) !== NS.HTML)
+      i--;
+    return i;
+  }
+  /** Whether an element of the classes is open above the slot `idx`, on a stack that is not indexed. */
+  _hasAbove(idx, classes) {
+    for (let i = this.stackTop; i > idx; i--) {
+      const key = tagKey(this.treeAdapter.getNamespaceURI(this.items[i]), this.tagIDs[i]);
+      if (key !== -1 && KEY_CLASSES[key] & classes)
+        return true;
+    }
+    return false;
+  }
+  /** Whether a special element is open above the slot `idx`. */
+  hasSpecialElementAbove(idx) {
+    return this.indexed ? this.specials[this.stackTop] !== this.specials[idx] : this._hasAbove(idx, SPECIAL);
+  }
+  /** Whether a special element other than HTML `address`, `div` and `p` is open above the slot `idx`. */
+  hasListItemBoundaryAbove(idx) {
+    return this.indexed ? this.listItemBoundaries[this.stackTop] !== this.listItemBoundaries[idx] : this._hasAbove(idx, LIST_ITEM_BOUNDARY);
+  }
+  //Mutations
+  push(element, tagID) {
+    const belowIdx = this.stackTop;
+    this.stackTop++;
+    this.depth++;
+    this.items[this.stackTop] = element;
+    this.current = element;
+    this.tagIDs[this.stackTop] = tagID;
+    this.currentTagId = tagID;
+    if (this.indexed)
+      this._index(this.stackTop, belowIdx);
+    else if (this.depth === INDEX_DEPTH)
+      this._indexAll();
+    if (this._isInTemplate()) {
+      this.tmplCount++;
+    }
+    this.handler.onItemPush(element, tagID, true);
+  }
+  /** Pops the current element without calling the handler. */
+  _popCurrent() {
+    if (this.tmplCount > 0 && this._isInTemplate()) {
+      this.tmplCount--;
+    }
+    if (this.indexed) {
+      this._unindex(this.stackTop);
+      this.stackTop = this.below[this.stackTop];
+      if (this.stackTop !== -1)
+        this.above[this.stackTop] = -1;
+    } else {
+      this.stackTop--;
+    }
+    this.depth--;
+    this._updateCurrentElement();
+  }
+  pop() {
+    const popped = this.current;
+    this._popCurrent();
+    this.handler.onItemPop(popped, true);
+  }
+  replace(oldElement, newElement) {
+    const idx = this._indexOf(oldElement);
+    this.items[idx] = newElement;
+    if (this.indexed && FORMATTING_TAGS[this.tagIDs[idx]]) {
+      this.formattingSlots.delete(oldElement);
+      this.formattingSlots.set(newElement, idx);
+    }
+    if (idx === this.stackTop) {
+      this.current = newElement;
+    }
+  }
+  /**
+   * The adoption agency's last stack step: removes the formatting element at `formattingIdx` and opens `element`
+   * directly above the furthest block at `furthestBlockIdx`. On an indexed stack, only formatting elements the agency
+   * kept are still open between them; the furthest block, with those directly below it, moves down by one slot, and
+   * `element` takes the furthest block's slot. No open element above the furthest block moves, and as all these
+   * elements are HTML elements and only the furthest block is special, the counts above it stay the same.
+   */
+  replaceFormattingElement(formattingIdx, furthestBlockIdx, element, tagID) {
+    const formattingElement = this.items[formattingIdx];
+    if (!this.indexed) {
+      this.items.splice(formattingIdx, 1);
+      this.tagIDs.splice(formattingIdx, 1);
+      this.handler.onItemPop(formattingElement, false);
+      this.items.splice(furthestBlockIdx, 0, element);
+      this.tagIDs.splice(furthestBlockIdx, 0, tagID);
+      if (furthestBlockIdx === this.stackTop)
+        this._updateCurrentElement();
+      if (this.current && this.currentTagId !== void 0) {
+        this.handler.onItemPush(this.current, this.currentTagId, furthestBlockIdx === this.stackTop);
+      }
+      return;
+    }
+    const key = this.keys[formattingIdx];
+    const belowIdx = this.below[formattingIdx];
+    const aboveIdx = this.above[furthestBlockIdx];
+    const kept = [];
+    for (let i = this.above[formattingIdx]; i !== furthestBlockIdx; i = this.above[i])
+      kept.push(i);
+    const keyNext = this.keyNext[formattingIdx];
+    this._unindex(formattingIdx);
+    this.items[formattingIdx] = void 0;
+    this.handler.onItemPop(formattingElement, false);
+    let free = furthestBlockIdx - 1;
+    while (kept.length > 0 && kept[kept.length - 1] === free) {
+      kept.pop();
+      free--;
+    }
+    for (let i = free + 1; i <= furthestBlockIdx; i++)
+      this._move(i, i - 1);
+    const keyPrev = keyNext === -1 ? this.keyTops[key] : this.keyPrev[keyNext];
+    this.items[furthestBlockIdx] = element;
+    this.tagIDs[furthestBlockIdx] = tagID;
+    this.keys[furthestBlockIdx] = key;
+    this.keyPrev[furthestBlockIdx] = keyPrev;
+    this.keyNext[furthestBlockIdx] = keyNext;
+    if (keyPrev !== -1)
+      this.keyNext[keyPrev] = furthestBlockIdx;
+    if (keyNext === -1)
+      this.keyTops[key] = furthestBlockIdx;
+    else
+      this.keyPrev[keyNext] = furthestBlockIdx;
+    if (FORMATTING_TAGS[tagID])
+      this.formattingSlots.set(element, furthestBlockIdx);
+    let prev = belowIdx;
+    for (const i of kept) {
+      this._link(i, prev, true);
+      prev = i;
+    }
+    for (let i = free; i < furthestBlockIdx; i++) {
+      this._link(i, prev, true);
+      prev = i;
+    }
+    this._link(furthestBlockIdx, prev, true);
+    if (aboveIdx === -1)
+      this._updateCurrentElement();
+    if (this.current && this.currentTagId !== void 0) {
+      this.handler.onItemPush(this.current, this.currentTagId, aboveIdx === -1);
+    }
+  }
+  popUntilTagNamePopped(tagName) {
+    this.shortenToLength(Math.max(this.indexOfTopmost(tagName), 0));
+  }
+  shortenToLength(idx) {
+    while (this.stackTop >= idx) {
+      const popped = this.current;
+      this._popCurrent();
+      this.handler.onItemPop(popped, this.stackTop < idx);
+    }
+  }
+  popUntilElementPopped(element) {
+    const idx = this._indexOf(element);
+    this.shortenToLength(Math.max(idx, 0));
+  }
+  popUntilNumberedHeaderPopped() {
+    this.shortenToLength(Math.max(this.indexOfTopmostOf(NUMBERED_HEADERS2), 0));
+  }
+  popUntilTableCellPopped() {
+    this.shortenToLength(Math.max(this.indexOfTopmostOf(TABLE_CELLS), 0));
+  }
+  popAllUpToHtmlElement() {
+    this.tmplCount = 0;
+    this.shortenToLength(1);
+  }
+  clearBackToTableContext() {
+    this.shortenToLength(this.indexOfTopmostOf(TABLE_CONTEXT) + 1);
+  }
+  clearBackToTableBodyContext() {
+    this.shortenToLength(this.indexOfTopmostOf(TABLE_BODY_CONTEXT) + 1);
+  }
+  clearBackToTableRowContext() {
+    this.shortenToLength(this.indexOfTopmostOf(TABLE_ROW_CONTEXT) + 1);
+  }
+  remove(element) {
+    const idx = this._indexOf(element);
+    if (idx !== -1)
+      this.removeAt(idx);
+  }
+  /** Removes the open element at the slot `idx`; on an indexed stack, the elements above it keep their slots. */
+  removeAt(idx) {
+    if (idx === this.stackTop) {
+      this.pop();
+      return;
+    }
+    const element = this.items[idx];
+    this.depth--;
+    if (this.indexed) {
+      const classes = this.keys[idx] < NAME_KEYS ? KEY_CLASSES[this.keys[idx]] : 0;
+      const belowIdx = this.below[idx];
+      const aboveIdx = this.above[idx];
+      this._unindex(idx);
+      this.items[idx] = void 0;
+      this.below[aboveIdx] = belowIdx;
+      if (belowIdx !== -1)
+        this.above[belowIdx] = aboveIdx;
+      if (classes !== 0) {
+        for (let i = aboveIdx; i !== -1; i = this.above[i]) {
+          this.specials[i] -= classes & SPECIAL;
+          this.listItemBoundaries[i] -= (classes & LIST_ITEM_BOUNDARY) >> 1;
+          this.scopeBoundaries[i] -= (classes & SCOPE) >> 2;
+        }
+      }
+      const html = belowIdx === -1 ? -1 : this.htmlSlots[belowIdx];
+      for (let i = aboveIdx; i !== -1 && this.htmlSlots[i] === idx; i = this.above[i]) {
+        this.htmlSlots[i] = html;
+      }
+    } else {
+      this.items.splice(idx, 1);
+      this.tagIDs.splice(idx, 1);
+      this.stackTop--;
+      this._updateCurrentElement();
+    }
+    this.handler.onItemPop(element, false);
+  }
+  //Search
+  tryPeekProperlyNestedBodyElement() {
+    return this.stackTop >= 1 && this.tagIDs[1] === TAG_ID.BODY ? this.items[1] : null;
+  }
+  contains(element) {
+    return this._indexOf(element) > -1;
+  }
+  getCommonAncestor(element) {
+    const idx = this._indexOf(element);
+    const belowIdx = idx === -1 ? -1 : this.slotBelow(idx);
+    return belowIdx === -1 ? null : this.items[belowIdx];
+  }
+  isRootHtmlElementCurrent() {
+    return this.stackTop === 0 && this.tagIDs[0] === TAG_ID.HTML;
+  }
+  //Element in scope
+  /**
+   * On an indexed stack: whether no element of the `scope` class is open above the slot `target`. A target that is not
+   * open is in scope only on a stack without such an element, as a scan from the top would end there.
+   */
+  _isInScope(target2, scope3) {
+    let boundary = -1;
+    switch (scope3) {
+      case LIST_ITEM_SCOPE: {
+        boundary = Math.max(this.keyTops[TAG_ID.OL], this.keyTops[TAG_ID.UL]);
+        break;
+      }
+      case BUTTON_SCOPE: {
+        boundary = this.keyTops[TAG_ID.BUTTON];
+        break;
+      }
+      case TABLE_SCOPE: {
+        boundary = Math.max(this.keyTops[TAG_ID.TABLE], this.keyTops[TAG_ID.HTML]);
+        return target2 === -1 ? boundary === -1 : target2 >= boundary;
+      }
+      default:
+    }
+    return target2 === -1 ? boundary === -1 && (this.stackTop === -1 || this.scopeBoundaries[this.stackTop] === 0) : target2 >= boundary && this.scopeBoundaries[this.stackTop] === this.scopeBoundaries[target2];
+  }
+  /**
+   * On a stack that is not indexed: whether an HTML element with the tag, or one of the tags, and if passed the element
+   * itself, is open above every element of the `scope` class; true if neither is open.
+   */
+  _scanScope(tagID, tagIDs, scope3, element) {
+    for (let i = this.stackTop; i >= 0; i--) {
+      const key = tagKey(this.treeAdapter.getNamespaceURI(this.items[i]), this.tagIDs[i]);
+      if (key === -1)
+        continue;
+      if ((tagIDs ? tagIDs.includes(key) : key === tagID) && (!element || this.items[i] === element))
+        return true;
+      if (KEY_CLASSES[key] & scope3)
+        return false;
+    }
+    return true;
+  }
+  /** If `element` is passed, only that element (which has to be a `tagName` element) is looked for. */
+  hasInScope(tagName, element) {
+    if (!this.indexed)
+      return this._scanScope(tagName, null, SCOPE, element);
+    return this._isInScope(element ? this._indexOf(element) : this.keyTops[tagName], SCOPE);
+  }
+  hasInListItemScope(tagName) {
+    return this.indexed ? this._isInScope(this.keyTops[tagName], LIST_ITEM_SCOPE) : this._scanScope(tagName, null, LIST_ITEM_SCOPE);
+  }
+  hasInButtonScope(tagName) {
+    return this.indexed ? this._isInScope(this.keyTops[tagName], BUTTON_SCOPE) : this._scanScope(tagName, null, BUTTON_SCOPE);
+  }
+  hasNumberedHeaderInScope() {
+    return this.indexed ? this._isInScope(this.indexOfTopmostOf(NUMBERED_HEADERS2), SCOPE) : this._scanScope(TAG_ID.UNKNOWN, NUMBERED_HEADERS2, SCOPE);
+  }
+  hasInTableScope(tagName) {
+    return this.indexed ? this._isInScope(this.keyTops[tagName], TABLE_SCOPE) : this._scanScope(tagName, null, TABLE_SCOPE);
+  }
+  hasTableBodyContextInTableScope() {
+    return this.indexed ? this._isInScope(this.indexOfTopmostOf(TABLE_BODIES), TABLE_SCOPE) : this._scanScope(TAG_ID.UNKNOWN, TABLE_BODIES, TABLE_SCOPE);
+  }
+  hasInSelectScope(tagName) {
+    for (let i = this.stackTop; i >= 0; i = this.slotBelow(i)) {
+      if (this.treeAdapter.getNamespaceURI(this.items[i]) !== NS.HTML) {
+        continue;
+      }
+      switch (this.tagIDs[i]) {
+        case tagName: {
+          return true;
+        }
+        case TAG_ID.OPTION:
+        case TAG_ID.OPTGROUP: {
+          break;
+        }
+        default: {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  //Implied end tags
+  generateImpliedEndTags() {
+    while (this.currentTagId !== void 0 && IMPLICIT_END_TAG_REQUIRED.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
+      this.pop();
+    }
+  }
+  generateImpliedEndTagsThoroughly() {
+    while (this.currentTagId !== void 0 && IMPLICIT_END_TAG_REQUIRED_THOROUGHLY.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
+      this.pop();
+    }
+  }
+  generateImpliedEndTagsWithExclusion(exclusionId) {
+    while (this.currentTagId !== void 0 && this.currentTagId !== exclusionId && IMPLICIT_END_TAG_REQUIRED_THOROUGHLY.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
+      this.pop();
+    }
+  }
+};
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/formatting-element-list.js
+var NOAH_ARK_CAPACITY = 3;
+var EntryType;
+(function(EntryType2) {
+  EntryType2[EntryType2["Marker"] = 0] = "Marker";
+  EntryType2[EntryType2["Element"] = 1] = "Element";
+})(EntryType || (EntryType = {}));
+var FormattingElementList = class {
+  constructor() {
+    this.newest = null;
+    this.bookmark = null;
+    this.index = null;
+    this.elementEntries = /* @__PURE__ */ new Map();
+  }
+  /** Returns the entry's ark, or null if the entries after the last marker are not indexed. */
+  _insertElementEntry(element, token, older) {
+    const newer = older === null ? null : older.newer;
+    const entry = {
+      type: EntryType.Element,
+      element,
+      token,
+      older,
+      newer,
+      ark: null,
+      olderSameTag: null,
+      newerSameTag: null
+    };
+    if (newer === null) {
+      this.newest = entry;
+    } else {
+      newer.older = entry;
+    }
+    if (older !== null) {
+      older.newer = entry;
+    }
+    return this.index === null ? null : this._addToIndex(this.index, entry);
+  }
+  _addToIndex(index, entry) {
+    const { tagName, attrs } = entry.token;
+    const key = tagName + attrs.map(({ name: name2, value }) => `\0${name2}\0${value}`).sort().join("");
+    let ark = index.arks.get(key);
+    if (ark === void 0) {
+      ark = { entries: [], key };
+      index.arks.set(key, ark);
+    }
+    ark.entries.push(entry);
+    entry.ark = ark;
+    this.elementEntries.set(entry.element, entry);
+    let head2 = index.tagNames.get(tagName);
+    if (head2 === void 0) {
+      head2 = { olderSameTag: null };
+      index.tagNames.set(tagName, head2);
+    }
+    entry.olderSameTag = head2.olderSameTag;
+    entry.newerSameTag = head2;
+    if (head2.olderSameTag !== null) {
+      head2.olderSameTag.newerSameTag = entry;
+    }
+    head2.olderSameTag = entry;
+    return ark;
+  }
+  //Mutations
+  insertMarker() {
+    if (this.index === null) {
+      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
+        this.elementEntries.set(entry.element, entry);
+      }
+    }
+    const marker = {
+      type: EntryType.Marker,
+      older: this.newest,
+      newer: null,
+      outerIndex: this.index
+    };
+    if (this.newest !== null) {
+      this.newest.newer = marker;
+    }
+    this.newest = marker;
+    this.index = null;
+  }
+  pushElement(element, token) {
+    if (this.index === null) {
+      let oldest = null;
+      let count = 0;
+      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
+        oldest = entry;
+        count++;
+      }
+      if (count >= NOAH_ARK_CAPACITY) {
+        this.index = { arks: /* @__PURE__ */ new Map(), tagNames: /* @__PURE__ */ new Map() };
+        for (let entry = oldest; entry !== null && entry.type === EntryType.Element; entry = entry.newer) {
+          this._addToIndex(this.index, entry);
+        }
+      }
+    }
+    const ark = this._insertElementEntry(element, token, this.newest);
+    if (ark !== null && ark.entries.length > NOAH_ARK_CAPACITY) {
+      this.removeEntry(ark.entries[0]);
+    }
+  }
+  insertElementAfterBookmark(element, token) {
+    const { bookmark } = this;
+    this.bookmark = null;
+    this._insertElementEntry(element, token, bookmark);
+  }
+  removeEntry(entry) {
+    var _a3;
+    if (entry.newer === null ? this.newest !== entry : entry.newer.older !== entry) {
+      return;
+    }
+    this.elementEntries.delete(entry.element);
+    if (entry.newer === null) {
+      this.newest = entry.older;
+    } else {
+      entry.newer.older = entry.older;
+    }
+    if (entry.older !== null) {
+      entry.older.newer = entry.newer;
+    }
+    if (entry.ark !== null) {
+      const { entries, key } = entry.ark;
+      entries.splice(entries.indexOf(entry), 1);
+      if (entries.length === 0)
+        (_a3 = this.index) === null || _a3 === void 0 ? void 0 : _a3.arks.delete(key);
+    }
+    if (entry.newerSameTag !== null) {
+      entry.newerSameTag.olderSameTag = entry.olderSameTag;
+      if (entry.olderSameTag !== null) {
+        entry.olderSameTag.newerSameTag = entry.newerSameTag;
+      }
+    }
+  }
+  replaceElement(entry, element) {
+    if (this.elementEntries.delete(entry.element)) {
+      this.elementEntries.set(element, entry);
+    }
+    entry.element = element;
+  }
+  /**
+   * Clears the list of formatting elements up to the last marker.
+   *
+   * @see https://html.spec.whatwg.org/multipage/parsing.html#clear-the-list-of-active-formatting-elements-up-to-the-last-marker
+   */
+  clearToLastMarker() {
+    let marker = this.newest;
+    for (; marker !== null && marker.type === EntryType.Element; marker = marker.older) {
+      this.elementEntries.delete(marker.element);
+    }
+    this.newest = marker === null ? null : marker.older;
+    this.index = marker === null ? null : marker.outerIndex;
+    if (this.newest !== null) {
+      this.newest.newer = null;
+    }
+  }
+  //Search
+  getElementEntryInScopeWithTagName(tagName) {
+    var _a3, _b;
+    if (this.index !== null) {
+      return (_b = (_a3 = this.index.tagNames.get(tagName)) === null || _a3 === void 0 ? void 0 : _a3.olderSameTag) !== null && _b !== void 0 ? _b : null;
+    }
+    for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
+      if (entry.token.tagName === tagName) {
+        return entry;
+      }
+    }
+    return null;
+  }
+  getElementEntry(element) {
+    if (this.index === null) {
+      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
+        if (entry.element === element) {
+          return entry;
+        }
+      }
+    }
+    return this.elementEntries.get(element);
+  }
+};
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tree-adapters/default.js
+var attrListIndexes = /* @__PURE__ */ new WeakMap();
+var defaultTreeAdapter = {
+  //Node construction
+  createDocument() {
+    return {
+      nodeName: "#document",
+      mode: DOCUMENT_MODE.NO_QUIRKS,
+      childNodes: []
+    };
+  },
+  createDocumentFragment() {
+    return {
+      nodeName: "#document-fragment",
+      childNodes: []
+    };
+  },
+  createElement(tagName, namespaceURI, attrs) {
+    return {
+      nodeName: tagName,
+      tagName,
+      attrs,
+      namespaceURI,
+      childNodes: [],
+      parentNode: null
+    };
+  },
+  createCommentNode(data) {
+    return {
+      nodeName: "#comment",
+      data,
+      parentNode: null
+    };
+  },
+  createTextNode(value) {
+    return {
+      nodeName: "#text",
+      value,
+      parentNode: null
+    };
+  },
+  //Tree mutation
+  appendChild(parentNode, newNode) {
+    parentNode.childNodes.push(newNode);
+    newNode.parentNode = parentNode;
+  },
+  insertBefore(parentNode, newNode, referenceNode) {
+    const { childNodes } = parentNode;
+    const insertionIdx = childNodes[childNodes.length - 1] === referenceNode ? childNodes.length - 1 : childNodes.indexOf(referenceNode);
+    childNodes.splice(insertionIdx, 0, newNode);
+    newNode.parentNode = parentNode;
+  },
+  setTemplateContent(templateElement, contentElement) {
+    templateElement.content = contentElement;
+  },
+  getTemplateContent(templateElement) {
+    return templateElement.content;
+  },
+  setDocumentType(document, name2, publicId, systemId) {
+    const doctypeNode = document.childNodes.find((node2) => node2.nodeName === "#documentType");
+    if (doctypeNode) {
+      doctypeNode.name = name2;
+      doctypeNode.publicId = publicId;
+      doctypeNode.systemId = systemId;
+    } else {
+      const node2 = {
+        nodeName: "#documentType",
+        name: name2,
+        publicId,
+        systemId,
+        parentNode: null
+      };
+      defaultTreeAdapter.appendChild(document, node2);
+    }
+  },
+  setDocumentMode(document, mode) {
+    document.mode = mode;
+  },
+  getDocumentMode(document) {
+    return document.mode;
+  },
+  detachNode(node2) {
+    if (node2.parentNode) {
+      const { childNodes } = node2.parentNode;
+      const idx = childNodes[childNodes.length - 1] === node2 ? childNodes.length - 1 : childNodes.indexOf(node2);
+      childNodes.splice(idx, 1);
+      node2.parentNode = null;
+    }
+  },
+  insertText(parentNode, text) {
+    if (parentNode.childNodes.length > 0) {
+      const prevNode = parentNode.childNodes[parentNode.childNodes.length - 1];
+      if (defaultTreeAdapter.isTextNode(prevNode)) {
+        prevNode.value += text;
+        return;
+      }
+    }
+    defaultTreeAdapter.appendChild(parentNode, defaultTreeAdapter.createTextNode(text));
+  },
+  insertTextBefore(parentNode, text, referenceNode) {
+    const { childNodes } = parentNode;
+    const referenceIdx = childNodes[childNodes.length - 1] === referenceNode ? childNodes.length - 1 : childNodes.indexOf(referenceNode);
+    const prevNode = childNodes[referenceIdx - 1];
+    if (prevNode && defaultTreeAdapter.isTextNode(prevNode)) {
+      prevNode.value += text;
+    } else {
+      defaultTreeAdapter.insertBefore(parentNode, defaultTreeAdapter.createTextNode(text), referenceNode);
+    }
+  },
+  /**
+   * Keeps the recipient's names between merges as a map from name to position. The map is rebuilt when the list changed
+   * length or has a repeated name, or when a merged name it holds no longer names the entry at that position. A name that
+   * other code gives an existing entry between two merges is missed otherwise, and merging it appends it a second time.
+   */
+  adoptAttributes(recipient, attrs) {
+    if (attrs.length === 0 || attrs === recipient.attrs)
+      return;
+    const cached2 = attrListIndexes.get(recipient.attrs);
+    const isIndexed = (cached2 === null || cached2 === void 0 ? void 0 : cached2.size) === recipient.attrs.length && attrs.every(({ name: name2 }) => {
+      var _a3;
+      const index = cached2.get(name2);
+      return index === void 0 || ((_a3 = recipient.attrs[index]) === null || _a3 === void 0 ? void 0 : _a3.name) === name2;
+    });
+    const recipientAttrsMap = isIndexed ? cached2 : /* @__PURE__ */ new Map();
+    if (!isIndexed) {
+      for (let i = 0; i < recipient.attrs.length; i++) {
+        const attr = recipient.attrs[i];
+        if (attr !== void 0)
+          recipientAttrsMap.set(attr.name, i);
+      }
+      attrListIndexes.set(recipient.attrs, recipientAttrsMap);
+    }
+    const adoptedFrom = recipient.attrs.length;
+    for (let j = 0; j < attrs.length; j++) {
+      if (!recipientAttrsMap.has(attrs[j].name)) {
+        recipient.attrs.push(attrs[j]);
+      }
+    }
+    for (let j = adoptedFrom; j < recipient.attrs.length; j++) {
+      recipientAttrsMap.set(recipient.attrs[j].name, j);
+    }
+    if (recipientAttrsMap.size !== recipient.attrs.length) {
+      attrListIndexes.delete(recipient.attrs);
+    }
+  },
+  //Tree traversing
+  getFirstChild(node2) {
+    return node2.childNodes[0];
+  },
+  getChildNodes(node2) {
+    return node2.childNodes;
+  },
+  getParentNode(node2) {
+    return node2.parentNode;
+  },
+  getAttrList(element) {
+    return element.attrs;
+  },
+  //Node data
+  getTagName(element) {
+    return element.tagName;
+  },
+  getNamespaceURI(element) {
+    return element.namespaceURI;
+  },
+  getTextNodeContent(textNode) {
+    return textNode.value;
+  },
+  getCommentNodeContent(commentNode) {
+    return commentNode.data;
+  },
+  getDocumentTypeNodeName(doctypeNode) {
+    return doctypeNode.name;
+  },
+  getDocumentTypeNodePublicId(doctypeNode) {
+    return doctypeNode.publicId;
+  },
+  getDocumentTypeNodeSystemId(doctypeNode) {
+    return doctypeNode.systemId;
+  },
+  //Node types
+  isTextNode(node2) {
+    return node2.nodeName === "#text";
+  },
+  isCommentNode(node2) {
+    return node2.nodeName === "#comment";
+  },
+  isDocumentTypeNode(node2) {
+    return node2.nodeName === "#documentType";
+  },
+  isElementNode(node2) {
+    return Object.prototype.hasOwnProperty.call(node2, "tagName");
+  },
+  // Source code location
+  setNodeSourceCodeLocation(node2, location) {
+    node2.sourceCodeLocation = location;
+  },
+  getNodeSourceCodeLocation(node2) {
+    return node2.sourceCodeLocation;
+  },
+  updateNodeSourceCodeLocation(node2, endLocation) {
+    node2.sourceCodeLocation = { ...node2.sourceCodeLocation, ...endLocation };
+  }
+};
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/doctype.js
+var VALID_DOCTYPE_NAME = "html";
+var VALID_SYSTEM_ID = "about:legacy-compat";
+var QUIRKS_MODE_SYSTEM_ID = "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd";
+var QUIRKS_MODE_PUBLIC_ID_PREFIXES = [
+  "+//silmaril//dtd html pro v0r11 19970101//",
+  "-//as//dtd html 3.0 aswedit + extensions//",
+  "-//advasoft ltd//dtd html 3.0 aswedit + extensions//",
+  "-//ietf//dtd html 2.0 level 1//",
+  "-//ietf//dtd html 2.0 level 2//",
+  "-//ietf//dtd html 2.0 strict level 1//",
+  "-//ietf//dtd html 2.0 strict level 2//",
+  "-//ietf//dtd html 2.0 strict//",
+  "-//ietf//dtd html 2.0//",
+  "-//ietf//dtd html 2.1e//",
+  "-//ietf//dtd html 3.0//",
+  "-//ietf//dtd html 3.2 final//",
+  "-//ietf//dtd html 3.2//",
+  "-//ietf//dtd html 3//",
+  "-//ietf//dtd html level 0//",
+  "-//ietf//dtd html level 1//",
+  "-//ietf//dtd html level 2//",
+  "-//ietf//dtd html level 3//",
+  "-//ietf//dtd html strict level 0//",
+  "-//ietf//dtd html strict level 1//",
+  "-//ietf//dtd html strict level 2//",
+  "-//ietf//dtd html strict level 3//",
+  "-//ietf//dtd html strict//",
+  "-//ietf//dtd html//",
+  "-//metrius//dtd metrius presentational//",
+  "-//microsoft//dtd internet explorer 2.0 html strict//",
+  "-//microsoft//dtd internet explorer 2.0 html//",
+  "-//microsoft//dtd internet explorer 2.0 tables//",
+  "-//microsoft//dtd internet explorer 3.0 html strict//",
+  "-//microsoft//dtd internet explorer 3.0 html//",
+  "-//microsoft//dtd internet explorer 3.0 tables//",
+  "-//netscape comm. corp.//dtd html//",
+  "-//netscape comm. corp.//dtd strict html//",
+  "-//o'reilly and associates//dtd html 2.0//",
+  "-//o'reilly and associates//dtd html extended 1.0//",
+  "-//o'reilly and associates//dtd html extended relaxed 1.0//",
+  "-//sq//dtd html 2.0 hotmetal + extensions//",
+  "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
+  "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
+  "-//spyglass//dtd html 2.0 extended//",
+  "-//sun microsystems corp.//dtd hotjava html//",
+  "-//sun microsystems corp.//dtd hotjava strict html//",
+  "-//w3c//dtd html 3 1995-03-24//",
+  "-//w3c//dtd html 3.2 draft//",
+  "-//w3c//dtd html 3.2 final//",
+  "-//w3c//dtd html 3.2//",
+  "-//w3c//dtd html 3.2s draft//",
+  "-//w3c//dtd html 4.0 frameset//",
+  "-//w3c//dtd html 4.0 transitional//",
+  "-//w3c//dtd html experimental 19960712//",
+  "-//w3c//dtd html experimental 970421//",
+  "-//w3c//dtd w3 html//",
+  "-//w3o//dtd w3 html 3.0//",
+  "-//webtechs//dtd mozilla html 2.0//",
+  "-//webtechs//dtd mozilla html//"
+];
+var QUIRKS_MODE_NO_SYSTEM_ID_PUBLIC_ID_PREFIXES = [
+  ...QUIRKS_MODE_PUBLIC_ID_PREFIXES,
+  "-//w3c//dtd html 4.01 frameset//",
+  "-//w3c//dtd html 4.01 transitional//"
+];
+var QUIRKS_MODE_PUBLIC_IDS = /* @__PURE__ */ new Set([
+  "-//w3o//dtd w3 html strict 3.0//en//",
+  "-/w3c/dtd html 4.0 transitional/en",
+  "html"
+]);
+var LIMITED_QUIRKS_PUBLIC_ID_PREFIXES = ["-//w3c//dtd xhtml 1.0 frameset//", "-//w3c//dtd xhtml 1.0 transitional//"];
+var LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES = [
+  ...LIMITED_QUIRKS_PUBLIC_ID_PREFIXES,
+  "-//w3c//dtd html 4.01 frameset//",
+  "-//w3c//dtd html 4.01 transitional//"
+];
+function hasPrefix(publicId, prefixes) {
+  return prefixes.some((prefix) => publicId.startsWith(prefix));
+}
+function isConforming(token) {
+  return token.name === VALID_DOCTYPE_NAME && token.publicId === null && (token.systemId === null || token.systemId === VALID_SYSTEM_ID);
+}
+function getDocumentMode(token) {
+  if (token.name !== VALID_DOCTYPE_NAME) {
+    return DOCUMENT_MODE.QUIRKS;
+  }
+  const { systemId } = token;
+  if (systemId && systemId.toLowerCase() === QUIRKS_MODE_SYSTEM_ID) {
+    return DOCUMENT_MODE.QUIRKS;
+  }
+  let { publicId } = token;
+  if (publicId !== null) {
+    publicId = publicId.toLowerCase();
+    if (QUIRKS_MODE_PUBLIC_IDS.has(publicId)) {
+      return DOCUMENT_MODE.QUIRKS;
+    }
+    let prefixes = systemId === null ? QUIRKS_MODE_NO_SYSTEM_ID_PUBLIC_ID_PREFIXES : QUIRKS_MODE_PUBLIC_ID_PREFIXES;
+    if (hasPrefix(publicId, prefixes)) {
+      return DOCUMENT_MODE.QUIRKS;
+    }
+    prefixes = systemId === null ? LIMITED_QUIRKS_PUBLIC_ID_PREFIXES : LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES;
+    if (hasPrefix(publicId, prefixes)) {
+      return DOCUMENT_MODE.LIMITED_QUIRKS;
+    }
+  }
+  return DOCUMENT_MODE.NO_QUIRKS;
+}
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/foreign-content.js
+var MIME_TYPES = {
+  TEXT_HTML: "text/html",
+  APPLICATION_XML: "application/xhtml+xml"
+};
+var DEFINITION_URL_ATTR = "definitionurl";
+var ADJUSTED_DEFINITION_URL_ATTR = "definitionURL";
+var SVG_ATTRS_ADJUSTMENT_MAP = new Map([
+  "attributeName",
+  "attributeType",
+  "baseFrequency",
+  "baseProfile",
+  "calcMode",
+  "clipPathUnits",
+  "diffuseConstant",
+  "edgeMode",
+  "filterUnits",
+  "glyphRef",
+  "gradientTransform",
+  "gradientUnits",
+  "kernelMatrix",
+  "kernelUnitLength",
+  "keyPoints",
+  "keySplines",
+  "keyTimes",
+  "lengthAdjust",
+  "limitingConeAngle",
+  "markerHeight",
+  "markerUnits",
+  "markerWidth",
+  "maskContentUnits",
+  "maskUnits",
+  "numOctaves",
+  "pathLength",
+  "patternContentUnits",
+  "patternTransform",
+  "patternUnits",
+  "pointsAtX",
+  "pointsAtY",
+  "pointsAtZ",
+  "preserveAlpha",
+  "preserveAspectRatio",
+  "primitiveUnits",
+  "refX",
+  "refY",
+  "repeatCount",
+  "repeatDur",
+  "requiredExtensions",
+  "requiredFeatures",
+  "specularConstant",
+  "specularExponent",
+  "spreadMethod",
+  "startOffset",
+  "stdDeviation",
+  "stitchTiles",
+  "surfaceScale",
+  "systemLanguage",
+  "tableValues",
+  "targetX",
+  "targetY",
+  "textLength",
+  "viewBox",
+  "viewTarget",
+  "xChannelSelector",
+  "yChannelSelector",
+  "zoomAndPan"
+].map((attr) => [attr.toLowerCase(), attr]));
+var XML_ATTRS_ADJUSTMENT_MAP = /* @__PURE__ */ new Map([
+  ["xlink:actuate", { prefix: "xlink", name: "actuate", namespace: NS.XLINK }],
+  ["xlink:arcrole", { prefix: "xlink", name: "arcrole", namespace: NS.XLINK }],
+  ["xlink:href", { prefix: "xlink", name: "href", namespace: NS.XLINK }],
+  ["xlink:role", { prefix: "xlink", name: "role", namespace: NS.XLINK }],
+  ["xlink:show", { prefix: "xlink", name: "show", namespace: NS.XLINK }],
+  ["xlink:title", { prefix: "xlink", name: "title", namespace: NS.XLINK }],
+  ["xlink:type", { prefix: "xlink", name: "type", namespace: NS.XLINK }],
+  ["xml:lang", { prefix: "xml", name: "lang", namespace: NS.XML }],
+  ["xml:space", { prefix: "xml", name: "space", namespace: NS.XML }],
+  ["xmlns", { prefix: "", name: "xmlns", namespace: NS.XMLNS }],
+  ["xmlns:xlink", { prefix: "xmlns", name: "xlink", namespace: NS.XMLNS }]
+]);
+var SVG_TAG_NAMES_ADJUSTMENT_MAP = new Map([
+  "altGlyph",
+  "altGlyphDef",
+  "altGlyphItem",
+  "animateColor",
+  "animateMotion",
+  "animateTransform",
+  "clipPath",
+  "feBlend",
+  "feColorMatrix",
+  "feComponentTransfer",
+  "feComposite",
+  "feConvolveMatrix",
+  "feDiffuseLighting",
+  "feDisplacementMap",
+  "feDistantLight",
+  "feFlood",
+  "feFuncA",
+  "feFuncB",
+  "feFuncG",
+  "feFuncR",
+  "feGaussianBlur",
+  "feImage",
+  "feMerge",
+  "feMergeNode",
+  "feMorphology",
+  "feOffset",
+  "fePointLight",
+  "feSpecularLighting",
+  "feSpotLight",
+  "feTile",
+  "feTurbulence",
+  "foreignObject",
+  "glyphRef",
+  "linearGradient",
+  "radialGradient",
+  "textPath"
+].map((tn) => [tn.toLowerCase(), tn]));
+var EXITS_FOREIGN_CONTENT = /* @__PURE__ */ new Set([
+  TAG_ID.B,
+  TAG_ID.BIG,
+  TAG_ID.BLOCKQUOTE,
+  TAG_ID.BODY,
+  TAG_ID.BR,
+  TAG_ID.CENTER,
+  TAG_ID.CODE,
+  TAG_ID.DD,
+  TAG_ID.DIV,
+  TAG_ID.DL,
+  TAG_ID.DT,
+  TAG_ID.EM,
+  TAG_ID.EMBED,
+  TAG_ID.H1,
+  TAG_ID.H2,
+  TAG_ID.H3,
+  TAG_ID.H4,
+  TAG_ID.H5,
+  TAG_ID.H6,
+  TAG_ID.HEAD,
+  TAG_ID.HR,
+  TAG_ID.I,
+  TAG_ID.IMG,
+  TAG_ID.LI,
+  TAG_ID.LISTING,
+  TAG_ID.MENU,
+  TAG_ID.META,
+  TAG_ID.NOBR,
+  TAG_ID.OL,
+  TAG_ID.P,
+  TAG_ID.PRE,
+  TAG_ID.RUBY,
+  TAG_ID.S,
+  TAG_ID.SMALL,
+  TAG_ID.SPAN,
+  TAG_ID.STRONG,
+  TAG_ID.STRIKE,
+  TAG_ID.SUB,
+  TAG_ID.SUP,
+  TAG_ID.TABLE,
+  TAG_ID.TT,
+  TAG_ID.U,
+  TAG_ID.UL,
+  TAG_ID.VAR
+]);
+function causesExit(startTagToken) {
+  const tn = startTagToken.tagID;
+  const isFontWithAttrs = tn === TAG_ID.FONT && startTagToken.attrs.some(({ name: name2 }) => name2 === ATTRS.COLOR || name2 === ATTRS.SIZE || name2 === ATTRS.FACE);
+  return isFontWithAttrs || EXITS_FOREIGN_CONTENT.has(tn);
+}
+function adjustTokenMathMLAttrs(token) {
+  for (let i = 0; i < token.attrs.length; i++) {
+    if (token.attrs[i].name === DEFINITION_URL_ATTR) {
+      token.attrs[i].name = ADJUSTED_DEFINITION_URL_ATTR;
+      break;
+    }
+  }
+}
+function adjustTokenSVGAttrs(token) {
+  for (let i = 0; i < token.attrs.length; i++) {
+    const adjustedAttrName = SVG_ATTRS_ADJUSTMENT_MAP.get(token.attrs[i].name);
+    if (adjustedAttrName != null) {
+      token.attrs[i].name = adjustedAttrName;
+    }
+  }
+}
+function adjustTokenXMLAttrs(token) {
+  for (let i = 0; i < token.attrs.length; i++) {
+    const adjustedAttrEntry = XML_ATTRS_ADJUSTMENT_MAP.get(token.attrs[i].name);
+    if (adjustedAttrEntry) {
+      token.attrs[i].prefix = adjustedAttrEntry.prefix;
+      token.attrs[i].name = adjustedAttrEntry.name;
+      token.attrs[i].namespace = adjustedAttrEntry.namespace;
+    }
+  }
+}
+function adjustTokenSVGTagName(token) {
+  const adjustedTagName = SVG_TAG_NAMES_ADJUSTMENT_MAP.get(token.tagName);
+  if (adjustedTagName != null) {
+    token.tagName = adjustedTagName;
+    token.tagID = getTagID(token.tagName);
+  }
+}
+function isMathMLTextIntegrationPoint(tn, ns) {
+  return ns === NS.MATHML && (tn === TAG_ID.MI || tn === TAG_ID.MO || tn === TAG_ID.MN || tn === TAG_ID.MS || tn === TAG_ID.MTEXT);
+}
+function isHtmlIntegrationPoint(tn, ns, attrs) {
+  if (ns === NS.MATHML && tn === TAG_ID.ANNOTATION_XML) {
+    for (let i = 0; i < attrs.length; i++) {
+      if (attrs[i].name === ATTRS.ENCODING) {
+        const value = attrs[i].value.toLowerCase();
+        return value === MIME_TYPES.TEXT_HTML || value === MIME_TYPES.APPLICATION_XML;
+      }
+    }
+  }
+  return ns === NS.SVG && (tn === TAG_ID.FOREIGN_OBJECT || tn === TAG_ID.DESC || tn === TAG_ID.TITLE);
+}
+function isIntegrationPoint(tn, ns, attrs, foreignNS) {
+  return (!foreignNS || foreignNS === NS.HTML) && isHtmlIntegrationPoint(tn, ns, attrs) || (!foreignNS || foreignNS === NS.MATHML) && isMathMLTextIntegrationPoint(tn, ns);
+}
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/index.js
+var INSERTION_MODE_TAGS = [
+  TAG_ID.TR,
+  TAG_ID.TBODY,
+  TAG_ID.THEAD,
+  TAG_ID.TFOOT,
+  TAG_ID.CAPTION,
+  TAG_ID.COLGROUP,
+  TAG_ID.TABLE,
+  TAG_ID.FRAMESET,
+  TAG_ID.SELECT,
+  TAG_ID.TEMPLATE,
+  TAG_ID.TD,
+  TAG_ID.TH,
+  TAG_ID.HEAD,
+  TAG_ID.BODY,
+  TAG_ID.HTML
+];
+var HIDDEN_INPUT_TYPE = "hidden";
+var EMPTY_ATTRS = [];
+var AA_OUTER_LOOP_ITER = 8;
+var AA_INNER_LOOP_ITER = 3;
+var InsertionMode;
+(function(InsertionMode2) {
+  InsertionMode2[InsertionMode2["INITIAL"] = 0] = "INITIAL";
+  InsertionMode2[InsertionMode2["BEFORE_HTML"] = 1] = "BEFORE_HTML";
+  InsertionMode2[InsertionMode2["BEFORE_HEAD"] = 2] = "BEFORE_HEAD";
+  InsertionMode2[InsertionMode2["IN_HEAD"] = 3] = "IN_HEAD";
+  InsertionMode2[InsertionMode2["IN_HEAD_NO_SCRIPT"] = 4] = "IN_HEAD_NO_SCRIPT";
+  InsertionMode2[InsertionMode2["AFTER_HEAD"] = 5] = "AFTER_HEAD";
+  InsertionMode2[InsertionMode2["IN_BODY"] = 6] = "IN_BODY";
+  InsertionMode2[InsertionMode2["TEXT"] = 7] = "TEXT";
+  InsertionMode2[InsertionMode2["IN_TABLE"] = 8] = "IN_TABLE";
+  InsertionMode2[InsertionMode2["IN_TABLE_TEXT"] = 9] = "IN_TABLE_TEXT";
+  InsertionMode2[InsertionMode2["IN_CAPTION"] = 10] = "IN_CAPTION";
+  InsertionMode2[InsertionMode2["IN_COLUMN_GROUP"] = 11] = "IN_COLUMN_GROUP";
+  InsertionMode2[InsertionMode2["IN_TABLE_BODY"] = 12] = "IN_TABLE_BODY";
+  InsertionMode2[InsertionMode2["IN_ROW"] = 13] = "IN_ROW";
+  InsertionMode2[InsertionMode2["IN_CELL"] = 14] = "IN_CELL";
+  InsertionMode2[InsertionMode2["IN_SELECT"] = 15] = "IN_SELECT";
+  InsertionMode2[InsertionMode2["IN_SELECT_IN_TABLE"] = 16] = "IN_SELECT_IN_TABLE";
+  InsertionMode2[InsertionMode2["IN_TEMPLATE"] = 17] = "IN_TEMPLATE";
+  InsertionMode2[InsertionMode2["AFTER_BODY"] = 18] = "AFTER_BODY";
+  InsertionMode2[InsertionMode2["IN_FRAMESET"] = 19] = "IN_FRAMESET";
+  InsertionMode2[InsertionMode2["AFTER_FRAMESET"] = 20] = "AFTER_FRAMESET";
+  InsertionMode2[InsertionMode2["AFTER_AFTER_BODY"] = 21] = "AFTER_AFTER_BODY";
+  InsertionMode2[InsertionMode2["AFTER_AFTER_FRAMESET"] = 22] = "AFTER_AFTER_FRAMESET";
+})(InsertionMode || (InsertionMode = {}));
+var BASE_LOC = {
+  startLine: -1,
+  startCol: -1,
+  startOffset: -1,
+  endLine: -1,
+  endCol: -1,
+  endOffset: -1
+};
+var TABLE_STRUCTURE_TAGS = /* @__PURE__ */ new Set([TAG_ID.TABLE, TAG_ID.TBODY, TAG_ID.TFOOT, TAG_ID.THEAD, TAG_ID.TR]);
+var defaultParserOptions = {
+  scriptingEnabled: true,
+  sourceCodeLocationInfo: false,
+  treeAdapter: defaultTreeAdapter,
+  onParseError: null
+};
+var Parser = class {
+  constructor(options, document, fragmentContext = null, scriptHandler = null) {
+    this.fragmentContext = fragmentContext;
+    this.scriptHandler = scriptHandler;
+    this.currentToken = null;
+    this.stopped = false;
+    this.insertionMode = InsertionMode.INITIAL;
+    this.originalInsertionMode = InsertionMode.INITIAL;
+    this.headElement = null;
+    this.formElement = null;
+    this.currentNotInHTML = false;
+    this.tmplInsertionModeStack = [];
+    this.pendingCharacterTokens = [];
+    this.hasNonWhitespacePendingCharacterToken = false;
+    this.framesetOk = true;
+    this.skipNextNewLine = false;
+    this.fosterParentingEnabled = false;
+    this.options = {
+      ...defaultParserOptions,
+      ...options
+    };
+    this.treeAdapter = this.options.treeAdapter;
+    this.onParseError = this.options.onParseError;
+    if (this.onParseError) {
+      this.options.sourceCodeLocationInfo = true;
+    }
+    this.document = document !== null && document !== void 0 ? document : this.treeAdapter.createDocument();
+    this.tokenizer = new Tokenizer(this.options, this);
+    this.activeFormattingElements = new FormattingElementList();
+    this.fragmentContextID = fragmentContext ? getTagID(this.treeAdapter.getTagName(fragmentContext)) : TAG_ID.UNKNOWN;
+    this._setContextModes(fragmentContext !== null && fragmentContext !== void 0 ? fragmentContext : this.document, this.fragmentContextID);
+    this.openElements = new OpenElementStack(this.document, this.treeAdapter, this);
+  }
+  // API
+  static parse(html, options) {
+    const parser = new this(options);
+    parser.tokenizer.write(html, true);
+    return parser.document;
+  }
+  static getFragmentParser(fragmentContext, options) {
+    const opts = {
+      ...defaultParserOptions,
+      ...options
+    };
+    fragmentContext !== null && fragmentContext !== void 0 ? fragmentContext : fragmentContext = opts.treeAdapter.createElement(TAG_NAMES.TEMPLATE, NS.HTML, []);
+    const documentMock = opts.treeAdapter.createElement("documentmock", NS.HTML, []);
+    const parser = new this(opts, documentMock, fragmentContext);
+    if (parser.fragmentContextID === TAG_ID.TEMPLATE) {
+      parser.tmplInsertionModeStack.push(InsertionMode.IN_TEMPLATE);
+    }
+    parser._initTokenizerForFragmentParsing();
+    parser._insertFakeRootElement();
+    parser._resetInsertionMode();
+    parser._findFormInFragmentContext();
+    return parser;
+  }
+  getFragment() {
+    const rootElement = this.treeAdapter.getFirstChild(this.document);
+    const fragment = this.treeAdapter.createDocumentFragment();
+    this._adoptNodes(rootElement, fragment);
+    return fragment;
+  }
+  //Errors
+  /** @internal */
+  _err(token, code, beforeToken) {
+    var _a3;
+    if (!this.onParseError)
+      return;
+    const loc = (_a3 = token.location) !== null && _a3 !== void 0 ? _a3 : BASE_LOC;
+    const err = {
+      code,
+      startLine: loc.startLine,
+      startCol: loc.startCol,
+      startOffset: loc.startOffset,
+      endLine: beforeToken ? loc.startLine : loc.endLine,
+      endCol: beforeToken ? loc.startCol : loc.endCol,
+      endOffset: beforeToken ? loc.startOffset : loc.endOffset
+    };
+    this.onParseError(err);
+  }
+  //Stack events
+  /** @internal */
+  onItemPush(node2, tid, isTop) {
+    var _a3, _b;
+    (_b = (_a3 = this.treeAdapter).onItemPush) === null || _b === void 0 ? void 0 : _b.call(_a3, node2);
+    if (isTop && this.openElements.stackTop > 0)
+      this._setContextModes(node2, tid);
+  }
+  /** @internal */
+  onItemPop(node2, isTop) {
+    var _a3, _b, _c;
+    if (this.options.sourceCodeLocationInfo) {
+      this._setEndLocation(node2, this.currentToken);
+    }
+    (_b = (_a3 = this.treeAdapter).onItemPop) === null || _b === void 0 ? void 0 : _b.call(_a3, node2, this.openElements.current);
+    (_c = this.annotationXmlIntegrationPoints) === null || _c === void 0 ? void 0 : _c.delete(node2);
+    if (isTop) {
+      let current;
+      let currentTagId;
+      if (this.openElements.stackTop === 0 && this.fragmentContext) {
+        current = this.fragmentContext;
+        currentTagId = this.fragmentContextID;
+      } else {
+        ({ current, currentTagId } = this.openElements);
+      }
+      this._setContextModes(current, currentTagId);
+    }
+  }
+  _setContextModes(current, tid) {
+    const isHTML = current === this.document || current && this.treeAdapter.getNamespaceURI(current) === NS.HTML;
+    this.currentNotInHTML = !isHTML;
+    this.tokenizer.inForeignNode = !isHTML && current !== void 0 && tid !== void 0 && !this._isIntegrationPoint(tid, current);
+  }
+  /** @protected */
+  _switchToTextParsing(currentToken, nextTokenizerState) {
+    this._insertElement(currentToken, NS.HTML);
+    this.tokenizer.state = nextTokenizerState;
+    this.originalInsertionMode = this.insertionMode;
+    this.insertionMode = InsertionMode.TEXT;
+  }
+  switchToPlaintextParsing() {
+    this.insertionMode = InsertionMode.TEXT;
+    this.originalInsertionMode = InsertionMode.IN_BODY;
+    this.tokenizer.state = TokenizerMode.PLAINTEXT;
+  }
+  //Fragment parsing
+  /** @protected */
+  _getAdjustedCurrentElement() {
+    return this.openElements.stackTop === 0 && this.fragmentContext ? this.fragmentContext : this.openElements.current;
+  }
+  /** @protected */
+  _findFormInFragmentContext() {
+    let node2 = this.fragmentContext;
+    while (node2) {
+      if (this.treeAdapter.getTagName(node2) === TAG_NAMES.FORM && this.treeAdapter.getNamespaceURI(node2) === NS.HTML) {
+        this.formElement = node2;
+        break;
+      }
+      node2 = this.treeAdapter.getParentNode(node2);
+    }
+  }
+  _initTokenizerForFragmentParsing() {
+    if (!this.fragmentContext || this.treeAdapter.getNamespaceURI(this.fragmentContext) !== NS.HTML) {
+      return;
+    }
+    switch (this.fragmentContextID) {
+      case TAG_ID.TITLE:
+      case TAG_ID.TEXTAREA: {
+        this.tokenizer.state = TokenizerMode.RCDATA;
+        break;
+      }
+      case TAG_ID.STYLE:
+      case TAG_ID.XMP:
+      case TAG_ID.IFRAME:
+      case TAG_ID.NOEMBED:
+      case TAG_ID.NOFRAMES:
+      case TAG_ID.NOSCRIPT: {
+        this.tokenizer.state = TokenizerMode.RAWTEXT;
+        break;
+      }
+      case TAG_ID.SCRIPT: {
+        this.tokenizer.state = TokenizerMode.SCRIPT_DATA;
+        break;
+      }
+      case TAG_ID.PLAINTEXT: {
+        this.tokenizer.state = TokenizerMode.PLAINTEXT;
+        break;
+      }
+      default:
+    }
+  }
+  //Tree mutation
+  /** @protected */
+  _setDocumentType(token) {
+    const name2 = token.name || "";
+    const publicId = token.publicId || "";
+    const systemId = token.systemId || "";
+    this.treeAdapter.setDocumentType(this.document, name2, publicId, systemId);
+    if (token.location) {
+      const documentChildren = this.treeAdapter.getChildNodes(this.document);
+      const docTypeNode = documentChildren.find((node2) => this.treeAdapter.isDocumentTypeNode(node2));
+      if (docTypeNode) {
+        this.treeAdapter.setNodeSourceCodeLocation(docTypeNode, token.location);
+      }
+    }
+  }
+  /** @protected */
+  _attachElementToTree(element, location, insertionLocation) {
+    if (this.options.sourceCodeLocationInfo) {
+      const loc = location && {
+        ...location,
+        startTag: location
+      };
+      this.treeAdapter.setNodeSourceCodeLocation(element, loc);
+    }
+    if (insertionLocation.beforeElement) {
+      this.treeAdapter.insertBefore(insertionLocation.parent, element, insertionLocation.beforeElement);
+    } else {
+      this.treeAdapter.appendChild(insertionLocation.parent, element);
+    }
+  }
+  /** @protected */
+  _getInsertionLocation() {
+    var _a3;
+    if (this._shouldFosterParentOnInsertion()) {
+      return this._findFosterParentingLocation();
+    }
+    return {
+      parent: (_a3 = this.openElements.currentTmplContentOrNode) !== null && _a3 !== void 0 ? _a3 : this.document,
+      beforeElement: null
+    };
+  }
+  /** @protected */
+  _createElement(tagName, namespaceURI, attrs, intendedParent) {
+    var _a3, _b;
+    const element = this.treeAdapter.createElement(tagName, namespaceURI, attrs);
+    (_b = (_a3 = this.treeAdapter).onElementCreated) === null || _b === void 0 ? void 0 : _b.call(_a3, element, {
+      intendedParent,
+      formElement: this.formElement,
+      isInTemplate: this.openElements.tmplCount > 0
+    });
+    return element;
+  }
+  /**
+   * For self-closing tags. Add an element to the tree, but skip adding it
+   * to the stack.
+   */
+  /** @protected */
+  _appendElement(token, namespaceURI) {
+    const insertionLocation = this._getInsertionLocation();
+    const element = this._createElement(token.tagName, namespaceURI, token.attrs, insertionLocation.parent);
+    this._attachElementToTree(element, token.location, insertionLocation);
+  }
+  /** @protected */
+  _insertElement(token, namespaceURI) {
+    const insertionLocation = this._getInsertionLocation();
+    const element = this._createElement(token.tagName, namespaceURI, token.attrs, insertionLocation.parent);
+    this._attachElementToTree(element, token.location, insertionLocation);
+    this.openElements.push(element, token.tagID);
+  }
+  /** @protected */
+  _insertFakeElement(tagName, tagID) {
+    const insertionLocation = this._getInsertionLocation();
+    const element = this._createElement(tagName, NS.HTML, [], insertionLocation.parent);
+    this._attachElementToTree(element, null, insertionLocation);
+    this.openElements.push(element, tagID);
+  }
+  /** @protected */
+  _insertTemplate(token) {
+    const insertionLocation = this._getInsertionLocation();
+    const tmpl = this._createElement(token.tagName, NS.HTML, token.attrs, insertionLocation.parent);
+    const content = this.treeAdapter.createDocumentFragment();
+    this.treeAdapter.setTemplateContent(tmpl, content);
+    this._attachElementToTree(tmpl, token.location, insertionLocation);
+    this.openElements.push(tmpl, token.tagID);
+    if (this.options.sourceCodeLocationInfo)
+      this.treeAdapter.setNodeSourceCodeLocation(content, null);
+  }
+  /** @protected */
+  _insertFakeRootElement() {
+    const element = this._createElement(TAG_NAMES.HTML, NS.HTML, [], this.document);
+    if (this.options.sourceCodeLocationInfo)
+      this.treeAdapter.setNodeSourceCodeLocation(element, null);
+    this.treeAdapter.appendChild(this.document, element);
+    this.openElements.push(element, TAG_ID.HTML);
+  }
+  /** @protected */
+  _appendCommentNode(token, parent) {
+    const commentNode = this.treeAdapter.createCommentNode(token.data);
+    this.treeAdapter.appendChild(parent, commentNode);
+    if (this.options.sourceCodeLocationInfo) {
+      this.treeAdapter.setNodeSourceCodeLocation(commentNode, token.location);
+    }
+  }
+  /** @protected */
+  _insertCharacters(token) {
+    let parent;
+    let beforeElement;
+    if (this._shouldFosterParentOnInsertion()) {
+      ({ parent, beforeElement } = this._findFosterParentingLocation());
+      if (beforeElement) {
+        this.treeAdapter.insertTextBefore(parent, token.chars, beforeElement);
+      } else {
+        this.treeAdapter.insertText(parent, token.chars);
+      }
+    } else {
+      parent = this.openElements.currentTmplContentOrNode;
+      this.treeAdapter.insertText(parent, token.chars);
+    }
+    if (!token.location)
+      return;
+    const siblings = this.treeAdapter.getChildNodes(parent);
+    const textNodeIdx = beforeElement ? siblings.lastIndexOf(beforeElement) : siblings.length;
+    const textNode = siblings[textNodeIdx - 1];
+    const tnLoc = this.treeAdapter.getNodeSourceCodeLocation(textNode);
+    if (tnLoc) {
+      const { endLine, endCol, endOffset } = token.location;
+      this.treeAdapter.updateNodeSourceCodeLocation(textNode, { endLine, endCol, endOffset });
+    } else if (this.options.sourceCodeLocationInfo) {
+      this.treeAdapter.setNodeSourceCodeLocation(textNode, token.location);
+    }
+  }
+  /** @protected */
+  _adoptNodes(donor, recipient) {
+    const children = [...this.treeAdapter.getChildNodes(donor)];
+    for (let i = children.length - 1; i >= 0; i--) {
+      this.treeAdapter.detachNode(children[i]);
+    }
+    for (const child of children) {
+      this.treeAdapter.appendChild(recipient, child);
+    }
+  }
+  /** @protected */
+  _setEndLocation(element, closingToken) {
+    if (this.treeAdapter.getNodeSourceCodeLocation(element) && closingToken.location) {
+      const ctLoc = closingToken.location;
+      const tn = this.treeAdapter.getTagName(element);
+      const endLoc = (
+        // NOTE: For cases like <p> <p> </p> - First 'p' closes without a closing
+        // tag and for cases like <td> <p> </td> - 'p' closes without a closing tag.
+        closingToken.type === TokenType.END_TAG && tn === closingToken.tagName ? {
+          endTag: { ...ctLoc },
+          endLine: ctLoc.endLine,
+          endCol: ctLoc.endCol,
+          endOffset: ctLoc.endOffset
+        } : {
+          endLine: ctLoc.startLine,
+          endCol: ctLoc.startCol,
+          endOffset: ctLoc.startOffset
+        }
+      );
+      this.treeAdapter.updateNodeSourceCodeLocation(element, endLoc);
+    }
+  }
+  //Token processing
+  shouldProcessStartTagTokenInForeignContent(token) {
+    if (!this.currentNotInHTML)
+      return false;
+    let current;
+    let currentTagId;
+    if (this.openElements.stackTop === 0 && this.fragmentContext) {
+      current = this.fragmentContext;
+      currentTagId = this.fragmentContextID;
+    } else {
+      ({ current, currentTagId } = this.openElements);
+    }
+    if (token.tagID === TAG_ID.SVG && this.treeAdapter.getTagName(current) === TAG_NAMES.ANNOTATION_XML && this.treeAdapter.getNamespaceURI(current) === NS.MATHML) {
+      return false;
+    }
+    return (
+      // Check that `current` is not an integration point for HTML or MathML elements.
+      this.tokenizer.inForeignNode || // If it _is_ an integration point, then we might have to check that it is not an HTML
+      // integration point.
+      (token.tagID === TAG_ID.MGLYPH || token.tagID === TAG_ID.MALIGNMARK) && currentTagId !== void 0 && !this._isIntegrationPoint(currentTagId, current, NS.HTML)
+    );
+  }
+  /** @protected */
+  _processToken(token) {
+    switch (token.type) {
+      case TokenType.CHARACTER: {
+        this.onCharacter(token);
+        break;
+      }
+      case TokenType.NULL_CHARACTER: {
+        this.onNullCharacter(token);
+        break;
+      }
+      case TokenType.COMMENT: {
+        this.onComment(token);
+        break;
+      }
+      case TokenType.DOCTYPE: {
+        this.onDoctype(token);
+        break;
+      }
+      case TokenType.START_TAG: {
+        this._processStartTag(token);
+        break;
+      }
+      case TokenType.END_TAG: {
+        this.onEndTag(token);
+        break;
+      }
+      case TokenType.EOF: {
+        this.onEof(token);
+        break;
+      }
+      case TokenType.WHITESPACE_CHARACTER: {
+        this.onWhitespaceCharacter(token);
+        break;
+      }
+    }
+  }
+  /** @protected */
+  _isIntegrationPoint(tid, element, foreignNS) {
+    var _a3;
+    const ns = this.treeAdapter.getNamespaceURI(element);
+    if (tid === TAG_ID.ANNOTATION_XML && ns === NS.MATHML && foreignNS !== NS.MATHML) {
+      const verdicts = (_a3 = this.annotationXmlIntegrationPoints) !== null && _a3 !== void 0 ? _a3 : this.annotationXmlIntegrationPoints = /* @__PURE__ */ new Map();
+      let isIntegrationPoint2 = verdicts.get(element);
+      if (isIntegrationPoint2 === void 0) {
+        isIntegrationPoint2 = isIntegrationPoint(tid, ns, this.treeAdapter.getAttrList(element));
+        verdicts.set(element, isIntegrationPoint2);
+      }
+      return isIntegrationPoint2;
+    }
+    return isIntegrationPoint(tid, ns, EMPTY_ATTRS, foreignNS);
+  }
+  //Active formatting elements reconstruction
+  /** @protected */
+  _reconstructActiveFormattingElements() {
+    let oldest = null;
+    for (let entry = this.activeFormattingElements.newest; entry !== null && entry.type === EntryType.Element && !this.openElements.contains(entry.element); entry = entry.older) {
+      oldest = entry;
+    }
+    for (let entry = oldest; entry !== null && entry.type === EntryType.Element; entry = entry.newer) {
+      this._insertElement(entry.token, this.treeAdapter.getNamespaceURI(entry.element));
+      this.activeFormattingElements.replaceElement(entry, this.openElements.current);
+    }
+  }
+  //Close elements
+  /** @protected */
+  _closeTableCell() {
+    this.openElements.generateImpliedEndTags();
+    this.openElements.popUntilTableCellPopped();
+    this.activeFormattingElements.clearToLastMarker();
+    this.insertionMode = InsertionMode.IN_ROW;
+  }
+  /** @protected */
+  _closePElement() {
+    this.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.P);
+    this.openElements.popUntilTagNamePopped(TAG_ID.P);
+  }
+  //Insertion modes
+  /** @protected */
+  _resetInsertionMode() {
+    const i = this.openElements.indexOfTopmostOf(INSERTION_MODE_TAGS);
+    const tn = i === 0 && this.fragmentContext ? this.fragmentContextID : this.openElements.tagIDs[i];
+    const node2 = i === 0 && this.fragmentContext ? this.fragmentContext : this.openElements.items[i];
+    if (node2 !== void 0 && this.treeAdapter.getNamespaceURI(node2) === NS.HTML) {
+      switch (tn) {
+        case TAG_ID.TR: {
+          this.insertionMode = InsertionMode.IN_ROW;
+          return;
+        }
+        case TAG_ID.TBODY:
+        case TAG_ID.THEAD:
+        case TAG_ID.TFOOT: {
+          this.insertionMode = InsertionMode.IN_TABLE_BODY;
+          return;
+        }
+        case TAG_ID.CAPTION: {
+          this.insertionMode = InsertionMode.IN_CAPTION;
+          return;
+        }
+        case TAG_ID.COLGROUP: {
+          this.insertionMode = InsertionMode.IN_COLUMN_GROUP;
+          return;
+        }
+        case TAG_ID.TABLE: {
+          this.insertionMode = InsertionMode.IN_TABLE;
+          return;
+        }
+        case TAG_ID.BODY: {
+          this.insertionMode = InsertionMode.IN_BODY;
+          return;
+        }
+        case TAG_ID.FRAMESET: {
+          this.insertionMode = InsertionMode.IN_FRAMESET;
+          return;
+        }
+        case TAG_ID.SELECT: {
+          this._resetInsertionModeForSelect(i);
+          return;
+        }
+        case TAG_ID.TEMPLATE: {
+          this.insertionMode = this.tmplInsertionModeStack[this.tmplInsertionModeStack.length - 1];
+          return;
+        }
+        case TAG_ID.HTML: {
+          this.insertionMode = this.headElement ? InsertionMode.AFTER_HEAD : InsertionMode.BEFORE_HEAD;
+          return;
+        }
+        case TAG_ID.TD:
+        case TAG_ID.TH: {
+          if (i > 0) {
+            this.insertionMode = InsertionMode.IN_CELL;
+            return;
+          }
+          break;
+        }
+        case TAG_ID.HEAD: {
+          if (i > 0) {
+            this.insertionMode = InsertionMode.IN_HEAD;
+            return;
+          }
+          break;
+        }
+      }
+    }
+    this.insertionMode = InsertionMode.IN_BODY;
+  }
+  /** @protected */
+  _resetInsertionModeForSelect(selectIdx) {
+    if (selectIdx > 0) {
+      const tableIdx = this.openElements.indexOfTopmost(TAG_ID.TABLE);
+      if (tableIdx > 0 && tableIdx > this.openElements.indexOfTopmost(TAG_ID.TEMPLATE)) {
+        this.insertionMode = InsertionMode.IN_SELECT_IN_TABLE;
+        return;
+      }
+    }
+    this.insertionMode = InsertionMode.IN_SELECT;
+  }
+  //Foster parenting
+  /** @protected */
+  _isElementCausesFosterParenting(tn) {
+    return TABLE_STRUCTURE_TAGS.has(tn);
+  }
+  /** @protected */
+  _shouldFosterParentOnInsertion() {
+    return this.fosterParentingEnabled && this.openElements.currentTagId !== void 0 && this._isElementCausesFosterParenting(this.openElements.currentTagId);
+  }
+  /** @protected */
+  _findFosterParentingLocation() {
+    const { openElements } = this;
+    const tableIdx = openElements.indexOfTopmost(TAG_ID.TABLE);
+    const templateIdx = openElements.indexOfTopmost(TAG_ID.TEMPLATE);
+    if (templateIdx > tableIdx) {
+      return {
+        parent: this.treeAdapter.getTemplateContent(openElements.items[templateIdx]),
+        beforeElement: null
+      };
+    }
+    if (tableIdx !== -1) {
+      const table = openElements.items[tableIdx];
+      const parent = this.treeAdapter.getParentNode(table);
+      if (parent) {
+        return { parent, beforeElement: table };
+      }
+      return { parent: openElements.items[openElements.slotBelow(tableIdx)], beforeElement: null };
+    }
+    return { parent: openElements.items[0], beforeElement: null };
+  }
+  /** @protected */
+  _fosterParentElement(element) {
+    const location = this._findFosterParentingLocation();
+    if (location.beforeElement) {
+      this.treeAdapter.insertBefore(location.parent, element, location.beforeElement);
+    } else {
+      this.treeAdapter.appendChild(location.parent, element);
+    }
+  }
+  //Special elements
+  /** @protected */
+  _isSpecialElement(element, id5) {
+    const ns = this.treeAdapter.getNamespaceURI(element);
+    return SPECIAL_ELEMENTS[ns].has(id5);
+  }
+  /** @internal */
+  onCharacter(token) {
+    this.skipNextNewLine = false;
+    if (this.tokenizer.inForeignNode) {
+      characterInForeignContent(this, token);
+      return;
+    }
+    switch (this.insertionMode) {
+      case InsertionMode.INITIAL: {
+        tokenInInitialMode(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HTML: {
+        tokenBeforeHtml(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HEAD: {
+        tokenBeforeHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD: {
+        tokenInHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD_NO_SCRIPT: {
+        tokenInHeadNoScript(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_HEAD: {
+        tokenAfterHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_BODY:
+      case InsertionMode.IN_CAPTION:
+      case InsertionMode.IN_CELL:
+      case InsertionMode.IN_TEMPLATE: {
+        characterInBody(this, token);
+        break;
+      }
+      case InsertionMode.TEXT:
+      case InsertionMode.IN_SELECT:
+      case InsertionMode.IN_SELECT_IN_TABLE: {
+        this._insertCharacters(token);
+        break;
+      }
+      case InsertionMode.IN_TABLE:
+      case InsertionMode.IN_TABLE_BODY:
+      case InsertionMode.IN_ROW: {
+        characterInTable(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE_TEXT: {
+        characterInTableText(this, token);
+        break;
+      }
+      case InsertionMode.IN_COLUMN_GROUP: {
+        tokenInColumnGroup(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_BODY: {
+        tokenAfterBody(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_AFTER_BODY: {
+        tokenAfterAfterBody(this, token);
+        break;
+      }
+      default:
+    }
+  }
+  /** @internal */
+  onNullCharacter(token) {
+    this.skipNextNewLine = false;
+    if (this.tokenizer.inForeignNode) {
+      nullCharacterInForeignContent(this, token);
+      return;
+    }
+    switch (this.insertionMode) {
+      case InsertionMode.INITIAL: {
+        tokenInInitialMode(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HTML: {
+        tokenBeforeHtml(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HEAD: {
+        tokenBeforeHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD: {
+        tokenInHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD_NO_SCRIPT: {
+        tokenInHeadNoScript(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_HEAD: {
+        tokenAfterHead(this, token);
+        break;
+      }
+      case InsertionMode.TEXT: {
+        this._insertCharacters(token);
+        break;
+      }
+      case InsertionMode.IN_TABLE:
+      case InsertionMode.IN_TABLE_BODY:
+      case InsertionMode.IN_ROW: {
+        characterInTable(this, token);
+        break;
+      }
+      case InsertionMode.IN_COLUMN_GROUP: {
+        tokenInColumnGroup(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_BODY: {
+        tokenAfterBody(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_AFTER_BODY: {
+        tokenAfterAfterBody(this, token);
+        break;
+      }
+      default:
+    }
+  }
+  /** @internal */
+  onComment(token) {
+    this.skipNextNewLine = false;
+    if (this.currentNotInHTML) {
+      appendComment(this, token);
+      return;
+    }
+    switch (this.insertionMode) {
+      case InsertionMode.INITIAL:
+      case InsertionMode.BEFORE_HTML:
+      case InsertionMode.BEFORE_HEAD:
+      case InsertionMode.IN_HEAD:
+      case InsertionMode.IN_HEAD_NO_SCRIPT:
+      case InsertionMode.AFTER_HEAD:
+      case InsertionMode.IN_BODY:
+      case InsertionMode.IN_TABLE:
+      case InsertionMode.IN_CAPTION:
+      case InsertionMode.IN_COLUMN_GROUP:
+      case InsertionMode.IN_TABLE_BODY:
+      case InsertionMode.IN_ROW:
+      case InsertionMode.IN_CELL:
+      case InsertionMode.IN_SELECT:
+      case InsertionMode.IN_SELECT_IN_TABLE:
+      case InsertionMode.IN_TEMPLATE:
+      case InsertionMode.IN_FRAMESET:
+      case InsertionMode.AFTER_FRAMESET: {
+        appendComment(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE_TEXT: {
+        tokenInTableText(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_BODY: {
+        appendCommentToRootHtmlElement(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_AFTER_BODY:
+      case InsertionMode.AFTER_AFTER_FRAMESET: {
+        appendCommentToDocument(this, token);
+        break;
+      }
+      default:
+    }
+  }
+  /** @internal */
+  onDoctype(token) {
+    this.skipNextNewLine = false;
+    switch (this.insertionMode) {
+      case InsertionMode.INITIAL: {
+        doctypeInInitialMode(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HEAD:
+      case InsertionMode.IN_HEAD:
+      case InsertionMode.IN_HEAD_NO_SCRIPT:
+      case InsertionMode.AFTER_HEAD: {
+        this._err(token, ERR.misplacedDoctype);
+        break;
+      }
+      case InsertionMode.IN_TABLE_TEXT: {
+        tokenInTableText(this, token);
+        break;
+      }
+      default:
+    }
+  }
+  /** @internal */
+  onStartTag(token) {
+    this.skipNextNewLine = false;
+    this.currentToken = token;
+    this._processStartTag(token);
+    if (token.selfClosing && !token.ackSelfClosing) {
+      this._err(token, ERR.nonVoidHtmlElementStartTagWithTrailingSolidus);
+    }
+  }
+  /**
+   * Processes a given start tag.
+   *
+   * `onStartTag` checks if a self-closing tag was recognized. When a token
+   * is moved inbetween multiple insertion modes, this check for self-closing
+   * could lead to false positives. To avoid this, `_processStartTag` is used
+   * for nested calls.
+   *
+   * @param token The token to process.
+   * @protected
+   */
+  _processStartTag(token) {
+    if (this.shouldProcessStartTagTokenInForeignContent(token)) {
+      startTagInForeignContent(this, token);
+    } else {
+      this._startTagOutsideForeignContent(token);
+    }
+  }
+  /** @protected */
+  _startTagOutsideForeignContent(token) {
+    switch (this.insertionMode) {
+      case InsertionMode.INITIAL: {
+        tokenInInitialMode(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HTML: {
+        startTagBeforeHtml(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HEAD: {
+        startTagBeforeHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD: {
+        startTagInHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD_NO_SCRIPT: {
+        startTagInHeadNoScript(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_HEAD: {
+        startTagAfterHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_BODY: {
+        startTagInBody(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE: {
+        startTagInTable(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE_TEXT: {
+        tokenInTableText(this, token);
+        break;
+      }
+      case InsertionMode.IN_CAPTION: {
+        startTagInCaption(this, token);
+        break;
+      }
+      case InsertionMode.IN_COLUMN_GROUP: {
+        startTagInColumnGroup(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE_BODY: {
+        startTagInTableBody(this, token);
+        break;
+      }
+      case InsertionMode.IN_ROW: {
+        startTagInRow(this, token);
+        break;
+      }
+      case InsertionMode.IN_CELL: {
+        startTagInCell(this, token);
+        break;
+      }
+      case InsertionMode.IN_SELECT: {
+        startTagInSelect(this, token);
+        break;
+      }
+      case InsertionMode.IN_SELECT_IN_TABLE: {
+        startTagInSelectInTable(this, token);
+        break;
+      }
+      case InsertionMode.IN_TEMPLATE: {
+        startTagInTemplate(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_BODY: {
+        startTagAfterBody(this, token);
+        break;
+      }
+      case InsertionMode.IN_FRAMESET: {
+        startTagInFrameset(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_FRAMESET: {
+        startTagAfterFrameset(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_AFTER_BODY: {
+        startTagAfterAfterBody(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_AFTER_FRAMESET: {
+        startTagAfterAfterFrameset(this, token);
+        break;
+      }
+      default:
+    }
+  }
+  /** @internal */
+  onEndTag(token) {
+    this.skipNextNewLine = false;
+    this.currentToken = token;
+    if (this.currentNotInHTML) {
+      endTagInForeignContent(this, token);
+    } else {
+      this._endTagOutsideForeignContent(token);
+    }
+  }
+  /** @protected */
+  _endTagOutsideForeignContent(token) {
+    switch (this.insertionMode) {
+      case InsertionMode.INITIAL: {
+        tokenInInitialMode(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HTML: {
+        endTagBeforeHtml(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HEAD: {
+        endTagBeforeHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD: {
+        endTagInHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD_NO_SCRIPT: {
+        endTagInHeadNoScript(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_HEAD: {
+        endTagAfterHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_BODY: {
+        endTagInBody(this, token);
+        break;
+      }
+      case InsertionMode.TEXT: {
+        endTagInText(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE: {
+        endTagInTable(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE_TEXT: {
+        tokenInTableText(this, token);
+        break;
+      }
+      case InsertionMode.IN_CAPTION: {
+        endTagInCaption(this, token);
+        break;
+      }
+      case InsertionMode.IN_COLUMN_GROUP: {
+        endTagInColumnGroup(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE_BODY: {
+        endTagInTableBody(this, token);
+        break;
+      }
+      case InsertionMode.IN_ROW: {
+        endTagInRow(this, token);
+        break;
+      }
+      case InsertionMode.IN_CELL: {
+        endTagInCell(this, token);
+        break;
+      }
+      case InsertionMode.IN_SELECT: {
+        endTagInSelect(this, token);
+        break;
+      }
+      case InsertionMode.IN_SELECT_IN_TABLE: {
+        endTagInSelectInTable(this, token);
+        break;
+      }
+      case InsertionMode.IN_TEMPLATE: {
+        endTagInTemplate(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_BODY: {
+        endTagAfterBody(this, token);
+        break;
+      }
+      case InsertionMode.IN_FRAMESET: {
+        endTagInFrameset(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_FRAMESET: {
+        endTagAfterFrameset(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_AFTER_BODY: {
+        tokenAfterAfterBody(this, token);
+        break;
+      }
+      default:
+    }
+  }
+  /** @internal */
+  onEof(token) {
+    switch (this.insertionMode) {
+      case InsertionMode.INITIAL: {
+        tokenInInitialMode(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HTML: {
+        tokenBeforeHtml(this, token);
+        break;
+      }
+      case InsertionMode.BEFORE_HEAD: {
+        tokenBeforeHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD: {
+        tokenInHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_HEAD_NO_SCRIPT: {
+        tokenInHeadNoScript(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_HEAD: {
+        tokenAfterHead(this, token);
+        break;
+      }
+      case InsertionMode.IN_BODY:
+      case InsertionMode.IN_TABLE:
+      case InsertionMode.IN_CAPTION:
+      case InsertionMode.IN_COLUMN_GROUP:
+      case InsertionMode.IN_TABLE_BODY:
+      case InsertionMode.IN_ROW:
+      case InsertionMode.IN_CELL:
+      case InsertionMode.IN_SELECT:
+      case InsertionMode.IN_SELECT_IN_TABLE: {
+        eofInBody(this, token);
+        break;
+      }
+      case InsertionMode.TEXT: {
+        eofInText(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE_TEXT: {
+        tokenInTableText(this, token);
+        break;
+      }
+      case InsertionMode.IN_TEMPLATE: {
+        eofInTemplate(this, token);
+        break;
+      }
+      case InsertionMode.AFTER_BODY:
+      case InsertionMode.IN_FRAMESET:
+      case InsertionMode.AFTER_FRAMESET:
+      case InsertionMode.AFTER_AFTER_BODY:
+      case InsertionMode.AFTER_AFTER_FRAMESET: {
+        stopParsing(this, token);
+        break;
+      }
+      default:
+    }
+  }
+  /** @internal */
+  onWhitespaceCharacter(token) {
+    if (this.skipNextNewLine) {
+      this.skipNextNewLine = false;
+      if (token.chars.charCodeAt(0) === CODE_POINTS.LINE_FEED) {
+        if (token.chars.length === 1) {
+          return;
+        }
+        token.chars = token.chars.substr(1);
+      }
+    }
+    if (this.tokenizer.inForeignNode) {
+      this._insertCharacters(token);
+      return;
+    }
+    switch (this.insertionMode) {
+      case InsertionMode.IN_HEAD:
+      case InsertionMode.IN_HEAD_NO_SCRIPT:
+      case InsertionMode.AFTER_HEAD:
+      case InsertionMode.TEXT:
+      case InsertionMode.IN_COLUMN_GROUP:
+      case InsertionMode.IN_SELECT:
+      case InsertionMode.IN_SELECT_IN_TABLE:
+      case InsertionMode.IN_FRAMESET:
+      case InsertionMode.AFTER_FRAMESET: {
+        this._insertCharacters(token);
+        break;
+      }
+      case InsertionMode.IN_BODY:
+      case InsertionMode.IN_CAPTION:
+      case InsertionMode.IN_CELL:
+      case InsertionMode.IN_TEMPLATE:
+      case InsertionMode.AFTER_BODY:
+      case InsertionMode.AFTER_AFTER_BODY:
+      case InsertionMode.AFTER_AFTER_FRAMESET: {
+        whitespaceCharacterInBody(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE:
+      case InsertionMode.IN_TABLE_BODY:
+      case InsertionMode.IN_ROW: {
+        characterInTable(this, token);
+        break;
+      }
+      case InsertionMode.IN_TABLE_TEXT: {
+        whitespaceCharacterInTableText(this, token);
+        break;
+      }
+      default:
+    }
+  }
+};
+function aaObtainFormattingElementEntry(p, token) {
+  let formattingElementEntry = p.activeFormattingElements.getElementEntryInScopeWithTagName(token.tagName);
+  if (formattingElementEntry) {
+    if (!p.openElements.contains(formattingElementEntry.element)) {
+      p.activeFormattingElements.removeEntry(formattingElementEntry);
+      formattingElementEntry = null;
+    } else if (!p.openElements.hasInScope(token.tagID, formattingElementEntry.element)) {
+      formattingElementEntry = null;
+    }
+  } else {
+    genericEndTagInBody(p, token);
+  }
+  return formattingElementEntry;
+}
+function aaObtainFurthestBlock(p, formattingElementEntry) {
+  const { openElements } = p;
+  const formattingIdx = openElements._indexOf(formattingElementEntry.element);
+  for (let idx = openElements.slotAbove(formattingIdx); idx !== -1; idx = openElements.slotAbove(idx)) {
+    if (p._isSpecialElement(openElements.items[idx], openElements.tagIDs[idx])) {
+      return idx;
+    }
+  }
+  openElements.shortenToLength(formattingIdx);
+  p.activeFormattingElements.removeEntry(formattingElementEntry);
+  return -1;
+}
+function aaInnerLoop(p, furthestBlockIdx, formattingElement) {
+  const furthestBlock = p.openElements.items[furthestBlockIdx];
+  let lastElement = furthestBlock;
+  let nextIdx = p.openElements.slotBelow(furthestBlockIdx);
+  const intendedParent = p.openElements.getCommonAncestor(formattingElement);
+  for (let i = 0, idx = nextIdx; p.openElements.items[idx] !== formattingElement; i++, idx = nextIdx) {
+    let element = p.openElements.items[idx];
+    nextIdx = p.openElements.slotBelow(idx);
+    const elementEntry = p.activeFormattingElements.getElementEntry(element);
+    const counterOverflow = elementEntry && i >= AA_INNER_LOOP_ITER;
+    const shouldRemoveFromOpenElements = !elementEntry || counterOverflow;
+    if (shouldRemoveFromOpenElements) {
+      if (counterOverflow) {
+        p.activeFormattingElements.removeEntry(elementEntry);
+      }
+      p.openElements.removeAt(idx);
+    } else {
+      element = aaRecreateElementFromEntry(p, elementEntry, intendedParent);
+      if (lastElement === furthestBlock) {
+        p.activeFormattingElements.bookmark = elementEntry;
+      }
+      p.treeAdapter.detachNode(lastElement);
+      p.treeAdapter.appendChild(element, lastElement);
+      lastElement = element;
+    }
+  }
+  return lastElement;
+}
+function aaRecreateElementFromEntry(p, elementEntry, intendedParent) {
+  const ns = p.treeAdapter.getNamespaceURI(elementEntry.element);
+  const newElement = p._createElement(elementEntry.token.tagName, ns, elementEntry.token.attrs, intendedParent);
+  p.openElements.replace(elementEntry.element, newElement);
+  p.activeFormattingElements.replaceElement(elementEntry, newElement);
+  return newElement;
+}
+function aaInsertLastNodeInCommonAncestor(p, commonAncestor, lastElement) {
+  const tn = p.treeAdapter.getTagName(commonAncestor);
+  const tid = getTagID(tn);
+  if (p._isElementCausesFosterParenting(tid)) {
+    p._fosterParentElement(lastElement);
+  } else {
+    const ns = p.treeAdapter.getNamespaceURI(commonAncestor);
+    if (tid === TAG_ID.TEMPLATE && ns === NS.HTML) {
+      commonAncestor = p.treeAdapter.getTemplateContent(commonAncestor);
+    }
+    p.treeAdapter.appendChild(commonAncestor, lastElement);
+  }
+}
+function aaReplaceFormattingElement(p, furthestBlock, formattingElementEntry) {
+  const ns = p.treeAdapter.getNamespaceURI(formattingElementEntry.element);
+  const { token } = formattingElementEntry;
+  const newElement = p._createElement(token.tagName, ns, token.attrs, furthestBlock);
+  p._adoptNodes(furthestBlock, newElement);
+  p.treeAdapter.appendChild(furthestBlock, newElement);
+  p.activeFormattingElements.insertElementAfterBookmark(newElement, token);
+  p.activeFormattingElements.removeEntry(formattingElementEntry);
+  const formattingIdx = p.openElements._indexOf(formattingElementEntry.element);
+  let furthestBlockIdx = p.openElements.slotAbove(formattingIdx);
+  while (p.openElements.items[furthestBlockIdx] !== furthestBlock) {
+    furthestBlockIdx = p.openElements.slotAbove(furthestBlockIdx);
+  }
+  p.openElements.replaceFormattingElement(formattingIdx, furthestBlockIdx, newElement, token.tagID);
+}
+function callAdoptionAgency(p, token) {
+  const { current, currentTagId } = p.openElements;
+  if (currentTagId === token.tagID && p.treeAdapter.getNamespaceURI(current) === NS.HTML && !p.activeFormattingElements.getElementEntry(current)) {
+    p.openElements.pop();
+    return;
+  }
+  for (let i = 0; i < AA_OUTER_LOOP_ITER; i++) {
+    const formattingElementEntry = aaObtainFormattingElementEntry(p, token);
+    if (!formattingElementEntry) {
+      break;
+    }
+    const furthestBlockIdx = aaObtainFurthestBlock(p, formattingElementEntry);
+    if (furthestBlockIdx === -1) {
+      break;
+    }
+    const furthestBlock = p.openElements.items[furthestBlockIdx];
+    p.activeFormattingElements.bookmark = formattingElementEntry;
+    const lastElement = aaInnerLoop(p, furthestBlockIdx, formattingElementEntry.element);
+    const commonAncestor = p.openElements.getCommonAncestor(formattingElementEntry.element);
+    p.treeAdapter.detachNode(lastElement);
+    if (commonAncestor)
+      aaInsertLastNodeInCommonAncestor(p, commonAncestor, lastElement);
+    aaReplaceFormattingElement(p, furthestBlock, formattingElementEntry);
+  }
+}
+function appendComment(p, token) {
+  p._appendCommentNode(token, p.openElements.currentTmplContentOrNode);
+}
+function appendCommentToRootHtmlElement(p, token) {
+  p._appendCommentNode(token, p.openElements.items[0]);
+}
+function appendCommentToDocument(p, token) {
+  p._appendCommentNode(token, p.document);
+}
+function stopParsing(p, token) {
+  p.stopped = true;
+  if (token.location) {
+    const target2 = p.fragmentContext ? 0 : 2;
+    for (let i = p.openElements.stackTop; i >= target2; i = p.openElements.slotBelow(i)) {
+      p._setEndLocation(p.openElements.items[i], token);
+    }
+    if (!p.fragmentContext && p.openElements.stackTop >= 0) {
+      const htmlElement = p.openElements.items[0];
+      const htmlLocation = p.treeAdapter.getNodeSourceCodeLocation(htmlElement);
+      if (htmlLocation && !htmlLocation.endTag) {
+        p._setEndLocation(htmlElement, token);
+        if (p.openElements.stackTop >= 1) {
+          const bodyElement = p.openElements.items[1];
+          const bodyLocation = p.treeAdapter.getNodeSourceCodeLocation(bodyElement);
+          if (bodyLocation && !bodyLocation.endTag) {
+            p._setEndLocation(bodyElement, token);
+          }
+        }
+      }
+    }
+  }
+}
+function doctypeInInitialMode(p, token) {
+  p._setDocumentType(token);
+  const mode = token.forceQuirks ? DOCUMENT_MODE.QUIRKS : getDocumentMode(token);
+  if (!isConforming(token)) {
+    p._err(token, ERR.nonConformingDoctype);
+  }
+  p.treeAdapter.setDocumentMode(p.document, mode);
+  p.insertionMode = InsertionMode.BEFORE_HTML;
+}
+function tokenInInitialMode(p, token) {
+  p._err(token, ERR.missingDoctype, true);
+  p.treeAdapter.setDocumentMode(p.document, DOCUMENT_MODE.QUIRKS);
+  p.insertionMode = InsertionMode.BEFORE_HTML;
+  p._processToken(token);
+}
+function startTagBeforeHtml(p, token) {
+  if (token.tagID === TAG_ID.HTML) {
+    p._insertElement(token, NS.HTML);
+    p.insertionMode = InsertionMode.BEFORE_HEAD;
+  } else {
+    tokenBeforeHtml(p, token);
+  }
+}
+function endTagBeforeHtml(p, token) {
+  const tn = token.tagID;
+  if (tn === TAG_ID.HTML || tn === TAG_ID.HEAD || tn === TAG_ID.BODY || tn === TAG_ID.BR) {
+    tokenBeforeHtml(p, token);
+  }
+}
+function tokenBeforeHtml(p, token) {
+  p._insertFakeRootElement();
+  p.insertionMode = InsertionMode.BEFORE_HEAD;
+  p._processToken(token);
+}
+function startTagBeforeHead(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.HEAD: {
+      p._insertElement(token, NS.HTML);
+      p.headElement = p.openElements.current;
+      p.insertionMode = InsertionMode.IN_HEAD;
+      break;
+    }
+    default: {
+      tokenBeforeHead(p, token);
+    }
+  }
+}
+function endTagBeforeHead(p, token) {
+  const tn = token.tagID;
+  if (tn === TAG_ID.HEAD || tn === TAG_ID.BODY || tn === TAG_ID.HTML || tn === TAG_ID.BR) {
+    tokenBeforeHead(p, token);
+  } else {
+    p._err(token, ERR.endTagWithoutMatchingOpenElement);
+  }
+}
+function tokenBeforeHead(p, token) {
+  p._insertFakeElement(TAG_NAMES.HEAD, TAG_ID.HEAD);
+  p.headElement = p.openElements.current;
+  p.insertionMode = InsertionMode.IN_HEAD;
+  p._processToken(token);
+}
+function startTagInHead(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.BASE:
+    case TAG_ID.BASEFONT:
+    case TAG_ID.BGSOUND:
+    case TAG_ID.LINK:
+    case TAG_ID.META: {
+      p._appendElement(token, NS.HTML);
+      token.ackSelfClosing = true;
+      break;
+    }
+    case TAG_ID.TITLE: {
+      p._switchToTextParsing(token, TokenizerMode.RCDATA);
+      break;
+    }
+    case TAG_ID.NOSCRIPT: {
+      if (p.options.scriptingEnabled) {
+        p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
+      } else {
+        p._insertElement(token, NS.HTML);
+        p.insertionMode = InsertionMode.IN_HEAD_NO_SCRIPT;
+      }
+      break;
+    }
+    case TAG_ID.NOFRAMES:
+    case TAG_ID.STYLE: {
+      p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
+      break;
+    }
+    case TAG_ID.SCRIPT: {
+      p._switchToTextParsing(token, TokenizerMode.SCRIPT_DATA);
+      break;
+    }
+    case TAG_ID.TEMPLATE: {
+      p._insertTemplate(token);
+      p.activeFormattingElements.insertMarker();
+      p.framesetOk = false;
+      p.insertionMode = InsertionMode.IN_TEMPLATE;
+      p.tmplInsertionModeStack.push(InsertionMode.IN_TEMPLATE);
+      break;
+    }
+    case TAG_ID.HEAD: {
+      p._err(token, ERR.misplacedStartTagForHeadElement);
+      break;
+    }
+    default: {
+      tokenInHead(p, token);
+    }
+  }
+}
+function endTagInHead(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HEAD: {
+      p.openElements.pop();
+      p.insertionMode = InsertionMode.AFTER_HEAD;
+      break;
+    }
+    case TAG_ID.BODY:
+    case TAG_ID.BR:
+    case TAG_ID.HTML: {
+      tokenInHead(p, token);
+      break;
+    }
+    case TAG_ID.TEMPLATE: {
+      templateEndTagInHead(p, token);
+      break;
+    }
+    default: {
+      p._err(token, ERR.endTagWithoutMatchingOpenElement);
+    }
+  }
+}
+function templateEndTagInHead(p, token) {
+  if (p.openElements.tmplCount > 0) {
+    p.openElements.generateImpliedEndTagsThoroughly();
+    if (p.openElements.currentTagId !== TAG_ID.TEMPLATE) {
+      p._err(token, ERR.closingOfElementWithOpenChildElements);
+    }
+    p.openElements.popUntilTagNamePopped(TAG_ID.TEMPLATE);
+    p.activeFormattingElements.clearToLastMarker();
+    p.tmplInsertionModeStack.pop();
+    p._resetInsertionMode();
+  } else {
+    p._err(token, ERR.endTagWithoutMatchingOpenElement);
+  }
+}
+function tokenInHead(p, token) {
+  p.openElements.pop();
+  p.insertionMode = InsertionMode.AFTER_HEAD;
+  p._processToken(token);
+}
+function startTagInHeadNoScript(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.BASEFONT:
+    case TAG_ID.BGSOUND:
+    case TAG_ID.HEAD:
+    case TAG_ID.LINK:
+    case TAG_ID.META:
+    case TAG_ID.NOFRAMES:
+    case TAG_ID.STYLE: {
+      startTagInHead(p, token);
+      break;
+    }
+    case TAG_ID.NOSCRIPT: {
+      p._err(token, ERR.nestedNoscriptInHead);
+      break;
+    }
+    default: {
+      tokenInHeadNoScript(p, token);
+    }
+  }
+}
+function endTagInHeadNoScript(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.NOSCRIPT: {
+      p.openElements.pop();
+      p.insertionMode = InsertionMode.IN_HEAD;
+      break;
+    }
+    case TAG_ID.BR: {
+      tokenInHeadNoScript(p, token);
+      break;
+    }
+    default: {
+      p._err(token, ERR.endTagWithoutMatchingOpenElement);
+    }
+  }
+}
+function tokenInHeadNoScript(p, token) {
+  const errCode = token.type === TokenType.EOF ? ERR.openElementsLeftAfterEof : ERR.disallowedContentInNoscriptInHead;
+  p._err(token, errCode);
+  p.openElements.pop();
+  p.insertionMode = InsertionMode.IN_HEAD;
+  p._processToken(token);
+}
+function startTagAfterHead(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.BODY: {
+      p._insertElement(token, NS.HTML);
+      p.framesetOk = false;
+      p.insertionMode = InsertionMode.IN_BODY;
+      break;
+    }
+    case TAG_ID.FRAMESET: {
+      p._insertElement(token, NS.HTML);
+      p.insertionMode = InsertionMode.IN_FRAMESET;
+      break;
+    }
+    case TAG_ID.BASE:
+    case TAG_ID.BASEFONT:
+    case TAG_ID.BGSOUND:
+    case TAG_ID.LINK:
+    case TAG_ID.META:
+    case TAG_ID.NOFRAMES:
+    case TAG_ID.SCRIPT:
+    case TAG_ID.STYLE:
+    case TAG_ID.TEMPLATE:
+    case TAG_ID.TITLE: {
+      p._err(token, ERR.abandonedHeadElementChild);
+      p.openElements.push(p.headElement, TAG_ID.HEAD);
+      startTagInHead(p, token);
+      p.openElements.remove(p.headElement);
+      break;
+    }
+    case TAG_ID.HEAD: {
+      p._err(token, ERR.misplacedStartTagForHeadElement);
+      break;
+    }
+    default: {
+      tokenAfterHead(p, token);
+    }
+  }
+}
+function endTagAfterHead(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.BODY:
+    case TAG_ID.HTML:
+    case TAG_ID.BR: {
+      tokenAfterHead(p, token);
+      break;
+    }
+    case TAG_ID.TEMPLATE: {
+      templateEndTagInHead(p, token);
+      break;
+    }
+    default: {
+      p._err(token, ERR.endTagWithoutMatchingOpenElement);
+    }
+  }
+}
+function tokenAfterHead(p, token) {
+  p._insertFakeElement(TAG_NAMES.BODY, TAG_ID.BODY);
+  p.insertionMode = InsertionMode.IN_BODY;
+  modeInBody(p, token);
+}
+function modeInBody(p, token) {
+  switch (token.type) {
+    case TokenType.CHARACTER: {
+      characterInBody(p, token);
+      break;
+    }
+    case TokenType.WHITESPACE_CHARACTER: {
+      whitespaceCharacterInBody(p, token);
+      break;
+    }
+    case TokenType.COMMENT: {
+      appendComment(p, token);
+      break;
+    }
+    case TokenType.START_TAG: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TokenType.END_TAG: {
+      endTagInBody(p, token);
+      break;
+    }
+    case TokenType.EOF: {
+      eofInBody(p, token);
+      break;
+    }
+    default:
+  }
+}
+function whitespaceCharacterInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  p._insertCharacters(token);
+}
+function characterInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  p._insertCharacters(token);
+  p.framesetOk = false;
+}
+function htmlStartTagInBody(p, token) {
+  if (p.openElements.tmplCount === 0) {
+    p.treeAdapter.adoptAttributes(p.openElements.items[0], token.attrs);
+  }
+}
+function bodyStartTagInBody(p, token) {
+  const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
+  if (bodyElement && p.openElements.tmplCount === 0) {
+    p.framesetOk = false;
+    p.treeAdapter.adoptAttributes(bodyElement, token.attrs);
+  }
+}
+function framesetStartTagInBody(p, token) {
+  const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
+  if (p.framesetOk && bodyElement) {
+    p.treeAdapter.detachNode(bodyElement);
+    p.openElements.popAllUpToHtmlElement();
+    p._insertElement(token, NS.HTML);
+    p.insertionMode = InsertionMode.IN_FRAMESET;
+  }
+}
+function addressStartTagInBody(p, token) {
+  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._closePElement();
+  }
+  p._insertElement(token, NS.HTML);
+}
+function numberedHeaderStartTagInBody(p, token) {
+  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._closePElement();
+  }
+  if (p.openElements.currentTagId !== void 0 && NUMBERED_HEADERS.has(p.openElements.currentTagId)) {
+    p.openElements.pop();
+  }
+  p._insertElement(token, NS.HTML);
+}
+function preStartTagInBody(p, token) {
+  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._closePElement();
+  }
+  p._insertElement(token, NS.HTML);
+  p.skipNextNewLine = true;
+  p.framesetOk = false;
+}
+function formStartTagInBody(p, token) {
+  const inTemplate = p.openElements.tmplCount > 0;
+  if (!p.formElement || inTemplate) {
+    if (p.openElements.hasInButtonScope(TAG_ID.P)) {
+      p._closePElement();
+    }
+    p._insertElement(token, NS.HTML);
+    if (!inTemplate) {
+      p.formElement = p.openElements.current;
+    }
+  }
+}
+function listItemStartTagInBody(p, token) {
+  p.framesetOk = false;
+  const idx = token.tagID === TAG_ID.LI ? p.openElements.indexOfTopmost(TAG_ID.LI) : Math.max(p.openElements.indexOfTopmost(TAG_ID.DD), p.openElements.indexOfTopmost(TAG_ID.DT));
+  if (idx !== -1 && !p.openElements.hasListItemBoundaryAbove(idx)) {
+    const elementId = p.openElements.tagIDs[idx];
+    p.openElements.generateImpliedEndTagsWithExclusion(elementId);
+    p.openElements.popUntilTagNamePopped(elementId);
+  }
+  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._closePElement();
+  }
+  p._insertElement(token, NS.HTML);
+}
+function plaintextStartTagInBody(p, token) {
+  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._closePElement();
+  }
+  p._insertElement(token, NS.HTML);
+  p.tokenizer.state = TokenizerMode.PLAINTEXT;
+}
+function buttonStartTagInBody(p, token) {
+  if (p.openElements.hasInScope(TAG_ID.BUTTON)) {
+    p.openElements.generateImpliedEndTags();
+    p.openElements.popUntilTagNamePopped(TAG_ID.BUTTON);
+  }
+  p._reconstructActiveFormattingElements();
+  p._insertElement(token, NS.HTML);
+  p.framesetOk = false;
+}
+function aStartTagInBody(p, token) {
+  const activeElementEntry = p.activeFormattingElements.getElementEntryInScopeWithTagName(TAG_NAMES.A);
+  if (activeElementEntry) {
+    callAdoptionAgency(p, token);
+    p.openElements.remove(activeElementEntry.element);
+    p.activeFormattingElements.removeEntry(activeElementEntry);
+  }
+  p._reconstructActiveFormattingElements();
+  p._insertElement(token, NS.HTML);
+  p.activeFormattingElements.pushElement(p.openElements.current, token);
+}
+function bStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  p._insertElement(token, NS.HTML);
+  p.activeFormattingElements.pushElement(p.openElements.current, token);
+}
+function nobrStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  if (p.openElements.hasInScope(TAG_ID.NOBR)) {
+    callAdoptionAgency(p, token);
+    p._reconstructActiveFormattingElements();
+  }
+  p._insertElement(token, NS.HTML);
+  p.activeFormattingElements.pushElement(p.openElements.current, token);
+}
+function appletStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  p._insertElement(token, NS.HTML);
+  p.activeFormattingElements.insertMarker();
+  p.framesetOk = false;
+}
+function tableStartTagInBody(p, token) {
+  if (p.treeAdapter.getDocumentMode(p.document) !== DOCUMENT_MODE.QUIRKS && p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._closePElement();
+  }
+  p._insertElement(token, NS.HTML);
+  p.framesetOk = false;
+  p.insertionMode = InsertionMode.IN_TABLE;
+}
+function areaStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  p._appendElement(token, NS.HTML);
+  p.framesetOk = false;
+  token.ackSelfClosing = true;
+}
+function isHiddenInput(token) {
+  const inputType = getTokenAttr(token, ATTRS.TYPE);
+  return inputType != null && inputType.toLowerCase() === HIDDEN_INPUT_TYPE;
+}
+function inputStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  p._appendElement(token, NS.HTML);
+  if (!isHiddenInput(token)) {
+    p.framesetOk = false;
+  }
+  token.ackSelfClosing = true;
+}
+function paramStartTagInBody(p, token) {
+  p._appendElement(token, NS.HTML);
+  token.ackSelfClosing = true;
+}
+function hrStartTagInBody(p, token) {
+  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._closePElement();
+  }
+  p._appendElement(token, NS.HTML);
+  p.framesetOk = false;
+  token.ackSelfClosing = true;
+}
+function imageStartTagInBody(p, token) {
+  token.tagName = TAG_NAMES.IMG;
+  token.tagID = TAG_ID.IMG;
+  areaStartTagInBody(p, token);
+}
+function textareaStartTagInBody(p, token) {
+  p._insertElement(token, NS.HTML);
+  p.skipNextNewLine = true;
+  p.tokenizer.state = TokenizerMode.RCDATA;
+  p.originalInsertionMode = p.insertionMode;
+  p.framesetOk = false;
+  p.insertionMode = InsertionMode.TEXT;
+}
+function xmpStartTagInBody(p, token) {
+  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._closePElement();
+  }
+  p._reconstructActiveFormattingElements();
+  p.framesetOk = false;
+  p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
+}
+function iframeStartTagInBody(p, token) {
+  p.framesetOk = false;
+  p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
+}
+function rawTextStartTagInBody(p, token) {
+  p._switchToTextParsing(token, TokenizerMode.RAWTEXT);
+}
+function selectStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  p._insertElement(token, NS.HTML);
+  p.framesetOk = false;
+  p.insertionMode = p.insertionMode === InsertionMode.IN_TABLE || p.insertionMode === InsertionMode.IN_CAPTION || p.insertionMode === InsertionMode.IN_TABLE_BODY || p.insertionMode === InsertionMode.IN_ROW || p.insertionMode === InsertionMode.IN_CELL ? InsertionMode.IN_SELECT_IN_TABLE : InsertionMode.IN_SELECT;
+}
+function optgroupStartTagInBody(p, token) {
+  if (p.openElements.currentTagId === TAG_ID.OPTION) {
+    p.openElements.pop();
+  }
+  p._reconstructActiveFormattingElements();
+  p._insertElement(token, NS.HTML);
+}
+function rbStartTagInBody(p, token) {
+  if (p.openElements.hasInScope(TAG_ID.RUBY)) {
+    p.openElements.generateImpliedEndTags();
+  }
+  p._insertElement(token, NS.HTML);
+}
+function rtStartTagInBody(p, token) {
+  if (p.openElements.hasInScope(TAG_ID.RUBY)) {
+    p.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.RTC);
+  }
+  p._insertElement(token, NS.HTML);
+}
+function mathStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  adjustTokenMathMLAttrs(token);
+  adjustTokenXMLAttrs(token);
+  if (token.selfClosing) {
+    p._appendElement(token, NS.MATHML);
+  } else {
+    p._insertElement(token, NS.MATHML);
+  }
+  token.ackSelfClosing = true;
+}
+function svgStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  adjustTokenSVGAttrs(token);
+  adjustTokenXMLAttrs(token);
+  if (token.selfClosing) {
+    p._appendElement(token, NS.SVG);
+  } else {
+    p._insertElement(token, NS.SVG);
+  }
+  token.ackSelfClosing = true;
+}
+function genericStartTagInBody(p, token) {
+  p._reconstructActiveFormattingElements();
+  p._insertElement(token, NS.HTML);
+}
+function startTagInBody(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.I:
+    case TAG_ID.S:
+    case TAG_ID.B:
+    case TAG_ID.U:
+    case TAG_ID.EM:
+    case TAG_ID.TT:
+    case TAG_ID.BIG:
+    case TAG_ID.CODE:
+    case TAG_ID.FONT:
+    case TAG_ID.SMALL:
+    case TAG_ID.STRIKE:
+    case TAG_ID.STRONG: {
+      bStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.A: {
+      aStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.H1:
+    case TAG_ID.H2:
+    case TAG_ID.H3:
+    case TAG_ID.H4:
+    case TAG_ID.H5:
+    case TAG_ID.H6: {
+      numberedHeaderStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.P:
+    case TAG_ID.DL:
+    case TAG_ID.OL:
+    case TAG_ID.UL:
+    case TAG_ID.DIV:
+    case TAG_ID.DIR:
+    case TAG_ID.NAV:
+    case TAG_ID.MAIN:
+    case TAG_ID.MENU:
+    case TAG_ID.ASIDE:
+    case TAG_ID.CENTER:
+    case TAG_ID.FIGURE:
+    case TAG_ID.FOOTER:
+    case TAG_ID.HEADER:
+    case TAG_ID.HGROUP:
+    case TAG_ID.DIALOG:
+    case TAG_ID.DETAILS:
+    case TAG_ID.ADDRESS:
+    case TAG_ID.ARTICLE:
+    case TAG_ID.SEARCH:
+    case TAG_ID.SECTION:
+    case TAG_ID.SUMMARY:
+    case TAG_ID.FIELDSET:
+    case TAG_ID.BLOCKQUOTE:
+    case TAG_ID.FIGCAPTION: {
+      addressStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.LI:
+    case TAG_ID.DD:
+    case TAG_ID.DT: {
+      listItemStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.BR:
+    case TAG_ID.IMG:
+    case TAG_ID.WBR:
+    case TAG_ID.AREA:
+    case TAG_ID.EMBED:
+    case TAG_ID.KEYGEN: {
+      areaStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.HR: {
+      hrStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.RB:
+    case TAG_ID.RTC: {
+      rbStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.RT:
+    case TAG_ID.RP: {
+      rtStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.PRE:
+    case TAG_ID.LISTING: {
+      preStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.XMP: {
+      xmpStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.SVG: {
+      svgStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.HTML: {
+      htmlStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.BASE:
+    case TAG_ID.LINK:
+    case TAG_ID.META:
+    case TAG_ID.STYLE:
+    case TAG_ID.TITLE:
+    case TAG_ID.SCRIPT:
+    case TAG_ID.BGSOUND:
+    case TAG_ID.BASEFONT:
+    case TAG_ID.TEMPLATE: {
+      startTagInHead(p, token);
+      break;
+    }
+    case TAG_ID.BODY: {
+      bodyStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.FORM: {
+      formStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.NOBR: {
+      nobrStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.MATH: {
+      mathStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.TABLE: {
+      tableStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.INPUT: {
+      inputStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.PARAM:
+    case TAG_ID.TRACK:
+    case TAG_ID.SOURCE: {
+      paramStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.IMAGE: {
+      imageStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.BUTTON: {
+      buttonStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.APPLET:
+    case TAG_ID.OBJECT:
+    case TAG_ID.MARQUEE: {
+      appletStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.IFRAME: {
+      iframeStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.SELECT: {
+      selectStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.OPTION:
+    case TAG_ID.OPTGROUP: {
+      optgroupStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.NOEMBED:
+    case TAG_ID.NOFRAMES: {
+      rawTextStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.FRAMESET: {
+      framesetStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.TEXTAREA: {
+      textareaStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.NOSCRIPT: {
+      if (p.options.scriptingEnabled) {
+        rawTextStartTagInBody(p, token);
+      } else {
+        genericStartTagInBody(p, token);
+      }
+      break;
+    }
+    case TAG_ID.PLAINTEXT: {
+      plaintextStartTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.COL:
+    case TAG_ID.TH:
+    case TAG_ID.TD:
+    case TAG_ID.TR:
+    case TAG_ID.HEAD:
+    case TAG_ID.FRAME:
+    case TAG_ID.TBODY:
+    case TAG_ID.TFOOT:
+    case TAG_ID.THEAD:
+    case TAG_ID.CAPTION:
+    case TAG_ID.COLGROUP: {
+      break;
+    }
+    default: {
+      genericStartTagInBody(p, token);
+    }
+  }
+}
+function bodyEndTagInBody(p, token) {
+  if (p.openElements.hasInScope(TAG_ID.BODY)) {
+    p.insertionMode = InsertionMode.AFTER_BODY;
+    if (p.options.sourceCodeLocationInfo) {
+      const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
+      if (bodyElement) {
+        p._setEndLocation(bodyElement, token);
+      }
+    }
+  }
+}
+function htmlEndTagInBody(p, token) {
+  if (p.openElements.hasInScope(TAG_ID.BODY)) {
+    p.insertionMode = InsertionMode.AFTER_BODY;
+    endTagAfterBody(p, token);
+  }
+}
+function addressEndTagInBody(p, token) {
+  const tn = token.tagID;
+  if (p.openElements.hasInScope(tn)) {
+    p.openElements.generateImpliedEndTags();
+    p.openElements.popUntilTagNamePopped(tn);
+  }
+}
+function formEndTagInBody(p) {
+  const inTemplate = p.openElements.tmplCount > 0;
+  const { formElement } = p;
+  if (!inTemplate) {
+    p.formElement = null;
+  }
+  if ((formElement || inTemplate) && p.openElements.hasInScope(TAG_ID.FORM)) {
+    p.openElements.generateImpliedEndTags();
+    if (inTemplate) {
+      p.openElements.popUntilTagNamePopped(TAG_ID.FORM);
+    } else if (formElement) {
+      p.openElements.remove(formElement);
+    }
+  }
+}
+function pEndTagInBody(p) {
+  if (!p.openElements.hasInButtonScope(TAG_ID.P)) {
+    p._insertFakeElement(TAG_NAMES.P, TAG_ID.P);
+  }
+  p._closePElement();
+}
+function liEndTagInBody(p) {
+  if (p.openElements.hasInListItemScope(TAG_ID.LI)) {
+    p.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.LI);
+    p.openElements.popUntilTagNamePopped(TAG_ID.LI);
+  }
+}
+function ddEndTagInBody(p, token) {
+  const tn = token.tagID;
+  if (p.openElements.hasInScope(tn)) {
+    p.openElements.generateImpliedEndTagsWithExclusion(tn);
+    p.openElements.popUntilTagNamePopped(tn);
+  }
+}
+function numberedHeaderEndTagInBody(p) {
+  if (p.openElements.hasNumberedHeaderInScope()) {
+    p.openElements.generateImpliedEndTags();
+    p.openElements.popUntilNumberedHeaderPopped();
+  }
+}
+function appletEndTagInBody(p, token) {
+  const tn = token.tagID;
+  if (p.openElements.hasInScope(tn)) {
+    p.openElements.generateImpliedEndTags();
+    p.openElements.popUntilTagNamePopped(tn);
+    p.activeFormattingElements.clearToLastMarker();
+  }
+}
+function brEndTagInBody(p) {
+  p._reconstructActiveFormattingElements();
+  p._insertFakeElement(TAG_NAMES.BR, TAG_ID.BR);
+  p.openElements.pop();
+  p.framesetOk = false;
+}
+function genericEndTagInBody(p, token) {
+  const tid = token.tagID;
+  const i = tid === TAG_ID.UNKNOWN ? p.openElements.indexOfTopmostByName(NS.HTML, token.tagName) : p.openElements.indexOfTopmost(tid);
+  if (i > 0 && !p.openElements.hasSpecialElementAbove(i)) {
+    p.openElements.generateImpliedEndTagsWithExclusion(tid);
+    if (p.openElements.stackTop >= i)
+      p.openElements.shortenToLength(i);
+  }
+}
+function endTagInBody(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.A:
+    case TAG_ID.B:
+    case TAG_ID.I:
+    case TAG_ID.S:
+    case TAG_ID.U:
+    case TAG_ID.EM:
+    case TAG_ID.TT:
+    case TAG_ID.BIG:
+    case TAG_ID.CODE:
+    case TAG_ID.FONT:
+    case TAG_ID.NOBR:
+    case TAG_ID.SMALL:
+    case TAG_ID.STRIKE:
+    case TAG_ID.STRONG: {
+      callAdoptionAgency(p, token);
+      break;
+    }
+    case TAG_ID.P: {
+      pEndTagInBody(p);
+      break;
+    }
+    case TAG_ID.DL:
+    case TAG_ID.UL:
+    case TAG_ID.OL:
+    case TAG_ID.DIR:
+    case TAG_ID.DIV:
+    case TAG_ID.NAV:
+    case TAG_ID.PRE:
+    case TAG_ID.MAIN:
+    case TAG_ID.MENU:
+    case TAG_ID.ASIDE:
+    case TAG_ID.BUTTON:
+    case TAG_ID.CENTER:
+    case TAG_ID.FIGURE:
+    case TAG_ID.FOOTER:
+    case TAG_ID.HEADER:
+    case TAG_ID.HGROUP:
+    case TAG_ID.DIALOG:
+    case TAG_ID.ADDRESS:
+    case TAG_ID.ARTICLE:
+    case TAG_ID.DETAILS:
+    case TAG_ID.SEARCH:
+    case TAG_ID.SECTION:
+    case TAG_ID.SUMMARY:
+    case TAG_ID.LISTING:
+    case TAG_ID.FIELDSET:
+    case TAG_ID.BLOCKQUOTE:
+    case TAG_ID.FIGCAPTION: {
+      addressEndTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.LI: {
+      liEndTagInBody(p);
+      break;
+    }
+    case TAG_ID.DD:
+    case TAG_ID.DT: {
+      ddEndTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.H1:
+    case TAG_ID.H2:
+    case TAG_ID.H3:
+    case TAG_ID.H4:
+    case TAG_ID.H5:
+    case TAG_ID.H6: {
+      numberedHeaderEndTagInBody(p);
+      break;
+    }
+    case TAG_ID.BR: {
+      brEndTagInBody(p);
+      break;
+    }
+    case TAG_ID.BODY: {
+      bodyEndTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.HTML: {
+      htmlEndTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.FORM: {
+      formEndTagInBody(p);
+      break;
+    }
+    case TAG_ID.APPLET:
+    case TAG_ID.OBJECT:
+    case TAG_ID.MARQUEE: {
+      appletEndTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.TEMPLATE: {
+      templateEndTagInHead(p, token);
+      break;
+    }
+    default: {
+      genericEndTagInBody(p, token);
+    }
+  }
+}
+function eofInBody(p, token) {
+  if (p.tmplInsertionModeStack.length > 0) {
+    eofInTemplate(p, token);
+  } else {
+    stopParsing(p, token);
+  }
+}
+function endTagInText(p, token) {
+  var _a3;
+  if (token.tagID === TAG_ID.SCRIPT) {
+    (_a3 = p.scriptHandler) === null || _a3 === void 0 ? void 0 : _a3.call(p, p.openElements.current);
+  }
+  p.openElements.pop();
+  p.insertionMode = p.originalInsertionMode;
+}
+function eofInText(p, token) {
+  p._err(token, ERR.eofInElementThatCanContainOnlyText);
+  p.openElements.pop();
+  p.insertionMode = p.originalInsertionMode;
+  p.onEof(token);
+}
+function characterInTable(p, token) {
+  if (p.openElements.currentTagId !== void 0 && TABLE_STRUCTURE_TAGS.has(p.openElements.currentTagId)) {
+    p.pendingCharacterTokens.length = 0;
+    p.hasNonWhitespacePendingCharacterToken = false;
+    p.originalInsertionMode = p.insertionMode;
+    p.insertionMode = InsertionMode.IN_TABLE_TEXT;
+    switch (token.type) {
+      case TokenType.CHARACTER: {
+        characterInTableText(p, token);
+        break;
+      }
+      case TokenType.WHITESPACE_CHARACTER: {
+        whitespaceCharacterInTableText(p, token);
+        break;
+      }
+    }
+  } else {
+    tokenInTable(p, token);
+  }
+}
+function captionStartTagInTable(p, token) {
+  p.openElements.clearBackToTableContext();
+  p.activeFormattingElements.insertMarker();
+  p._insertElement(token, NS.HTML);
+  p.insertionMode = InsertionMode.IN_CAPTION;
+}
+function colgroupStartTagInTable(p, token) {
+  p.openElements.clearBackToTableContext();
+  p._insertElement(token, NS.HTML);
+  p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
+}
+function colStartTagInTable(p, token) {
+  p.openElements.clearBackToTableContext();
+  p._insertFakeElement(TAG_NAMES.COLGROUP, TAG_ID.COLGROUP);
+  p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
+  startTagInColumnGroup(p, token);
+}
+function tbodyStartTagInTable(p, token) {
+  p.openElements.clearBackToTableContext();
+  p._insertElement(token, NS.HTML);
+  p.insertionMode = InsertionMode.IN_TABLE_BODY;
+}
+function tdStartTagInTable(p, token) {
+  p.openElements.clearBackToTableContext();
+  p._insertFakeElement(TAG_NAMES.TBODY, TAG_ID.TBODY);
+  p.insertionMode = InsertionMode.IN_TABLE_BODY;
+  startTagInTableBody(p, token);
+}
+function tableStartTagInTable(p, token) {
+  if (p.openElements.hasInTableScope(TAG_ID.TABLE)) {
+    p.openElements.popUntilTagNamePopped(TAG_ID.TABLE);
+    p._resetInsertionMode();
+    p._processStartTag(token);
+  }
+}
+function inputStartTagInTable(p, token) {
+  if (isHiddenInput(token)) {
+    p._appendElement(token, NS.HTML);
+  } else {
+    tokenInTable(p, token);
+  }
+  token.ackSelfClosing = true;
+}
+function formStartTagInTable(p, token) {
+  if (!p.formElement && p.openElements.tmplCount === 0) {
+    p._insertElement(token, NS.HTML);
+    p.formElement = p.openElements.current;
+    p.openElements.pop();
+  }
+}
+function startTagInTable(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.TD:
+    case TAG_ID.TH:
+    case TAG_ID.TR: {
+      tdStartTagInTable(p, token);
+      break;
+    }
+    case TAG_ID.STYLE:
+    case TAG_ID.SCRIPT:
+    case TAG_ID.TEMPLATE: {
+      startTagInHead(p, token);
+      break;
+    }
+    case TAG_ID.COL: {
+      colStartTagInTable(p, token);
+      break;
+    }
+    case TAG_ID.FORM: {
+      formStartTagInTable(p, token);
+      break;
+    }
+    case TAG_ID.TABLE: {
+      tableStartTagInTable(p, token);
+      break;
+    }
+    case TAG_ID.TBODY:
+    case TAG_ID.TFOOT:
+    case TAG_ID.THEAD: {
+      tbodyStartTagInTable(p, token);
+      break;
+    }
+    case TAG_ID.INPUT: {
+      inputStartTagInTable(p, token);
+      break;
+    }
+    case TAG_ID.CAPTION: {
+      captionStartTagInTable(p, token);
+      break;
+    }
+    case TAG_ID.COLGROUP: {
+      colgroupStartTagInTable(p, token);
+      break;
+    }
+    default: {
+      tokenInTable(p, token);
+    }
+  }
+}
+function endTagInTable(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.TABLE: {
+      if (p.openElements.hasInTableScope(TAG_ID.TABLE)) {
+        p.openElements.popUntilTagNamePopped(TAG_ID.TABLE);
+        p._resetInsertionMode();
+      }
+      break;
+    }
+    case TAG_ID.TEMPLATE: {
+      templateEndTagInHead(p, token);
+      break;
+    }
+    case TAG_ID.BODY:
+    case TAG_ID.CAPTION:
+    case TAG_ID.COL:
+    case TAG_ID.COLGROUP:
+    case TAG_ID.HTML:
+    case TAG_ID.TBODY:
+    case TAG_ID.TD:
+    case TAG_ID.TFOOT:
+    case TAG_ID.TH:
+    case TAG_ID.THEAD:
+    case TAG_ID.TR: {
+      break;
+    }
+    default: {
+      tokenInTable(p, token);
+    }
+  }
+}
+function tokenInTable(p, token) {
+  const savedFosterParentingState = p.fosterParentingEnabled;
+  p.fosterParentingEnabled = true;
+  modeInBody(p, token);
+  p.fosterParentingEnabled = savedFosterParentingState;
+}
+function whitespaceCharacterInTableText(p, token) {
+  p.pendingCharacterTokens.push(token);
+}
+function characterInTableText(p, token) {
+  p.pendingCharacterTokens.push(token);
+  p.hasNonWhitespacePendingCharacterToken = true;
+}
+function tokenInTableText(p, token) {
+  let i = 0;
+  if (p.hasNonWhitespacePendingCharacterToken) {
+    for (; i < p.pendingCharacterTokens.length; i++) {
+      tokenInTable(p, p.pendingCharacterTokens[i]);
+    }
+  } else {
+    for (; i < p.pendingCharacterTokens.length; i++) {
+      p._insertCharacters(p.pendingCharacterTokens[i]);
+    }
+  }
+  p.insertionMode = p.originalInsertionMode;
+  p._processToken(token);
+}
+var TABLE_VOID_ELEMENTS = /* @__PURE__ */ new Set([TAG_ID.CAPTION, TAG_ID.COL, TAG_ID.COLGROUP, TAG_ID.TBODY, TAG_ID.TD, TAG_ID.TFOOT, TAG_ID.TH, TAG_ID.THEAD, TAG_ID.TR]);
+function startTagInCaption(p, token) {
+  const tn = token.tagID;
+  if (TABLE_VOID_ELEMENTS.has(tn)) {
+    if (p.openElements.hasInTableScope(TAG_ID.CAPTION)) {
+      p.openElements.generateImpliedEndTags();
+      p.openElements.popUntilTagNamePopped(TAG_ID.CAPTION);
+      p.activeFormattingElements.clearToLastMarker();
+      p.insertionMode = InsertionMode.IN_TABLE;
+      startTagInTable(p, token);
+    }
+  } else {
+    startTagInBody(p, token);
+  }
+}
+function endTagInCaption(p, token) {
+  const tn = token.tagID;
+  switch (tn) {
+    case TAG_ID.CAPTION:
+    case TAG_ID.TABLE: {
+      if (p.openElements.hasInTableScope(TAG_ID.CAPTION)) {
+        p.openElements.generateImpliedEndTags();
+        p.openElements.popUntilTagNamePopped(TAG_ID.CAPTION);
+        p.activeFormattingElements.clearToLastMarker();
+        p.insertionMode = InsertionMode.IN_TABLE;
+        if (tn === TAG_ID.TABLE) {
+          endTagInTable(p, token);
+        }
+      }
+      break;
+    }
+    case TAG_ID.BODY:
+    case TAG_ID.COL:
+    case TAG_ID.COLGROUP:
+    case TAG_ID.HTML:
+    case TAG_ID.TBODY:
+    case TAG_ID.TD:
+    case TAG_ID.TFOOT:
+    case TAG_ID.TH:
+    case TAG_ID.THEAD:
+    case TAG_ID.TR: {
+      break;
+    }
+    default: {
+      endTagInBody(p, token);
+    }
+  }
+}
+function startTagInColumnGroup(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.COL: {
+      p._appendElement(token, NS.HTML);
+      token.ackSelfClosing = true;
+      break;
+    }
+    case TAG_ID.TEMPLATE: {
+      startTagInHead(p, token);
+      break;
+    }
+    default: {
+      tokenInColumnGroup(p, token);
+    }
+  }
+}
+function endTagInColumnGroup(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.COLGROUP: {
+      if (p.openElements.currentTagId === TAG_ID.COLGROUP) {
+        p.openElements.pop();
+        p.insertionMode = InsertionMode.IN_TABLE;
+      }
+      break;
+    }
+    case TAG_ID.TEMPLATE: {
+      templateEndTagInHead(p, token);
+      break;
+    }
+    case TAG_ID.COL: {
+      break;
+    }
+    default: {
+      tokenInColumnGroup(p, token);
+    }
+  }
+}
+function tokenInColumnGroup(p, token) {
+  if (p.openElements.currentTagId === TAG_ID.COLGROUP) {
+    p.openElements.pop();
+    p.insertionMode = InsertionMode.IN_TABLE;
+    p._processToken(token);
+  }
+}
+function startTagInTableBody(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.TR: {
+      p.openElements.clearBackToTableBodyContext();
+      p._insertElement(token, NS.HTML);
+      p.insertionMode = InsertionMode.IN_ROW;
+      break;
+    }
+    case TAG_ID.TH:
+    case TAG_ID.TD: {
+      p.openElements.clearBackToTableBodyContext();
+      p._insertFakeElement(TAG_NAMES.TR, TAG_ID.TR);
+      p.insertionMode = InsertionMode.IN_ROW;
+      startTagInRow(p, token);
+      break;
+    }
+    case TAG_ID.CAPTION:
+    case TAG_ID.COL:
+    case TAG_ID.COLGROUP:
+    case TAG_ID.TBODY:
+    case TAG_ID.TFOOT:
+    case TAG_ID.THEAD: {
+      if (p.openElements.hasTableBodyContextInTableScope()) {
+        p.openElements.clearBackToTableBodyContext();
+        p.openElements.pop();
+        p.insertionMode = InsertionMode.IN_TABLE;
+        startTagInTable(p, token);
+      }
+      break;
+    }
+    default: {
+      startTagInTable(p, token);
+    }
+  }
+}
+function endTagInTableBody(p, token) {
+  const tn = token.tagID;
+  switch (token.tagID) {
+    case TAG_ID.TBODY:
+    case TAG_ID.TFOOT:
+    case TAG_ID.THEAD: {
+      if (p.openElements.hasInTableScope(tn)) {
+        p.openElements.clearBackToTableBodyContext();
+        p.openElements.pop();
+        p.insertionMode = InsertionMode.IN_TABLE;
+      }
+      break;
+    }
+    case TAG_ID.TABLE: {
+      if (p.openElements.hasTableBodyContextInTableScope()) {
+        p.openElements.clearBackToTableBodyContext();
+        p.openElements.pop();
+        p.insertionMode = InsertionMode.IN_TABLE;
+        endTagInTable(p, token);
+      }
+      break;
+    }
+    case TAG_ID.BODY:
+    case TAG_ID.CAPTION:
+    case TAG_ID.COL:
+    case TAG_ID.COLGROUP:
+    case TAG_ID.HTML:
+    case TAG_ID.TD:
+    case TAG_ID.TH:
+    case TAG_ID.TR: {
+      break;
+    }
+    default: {
+      endTagInTable(p, token);
+    }
+  }
+}
+function startTagInRow(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.TH:
+    case TAG_ID.TD: {
+      p.openElements.clearBackToTableRowContext();
+      p._insertElement(token, NS.HTML);
+      p.insertionMode = InsertionMode.IN_CELL;
+      p.activeFormattingElements.insertMarker();
+      break;
+    }
+    case TAG_ID.CAPTION:
+    case TAG_ID.COL:
+    case TAG_ID.COLGROUP:
+    case TAG_ID.TBODY:
+    case TAG_ID.TFOOT:
+    case TAG_ID.THEAD:
+    case TAG_ID.TR: {
+      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
+        p.openElements.clearBackToTableRowContext();
+        p.openElements.pop();
+        p.insertionMode = InsertionMode.IN_TABLE_BODY;
+        startTagInTableBody(p, token);
+      }
+      break;
+    }
+    default: {
+      startTagInTable(p, token);
+    }
+  }
+}
+function endTagInRow(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.TR: {
+      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
+        p.openElements.clearBackToTableRowContext();
+        p.openElements.pop();
+        p.insertionMode = InsertionMode.IN_TABLE_BODY;
+      }
+      break;
+    }
+    case TAG_ID.TABLE: {
+      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
+        p.openElements.clearBackToTableRowContext();
+        p.openElements.pop();
+        p.insertionMode = InsertionMode.IN_TABLE_BODY;
+        endTagInTableBody(p, token);
+      }
+      break;
+    }
+    case TAG_ID.TBODY:
+    case TAG_ID.TFOOT:
+    case TAG_ID.THEAD: {
+      if (p.openElements.hasInTableScope(token.tagID) || p.openElements.hasInTableScope(TAG_ID.TR)) {
+        p.openElements.clearBackToTableRowContext();
+        p.openElements.pop();
+        p.insertionMode = InsertionMode.IN_TABLE_BODY;
+        endTagInTableBody(p, token);
+      }
+      break;
+    }
+    case TAG_ID.BODY:
+    case TAG_ID.CAPTION:
+    case TAG_ID.COL:
+    case TAG_ID.COLGROUP:
+    case TAG_ID.HTML:
+    case TAG_ID.TD:
+    case TAG_ID.TH: {
+      break;
+    }
+    default: {
+      endTagInTable(p, token);
+    }
+  }
+}
+function startTagInCell(p, token) {
+  const tn = token.tagID;
+  if (TABLE_VOID_ELEMENTS.has(tn)) {
+    if (p.openElements.hasInTableScope(TAG_ID.TD) || p.openElements.hasInTableScope(TAG_ID.TH)) {
+      p._closeTableCell();
+      startTagInRow(p, token);
+    }
+  } else {
+    startTagInBody(p, token);
+  }
+}
+function endTagInCell(p, token) {
+  const tn = token.tagID;
+  switch (tn) {
+    case TAG_ID.TD:
+    case TAG_ID.TH: {
+      if (p.openElements.hasInTableScope(tn)) {
+        p.openElements.generateImpliedEndTags();
+        p.openElements.popUntilTagNamePopped(tn);
+        p.activeFormattingElements.clearToLastMarker();
+        p.insertionMode = InsertionMode.IN_ROW;
+      }
+      break;
+    }
+    case TAG_ID.TABLE:
+    case TAG_ID.TBODY:
+    case TAG_ID.TFOOT:
+    case TAG_ID.THEAD:
+    case TAG_ID.TR: {
+      if (p.openElements.hasInTableScope(tn)) {
+        p._closeTableCell();
+        endTagInRow(p, token);
+      }
+      break;
+    }
+    case TAG_ID.BODY:
+    case TAG_ID.CAPTION:
+    case TAG_ID.COL:
+    case TAG_ID.COLGROUP:
+    case TAG_ID.HTML: {
+      break;
+    }
+    default: {
+      endTagInBody(p, token);
+    }
+  }
+}
+function startTagInSelect(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.OPTION: {
+      if (p.openElements.currentTagId === TAG_ID.OPTION) {
+        p.openElements.pop();
+      }
+      p._insertElement(token, NS.HTML);
+      break;
+    }
+    case TAG_ID.OPTGROUP: {
+      if (p.openElements.currentTagId === TAG_ID.OPTION) {
+        p.openElements.pop();
+      }
+      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
+        p.openElements.pop();
+      }
+      p._insertElement(token, NS.HTML);
+      break;
+    }
+    case TAG_ID.HR: {
+      if (p.openElements.currentTagId === TAG_ID.OPTION) {
+        p.openElements.pop();
+      }
+      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
+        p.openElements.pop();
+      }
+      p._appendElement(token, NS.HTML);
+      token.ackSelfClosing = true;
+      break;
+    }
+    case TAG_ID.INPUT:
+    case TAG_ID.KEYGEN:
+    case TAG_ID.TEXTAREA:
+    case TAG_ID.SELECT: {
+      if (p.openElements.hasInSelectScope(TAG_ID.SELECT)) {
+        p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
+        p._resetInsertionMode();
+        if (token.tagID !== TAG_ID.SELECT) {
+          p._processStartTag(token);
+        }
+      }
+      break;
+    }
+    case TAG_ID.SCRIPT:
+    case TAG_ID.TEMPLATE: {
+      startTagInHead(p, token);
+      break;
+    }
+    default:
+  }
+}
+function endTagInSelect(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.OPTGROUP: {
+      if (p.openElements.stackTop > 0 && p.openElements.currentTagId === TAG_ID.OPTION && p.openElements.tagIDs[p.openElements.slotBelow(p.openElements.stackTop)] === TAG_ID.OPTGROUP) {
+        p.openElements.pop();
+      }
+      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
+        p.openElements.pop();
+      }
+      break;
+    }
+    case TAG_ID.OPTION: {
+      if (p.openElements.currentTagId === TAG_ID.OPTION) {
+        p.openElements.pop();
+      }
+      break;
+    }
+    case TAG_ID.SELECT: {
+      if (p.openElements.hasInSelectScope(TAG_ID.SELECT)) {
+        p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
+        p._resetInsertionMode();
+      }
+      break;
+    }
+    case TAG_ID.TEMPLATE: {
+      templateEndTagInHead(p, token);
+      break;
+    }
+    default:
+  }
+}
+function startTagInSelectInTable(p, token) {
+  const tn = token.tagID;
+  if (tn === TAG_ID.CAPTION || tn === TAG_ID.TABLE || tn === TAG_ID.TBODY || tn === TAG_ID.TFOOT || tn === TAG_ID.THEAD || tn === TAG_ID.TR || tn === TAG_ID.TD || tn === TAG_ID.TH) {
+    p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
+    p._resetInsertionMode();
+    p._processStartTag(token);
+  } else {
+    startTagInSelect(p, token);
+  }
+}
+function endTagInSelectInTable(p, token) {
+  const tn = token.tagID;
+  if (tn === TAG_ID.CAPTION || tn === TAG_ID.TABLE || tn === TAG_ID.TBODY || tn === TAG_ID.TFOOT || tn === TAG_ID.THEAD || tn === TAG_ID.TR || tn === TAG_ID.TD || tn === TAG_ID.TH) {
+    if (p.openElements.hasInTableScope(tn)) {
+      p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
+      p._resetInsertionMode();
+      p.onEndTag(token);
+    }
+  } else {
+    endTagInSelect(p, token);
+  }
+}
+function startTagInTemplate(p, token) {
+  switch (token.tagID) {
+    // First, handle tags that can start without a mode change
+    case TAG_ID.BASE:
+    case TAG_ID.BASEFONT:
+    case TAG_ID.BGSOUND:
+    case TAG_ID.LINK:
+    case TAG_ID.META:
+    case TAG_ID.NOFRAMES:
+    case TAG_ID.SCRIPT:
+    case TAG_ID.STYLE:
+    case TAG_ID.TEMPLATE:
+    case TAG_ID.TITLE: {
+      startTagInHead(p, token);
+      break;
+    }
+    // Re-process the token in the appropriate mode
+    case TAG_ID.CAPTION:
+    case TAG_ID.COLGROUP:
+    case TAG_ID.TBODY:
+    case TAG_ID.TFOOT:
+    case TAG_ID.THEAD: {
+      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_TABLE;
+      p.insertionMode = InsertionMode.IN_TABLE;
+      startTagInTable(p, token);
+      break;
+    }
+    case TAG_ID.COL: {
+      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_COLUMN_GROUP;
+      p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
+      startTagInColumnGroup(p, token);
+      break;
+    }
+    case TAG_ID.TR: {
+      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_TABLE_BODY;
+      p.insertionMode = InsertionMode.IN_TABLE_BODY;
+      startTagInTableBody(p, token);
+      break;
+    }
+    case TAG_ID.TD:
+    case TAG_ID.TH: {
+      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_ROW;
+      p.insertionMode = InsertionMode.IN_ROW;
+      startTagInRow(p, token);
+      break;
+    }
+    default: {
+      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_BODY;
+      p.insertionMode = InsertionMode.IN_BODY;
+      startTagInBody(p, token);
+    }
+  }
+}
+function endTagInTemplate(p, token) {
+  if (token.tagID === TAG_ID.TEMPLATE) {
+    templateEndTagInHead(p, token);
+  }
+}
+function eofInTemplate(p, token) {
+  if (p.openElements.tmplCount > 0) {
+    do {
+      p.openElements.popUntilTagNamePopped(TAG_ID.TEMPLATE);
+      p.activeFormattingElements.clearToLastMarker();
+      p.tmplInsertionModeStack.pop();
+    } while (p.openElements.tmplCount > 0);
+    p._resetInsertionMode();
+    p.onEof(token);
+  } else {
+    stopParsing(p, token);
+  }
+}
+function startTagAfterBody(p, token) {
+  if (token.tagID === TAG_ID.HTML) {
+    startTagInBody(p, token);
+  } else {
+    tokenAfterBody(p, token);
+  }
+}
+function endTagAfterBody(p, token) {
+  var _a3;
+  if (token.tagID === TAG_ID.HTML) {
+    if (!p.fragmentContext) {
+      p.insertionMode = InsertionMode.AFTER_AFTER_BODY;
+    }
+    if (p.options.sourceCodeLocationInfo && p.openElements.tagIDs[0] === TAG_ID.HTML) {
+      p._setEndLocation(p.openElements.items[0], token);
+      const bodyElement = p.openElements.items[1];
+      if (bodyElement && !((_a3 = p.treeAdapter.getNodeSourceCodeLocation(bodyElement)) === null || _a3 === void 0 ? void 0 : _a3.endTag)) {
+        p._setEndLocation(bodyElement, token);
+      }
+    }
+  } else {
+    tokenAfterBody(p, token);
+  }
+}
+function tokenAfterBody(p, token) {
+  p.insertionMode = InsertionMode.IN_BODY;
+  modeInBody(p, token);
+}
+function startTagInFrameset(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.FRAMESET: {
+      p._insertElement(token, NS.HTML);
+      break;
+    }
+    case TAG_ID.FRAME: {
+      p._appendElement(token, NS.HTML);
+      token.ackSelfClosing = true;
+      break;
+    }
+    case TAG_ID.NOFRAMES: {
+      startTagInHead(p, token);
+      break;
+    }
+    default:
+  }
+}
+function endTagInFrameset(p, token) {
+  if (token.tagID === TAG_ID.FRAMESET && !p.openElements.isRootHtmlElementCurrent()) {
+    p.openElements.pop();
+    if (!p.fragmentContext && p.openElements.currentTagId !== TAG_ID.FRAMESET) {
+      p.insertionMode = InsertionMode.AFTER_FRAMESET;
+    }
+  }
+}
+function startTagAfterFrameset(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.NOFRAMES: {
+      startTagInHead(p, token);
+      break;
+    }
+    default:
+  }
+}
+function endTagAfterFrameset(p, token) {
+  if (token.tagID === TAG_ID.HTML) {
+    p.insertionMode = InsertionMode.AFTER_AFTER_FRAMESET;
+  }
+}
+function startTagAfterAfterBody(p, token) {
+  if (token.tagID === TAG_ID.HTML) {
+    startTagInBody(p, token);
+  } else {
+    tokenAfterAfterBody(p, token);
+  }
+}
+function tokenAfterAfterBody(p, token) {
+  p.insertionMode = InsertionMode.IN_BODY;
+  modeInBody(p, token);
+}
+function startTagAfterAfterFrameset(p, token) {
+  switch (token.tagID) {
+    case TAG_ID.HTML: {
+      startTagInBody(p, token);
+      break;
+    }
+    case TAG_ID.NOFRAMES: {
+      startTagInHead(p, token);
+      break;
+    }
+    default:
+  }
+}
+function nullCharacterInForeignContent(p, token) {
+  token.chars = REPLACEMENT_CHARACTER;
+  p._insertCharacters(token);
+}
+function characterInForeignContent(p, token) {
+  p._insertCharacters(token);
+  p.framesetOk = false;
+}
+function popUntilHtmlOrIntegrationPoint(p) {
+  while (p.treeAdapter.getNamespaceURI(p.openElements.current) !== NS.HTML && p.openElements.currentTagId !== void 0 && !p._isIntegrationPoint(p.openElements.currentTagId, p.openElements.current)) {
+    p.openElements.pop();
+  }
+}
+function startTagInForeignContent(p, token) {
+  if (causesExit(token)) {
+    popUntilHtmlOrIntegrationPoint(p);
+    p._startTagOutsideForeignContent(token);
+  } else {
+    const current = p._getAdjustedCurrentElement();
+    const currentNs = p.treeAdapter.getNamespaceURI(current);
+    if (currentNs === NS.MATHML) {
+      adjustTokenMathMLAttrs(token);
+    } else if (currentNs === NS.SVG) {
+      adjustTokenSVGTagName(token);
+      adjustTokenSVGAttrs(token);
+    }
+    adjustTokenXMLAttrs(token);
+    if (token.selfClosing) {
+      p._appendElement(token, currentNs);
+    } else {
+      p._insertElement(token, currentNs);
+    }
+    token.ackSelfClosing = true;
+  }
+}
+function endTagInForeignContent(p, token) {
+  if (token.tagID === TAG_ID.P || token.tagID === TAG_ID.BR) {
+    popUntilHtmlOrIntegrationPoint(p);
+    p._endTagOutsideForeignContent(token);
+    return;
+  }
+  if (p.openElements.stackTop === 0)
+    return;
+  const { tagName } = token;
+  const adjustedTagName = SVG_TAG_NAMES_ADJUSTMENT_MAP.get(tagName);
+  const contextNs = p.fragmentContext ? p.treeAdapter.getNamespaceURI(p.fragmentContext) : NS.HTML;
+  const i = Math.max(p.openElements.indexOfTopmostByName(NS.SVG, tagName), p.openElements.indexOfTopmostByName(NS.MATHML, tagName), adjustedTagName === void 0 ? -1 : p.openElements.indexOfTopmostByName(NS.SVG, adjustedTagName), contextNs === NS.HTML || contextNs === NS.SVG || contextNs === NS.MATHML ? -1 : p.openElements.indexOfTopmostByName(contextNs, tagName));
+  if (i > p.openElements.indexOfTopmostHtmlElement()) {
+    token.tagName = p.treeAdapter.getTagName(p.openElements.items[i]);
+    p.openElements.shortenToLength(i);
+  } else {
+    p._endTagOutsideForeignContent(token);
+  }
+}
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/serializer/index.js
+var VOID_ELEMENTS = /* @__PURE__ */ new Set([
+  TAG_NAMES.AREA,
+  TAG_NAMES.BASE,
+  TAG_NAMES.BASEFONT,
+  TAG_NAMES.BGSOUND,
+  TAG_NAMES.BR,
+  TAG_NAMES.COL,
+  TAG_NAMES.EMBED,
+  TAG_NAMES.FRAME,
+  TAG_NAMES.HR,
+  TAG_NAMES.IMG,
+  TAG_NAMES.INPUT,
+  TAG_NAMES.KEYGEN,
+  TAG_NAMES.LINK,
+  TAG_NAMES.META,
+  TAG_NAMES.PARAM,
+  TAG_NAMES.SOURCE,
+  TAG_NAMES.TRACK,
+  TAG_NAMES.WBR
+]);
+
+// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/index.js
+function parse3(html, options) {
+  return Parser.parse(html, options);
 }
 
 // src/entrypoints/mcp/artifact-context-content.ts
@@ -54410,13 +54387,13 @@ function appendMarkupChildren(pending, node2) {
     pending.push(child);
   }
 }
-function savedMarkup(html) {
-  if (!html) {
+function savedMarkup(markup) {
+  if (!markup) {
     return;
   }
-  const input2 = html.slice(0, maximumMarkup);
+  const input2 = markup.slice(0, maximumMarkup);
   const pending = [];
-  appendMarkupChildren(pending, parse(input2));
+  appendMarkupChildren(pending, parse3(input2));
   const parts = [];
   let size = 0;
   while (pending.length && size <= maximumText) {
@@ -54435,18 +54412,7 @@ function savedMarkup(html) {
   }
   return {
     text: parts.join(" "),
-    truncated: pending.length > 0 || input2.length < html.length
-  };
-}
-function embedContent(value, focus, includeText) {
-  return {
-    ...markupContent(value.html, focus, includeText),
-    structure: {
-      title: contextLabel(value.title ?? ""),
-      sourceRevision: value.sourceRevision?.toString(),
-      hasSource: Boolean(value.html),
-      ...focus?.kind === "html" && { nodeIds: focus.ids }
-    }
+    truncated: pending.length > 0 || input2.length < markup.length
   };
 }
 function markupContent(value, focus, includeText) {
@@ -54457,11 +54423,11 @@ function payloadContent(payload, focus, includeText) {
   const { body } = payload;
   switch (body.case) {
     case "text": {
-      const { text, color: color2, fontFamily, fontSize, bold, italic } = body.value;
+      const { text, color, fontFamily, fontSize, bold, italic } = body.value;
       return {
         text,
         structure: {
-          color: color2,
+          color,
           fontFamily: fontFamily && contextLabel(fontFamily),
           fontSize,
           bold,
@@ -54505,8 +54471,6 @@ function payloadContent(payload, focus, includeText) {
         }
       };
     }
-    case "embed":
-      return embedContent(body.value, focus, includeText);
     case "svg":
       return {
         ...markupContent(body.value.source, focus, includeText),
@@ -54524,29 +54488,20 @@ function payloadContent(payload, focus, includeText) {
       return { structure: { points: body.value.points.length } };
     case "extension":
       return { structure: { schemaId: body.value.schemaId } };
+    case "embed":
     case void 0:
       return {};
   }
 }
 function savedSource(payload, focus) {
   const { body } = payload;
-  if (focus) {
-    return void 0;
-  }
-  if (body.case === "svg") {
-    return {
-      svg: body.value.source.slice(0, maximumSource),
-      sourceRevision: payload.payloadVersion?.toString(),
-      truncated: body.value.source.length > maximumSource
-    };
-  }
-  if (body.case !== "embed" || !body.value.html) {
+  if (focus || body.case !== "svg") {
     return void 0;
   }
   return {
-    html: body.value.html.slice(0, maximumSource),
-    sourceRevision: body.value.sourceRevision?.toString(),
-    truncated: body.value.html.length > maximumSource
+    svg: body.value.source.slice(0, maximumSource),
+    sourceRevision: payload.payloadVersion?.toString(),
+    truncated: body.value.source.length > maximumSource
   };
 }
 function contextContent(payload, focus, includeText) {
@@ -54826,11 +54781,6 @@ function contentFocus(anchor2) {
     case "todoItemId":
       return { kind: "todo", id: content.value };
     case "html":
-      return {
-        kind: "html",
-        ids: content.value.nodeIds,
-        sourceRevision: content.value.sourceRevision
-      };
     case void 0:
       return void 0;
   }
@@ -55020,7 +54970,7 @@ function representObjects(page, payloads, requested, location) {
       content.push(namedText(object3, parts.text));
       provided.add("text");
     }
-    const source2 = parts?.source?.svg ?? parts?.source?.html;
+    const source2 = parts?.source?.svg;
     if (requested.includes("source") && source2) {
       content.push(namedText(object3, source2));
       provided.add("source");
@@ -55227,7 +55177,7 @@ function registerArtifactContext(server2, options) {
     "artifact_context",
     {
       title: "\u8BFB\u53D6\u767D\u677F\u4E0A\u4E0B\u6587",
-      description: "\u6309\u4EFB\u52A1\u4ECE\u5DF2\u4FDD\u5B58\u7684\u767D\u677F\u8303\u56F4\u6216\u5907\u6CE8\u6765\u6E90\u8BFB\u53D6\u6982\u8981\u3001\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002\u4FDD\u5B58\u6001\u56FE\u652F\u6301\u57FA\u672C\u9759\u6001 HTML \u5757\u3001\u6709\u9650 CSS \u548C\u5185\u8054 SVG\uFF0C\u5B8C\u6574\u6D4F\u89C8\u5668\u6392\u7248\u6216\u811A\u672C\u56FE\u89E3\u4F1A\u8FD4\u56DE browserRequired\u3002\u5927\u8303\u56F4\u6309\u8FD4\u56DE\u6E38\u6807\u7EED\u8BFB\u3002",
+      description: "\u6309\u4EFB\u52A1\u4ECE\u5DF2\u4FDD\u5B58\u7684\u767D\u677F\u8303\u56F4\u6216\u5907\u6CE8\u6765\u6E90\u8BFB\u53D6\u6982\u8981\u3001\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002\u9700\u8981\u6D4F\u89C8\u5668\u6392\u7248\u7684\u5185\u5BB9\u4F1A\u8FD4\u56DE browserRequired\u3002\u5927\u8303\u56F4\u6309\u8FD4\u56DE\u6E38\u6807\u7EED\u8BFB\u3002",
       inputSchema: contextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
@@ -55526,7 +55476,6 @@ var modes = [
   "blocks",
   "tasks",
   "source",
-  "converted-source",
   "context",
   "history",
   "diff",
@@ -55553,7 +55502,6 @@ var artifactReadSchema = external_exports.strictObject({
   parentId: identifier3.optional(),
   atRevision: revision2.optional().describe("\u4FDD\u7559\u7684\u767D\u677F\u4FEE\u8BA2\uFF0Cuint64 \u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u6216\u5B89\u5168\u6574\u6570"),
   sourceRevision: revision2.optional(),
-  conversionRevision: revision2.optional().describe("\u539F HTML \u5BF9\u8C61\u8F6C\u6362\u4E3A SVG \u65F6\u7684\u767D\u677F\u4FEE\u8BA2"),
   feedbackId: identifier3.optional(),
   contextId: identifier3.optional(),
   viewId: identifier3.optional(),
@@ -55565,7 +55513,7 @@ var artifactReadSchema = external_exports.strictObject({
   cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_.-]+$/u).optional(),
   limit: external_exports.number().int().min(1).max(maxRows).optional()
 });
-var elementModes = /* @__PURE__ */ new Set(["blocks", "tasks", "source", "converted-source"]);
+var elementModes = /* @__PURE__ */ new Set(["blocks", "tasks", "source"]);
 var explicitModes = /* @__PURE__ */ new Set(["objects", "units", "diff"]);
 var frozenModes = /* @__PURE__ */ new Set(["context", "blocks", "tasks", "source"]);
 var discoveryModes = /* @__PURE__ */ new Set(["summary", "search", "region"]);
@@ -55610,7 +55558,6 @@ function rejectExtra(args) {
     [mode === "tasks", ["itemIds", "checked"]],
     [mode === "diff", ["adjacent", "fromVersionId", "toVersionId", "versionId"]],
     [mode === "source", ["sourceRevision"]],
-    [mode === "converted-source", ["conversionRevision"]],
     [mode === "search", ["query"]],
     [discoveryModes.has(mode), ["rect", "type", "parentId"]],
     [mode === "resource", ["assetId"]],
@@ -55619,7 +55566,7 @@ function rejectExtra(args) {
       ["taskId", "generation", "commandId", "operationId", "operations"]
     ],
     [
-      mode !== "assets" && mode !== "resource" && mode !== "history" && mode !== "diff" && mode !== "converted-source" && mode !== "operation-receipt",
+      mode !== "assets" && mode !== "resource" && mode !== "history" && mode !== "diff" && mode !== "operation-receipt",
       ["atRevision"]
     ]
   ];
@@ -55683,7 +55630,7 @@ var cursorSchema2 = external_exports.tuple([
   external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 ]);
 function cursorFields({ cursor: _cursor, ...fields2 }) {
-  return JSON.stringify(Object.entries(fields2).sort(([a2], [b]) => a2.localeCompare(b)));
+  return JSON.stringify(Object.entries(fields2).sort(([a], [b]) => a.localeCompare(b)));
 }
 function decodeCursor(cursor) {
   try {
@@ -55790,7 +55737,7 @@ var sceneBytes = 8 * 1024 * 1024;
 var payloadBytes = 24 * 1024 * 1024;
 var replyBytes = 128 * 1024;
 var jsonOptions = { alwaysEmitImplicit: true };
-var { getBoardScene, getConvertedEmbedSource } = WhiteboardService.method;
+var { getBoardScene } = WhiteboardService.method;
 var { getThread: getThread2 } = FeedbackService.method;
 var { listBoardAssets } = BoardArchiveService.method;
 var { listBoardVersions, getBoardVersionScene, getBoardVersionPayloads } = BoardHistoryService.method;
@@ -55890,23 +55837,6 @@ var ArtifactReadData = class {
       throw unusableReply();
     }
     return page;
-  }
-  async convertedSource(objectId, conversionRevision) {
-    const { boardId: boardId3, options, signal } = this;
-    const source2 = await callModelRpc(
-      options,
-      getConvertedEmbedSource,
-      { boardId: boardId3, objectId, conversionRevision },
-      signal,
-      payloadBytes
-    );
-    if (!source2.embed || source2.conversionRevision === void 0 || source2.objectId !== objectId) {
-      throw unusableReply();
-    }
-    if (conversionRevision !== void 0 && source2.conversionRevision !== conversionRevision) {
-      throw unusableReply();
-    }
-    return { ...source2, embed: source2.embed, conversionRevision: source2.conversionRevision };
   }
   async assets(cursor, limit) {
     const { boardId: boardId3, options, signal } = this;
@@ -56114,59 +56044,28 @@ function targetBase(snapshot, target2, frozen) {
     ...frozen && { feedbackId: frozen.id }
   };
 }
-function requireSourceVersion(revision3, expected, anchored) {
-  if (anchored !== void 0 && revision3 !== anchored) {
-    throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u65E0\u6CD5\u6838\u5BF9\u51BB\u7ED3 HTML \u7684\u6E90\u7801\u7248\u672C\u3002");
-  }
-  if (expected !== void 0 && revision3 !== expected) {
-    throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u5F53\u524D\u5FEB\u7167\u7684 HTML \u6E90\u7801\u7248\u672C\u4E0D\u5339\u914D\u3002");
-  }
-}
-function versionedSource(target2) {
-  const { anchor: anchor2, object: object3, payload } = target2;
-  if (!payload) {
-    return void 0;
-  }
-  const { body } = payload;
-  if (body.case === "svg") {
-    return {
-      text: body.value.source,
-      key: "svg",
-      revision: payload.payloadVersion ?? object3.payloadVersion ?? 0n
-    };
-  }
-  if (body.case === "embed" && body.value.html !== void 0) {
-    const htmlAnchor = anchor2?.case === "html" ? anchor2.value : void 0;
-    return {
-      text: body.value.html,
-      key: "html",
-      revision: body.value.sourceRevision ?? object3.payloadVersion ?? 0n,
-      anchorRevision: htmlAnchor?.sourceRevision,
-      nodeIds: htmlAnchor?.nodeIds
-    };
-  }
-}
 function readSource(snapshot, target2, args, frozen) {
-  const { anchor: anchor2, object: object3 } = target2;
+  const { anchor: anchor2, object: object3, payload } = target2;
   const base = targetBase(snapshot, target2, frozen);
   const page = readPage2(args, snapshot.revision.toString(), contentBytes);
   const expected = parseRevision(args.sourceRevision);
-  const current = versionedSource(target2);
-  if (current) {
-    requireSourceVersion(current.revision, expected, current.anchorRevision);
+  if (payload?.body.case === "svg") {
+    const revision3 = payload.payloadVersion ?? object3.payloadVersion ?? 0n;
+    if (expected !== void 0 && revision3 !== expected) {
+      throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u5F53\u524D\u5FEB\u7167\u7684 SVG \u6E90\u7801\u7248\u672C\u4E0D\u5339\u914D\u3002");
+    }
     return sourcePage(
-      current.text,
-      current.key,
+      payload.body.value.source,
+      "svg",
       {
         ...base,
         regionId: object3.objectId,
-        sourceRevision: current.revision.toString(),
-        nodeIds: current.nodeIds
+        sourceRevision: revision3.toString()
       },
       page
     );
   }
-  if (expected !== void 0 || anchor2?.case === "html") {
+  if (expected !== void 0) {
     throw invalidArgument("\u8BE5\u5BF9\u8C61\u6CA1\u6709\u5BF9\u5E94\u7684\u56FE\u89E3\u6E90\u7801\u7248\u672C\u3002");
   }
   let value = readItem(object3, target2.payload);
@@ -56232,8 +56131,8 @@ function clip(text, max) {
     return text;
   }
   const code = text.charCodeAt(max);
-  const length3 = code >= 56320 && code <= 57343 ? max - 1 : max;
-  return text.slice(0, length3) + "\u2026";
+  const length2 = code >= 56320 && code <= 57343 ? max - 1 : max;
+  return text.slice(0, length2) + "\u2026";
 }
 function textOf(value) {
   const part = value?.kind;
@@ -56251,8 +56150,8 @@ function textOf(value) {
 function visibleRichText(text) {
   return parseRichText(text).map(({ segments }) => segments.map((segment) => segment.text).join("")).join("\n");
 }
-function htmlText(html) {
-  const source2 = parse(html);
+function markupText(markup) {
+  const source2 = parse3(markup);
   const nodes = [source2];
   const text = [];
   for (let node2 = nodes.pop(); node2; node2 = nodes.pop()) {
@@ -56315,14 +56214,10 @@ function* payloadSources(payload) {
     case "table":
       yield* tableSources(body.value.grid);
       break;
-    case "embed":
-      if (body.value.html) {
-        yield { text: htmlText(body.value.html) };
-      }
-      break;
     case "svg":
-      yield { text: htmlText(body.value.source) };
+      yield { text: markupText(body.value.source) };
       break;
+    case "embed":
     case "extension":
     case "image":
     case "ink":
@@ -56675,27 +56570,6 @@ async function readResource(options, data, args, signal) {
   };
   return sourcePage(Buffer7.from(bytes).toString("base64"), "base64", base, page);
 }
-async function readConvertedSource(data, args) {
-  const { boardId: boardId3, elementId } = args;
-  if (!elementId) {
-    throw invalidArgument("\u8BF7\u6307\u5B9A\u5DF2\u8F6C\u6362\u56FE\u89E3\u7684\u5BF9\u8C61 ID\u3002");
-  }
-  const source2 = await data.convertedSource(elementId, parseRevision(args.conversionRevision));
-  const revision3 = source2.conversionRevision.toString();
-  return sourcePage(
-    source2.embed.html ?? "",
-    "html",
-    {
-      boardId: boardId3,
-      elementId,
-      conversionRevision: revision3,
-      sourceRevision: source2.sourceRevision?.toString(),
-      payloadVersion: source2.payloadVersion?.toString(),
-      hasSavedState: source2.embed.state !== void 0
-    },
-    readPage2(args, revision3, contentBytes)
-  );
-}
 async function readArtifact(options, args, signal, lookupReceipt) {
   if (args.mode === "operation-receipt") {
     if (!lookupReceipt) {
@@ -56704,9 +56578,6 @@ async function readArtifact(options, args, signal, lookupReceipt) {
     return lookupReceipt(readOriginalEdit(args), signal);
   }
   const data = new ArtifactReadData(options, args.boardId, signal);
-  if (args.mode === "converted-source") {
-    return readConvertedSource(data, args);
-  }
   if (args.mode === "history") {
     return readHistory(data, args);
   }
@@ -56754,7 +56625,7 @@ function registerArtifactRead(server2, options, lookupReceipt) {
     "artifact_read",
     {
       title: "\u6309\u7CBE\u786E\u8303\u56F4\u8BFB\u53D6\u767D\u677F",
-      description: "\u6309\u660E\u786E\u7684\u767D\u677F\u3001\u5BF9\u8C61\u3001\u4FEE\u8BA2\u6216\u5907\u6CE8\u8BFB\u53D6\u5185\u5BB9\u3002summary\u3001search \u548C region \u7528\u4E8E\u5B9A\u4F4D\u3002source \u8BFB\u53D6 SVG \u6216\u65E7\u56FE\u89E3\u6E90\u7801\u3002converted-source \u4F9B\u623F\u4E3B\u8BFB\u53D6\u539F\u4F4D\u8F6C\u6362\u4E3A SVG \u524D\u7559\u5B58\u7684 HTML\u3002history \u548C diff \u6838\u5BF9\u4FEE\u8BA2\uFF0Coperation-receipt \u6838\u5BF9\u5199\u5165\u3002\u6E90\u7801\u4EE5 nextCursor \u5206\u9875\u3002",
+      description: "\u6309\u660E\u786E\u7684\u767D\u677F\u3001\u5BF9\u8C61\u3001\u4FEE\u8BA2\u6216\u5907\u6CE8\u8BFB\u53D6\u5185\u5BB9\u3002summary\u3001search \u548C region \u7528\u4E8E\u5B9A\u4F4D\u3002source \u8BFB\u53D6 SVG \u6E90\u7801\u6216\u5BF9\u8C61\u5185\u5BB9\u3002history \u548C diff \u6838\u5BF9\u4FEE\u8BA2\uFF0Coperation-receipt \u6838\u5BF9\u5199\u5165\u3002\u6E90\u7801\u4EE5 nextCursor \u5206\u9875\u3002",
       inputSchema: artifactReadSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
@@ -56791,7 +56662,7 @@ var panelProtocolVersion = 1;
 var normalRequestBytes = 1024 * 1024;
 var activityRequestBytes = 32 * 1024;
 var mediaRequestBytes = 20 * 1024 * 1024 + 32 * 1024;
-function protobufOperation(descriptor, maximumBytes2 = normalRequestBytes) {
+function protobufOperation(descriptor, maximumBytes3 = normalRequestBytes) {
   const service = descriptor.parent.typeName;
   const method5 = descriptor.name;
   return {
@@ -56799,11 +56670,11 @@ function protobufOperation(descriptor, maximumBytes2 = normalRequestBytes) {
     method: method5,
     route: "/" + service + "/" + method5,
     kind: "protobuf",
-    maximumBytes: maximumBytes2
+    maximumBytes: maximumBytes3
   };
 }
-function boardOperation(descriptor, maximumBytes2) {
-  return { ...protobufOperation(descriptor, maximumBytes2), boardInput: descriptor.input };
+function boardOperation(descriptor, maximumBytes3) {
+  return { ...protobufOperation(descriptor, maximumBytes3), boardInput: descriptor.input };
 }
 var archiveService = BoardArchiveService.typeName;
 var archiveMethod = "ImportBoardArchive";
@@ -56811,6 +56682,7 @@ var panelArchiveImportPath = "/" + archiveService + "/" + archiveMethod;
 var allowedPanelOperations = [
   boardOperation(WhiteboardService.method.getBoardScene),
   boardOperation(WhiteboardService.method.getObjectPayloads),
+  boardOperation(WhiteboardService.method.getSvgPreviews),
   boardOperation(WhiteboardService.method.moveObjects),
   boardOperation(WhiteboardService.method.getCommandReceipt),
   boardOperation(WhiteboardService.method.exportBoard),
@@ -56887,7 +56759,7 @@ var extent = external_exports.number().positive().max(1e7);
 var exportSchema = external_exports.object({
   artifactId: artifactIdentifier.optional(),
   boardId: artifactIdentifier.optional(),
-  format: external_exports.enum(["html", "html-source", "json", "svg", "png", "zip"]),
+  format: external_exports.enum(["html", "json", "svg", "png", "zip"]),
   regionId: artifactIdentifier.optional(),
   ids: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
   atRevision: artifactVersion.optional(),
@@ -56899,7 +56771,6 @@ var exportSchema = external_exports.object({
 }).strict();
 var formats = {
   html: { wire: BoardExportFormat.HTML, mime: "text/html", suffix: ".html" },
-  "html-source": { wire: BoardExportFormat.HTML_SOURCE, mime: "text/html", suffix: ".html" },
   json: { wire: BoardExportFormat.JSON, mime: "application/json", suffix: ".json" },
   svg: { wire: BoardExportFormat.SVG, mime: "image/svg+xml", suffix: ".svg" },
   png: { wire: BoardExportFormat.PNG, mime: "image/png", suffix: ".png" },
@@ -56920,9 +56791,6 @@ function exportScope(input2) {
   const objectIds2 = ids ?? (regionId ? [regionId] : []);
   if (objectIds2.length !== new Set(objectIds2).size) {
     throw invalidArgument("\u9009\u533A\u4E0D\u80FD\u5305\u542B\u91CD\u590D\u7684\u5BF9\u8C61 ID\u3002");
-  }
-  if (format === "html-source" && objectIds2.length !== 1) {
-    throw invalidArgument("\u6BCF\u6B21\u53EA\u4E0B\u8F7D\u4E00\u4E2A HTML \u56FE\u89E3\u7684\u539F\u59CB\u6E90\u7801\u3002");
   }
   if (format === "zip" && (objectIds2.length || atRevision !== void 0)) {
     throw invalidArgument("\u5B8C\u6574 ZIP \u5907\u4EFD\u9002\u7528\u4E8E\u5F53\u524D\u6574\u677F\uFF0C\u53EF\u4EE5\u53E6\u884C\u5BFC\u51FA\u67D0\u4E2A\u5386\u53F2\u7248\u3002");
@@ -57086,7 +56954,7 @@ function registerArtifactExportTool(server2, options) {
     "artifact_export",
     {
       title: "\u5BFC\u51FA\u767D\u677F\u4F5C\u54C1",
-      description: "\u6309\u5F53\u524D\u6216\u6307\u5B9A\u5386\u53F2\u7248\u6B21\u5BFC\u51FA\u6574\u677F\u3001\u5BF9\u8C61 ID \u9009\u533A\u6216\u5355\u4E2A\u56FE\u89E3\u6E90\u7801\u3002PNG \u652F\u6301\u6309\u4E16\u754C\u5750\u6807\u77E9\u5F62\u88C1\u5207\u548C\u50CF\u7D20\u500D\u7387\u3002\u9700\u8981\u6D4F\u89C8\u5668\u6E32\u67D3\u65F6\u63D0\u793A\u901A\u8FC7\u5DF2\u6253\u5F00\u7684 Studio \u767D\u677F\u5B8C\u6210\u3002ZIP \u4EC5\u9650\u6709\u6743\u9650\u7684\u5F53\u524D\u6574\u677F\u3002",
+      description: "\u6309\u5F53\u524D\u6216\u6307\u5B9A\u5386\u53F2\u7248\u6B21\u5BFC\u51FA\u6574\u677F\u6216\u5BF9\u8C61 ID \u9009\u533A\u3002PNG \u652F\u6301\u6309\u4E16\u754C\u5750\u6807\u77E9\u5F62\u88C1\u5207\u548C\u50CF\u7D20\u500D\u7387\u3002\u9700\u8981\u6D4F\u89C8\u5668\u6E32\u67D3\u65F6\u63D0\u793A\u901A\u8FC7\u5DF2\u6253\u5F00\u7684 Studio \u767D\u677F\u5B8C\u6210\u3002ZIP \u4EC5\u9650\u6709\u6743\u9650\u7684\u5F53\u524D\u6574\u677F\u3002",
       inputSchema: exportSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
@@ -57105,14 +56973,13 @@ function registerArtifactExportTool(server2, options) {
 var normalized2 = external_exports.number().min(0).max(1);
 var coordinate4 = external_exports.number().min(-1e7).max(1e7);
 var feedbackAnchor = external_exports.object({
-  coordinateSpace: external_exports.enum(["board", "element", "html", "document", "todo", "selection"]).optional(),
+  coordinateSpace: external_exports.enum(["board", "element", "document", "todo", "selection"]).optional(),
   objectId: artifactIdentifier.optional(),
   elementIds: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
   regionId: artifactIdentifier.optional(),
   geometryVersion: artifactVersion.optional(),
   payloadVersion: artifactVersion.optional(),
   sourceVersion: artifactVersion.optional(),
-  sourceRevision: artifactVersion.optional(),
   expectedBoardRevision: artifactVersion.optional(),
   x: coordinate4.optional(),
   y: coordinate4.optional(),
@@ -57121,7 +56988,6 @@ var feedbackAnchor = external_exports.object({
   u: normalized2.optional(),
   v: normalized2.optional(),
   blockIds: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
-  targetIds: external_exports.array(artifactIdentifier).min(1).max(100).optional(),
   itemId: artifactIdentifier.optional()
 }).strict();
 function anchorObject(anchor2) {
@@ -57142,19 +57008,16 @@ async function readObject(options, boardId3, objectId, signal) {
   );
   return scene?.objects.find((object3) => object3.objectId === objectId);
 }
-function normalizedPoint(anchor2, observed) {
+function normalizedPoint(anchor2) {
   if (anchor2.u !== void 0 && anchor2.v !== void 0) {
     return { u: anchor2.u, v: anchor2.v };
   }
-  const fromPixels = anchor2.coordinateSpace === "html" && observed?.geometry;
-  const width = fromPixels ? fromPixels.width : 1;
-  const height = fromPixels ? fromPixels.height : 1;
-  const u2 = anchor2.u ?? (anchor2.x === void 0 ? 0.5 : anchor2.x / width);
-  const v = anchor2.v ?? (anchor2.y === void 0 ? 0.5 : anchor2.y / height);
-  if (!normalized2.safeParse(u2).success || !normalized2.safeParse(v).success) {
+  const u = anchor2.u ?? anchor2.x ?? 0.5;
+  const v = anchor2.v ?? anchor2.y ?? 0.5;
+  if (!normalized2.safeParse(u).success || !normalized2.safeParse(v).success) {
     throw invalidArgument("\u8BF7\u6307\u5B9A\u5BF9\u8C61\u5185\u6709\u6548\u7684 u/v \u76F8\u5BF9\u4F4D\u7F6E\u3002");
   }
-  return { u: u2, v };
+  return { u, v };
 }
 function contentTarget(anchor2) {
   switch (anchor2.coordinateSpace) {
@@ -57168,13 +57031,6 @@ function contentTarget(anchor2) {
         throw invalidArgument("\u5F85\u529E\u5907\u6CE8\u9700\u8981 itemId\u3002");
       }
       return { case: "todoItemId", value: anchor2.itemId };
-    case "html": {
-      const sourceRevision = modelVersion(anchor2.sourceRevision);
-      if (!anchor2.targetIds || sourceRevision === void 0) {
-        throw invalidArgument("HTML \u5185\u5BB9\u5907\u6CE8\u9700\u8981 targetIds \u548C sourceRevision\u3002");
-      }
-      return { case: "html", value: { nodeIds: anchor2.targetIds, sourceRevision } };
-    }
     case "board":
     case "element":
     case "selection":
@@ -57190,8 +57046,8 @@ function groupPoint(anchor2, primary) {
   if (!geometry) {
     throw invalidArgument("\u7F3A\u5C11\u5206\u7EC4\u9996\u4E2A\u5BF9\u8C61\u7684\u4F4D\u7F6E\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9009\u533A\u3002");
   }
-  const { u: u2, v } = normalizedPoint(anchor2, primary);
-  const horizontal = (u2 - 0.5) * geometry.width;
+  const { u, v } = normalizedPoint(anchor2);
+  const horizontal = (u - 0.5) * geometry.width;
   const vertical = (v - 0.5) * geometry.height;
   const rotation = geometry.rotation * Math.PI / 180;
   return {
@@ -57235,17 +57091,15 @@ async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal)
     target: { case: "selection", value: { bounds: bounds2, point, objects, expectedBoardRevision } }
   };
 }
-function needsObservation(anchor2, geometryVersion, payloadVersion, content) {
-  const unnormalized = anchor2.u === void 0 && anchor2.x !== void 0 || anchor2.v === void 0 && anchor2.y !== void 0;
-  const pixels = anchor2.coordinateSpace === "html" && unnormalized;
-  return geometryVersion === void 0 || content !== void 0 && payloadVersion === void 0 || pixels;
+function needsObservation(geometryVersion, payloadVersion, content) {
+  return geometryVersion === void 0 || content !== void 0 && payloadVersion === void 0;
 }
 async function objectFeedbackTarget(options, boardId3, { objectId, anchor: anchor2, content, versions }, signal) {
   const geometryVersion = modelVersion(anchor2.geometryVersion ?? versions?.[objectId]);
   const payloadVersion = modelVersion(anchor2.payloadVersion ?? anchor2.sourceVersion);
-  const observed = needsObservation(anchor2, geometryVersion, payloadVersion, content) ? await readObject(options, boardId3, objectId, signal) : void 0;
+  const observed = needsObservation(geometryVersion, payloadVersion, content) ? await readObject(options, boardId3, objectId, signal) : void 0;
   const point = {
-    ...normalizedPoint(anchor2, observed),
+    ...normalizedPoint(anchor2),
     objectId,
     geometryVersion: geometryVersion ?? observed?.geometryVersion
   };
@@ -59098,14 +58952,14 @@ function createTransfers(allocateId, createFile) {
       reader.releaseLock();
     }
   }
-  async function release(sessionId2, transferId) {
+  async function release2(sessionId2, transferId) {
     await retire(lookup(sessionId2, transferId));
   }
   async function closeSession(sessionId2) {
     const transfers = [...records.values()].filter((transfer) => transfer.sessionId === sessionId2);
     await Promise.all(transfers.map((transfer) => retire(transfer)));
   }
-  return { upload: upload2, withUpload, download, receive, release, closeSession };
+  return { upload: upload2, withUpload, download, receive, release: release2, closeSession };
 }
 
 // src/entrypoints/mcp/bridge.ts
@@ -59174,7 +59028,7 @@ function createAppBridge(options) {
     if (!operation4) {
       throw invalidArgument("\u8BE5\u4E1A\u52A1\u64CD\u4F5C\u672A\u5F00\u653E\u7ED9 Studio \u9762\u677F\u3002");
     }
-    const { route, kind, maximumBytes: maximumBytes2, boardInput } = operation4;
+    const { route, kind, maximumBytes: maximumBytes3, boardInput } = operation4;
     if (input2.body !== void 0 && input2.uploadId !== void 0) {
       throw invalidArgument("\u5185\u8054\u5185\u5BB9\u548C\u5206\u5757\u4E0A\u4F20\u53EA\u80FD\u4F7F\u7528\u4E00\u79CD\u3002");
     }
@@ -59201,7 +59055,7 @@ function createAppBridge(options) {
       await readSession(session.id);
       return result;
     }
-    return input2.uploadId ? transfers.withUpload(session.id, input2.uploadId, maximumBytes2, dispatch) : dispatch(input2.body === void 0 ? void 0 : decodeChunk(input2.body));
+    return input2.uploadId ? transfers.withUpload(session.id, input2.uploadId, maximumBytes3, dispatch) : dispatch(input2.body === void 0 ? void 0 : decodeChunk(input2.body));
   }
   async function execute(input2, signal) {
     signal.throwIfAborted();
@@ -59665,6 +59519,7 @@ async function readServiceBuild(directory, retainWeb = false) {
     "backend.mjs",
     "resvg.wasm",
     "server.mjs",
+    "svg-preview-worker.mjs",
     ...web.filter((entry) => entry.isFile()).map((entry) => relative(directory, join2(entry.parentPath, entry.name)).split(sep).join("/"))
   ].sort();
   const build = createHash("sha256");
@@ -59734,8 +59589,8 @@ function readVersion(value) {
   }
   return value.version;
 }
-function releaseKey(release) {
-  return release.version + ":" + release.build;
+function releaseKey(release2) {
+  return release2.version + ":" + release2.build;
 }
 function readSuperseded(value) {
   if (value === void 0) {
@@ -59751,13 +59606,13 @@ function readSuperseded(value) {
     return key;
   });
 }
-function supersededBuilds(existing, release) {
+function supersededBuilds(existing, release2) {
   const keys = new Set(existing?.superseded);
   const running = existing?.identity;
   if (running) {
     keys.add(releaseKey(running));
   }
-  keys.delete(releaseKey(release));
+  keys.delete(releaseKey(release2));
   return [...keys];
 }
 async function readService(path3) {
@@ -59938,7 +59793,7 @@ function waitForOrigin(child) {
     reader.once("line", handleLine);
   });
 }
-async function startBackend(options, release, superseded, servicePath, log) {
+async function startBackend(options, release2, superseded, servicePath, log) {
   const { dataRoot: dataRoot2, runtimeDirectory, actorId } = options;
   const token = randomBytes(32).toString("base64url");
   const agentToken = randomBytes(32).toString("base64url");
@@ -59957,7 +59812,7 @@ async function startBackend(options, release, superseded, servicePath, log) {
       LUMING_STUDIO_II_PORT: "0",
       LUMING_STUDIO_II_WEB_ROOT: join3(runtimeDirectory, "web"),
       [instanceVariable]: instanceId,
-      [versionVariable]: release.version
+      [versionVariable]: release2.version
     }
   });
   try {
@@ -59966,7 +59821,7 @@ async function startBackend(options, release, superseded, servicePath, log) {
       throw new Error("Studio background service has no process identity.");
     }
     const identity = {
-      ...release,
+      ...release2,
       protocol: runtimeProtocol,
       instanceId,
       pid: child.pid,
@@ -59984,15 +59839,15 @@ async function startBackend(options, release, superseded, servicePath, log) {
     child.unref();
   }
 }
-async function launch(options, release, superseded, servicePath) {
+async function launch(options, release2, superseded, servicePath) {
   const log = await open2(join3(options.dataRoot, "backend.log"), "a", 384);
   try {
-    return await startBackend(options, release, superseded, servicePath, log.fd);
+    return await startBackend(options, release2, superseded, servicePath, log.fd);
   } finally {
     await log.close();
   }
 }
-async function acquireService(options, release, allowHandoff) {
+async function acquireService(options, release2, allowHandoff) {
   const { dataRoot: dataRoot2, actorId, unavailable } = options;
   const state = join3(dataRoot2, "service.json");
   const unlock = await import_proper_lockfile.default.lock(dataRoot2, {
@@ -60019,15 +59874,15 @@ async function acquireService(options, release, allowHandoff) {
       } catch (cause) {
         throw unavailable("\u65E0\u6CD5\u6838\u5B9E\u73B0\u6709 Studio \u540E\u53F0\u7684\u8FD0\u884C\u8EAB\u4EFD\u3002\u8BF7\u68C0\u67E5\u8BE5\u540E\u53F0\u540E\u91CD\u8BD5\u3002", cause);
       }
-      if (existing.version === release.version && existing.identity.build === release.build) {
+      if (existing.version === release2.version && existing.identity.build === release2.build) {
         return managed;
       }
-      if (!allowHandoff || existing.superseded.includes(releaseKey(release))) {
+      if (!allowHandoff || existing.superseded.includes(releaseKey(release2))) {
         throw unavailable("Studio \u540E\u53F0\u5DF2\u5207\u6362\u5230\u53E6\u4E00\u6784\u5EFA\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00 Studio \u63D2\u4EF6\u3002");
       }
       await requestHandoff(managed, unavailable);
     }
-    return await launch(options, release, supersededBuilds(existing, release), state);
+    return await launch(options, release2, supersededBuilds(existing, release2), state);
   } finally {
     await unlock();
   }
@@ -60245,11 +60100,11 @@ async function createMcpSpool() {
         size += bytesWritten;
       }
     },
-    async read(start, length3) {
-      const target2 = new Uint8Array(length3);
+    async read(start, length2) {
+      const target2 = new Uint8Array(length2);
       let offset2 = 0;
-      while (offset2 < length3) {
-        const { bytesRead } = await file2.read(target2, offset2, length3 - offset2, start + offset2);
+      while (offset2 < length2) {
+        const { bytesRead } = await file2.read(target2, offset2, length2 - offset2, start + offset2);
         if (!bytesRead) {
           throw new Error("Studio transfer file ended earlier than expected.");
         }
@@ -60280,7 +60135,7 @@ function isLocalAbsolutePath(path3) {
 function sameFileVersion(left, right) {
   return left.dev === right.dev && left.ino === right.ino && left.size === right.size && left.mtimeMs === right.mtimeMs && left.ctimeMs === right.ctimeMs;
 }
-async function readLocalFile(path3, maximumBytes2, signal) {
+async function readLocalFile(path3, maximumBytes3, signal) {
   signal.throwIfAborted();
   if (!isLocalAbsolutePath(path3)) {
     throw new TypeError("\u8BF7\u63D0\u4F9B\u672C\u673A\u6587\u4EF6\u7684\u7EDD\u5BF9\u8DEF\u5F84\u3002");
@@ -60293,7 +60148,7 @@ async function readLocalFile(path3, maximumBytes2, signal) {
   if (!before.isFile()) {
     throw new TypeError("\u8BF7\u9009\u62E9\u672C\u673A\u5E38\u89C4\u6587\u4EF6\u3002");
   }
-  if (before.size < 1 || before.size > maximumBytes2) {
+  if (before.size < 1 || before.size > maximumBytes3) {
     throw new TypeError("\u6587\u4EF6\u5927\u5C0F\u4E0D\u7B26\u5408\u5F53\u524D\u5BFC\u5165\u8981\u6C42\u3002");
   }
   signal.throwIfAborted();
@@ -60361,51 +60216,18 @@ function createMcpFileAccess(dataRoot2, archiveFileLimit) {
   };
 }
 
-// src/infrastructure/platform/export-static-css.ts
-var color = /^(?:#[a-f\d]{3}|#[a-f\d]{4}|#[a-f\d]{6}|#[a-f\d]{8}|black|white|transparent|rgba?\([\d., ]+\))$/iu;
-var length2 = /^(?:0|\d{1,4}(?:\.\d{1,6})?px)$/u;
-var dimension3 = /^(?:0|\d{1,4}(?:\.\d{1,6})?(?:px|%))$/u;
-var inlineContent = /^(?:"[^"\\\r\n]{0,120}"|'[^'\\\r\n]{0,120}'|none)$/u;
-var sides = ["top", "right", "bottom", "left"];
-var properties = /* @__PURE__ */ new Map([
-  ["background", color],
-  ["background-color", color],
-  ["color", color],
-  ["display", /^(?:block|inline-block|none)$/u],
-  ["width", dimension3],
-  ["height", dimension3],
-  ["min-height", dimension3],
-  ["font-size", length2],
-  ["font-weight", /^(?:normal|bold|[1-9]00)$/u],
-  ["font-family", /^[\p{L}\p{N} ,"'-]{1,120}$/u],
-  ["line-height", /^(?:normal|\d{1,4}(?:\.\d{1,6})?(?:px)?)$/u],
-  ["text-align", /^(?:left|center|right)$/u],
-  ["content", inlineContent],
-  ["box-sizing", /^(?:border-box|content-box)$/u]
-]);
-for (const side of sides) {
-  properties.set("margin-" + side, length2);
-  properties.set("padding-" + side, length2);
-}
-
-// src/infrastructure/platform/export-static-html.ts
-var htmlBlocks = new Set(
-  "body main article section header footer div p h1 h2 h3 h4 h5 h6".split(" ")
-);
-var htmlAttributes = new Set("class id style lang title role xmlns".split(" "));
-var svgTags = new Set(
-  "svg rect circle ellipse line path polyline polygon g title desc text tspan defs clipPath marker pattern linearGradient radialGradient stop use".split(
-    " "
-  )
-);
-var svgAttributes = new Set(
-  "x y x1 x2 y1 y2 cx cy rx ry r fx fy width height viewBox preserveAspectRatio fill fill-opacity fill-rule d points stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset stroke-miterlimit stroke-linecap stroke-linejoin opacity transform font-family font-size font-weight text-anchor dominant-baseline dx dy clip-path marker-start marker-mid marker-end markerWidth markerHeight markerUnits refX refY orient gradientUnits gradientTransform patternUnits patternContentUnits patternTransform offset stop-color stop-opacity".split(
-    " "
-  )
-);
-
 // src/infrastructure/platform/png-renderer/index.ts
 var maxStaticMarkup = 32 * 1024 * 1024;
+
+// src/infrastructure/platform/svg-preview/index.ts
+import { platform as platform2, release } from "node:os";
+
+// src/infrastructure/platform/svg-preview/files.ts
+var maximumPngBytes = 512 * 1024;
+var maximumCacheBytes = 256 * 1024 * 1024;
+
+// src/infrastructure/platform/svg-preview/index.ts
+var namespace = JSON.stringify(["svg-preview-1", platform2(), release()]);
 
 // src/bootstrap/mcp-main.ts
 var dataRootVariable = "LUMING_STUDIO_II_DATA_ROOT";

@@ -27,28 +27,9 @@ interface TableContentOperation extends ContentTarget {
   readonly widthChange?: TableWidthEdit;
 }
 
-interface EmbedSourceOperation extends ContentTarget {
-  readonly kind: 'embedSource';
-  readonly title: string;
-  readonly html: string;
-  readonly expectedSourceRevision: bigint;
-}
-
-interface EmbedStateOperation extends ContentTarget {
-  readonly kind: 'embedState';
-  readonly state: JsonValue;
-}
-
 interface SvgSourceOperation extends ContentTarget {
   readonly kind: 'svgSource';
   readonly source: string;
-}
-
-interface ConvertEmbedToSvgOperation extends ContentTarget {
-  readonly kind: 'convertEmbedToSvg';
-  readonly source: string;
-  readonly expectedGeometryVersion: bigint;
-  readonly expectedSourceRevision: bigint;
 }
 
 interface StickerContentOperation extends ContentTarget {
@@ -75,10 +56,7 @@ export type ContentOperation =
   | TextReplacement
   | TodoContentOperation
   | TableContentOperation
-  | EmbedSourceOperation
-  | EmbedStateOperation
   | SvgSourceOperation
-  | ConvertEmbedToSvgOperation
   | StickerContentOperation
   | ImageCropOperation
   | LinkContentOperation;
@@ -140,11 +118,7 @@ export type TodoContentEdit =
       readonly placement: TodoContentPlacement;
     };
 
-export type ContentEditRejection =
-  | 'invalidEdit'
-  | 'tooLarge'
-  | 'versionUnavailable'
-  | 'inlineHtmlResource';
+export type ContentEditRejection = 'invalidEdit' | 'tooLarge' | 'versionUnavailable';
 
 export type ContentPayloadPlan =
   | {

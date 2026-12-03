@@ -24,7 +24,7 @@ export interface ExportBoardCommand {
   readonly boardId: string;
   readonly expectedRevision: bigint;
   readonly scope: BoardExportScope;
-  readonly format: 'json' | 'svg' | 'html' | 'html-source';
+  readonly format: 'json' | 'svg' | 'html';
 }
 
 export interface ExportRenderCommand extends Omit<ExportBoardCommand, 'format'>, PngExportOptions {
@@ -64,8 +64,6 @@ export interface BoardExportPngRegion {
   readonly html: string;
   readonly width: number;
   readonly height: number;
-  readonly scripted?: boolean;
-  readonly staticSource?: string;
 }
 
 export interface BoardExportBrowserPng {

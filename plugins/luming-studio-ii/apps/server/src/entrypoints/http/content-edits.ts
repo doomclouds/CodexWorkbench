@@ -1,11 +1,10 @@
 import { toJson } from '@bufbuild/protobuf';
-import {
-  SaveEmbedStateSchema,
-  type CropBoardImage,
-  type EditObjectContentRequest,
-  type TodoEdit,
-  type TodoPlacement,
-  type UpdateTodoItem,
+import type {
+  CropBoardImage,
+  EditObjectContentRequest,
+  TodoEdit,
+  TodoPlacement,
+  UpdateTodoItem,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 import {
   DocumentPayloadSchema,
@@ -189,38 +188,12 @@ export function readContentOperation({
         },
       };
     }
-    case 'embedSource': {
-      const { title, html, expectedSourceRevision } = edit.value;
-      if (expectedSourceRevision === undefined) {
-        throw new HttpRequestError(400, 'An expected HTML source revision is required');
-      }
-
-      return { ...target, kind: 'embedSource', title, html, expectedSourceRevision };
-    }
-    case 'embedState': {
-      const { state } = contentJson(() => toJson(SaveEmbedStateSchema, edit.value));
-      if (state === undefined) {
-        throw new HttpRequestError(400, 'An HTML state is required');
-      }
-
-      return { ...target, kind: 'embedState', state };
-    }
+    case 'embedSource':
+    case 'embedState':
+    case 'convertEmbedToSvg':
+      throw new HttpRequestError(400, 'Legacy whiteboard HTML is no longer supported');
     case 'svgSource':
       return { ...target, kind: 'svgSource', source: edit.value.source };
-    case 'convertEmbedToSvg': {
-      const { source, expectedGeometryVersion, expectedSourceRevision } = edit.value;
-      if (expectedGeometryVersion === undefined || expectedSourceRevision === undefined) {
-        throw new HttpRequestError(400, 'Expected geometry and HTML source revisions are required');
-      }
-
-      return {
-        ...target,
-        kind: 'convertEmbedToSvg',
-        source,
-        expectedGeometryVersion,
-        expectedSourceRevision,
-      };
-    }
     case 'sticker': {
       const { stickerId, fallback } = edit.value;
       if (fallback === undefined) {

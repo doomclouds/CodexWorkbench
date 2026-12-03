@@ -91,10 +91,6 @@ function anchorSignature(target: FeedbackAnchorTarget): readonly unknown[] {
   }
 
   if (target.kind === 'content') {
-    const unit = target.content;
-    const value =
-      unit.kind === 'html' ? { ...unit, sourceRevision: unit.sourceRevision.toString() } : unit;
-
     return [
       target.kind,
       target.objectId,
@@ -102,7 +98,7 @@ function anchorSignature(target: FeedbackAnchorTarget): readonly unknown[] {
       String(target.v),
       target.geometryVersion.toString(),
       target.payloadVersion.toString(),
-      value,
+      target.content,
     ];
   }
 

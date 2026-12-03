@@ -3,7 +3,7 @@ import type {
   WhiteboardTableContent,
 } from '../../data/whiteboard/index.js';
 import type { CanvasObjectIntent, CanvasObjectKind } from '../../ui/domain/canvas/index.js';
-import { isJson, list, record } from './content-edit-value.js';
+import { list, record } from './content-edit-value.js';
 
 type TableCell = WhiteboardTableContent['rows'][number][number];
 
@@ -81,61 +81,6 @@ function readTableEdit(intent: CanvasObjectIntent): EditObjectContentOperation |
   return { kind: 'table', value: content, widthChange };
 }
 
-function readEmbedEdit(intent: CanvasObjectIntent): EditObjectContentOperation | undefined {
-  const { name, value } = intent;
-  if (!record(value)) {
-    return undefined;
-  }
-  if (name === 'embed.convert-svg') {
-    return readEmbedConversion(value);
-  }
-  if (name === 'embed.save-state' && isJson(value.state)) {
-    return { kind: 'embedState', value: value.state };
-  }
-  if (name !== 'embed.save-source' || intent.kind === 'chart') {
-    return undefined;
-  }
-
-  const { title, html, expectedSourceRevision } = value;
-  const validRevision =
-    finite(expectedSourceRevision) &&
-    Number.isSafeInteger(expectedSourceRevision) &&
-    expectedSourceRevision >= 0;
-
-  if (typeof title !== 'string' || typeof html !== 'string' || !validRevision) {
-    return undefined;
-  }
-
-  return {
-    kind: 'embedSource',
-    value: { title, html, expectedSourceRevision: BigInt(expectedSourceRevision) },
-  };
-}
-
-function isRevision(value: unknown): value is number {
-  return finite(value) && Number.isSafeInteger(value) && value >= 0;
-}
-
-function readEmbedConversion(
-  value: Record<string, unknown>,
-): EditObjectContentOperation | undefined {
-  const { source, expectedGeometryVersion, expectedSourceRevision } = value;
-  if (
-    typeof source === 'string' &&
-    isRevision(expectedGeometryVersion) &&
-    isRevision(expectedSourceRevision)
-  ) {
-    return {
-      kind: 'convertEmbedToSvg',
-      value: {
-        source,
-        expectedGeometryVersion: BigInt(expectedGeometryVersion),
-        expectedSourceRevision: BigInt(expectedSourceRevision),
-      },
-    };
-  }
-}
-
 function readSvgEdit({ name, value }: CanvasObjectIntent): EditObjectContentOperation | undefined {
   if (name === 'svg.save-source' && record(value) && typeof value.source === 'string') {
     return { kind: 'svgSource', value: { source: value.source } };
@@ -205,9 +150,6 @@ const nativeReaders = new Map<
   (intent: CanvasObjectIntent) => EditObjectContentOperation | undefined
 >([
   ['table', readTableEdit],
-  ['html', readEmbedEdit],
-  ['diagram', readEmbedEdit],
-  ['chart', readEmbedEdit],
   ['svg', readSvgEdit],
   ['link', readLinkEdit],
   ['sticker', readStickerEdit],

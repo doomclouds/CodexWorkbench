@@ -158,7 +158,7 @@ interface WorkspaceSelectionBarProps {
   readonly moreOpen: boolean;
   readonly onOpenViewing: BoardAnchorAction;
   readonly onEditObject: (id: string) => void;
-  readonly selectedHtmlId?: string;
+  readonly svgSourcePending?: boolean;
   readonly onAction: WorkspaceGeometry['handleSelectionAction'];
   readonly onOpenMore: BoardAnchorAction;
   readonly onSelectAll: () => void;
@@ -179,7 +179,7 @@ export function WorkspaceSelectionBar({
   moreOpen,
   onOpenViewing,
   onEditObject,
-  selectedHtmlId,
+  svgSourcePending,
   onAction,
   onOpenMore,
   onSelectAll,
@@ -202,7 +202,7 @@ export function WorkspaceSelectionBar({
             canEdit={formatAvailable}
             disabled={!canEdit}
             onEditObject={onEditObject}
-            selectedHtmlId={selectedHtmlId}
+            svgSourcePending={svgSourcePending}
             onAction={onAction}
             textStyleById={textStyleById}
             customColors={customColors}

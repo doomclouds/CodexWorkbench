@@ -2,7 +2,6 @@ import {
   connectorAttachmentIds,
   type BoardChanges,
   type BoardObject,
-  type ConvertedEmbedSource,
   type PayloadRecord,
 } from '../domain/index.js';
 import type { BoardEditPlanningReader } from '../ports/index.js';
@@ -22,7 +21,6 @@ export function createSuggestionOverlay(
 ): SuggestionOverlay {
   const objects = new Map<string, BoardObject | null>();
   const payloads = new Map<string, PayloadRecord | null>();
-  const convertedEmbedSources: Omit<ConvertedEmbedSource, 'conversionRevision'>[] = [];
   let order: readonly string[] | undefined;
   let placement: BoardChanges['layerPlacement'];
   let structuralEdits = 0;
@@ -168,7 +166,6 @@ export function createSuggestionOverlay(
   return {
     reader,
     stage(changes) {
-      convertedEmbedSources.push(...(changes.convertedEmbedSources ?? []));
       for (const object of changes.objects ?? []) {
         objects.set(object.objectId, object);
       }
@@ -204,7 +201,6 @@ export function createSuggestionOverlay(
           .map(([id]) => id),
         order,
         layerPlacement: structuralEdits === 1 ? placement : undefined,
-        ...(convertedEmbedSources.length && { convertedEmbedSources }),
       };
     },
   };

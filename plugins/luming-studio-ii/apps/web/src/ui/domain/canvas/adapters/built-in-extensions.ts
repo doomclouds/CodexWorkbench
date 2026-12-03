@@ -27,7 +27,6 @@ const passiveBox: CanvasObjectCapabilities = Object.freeze({
 });
 const detachedBox: CanvasObjectCapabilities = Object.freeze({ ...passiveBox, connect: false });
 const nativeBox: CanvasObjectCapabilities = Object.freeze({ ...passiveBox, content: 'native' });
-const embeddedBox: CanvasObjectCapabilities = Object.freeze({ ...passiveBox, content: 'embedded' });
 const connectorCapabilities: CanvasObjectCapabilities = Object.freeze({
   ...detachedBox,
   resize: false,
@@ -104,9 +103,6 @@ const builtInDefinitions: readonly CanvasBuiltInExtension[] = [
   placementDefinition({ kind: 'image', label: '图片', width: 250, height: 180 }, nativeBox),
   placementDefinition({ kind: 'video', label: '视频', width: 250, height: 180 }, nativeBox),
   placementDefinition({ kind: 'link', label: '链接', width: 240, height: 100 }, nativeBox),
-  placementDefinition({ kind: 'html', label: 'HTML', width: 288, height: 220 }, embeddedBox),
-  placementDefinition({ kind: 'diagram', label: '图解', width: 288, height: 220 }, embeddedBox),
-  placementDefinition({ kind: 'chart', label: '图表', width: 288, height: 220 }, embeddedBox),
 ];
 
 const defaults = Object.freeze(

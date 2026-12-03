@@ -254,11 +254,7 @@ function richRegion(
   }
 }
 
-function richMarkup({ index, width, height, scripted }: BoardExportPngRegion) {
-  if (scripted) {
-    return `<g data-studio-png-region="${index}"></g>`;
-  }
-
+function richMarkup({ index, width, height }: BoardExportPngRegion) {
   return `<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" data-studio-png-region="${index}"></div></foreignObject>`;
 }
 

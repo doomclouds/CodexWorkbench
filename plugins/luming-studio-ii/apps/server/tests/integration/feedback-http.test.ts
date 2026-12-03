@@ -433,61 +433,6 @@ test('validates Todo IDs and freezes the text for the selected item only', async
   );
 });
 
-test('matches stable HTML IDs at the exact source revision and does not treat script text as a node', async () => {
-  const objectId = 'source-html';
-  seedFeedbackContent(server.databasePath, {
-    boardId: mainBoardId,
-    objectId,
-    kind: 'html',
-    payloadVersion: 3n,
-    body: {
-      sourceRevision: '2',
-      html: '<article data-studio-id="actual">Visible</article><script>"<b data-studio-id=ghost></b>"</script>',
-    },
-  });
-  const { threadId } = applied(
-    await apply(
-      'valid-html-node',
-      contentPoint({
-        objectId,
-        payloadVersion: 3n,
-        content: { case: 'html', value: { nodeIds: ['actual'], sourceRevision: 2n } },
-      }),
-    ),
-  );
-  expect((await detail(threadId)).thread?.anchor).toMatchObject({
-    targetMissing: false,
-    target: {
-      target: {
-        case: 'contentPoint',
-        value: { content: { case: 'html', value: { nodeIds: ['actual'], sourceRevision: 2n } } },
-      },
-    },
-  });
-  assertRejected(
-    await apply(
-      'invalid-html-node',
-      contentPoint({
-        objectId,
-        payloadVersion: 3n,
-        content: { case: 'html', value: { nodeIds: ['ghost'], sourceRevision: 2n } },
-      }),
-    ),
-    FeedbackRejectionReason.TARGET_CHANGED,
-  );
-  assertRejected(
-    await apply(
-      'wrong-html-source-version',
-      contentPoint({
-        objectId,
-        payloadVersion: 3n,
-        content: { case: 'html', value: { nodeIds: ['actual'], sourceRevision: 1n } },
-      }),
-    ),
-    FeedbackRejectionReason.TARGET_CHANGED,
-  );
-});
-
 test('accepts the original 16000-character note limit and rejects a longer note', async () => {
   const maximum = 16_000;
   const { threadId } = applied(await apply('full-note', boardPoint('字'.repeat(maximum))));

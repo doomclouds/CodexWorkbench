@@ -612,21 +612,21 @@ test('confirms an inspected change as the single object restore scope', async ()
   );
 });
 
-test('shows the changed HTML line without quoting or truncating the entire body', async () => {
+test('shows the changed SVG line without quoting or truncating the entire body', async () => {
   const service = changedHistoryMock();
-  const retained = '<p>' + '不变的内容'.repeat(410) + '</p>';
+  const retained = '<title>' + '不变的内容'.repeat(410) + '</title>';
   service.getVersionScene.mockImplementation(async (_id, revision) => ({
     ...scene,
     revision,
-    objects: [{ ...archivedObject(10, 0n), kind: 'embed', payloadVersion: revision }],
+    objects: [{ ...archivedObject(10, 0n), kind: 'svg', payloadVersion: revision }],
   }));
   service.getVersionPayloads.mockImplementation(async (_id, revision) => {
-    const html = retained + (revision === 0n ? '\n<p>旧行</p>' : '\n<p>新行</p>');
+    const source = retained + (revision === 0n ? '\n<text>旧行</text>' : '\n<text>新行</text>');
 
     return [
       {
         kind: 'loaded',
-        payload: { id: objectId, version: revision, body: { kind: 'embed', value: { html } } },
+        payload: { id: objectId, version: revision, body: { kind: 'svg', value: { source } } },
       },
     ];
   });
@@ -635,9 +635,9 @@ test('shows the changed HTML line without quoting or truncating the entire body'
   await selectButton('看改动');
 
   const diff = fixture.host.querySelector('[aria-label="逐行改动"]');
-  expect(diff?.querySelector('[data-kind="-"]')?.textContent).toContain('<p>旧行</p>');
-  expect(diff?.querySelector('[data-kind="+"]')?.textContent).toContain('<p>新行</p>');
-  expect(diff?.querySelector('p')).toBeNull();
+  expect(diff?.querySelector('[data-kind="-"]')?.textContent).toContain('<text>旧行</text>');
+  expect(diff?.querySelector('[data-kind="+"]')?.textContent).toContain('<text>新行</text>');
+  expect(diff?.querySelector('text')).toBeNull();
 });
 
 test('freezes the selected restore range and expected current revision at confirmation', async () => {

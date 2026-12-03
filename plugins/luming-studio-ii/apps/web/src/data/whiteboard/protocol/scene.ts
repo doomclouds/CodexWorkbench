@@ -34,6 +34,7 @@ const axes = new Map<BendAxis, WhiteboardRelativeBends['firstAxis']>([
   [BendAxis.HORIZONTAL, 'horizontal'],
   [BendAxis.VERTICAL, 'vertical'],
 ]);
+const retiredObjectKinds = new Set(['html', 'diagram', 'chart']);
 
 export function readPoint({ x, y }: WhiteboardPoint): WhiteboardPoint {
   if (![x, y].every(Number.isFinite)) {
@@ -131,8 +132,9 @@ function readObject(object: ObjectMetadata): WhiteboardObject {
 
 export function readObjects(objects: readonly ObjectMetadata[]): readonly WhiteboardObject[] {
   const seen = new Set<string>();
+  const visible: WhiteboardObject[] = [];
 
-  return objects.map((object) => {
+  for (const object of objects) {
     const { objectId } = object;
     if (!objectId.trim() || seen.has(objectId)) {
       throw new Error('Whiteboard response has an invalid or duplicate object ID.');
@@ -140,8 +142,12 @@ export function readObjects(objects: readonly ObjectMetadata[]): readonly Whiteb
 
     seen.add(objectId);
 
-    return readObject(object);
-  });
+    if (!retiredObjectKinds.has(object.kind)) {
+      visible.push(readObject(object));
+    }
+  }
+
+  return visible;
 }
 
 export function readScene(source: BoardScene | undefined, boardId: string): WhiteboardScene {

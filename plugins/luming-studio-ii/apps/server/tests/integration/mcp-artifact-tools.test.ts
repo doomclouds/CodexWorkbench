@@ -126,6 +126,32 @@ async function fixture(actor = editorId, artifactId = mainBoardId, agentWrites?:
 const feedbackTool = 'artifact_feedback';
 const exportTool = 'artifact_export';
 
+test('rejects retired whiteboard HTML source, exports and node feedback in MCP', async () => {
+  const client = await fixture();
+  try {
+    expect(
+      (await client.call('artifact_read', { mode: 'converted-source', elementId: shapeId }))
+        .isError,
+    ).toBe(true);
+    expect((await client.call(exportTool, { format: 'html-source', ids: [shapeId] })).isError).toBe(
+      true,
+    );
+    expect(
+      (
+        await client.call(feedbackTool, {
+          action: 'create',
+          commandId: 'retired-html-feedback',
+          text: 'A retired HTML node.',
+          anchor: { coordinateSpace: 'html', objectId: shapeId, targetIds: ['old-node'] },
+        })
+      ).isError,
+    ).toBe(true);
+    expect(client.files).toHaveLength(0);
+  } finally {
+    await client.close();
+  }
+});
+
 function createObject(
   kind: 'section' | 'text',
   objectId: string,

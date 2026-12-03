@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-studio-ii-web",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "private": true,
   "type": "module",
   "description": "Luming Studio II Web frontend",
@@ -10,7 +10,6 @@
     "./ui/domain/canvas": "./src/ui/domain/canvas/index.ts",
     "./ui/domain/objects": "./src/ui/domain/objects/index.ts",
     "./ui/domain/objects/document": "./src/ui/domain/objects/document/index.ts",
-    "./ui/domain/objects/embed": "./src/ui/domain/objects/embed/index.ts",
     "./ui/domain/objects/media": "./src/ui/domain/objects/media/index.ts",
     "./ui/domain/objects/sticker": "./src/ui/domain/objects/sticker/index.ts",
     "./ui/domain/objects/table": "./src/ui/domain/objects/table/index.ts",

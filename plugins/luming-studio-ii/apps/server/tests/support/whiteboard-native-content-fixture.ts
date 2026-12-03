@@ -1,10 +1,8 @@
 import { Buffer } from 'node:buffer';
 import { openSqliteDatabase } from '../../src/infrastructure/platform/index.js';
-import { mainBoardId } from './whiteboard-database.js';
+import { lockedId, mainBoardId } from './whiteboard-database.js';
 
 export const tableId = 'native-table';
-export const embedId = 'native-html';
-export const chartId = 'native-chart';
 export const stickerId = 'native-sticker';
 export const legacyStickerId = 'native-symbol';
 export const imageId = 'native-image';
@@ -12,61 +10,65 @@ export const lockedImageId = 'native-locked-image';
 export const metadataConnectorId = 'metadata-only-connector';
 export const metadataConnectorLabel = 'Imported connector label';
 export const assetPath = '/studio-archive-assets/' + mainBoardId + '/crop-asset';
+export const retiredEmbedId = 'retired-embed';
 
-interface LegacyHtmlFixture {
-  readonly objectId: string;
-  readonly title: string;
-  readonly html: string;
-  readonly geometry: {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
-  };
-  readonly parentId?: string;
-}
-
-export function seedLegacyHtmlObject(path: string, object: LegacyHtmlFixture): void {
+export function seedRetiredEmbedObject(path: string, kind: 'html' | 'diagram' | 'chart') {
   const database = openSqliteDatabase(path);
-  const { objectId, title, html, parentId, geometry } = object;
   try {
     database.write((connection) => {
       connection
         .prepare(`
           INSERT INTO board_objects
-            (board_id, object_id, kind, label, layer_index, x, y, width, height, parent_id)
-          SELECT ?, ?, 'html', ?, COALESCE(MAX(layer_index) + 1, 0), ?, ?, ?, ?, ?
-            FROM board_objects WHERE board_id = ?
+            (board_id, object_id, kind, label, layer_index, x, y, width, height)
+          VALUES (?, ?, ?, 'Retired diagram', 4, 12, 28, 480, 120)
         `)
-        .run(
-          mainBoardId,
-          objectId,
-          title,
-          geometry.x,
-          geometry.y,
-          geometry.width,
-          geometry.height,
-          parentId ?? null,
-          mainBoardId,
-        );
+        .run(mainBoardId, retiredEmbedId, kind);
       connection
         .prepare(`
           INSERT INTO object_payloads (board_id, object_id, payload_version, body_kind, body_json)
           VALUES (?, ?, 0, 'embed', ?)
         `)
-        .run(mainBoardId, objectId, JSON.stringify({ title, html }));
+        .run(
+          mainBoardId,
+          retiredEmbedId,
+          JSON.stringify({ title: 'Retired diagram', html: '<p>Archived content</p>' }),
+        );
     });
+  } finally {
+    database.close();
+  }
+  seedMetadataConnector(path, retiredEmbedId);
+}
+
+export function readRetiredEmbedRows(path: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    return database.read((connection) =>
+      connection
+        .prepare(`
+          SELECT o.kind, o.label, p.body_kind, p.body_json
+          FROM board_objects o JOIN object_payloads p USING (board_id, object_id)
+          WHERE o.board_id = ? AND o.object_id = ?
+        `)
+        .get(mainBoardId, retiredEmbedId),
+    );
   } finally {
     database.close();
   }
 }
 
-export function seedMetadataConnector(path: string) {
+export function seedMetadataConnector(path: string, retiredTarget?: string) {
   const database = openSqliteDatabase(path);
   const detail = {
     kind: 'connector',
-    start: { point: { x: 12, y: 28 } },
-    end: { point: { x: 492, y: 28 } },
+    start: {
+      point: { x: 12, y: 28 },
+      attachment: retiredTarget ? { objectId: retiredTarget, port: 'left' } : undefined,
+    },
+    end: {
+      point: { x: 492, y: 28 },
+      attachment: retiredTarget ? { objectId: lockedId, port: 'right' } : undefined,
+    },
     bends: [],
   };
 
@@ -84,11 +86,7 @@ export function seedMetadataConnector(path: string) {
   }
 }
 
-export function seedNativeObjects(
-  path: string,
-  tableLocked: boolean,
-  embedKind: 'html' | 'diagram' = 'html',
-) {
+export function seedNativeObjects(path: string, tableLocked: boolean) {
   const database = openSqliteDatabase(path);
   try {
     database.write((connection) => {
@@ -98,8 +96,6 @@ export function seedNativeObjects(
       `);
       const objects = [
         [tableId, 'table', 'Tasks', 3, tableLocked ? 1 : 0, null],
-        [embedId, embedKind, 'Demo', 4, 0, null],
-        [chartId, 'chart', 'Chart', 5, 0, null],
         [stickerId, 'sticker', '爱心', 6, 0, null],
         [imageId, 'image', 'Sample', 7, 0, null],
         ['native-lock', 'section', 'Hold', 8, 1, null],
@@ -128,9 +124,6 @@ export function seedNativeObjects(
           },
         }),
       );
-      const embed = { title: 'Demo', html: '<p>Original</p>', state: { step: 1 } };
-      insertPayload.run(mainBoardId, embedId, 'embed', JSON.stringify(embed));
-      insertPayload.run(mainBoardId, chartId, 'embed', JSON.stringify(embed));
       insertPayload.run(mainBoardId, stickerId, 'sticker', JSON.stringify({ stickerId: 'heart' }));
       insertPayload.run(mainBoardId, legacyStickerId, 'sticker', JSON.stringify({ fallback: '★' }));
 

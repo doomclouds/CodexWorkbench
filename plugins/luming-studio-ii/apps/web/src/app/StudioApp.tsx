@@ -10,11 +10,7 @@ import {
 import type { ArchiveImportService } from '../data/archive-import/index.js';
 import type { BoardCatalogService, CatalogManagementService } from '../data/catalog/index.js';
 import { createCatalogBoardRename, createCatalogDirectory } from '../data/catalog/index.js';
-import {
-  copyLegacyHtmlSource,
-  type HtmlPageService,
-  type ReadLegacyHtmlAsset,
-} from '../data/html-pages/index.js';
+import type { HtmlPageService } from '../data/html-pages/index.js';
 import type { BoardRoomSession } from '../data/rooms/index.js';
 import type { BoardSharingService } from '../data/sharing/index.js';
 import type {
@@ -82,6 +78,7 @@ export interface StudioAppProps {
   readonly exportBoard?: ExportBoard;
   readonly downloadExport?: RequestBoardDownload;
   readonly downloadObjectFile?: BoardPageProps['downloadObjectFile'];
+  readonly prepareSvgPreview?: BoardPageProps['prepareSvgPreview'];
   readonly clipboard?: BoardPageProps['clipboard'];
   readonly localDrafts?: BoardPageProps['localDrafts'];
   readonly readDocumentAsset?: BoardPageProps['readDocumentAsset'];
@@ -93,7 +90,6 @@ export interface StudioAppProps {
   readonly onAttachReviewSource?: BoardPageProps['onAttachReviewSource'];
   readonly prepareImage?: BoardPageProps['prepareImage'];
   readonly prepareVideo?: BoardPageProps['prepareVideo'];
-  readonly readLegacyHtmlAsset?: ReadLegacyHtmlAsset;
   readonly sharingService?: BoardSharingService;
   readonly copyShareLink?: (url: string) => Promise<void>;
   readonly guest?: GuestPorts;
@@ -209,6 +205,7 @@ export function StudioApp({
   clipboard,
   localDrafts,
   readDocumentAsset,
+  prepareSvgPreview,
   readDocumentImageFile,
   editService,
   historyService,
@@ -217,7 +214,6 @@ export function StudioApp({
   onAttachReviewSource,
   prepareImage,
   prepareVideo,
-  readLegacyHtmlAsset,
   sharingService,
   copyShareLink,
   guest,
@@ -244,7 +240,6 @@ export function StudioApp({
   );
   const routeGeneration = useRef(0);
   const shareEntry = useRef<string>(undefined);
-  const legacyCopy = useRef<{ key: string; commandId: string; preparedSource?: string }>(undefined);
   const renameBoard = useMemo(
     () =>
       catalogManagement && createCatalogBoardRename(catalog, catalogManagement, createCommandId),
@@ -340,37 +335,6 @@ export function StudioApp({
     return entry.pageId;
   }
 
-  async function saveLegacyHtml({ title, source }: { title: string; source: string }) {
-    if (!htmlPages || location.kind !== 'whiteboard') {
-      throw new Error('当前不能创建 HTML 页面。');
-    }
-
-    const folderId = folderNavigation?.selectedFolderId;
-    const { boardId } = location;
-    const key = JSON.stringify([boardId, title, source, folderId]);
-    const previous = legacyCopy.current;
-    const attempt = previous?.key === key ? previous : { key, commandId: createCommandId() };
-    legacyCopy.current = attempt;
-    const generation = routeGeneration.current;
-    const { commandId } = attempt;
-    const preparedSource =
-      attempt.preparedSource ??
-      (await copyLegacyHtmlSource({ boardId, source, readAsset: readLegacyHtmlAsset }));
-
-    if (legacyCopy.current?.commandId === commandId) {
-      legacyCopy.current = { ...attempt, preparedSource };
-    }
-    const saved = await htmlPages.create({ commandId, title, source: preparedSource, folderId });
-    if (legacyCopy.current?.commandId === commandId) {
-      legacyCopy.current = undefined;
-    }
-
-    directory.reload();
-    if (routeGeneration.current === generation) {
-      handleOpenHtmlPage(saved.entry.pageId);
-    }
-  }
-
   function handleOpenBoardSharing(boardId: string) {
     navigate({ kind: 'whiteboard', boardId }, boardId);
   }
@@ -433,6 +397,7 @@ export function StudioApp({
           clipboard={clipboard}
           localDrafts={localDrafts}
           readDocumentAsset={readDocumentAsset}
+          prepareSvgPreview={prepareSvgPreview}
           readDocumentImageFile={readDocumentImageFile}
           editService={editService}
           historyService={historyService}
@@ -442,7 +407,6 @@ export function StudioApp({
           prepareImage={prepareImage}
           prepareVideo={prepareVideo}
           renameBoard={renameBoard}
-          onSaveLegacyHtml={htmlPages ? saveLegacyHtml : undefined}
           sharingService={sharingService}
           copyShareLink={copyShareLink}
           theme={theme}
@@ -532,6 +496,7 @@ export function StudioApp({
         clipboard={clipboard}
         localDrafts={localDrafts}
         readDocumentAsset={readDocumentAsset}
+        prepareSvgPreview={prepareSvgPreview}
         readDocumentImageFile={access.canEdit ? readDocumentImageFile : undefined}
         editService={access.canEdit ? guest.editService : undefined}
         historyService={guest.historyService}

@@ -740,20 +740,20 @@ describe('Canvas legacy interaction parity', () => {
     expect(onViewportChange).toHaveBeenCalledExactlyOnceWith(initialViewport);
   });
 
-  it('keeps the same embedded HTML element across zoom and a confirmed scene update', async () => {
+  it('keeps the same native field across zoom and a confirmed scene update', async () => {
     const initial: CanvasObject = {
-      id: 'html',
-      kind: 'html',
-      label: 'HTML 内容',
+      id: 'native',
+      kind: 'native',
+      label: '可编辑内容',
       geometry: { x: 300, y: 90, width: 230, height: 170, rotation: 0 },
       version: 2,
     };
-    const source = '<p>交互式图解</p>';
-    const embed = <iframe title="交互式图解" srcDoc={source} />;
-    const contentById = new Map([['html', embed]]);
+    const content = '正在编辑的正文';
+    const field = <textarea aria-label="原生正文" defaultValue={content} />;
+    const contentById = new Map([['native', field]]);
     const scene = { ...board, objects: [initial] };
     const { region, onViewportChange } = renderCanvas({ contentById, scene });
-    const before = requireElement<HTMLIFrameElement>(region, 'iframe');
+    const before = requireElement<HTMLTextAreaElement>(region, 'textarea');
     act(() => {
       before.focus();
       zoom(region, documentBody);
@@ -761,17 +761,17 @@ describe('Canvas legacy interaction parity', () => {
     await flushFrame();
 
     expect(onViewportChange.mock.lastCall?.[0].zoom).toBeGreaterThan(view.zoom);
-    expect(requireElement<HTMLIFrameElement>(region, 'iframe')).toBe(before);
+    expect(requireElement<HTMLTextAreaElement>(region, 'textarea')).toBe(before);
 
     const nextScene = {
       ...scene,
       revision: scene.revision + 1,
       objects: [{ ...initial, version: initial.version + 1 }],
     };
-    const updated = renderCanvas({ contentById, scene: nextScene, selection: ['html'] });
-    expect(requireElement<HTMLIFrameElement>(updated.region, 'iframe')).toBe(before);
+    const updated = renderCanvas({ contentById, scene: nextScene, selection: ['native'] });
+    expect(requireElement<HTMLTextAreaElement>(updated.region, 'textarea')).toBe(before);
     expect(document.activeElement).toBe(before);
-    expect(before.srcdoc).toBe(source);
+    expect(before.value).toBe(content);
   });
 
   it('retains focused native content beyond the visible window until that content loses focus', () => {

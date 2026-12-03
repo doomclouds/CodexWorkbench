@@ -54,27 +54,13 @@ const media = [
   sample("link", { x: 690, href: "https://example.test/" }),
   sample("sticker", { x: 990, stickerIconId: "heart" }),
 ];
-const embeds = ["html", "diagram", "chart"].map((kind) =>
-  sample(kind, {
-    html: '<main style="margin:0;background:#deefde"><b>协作图解</b></main>',
-  }),
-);
 const paths = [sample("ink"), sample("connector")];
 const cases = [
   { id: "01", title: "十二种流程图轮廓", samples: outlinesCase },
   { id: "02", title: "文字、便签、分区、文档、表格与待办", samples: authored },
   { id: "03", title: "图片、视频、链接与贴纸", samples: media },
-  {
-    id: "04",
-    title: "HTML、图解、图表、笔迹与连接线",
-    samples: [...embeds, ...paths],
-  },
+  { id: "04", title: "笔迹与连接线", samples: paths },
 ];
-const embedGripLabels = new Map([
-  ["html", "移动 HTML 图解"],
-  ["diagram", "移动 图解"],
-  ["chart", "移动 图表"],
-]);
 const gripLabels = new Map([
   ["document", "移动文档"],
   ["todo", "移动任务清单"],
@@ -222,12 +208,6 @@ async function selectVideo(page, studio, id) {
 
 async function moveStart(page, studio, object) {
   const view = pick((await readCanvas(page, studio)).objects, object.id);
-  const embedGrip = embedGripLabels.get(object.kind);
-  if (embedGrip) {
-    const { x, y } = point(view.box);
-    await page.mouse.click(x, y);
-    return gripCenter(page, embedGrip);
-  }
   if (gripLabels.has(object.kind)) {
     return gripCenter(page, gripLabels.get(object.kind));
   }

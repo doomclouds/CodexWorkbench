@@ -7,6 +7,7 @@ import type {
   PayloadRecord,
 } from '../../../modules/whiteboard/ports/index.js';
 import { decodeReceiptObject } from './board-object-storage.js';
+import { isRetiredObject } from './retired-objects.js';
 import {
   decodeJson,
   decodePayload,
@@ -48,12 +49,16 @@ function storedInverse(value: unknown): BoardChanges {
     objects:
       objects === undefined
         ? undefined
-        : storedArray(objects, 'inverse_objects').map(decodeReceiptObject),
+        : storedArray(objects, 'inverse_objects')
+            .map(decodeReceiptObject)
+            .filter((object) => !isRetiredObject(object)),
     removedObjectIds: storedIds(removedObjectIds, 'inverse_removed_ids'),
     payloads:
       payloads === undefined
         ? undefined
-        : storedArray(payloads, 'inverse_payloads').map(storedPayload),
+        : storedArray(payloads, 'inverse_payloads')
+            .map(storedPayload)
+            .filter(({ bodyKind }) => bodyKind !== 'embed'),
     removedPayloadObjectIds: storedIds(removedPayloadObjectIds, 'inverse_removed_payload_ids'),
     order: storedIds(order, 'inverse_order'),
   };

@@ -119,7 +119,7 @@ export function registerArtifactApply(server: McpServer, options: ArtifactApplyO
     {
       title: '提交工作区内的白板修改',
       description:
-        '使用 artifact_activity 的 taskId 与 generation 原子提交工作范围内的修改。operations 每项为 Protobuf JSON geometry 或 content。新建图解用 kind=svg 与 geometry.create.initialPayload.svg.source 直接传静态 SVG 源码，改源用 content.svgSource，旧图解可用 content.convertEmbedToSvg 原位转换。创建 kind=section 的分区必填 geometry.create.object.section。独立 HTML 作品用 html_page_manage。以 receipt.applied.boardRevision 核对保存结果，失联先查原 operation-receipt。',
+        '使用 artifact_activity 的 taskId 与 generation 原子提交工作范围内的修改。operations 每项为 Protobuf JSON geometry 或 content。新建图解用 kind=svg 与 geometry.create.initialPayload.svg.source 直接传静态 SVG 源码，改源用 content.svgSource。创建 kind=section 的分区必填 geometry.create.object.section。独立 HTML 作品用 html_page_manage。以 receipt.applied.boardRevision 核对保存结果，失联先查原 operation-receipt。',
       inputSchema: artifactApplySchema,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },

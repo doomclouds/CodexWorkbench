@@ -1,7 +1,6 @@
 import { createRequire } from "node:module";
 
 const requireServer = createRequire(new URL("../../apps/server/package.json", import.meta.url));
-const embeds = new Set(["html", "diagram", "chart"]);
 const alignments = [undefined, "left", "center", "right"];
 
 function portableBlock({ id, type, props = {}, content, children = [] }) {
@@ -22,10 +21,6 @@ function portableTodoItem({ id, text, checked = false, sourceRef }, sourceBoardI
 
 export function portableContent(object, sourceBoardId) {
   const { kind } = object;
-  if (embeds.has(kind)) {
-    return { html: object.html, state: object.state, sourceRevision: object.sourceRevision ?? 1 };
-  }
-
   switch (kind) {
     case "document":
       return {
@@ -130,12 +125,6 @@ export function createIiContentReader() {
     switch (kind) {
       case "document":
         return { document: document(value) };
-      case "embed":
-        return {
-          html: value.html,
-          state: json(ValueSchema, value.state),
-          sourceRevision: versionNumber(value.sourceRevision),
-        };
       case "svg":
         return { source: value.source };
       case "todo":

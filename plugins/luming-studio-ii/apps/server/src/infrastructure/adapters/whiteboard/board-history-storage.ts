@@ -12,6 +12,7 @@ import {
   retainBackupAgent,
   retainBackupGuest,
 } from './board-backup-metadata.js';
+import { detachRetiredObjects, retiredKinds } from './retired-objects.js';
 import { decodeSceneObject } from './board-object-storage.js';
 import { decodePayload, storedText, storedVersion } from './stored-values.js';
 
@@ -448,15 +449,11 @@ const historyPayloadSelection = `
   )
 `;
 
-export function readVersionObjects(
-  connection: SqliteConnection,
-  boardId: string,
-  revision: bigint,
-  objectIds?: readonly string[],
-): readonly BoardObject[] {
+function historyScene(objectIds?: readonly string[]) {
   const request = objectIds === undefined ? '' : `${requestedObjects},`;
   const scope = objectIds === undefined ? '' : requestedOnly;
-  const query = connection.prepare(`
+
+  return `
     WITH ${request} first_change AS (
       SELECT object_id, MIN(change_revision) AS change_revision
       FROM board_history_objects WHERE board_id = ?1 AND change_revision > ?2 ${scope}
@@ -472,11 +469,40 @@ export function readVersionObjects(
         AND h.change_revision = change.change_revision
       WHERE h.kind IS NOT NULL
     )
+  `;
+}
+
+export function readRetiredVersionIds(
+  connection: SqliteConnection,
+  boardId: string,
+  revision: bigint,
+  objectIds?: readonly string[],
+) {
+  const query = connection.prepare(
+    `${historyScene(objectIds)} SELECT object_id FROM history_scene WHERE kind IN ${retiredKinds}`,
+  );
+  const rows =
+    objectIds === undefined
+      ? query.all(boardId, revision)
+      : query.all(boardId, revision, JSON.stringify(objectIds));
+
+  return new Set(rows.map(({ object_id }) => String(object_id)));
+}
+
+export function readVersionObjects(
+  connection: SqliteConnection,
+  boardId: string,
+  revision: bigint,
+  objectIds?: readonly string[],
+): readonly BoardObject[] {
+  const query = connection.prepare(`
+    ${historyScene(objectIds)}
     SELECT geometry.*, ${payloadValue('payload_version')} AS payload_version
     FROM history_scene AS geometry
     LEFT JOIN object_payloads AS p INDEXED BY object_payloads_versions
       ON p.board_id = ?1 AND p.object_id = geometry.object_id
     ${payloadHistoryJoin('geometry')}
+    WHERE geometry.kind NOT IN ${retiredKinds}
     ORDER BY geometry.layer_index, geometry.object_id
   `);
   query.setReadBigInts(true);
@@ -485,7 +511,9 @@ export function readVersionObjects(
       ? query.all(boardId, revision)
       : query.all(boardId, revision, JSON.stringify(objectIds));
 
-  return rows.map(decodeSceneObject);
+  return detachRetiredObjects(rows.map(decodeSceneObject), () =>
+    readRetiredVersionIds(connection, boardId, revision),
+  );
 }
 
 export function readVersionPayloads(
@@ -500,7 +528,7 @@ export function readVersionPayloads(
 
   const query = connection.prepare(`
     ${historyPayloadSelection}
-    SELECT * FROM history_payloads WHERE payload_version IS NOT NULL
+    SELECT * FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'
   `);
   query.setReadBigInts(true);
 
@@ -525,7 +553,7 @@ export function readVersionPayloadByteSize(
   const query = connection.prepare(`
     ${historyPayloadSelection}
     SELECT COALESCE(SUM(length(CAST(body_json AS BLOB))), 0) AS byte_size
-    FROM history_payloads WHERE payload_version IS NOT NULL
+    FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'
   `);
   query.setReadBigInts(true);
   const row = query.get(boardId, revision, JSON.stringify(objectIds));

@@ -1,14 +1,15 @@
 import { expect, observe, readCanvas, screenshot, test } from "../support/studio.mjs";
 
-const html = {
-  id: "edge-embed",
-  kind: "html",
-  label: "贴边交互图解",
+const svg = {
+  id: "edge-svg",
+  kind: "svg",
+  label: "贴边 SVG 图解",
   x: 80,
   y: 100,
   width: 360,
   height: 280,
-  html: '<style>html,body{margin:0;padding:0} main{height:1200px} input{margin:0;width:24px;height:24px;display:block} footer{margin-top:950px}</style><main><input type="checkbox" aria-label="贴边开关"><p>框内滚动测试</p><footer>图解滚动尾部</footer></main>',
+  source:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280"><rect width="360" height="280" fill="teal"/></svg>',
 };
 const nativeFrames = [
   { id: "mixed-document", label: "移动文档", content: "文档段落 1" },
@@ -42,13 +43,6 @@ async function openBoard(page, studio, fixture) {
   await page.goto(board.url);
   await expect(button(page, "缩放菜单")).toBeVisible();
   return board;
-}
-
-async function openHtml(page, studio, options = {}) {
-  return openBoard(page, studio, {
-    title: "富对象手势验收",
-    objects: [{ ...html, ...options }],
-  });
 }
 
 async function select(page, studio, id) {
@@ -127,31 +121,33 @@ async function expectPan(page, studio, prior, delta) {
     .toBeCloseTo(prior.pan.y + delta.y, 0);
 }
 
-test("[EDIT-MOVE-01] 已存 HTML 图解跨四档缩放且按画布坐标移动", async ({
+test("[EDIT-MOVE-01] 已存 SVG 图解跨四档缩放且按画布坐标移动", async ({
   page,
   studio,
 }, testInfo) => {
-  const board = await openHtml(page, studio);
-  await select(page, studio, html.id);
+  const board = await openBoard(page, studio, { title: "SVG 图解手势验收", objects: [svg] });
+  await select(page, studio, svg.id);
   const observed = [];
 
   for (const [index, percent] of [5, 25, 60, 100].entries()) {
     const zoom = await useZoom(page, studio, percent / 100);
-    const initial = await geometry(studio, board, html.id);
-    const displayed = await objectView(page, studio, html.id);
-    const grab = center(displayed.box);
+    const initial = await geometry(studio, board, svg.id);
+    const displayed = await objectView(page, studio, svg.id);
+    const title = await page.getByText(svg.label, { exact: true }).first().boundingBox();
+    expect(title).not.toBeNull();
+    const grab = { x: title.x + title.width / 4, y: title.y + title.height / 2 };
     const direction = index % 2 === 0 ? 1 : -1;
     const move = { x: direction * 200, y: direction * 100 };
-    await screenshot(page, testInfo, "html-drag-at-" + percent);
+    await screenshot(page, testInfo, "svg-drag-at-" + percent);
     await page.mouse.move(grab.x, grab.y);
     await page.mouse.down();
     try {
-      expect((await objectView(page, studio, html.id)).box).toEqual(displayed.box);
+      expect((await objectView(page, studio, svg.id)).box).toEqual(displayed.box);
       await page.mouse.move(grab.x + move.x * zoom, grab.y + move.y * zoom, { steps: 5 });
     } finally {
       await page.mouse.up();
     }
-    await expectMoved(page, studio, board, html.id, {
+    await expectMoved(page, studio, board, svg.id, {
       x: initial.x + move.x,
       y: initial.y + move.y,
     });
@@ -162,7 +158,7 @@ test("[EDIT-MOVE-01] 已存 HTML 图解跨四档缩放且按画布坐标移动",
     });
   }
 
-  await observe(testInfo, "html-grip-at-four-zoom-levels", observed);
+  await observe(testInfo, "svg-drag-at-four-zoom-levels", observed);
 });
 
 test("[EDIT-MOVE-03] 文档和待办通过标题把手移动且不改变正文", async ({

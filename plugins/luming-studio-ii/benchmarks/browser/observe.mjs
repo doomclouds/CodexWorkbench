@@ -283,7 +283,7 @@ export function readView(page, spec) {
     ]) {
       const scenePoint = { x: box.x + x * box.width, y: box.y + y * box.height };
       const hit = document.elementFromPoint(scenePoint.x, scenePoint.y);
-      if (viewport.contains(hit) && !hit.closest("iframe,video,textarea,input")) {
+      if (viewport.contains(hit) && !hit.closest("video,textarea,input")) {
         point.push(scenePoint);
       }
     }

@@ -6,7 +6,7 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x, {
-  get: (a2, b) => (typeof require !== "undefined" ? require : a2)[b]
+  get: (a, b) => (typeof require !== "undefined" ? require : a)[b]
 }) : x)(function(x) {
   if (typeof require !== "undefined") return require.apply(this, arguments);
   throw Error('Dynamic require of "' + x + '" is not supported');
@@ -14,8 +14,8 @@ var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require
 var __commonJS = (cb, mod) => function __require2() {
   try {
     return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
-  } catch (e2) {
-    throw mod = 0, e2;
+  } catch (e) {
+    throw mod = 0, e;
   }
 };
 var __copyProps = (to, from, except, desc) => {
@@ -41,7 +41,7 @@ var require_polyfills = __commonJS({
     var constants3 = __require("constants");
     var origCwd = process.cwd;
     var cwd = null;
-    var platform2 = process.env.GRACEFUL_FS_PLATFORM || process.platform;
+    var platform3 = process.env.GRACEFUL_FS_PLATFORM || process.platform;
     process.cwd = function() {
       if (!cwd)
         cwd = origCwd.call(process);
@@ -53,9 +53,9 @@ var require_polyfills = __commonJS({
     }
     if (typeof process.chdir === "function") {
       chdir = process.chdir;
-      process.chdir = function(d2) {
+      process.chdir = function(d) {
         cwd = null;
-        chdir.call(process, d2);
+        chdir.call(process, d);
       };
       if (Object.setPrototypeOf) Object.setPrototypeOf(process.chdir, chdir);
     }
@@ -100,9 +100,9 @@ var require_polyfills = __commonJS({
         fs.lchownSync = function() {
         };
       }
-      if (platform2 === "win32") {
+      if (platform3 === "win32") {
         fs.rename = typeof fs.rename !== "function" ? fs.rename : (function(fs$rename) {
-          function rename(from, to, cb) {
+          function rename2(from, to, cb) {
             var start = Date.now();
             var backoff = 0;
             fs$rename(from, to, function CB(er) {
@@ -122,34 +122,34 @@ var require_polyfills = __commonJS({
               if (cb) cb(er);
             });
           }
-          if (Object.setPrototypeOf) Object.setPrototypeOf(rename, fs$rename);
-          return rename;
+          if (Object.setPrototypeOf) Object.setPrototypeOf(rename2, fs$rename);
+          return rename2;
         })(fs.rename);
       }
       fs.read = typeof fs.read !== "function" ? fs.read : (function(fs$read) {
-        function read(fd, buffer, offset2, length3, position, callback_) {
+        function read(fd, buffer, offset2, length, position, callback_) {
           var callback;
           if (callback_ && typeof callback_ === "function") {
             var eagCounter = 0;
             callback = function(er, _, __) {
               if (er && er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
-                return fs$read.call(fs, fd, buffer, offset2, length3, position, callback);
+                return fs$read.call(fs, fd, buffer, offset2, length, position, callback);
               }
               callback_.apply(this, arguments);
             };
           }
-          return fs$read.call(fs, fd, buffer, offset2, length3, position, callback);
+          return fs$read.call(fs, fd, buffer, offset2, length, position, callback);
         }
         if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
         return read;
       })(fs.read);
       fs.readSync = typeof fs.readSync !== "function" ? fs.readSync : /* @__PURE__ */ (function(fs$readSync) {
-        return function(fd, buffer, offset2, length3, position) {
+        return function(fd, buffer, offset2, length, position) {
           var eagCounter = 0;
           while (true) {
             try {
-              return fs$readSync.call(fs, fd, buffer, offset2, length3, position);
+              return fs$readSync.call(fs, fd, buffer, offset2, length, position);
             } catch (er) {
               if (er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
@@ -346,7 +346,7 @@ var require_legacy_streams = __commonJS({
         this.bufferSize = 64 * 1024;
         options = options || {};
         var keys = Object.keys(options);
-        for (var index = 0, length3 = keys.length; index < length3; index++) {
+        for (var index = 0, length = keys.length; index < length; index++) {
           var key = keys[index];
           this[key] = options[key];
         }
@@ -394,7 +394,7 @@ var require_legacy_streams = __commonJS({
         this.bytesWritten = 0;
         options = options || {};
         var keys = Object.keys(options);
-        for (var index = 0, length3 = keys.length; index < length3; index++) {
+        for (var index = 0, length = keys.length; index < length; index++) {
           var key = keys[index];
           this[key] = options[key];
         }
@@ -459,7 +459,7 @@ var require_graceful_fs = __commonJS({
       gracefulQueue = "___graceful-fs.queue";
       previousSymbol = "___graceful-fs.previous";
     }
-    function noop2() {
+    function noop() {
     }
     function publishQueue(context, queue2) {
       Object.defineProperty(context, gracefulQueue, {
@@ -468,7 +468,7 @@ var require_graceful_fs = __commonJS({
         }
       });
     }
-    var debug = noop2;
+    var debug = noop;
     if (util.debuglog)
       debug = util.debuglog("gfs4");
     else if (/\bgfs4\b/i.test(process.env.NODE_DEBUG || ""))
@@ -527,8 +527,8 @@ var require_graceful_fs = __commonJS({
       fs2.createReadStream = createReadStream3;
       fs2.createWriteStream = createWriteStream2;
       var fs$readFile = fs2.readFile;
-      fs2.readFile = readFile5;
-      function readFile5(path3, options, cb) {
+      fs2.readFile = readFile6;
+      function readFile6(path3, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         return go$readFile(path3, options, cb);
@@ -544,8 +544,8 @@ var require_graceful_fs = __commonJS({
         }
       }
       var fs$writeFile = fs2.writeFile;
-      fs2.writeFile = writeFile2;
-      function writeFile2(path3, data, options, cb) {
+      fs2.writeFile = writeFile3;
+      function writeFile3(path3, data, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         return go$writeFile(path3, data, options, cb);
@@ -599,9 +599,9 @@ var require_graceful_fs = __commonJS({
         }
       }
       var fs$readdir = fs2.readdir;
-      fs2.readdir = readdir2;
+      fs2.readdir = readdir3;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir2(path3, options, cb) {
+      function readdir3(path3, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path4, options2, cb2, startTime) {
@@ -767,10 +767,10 @@ var require_graceful_fs = __commonJS({
     var retryTimer;
     function resetQueue() {
       var now = Date.now();
-      for (var i2 = 0; i2 < fs[gracefulQueue].length; ++i2) {
-        if (fs[gracefulQueue][i2].length > 2) {
-          fs[gracefulQueue][i2][3] = now;
-          fs[gracefulQueue][i2][4] = now;
+      for (var i = 0; i < fs[gracefulQueue].length; ++i) {
+        if (fs[gracefulQueue][i].length > 2) {
+          fs[gracefulQueue][i][3] = now;
+          fs[gracefulQueue][i][4] = now;
         }
       }
       retry();
@@ -928,8 +928,8 @@ var require_retry_operation = __commonJS({
       var counts = {};
       var mainError = null;
       var mainErrorCount = 0;
-      for (var i2 = 0; i2 < this._errors.length; i2++) {
-        var error = this._errors[i2];
+      for (var i = 0; i < this._errors.length; i++) {
+        var error = this._errors[i];
         var message = error.message;
         var count = (counts[message] || 0) + 1;
         counts[message] = count;
@@ -973,14 +973,14 @@ var require_retry = __commonJS({
         throw new Error("minTimeout is greater than maxTimeout");
       }
       var timeouts = [];
-      for (var i2 = 0; i2 < opts.retries; i2++) {
-        timeouts.push(this.createTimeout(i2, opts));
+      for (var i = 0; i < opts.retries; i++) {
+        timeouts.push(this.createTimeout(i, opts));
       }
       if (options && options.forever && !timeouts.length) {
-        timeouts.push(this.createTimeout(i2, opts));
+        timeouts.push(this.createTimeout(i, opts));
       }
-      timeouts.sort(function(a2, b) {
-        return a2 - b;
+      timeouts.sort(function(a, b) {
+        return a - b;
       });
       return timeouts;
     };
@@ -1003,8 +1003,8 @@ var require_retry = __commonJS({
           }
         }
       }
-      for (var i2 = 0; i2 < methods.length; i2++) {
-        var method5 = methods[i2];
+      for (var i = 0; i < methods.length; i++) {
+        var method5 = methods[i];
         var original = obj[method5];
         obj[method5] = function retryWrapper(original2) {
           var op = exports.operation(options);
@@ -1500,7 +1500,7 @@ var require_lockfile = __commonJS({
         const options = locks[file].options;
         try {
           options.fs.rmdirSync(getLockFile(file, options));
-        } catch (e2) {
+        } catch (e) {
         }
       }
     });
@@ -1583,12 +1583,12 @@ var require_proper_lockfile = __commonJS({
     var lockfile2 = require_lockfile();
     var { toPromise, toSync, toSyncOptions } = require_adapter();
     async function lock(file, options) {
-      const release = await toPromise(lockfile2.lock)(file, options);
-      return toPromise(release);
+      const release2 = await toPromise(lockfile2.lock)(file, options);
+      return toPromise(release2);
     }
     function lockSync(file, options) {
-      const release = toSync(lockfile2.lock)(file, toSyncOptions(options));
-      return toSync(release);
+      const release2 = toSync(lockfile2.lock)(file, toSyncOptions(options));
+      return toSync(release2);
     }
     function unlock(file, options) {
       return toPromise(lockfile2.unlock)(file, options);
@@ -1615,6 +1615,7 @@ var require_proper_lockfile = __commonJS({
 // src/bootstrap/main.ts
 import { timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 import { networkInterfaces, userInfo } from "node:os";
+import { dirname as dirname2, join as join8 } from "node:path";
 import process2 from "node:process";
 import { fileURLToPath } from "node:url";
 
@@ -1746,6 +1747,7 @@ async function readServiceBuild(directory, retainWeb = false) {
     "backend.mjs",
     "resvg.wasm",
     "server.mjs",
+    "svg-preview-worker.mjs",
     ...web.filter((entry) => entry.isFile()).map((entry) => relative(directory, join2(entry.parentPath, entry.name)).split(sep).join("/"))
   ].sort();
   const build = createHash("sha256");
@@ -2011,8 +2013,8 @@ function _assertClass(instance, klass) {
 function handleError(f, args) {
   try {
     return f.apply(this, args);
-  } catch (e2) {
-    wasm.__wbindgen_exn_store(addHeapObject(e2));
+  } catch (e) {
+    wasm.__wbindgen_exn_store(addHeapObject(e));
   }
 }
 var BBoxFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
@@ -2318,11 +2320,11 @@ async function __wbg_load(module, imports) {
     if (typeof WebAssembly.instantiateStreaming === "function") {
       try {
         return await WebAssembly.instantiateStreaming(module, imports);
-      } catch (e2) {
+      } catch (e) {
         if (module.headers.get("Content-Type") != "application/wasm") {
-          console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e2);
+          console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e);
         } else {
-          throw e2;
+          throw e;
         }
       }
     }
@@ -2482,9253 +2484,10 @@ function isCustomFontsOptions(value) {
   return Object.prototype.hasOwnProperty.call(value, "fontBuffers");
 }
 
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/unicode.js
-var UNDEFINED_CODE_POINTS = /* @__PURE__ */ new Set([
-  65534,
-  65535,
-  131070,
-  131071,
-  196606,
-  196607,
-  262142,
-  262143,
-  327678,
-  327679,
-  393214,
-  393215,
-  458750,
-  458751,
-  524286,
-  524287,
-  589822,
-  589823,
-  655358,
-  655359,
-  720894,
-  720895,
-  786430,
-  786431,
-  851966,
-  851967,
-  917502,
-  917503,
-  983038,
-  983039,
-  1048574,
-  1048575,
-  1114110,
-  1114111
-]);
-var REPLACEMENT_CHARACTER = "\uFFFD";
-var CODE_POINTS;
-(function(CODE_POINTS2) {
-  CODE_POINTS2[CODE_POINTS2["EOF"] = -1] = "EOF";
-  CODE_POINTS2[CODE_POINTS2["NULL"] = 0] = "NULL";
-  CODE_POINTS2[CODE_POINTS2["TABULATION"] = 9] = "TABULATION";
-  CODE_POINTS2[CODE_POINTS2["CARRIAGE_RETURN"] = 13] = "CARRIAGE_RETURN";
-  CODE_POINTS2[CODE_POINTS2["LINE_FEED"] = 10] = "LINE_FEED";
-  CODE_POINTS2[CODE_POINTS2["FORM_FEED"] = 12] = "FORM_FEED";
-  CODE_POINTS2[CODE_POINTS2["SPACE"] = 32] = "SPACE";
-  CODE_POINTS2[CODE_POINTS2["EXCLAMATION_MARK"] = 33] = "EXCLAMATION_MARK";
-  CODE_POINTS2[CODE_POINTS2["QUOTATION_MARK"] = 34] = "QUOTATION_MARK";
-  CODE_POINTS2[CODE_POINTS2["AMPERSAND"] = 38] = "AMPERSAND";
-  CODE_POINTS2[CODE_POINTS2["APOSTROPHE"] = 39] = "APOSTROPHE";
-  CODE_POINTS2[CODE_POINTS2["HYPHEN_MINUS"] = 45] = "HYPHEN_MINUS";
-  CODE_POINTS2[CODE_POINTS2["SOLIDUS"] = 47] = "SOLIDUS";
-  CODE_POINTS2[CODE_POINTS2["DIGIT_0"] = 48] = "DIGIT_0";
-  CODE_POINTS2[CODE_POINTS2["DIGIT_9"] = 57] = "DIGIT_9";
-  CODE_POINTS2[CODE_POINTS2["SEMICOLON"] = 59] = "SEMICOLON";
-  CODE_POINTS2[CODE_POINTS2["LESS_THAN_SIGN"] = 60] = "LESS_THAN_SIGN";
-  CODE_POINTS2[CODE_POINTS2["EQUALS_SIGN"] = 61] = "EQUALS_SIGN";
-  CODE_POINTS2[CODE_POINTS2["GREATER_THAN_SIGN"] = 62] = "GREATER_THAN_SIGN";
-  CODE_POINTS2[CODE_POINTS2["QUESTION_MARK"] = 63] = "QUESTION_MARK";
-  CODE_POINTS2[CODE_POINTS2["LATIN_CAPITAL_A"] = 65] = "LATIN_CAPITAL_A";
-  CODE_POINTS2[CODE_POINTS2["LATIN_CAPITAL_Z"] = 90] = "LATIN_CAPITAL_Z";
-  CODE_POINTS2[CODE_POINTS2["RIGHT_SQUARE_BRACKET"] = 93] = "RIGHT_SQUARE_BRACKET";
-  CODE_POINTS2[CODE_POINTS2["GRAVE_ACCENT"] = 96] = "GRAVE_ACCENT";
-  CODE_POINTS2[CODE_POINTS2["LATIN_SMALL_A"] = 97] = "LATIN_SMALL_A";
-  CODE_POINTS2[CODE_POINTS2["LATIN_SMALL_Z"] = 122] = "LATIN_SMALL_Z";
-})(CODE_POINTS || (CODE_POINTS = {}));
-var SEQUENCES = {
-  DASH_DASH: "--",
-  CDATA_START: "[CDATA[",
-  DOCTYPE: "doctype",
-  SCRIPT: "script",
-  PUBLIC: "public",
-  SYSTEM: "system"
-};
-function isSurrogate(cp) {
-  return cp >= 55296 && cp <= 57343;
-}
-function isSurrogatePair(cp) {
-  return cp >= 56320 && cp <= 57343;
-}
-function getSurrogatePairCodePoint(cp1, cp2) {
-  return (cp1 - 55296) * 1024 + 9216 + cp2;
-}
-function isControlCodePoint(cp) {
-  return cp !== 32 && cp !== 10 && cp !== 13 && cp !== 9 && cp !== 12 && cp >= 1 && cp <= 31 || cp >= 127 && cp <= 159;
-}
-function isUndefinedCodePoint(cp) {
-  return cp >= 64976 && cp <= 65007 || UNDEFINED_CODE_POINTS.has(cp);
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/error-codes.js
-var ERR;
-(function(ERR2) {
-  ERR2["controlCharacterInInputStream"] = "control-character-in-input-stream";
-  ERR2["noncharacterInInputStream"] = "noncharacter-in-input-stream";
-  ERR2["surrogateInInputStream"] = "surrogate-in-input-stream";
-  ERR2["nonVoidHtmlElementStartTagWithTrailingSolidus"] = "non-void-html-element-start-tag-with-trailing-solidus";
-  ERR2["endTagWithAttributes"] = "end-tag-with-attributes";
-  ERR2["endTagWithTrailingSolidus"] = "end-tag-with-trailing-solidus";
-  ERR2["unexpectedSolidusInTag"] = "unexpected-solidus-in-tag";
-  ERR2["unexpectedNullCharacter"] = "unexpected-null-character";
-  ERR2["unexpectedQuestionMarkInsteadOfTagName"] = "unexpected-question-mark-instead-of-tag-name";
-  ERR2["invalidFirstCharacterOfTagName"] = "invalid-first-character-of-tag-name";
-  ERR2["unexpectedEqualsSignBeforeAttributeName"] = "unexpected-equals-sign-before-attribute-name";
-  ERR2["missingEndTagName"] = "missing-end-tag-name";
-  ERR2["unexpectedCharacterInAttributeName"] = "unexpected-character-in-attribute-name";
-  ERR2["unknownNamedCharacterReference"] = "unknown-named-character-reference";
-  ERR2["missingSemicolonAfterCharacterReference"] = "missing-semicolon-after-character-reference";
-  ERR2["unexpectedCharacterAfterDoctypeSystemIdentifier"] = "unexpected-character-after-doctype-system-identifier";
-  ERR2["unexpectedCharacterInUnquotedAttributeValue"] = "unexpected-character-in-unquoted-attribute-value";
-  ERR2["eofBeforeTagName"] = "eof-before-tag-name";
-  ERR2["eofInTag"] = "eof-in-tag";
-  ERR2["missingAttributeValue"] = "missing-attribute-value";
-  ERR2["missingWhitespaceBetweenAttributes"] = "missing-whitespace-between-attributes";
-  ERR2["missingWhitespaceAfterDoctypePublicKeyword"] = "missing-whitespace-after-doctype-public-keyword";
-  ERR2["missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers"] = "missing-whitespace-between-doctype-public-and-system-identifiers";
-  ERR2["missingWhitespaceAfterDoctypeSystemKeyword"] = "missing-whitespace-after-doctype-system-keyword";
-  ERR2["missingQuoteBeforeDoctypePublicIdentifier"] = "missing-quote-before-doctype-public-identifier";
-  ERR2["missingQuoteBeforeDoctypeSystemIdentifier"] = "missing-quote-before-doctype-system-identifier";
-  ERR2["missingDoctypePublicIdentifier"] = "missing-doctype-public-identifier";
-  ERR2["missingDoctypeSystemIdentifier"] = "missing-doctype-system-identifier";
-  ERR2["abruptDoctypePublicIdentifier"] = "abrupt-doctype-public-identifier";
-  ERR2["abruptDoctypeSystemIdentifier"] = "abrupt-doctype-system-identifier";
-  ERR2["cdataInHtmlContent"] = "cdata-in-html-content";
-  ERR2["incorrectlyOpenedComment"] = "incorrectly-opened-comment";
-  ERR2["eofInScriptHtmlCommentLikeText"] = "eof-in-script-html-comment-like-text";
-  ERR2["eofInDoctype"] = "eof-in-doctype";
-  ERR2["nestedComment"] = "nested-comment";
-  ERR2["abruptClosingOfEmptyComment"] = "abrupt-closing-of-empty-comment";
-  ERR2["eofInComment"] = "eof-in-comment";
-  ERR2["incorrectlyClosedComment"] = "incorrectly-closed-comment";
-  ERR2["eofInCdata"] = "eof-in-cdata";
-  ERR2["absenceOfDigitsInNumericCharacterReference"] = "absence-of-digits-in-numeric-character-reference";
-  ERR2["nullCharacterReference"] = "null-character-reference";
-  ERR2["surrogateCharacterReference"] = "surrogate-character-reference";
-  ERR2["characterReferenceOutsideUnicodeRange"] = "character-reference-outside-unicode-range";
-  ERR2["controlCharacterReference"] = "control-character-reference";
-  ERR2["noncharacterCharacterReference"] = "noncharacter-character-reference";
-  ERR2["missingWhitespaceBeforeDoctypeName"] = "missing-whitespace-before-doctype-name";
-  ERR2["missingDoctypeName"] = "missing-doctype-name";
-  ERR2["invalidCharacterSequenceAfterDoctypeName"] = "invalid-character-sequence-after-doctype-name";
-  ERR2["duplicateAttribute"] = "duplicate-attribute";
-  ERR2["nonConformingDoctype"] = "non-conforming-doctype";
-  ERR2["missingDoctype"] = "missing-doctype";
-  ERR2["misplacedDoctype"] = "misplaced-doctype";
-  ERR2["endTagWithoutMatchingOpenElement"] = "end-tag-without-matching-open-element";
-  ERR2["closingOfElementWithOpenChildElements"] = "closing-of-element-with-open-child-elements";
-  ERR2["disallowedContentInNoscriptInHead"] = "disallowed-content-in-noscript-in-head";
-  ERR2["openElementsLeftAfterEof"] = "open-elements-left-after-eof";
-  ERR2["abandonedHeadElementChild"] = "abandoned-head-element-child";
-  ERR2["misplacedStartTagForHeadElement"] = "misplaced-start-tag-for-head-element";
-  ERR2["nestedNoscriptInHead"] = "nested-noscript-in-head";
-  ERR2["eofInElementThatCanContainOnlyText"] = "eof-in-element-that-can-contain-only-text";
-})(ERR || (ERR = {}));
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tokenizer/preprocessor.js
-var DEFAULT_BUFFER_WATERLINE = 1 << 16;
-var Preprocessor = class {
-  constructor(handler) {
-    this.handler = handler;
-    this.html = "";
-    this.pos = -1;
-    this.lastGapPos = -2;
-    this.gapStack = [];
-    this.skipNextNewLine = false;
-    this.lastChunkWritten = false;
-    this.endOfChunkHit = false;
-    this.bufferWaterline = DEFAULT_BUFFER_WATERLINE;
-    this.isEol = false;
-    this.lineStartPos = 0;
-    this.droppedBufferSize = 0;
-    this.line = 1;
-    this.lastErrOffset = -1;
-  }
-  /** The column on the current line. If we just saw a gap (eg. a surrogate pair), return the index before. */
-  get col() {
-    return this.pos - this.lineStartPos + Number(this.lastGapPos !== this.pos);
-  }
-  /** The index in `html` at which the current code point starts (the high surrogate of a pair). */
-  get codePointStart() {
-    return this.pos - Number(this.lastGapPos === this.pos);
-  }
-  /** The offset of the current code point, before the second unit of a surrogate pair. */
-  get offset() {
-    return this.droppedBufferSize + this.codePointStart;
-  }
-  getError(code, cpOffset) {
-    const { line: line2, col, offset: offset2 } = this;
-    const startCol = col + cpOffset;
-    const startOffset = offset2 + cpOffset;
-    return {
-      code,
-      startLine: line2,
-      endLine: line2,
-      startCol,
-      endCol: startCol,
-      startOffset,
-      endOffset: startOffset
-    };
-  }
-  _err(code) {
-    if (this.handler.onParseError && this.lastErrOffset !== this.offset) {
-      this.lastErrOffset = this.offset;
-      this.handler.onParseError(this.getError(code, 0));
-    }
-  }
-  _addGap() {
-    this.gapStack.push(this.lastGapPos);
-    this.lastGapPos = this.pos;
-  }
-  _processSurrogate(cp) {
-    if (this.pos !== this.html.length - 1) {
-      const nextCp = this.html.charCodeAt(this.pos + 1);
-      if (!isSurrogatePair(cp) && isSurrogatePair(nextCp)) {
-        this.pos++;
-        this._addGap();
-        return getSurrogatePairCodePoint(cp, nextCp);
-      }
-    } else if (!this.lastChunkWritten) {
-      this.endOfChunkHit = true;
-      return CODE_POINTS.EOF;
-    }
-    this._err(ERR.surrogateInInputStream);
-    return cp;
-  }
-  willDropParsedChunk() {
-    return this.pos > this.bufferWaterline;
-  }
-  /**
-   * Drop the parsed input, except for the current code point and the `keep` code units before it. The gap history is
-   * reset, so the kept units must contain no preprocessing gap.
-   */
-  dropParsedChunk(keep2 = 0) {
-    if (this.willDropParsedChunk()) {
-      const droppedSize = this.offset - this.droppedBufferSize - keep2;
-      this.html = this.html.substring(droppedSize);
-      this.lineStartPos -= droppedSize;
-      this.droppedBufferSize += droppedSize;
-      this.pos -= droppedSize;
-      this.lastGapPos = -2;
-      this.gapStack.length = 0;
-      if (this.pos > keep2)
-        this._addGap();
-    }
-  }
-  write(chunk, isLastChunk) {
-    if (this.html.length > 0) {
-      this.html += chunk;
-    } else {
-      this.html = chunk;
-    }
-    this.endOfChunkHit = false;
-    this.lastChunkWritten = isLastChunk;
-  }
-  insertHtmlAtCurrentPos(chunk) {
-    this.html = this.html.substring(0, this.pos + 1) + chunk + this.html.substring(this.pos + 1);
-    this.endOfChunkHit = false;
-  }
-  startsWith(pattern, caseSensitive) {
-    if (this.pos + pattern.length > this.html.length) {
-      this.endOfChunkHit = !this.lastChunkWritten;
-      return false;
-    }
-    if (caseSensitive) {
-      return this.html.startsWith(pattern, this.pos);
-    }
-    for (let i2 = 0; i2 < pattern.length; i2++) {
-      const cp = this.html.charCodeAt(this.pos + i2) | 32;
-      if (cp !== pattern.charCodeAt(i2)) {
-        return false;
-      }
-    }
-    return true;
-  }
-  peek(offset2) {
-    const pos = this.pos + offset2;
-    if (pos >= this.html.length) {
-      this.endOfChunkHit = !this.lastChunkWritten;
-      return CODE_POINTS.EOF;
-    }
-    const code = this.html.charCodeAt(pos);
-    return code === CODE_POINTS.CARRIAGE_RETURN ? CODE_POINTS.LINE_FEED : code;
-  }
-  advance() {
-    this.pos++;
-    if (this.isEol) {
-      this.isEol = false;
-      this.line++;
-      this.lineStartPos = this.pos;
-    }
-    if (this.pos >= this.html.length) {
-      this.endOfChunkHit = !this.lastChunkWritten;
-      return CODE_POINTS.EOF;
-    }
-    let cp = this.html.charCodeAt(this.pos);
-    if (cp === CODE_POINTS.CARRIAGE_RETURN) {
-      this.isEol = true;
-      this.skipNextNewLine = true;
-      return CODE_POINTS.LINE_FEED;
-    }
-    if (cp === CODE_POINTS.LINE_FEED) {
-      this.isEol = true;
-      if (this.skipNextNewLine) {
-        this.line--;
-        this.skipNextNewLine = false;
-        this._addGap();
-        return this.advance();
-      }
-    }
-    this.skipNextNewLine = false;
-    if (isSurrogate(cp)) {
-      cp = this._processSurrogate(cp);
-    }
-    const isCommonValidRange = this.handler.onParseError === null || cp > 31 && cp < 127 || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.CARRIAGE_RETURN || cp > 159 && cp < 64976;
-    if (!isCommonValidRange) {
-      this._checkForProblematicCharacters(cp);
-    }
-    return cp;
-  }
-  _checkForProblematicCharacters(cp) {
-    if (isControlCodePoint(cp)) {
-      this._err(ERR.controlCharacterInInputStream);
-    } else if (isUndefinedCodePoint(cp)) {
-      this._err(ERR.noncharacterInInputStream);
-    }
-  }
-  retreat(count) {
-    this.pos -= count;
-    while (this.pos < this.lastGapPos) {
-      this.lastGapPos = this.gapStack.pop();
-      this.pos--;
-    }
-    this.isEol = false;
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/token.js
-var TokenType;
-(function(TokenType2) {
-  TokenType2[TokenType2["CHARACTER"] = 0] = "CHARACTER";
-  TokenType2[TokenType2["NULL_CHARACTER"] = 1] = "NULL_CHARACTER";
-  TokenType2[TokenType2["WHITESPACE_CHARACTER"] = 2] = "WHITESPACE_CHARACTER";
-  TokenType2[TokenType2["START_TAG"] = 3] = "START_TAG";
-  TokenType2[TokenType2["END_TAG"] = 4] = "END_TAG";
-  TokenType2[TokenType2["COMMENT"] = 5] = "COMMENT";
-  TokenType2[TokenType2["DOCTYPE"] = 6] = "DOCTYPE";
-  TokenType2[TokenType2["EOF"] = 7] = "EOF";
-  TokenType2[TokenType2["HIBERNATION"] = 8] = "HIBERNATION";
-})(TokenType || (TokenType = {}));
-function getTokenAttr(token2, attrName) {
-  for (let i2 = token2.attrs.length - 1; i2 >= 0; i2--) {
-    if (token2.attrs[i2].name === attrName) {
-      return token2.attrs[i2].value;
-    }
-  }
-  return null;
-}
-
-// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/decode-codepoint.js
-var c1 = [
-  8364,
-  0,
-  8218,
-  402,
-  8222,
-  8230,
-  8224,
-  8225,
-  710,
-  8240,
-  352,
-  8249,
-  338,
-  0,
-  381,
-  0,
-  0,
-  8216,
-  8217,
-  8220,
-  8221,
-  8226,
-  8211,
-  8212,
-  732,
-  8482,
-  353,
-  8250,
-  339,
-  0,
-  382,
-  376
-];
-function isInvalidCodePoint(codePoint) {
-  return codePoint === 0 || codePoint >= 55296 && codePoint <= 57343 || codePoint > 1114111;
-}
-function replaceCodePoint(codePoint) {
-  if (isInvalidCodePoint(codePoint)) {
-    return 65533;
-  }
-  if (codePoint >= 128 && codePoint <= 159) {
-    return c1[codePoint - 128] || codePoint;
-  }
-  return codePoint;
-}
-
-// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/generated/decode-data-html.js
-var htmlDecodeData = ["Q=\xA8`p0AEligMPacutebrevecircyfrgravelphamacrndogonpfpplyFunctionringscrsigntildeumlBackslashrvwedcyecausernoullistafropfrevescrumpeqCHcyOPYacutepitalDifferentialDyleyscaronedilirconintdotedillanterDotfrhiircleDotMinusPlusTimeslockwiseContourIntegralseCurlyDoubleQuoteQuoteolonengruentinttourIntegralpfroductunterClockwiseContourIntegralrossscrupCapDDotrahdJcyScyZcyaggerrrshvcaronyeltafriacriticalAcuteDotubleAcuteGraveTildemondfferentialDopftDotEqualubleContourIntegralDotwnArrowLeftArrowRightArrowTeeongLeftArrowRightArrowRightArrowRightArrowTeeUpArrowDownArrowVerticalBarwnArrowBarUpArrowBreveLeftRightVectorTeeVectorVectorBarRightTeeVectorVectorBarTeeArrowarrowscrtrokENGTHacutecaronircydotfrgravelementmacrptySmallSquareVerySmallSquareogonpfpsilonqualTildeilibriumscrimtaumlxistsponentialEFcyfrilledSmallSquareVerySmallSquareopfrAlluriertrfscrGJcyTammadbrevecedilircydotfrgopfreaterEqualLessFullEqualGreaterLessSlantEqualTildescrtHARDcyacektcircfrilbertSpaceopfrizontalLinescrtrokumpDownHumpEqualIEcyJligOcyacutecircydotfrgravemacrginaryIpliesntegralrsectionvisibleCommaTimesogonpftascrtildeukcymlJcircyfropfscrercyukcyKHcyJcyappacedilyfropfscrLJcyTacutembdangplacetrfrrcaronedilyeftAngleBracketrrowBarRightArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorRightArrowVectorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowrightarrowssEqualGreaterFullEqualGreaterLessSlantEqualTildefrleftarrowmidotongLeftArrowRightArrowRightArrowleftarrowrightarrowrightarrowpfwerLeftArrowRightArrowscrhtroktMapcyediumSpacellintrffrinusPlusopfscruNJcyacutecaronedilyegativeMediumSpaceThickSpacenSpaceVeryThinSpacestedGreaterGreaterLessLesswLinefroBreaknBreakingSpacepftCongruentupCapDoubleVerticalBarElementqualTildexistsGreaterEqualFullEqualGreaterLessSlantEqualTildeHumpDownHumpEqualLeftTriangleBarEqualssEqualGreaterLessSlantEqualTildeNestedGreaterGreaterLessLessPrecedesEqualSlantEqualReverseElementightTriangleBarEqualSquareSubsetEqualpersetEqualubsetEqualcceedsEqualSlantEqualTildepersetEqualTildeEqualFullEqualTildeVerticalBarscrtildeuOEligacutecircydblacfrgravemacregaicronopfpenCurlyDoubleQuoteQuoterscrlashtildemesumlverBarraceketParenthesisPartialDcyfrhiilusMinusoincareplanepfrecedesEqualSlantEqualTildeimeoductportionalscriQUOTfropfscrRBarrEGacutengrrtlcaronedilyeverseElementquilibriumUpEquilibriumfrhoightAngleBracketrrowBarLeftArrowCeilingDoubleBracketwnTeeVectorVectorBarFloorTeeArrowVectorriangleBarEqualUpDownVectorTeeVectorVectorBarVectorBararrowopfundImpliesrightarrowscrhuleDelayedSHCHcycyOFTcyacutecaronedilircyfrhortDownArrowLeftArrowRightArrowUpArrowigmamallCircleopfqrtuareIntersectionSubsetEqualpersetEqualUnionscrtarubsetEqualcceedsEqualSlantEqualTildehThatmpersetEqualsetTHORNRADESHcycyabucaronedilyfrhereforetaickSpacenSpaceildeEqualFullEqualTildeopfripleDotscrtrokUacuterrocirbrcyevecircydblacfrgravemacrnderBarraceketParenthesisionPlusogonpfpArrowBarDownArrowDownArrowEquilibriumTeeArrowarrowdownarrowperLeftArrowRightArrowsilonringscrtildeumlVDashbarcydashleerbarticalBarLineSeparatorTildeyThinSpacefropfscrvdashWcircedgefropfscrXfriopfscrYAcyIcyUcyacutecircyfropfscrumlZHcyacutecaronydoteroWidthSpacetafropfscraacutebrevecEdircuteyeligfrgravelefsymphphamacrlgpndanddslopevgelemsdaabcdefghrtvbdsphtzarrogonpfpEacireidosproxeqringscrtympeqtildeumlwconintintbNotackcongepsilonprimesimeqrveewedgebrktbrkcongydquoecausemptyvpsirnoutahweenfrigcapircupodotplustimessqcuptartriangledownupuplusveewedgekarowlacklozengesquaretriangledownleftrightnkk12434ocknequivotopfttomwtiexDLRlrHDUduULRlrVHLRhlrboxdLRlrhDUduminusplustimesuLRlrvHLRhlrprimerevevbarscremiimeolbhsubulletmpEeqcacutepandbrcupcapupdotsretoncapsronedilircupssmdotedilmptyvnterdotfrhcyeckmarkiirEceqlearrowleftrightdRSastcircdashefnintmidscirlubsuitoloneqmmatpfnlementxesngdotintpfrodysrrarrossscrubepetdotudarrlreprsclarrppbrcapcapupdotorsrarrmlyeqprecsuccveewedgerenvearrowleftrightveewedwconintintylctydArrHaraggerlethrrshvbkarowlaccaronydaggerrrotseqegltamptyvfishtrharlriamondsuitsegammasinvideontimesonxjcylcornropollarpfteqdotminusplussquareublebarwedgewnarrowdownarrowsharpoonleftrightrbkarowcornropscryoltroktdotrifuarrharwanglezcyigrarreDDototacutestercaronircolonydotefDotrgravesdotlinterslsdotmacrptysetvsp134ngspogonpfparsllussilonvqcircolonsimlantgtrlessualsestivDDvparslrDotarrscrdotimtahumlroxclistpectationonentialefallingdotseqcyemalefiligligligriligjliglatligtnsnofopfrallkvpartintrac123456823534584556878slownscrgElacutemmadpbrevecircydotelqqslantsccdotollesfrggimeljcylEajnEapproxeqqsimopfravescrimeltccirdotlParquestrapproxrrdoteqlessqlesslesssimvertneqqnEhArrairsplfmiltrdcyrcirwbarcirceartsuitlliprconfrksearowwarowoarrmthtokleftarrowrightarrowpfrbarscrlashtrokybullpheniacutecircyecyxclffrgraveiiintntnfinotajligmacrgelinepartthofpedncarefintieodottcalegersrcallarhkprodocygonpftaprodquestscrinEdotsvvtildeukcymljcircyfrmathopfscrercyukcykappavcedilyfrgreenhcyjcyopfscrlAarrrrtailBarrEgHaracuteemptyvgranmbdangdlepquorrbfsfshklpplsimtltailesbarrbrkracekkeslducaronedililubydcaquorrdharusharsheftarrowtailharpoondownupleftarrowsrightarrowsharpoonssquigarrowthreetimesgqqslantsccdotorgessapproxdoteqgtrqgtrgtrsimfishtloorrgEhardulblkjcylarrcornerhardtrimidotoustachenEapproxeqqsimoangrrbrkngleftarrowrightarrowmapstorightarrowoparrowleftrightparflustimeswastbarzengefparltrarrcornerhardmtrisaquocrhimegqbuortroktccirdothreeimeslarrquestrPariefurdsharuharvertneqqnEmDDotacrletesepstodownleftuprkercommaydasheasuredanglefrhoicrodastcirdotnusbdulcpdrnplusodelspfpscrtposultimapmapnGgtvLeftarrowrightarrowltvRightarrowVDashdashablacutengpEidosproxturalsbspumpecapronedilongdotupydasheArrarhkrowdotquivsearimxistsfrgEeqqslantssimtrhArrarrparisdvjcylArrEarrdreftarrowrightarrowqqslantsssimtriemidopftinEdotvabcnivabcparallelsltolintrcueeceqrArrarrcwightarrowtriesccueerhortmidparallelimeqmidparqsubepeubEeseteqqcceqpEeseteqqtglildelgrianglelefteqrightequmerospvDashHarrapdashgetinfinlArretrierArrtriesimwArrarhkrownearoSacutestcircydashblacivotsoldeligfcirrgonravethbarmintlarrcirrossinetmacregaicrondnusopfparerplusrarrderoffmigoforslopevscrlasholtildemesasumlvbarparallelsimltcyercntiodmilptenkfrhivmmatoneitchforkvlanckhkvusacirbcirdouemnsimtwomointintpfundrEapcueecapproxcurlyeqeqnapproxeqqsimsimimesnEapsimodfalarlinesurfptosimurelscriuncspqfrintopfprimescruaternionsintesteqotrAarrrrtailBarrHaraceutedicemptyvngdelequorrapbfscfshklpplsimtlwtailionalsbarrbrkracekkeslducaronedililubydcaldharquorshealinepartsctgfishtloorrhardulovightarrowtailharpoondownupleftarrowsharpoonsrightarrowssquigarrowthreetimesngsingdotseqlarrharmmoustachenmidoangrrbrkparflustimespargtpolintrarrsaquocrhqbuorthreeimesriefltriuluharxsacutebquocEaproncueedilircnEapsimpolintsimydotbeeArrarhkrowctmiswartminusnxtfrownharpchcyyortmidparallelyigmafvmdoteqgElEneplusrarrlarrmallsetminusshpeparslidletesoftcylbarpfpadesuitrqcapsupssubeseteqpesetequareffrarrscretmnmiletarftarfraightepsilonphinsubEdotedotmultnEeplusrarrseteqqneqqimubpccapproxcurlyeqeqnapproxeqqsimsimmngp123EdotsubedothsolublarrmultnEeplusseteqqneqqimubpwArrarhkrownwarzligtargetubrkcaronedilydotelrecfrhere4foretasymvickapproxsimnspkapsimornildemesbardntoeapbotcirforksaprimeradeiangledownlefteqqrighteqdoteminusplussbtimepeziumscryhcytrokwixtoheadleftarrowrightarrowuArrHaracuterrbrcyevecircydarrblacharfishtrgraveharlrblklcornerroptrimacrlogonpfparrowdownarrowharpoonleftrightlussihlonuparrowsrcornerropingtriscrtdotilderifuarrmlwanglevArrBarvDashangrtrepsilonkappanothingphiiroptorhosigmaubsetneqqpsetneqqthetariangleleftrightcydasheebareqlliprbartfrltrinsubpopfproprtriscrubnEepnEezigzagwcircedbargeqierpfropfpreathscrxcapircupdtrifrhArrarrilArrarrmapnisodotpflustimerArrarrscrqcupuplustriveewedgeyacuteycircyenfricyopfscrucymlzacutecaronydoteetrftafrhcyigrarropfscrwjnjC(D%D($(D'%$$ED($'$'$%$'%E$/D'$F%'D(D&#,%%&&$%$)%+%%$E$F$'$&$(#'D&$(%$&4%($(E'%&%($&$)%*$%$%$+)()')($:&5-($'($%*&&&/%%&)%@$'$F$%&&#%%)$&$&$&$(%%%&$(%$$%&%$E$2.&0,.(.(&'%.$F%$&&&(%6)&+*),---&*/1---)-.&)*+,).%*,&,*'('2+,+)1&'1,)2&'&*('($F%'#&D%D($(E&%$$&$ED($)$'%1(2$'%E$)$'((&+$&%%$%D&$(%-#&$E$3)2$F%'%+$&#'D$$'($$($(%&%$$&$E$$$F$./'*,***'*-*($F$$#)$'%$$'$%$.$&%/$&%'$.'(#'$'$&D(D'%$$&$%D($$%&&*%($%&('+%/,($'%E%%$&$($'E%#(%$$E$F$F%'$'#'$&$'$(%$$E$F$F#'D$$(%'%%%+%%$(%'%$$2(',&,-'*'0).+)1&'('-,)'&*(*)(*/&/('/),))/&')-&'('-%1','*'''-'($E$$%+$($/+-'-',+-'-%E%/(-$&%$%'$$#&$%$-%*$E$+$F$&$$#'$($(%'%$$5+-.)+0%5)+%($E$)%1%%%$&,'(&4&*''+H'(&*-(-L-J-'-M-(&O*H&/2F2((%*(***G*M*(&W,K&+.H.-&1'/3F3(&O2(.I4('H,(().H.-.H(I.(&(+(+,+(&.$FD($$#(D(D'%$$($ED($'%&%($F$6,($$$FE'D(&&D&$)('+&'.#+$%$E$%$$$+$/%%$$%)+(+-+(%&%(&*-%$F%$C'$E$&$F#(D%$(%%%%'%$(%'%$$$%/+-*0$%$%$3)'-&-,(*(0*.,)2&(((&+(+))*0&0((/*,*)0&().&(($&%-$-$&%$$-#)%%$($($$%'%'%&%$$E$0(,(-(*$'$-$F$&%')/))/(+)1()($F$&$%&&)(%)+(+-+(&(%$%$&(+(&&C($'$'%%$%%$$(%'%$$E$+&%%K&)$'(((,(($F$+$F%'C)%%''$'&&D'%$$($ED($'$*)',&(.%&('$'%E$)*&*,%,%.%&((%(%,%/(-%%'&$'$F$(D&#($&$%$'($$%%'&$'*+'+,+(&-$E$F$F$(#($'$E$F$F#F$$$F$F#'$&$&D($'%$$E$F$F$&#'$($(%$$&$0%%$%$&$FC)$($$%D%$E&E&%$D'$$%DD($)&%%&$'&%E$$%&&&$&(&$%$&$&%&&)%*$*$*$*$*$*$*$&%(%*$&&'$&'$'%E$$%$%'%$%%%%%')%D'$F%$%&(%D(D&$*%&#'$*'*'('&*%%'&&)%$&''$'%$$'$()$%(%&%'%%&$&'$E$('&'%&''''(&('&&/.%&(&&&($($.()(+0'0'0(&%%&'$&%%&$E&G%%$F%$&&%'%&'$'$'$&$'$'$'$'$&%'$'$'$&$'$'$'$'$'$'$&&&%'$'$'$&$'$'$'$'$&(&'&(&%'$'$'$&$'$'$'$'$'$'$$($'E'$F%&%%'$%%'$''$&'%%%'$'$($#)%$&&&(&&'%&&&D%&&%$'&&E'%&%&(%$&D'%(E%'($E$&%&('%$$%&$&$'%'..()%*$*&*'*'&$&(&&&'$'(&$'($)$%&($&$'%'))&%%'&&&%E&&F$'%$'%&$F%%'$&$'$$'$))$%&&%%')$%$&(&&'%&&&%&D%')$&+*'(&((F&&.-(%&%&$*%&$(#'$&$(%'%%%%'$$)%&$(%$$$%(&%%(D%%&%($(%D$''$$&'&*''$%$%(%&%$F&)*&&$&$(&&$(%E%$&%(&&(&'&)%/%*'-'..($*%'&&$F&$%%%'$'%%'$$'%&$)$&%)#(%%D(%'$(%%G$%'%$$&$$$'%D$$E'%$&&$$%)%$%$&&$'%&(&($%%'%($$%%%$'%E$&'%%&%%'&'$$(&'%&&**'%'&&&%(%%)$'%&$&%&%%$%E$D&%%$&%&%,&,#0$%$($(%&&&%D$'$G$&%&%&$&$F%'&$'$$*D(($H$($($($'%($G%($($'%'%($'%&%%&$F#%%$$(%&($%$$($'%$$&$$%$%$&$&(%$&%&&)$*$&D'%$E$$%$$'$&$$%$%$%$$%%%''%$&$'$%&$F$'$&%%'$'$D$%%&%%&%'%(%*'%&&&)((&'&&$K%E#'$(%%%'%'&$'&'$$&$'$()&%'%'$E$*&($'%'%.'-%E%'$F%'%'$(%'C)$$E&%$$&E&$%%DD($$%'&%%'%&$'$'&%''''&%%%%&$$%'%&(&%'%$&&&(''&(&'$&%&%E%%$'D($F%%'$'&'$($'$$$%'$'E%#(%$$E$'$F$F%'$'#(($$(%$$E$($&$&$F$F#(%%%'$'$$%$$&$(%)%'%'%%'$'%%$E&%%'$(%'%'%'%'%'&'%%$&&&$'D$'%&%'($&%'&)$$(%'&%%%%$$&%&($%(&(%%$$%*,''..%'-'-1$,+,-'-%$%$&$&(%$&%&&)$*$&D'%&*'&'()''&'&$(%'%D$$%$$''$($%&$&$$%&%)%'%&$(%')'$%%%''%$&$'$%&$'&%%&%.+-')'-%.,(%&&D&&%(%'&&%$&'&$$&'%$'%)%&($%$%&$(%E%$%%'$'$%%&%($%'D$%%&%%&%'%'%'%(%'&$'$'$$*&'$K%E#(D&%%&$'&%$&&)')')%%'$(%$$'$/$E$%D'%$&&&&F&%&($($)$$&%%$($(%E$$$F%'$$%)%&#F%D&D$,(-%D%D&D$-$(%'$'%'%E%$&D&E&%&'%&(%*$D&%F(D$&&&%'%&(F%%%$$'$$%&%''$(%%F%'%'&E%')$$E$E%$&$'D'H&D%&%$&$$'%&%&$$%$&$%$$&$'%D%&%%%$&*(-&$'D'H&D'$%&%$&%($$&$FE$&%(D(F(%)$)$&%(%)$)$$&'('E'D%(%$&&&D'$(E$'%&(D(D%,%&($$%&&&D&D%*)+%%'$($%&%&%((%%%'D'$'F*%,D&%(E&$'D'$'F*%,D$&E'%%%.0%,(1%$$%$&&&%$(%'%E%'%E&D%(%'&D&D'F%'&G%F$'%''$(%%'#%D(%%$&G$%$$'%'%%%%%'$'$'%D$&E'%$$'%$$&$'%&&'%&%$$'%&%(&$&&$F$&%&%&$$%&%$&%(%F$F$%'%%%(%$$&E'%%D(&&)%D&$'#&F$''&&'$&$$%$(&&&&&$&'$E$%&$%'%&$$%*%$$()$'%%%'''$'&'%($'$G%'&'&$$$*%EE&$$%$%%%&%$&$')'*'%'*(&(&'&%&($%%&%&&%%&(''''&$'%%&%'$F%$$(#F$&$F$($F$-'&%&(%E%#(%%%'$'$&$F&&%&%)%%'$'$'%E&%%'%'$(%'$'%'%'%'%'&'%'$%'&%('$'%&%'($&%'&)$$(%'&%%%%$$&%(%&($%%$&'&'''$%%E$$(%'%D$''$($%$&$$,-'(./%(-,+(.(-(-%%%-$'%&%$$()'$'$'&%%&%&&D&&%($&'%%)$'$(%E%$%%&%($$(%'%%'$'$''$)$$#)$'$$%$%%&&%&%$&&%&%%&%&&%)%&%$$&'$'$$'%''$(%E%%%%'%)'$%%$E&&$'%'&$%)(+E$$'($($%$&&&$'$&$'$&$'$&%&'&'$'$/&&%)%%&%%$&$'D$(%$&$'%%E$()&&$$'(D&%(D%&($(&+%'$($(&+%%$&&($&$$'$F%'%'%'$&'$%0+&&%$%&$&&&$'&&'&%'$&'&'&&)%+$)&,$'%'%($%%')'*'%'*(&(&'&%$%%%$F$F$F$&$&&'&&$'&&'(%&'&'&%'$&'&&)%+$)&,$'%'%($$'%''$(%%'D'#)%$$&$(%'%$$&$($E$(('&%(&($%,(&&&%&&&E&$'E&($)%($%%$&%$&&&&&D'&%%$($'%)+'+'/%+$+(0%&&&$&(&'&%&'%)$F&$%&%'$'%1*-#'$&D(%%$'&&D'%$$'%'%&$(%DD($''$%&$()%&&%&$'E$$'%E$)%,%.,(%&%%'$'&%+$()%&&%&%&$F$'%'%%'$$'E%$)#'$&'$$'$(%+&(&*&&'$'(&$'%&('K/D(J/D&('..($%$'$%&&&%%'%'&$$E$'$G'D$F$'$'$F%G(D&F(D$)#($(&%($%'$E$F$$$$%'$F#'%&%%$'$E$'%&$$$'%&$&$&$'%E&&%'$'%&$F%'$(%&$&$(C)&$$'%$D%$E$&$F$F$&E%#)$(%$$&$(%%$E$&$)$F$F$%%%0@0000H8H40H000047P00P@001000@0B0HP@:H9T8P000LB8d@800@I0<110000QQ8400P10030005940@410020000Q02000@0200000@P0101@8000440400000000808000000000@00000000P`0000000040400@0004<000000000008000030000000000P020T400020@0@00000000000000000000000000P0000000400400000400220080000100000000000000000P000000000000P000000@00402000000000@00000000000000000000040000000000000", '\xC6&\xC1\u0102\xC2\u0410\u{1D504}\xC0\u0391\u0100\u2A53\u0104\u{1D538}\u2061\xC5\u{1D49C}\u2254\xC3\xC4\u2216\u2AE7\u2306\u0411\u2235\u212C\u0392\u{1D505}\u{1D539}\u02D8\u212C\u224E\u0427\xA9\u0106\u22D2\u2145\u212D\u010C\xC7\u0108\u2230\u010A\xB8\xB7\u212D\u03A7\u2299\u2296\u2295\u2297\u2232\u201D\u2019\u2237\u2A74\u2261\u222F\u222E\u2102\u2210\u2233\u2A2F\u{1D49E}\u22D3\u224D\u2145\u2911\u0402\u0405\u040F\u2021\u21A1\u2AE4\u010E\u0414\u2207\u0394\u{1D507}\xB4\u02D9\u02DD`\u02DC\u22C4\u2146\u{1D53B}\xA8\u20DC\u2250\u222F\xA8\u21D3\u21D0\u21D4\u2AE4\u27F8\u27FA\u27F9\u21D2\u22A8\u21D1\u21D5\u2225\u2193\u2913\u21F5\u0311\u2950\u295E\u21BD\u2956\u295F\u21C1\u2957\u22A4\u21A7\u21D3\u{1D49F}\u0110\u014A\xD0\xC9\u011A\xCA\u042D\u0116\u{1D508}\xC8\u2208\u0112\u25FB\u25AB\u0118\u{1D53C}\u0395\u2A75\u2242\u21CC\u2130\u2A73\u0397\xCB\u2203\u2147\u0424\u{1D509}\u25FC\u25AA\u{1D53D}\u2200\u2131\u2131\u0403>\u0393\u03DC\u011E\u0122\u011C\u0413\u0120\u{1D50A}\u22D9\u{1D53E}\u2265\u22DB\u2267\u2AA2\u2277\u2A7E\u2273\u{1D4A2}\u226B\u042A\u02C7^\u0124\u210C\u210B\u210D\u2500\u210B\u0126\u224E\u224F\u0415\u0132\u0401\xCD\xCE\u0418\u0130\u2111\xCC\u2111\u012A\u2148\u21D2\u222C\u222B\u22C2\u2063\u2062\u012E\u{1D540}\u0399\u2110\u0128\u0406\xCF\u0134\u0419\u{1D50D}\u{1D541}\u{1D4A5}\u0408\u0404\u0425\u040C\u039A\u0136\u041A\u{1D50E}\u{1D542}\u{1D4A6}\u0409<\u0139\u039B\u27EA\u2112\u219E\u013D\u013B\u041B\u27E8\u2190\u21E4\u21C6\u2308\u27E6\u2961\u21C3\u2959\u230A\u2194\u294E\u22A3\u21A4\u295A\u22B2\u29CF\u22B4\u2951\u2960\u21BF\u2958\u21BC\u2952\u21D0\u21D4\u22DA\u2266\u2276\u2AA1\u2A7D\u2272\u{1D50F}\u22D8\u21DA\u013F\u27F5\u27F7\u27F6\u27F8\u27FA\u27F9\u{1D543}\u2199\u2198\u2112\u21B0\u0141\u226A\u2905\u041C\u205F\u2133\u{1D510}\u2213\u{1D544}\u2133\u039C\u040A\u0143\u0147\u0145\u041D\u200B\u200B\u200B\u200B\u226B\u226A\n\u{1D511}\u2060\xA0\u2115\u2AEC\u2262\u226D\u2226\u2209\u2260\u2242\u0338\u2204\u226F\u2271\u2267\u0338\u226B\u0338\u2279\u2A7E\u0338\u2275\u224E\u0338\u224F\u0338\u22EA\u29CF\u0338\u22EC\u226E\u2270\u2278\u226A\u0338\u2A7D\u0338\u2274\u2AA2\u0338\u2AA1\u0338\u2280\u2AAF\u0338\u22E0\u220C\u22EB\u29D0\u0338\u22ED\u228F\u0338\u22E2\u2290\u0338\u22E3\u2282\u20D2\u2288\u2281\u2AB0\u0338\u22E1\u227F\u0338\u2283\u20D2\u2289\u2241\u2244\u2247\u2249\u2224\u{1D4A9}\xD1\u039D\u0152\xD3\xD4\u041E\u0150\u{1D512}\xD2\u014C\u03A9\u039F\u{1D546}\u201C\u2018\u2A54\u{1D4AA}\xD8\xD5\u2A37\xD6\u203E\u23DE\u23B4\u23DC\u2202\u041F\u{1D513}\u03A6\u03A0\xB1\u210C\u2119\u2ABB\u227A\u2AAF\u227C\u227E\u2033\u220F\u2237\u221D\u{1D4AB}\u03A8"\u{1D514}\u211A\u{1D4AC}\u2910\xAE\u0154\u27EB\u21A0\u2916\u0158\u0156\u0420\u211C\u220B\u21CB\u296F\u211C\u03A1\u27E9\u2192\u21E5\u21C4\u2309\u27E7\u295D\u21C2\u2955\u230B\u22A2\u21A6\u295B\u22B3\u29D0\u22B5\u294F\u295C\u21BE\u2954\u21C0\u2953\u21D2\u211D\u2970\u21DB\u211B\u21B1\u29F4\u0429\u0428\u042C\u015A\u2ABC\u0160\u015E\u015C\u0421\u{1D516}\u2193\u2190\u2192\u2191\u03A3\u2218\u{1D54A}\u221A\u25A1\u2293\u228F\u2291\u2290\u2292\u2294\u{1D4AE}\u22C6\u22D0\u22D0\u2286\u227B\u2AB0\u227D\u227F\u220B\u2211\u22D1\u2283\u2287\u22D1\xDE\u2122\u040B\u0426	\u03A4\u0164\u0162\u0422\u{1D517}\u2234\u0398\u205F\u200A\u2009\u223C\u2243\u2245\u2248\u{1D54B}\u20DB\u{1D4AF}\u0166\xDA\u219F\u2949\u040E\u016C\xDB\u0423\u0170\u{1D518}\xD9\u016A_\u23DF\u23B5\u23DD\u22C3\u228E\u0172\u{1D54C}\u2191\u2912\u21C5\u2195\u296E\u22A5\u21A5\u21D1\u21D5\u2196\u2197\u03D2\u03A5\u016E\u{1D4B0}\u0168\xDC\u22AB\u2AEB\u0412\u22A9\u2AE6\u22C1\u2016\u2016\u2223|\u2758\u2240\u200A\u{1D519}\u{1D54D}\u{1D4B1}\u22AA\u0174\u22C0\u{1D51A}\u{1D54E}\u{1D4B2}\u{1D51B}\u039E\u{1D54F}\u{1D4B3}\u042F\u0407\u042E\xDD\u0176\u042B\u{1D51C}\u{1D550}\u{1D4B4}\u0178\u0416\u0179\u017D\u0417\u017B\u200B\u0396\u2128\u2124\u{1D4B5}\xE1\u0103\u223E\u223E\u0333\u223F\xE2\xB4\u0430\xE6\u2061\u{1D51E}\xE0\u2135\u2135\u03B1\u0101\u2A3F&\u2227\u2A55\u2A5C\u2A58\u2A5A\u2220\u29A4\u2220\u2221\u29A8\u29A9\u29AA\u29AB\u29AC\u29AD\u29AE\u29AF\u221F\u22BE\u299D\u2222\xC5\u237C\u0105\u{1D552}\u2248\u2A70\u2A6F\u224A\u224B\'\u2248\u224A\xE5\u{1D4B6}*\u2248\u224D\xE3\xE4\u2233\u2A11\u2AED\u224C\u03F6\u2035\u223D\u22CD\u22BD\u2305\u2305\u23B5\u23B6\u224C\u0431\u201E\u2235\u2235\u29B0\u03F6\u212C\u03B2\u2136\u226C\u{1D51F}\u22C2\u25EF\u22C3\u2A00\u2A01\u2A02\u2A06\u2605\u25BD\u25B3\u2A04\u22C1\u22C0\u290D\u29EB\u25AA\u25B4\u25BE\u25C2\u25B8\u2423\u2592\u2591\u2593\u2588=\u20E5\u2261\u20E5\u2310\u{1D553}\u22A5\u22A5\u22C8\u2557\u2554\u2556\u2553\u2550\u2566\u2569\u2564\u2567\u255D\u255A\u255C\u2559\u2551\u256C\u2563\u2560\u256B\u2562\u255F\u29C9\u2555\u2552\u2510\u250C\u2500\u2565\u2568\u252C\u2534\u229F\u229E\u22A0\u255B\u2558\u2518\u2514\u2502\u256A\u2561\u255E\u253C\u2524\u251C\u2035\u02D8\xA6\u{1D4B7}\u204F\u223D\u22CD\\\u29C5\u27C8\u2022\u2022\u224E\u2AAE\u224F\u224F\u0107\u2229\u2A44\u2A49\u2A4B\u2A47\u2A40\u2229\uFE00\u2041\u02C7\u2A4D\u010D\xE7\u0109\u2A4C\u2A50\u010B\xB8\u29B2\xA2\xB7\u{1D520}\u0447\u2713\u2713\u03C7\u25CB\u29C3\u02C6\u2257\u21BA\u21BB\xAE\u24C8\u229B\u229A\u229D\u2257\u2A10\u2AEF\u29C2\u2663\u2663:\u2254\u2254,@\u2201\u2218\u2201\u2102\u2245\u2A6D\u222E\u{1D554}\u2210\xA9\u2117\u21B5\u2717\u{1D4B8}\u2ACF\u2AD1\u2AD0\u2AD2\u22EF\u2938\u2935\u22DE\u22DF\u21B6\u293D\u222A\u2A48\u2A46\u2A4A\u228D\u2A45\u222A\uFE00\u21B7\u293C\u22DE\u22DF\u22CE\u22CF\xA4\u21B6\u21B7\u22CE\u22CF\u2232\u2231\u232D\u21D3\u2965\u2020\u2138\u2193\u2010\u22A3\u290F\u02DD\u010F\u0434\u2146\u2021\u21CA\u2A77\xB0\u03B4\u29B1\u297F\u{1D521}\u21C3\u21C2\u22C4\u22C4\u2666\u2666\xA8\u03DD\u22F2\xF7\xF7\u22C7\u22C7\u0452\u231E\u230D$\u{1D555}\u02D9\u2250\u2251\u2238\u2214\u22A1\u2306\u2193\u21CA\u21C3\u21C2\u2910\u231F\u230C\u{1D4B9}\u0455\u29F6\u0111\u22F1\u25BF\u25BE\u21F5\u296F\u29A6\u045F\u27FF\u2A77\u2251\xE9\u2A6E\u011B\u2256\xEA\u2255\u044D\u0117\u2147\u2252\u{1D522}\u2A9A\xE8\u2A96\u2A98\u2A99\u23E7\u2113\u2A95\u2A97\u0113\u2205\u2205\u2205\u2003\u2004\u2005\u014B\u2002\u0119\u{1D556}\u22D5\u29E3\u2A71\u03B5\u03B5\u03F5\u2256\u2255\u2242\u2A96\u2A95=\u225F\u2261\u2A78\u29E5\u2253\u2971\u212F\u2250\u2242\u03B7\xF0\xEB\u20AC!\u2203\u2130\u2147\u2252\u0444\u2640\uFB03\uFB00\uFB04\u{1D523}\uFB01fj\u266D\uFB02\u25B1\u0192\u{1D557}\u2200\u22D4\u2AD9\u2A0D\xBD\u2153\xBC\u2155\u2159\u215B\u2154\u2156\xBE\u2157\u215C\u2158\u215A\u215D\u215E\u2044\u2322\u{1D4BB}\u2267\u2A8C\u01F5\u03B3\u03DD\u2A86\u011F\u011D\u0433\u0121\u2265\u22DB\u2265\u2267\u2A7E\u2A7E\u2AA9\u2A80\u2A82\u2A84\u22DB\uFE00\u2A94\u{1D524}\u226B\u22D9\u2137\u0453\u2277\u2A92\u2AA5\u2AA4\u2269\u2A8A\u2A8A\u2A88\u2A88\u2269\u22E7\u{1D558}`\u210A\u2273\u2A8E\u2A90>\u2AA7\u2A7A\u22D7\u2995\u2A7C\u2A86\u2978\u22D7\u22DB\u2A8C\u2277\u2273\u2269\uFE00\u2269\uFE00\u21D4\u200A\xBD\u210B\u044A\u2194\u2948\u21AD\u210F\u0125\u2665\u2665\u2026\u22B9\u{1D525}\u2925\u2926\u21FF\u223B\u21A9\u21AA\u{1D559}\u2015\u{1D4BD}\u210F\u0127\u2043\u2010\xED\u2063\xEE\u0438\u0435\xA1\u21D4\u{1D526}\xEC\u2148\u2A0C\u222D\u29DC\u2129\u0133\u012B\u2111\u2110\u2111\u0131\u22B7\u01B5\u2208\u2105\u221E\u29DD\u0131\u222B\u22BA\u2124\u22BA\u2A17\u2A3C\u0451\u012F\u{1D55A}\u03B9\u2A3C\xBF\u{1D4BE}\u2208\u22F9\u22F5\u22F4\u22F3\u2208\u2062\u0129\u0456\xEF\u0135\u0439\u{1D527}\u0237\u{1D55B}\u{1D4BF}\u0458\u0454\u03BA\u03F0\u0137\u043A\u{1D528}\u0138\u0445\u045C\u{1D55C}\u{1D4C0}\u21DA\u21D0\u291B\u290E\u2266\u2A8B\u2962\u013A\u29B4\u2112\u03BB\u27E8\u2991\u27E8\u2A85\xAB\u2190\u21E4\u291F\u291D\u21A9\u21AB\u2939\u2973\u21A2\u2AAB\u2919\u2AAD\u2AAD\uFE00\u290C\u2772{[\u298B\u298F\u298D\u013E\u013C\u2308{\u043B\u2936\u201C\u201E\u2967\u294B\u21B2\u2264\u2190\u21A2\u21BD\u21BC\u21C7\u2194\u21C6\u21CB\u21AD\u22CB\u22DA\u2264\u2266\u2A7D\u2A7D\u2AA8\u2A7F\u2A81\u2A83\u22DA\uFE00\u2A93\u2A85\u22D6\u22DA\u2A8B\u2276\u2272\u297C\u230A\u{1D529}\u2276\u2A91\u21BD\u21BC\u296A\u2584\u0459\u226A\u21C7\u231E\u296B\u25FA\u0140\u23B0\u23B0\u2268\u2A89\u2A89\u2A87\u2A87\u2268\u22E6\u27EC\u21FD\u27E6\u27F5\u27F7\u27FC\u27F6\u21AB\u21AC\u2985\u{1D55D}\u2A2D\u2A34\u2217_\u25CA\u25CA\u29EB(\u2993\u21C6\u231F\u21CB\u296D\u200E\u22BF\u2039\u{1D4C1}\u21B0\u2272\u2A8D\u2A8F[\u2018\u201A\u0142<\u2AA6\u2A79\u22D6\u22CB\u22C9\u2976\u2A7B\u2996\u25C3\u22B4\u25C2\u294A\u2966\u2268\uFE00\u2268\uFE00\u223A\xAF\u2642\u2720\u2720\u21A6\u21A6\u21A7\u21A4\u21A5\u25AE\u2A29\u043C\u2014\u2221\u{1D52A}\u2127\xB5\u2223*\u2AF0\xB7\u2212\u229F\u2238\u2A2A\u2ADB\u2026\u2213\u22A7\u{1D55E}\u2213\u{1D4C2}\u223E\u03BC\u22B8\u22B8\u22D9\u0338\u226B\u20D2\u226B\u0338\u21CD\u21CE\u22D8\u0338\u226A\u20D2\u226A\u0338\u21CF\u22AF\u22AE\u2207\u0144\u2220\u20D2\u2249\u2A70\u0338\u224B\u0338\u0149\u2249\u266E\u266E\u2115\xA0\u224E\u0338\u224F\u0338\u2A43\u0148\u0146\u2247\u2A6D\u0338\u2A42\u043D\u2013\u2260\u21D7\u2924\u2197\u2197\u2250\u0338\u2262\u2928\u2242\u0338\u2204\u2204\u{1D52B}\u2267\u0338\u2271\u2271\u2267\u0338\u2A7E\u0338\u2A7E\u0338\u2275\u226F\u226F\u21CE\u21AE\u2AF2\u220B\u22FC\u22FA\u220B\u045A\u21CD\u2266\u0338\u219A\u2025\u2270\u219A\u21AE\u2270\u2266\u0338\u2A7D\u0338\u2A7D\u0338\u226E\u2274\u226E\u22EA\u22EC\u2224\u{1D55F}\xAC\u2209\u22F9\u0338\u22F5\u0338\u2209\u22F7\u22F6\u220C\u220C\u22FE\u22FD\u2226\u2226\u2AFD\u20E5\u2202\u0338\u2A14\u2280\u22E0\u2AAF\u0338\u2280\u2AAF\u0338\u21CF\u219B\u2933\u0338\u219D\u0338\u219B\u22EB\u22ED\u2281\u22E1\u2AB0\u0338\u{1D4C3}\u2224\u2226\u2241\u2244\u2244\u2224\u2226\u22E2\u22E3\u2284\u2AC5\u0338\u2288\u2282\u20D2\u2288\u2AC5\u0338\u2281\u2AB0\u0338\u2285\u2AC6\u0338\u2289\u2283\u20D2\u2289\u2AC6\u0338\u2279\xF1\u2278\u22EA\u22EC\u22EB\u22ED\u03BD#\u2116\u2007\u22AD\u2904\u224D\u20D2\u22AC\u2265\u20D2>\u20D2\u29DE\u2902\u2264\u20D2<\u20D2\u22B4\u20D2\u2903\u22B5\u20D2\u223C\u20D2\u21D6\u2923\u2196\u2196\u2927\u24C8\xF3\u229B\u229A\xF4\u043E\u229D\u0151\u2A38\u2299\u29BC\u0153\u29BF\u{1D52C}\u02DB\xF2\u29C1\u29B5\u03A9\u222E\u21BA\u29BE\u29BB\u203E\u29C0\u014D\u03C9\u03BF\u29B6\u2296\u{1D560}\u29B7\u29B9\u2295\u2228\u21BB\u2A5D\u2134\u2134\xAA\xBA\u22B6\u2A56\u2A57\u2A5B\u2134\xF8\u2298\xF5\u2297\u2A36\xF6\u233D\u2225\xB6\u2225\u2AF3\u2AFD\u2202\u043F%.\u2030\u22A5\u2031\u{1D52D}\u03C6\u03D5\u2133\u260E\u03C0\u22D4\u03D6\u210F\u210E\u210F+\u2A23\u229E\u2A22\u2214\u2A25\u2A72\xB1\u2A26\u2A27\xB1\u2A15\u{1D561}\xA3\u227A\u2AB3\u2AB7\u227C\u2AAF\u227A\u2AB7\u227C\u2AAF\u2AB9\u2AB5\u22E8\u227E\u2032\u2119\u2AB5\u2AB9\u22E8\u220F\u232E\u2312\u2313\u221D\u221D\u227E\u22B0\u{1D4C5}\u03C8\u2008\u{1D52E}\u2A0C\u{1D562}\u2057\u{1D4C6}\u210D\u2A16?\u225F"\u21DB\u21D2\u291C\u290F\u2964\u223D\u0331\u0155\u221A\u29B3\u27E9\u2992\u29A5\u27E9\xBB\u2192\u2975\u21E5\u2920\u2933\u291E\u21AA\u21AC\u2945\u2974\u21A3\u219D\u291A\u2236\u211A\u290D\u2773}]\u298C\u298E\u2990\u0159\u0157\u2309}\u0440\u2937\u2969\u201D\u201D\u21B3\u211C\u211B\u211C\u211D\u25AD\xAE\u297D\u230B\u{1D52F}\u21C1\u21C0\u296C\u03C1\u03F1\u2192\u21A3\u21C1\u21C0\u21C4\u21CC\u21C9\u219D\u22CC\u02DA\u2253\u21C4\u21CC\u200F\u23B1\u23B1\u2AEE\u27ED\u21FE\u27E7\u2986\u{1D563}\u2A2E\u2A35)\u2994\u2A12\u21C9\u203A\u{1D4C7}\u21B1]\u2019\u2019\u22CC\u22CA\u25B9\u22B5\u25B8\u29CE\u2968\u211E\u015B\u201A\u227B\u2AB4\u2AB8\u0161\u227D\u2AB0\u015F\u015D\u2AB6\u2ABA\u22E9\u2A13\u227F\u0441\u22C5\u22A1\u2A66\u21D8\u2925\u2198\u2198\xA7;\u2929\u2216\u2216\u2736\u{1D530}\u2322\u266F\u0449\u0448\u2223\u2225\xAD\u03C3\u03C2\u03C2\u223C\u2A6A\u2243\u2243\u2A9E\u2AA0\u2A9D\u2A9F\u2246\u2A24\u2972\u2190\u2216\u2A33\u29E4\u2223\u2323\u2AAA\u2AAC\u2AAC\uFE00\u044C/\u29C4\u233F\u{1D564}\u2660\u2660\u2225\u2293\u2293\uFE00\u2294\u2294\uFE00\u228F\u2291\u228F\u2291\u2290\u2292\u2290\u2292\u25A1\u25A1\u25AA\u25AA\u2192\u{1D4C8}\u2216\u2323\u22C6\u2606\u2605\u03F5\u03D5\xAF\u2282\u2AC5\u2ABD\u2286\u2AC3\u2AC1\u2ACB\u228A\u2ABF\u2979\u2282\u2286\u2AC5\u228A\u2ACB\u2AC7\u2AD5\u2AD3\u227B\u2AB8\u227D\u2AB0\u2ABA\u2AB6\u22E9\u227F\u2211\u266A\u2283\xB9\xB2\xB3\u2AC6\u2ABE\u2AD8\u2287\u2AC4\u27C9\u2AD7\u297B\u2AC2\u2ACC\u228B\u2AC0\u2283\u2287\u2AC6\u228B\u2ACC\u2AC8\u2AD4\u2AD6\u21D9\u2926\u2199\u2199\u292A\xDF\u2316\u03C4\u23B4\u0165\u0163\u0442\u20DB\u2315\u{1D531}\u2234\u2234\u03B8\u03D1\u03D1\u2248\u223C\u2009\u2248\u223C\xFE\u02DC\xD7\u22A0\u2A31\u2A30\u222D\u2928\u22A4\u2336\u2AF1\u{1D565}\u2ADA\u2929\u2034\u2122\u25B5\u25BF\u25C3\u22B4\u225C\u25B9\u22B5\u25EC\u225C\u2A3A\u2A39\u29CD\u2A3B\u23E2\u{1D4C9}\u0446\u045B\u0167\u226C\u219E\u21A0\u21D1\u2963\xFA\u2191\u045E\u016D\xFB\u0443\u21C5\u0171\u296E\u297E\u{1D532}\xF9\u21BF\u21BE\u2580\u231C\u231C\u230F\u25F8\u016B\xA8\u0173\u{1D566}\u2191\u2195\u21BF\u21BE\u228E\u03C5\u03D2\u03C5\u21C8\u231D\u231D\u230E\u016F\u25F9\u{1D4CA}\u22F0\u0169\u25B5\u25B4\u21C8\xFC\u29A7\u21D5\u2AE8\u2AE9\u22A8\u299C\u03F5\u03F0\u2205\u03D5\u03D6\u221D\u2195\u03F1\u03C2\u228A\uFE00\u2ACB\uFE00\u228B\uFE00\u2ACC\uFE00\u03D1\u22B2\u22B3\u0432\u22A2\u2228\u22BB\u225A\u22EE||\u{1D533}\u22B2\u2282\u20D2\u2283\u20D2\u{1D567}\u221D\u22B3\u{1D4CB}\u2ACB\uFE00\u228A\uFE00\u2ACC\uFE00\u228B\uFE00\u299A\u0175\u2A5F\u2227\u2259\u2118\u{1D534}\u{1D568}\u2118\u2240\u2240\u{1D4CC}\u22C2\u25EF\u22C3\u25BD\u{1D535}\u27FA\u27F7\u03BE\u27F8\u27F5\u27FC\u22FB\u2A00\u{1D569}\u2A01\u2A02\u27F9\u27F6\u{1D4CD}\u2A06\u2A04\u25B3\u22C1\u22C0\xFD\u044F\u0177\u044B\xA5\u{1D536}\u0457\u{1D56A}\u{1D4CE}\u044E\xFF\u017A\u017E\u0437\u017C\u2128\u03B6\u{1D537}\u0436\u21DD\u{1D56B}\u{1D4CF}\u200D\u200C'];
-
-// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/internal/decode-data-format.js
-var META_BIAS = 35;
-var HEADER_BIAS = 48;
-var HEADER_LENGTH = 6;
-var CHOICE_BITS_PER_CHAR = 6;
-var BUCKET_HASH_1 = 2654435761;
-var BUCKET_HASH_2 = 2246822507;
-var PAIR_TABLE_SIZE = 1024;
-var CHAR_REMAP = (() => {
-  const remap = new Uint8Array(128);
-  for (let code = 48; code <= 57; code++)
-    remap[code] = code - 47;
-  for (let code = 65; code <= 90; code++)
-    remap[code] = code - 54;
-  for (let code = 97; code <= 122; code++)
-    remap[code] = code - 60;
-  return remap;
-})();
-function exactKey(text3, nameStart, length3) {
-  return text3.charCodeAt(nameStart) << 25 | text3.charCodeAt(nameStart + 1) << 18 | text3.charCodeAt(nameStart + length3 - 2) << 11 | CHAR_REMAP[text3.charCodeAt(nameStart + length3 - 1)] << 5 | length3;
-}
-function pairIndex(c0, c12) {
-  return (c0 * 3 << 3 ^ c12) & PAIR_TABLE_SIZE - 1;
-}
-function bucketOne(key, buckets) {
-  return (Math.imul(key, BUCKET_HASH_1) >>> 16) * buckets >>> 16;
-}
-function bucketTwo(key, buckets) {
-  return (Math.imul(key, BUCKET_HASH_2) >>> 16) * buckets >>> 16;
-}
-function initDecodeData(packed) {
-  const [data, values2] = packed;
-  const nameCount = data.charCodeAt(0) - HEADER_BIAS << 6 | data.charCodeAt(1) - HEADER_BIAS;
-  const suffixesLength = data.charCodeAt(2) - HEADER_BIAS << 6 | data.charCodeAt(3) - HEADER_BIAS;
-  const buckets = data.charCodeAt(4) - HEADER_BIAS << 6 | data.charCodeAt(5) - HEADER_BIAS;
-  const metaStart = HEADER_LENGTH + suffixesLength;
-  const choicesStart = metaStart + 2 * nameCount;
-  const slotCount = 2 * buckets;
-  const keys = new Int32Array(slotCount);
-  const slotMidOff = new Uint16Array(slotCount);
-  const slotValue = new Uint16Array(slotCount);
-  const lengthBits = new Uint32Array(PAIR_TABLE_SIZE);
-  const middleOffsets = /* @__PURE__ */ new Map();
-  const middles = [];
-  let name = "";
-  let suffixOffset = HEADER_LENGTH;
-  let valueOffset = 0;
-  for (let index = 0; index < nameCount; index++) {
-    const meta0 = data.charCodeAt(metaStart + 2 * index) - META_BIAS;
-    const meta1 = data.charCodeAt(metaStart + 2 * index + 1) - META_BIAS;
-    const prefixLength = meta0 & 31;
-    const length3 = prefixLength + (meta1 & 31);
-    const valueLength = (meta1 >> 5) + 1;
-    name = name.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length3 - prefixLength);
-    suffixOffset += length3 - prefixLength;
-    const key = exactKey(name, 0, length3);
-    const choice = data.charCodeAt(choicesStart + Math.floor(index / CHOICE_BITS_PER_CHAR)) - HEADER_BIAS & 1 << index % CHOICE_BITS_PER_CHAR;
-    let slot = 2 * (choice === 0 ? bucketOne : bucketTwo)(key, buckets);
-    if (keys[slot] !== 0)
-      slot += 1;
-    keys[slot] = key;
-    if (length3 > 4) {
-      const middle = name.slice(2, length3 - 2);
-      const existing = middleOffsets.get(middle);
-      if (existing === void 0) {
-        middleOffsets.set(middle, middles.length);
-        slotMidOff[slot] = middles.length;
-        for (let middleIndex = 0; middleIndex < middle.length; middleIndex += 2) {
-          middles.push(middle.charCodeAt(middleIndex) | middle.charCodeAt(middleIndex + 1) << 16);
-        }
-      } else {
-        slotMidOff[slot] = existing;
-      }
-    }
-    const pair = pairIndex(name.charCodeAt(0), name.charCodeAt(1));
-    lengthBits[pair] |= length3 <= 16 ? 1 << length3 - 2 : 32768;
-    if ((meta0 & 32) !== 0) {
-      lengthBits[pair] |= 1 << length3 - 2 + 16;
-    }
-    slotValue[slot] = valueOffset << 2 | valueLength - 1 | (meta0 & 32) >> 4;
-    valueOffset += valueLength;
-  }
-  return {
-    keys,
-    buckets,
-    slotMidOff,
-    slotValue,
-    values: values2,
-    lengthBits,
-    middles: new Uint32Array(middles)
-  };
-}
-
-// ../../../../node_modules/.pnpm/entities@9.0.0/node_modules/entities/dist/decode.js
-var CHAR_NUM = 35;
-var CHAR_SEMI = 59;
-var CHAR_EQUALS = 61;
-var CHAR_ZERO = 48;
-var CHAR_LOWER_A = 97;
-var CHAR_LOWER_X = 120;
-var CHAR_UPPER_A = 65;
-var TO_LOWER_BIT = 32;
-function isNumber(code) {
-  return code - CHAR_ZERO >>> 0 <= 9;
-}
-function isAlphaNumeric(code) {
-  return isNumber(code) || (code | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
-}
-function isEntityInAttributeInvalidEnd(code) {
-  return code === CHAR_EQUALS || isAlphaNumeric(code);
-}
-var DecodingMode;
-(function(DecodingMode2) {
-  DecodingMode2[DecodingMode2["Legacy"] = 0] = "Legacy";
-  DecodingMode2[DecodingMode2["Strict"] = 1] = "Strict";
-  DecodingMode2[DecodingMode2["Attribute"] = 2] = "Attribute";
-})(DecodingMode || (DecodingMode = {}));
-var htmlDecode = /* @__PURE__ */ initDecodeData(htmlDecodeData);
-var htmlKeys = /* @__PURE__ */ (() => htmlDecode.keys)();
-var htmlBuckets = /* @__PURE__ */ (() => htmlDecode.buckets)();
-var htmlSlotMidOff = /* @__PURE__ */ (() => htmlDecode.slotMidOff)();
-var htmlLengthBits = /* @__PURE__ */ (() => htmlDecode.lengthBits)();
-var htmlMiddles = /* @__PURE__ */ (() => htmlDecode.middles)();
-var htmlSlotValue = /* @__PURE__ */ (() => htmlDecode.slotValue)();
-var htmlValues = /* @__PURE__ */ (() => htmlDecode.values)();
-function findSlotHtml(text3, start, length3) {
-  const c0 = text3.charCodeAt(start);
-  const c12 = text3.charCodeAt(start + 1);
-  const c2 = text3.charCodeAt(start + length3 - 2);
-  const c3 = text3.charCodeAt(start + length3 - 1);
-  if ((c0 | c12 | c2 | c3) > 127)
-    return -1;
-  const key = c0 << 25 | c12 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length3;
-  let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
-  for (let attempt = 0; ; attempt++) {
-    if (htmlKeys[slot] === key && (length3 <= 4 || isMidMatchHtml(slot, text3, start, length3))) {
-      return slot;
-    }
-    if (htmlKeys[slot + 1] === key && (length3 <= 4 || isMidMatchHtml(slot + 1, text3, start, length3))) {
-      return slot + 1;
-    }
-    if (attempt === 1)
-      return -1;
-    slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
-  }
-}
-function isMidMatchHtml(slot, text3, start, length3) {
-  let wordIndex = htmlSlotMidOff[slot];
-  let index = start + 2;
-  const end2 = start + length3 - 2;
-  while (index + 1 < end2) {
-    if ((text3.charCodeAt(index) | text3.charCodeAt(index + 1) << 16) !== htmlMiddles[wordIndex++])
-      return false;
-    index += 2;
-  }
-  return index === end2 || text3.charCodeAt(index) === (htmlMiddles[wordIndex] & 65535);
-}
-var numericDigits = /* @__PURE__ */ (() => {
-  const digits = new Uint8Array(128).fill(255);
-  for (let digit = 0; digit < 10; digit++) {
-    digits[CHAR_ZERO + digit] = digit;
-  }
-  for (let digit = 0; digit < 6; digit++) {
-    digits[CHAR_UPPER_A + digit] = digit + 10;
-    digits[CHAR_LOWER_A + digit] = digit + 10;
-  }
-  return digits;
-})();
-function findLegacySlot(input, start, maxLength) {
-  let legacy = htmlLengthBits[pairIndex(input.charCodeAt(start), input.charCodeAt(start + 1))] >>> 16 & 31;
-  while (legacy !== 0) {
-    const top = 31 - Math.clz32(legacy);
-    legacy ^= 1 << top;
-    if (top + 2 > maxLength)
-      continue;
-    const slot = findSlotHtml(input, start, top + 2);
-    if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0) {
-      return slot << 3 | top + 2;
-    }
-  }
-  return -1;
-}
-function findLongClassMatch(input, start, mode) {
-  const length3 = input.slice(start, start + 32).indexOf(";");
-  if (length3 - 2 >>> 0 <= 29) {
-    const slot = findSlotHtml(input, start, length3);
-    if (slot >= 0)
-      return slot << 6 | length3 + 1;
-  }
-  if (mode !== DecodingMode.Strict) {
-    const packed = findLegacySlot(input, start, Math.min(31, input.length - start));
-    if (packed >= 0) {
-      const length4 = packed & 7;
-      if (mode !== DecodingMode.Attribute || start + length4 >= input.length || !isEntityInAttributeInvalidEnd(input.charCodeAt(start + length4)))
-        return packed >> 3 << 6 | length4;
-    }
-  }
-  return -1;
-}
-var STATE_ENTITY_START = 0;
-var STATE_NUMERIC_START = 1;
-var STATE_NUMERIC_DECIMAL = 2;
-var STATE_NUMERIC_HEX = 3;
-var STATE_NAMED_ENTITY = 4;
-var EntityDecoderBase = class {
-  emitCodePoint;
-  errors;
-  /** The current state of the decoder. */
-  state = STATE_ENTITY_START;
-  /** Characters that were consumed while parsing an entity. */
-  consumed = 1;
-  /** Accumulated numeric code point, or a packed partial XML name. */
-  result = 0;
-  /** The mode in which the decoder is operating. */
-  decodeMode = DecodingMode.Strict;
-  /** Replacement rules for numeric character references. */
-  replaceNumericCodePoint = replaceCodePoint;
-  constructor(emitCodePoint, errors2) {
-    this.emitCodePoint = emitCodePoint;
-    this.errors = errors2;
-  }
-  /**
-   * Switches between the numeric decimal and hexadecimal states.
-   *
-   * Equivalent to the `Numeric character reference state` in the HTML spec.
-   * @param input The string containing the entity (or a continuation of the entity).
-   * @param offset The current offset.
-   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
-   */
-  stateNumericStart(input, offset2) {
-    if (offset2 >= input.length) {
-      return -1;
-    }
-    if ((input.charCodeAt(offset2) | TO_LOWER_BIT) === CHAR_LOWER_X) {
-      this.state = STATE_NUMERIC_HEX;
-      this.consumed += 1;
-      return this.stateNumericHex(input, offset2 + 1);
-    }
-    this.state = STATE_NUMERIC_DECIMAL;
-    return this.stateNumericDecimal(input, offset2);
-  }
-  /**
-   * Parses a hexadecimal numeric entity.
-   *
-   * Equivalent to the `Hexadecimal character reference state` in the HTML spec.
-   * @param input The string containing the entity (or a continuation of the entity).
-   * @param offset The current offset.
-   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
-   */
-  stateNumericHex(input, offset2) {
-    const inputLength = input.length;
-    let { result, consumed } = this;
-    let index = offset2;
-    while (index < inputLength) {
-      const char = input.charCodeAt(index);
-      const digit = numericDigits[char];
-      if (digit <= 15) {
-        result = result * 16 + digit;
-      } else {
-        this.result = result;
-        this.consumed = consumed;
-        return this.emitNumericEntity(char, 3);
-      }
-      consumed += 1;
-      index += 1;
-    }
-    this.result = result;
-    this.consumed = consumed;
-    return -1;
-  }
-  /**
-   * Parses a decimal numeric entity.
-   *
-   * Equivalent to the `Decimal character reference state` in the HTML spec.
-   * @param input The string containing the entity (or a continuation of the entity).
-   * @param offset The current offset.
-   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
-   */
-  stateNumericDecimal(input, offset2) {
-    const inputLength = input.length;
-    let { result, consumed } = this;
-    let index = offset2;
-    while (index < inputLength) {
-      const digit = input.charCodeAt(index) - CHAR_ZERO;
-      if (digit >>> 0 > 9) {
-        this.result = result;
-        this.consumed = consumed;
-        return this.emitNumericEntity(digit + CHAR_ZERO, 2);
-      }
-      result = result * 10 + digit;
-      consumed += 1;
-      index += 1;
-    }
-    this.result = result;
-    this.consumed = consumed;
-    return -1;
-  }
-  /**
-   * Validate and emit a numeric entity.
-   *
-   * Implements the logic from the `Hexadecimal character reference start
-   * state` and `Numeric character reference end state` in the HTML spec.
-   * @param lastCp The last code point of the entity. Used to see if the
-   *               entity was terminated with a semicolon.
-   * @param expectedLength The minimum number of characters that should be
-   *                       consumed. Used to validate that at least one digit
-   *                       was consumed.
-   * @returns The number of characters that were consumed.
-   */
-  emitNumericEntity(lastCp, expectedLength) {
-    if (this.consumed <= expectedLength) {
-      this.errors?.absenceOfDigitsInNumericCharacterReference(this.consumed);
-      return 0;
-    }
-    if (lastCp === CHAR_SEMI) {
-      this.consumed += 1;
-    } else if (this.decodeMode === DecodingMode.Strict) {
-      return 0;
-    }
-    this.emitCodePoint(this.replaceNumericCodePoint(this.result), this.consumed);
-    if (this.errors) {
-      if (lastCp !== CHAR_SEMI) {
-        this.errors.missingSemicolonAfterCharacterReference();
-      }
-      this.errors.validateNumericCharacterReference(this.result);
-    }
-    return this.consumed;
-  }
-  /**
-   * Resets the instance to make it reusable.
-   * @param decodeMode Entity decoding mode to use.
-   */
-  startEntity(decodeMode) {
-    this.decodeMode = decodeMode;
-    this.state = STATE_ENTITY_START;
-    this.result = 0;
-    this.consumed = 1;
-  }
-  /**
-   * Write an entity to the decoder. This can be called multiple times with partial entities.
-   * If the entity is incomplete, the decoder will return -1.
-   * @param input The string containing the entity (or a continuation of the entity).
-   * @param offset The offset at which the entity begins. Should be 0 if this is not the first call.
-   * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
-   */
-  write(input, offset2) {
-    switch (this.state) {
-      case STATE_ENTITY_START: {
-        if (input.charCodeAt(offset2) === CHAR_NUM) {
-          this.state = STATE_NUMERIC_START;
-          this.consumed += 1;
-          return this.stateNumericStart(input, offset2 + 1);
-        }
-        this.state = STATE_NAMED_ENTITY;
-        return this.stateNamedEntity(input, offset2);
-      }
-      case STATE_NUMERIC_START: {
-        return this.stateNumericStart(input, offset2);
-      }
-      case STATE_NUMERIC_DECIMAL: {
-        return this.stateNumericDecimal(input, offset2);
-      }
-      case STATE_NUMERIC_HEX: {
-        return this.stateNumericHex(input, offset2);
-      }
-      default: {
-        return this.stateNamedEntity(input, offset2);
-      }
-    }
-  }
-  /**
-   * Signal to the parser that the end of the input was reached.
-   *
-   * Remaining data will be emitted and relevant errors will be produced.
-   * @returns The number of characters consumed.
-   */
-  end() {
-    switch (this.state) {
-      case STATE_NAMED_ENTITY: {
-        return this.endNamedEntity();
-      }
-      // Otherwise, emit a numeric entity if we have one.
-      case STATE_NUMERIC_DECIMAL: {
-        return this.emitNumericEntity(0, 2);
-      }
-      case STATE_NUMERIC_HEX: {
-        return this.emitNumericEntity(0, 3);
-      }
-      case STATE_NUMERIC_START: {
-        this.errors?.absenceOfDigitsInNumericCharacterReference(this.consumed);
-        return 0;
-      }
-      default: {
-        return 0;
-      }
-    }
-  }
-};
-var HtmlEntityDecoder = class extends EntityDecoderBase {
-  /** Total name characters seen for the current named entity. */
-  runLength = 0;
-  /** Reused for ASCII alphanumerics; the 32nd character rules out an exact match. */
-  nameBuffer = new Uint8Array(32);
-  /**
-   * Emit the replacement for a matched slot. Values are at most two
-   * UTF-16 code units; like previous versions, each unit is emitted as
-   * its own callback (surrogate halves included).
-   * @param slot The matched slot.
-   */
-  emitSlot(slot) {
-    const packed = htmlSlotValue[slot];
-    const off = packed >> 2;
-    this.emitCodePoint(htmlValues.charCodeAt(off), this.consumed);
-    if ((packed & 1) !== 0) {
-      this.emitCodePoint(htmlValues.charCodeAt(off + 1), this.consumed);
-    }
-  }
-  startEntity(decodeMode) {
-    super.startEntity(decodeMode);
-    this.runLength = 0;
-  }
-  stateNamedEntity(input, offset2) {
-    const inputLength = input.length;
-    if (this.runLength === 0 && offset2 + 17 <= inputLength) {
-      const c0 = input.charCodeAt(offset2);
-      const pair = pairIndex(c0, input.charCodeAt(offset2 + 1));
-      const bits = htmlLengthBits[pair];
-      if ((bits & 32768) !== 0 && offset2 + 32 <= inputLength) {
-        const packed = findLongClassMatch(input, offset2, this.decodeMode);
-        if (packed >= 0) {
-          const length3 = packed & 63;
-          this.consumed = length3 + 1;
-          this.emitSlot(packed >> 6);
-          if (input.charCodeAt(offset2 + length3 - 1) !== CHAR_SEMI) {
-            this.errors?.missingSemicolonAfterCharacterReference();
-          }
-          return this.consumed;
-        }
-        return 0;
-      }
-      let probed = bits & 32767;
-      while (probed !== 0) {
-        const low = probed & -probed;
-        probed ^= low;
-        const length3 = 33 - Math.clz32(low);
-        if (input.charCodeAt(offset2 + length3) === CHAR_SEMI) {
-          const slot = findSlotHtml(input, offset2, length3);
-          if (slot >= 0) {
-            this.consumed = length3 + 2;
-            this.emitSlot(slot);
-            return this.consumed;
-          }
-        }
-      }
-      if ((bits & 32768) === 0) {
-        if (this.decodeMode !== DecodingMode.Strict) {
-          const packed = findLegacySlot(input, offset2, 31);
-          if (packed >= 0) {
-            const matchLength = packed & 7;
-            const next = input.charCodeAt(offset2 + matchLength);
-            if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next)) {
-              return 0;
-            }
-            this.consumed = matchLength + 1;
-            this.emitSlot(packed >> 3);
-            this.errors?.missingSemicolonAfterCharacterReference();
-            return this.consumed;
-          }
-        }
-        return 0;
-      }
-    }
-    let index = offset2;
-    let { runLength } = this;
-    let terminator = -1;
-    const scanEnd = Math.min(inputLength, offset2 + 32 - runLength);
-    while (index < scanEnd) {
-      const char = input.charCodeAt(index);
-      if (!isAlphaNumeric(char)) {
-        terminator = char;
-        break;
-      }
-      this.nameBuffer[runLength++] = char;
-      index++;
-    }
-    if (terminator < 0 && runLength < 32) {
-      this.runLength = runLength;
-      return -1;
-    }
-    if (terminator === CHAR_SEMI && runLength - 2 >>> 0 <= 29) {
-      const slot = findBufferedHtmlSlot(this.nameBuffer, runLength);
-      if (slot >= 0) {
-        this.consumed = runLength + 2;
-        this.emitSlot(slot);
-        return this.consumed;
-      }
-    }
-    if (this.decodeMode !== DecodingMode.Strict && runLength >= 2) {
-      const packed = findBufferedLegacySlot(this.nameBuffer, runLength);
-      if (packed >= 0) {
-        const length3 = packed & 7;
-        const next = length3 < runLength ? this.nameBuffer[length3] : terminator;
-        if (this.decodeMode === DecodingMode.Attribute && isEntityInAttributeInvalidEnd(next))
-          return 0;
-        this.consumed = length3 + 1;
-        this.emitSlot(packed >> 3);
-        this.errors?.missingSemicolonAfterCharacterReference();
-        return this.consumed;
-      }
-    }
-    return 0;
-  }
-  endNamedEntity() {
-    if (this.decodeMode === DecodingMode.Strict || this.runLength < 2) {
-      return 0;
-    }
-    const packed = findBufferedLegacySlot(this.nameBuffer, this.runLength);
-    if (packed < 0)
-      return 0;
-    if (this.decodeMode === DecodingMode.Attribute && (packed & 7) < this.runLength) {
-      return 0;
-    }
-    this.consumed = (packed & 7) + 1;
-    this.emitSlot(packed >> 3);
-    this.errors?.missingSemicolonAfterCharacterReference();
-    return this.consumed;
-  }
-};
-function findBufferedHtmlSlot(buffer, length3) {
-  const key = buffer[0] << 25 | buffer[1] << 18 | buffer[length3 - 2] << 11 | CHAR_REMAP[buffer[length3 - 1]] << 5 | length3;
-  let slot = 2 * ((Math.imul(key, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
-  for (let attempt = 0; ; attempt++) {
-    if (htmlKeys[slot] === key && (length3 <= 4 || isBufferedMiddle(slot, buffer, length3)))
-      return slot;
-    if (htmlKeys[slot + 1] === key && (length3 <= 4 || isBufferedMiddle(slot + 1, buffer, length3)))
-      return slot + 1;
-    if (attempt === 1)
-      return -1;
-    slot = 2 * ((Math.imul(key, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
-  }
-}
-function isBufferedMiddle(slot, buffer, length3) {
-  let wordIndex = htmlSlotMidOff[slot];
-  let index = 2;
-  const end2 = length3 - 2;
-  while (index + 1 < end2) {
-    if ((buffer[index] | buffer[index + 1] << 16) !== htmlMiddles[wordIndex++])
-      return false;
-    index += 2;
-  }
-  return index === end2 || buffer[index] === (htmlMiddles[wordIndex] & 65535);
-}
-function findBufferedLegacySlot(buffer, length3) {
-  let legacy = htmlLengthBits[pairIndex(buffer[0], buffer[1])] >>> 16 & 31;
-  while (legacy !== 0) {
-    const top = 31 - Math.clz32(legacy);
-    legacy ^= 1 << top;
-    if (top + 2 > length3)
-      continue;
-    const slot = findBufferedHtmlSlot(buffer, top + 2);
-    if (slot >= 0 && (htmlSlotValue[slot] & 2) !== 0)
-      return slot << 3 | top + 2;
-  }
-  return -1;
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/html.js
-var NS;
-(function(NS2) {
-  NS2["HTML"] = "http://www.w3.org/1999/xhtml";
-  NS2["MATHML"] = "http://www.w3.org/1998/Math/MathML";
-  NS2["SVG"] = "http://www.w3.org/2000/svg";
-  NS2["XLINK"] = "http://www.w3.org/1999/xlink";
-  NS2["XML"] = "http://www.w3.org/XML/1998/namespace";
-  NS2["XMLNS"] = "http://www.w3.org/2000/xmlns/";
-})(NS || (NS = {}));
-var ATTRS;
-(function(ATTRS2) {
-  ATTRS2["TYPE"] = "type";
-  ATTRS2["ACTION"] = "action";
-  ATTRS2["ENCODING"] = "encoding";
-  ATTRS2["PROMPT"] = "prompt";
-  ATTRS2["NAME"] = "name";
-  ATTRS2["COLOR"] = "color";
-  ATTRS2["FACE"] = "face";
-  ATTRS2["SIZE"] = "size";
-})(ATTRS || (ATTRS = {}));
-var DOCUMENT_MODE;
-(function(DOCUMENT_MODE2) {
-  DOCUMENT_MODE2["NO_QUIRKS"] = "no-quirks";
-  DOCUMENT_MODE2["QUIRKS"] = "quirks";
-  DOCUMENT_MODE2["LIMITED_QUIRKS"] = "limited-quirks";
-})(DOCUMENT_MODE || (DOCUMENT_MODE = {}));
-var TAG_NAMES;
-(function(TAG_NAMES2) {
-  TAG_NAMES2["A"] = "a";
-  TAG_NAMES2["ADDRESS"] = "address";
-  TAG_NAMES2["ANNOTATION_XML"] = "annotation-xml";
-  TAG_NAMES2["APPLET"] = "applet";
-  TAG_NAMES2["AREA"] = "area";
-  TAG_NAMES2["ARTICLE"] = "article";
-  TAG_NAMES2["ASIDE"] = "aside";
-  TAG_NAMES2["B"] = "b";
-  TAG_NAMES2["BASE"] = "base";
-  TAG_NAMES2["BASEFONT"] = "basefont";
-  TAG_NAMES2["BGSOUND"] = "bgsound";
-  TAG_NAMES2["BIG"] = "big";
-  TAG_NAMES2["BLOCKQUOTE"] = "blockquote";
-  TAG_NAMES2["BODY"] = "body";
-  TAG_NAMES2["BR"] = "br";
-  TAG_NAMES2["BUTTON"] = "button";
-  TAG_NAMES2["CAPTION"] = "caption";
-  TAG_NAMES2["CENTER"] = "center";
-  TAG_NAMES2["CODE"] = "code";
-  TAG_NAMES2["COL"] = "col";
-  TAG_NAMES2["COLGROUP"] = "colgroup";
-  TAG_NAMES2["DD"] = "dd";
-  TAG_NAMES2["DESC"] = "desc";
-  TAG_NAMES2["DETAILS"] = "details";
-  TAG_NAMES2["DIALOG"] = "dialog";
-  TAG_NAMES2["DIR"] = "dir";
-  TAG_NAMES2["DIV"] = "div";
-  TAG_NAMES2["DL"] = "dl";
-  TAG_NAMES2["DT"] = "dt";
-  TAG_NAMES2["EM"] = "em";
-  TAG_NAMES2["EMBED"] = "embed";
-  TAG_NAMES2["FIELDSET"] = "fieldset";
-  TAG_NAMES2["FIGCAPTION"] = "figcaption";
-  TAG_NAMES2["FIGURE"] = "figure";
-  TAG_NAMES2["FONT"] = "font";
-  TAG_NAMES2["FOOTER"] = "footer";
-  TAG_NAMES2["FOREIGN_OBJECT"] = "foreignObject";
-  TAG_NAMES2["FORM"] = "form";
-  TAG_NAMES2["FRAME"] = "frame";
-  TAG_NAMES2["FRAMESET"] = "frameset";
-  TAG_NAMES2["H1"] = "h1";
-  TAG_NAMES2["H2"] = "h2";
-  TAG_NAMES2["H3"] = "h3";
-  TAG_NAMES2["H4"] = "h4";
-  TAG_NAMES2["H5"] = "h5";
-  TAG_NAMES2["H6"] = "h6";
-  TAG_NAMES2["HEAD"] = "head";
-  TAG_NAMES2["HEADER"] = "header";
-  TAG_NAMES2["HGROUP"] = "hgroup";
-  TAG_NAMES2["HR"] = "hr";
-  TAG_NAMES2["HTML"] = "html";
-  TAG_NAMES2["I"] = "i";
-  TAG_NAMES2["IMG"] = "img";
-  TAG_NAMES2["IMAGE"] = "image";
-  TAG_NAMES2["INPUT"] = "input";
-  TAG_NAMES2["IFRAME"] = "iframe";
-  TAG_NAMES2["KEYGEN"] = "keygen";
-  TAG_NAMES2["LABEL"] = "label";
-  TAG_NAMES2["LI"] = "li";
-  TAG_NAMES2["LINK"] = "link";
-  TAG_NAMES2["LISTING"] = "listing";
-  TAG_NAMES2["MAIN"] = "main";
-  TAG_NAMES2["MALIGNMARK"] = "malignmark";
-  TAG_NAMES2["MARQUEE"] = "marquee";
-  TAG_NAMES2["MATH"] = "math";
-  TAG_NAMES2["MENU"] = "menu";
-  TAG_NAMES2["META"] = "meta";
-  TAG_NAMES2["MGLYPH"] = "mglyph";
-  TAG_NAMES2["MI"] = "mi";
-  TAG_NAMES2["MO"] = "mo";
-  TAG_NAMES2["MN"] = "mn";
-  TAG_NAMES2["MS"] = "ms";
-  TAG_NAMES2["MTEXT"] = "mtext";
-  TAG_NAMES2["NAV"] = "nav";
-  TAG_NAMES2["NOBR"] = "nobr";
-  TAG_NAMES2["NOFRAMES"] = "noframes";
-  TAG_NAMES2["NOEMBED"] = "noembed";
-  TAG_NAMES2["NOSCRIPT"] = "noscript";
-  TAG_NAMES2["OBJECT"] = "object";
-  TAG_NAMES2["OL"] = "ol";
-  TAG_NAMES2["OPTGROUP"] = "optgroup";
-  TAG_NAMES2["OPTION"] = "option";
-  TAG_NAMES2["P"] = "p";
-  TAG_NAMES2["PARAM"] = "param";
-  TAG_NAMES2["PLAINTEXT"] = "plaintext";
-  TAG_NAMES2["PRE"] = "pre";
-  TAG_NAMES2["RB"] = "rb";
-  TAG_NAMES2["RP"] = "rp";
-  TAG_NAMES2["RT"] = "rt";
-  TAG_NAMES2["RTC"] = "rtc";
-  TAG_NAMES2["RUBY"] = "ruby";
-  TAG_NAMES2["S"] = "s";
-  TAG_NAMES2["SCRIPT"] = "script";
-  TAG_NAMES2["SEARCH"] = "search";
-  TAG_NAMES2["SECTION"] = "section";
-  TAG_NAMES2["SELECT"] = "select";
-  TAG_NAMES2["SOURCE"] = "source";
-  TAG_NAMES2["SMALL"] = "small";
-  TAG_NAMES2["SPAN"] = "span";
-  TAG_NAMES2["STRIKE"] = "strike";
-  TAG_NAMES2["STRONG"] = "strong";
-  TAG_NAMES2["STYLE"] = "style";
-  TAG_NAMES2["SUB"] = "sub";
-  TAG_NAMES2["SUMMARY"] = "summary";
-  TAG_NAMES2["SUP"] = "sup";
-  TAG_NAMES2["TABLE"] = "table";
-  TAG_NAMES2["TBODY"] = "tbody";
-  TAG_NAMES2["TEMPLATE"] = "template";
-  TAG_NAMES2["TEXTAREA"] = "textarea";
-  TAG_NAMES2["TFOOT"] = "tfoot";
-  TAG_NAMES2["TD"] = "td";
-  TAG_NAMES2["TH"] = "th";
-  TAG_NAMES2["THEAD"] = "thead";
-  TAG_NAMES2["TITLE"] = "title";
-  TAG_NAMES2["TR"] = "tr";
-  TAG_NAMES2["TRACK"] = "track";
-  TAG_NAMES2["TT"] = "tt";
-  TAG_NAMES2["U"] = "u";
-  TAG_NAMES2["UL"] = "ul";
-  TAG_NAMES2["SVG"] = "svg";
-  TAG_NAMES2["VAR"] = "var";
-  TAG_NAMES2["WBR"] = "wbr";
-  TAG_NAMES2["XMP"] = "xmp";
-})(TAG_NAMES || (TAG_NAMES = {}));
-var TAG_ID;
-(function(TAG_ID2) {
-  TAG_ID2[TAG_ID2["UNKNOWN"] = 0] = "UNKNOWN";
-  TAG_ID2[TAG_ID2["A"] = 1] = "A";
-  TAG_ID2[TAG_ID2["ADDRESS"] = 2] = "ADDRESS";
-  TAG_ID2[TAG_ID2["ANNOTATION_XML"] = 3] = "ANNOTATION_XML";
-  TAG_ID2[TAG_ID2["APPLET"] = 4] = "APPLET";
-  TAG_ID2[TAG_ID2["AREA"] = 5] = "AREA";
-  TAG_ID2[TAG_ID2["ARTICLE"] = 6] = "ARTICLE";
-  TAG_ID2[TAG_ID2["ASIDE"] = 7] = "ASIDE";
-  TAG_ID2[TAG_ID2["B"] = 8] = "B";
-  TAG_ID2[TAG_ID2["BASE"] = 9] = "BASE";
-  TAG_ID2[TAG_ID2["BASEFONT"] = 10] = "BASEFONT";
-  TAG_ID2[TAG_ID2["BGSOUND"] = 11] = "BGSOUND";
-  TAG_ID2[TAG_ID2["BIG"] = 12] = "BIG";
-  TAG_ID2[TAG_ID2["BLOCKQUOTE"] = 13] = "BLOCKQUOTE";
-  TAG_ID2[TAG_ID2["BODY"] = 14] = "BODY";
-  TAG_ID2[TAG_ID2["BR"] = 15] = "BR";
-  TAG_ID2[TAG_ID2["BUTTON"] = 16] = "BUTTON";
-  TAG_ID2[TAG_ID2["CAPTION"] = 17] = "CAPTION";
-  TAG_ID2[TAG_ID2["CENTER"] = 18] = "CENTER";
-  TAG_ID2[TAG_ID2["CODE"] = 19] = "CODE";
-  TAG_ID2[TAG_ID2["COL"] = 20] = "COL";
-  TAG_ID2[TAG_ID2["COLGROUP"] = 21] = "COLGROUP";
-  TAG_ID2[TAG_ID2["DD"] = 22] = "DD";
-  TAG_ID2[TAG_ID2["DESC"] = 23] = "DESC";
-  TAG_ID2[TAG_ID2["DETAILS"] = 24] = "DETAILS";
-  TAG_ID2[TAG_ID2["DIALOG"] = 25] = "DIALOG";
-  TAG_ID2[TAG_ID2["DIR"] = 26] = "DIR";
-  TAG_ID2[TAG_ID2["DIV"] = 27] = "DIV";
-  TAG_ID2[TAG_ID2["DL"] = 28] = "DL";
-  TAG_ID2[TAG_ID2["DT"] = 29] = "DT";
-  TAG_ID2[TAG_ID2["EM"] = 30] = "EM";
-  TAG_ID2[TAG_ID2["EMBED"] = 31] = "EMBED";
-  TAG_ID2[TAG_ID2["FIELDSET"] = 32] = "FIELDSET";
-  TAG_ID2[TAG_ID2["FIGCAPTION"] = 33] = "FIGCAPTION";
-  TAG_ID2[TAG_ID2["FIGURE"] = 34] = "FIGURE";
-  TAG_ID2[TAG_ID2["FONT"] = 35] = "FONT";
-  TAG_ID2[TAG_ID2["FOOTER"] = 36] = "FOOTER";
-  TAG_ID2[TAG_ID2["FOREIGN_OBJECT"] = 37] = "FOREIGN_OBJECT";
-  TAG_ID2[TAG_ID2["FORM"] = 38] = "FORM";
-  TAG_ID2[TAG_ID2["FRAME"] = 39] = "FRAME";
-  TAG_ID2[TAG_ID2["FRAMESET"] = 40] = "FRAMESET";
-  TAG_ID2[TAG_ID2["H1"] = 41] = "H1";
-  TAG_ID2[TAG_ID2["H2"] = 42] = "H2";
-  TAG_ID2[TAG_ID2["H3"] = 43] = "H3";
-  TAG_ID2[TAG_ID2["H4"] = 44] = "H4";
-  TAG_ID2[TAG_ID2["H5"] = 45] = "H5";
-  TAG_ID2[TAG_ID2["H6"] = 46] = "H6";
-  TAG_ID2[TAG_ID2["HEAD"] = 47] = "HEAD";
-  TAG_ID2[TAG_ID2["HEADER"] = 48] = "HEADER";
-  TAG_ID2[TAG_ID2["HGROUP"] = 49] = "HGROUP";
-  TAG_ID2[TAG_ID2["HR"] = 50] = "HR";
-  TAG_ID2[TAG_ID2["HTML"] = 51] = "HTML";
-  TAG_ID2[TAG_ID2["I"] = 52] = "I";
-  TAG_ID2[TAG_ID2["IMG"] = 53] = "IMG";
-  TAG_ID2[TAG_ID2["IMAGE"] = 54] = "IMAGE";
-  TAG_ID2[TAG_ID2["INPUT"] = 55] = "INPUT";
-  TAG_ID2[TAG_ID2["IFRAME"] = 56] = "IFRAME";
-  TAG_ID2[TAG_ID2["KEYGEN"] = 57] = "KEYGEN";
-  TAG_ID2[TAG_ID2["LABEL"] = 58] = "LABEL";
-  TAG_ID2[TAG_ID2["LI"] = 59] = "LI";
-  TAG_ID2[TAG_ID2["LINK"] = 60] = "LINK";
-  TAG_ID2[TAG_ID2["LISTING"] = 61] = "LISTING";
-  TAG_ID2[TAG_ID2["MAIN"] = 62] = "MAIN";
-  TAG_ID2[TAG_ID2["MALIGNMARK"] = 63] = "MALIGNMARK";
-  TAG_ID2[TAG_ID2["MARQUEE"] = 64] = "MARQUEE";
-  TAG_ID2[TAG_ID2["MATH"] = 65] = "MATH";
-  TAG_ID2[TAG_ID2["MENU"] = 66] = "MENU";
-  TAG_ID2[TAG_ID2["META"] = 67] = "META";
-  TAG_ID2[TAG_ID2["MGLYPH"] = 68] = "MGLYPH";
-  TAG_ID2[TAG_ID2["MI"] = 69] = "MI";
-  TAG_ID2[TAG_ID2["MO"] = 70] = "MO";
-  TAG_ID2[TAG_ID2["MN"] = 71] = "MN";
-  TAG_ID2[TAG_ID2["MS"] = 72] = "MS";
-  TAG_ID2[TAG_ID2["MTEXT"] = 73] = "MTEXT";
-  TAG_ID2[TAG_ID2["NAV"] = 74] = "NAV";
-  TAG_ID2[TAG_ID2["NOBR"] = 75] = "NOBR";
-  TAG_ID2[TAG_ID2["NOFRAMES"] = 76] = "NOFRAMES";
-  TAG_ID2[TAG_ID2["NOEMBED"] = 77] = "NOEMBED";
-  TAG_ID2[TAG_ID2["NOSCRIPT"] = 78] = "NOSCRIPT";
-  TAG_ID2[TAG_ID2["OBJECT"] = 79] = "OBJECT";
-  TAG_ID2[TAG_ID2["OL"] = 80] = "OL";
-  TAG_ID2[TAG_ID2["OPTGROUP"] = 81] = "OPTGROUP";
-  TAG_ID2[TAG_ID2["OPTION"] = 82] = "OPTION";
-  TAG_ID2[TAG_ID2["P"] = 83] = "P";
-  TAG_ID2[TAG_ID2["PARAM"] = 84] = "PARAM";
-  TAG_ID2[TAG_ID2["PLAINTEXT"] = 85] = "PLAINTEXT";
-  TAG_ID2[TAG_ID2["PRE"] = 86] = "PRE";
-  TAG_ID2[TAG_ID2["RB"] = 87] = "RB";
-  TAG_ID2[TAG_ID2["RP"] = 88] = "RP";
-  TAG_ID2[TAG_ID2["RT"] = 89] = "RT";
-  TAG_ID2[TAG_ID2["RTC"] = 90] = "RTC";
-  TAG_ID2[TAG_ID2["RUBY"] = 91] = "RUBY";
-  TAG_ID2[TAG_ID2["S"] = 92] = "S";
-  TAG_ID2[TAG_ID2["SCRIPT"] = 93] = "SCRIPT";
-  TAG_ID2[TAG_ID2["SEARCH"] = 94] = "SEARCH";
-  TAG_ID2[TAG_ID2["SECTION"] = 95] = "SECTION";
-  TAG_ID2[TAG_ID2["SELECT"] = 96] = "SELECT";
-  TAG_ID2[TAG_ID2["SOURCE"] = 97] = "SOURCE";
-  TAG_ID2[TAG_ID2["SMALL"] = 98] = "SMALL";
-  TAG_ID2[TAG_ID2["SPAN"] = 99] = "SPAN";
-  TAG_ID2[TAG_ID2["STRIKE"] = 100] = "STRIKE";
-  TAG_ID2[TAG_ID2["STRONG"] = 101] = "STRONG";
-  TAG_ID2[TAG_ID2["STYLE"] = 102] = "STYLE";
-  TAG_ID2[TAG_ID2["SUB"] = 103] = "SUB";
-  TAG_ID2[TAG_ID2["SUMMARY"] = 104] = "SUMMARY";
-  TAG_ID2[TAG_ID2["SUP"] = 105] = "SUP";
-  TAG_ID2[TAG_ID2["TABLE"] = 106] = "TABLE";
-  TAG_ID2[TAG_ID2["TBODY"] = 107] = "TBODY";
-  TAG_ID2[TAG_ID2["TEMPLATE"] = 108] = "TEMPLATE";
-  TAG_ID2[TAG_ID2["TEXTAREA"] = 109] = "TEXTAREA";
-  TAG_ID2[TAG_ID2["TFOOT"] = 110] = "TFOOT";
-  TAG_ID2[TAG_ID2["TD"] = 111] = "TD";
-  TAG_ID2[TAG_ID2["TH"] = 112] = "TH";
-  TAG_ID2[TAG_ID2["THEAD"] = 113] = "THEAD";
-  TAG_ID2[TAG_ID2["TITLE"] = 114] = "TITLE";
-  TAG_ID2[TAG_ID2["TR"] = 115] = "TR";
-  TAG_ID2[TAG_ID2["TRACK"] = 116] = "TRACK";
-  TAG_ID2[TAG_ID2["TT"] = 117] = "TT";
-  TAG_ID2[TAG_ID2["U"] = 118] = "U";
-  TAG_ID2[TAG_ID2["UL"] = 119] = "UL";
-  TAG_ID2[TAG_ID2["SVG"] = 120] = "SVG";
-  TAG_ID2[TAG_ID2["VAR"] = 121] = "VAR";
-  TAG_ID2[TAG_ID2["WBR"] = 122] = "WBR";
-  TAG_ID2[TAG_ID2["XMP"] = 123] = "XMP";
-})(TAG_ID || (TAG_ID = {}));
-var TAG_NAME_TO_ID = /* @__PURE__ */ new Map([
-  [TAG_NAMES.A, TAG_ID.A],
-  [TAG_NAMES.ADDRESS, TAG_ID.ADDRESS],
-  [TAG_NAMES.ANNOTATION_XML, TAG_ID.ANNOTATION_XML],
-  [TAG_NAMES.APPLET, TAG_ID.APPLET],
-  [TAG_NAMES.AREA, TAG_ID.AREA],
-  [TAG_NAMES.ARTICLE, TAG_ID.ARTICLE],
-  [TAG_NAMES.ASIDE, TAG_ID.ASIDE],
-  [TAG_NAMES.B, TAG_ID.B],
-  [TAG_NAMES.BASE, TAG_ID.BASE],
-  [TAG_NAMES.BASEFONT, TAG_ID.BASEFONT],
-  [TAG_NAMES.BGSOUND, TAG_ID.BGSOUND],
-  [TAG_NAMES.BIG, TAG_ID.BIG],
-  [TAG_NAMES.BLOCKQUOTE, TAG_ID.BLOCKQUOTE],
-  [TAG_NAMES.BODY, TAG_ID.BODY],
-  [TAG_NAMES.BR, TAG_ID.BR],
-  [TAG_NAMES.BUTTON, TAG_ID.BUTTON],
-  [TAG_NAMES.CAPTION, TAG_ID.CAPTION],
-  [TAG_NAMES.CENTER, TAG_ID.CENTER],
-  [TAG_NAMES.CODE, TAG_ID.CODE],
-  [TAG_NAMES.COL, TAG_ID.COL],
-  [TAG_NAMES.COLGROUP, TAG_ID.COLGROUP],
-  [TAG_NAMES.DD, TAG_ID.DD],
-  [TAG_NAMES.DESC, TAG_ID.DESC],
-  [TAG_NAMES.DETAILS, TAG_ID.DETAILS],
-  [TAG_NAMES.DIALOG, TAG_ID.DIALOG],
-  [TAG_NAMES.DIR, TAG_ID.DIR],
-  [TAG_NAMES.DIV, TAG_ID.DIV],
-  [TAG_NAMES.DL, TAG_ID.DL],
-  [TAG_NAMES.DT, TAG_ID.DT],
-  [TAG_NAMES.EM, TAG_ID.EM],
-  [TAG_NAMES.EMBED, TAG_ID.EMBED],
-  [TAG_NAMES.FIELDSET, TAG_ID.FIELDSET],
-  [TAG_NAMES.FIGCAPTION, TAG_ID.FIGCAPTION],
-  [TAG_NAMES.FIGURE, TAG_ID.FIGURE],
-  [TAG_NAMES.FONT, TAG_ID.FONT],
-  [TAG_NAMES.FOOTER, TAG_ID.FOOTER],
-  [TAG_NAMES.FOREIGN_OBJECT, TAG_ID.FOREIGN_OBJECT],
-  [TAG_NAMES.FORM, TAG_ID.FORM],
-  [TAG_NAMES.FRAME, TAG_ID.FRAME],
-  [TAG_NAMES.FRAMESET, TAG_ID.FRAMESET],
-  [TAG_NAMES.H1, TAG_ID.H1],
-  [TAG_NAMES.H2, TAG_ID.H2],
-  [TAG_NAMES.H3, TAG_ID.H3],
-  [TAG_NAMES.H4, TAG_ID.H4],
-  [TAG_NAMES.H5, TAG_ID.H5],
-  [TAG_NAMES.H6, TAG_ID.H6],
-  [TAG_NAMES.HEAD, TAG_ID.HEAD],
-  [TAG_NAMES.HEADER, TAG_ID.HEADER],
-  [TAG_NAMES.HGROUP, TAG_ID.HGROUP],
-  [TAG_NAMES.HR, TAG_ID.HR],
-  [TAG_NAMES.HTML, TAG_ID.HTML],
-  [TAG_NAMES.I, TAG_ID.I],
-  [TAG_NAMES.IMG, TAG_ID.IMG],
-  [TAG_NAMES.IMAGE, TAG_ID.IMAGE],
-  [TAG_NAMES.INPUT, TAG_ID.INPUT],
-  [TAG_NAMES.IFRAME, TAG_ID.IFRAME],
-  [TAG_NAMES.KEYGEN, TAG_ID.KEYGEN],
-  [TAG_NAMES.LABEL, TAG_ID.LABEL],
-  [TAG_NAMES.LI, TAG_ID.LI],
-  [TAG_NAMES.LINK, TAG_ID.LINK],
-  [TAG_NAMES.LISTING, TAG_ID.LISTING],
-  [TAG_NAMES.MAIN, TAG_ID.MAIN],
-  [TAG_NAMES.MALIGNMARK, TAG_ID.MALIGNMARK],
-  [TAG_NAMES.MARQUEE, TAG_ID.MARQUEE],
-  [TAG_NAMES.MATH, TAG_ID.MATH],
-  [TAG_NAMES.MENU, TAG_ID.MENU],
-  [TAG_NAMES.META, TAG_ID.META],
-  [TAG_NAMES.MGLYPH, TAG_ID.MGLYPH],
-  [TAG_NAMES.MI, TAG_ID.MI],
-  [TAG_NAMES.MO, TAG_ID.MO],
-  [TAG_NAMES.MN, TAG_ID.MN],
-  [TAG_NAMES.MS, TAG_ID.MS],
-  [TAG_NAMES.MTEXT, TAG_ID.MTEXT],
-  [TAG_NAMES.NAV, TAG_ID.NAV],
-  [TAG_NAMES.NOBR, TAG_ID.NOBR],
-  [TAG_NAMES.NOFRAMES, TAG_ID.NOFRAMES],
-  [TAG_NAMES.NOEMBED, TAG_ID.NOEMBED],
-  [TAG_NAMES.NOSCRIPT, TAG_ID.NOSCRIPT],
-  [TAG_NAMES.OBJECT, TAG_ID.OBJECT],
-  [TAG_NAMES.OL, TAG_ID.OL],
-  [TAG_NAMES.OPTGROUP, TAG_ID.OPTGROUP],
-  [TAG_NAMES.OPTION, TAG_ID.OPTION],
-  [TAG_NAMES.P, TAG_ID.P],
-  [TAG_NAMES.PARAM, TAG_ID.PARAM],
-  [TAG_NAMES.PLAINTEXT, TAG_ID.PLAINTEXT],
-  [TAG_NAMES.PRE, TAG_ID.PRE],
-  [TAG_NAMES.RB, TAG_ID.RB],
-  [TAG_NAMES.RP, TAG_ID.RP],
-  [TAG_NAMES.RT, TAG_ID.RT],
-  [TAG_NAMES.RTC, TAG_ID.RTC],
-  [TAG_NAMES.RUBY, TAG_ID.RUBY],
-  [TAG_NAMES.S, TAG_ID.S],
-  [TAG_NAMES.SCRIPT, TAG_ID.SCRIPT],
-  [TAG_NAMES.SEARCH, TAG_ID.SEARCH],
-  [TAG_NAMES.SECTION, TAG_ID.SECTION],
-  [TAG_NAMES.SELECT, TAG_ID.SELECT],
-  [TAG_NAMES.SOURCE, TAG_ID.SOURCE],
-  [TAG_NAMES.SMALL, TAG_ID.SMALL],
-  [TAG_NAMES.SPAN, TAG_ID.SPAN],
-  [TAG_NAMES.STRIKE, TAG_ID.STRIKE],
-  [TAG_NAMES.STRONG, TAG_ID.STRONG],
-  [TAG_NAMES.STYLE, TAG_ID.STYLE],
-  [TAG_NAMES.SUB, TAG_ID.SUB],
-  [TAG_NAMES.SUMMARY, TAG_ID.SUMMARY],
-  [TAG_NAMES.SUP, TAG_ID.SUP],
-  [TAG_NAMES.TABLE, TAG_ID.TABLE],
-  [TAG_NAMES.TBODY, TAG_ID.TBODY],
-  [TAG_NAMES.TEMPLATE, TAG_ID.TEMPLATE],
-  [TAG_NAMES.TEXTAREA, TAG_ID.TEXTAREA],
-  [TAG_NAMES.TFOOT, TAG_ID.TFOOT],
-  [TAG_NAMES.TD, TAG_ID.TD],
-  [TAG_NAMES.TH, TAG_ID.TH],
-  [TAG_NAMES.THEAD, TAG_ID.THEAD],
-  [TAG_NAMES.TITLE, TAG_ID.TITLE],
-  [TAG_NAMES.TR, TAG_ID.TR],
-  [TAG_NAMES.TRACK, TAG_ID.TRACK],
-  [TAG_NAMES.TT, TAG_ID.TT],
-  [TAG_NAMES.U, TAG_ID.U],
-  [TAG_NAMES.UL, TAG_ID.UL],
-  [TAG_NAMES.SVG, TAG_ID.SVG],
-  [TAG_NAMES.VAR, TAG_ID.VAR],
-  [TAG_NAMES.WBR, TAG_ID.WBR],
-  [TAG_NAMES.XMP, TAG_ID.XMP]
-]);
-function getTagID(tagName) {
-  var _a;
-  return (_a = TAG_NAME_TO_ID.get(tagName)) !== null && _a !== void 0 ? _a : TAG_ID.UNKNOWN;
-}
-var $ = TAG_ID;
-var SPECIAL_ELEMENTS = {
-  [NS.HTML]: /* @__PURE__ */ new Set([
-    $.ADDRESS,
-    $.APPLET,
-    $.AREA,
-    $.ARTICLE,
-    $.ASIDE,
-    $.BASE,
-    $.BASEFONT,
-    $.BGSOUND,
-    $.BLOCKQUOTE,
-    $.BODY,
-    $.BR,
-    $.BUTTON,
-    $.CAPTION,
-    $.CENTER,
-    $.COL,
-    $.COLGROUP,
-    $.DD,
-    $.DETAILS,
-    $.DIR,
-    $.DIV,
-    $.DL,
-    $.DT,
-    $.EMBED,
-    $.FIELDSET,
-    $.FIGCAPTION,
-    $.FIGURE,
-    $.FOOTER,
-    $.FORM,
-    $.FRAME,
-    $.FRAMESET,
-    $.H1,
-    $.H2,
-    $.H3,
-    $.H4,
-    $.H5,
-    $.H6,
-    $.HEAD,
-    $.HEADER,
-    $.HGROUP,
-    $.HR,
-    $.HTML,
-    $.IFRAME,
-    $.IMG,
-    $.INPUT,
-    $.LI,
-    $.LINK,
-    $.LISTING,
-    $.MAIN,
-    $.MARQUEE,
-    $.MENU,
-    $.META,
-    $.NAV,
-    $.NOEMBED,
-    $.NOFRAMES,
-    $.NOSCRIPT,
-    $.OBJECT,
-    $.OL,
-    $.P,
-    $.PARAM,
-    $.PLAINTEXT,
-    $.PRE,
-    $.SCRIPT,
-    $.SECTION,
-    $.SELECT,
-    $.SOURCE,
-    $.STYLE,
-    $.SUMMARY,
-    $.TABLE,
-    $.TBODY,
-    $.TD,
-    $.TEMPLATE,
-    $.TEXTAREA,
-    $.TFOOT,
-    $.TH,
-    $.THEAD,
-    $.TITLE,
-    $.TR,
-    $.TRACK,
-    $.UL,
-    $.WBR,
-    $.XMP
-  ]),
-  [NS.MATHML]: /* @__PURE__ */ new Set([$.MI, $.MO, $.MN, $.MS, $.MTEXT, $.ANNOTATION_XML]),
-  [NS.SVG]: /* @__PURE__ */ new Set([$.TITLE, $.FOREIGN_OBJECT, $.DESC]),
-  [NS.XLINK]: /* @__PURE__ */ new Set(),
-  [NS.XML]: /* @__PURE__ */ new Set(),
-  [NS.XMLNS]: /* @__PURE__ */ new Set()
-};
-var NUMBERED_HEADERS = /* @__PURE__ */ new Set([$.H1, $.H2, $.H3, $.H4, $.H5, $.H6]);
-var UNESCAPED_TEXT = /* @__PURE__ */ new Set([
-  TAG_NAMES.STYLE,
-  TAG_NAMES.SCRIPT,
-  TAG_NAMES.XMP,
-  TAG_NAMES.IFRAME,
-  TAG_NAMES.NOEMBED,
-  TAG_NAMES.NOFRAMES,
-  TAG_NAMES.PLAINTEXT
-]);
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tokenizer/index.js
-var ATTR_NAME_SET_THRESHOLD = 64;
-var State;
-(function(State2) {
-  State2[State2["DATA"] = 0] = "DATA";
-  State2[State2["RCDATA"] = 1] = "RCDATA";
-  State2[State2["RAWTEXT"] = 2] = "RAWTEXT";
-  State2[State2["SCRIPT_DATA"] = 3] = "SCRIPT_DATA";
-  State2[State2["PLAINTEXT"] = 4] = "PLAINTEXT";
-  State2[State2["TAG_OPEN"] = 5] = "TAG_OPEN";
-  State2[State2["END_TAG_OPEN"] = 6] = "END_TAG_OPEN";
-  State2[State2["TAG_NAME"] = 7] = "TAG_NAME";
-  State2[State2["RCDATA_LESS_THAN_SIGN"] = 8] = "RCDATA_LESS_THAN_SIGN";
-  State2[State2["RCDATA_END_TAG_OPEN"] = 9] = "RCDATA_END_TAG_OPEN";
-  State2[State2["RCDATA_END_TAG_NAME"] = 10] = "RCDATA_END_TAG_NAME";
-  State2[State2["RAWTEXT_LESS_THAN_SIGN"] = 11] = "RAWTEXT_LESS_THAN_SIGN";
-  State2[State2["RAWTEXT_END_TAG_OPEN"] = 12] = "RAWTEXT_END_TAG_OPEN";
-  State2[State2["RAWTEXT_END_TAG_NAME"] = 13] = "RAWTEXT_END_TAG_NAME";
-  State2[State2["SCRIPT_DATA_LESS_THAN_SIGN"] = 14] = "SCRIPT_DATA_LESS_THAN_SIGN";
-  State2[State2["SCRIPT_DATA_END_TAG_OPEN"] = 15] = "SCRIPT_DATA_END_TAG_OPEN";
-  State2[State2["SCRIPT_DATA_END_TAG_NAME"] = 16] = "SCRIPT_DATA_END_TAG_NAME";
-  State2[State2["SCRIPT_DATA_ESCAPE_START"] = 17] = "SCRIPT_DATA_ESCAPE_START";
-  State2[State2["SCRIPT_DATA_ESCAPE_START_DASH"] = 18] = "SCRIPT_DATA_ESCAPE_START_DASH";
-  State2[State2["SCRIPT_DATA_ESCAPED"] = 19] = "SCRIPT_DATA_ESCAPED";
-  State2[State2["SCRIPT_DATA_ESCAPED_DASH"] = 20] = "SCRIPT_DATA_ESCAPED_DASH";
-  State2[State2["SCRIPT_DATA_ESCAPED_DASH_DASH"] = 21] = "SCRIPT_DATA_ESCAPED_DASH_DASH";
-  State2[State2["SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN"] = 22] = "SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN";
-  State2[State2["SCRIPT_DATA_ESCAPED_END_TAG_OPEN"] = 23] = "SCRIPT_DATA_ESCAPED_END_TAG_OPEN";
-  State2[State2["SCRIPT_DATA_ESCAPED_END_TAG_NAME"] = 24] = "SCRIPT_DATA_ESCAPED_END_TAG_NAME";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPE_START"] = 25] = "SCRIPT_DATA_DOUBLE_ESCAPE_START";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED"] = 26] = "SCRIPT_DATA_DOUBLE_ESCAPED";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_DASH"] = 27] = "SCRIPT_DATA_DOUBLE_ESCAPED_DASH";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH"] = 28] = "SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN"] = 29] = "SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN";
-  State2[State2["SCRIPT_DATA_DOUBLE_ESCAPE_END"] = 30] = "SCRIPT_DATA_DOUBLE_ESCAPE_END";
-  State2[State2["BEFORE_ATTRIBUTE_NAME"] = 31] = "BEFORE_ATTRIBUTE_NAME";
-  State2[State2["ATTRIBUTE_NAME"] = 32] = "ATTRIBUTE_NAME";
-  State2[State2["AFTER_ATTRIBUTE_NAME"] = 33] = "AFTER_ATTRIBUTE_NAME";
-  State2[State2["BEFORE_ATTRIBUTE_VALUE"] = 34] = "BEFORE_ATTRIBUTE_VALUE";
-  State2[State2["ATTRIBUTE_VALUE_DOUBLE_QUOTED"] = 35] = "ATTRIBUTE_VALUE_DOUBLE_QUOTED";
-  State2[State2["ATTRIBUTE_VALUE_SINGLE_QUOTED"] = 36] = "ATTRIBUTE_VALUE_SINGLE_QUOTED";
-  State2[State2["ATTRIBUTE_VALUE_UNQUOTED"] = 37] = "ATTRIBUTE_VALUE_UNQUOTED";
-  State2[State2["AFTER_ATTRIBUTE_VALUE_QUOTED"] = 38] = "AFTER_ATTRIBUTE_VALUE_QUOTED";
-  State2[State2["SELF_CLOSING_START_TAG"] = 39] = "SELF_CLOSING_START_TAG";
-  State2[State2["BOGUS_COMMENT"] = 40] = "BOGUS_COMMENT";
-  State2[State2["MARKUP_DECLARATION_OPEN"] = 41] = "MARKUP_DECLARATION_OPEN";
-  State2[State2["COMMENT_START"] = 42] = "COMMENT_START";
-  State2[State2["COMMENT_START_DASH"] = 43] = "COMMENT_START_DASH";
-  State2[State2["COMMENT"] = 44] = "COMMENT";
-  State2[State2["COMMENT_LESS_THAN_SIGN"] = 45] = "COMMENT_LESS_THAN_SIGN";
-  State2[State2["COMMENT_LESS_THAN_SIGN_BANG"] = 46] = "COMMENT_LESS_THAN_SIGN_BANG";
-  State2[State2["COMMENT_LESS_THAN_SIGN_BANG_DASH"] = 47] = "COMMENT_LESS_THAN_SIGN_BANG_DASH";
-  State2[State2["COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH"] = 48] = "COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH";
-  State2[State2["COMMENT_END_DASH"] = 49] = "COMMENT_END_DASH";
-  State2[State2["COMMENT_END"] = 50] = "COMMENT_END";
-  State2[State2["COMMENT_END_BANG"] = 51] = "COMMENT_END_BANG";
-  State2[State2["DOCTYPE"] = 52] = "DOCTYPE";
-  State2[State2["BEFORE_DOCTYPE_NAME"] = 53] = "BEFORE_DOCTYPE_NAME";
-  State2[State2["DOCTYPE_NAME"] = 54] = "DOCTYPE_NAME";
-  State2[State2["AFTER_DOCTYPE_NAME"] = 55] = "AFTER_DOCTYPE_NAME";
-  State2[State2["AFTER_DOCTYPE_PUBLIC_KEYWORD"] = 56] = "AFTER_DOCTYPE_PUBLIC_KEYWORD";
-  State2[State2["BEFORE_DOCTYPE_PUBLIC_IDENTIFIER"] = 57] = "BEFORE_DOCTYPE_PUBLIC_IDENTIFIER";
-  State2[State2["DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED"] = 58] = "DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED";
-  State2[State2["DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED"] = 59] = "DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED";
-  State2[State2["AFTER_DOCTYPE_PUBLIC_IDENTIFIER"] = 60] = "AFTER_DOCTYPE_PUBLIC_IDENTIFIER";
-  State2[State2["BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS"] = 61] = "BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS";
-  State2[State2["AFTER_DOCTYPE_SYSTEM_KEYWORD"] = 62] = "AFTER_DOCTYPE_SYSTEM_KEYWORD";
-  State2[State2["BEFORE_DOCTYPE_SYSTEM_IDENTIFIER"] = 63] = "BEFORE_DOCTYPE_SYSTEM_IDENTIFIER";
-  State2[State2["DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED"] = 64] = "DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED";
-  State2[State2["DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED"] = 65] = "DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED";
-  State2[State2["AFTER_DOCTYPE_SYSTEM_IDENTIFIER"] = 66] = "AFTER_DOCTYPE_SYSTEM_IDENTIFIER";
-  State2[State2["BOGUS_DOCTYPE"] = 67] = "BOGUS_DOCTYPE";
-  State2[State2["CDATA_SECTION"] = 68] = "CDATA_SECTION";
-  State2[State2["CDATA_SECTION_BRACKET"] = 69] = "CDATA_SECTION_BRACKET";
-  State2[State2["CDATA_SECTION_END"] = 70] = "CDATA_SECTION_END";
-  State2[State2["CHARACTER_REFERENCE"] = 71] = "CHARACTER_REFERENCE";
-  State2[State2["AMBIGUOUS_AMPERSAND"] = 72] = "AMBIGUOUS_AMPERSAND";
-})(State || (State = {}));
-var TokenizerMode = {
-  DATA: State.DATA,
-  RCDATA: State.RCDATA,
-  RAWTEXT: State.RAWTEXT,
-  SCRIPT_DATA: State.SCRIPT_DATA,
-  PLAINTEXT: State.PLAINTEXT,
-  CDATA_SECTION: State.CDATA_SECTION
-};
-function isAsciiDigit(cp) {
-  return cp >= CODE_POINTS.DIGIT_0 && cp <= CODE_POINTS.DIGIT_9;
-}
-function isAsciiUpper(cp) {
-  return cp >= CODE_POINTS.LATIN_CAPITAL_A && cp <= CODE_POINTS.LATIN_CAPITAL_Z;
-}
-function isAsciiLower(cp) {
-  return cp >= CODE_POINTS.LATIN_SMALL_A && cp <= CODE_POINTS.LATIN_SMALL_Z;
-}
-function isAsciiLetter(cp) {
-  return isAsciiLower(cp) || isAsciiUpper(cp);
-}
-function isAsciiAlphaNumeric(cp) {
-  return isAsciiLetter(cp) || isAsciiDigit(cp);
-}
-function toAsciiLower(cp) {
-  return cp + 32;
-}
-function isWhitespace(cp) {
-  return cp === CODE_POINTS.SPACE || cp === CODE_POINTS.LINE_FEED || cp === CODE_POINTS.TABULATION || cp === CODE_POINTS.FORM_FEED || cp === CODE_POINTS.CARRIAGE_RETURN;
-}
-function isScriptDataDoubleEscapeSequenceEnd(cp) {
-  return isWhitespace(cp) || cp === CODE_POINTS.SOLIDUS || cp === CODE_POINTS.GREATER_THAN_SIGN;
-}
-function getErrorForNumericCharacterReference(code) {
-  if (code === CODE_POINTS.NULL) {
-    return ERR.nullCharacterReference;
-  } else if (code > 1114111) {
-    return ERR.characterReferenceOutsideUnicodeRange;
-  } else if (isSurrogate(code)) {
-    return ERR.surrogateCharacterReference;
-  } else if (isUndefinedCodePoint(code)) {
-    return ERR.noncharacterCharacterReference;
-  } else if (isControlCodePoint(code) || code === CODE_POINTS.CARRIAGE_RETURN) {
-    return ERR.controlCharacterReference;
-  }
-  return null;
-}
-var Tokenizer = class {
-  constructor(options, handler) {
-    this.options = options;
-    this.handler = handler;
-    this.paused = false;
-    this.inLoop = false;
-    this.inForeignNode = false;
-    this.lastStartTagName = "";
-    this.active = false;
-    this.state = State.DATA;
-    this.returnState = State.DATA;
-    this.entityStartPos = 0;
-    this.consumedAfterSnapshot = -1;
-    this.currentCharacterToken = null;
-    this.currentToken = null;
-    this.currentAttr = { name: "", value: "" };
-    this.currentAttrLocation = null;
-    this.currentAttrNames = null;
-    this.runStart = 0;
-    this.runEnd = 0;
-    this.preprocessor = new Preprocessor(handler);
-    this.currentLocation = this.getCurrentLocation(-1);
-    this.entityDecoder = new HtmlEntityDecoder((cp, consumed) => {
-      this.preprocessor.pos = this.entityStartPos + consumed - 1;
-      if (!this._isCharacterReferenceInAttribute()) {
-        this._ensureCharacterToken(isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER);
-      }
-      this._extendRunWith(String.fromCodePoint(cp), 0);
-      this.entityStartPos = this.preprocessor.pos - consumed + 1;
-    }, handler.onParseError ? {
-      missingSemicolonAfterCharacterReference: () => {
-        this._err(ERR.missingSemicolonAfterCharacterReference, 1);
-      },
-      absenceOfDigitsInNumericCharacterReference: (consumed) => {
-        this._err(ERR.absenceOfDigitsInNumericCharacterReference, this.entityStartPos - this.preprocessor.pos + consumed);
-      },
-      validateNumericCharacterReference: (code) => {
-        const error = getErrorForNumericCharacterReference(code);
-        if (error)
-          this._err(error, 1);
-      }
-    } : void 0);
-  }
-  //Errors
-  _err(code, cpOffset = 0) {
-    var _a, _b;
-    (_b = (_a = this.handler).onParseError) === null || _b === void 0 ? void 0 : _b.call(_a, this.preprocessor.getError(code, cpOffset));
-  }
-  // NOTE: `offset` may never run across line boundaries.
-  getCurrentLocation(offset2) {
-    if (!this.options.sourceCodeLocationInfo) {
-      return null;
-    }
-    return {
-      startLine: this.preprocessor.line,
-      startCol: this.preprocessor.col - offset2,
-      startOffset: this.preprocessor.offset - offset2,
-      endLine: -1,
-      endCol: -1,
-      endOffset: -1
-    };
-  }
-  _runParsingLoop() {
-    if (this.inLoop)
-      return;
-    this.inLoop = true;
-    while (this.active && !this.paused) {
-      this.consumedAfterSnapshot = 0;
-      const cp = this._consume();
-      if (!this._ensureHibernation()) {
-        this._callState(cp);
-      }
-    }
-    this.inLoop = false;
-  }
-  //API
-  /** Emit buffered character tokens without completing the current token or emitting EOF. */
-  flushCharacters() {
-    var _a;
-    if (this.inLoop) {
-      throw new Error("Cannot flush characters from a tokenizer callback");
-    }
-    const location = (_a = this.currentCharacterToken) === null || _a === void 0 ? void 0 : _a.location;
-    let nextLocation = null;
-    if (location) {
-      nextLocation = this.getCharacterTokenEndLocation(location);
-      this.currentLocation = nextLocation;
-    }
-    this.inLoop = true;
-    try {
-      this._emitCurrentCharacterToken(nextLocation);
-    } finally {
-      this.inLoop = false;
-    }
-    this._runParsingLoop();
-  }
-  getCharacterTokenEndLocation(location) {
-    const endOffset = this.getCharacterTokenEndOffset();
-    const html = this.preprocessor.html.slice(location.startOffset - this.preprocessor.droppedBufferSize, endOffset - this.preprocessor.droppedBufferSize);
-    let line2 = location.startLine;
-    let lastLineBreak = -1;
-    for (let i2 = html.indexOf("\n"); i2 !== -1; i2 = html.indexOf("\n", i2 + 1)) {
-      line2++;
-      lastLineBreak = i2;
-    }
-    for (let i2 = html.indexOf("\r"); i2 !== -1; i2 = html.indexOf("\r", i2 + 1)) {
-      if (html.charCodeAt(i2 + 1) !== CODE_POINTS.LINE_FEED) {
-        line2++;
-        lastLineBreak = Math.max(lastLineBreak, i2);
-      }
-    }
-    return {
-      startLine: line2,
-      startCol: lastLineBreak === -1 ? location.startCol + html.length : html.length - lastLineBreak,
-      startOffset: endOffset,
-      endLine: -1,
-      endCol: -1,
-      endOffset: -1
-    };
-  }
-  // Return the input boundary before any unfinished token or buffered delimiter.
-  getCharacterTokenEndOffset() {
-    var _a;
-    const end2 = this.preprocessor.droppedBufferSize + this.preprocessor.pos + 1;
-    const tokenLocation = (_a = this.currentToken) === null || _a === void 0 ? void 0 : _a.location;
-    switch (this.state) {
-      case State.TAG_OPEN:
-      case State.RCDATA_LESS_THAN_SIGN:
-      case State.RAWTEXT_LESS_THAN_SIGN:
-      case State.SCRIPT_DATA_LESS_THAN_SIGN:
-      case State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN:
-      case State.CDATA_SECTION_BRACKET: {
-        return end2 - 1;
-      }
-      case State.END_TAG_OPEN:
-      case State.MARKUP_DECLARATION_OPEN:
-      case State.RCDATA_END_TAG_OPEN:
-      case State.RCDATA_END_TAG_NAME:
-      case State.RAWTEXT_END_TAG_OPEN:
-      case State.RAWTEXT_END_TAG_NAME:
-      case State.SCRIPT_DATA_END_TAG_OPEN:
-      case State.SCRIPT_DATA_END_TAG_NAME:
-      case State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN:
-      case State.SCRIPT_DATA_ESCAPED_END_TAG_NAME:
-      case State.CDATA_SECTION_END: {
-        return end2 - 2;
-      }
-      case State.CHARACTER_REFERENCE: {
-        return this._isCharacterReferenceInAttribute() && tokenLocation ? tokenLocation.startOffset : this.preprocessor.droppedBufferSize + this.entityStartPos;
-      }
-      case State.DOCTYPE:
-      case State.BEFORE_DOCTYPE_NAME: {
-        return this.currentLocation.startOffset;
-      }
-      default: {
-        if (tokenLocation && (this.state === State.TAG_NAME || this.state >= State.BEFORE_ATTRIBUTE_NAME && this.state <= State.BOGUS_COMMENT || this.state >= State.COMMENT_START && this.state <= State.BOGUS_DOCTYPE)) {
-          return tokenLocation.startOffset;
-        }
-        return end2;
-      }
-    }
-  }
-  pause() {
-    this.paused = true;
-  }
-  resume(writeCallback) {
-    if (!this.paused) {
-      throw new Error("Parser was already resumed");
-    }
-    this.paused = false;
-    if (this.inLoop)
-      return;
-    this._runParsingLoop();
-    if (!this.paused) {
-      writeCallback === null || writeCallback === void 0 ? void 0 : writeCallback();
-    }
-  }
-  write(chunk, isLastChunk, writeCallback) {
-    this.active = true;
-    this.preprocessor.write(chunk, isLastChunk);
-    this._runParsingLoop();
-    if (!this.paused) {
-      writeCallback === null || writeCallback === void 0 ? void 0 : writeCallback();
-    }
-  }
-  insertHtmlAtCurrentPos(chunk) {
-    this.active = true;
-    this.preprocessor.insertHtmlAtCurrentPos(chunk);
-    this._runParsingLoop();
-  }
-  /** @internal Flush completed streaming text without splitting an unfinished token. */
-  flushCurrentCharacterToken() {
-    if (this.paused || this.active || !this.currentCharacterToken || this.currentToken || this.state === State.DOCTYPE || this.state === State.BEFORE_DOCTYPE_NAME || !this.preprocessor.willDropParsedChunk()) {
-      return;
-    }
-    const pending = this.preprocessor.droppedBufferSize + this.preprocessor.pos + 1 - this.getCharacterTokenEndOffset();
-    this.preprocessor.advance();
-    this.currentLocation = this.getCurrentLocation(pending);
-    this.preprocessor.retreat(1);
-    this._emitCurrentCharacterToken(this.currentLocation);
-    this._createCharacterToken(TokenType.CHARACTER);
-    this.preprocessor.dropParsedChunk(Math.max(pending - 1, 0));
-    this.entityStartPos = this.preprocessor.pos + 1 - pending;
-  }
-  //Hibernation
-  _ensureHibernation() {
-    if (this.preprocessor.endOfChunkHit) {
-      this.preprocessor.retreat(this.consumedAfterSnapshot);
-      this.consumedAfterSnapshot = 0;
-      this.active = false;
-      return true;
-    }
-    return false;
-  }
-  //Consumption
-  _consume() {
-    this.consumedAfterSnapshot++;
-    return this.preprocessor.advance();
-  }
-  _advanceBy(count) {
-    this.consumedAfterSnapshot += count;
-    for (let i2 = 0; i2 < count; i2++) {
-      this.preprocessor.advance();
-    }
-  }
-  _consumeSequenceIfMatch(pattern, caseSensitive) {
-    if (this.preprocessor.startsWith(pattern, caseSensitive)) {
-      this._advanceBy(pattern.length - 1);
-      return true;
-    }
-    return false;
-  }
-  //Token creation
-  _createStartTagToken() {
-    this._flushRun("");
-    this.currentToken = {
-      type: TokenType.START_TAG,
-      tagName: "",
-      tagID: TAG_ID.UNKNOWN,
-      selfClosing: false,
-      ackSelfClosing: false,
-      attrs: [],
-      location: this.getCurrentLocation(1)
-    };
-  }
-  _createEndTagToken() {
-    this._flushRun("");
-    this.currentToken = {
-      type: TokenType.END_TAG,
-      tagName: "",
-      tagID: TAG_ID.UNKNOWN,
-      selfClosing: false,
-      ackSelfClosing: false,
-      attrs: [],
-      location: this.getCurrentLocation(2)
-    };
-  }
-  _createCommentToken(offset2) {
-    this._flushRun("");
-    this.currentToken = {
-      type: TokenType.COMMENT,
-      data: "",
-      location: this.getCurrentLocation(offset2)
-    };
-  }
-  _createDoctypeToken(initialName) {
-    this._flushRun("");
-    this.currentToken = {
-      type: TokenType.DOCTYPE,
-      name: initialName,
-      forceQuirks: false,
-      publicId: null,
-      systemId: null,
-      location: this.currentLocation
-    };
-  }
-  _createCharacterToken(type) {
-    if (this.currentLocation) {
-      const start = this.currentLocation.startOffset - this.preprocessor.droppedBufferSize;
-      if (this.preprocessor.html[start] === "\n" && this.preprocessor.html[start - 1] === "\r") {
-        this.currentLocation.startOffset++;
-      }
-    }
-    this.currentCharacterToken = {
-      type,
-      chars: "",
-      location: this.currentLocation
-    };
-  }
-  //Tag attributes
-  _createAttr(attrNameFirstCh) {
-    this._flushRun("");
-    this.currentAttr = {
-      name: attrNameFirstCh,
-      value: ""
-    };
-    this.currentAttrLocation = this.getCurrentLocation(0);
-  }
-  _leaveAttrName() {
-    var _a;
-    var _b;
-    const token2 = this.currentToken;
-    const { name } = this.currentAttr;
-    const names = this.currentAttrNames;
-    let duplicate;
-    if (names === null) {
-      duplicate = getTokenAttr(token2, name) !== null;
-      if (!duplicate && token2.attrs.length === ATTR_NAME_SET_THRESHOLD) {
-        this.currentAttrNames = new Set(token2.attrs.map((attr) => attr.name)).add(name);
-      }
-    } else {
-      duplicate = names.has(name);
-      if (!duplicate)
-        names.add(name);
-    }
-    if (duplicate) {
-      this._err(ERR.duplicateAttribute);
-    } else {
-      token2.attrs.push(this.currentAttr);
-      if (token2.location && this.currentAttrLocation) {
-        const attrLocations = (_a = (_b = token2.location).attrs) !== null && _a !== void 0 ? _a : _b.attrs = /* @__PURE__ */ Object.create(null);
-        attrLocations[this.currentAttr.name] = this.currentAttrLocation;
-        this._leaveAttrValue();
-      }
-    }
-  }
-  _leaveAttrValue() {
-    if (this.currentAttrLocation) {
-      this.currentAttrLocation.endLine = this.preprocessor.line;
-      this.currentAttrLocation.endCol = this.preprocessor.col;
-      this.currentAttrLocation.endOffset = this.preprocessor.offset;
-    }
-  }
-  /**
-   * Append the pending run and `text` to the attribute value, comment data or character token being built.
-   * The run is a string of its own: V8 copies a slice of fewer than 13 characters but lets a longer one share
-   * the input's buffer, which would keep that buffer alive for as long as any attribute value or text cut from
-   * it is; a concatenation is flattened into a buffer of its own when it is sliced.
-   */
-  _flushRun(text3) {
-    if (this.runEnd === this.runStart && text3.length === 0) {
-      return;
-    }
-    const slice = this.preprocessor.html.slice(this.runStart, this.runEnd);
-    const run = (slice.length < 13 ? slice : ` ${slice}`.slice(1)) + text3;
-    const token2 = this.currentToken;
-    this.runStart = this.runEnd;
-    if (token2 === null) {
-      this.currentCharacterToken.chars += run;
-    } else if (token2.type === TokenType.COMMENT) {
-      token2.data += run;
-    } else {
-      this.currentAttr.value += run;
-    }
-  }
-  /** Extend the pending run by the current input code point, read as `cp`, or flush it and start a new one. */
-  _extendRun(cp) {
-    const { preprocessor } = this;
-    if (cp === CODE_POINTS.LINE_FEED && preprocessor.html.charCodeAt(preprocessor.pos) !== CODE_POINTS.LINE_FEED) {
-      this._flushRun("\n");
-      this.runStart = preprocessor.pos + 1;
-    } else {
-      const start = preprocessor.pos - Number(cp > 65535);
-      if (start !== this.runEnd) {
-        this._flushRun("");
-        this.runStart = start;
-      }
-    }
-    this.runEnd = preprocessor.pos + 1;
-  }
-  /**
-   * Extend the pending run by `text`, the input that ends `cpOffset` code points after the current one, or flush
-   * the run and append `text` where the input differs (a NUL replacement, a decoded reference, a dropped chunk).
-   */
-  _extendRunWith(text3, cpOffset) {
-    const { preprocessor } = this;
-    const start = preprocessor.codePointStart + 1 + cpOffset - text3.length;
-    if (start >= 0 && preprocessor.html.startsWith(text3, start)) {
-      if (start !== this.runEnd) {
-        this._flushRun("");
-        this.runStart = start;
-      }
-    } else {
-      this._flushRun(text3);
-      this.runStart = start + text3.length;
-    }
-    this.runEnd = start + text3.length;
-  }
-  //Token emission
-  prepareToken(ct) {
-    this._emitCurrentCharacterToken(ct.location);
-    this.currentToken = null;
-    if (ct.location) {
-      ct.location.endLine = this.preprocessor.line;
-      ct.location.endCol = this.preprocessor.col + 1;
-      ct.location.endOffset = this.preprocessor.offset + 1;
-    }
-    this.currentLocation = this.getCurrentLocation(-1);
-  }
-  emitCurrentTagToken() {
-    const ct = this.currentToken;
-    this.currentAttrNames = null;
-    this.prepareToken(ct);
-    ct.tagID = getTagID(ct.tagName);
-    if (ct.type === TokenType.START_TAG) {
-      this.lastStartTagName = ct.tagName;
-      this.handler.onStartTag(ct);
-    } else {
-      if (ct.attrs.length > 0) {
-        this._err(ERR.endTagWithAttributes);
-      }
-      if (ct.selfClosing) {
-        this._err(ERR.endTagWithTrailingSolidus);
-      }
-      this.handler.onEndTag(ct);
-    }
-    this.preprocessor.dropParsedChunk();
-  }
-  emitCurrentComment(ct) {
-    this.prepareToken(ct);
-    this.handler.onComment(ct);
-    this.preprocessor.dropParsedChunk();
-  }
-  emitCurrentDoctype(ct) {
-    this.prepareToken(ct);
-    this.handler.onDoctype(ct);
-    this.preprocessor.dropParsedChunk();
-  }
-  _emitCurrentCharacterToken(nextLocation) {
-    this._flushRun("");
-    if (this.currentCharacterToken) {
-      if (nextLocation && this.currentCharacterToken.location) {
-        this.currentCharacterToken.location.endLine = nextLocation.startLine;
-        this.currentCharacterToken.location.endCol = nextLocation.startCol;
-        this.currentCharacterToken.location.endOffset = nextLocation.startOffset;
-      }
-      switch (this.currentCharacterToken.type) {
-        case TokenType.CHARACTER: {
-          this.handler.onCharacter(this.currentCharacterToken);
-          break;
-        }
-        case TokenType.NULL_CHARACTER: {
-          this.handler.onNullCharacter(this.currentCharacterToken);
-          break;
-        }
-        case TokenType.WHITESPACE_CHARACTER: {
-          this.handler.onWhitespaceCharacter(this.currentCharacterToken);
-          break;
-        }
-      }
-      this.currentCharacterToken = null;
-    }
-  }
-  _emitEOFToken() {
-    var _a, _b;
-    const location = this.getCurrentLocation(0);
-    if (location) {
-      location.endLine = location.startLine;
-      location.endCol = location.startCol;
-      location.endOffset = location.startOffset;
-    }
-    this._emitCurrentCharacterToken((_b = (_a = this.currentToken) === null || _a === void 0 ? void 0 : _a.location) !== null && _b !== void 0 ? _b : location);
-    this.handler.onEof({ type: TokenType.EOF, location });
-    this.active = false;
-  }
-  //Characters emission
-  //OPTIMIZATION: The specification uses only one type of character token (one token per character).
-  //This causes a huge memory overhead and a lot of unnecessary parser loops. parse5 uses 3 groups of characters.
-  //If we have a sequence of characters that belong to the same group, the parser can process it
-  //as a single solid character token.
-  //So, there are 3 types of character tokens in parse5:
-  //1)TokenType.NULL_CHARACTER - \u0000-character sequences (e.g. '\u0000\u0000\u0000')
-  //2)TokenType.WHITESPACE_CHARACTER - any whitespace/new-line character sequences (e.g. '\n  \r\t   \f')
-  //3)TokenType.CHARACTER - any character sequence which don't belong to groups 1 and 2 (e.g. 'abcdef1234@@#$%^')
-  /** Make the current character token one of `type`, emitting the current one if it has another type. */
-  _ensureCharacterToken(type) {
-    if (this.currentCharacterToken) {
-      if (this.currentCharacterToken.type === type) {
-        return;
-      }
-      this.currentLocation = this.getCurrentLocation(0);
-      this._emitCurrentCharacterToken(this.currentLocation);
-      this.preprocessor.dropParsedChunk();
-    }
-    this._createCharacterToken(type);
-  }
-  /** Emit the current input code point, read as `cp`. */
-  _emitCodePoint(cp) {
-    const type = isWhitespace(cp) ? TokenType.WHITESPACE_CHARACTER : cp === CODE_POINTS.NULL ? TokenType.NULL_CHARACTER : TokenType.CHARACTER;
-    const token2 = this.currentCharacterToken;
-    if (token2 === null || token2.type !== type) {
-      this._ensureCharacterToken(type);
-    }
-    this._extendRun(cp);
-  }
-  //NOTE: used when we emit characters explicitly.
-  //This is always for non-whitespace and non-null characters, which allows us to avoid additional checks.
-  // Negative `cpOffset` values locate text emitted before the current input character.
-  _emitChars(ch, cpOffset = 0) {
-    if (this.options.sourceCodeLocationInfo && cpOffset !== 0 && this.currentCharacterToken && this.currentCharacterToken.type !== TokenType.CHARACTER) {
-      this.currentLocation = this.getCurrentLocation(ch.length - 1 - cpOffset);
-      this._emitCurrentCharacterToken(this.currentLocation);
-      this._createCharacterToken(TokenType.CHARACTER);
-    } else {
-      this._ensureCharacterToken(TokenType.CHARACTER);
-    }
-    this._extendRunWith(ch, cpOffset);
-  }
-  // Character reference helpers
-  _startCharacterReference() {
-    this.returnState = this.state;
-    this.state = State.CHARACTER_REFERENCE;
-    this.entityStartPos = this.preprocessor.pos;
-    this.entityDecoder.startEntity(this._isCharacterReferenceInAttribute() ? DecodingMode.Attribute : DecodingMode.Legacy);
-  }
-  _isCharacterReferenceInAttribute() {
-    return this.returnState === State.ATTRIBUTE_VALUE_DOUBLE_QUOTED || this.returnState === State.ATTRIBUTE_VALUE_SINGLE_QUOTED || this.returnState === State.ATTRIBUTE_VALUE_UNQUOTED;
-  }
-  _flushCodePointConsumedAsCharacterReference(cp) {
-    if (this._isCharacterReferenceInAttribute()) {
-      this._extendRun(cp);
-    } else {
-      this._emitCodePoint(cp);
-    }
-  }
-  // Calling states this way turns out to be much faster than any other approach.
-  _callState(cp) {
-    switch (this.state) {
-      case State.DATA: {
-        this._stateData(cp);
-        break;
-      }
-      case State.RCDATA: {
-        this._stateRcdata(cp);
-        break;
-      }
-      case State.RAWTEXT: {
-        this._stateRawtext(cp);
-        break;
-      }
-      case State.SCRIPT_DATA: {
-        this._stateScriptData(cp);
-        break;
-      }
-      case State.PLAINTEXT: {
-        this._statePlaintext(cp);
-        break;
-      }
-      case State.TAG_OPEN: {
-        this._stateTagOpen(cp);
-        break;
-      }
-      case State.END_TAG_OPEN: {
-        this._stateEndTagOpen(cp);
-        break;
-      }
-      case State.TAG_NAME: {
-        this._stateTagName(cp);
-        break;
-      }
-      case State.RCDATA_LESS_THAN_SIGN: {
-        this._stateRcdataLessThanSign(cp);
-        break;
-      }
-      case State.RCDATA_END_TAG_OPEN: {
-        this._stateRcdataEndTagOpen(cp);
-        break;
-      }
-      case State.RCDATA_END_TAG_NAME: {
-        this._stateRcdataEndTagName(cp);
-        break;
-      }
-      case State.RAWTEXT_LESS_THAN_SIGN: {
-        this._stateRawtextLessThanSign(cp);
-        break;
-      }
-      case State.RAWTEXT_END_TAG_OPEN: {
-        this._stateRawtextEndTagOpen(cp);
-        break;
-      }
-      case State.RAWTEXT_END_TAG_NAME: {
-        this._stateRawtextEndTagName(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_LESS_THAN_SIGN: {
-        this._stateScriptDataLessThanSign(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_END_TAG_OPEN: {
-        this._stateScriptDataEndTagOpen(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_END_TAG_NAME: {
-        this._stateScriptDataEndTagName(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPE_START: {
-        this._stateScriptDataEscapeStart(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPE_START_DASH: {
-        this._stateScriptDataEscapeStartDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED: {
-        this._stateScriptDataEscaped(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_DASH: {
-        this._stateScriptDataEscapedDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_DASH_DASH: {
-        this._stateScriptDataEscapedDashDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN: {
-        this._stateScriptDataEscapedLessThanSign(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN: {
-        this._stateScriptDataEscapedEndTagOpen(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_ESCAPED_END_TAG_NAME: {
-        this._stateScriptDataEscapedEndTagName(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPE_START: {
-        this._stateScriptDataDoubleEscapeStart(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPED: {
-        this._stateScriptDataDoubleEscaped(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH: {
-        this._stateScriptDataDoubleEscapedDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH: {
-        this._stateScriptDataDoubleEscapedDashDash(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN: {
-        this._stateScriptDataDoubleEscapedLessThanSign(cp);
-        break;
-      }
-      case State.SCRIPT_DATA_DOUBLE_ESCAPE_END: {
-        this._stateScriptDataDoubleEscapeEnd(cp);
-        break;
-      }
-      case State.BEFORE_ATTRIBUTE_NAME: {
-        this._stateBeforeAttributeName(cp);
-        break;
-      }
-      case State.ATTRIBUTE_NAME: {
-        this._stateAttributeName(cp);
-        break;
-      }
-      case State.AFTER_ATTRIBUTE_NAME: {
-        this._stateAfterAttributeName(cp);
-        break;
-      }
-      case State.BEFORE_ATTRIBUTE_VALUE: {
-        this._stateBeforeAttributeValue(cp);
-        break;
-      }
-      case State.ATTRIBUTE_VALUE_DOUBLE_QUOTED: {
-        this._stateAttributeValueDoubleQuoted(cp);
-        break;
-      }
-      case State.ATTRIBUTE_VALUE_SINGLE_QUOTED: {
-        this._stateAttributeValueSingleQuoted(cp);
-        break;
-      }
-      case State.ATTRIBUTE_VALUE_UNQUOTED: {
-        this._stateAttributeValueUnquoted(cp);
-        break;
-      }
-      case State.AFTER_ATTRIBUTE_VALUE_QUOTED: {
-        this._stateAfterAttributeValueQuoted(cp);
-        break;
-      }
-      case State.SELF_CLOSING_START_TAG: {
-        this._stateSelfClosingStartTag(cp);
-        break;
-      }
-      case State.BOGUS_COMMENT: {
-        this._stateBogusComment(cp);
-        break;
-      }
-      case State.MARKUP_DECLARATION_OPEN: {
-        this._stateMarkupDeclarationOpen(cp);
-        break;
-      }
-      case State.COMMENT_START: {
-        this._stateCommentStart(cp);
-        break;
-      }
-      case State.COMMENT_START_DASH: {
-        this._stateCommentStartDash(cp);
-        break;
-      }
-      case State.COMMENT: {
-        this._stateComment(cp);
-        break;
-      }
-      case State.COMMENT_LESS_THAN_SIGN: {
-        this._stateCommentLessThanSign(cp);
-        break;
-      }
-      case State.COMMENT_LESS_THAN_SIGN_BANG: {
-        this._stateCommentLessThanSignBang(cp);
-        break;
-      }
-      case State.COMMENT_LESS_THAN_SIGN_BANG_DASH: {
-        this._stateCommentLessThanSignBangDash(cp);
-        break;
-      }
-      case State.COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH: {
-        this._stateCommentLessThanSignBangDashDash(cp);
-        break;
-      }
-      case State.COMMENT_END_DASH: {
-        this._stateCommentEndDash(cp);
-        break;
-      }
-      case State.COMMENT_END: {
-        this._stateCommentEnd(cp);
-        break;
-      }
-      case State.COMMENT_END_BANG: {
-        this._stateCommentEndBang(cp);
-        break;
-      }
-      case State.DOCTYPE: {
-        this._stateDoctype(cp);
-        break;
-      }
-      case State.BEFORE_DOCTYPE_NAME: {
-        this._stateBeforeDoctypeName(cp);
-        break;
-      }
-      case State.DOCTYPE_NAME: {
-        this._stateDoctypeName(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_NAME: {
-        this._stateAfterDoctypeName(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_PUBLIC_KEYWORD: {
-        this._stateAfterDoctypePublicKeyword(cp);
-        break;
-      }
-      case State.BEFORE_DOCTYPE_PUBLIC_IDENTIFIER: {
-        this._stateBeforeDoctypePublicIdentifier(cp);
-        break;
-      }
-      case State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED: {
-        this._stateDoctypePublicIdentifierDoubleQuoted(cp);
-        break;
-      }
-      case State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED: {
-        this._stateDoctypePublicIdentifierSingleQuoted(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER: {
-        this._stateAfterDoctypePublicIdentifier(cp);
-        break;
-      }
-      case State.BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS: {
-        this._stateBetweenDoctypePublicAndSystemIdentifiers(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_SYSTEM_KEYWORD: {
-        this._stateAfterDoctypeSystemKeyword(cp);
-        break;
-      }
-      case State.BEFORE_DOCTYPE_SYSTEM_IDENTIFIER: {
-        this._stateBeforeDoctypeSystemIdentifier(cp);
-        break;
-      }
-      case State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED: {
-        this._stateDoctypeSystemIdentifierDoubleQuoted(cp);
-        break;
-      }
-      case State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED: {
-        this._stateDoctypeSystemIdentifierSingleQuoted(cp);
-        break;
-      }
-      case State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER: {
-        this._stateAfterDoctypeSystemIdentifier(cp);
-        break;
-      }
-      case State.BOGUS_DOCTYPE: {
-        this._stateBogusDoctype(cp);
-        break;
-      }
-      case State.CDATA_SECTION: {
-        this._stateCdataSection(cp);
-        break;
-      }
-      case State.CDATA_SECTION_BRACKET: {
-        this._stateCdataSectionBracket(cp);
-        break;
-      }
-      case State.CDATA_SECTION_END: {
-        this._stateCdataSectionEnd(cp);
-        break;
-      }
-      case State.CHARACTER_REFERENCE: {
-        this._stateCharacterReference();
-        break;
-      }
-      case State.AMBIGUOUS_AMPERSAND: {
-        this._stateAmbiguousAmpersand(cp);
-        break;
-      }
-      default: {
-        throw new Error("Unknown state");
-      }
-    }
-  }
-  // State machine
-  // Data state
-  //------------------------------------------------------------------
-  _stateData(cp) {
-    switch (cp) {
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.TAG_OPEN;
-        break;
-      }
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitCodePoint(cp);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  //  RCDATA state
-  //------------------------------------------------------------------
-  _stateRcdata(cp) {
-    switch (cp) {
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.RCDATA_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // RAWTEXT state
-  //------------------------------------------------------------------
-  _stateRawtext(cp) {
-    switch (cp) {
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.RAWTEXT_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data state
-  //------------------------------------------------------------------
-  _stateScriptData(cp) {
-    switch (cp) {
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // PLAINTEXT state
-  //------------------------------------------------------------------
-  _statePlaintext(cp) {
-    switch (cp) {
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Tag open state
-  //------------------------------------------------------------------
-  _stateTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this._createStartTagToken();
-      this.state = State.TAG_NAME;
-      this._stateTagName(cp);
-    } else
-      switch (cp) {
-        case CODE_POINTS.EXCLAMATION_MARK: {
-          this.state = State.MARKUP_DECLARATION_OPEN;
-          break;
-        }
-        case CODE_POINTS.SOLIDUS: {
-          this.state = State.END_TAG_OPEN;
-          break;
-        }
-        case CODE_POINTS.QUESTION_MARK: {
-          this._err(ERR.unexpectedQuestionMarkInsteadOfTagName);
-          this._createCommentToken(1);
-          this.state = State.BOGUS_COMMENT;
-          this._stateBogusComment(cp);
-          break;
-        }
-        case CODE_POINTS.EOF: {
-          this._err(ERR.eofBeforeTagName);
-          this._emitChars("<", -1);
-          this._emitEOFToken();
-          break;
-        }
-        default: {
-          this._err(ERR.invalidFirstCharacterOfTagName);
-          this._emitChars("<", -1);
-          this.state = State.DATA;
-          this._stateData(cp);
-        }
-      }
-  }
-  // End tag open state
-  //------------------------------------------------------------------
-  _stateEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this._createEndTagToken();
-      this.state = State.TAG_NAME;
-      this._stateTagName(cp);
-    } else
-      switch (cp) {
-        case CODE_POINTS.GREATER_THAN_SIGN: {
-          this._err(ERR.missingEndTagName);
-          this.state = State.DATA;
-          break;
-        }
-        case CODE_POINTS.EOF: {
-          this._err(ERR.eofBeforeTagName);
-          this._emitChars("</", -1);
-          this._emitEOFToken();
-          break;
-        }
-        default: {
-          this._err(ERR.invalidFirstCharacterOfTagName);
-          this._createCommentToken(2);
-          this.state = State.BOGUS_COMMENT;
-          this._stateBogusComment(cp);
-        }
-      }
-  }
-  // Tag name state
-  //------------------------------------------------------------------
-  _stateTagName(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        break;
-      }
-      case CODE_POINTS.SOLIDUS: {
-        this.state = State.SELF_CLOSING_START_TAG;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token2.tagName += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token2.tagName += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
-      }
-    }
-  }
-  // RCDATA less-than sign state
-  //------------------------------------------------------------------
-  _stateRcdataLessThanSign(cp) {
-    if (cp === CODE_POINTS.SOLIDUS) {
-      this.state = State.RCDATA_END_TAG_OPEN;
-    } else {
-      this._emitChars("<", -1);
-      this.state = State.RCDATA;
-      this._stateRcdata(cp);
-    }
-  }
-  // RCDATA end tag open state
-  //------------------------------------------------------------------
-  _stateRcdataEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this.state = State.RCDATA_END_TAG_NAME;
-      this._stateRcdataEndTagName(cp);
-    } else {
-      this._emitChars("</", -1);
-      this.state = State.RCDATA;
-      this._stateRcdata(cp);
-    }
-  }
-  handleSpecialEndTag(_cp) {
-    if (!this.preprocessor.startsWith(this.lastStartTagName, false)) {
-      return !this._ensureHibernation();
-    }
-    this._createEndTagToken();
-    const token2 = this.currentToken;
-    token2.tagName = this.lastStartTagName;
-    const cp = this.preprocessor.peek(this.lastStartTagName.length);
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this._advanceBy(this.lastStartTagName.length);
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        return false;
-      }
-      case CODE_POINTS.SOLIDUS: {
-        this._advanceBy(this.lastStartTagName.length);
-        this.state = State.SELF_CLOSING_START_TAG;
-        return false;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._advanceBy(this.lastStartTagName.length);
-        this.emitCurrentTagToken();
-        this.state = State.DATA;
-        return false;
-      }
-      default: {
-        this.currentToken = null;
-        return !this._ensureHibernation();
-      }
-    }
-  }
-  // RCDATA end tag name state
-  //------------------------------------------------------------------
-  _stateRcdataEndTagName(cp) {
-    if (this.handleSpecialEndTag(cp)) {
-      this._emitChars("</", -1);
-      this.state = State.RCDATA;
-      this._stateRcdata(cp);
-    }
-  }
-  // RAWTEXT less-than sign state
-  //------------------------------------------------------------------
-  _stateRawtextLessThanSign(cp) {
-    if (cp === CODE_POINTS.SOLIDUS) {
-      this.state = State.RAWTEXT_END_TAG_OPEN;
-    } else {
-      this._emitChars("<", -1);
-      this.state = State.RAWTEXT;
-      this._stateRawtext(cp);
-    }
-  }
-  // RAWTEXT end tag open state
-  //------------------------------------------------------------------
-  _stateRawtextEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this.state = State.RAWTEXT_END_TAG_NAME;
-      this._stateRawtextEndTagName(cp);
-    } else {
-      this._emitChars("</", -1);
-      this.state = State.RAWTEXT;
-      this._stateRawtext(cp);
-    }
-  }
-  // RAWTEXT end tag name state
-  //------------------------------------------------------------------
-  _stateRawtextEndTagName(cp) {
-    if (this.handleSpecialEndTag(cp)) {
-      this._emitChars("</", -1);
-      this.state = State.RAWTEXT;
-      this._stateRawtext(cp);
-    }
-  }
-  // Script data less-than sign state
-  //------------------------------------------------------------------
-  _stateScriptDataLessThanSign(cp) {
-    switch (cp) {
-      case CODE_POINTS.SOLIDUS: {
-        this.state = State.SCRIPT_DATA_END_TAG_OPEN;
-        break;
-      }
-      case CODE_POINTS.EXCLAMATION_MARK: {
-        this.state = State.SCRIPT_DATA_ESCAPE_START;
-        this._emitChars("<!");
-        break;
-      }
-      default: {
-        this._emitChars("<", -1);
-        this.state = State.SCRIPT_DATA;
-        this._stateScriptData(cp);
-      }
-    }
-  }
-  // Script data end tag open state
-  //------------------------------------------------------------------
-  _stateScriptDataEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this.state = State.SCRIPT_DATA_END_TAG_NAME;
-      this._stateScriptDataEndTagName(cp);
-    } else {
-      this._emitChars("</", -1);
-      this.state = State.SCRIPT_DATA;
-      this._stateScriptData(cp);
-    }
-  }
-  // Script data end tag name state
-  //------------------------------------------------------------------
-  _stateScriptDataEndTagName(cp) {
-    if (this.handleSpecialEndTag(cp)) {
-      this._emitChars("</", -1);
-      this.state = State.SCRIPT_DATA;
-      this._stateScriptData(cp);
-    }
-  }
-  // Script data escape start state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapeStart(cp) {
-    if (cp === CODE_POINTS.HYPHEN_MINUS) {
-      this.state = State.SCRIPT_DATA_ESCAPE_START_DASH;
-      this._emitChars("-");
-    } else {
-      this.state = State.SCRIPT_DATA;
-      this._stateScriptData(cp);
-    }
-  }
-  // Script data escape start dash state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapeStartDash(cp) {
-    if (cp === CODE_POINTS.HYPHEN_MINUS) {
-      this.state = State.SCRIPT_DATA_ESCAPED_DASH_DASH;
-      this._emitChars("-");
-    } else {
-      this.state = State.SCRIPT_DATA;
-      this._stateScriptData(cp);
-    }
-  }
-  // Script data escaped state
-  //------------------------------------------------------------------
-  _stateScriptDataEscaped(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.SCRIPT_DATA_ESCAPED_DASH;
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data escaped dash state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedDash(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.SCRIPT_DATA_ESCAPED_DASH_DASH;
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.state = State.SCRIPT_DATA_ESCAPED;
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this.state = State.SCRIPT_DATA_ESCAPED;
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data escaped dash dash state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedDashDash(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA;
-        this._emitChars(">");
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.state = State.SCRIPT_DATA_ESCAPED;
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this.state = State.SCRIPT_DATA_ESCAPED;
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data escaped less-than sign state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedLessThanSign(cp) {
-    if (cp === CODE_POINTS.SOLIDUS) {
-      this.state = State.SCRIPT_DATA_ESCAPED_END_TAG_OPEN;
-    } else if (isAsciiLetter(cp)) {
-      this._emitChars("<", -1);
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPE_START;
-      this._stateScriptDataDoubleEscapeStart(cp);
-    } else {
-      this._emitChars("<", -1);
-      this.state = State.SCRIPT_DATA_ESCAPED;
-      this._stateScriptDataEscaped(cp);
-    }
-  }
-  // Script data escaped end tag open state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedEndTagOpen(cp) {
-    if (isAsciiLetter(cp)) {
-      this.state = State.SCRIPT_DATA_ESCAPED_END_TAG_NAME;
-      this._stateScriptDataEscapedEndTagName(cp);
-    } else {
-      this._emitChars("</", -1);
-      this.state = State.SCRIPT_DATA_ESCAPED;
-      this._stateScriptDataEscaped(cp);
-    }
-  }
-  // Script data escaped end tag name state
-  //------------------------------------------------------------------
-  _stateScriptDataEscapedEndTagName(cp) {
-    if (this.handleSpecialEndTag(cp)) {
-      this._emitChars("</", -1);
-      this.state = State.SCRIPT_DATA_ESCAPED;
-      this._stateScriptDataEscaped(cp);
-    }
-  }
-  // Script data double escape start state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapeStart(cp) {
-    if (this.preprocessor.startsWith(SEQUENCES.SCRIPT, false) && isScriptDataDoubleEscapeSequenceEnd(this.preprocessor.peek(SEQUENCES.SCRIPT.length))) {
-      this._emitCodePoint(cp);
-      for (let i2 = 0; i2 < SEQUENCES.SCRIPT.length; i2++) {
-        this._emitCodePoint(this._consume());
-      }
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-    } else if (!this._ensureHibernation()) {
-      this.state = State.SCRIPT_DATA_ESCAPED;
-      this._stateScriptDataEscaped(cp);
-    }
-  }
-  // Script data double escaped state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscaped(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH;
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
-        this._emitChars("<");
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data double escaped dash state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapedDash(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_DASH_DASH;
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
-        this._emitChars("<");
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data double escaped dash dash state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapedDashDash(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this._emitChars("-");
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED_LESS_THAN_SIGN;
-        this._emitChars("<");
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.SCRIPT_DATA;
-        this._emitChars(">");
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-        this._emitChars(REPLACEMENT_CHARACTER);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInScriptHtmlCommentLikeText);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // Script data double escaped less-than sign state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapedLessThanSign(cp) {
-    if (cp === CODE_POINTS.SOLIDUS) {
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPE_END;
-      this._emitChars("/");
-    } else {
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-      this._stateScriptDataDoubleEscaped(cp);
-    }
-  }
-  // Script data double escape end state
-  //------------------------------------------------------------------
-  _stateScriptDataDoubleEscapeEnd(cp) {
-    if (this.preprocessor.startsWith(SEQUENCES.SCRIPT, false) && isScriptDataDoubleEscapeSequenceEnd(this.preprocessor.peek(SEQUENCES.SCRIPT.length))) {
-      this._emitCodePoint(cp);
-      for (let i2 = 0; i2 < SEQUENCES.SCRIPT.length; i2++) {
-        this._emitCodePoint(this._consume());
-      }
-      this.state = State.SCRIPT_DATA_ESCAPED;
-    } else if (!this._ensureHibernation()) {
-      this.state = State.SCRIPT_DATA_DOUBLE_ESCAPED;
-      this._stateScriptDataDoubleEscaped(cp);
-    }
-  }
-  // Before attribute name state
-  //------------------------------------------------------------------
-  _stateBeforeAttributeName(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.SOLIDUS:
-      case CODE_POINTS.GREATER_THAN_SIGN:
-      case CODE_POINTS.EOF: {
-        this.state = State.AFTER_ATTRIBUTE_NAME;
-        this._stateAfterAttributeName(cp);
-        break;
-      }
-      case CODE_POINTS.EQUALS_SIGN: {
-        this._err(ERR.unexpectedEqualsSignBeforeAttributeName);
-        this._createAttr("=");
-        this.state = State.ATTRIBUTE_NAME;
-        break;
-      }
-      default: {
-        this._createAttr("");
-        this.state = State.ATTRIBUTE_NAME;
-        this._stateAttributeName(cp);
-      }
-    }
-  }
-  // Attribute name state
-  //------------------------------------------------------------------
-  _stateAttributeName(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED:
-      case CODE_POINTS.SOLIDUS:
-      case CODE_POINTS.GREATER_THAN_SIGN:
-      case CODE_POINTS.EOF: {
-        this._leaveAttrName();
-        this.state = State.AFTER_ATTRIBUTE_NAME;
-        this._stateAfterAttributeName(cp);
-        break;
-      }
-      case CODE_POINTS.EQUALS_SIGN: {
-        this._leaveAttrName();
-        this.state = State.BEFORE_ATTRIBUTE_VALUE;
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK:
-      case CODE_POINTS.APOSTROPHE:
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this._err(ERR.unexpectedCharacterInAttributeName);
-        this.currentAttr.name += String.fromCodePoint(cp);
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this.currentAttr.name += REPLACEMENT_CHARACTER;
-        break;
-      }
-      default: {
-        this.currentAttr.name += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
-      }
-    }
-  }
-  // After attribute name state
-  //------------------------------------------------------------------
-  _stateAfterAttributeName(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.SOLIDUS: {
-        this.state = State.SELF_CLOSING_START_TAG;
-        break;
-      }
-      case CODE_POINTS.EQUALS_SIGN: {
-        this.state = State.BEFORE_ATTRIBUTE_VALUE;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._createAttr("");
-        this.state = State.ATTRIBUTE_NAME;
-        this._stateAttributeName(cp);
-      }
-    }
-  }
-  // Before attribute value state
-  //------------------------------------------------------------------
-  _stateBeforeAttributeValue(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        this.state = State.ATTRIBUTE_VALUE_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        this.state = State.ATTRIBUTE_VALUE_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingAttributeValue);
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      default: {
-        this.state = State.ATTRIBUTE_VALUE_UNQUOTED;
-        this._stateAttributeValueUnquoted(cp);
-      }
-    }
-  }
-  // Attribute value (double-quoted) state
-  //------------------------------------------------------------------
-  _stateAttributeValueDoubleQuoted(cp) {
-    switch (cp) {
-      case CODE_POINTS.QUOTATION_MARK: {
-        this.state = State.AFTER_ATTRIBUTE_VALUE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // Attribute value (single-quoted) state
-  //------------------------------------------------------------------
-  _stateAttributeValueSingleQuoted(cp) {
-    switch (cp) {
-      case CODE_POINTS.APOSTROPHE: {
-        this.state = State.AFTER_ATTRIBUTE_VALUE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // Attribute value (unquoted) state
-  //------------------------------------------------------------------
-  _stateAttributeValueUnquoted(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this._leaveAttrValue();
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        break;
-      }
-      case CODE_POINTS.AMPERSAND: {
-        this._startCharacterReference();
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._leaveAttrValue();
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK:
-      case CODE_POINTS.APOSTROPHE:
-      case CODE_POINTS.LESS_THAN_SIGN:
-      case CODE_POINTS.EQUALS_SIGN:
-      case CODE_POINTS.GRAVE_ACCENT: {
-        this._err(ERR.unexpectedCharacterInUnquotedAttributeValue);
-        this._extendRun(cp);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // After attribute value (quoted) state
-  //------------------------------------------------------------------
-  _stateAfterAttributeValueQuoted(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this._leaveAttrValue();
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        break;
-      }
-      case CODE_POINTS.SOLIDUS: {
-        this._leaveAttrValue();
-        this.state = State.SELF_CLOSING_START_TAG;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._leaveAttrValue();
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingWhitespaceBetweenAttributes);
-        this._leaveAttrValue();
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        this._stateBeforeAttributeName(cp);
-      }
-    }
-  }
-  // Self-closing start tag state
-  //------------------------------------------------------------------
-  _stateSelfClosingStartTag(cp) {
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        const token2 = this.currentToken;
-        token2.selfClosing = true;
-        this.state = State.DATA;
-        this.emitCurrentTagToken();
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInTag);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.unexpectedSolidusInTag);
-        this.state = State.BEFORE_ATTRIBUTE_NAME;
-        this._stateBeforeAttributeName(cp);
-      }
-    }
-  }
-  // Bogus comment state
-  //------------------------------------------------------------------
-  _stateBogusComment(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentComment(token2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this.emitCurrentComment(token2);
-        this._emitEOFToken();
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // Markup declaration open state
-  //------------------------------------------------------------------
-  _stateMarkupDeclarationOpen(cp) {
-    if (this._consumeSequenceIfMatch(SEQUENCES.DASH_DASH, true)) {
-      this._createCommentToken(SEQUENCES.DASH_DASH.length + 1);
-      this.state = State.COMMENT_START;
-    } else if (this._consumeSequenceIfMatch(SEQUENCES.DOCTYPE, false)) {
-      this.currentLocation = this.getCurrentLocation(SEQUENCES.DOCTYPE.length + 1);
-      this.state = State.DOCTYPE;
-    } else if (this._consumeSequenceIfMatch(SEQUENCES.CDATA_START, true)) {
-      if (this.inForeignNode) {
-        this.state = State.CDATA_SECTION;
-      } else {
-        this._err(ERR.cdataInHtmlContent);
-        this._createCommentToken(SEQUENCES.CDATA_START.length + 1);
-        this.currentToken.data = "[CDATA[";
-        this.state = State.BOGUS_COMMENT;
-      }
-    } else if (!this._ensureHibernation()) {
-      this._err(ERR.incorrectlyOpenedComment);
-      this._createCommentToken(2);
-      this.state = State.BOGUS_COMMENT;
-      this._stateBogusComment(cp);
-    }
-  }
-  // Comment start state
-  //------------------------------------------------------------------
-  _stateCommentStart(cp) {
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.COMMENT_START_DASH;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptClosingOfEmptyComment);
-        this.state = State.DATA;
-        const token2 = this.currentToken;
-        this.emitCurrentComment(token2);
-        break;
-      }
-      default: {
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment start dash state
-  //------------------------------------------------------------------
-  _stateCommentStartDash(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.COMMENT_END;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptClosingOfEmptyComment);
-        this.state = State.DATA;
-        this.emitCurrentComment(token2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRunWith("-", -1);
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment state
-  //------------------------------------------------------------------
-  _stateComment(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.COMMENT_END_DASH;
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this._extendRunWith("<", 0);
-        this.state = State.COMMENT_LESS_THAN_SIGN;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        this._extendRunWith(REPLACEMENT_CHARACTER, 0);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRun(cp);
-      }
-    }
-  }
-  // Comment less-than sign state
-  //------------------------------------------------------------------
-  _stateCommentLessThanSign(cp) {
-    switch (cp) {
-      case CODE_POINTS.EXCLAMATION_MARK: {
-        this._extendRunWith("!", 0);
-        this.state = State.COMMENT_LESS_THAN_SIGN_BANG;
-        break;
-      }
-      case CODE_POINTS.LESS_THAN_SIGN: {
-        this._extendRunWith("<", 0);
-        break;
-      }
-      default: {
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment less-than sign bang state
-  //------------------------------------------------------------------
-  _stateCommentLessThanSignBang(cp) {
-    if (cp === CODE_POINTS.HYPHEN_MINUS) {
-      this.state = State.COMMENT_LESS_THAN_SIGN_BANG_DASH;
-    } else {
-      this.state = State.COMMENT;
-      this._stateComment(cp);
-    }
-  }
-  // Comment less-than sign bang dash state
-  //------------------------------------------------------------------
-  _stateCommentLessThanSignBangDash(cp) {
-    if (cp === CODE_POINTS.HYPHEN_MINUS) {
-      this.state = State.COMMENT_LESS_THAN_SIGN_BANG_DASH_DASH;
-    } else {
-      this.state = State.COMMENT_END_DASH;
-      this._stateCommentEndDash(cp);
-    }
-  }
-  // Comment less-than sign bang dash dash state
-  //------------------------------------------------------------------
-  _stateCommentLessThanSignBangDashDash(cp) {
-    if (cp !== CODE_POINTS.GREATER_THAN_SIGN && cp !== CODE_POINTS.EOF) {
-      this._err(ERR.nestedComment);
-    }
-    this.state = State.COMMENT_END;
-    this._stateCommentEnd(cp);
-  }
-  // Comment end dash state
-  //------------------------------------------------------------------
-  _stateCommentEndDash(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this.state = State.COMMENT_END;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRunWith("-", -1);
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment end state
-  //------------------------------------------------------------------
-  _stateCommentEnd(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentComment(token2);
-        break;
-      }
-      case CODE_POINTS.EXCLAMATION_MARK: {
-        this.state = State.COMMENT_END_BANG;
-        break;
-      }
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this._extendRunWith("-", -2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRunWith("--", -1);
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // Comment end bang state
-  //------------------------------------------------------------------
-  _stateCommentEndBang(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.HYPHEN_MINUS: {
-        this._extendRunWith("--!", -1);
-        this.state = State.COMMENT_END_DASH;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.incorrectlyClosedComment);
-        this.state = State.DATA;
-        this.emitCurrentComment(token2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInComment);
-        this.emitCurrentComment(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._extendRunWith("--!", -1);
-        this.state = State.COMMENT;
-        this._stateComment(cp);
-      }
-    }
-  }
-  // DOCTYPE state
-  //------------------------------------------------------------------
-  _stateDoctype(cp) {
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BEFORE_DOCTYPE_NAME;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.BEFORE_DOCTYPE_NAME;
-        this._stateBeforeDoctypeName(cp);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        this._createDoctypeToken(null);
-        const token2 = this.currentToken;
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingWhitespaceBeforeDoctypeName);
-        this.state = State.BEFORE_DOCTYPE_NAME;
-        this._stateBeforeDoctypeName(cp);
-      }
-    }
-  }
-  // Before DOCTYPE name state
-  //------------------------------------------------------------------
-  _stateBeforeDoctypeName(cp) {
-    if (isAsciiUpper(cp)) {
-      this._createDoctypeToken(String.fromCharCode(toAsciiLower(cp)));
-      this.state = State.DOCTYPE_NAME;
-    } else
-      switch (cp) {
-        case CODE_POINTS.SPACE:
-        case CODE_POINTS.LINE_FEED:
-        case CODE_POINTS.TABULATION:
-        case CODE_POINTS.FORM_FEED: {
-          break;
-        }
-        case CODE_POINTS.NULL: {
-          this._err(ERR.unexpectedNullCharacter);
-          this._createDoctypeToken(REPLACEMENT_CHARACTER);
-          this.state = State.DOCTYPE_NAME;
-          break;
-        }
-        case CODE_POINTS.GREATER_THAN_SIGN: {
-          this._err(ERR.missingDoctypeName);
-          this._createDoctypeToken(null);
-          const token2 = this.currentToken;
-          token2.forceQuirks = true;
-          this.emitCurrentDoctype(token2);
-          this.state = State.DATA;
-          break;
-        }
-        case CODE_POINTS.EOF: {
-          this._err(ERR.eofInDoctype);
-          this._createDoctypeToken(null);
-          const token2 = this.currentToken;
-          token2.forceQuirks = true;
-          this.emitCurrentDoctype(token2);
-          this._emitEOFToken();
-          break;
-        }
-        default: {
-          this._createDoctypeToken(String.fromCodePoint(cp));
-          this.state = State.DOCTYPE_NAME;
-        }
-      }
-  }
-  // DOCTYPE name state
-  //------------------------------------------------------------------
-  _stateDoctypeName(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.AFTER_DOCTYPE_NAME;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token2);
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token2.name += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token2.name += String.fromCodePoint(isAsciiUpper(cp) ? toAsciiLower(cp) : cp);
-      }
-    }
-  }
-  // After DOCTYPE name state
-  //------------------------------------------------------------------
-  _stateAfterDoctypeName(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        if (this._consumeSequenceIfMatch(SEQUENCES.PUBLIC, false)) {
-          this.state = State.AFTER_DOCTYPE_PUBLIC_KEYWORD;
-        } else if (this._consumeSequenceIfMatch(SEQUENCES.SYSTEM, false)) {
-          this.state = State.AFTER_DOCTYPE_SYSTEM_KEYWORD;
-        } else if (!this._ensureHibernation()) {
-          this._err(ERR.invalidCharacterSequenceAfterDoctypeName);
-          token2.forceQuirks = true;
-          this.state = State.BOGUS_DOCTYPE;
-          this._stateBogusDoctype(cp);
-        }
-      }
-    }
-  }
-  // After DOCTYPE public keyword state
-  //------------------------------------------------------------------
-  _stateAfterDoctypePublicKeyword(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BEFORE_DOCTYPE_PUBLIC_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        this._err(ERR.missingWhitespaceAfterDoctypePublicKeyword);
-        token2.publicId = "";
-        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        this._err(ERR.missingWhitespaceAfterDoctypePublicKeyword);
-        token2.publicId = "";
-        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingDoctypePublicIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypePublicIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // Before DOCTYPE public identifier state
-  //------------------------------------------------------------------
-  _stateBeforeDoctypePublicIdentifier(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        token2.publicId = "";
-        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        token2.publicId = "";
-        this.state = State.DOCTYPE_PUBLIC_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingDoctypePublicIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypePublicIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // DOCTYPE public identifier (double-quoted) state
-  //------------------------------------------------------------------
-  _stateDoctypePublicIdentifierDoubleQuoted(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.QUOTATION_MARK: {
-        this.state = State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token2.publicId += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptDoctypePublicIdentifier);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token2.publicId += String.fromCodePoint(cp);
-      }
-    }
-  }
-  // DOCTYPE public identifier (single-quoted) state
-  //------------------------------------------------------------------
-  _stateDoctypePublicIdentifierSingleQuoted(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.APOSTROPHE: {
-        this.state = State.AFTER_DOCTYPE_PUBLIC_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token2.publicId += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptDoctypePublicIdentifier);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token2.publicId += String.fromCodePoint(cp);
-      }
-    }
-  }
-  // After DOCTYPE public identifier state
-  //------------------------------------------------------------------
-  _stateAfterDoctypePublicIdentifier(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BETWEEN_DOCTYPE_PUBLIC_AND_SYSTEM_IDENTIFIERS;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token2);
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        this._err(ERR.missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers);
-        token2.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        this._err(ERR.missingWhitespaceBetweenDoctypePublicAndSystemIdentifiers);
-        token2.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // Between DOCTYPE public and system identifiers state
-  //------------------------------------------------------------------
-  _stateBetweenDoctypePublicAndSystemIdentifiers(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.emitCurrentDoctype(token2);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        token2.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        token2.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // After DOCTYPE system keyword state
-  //------------------------------------------------------------------
-  _stateAfterDoctypeSystemKeyword(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        this.state = State.BEFORE_DOCTYPE_SYSTEM_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        this._err(ERR.missingWhitespaceAfterDoctypeSystemKeyword);
-        token2.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        this._err(ERR.missingWhitespaceAfterDoctypeSystemKeyword);
-        token2.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingDoctypeSystemIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // Before DOCTYPE system identifier state
-  //------------------------------------------------------------------
-  _stateBeforeDoctypeSystemIdentifier(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.QUOTATION_MARK: {
-        token2.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_DOUBLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.APOSTROPHE: {
-        token2.systemId = "";
-        this.state = State.DOCTYPE_SYSTEM_IDENTIFIER_SINGLE_QUOTED;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.missingDoctypeSystemIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.DATA;
-        this.emitCurrentDoctype(token2);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.missingQuoteBeforeDoctypeSystemIdentifier);
-        token2.forceQuirks = true;
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // DOCTYPE system identifier (double-quoted) state
-  //------------------------------------------------------------------
-  _stateDoctypeSystemIdentifierDoubleQuoted(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.QUOTATION_MARK: {
-        this.state = State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token2.systemId += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptDoctypeSystemIdentifier);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token2.systemId += String.fromCodePoint(cp);
-      }
-    }
-  }
-  // DOCTYPE system identifier (single-quoted) state
-  //------------------------------------------------------------------
-  _stateDoctypeSystemIdentifierSingleQuoted(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.APOSTROPHE: {
-        this.state = State.AFTER_DOCTYPE_SYSTEM_IDENTIFIER;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        token2.systemId += REPLACEMENT_CHARACTER;
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this._err(ERR.abruptDoctypeSystemIdentifier);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        token2.systemId += String.fromCodePoint(cp);
-      }
-    }
-  }
-  // After DOCTYPE system identifier state
-  //------------------------------------------------------------------
-  _stateAfterDoctypeSystemIdentifier(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.SPACE:
-      case CODE_POINTS.LINE_FEED:
-      case CODE_POINTS.TABULATION:
-      case CODE_POINTS.FORM_FEED: {
-        break;
-      }
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.emitCurrentDoctype(token2);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInDoctype);
-        token2.forceQuirks = true;
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._err(ERR.unexpectedCharacterAfterDoctypeSystemIdentifier);
-        this.state = State.BOGUS_DOCTYPE;
-        this._stateBogusDoctype(cp);
-      }
-    }
-  }
-  // Bogus DOCTYPE state
-  //------------------------------------------------------------------
-  _stateBogusDoctype(cp) {
-    const token2 = this.currentToken;
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.emitCurrentDoctype(token2);
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.NULL: {
-        this._err(ERR.unexpectedNullCharacter);
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this.emitCurrentDoctype(token2);
-        this._emitEOFToken();
-        break;
-      }
-      default:
-    }
-  }
-  // CDATA section state
-  //------------------------------------------------------------------
-  _stateCdataSection(cp) {
-    switch (cp) {
-      case CODE_POINTS.RIGHT_SQUARE_BRACKET: {
-        this.state = State.CDATA_SECTION_BRACKET;
-        break;
-      }
-      case CODE_POINTS.EOF: {
-        this._err(ERR.eofInCdata);
-        this._emitEOFToken();
-        break;
-      }
-      default: {
-        this._emitCodePoint(cp);
-      }
-    }
-  }
-  // CDATA section bracket state
-  //------------------------------------------------------------------
-  _stateCdataSectionBracket(cp) {
-    if (cp === CODE_POINTS.RIGHT_SQUARE_BRACKET) {
-      this.state = State.CDATA_SECTION_END;
-    } else {
-      this._emitChars("]", -1);
-      this.state = State.CDATA_SECTION;
-      this._stateCdataSection(cp);
-    }
-  }
-  // CDATA section end state
-  //------------------------------------------------------------------
-  _stateCdataSectionEnd(cp) {
-    switch (cp) {
-      case CODE_POINTS.GREATER_THAN_SIGN: {
-        this.state = State.DATA;
-        break;
-      }
-      case CODE_POINTS.RIGHT_SQUARE_BRACKET: {
-        this._emitChars("]", -2);
-        break;
-      }
-      default: {
-        this._emitChars("]]", -1);
-        this.state = State.CDATA_SECTION;
-        this._stateCdataSection(cp);
-      }
-    }
-  }
-  // Character reference state
-  //------------------------------------------------------------------
-  _stateCharacterReference() {
-    let length3 = this.entityDecoder.write(this.preprocessor.html, this.preprocessor.pos);
-    if (length3 < 0) {
-      if (this.preprocessor.lastChunkWritten) {
-        length3 = this.entityDecoder.end();
-      } else {
-        this.active = false;
-        this.preprocessor.pos = this.preprocessor.html.length - 1;
-        this.consumedAfterSnapshot = 0;
-        this.preprocessor.endOfChunkHit = true;
-        return;
-      }
-    }
-    if (length3 === 0) {
-      this.preprocessor.pos = this.entityStartPos;
-      this._flushCodePointConsumedAsCharacterReference(CODE_POINTS.AMPERSAND);
-      this.state = !this._isCharacterReferenceInAttribute() && isAsciiAlphaNumeric(this.preprocessor.peek(1)) ? State.AMBIGUOUS_AMPERSAND : this.returnState;
-    } else {
-      this.state = this.returnState;
-    }
-  }
-  // Ambiguos ampersand state
-  //------------------------------------------------------------------
-  _stateAmbiguousAmpersand(cp) {
-    if (isAsciiAlphaNumeric(cp)) {
-      this._flushCodePointConsumedAsCharacterReference(cp);
-    } else {
-      if (cp === CODE_POINTS.SEMICOLON) {
-        this._err(ERR.unknownNamedCharacterReference);
-      }
-      this.state = this.returnState;
-      this._callState(cp);
-    }
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/open-element-stack.js
-var IMPLICIT_END_TAG_REQUIRED = /* @__PURE__ */ new Set([TAG_ID.DD, TAG_ID.DT, TAG_ID.LI, TAG_ID.OPTGROUP, TAG_ID.OPTION, TAG_ID.P, TAG_ID.RB, TAG_ID.RP, TAG_ID.RT, TAG_ID.RTC]);
-var IMPLICIT_END_TAG_REQUIRED_THOROUGHLY = /* @__PURE__ */ new Set([
-  ...IMPLICIT_END_TAG_REQUIRED,
-  TAG_ID.CAPTION,
-  TAG_ID.COLGROUP,
-  TAG_ID.TBODY,
-  TAG_ID.TD,
-  TAG_ID.TFOOT,
-  TAG_ID.TH,
-  TAG_ID.THEAD,
-  TAG_ID.TR
-]);
-var INDEX_DEPTH = 64;
-var SVG_KEYS = 256;
-var MATHML_KEYS = 512;
-var NAME_KEYS = 768;
-var NUMBERED_HEADERS2 = [TAG_ID.H1, TAG_ID.H2, TAG_ID.H3, TAG_ID.H4, TAG_ID.H5, TAG_ID.H6];
-var TABLE_BODIES = [TAG_ID.TBODY, TAG_ID.TFOOT, TAG_ID.THEAD];
-var TABLE_ROW_CONTEXT = [TAG_ID.TR, TAG_ID.TEMPLATE, TAG_ID.HTML];
-var TABLE_BODY_CONTEXT = [...TABLE_BODIES, TAG_ID.TEMPLATE, TAG_ID.HTML];
-var TABLE_CONTEXT = [TAG_ID.TABLE, TAG_ID.TEMPLATE, TAG_ID.HTML];
-var TABLE_CELLS = [TAG_ID.TD, TAG_ID.TH];
-var SPECIAL = 1;
-var LIST_ITEM_BOUNDARY = 2;
-var SCOPE = 4;
-var LIST_ITEM_SCOPE = 8;
-var BUTTON_SCOPE = 16;
-var TABLE_SCOPE = 32;
-var KEY_CLASSES = new Uint8Array(NAME_KEYS);
-for (const [ns, offset2] of [
-  [NS.HTML, 0],
-  [NS.SVG, SVG_KEYS],
-  [NS.MATHML, MATHML_KEYS]
-]) {
-  for (const tn of SPECIAL_ELEMENTS[ns]) {
-    KEY_CLASSES[offset2 + tn] = ns === NS.HTML && (tn === TAG_ID.ADDRESS || tn === TAG_ID.DIV || tn === TAG_ID.P) ? SPECIAL : SPECIAL | LIST_ITEM_BOUNDARY;
-  }
-}
-for (const key of [
-  TAG_ID.APPLET,
-  TAG_ID.CAPTION,
-  TAG_ID.HTML,
-  TAG_ID.MARQUEE,
-  TAG_ID.OBJECT,
-  TAG_ID.TABLE,
-  TAG_ID.TD,
-  TAG_ID.TEMPLATE,
-  TAG_ID.TH,
-  SVG_KEYS + TAG_ID.DESC,
-  SVG_KEYS + TAG_ID.FOREIGN_OBJECT,
-  SVG_KEYS + TAG_ID.TITLE,
-  MATHML_KEYS + TAG_ID.ANNOTATION_XML,
-  MATHML_KEYS + TAG_ID.MI,
-  MATHML_KEYS + TAG_ID.MN,
-  MATHML_KEYS + TAG_ID.MO,
-  MATHML_KEYS + TAG_ID.MS,
-  MATHML_KEYS + TAG_ID.MTEXT
-]) {
-  KEY_CLASSES[key] |= SCOPE | LIST_ITEM_SCOPE | BUTTON_SCOPE;
-}
-KEY_CLASSES[TAG_ID.OL] |= LIST_ITEM_SCOPE;
-KEY_CLASSES[TAG_ID.UL] |= LIST_ITEM_SCOPE;
-KEY_CLASSES[TAG_ID.BUTTON] |= BUTTON_SCOPE;
-KEY_CLASSES[TAG_ID.TABLE] |= TABLE_SCOPE;
-KEY_CLASSES[TAG_ID.HTML] |= TABLE_SCOPE;
-var FORMATTING_TAGS = new Uint8Array(NAME_KEYS);
-for (const tn of [TAG_ID.A, TAG_ID.B, TAG_ID.BIG, TAG_ID.CODE, TAG_ID.EM, TAG_ID.FONT, TAG_ID.I, TAG_ID.NOBR, TAG_ID.S, TAG_ID.SMALL, TAG_ID.STRIKE, TAG_ID.STRONG, TAG_ID.TT, TAG_ID.U]) {
-  FORMATTING_TAGS[tn] = 1;
-}
-function tagKey(ns, tagID) {
-  if (tagID === TAG_ID.UNKNOWN)
-    return -1;
-  switch (ns) {
-    case NS.HTML: {
-      return tagID;
-    }
-    case NS.SVG: {
-      return SVG_KEYS + tagID;
-    }
-    case NS.MATHML: {
-      return MATHML_KEYS + tagID;
-    }
-    default: {
-      return -1;
-    }
-  }
-}
-var OpenElementStack = class {
-  get currentTmplContentOrNode() {
-    return this._isInTemplate() ? this.treeAdapter.getTemplateContent(this.current) : this.current;
-  }
-  constructor(document, treeAdapter, handler) {
-    this.treeAdapter = treeAdapter;
-    this.handler = handler;
-    this.items = [];
-    this.tagIDs = [];
-    this.stackTop = -1;
-    this.depth = 0;
-    this.tmplCount = 0;
-    this.currentTagId = TAG_ID.UNKNOWN;
-    this.indexed = false;
-    this.below = [];
-    this.above = [];
-    this.keys = [];
-    this.keyPrev = [];
-    this.keyNext = [];
-    this.keyTops = new Int32Array(0);
-    this.specials = [];
-    this.listItemBoundaries = [];
-    this.scopeBoundaries = [];
-    this.htmlSlots = [];
-    this.formattingSlots = /* @__PURE__ */ new Map();
-    this.current = document;
-  }
-  /** The slot of an open element, or -1. */
-  _indexOf(element) {
-    if (this.indexed) {
-      const idx = this.formattingSlots.get(element);
-      if (idx !== void 0)
-        return idx;
-      if (FORMATTING_TAGS[getTagID(this.treeAdapter.getTagName(element))])
-        return -1;
-    }
-    return this.items.lastIndexOf(element, this.stackTop);
-  }
-  /** The slot of the open element below the one at `idx`, or -1. */
-  slotBelow(idx) {
-    return this.indexed ? this.below[idx] : idx - 1;
-  }
-  /** The slot of the open element above the one at `idx`, or -1. */
-  slotAbove(idx) {
-    if (this.indexed)
-      return this.above[idx];
-    return idx === this.stackTop ? -1 : idx + 1;
-  }
-  //Update current element
-  _isInTemplate() {
-    return this.currentTagId === TAG_ID.TEMPLATE && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML;
-  }
-  _updateCurrentElement() {
-    this.current = this.items[this.stackTop];
-    this.currentTagId = this.tagIDs[this.stackTop];
-  }
-  //Index
-  _nameKey(ns, tagName, create2) {
-    var _a, _b;
-    const name = `${ns} ${tagName}`;
-    let key = (_a = this.nameKeys) === null || _a === void 0 ? void 0 : _a.get(name);
-    if (key === void 0 && create2) {
-      (_b = this.nameKeys) !== null && _b !== void 0 ? _b : this.nameKeys = /* @__PURE__ */ new Map();
-      key = NAME_KEYS + this.nameKeys.size;
-      this.nameKeys.set(name, key);
-      if (key === this.keyTops.length) {
-        const keyTops = new Int32Array(2 * key).fill(-1);
-        keyTops.set(this.keyTops);
-        this.keyTops = keyTops;
-      }
-    }
-    return key !== null && key !== void 0 ? key : -1;
-  }
-  /** Indexes the open elements once the stack is `INDEX_DEPTH` deep. */
-  _indexAll() {
-    this.indexed = true;
-    this.keyTops = new Int32Array(NAME_KEYS).fill(-1);
-    for (let i2 = 0; i2 <= this.stackTop; i2++)
-      this._index(i2, i2 - 1);
-  }
-  /** Indexes the element at `slot`, above the open element at `belowIdx`. */
-  _index(slot, belowIdx) {
-    const element = this.items[slot];
-    const tagID = this.tagIDs[slot];
-    const ns = this.treeAdapter.getNamespaceURI(element);
-    let key = tagKey(ns, tagID);
-    if (key === -1)
-      key = this._nameKey(ns, this.treeAdapter.getTagName(element), true);
-    const keyPrev = this.keyTops[key];
-    this.keys[slot] = key;
-    this.keyPrev[slot] = keyPrev;
-    this.keyNext[slot] = -1;
-    if (keyPrev !== -1)
-      this.keyNext[keyPrev] = slot;
-    this.keyTops[key] = slot;
-    this.above[slot] = -1;
-    this._link(slot, belowIdx, ns === NS.HTML);
-    if (FORMATTING_TAGS[tagID])
-      this.formattingSlots.set(element, slot);
-  }
-  /** Puts the indexed element at `slot` above the one at `belowIdx`, and counts the elements of each class. */
-  _link(slot, belowIdx, isHtml) {
-    const key = this.keys[slot];
-    const classes = key < NAME_KEYS ? KEY_CLASSES[key] : 0;
-    this.below[slot] = belowIdx;
-    if (belowIdx === -1) {
-      this.specials[slot] = classes & SPECIAL;
-      this.listItemBoundaries[slot] = (classes & LIST_ITEM_BOUNDARY) >> 1;
-      this.scopeBoundaries[slot] = (classes & SCOPE) >> 2;
-      this.htmlSlots[slot] = isHtml ? slot : -1;
-    } else {
-      this.above[belowIdx] = slot;
-      this.specials[slot] = this.specials[belowIdx] + (classes & SPECIAL);
-      this.listItemBoundaries[slot] = this.listItemBoundaries[belowIdx] + ((classes & LIST_ITEM_BOUNDARY) >> 1);
-      this.scopeBoundaries[slot] = this.scopeBoundaries[belowIdx] + ((classes & SCOPE) >> 2);
-      this.htmlSlots[slot] = isHtml ? slot : this.htmlSlots[belowIdx];
-    }
-  }
-  /** Takes the element at `slot` out of the index, except for the links between slots. */
-  _unindex(slot) {
-    const key = this.keys[slot];
-    const keyPrev = this.keyPrev[slot];
-    const keyNext = this.keyNext[slot];
-    if (keyPrev !== -1)
-      this.keyNext[keyPrev] = keyNext;
-    if (keyNext === -1)
-      this.keyTops[key] = keyPrev;
-    else
-      this.keyPrev[keyNext] = keyPrev;
-    if (FORMATTING_TAGS[this.tagIDs[slot]])
-      this.formattingSlots.delete(this.items[slot]);
-  }
-  /** Moves the indexed element at `from` down to the free slot `to`, keeping its key chain in order. */
-  _move(from, to) {
-    const element = this.items[from];
-    const key = this.keys[from];
-    const keyPrev = this.keyPrev[from];
-    const keyNext = this.keyNext[from];
-    this.items[to] = element;
-    this.tagIDs[to] = this.tagIDs[from];
-    this.keys[to] = key;
-    this.keyPrev[to] = keyPrev;
-    this.keyNext[to] = keyNext;
-    if (keyPrev !== -1)
-      this.keyNext[keyPrev] = to;
-    if (keyNext === -1)
-      this.keyTops[key] = to;
-    else
-      this.keyPrev[keyNext] = to;
-    if (FORMATTING_TAGS[this.tagIDs[to]])
-      this.formattingSlots.set(element, to);
-  }
-  //Search by tag
-  /** The slot of the topmost open HTML element with this tag, or -1. */
-  indexOfTopmost(tagID) {
-    if (this.indexed)
-      return this.keyTops[tagID];
-    for (let i2 = this.stackTop; i2 >= 0; i2--) {
-      if (this.tagIDs[i2] === tagID && this.treeAdapter.getNamespaceURI(this.items[i2]) === NS.HTML)
-        return i2;
-    }
-    return -1;
-  }
-  /** The slot of the topmost open HTML element with any of these tags, or -1. */
-  indexOfTopmostOf(tagIDs) {
-    if (this.indexed) {
-      let top = -1;
-      for (const tagID of tagIDs) {
-        if (this.keyTops[tagID] > top)
-          top = this.keyTops[tagID];
-      }
-      return top;
-    }
-    for (let i2 = this.stackTop; i2 >= 0; i2--) {
-      if (tagIDs.includes(this.tagIDs[i2]) && this.treeAdapter.getNamespaceURI(this.items[i2]) === NS.HTML)
-        return i2;
-    }
-    return -1;
-  }
-  /** The slot of the topmost open element in this namespace with this tag name, or -1. */
-  indexOfTopmostByName(ns, tagName) {
-    if (this.indexed) {
-      let key = tagKey(ns, getTagID(tagName));
-      if (key === -1)
-        key = this._nameKey(ns, tagName, false);
-      return key === -1 ? -1 : this.keyTops[key];
-    }
-    for (let i2 = this.stackTop; i2 >= 0; i2--) {
-      const element = this.items[i2];
-      if (this.treeAdapter.getTagName(element) === tagName && this.treeAdapter.getNamespaceURI(element) === ns) {
-        return i2;
-      }
-    }
-    return -1;
-  }
-  /** The slot of the topmost open HTML element, or -1. */
-  indexOfTopmostHtmlElement() {
-    if (this.indexed)
-      return this.stackTop === -1 ? -1 : this.htmlSlots[this.stackTop];
-    let i2 = this.stackTop;
-    while (i2 >= 0 && this.treeAdapter.getNamespaceURI(this.items[i2]) !== NS.HTML)
-      i2--;
-    return i2;
-  }
-  /** Whether an element of the classes is open above the slot `idx`, on a stack that is not indexed. */
-  _hasAbove(idx, classes) {
-    for (let i2 = this.stackTop; i2 > idx; i2--) {
-      const key = tagKey(this.treeAdapter.getNamespaceURI(this.items[i2]), this.tagIDs[i2]);
-      if (key !== -1 && KEY_CLASSES[key] & classes)
-        return true;
-    }
-    return false;
-  }
-  /** Whether a special element is open above the slot `idx`. */
-  hasSpecialElementAbove(idx) {
-    return this.indexed ? this.specials[this.stackTop] !== this.specials[idx] : this._hasAbove(idx, SPECIAL);
-  }
-  /** Whether a special element other than HTML `address`, `div` and `p` is open above the slot `idx`. */
-  hasListItemBoundaryAbove(idx) {
-    return this.indexed ? this.listItemBoundaries[this.stackTop] !== this.listItemBoundaries[idx] : this._hasAbove(idx, LIST_ITEM_BOUNDARY);
-  }
-  //Mutations
-  push(element, tagID) {
-    const belowIdx = this.stackTop;
-    this.stackTop++;
-    this.depth++;
-    this.items[this.stackTop] = element;
-    this.current = element;
-    this.tagIDs[this.stackTop] = tagID;
-    this.currentTagId = tagID;
-    if (this.indexed)
-      this._index(this.stackTop, belowIdx);
-    else if (this.depth === INDEX_DEPTH)
-      this._indexAll();
-    if (this._isInTemplate()) {
-      this.tmplCount++;
-    }
-    this.handler.onItemPush(element, tagID, true);
-  }
-  /** Pops the current element without calling the handler. */
-  _popCurrent() {
-    if (this.tmplCount > 0 && this._isInTemplate()) {
-      this.tmplCount--;
-    }
-    if (this.indexed) {
-      this._unindex(this.stackTop);
-      this.stackTop = this.below[this.stackTop];
-      if (this.stackTop !== -1)
-        this.above[this.stackTop] = -1;
-    } else {
-      this.stackTop--;
-    }
-    this.depth--;
-    this._updateCurrentElement();
-  }
-  pop() {
-    const popped = this.current;
-    this._popCurrent();
-    this.handler.onItemPop(popped, true);
-  }
-  replace(oldElement, newElement) {
-    const idx = this._indexOf(oldElement);
-    this.items[idx] = newElement;
-    if (this.indexed && FORMATTING_TAGS[this.tagIDs[idx]]) {
-      this.formattingSlots.delete(oldElement);
-      this.formattingSlots.set(newElement, idx);
-    }
-    if (idx === this.stackTop) {
-      this.current = newElement;
-    }
-  }
-  /**
-   * The adoption agency's last stack step: removes the formatting element at `formattingIdx` and opens `element`
-   * directly above the furthest block at `furthestBlockIdx`. On an indexed stack, only formatting elements the agency
-   * kept are still open between them; the furthest block, with those directly below it, moves down by one slot, and
-   * `element` takes the furthest block's slot. No open element above the furthest block moves, and as all these
-   * elements are HTML elements and only the furthest block is special, the counts above it stay the same.
-   */
-  replaceFormattingElement(formattingIdx, furthestBlockIdx, element, tagID) {
-    const formattingElement = this.items[formattingIdx];
-    if (!this.indexed) {
-      this.items.splice(formattingIdx, 1);
-      this.tagIDs.splice(formattingIdx, 1);
-      this.handler.onItemPop(formattingElement, false);
-      this.items.splice(furthestBlockIdx, 0, element);
-      this.tagIDs.splice(furthestBlockIdx, 0, tagID);
-      if (furthestBlockIdx === this.stackTop)
-        this._updateCurrentElement();
-      if (this.current && this.currentTagId !== void 0) {
-        this.handler.onItemPush(this.current, this.currentTagId, furthestBlockIdx === this.stackTop);
-      }
-      return;
-    }
-    const key = this.keys[formattingIdx];
-    const belowIdx = this.below[formattingIdx];
-    const aboveIdx = this.above[furthestBlockIdx];
-    const kept = [];
-    for (let i2 = this.above[formattingIdx]; i2 !== furthestBlockIdx; i2 = this.above[i2])
-      kept.push(i2);
-    const keyNext = this.keyNext[formattingIdx];
-    this._unindex(formattingIdx);
-    this.items[formattingIdx] = void 0;
-    this.handler.onItemPop(formattingElement, false);
-    let free = furthestBlockIdx - 1;
-    while (kept.length > 0 && kept[kept.length - 1] === free) {
-      kept.pop();
-      free--;
-    }
-    for (let i2 = free + 1; i2 <= furthestBlockIdx; i2++)
-      this._move(i2, i2 - 1);
-    const keyPrev = keyNext === -1 ? this.keyTops[key] : this.keyPrev[keyNext];
-    this.items[furthestBlockIdx] = element;
-    this.tagIDs[furthestBlockIdx] = tagID;
-    this.keys[furthestBlockIdx] = key;
-    this.keyPrev[furthestBlockIdx] = keyPrev;
-    this.keyNext[furthestBlockIdx] = keyNext;
-    if (keyPrev !== -1)
-      this.keyNext[keyPrev] = furthestBlockIdx;
-    if (keyNext === -1)
-      this.keyTops[key] = furthestBlockIdx;
-    else
-      this.keyPrev[keyNext] = furthestBlockIdx;
-    if (FORMATTING_TAGS[tagID])
-      this.formattingSlots.set(element, furthestBlockIdx);
-    let prev = belowIdx;
-    for (const i2 of kept) {
-      this._link(i2, prev, true);
-      prev = i2;
-    }
-    for (let i2 = free; i2 < furthestBlockIdx; i2++) {
-      this._link(i2, prev, true);
-      prev = i2;
-    }
-    this._link(furthestBlockIdx, prev, true);
-    if (aboveIdx === -1)
-      this._updateCurrentElement();
-    if (this.current && this.currentTagId !== void 0) {
-      this.handler.onItemPush(this.current, this.currentTagId, aboveIdx === -1);
-    }
-  }
-  popUntilTagNamePopped(tagName) {
-    this.shortenToLength(Math.max(this.indexOfTopmost(tagName), 0));
-  }
-  shortenToLength(idx) {
-    while (this.stackTop >= idx) {
-      const popped = this.current;
-      this._popCurrent();
-      this.handler.onItemPop(popped, this.stackTop < idx);
-    }
-  }
-  popUntilElementPopped(element) {
-    const idx = this._indexOf(element);
-    this.shortenToLength(Math.max(idx, 0));
-  }
-  popUntilNumberedHeaderPopped() {
-    this.shortenToLength(Math.max(this.indexOfTopmostOf(NUMBERED_HEADERS2), 0));
-  }
-  popUntilTableCellPopped() {
-    this.shortenToLength(Math.max(this.indexOfTopmostOf(TABLE_CELLS), 0));
-  }
-  popAllUpToHtmlElement() {
-    this.tmplCount = 0;
-    this.shortenToLength(1);
-  }
-  clearBackToTableContext() {
-    this.shortenToLength(this.indexOfTopmostOf(TABLE_CONTEXT) + 1);
-  }
-  clearBackToTableBodyContext() {
-    this.shortenToLength(this.indexOfTopmostOf(TABLE_BODY_CONTEXT) + 1);
-  }
-  clearBackToTableRowContext() {
-    this.shortenToLength(this.indexOfTopmostOf(TABLE_ROW_CONTEXT) + 1);
-  }
-  remove(element) {
-    const idx = this._indexOf(element);
-    if (idx !== -1)
-      this.removeAt(idx);
-  }
-  /** Removes the open element at the slot `idx`; on an indexed stack, the elements above it keep their slots. */
-  removeAt(idx) {
-    if (idx === this.stackTop) {
-      this.pop();
-      return;
-    }
-    const element = this.items[idx];
-    this.depth--;
-    if (this.indexed) {
-      const classes = this.keys[idx] < NAME_KEYS ? KEY_CLASSES[this.keys[idx]] : 0;
-      const belowIdx = this.below[idx];
-      const aboveIdx = this.above[idx];
-      this._unindex(idx);
-      this.items[idx] = void 0;
-      this.below[aboveIdx] = belowIdx;
-      if (belowIdx !== -1)
-        this.above[belowIdx] = aboveIdx;
-      if (classes !== 0) {
-        for (let i2 = aboveIdx; i2 !== -1; i2 = this.above[i2]) {
-          this.specials[i2] -= classes & SPECIAL;
-          this.listItemBoundaries[i2] -= (classes & LIST_ITEM_BOUNDARY) >> 1;
-          this.scopeBoundaries[i2] -= (classes & SCOPE) >> 2;
-        }
-      }
-      const html = belowIdx === -1 ? -1 : this.htmlSlots[belowIdx];
-      for (let i2 = aboveIdx; i2 !== -1 && this.htmlSlots[i2] === idx; i2 = this.above[i2]) {
-        this.htmlSlots[i2] = html;
-      }
-    } else {
-      this.items.splice(idx, 1);
-      this.tagIDs.splice(idx, 1);
-      this.stackTop--;
-      this._updateCurrentElement();
-    }
-    this.handler.onItemPop(element, false);
-  }
-  //Search
-  tryPeekProperlyNestedBodyElement() {
-    return this.stackTop >= 1 && this.tagIDs[1] === TAG_ID.BODY ? this.items[1] : null;
-  }
-  contains(element) {
-    return this._indexOf(element) > -1;
-  }
-  getCommonAncestor(element) {
-    const idx = this._indexOf(element);
-    const belowIdx = idx === -1 ? -1 : this.slotBelow(idx);
-    return belowIdx === -1 ? null : this.items[belowIdx];
-  }
-  isRootHtmlElementCurrent() {
-    return this.stackTop === 0 && this.tagIDs[0] === TAG_ID.HTML;
-  }
-  //Element in scope
-  /**
-   * On an indexed stack: whether no element of the `scope` class is open above the slot `target`. A target that is not
-   * open is in scope only on a stack without such an element, as a scan from the top would end there.
-   */
-  _isInScope(target2, scope2) {
-    let boundary = -1;
-    switch (scope2) {
-      case LIST_ITEM_SCOPE: {
-        boundary = Math.max(this.keyTops[TAG_ID.OL], this.keyTops[TAG_ID.UL]);
-        break;
-      }
-      case BUTTON_SCOPE: {
-        boundary = this.keyTops[TAG_ID.BUTTON];
-        break;
-      }
-      case TABLE_SCOPE: {
-        boundary = Math.max(this.keyTops[TAG_ID.TABLE], this.keyTops[TAG_ID.HTML]);
-        return target2 === -1 ? boundary === -1 : target2 >= boundary;
-      }
-      default:
-    }
-    return target2 === -1 ? boundary === -1 && (this.stackTop === -1 || this.scopeBoundaries[this.stackTop] === 0) : target2 >= boundary && this.scopeBoundaries[this.stackTop] === this.scopeBoundaries[target2];
-  }
-  /**
-   * On a stack that is not indexed: whether an HTML element with the tag, or one of the tags, and if passed the element
-   * itself, is open above every element of the `scope` class; true if neither is open.
-   */
-  _scanScope(tagID, tagIDs, scope2, element) {
-    for (let i2 = this.stackTop; i2 >= 0; i2--) {
-      const key = tagKey(this.treeAdapter.getNamespaceURI(this.items[i2]), this.tagIDs[i2]);
-      if (key === -1)
-        continue;
-      if ((tagIDs ? tagIDs.includes(key) : key === tagID) && (!element || this.items[i2] === element))
-        return true;
-      if (KEY_CLASSES[key] & scope2)
-        return false;
-    }
-    return true;
-  }
-  /** If `element` is passed, only that element (which has to be a `tagName` element) is looked for. */
-  hasInScope(tagName, element) {
-    if (!this.indexed)
-      return this._scanScope(tagName, null, SCOPE, element);
-    return this._isInScope(element ? this._indexOf(element) : this.keyTops[tagName], SCOPE);
-  }
-  hasInListItemScope(tagName) {
-    return this.indexed ? this._isInScope(this.keyTops[tagName], LIST_ITEM_SCOPE) : this._scanScope(tagName, null, LIST_ITEM_SCOPE);
-  }
-  hasInButtonScope(tagName) {
-    return this.indexed ? this._isInScope(this.keyTops[tagName], BUTTON_SCOPE) : this._scanScope(tagName, null, BUTTON_SCOPE);
-  }
-  hasNumberedHeaderInScope() {
-    return this.indexed ? this._isInScope(this.indexOfTopmostOf(NUMBERED_HEADERS2), SCOPE) : this._scanScope(TAG_ID.UNKNOWN, NUMBERED_HEADERS2, SCOPE);
-  }
-  hasInTableScope(tagName) {
-    return this.indexed ? this._isInScope(this.keyTops[tagName], TABLE_SCOPE) : this._scanScope(tagName, null, TABLE_SCOPE);
-  }
-  hasTableBodyContextInTableScope() {
-    return this.indexed ? this._isInScope(this.indexOfTopmostOf(TABLE_BODIES), TABLE_SCOPE) : this._scanScope(TAG_ID.UNKNOWN, TABLE_BODIES, TABLE_SCOPE);
-  }
-  hasInSelectScope(tagName) {
-    for (let i2 = this.stackTop; i2 >= 0; i2 = this.slotBelow(i2)) {
-      if (this.treeAdapter.getNamespaceURI(this.items[i2]) !== NS.HTML) {
-        continue;
-      }
-      switch (this.tagIDs[i2]) {
-        case tagName: {
-          return true;
-        }
-        case TAG_ID.OPTION:
-        case TAG_ID.OPTGROUP: {
-          break;
-        }
-        default: {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-  //Implied end tags
-  generateImpliedEndTags() {
-    while (this.currentTagId !== void 0 && IMPLICIT_END_TAG_REQUIRED.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
-      this.pop();
-    }
-  }
-  generateImpliedEndTagsThoroughly() {
-    while (this.currentTagId !== void 0 && IMPLICIT_END_TAG_REQUIRED_THOROUGHLY.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
-      this.pop();
-    }
-  }
-  generateImpliedEndTagsWithExclusion(exclusionId) {
-    while (this.currentTagId !== void 0 && this.currentTagId !== exclusionId && IMPLICIT_END_TAG_REQUIRED_THOROUGHLY.has(this.currentTagId) && this.treeAdapter.getNamespaceURI(this.current) === NS.HTML) {
-      this.pop();
-    }
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/formatting-element-list.js
-var NOAH_ARK_CAPACITY = 3;
-var EntryType;
-(function(EntryType2) {
-  EntryType2[EntryType2["Marker"] = 0] = "Marker";
-  EntryType2[EntryType2["Element"] = 1] = "Element";
-})(EntryType || (EntryType = {}));
-var FormattingElementList = class {
-  constructor() {
-    this.newest = null;
-    this.bookmark = null;
-    this.index = null;
-    this.elementEntries = /* @__PURE__ */ new Map();
-  }
-  /** Returns the entry's ark, or null if the entries after the last marker are not indexed. */
-  _insertElementEntry(element, token2, older) {
-    const newer = older === null ? null : older.newer;
-    const entry = {
-      type: EntryType.Element,
-      element,
-      token: token2,
-      older,
-      newer,
-      ark: null,
-      olderSameTag: null,
-      newerSameTag: null
-    };
-    if (newer === null) {
-      this.newest = entry;
-    } else {
-      newer.older = entry;
-    }
-    if (older !== null) {
-      older.newer = entry;
-    }
-    return this.index === null ? null : this._addToIndex(this.index, entry);
-  }
-  _addToIndex(index, entry) {
-    const { tagName, attrs } = entry.token;
-    const key = tagName + attrs.map(({ name, value }) => `\0${name}\0${value}`).sort().join("");
-    let ark = index.arks.get(key);
-    if (ark === void 0) {
-      ark = { entries: [], key };
-      index.arks.set(key, ark);
-    }
-    ark.entries.push(entry);
-    entry.ark = ark;
-    this.elementEntries.set(entry.element, entry);
-    let head2 = index.tagNames.get(tagName);
-    if (head2 === void 0) {
-      head2 = { olderSameTag: null };
-      index.tagNames.set(tagName, head2);
-    }
-    entry.olderSameTag = head2.olderSameTag;
-    entry.newerSameTag = head2;
-    if (head2.olderSameTag !== null) {
-      head2.olderSameTag.newerSameTag = entry;
-    }
-    head2.olderSameTag = entry;
-    return ark;
-  }
-  //Mutations
-  insertMarker() {
-    if (this.index === null) {
-      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
-        this.elementEntries.set(entry.element, entry);
-      }
-    }
-    const marker = {
-      type: EntryType.Marker,
-      older: this.newest,
-      newer: null,
-      outerIndex: this.index
-    };
-    if (this.newest !== null) {
-      this.newest.newer = marker;
-    }
-    this.newest = marker;
-    this.index = null;
-  }
-  pushElement(element, token2) {
-    if (this.index === null) {
-      let oldest = null;
-      let count = 0;
-      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
-        oldest = entry;
-        count++;
-      }
-      if (count >= NOAH_ARK_CAPACITY) {
-        this.index = { arks: /* @__PURE__ */ new Map(), tagNames: /* @__PURE__ */ new Map() };
-        for (let entry = oldest; entry !== null && entry.type === EntryType.Element; entry = entry.newer) {
-          this._addToIndex(this.index, entry);
-        }
-      }
-    }
-    const ark = this._insertElementEntry(element, token2, this.newest);
-    if (ark !== null && ark.entries.length > NOAH_ARK_CAPACITY) {
-      this.removeEntry(ark.entries[0]);
-    }
-  }
-  insertElementAfterBookmark(element, token2) {
-    const { bookmark } = this;
-    this.bookmark = null;
-    this._insertElementEntry(element, token2, bookmark);
-  }
-  removeEntry(entry) {
-    var _a;
-    if (entry.newer === null ? this.newest !== entry : entry.newer.older !== entry) {
-      return;
-    }
-    this.elementEntries.delete(entry.element);
-    if (entry.newer === null) {
-      this.newest = entry.older;
-    } else {
-      entry.newer.older = entry.older;
-    }
-    if (entry.older !== null) {
-      entry.older.newer = entry.newer;
-    }
-    if (entry.ark !== null) {
-      const { entries, key } = entry.ark;
-      entries.splice(entries.indexOf(entry), 1);
-      if (entries.length === 0)
-        (_a = this.index) === null || _a === void 0 ? void 0 : _a.arks.delete(key);
-    }
-    if (entry.newerSameTag !== null) {
-      entry.newerSameTag.olderSameTag = entry.olderSameTag;
-      if (entry.olderSameTag !== null) {
-        entry.olderSameTag.newerSameTag = entry.newerSameTag;
-      }
-    }
-  }
-  replaceElement(entry, element) {
-    if (this.elementEntries.delete(entry.element)) {
-      this.elementEntries.set(element, entry);
-    }
-    entry.element = element;
-  }
-  /**
-   * Clears the list of formatting elements up to the last marker.
-   *
-   * @see https://html.spec.whatwg.org/multipage/parsing.html#clear-the-list-of-active-formatting-elements-up-to-the-last-marker
-   */
-  clearToLastMarker() {
-    let marker = this.newest;
-    for (; marker !== null && marker.type === EntryType.Element; marker = marker.older) {
-      this.elementEntries.delete(marker.element);
-    }
-    this.newest = marker === null ? null : marker.older;
-    this.index = marker === null ? null : marker.outerIndex;
-    if (this.newest !== null) {
-      this.newest.newer = null;
-    }
-  }
-  //Search
-  getElementEntryInScopeWithTagName(tagName) {
-    var _a, _b;
-    if (this.index !== null) {
-      return (_b = (_a = this.index.tagNames.get(tagName)) === null || _a === void 0 ? void 0 : _a.olderSameTag) !== null && _b !== void 0 ? _b : null;
-    }
-    for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
-      if (entry.token.tagName === tagName) {
-        return entry;
-      }
-    }
-    return null;
-  }
-  getElementEntry(element) {
-    if (this.index === null) {
-      for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
-        if (entry.element === element) {
-          return entry;
-        }
-      }
-    }
-    return this.elementEntries.get(element);
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/tree-adapters/default.js
-var attrListIndexes = /* @__PURE__ */ new WeakMap();
-var defaultTreeAdapter = {
-  //Node construction
-  createDocument() {
-    return {
-      nodeName: "#document",
-      mode: DOCUMENT_MODE.NO_QUIRKS,
-      childNodes: []
-    };
-  },
-  createDocumentFragment() {
-    return {
-      nodeName: "#document-fragment",
-      childNodes: []
-    };
-  },
-  createElement(tagName, namespaceURI, attrs) {
-    return {
-      nodeName: tagName,
-      tagName,
-      attrs,
-      namespaceURI,
-      childNodes: [],
-      parentNode: null
-    };
-  },
-  createCommentNode(data) {
-    return {
-      nodeName: "#comment",
-      data,
-      parentNode: null
-    };
-  },
-  createTextNode(value) {
-    return {
-      nodeName: "#text",
-      value,
-      parentNode: null
-    };
-  },
-  //Tree mutation
-  appendChild(parentNode, newNode) {
-    parentNode.childNodes.push(newNode);
-    newNode.parentNode = parentNode;
-  },
-  insertBefore(parentNode, newNode, referenceNode) {
-    const { childNodes } = parentNode;
-    const insertionIdx = childNodes[childNodes.length - 1] === referenceNode ? childNodes.length - 1 : childNodes.indexOf(referenceNode);
-    childNodes.splice(insertionIdx, 0, newNode);
-    newNode.parentNode = parentNode;
-  },
-  setTemplateContent(templateElement, contentElement) {
-    templateElement.content = contentElement;
-  },
-  getTemplateContent(templateElement) {
-    return templateElement.content;
-  },
-  setDocumentType(document, name, publicId, systemId) {
-    const doctypeNode = document.childNodes.find((node) => node.nodeName === "#documentType");
-    if (doctypeNode) {
-      doctypeNode.name = name;
-      doctypeNode.publicId = publicId;
-      doctypeNode.systemId = systemId;
-    } else {
-      const node = {
-        nodeName: "#documentType",
-        name,
-        publicId,
-        systemId,
-        parentNode: null
-      };
-      defaultTreeAdapter.appendChild(document, node);
-    }
-  },
-  setDocumentMode(document, mode) {
-    document.mode = mode;
-  },
-  getDocumentMode(document) {
-    return document.mode;
-  },
-  detachNode(node) {
-    if (node.parentNode) {
-      const { childNodes } = node.parentNode;
-      const idx = childNodes[childNodes.length - 1] === node ? childNodes.length - 1 : childNodes.indexOf(node);
-      childNodes.splice(idx, 1);
-      node.parentNode = null;
-    }
-  },
-  insertText(parentNode, text3) {
-    if (parentNode.childNodes.length > 0) {
-      const prevNode = parentNode.childNodes[parentNode.childNodes.length - 1];
-      if (defaultTreeAdapter.isTextNode(prevNode)) {
-        prevNode.value += text3;
-        return;
-      }
-    }
-    defaultTreeAdapter.appendChild(parentNode, defaultTreeAdapter.createTextNode(text3));
-  },
-  insertTextBefore(parentNode, text3, referenceNode) {
-    const { childNodes } = parentNode;
-    const referenceIdx = childNodes[childNodes.length - 1] === referenceNode ? childNodes.length - 1 : childNodes.indexOf(referenceNode);
-    const prevNode = childNodes[referenceIdx - 1];
-    if (prevNode && defaultTreeAdapter.isTextNode(prevNode)) {
-      prevNode.value += text3;
-    } else {
-      defaultTreeAdapter.insertBefore(parentNode, defaultTreeAdapter.createTextNode(text3), referenceNode);
-    }
-  },
-  /**
-   * Keeps the recipient's names between merges as a map from name to position. The map is rebuilt when the list changed
-   * length or has a repeated name, or when a merged name it holds no longer names the entry at that position. A name that
-   * other code gives an existing entry between two merges is missed otherwise, and merging it appends it a second time.
-   */
-  adoptAttributes(recipient, attrs) {
-    if (attrs.length === 0 || attrs === recipient.attrs)
-      return;
-    const cached = attrListIndexes.get(recipient.attrs);
-    const isIndexed = (cached === null || cached === void 0 ? void 0 : cached.size) === recipient.attrs.length && attrs.every(({ name }) => {
-      var _a;
-      const index = cached.get(name);
-      return index === void 0 || ((_a = recipient.attrs[index]) === null || _a === void 0 ? void 0 : _a.name) === name;
-    });
-    const recipientAttrsMap = isIndexed ? cached : /* @__PURE__ */ new Map();
-    if (!isIndexed) {
-      for (let i2 = 0; i2 < recipient.attrs.length; i2++) {
-        const attr = recipient.attrs[i2];
-        if (attr !== void 0)
-          recipientAttrsMap.set(attr.name, i2);
-      }
-      attrListIndexes.set(recipient.attrs, recipientAttrsMap);
-    }
-    const adoptedFrom = recipient.attrs.length;
-    for (let j = 0; j < attrs.length; j++) {
-      if (!recipientAttrsMap.has(attrs[j].name)) {
-        recipient.attrs.push(attrs[j]);
-      }
-    }
-    for (let j = adoptedFrom; j < recipient.attrs.length; j++) {
-      recipientAttrsMap.set(recipient.attrs[j].name, j);
-    }
-    if (recipientAttrsMap.size !== recipient.attrs.length) {
-      attrListIndexes.delete(recipient.attrs);
-    }
-  },
-  //Tree traversing
-  getFirstChild(node) {
-    return node.childNodes[0];
-  },
-  getChildNodes(node) {
-    return node.childNodes;
-  },
-  getParentNode(node) {
-    return node.parentNode;
-  },
-  getAttrList(element) {
-    return element.attrs;
-  },
-  //Node data
-  getTagName(element) {
-    return element.tagName;
-  },
-  getNamespaceURI(element) {
-    return element.namespaceURI;
-  },
-  getTextNodeContent(textNode) {
-    return textNode.value;
-  },
-  getCommentNodeContent(commentNode) {
-    return commentNode.data;
-  },
-  getDocumentTypeNodeName(doctypeNode) {
-    return doctypeNode.name;
-  },
-  getDocumentTypeNodePublicId(doctypeNode) {
-    return doctypeNode.publicId;
-  },
-  getDocumentTypeNodeSystemId(doctypeNode) {
-    return doctypeNode.systemId;
-  },
-  //Node types
-  isTextNode(node) {
-    return node.nodeName === "#text";
-  },
-  isCommentNode(node) {
-    return node.nodeName === "#comment";
-  },
-  isDocumentTypeNode(node) {
-    return node.nodeName === "#documentType";
-  },
-  isElementNode(node) {
-    return Object.prototype.hasOwnProperty.call(node, "tagName");
-  },
-  // Source code location
-  setNodeSourceCodeLocation(node, location) {
-    node.sourceCodeLocation = location;
-  },
-  getNodeSourceCodeLocation(node) {
-    return node.sourceCodeLocation;
-  },
-  updateNodeSourceCodeLocation(node, endLocation) {
-    node.sourceCodeLocation = { ...node.sourceCodeLocation, ...endLocation };
-  }
-};
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/doctype.js
-var VALID_DOCTYPE_NAME = "html";
-var VALID_SYSTEM_ID = "about:legacy-compat";
-var QUIRKS_MODE_SYSTEM_ID = "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd";
-var QUIRKS_MODE_PUBLIC_ID_PREFIXES = [
-  "+//silmaril//dtd html pro v0r11 19970101//",
-  "-//as//dtd html 3.0 aswedit + extensions//",
-  "-//advasoft ltd//dtd html 3.0 aswedit + extensions//",
-  "-//ietf//dtd html 2.0 level 1//",
-  "-//ietf//dtd html 2.0 level 2//",
-  "-//ietf//dtd html 2.0 strict level 1//",
-  "-//ietf//dtd html 2.0 strict level 2//",
-  "-//ietf//dtd html 2.0 strict//",
-  "-//ietf//dtd html 2.0//",
-  "-//ietf//dtd html 2.1e//",
-  "-//ietf//dtd html 3.0//",
-  "-//ietf//dtd html 3.2 final//",
-  "-//ietf//dtd html 3.2//",
-  "-//ietf//dtd html 3//",
-  "-//ietf//dtd html level 0//",
-  "-//ietf//dtd html level 1//",
-  "-//ietf//dtd html level 2//",
-  "-//ietf//dtd html level 3//",
-  "-//ietf//dtd html strict level 0//",
-  "-//ietf//dtd html strict level 1//",
-  "-//ietf//dtd html strict level 2//",
-  "-//ietf//dtd html strict level 3//",
-  "-//ietf//dtd html strict//",
-  "-//ietf//dtd html//",
-  "-//metrius//dtd metrius presentational//",
-  "-//microsoft//dtd internet explorer 2.0 html strict//",
-  "-//microsoft//dtd internet explorer 2.0 html//",
-  "-//microsoft//dtd internet explorer 2.0 tables//",
-  "-//microsoft//dtd internet explorer 3.0 html strict//",
-  "-//microsoft//dtd internet explorer 3.0 html//",
-  "-//microsoft//dtd internet explorer 3.0 tables//",
-  "-//netscape comm. corp.//dtd html//",
-  "-//netscape comm. corp.//dtd strict html//",
-  "-//o'reilly and associates//dtd html 2.0//",
-  "-//o'reilly and associates//dtd html extended 1.0//",
-  "-//o'reilly and associates//dtd html extended relaxed 1.0//",
-  "-//sq//dtd html 2.0 hotmetal + extensions//",
-  "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
-  "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
-  "-//spyglass//dtd html 2.0 extended//",
-  "-//sun microsystems corp.//dtd hotjava html//",
-  "-//sun microsystems corp.//dtd hotjava strict html//",
-  "-//w3c//dtd html 3 1995-03-24//",
-  "-//w3c//dtd html 3.2 draft//",
-  "-//w3c//dtd html 3.2 final//",
-  "-//w3c//dtd html 3.2//",
-  "-//w3c//dtd html 3.2s draft//",
-  "-//w3c//dtd html 4.0 frameset//",
-  "-//w3c//dtd html 4.0 transitional//",
-  "-//w3c//dtd html experimental 19960712//",
-  "-//w3c//dtd html experimental 970421//",
-  "-//w3c//dtd w3 html//",
-  "-//w3o//dtd w3 html 3.0//",
-  "-//webtechs//dtd mozilla html 2.0//",
-  "-//webtechs//dtd mozilla html//"
-];
-var QUIRKS_MODE_NO_SYSTEM_ID_PUBLIC_ID_PREFIXES = [
-  ...QUIRKS_MODE_PUBLIC_ID_PREFIXES,
-  "-//w3c//dtd html 4.01 frameset//",
-  "-//w3c//dtd html 4.01 transitional//"
-];
-var QUIRKS_MODE_PUBLIC_IDS = /* @__PURE__ */ new Set([
-  "-//w3o//dtd w3 html strict 3.0//en//",
-  "-/w3c/dtd html 4.0 transitional/en",
-  "html"
-]);
-var LIMITED_QUIRKS_PUBLIC_ID_PREFIXES = ["-//w3c//dtd xhtml 1.0 frameset//", "-//w3c//dtd xhtml 1.0 transitional//"];
-var LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES = [
-  ...LIMITED_QUIRKS_PUBLIC_ID_PREFIXES,
-  "-//w3c//dtd html 4.01 frameset//",
-  "-//w3c//dtd html 4.01 transitional//"
-];
-function hasPrefix(publicId, prefixes2) {
-  return prefixes2.some((prefix) => publicId.startsWith(prefix));
-}
-function isConforming(token2) {
-  return token2.name === VALID_DOCTYPE_NAME && token2.publicId === null && (token2.systemId === null || token2.systemId === VALID_SYSTEM_ID);
-}
-function getDocumentMode(token2) {
-  if (token2.name !== VALID_DOCTYPE_NAME) {
-    return DOCUMENT_MODE.QUIRKS;
-  }
-  const { systemId } = token2;
-  if (systemId && systemId.toLowerCase() === QUIRKS_MODE_SYSTEM_ID) {
-    return DOCUMENT_MODE.QUIRKS;
-  }
-  let { publicId } = token2;
-  if (publicId !== null) {
-    publicId = publicId.toLowerCase();
-    if (QUIRKS_MODE_PUBLIC_IDS.has(publicId)) {
-      return DOCUMENT_MODE.QUIRKS;
-    }
-    let prefixes2 = systemId === null ? QUIRKS_MODE_NO_SYSTEM_ID_PUBLIC_ID_PREFIXES : QUIRKS_MODE_PUBLIC_ID_PREFIXES;
-    if (hasPrefix(publicId, prefixes2)) {
-      return DOCUMENT_MODE.QUIRKS;
-    }
-    prefixes2 = systemId === null ? LIMITED_QUIRKS_PUBLIC_ID_PREFIXES : LIMITED_QUIRKS_WITH_SYSTEM_ID_PUBLIC_ID_PREFIXES;
-    if (hasPrefix(publicId, prefixes2)) {
-      return DOCUMENT_MODE.LIMITED_QUIRKS;
-    }
-  }
-  return DOCUMENT_MODE.NO_QUIRKS;
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/common/foreign-content.js
-var MIME_TYPES = {
-  TEXT_HTML: "text/html",
-  APPLICATION_XML: "application/xhtml+xml"
-};
-var DEFINITION_URL_ATTR = "definitionurl";
-var ADJUSTED_DEFINITION_URL_ATTR = "definitionURL";
-var SVG_ATTRS_ADJUSTMENT_MAP = new Map([
-  "attributeName",
-  "attributeType",
-  "baseFrequency",
-  "baseProfile",
-  "calcMode",
-  "clipPathUnits",
-  "diffuseConstant",
-  "edgeMode",
-  "filterUnits",
-  "glyphRef",
-  "gradientTransform",
-  "gradientUnits",
-  "kernelMatrix",
-  "kernelUnitLength",
-  "keyPoints",
-  "keySplines",
-  "keyTimes",
-  "lengthAdjust",
-  "limitingConeAngle",
-  "markerHeight",
-  "markerUnits",
-  "markerWidth",
-  "maskContentUnits",
-  "maskUnits",
-  "numOctaves",
-  "pathLength",
-  "patternContentUnits",
-  "patternTransform",
-  "patternUnits",
-  "pointsAtX",
-  "pointsAtY",
-  "pointsAtZ",
-  "preserveAlpha",
-  "preserveAspectRatio",
-  "primitiveUnits",
-  "refX",
-  "refY",
-  "repeatCount",
-  "repeatDur",
-  "requiredExtensions",
-  "requiredFeatures",
-  "specularConstant",
-  "specularExponent",
-  "spreadMethod",
-  "startOffset",
-  "stdDeviation",
-  "stitchTiles",
-  "surfaceScale",
-  "systemLanguage",
-  "tableValues",
-  "targetX",
-  "targetY",
-  "textLength",
-  "viewBox",
-  "viewTarget",
-  "xChannelSelector",
-  "yChannelSelector",
-  "zoomAndPan"
-].map((attr) => [attr.toLowerCase(), attr]));
-var XML_ATTRS_ADJUSTMENT_MAP = /* @__PURE__ */ new Map([
-  ["xlink:actuate", { prefix: "xlink", name: "actuate", namespace: NS.XLINK }],
-  ["xlink:arcrole", { prefix: "xlink", name: "arcrole", namespace: NS.XLINK }],
-  ["xlink:href", { prefix: "xlink", name: "href", namespace: NS.XLINK }],
-  ["xlink:role", { prefix: "xlink", name: "role", namespace: NS.XLINK }],
-  ["xlink:show", { prefix: "xlink", name: "show", namespace: NS.XLINK }],
-  ["xlink:title", { prefix: "xlink", name: "title", namespace: NS.XLINK }],
-  ["xlink:type", { prefix: "xlink", name: "type", namespace: NS.XLINK }],
-  ["xml:lang", { prefix: "xml", name: "lang", namespace: NS.XML }],
-  ["xml:space", { prefix: "xml", name: "space", namespace: NS.XML }],
-  ["xmlns", { prefix: "", name: "xmlns", namespace: NS.XMLNS }],
-  ["xmlns:xlink", { prefix: "xmlns", name: "xlink", namespace: NS.XMLNS }]
-]);
-var SVG_TAG_NAMES_ADJUSTMENT_MAP = new Map([
-  "altGlyph",
-  "altGlyphDef",
-  "altGlyphItem",
-  "animateColor",
-  "animateMotion",
-  "animateTransform",
-  "clipPath",
-  "feBlend",
-  "feColorMatrix",
-  "feComponentTransfer",
-  "feComposite",
-  "feConvolveMatrix",
-  "feDiffuseLighting",
-  "feDisplacementMap",
-  "feDistantLight",
-  "feFlood",
-  "feFuncA",
-  "feFuncB",
-  "feFuncG",
-  "feFuncR",
-  "feGaussianBlur",
-  "feImage",
-  "feMerge",
-  "feMergeNode",
-  "feMorphology",
-  "feOffset",
-  "fePointLight",
-  "feSpecularLighting",
-  "feSpotLight",
-  "feTile",
-  "feTurbulence",
-  "foreignObject",
-  "glyphRef",
-  "linearGradient",
-  "radialGradient",
-  "textPath"
-].map((tn) => [tn.toLowerCase(), tn]));
-var EXITS_FOREIGN_CONTENT = /* @__PURE__ */ new Set([
-  TAG_ID.B,
-  TAG_ID.BIG,
-  TAG_ID.BLOCKQUOTE,
-  TAG_ID.BODY,
-  TAG_ID.BR,
-  TAG_ID.CENTER,
-  TAG_ID.CODE,
-  TAG_ID.DD,
-  TAG_ID.DIV,
-  TAG_ID.DL,
-  TAG_ID.DT,
-  TAG_ID.EM,
-  TAG_ID.EMBED,
-  TAG_ID.H1,
-  TAG_ID.H2,
-  TAG_ID.H3,
-  TAG_ID.H4,
-  TAG_ID.H5,
-  TAG_ID.H6,
-  TAG_ID.HEAD,
-  TAG_ID.HR,
-  TAG_ID.I,
-  TAG_ID.IMG,
-  TAG_ID.LI,
-  TAG_ID.LISTING,
-  TAG_ID.MENU,
-  TAG_ID.META,
-  TAG_ID.NOBR,
-  TAG_ID.OL,
-  TAG_ID.P,
-  TAG_ID.PRE,
-  TAG_ID.RUBY,
-  TAG_ID.S,
-  TAG_ID.SMALL,
-  TAG_ID.SPAN,
-  TAG_ID.STRONG,
-  TAG_ID.STRIKE,
-  TAG_ID.SUB,
-  TAG_ID.SUP,
-  TAG_ID.TABLE,
-  TAG_ID.TT,
-  TAG_ID.U,
-  TAG_ID.UL,
-  TAG_ID.VAR
-]);
-function causesExit(startTagToken) {
-  const tn = startTagToken.tagID;
-  const isFontWithAttrs = tn === TAG_ID.FONT && startTagToken.attrs.some(({ name }) => name === ATTRS.COLOR || name === ATTRS.SIZE || name === ATTRS.FACE);
-  return isFontWithAttrs || EXITS_FOREIGN_CONTENT.has(tn);
-}
-function adjustTokenMathMLAttrs(token2) {
-  for (let i2 = 0; i2 < token2.attrs.length; i2++) {
-    if (token2.attrs[i2].name === DEFINITION_URL_ATTR) {
-      token2.attrs[i2].name = ADJUSTED_DEFINITION_URL_ATTR;
-      break;
-    }
-  }
-}
-function adjustTokenSVGAttrs(token2) {
-  for (let i2 = 0; i2 < token2.attrs.length; i2++) {
-    const adjustedAttrName = SVG_ATTRS_ADJUSTMENT_MAP.get(token2.attrs[i2].name);
-    if (adjustedAttrName != null) {
-      token2.attrs[i2].name = adjustedAttrName;
-    }
-  }
-}
-function adjustTokenXMLAttrs(token2) {
-  for (let i2 = 0; i2 < token2.attrs.length; i2++) {
-    const adjustedAttrEntry = XML_ATTRS_ADJUSTMENT_MAP.get(token2.attrs[i2].name);
-    if (adjustedAttrEntry) {
-      token2.attrs[i2].prefix = adjustedAttrEntry.prefix;
-      token2.attrs[i2].name = adjustedAttrEntry.name;
-      token2.attrs[i2].namespace = adjustedAttrEntry.namespace;
-    }
-  }
-}
-function adjustTokenSVGTagName(token2) {
-  const adjustedTagName = SVG_TAG_NAMES_ADJUSTMENT_MAP.get(token2.tagName);
-  if (adjustedTagName != null) {
-    token2.tagName = adjustedTagName;
-    token2.tagID = getTagID(token2.tagName);
-  }
-}
-function isMathMLTextIntegrationPoint(tn, ns) {
-  return ns === NS.MATHML && (tn === TAG_ID.MI || tn === TAG_ID.MO || tn === TAG_ID.MN || tn === TAG_ID.MS || tn === TAG_ID.MTEXT);
-}
-function isHtmlIntegrationPoint(tn, ns, attrs) {
-  if (ns === NS.MATHML && tn === TAG_ID.ANNOTATION_XML) {
-    for (let i2 = 0; i2 < attrs.length; i2++) {
-      if (attrs[i2].name === ATTRS.ENCODING) {
-        const value = attrs[i2].value.toLowerCase();
-        return value === MIME_TYPES.TEXT_HTML || value === MIME_TYPES.APPLICATION_XML;
-      }
-    }
-  }
-  return ns === NS.SVG && (tn === TAG_ID.FOREIGN_OBJECT || tn === TAG_ID.DESC || tn === TAG_ID.TITLE);
-}
-function isIntegrationPoint(tn, ns, attrs, foreignNS) {
-  return (!foreignNS || foreignNS === NS.HTML) && isHtmlIntegrationPoint(tn, ns, attrs) || (!foreignNS || foreignNS === NS.MATHML) && isMathMLTextIntegrationPoint(tn, ns);
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/parser/index.js
-var INSERTION_MODE_TAGS = [
-  TAG_ID.TR,
-  TAG_ID.TBODY,
-  TAG_ID.THEAD,
-  TAG_ID.TFOOT,
-  TAG_ID.CAPTION,
-  TAG_ID.COLGROUP,
-  TAG_ID.TABLE,
-  TAG_ID.FRAMESET,
-  TAG_ID.SELECT,
-  TAG_ID.TEMPLATE,
-  TAG_ID.TD,
-  TAG_ID.TH,
-  TAG_ID.HEAD,
-  TAG_ID.BODY,
-  TAG_ID.HTML
-];
-var HIDDEN_INPUT_TYPE = "hidden";
-var EMPTY_ATTRS = [];
-var AA_OUTER_LOOP_ITER = 8;
-var AA_INNER_LOOP_ITER = 3;
-var InsertionMode;
-(function(InsertionMode2) {
-  InsertionMode2[InsertionMode2["INITIAL"] = 0] = "INITIAL";
-  InsertionMode2[InsertionMode2["BEFORE_HTML"] = 1] = "BEFORE_HTML";
-  InsertionMode2[InsertionMode2["BEFORE_HEAD"] = 2] = "BEFORE_HEAD";
-  InsertionMode2[InsertionMode2["IN_HEAD"] = 3] = "IN_HEAD";
-  InsertionMode2[InsertionMode2["IN_HEAD_NO_SCRIPT"] = 4] = "IN_HEAD_NO_SCRIPT";
-  InsertionMode2[InsertionMode2["AFTER_HEAD"] = 5] = "AFTER_HEAD";
-  InsertionMode2[InsertionMode2["IN_BODY"] = 6] = "IN_BODY";
-  InsertionMode2[InsertionMode2["TEXT"] = 7] = "TEXT";
-  InsertionMode2[InsertionMode2["IN_TABLE"] = 8] = "IN_TABLE";
-  InsertionMode2[InsertionMode2["IN_TABLE_TEXT"] = 9] = "IN_TABLE_TEXT";
-  InsertionMode2[InsertionMode2["IN_CAPTION"] = 10] = "IN_CAPTION";
-  InsertionMode2[InsertionMode2["IN_COLUMN_GROUP"] = 11] = "IN_COLUMN_GROUP";
-  InsertionMode2[InsertionMode2["IN_TABLE_BODY"] = 12] = "IN_TABLE_BODY";
-  InsertionMode2[InsertionMode2["IN_ROW"] = 13] = "IN_ROW";
-  InsertionMode2[InsertionMode2["IN_CELL"] = 14] = "IN_CELL";
-  InsertionMode2[InsertionMode2["IN_SELECT"] = 15] = "IN_SELECT";
-  InsertionMode2[InsertionMode2["IN_SELECT_IN_TABLE"] = 16] = "IN_SELECT_IN_TABLE";
-  InsertionMode2[InsertionMode2["IN_TEMPLATE"] = 17] = "IN_TEMPLATE";
-  InsertionMode2[InsertionMode2["AFTER_BODY"] = 18] = "AFTER_BODY";
-  InsertionMode2[InsertionMode2["IN_FRAMESET"] = 19] = "IN_FRAMESET";
-  InsertionMode2[InsertionMode2["AFTER_FRAMESET"] = 20] = "AFTER_FRAMESET";
-  InsertionMode2[InsertionMode2["AFTER_AFTER_BODY"] = 21] = "AFTER_AFTER_BODY";
-  InsertionMode2[InsertionMode2["AFTER_AFTER_FRAMESET"] = 22] = "AFTER_AFTER_FRAMESET";
-})(InsertionMode || (InsertionMode = {}));
-var BASE_LOC = {
-  startLine: -1,
-  startCol: -1,
-  startOffset: -1,
-  endLine: -1,
-  endCol: -1,
-  endOffset: -1
-};
-var TABLE_STRUCTURE_TAGS = /* @__PURE__ */ new Set([TAG_ID.TABLE, TAG_ID.TBODY, TAG_ID.TFOOT, TAG_ID.THEAD, TAG_ID.TR]);
-var defaultParserOptions = {
-  scriptingEnabled: true,
-  sourceCodeLocationInfo: false,
-  treeAdapter: defaultTreeAdapter,
-  onParseError: null
-};
-var Parser = class {
-  constructor(options, document, fragmentContext = null, scriptHandler = null) {
-    this.fragmentContext = fragmentContext;
-    this.scriptHandler = scriptHandler;
-    this.currentToken = null;
-    this.stopped = false;
-    this.insertionMode = InsertionMode.INITIAL;
-    this.originalInsertionMode = InsertionMode.INITIAL;
-    this.headElement = null;
-    this.formElement = null;
-    this.currentNotInHTML = false;
-    this.tmplInsertionModeStack = [];
-    this.pendingCharacterTokens = [];
-    this.hasNonWhitespacePendingCharacterToken = false;
-    this.framesetOk = true;
-    this.skipNextNewLine = false;
-    this.fosterParentingEnabled = false;
-    this.options = {
-      ...defaultParserOptions,
-      ...options
-    };
-    this.treeAdapter = this.options.treeAdapter;
-    this.onParseError = this.options.onParseError;
-    if (this.onParseError) {
-      this.options.sourceCodeLocationInfo = true;
-    }
-    this.document = document !== null && document !== void 0 ? document : this.treeAdapter.createDocument();
-    this.tokenizer = new Tokenizer(this.options, this);
-    this.activeFormattingElements = new FormattingElementList();
-    this.fragmentContextID = fragmentContext ? getTagID(this.treeAdapter.getTagName(fragmentContext)) : TAG_ID.UNKNOWN;
-    this._setContextModes(fragmentContext !== null && fragmentContext !== void 0 ? fragmentContext : this.document, this.fragmentContextID);
-    this.openElements = new OpenElementStack(this.document, this.treeAdapter, this);
-  }
-  // API
-  static parse(html, options) {
-    const parser = new this(options);
-    parser.tokenizer.write(html, true);
-    return parser.document;
-  }
-  static getFragmentParser(fragmentContext, options) {
-    const opts = {
-      ...defaultParserOptions,
-      ...options
-    };
-    fragmentContext !== null && fragmentContext !== void 0 ? fragmentContext : fragmentContext = opts.treeAdapter.createElement(TAG_NAMES.TEMPLATE, NS.HTML, []);
-    const documentMock = opts.treeAdapter.createElement("documentmock", NS.HTML, []);
-    const parser = new this(opts, documentMock, fragmentContext);
-    if (parser.fragmentContextID === TAG_ID.TEMPLATE) {
-      parser.tmplInsertionModeStack.push(InsertionMode.IN_TEMPLATE);
-    }
-    parser._initTokenizerForFragmentParsing();
-    parser._insertFakeRootElement();
-    parser._resetInsertionMode();
-    parser._findFormInFragmentContext();
-    return parser;
-  }
-  getFragment() {
-    const rootElement = this.treeAdapter.getFirstChild(this.document);
-    const fragment = this.treeAdapter.createDocumentFragment();
-    this._adoptNodes(rootElement, fragment);
-    return fragment;
-  }
-  //Errors
-  /** @internal */
-  _err(token2, code, beforeToken) {
-    var _a;
-    if (!this.onParseError)
-      return;
-    const loc = (_a = token2.location) !== null && _a !== void 0 ? _a : BASE_LOC;
-    const err = {
-      code,
-      startLine: loc.startLine,
-      startCol: loc.startCol,
-      startOffset: loc.startOffset,
-      endLine: beforeToken ? loc.startLine : loc.endLine,
-      endCol: beforeToken ? loc.startCol : loc.endCol,
-      endOffset: beforeToken ? loc.startOffset : loc.endOffset
-    };
-    this.onParseError(err);
-  }
-  //Stack events
-  /** @internal */
-  onItemPush(node, tid, isTop) {
-    var _a, _b;
-    (_b = (_a = this.treeAdapter).onItemPush) === null || _b === void 0 ? void 0 : _b.call(_a, node);
-    if (isTop && this.openElements.stackTop > 0)
-      this._setContextModes(node, tid);
-  }
-  /** @internal */
-  onItemPop(node, isTop) {
-    var _a, _b, _c;
-    if (this.options.sourceCodeLocationInfo) {
-      this._setEndLocation(node, this.currentToken);
-    }
-    (_b = (_a = this.treeAdapter).onItemPop) === null || _b === void 0 ? void 0 : _b.call(_a, node, this.openElements.current);
-    (_c = this.annotationXmlIntegrationPoints) === null || _c === void 0 ? void 0 : _c.delete(node);
-    if (isTop) {
-      let current;
-      let currentTagId;
-      if (this.openElements.stackTop === 0 && this.fragmentContext) {
-        current = this.fragmentContext;
-        currentTagId = this.fragmentContextID;
-      } else {
-        ({ current, currentTagId } = this.openElements);
-      }
-      this._setContextModes(current, currentTagId);
-    }
-  }
-  _setContextModes(current, tid) {
-    const isHTML = current === this.document || current && this.treeAdapter.getNamespaceURI(current) === NS.HTML;
-    this.currentNotInHTML = !isHTML;
-    this.tokenizer.inForeignNode = !isHTML && current !== void 0 && tid !== void 0 && !this._isIntegrationPoint(tid, current);
-  }
-  /** @protected */
-  _switchToTextParsing(currentToken, nextTokenizerState) {
-    this._insertElement(currentToken, NS.HTML);
-    this.tokenizer.state = nextTokenizerState;
-    this.originalInsertionMode = this.insertionMode;
-    this.insertionMode = InsertionMode.TEXT;
-  }
-  switchToPlaintextParsing() {
-    this.insertionMode = InsertionMode.TEXT;
-    this.originalInsertionMode = InsertionMode.IN_BODY;
-    this.tokenizer.state = TokenizerMode.PLAINTEXT;
-  }
-  //Fragment parsing
-  /** @protected */
-  _getAdjustedCurrentElement() {
-    return this.openElements.stackTop === 0 && this.fragmentContext ? this.fragmentContext : this.openElements.current;
-  }
-  /** @protected */
-  _findFormInFragmentContext() {
-    let node = this.fragmentContext;
-    while (node) {
-      if (this.treeAdapter.getTagName(node) === TAG_NAMES.FORM && this.treeAdapter.getNamespaceURI(node) === NS.HTML) {
-        this.formElement = node;
-        break;
-      }
-      node = this.treeAdapter.getParentNode(node);
-    }
-  }
-  _initTokenizerForFragmentParsing() {
-    if (!this.fragmentContext || this.treeAdapter.getNamespaceURI(this.fragmentContext) !== NS.HTML) {
-      return;
-    }
-    switch (this.fragmentContextID) {
-      case TAG_ID.TITLE:
-      case TAG_ID.TEXTAREA: {
-        this.tokenizer.state = TokenizerMode.RCDATA;
-        break;
-      }
-      case TAG_ID.STYLE:
-      case TAG_ID.XMP:
-      case TAG_ID.IFRAME:
-      case TAG_ID.NOEMBED:
-      case TAG_ID.NOFRAMES:
-      case TAG_ID.NOSCRIPT: {
-        this.tokenizer.state = TokenizerMode.RAWTEXT;
-        break;
-      }
-      case TAG_ID.SCRIPT: {
-        this.tokenizer.state = TokenizerMode.SCRIPT_DATA;
-        break;
-      }
-      case TAG_ID.PLAINTEXT: {
-        this.tokenizer.state = TokenizerMode.PLAINTEXT;
-        break;
-      }
-      default:
-    }
-  }
-  //Tree mutation
-  /** @protected */
-  _setDocumentType(token2) {
-    const name = token2.name || "";
-    const publicId = token2.publicId || "";
-    const systemId = token2.systemId || "";
-    this.treeAdapter.setDocumentType(this.document, name, publicId, systemId);
-    if (token2.location) {
-      const documentChildren = this.treeAdapter.getChildNodes(this.document);
-      const docTypeNode = documentChildren.find((node) => this.treeAdapter.isDocumentTypeNode(node));
-      if (docTypeNode) {
-        this.treeAdapter.setNodeSourceCodeLocation(docTypeNode, token2.location);
-      }
-    }
-  }
-  /** @protected */
-  _attachElementToTree(element, location, insertionLocation) {
-    if (this.options.sourceCodeLocationInfo) {
-      const loc = location && {
-        ...location,
-        startTag: location
-      };
-      this.treeAdapter.setNodeSourceCodeLocation(element, loc);
-    }
-    if (insertionLocation.beforeElement) {
-      this.treeAdapter.insertBefore(insertionLocation.parent, element, insertionLocation.beforeElement);
-    } else {
-      this.treeAdapter.appendChild(insertionLocation.parent, element);
-    }
-  }
-  /** @protected */
-  _getInsertionLocation() {
-    var _a;
-    if (this._shouldFosterParentOnInsertion()) {
-      return this._findFosterParentingLocation();
-    }
-    return {
-      parent: (_a = this.openElements.currentTmplContentOrNode) !== null && _a !== void 0 ? _a : this.document,
-      beforeElement: null
-    };
-  }
-  /** @protected */
-  _createElement(tagName, namespaceURI, attrs, intendedParent) {
-    var _a, _b;
-    const element = this.treeAdapter.createElement(tagName, namespaceURI, attrs);
-    (_b = (_a = this.treeAdapter).onElementCreated) === null || _b === void 0 ? void 0 : _b.call(_a, element, {
-      intendedParent,
-      formElement: this.formElement,
-      isInTemplate: this.openElements.tmplCount > 0
-    });
-    return element;
-  }
-  /**
-   * For self-closing tags. Add an element to the tree, but skip adding it
-   * to the stack.
-   */
-  /** @protected */
-  _appendElement(token2, namespaceURI) {
-    const insertionLocation = this._getInsertionLocation();
-    const element = this._createElement(token2.tagName, namespaceURI, token2.attrs, insertionLocation.parent);
-    this._attachElementToTree(element, token2.location, insertionLocation);
-  }
-  /** @protected */
-  _insertElement(token2, namespaceURI) {
-    const insertionLocation = this._getInsertionLocation();
-    const element = this._createElement(token2.tagName, namespaceURI, token2.attrs, insertionLocation.parent);
-    this._attachElementToTree(element, token2.location, insertionLocation);
-    this.openElements.push(element, token2.tagID);
-  }
-  /** @protected */
-  _insertFakeElement(tagName, tagID) {
-    const insertionLocation = this._getInsertionLocation();
-    const element = this._createElement(tagName, NS.HTML, [], insertionLocation.parent);
-    this._attachElementToTree(element, null, insertionLocation);
-    this.openElements.push(element, tagID);
-  }
-  /** @protected */
-  _insertTemplate(token2) {
-    const insertionLocation = this._getInsertionLocation();
-    const tmpl = this._createElement(token2.tagName, NS.HTML, token2.attrs, insertionLocation.parent);
-    const content = this.treeAdapter.createDocumentFragment();
-    this.treeAdapter.setTemplateContent(tmpl, content);
-    this._attachElementToTree(tmpl, token2.location, insertionLocation);
-    this.openElements.push(tmpl, token2.tagID);
-    if (this.options.sourceCodeLocationInfo)
-      this.treeAdapter.setNodeSourceCodeLocation(content, null);
-  }
-  /** @protected */
-  _insertFakeRootElement() {
-    const element = this._createElement(TAG_NAMES.HTML, NS.HTML, [], this.document);
-    if (this.options.sourceCodeLocationInfo)
-      this.treeAdapter.setNodeSourceCodeLocation(element, null);
-    this.treeAdapter.appendChild(this.document, element);
-    this.openElements.push(element, TAG_ID.HTML);
-  }
-  /** @protected */
-  _appendCommentNode(token2, parent) {
-    const commentNode = this.treeAdapter.createCommentNode(token2.data);
-    this.treeAdapter.appendChild(parent, commentNode);
-    if (this.options.sourceCodeLocationInfo) {
-      this.treeAdapter.setNodeSourceCodeLocation(commentNode, token2.location);
-    }
-  }
-  /** @protected */
-  _insertCharacters(token2) {
-    let parent;
-    let beforeElement;
-    if (this._shouldFosterParentOnInsertion()) {
-      ({ parent, beforeElement } = this._findFosterParentingLocation());
-      if (beforeElement) {
-        this.treeAdapter.insertTextBefore(parent, token2.chars, beforeElement);
-      } else {
-        this.treeAdapter.insertText(parent, token2.chars);
-      }
-    } else {
-      parent = this.openElements.currentTmplContentOrNode;
-      this.treeAdapter.insertText(parent, token2.chars);
-    }
-    if (!token2.location)
-      return;
-    const siblings = this.treeAdapter.getChildNodes(parent);
-    const textNodeIdx = beforeElement ? siblings.lastIndexOf(beforeElement) : siblings.length;
-    const textNode = siblings[textNodeIdx - 1];
-    const tnLoc = this.treeAdapter.getNodeSourceCodeLocation(textNode);
-    if (tnLoc) {
-      const { endLine, endCol, endOffset } = token2.location;
-      this.treeAdapter.updateNodeSourceCodeLocation(textNode, { endLine, endCol, endOffset });
-    } else if (this.options.sourceCodeLocationInfo) {
-      this.treeAdapter.setNodeSourceCodeLocation(textNode, token2.location);
-    }
-  }
-  /** @protected */
-  _adoptNodes(donor, recipient) {
-    const children = [...this.treeAdapter.getChildNodes(donor)];
-    for (let i2 = children.length - 1; i2 >= 0; i2--) {
-      this.treeAdapter.detachNode(children[i2]);
-    }
-    for (const child3 of children) {
-      this.treeAdapter.appendChild(recipient, child3);
-    }
-  }
-  /** @protected */
-  _setEndLocation(element, closingToken) {
-    if (this.treeAdapter.getNodeSourceCodeLocation(element) && closingToken.location) {
-      const ctLoc = closingToken.location;
-      const tn = this.treeAdapter.getTagName(element);
-      const endLoc = (
-        // NOTE: For cases like <p> <p> </p> - First 'p' closes without a closing
-        // tag and for cases like <td> <p> </td> - 'p' closes without a closing tag.
-        closingToken.type === TokenType.END_TAG && tn === closingToken.tagName ? {
-          endTag: { ...ctLoc },
-          endLine: ctLoc.endLine,
-          endCol: ctLoc.endCol,
-          endOffset: ctLoc.endOffset
-        } : {
-          endLine: ctLoc.startLine,
-          endCol: ctLoc.startCol,
-          endOffset: ctLoc.startOffset
-        }
-      );
-      this.treeAdapter.updateNodeSourceCodeLocation(element, endLoc);
-    }
-  }
-  //Token processing
-  shouldProcessStartTagTokenInForeignContent(token2) {
-    if (!this.currentNotInHTML)
-      return false;
-    let current;
-    let currentTagId;
-    if (this.openElements.stackTop === 0 && this.fragmentContext) {
-      current = this.fragmentContext;
-      currentTagId = this.fragmentContextID;
-    } else {
-      ({ current, currentTagId } = this.openElements);
-    }
-    if (token2.tagID === TAG_ID.SVG && this.treeAdapter.getTagName(current) === TAG_NAMES.ANNOTATION_XML && this.treeAdapter.getNamespaceURI(current) === NS.MATHML) {
-      return false;
-    }
-    return (
-      // Check that `current` is not an integration point for HTML or MathML elements.
-      this.tokenizer.inForeignNode || // If it _is_ an integration point, then we might have to check that it is not an HTML
-      // integration point.
-      (token2.tagID === TAG_ID.MGLYPH || token2.tagID === TAG_ID.MALIGNMARK) && currentTagId !== void 0 && !this._isIntegrationPoint(currentTagId, current, NS.HTML)
-    );
-  }
-  /** @protected */
-  _processToken(token2) {
-    switch (token2.type) {
-      case TokenType.CHARACTER: {
-        this.onCharacter(token2);
-        break;
-      }
-      case TokenType.NULL_CHARACTER: {
-        this.onNullCharacter(token2);
-        break;
-      }
-      case TokenType.COMMENT: {
-        this.onComment(token2);
-        break;
-      }
-      case TokenType.DOCTYPE: {
-        this.onDoctype(token2);
-        break;
-      }
-      case TokenType.START_TAG: {
-        this._processStartTag(token2);
-        break;
-      }
-      case TokenType.END_TAG: {
-        this.onEndTag(token2);
-        break;
-      }
-      case TokenType.EOF: {
-        this.onEof(token2);
-        break;
-      }
-      case TokenType.WHITESPACE_CHARACTER: {
-        this.onWhitespaceCharacter(token2);
-        break;
-      }
-    }
-  }
-  /** @protected */
-  _isIntegrationPoint(tid, element, foreignNS) {
-    var _a;
-    const ns = this.treeAdapter.getNamespaceURI(element);
-    if (tid === TAG_ID.ANNOTATION_XML && ns === NS.MATHML && foreignNS !== NS.MATHML) {
-      const verdicts = (_a = this.annotationXmlIntegrationPoints) !== null && _a !== void 0 ? _a : this.annotationXmlIntegrationPoints = /* @__PURE__ */ new Map();
-      let isIntegrationPoint2 = verdicts.get(element);
-      if (isIntegrationPoint2 === void 0) {
-        isIntegrationPoint2 = isIntegrationPoint(tid, ns, this.treeAdapter.getAttrList(element));
-        verdicts.set(element, isIntegrationPoint2);
-      }
-      return isIntegrationPoint2;
-    }
-    return isIntegrationPoint(tid, ns, EMPTY_ATTRS, foreignNS);
-  }
-  //Active formatting elements reconstruction
-  /** @protected */
-  _reconstructActiveFormattingElements() {
-    let oldest = null;
-    for (let entry = this.activeFormattingElements.newest; entry !== null && entry.type === EntryType.Element && !this.openElements.contains(entry.element); entry = entry.older) {
-      oldest = entry;
-    }
-    for (let entry = oldest; entry !== null && entry.type === EntryType.Element; entry = entry.newer) {
-      this._insertElement(entry.token, this.treeAdapter.getNamespaceURI(entry.element));
-      this.activeFormattingElements.replaceElement(entry, this.openElements.current);
-    }
-  }
-  //Close elements
-  /** @protected */
-  _closeTableCell() {
-    this.openElements.generateImpliedEndTags();
-    this.openElements.popUntilTableCellPopped();
-    this.activeFormattingElements.clearToLastMarker();
-    this.insertionMode = InsertionMode.IN_ROW;
-  }
-  /** @protected */
-  _closePElement() {
-    this.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.P);
-    this.openElements.popUntilTagNamePopped(TAG_ID.P);
-  }
-  //Insertion modes
-  /** @protected */
-  _resetInsertionMode() {
-    const i2 = this.openElements.indexOfTopmostOf(INSERTION_MODE_TAGS);
-    const tn = i2 === 0 && this.fragmentContext ? this.fragmentContextID : this.openElements.tagIDs[i2];
-    const node = i2 === 0 && this.fragmentContext ? this.fragmentContext : this.openElements.items[i2];
-    if (node !== void 0 && this.treeAdapter.getNamespaceURI(node) === NS.HTML) {
-      switch (tn) {
-        case TAG_ID.TR: {
-          this.insertionMode = InsertionMode.IN_ROW;
-          return;
-        }
-        case TAG_ID.TBODY:
-        case TAG_ID.THEAD:
-        case TAG_ID.TFOOT: {
-          this.insertionMode = InsertionMode.IN_TABLE_BODY;
-          return;
-        }
-        case TAG_ID.CAPTION: {
-          this.insertionMode = InsertionMode.IN_CAPTION;
-          return;
-        }
-        case TAG_ID.COLGROUP: {
-          this.insertionMode = InsertionMode.IN_COLUMN_GROUP;
-          return;
-        }
-        case TAG_ID.TABLE: {
-          this.insertionMode = InsertionMode.IN_TABLE;
-          return;
-        }
-        case TAG_ID.BODY: {
-          this.insertionMode = InsertionMode.IN_BODY;
-          return;
-        }
-        case TAG_ID.FRAMESET: {
-          this.insertionMode = InsertionMode.IN_FRAMESET;
-          return;
-        }
-        case TAG_ID.SELECT: {
-          this._resetInsertionModeForSelect(i2);
-          return;
-        }
-        case TAG_ID.TEMPLATE: {
-          this.insertionMode = this.tmplInsertionModeStack[this.tmplInsertionModeStack.length - 1];
-          return;
-        }
-        case TAG_ID.HTML: {
-          this.insertionMode = this.headElement ? InsertionMode.AFTER_HEAD : InsertionMode.BEFORE_HEAD;
-          return;
-        }
-        case TAG_ID.TD:
-        case TAG_ID.TH: {
-          if (i2 > 0) {
-            this.insertionMode = InsertionMode.IN_CELL;
-            return;
-          }
-          break;
-        }
-        case TAG_ID.HEAD: {
-          if (i2 > 0) {
-            this.insertionMode = InsertionMode.IN_HEAD;
-            return;
-          }
-          break;
-        }
-      }
-    }
-    this.insertionMode = InsertionMode.IN_BODY;
-  }
-  /** @protected */
-  _resetInsertionModeForSelect(selectIdx) {
-    if (selectIdx > 0) {
-      const tableIdx = this.openElements.indexOfTopmost(TAG_ID.TABLE);
-      if (tableIdx > 0 && tableIdx > this.openElements.indexOfTopmost(TAG_ID.TEMPLATE)) {
-        this.insertionMode = InsertionMode.IN_SELECT_IN_TABLE;
-        return;
-      }
-    }
-    this.insertionMode = InsertionMode.IN_SELECT;
-  }
-  //Foster parenting
-  /** @protected */
-  _isElementCausesFosterParenting(tn) {
-    return TABLE_STRUCTURE_TAGS.has(tn);
-  }
-  /** @protected */
-  _shouldFosterParentOnInsertion() {
-    return this.fosterParentingEnabled && this.openElements.currentTagId !== void 0 && this._isElementCausesFosterParenting(this.openElements.currentTagId);
-  }
-  /** @protected */
-  _findFosterParentingLocation() {
-    const { openElements } = this;
-    const tableIdx = openElements.indexOfTopmost(TAG_ID.TABLE);
-    const templateIdx = openElements.indexOfTopmost(TAG_ID.TEMPLATE);
-    if (templateIdx > tableIdx) {
-      return {
-        parent: this.treeAdapter.getTemplateContent(openElements.items[templateIdx]),
-        beforeElement: null
-      };
-    }
-    if (tableIdx !== -1) {
-      const table = openElements.items[tableIdx];
-      const parent = this.treeAdapter.getParentNode(table);
-      if (parent) {
-        return { parent, beforeElement: table };
-      }
-      return { parent: openElements.items[openElements.slotBelow(tableIdx)], beforeElement: null };
-    }
-    return { parent: openElements.items[0], beforeElement: null };
-  }
-  /** @protected */
-  _fosterParentElement(element) {
-    const location = this._findFosterParentingLocation();
-    if (location.beforeElement) {
-      this.treeAdapter.insertBefore(location.parent, element, location.beforeElement);
-    } else {
-      this.treeAdapter.appendChild(location.parent, element);
-    }
-  }
-  //Special elements
-  /** @protected */
-  _isSpecialElement(element, id) {
-    const ns = this.treeAdapter.getNamespaceURI(element);
-    return SPECIAL_ELEMENTS[ns].has(id);
-  }
-  /** @internal */
-  onCharacter(token2) {
-    this.skipNextNewLine = false;
-    if (this.tokenizer.inForeignNode) {
-      characterInForeignContent(this, token2);
-      return;
-    }
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        tokenBeforeHtml(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        tokenBeforeHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        tokenInHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        tokenInHeadNoScript(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        tokenAfterHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_BODY:
-      case InsertionMode.IN_CAPTION:
-      case InsertionMode.IN_CELL:
-      case InsertionMode.IN_TEMPLATE: {
-        characterInBody(this, token2);
-        break;
-      }
-      case InsertionMode.TEXT:
-      case InsertionMode.IN_SELECT:
-      case InsertionMode.IN_SELECT_IN_TABLE: {
-        this._insertCharacters(token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW: {
-        characterInTable(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        characterInTableText(this, token2);
-        break;
-      }
-      case InsertionMode.IN_COLUMN_GROUP: {
-        tokenInColumnGroup(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        tokenAfterBody(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY: {
-        tokenAfterAfterBody(this, token2);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onNullCharacter(token2) {
-    this.skipNextNewLine = false;
-    if (this.tokenizer.inForeignNode) {
-      nullCharacterInForeignContent(this, token2);
-      return;
-    }
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        tokenBeforeHtml(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        tokenBeforeHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        tokenInHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        tokenInHeadNoScript(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        tokenAfterHead(this, token2);
-        break;
-      }
-      case InsertionMode.TEXT: {
-        this._insertCharacters(token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW: {
-        characterInTable(this, token2);
-        break;
-      }
-      case InsertionMode.IN_COLUMN_GROUP: {
-        tokenInColumnGroup(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        tokenAfterBody(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY: {
-        tokenAfterAfterBody(this, token2);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onComment(token2) {
-    this.skipNextNewLine = false;
-    if (this.currentNotInHTML) {
-      appendComment(this, token2);
-      return;
-    }
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL:
-      case InsertionMode.BEFORE_HTML:
-      case InsertionMode.BEFORE_HEAD:
-      case InsertionMode.IN_HEAD:
-      case InsertionMode.IN_HEAD_NO_SCRIPT:
-      case InsertionMode.AFTER_HEAD:
-      case InsertionMode.IN_BODY:
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_CAPTION:
-      case InsertionMode.IN_COLUMN_GROUP:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW:
-      case InsertionMode.IN_CELL:
-      case InsertionMode.IN_SELECT:
-      case InsertionMode.IN_SELECT_IN_TABLE:
-      case InsertionMode.IN_TEMPLATE:
-      case InsertionMode.IN_FRAMESET:
-      case InsertionMode.AFTER_FRAMESET: {
-        appendComment(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        appendCommentToRootHtmlElement(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY:
-      case InsertionMode.AFTER_AFTER_FRAMESET: {
-        appendCommentToDocument(this, token2);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onDoctype(token2) {
-    this.skipNextNewLine = false;
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        doctypeInInitialMode(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD:
-      case InsertionMode.IN_HEAD:
-      case InsertionMode.IN_HEAD_NO_SCRIPT:
-      case InsertionMode.AFTER_HEAD: {
-        this._err(token2, ERR.misplacedDoctype);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token2);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onStartTag(token2) {
-    this.skipNextNewLine = false;
-    this.currentToken = token2;
-    this._processStartTag(token2);
-    if (token2.selfClosing && !token2.ackSelfClosing) {
-      this._err(token2, ERR.nonVoidHtmlElementStartTagWithTrailingSolidus);
-    }
-  }
-  /**
-   * Processes a given start tag.
-   *
-   * `onStartTag` checks if a self-closing tag was recognized. When a token
-   * is moved inbetween multiple insertion modes, this check for self-closing
-   * could lead to false positives. To avoid this, `_processStartTag` is used
-   * for nested calls.
-   *
-   * @param token The token to process.
-   * @protected
-   */
-  _processStartTag(token2) {
-    if (this.shouldProcessStartTagTokenInForeignContent(token2)) {
-      startTagInForeignContent(this, token2);
-    } else {
-      this._startTagOutsideForeignContent(token2);
-    }
-  }
-  /** @protected */
-  _startTagOutsideForeignContent(token2) {
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        startTagBeforeHtml(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        startTagBeforeHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        startTagInHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        startTagInHeadNoScript(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        startTagAfterHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_BODY: {
-        startTagInBody(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE: {
-        startTagInTable(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token2);
-        break;
-      }
-      case InsertionMode.IN_CAPTION: {
-        startTagInCaption(this, token2);
-        break;
-      }
-      case InsertionMode.IN_COLUMN_GROUP: {
-        startTagInColumnGroup(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE_BODY: {
-        startTagInTableBody(this, token2);
-        break;
-      }
-      case InsertionMode.IN_ROW: {
-        startTagInRow(this, token2);
-        break;
-      }
-      case InsertionMode.IN_CELL: {
-        startTagInCell(this, token2);
-        break;
-      }
-      case InsertionMode.IN_SELECT: {
-        startTagInSelect(this, token2);
-        break;
-      }
-      case InsertionMode.IN_SELECT_IN_TABLE: {
-        startTagInSelectInTable(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TEMPLATE: {
-        startTagInTemplate(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        startTagAfterBody(this, token2);
-        break;
-      }
-      case InsertionMode.IN_FRAMESET: {
-        startTagInFrameset(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_FRAMESET: {
-        startTagAfterFrameset(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY: {
-        startTagAfterAfterBody(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_FRAMESET: {
-        startTagAfterAfterFrameset(this, token2);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onEndTag(token2) {
-    this.skipNextNewLine = false;
-    this.currentToken = token2;
-    if (this.currentNotInHTML) {
-      endTagInForeignContent(this, token2);
-    } else {
-      this._endTagOutsideForeignContent(token2);
-    }
-  }
-  /** @protected */
-  _endTagOutsideForeignContent(token2) {
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        endTagBeforeHtml(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        endTagBeforeHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        endTagInHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        endTagInHeadNoScript(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        endTagAfterHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_BODY: {
-        endTagInBody(this, token2);
-        break;
-      }
-      case InsertionMode.TEXT: {
-        endTagInText(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE: {
-        endTagInTable(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token2);
-        break;
-      }
-      case InsertionMode.IN_CAPTION: {
-        endTagInCaption(this, token2);
-        break;
-      }
-      case InsertionMode.IN_COLUMN_GROUP: {
-        endTagInColumnGroup(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE_BODY: {
-        endTagInTableBody(this, token2);
-        break;
-      }
-      case InsertionMode.IN_ROW: {
-        endTagInRow(this, token2);
-        break;
-      }
-      case InsertionMode.IN_CELL: {
-        endTagInCell(this, token2);
-        break;
-      }
-      case InsertionMode.IN_SELECT: {
-        endTagInSelect(this, token2);
-        break;
-      }
-      case InsertionMode.IN_SELECT_IN_TABLE: {
-        endTagInSelectInTable(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TEMPLATE: {
-        endTagInTemplate(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_BODY: {
-        endTagAfterBody(this, token2);
-        break;
-      }
-      case InsertionMode.IN_FRAMESET: {
-        endTagInFrameset(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_FRAMESET: {
-        endTagAfterFrameset(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_AFTER_BODY: {
-        tokenAfterAfterBody(this, token2);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onEof(token2) {
-    switch (this.insertionMode) {
-      case InsertionMode.INITIAL: {
-        tokenInInitialMode(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HTML: {
-        tokenBeforeHtml(this, token2);
-        break;
-      }
-      case InsertionMode.BEFORE_HEAD: {
-        tokenBeforeHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD: {
-        tokenInHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_HEAD_NO_SCRIPT: {
-        tokenInHeadNoScript(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_HEAD: {
-        tokenAfterHead(this, token2);
-        break;
-      }
-      case InsertionMode.IN_BODY:
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_CAPTION:
-      case InsertionMode.IN_COLUMN_GROUP:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW:
-      case InsertionMode.IN_CELL:
-      case InsertionMode.IN_SELECT:
-      case InsertionMode.IN_SELECT_IN_TABLE: {
-        eofInBody(this, token2);
-        break;
-      }
-      case InsertionMode.TEXT: {
-        eofInText(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        tokenInTableText(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TEMPLATE: {
-        eofInTemplate(this, token2);
-        break;
-      }
-      case InsertionMode.AFTER_BODY:
-      case InsertionMode.IN_FRAMESET:
-      case InsertionMode.AFTER_FRAMESET:
-      case InsertionMode.AFTER_AFTER_BODY:
-      case InsertionMode.AFTER_AFTER_FRAMESET: {
-        stopParsing(this, token2);
-        break;
-      }
-      default:
-    }
-  }
-  /** @internal */
-  onWhitespaceCharacter(token2) {
-    if (this.skipNextNewLine) {
-      this.skipNextNewLine = false;
-      if (token2.chars.charCodeAt(0) === CODE_POINTS.LINE_FEED) {
-        if (token2.chars.length === 1) {
-          return;
-        }
-        token2.chars = token2.chars.substr(1);
-      }
-    }
-    if (this.tokenizer.inForeignNode) {
-      this._insertCharacters(token2);
-      return;
-    }
-    switch (this.insertionMode) {
-      case InsertionMode.IN_HEAD:
-      case InsertionMode.IN_HEAD_NO_SCRIPT:
-      case InsertionMode.AFTER_HEAD:
-      case InsertionMode.TEXT:
-      case InsertionMode.IN_COLUMN_GROUP:
-      case InsertionMode.IN_SELECT:
-      case InsertionMode.IN_SELECT_IN_TABLE:
-      case InsertionMode.IN_FRAMESET:
-      case InsertionMode.AFTER_FRAMESET: {
-        this._insertCharacters(token2);
-        break;
-      }
-      case InsertionMode.IN_BODY:
-      case InsertionMode.IN_CAPTION:
-      case InsertionMode.IN_CELL:
-      case InsertionMode.IN_TEMPLATE:
-      case InsertionMode.AFTER_BODY:
-      case InsertionMode.AFTER_AFTER_BODY:
-      case InsertionMode.AFTER_AFTER_FRAMESET: {
-        whitespaceCharacterInBody(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE:
-      case InsertionMode.IN_TABLE_BODY:
-      case InsertionMode.IN_ROW: {
-        characterInTable(this, token2);
-        break;
-      }
-      case InsertionMode.IN_TABLE_TEXT: {
-        whitespaceCharacterInTableText(this, token2);
-        break;
-      }
-      default:
-    }
-  }
-};
-function aaObtainFormattingElementEntry(p, token2) {
-  let formattingElementEntry = p.activeFormattingElements.getElementEntryInScopeWithTagName(token2.tagName);
-  if (formattingElementEntry) {
-    if (!p.openElements.contains(formattingElementEntry.element)) {
-      p.activeFormattingElements.removeEntry(formattingElementEntry);
-      formattingElementEntry = null;
-    } else if (!p.openElements.hasInScope(token2.tagID, formattingElementEntry.element)) {
-      formattingElementEntry = null;
-    }
-  } else {
-    genericEndTagInBody(p, token2);
-  }
-  return formattingElementEntry;
-}
-function aaObtainFurthestBlock(p, formattingElementEntry) {
-  const { openElements } = p;
-  const formattingIdx = openElements._indexOf(formattingElementEntry.element);
-  for (let idx = openElements.slotAbove(formattingIdx); idx !== -1; idx = openElements.slotAbove(idx)) {
-    if (p._isSpecialElement(openElements.items[idx], openElements.tagIDs[idx])) {
-      return idx;
-    }
-  }
-  openElements.shortenToLength(formattingIdx);
-  p.activeFormattingElements.removeEntry(formattingElementEntry);
-  return -1;
-}
-function aaInnerLoop(p, furthestBlockIdx, formattingElement) {
-  const furthestBlock = p.openElements.items[furthestBlockIdx];
-  let lastElement = furthestBlock;
-  let nextIdx = p.openElements.slotBelow(furthestBlockIdx);
-  const intendedParent = p.openElements.getCommonAncestor(formattingElement);
-  for (let i2 = 0, idx = nextIdx; p.openElements.items[idx] !== formattingElement; i2++, idx = nextIdx) {
-    let element = p.openElements.items[idx];
-    nextIdx = p.openElements.slotBelow(idx);
-    const elementEntry = p.activeFormattingElements.getElementEntry(element);
-    const counterOverflow = elementEntry && i2 >= AA_INNER_LOOP_ITER;
-    const shouldRemoveFromOpenElements = !elementEntry || counterOverflow;
-    if (shouldRemoveFromOpenElements) {
-      if (counterOverflow) {
-        p.activeFormattingElements.removeEntry(elementEntry);
-      }
-      p.openElements.removeAt(idx);
-    } else {
-      element = aaRecreateElementFromEntry(p, elementEntry, intendedParent);
-      if (lastElement === furthestBlock) {
-        p.activeFormattingElements.bookmark = elementEntry;
-      }
-      p.treeAdapter.detachNode(lastElement);
-      p.treeAdapter.appendChild(element, lastElement);
-      lastElement = element;
-    }
-  }
-  return lastElement;
-}
-function aaRecreateElementFromEntry(p, elementEntry, intendedParent) {
-  const ns = p.treeAdapter.getNamespaceURI(elementEntry.element);
-  const newElement = p._createElement(elementEntry.token.tagName, ns, elementEntry.token.attrs, intendedParent);
-  p.openElements.replace(elementEntry.element, newElement);
-  p.activeFormattingElements.replaceElement(elementEntry, newElement);
-  return newElement;
-}
-function aaInsertLastNodeInCommonAncestor(p, commonAncestor, lastElement) {
-  const tn = p.treeAdapter.getTagName(commonAncestor);
-  const tid = getTagID(tn);
-  if (p._isElementCausesFosterParenting(tid)) {
-    p._fosterParentElement(lastElement);
-  } else {
-    const ns = p.treeAdapter.getNamespaceURI(commonAncestor);
-    if (tid === TAG_ID.TEMPLATE && ns === NS.HTML) {
-      commonAncestor = p.treeAdapter.getTemplateContent(commonAncestor);
-    }
-    p.treeAdapter.appendChild(commonAncestor, lastElement);
-  }
-}
-function aaReplaceFormattingElement(p, furthestBlock, formattingElementEntry) {
-  const ns = p.treeAdapter.getNamespaceURI(formattingElementEntry.element);
-  const { token: token2 } = formattingElementEntry;
-  const newElement = p._createElement(token2.tagName, ns, token2.attrs, furthestBlock);
-  p._adoptNodes(furthestBlock, newElement);
-  p.treeAdapter.appendChild(furthestBlock, newElement);
-  p.activeFormattingElements.insertElementAfterBookmark(newElement, token2);
-  p.activeFormattingElements.removeEntry(formattingElementEntry);
-  const formattingIdx = p.openElements._indexOf(formattingElementEntry.element);
-  let furthestBlockIdx = p.openElements.slotAbove(formattingIdx);
-  while (p.openElements.items[furthestBlockIdx] !== furthestBlock) {
-    furthestBlockIdx = p.openElements.slotAbove(furthestBlockIdx);
-  }
-  p.openElements.replaceFormattingElement(formattingIdx, furthestBlockIdx, newElement, token2.tagID);
-}
-function callAdoptionAgency(p, token2) {
-  const { current, currentTagId } = p.openElements;
-  if (currentTagId === token2.tagID && p.treeAdapter.getNamespaceURI(current) === NS.HTML && !p.activeFormattingElements.getElementEntry(current)) {
-    p.openElements.pop();
-    return;
-  }
-  for (let i2 = 0; i2 < AA_OUTER_LOOP_ITER; i2++) {
-    const formattingElementEntry = aaObtainFormattingElementEntry(p, token2);
-    if (!formattingElementEntry) {
-      break;
-    }
-    const furthestBlockIdx = aaObtainFurthestBlock(p, formattingElementEntry);
-    if (furthestBlockIdx === -1) {
-      break;
-    }
-    const furthestBlock = p.openElements.items[furthestBlockIdx];
-    p.activeFormattingElements.bookmark = formattingElementEntry;
-    const lastElement = aaInnerLoop(p, furthestBlockIdx, formattingElementEntry.element);
-    const commonAncestor = p.openElements.getCommonAncestor(formattingElementEntry.element);
-    p.treeAdapter.detachNode(lastElement);
-    if (commonAncestor)
-      aaInsertLastNodeInCommonAncestor(p, commonAncestor, lastElement);
-    aaReplaceFormattingElement(p, furthestBlock, formattingElementEntry);
-  }
-}
-function appendComment(p, token2) {
-  p._appendCommentNode(token2, p.openElements.currentTmplContentOrNode);
-}
-function appendCommentToRootHtmlElement(p, token2) {
-  p._appendCommentNode(token2, p.openElements.items[0]);
-}
-function appendCommentToDocument(p, token2) {
-  p._appendCommentNode(token2, p.document);
-}
-function stopParsing(p, token2) {
-  p.stopped = true;
-  if (token2.location) {
-    const target2 = p.fragmentContext ? 0 : 2;
-    for (let i2 = p.openElements.stackTop; i2 >= target2; i2 = p.openElements.slotBelow(i2)) {
-      p._setEndLocation(p.openElements.items[i2], token2);
-    }
-    if (!p.fragmentContext && p.openElements.stackTop >= 0) {
-      const htmlElement = p.openElements.items[0];
-      const htmlLocation = p.treeAdapter.getNodeSourceCodeLocation(htmlElement);
-      if (htmlLocation && !htmlLocation.endTag) {
-        p._setEndLocation(htmlElement, token2);
-        if (p.openElements.stackTop >= 1) {
-          const bodyElement = p.openElements.items[1];
-          const bodyLocation = p.treeAdapter.getNodeSourceCodeLocation(bodyElement);
-          if (bodyLocation && !bodyLocation.endTag) {
-            p._setEndLocation(bodyElement, token2);
-          }
-        }
-      }
-    }
-  }
-}
-function doctypeInInitialMode(p, token2) {
-  p._setDocumentType(token2);
-  const mode = token2.forceQuirks ? DOCUMENT_MODE.QUIRKS : getDocumentMode(token2);
-  if (!isConforming(token2)) {
-    p._err(token2, ERR.nonConformingDoctype);
-  }
-  p.treeAdapter.setDocumentMode(p.document, mode);
-  p.insertionMode = InsertionMode.BEFORE_HTML;
-}
-function tokenInInitialMode(p, token2) {
-  p._err(token2, ERR.missingDoctype, true);
-  p.treeAdapter.setDocumentMode(p.document, DOCUMENT_MODE.QUIRKS);
-  p.insertionMode = InsertionMode.BEFORE_HTML;
-  p._processToken(token2);
-}
-function startTagBeforeHtml(p, token2) {
-  if (token2.tagID === TAG_ID.HTML) {
-    p._insertElement(token2, NS.HTML);
-    p.insertionMode = InsertionMode.BEFORE_HEAD;
-  } else {
-    tokenBeforeHtml(p, token2);
-  }
-}
-function endTagBeforeHtml(p, token2) {
-  const tn = token2.tagID;
-  if (tn === TAG_ID.HTML || tn === TAG_ID.HEAD || tn === TAG_ID.BODY || tn === TAG_ID.BR) {
-    tokenBeforeHtml(p, token2);
-  }
-}
-function tokenBeforeHtml(p, token2) {
-  p._insertFakeRootElement();
-  p.insertionMode = InsertionMode.BEFORE_HEAD;
-  p._processToken(token2);
-}
-function startTagBeforeHead(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.HEAD: {
-      p._insertElement(token2, NS.HTML);
-      p.headElement = p.openElements.current;
-      p.insertionMode = InsertionMode.IN_HEAD;
-      break;
-    }
-    default: {
-      tokenBeforeHead(p, token2);
-    }
-  }
-}
-function endTagBeforeHead(p, token2) {
-  const tn = token2.tagID;
-  if (tn === TAG_ID.HEAD || tn === TAG_ID.BODY || tn === TAG_ID.HTML || tn === TAG_ID.BR) {
-    tokenBeforeHead(p, token2);
-  } else {
-    p._err(token2, ERR.endTagWithoutMatchingOpenElement);
-  }
-}
-function tokenBeforeHead(p, token2) {
-  p._insertFakeElement(TAG_NAMES.HEAD, TAG_ID.HEAD);
-  p.headElement = p.openElements.current;
-  p.insertionMode = InsertionMode.IN_HEAD;
-  p._processToken(token2);
-}
-function startTagInHead(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.BASE:
-    case TAG_ID.BASEFONT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.LINK:
-    case TAG_ID.META: {
-      p._appendElement(token2, NS.HTML);
-      token2.ackSelfClosing = true;
-      break;
-    }
-    case TAG_ID.TITLE: {
-      p._switchToTextParsing(token2, TokenizerMode.RCDATA);
-      break;
-    }
-    case TAG_ID.NOSCRIPT: {
-      if (p.options.scriptingEnabled) {
-        p._switchToTextParsing(token2, TokenizerMode.RAWTEXT);
-      } else {
-        p._insertElement(token2, NS.HTML);
-        p.insertionMode = InsertionMode.IN_HEAD_NO_SCRIPT;
-      }
-      break;
-    }
-    case TAG_ID.NOFRAMES:
-    case TAG_ID.STYLE: {
-      p._switchToTextParsing(token2, TokenizerMode.RAWTEXT);
-      break;
-    }
-    case TAG_ID.SCRIPT: {
-      p._switchToTextParsing(token2, TokenizerMode.SCRIPT_DATA);
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      p._insertTemplate(token2);
-      p.activeFormattingElements.insertMarker();
-      p.framesetOk = false;
-      p.insertionMode = InsertionMode.IN_TEMPLATE;
-      p.tmplInsertionModeStack.push(InsertionMode.IN_TEMPLATE);
-      break;
-    }
-    case TAG_ID.HEAD: {
-      p._err(token2, ERR.misplacedStartTagForHeadElement);
-      break;
-    }
-    default: {
-      tokenInHead(p, token2);
-    }
-  }
-}
-function endTagInHead(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HEAD: {
-      p.openElements.pop();
-      p.insertionMode = InsertionMode.AFTER_HEAD;
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.BR:
-    case TAG_ID.HTML: {
-      tokenInHead(p, token2);
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token2);
-      break;
-    }
-    default: {
-      p._err(token2, ERR.endTagWithoutMatchingOpenElement);
-    }
-  }
-}
-function templateEndTagInHead(p, token2) {
-  if (p.openElements.tmplCount > 0) {
-    p.openElements.generateImpliedEndTagsThoroughly();
-    if (p.openElements.currentTagId !== TAG_ID.TEMPLATE) {
-      p._err(token2, ERR.closingOfElementWithOpenChildElements);
-    }
-    p.openElements.popUntilTagNamePopped(TAG_ID.TEMPLATE);
-    p.activeFormattingElements.clearToLastMarker();
-    p.tmplInsertionModeStack.pop();
-    p._resetInsertionMode();
-  } else {
-    p._err(token2, ERR.endTagWithoutMatchingOpenElement);
-  }
-}
-function tokenInHead(p, token2) {
-  p.openElements.pop();
-  p.insertionMode = InsertionMode.AFTER_HEAD;
-  p._processToken(token2);
-}
-function startTagInHeadNoScript(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.BASEFONT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.HEAD:
-    case TAG_ID.LINK:
-    case TAG_ID.META:
-    case TAG_ID.NOFRAMES:
-    case TAG_ID.STYLE: {
-      startTagInHead(p, token2);
-      break;
-    }
-    case TAG_ID.NOSCRIPT: {
-      p._err(token2, ERR.nestedNoscriptInHead);
-      break;
-    }
-    default: {
-      tokenInHeadNoScript(p, token2);
-    }
-  }
-}
-function endTagInHeadNoScript(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.NOSCRIPT: {
-      p.openElements.pop();
-      p.insertionMode = InsertionMode.IN_HEAD;
-      break;
-    }
-    case TAG_ID.BR: {
-      tokenInHeadNoScript(p, token2);
-      break;
-    }
-    default: {
-      p._err(token2, ERR.endTagWithoutMatchingOpenElement);
-    }
-  }
-}
-function tokenInHeadNoScript(p, token2) {
-  const errCode = token2.type === TokenType.EOF ? ERR.openElementsLeftAfterEof : ERR.disallowedContentInNoscriptInHead;
-  p._err(token2, errCode);
-  p.openElements.pop();
-  p.insertionMode = InsertionMode.IN_HEAD;
-  p._processToken(token2);
-}
-function startTagAfterHead(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.BODY: {
-      p._insertElement(token2, NS.HTML);
-      p.framesetOk = false;
-      p.insertionMode = InsertionMode.IN_BODY;
-      break;
-    }
-    case TAG_ID.FRAMESET: {
-      p._insertElement(token2, NS.HTML);
-      p.insertionMode = InsertionMode.IN_FRAMESET;
-      break;
-    }
-    case TAG_ID.BASE:
-    case TAG_ID.BASEFONT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.LINK:
-    case TAG_ID.META:
-    case TAG_ID.NOFRAMES:
-    case TAG_ID.SCRIPT:
-    case TAG_ID.STYLE:
-    case TAG_ID.TEMPLATE:
-    case TAG_ID.TITLE: {
-      p._err(token2, ERR.abandonedHeadElementChild);
-      p.openElements.push(p.headElement, TAG_ID.HEAD);
-      startTagInHead(p, token2);
-      p.openElements.remove(p.headElement);
-      break;
-    }
-    case TAG_ID.HEAD: {
-      p._err(token2, ERR.misplacedStartTagForHeadElement);
-      break;
-    }
-    default: {
-      tokenAfterHead(p, token2);
-    }
-  }
-}
-function endTagAfterHead(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.BODY:
-    case TAG_ID.HTML:
-    case TAG_ID.BR: {
-      tokenAfterHead(p, token2);
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token2);
-      break;
-    }
-    default: {
-      p._err(token2, ERR.endTagWithoutMatchingOpenElement);
-    }
-  }
-}
-function tokenAfterHead(p, token2) {
-  p._insertFakeElement(TAG_NAMES.BODY, TAG_ID.BODY);
-  p.insertionMode = InsertionMode.IN_BODY;
-  modeInBody(p, token2);
-}
-function modeInBody(p, token2) {
-  switch (token2.type) {
-    case TokenType.CHARACTER: {
-      characterInBody(p, token2);
-      break;
-    }
-    case TokenType.WHITESPACE_CHARACTER: {
-      whitespaceCharacterInBody(p, token2);
-      break;
-    }
-    case TokenType.COMMENT: {
-      appendComment(p, token2);
-      break;
-    }
-    case TokenType.START_TAG: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TokenType.END_TAG: {
-      endTagInBody(p, token2);
-      break;
-    }
-    case TokenType.EOF: {
-      eofInBody(p, token2);
-      break;
-    }
-    default:
-  }
-}
-function whitespaceCharacterInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  p._insertCharacters(token2);
-}
-function characterInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  p._insertCharacters(token2);
-  p.framesetOk = false;
-}
-function htmlStartTagInBody(p, token2) {
-  if (p.openElements.tmplCount === 0) {
-    p.treeAdapter.adoptAttributes(p.openElements.items[0], token2.attrs);
-  }
-}
-function bodyStartTagInBody(p, token2) {
-  const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
-  if (bodyElement && p.openElements.tmplCount === 0) {
-    p.framesetOk = false;
-    p.treeAdapter.adoptAttributes(bodyElement, token2.attrs);
-  }
-}
-function framesetStartTagInBody(p, token2) {
-  const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
-  if (p.framesetOk && bodyElement) {
-    p.treeAdapter.detachNode(bodyElement);
-    p.openElements.popAllUpToHtmlElement();
-    p._insertElement(token2, NS.HTML);
-    p.insertionMode = InsertionMode.IN_FRAMESET;
-  }
-}
-function addressStartTagInBody(p, token2) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token2, NS.HTML);
-}
-function numberedHeaderStartTagInBody(p, token2) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  if (p.openElements.currentTagId !== void 0 && NUMBERED_HEADERS.has(p.openElements.currentTagId)) {
-    p.openElements.pop();
-  }
-  p._insertElement(token2, NS.HTML);
-}
-function preStartTagInBody(p, token2) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token2, NS.HTML);
-  p.skipNextNewLine = true;
-  p.framesetOk = false;
-}
-function formStartTagInBody(p, token2) {
-  const inTemplate = p.openElements.tmplCount > 0;
-  if (!p.formElement || inTemplate) {
-    if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-      p._closePElement();
-    }
-    p._insertElement(token2, NS.HTML);
-    if (!inTemplate) {
-      p.formElement = p.openElements.current;
-    }
-  }
-}
-function listItemStartTagInBody(p, token2) {
-  p.framesetOk = false;
-  const idx = token2.tagID === TAG_ID.LI ? p.openElements.indexOfTopmost(TAG_ID.LI) : Math.max(p.openElements.indexOfTopmost(TAG_ID.DD), p.openElements.indexOfTopmost(TAG_ID.DT));
-  if (idx !== -1 && !p.openElements.hasListItemBoundaryAbove(idx)) {
-    const elementId = p.openElements.tagIDs[idx];
-    p.openElements.generateImpliedEndTagsWithExclusion(elementId);
-    p.openElements.popUntilTagNamePopped(elementId);
-  }
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token2, NS.HTML);
-}
-function plaintextStartTagInBody(p, token2) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token2, NS.HTML);
-  p.tokenizer.state = TokenizerMode.PLAINTEXT;
-}
-function buttonStartTagInBody(p, token2) {
-  if (p.openElements.hasInScope(TAG_ID.BUTTON)) {
-    p.openElements.generateImpliedEndTags();
-    p.openElements.popUntilTagNamePopped(TAG_ID.BUTTON);
-  }
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token2, NS.HTML);
-  p.framesetOk = false;
-}
-function aStartTagInBody(p, token2) {
-  const activeElementEntry = p.activeFormattingElements.getElementEntryInScopeWithTagName(TAG_NAMES.A);
-  if (activeElementEntry) {
-    callAdoptionAgency(p, token2);
-    p.openElements.remove(activeElementEntry.element);
-    p.activeFormattingElements.removeEntry(activeElementEntry);
-  }
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token2, NS.HTML);
-  p.activeFormattingElements.pushElement(p.openElements.current, token2);
-}
-function bStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token2, NS.HTML);
-  p.activeFormattingElements.pushElement(p.openElements.current, token2);
-}
-function nobrStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  if (p.openElements.hasInScope(TAG_ID.NOBR)) {
-    callAdoptionAgency(p, token2);
-    p._reconstructActiveFormattingElements();
-  }
-  p._insertElement(token2, NS.HTML);
-  p.activeFormattingElements.pushElement(p.openElements.current, token2);
-}
-function appletStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token2, NS.HTML);
-  p.activeFormattingElements.insertMarker();
-  p.framesetOk = false;
-}
-function tableStartTagInBody(p, token2) {
-  if (p.treeAdapter.getDocumentMode(p.document) !== DOCUMENT_MODE.QUIRKS && p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._insertElement(token2, NS.HTML);
-  p.framesetOk = false;
-  p.insertionMode = InsertionMode.IN_TABLE;
-}
-function areaStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  p._appendElement(token2, NS.HTML);
-  p.framesetOk = false;
-  token2.ackSelfClosing = true;
-}
-function isHiddenInput(token2) {
-  const inputType = getTokenAttr(token2, ATTRS.TYPE);
-  return inputType != null && inputType.toLowerCase() === HIDDEN_INPUT_TYPE;
-}
-function inputStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  p._appendElement(token2, NS.HTML);
-  if (!isHiddenInput(token2)) {
-    p.framesetOk = false;
-  }
-  token2.ackSelfClosing = true;
-}
-function paramStartTagInBody(p, token2) {
-  p._appendElement(token2, NS.HTML);
-  token2.ackSelfClosing = true;
-}
-function hrStartTagInBody(p, token2) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._appendElement(token2, NS.HTML);
-  p.framesetOk = false;
-  token2.ackSelfClosing = true;
-}
-function imageStartTagInBody(p, token2) {
-  token2.tagName = TAG_NAMES.IMG;
-  token2.tagID = TAG_ID.IMG;
-  areaStartTagInBody(p, token2);
-}
-function textareaStartTagInBody(p, token2) {
-  p._insertElement(token2, NS.HTML);
-  p.skipNextNewLine = true;
-  p.tokenizer.state = TokenizerMode.RCDATA;
-  p.originalInsertionMode = p.insertionMode;
-  p.framesetOk = false;
-  p.insertionMode = InsertionMode.TEXT;
-}
-function xmpStartTagInBody(p, token2) {
-  if (p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._closePElement();
-  }
-  p._reconstructActiveFormattingElements();
-  p.framesetOk = false;
-  p._switchToTextParsing(token2, TokenizerMode.RAWTEXT);
-}
-function iframeStartTagInBody(p, token2) {
-  p.framesetOk = false;
-  p._switchToTextParsing(token2, TokenizerMode.RAWTEXT);
-}
-function rawTextStartTagInBody(p, token2) {
-  p._switchToTextParsing(token2, TokenizerMode.RAWTEXT);
-}
-function selectStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token2, NS.HTML);
-  p.framesetOk = false;
-  p.insertionMode = p.insertionMode === InsertionMode.IN_TABLE || p.insertionMode === InsertionMode.IN_CAPTION || p.insertionMode === InsertionMode.IN_TABLE_BODY || p.insertionMode === InsertionMode.IN_ROW || p.insertionMode === InsertionMode.IN_CELL ? InsertionMode.IN_SELECT_IN_TABLE : InsertionMode.IN_SELECT;
-}
-function optgroupStartTagInBody(p, token2) {
-  if (p.openElements.currentTagId === TAG_ID.OPTION) {
-    p.openElements.pop();
-  }
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token2, NS.HTML);
-}
-function rbStartTagInBody(p, token2) {
-  if (p.openElements.hasInScope(TAG_ID.RUBY)) {
-    p.openElements.generateImpliedEndTags();
-  }
-  p._insertElement(token2, NS.HTML);
-}
-function rtStartTagInBody(p, token2) {
-  if (p.openElements.hasInScope(TAG_ID.RUBY)) {
-    p.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.RTC);
-  }
-  p._insertElement(token2, NS.HTML);
-}
-function mathStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  adjustTokenMathMLAttrs(token2);
-  adjustTokenXMLAttrs(token2);
-  if (token2.selfClosing) {
-    p._appendElement(token2, NS.MATHML);
-  } else {
-    p._insertElement(token2, NS.MATHML);
-  }
-  token2.ackSelfClosing = true;
-}
-function svgStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  adjustTokenSVGAttrs(token2);
-  adjustTokenXMLAttrs(token2);
-  if (token2.selfClosing) {
-    p._appendElement(token2, NS.SVG);
-  } else {
-    p._insertElement(token2, NS.SVG);
-  }
-  token2.ackSelfClosing = true;
-}
-function genericStartTagInBody(p, token2) {
-  p._reconstructActiveFormattingElements();
-  p._insertElement(token2, NS.HTML);
-}
-function startTagInBody(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.I:
-    case TAG_ID.S:
-    case TAG_ID.B:
-    case TAG_ID.U:
-    case TAG_ID.EM:
-    case TAG_ID.TT:
-    case TAG_ID.BIG:
-    case TAG_ID.CODE:
-    case TAG_ID.FONT:
-    case TAG_ID.SMALL:
-    case TAG_ID.STRIKE:
-    case TAG_ID.STRONG: {
-      bStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.A: {
-      aStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.H1:
-    case TAG_ID.H2:
-    case TAG_ID.H3:
-    case TAG_ID.H4:
-    case TAG_ID.H5:
-    case TAG_ID.H6: {
-      numberedHeaderStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.P:
-    case TAG_ID.DL:
-    case TAG_ID.OL:
-    case TAG_ID.UL:
-    case TAG_ID.DIV:
-    case TAG_ID.DIR:
-    case TAG_ID.NAV:
-    case TAG_ID.MAIN:
-    case TAG_ID.MENU:
-    case TAG_ID.ASIDE:
-    case TAG_ID.CENTER:
-    case TAG_ID.FIGURE:
-    case TAG_ID.FOOTER:
-    case TAG_ID.HEADER:
-    case TAG_ID.HGROUP:
-    case TAG_ID.DIALOG:
-    case TAG_ID.DETAILS:
-    case TAG_ID.ADDRESS:
-    case TAG_ID.ARTICLE:
-    case TAG_ID.SEARCH:
-    case TAG_ID.SECTION:
-    case TAG_ID.SUMMARY:
-    case TAG_ID.FIELDSET:
-    case TAG_ID.BLOCKQUOTE:
-    case TAG_ID.FIGCAPTION: {
-      addressStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.LI:
-    case TAG_ID.DD:
-    case TAG_ID.DT: {
-      listItemStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.BR:
-    case TAG_ID.IMG:
-    case TAG_ID.WBR:
-    case TAG_ID.AREA:
-    case TAG_ID.EMBED:
-    case TAG_ID.KEYGEN: {
-      areaStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.HR: {
-      hrStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.RB:
-    case TAG_ID.RTC: {
-      rbStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.RT:
-    case TAG_ID.RP: {
-      rtStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.PRE:
-    case TAG_ID.LISTING: {
-      preStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.XMP: {
-      xmpStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.SVG: {
-      svgStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.HTML: {
-      htmlStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.BASE:
-    case TAG_ID.LINK:
-    case TAG_ID.META:
-    case TAG_ID.STYLE:
-    case TAG_ID.TITLE:
-    case TAG_ID.SCRIPT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.BASEFONT:
-    case TAG_ID.TEMPLATE: {
-      startTagInHead(p, token2);
-      break;
-    }
-    case TAG_ID.BODY: {
-      bodyStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.FORM: {
-      formStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.NOBR: {
-      nobrStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.MATH: {
-      mathStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.TABLE: {
-      tableStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.INPUT: {
-      inputStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.PARAM:
-    case TAG_ID.TRACK:
-    case TAG_ID.SOURCE: {
-      paramStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.IMAGE: {
-      imageStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.BUTTON: {
-      buttonStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.APPLET:
-    case TAG_ID.OBJECT:
-    case TAG_ID.MARQUEE: {
-      appletStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.IFRAME: {
-      iframeStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.SELECT: {
-      selectStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.OPTION:
-    case TAG_ID.OPTGROUP: {
-      optgroupStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.NOEMBED:
-    case TAG_ID.NOFRAMES: {
-      rawTextStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.FRAMESET: {
-      framesetStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.TEXTAREA: {
-      textareaStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.NOSCRIPT: {
-      if (p.options.scriptingEnabled) {
-        rawTextStartTagInBody(p, token2);
-      } else {
-        genericStartTagInBody(p, token2);
-      }
-      break;
-    }
-    case TAG_ID.PLAINTEXT: {
-      plaintextStartTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.COL:
-    case TAG_ID.TH:
-    case TAG_ID.TD:
-    case TAG_ID.TR:
-    case TAG_ID.HEAD:
-    case TAG_ID.FRAME:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COLGROUP: {
-      break;
-    }
-    default: {
-      genericStartTagInBody(p, token2);
-    }
-  }
-}
-function bodyEndTagInBody(p, token2) {
-  if (p.openElements.hasInScope(TAG_ID.BODY)) {
-    p.insertionMode = InsertionMode.AFTER_BODY;
-    if (p.options.sourceCodeLocationInfo) {
-      const bodyElement = p.openElements.tryPeekProperlyNestedBodyElement();
-      if (bodyElement) {
-        p._setEndLocation(bodyElement, token2);
-      }
-    }
-  }
-}
-function htmlEndTagInBody(p, token2) {
-  if (p.openElements.hasInScope(TAG_ID.BODY)) {
-    p.insertionMode = InsertionMode.AFTER_BODY;
-    endTagAfterBody(p, token2);
-  }
-}
-function addressEndTagInBody(p, token2) {
-  const tn = token2.tagID;
-  if (p.openElements.hasInScope(tn)) {
-    p.openElements.generateImpliedEndTags();
-    p.openElements.popUntilTagNamePopped(tn);
-  }
-}
-function formEndTagInBody(p) {
-  const inTemplate = p.openElements.tmplCount > 0;
-  const { formElement } = p;
-  if (!inTemplate) {
-    p.formElement = null;
-  }
-  if ((formElement || inTemplate) && p.openElements.hasInScope(TAG_ID.FORM)) {
-    p.openElements.generateImpliedEndTags();
-    if (inTemplate) {
-      p.openElements.popUntilTagNamePopped(TAG_ID.FORM);
-    } else if (formElement) {
-      p.openElements.remove(formElement);
-    }
-  }
-}
-function pEndTagInBody(p) {
-  if (!p.openElements.hasInButtonScope(TAG_ID.P)) {
-    p._insertFakeElement(TAG_NAMES.P, TAG_ID.P);
-  }
-  p._closePElement();
-}
-function liEndTagInBody(p) {
-  if (p.openElements.hasInListItemScope(TAG_ID.LI)) {
-    p.openElements.generateImpliedEndTagsWithExclusion(TAG_ID.LI);
-    p.openElements.popUntilTagNamePopped(TAG_ID.LI);
-  }
-}
-function ddEndTagInBody(p, token2) {
-  const tn = token2.tagID;
-  if (p.openElements.hasInScope(tn)) {
-    p.openElements.generateImpliedEndTagsWithExclusion(tn);
-    p.openElements.popUntilTagNamePopped(tn);
-  }
-}
-function numberedHeaderEndTagInBody(p) {
-  if (p.openElements.hasNumberedHeaderInScope()) {
-    p.openElements.generateImpliedEndTags();
-    p.openElements.popUntilNumberedHeaderPopped();
-  }
-}
-function appletEndTagInBody(p, token2) {
-  const tn = token2.tagID;
-  if (p.openElements.hasInScope(tn)) {
-    p.openElements.generateImpliedEndTags();
-    p.openElements.popUntilTagNamePopped(tn);
-    p.activeFormattingElements.clearToLastMarker();
-  }
-}
-function brEndTagInBody(p) {
-  p._reconstructActiveFormattingElements();
-  p._insertFakeElement(TAG_NAMES.BR, TAG_ID.BR);
-  p.openElements.pop();
-  p.framesetOk = false;
-}
-function genericEndTagInBody(p, token2) {
-  const tid = token2.tagID;
-  const i2 = tid === TAG_ID.UNKNOWN ? p.openElements.indexOfTopmostByName(NS.HTML, token2.tagName) : p.openElements.indexOfTopmost(tid);
-  if (i2 > 0 && !p.openElements.hasSpecialElementAbove(i2)) {
-    p.openElements.generateImpliedEndTagsWithExclusion(tid);
-    if (p.openElements.stackTop >= i2)
-      p.openElements.shortenToLength(i2);
-  }
-}
-function endTagInBody(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.A:
-    case TAG_ID.B:
-    case TAG_ID.I:
-    case TAG_ID.S:
-    case TAG_ID.U:
-    case TAG_ID.EM:
-    case TAG_ID.TT:
-    case TAG_ID.BIG:
-    case TAG_ID.CODE:
-    case TAG_ID.FONT:
-    case TAG_ID.NOBR:
-    case TAG_ID.SMALL:
-    case TAG_ID.STRIKE:
-    case TAG_ID.STRONG: {
-      callAdoptionAgency(p, token2);
-      break;
-    }
-    case TAG_ID.P: {
-      pEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.DL:
-    case TAG_ID.UL:
-    case TAG_ID.OL:
-    case TAG_ID.DIR:
-    case TAG_ID.DIV:
-    case TAG_ID.NAV:
-    case TAG_ID.PRE:
-    case TAG_ID.MAIN:
-    case TAG_ID.MENU:
-    case TAG_ID.ASIDE:
-    case TAG_ID.BUTTON:
-    case TAG_ID.CENTER:
-    case TAG_ID.FIGURE:
-    case TAG_ID.FOOTER:
-    case TAG_ID.HEADER:
-    case TAG_ID.HGROUP:
-    case TAG_ID.DIALOG:
-    case TAG_ID.ADDRESS:
-    case TAG_ID.ARTICLE:
-    case TAG_ID.DETAILS:
-    case TAG_ID.SEARCH:
-    case TAG_ID.SECTION:
-    case TAG_ID.SUMMARY:
-    case TAG_ID.LISTING:
-    case TAG_ID.FIELDSET:
-    case TAG_ID.BLOCKQUOTE:
-    case TAG_ID.FIGCAPTION: {
-      addressEndTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.LI: {
-      liEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.DD:
-    case TAG_ID.DT: {
-      ddEndTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.H1:
-    case TAG_ID.H2:
-    case TAG_ID.H3:
-    case TAG_ID.H4:
-    case TAG_ID.H5:
-    case TAG_ID.H6: {
-      numberedHeaderEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.BR: {
-      brEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.BODY: {
-      bodyEndTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.HTML: {
-      htmlEndTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.FORM: {
-      formEndTagInBody(p);
-      break;
-    }
-    case TAG_ID.APPLET:
-    case TAG_ID.OBJECT:
-    case TAG_ID.MARQUEE: {
-      appletEndTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token2);
-      break;
-    }
-    default: {
-      genericEndTagInBody(p, token2);
-    }
-  }
-}
-function eofInBody(p, token2) {
-  if (p.tmplInsertionModeStack.length > 0) {
-    eofInTemplate(p, token2);
-  } else {
-    stopParsing(p, token2);
-  }
-}
-function endTagInText(p, token2) {
-  var _a;
-  if (token2.tagID === TAG_ID.SCRIPT) {
-    (_a = p.scriptHandler) === null || _a === void 0 ? void 0 : _a.call(p, p.openElements.current);
-  }
-  p.openElements.pop();
-  p.insertionMode = p.originalInsertionMode;
-}
-function eofInText(p, token2) {
-  p._err(token2, ERR.eofInElementThatCanContainOnlyText);
-  p.openElements.pop();
-  p.insertionMode = p.originalInsertionMode;
-  p.onEof(token2);
-}
-function characterInTable(p, token2) {
-  if (p.openElements.currentTagId !== void 0 && TABLE_STRUCTURE_TAGS.has(p.openElements.currentTagId)) {
-    p.pendingCharacterTokens.length = 0;
-    p.hasNonWhitespacePendingCharacterToken = false;
-    p.originalInsertionMode = p.insertionMode;
-    p.insertionMode = InsertionMode.IN_TABLE_TEXT;
-    switch (token2.type) {
-      case TokenType.CHARACTER: {
-        characterInTableText(p, token2);
-        break;
-      }
-      case TokenType.WHITESPACE_CHARACTER: {
-        whitespaceCharacterInTableText(p, token2);
-        break;
-      }
-    }
-  } else {
-    tokenInTable(p, token2);
-  }
-}
-function captionStartTagInTable(p, token2) {
-  p.openElements.clearBackToTableContext();
-  p.activeFormattingElements.insertMarker();
-  p._insertElement(token2, NS.HTML);
-  p.insertionMode = InsertionMode.IN_CAPTION;
-}
-function colgroupStartTagInTable(p, token2) {
-  p.openElements.clearBackToTableContext();
-  p._insertElement(token2, NS.HTML);
-  p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
-}
-function colStartTagInTable(p, token2) {
-  p.openElements.clearBackToTableContext();
-  p._insertFakeElement(TAG_NAMES.COLGROUP, TAG_ID.COLGROUP);
-  p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
-  startTagInColumnGroup(p, token2);
-}
-function tbodyStartTagInTable(p, token2) {
-  p.openElements.clearBackToTableContext();
-  p._insertElement(token2, NS.HTML);
-  p.insertionMode = InsertionMode.IN_TABLE_BODY;
-}
-function tdStartTagInTable(p, token2) {
-  p.openElements.clearBackToTableContext();
-  p._insertFakeElement(TAG_NAMES.TBODY, TAG_ID.TBODY);
-  p.insertionMode = InsertionMode.IN_TABLE_BODY;
-  startTagInTableBody(p, token2);
-}
-function tableStartTagInTable(p, token2) {
-  if (p.openElements.hasInTableScope(TAG_ID.TABLE)) {
-    p.openElements.popUntilTagNamePopped(TAG_ID.TABLE);
-    p._resetInsertionMode();
-    p._processStartTag(token2);
-  }
-}
-function inputStartTagInTable(p, token2) {
-  if (isHiddenInput(token2)) {
-    p._appendElement(token2, NS.HTML);
-  } else {
-    tokenInTable(p, token2);
-  }
-  token2.ackSelfClosing = true;
-}
-function formStartTagInTable(p, token2) {
-  if (!p.formElement && p.openElements.tmplCount === 0) {
-    p._insertElement(token2, NS.HTML);
-    p.formElement = p.openElements.current;
-    p.openElements.pop();
-  }
-}
-function startTagInTable(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.TD:
-    case TAG_ID.TH:
-    case TAG_ID.TR: {
-      tdStartTagInTable(p, token2);
-      break;
-    }
-    case TAG_ID.STYLE:
-    case TAG_ID.SCRIPT:
-    case TAG_ID.TEMPLATE: {
-      startTagInHead(p, token2);
-      break;
-    }
-    case TAG_ID.COL: {
-      colStartTagInTable(p, token2);
-      break;
-    }
-    case TAG_ID.FORM: {
-      formStartTagInTable(p, token2);
-      break;
-    }
-    case TAG_ID.TABLE: {
-      tableStartTagInTable(p, token2);
-      break;
-    }
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      tbodyStartTagInTable(p, token2);
-      break;
-    }
-    case TAG_ID.INPUT: {
-      inputStartTagInTable(p, token2);
-      break;
-    }
-    case TAG_ID.CAPTION: {
-      captionStartTagInTable(p, token2);
-      break;
-    }
-    case TAG_ID.COLGROUP: {
-      colgroupStartTagInTable(p, token2);
-      break;
-    }
-    default: {
-      tokenInTable(p, token2);
-    }
-  }
-}
-function endTagInTable(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.TABLE: {
-      if (p.openElements.hasInTableScope(TAG_ID.TABLE)) {
-        p.openElements.popUntilTagNamePopped(TAG_ID.TABLE);
-        p._resetInsertionMode();
-      }
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token2);
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML:
-    case TAG_ID.TBODY:
-    case TAG_ID.TD:
-    case TAG_ID.TFOOT:
-    case TAG_ID.TH:
-    case TAG_ID.THEAD:
-    case TAG_ID.TR: {
-      break;
-    }
-    default: {
-      tokenInTable(p, token2);
-    }
-  }
-}
-function tokenInTable(p, token2) {
-  const savedFosterParentingState = p.fosterParentingEnabled;
-  p.fosterParentingEnabled = true;
-  modeInBody(p, token2);
-  p.fosterParentingEnabled = savedFosterParentingState;
-}
-function whitespaceCharacterInTableText(p, token2) {
-  p.pendingCharacterTokens.push(token2);
-}
-function characterInTableText(p, token2) {
-  p.pendingCharacterTokens.push(token2);
-  p.hasNonWhitespacePendingCharacterToken = true;
-}
-function tokenInTableText(p, token2) {
-  let i2 = 0;
-  if (p.hasNonWhitespacePendingCharacterToken) {
-    for (; i2 < p.pendingCharacterTokens.length; i2++) {
-      tokenInTable(p, p.pendingCharacterTokens[i2]);
-    }
-  } else {
-    for (; i2 < p.pendingCharacterTokens.length; i2++) {
-      p._insertCharacters(p.pendingCharacterTokens[i2]);
-    }
-  }
-  p.insertionMode = p.originalInsertionMode;
-  p._processToken(token2);
-}
-var TABLE_VOID_ELEMENTS = /* @__PURE__ */ new Set([TAG_ID.CAPTION, TAG_ID.COL, TAG_ID.COLGROUP, TAG_ID.TBODY, TAG_ID.TD, TAG_ID.TFOOT, TAG_ID.TH, TAG_ID.THEAD, TAG_ID.TR]);
-function startTagInCaption(p, token2) {
-  const tn = token2.tagID;
-  if (TABLE_VOID_ELEMENTS.has(tn)) {
-    if (p.openElements.hasInTableScope(TAG_ID.CAPTION)) {
-      p.openElements.generateImpliedEndTags();
-      p.openElements.popUntilTagNamePopped(TAG_ID.CAPTION);
-      p.activeFormattingElements.clearToLastMarker();
-      p.insertionMode = InsertionMode.IN_TABLE;
-      startTagInTable(p, token2);
-    }
-  } else {
-    startTagInBody(p, token2);
-  }
-}
-function endTagInCaption(p, token2) {
-  const tn = token2.tagID;
-  switch (tn) {
-    case TAG_ID.CAPTION:
-    case TAG_ID.TABLE: {
-      if (p.openElements.hasInTableScope(TAG_ID.CAPTION)) {
-        p.openElements.generateImpliedEndTags();
-        p.openElements.popUntilTagNamePopped(TAG_ID.CAPTION);
-        p.activeFormattingElements.clearToLastMarker();
-        p.insertionMode = InsertionMode.IN_TABLE;
-        if (tn === TAG_ID.TABLE) {
-          endTagInTable(p, token2);
-        }
-      }
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML:
-    case TAG_ID.TBODY:
-    case TAG_ID.TD:
-    case TAG_ID.TFOOT:
-    case TAG_ID.TH:
-    case TAG_ID.THEAD:
-    case TAG_ID.TR: {
-      break;
-    }
-    default: {
-      endTagInBody(p, token2);
-    }
-  }
-}
-function startTagInColumnGroup(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.COL: {
-      p._appendElement(token2, NS.HTML);
-      token2.ackSelfClosing = true;
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      startTagInHead(p, token2);
-      break;
-    }
-    default: {
-      tokenInColumnGroup(p, token2);
-    }
-  }
-}
-function endTagInColumnGroup(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.COLGROUP: {
-      if (p.openElements.currentTagId === TAG_ID.COLGROUP) {
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE;
-      }
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token2);
-      break;
-    }
-    case TAG_ID.COL: {
-      break;
-    }
-    default: {
-      tokenInColumnGroup(p, token2);
-    }
-  }
-}
-function tokenInColumnGroup(p, token2) {
-  if (p.openElements.currentTagId === TAG_ID.COLGROUP) {
-    p.openElements.pop();
-    p.insertionMode = InsertionMode.IN_TABLE;
-    p._processToken(token2);
-  }
-}
-function startTagInTableBody(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.TR: {
-      p.openElements.clearBackToTableBodyContext();
-      p._insertElement(token2, NS.HTML);
-      p.insertionMode = InsertionMode.IN_ROW;
-      break;
-    }
-    case TAG_ID.TH:
-    case TAG_ID.TD: {
-      p.openElements.clearBackToTableBodyContext();
-      p._insertFakeElement(TAG_NAMES.TR, TAG_ID.TR);
-      p.insertionMode = InsertionMode.IN_ROW;
-      startTagInRow(p, token2);
-      break;
-    }
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      if (p.openElements.hasTableBodyContextInTableScope()) {
-        p.openElements.clearBackToTableBodyContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE;
-        startTagInTable(p, token2);
-      }
-      break;
-    }
-    default: {
-      startTagInTable(p, token2);
-    }
-  }
-}
-function endTagInTableBody(p, token2) {
-  const tn = token2.tagID;
-  switch (token2.tagID) {
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      if (p.openElements.hasInTableScope(tn)) {
-        p.openElements.clearBackToTableBodyContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE;
-      }
-      break;
-    }
-    case TAG_ID.TABLE: {
-      if (p.openElements.hasTableBodyContextInTableScope()) {
-        p.openElements.clearBackToTableBodyContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE;
-        endTagInTable(p, token2);
-      }
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML:
-    case TAG_ID.TD:
-    case TAG_ID.TH:
-    case TAG_ID.TR: {
-      break;
-    }
-    default: {
-      endTagInTable(p, token2);
-    }
-  }
-}
-function startTagInRow(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.TH:
-    case TAG_ID.TD: {
-      p.openElements.clearBackToTableRowContext();
-      p._insertElement(token2, NS.HTML);
-      p.insertionMode = InsertionMode.IN_CELL;
-      p.activeFormattingElements.insertMarker();
-      break;
-    }
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD:
-    case TAG_ID.TR: {
-      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
-        p.openElements.clearBackToTableRowContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE_BODY;
-        startTagInTableBody(p, token2);
-      }
-      break;
-    }
-    default: {
-      startTagInTable(p, token2);
-    }
-  }
-}
-function endTagInRow(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.TR: {
-      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
-        p.openElements.clearBackToTableRowContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE_BODY;
-      }
-      break;
-    }
-    case TAG_ID.TABLE: {
-      if (p.openElements.hasInTableScope(TAG_ID.TR)) {
-        p.openElements.clearBackToTableRowContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE_BODY;
-        endTagInTableBody(p, token2);
-      }
-      break;
-    }
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      if (p.openElements.hasInTableScope(token2.tagID) || p.openElements.hasInTableScope(TAG_ID.TR)) {
-        p.openElements.clearBackToTableRowContext();
-        p.openElements.pop();
-        p.insertionMode = InsertionMode.IN_TABLE_BODY;
-        endTagInTableBody(p, token2);
-      }
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML:
-    case TAG_ID.TD:
-    case TAG_ID.TH: {
-      break;
-    }
-    default: {
-      endTagInTable(p, token2);
-    }
-  }
-}
-function startTagInCell(p, token2) {
-  const tn = token2.tagID;
-  if (TABLE_VOID_ELEMENTS.has(tn)) {
-    if (p.openElements.hasInTableScope(TAG_ID.TD) || p.openElements.hasInTableScope(TAG_ID.TH)) {
-      p._closeTableCell();
-      startTagInRow(p, token2);
-    }
-  } else {
-    startTagInBody(p, token2);
-  }
-}
-function endTagInCell(p, token2) {
-  const tn = token2.tagID;
-  switch (tn) {
-    case TAG_ID.TD:
-    case TAG_ID.TH: {
-      if (p.openElements.hasInTableScope(tn)) {
-        p.openElements.generateImpliedEndTags();
-        p.openElements.popUntilTagNamePopped(tn);
-        p.activeFormattingElements.clearToLastMarker();
-        p.insertionMode = InsertionMode.IN_ROW;
-      }
-      break;
-    }
-    case TAG_ID.TABLE:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD:
-    case TAG_ID.TR: {
-      if (p.openElements.hasInTableScope(tn)) {
-        p._closeTableCell();
-        endTagInRow(p, token2);
-      }
-      break;
-    }
-    case TAG_ID.BODY:
-    case TAG_ID.CAPTION:
-    case TAG_ID.COL:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.HTML: {
-      break;
-    }
-    default: {
-      endTagInBody(p, token2);
-    }
-  }
-}
-function startTagInSelect(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.OPTION: {
-      if (p.openElements.currentTagId === TAG_ID.OPTION) {
-        p.openElements.pop();
-      }
-      p._insertElement(token2, NS.HTML);
-      break;
-    }
-    case TAG_ID.OPTGROUP: {
-      if (p.openElements.currentTagId === TAG_ID.OPTION) {
-        p.openElements.pop();
-      }
-      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
-        p.openElements.pop();
-      }
-      p._insertElement(token2, NS.HTML);
-      break;
-    }
-    case TAG_ID.HR: {
-      if (p.openElements.currentTagId === TAG_ID.OPTION) {
-        p.openElements.pop();
-      }
-      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
-        p.openElements.pop();
-      }
-      p._appendElement(token2, NS.HTML);
-      token2.ackSelfClosing = true;
-      break;
-    }
-    case TAG_ID.INPUT:
-    case TAG_ID.KEYGEN:
-    case TAG_ID.TEXTAREA:
-    case TAG_ID.SELECT: {
-      if (p.openElements.hasInSelectScope(TAG_ID.SELECT)) {
-        p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
-        p._resetInsertionMode();
-        if (token2.tagID !== TAG_ID.SELECT) {
-          p._processStartTag(token2);
-        }
-      }
-      break;
-    }
-    case TAG_ID.SCRIPT:
-    case TAG_ID.TEMPLATE: {
-      startTagInHead(p, token2);
-      break;
-    }
-    default:
-  }
-}
-function endTagInSelect(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.OPTGROUP: {
-      if (p.openElements.stackTop > 0 && p.openElements.currentTagId === TAG_ID.OPTION && p.openElements.tagIDs[p.openElements.slotBelow(p.openElements.stackTop)] === TAG_ID.OPTGROUP) {
-        p.openElements.pop();
-      }
-      if (p.openElements.currentTagId === TAG_ID.OPTGROUP) {
-        p.openElements.pop();
-      }
-      break;
-    }
-    case TAG_ID.OPTION: {
-      if (p.openElements.currentTagId === TAG_ID.OPTION) {
-        p.openElements.pop();
-      }
-      break;
-    }
-    case TAG_ID.SELECT: {
-      if (p.openElements.hasInSelectScope(TAG_ID.SELECT)) {
-        p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
-        p._resetInsertionMode();
-      }
-      break;
-    }
-    case TAG_ID.TEMPLATE: {
-      templateEndTagInHead(p, token2);
-      break;
-    }
-    default:
-  }
-}
-function startTagInSelectInTable(p, token2) {
-  const tn = token2.tagID;
-  if (tn === TAG_ID.CAPTION || tn === TAG_ID.TABLE || tn === TAG_ID.TBODY || tn === TAG_ID.TFOOT || tn === TAG_ID.THEAD || tn === TAG_ID.TR || tn === TAG_ID.TD || tn === TAG_ID.TH) {
-    p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
-    p._resetInsertionMode();
-    p._processStartTag(token2);
-  } else {
-    startTagInSelect(p, token2);
-  }
-}
-function endTagInSelectInTable(p, token2) {
-  const tn = token2.tagID;
-  if (tn === TAG_ID.CAPTION || tn === TAG_ID.TABLE || tn === TAG_ID.TBODY || tn === TAG_ID.TFOOT || tn === TAG_ID.THEAD || tn === TAG_ID.TR || tn === TAG_ID.TD || tn === TAG_ID.TH) {
-    if (p.openElements.hasInTableScope(tn)) {
-      p.openElements.popUntilTagNamePopped(TAG_ID.SELECT);
-      p._resetInsertionMode();
-      p.onEndTag(token2);
-    }
-  } else {
-    endTagInSelect(p, token2);
-  }
-}
-function startTagInTemplate(p, token2) {
-  switch (token2.tagID) {
-    // First, handle tags that can start without a mode change
-    case TAG_ID.BASE:
-    case TAG_ID.BASEFONT:
-    case TAG_ID.BGSOUND:
-    case TAG_ID.LINK:
-    case TAG_ID.META:
-    case TAG_ID.NOFRAMES:
-    case TAG_ID.SCRIPT:
-    case TAG_ID.STYLE:
-    case TAG_ID.TEMPLATE:
-    case TAG_ID.TITLE: {
-      startTagInHead(p, token2);
-      break;
-    }
-    // Re-process the token in the appropriate mode
-    case TAG_ID.CAPTION:
-    case TAG_ID.COLGROUP:
-    case TAG_ID.TBODY:
-    case TAG_ID.TFOOT:
-    case TAG_ID.THEAD: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_TABLE;
-      p.insertionMode = InsertionMode.IN_TABLE;
-      startTagInTable(p, token2);
-      break;
-    }
-    case TAG_ID.COL: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_COLUMN_GROUP;
-      p.insertionMode = InsertionMode.IN_COLUMN_GROUP;
-      startTagInColumnGroup(p, token2);
-      break;
-    }
-    case TAG_ID.TR: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_TABLE_BODY;
-      p.insertionMode = InsertionMode.IN_TABLE_BODY;
-      startTagInTableBody(p, token2);
-      break;
-    }
-    case TAG_ID.TD:
-    case TAG_ID.TH: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_ROW;
-      p.insertionMode = InsertionMode.IN_ROW;
-      startTagInRow(p, token2);
-      break;
-    }
-    default: {
-      p.tmplInsertionModeStack[p.tmplInsertionModeStack.length - 1] = InsertionMode.IN_BODY;
-      p.insertionMode = InsertionMode.IN_BODY;
-      startTagInBody(p, token2);
-    }
-  }
-}
-function endTagInTemplate(p, token2) {
-  if (token2.tagID === TAG_ID.TEMPLATE) {
-    templateEndTagInHead(p, token2);
-  }
-}
-function eofInTemplate(p, token2) {
-  if (p.openElements.tmplCount > 0) {
-    do {
-      p.openElements.popUntilTagNamePopped(TAG_ID.TEMPLATE);
-      p.activeFormattingElements.clearToLastMarker();
-      p.tmplInsertionModeStack.pop();
-    } while (p.openElements.tmplCount > 0);
-    p._resetInsertionMode();
-    p.onEof(token2);
-  } else {
-    stopParsing(p, token2);
-  }
-}
-function startTagAfterBody(p, token2) {
-  if (token2.tagID === TAG_ID.HTML) {
-    startTagInBody(p, token2);
-  } else {
-    tokenAfterBody(p, token2);
-  }
-}
-function endTagAfterBody(p, token2) {
-  var _a;
-  if (token2.tagID === TAG_ID.HTML) {
-    if (!p.fragmentContext) {
-      p.insertionMode = InsertionMode.AFTER_AFTER_BODY;
-    }
-    if (p.options.sourceCodeLocationInfo && p.openElements.tagIDs[0] === TAG_ID.HTML) {
-      p._setEndLocation(p.openElements.items[0], token2);
-      const bodyElement = p.openElements.items[1];
-      if (bodyElement && !((_a = p.treeAdapter.getNodeSourceCodeLocation(bodyElement)) === null || _a === void 0 ? void 0 : _a.endTag)) {
-        p._setEndLocation(bodyElement, token2);
-      }
-    }
-  } else {
-    tokenAfterBody(p, token2);
-  }
-}
-function tokenAfterBody(p, token2) {
-  p.insertionMode = InsertionMode.IN_BODY;
-  modeInBody(p, token2);
-}
-function startTagInFrameset(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.FRAMESET: {
-      p._insertElement(token2, NS.HTML);
-      break;
-    }
-    case TAG_ID.FRAME: {
-      p._appendElement(token2, NS.HTML);
-      token2.ackSelfClosing = true;
-      break;
-    }
-    case TAG_ID.NOFRAMES: {
-      startTagInHead(p, token2);
-      break;
-    }
-    default:
-  }
-}
-function endTagInFrameset(p, token2) {
-  if (token2.tagID === TAG_ID.FRAMESET && !p.openElements.isRootHtmlElementCurrent()) {
-    p.openElements.pop();
-    if (!p.fragmentContext && p.openElements.currentTagId !== TAG_ID.FRAMESET) {
-      p.insertionMode = InsertionMode.AFTER_FRAMESET;
-    }
-  }
-}
-function startTagAfterFrameset(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.NOFRAMES: {
-      startTagInHead(p, token2);
-      break;
-    }
-    default:
-  }
-}
-function endTagAfterFrameset(p, token2) {
-  if (token2.tagID === TAG_ID.HTML) {
-    p.insertionMode = InsertionMode.AFTER_AFTER_FRAMESET;
-  }
-}
-function startTagAfterAfterBody(p, token2) {
-  if (token2.tagID === TAG_ID.HTML) {
-    startTagInBody(p, token2);
-  } else {
-    tokenAfterAfterBody(p, token2);
-  }
-}
-function tokenAfterAfterBody(p, token2) {
-  p.insertionMode = InsertionMode.IN_BODY;
-  modeInBody(p, token2);
-}
-function startTagAfterAfterFrameset(p, token2) {
-  switch (token2.tagID) {
-    case TAG_ID.HTML: {
-      startTagInBody(p, token2);
-      break;
-    }
-    case TAG_ID.NOFRAMES: {
-      startTagInHead(p, token2);
-      break;
-    }
-    default:
-  }
-}
-function nullCharacterInForeignContent(p, token2) {
-  token2.chars = REPLACEMENT_CHARACTER;
-  p._insertCharacters(token2);
-}
-function characterInForeignContent(p, token2) {
-  p._insertCharacters(token2);
-  p.framesetOk = false;
-}
-function popUntilHtmlOrIntegrationPoint(p) {
-  while (p.treeAdapter.getNamespaceURI(p.openElements.current) !== NS.HTML && p.openElements.currentTagId !== void 0 && !p._isIntegrationPoint(p.openElements.currentTagId, p.openElements.current)) {
-    p.openElements.pop();
-  }
-}
-function startTagInForeignContent(p, token2) {
-  if (causesExit(token2)) {
-    popUntilHtmlOrIntegrationPoint(p);
-    p._startTagOutsideForeignContent(token2);
-  } else {
-    const current = p._getAdjustedCurrentElement();
-    const currentNs = p.treeAdapter.getNamespaceURI(current);
-    if (currentNs === NS.MATHML) {
-      adjustTokenMathMLAttrs(token2);
-    } else if (currentNs === NS.SVG) {
-      adjustTokenSVGTagName(token2);
-      adjustTokenSVGAttrs(token2);
-    }
-    adjustTokenXMLAttrs(token2);
-    if (token2.selfClosing) {
-      p._appendElement(token2, currentNs);
-    } else {
-      p._insertElement(token2, currentNs);
-    }
-    token2.ackSelfClosing = true;
-  }
-}
-function endTagInForeignContent(p, token2) {
-  if (token2.tagID === TAG_ID.P || token2.tagID === TAG_ID.BR) {
-    popUntilHtmlOrIntegrationPoint(p);
-    p._endTagOutsideForeignContent(token2);
-    return;
-  }
-  if (p.openElements.stackTop === 0)
-    return;
-  const { tagName } = token2;
-  const adjustedTagName = SVG_TAG_NAMES_ADJUSTMENT_MAP.get(tagName);
-  const contextNs = p.fragmentContext ? p.treeAdapter.getNamespaceURI(p.fragmentContext) : NS.HTML;
-  const i2 = Math.max(p.openElements.indexOfTopmostByName(NS.SVG, tagName), p.openElements.indexOfTopmostByName(NS.MATHML, tagName), adjustedTagName === void 0 ? -1 : p.openElements.indexOfTopmostByName(NS.SVG, adjustedTagName), contextNs === NS.HTML || contextNs === NS.SVG || contextNs === NS.MATHML ? -1 : p.openElements.indexOfTopmostByName(contextNs, tagName));
-  if (i2 > p.openElements.indexOfTopmostHtmlElement()) {
-    token2.tagName = p.treeAdapter.getTagName(p.openElements.items[i2]);
-    p.openElements.shortenToLength(i2);
-  } else {
-    p._endTagOutsideForeignContent(token2);
-  }
-}
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/serializer/index.js
-var VOID_ELEMENTS = /* @__PURE__ */ new Set([
-  TAG_NAMES.AREA,
-  TAG_NAMES.BASE,
-  TAG_NAMES.BASEFONT,
-  TAG_NAMES.BGSOUND,
-  TAG_NAMES.BR,
-  TAG_NAMES.COL,
-  TAG_NAMES.EMBED,
-  TAG_NAMES.FRAME,
-  TAG_NAMES.HR,
-  TAG_NAMES.IMG,
-  TAG_NAMES.INPUT,
-  TAG_NAMES.KEYGEN,
-  TAG_NAMES.LINK,
-  TAG_NAMES.META,
-  TAG_NAMES.PARAM,
-  TAG_NAMES.SOURCE,
-  TAG_NAMES.TRACK,
-  TAG_NAMES.WBR
-]);
-
-// ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/index.js
-function parse(html, options) {
-  return Parser.parse(html, options);
-}
-
-// src/infrastructure/platform/export-static-css.ts
-var color = /^(?:#[a-f\d]{3}|#[a-f\d]{4}|#[a-f\d]{6}|#[a-f\d]{8}|black|white|transparent|rgba?\([\d., ]+\))$/iu;
-var length = /^(?:0|\d{1,4}(?:\.\d{1,6})?px)$/u;
-var dimension = /^(?:0|\d{1,4}(?:\.\d{1,6})?(?:px|%))$/u;
-var inlineContent = /^(?:"[^"\\\r\n]{0,120}"|'[^'\\\r\n]{0,120}'|none)$/u;
-var sides = ["top", "right", "bottom", "left"];
-var priority = { tag: 0, root: 1, class: 1, id: 2 };
-var prefixes = { "#": "id", ".": "class" };
-var properties = /* @__PURE__ */ new Map([
-  ["background", color],
-  ["background-color", color],
-  ["color", color],
-  ["display", /^(?:block|inline-block|none)$/u],
-  ["width", dimension],
-  ["height", dimension],
-  ["min-height", dimension],
-  ["font-size", length],
-  ["font-weight", /^(?:normal|bold|[1-9]00)$/u],
-  ["font-family", /^[\p{L}\p{N} ,"'-]{1,120}$/u],
-  ["line-height", /^(?:normal|\d{1,4}(?:\.\d{1,6})?(?:px)?)$/u],
-  ["text-align", /^(?:left|center|right)$/u],
-  ["content", inlineContent],
-  ["box-sizing", /^(?:border-box|content-box)$/u]
-]);
-for (const side of sides) {
-  properties.set("margin-" + side, length);
-  properties.set("padding-" + side, length);
-}
-function staticAttribute(element, name) {
-  return element.attrs.find((attribute2) => attribute2.name === name)?.value;
-}
-function setSpacing(styles, name, value) {
-  const tokens2 = value.split(/\s+/u);
-  const [top] = tokens2;
-  if (top === void 0 || tokens2.length > 4 || tokens2.some((token2) => !length.test(token2))) {
-    return false;
-  }
-  const right = tokens2[1] ?? top;
-  const bottom = tokens2[2] ?? top;
-  const left = tokens2[3] ?? right;
-  for (const [index, size] of [top, right, bottom, left].entries()) {
-    styles.set(name + "-" + sides[index], size);
-  }
-  return true;
-}
-function declarations(source2) {
-  const styles = /* @__PURE__ */ new Map();
-  for (const rule of source2.split(";")) {
-    if (!rule.trim()) {
-      continue;
-    }
-    const split = rule.indexOf(":");
-    const name = rule.slice(0, split).trim().toLowerCase();
-    const value = rule.slice(split + 1).trim();
-    if (name === "margin" || name === "padding") {
-      if (!setSpacing(styles, name, value)) {
-        return void 0;
-      }
-    } else if (split >= 0 && properties.get(name)?.test(value)) {
-      styles.set(name === "background" ? "background-color" : name, value);
-    } else {
-      return void 0;
-    }
-  }
-  return styles;
-}
-function selectorOf(source2) {
-  const matched = /^(?:(:root)|([.#]?)([a-z][\w-]*))(?:::(before|after))?$/iu.exec(source2.trim());
-  if (!matched) {
-    return void 0;
-  }
-  const [, root, prefix, name = "html", pseudo] = matched;
-  const kind = prefixes[prefix ?? ""] ?? "tag";
-  return { kind: root ? "root" : kind, name, pseudo };
-}
-function readStaticStylesheet(source2) {
-  const css = source2.replace(/\/\*[\s\S]*?\*\//gu, "");
-  const rules = [];
-  let offset2 = 0;
-  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
-    const [entry, selectors = "", body = ""] = match;
-    if (css.slice(offset2, match.index).trim() || rules.length > 48) {
-      return void 0;
-    }
-    offset2 = match.index + entry.length;
-    const parsed2 = declarations(body);
-    if (!parsed2) {
-      return void 0;
-    }
-    for (const source3 of selectors.split(",")) {
-      const selector = selectorOf(source3);
-      if (!selector) {
-        return void 0;
-      }
-      rules.push({ selector, declarations: parsed2 });
-    }
-  }
-  return css.slice(offset2).trim() ? void 0 : rules;
-}
-function selects(element, selector) {
-  switch (selector.kind) {
-    case "root":
-      return element.tagName === "html";
-    case "tag":
-      return element.tagName === selector.name.toLowerCase();
-    case "class":
-      return staticAttribute(element, "class")?.split(/\s+/u).includes(selector.name);
-    case "id":
-      return staticAttribute(element, "id") === selector.name;
-  }
-}
-function staticElementStyle(element, rules, pseudo) {
-  const inline2 = pseudo ? /* @__PURE__ */ new Map() : declarations(staticAttribute(element, "style") ?? "");
-  if (!inline2) {
-    return void 0;
-  }
-  const matched = rules.filter(({ selector }) => selector.pseudo === pseudo && selects(element, selector)).sort((a2, b) => priority[a2.selector.kind] - priority[b.selector.kind]);
-  return new Map([...matched.flatMap(({ declarations: declarations2 }) => [...declarations2]), ...inline2]);
-}
-
-// src/infrastructure/platform/export-static-html.ts
-var htmlNamespace = "http://www.w3.org/1999/xhtml";
-var svgNamespace = "http://www.w3.org/2000/svg";
-var htmlBlocks = new Set(
-  "body main article section header footer div p h1 h2 h3 h4 h5 h6".split(" ")
-);
-var htmlAttributes = new Set("class id style lang title role xmlns".split(" "));
-var headingScale = [2, 1.5, 1.17, 1, 0.83, 0.67];
-var headingMargins = [0.67, 0.83, 1, 1.33, 1.67, 2.33];
-var alignmentOffsets = { center: 0.5, right: 1 };
-var svgTags = new Set(
-  "svg rect circle ellipse line path polyline polygon g title desc text tspan defs clipPath marker pattern linearGradient radialGradient stop use".split(
-    " "
-  )
-);
-var svgAttributes = new Set(
-  "x y x1 x2 y1 y2 cx cy rx ry r fx fy width height viewBox preserveAspectRatio fill fill-opacity fill-rule d points stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset stroke-miterlimit stroke-linecap stroke-linejoin opacity transform font-family font-size font-weight text-anchor dominant-baseline dx dy clip-path marker-start marker-mid marker-end markerWidth markerHeight markerUnits refX refY orient gradientUnits gradientTransform patternUnits patternContentUnits patternTransform offset stop-color stop-opacity".split(
-    " "
-  )
-);
-var svgReference = /^url\(\s*#([\w:-]{1,128})\s*\)$/u;
-var validId = /^[\w:-]{1,128}$/u;
-var svgValue = /^[\w .,#+%()-]{1,4096}$/u;
-var values = { top: 0, right: 0, bottom: 0, left: 0 };
-var defaultFont = {
-  size: 16,
-  family: "Arial, sans-serif",
-  weight: "normal",
-  color: "#2d3142",
-  lineHeight: 1.2,
-  alignment: "left"
-};
-function escapeXml(text3) {
-  return text3.replace(/[\p{Cc}\p{Cs}\ufffe\uffff]/gu, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
-}
-function isElement(node) {
-  return "tagName" in node;
-}
-function nodesOf(element) {
-  return element.childNodes.filter(
-    (node) => isElement(node) || "value" in node && node.value.trim()
-  );
-}
-function childOf(nodes, name) {
-  return nodes.find((node) => isElement(node) && node.tagName === name);
-}
-function textOf(nodes) {
-  return nodes.map((node) => "value" in node ? node.value : "").join("");
-}
-function htmlAttributeAllowed({ name, value }) {
-  if (name === "xmlns") {
-    return value === htmlNamespace;
-  }
-  return htmlAttributes.has(name) || name.startsWith("aria-") || name.startsWith("data-");
-}
-function length2(value, fallback2 = 0) {
-  return value === void 0 ? fallback2 : Number.parseFloat(value);
-}
-function widthOf(value, basis) {
-  return value?.endsWith("%") ? length2(value) * basis / 100 : length2(value, basis);
-}
-function spacing(style, property, vertical = 0) {
-  return {
-    top: length2(style.get(property + "-top"), vertical),
-    right: length2(style.get(property + "-right")),
-    bottom: length2(style.get(property + "-bottom"), vertical),
-    left: length2(style.get(property + "-left"))
-  };
-}
-function styledFont(inherited, style, heading) {
-  const size = length2(style.get("font-size"), inherited.size * (headingScale[heading] ?? 1));
-  const chosenLineHeight = style.get("line-height");
-  const lineHeight = chosenLineHeight?.endsWith("px") ? length2(chosenLineHeight) / size : length2(chosenLineHeight === "normal" ? void 0 : chosenLineHeight, inherited.lineHeight);
-  return {
-    size,
-    color: style.get("color") ?? inherited.color,
-    family: style.get("font-family") ?? inherited.family,
-    weight: style.get("font-weight") ?? (heading >= 0 ? "bold" : inherited.weight),
-    alignment: style.get("text-align") ?? inherited.alignment,
-    lineHeight
-  };
-}
-function rect(width, height, fill) {
-  return fill && fill !== "transparent" ? `<rect width="${width}" height="${height}" fill="${fill}"/>` : "";
-}
-function reposition(markup, x, y) {
-  return x || y ? `<g transform="translate(${x} ${y})">${markup}</g>` : markup;
-}
-function paintText(value, font, x, y) {
-  return `<text x="${x}" y="${y}" fill="${font.color}" font-size="${font.size}" font-family="${escapeXml(font.family)}" font-weight="${font.weight}" xml:space="preserve">${escapeXml(value)}</text>`;
-}
-function textWidth(text3, size) {
-  return Array.from(text3).reduce(
-    (width, char) => width + (char.codePointAt(0) > 255 ? size : size * 0.65),
-    0
-  );
-}
-function decoration(element, side, font, context) {
-  const style = staticElementStyle(element, context.rules, side);
-  const content = style.get("content");
-  if (!content || content === "none" || style.get("display") === "none") {
-    return { width: 0, height: 0, markup: "" };
-  }
-  if (style.get("display") !== "inline-block" || [...style.values()].some((value) => value.endsWith("%"))) {
-    return void 0;
-  }
-  const localFont = styledFont(font, style, -1);
-  const text3 = content.slice(1, -1);
-  const width = length2(style.get("width"), textWidth(text3, localFont.size));
-  const height = length2(style.get("height"), localFont.size * localFont.lineHeight);
-  const pad2 = spacing(style, "padding");
-  const margin = spacing(style, "margin");
-  const outerWidth = width + pad2.left + pad2.right;
-  const outerHeight = height + pad2.top + pad2.bottom;
-  const letters = text3 ? paintText(text3, localFont, pad2.left, pad2.top + localFont.size) : "";
-  const markup = rect(outerWidth, outerHeight, style.get("background-color")) + letters;
-  return {
-    width: outerWidth + margin.left + margin.right,
-    height: outerHeight + margin.top + margin.bottom,
-    markup: reposition(markup, margin.left, margin.top)
-  };
-}
-function line(element, text3, width, font, context) {
-  const before = decoration(element, "before", font, context);
-  const after = decoration(element, "after", font, context);
-  if (!before || !after) {
-    return void 0;
-  }
-  const textExtent = textWidth(text3, font.size);
-  const extent = textExtent + before.width + after.width;
-  if (extent > width || !Number.isFinite(font.lineHeight) || font.size > 96) {
-    return void 0;
-  }
-  const lineHeight = text3 ? font.size * font.lineHeight : 0;
-  const height = Math.max(lineHeight, before.height, after.height);
-  const baseline2 = Math.max((height + font.size) / 2 - 2, before.height, after.height);
-  const x = (width - extent) * (alignmentOffsets[font.alignment] ?? 0);
-  const letters = text3 ? paintText(text3, font, x + before.width, baseline2) : "";
-  const marker = reposition(before.markup, x, Math.max(0, baseline2 - before.height));
-  const tail = reposition(
-    after.markup,
-    x + before.width + textExtent,
-    Math.max(0, baseline2 - after.height)
-  );
-  return { height, markup: marker + letters + tail };
-}
-function hasGeneratedContent(element, rules) {
-  return ["before", "after"].some((side) => {
-    const style = staticElementStyle(element, rules, side);
-    const content = style?.get("content");
-    return content && content !== "none" && style?.get("display") !== "none";
-  });
-}
-function stack(elements2, width, font, context, depth) {
-  const layers = [];
-  let y = 0;
-  let previous = 0;
-  for (const element of elements2) {
-    const child3 = block(element, width, font, context, depth + 1);
-    if (!child3) {
-      return void 0;
-    }
-    y += Math.max(previous, child3.margin.top);
-    if (child3.markup) {
-      layers.push(reposition(child3.markup, child3.margin.left, y));
-    }
-    y += child3.height;
-    previous = child3.margin.bottom;
-  }
-  return { height: y + previous, markup: layers.join("") };
-}
-function svgAttribute({ name, value }, prefix) {
-  if (name === "id" && validId.test(value)) {
-    return ` id="${prefix}${value}"`;
-  }
-  if (name === "href" && value.startsWith("#") && validId.test(value.slice(1))) {
-    return ` href="#${prefix}${value.slice(1)}"`;
-  }
-  if (name === "xmlns" && value === svgNamespace) {
-    return "";
-  }
-  if (name.startsWith("aria-") || name.startsWith("data-") || name === "role") {
-    return "";
-  }
-  if (!svgAttributes.has(name)) {
-    return void 0;
-  }
-  const reference2 = svgReference.exec(value)?.[1];
-  if (reference2) {
-    return ` ${name}="url(#${prefix}${reference2})"`;
-  }
-  return svgValue.test(value) && !/url\s*\(/iu.test(value) ? ` ${name}="${escapeXml(value)}"` : void 0;
-}
-function embeddedHtmlSvg(element, font, context, depth) {
-  const {
-    x = "0",
-    y = "0",
-    width = "",
-    height = ""
-  } = Object.fromEntries(element.attrs.map(({ name, value }) => [name, value]));
-  if (element.attrs.some(({ name }) => !["x", "y", "width", "height"].includes(name))) {
-    return void 0;
-  }
-  if (![x, y, width, height].every((number) => /^\d+(?:\.\d+)?$/u.test(number))) {
-    return void 0;
-  }
-  const children = nodesOf(element);
-  const placed = children.every(isElement) && stack(children, Number(width), font, context, depth);
-  return placed ? `<svg x="${x}" y="${y}" width="${width}" height="${height}" overflow="hidden">${placed.markup}</svg>` : void 0;
-}
-function staticSvg(element, font, context, depth, size) {
-  if (depth > 16 || context.remaining-- <= 0) {
-    return void 0;
-  }
-  if (element.tagName === "foreignObject") {
-    return embeddedHtmlSvg(element, font, context, depth);
-  }
-  if (!svgTags.has(element.tagName) || element.namespaceURI !== svgNamespace) {
-    return void 0;
-  }
-  const attrs = size ? element.attrs.filter(({ name }) => !["width", "height", "style"].includes(name)) : element.attrs;
-  const attributes2 = attrs.map((attribute2) => svgAttribute(attribute2, context.prefix));
-  if (attributes2.includes(void 0)) {
-    return void 0;
-  }
-  const nodes = nodesOf(element);
-  const layers = nodes.map(
-    (node) => isElement(node) ? staticSvg(node, font, context, depth + 1) : escapeXml(textOf([node]))
-  );
-  if (layers.includes(void 0)) {
-    return void 0;
-  }
-  const { tagName } = element;
-  const extents = size ? ` width="${size.width}" height="${size.height}"` : "";
-  return `<${tagName}${extents}${attributes2.join("")}>${layers.join("")}</${tagName}>`;
-}
-function svgBox(element, available, font, context, depth) {
-  const style = staticElementStyle(element, context.rules);
-  if (!style || [...style.keys()].some(
-    (name) => !/^(?:width|height|display|margin-(?:top|right|bottom|left))$/u.test(name)
-  )) {
-    return void 0;
-  }
-  if (style.get("display") === "none") {
-    return { markup: "", height: 0, margin: values };
-  }
-  const margin = spacing(style, "margin");
-  const basis = available - margin.left - margin.right;
-  const declaredWidth = style.get("width") ?? staticAttribute(element, "width");
-  const declaredHeight = style.get("height") ?? staticAttribute(element, "height");
-  if (!declaredWidth || !declaredHeight || declaredHeight.endsWith("%")) {
-    return void 0;
-  }
-  const width = widthOf(declaredWidth, basis);
-  const height = length2(declaredHeight, NaN);
-  const validWidth2 = width > 0 && width <= 4096;
-  const validHeight = height > 0 && height <= 4096;
-  if (!validWidth2 || !validHeight) {
-    return void 0;
-  }
-  const markup = staticSvg(element, font, context, depth, { width, height });
-  return markup === void 0 ? void 0 : { markup, height, margin };
-}
-function htmlContent(element, width, font, context, depth) {
-  const children = nodesOf(element).filter(
-    (node) => !isElement(node) || element.tagName !== "body" || node.tagName !== "style"
-  );
-  if (children.every(isElement) && children.length) {
-    return hasGeneratedContent(element, context.rules) ? void 0 : stack(children, width, font, context, depth);
-  }
-  if (children.some(isElement)) {
-    return void 0;
-  }
-  return line(element, textOf(children).replace(/\s+/gu, " ").trim(), width, font, context);
-}
-function bodyWidth(style, available, margin, padding) {
-  const horizontalPadding = padding.left + padding.right;
-  const basis = available - margin.left - margin.right;
-  const declaredWidth = style.get("width");
-  const width = widthOf(declaredWidth, basis);
-  const borderBox = style.get("box-sizing") !== "content-box" || declaredWidth === void 0;
-  return borderBox ? width - horizontalPadding : width;
-}
-function bodyHeight(style, padding, contentHeight) {
-  const verticalPadding = padding.top + padding.bottom;
-  const specifiedHeight = style.get("height");
-  const minHeight = style.get("min-height");
-  if (specifiedHeight?.endsWith("%") || minHeight?.endsWith("%")) {
-    return void 0;
-  }
-  const verticalAdjustment = style.get("box-sizing") === "content-box" ? verticalPadding : 0;
-  const fixedHeight = specifiedHeight ? length2(specifiedHeight) + verticalAdjustment : contentHeight + verticalPadding;
-  const minimum = minHeight ? length2(minHeight) + verticalAdjustment : 0;
-  return Math.max(fixedHeight, minimum);
-}
-function block(element, available, inherited, context, depth) {
-  if (depth > 16 || context.remaining-- <= 0) {
-    return void 0;
-  }
-  if (element.tagName === "svg" && element.namespaceURI === svgNamespace) {
-    return svgBox(element, available, inherited, context, depth);
-  }
-  if (!htmlBlocks.has(element.tagName) || !element.attrs.every(htmlAttributeAllowed)) {
-    return void 0;
-  }
-  const style = staticElementStyle(element, context.rules);
-  if (!style || style.get("display") === "inline-block" || style.has("content")) {
-    return void 0;
-  }
-  if (style.get("display") === "none") {
-    return { markup: "", height: 0, margin: values };
-  }
-  const heading = /^h[1-6]$/u.test(element.tagName) ? Number(element.tagName[1]) - 1 : -1;
-  const font = styledFont(inherited, style, heading);
-  const uaMargin = element.tagName === "p" ? font.size : (headingMargins[heading] ?? 0) * font.size;
-  const margin = spacing(style, "margin", uaMargin);
-  const padding = spacing(style, "padding");
-  const innerWidth = bodyWidth(style, available, margin, padding);
-  if (innerWidth <= 0) {
-    return void 0;
-  }
-  const content = htmlContent(element, innerWidth, font, context, depth);
-  if (!content) {
-    return void 0;
-  }
-  const height = bodyHeight(style, padding, content.height);
-  if (height === void 0) {
-    return void 0;
-  }
-  const boxWidth = innerWidth + padding.left + padding.right;
-  const paper2 = rect(boxWidth, height, style.get("background-color"));
-  return { markup: paper2 + reposition(content.markup, padding.left, padding.top), height, margin };
-}
-function documentRules(head2, body) {
-  const nodes = [
-    ...head2 ? nodesOf(head2) : [],
-    ...nodesOf(body).filter((node) => isElement(node) && node.tagName === "style")
-  ];
-  const rules = [];
-  for (const node of nodes) {
-    if (!isElement(node)) {
-      return void 0;
-    }
-    if (node.tagName === "title" || node.tagName === "meta" && staticAttribute(node, "http-equiv") === void 0) {
-      continue;
-    }
-    const parsed2 = node.tagName === "style" && readStaticStylesheet(textOf(node.childNodes));
-    if (!parsed2) {
-      return void 0;
-    }
-    rules.push(...parsed2);
-  }
-  return rules.length <= 48 ? rules : void 0;
-}
-function staticEmbedVector(source2, width, height, index) {
-  const validSize2 = width > 0 && height > 0 && Math.max(width, height) <= 4096;
-  if (!validSize2 || !source2.length || source2.length > 48e3) {
-    return void 0;
-  }
-  if (/<script(?:\s|[/>])/iu.test(source2)) {
-    return void 0;
-  }
-  const document = parse(source2);
-  const html = childOf(document.childNodes, "html");
-  const head2 = html && childOf(html.childNodes, "head");
-  const body = html && childOf(html.childNodes, "body");
-  if (!html || !body || !html.attrs.every(htmlAttributeAllowed)) {
-    return void 0;
-  }
-  const rules = documentRules(head2, body);
-  const style = rules && staticElementStyle(html, rules);
-  if (!rules || !style || [...style.keys()].some(
-    (name) => !/^(?:background-color|color|font-size|font-family|font-weight|line-height|text-align)$/u.test(
-      name
-    )
-  )) {
-    return void 0;
-  }
-  if (hasGeneratedContent(html, rules)) {
-    return void 0;
-  }
-  const context = { rules, prefix: `export-html-${index}-`, remaining: 250 };
-  const content = block(body, width, styledFont(defaultFont, style, -1), context, 0);
-  if (!content) {
-    return void 0;
-  }
-  const background = rect(width, height, style.get("background-color") ?? "#f5f5f5");
-  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="hidden">${background}${reposition(content.markup, content.margin.left, content.margin.top)}</svg>`;
-}
-
 // src/infrastructure/platform/png-renderer/index.ts
 var maxSide = 16384;
 var maxPixels = 32e6;
 var maxStaticMarkup = 32 * 1024 * 1024;
-var regionMarker = /<foreignObject width="[^"<>]+" height="[^"<>]+"><div xmlns="http:\/\/www\.w3\.org\/1999\/xhtml" data-studio-png-region="(\d+)"><\/div><\/foreignObject>/gu;
 var svgSourceImage = /href="data:image\/svg\+xml;charset=utf-8,([^"]+)"/gu;
 var renderer;
 var fonts;
@@ -11787,14 +2546,15 @@ function validImageSize(width, height) {
   const validHeight = height > 0 && height <= maxSide;
   return validWidth2 && validHeight && width * height <= maxPixels;
 }
-function withinCanvasLimit(svg) {
+function canvasSize(svg) {
   const dimensions3 = /^<svg [^>]*\bwidth="([^"]+)" height="([^"]+)"/u.exec(svg);
   const width = Number(dimensions3?.[1]);
   const height = Number(dimensions3?.[2]);
-  return validImageSize(Math.ceil(width), Math.ceil(height));
+  return validImageSize(Math.ceil(width), Math.ceil(height)) ? { width, height } : void 0;
 }
-async function openSvg(svg, requireFont) {
-  if (!withinCanvasLimit(svg)) {
+async function openSvg(svg, requireFont, edge) {
+  const size = canvasSize(svg);
+  if (!size) {
     return void 0;
   }
   renderer ??= initialize();
@@ -11803,30 +2563,25 @@ async function openSvg(svg, requireFont) {
   if (requireFont && fontBuffers.length === 0 && /<text\b/u.test(svg)) {
     throw new Error("PNG export requires a readable system font for its text.");
   }
-  return new Resvg2(svg, { font: { fontBuffers, defaultFontFamily } });
-}
-function replaceStaticRegions(svg, regions) {
-  const markup = /* @__PURE__ */ new Map();
-  for (const { index, width, height, scripted, staticSource } of regions) {
-    if (scripted || !staticSource || markup.has(index)) {
-      return void 0;
-    }
-    const vector = staticEmbedVector(staticSource, width, height, index);
-    if (vector === void 0) {
-      return void 0;
-    }
-    markup.set(index, vector);
-  }
-  let matched = true;
-  const output = svg.replaceAll(regionMarker, (marker, index) => {
-    const key = Number(index);
-    const vector = markup.get(key);
-    matched &&= vector !== void 0;
-    markup.delete(key);
-    return vector ?? marker;
+  return new Resvg2(svg, {
+    font: { fontBuffers, defaultFontFamily },
+    fitTo: edge === void 0 ? void 0 : { mode: size.width >= size.height ? "width" : "height", value: edge }
   });
-  const complete = matched && markup.size === 0;
-  return complete && output.length <= maxStaticMarkup ? output : void 0;
+}
+function renderPngBytes(resvg) {
+  try {
+    if (!validImageSize(resvg.width, resvg.height)) {
+      return void 0;
+    }
+    const image = resvg.render();
+    try {
+      return Uint8Array.from(image.asPng());
+    } finally {
+      image.free();
+    }
+  } finally {
+    resvg.free();
+  }
 }
 async function outlineEmbeddedSvgText(svg) {
   const replacements = /* @__PURE__ */ new Map();
@@ -11862,29 +2617,13 @@ async function outlineEmbeddedSvgText(svg) {
     (_marker, encoded) => 'href="data:image/svg+xml;charset=utf-8,' + (replacements.get(encoded) ?? encoded) + '"'
   ) : svg;
 }
-async function renderSvgPng(svg, regions) {
-  const source2 = regions ? replaceStaticRegions(svg, regions) : svg;
-  if (!source2) {
-    return void 0;
-  }
-  const renderable = await outlineEmbeddedSvgText(source2);
+async function renderSvgPng(svg) {
+  const renderable = await outlineEmbeddedSvgText(svg);
   const resvg = renderable ? await openSvg(renderable, true) : void 0;
   if (!resvg) {
     return void 0;
   }
-  try {
-    if (!validImageSize(resvg.width, resvg.height)) {
-      return void 0;
-    }
-    const image = resvg.render();
-    try {
-      return Uint8Array.from(image.asPng());
-    } finally {
-      image.free();
-    }
-  } finally {
-    resvg.free();
-  }
+  return renderPngBytes(resvg);
 }
 async function validateSvgUpload(svg) {
   try {
@@ -11903,6 +2642,320 @@ async function validateSvgUpload(svg) {
     }
     return false;
   }
+}
+
+// src/infrastructure/platform/svg-preview/index.ts
+import { platform as platform2, release } from "node:os";
+
+// src/infrastructure/platform/svg-preview/files.ts
+import { createHash as createHash2, randomUUID } from "node:crypto";
+import { lstat as lstat3, mkdir, readdir as readdir2, readFile as readFile4, rename, rm, writeFile } from "node:fs/promises";
+import { join as join4 } from "node:path";
+var maximumPngBytes = 512 * 1024;
+var maximumCacheBytes = 256 * 1024 * 1024;
+var maximumFiles = 4096;
+var pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+var namePattern = /^[a-f0-9]{64}\.png$/u;
+function absent(error) {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+function isPng(png, edge) {
+  if (png.byteLength < 24 || png.byteLength > maximumPngBytes) {
+    return false;
+  }
+  if (!pngSignature.every((byte, index) => png[index] === byte)) {
+    return false;
+  }
+  const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const width = header.getUint32(16);
+  const height = header.getUint32(20);
+  return width > 0 && height > 0 && Math.max(width, height) <= edge + 1;
+}
+function svgPreviewFileName(namespace3, boardId, objectId, payloadVersion, edge) {
+  const identity = JSON.stringify([namespace3, boardId, objectId, String(payloadVersion), edge]);
+  return createHash2("sha256").update(identity).digest("hex") + ".png";
+}
+function createSvgPreviewFiles(directory) {
+  const files = /* @__PURE__ */ new Map();
+  let initialized2;
+  let bytes = 0;
+  function remember(name, size) {
+    bytes += size - (files.get(name) ?? 0);
+    files.delete(name);
+    files.set(name, size);
+  }
+  async function initialize2() {
+    await mkdir(directory, { recursive: true, mode: 448 });
+    const entries = await readdir2(directory, { withFileTypes: true });
+    const ordered = [];
+    for (const { name } of entries.filter((entry) => entry.isFile())) {
+      const path3 = join4(directory, name);
+      if (name.endsWith(".partial")) {
+        await rm(path3, { force: true });
+      } else if (namePattern.test(name)) {
+        const { size, mtimeMs } = await lstat3(path3);
+        ordered.push({ name, size, modified: mtimeMs });
+      }
+    }
+    for (const { name, size } of ordered.sort((a, b) => a.modified - b.modified)) {
+      remember(name, size);
+    }
+    await trim();
+  }
+  async function trim() {
+    for (const [name, size] of files) {
+      if (files.size <= maximumFiles && bytes <= maximumCacheBytes) {
+        break;
+      }
+      await rm(join4(directory, name), { force: true });
+      files.delete(name);
+      bytes -= size;
+    }
+  }
+  async function read(name, edge) {
+    const path3 = join4(directory, name);
+    try {
+      const stat = await lstat3(path3);
+      if (!stat.isFile() || stat.size > maximumPngBytes) {
+        return void 0;
+      }
+      const png = await readFile4(path3);
+      if (!isPng(png, edge)) {
+        return void 0;
+      }
+      if (files.has(name)) {
+        remember(name, png.byteLength);
+      }
+      return png;
+    } catch (error) {
+      if (!absent(error)) {
+        throw error;
+      }
+      return void 0;
+    }
+  }
+  async function write2(name, edge, png, current) {
+    if (!isPng(png, edge)) {
+      return false;
+    }
+    initialized2 ??= initialize2();
+    await initialized2;
+    const temporary = join4(directory, randomUUID() + ".partial");
+    try {
+      await writeFile(temporary, png, { flag: "wx", mode: 384 });
+      if (!current()) {
+        return false;
+      }
+      await rename(temporary, join4(directory, name));
+      remember(name, png.byteLength);
+      await trim();
+      return true;
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  }
+  return { read, write: write2 };
+}
+
+// src/infrastructure/platform/svg-preview/renderer.ts
+import { Worker } from "node:worker_threads";
+function createSvgPreviewRenderer(url, onError) {
+  let worker;
+  let finish;
+  let disabled = false;
+  function settle(images) {
+    const complete = finish;
+    finish = void 0;
+    complete?.(images);
+  }
+  function launch() {
+    const instance = new Worker(url);
+    worker = instance;
+    instance.on("message", (reply2) => {
+      if ("error" in reply2) {
+        settle([]);
+        onError(new Error("SVG preview rendering failed (" + reply2.error + ")."));
+      } else {
+        settle(reply2.images);
+      }
+    });
+    instance.once("error", (error) => {
+      disabled = true;
+      settle([]);
+      onError(error);
+    });
+    instance.once("exit", (code) => {
+      worker = void 0;
+      settle([]);
+      if (code !== 0 && !disabled) {
+        disabled = true;
+        onError(new Error("The SVG preview renderer exited."));
+      }
+    });
+    return instance;
+  }
+  function render(source2) {
+    if (disabled || finish) {
+      return Promise.resolve([]);
+    }
+    return new Promise((resolve) => {
+      try {
+        const active = worker ?? launch();
+        finish = resolve;
+        active.postMessage(source2);
+      } catch (error) {
+        disabled = true;
+        finish = void 0;
+        resolve([]);
+        onError(error);
+      }
+    });
+  }
+  async function close() {
+    disabled = true;
+    settle([]);
+    await worker?.terminate();
+  }
+  return { render, close };
+}
+
+// src/infrastructure/platform/svg-preview/index.ts
+var maximumPending = 512;
+var maximumCompleted = 1024;
+var namespace = JSON.stringify(["svg-preview-1", platform2(), release()]);
+function fileName(job, edge) {
+  return svgPreviewFileName(namespace, job.boardId, job.objectId, job.payloadVersion, edge);
+}
+function createSvgPreviewCache(options) {
+  const files = createSvgPreviewFiles(options.directory);
+  const renderer2 = createSvgPreviewRenderer(options.worker, options.onError);
+  const pending = /* @__PURE__ */ new Map();
+  const boards = /* @__PURE__ */ new Set();
+  const completed = /* @__PURE__ */ new Set();
+  let active;
+  let draining;
+  let closed = false;
+  function forgetOldest(set, limit) {
+    if (set.size > limit) {
+      const first = set.values().next().value;
+      if (first !== void 0) {
+        set.delete(first);
+      }
+    }
+  }
+  function remember(job) {
+    const key = fileName(job, 0);
+    if (key === active || completed.has(key)) {
+      return;
+    }
+    if (pending.size < maximumPending) {
+      pending.set(key, job);
+    }
+  }
+  function addBoardEntries(boardId) {
+    try {
+      for (const target2 of options.list(boardId)) {
+        remember({ boardId, ...target2 });
+      }
+    } catch (error) {
+      options.onError(error);
+    }
+  }
+  function next() {
+    if (pending.size === 0) {
+      const boardId = boards.values().next().value;
+      if (boardId !== void 0) {
+        boards.delete(boardId);
+        addBoardEntries(boardId);
+      }
+    }
+    const entry = pending.entries().next().value;
+    if (entry) {
+      pending.delete(entry[0]);
+    }
+    return entry;
+  }
+  async function generate(job) {
+    const existing = await Promise.all(
+      options.edges.map((edge) => files.read(fileName(job, edge), edge))
+    );
+    if (closed || existing.every(Boolean)) {
+      return true;
+    }
+    const source2 = options.source(job);
+    if (!source2) {
+      return false;
+    }
+    const images = await renderer2.render(source2);
+    const current = () => !closed && options.current(job);
+    let count = 0;
+    for (const { edge, png } of images) {
+      if (options.edges.includes(edge)) {
+        const stored = await files.write(fileName(job, edge), edge, png, current);
+        count += Number(stored);
+      }
+    }
+    return count === options.edges.length;
+  }
+  async function drain() {
+    while (!closed && (pending.size > 0 || boards.size > 0)) {
+      const entry = next();
+      if (!entry) {
+        continue;
+      }
+      const [key, job] = entry;
+      active = key;
+      try {
+        if (!await generate(job)) {
+          completed.add(key);
+          forgetOldest(completed, maximumCompleted);
+        }
+      } catch (error) {
+        options.onError(error);
+      } finally {
+        active = void 0;
+      }
+    }
+  }
+  function schedule() {
+    if (draining || closed) {
+      return;
+    }
+    draining = new Promise((resolve) => {
+      setImmediate(resolve);
+    }).then(drain).catch(options.onError).finally(() => {
+      draining = void 0;
+      if (pending.size || boards.size) {
+        schedule();
+      }
+    });
+  }
+  return {
+    async read(boardId, target2) {
+      try {
+        return await files.read(fileName({ ...target2, boardId }, target2.edge), target2.edge);
+      } catch (error) {
+        options.onError(error);
+        return void 0;
+      }
+    },
+    enqueue(boardId, objectId, payloadVersion) {
+      remember({ boardId, objectId, payloadVersion });
+      schedule();
+    },
+    enqueueBoard(boardId) {
+      boards.add(boardId);
+      forgetOldest(boards, maximumPending);
+      schedule();
+    },
+    async close() {
+      closed = true;
+      pending.clear();
+      boards.clear();
+      await renderer2.close();
+      await draining;
+    }
+  };
 }
 
 // src/infrastructure/platform/index.ts
@@ -11948,7 +3001,7 @@ function openSqliteDatabase(filename) {
 }
 
 // src/bootstrap/index.ts
-import { createHash as createHash3, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash as createHash4, randomBytes, randomInt, randomUUID as randomUUID2, timingSafeEqual } from "node:crypto";
 
 // src/entrypoints/http/index.ts
 import {
@@ -12048,13 +3101,13 @@ var blue = "#8eb5dc";
 var green = "#b3c894";
 var pink = "#e9a9c7";
 var purple = "#bab0da";
-function path(d2, fill = "none") {
-  return { kind: "path", d: d2, fill };
+function path(d, fill = "none") {
+  return { kind: "path", d, fill };
 }
-function circle(cx, cy, r2, fill) {
-  return { kind: "circle", cx, cy, r: r2, fill };
+function circle(cx, cy, r, fill) {
+  return { kind: "circle", cx, cy, r, fill };
 }
-function rect2(x, y, width, height, fill, rx = 1) {
+function rect(x, y, width, height, fill, rx = 1) {
   return { kind: "rect", x, y, width, height, rx, fill };
 }
 function sticker(id, label2, keywords, ...graphics) {
@@ -12146,7 +3199,7 @@ var definitions = [
     "check",
     "\u5B8C\u6210",
     "check done yes success \u6210\u529F \u901A\u8FC7 \u5BF9\u52FE",
-    rect2(4, 4, 16, 16, green, 2),
+    rect(4, 4, 16, 16, green, 2),
     path("m7 11 4 4L22 5")
   ),
   sticker(
@@ -12218,8 +3271,8 @@ var definitions = [
     "gift",
     "\u793C\u7269",
     "gift present thanks \u8D60\u793C \u60CA\u559C",
-    rect2(4, 10, 16, 11, red),
-    rect2(3, 7, 18, 4, "#f2a79b"),
+    rect(4, 10, 16, 11, red),
+    rect(3, 7, 18, 4, "#f2a79b"),
     path("M12 7v14M12 7C3 8 4 1 8 3l4 4Zm0 0c9 1 8-6 4-4Z", "#f1b1bd")
   ),
   sticker(
@@ -12233,7 +3286,7 @@ var definitions = [
     "calendar",
     "\u65E5\u5386",
     "calendar date plan \u65E5\u671F \u8BA1\u5212",
-    rect2(3, 5, 18, 16, red, 2),
+    rect(3, 5, 18, 16, red, 2),
     path("M3 10h18M8 3v5m8-5v5M8 10v11m8-11v11M3 15h18")
   ),
   sticker(
@@ -12418,7 +3471,7 @@ function readRecord(value) {
     }
   }
 }
-function color2(value, fallback2) {
+function color(value, fallback2) {
   return typeof value === "string" && colorLiteral.test(value) ? value : fallback2;
 }
 function xml(value) {
@@ -12481,13 +3534,13 @@ function documentLines(content, count) {
   const pending = Array.isArray(content.blocks) ? content.blocks.slice(0, 48).reverse() : [];
   const lines = [];
   for (let visited = 0; visited < 48 && pending.length && lines.length < count; visited += 1) {
-    const block2 = record(pending.pop());
-    const text3 = blockText(block2?.content) || textValue(record(block2?.props)?.caption);
+    const block = record(pending.pop());
+    const text3 = blockText(block?.content) || textValue(record(block?.props)?.caption);
     if (text3.trim()) {
       lines.push(text3);
     }
-    if (Array.isArray(block2?.children)) {
-      pending.push(...block2.children.slice(0, 48).reverse());
+    if (Array.isArray(block?.children)) {
+      pending.push(...block.children.slice(0, 48).reverse());
     }
   }
   return lines;
@@ -12535,22 +3588,17 @@ function previewTextContent(object3, frame, scale) {
   const text3 = isCard ? [title2, ...lines] : plain.split("\n", count);
   const x = frame.x + pad2;
   const y = frame.y + pad2 + fontSize;
-  const rows2 = text3.map((line2, index) => {
-    const display = truncateLine(line2, frame.width - pad2 * 2, fontSize);
+  const rows2 = text3.map((line, index) => {
+    const display = truncateLine(line, frame.width - pad2 * 2, fontSize);
     const weight = isCard && index === 0 ? ' font-weight="bold"' : "";
     return `<tspan x="${x}" y="${y + index * step2}"${weight}>${xml(display)}</tspan>`;
   }).join("");
-  return rows2 ? `<text fill="${color2(content.color, ink)}" font-family="sans-serif" font-size="${fontSize}">${rows2}</text>` : void 0;
+  return rows2 ? `<text fill="${color(content.color, ink)}" font-family="sans-serif" font-size="${fontSize}">${rows2}</text>` : void 0;
 }
 function detailedContent(object3, frame, scale, shape) {
   if (object3.kind === "sticker") {
     const graphic = renderThumbnailSticker(object3.content?.stickerId, dimensions(frame));
     return graphic ?? previewLabel(textValue(object3.content?.fallback) || object3.label, frame);
-  }
-  if (object3.html) {
-    const { x, y } = frame;
-    const size = `width="${object3.width}" height="${object3.height}"`;
-    return `${shape}<g transform="translate(${x} ${y}) scale(${scale})"><foreignObject ${size} style="overflow:hidden">${object3.html}</foreignObject></g>`;
   }
   if (object3.image && inlineImage.test(object3.image)) {
     return shape + previewImage(object3.image, object3.content, frame);
@@ -12624,8 +3672,8 @@ function appearance(object3) {
   const style = readRecord(object3.appearance);
   const defaultFill = object3.kind === "note" ? "#f9e391" : "#ffffff";
   const transparent = object3.kind === "section" || object3.kind === "text";
-  const fill = color2(style?.fill, transparent ? "transparent" : defaultFill);
-  const stroke = color2(style?.stroke, object3.kind === "text" ? "transparent" : muted);
+  const fill = color(style?.fill, transparent ? "transparent" : defaultFill);
+  const stroke = color(style?.stroke, object3.kind === "text" ? "transparent" : muted);
   const dash = style?.dashed === true ? ' stroke-dasharray="3 2"' : "";
   return { fill, stroke, dash };
 }
@@ -12782,17 +3830,17 @@ function cursorTimestamp(value) {
   return timestamp2;
 }
 function readCatalogCursor(cursor, scope2) {
-  const values2 = cursorRecord(cursor);
-  if (values2.version !== cursorVersion || values2.actorId !== scope2.actorId) {
+  const values = cursorRecord(cursor);
+  if (values.version !== cursorVersion || values.actorId !== scope2.actorId) {
     throw new CatalogQueryError("The catalog cursor is invalid for this actor.");
   }
-  if (values2.query !== scope2.query || values2.order !== scope2.order || values2.view !== scope2.view) {
+  if (values.query !== scope2.query || values.order !== scope2.order || values.view !== scope2.view) {
     throw new CatalogQueryError("The catalog cursor belongs to another query.");
   }
-  if (values2.pinnedOnly !== (scope2.pinnedOnly ? true : void 0)) {
+  if (values.pinnedOnly !== (scope2.pinnedOnly ? true : void 0)) {
     throw new CatalogQueryError("The catalog cursor belongs to another pin filter.");
   }
-  const { boardId, title: title2, pinned, updatedAtMillis } = values2;
+  const { boardId, title: title2, pinned, updatedAtMillis } = values;
   if (typeof boardId !== "string" || !boardId) {
     throw new CatalogQueryError("The catalog cursor board id is invalid.");
   }
@@ -12803,7 +3851,7 @@ function readCatalogCursor(cursor, scope2) {
   if (scope2.view !== "trash" && scope2.view !== "works-trash") {
     return position;
   }
-  const trashedAtMillis = cursorTimestamp(values2.trashedAtMillis);
+  const trashedAtMillis = cursorTimestamp(values.trashedAtMillis);
   if (trashedAtMillis === void 0) {
     throw new CatalogQueryError("The trash cursor timestamp is missing.");
   }
@@ -13269,20 +4317,18 @@ var control = new RegExp("\\p{Cc}", "u");
 function record2(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value : void 0;
 }
-function validId2(id) {
+function validId(id) {
   return id.length <= maximumUnitIdLength && Boolean(id.trim()) && !control.test(id);
 }
 function validIds(ids) {
-  return ids.length > 0 && ids.length <= maximumUnits && new Set(ids).size === ids.length && ids.every(validId2);
+  return ids.length > 0 && ids.length <= maximumUnits && new Set(ids).size === ids.length && ids.every(validId);
 }
 function validFeedbackContentUnit(unit) {
   switch (unit.kind) {
     case "document":
       return validIds(unit.blockIds);
     case "todo":
-      return validId2(unit.itemId);
-    case "html":
-      return unit.sourceRevision >= 0n && validIds(unit.nodeIds);
+      return validId(unit.itemId);
   }
 }
 function excerpt(value, maximum = maximumExcerpt, depth = 0) {
@@ -13313,15 +4359,15 @@ function documentUnits(data, ids) {
   const found = /* @__PURE__ */ new Map();
   const blocks = [...data.blocks];
   for (let index = 0; index < blocks.length && index < maximumBlockNodes; index += 1) {
-    const block2 = record2(blocks[index]);
-    if (!block2) {
+    const block = record2(blocks[index]);
+    if (!block) {
       continue;
     }
-    if (typeof block2.blockId === "string" && targets2.has(block2.blockId)) {
-      found.set(block2.blockId, excerpt(block2.content).trim());
+    if (typeof block.blockId === "string" && targets2.has(block.blockId)) {
+      found.set(block.blockId, excerpt(block.content).trim());
     }
-    if (Array.isArray(block2.children)) {
-      for (const child3 of block2.children) {
+    if (Array.isArray(block.children)) {
+      for (const child3 of block.children) {
         blocks.push(child3);
       }
     }
@@ -13339,17 +4385,6 @@ function todoUnit(data, itemId) {
     }
   }
 }
-function storedSourceRevision(value) {
-  if (value === void 0) {
-    return 0n;
-  }
-  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
-    return BigInt(value);
-  }
-  if (typeof value === "string" && /^\d{1,20}$/u.test(value)) {
-    return BigInt(value);
-  }
-}
 function contentExcerpt(unit, source2) {
   const data = record2(source2.data);
   if (!data) {
@@ -13360,11 +4395,6 @@ function contentExcerpt(unit, source2) {
       return source2.kind === "document" ? documentUnits(data, unit.blockIds) : void 0;
     case "todo":
       return source2.kind === "todo" ? todoUnit(data, unit.itemId) : void 0;
-    case "html": {
-      const sameSource = source2.kind === "embed" && storedSourceRevision(data.sourceRevision) === unit.sourceRevision;
-      const nodes = new Set(source2.htmlNodeIds);
-      return sameSource && unit.nodeIds.every((id) => nodes.has(id)) ? "" : void 0;
-    }
   }
 }
 function hasFeedbackContent(unit, source2) {
@@ -13377,14 +4407,12 @@ function freezeFeedbackContent(target2, objectKind, source2) {
   if (source2?.payloadVersion !== target2.payloadVersion) {
     return { kind: "rejected", reason: "targetChanged", currentVersion: source2?.payloadVersion };
   }
-  const compatible = target2.content.kind === "html" ? htmlObjectKinds.has(objectKind) : objectKind === target2.content.kind;
-  if (!compatible) {
+  if (objectKind !== target2.content.kind) {
     return { kind: "rejected", reason: "invalidAnchor" };
   }
   const text3 = contentExcerpt(target2.content, source2);
   return text3 === void 0 ? { kind: "rejected", reason: "targetChanged", currentVersion: source2.payloadVersion } : { frozenExcerpt: text3 || void 0 };
 }
-var htmlObjectKinds = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
 
 // src/modules/feedback/domain/anchor.ts
 var maximumBoardCoordinate = 1e9;
@@ -13397,11 +4425,11 @@ function validPoint(point3) {
 function inUnitInterval(value) {
   return Number.isFinite(value) && value >= 0 && value <= 1;
 }
-function projectObjectPoint(object3, u2, v) {
+function projectObjectPoint(object3, u, v) {
   const radians = object3.rotation * Math.PI / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
-  const localX = (u2 - 0.5) * object3.width;
+  const localX = (u - 0.5) * object3.width;
   const localY = (v - 0.5) * object3.height;
   return {
     x: object3.x + object3.width / 2 + localX * cos - localY * sin,
@@ -13625,8 +4653,6 @@ function anchorSignature(target2) {
     ];
   }
   if (target2.kind === "content") {
-    const unit = target2.content;
-    const value = unit.kind === "html" ? { ...unit, sourceRevision: unit.sourceRevision.toString() } : unit;
     return [
       target2.kind,
       target2.objectId,
@@ -13634,7 +4660,7 @@ function anchorSignature(target2) {
       String(target2.v),
       target2.geometryVersion.toString(),
       target2.payloadVersion.toString(),
-      value
+      target2.content
     ];
   }
   return [
@@ -14132,16 +5158,16 @@ function validEditingObjects(ids) {
     return false;
   }
   const unique2 = [...new Set(ids)];
-  const length3 = unique2.reduce((total, id) => total + id.length, 0);
-  return length3 <= maxEditingIdentifierUnits && unique2.every((id) => editingObjectId.test(id));
+  const length = unique2.reduce((total, id) => total + id.length, 0);
+  return length <= maxEditingIdentifierUnits && unique2.every((id) => editingObjectId.test(id));
 }
 function validGestureChange({ objectId, expectedGeometryVersion, geometry }) {
-  const validId4 = objectId.trim().length > 0 && objectId.length <= maxGestureObjectIdLength;
+  const validId3 = objectId.trim().length > 0 && objectId.length <= maxGestureObjectIdLength;
   const validVersion2 = expectedGeometryVersion >= 0n && expectedGeometryVersion <= maxGeometryVersion;
   const { x, y, width, height, rotation } = geometry;
   const coordinatesFit = [x, y, width, height, rotation].every(withinWorld);
   const positiveSize = width > 0 && height > 0;
-  return validId4 && validVersion2 && coordinatesFit && positiveSize;
+  return validId3 && validVersion2 && coordinatesFit && positiveSize;
 }
 function validGesture(gesture) {
   if (!gesture) {
@@ -14311,7 +5337,7 @@ function visibleWorkspaces(board, now) {
   if (!ended.length) {
     return active;
   }
-  ended.sort((a2, b) => (b.endedAtUnixMs ?? 0) - (a2.endedAtUnixMs ?? 0));
+  ended.sort((a, b) => (b.endedAtUnixMs ?? 0) - (a.endedAtUnixMs ?? 0));
   return [...active, ...ended.slice(0, Math.max(0, maxBoardWorkspaces - active.length))];
 }
 function onlineAgentIds(board, now) {
@@ -14500,7 +5526,7 @@ function createAgentActivity(options) {
     }
     return update2(principal, board, record8, operation, now);
   }
-  function release(request) {
+  function release2(request) {
     const { boardId, taskId, generation } = request;
     if (!validPrincipal(request) || !validAgentActivityId(taskId)) {
       return rejected("invalid");
@@ -14606,7 +5632,7 @@ function createAgentActivity(options) {
   }
   return {
     change,
-    release,
+    release: release2,
     snapshot: (boardId, ownerId2) => liveWorkspaces(boards.get(boardId), options.now(), ownerId2),
     visibleSnapshot: (boardId) => visibleWorkspaces(boards.get(boardId), options.now()),
     onlineAgentIds: roster,
@@ -14679,7 +5705,7 @@ function moved(previous, next) {
 function peerKey({ actorId: actorId2, viewId }) {
   return JSON.stringify([actorId2, viewId]);
 }
-function absent(old, now, sequence3 = old.sequence) {
+function absent2(old, now, sequence3 = old.sequence) {
   return {
     key: old.key,
     sequence: sequence3,
@@ -14807,7 +5833,7 @@ var RoomMemory = class {
       this.slots.set(id, { ...previous, streamCount: previous.streamCount - 1 });
       return;
     }
-    this.slots.set(id, { ...absent(previous, now), streamCount: 0 });
+    this.slots.set(id, { ...absent2(previous, now), streamCount: 0 });
     if (previous.participant) {
       this.change({ upserts: [], removals: [key] }, now);
     }
@@ -14848,7 +5874,7 @@ var RoomMemory = class {
     for (const [id, slot] of this.slots) {
       if (slot.participant) {
         if (slot.participant.expiresAtUnixMs <= now) {
-          this.slots.set(id, absent(slot, now));
+          this.slots.set(id, absent2(slot, now));
           removals.push(slot.key);
         }
       } else if (!slot.streamCount && slot.releaseAt <= now) {
@@ -14913,7 +5939,7 @@ var RoomMemory = class {
     if (!previous && this.slots.size >= maxPresenceSlots) {
       return false;
     }
-    const next = previous ? absent(previous, now, sequence3) : { key, sequence: sequence3, updatedAt: now, releaseAt: now + tombstoneTtlMs };
+    const next = previous ? absent2(previous, now, sequence3) : { key, sequence: sequence3, updatedAt: now, releaseAt: now + tombstoneTtlMs };
     this.slots.set(id, next);
     if (previous?.participant) {
       this.change({ upserts: [], removals: [key] }, now);
@@ -14924,7 +5950,7 @@ var RoomMemory = class {
     const id = peerKey(key);
     const slot = this.slots.get(id);
     if (slot?.participant) {
-      this.slots.set(id, absent(slot, now));
+      this.slots.set(id, absent2(slot, now));
       this.change({ upserts: [], removals: [key] }, now);
     }
   }
@@ -15094,12 +6120,12 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
   }
   function listen2(room, boardId, key, listener2, baseline2, connection) {
     const presence = connection && { key, now: () => clock.nowMillis() };
-    const release = room.listen(listener2, baseline2.role === "owner", presence);
-    if (!release) {
+    const release2 = room.listen(listener2, baseline2.role === "owner", presence);
+    if (!release2) {
       throw new RoomCapacityError("Too many room connections");
     }
     return {
-      release,
+      release: release2,
       currentAccess() {
         const live = requireAccess2(access(boardId, key.actorId));
         if (live.role !== baseline2.role || live.canEdit !== baseline2.canEdit) {
@@ -15342,13 +6368,13 @@ function boundsFor(target2, padding) {
 function inside(point3, bounds2) {
   return point3.x > bounds2.left + epsilon && point3.x < bounds2.right - epsilon && point3.y > bounds2.top + epsilon && point3.y < bounds2.bottom - epsilon;
 }
-function range(a2, b, minimum, maximum) {
-  const change = b - a2;
+function range(a, b, minimum, maximum) {
+  const change = b - a;
   if (Math.abs(change) < epsilon) {
-    return a2 > minimum + epsilon && a2 < maximum - epsilon ? [0, 1] : void 0;
+    return a > minimum + epsilon && a < maximum - epsilon ? [0, 1] : void 0;
   }
-  const first = (minimum + epsilon - a2) / change;
-  const last = (maximum - epsilon - a2) / change;
+  const first = (minimum + epsilon - a) / change;
+  const last = (maximum - epsilon - a) / change;
   return [Math.min(first, last), Math.max(first, last)];
 }
 function crosses(from, to, bounds2) {
@@ -15447,8 +6473,8 @@ function bridge(from, to, start, end2, obstacles) {
     if (route.length < 2 || !clear(route, obstacles)) {
       continue;
     }
-    const length3 = route.slice(1).reduce((sum, point3, index) => sum + magnitude(delta(route[index], point3)), 0);
-    const score = length3 + (route.length - 2) * objectPadding;
+    const length = route.slice(1).reduce((sum, point3, index) => sum + magnitude(delta(route[index], point3)), 0);
+    const score = length + (route.length - 2) * objectPadding;
     if (score < fallbackScore) {
       fallbackScore = score;
       alternative = route;
@@ -15549,9 +6575,9 @@ function connectorArrowPoints(points, atStart, strokeWidth) {
     return void 0;
   }
   const direction = { x: vector.x / distance, y: vector.y / distance };
-  const { length: length3, hasTurn } = terminalRun(points, step2, index, direction);
-  const clearance2 = hasTurn ? Math.min(strokeWidth / 2, length3 / 4) : 0;
-  const back = Math.min(2 * connectorArrowHalfWidthRatio * strokeWidth, length3 - clearance2);
+  const { length, hasTurn } = terminalRun(points, step2, index, direction);
+  const clearance2 = hasTurn ? Math.min(strokeWidth / 2, length / 4) : 0;
+  const back = Math.min(2 * connectorArrowHalfWidthRatio * strokeWidth, length - clearance2);
   const center2 = offset(tip, direction, back);
   const side = { x: -direction.y, y: direction.x };
   return [offset(center2, side, back / 2), tip, offset(center2, side, -back / 2)];
@@ -15877,21 +6903,21 @@ function parseInlineText(text3, inherited = {}) {
     }
     if (text3[index] === "*" || text3[index] === "_") {
       const opening = /^(?:\*+|_+)/.exec(text3.slice(index))[0];
-      const length3 = opening.length;
-      const end2 = length3 <= 3 ? findClosingEmphasis(text3, index + length3, opening) : void 0;
+      const length = opening.length;
+      const end2 = length <= 3 ? findClosingEmphasis(text3, index + length, opening) : void 0;
       if (end2 !== void 0) {
         segments.push(
-          ...parseInlineText(text3.slice(index + length3, end2), {
+          ...parseInlineText(text3.slice(index + length, end2), {
             ...inherited,
-            ...length3 >= 2 ? { bold: true } : {},
-            ...length3 === 1 || length3 === 3 ? { italic: true } : {}
+            ...length >= 2 ? { bold: true } : {},
+            ...length === 1 || length === 3 ? { italic: true } : {}
           })
         );
-        index = end2 + length3;
+        index = end2 + length;
         continue;
       }
       push(opening);
-      index += length3;
+      index += length;
       continue;
     }
     push(character);
@@ -15903,15 +6929,15 @@ function parseInlineText(text3, inherited = {}) {
   return segments;
 }
 function parseRichText(text3) {
-  return text3.split(/\r?\n/).map((line2) => {
-    const list = /^(\s*)(- |(\d+)\. )(.*)$/.exec(line2);
+  return text3.split(/\r?\n/).map((line) => {
+    const list = /^(\s*)(- |(\d+)\. )(.*)$/.exec(line);
     const indent = list?.[1]?.length ?? 0;
     return list ? {
       type: list[3] ? "ordered" : "bullet",
       marker: list[3] ? `${list[3]}.` : "\u2022",
       ...indent ? { indent: Math.floor(indent / 2) } : {},
       segments: parseInlineText(list[4])
-    } : { type: "paragraph", segments: parseInlineText(line2) };
+    } : { type: "paragraph", segments: parseInlineText(line) };
   });
 }
 
@@ -15943,12 +6969,12 @@ var canvasTint = /^color-mix\(in srgb, *canvas (100|[1-9]?\d)%, *(#(?:[\da-f]{3,
 var defaultStrokeWidth = 1.4;
 var maximumStrokeWidth = 256;
 function svgColor(value, fallback2) {
-  const color3 = value?.trim().toLowerCase() ?? "";
-  const tint = canvasTint.exec(color3);
+  const color2 = value?.trim().toLowerCase() ?? "";
+  const tint = canvasTint.exec(color2);
   if (tint) {
     return `color-mix(in srgb, #f5f5f5 ${tint[1]}%, ${tint[2]})`;
   }
-  return palette.get(color3) ?? (colorLiteral2.test(color3) ? color3 : fallback2);
+  return palette.get(color2) ?? (colorLiteral2.test(color2) ? color2 : fallback2);
 }
 function svgStrokeWidth(value, fallback2 = defaultStrokeWidth) {
   return value !== void 0 && value >= 0 && value <= maximumStrokeWidth ? value : fallback2;
@@ -16028,7 +7054,7 @@ var maximumAttributes = 256;
 var maximumDepth = 128;
 var maximumSide = 16384;
 var maximumPixels = 32e6;
-var namespace = "http://www.w3.org/2000/svg";
+var namespace2 = "http://www.w3.org/2000/svg";
 var xlinkNamespace = "http://www.w3.org/1999/xlink";
 var xmlDeclaration = /^\s*<\?xml\s+version\s*=\s*(['"])1\.0\1(?:\s+encoding\s*=\s*(['"])UTF-8\2)?(?:\s+standalone\s*=\s*(['"])(?:yes|no)\3)?\s*\?>/iu;
 var localReference = /^#[A-Za-z_][\w.:-]*$/u;
@@ -16080,7 +7106,7 @@ function safeReferences(value) {
 }
 function safeAttribute(name, value) {
   if (name === "xmlns") {
-    return value === namespace;
+    return value === namespace2;
   }
   if (name === "xmlns:xlink") {
     return value === xlinkNamespace;
@@ -16095,7 +7121,7 @@ function safeAttribute(name, value) {
   return !asksForResource && safeReferences(value);
 }
 function readAttributes(tail) {
-  const attributes2 = /* @__PURE__ */ new Map();
+  const attributes = /* @__PURE__ */ new Map();
   const assignment = /[\t\n\r ]+([A-Za-z_][\w:-]*)[\t\n\r ]*=[\t\n\r ]*(?:"([^"]*)"|'([^']*)')/uy;
   let offset2 = 0;
   while (offset2 < tail.length) {
@@ -16103,23 +7129,23 @@ function readAttributes(tail) {
     const match = assignment.exec(tail);
     if (!match) {
       xmlWhitespace.lastIndex = offset2;
-      return xmlWhitespace.test(tail) && xmlWhitespace.lastIndex === tail.length ? attributes2 : void 0;
+      return xmlWhitespace.test(tail) && xmlWhitespace.lastIndex === tail.length ? attributes : void 0;
     }
     const name = match[1];
     const value = match[2] ?? match[3];
     if (name === void 0 || value === void 0) {
       return void 0;
     }
-    if (attributes2.has(name) || attributes2.size >= maximumAttributes) {
+    if (attributes.has(name) || attributes.size >= maximumAttributes) {
       return void 0;
     }
     if (!safeAttribute(name, value)) {
       return void 0;
     }
-    attributes2.set(name, value);
+    attributes.set(name, value);
     offset2 = assignment.lastIndex;
   }
-  return attributes2;
+  return attributes;
 }
 function safeText(text3, parent) {
   if (parent === "style") {
@@ -16144,7 +7170,7 @@ function safeText(text3, parent) {
   }).includes("&");
 }
 function readSvgRoot(source2) {
-  const stack2 = [];
+  const stack = [];
   const token2 = /<(\/?)([A-Za-z][\w:-]*)([^<>]*)>/gu;
   let offset2 = 0;
   let elements2 = 0;
@@ -16154,12 +7180,12 @@ function readSvgRoot(source2) {
     if (!name || tail === void 0 || !svgElements.has(name)) {
       return void 0;
     }
-    if (!safeText(source2.slice(offset2, match.index), stack2.at(-1))) {
+    if (!safeText(source2.slice(offset2, match.index), stack.at(-1))) {
       return void 0;
     }
     offset2 = match.index + markup.length;
     if (closing) {
-      if (!/^[\t\n\r ]*$/u.test(tail) || stack2.pop() !== name) {
+      if (!/^[\t\n\r ]*$/u.test(tail) || stack.pop() !== name) {
         return void 0;
       }
       continue;
@@ -16167,27 +7193,27 @@ function readSvgRoot(source2) {
     const empty = tail.endsWith("/");
     const parameters = readAttributes(empty ? tail.slice(0, -1) : tail);
     elements2 += 1;
-    if (!parameters || elements2 > maximumElements || stack2.length >= maximumDepth) {
+    if (!parameters || elements2 > maximumElements || stack.length >= maximumDepth) {
       return void 0;
     }
-    if (stack2.length === 0) {
+    if (stack.length === 0) {
       if (root || name !== "svg") {
         return void 0;
       }
       root = { attributes: parameters, end: offset2, empty };
     }
     if (!empty) {
-      stack2.push(name);
+      stack.push(name);
     }
   }
-  return stack2.length === 0 && safeText(source2.slice(offset2), void 0) ? root : void 0;
+  return stack.length === 0 && safeText(source2.slice(offset2), void 0) ? root : void 0;
 }
-function dimensions2(attributes2) {
-  const viewBox = attributes2.get("viewBox")?.trim().split(/[\s,]+/u).map(Number);
+function dimensions2(attributes) {
+  const viewBox = attributes.get("viewBox")?.trim().split(/[\s,]+/u).map(Number);
   const viewWidth = viewBox?.length === 4 ? viewBox[2] : void 0;
   const viewHeight = viewBox?.length === 4 ? viewBox[3] : void 0;
-  const rawWidth = attributes2.get("width")?.trim().match(absoluteDimension)?.[1];
-  const rawHeight = attributes2.get("height")?.trim().match(absoluteDimension)?.[1];
+  const rawWidth = attributes.get("width")?.trim().match(absoluteDimension)?.[1];
+  const rawHeight = attributes.get("height")?.trim().match(absoluteDimension)?.[1];
   const width = Math.ceil(rawWidth === void 0 ? viewWidth ?? 300 : Number(rawWidth));
   const height = Math.ceil(rawHeight === void 0 ? viewHeight ?? 150 : Number(rawHeight));
   const validWidth2 = width > 0 && width <= maximumSide;
@@ -16222,7 +7248,7 @@ function readSafeSvgImage(bytes) {
     return ` ${name}=${quote}${value}${quote}`;
   }).join("");
   const xlink = !root.attributes.has("xmlns:xlink") && source2.includes("xlink:href") ? ` xmlns:xlink="${xlinkNamespace}"` : "";
-  const start = `<svg xmlns="${namespace}" width="${size.width}" height="${size.height}"${xlink}${extra}`;
+  const start = `<svg xmlns="${namespace2}" width="${size.width}" height="${size.height}"${xlink}${extra}`;
   const markup = start + (root.empty ? "/>" : ">") + source2.slice(root.end);
   const validDimensions2 = ["width", "height"].every((name) => {
     const value = root.attributes.get(name)?.trim();
@@ -16235,10 +7261,10 @@ function readSafeSvgImage(bytes) {
     originalDimensionsMarkup: canKeepOriginalDimensions ? source2.trim() : void 0
   };
 }
-function encodeSafeSvgImage(image, maximumBytes) {
-  const encoder6 = new TextEncoder();
-  const bytes = encoder6.encode(image.markup);
-  return bytes.byteLength > maximumBytes && image.originalDimensionsMarkup ? encoder6.encode(image.originalDimensionsMarkup) : bytes;
+function encodeSafeSvgImage(image, maximumBytes2) {
+  const encoder5 = new TextEncoder();
+  const bytes = encoder5.encode(image.markup);
+  return bytes.byteLength > maximumBytes2 && image.originalDimensionsMarkup ? encoder5.encode(image.originalDimensionsMarkup) : bytes;
 }
 
 // src/modules/whiteboard/domain/export-svg-content.ts
@@ -16254,7 +7280,7 @@ var embeddedRaster = /^data:(image\/[A-Za-z]+);base64,([A-Za-z0-9+/]+={0,2})$/u;
 var maxRows = 12;
 var rowHeight = 20;
 var xmlWhitespace2 = /* @__PURE__ */ new Set(["	", "\n", "\r"]);
-function escapeXml2(value) {
+function escapeXml(value) {
   return value.replace(
     new RegExp("\\p{Cc}", "gu"),
     (character) => character >= " " || xmlWhitespace2.has(character) ? character : ""
@@ -16271,7 +7297,7 @@ function bounded(value, minimum, maximum, fallback2) {
 }
 function compactLines(label2, width, fontSize, count) {
   const columns = Math.max(1, Math.floor(width / (fontSize * 0.67)));
-  return label2.split(/\r?\n/u).slice(0, count).map((line2) => line2.length > columns ? line2.slice(0, columns) + "\u2026" : line2);
+  return label2.split(/\r?\n/u).slice(0, count).map((line) => line.length > columns ? line.slice(0, columns) + "\u2026" : line);
 }
 function svgTextRun(segment2, text3) {
   const bold = segment2.bold || segment2.type === "bold" ? ' font-weight="700"' : "";
@@ -16279,16 +7305,16 @@ function svgTextRun(segment2, text3) {
   const code = segment2.code || segment2.type === "code" ? ' font-family="monospace"' : "";
   const link = segment2.href ? ' fill="#385f9d" text-decoration="underline"' : "";
   const style = bold + italic + code + link;
-  const value = escapeXml2(text3);
+  const value = escapeXml(text3);
   return style ? `<tspan${style}>${value}</tspan>` : value;
 }
-function svgTextLine(line2, width, fontSize) {
-  const marker = line2.marker ? line2.marker + " " : "";
+function svgTextLine(line, width, fontSize) {
+  const marker = line.marker ? line.marker + " " : "";
   const columns = Math.max(1, Math.floor(width / (fontSize * 0.67)));
-  const indent = Math.min(line2.indent ?? 0, Math.floor(columns / 4));
+  const indent = Math.min(line.indent ?? 0, Math.floor(columns / 4));
   let remaining = Math.max(1, columns - marker.length - indent * 2);
-  let output = escapeXml2(" ".repeat(indent * 2) + marker);
-  for (const segment2 of line2.segments) {
+  let output = escapeXml(" ".repeat(indent * 2) + marker);
+  for (const segment2 of line.segments) {
     const text3 = Array.from(segment2.text);
     if (text3.length > remaining) {
       const part = remaining ? svgTextRun(segment2, text3.slice(0, remaining).join("")) : "";
@@ -16300,14 +7326,14 @@ function svgTextLine(line2, width, fontSize) {
   return output;
 }
 function svgCaption(value, width, fontSize) {
-  const [line2] = parseRichText(value.split(/\r?\n/u, 1)[0] ?? "");
-  return line2 ? svgTextLine(line2, width, fontSize) : "";
+  const [line] = parseRichText(value.split(/\r?\n/u, 1)[0] ?? "");
+  return line ? svgTextLine(line, width, fontSize) : "";
 }
 function svgLabel(label2, width, height, data, centered, mode = "rich") {
   const fontSize = bounded(data.fontSize, 8, 72, 14);
   const fill = svgColor(stringValue(data.color), "#2d3142");
   const count = Math.max(1, Math.min(maxRows, Math.floor(height / rowHeight)));
-  const lines = mode === "rich" ? parseRichText(label2).slice(0, count).map((line2) => svgTextLine(line2, width, fontSize)) : compactLines(label2, width, fontSize, count).map(escapeXml2);
+  const lines = mode === "rich" ? parseRichText(label2).slice(0, count).map((line) => svgTextLine(line, width, fontSize)) : compactLines(label2, width, fontSize, count).map(escapeXml);
   const right = data.align === "TEXT_ALIGNMENT_RIGHT";
   const center2 = centered || data.align === "TEXT_ALIGNMENT_CENTER";
   const alignedX = center2 ? width / 2 : 0;
@@ -16315,8 +7341,8 @@ function svgLabel(label2, width, height, data, centered, mode = "rich") {
   const y = centered ? Math.max(fontSize, (height - lines.length * rowHeight) / 2 + fontSize) : fontSize;
   const alignedAnchor = center2 ? "middle" : "start";
   const anchor2 = right ? "end" : alignedAnchor;
-  const body = lines.map((line2) => `<tspan x="${x}" dy="${rowHeight}">${line2}</tspan>`).join("");
-  const fontFamily = typeof data.fontFamily === "string" ? ` font-family="${escapeXml2(data.fontFamily)}"` : "";
+  const body = lines.map((line) => `<tspan x="${x}" dy="${rowHeight}">${line}</tspan>`).join("");
+  const fontFamily = typeof data.fontFamily === "string" ? ` font-family="${escapeXml(data.fontFamily)}"` : "";
   const weight = data.bold === true ? ' font-weight="700"' : "";
   const italic = data.italic === true ? ' font-style="italic"' : "";
   return `<text y="${y - rowHeight}" font-size="${fontSize}" text-anchor="${anchor2}" fill="${fill}" xml:space="preserve"${fontFamily}${weight}${italic}>${body}</text>`;
@@ -16335,7 +7361,7 @@ function todoSourceAttribute(source2) {
     itemId,
     version: exportedVersion
   };
-  return ` data-source-ref="${escapeXml2(JSON.stringify(reference2))}"`;
+  return ` data-source-ref="${escapeXml(JSON.stringify(reference2))}"`;
 }
 function todoCard(object3, data) {
   const { width, height } = object3.geometry;
@@ -16343,25 +7369,25 @@ function todoCard(object3, data) {
   const rows2 = items.map(record3).filter((row) => row !== void 0);
   const count = rows2.filter(({ checked }) => checked === true).length;
   const paper2 = svgColor(object3.appearance?.fill, "#ffffff");
-  const line2 = svgColor(object3.appearance?.stroke, "#bfc0c0");
+  const line = svgColor(object3.appearance?.stroke, "#bfc0c0");
   const ink2 = svgColor(stringValue(data.color), "#2d3142");
   const muted2 = "#4f5d75";
   const accent = "#7657c6";
   const title2 = stringValue(data.title) || object3.label || "\u4EFB\u52A1\u6E05\u5355";
   const progress = rows2.length ? Math.max(width - 24, 0) * count / rows2.length : 0;
-  const heading = `<svg x="12" width="${Math.max(1, width - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink2}" font-size="17" font-weight="600">${escapeXml2(title2)}</text></svg><text x="${width - 12}" y="25" fill="${muted2}" font-size="12" text-anchor="end">${count}/${rows2.length}</text>`;
-  const bar = `<rect x="12" y="32" width="${Math.max(width - 24, 0)}" height="3" rx="1.5" fill="${line2}"/><rect x="12" y="32" width="${progress}" height="3" rx="1.5" fill="${accent}"/>`;
+  const heading = `<svg x="12" width="${Math.max(1, width - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink2}" font-size="17" font-weight="600">${escapeXml(title2)}</text></svg><text x="${width - 12}" y="25" fill="${muted2}" font-size="12" text-anchor="end">${count}/${rows2.length}</text>`;
+  const bar = `<rect x="12" y="32" width="${Math.max(width - 24, 0)}" height="3" rx="1.5" fill="${line}"/><rect x="12" y="32" width="${progress}" height="3" rx="1.5" fill="${accent}"/>`;
   const content = rows2.map((row, index) => {
     const checked = row.checked === true;
-    const taskId = escapeXml2(stringValue(row.itemId));
+    const taskId = escapeXml(stringValue(row.itemId));
     const source2 = todoSourceAttribute(record3(row.sourceRef));
     const check = checked ? `<path d="M17 16l3 3 5-6" fill="none" stroke="${paper2}" stroke-width="1.5"/>` : "";
     const text3 = stringValue(row.text).replace(/\s+/gu, " ");
     const caption = svgCaption(text3, Math.max(0, width - (source2 ? 72 : 48)), 14);
     const sourceIcon = source2 ? `<g transform="translate(${width - 24} 10)" fill="none" stroke="${accent}" stroke-width="1.4" stroke-linecap="round"><title>\u4EFB\u52A1\u6765\u6E90</title><path d="M5 8l4-4M4 5l-2 2a2.8 2.8 0 0 0 4 4l2-2M6 4l2-2a2.8 2.8 0 0 1 4 4l-2 2"/></g>` : "";
-    return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source2}><title>${escapeXml2(text3)}</title><path d="M0 0H${width}" stroke="${line2}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent : paper2}" stroke="${checked ? accent : line2}"/>${check}<text x="38" y="21" fill="${checked ? muted2 : ink2}" font-size="14">${caption}</text>${sourceIcon}</g>`;
+    return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source2}><title>${escapeXml(text3)}</title><path d="M0 0H${width}" stroke="${line}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent : paper2}" stroke="${checked ? accent : line}"/>${check}<text x="38" y="21" fill="${checked ? muted2 : ink2}" font-size="14">${caption}</text>${sourceIcon}</g>`;
   });
-  return `<rect width="${width}" height="${height}" rx="7" fill="${paper2}" stroke="${line2}"/>${heading}${bar}${content.join("")}`;
+  return `<rect width="${width}" height="${height}" rx="7" fill="${paper2}" stroke="${line}"/>${heading}${bar}${content.join("")}`;
 }
 function svgNote(object3, data) {
   const { width, height } = object3.geometry;
@@ -16389,12 +7415,12 @@ function svgSticker(object3, data) {
 }
 function svgLink(object3, data) {
   const { width, height } = object3.geometry;
-  const textWidth2 = Math.max(0, width - 54);
-  const title2 = svgLabel(object3.label, textWidth2, 22, { bold: true }, false, "literal");
+  const textWidth = Math.max(0, width - 54);
+  const title2 = svgLabel(object3.label, textWidth, 22, { bold: true }, false, "literal");
   const address = stringValue(data.href);
   const href = svgLabel(
     address,
-    textWidth2,
+    textWidth,
     20,
     { fontSize: 12, color: "#526179" },
     false,
@@ -16404,7 +7430,7 @@ function svgLink(object3, data) {
   const icon = '<path d="m10 13 4-4m-6 7-1 1a3.5 3.5 0 1 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 7a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 1 0-5-5l-1 1" fill="none" stroke="#526179" stroke-width="2" stroke-linecap="round"/>';
   const fill = svgColor(object3.appearance?.fill, "#ffffff");
   const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  return `<title>${escapeXml2(address || object3.label)}</title><rect width="${width}" height="${height}" rx="7" fill="${fill}" stroke="${stroke}"/><g transform="translate(12 ${centerY + 8})">${icon}</g><g transform="translate(43 ${centerY})">${title2}<g transform="translate(0 22)">${href}</g></g>`;
+  return `<title>${escapeXml(address || object3.label)}</title><rect width="${width}" height="${height}" rx="7" fill="${fill}" stroke="${stroke}"/><g transform="translate(12 ${centerY + 8})">${icon}</g><g transform="translate(43 ${centerY})">${title2}<g transform="translate(0 22)">${href}</g></g>`;
 }
 function imageUri(source2, assets) {
   if (typeof source2 !== "string") {
@@ -16458,8 +7484,8 @@ function svgImage(object3, data, assets) {
     return void 0;
   }
   const { width, height } = object3.geometry;
-  const rect3 = imageExtent(width, height, data);
-  return `<image x="${rect3.x}" y="${rect3.y}" width="${rect3.width}" height="${rect3.height}" preserveAspectRatio="${rect3.aspect}" href="${uri}"/>`;
+  const rect2 = imageExtent(width, height, data);
+  return `<image x="${rect2.x}" y="${rect2.y}" width="${rect2.width}" height="${rect2.height}" preserveAspectRatio="${rect2.aspect}" href="${uri}"/>`;
 }
 function svgInk(object3, data) {
   if (!Array.isArray(data.points)) {
@@ -16476,10 +7502,10 @@ function svgInk(object3, data) {
   if (points.includes(void 0)) {
     return void 0;
   }
-  const color3 = svgColor(object3.appearance?.stroke, "#2d3142");
+  const color2 = svgColor(object3.appearance?.stroke, "#2d3142");
   const inkWidth = object3.detail?.kind === "ink" ? object3.detail.width : void 0;
   const strokeWidth = svgStrokeWidth(inkWidth ?? object3.appearance?.strokeWidth, 3);
-  return `<polyline points="${points.join(" ")}" fill="none" stroke="${color3}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<polyline points="${points.join(" ")}" fill="none" stroke="${color2}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 var svgEncoder = new TextEncoder();
 function svgSourceMarkup(object3, source2) {
@@ -16491,29 +7517,12 @@ function svgSourceMarkup(object3, source2) {
   const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.markup);
   return `<image width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" href="${uri}"/>`;
 }
-function legacyEmbedPlaceholder(object3) {
-  const { width, height } = object3.geometry;
-  const label2 = object3.label || "\u65E7 HTML \u56FE\u89E3";
-  const caption = svgLabel(
-    label2,
-    Math.max(width - 24, 0),
-    Math.max(height - 16, 0),
-    {},
-    false,
-    "literal"
-  );
-  return `<rect width="${width}" height="${height}" rx="4" fill="#f5f5f5" stroke="#bfc0c0"/><g transform="translate(12 8)">${caption}</g>`;
-}
 function svgContent(object3, payload, assets) {
   const data = payload?.data ?? {};
   const { width, height } = object3.geometry;
   switch (object3.kind) {
     case "svg":
       return payload?.bodyKind === "svg" ? svgSourceMarkup(object3, data.source) : void 0;
-    case "html":
-    case "diagram":
-    case "chart":
-      return payload?.bodyKind === "embed" ? svgSourceMarkup(object3, data.html) ?? legacyEmbedPlaceholder(object3) : void 0;
     case "image":
     case "video":
       return svgImage(object3, data, assets);
@@ -16551,7 +7560,7 @@ function object(value) {
   }
 }
 function text(value) {
-  return typeof value === "string" ? escapeXml2(value) : "";
+  return typeof value === "string" ? escapeXml(value) : "";
 }
 var formatTags = [
   ["bold", "strong"],
@@ -16573,10 +7582,10 @@ var documentColors = /* @__PURE__ */ new Map([
 ]);
 var linkTarget = /^(?:https?:\/\/|mailto:)[^\p{Cc}]+$/iu;
 function exportLink(value) {
-  return typeof value === "string" && linkTarget.test(value) ? escapeXml2(value) : void 0;
+  return typeof value === "string" && linkTarget.test(value) ? escapeXml(value) : void 0;
 }
 function richSegment(segment2) {
-  let rendered = escapeXml2(segment2.text);
+  let rendered = escapeXml(segment2.text);
   if (segment2.code || segment2.type === "code") {
     rendered = `<code>${rendered}</code>`;
   }
@@ -16590,10 +7599,10 @@ function richSegment(segment2) {
   return href ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${rendered}</a>` : rendered;
 }
 function richTextMarkup(value) {
-  return parseRichText(value).map((line2) => {
-    const text3 = line2.segments.map(richSegment).join("");
-    const marker = line2.marker ? `<span aria-hidden="true">${escapeXml2(line2.marker)} </span>` : "";
-    const indent = line2.indent ? ` style="padding-inline-start:${line2.indent * 1.5}em"` : "";
+  return parseRichText(value).map((line) => {
+    const text3 = line.segments.map(richSegment).join("");
+    const marker = line.marker ? `<span aria-hidden="true">${escapeXml(line.marker)} </span>` : "";
+    const indent = line.indent ? ` style="padding-inline-start:${line.indent * 1.5}em"` : "";
     return `<div class="board-rich-line"${indent}>${marker}${text3}</div>`;
   }).join("");
 }
@@ -16700,18 +7709,18 @@ function documentAssetsAvailable(value, assets, depth = 0) {
     return false;
   }
   return sequence(value).every((entry) => {
-    const block2 = object(entry);
-    const url = object(block2?.props)?.url;
-    const image = block2?.type === "image" && typeof url === "string" && url;
+    const block = object(entry);
+    const url = object(block?.props)?.url;
+    const image = block?.type === "image" && typeof url === "string" && url;
     const source2 = image ? offlineAsset(url, assets) : void 0;
     const valid = !image || source2?.startsWith("data:image/");
-    return Boolean(valid) && documentAssetsAvailable(block2?.children, assets, depth + 1);
+    return Boolean(valid) && documentAssetsAvailable(block?.children, assets, depth + 1);
   });
 }
-function blockMarkup(block2, assets) {
-  const content = inline(block2.content);
-  const props = object(block2.props);
-  const type = typeof block2.type === "string" ? block2.type : "";
+function blockMarkup(block, assets) {
+  const content = inline(block.content);
+  const props = object(block.props);
+  const type = typeof block.type === "string" ? block.type : "";
   const align2 = props?.textAlignment;
   const style = typeof align2 === "string" && /^(?:left|center|right|justify)$/u.test(align2) ? ` style="text-align:${align2}"` : "";
   switch (type) {
@@ -16727,22 +7736,22 @@ function blockMarkup(block2, assets) {
     case "divider":
       return "<hr>";
     case "table":
-      return tableMarkup(block2.content);
+      return tableMarkup(block.content);
     case "image": {
       const source2 = offlineAsset(props?.url, assets);
       const width = props?.previewWidth;
       const size = typeof width === "number" && Number.isFinite(width) && width > 0 ? ` width="${Math.min(width, 1e4)}"` : "";
       const label2 = text(props?.caption || props?.name);
       const caption = props?.caption ? `<figcaption>${text(props.caption)}</figcaption>` : "";
-      return source2 ? `<figure><img src="${escapeXml2(source2)}" alt="${label2}"${size}>${caption}</figure>` : `<figure aria-label="\u672A\u6DFB\u52A0\u56FE\u7247">${caption}</figure>`;
+      return source2 ? `<figure><img src="${escapeXml(source2)}" alt="${label2}"${size}>${caption}</figure>` : `<figure aria-label="\u672A\u6DFB\u52A0\u56FE\u7247">${caption}</figure>`;
     }
     default:
       return `<p${style}>${content}</p>`;
   }
 }
 var documentLists = /* @__PURE__ */ new Set(["bulletListItem", "numberedListItem", "checkListItem"]);
-function listOrdinal(block2) {
-  const start = object(block2.props)?.start;
+function listOrdinal(block) {
+  const start = object(block.props)?.start;
   return typeof start === "number" && Number.isSafeInteger(start) && start > 0 ? start : void 0;
 }
 function listMarkup(blocks, assets, depth) {
@@ -16753,12 +7762,12 @@ function listMarkup(blocks, assets, depth) {
   const start = ordered && listOrdinal(first);
   const ordinalStart = start ? ` start="${start}"` : "";
   const className = task ? ' class="task-list"' : "";
-  const rows2 = blocks.map((block2, index) => {
-    const number = ordered && index > 0 && listOrdinal(block2);
+  const rows2 = blocks.map((block, index) => {
+    const number = ordered && index > 0 && listOrdinal(block);
     const ordinal = number ? ` value="${number}"` : "";
-    const checked = object(block2.props)?.checked === true ? " checked" : "";
+    const checked = object(block.props)?.checked === true ? " checked" : "";
     const marker = task ? `<input type="checkbox" disabled${checked}> ` : "";
-    return `<li${ordinal}>${marker}${inline(block2.content)}${documentMarkup(block2.children, assets, depth + 1)}</li>`;
+    return `<li${ordinal}>${marker}${inline(block.content)}${documentMarkup(block.children, assets, depth + 1)}</li>`;
   });
   return `<${tag2}${ordinalStart}${className}>${rows2.join("")}</${tag2}>`;
 }
@@ -16766,17 +7775,17 @@ function documentMarkup(value, assets, depth = 0) {
   if (!Array.isArray(value) || depth >= 64) {
     return "";
   }
-  const blocks = value.map(object).filter((block2) => block2 !== void 0);
+  const blocks = value.map(object).filter((block) => block !== void 0);
   const markup = [];
   for (let index = 0; index < blocks.length; index++) {
-    const block2 = blocks[index];
-    if (block2.type === void 0 || !documentLists.has(block2.type)) {
-      markup.push(blockMarkup(block2, assets) + documentMarkup(block2.children, assets, depth + 1));
+    const block = blocks[index];
+    if (block.type === void 0 || !documentLists.has(block.type)) {
+      markup.push(blockMarkup(block, assets) + documentMarkup(block.children, assets, depth + 1));
       continue;
     }
-    const group = [block2];
+    const group = [block];
     let next = blocks[index + 1];
-    while (next?.type === block2.type) {
+    while (next?.type === block.type) {
       group.push(next);
       index++;
       next = blocks[index + 1];
@@ -16855,8 +7864,8 @@ function connectorMarkup(object3, geometry) {
   const end2 = arrowHead(detail.endHead ?? "arrow", points, false, stroke, width);
   const caption = svgCaption(object3.label, 200, 13);
   const text3 = caption ? `<text x="${label2.x}" y="${label2.y - 4}" text-anchor="middle" font-size="13" fill="#2d3142">${caption}</text>` : "";
-  const line2 = `<path d="${connectionPathData(points)}" fill="none" stroke-linecap="round" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`;
-  return { value: line2 + start + end2 + text3, bounds: [...points, label2] };
+  const line = `<path d="${connectionPathData(points)}" fill="none" stroke-linecap="round" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`;
+  return { value: line + start + end2 + text3, bounds: [...points, label2] };
 }
 function sectionMarkup(object3) {
   const transparent = object3.detail?.kind === "section" && object3.detail.transparent;
@@ -16909,7 +7918,7 @@ function exportViewport(frame) {
 }
 function svgDocument(snapshot, viewBox, viewport, body, exactCrop) {
   const { x, y, width, height } = viewBox;
-  const title2 = escapeXml2(snapshot.board.title);
+  const title2 = escapeXml(snapshot.board.title);
   const revision2 = snapshot.board.revision.toString();
   const description = `\u767D\u677F\u7248\u672C ${revision2}\uFF0C\u5305\u542B ${snapshot.objects.length} \u4E2A\u5BF9\u8C61\u3002`;
   const aspectRatio = exactCrop ? ' preserveAspectRatio="none"' : "";
@@ -16928,7 +7937,7 @@ function richRegion(object3, index, payload, snapshot) {
     }
     const title2 = typeof data.title === "string" ? data.title : object3.label;
     const content = documentMarkup(data.blocks, snapshot.assets);
-    const html = `<style>body{margin:0;background:#fff;color:#2d3142;font:14px/1.5 system-ui,sans-serif}header,main{box-sizing:border-box;padding:10px 14px;overflow-wrap:anywhere}header{font-weight:600;border-bottom:1px solid #dedee3}main :first-child{margin-top:0}h1,h2,h3,p,blockquote,pre,figure{margin:.6em 0}pre{white-space:pre-wrap}blockquote{padding-left:8px;border-left:3px solid #bfc0c0}.list-item{display:list-item;margin-left:1.25em}.numbered{list-style:decimal}table{border-collapse:collapse}th,td{border:1px solid #dedee3;padding:3px 5px}img{display:block;max-width:100%;height:auto}figcaption{font-size:.85em}</style><header>${escapeXml2(title2)}</header><main>${content}</main>`;
+    const html = `<style>body{margin:0;background:#fff;color:#2d3142;font:14px/1.5 system-ui,sans-serif}header,main{box-sizing:border-box;padding:10px 14px;overflow-wrap:anywhere}header{font-weight:600;border-bottom:1px solid #dedee3}main :first-child{margin-top:0}h1,h2,h3,p,blockquote,pre,figure{margin:.6em 0}pre{white-space:pre-wrap}blockquote{padding-left:8px;border-left:3px solid #bfc0c0}.list-item{display:list-item;margin-left:1.25em}.numbered{list-style:decimal}table{border-collapse:collapse}th,td{border:1px solid #dedee3;padding:3px 5px}img{display:block;max-width:100%;height:auto}figcaption{font-size:.85em}</style><header>${escapeXml(title2)}</header><main>${content}</main>`;
     return { index, width, height, html };
   }
   if (bodyKind === "table") {
@@ -16938,14 +7947,11 @@ function richRegion(object3, index, payload, snapshot) {
   }
   const source2 = bodyKind === "video" && !data.poster && offlineAsset(data.src, snapshot.assets);
   if (source2 && source2.startsWith("data:video/")) {
-    const html = `<style>body{margin:0}video,img{display:block;width:100vw;height:100vh;object-fit:contain;background:#111}</style><video data-studio-export-video src="${escapeXml2(source2)}" preload="none" playsinline></video>`;
+    const html = `<style>body{margin:0}video,img{display:block;width:100vw;height:100vh;object-fit:contain;background:#111}</style><video data-studio-export-video src="${escapeXml(source2)}" preload="none" playsinline></video>`;
     return { index, width, height, html };
   }
 }
-function richMarkup({ index, width, height, scripted }) {
-  if (scripted) {
-    return `<g data-studio-png-region="${index}"></g>`;
-  }
+function richMarkup({ index, width, height }) {
   return `<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" data-studio-png-region="${index}"></div></foreignObject>`;
 }
 function renderExportSvg(snapshot, options) {
@@ -16953,7 +7959,7 @@ function renderExportSvg(snapshot, options) {
   const layers = [];
   const regions = [];
   const utf82 = new TextEncoder();
-  let length3 = 0;
+  let length = 0;
   let frame;
   for (const [index, object3] of snapshot.objects.entries()) {
     const payload = payloads.get(object3.objectId);
@@ -16968,12 +7974,12 @@ function renderExportSvg(snapshot, options) {
     if (!markup) {
       return { kind: "rejected", reason: "unsupported" };
     }
-    length3 += utf82.encode(markup.value).byteLength;
+    length += utf82.encode(markup.value).byteLength;
     if (region) {
       regions.push(region);
-      length3 += utf82.encode(region.html).byteLength;
+      length += utf82.encode(region.html).byteLength;
     }
-    if (length3 > maxExportFileBytes) {
+    if (length > maxExportFileBytes) {
       return { kind: "rejected", reason: "tooLarge" };
     }
     layers.push(markup.value);
@@ -17017,14 +8023,14 @@ function positioned({ x, y, width, height, rotation }) {
   return `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px;transform:rotate(${rotation % 360}deg)`;
 }
 function textStyle(data, centered) {
-  const color3 = svgColor(typeof data.color === "string" ? data.color : void 0, "#2d3142");
+  const color2 = svgColor(typeof data.color === "string" ? data.color : void 0, "#2d3142");
   const size = typeof data.fontSize === "number" && Number.isFinite(data.fontSize) ? Math.max(8, Math.min(400, data.fontSize)) : 16;
   const family = typeof data.fontFamily === "string" && /^[\p{L}\p{N} ,_-]{1,80}$/u.test(data.fontFamily) ? data.fontFamily : "system-ui,sans-serif";
   const fallbackAlign = centered || data.align === "TEXT_ALIGNMENT_CENTER" ? "center" : "left";
   const align2 = data.align === "TEXT_ALIGNMENT_RIGHT" ? "right" : fallbackAlign;
   const weight = data.bold === true ? 700 : 400;
   const slant = data.italic === true ? "italic" : "normal";
-  return `;color:${color3};font:${slant} ${weight} ${size}px/1.45 ${family};text-align:${align2}`;
+  return `;color:${color2};font:${slant} ${weight} ${size}px/1.45 ${family};text-align:${align2}`;
 }
 function objectText(object3, data) {
   return richTextMarkup(typeof data.text === "string" ? data.text : object3.label);
@@ -17033,8 +8039,8 @@ function textCard(object3, data) {
   const note = object3.kind === "note";
   const fill = svgColor(object3.appearance?.fill, "#f6e39c");
   const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  const decoration2 = note ? `;background:${fill};border:1px solid ${stroke};border-radius:4px;padding:12px` : "";
-  const style = positioned(object3.geometry) + textStyle(data, note) + decoration2;
+  const decoration = note ? `;background:${fill};border:1px solid ${stroke};border-radius:4px;padding:12px` : "";
+  const style = positioned(object3.geometry) + textStyle(data, note) + decoration;
   return `<div class="board-rich-text" style="${style}">${objectText(object3, data)}</div>`;
 }
 function shapeMarkup(object3, data) {
@@ -17054,7 +8060,7 @@ function nativeLayer(object3, payload, snapshot) {
   if (!payload) {
     return void 0;
   }
-  const label2 = escapeXml2(object3.label);
+  const label2 = escapeXml(object3.label);
   const position = positioned(object3.geometry);
   const { data } = payload;
   switch (payload.bodyKind) {
@@ -17074,8 +8080,8 @@ function nativeLayer(object3, payload, snapshot) {
         return false;
       }
       const poster = offlineAsset(data.poster, snapshot.assets);
-      const posterAttribute = poster?.startsWith("data:image/") ? ` poster="${escapeXml2(poster)}"` : "";
-      return `<video controls playsinline preload="metadata" style="${position}" src="${escapeXml2(source2)}"${posterAttribute}></video>`;
+      const posterAttribute = poster?.startsWith("data:image/") ? ` poster="${escapeXml(poster)}"` : "";
+      return `<video controls playsinline preload="metadata" style="${position}" src="${escapeXml(source2)}"${posterAttribute}></video>`;
     }
   }
 }
@@ -17106,13 +8112,6 @@ function objectLayer(object3, index, snapshot, payload) {
   const bounds2 = geometryCorners(object3.geometry);
   return bounds2.every(finitePoint) ? { value: native, bounds: bounds2 } : void 0;
 }
-function renderExportHtmlSource(snapshot) {
-  const [payload] = snapshot.payloads;
-  if (payload?.bodyKind === "embed" && typeof payload.data.html === "string") {
-    return payload.data.html;
-  }
-  return { kind: "rejected", reason: "unsupported" };
-}
 function renderExportHtml(snapshot) {
   const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
   const layers = [];
@@ -17135,7 +8134,7 @@ function renderExportHtml(snapshot) {
     layers.push(layer.value);
   }
   const { x, y, width, height } = exportViewport(frame);
-  const title2 = escapeXml2(snapshot.board.title);
+  const title2 = escapeXml(snapshot.board.title);
   return `<!doctype html>
 <html lang="zh-CN"><head>${head}<title>${title2}</title></head><body><main aria-label="${title2}" style="width:${width}px;height:${height}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${layers.join("")}</div></main></body></html>
 `;
@@ -17243,14 +8242,6 @@ function renderExportFile(snapshot, command) {
       return renderVectorFile(snapshot, format, command);
     case "html":
       return encodeFile(snapshot, renderExportHtml(snapshot), "html", "text/html");
-    case "html-source":
-      return encodeFile(
-        snapshot,
-        renderExportHtmlSource(snapshot),
-        "html",
-        "text/html",
-        snapshot.objects[0]?.label || snapshot.board.title
-      );
     case "json":
       return encodeFile(snapshot, jsonExport(snapshot), "json", "application/json");
   }
@@ -17300,21 +8291,21 @@ function rewriteDocumentBlocks(blocks, resolve) {
     return blocks;
   }
   return blocks.map((value) => {
-    const block2 = fields(value);
-    if (!block2) {
+    const block = fields(value);
+    if (!block) {
       return value;
     }
-    const image = block2.type === "image";
-    const rewritten = { ...block2 };
-    const props = fields(block2.props);
+    const image = block.type === "image";
+    const rewritten = { ...block };
+    const props = fields(block.props);
     if (image && props) {
       rewritten.props = rewriteFields(props, ["url"], resolve);
     }
-    if ("content" in block2 && block2.type !== "codeBlock") {
-      rewritten.content = rewriteValues(block2.content, resolve, image, ["href"]);
+    if ("content" in block && block.type !== "codeBlock") {
+      rewritten.content = rewriteValues(block.content, resolve, image, ["href"]);
     }
-    if (Array.isArray(block2.children)) {
-      rewritten.children = rewriteDocumentBlocks(block2.children, resolve);
+    if (Array.isArray(block.children)) {
+      rewritten.children = rewriteDocumentBlocks(block.children, resolve);
     }
     return rewritten;
   });
@@ -17340,17 +8331,6 @@ function rewritePayloadAssetReferences(bodyKind, data, resolve) {
       return rewriteFields(data, ["href"], resolve);
     case "document":
       return Array.isArray(data.blocks) ? { ...data, blocks: rewriteDocumentBlocks(data.blocks, resolve) } : data;
-    case "embed": {
-      const rewritten = { ...data };
-      const writable = rewritten;
-      if (typeof data.html === "string") {
-        writable.html = rewriteAssetMarkup(data.html, resolve);
-      }
-      if ("state" in data) {
-        writable.state = rewriteAssetTextValues(data.state, resolve);
-      }
-      return rewritten;
-    }
     default:
       return data;
   }
@@ -17366,91 +8346,6 @@ function hasPayloadAssetReference(bodyKind, value, source2) {
     return reference2;
   });
   return found;
-}
-var tokens = /<!--[\s\S]*?-->|(<(script|style)\b(?:"[^"]*"|'[^']*'|[^'"<>])*>)([\s\S]*?)(<\/\2\s*>)|<[a-z][\w:-]*(?:"[^"]*"|'[^']*'|[^'"<>])*>/giu;
-var attributes = /(\s+)([^\s=/"'<>\x60]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'=<>\x60]+)/gu;
-var cssTokens = /\/\*[\s\S]*?\*\/|(\burl\(\s*)("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^\s"'()]+)(\s*\))|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/giu;
-var scriptTokens = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60/gu;
-var sourceSetSeparators = /[\t\n\f\r ,]*/uy;
-var sourceSetUrl = /[^\t\n\f\r ]+/uy;
-var sourceSetDescriptor = /(?:\([^)]*\)|[^,(])*/uy;
-var urlAttributes = /* @__PURE__ */ new Set(["src", "href", "poster", "data", "background", "xlink:href"]);
-var quoted = /* @__PURE__ */ new Set(['"', "'", "`"]);
-function mapAttributeValue(value, replace) {
-  const quote = value[0];
-  if (quote === void 0 || !quoted.has(quote)) {
-    return replace(value);
-  }
-  return quote + replace(value.slice(1, -1)) + quote;
-}
-function rewriteCss(css, replace) {
-  return css.replace(
-    cssTokens,
-    (token2, opening, value, closing) => opening === void 0 ? token2 : opening + mapAttributeValue(value, replace) + closing
-  );
-}
-function rewriteLiteralScript(script, replace) {
-  return script.replace(scriptTokens, (token2) => {
-    if (token2.startsWith("/")) {
-      return token2;
-    }
-    return mapAttributeValue(token2, replace);
-  });
-}
-function rewriteSourceSet(list, replace) {
-  let rewritten = "";
-  let copiedThrough = 0;
-  let offset2 = 0;
-  while (offset2 < list.length) {
-    sourceSetSeparators.lastIndex = offset2;
-    const start = offset2 + (sourceSetSeparators.exec(list)?.[0].length ?? 0);
-    sourceSetUrl.lastIndex = start;
-    const token2 = sourceSetUrl.exec(list)?.[0];
-    if (!token2) {
-      break;
-    }
-    const source2 = token2.replace(/,+$/u, "");
-    rewritten += list.slice(copiedThrough, start) + replace(source2);
-    copiedThrough = start + source2.length;
-    offset2 = start + token2.length;
-    if (source2.length === token2.length) {
-      sourceSetDescriptor.lastIndex = offset2;
-      offset2 += sourceSetDescriptor.exec(list)?.[0].length ?? 0;
-    }
-  }
-  return rewritten + list.slice(copiedThrough);
-}
-function rewriteAttribute(name, token2, replace) {
-  const field = name.toLowerCase();
-  if (urlAttributes.has(field)) {
-    return mapAttributeValue(token2, replace);
-  }
-  if (field === "style") {
-    return mapAttributeValue(token2, (css) => rewriteCss(css, replace));
-  }
-  if (field === "srcset" || field === "imagesrcset") {
-    return mapAttributeValue(token2, (list) => rewriteSourceSet(list, replace));
-  }
-  return token2;
-}
-function rewriteTag(tag2, replace) {
-  return tag2.replace(
-    attributes,
-    (_token, space, name, equals, value) => space + name + equals + rewriteAttribute(name, value, replace)
-  );
-}
-function rewriteAssetMarkup(markup, resolve) {
-  const replace = (source2) => resolve(source2, "reference");
-  return markup.replace(
-    tokens,
-    (token2, opening, rawTag, content, closing) => {
-      if (rawTag !== void 0) {
-        const newContent = rawTag.toLowerCase() === "style" ? rewriteCss(content, replace) : rewriteLiteralScript(content, (source2) => resolve(source2, "text"));
-        return rewriteTag(opening, replace) + newContent + closing;
-      }
-      return token2.startsWith("<!--") ? token2 : rewriteTag(token2, replace);
-    }
-  );
 }
 
 // src/modules/whiteboard/domain/backup-elements.ts
@@ -17576,14 +8471,6 @@ function contentFields(element, data) {
       return imageFields(data);
     case "video":
       return { video: data.src, src: data.poster };
-    case "html":
-    case "diagram":
-    case "chart":
-      return {
-        html: data.html,
-        sourceRevision: legacyVersion(data.sourceRevision),
-        state: data.state
-      };
     case "sticker":
       return { data: { stickerIconId: data.stickerId } };
     case "link":
@@ -17673,18 +8560,19 @@ function backupElement(element, payload, source2) {
 }
 
 // src/modules/whiteboard/domain/backup-feedback.ts
+var retiredObjectKinds = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
 function anchor(thread, content, elementVersion) {
-  const { object_id: objectId, object_u: u2, object_v: v, frozen_x: x, frozen_y: y } = thread;
+  const { object_id: objectId, object_u: u, object_v: v, frozen_x: x, frozen_y: y } = thread;
   const pin = { coordinateSpace: "board", x, y };
   const validPin = Math.abs(Number(x)) <= 1e7 && Math.abs(Number(y)) <= 1e7;
   const boardPin = validPin ? pin : void 0;
-  if (typeof objectId !== "string") {
+  if (typeof objectId !== "string" || retiredObjectKinds.has(thread.object_kind)) {
     return { coordinateSpace: "board", x, y, pin: boardPin };
   }
   const element = {
     coordinateSpace: "element",
     elementIds: [objectId],
-    x: u2,
+    x: u,
     y: v,
     pin: boardPin
   };
@@ -17713,14 +8601,7 @@ function anchor(thread, content, elementVersion) {
     };
   }
   if (unit.kind === "html") {
-    return {
-      ...element,
-      coordinateSpace: "html",
-      regionId: objectId,
-      targetIds: unit.nodeIds,
-      sourceRevision: Math.max(1, Number(unit.sourceRevision)),
-      excerpt: excerpt2
-    };
+    return { coordinateSpace: "board", x, y, pin: boardPin };
   }
   return element;
 }
@@ -17767,7 +8648,7 @@ function legacyBackupFeedback(boardId, { threads, messages, contentAnchors }, ac
     const element = typeof objectId === "string" ? findTarget(revision2, objectId) : void 0;
     const elementVersion = typeof element?.version === "number" ? element.version : void 0;
     const target2 = anchor(thread, anchors.get(id), elementVersion);
-    if (typeof objectId === "string") {
+    if (typeof objectId === "string" && target2.coordinateSpace !== "board") {
       const snapshot = element ?? frozenElement(thread);
       const source2 = {
         version: snapshot.version,
@@ -17775,14 +8656,7 @@ function legacyBackupFeedback(boardId, { threads, messages, contentAnchors }, ac
         feedbackId: id,
         element: snapshot
       };
-      sources[id] = [
-        target2.coordinateSpace === "html" && typeof snapshot.html === "string" ? {
-          ...source2,
-          html: snapshot.html,
-          regionId: objectId,
-          sourceRevision: target2.sourceRevision
-        } : { ...source2, elementId: objectId }
-      ];
+      sources[id] = [{ ...source2, elementId: objectId }];
     }
     return [
       {
@@ -17874,7 +8748,6 @@ function translateObject(object3, delta2) {
 var payloadKinds = /* @__PURE__ */ new Set([
   "text",
   "document",
-  "embed",
   "svg",
   "todo",
   "table",
@@ -17911,15 +8784,7 @@ var shapes = /* @__PURE__ */ new Set([
   "cloud",
   "person"
 ]);
-var fixedOrientationKinds = /* @__PURE__ */ new Set([
-  "section",
-  "document",
-  "todo",
-  "table",
-  "html",
-  "diagram",
-  "chart"
-]);
+var fixedOrientationKinds = /* @__PURE__ */ new Set(["section", "document", "todo", "table"]);
 var colorLiteral3 = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
 function inWorld(value) {
   return Number.isFinite(value) && Math.abs(value) <= worldLimit;
@@ -18351,9 +9216,9 @@ function validInkPoints(points) {
   }
   return hasValidEditInk(path3);
 }
-function validInitialText({ text: text3, color: color3, fontFamily, fontSize, align: align2 }) {
+function validInitialText({ text: text3, color: color2, fontFamily, fontSize, align: align2 }) {
   const validFont = fontSize === void 0 || typeof fontSize === "number" && fontSize > 0 && fontSize <= maxFontSize;
-  return optionalString(text3, maxTextLength) && optionalString(color3, maxStyleStringLength) && optionalString(fontFamily, maxStyleStringLength) && validFont && (align2 === void 0 || typeof align2 === "string" && alignments2.has(align2));
+  return optionalString(text3, maxTextLength) && optionalString(color2, maxStyleStringLength) && optionalString(fontFamily, maxStyleStringLength) && validFont && (align2 === void 0 || typeof align2 === "string" && alignments2.has(align2));
 }
 function validInitialData(kind, data) {
   switch (kind) {
@@ -18398,484 +9263,6 @@ function initialGeometryPayload(object3, payload) {
     return link.kind === "updated" && link.label === object3.label ? { ...payload, data: link.data } : void 0;
   }
   return validInitialData(bodyKind, payload.data) ? payload : void 0;
-}
-
-// ../../../../node_modules/.pnpm/@csstools+css-tokenizer@4.0.2/node_modules/@csstools/css-tokenizer/dist/index.mjs
-var ParseError = class extends Error {
-  sourceStart;
-  sourceEnd;
-  parserState;
-  constructor(e2, n2, t2, o2) {
-    super(e2), this.name = "ParseError", this.sourceStart = n2, this.sourceEnd = t2, this.parserState = o2;
-  }
-};
-var ParseErrorWithToken = class extends ParseError {
-  token;
-  constructor(e2, n2, t2, o2, r2) {
-    super(e2, n2, t2, o2), this.token = r2;
-  }
-};
-var e = { UnexpectedNewLineInString: "Unexpected newline while consuming a string token.", UnexpectedEOFInString: "Unexpected EOF while consuming a string token.", UnexpectedEOFInComment: "Unexpected EOF while consuming a comment.", UnexpectedEOFInURL: "Unexpected EOF while consuming a url token.", UnexpectedEOFInEscapedCodePoint: "Unexpected EOF while consuming an escaped code point.", UnexpectedCharacterInURL: "Unexpected character while consuming a url token.", InvalidEscapeSequenceInURL: "Invalid escape sequence while consuming a url token.", InvalidEscapeSequenceAfterBackslash: 'Invalid escape sequence after "\\"' };
-var n = "undefined" != typeof globalThis && "structuredClone" in globalThis;
-var t = 13;
-var o = 45;
-var r = 10;
-var i = 43;
-var c = 65533;
-var s = 92;
-var u;
-var a;
-var d;
-function isHexDigitCodePoint(e2) {
-  return e2 >= 48 && e2 <= 57 || e2 >= 97 && e2 <= 102 || e2 >= 65 && e2 <= 70;
-}
-function isIdentStartCodePoint(e2) {
-  return e2 >= 97 && e2 <= 122 || e2 >= 65 && e2 <= 90 || 95 === e2 || isNonASCII_IdentCodePoint(e2);
-}
-function isNonASCII_IdentCodePoint(e2) {
-  return e2 < 183 ? 0 === e2 : 183 === e2 || 8204 === e2 || 8205 === e2 || 8255 === e2 || 8256 === e2 || 8204 === e2 || (192 <= e2 && e2 <= 214 || 216 <= e2 && e2 <= 246 || 248 <= e2 && e2 <= 893 || 895 <= e2 && e2 <= 8191 || 8304 <= e2 && e2 <= 8591 || 11264 <= e2 && e2 <= 12271 || 12289 <= e2 && e2 <= 55295 || 63744 <= e2 && e2 <= 64975 || 65008 <= e2 && e2 <= 65533 || (0 === e2 || (e2 >= 55296 && e2 <= 57343 || e2 >= 65536)));
-}
-function isNonPrintableCodePoint(e2) {
-  return 11 === e2 || 127 === e2 || 0 <= e2 && e2 <= 8 || 14 <= e2 && e2 <= 31;
-}
-function isNewLine(e2) {
-  return e2 === r || e2 === t || 12 === e2;
-}
-function isWhitespace2(e2) {
-  return 32 === e2 || e2 === r || 9 === e2 || e2 === t || 12 === e2;
-}
-function isSurrogate2(e2) {
-  return e2 >= 55296 && e2 <= 57343;
-}
-function tokenize(e2, n2) {
-  const t2 = tokenizer(e2, n2), o2 = [];
-  for (; !t2.endOfFile(); ) o2.push(t2.nextToken());
-  return o2.push(t2.nextToken()), o2;
-}
-function tokenizer(n2, l2) {
-  const C = n2.css.valueOf(), f = n2.unicodeRangesAllowed ?? false;
-  let m = 0, h = 0, k = -1, P = false;
-  const p = l2?.onParseError ?? noop;
-  function consumeIdentSequence() {
-    const e2 = m;
-    for (; ; ) {
-      const e3 = C.charCodeAt(m);
-      if (e3 >= 65 && e3 <= 90 || e3 >= 97 && e3 <= 122 || e3 >= 48 && e3 <= 57 || e3 === o || 95 === e3) {
-        m += 1;
-        continue;
-      }
-      const n4 = C.codePointAt(m) ?? -1;
-      if (0 === n4 || n4 >= 55296 && n4 <= 57343 || n4 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) break;
-      if (!isNonASCII_IdentCodePoint(n4)) break;
-      m += +(n4 > 65535) + 1;
-    }
-    const n3 = C.codePointAt(m) ?? -1;
-    if (0 !== n3 && !(n3 >= 55296 && n3 <= 57343) && (n3 !== s || isNewLine(C.codePointAt(m + 1) ?? -1))) return P = true, k = m - 1, C.slice(e2, m);
-    P = false, m = e2, k = -1;
-    let t2 = "";
-    for (; ; ) {
-      const e3 = C.codePointAt(m) ?? -1;
-      if (0 === e3 || isSurrogate2(e3)) t2 += String.fromCharCode(c), m += +(e3 > 65535) + 1, k = m - 1;
-      else if (e3 >= 65 && e3 <= 90 || e3 >= 97 && e3 <= 122 || e3 >= 48 && e3 <= 57 || e3 === o || 95 === e3 || isNonASCII_IdentCodePoint(e3)) t2 += e3 > 65535 ? String.fromCodePoint(e3) : String.fromCharCode(e3), m += +(e3 > 65535) + 1, k = m - 1;
-      else {
-        if (C.codePointAt(m) !== s || isNewLine(C.codePointAt(m + 1) ?? -1)) return t2;
-        m += 1, k = m - 1, t2 += String.fromCodePoint(consumeEscapedCodePoint());
-      }
-    }
-  }
-  function consumeEscapedCodePoint() {
-    const n3 = C.codePointAt(m);
-    if (void 0 === n3) return p(new ParseError(e.UnexpectedEOFInEscapedCodePoint, h, k, ["4.3.7. Consume an escaped code point", "Unexpected EOF"])), c;
-    if (m += +(n3 > 65535) + 1, k = m - 1, isHexDigitCodePoint(n3)) {
-      const e2 = [n3];
-      let o2;
-      for (; void 0 !== (o2 = C.codePointAt(m)) && isHexDigitCodePoint(o2) && e2.length < 6; ) e2.push(o2), m += 1, k = m - 1;
-      isWhitespace2(C.codePointAt(m) ?? -1) && (C.codePointAt(m) === t && C.codePointAt(m + 1) === r && (m += 1), m += 1, k = m - 1);
-      const i2 = parseInt(String.fromCodePoint(...e2), 16);
-      return 0 === i2 || isSurrogate2(i2) || i2 > 1114111 ? c : i2;
-    }
-    return 0 === n3 || isSurrogate2(n3) ? c : n3;
-  }
-  function consumeBadURL() {
-    for (; ; ) {
-      const e2 = C.codePointAt(m);
-      if (void 0 === e2) return;
-      if (41 === e2) return m += 1, void (k = m - 1);
-      e2 !== s || isNewLine(C.codePointAt(m + 1) ?? -1) ? (m += 1, k = m - 1) : (m += 1, k = m - 1, consumeEscapedCodePoint());
-    }
-  }
-  function consumeComment() {
-    for (m += 2, k = m - 1; ; ) {
-      const n3 = C.codePointAt(m);
-      if (void 0 === n3) {
-        const n4 = [u.Comment, C.slice(h, k + 1), h, k, void 0];
-        return p(new ParseErrorWithToken(e.UnexpectedEOFInComment, h, k, ["4.3.2. Consume comments", "Unexpected EOF"], n4)), n4;
-      }
-      if (m += 1, k = m - 1, 42 === n3 && void 0 !== C.codePointAt(m) && 47 === C.codePointAt(m)) {
-        m += 1, k = m - 1;
-        break;
-      }
-    }
-    return [u.Comment, C.slice(h, k + 1), h, k, void 0];
-  }
-  function consumeStringToken() {
-    let n3 = "";
-    const o2 = C.codePointAt(m);
-    for (m += 1, k = m - 1; ; ) {
-      const i2 = C.charCodeAt(m);
-      if (m >= C.length) {
-        const t2 = [u.String, C.slice(h, k + 1), h, k, { value: n3 }];
-        return p(new ParseErrorWithToken(e.UnexpectedEOFInString, h, k, ["4.3.5. Consume a string token", "Unexpected EOF"], t2)), t2;
-      }
-      if (m += 1, k = m - 1, isNewLine(i2)) {
-        m -= 1, k = m - 1;
-        const n4 = [u.BadString, C.slice(h, k + 1), h, k, void 0];
-        return p(new ParseErrorWithToken(e.UnexpectedNewLineInString, h, C.codePointAt(m) === t && C.codePointAt(m + 1) === r ? k + 2 : k + 1, ["4.3.5. Consume a string token", "Unexpected newline"], n4)), n4;
-      }
-      if (i2 === o2) return [u.String, C.slice(h, k + 1), h, k, { value: n3 }];
-      if (i2 !== s) if (0 !== i2) if (i2 < 128) n3 += String.fromCharCode(i2);
-      else {
-        if (i2 >= 55296 && i2 <= 57343) {
-          const e2 = C.codePointAt(m - 1) ?? -1;
-          e2 >= 65536 ? (n3 += String.fromCodePoint(e2), m += 1, k = m - 1) : n3 += String.fromCharCode(c);
-          continue;
-        }
-        n3 += String.fromCharCode(i2);
-      }
-      else n3 += String.fromCharCode(c);
-      else {
-        if (void 0 === C.codePointAt(m)) continue;
-        if (isNewLine(C.codePointAt(m) ?? -1)) {
-          C.codePointAt(m) === t && C.codePointAt(m + 1) === r && (m += 1), m += 1, k = m - 1;
-          continue;
-        }
-        n3 += String.fromCodePoint(consumeEscapedCodePoint());
-      }
-    }
-  }
-  function consumeUnicodeRangeToken() {
-    m += 2, k = m - 1;
-    const e2 = [], n3 = [];
-    let t2;
-    for (; void 0 !== (t2 = C.codePointAt(m)) && e2.length < 6 && isHexDigitCodePoint(t2); ) e2.push(t2), m += 1, k = m - 1;
-    for (; void 0 !== (t2 = C.codePointAt(m)) && e2.length < 6 && 63 === t2; ) 0 === n3.length && n3.push(...e2), e2.push(48), n3.push(70), m += 1, k = m - 1;
-    if (!n3.length && C.codePointAt(m) === o && isHexDigitCodePoint(C.codePointAt(m + 1) ?? -1)) for (m += 1, k = m - 1; void 0 !== (t2 = C.codePointAt(m)) && n3.length < 6 && isHexDigitCodePoint(t2); ) n3.push(t2), m += 1, k = m - 1;
-    if (!n3.length) {
-      const n4 = parseInt(String.fromCodePoint(...e2), 16);
-      return [u.UnicodeRange, C.slice(h, k + 1), h, k, { startOfRange: n4, endOfRange: n4 }];
-    }
-    const r2 = parseInt(String.fromCodePoint(...e2), 16), i2 = parseInt(String.fromCodePoint(...n3), 16);
-    return [u.UnicodeRange, C.slice(h, k + 1), h, k, { startOfRange: r2, endOfRange: i2 }];
-  }
-  function consumeUrlToken() {
-    for (; isWhitespace2(C.codePointAt(m) ?? -1); ) m += 1, k = m - 1;
-    let n3 = "";
-    for (; ; ) {
-      if (void 0 === C.codePointAt(m)) {
-        const t3 = [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
-        return p(new ParseErrorWithToken(e.UnexpectedEOFInURL, h, k, ["4.3.6. Consume a url token", "Unexpected EOF"], t3)), t3;
-      }
-      if (41 === C.codePointAt(m)) return m += 1, k = m - 1, [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
-      if (isWhitespace2(C.codePointAt(m) ?? -1)) {
-        for (m += 1, k = m - 1; isWhitespace2(C.codePointAt(m) ?? -1); ) m += 1, k = m - 1;
-        if (void 0 === C.codePointAt(m)) {
-          const t3 = [u.URL, C.slice(h, k + 1), h, k, { value: n3 }];
-          return p(new ParseErrorWithToken(e.UnexpectedEOFInURL, h, k, ["4.3.6. Consume a url token", "Consume as much whitespace as possible", "Unexpected EOF"], t3)), t3;
-        }
-        return 41 === C.codePointAt(m) ? (m += 1, k = m - 1, [u.URL, C.slice(h, k + 1), h, k, { value: n3 }]) : (consumeBadURL(), [u.BadURL, C.slice(h, k + 1), h, k, void 0]);
-      }
-      const t2 = C.codePointAt(m);
-      if (34 === t2 || 39 === t2 || 40 === t2 || isNonPrintableCodePoint(t2 ?? -1)) {
-        consumeBadURL();
-        const n4 = [u.BadURL, C.slice(h, k + 1), h, k, void 0];
-        return p(new ParseErrorWithToken(e.UnexpectedCharacterInURL, h, k, ["4.3.6. Consume a url token", `Unexpected U+0022 QUOTATION MARK ("), U+0027 APOSTROPHE ('), U+0028 LEFT PARENTHESIS (() or non-printable code point`], n4)), n4;
-      }
-      if (t2 === s) {
-        if (t2 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) {
-          m += 1, k = m - 1, n3 += String.fromCodePoint(consumeEscapedCodePoint());
-          continue;
-        }
-        consumeBadURL();
-        const o2 = [u.BadURL, C.slice(h, k + 1), h, k, void 0];
-        return p(new ParseErrorWithToken(e.InvalidEscapeSequenceInURL, h, k, ["4.3.6. Consume a url token", "U+005C REVERSE SOLIDUS (\\)", "The input stream does not start with a valid escape sequence"], o2)), o2;
-      }
-      0 === t2 || isSurrogate2(t2 ?? -1) ? (n3 += String.fromCharCode(c), m += 1, k = m - 1) : (n3 += String.fromCodePoint(t2 ?? c), m += +((t2 ?? -1) > 65535) + 1, k = m - 1);
-    }
-  }
-  function consumeNumericToken() {
-    let e2;
-    {
-      const n4 = C.charCodeAt(m);
-      n4 === o ? e2 = "-" : n4 === i && (e2 = "+");
-    }
-    let n3 = a.Integer;
-    const t2 = C.charCodeAt(m);
-    t2 !== i && t2 !== o || (m += 1);
-    let r2 = C.charCodeAt(m);
-    for (; r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
-    if (46 === C.charCodeAt(m) && C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57) for (m += 2, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
-    const c2 = C.charCodeAt(m);
-    if (101 === c2 || 69 === c2) {
-      const e3 = C.charCodeAt(m + 1);
-      if (e3 >= 48 && e3 <= 57) for (m += 2, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
-      else if ((e3 === o || e3 === i) && C.charCodeAt(m + 2) >= 48 && C.charCodeAt(m + 2) <= 57) for (m += 3, n3 = a.Number, r2 = C.charCodeAt(m); r2 >= 48 && r2 <= 57; ) m += 1, r2 = C.charCodeAt(m);
-    }
-    k = m - 1;
-    const s2 = parseFloat(C.slice(h, k + 1));
-    if (checkIfThreeCodePointsWouldStartAnIdentSequence()) {
-      const t3 = consumeIdentSequence();
-      return [u.Dimension, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2, type: n3, unit: t3 }];
-    }
-    return 37 === C.charCodeAt(m) ? (m += 1, k = m - 1, [u.Percentage, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2 }]) : [u.Number, C.slice(h, k + 1), h, k, { value: s2, signCharacter: e2, type: n3 }];
-  }
-  function consumeIdentLikeToken() {
-    const e2 = consumeIdentSequence();
-    if (40 !== C.charCodeAt(m)) return [u.Ident, P ? e2 : C.slice(h, k + 1), h, k, { value: e2 }];
-    if (!(3 !== e2.length || 117 !== e2.charCodeAt(0) && 85 !== e2.charCodeAt(0) || 114 !== e2.charCodeAt(1) && 82 !== e2.charCodeAt(1) || 108 !== e2.charCodeAt(2) && 76 !== e2.charCodeAt(2))) {
-      m += 1, k = m - 1;
-      let n3 = 0;
-      for (; isWhitespace2(C.charCodeAt(m)); ) n3 += 1, m += 1, k = m - 1;
-      const t2 = C.charCodeAt(m);
-      return 34 === t2 || 39 === t2 ? (n3 > 0 && (m -= n3, k = m - 1), [u.Function, C.slice(h, k + 1), h, k, { value: e2 }]) : consumeUrlToken();
-    }
-    return m += 1, k = m - 1, [u.Function, C.slice(h, k + 1), h, k, { value: e2 }];
-  }
-  function consumeHashToken() {
-    m += 1, k = m - 1;
-    const e2 = C.charCodeAt(m);
-    if (e2 >= 65 && e2 <= 90 || e2 >= 97 && e2 <= 122 || e2 >= 48 && e2 <= 57 || e2 === o || 95 === e2 || isNonASCII_IdentCodePoint(e2) || e2 === s && !isNewLine(C.codePointAt(m + 1) ?? -1)) {
-      let e3 = d.Unrestricted;
-      checkIfThreeCodePointsWouldStartAnIdentSequence() && (e3 = d.ID);
-      const n3 = consumeIdentSequence();
-      return [u.Hash, C.slice(h, k + 1), h, k, { value: n3, type: e3 }];
-    }
-    return [u.Delim, "#", h, k, { value: "#" }];
-  }
-  function consumeAtKeywordToken() {
-    if (m += 1, k = m - 1, checkIfThreeCodePointsWouldStartAnIdentSequence()) {
-      const e2 = consumeIdentSequence();
-      return [u.AtKeyword, C.slice(h, k + 1), h, k, { value: e2 }];
-    }
-    return [u.Delim, "@", h, k, { value: "@" }];
-  }
-  function consumeInvalidEscapeToken() {
-    m += 1, k = m - 1;
-    const n3 = [u.Delim, "\\", h, k, { value: "\\" }];
-    return p(new ParseErrorWithToken(e.InvalidEscapeSequenceAfterBackslash, h, k, ["4.3.1. Consume a token", "U+005C REVERSE SOLIDUS (\\)", "The input stream does not start with a valid escape sequence"], n3)), n3;
-  }
-  function checkIfThreeCodePointsWouldStartAnIdentSequence(e2) {
-    const n3 = void 0 === e2 ? C.charCodeAt(m) : e2;
-    return n3 === o ? C.charCodeAt(m + 1) === o || (!!isIdentStartCodePoint(C.charCodeAt(m + 1)) || C.charCodeAt(m + 1) === s && !isNewLine(C.charCodeAt(m + 2))) : !!isIdentStartCodePoint(n3) || C.charCodeAt(m) === s && !isNewLine(C.charCodeAt(m + 1));
-  }
-  function checkIfThreeCodePointsWouldStartANumber(e2) {
-    return e2 === i || e2 === o ? C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57 || 46 === C.charCodeAt(m + 1) && (C.charCodeAt(m + 2) >= 48 && C.charCodeAt(m + 2) <= 57) : 46 === e2 ? C.charCodeAt(m + 1) >= 48 && C.charCodeAt(m + 1) <= 57 : e2 >= 48 && e2 <= 57;
-  }
-  return { nextToken: function nextToken() {
-    if (h = m, k = -1, m >= C.length) return [u.EOF, "", -1, -1, void 0];
-    const e2 = C.charCodeAt(m);
-    if (47 === e2 && 42 === C.charCodeAt(m + 1)) return consumeComment();
-    if (f && (117 === e2 || 85 === e2) && C.codePointAt(m + 1) === i && (63 === C.codePointAt(m + 2) || isHexDigitCodePoint(C.codePointAt(m + 2) ?? -1))) return consumeUnicodeRangeToken();
-    if (isIdentStartCodePoint(e2)) return consumeIdentLikeToken();
-    if ((n3 = e2) >= 48 && n3 <= 57) return consumeNumericToken();
-    switch (e2) {
-      case 44:
-        return m += 1, k = m - 1, [u.Comma, ",", h, k, void 0];
-      case 58:
-        return m += 1, k = m - 1, [u.Colon, ":", h, k, void 0];
-      case 59:
-        return m += 1, k = m - 1, [u.Semicolon, ";", h, k, void 0];
-      case 40:
-        return m += 1, k = m - 1, [u.OpenParen, "(", h, k, void 0];
-      case 41:
-        return m += 1, k = m - 1, [u.CloseParen, ")", h, k, void 0];
-      case 91:
-        return m += 1, k = m - 1, [u.OpenSquare, "[", h, k, void 0];
-      case 93:
-        return m += 1, k = m - 1, [u.CloseSquare, "]", h, k, void 0];
-      case 123:
-        return m += 1, k = m - 1, [u.OpenCurly, "{", h, k, void 0];
-      case 125:
-        return m += 1, k = m - 1, [u.CloseCurly, "}", h, k, void 0];
-      case 39:
-      case 34:
-        return consumeStringToken();
-      case 35:
-        return consumeHashToken();
-      case i:
-      case 46:
-        return checkIfThreeCodePointsWouldStartANumber(e2) ? consumeNumericToken() : (m += 1, k = m - 1, [u.Delim, C[h], h, k, { value: C[h] }]);
-      case r:
-      case t:
-      case 12:
-      case 9:
-      case 32:
-        {
-          let e3 = C.charCodeAt(m);
-          for (; 32 === e3 || e3 === r || 9 === e3 || e3 === t || 12 === e3; ) m += 1, e3 = C.charCodeAt(m);
-          k = m - 1;
-        }
-        return [u.Whitespace, C.slice(h, k + 1), h, k, void 0];
-      case o:
-        return checkIfThreeCodePointsWouldStartANumber(e2) ? consumeNumericToken() : C.charCodeAt(m + 1) === o && 62 === C.charCodeAt(m + 2) ? (m += 3, k = m - 1, [u.CDC, "-->", h, k, void 0]) : checkIfThreeCodePointsWouldStartAnIdentSequence(e2) ? consumeIdentLikeToken() : (m += 1, k = m - 1, [u.Delim, "-", h, k, { value: "-" }]);
-      case 60:
-        return 33 === C.charCodeAt(m + 1) && C.charCodeAt(m + 2) === o && C.charCodeAt(m + 3) === o ? (m += 4, k = m - 1, [u.CDO, "<!--", h, k, void 0]) : (m += 1, k = m - 1, [u.Delim, "<", h, k, { value: "<" }]);
-      case 64:
-        return consumeAtKeywordToken();
-      case s:
-        return e2 !== s || isNewLine(C.charCodeAt(m + 1)) ? consumeInvalidEscapeToken() : consumeIdentLikeToken();
-      default:
-        return m += 1, k = m - 1, [u.Delim, C[h], h, k, { value: C[h] }];
-    }
-    var n3;
-  }, endOfFile: function endOfFile() {
-    return m >= C.length;
-  } };
-}
-function noop() {
-}
-!(function(e2) {
-  e2.Comment = "comment", e2.AtKeyword = "at-keyword-token", e2.BadString = "bad-string-token", e2.BadURL = "bad-url-token", e2.CDC = "CDC-token", e2.CDO = "CDO-token", e2.Colon = "colon-token", e2.Comma = "comma-token", e2.Delim = "delim-token", e2.Dimension = "dimension-token", e2.EOF = "EOF-token", e2.Function = "function-token", e2.Hash = "hash-token", e2.Ident = "ident-token", e2.Number = "number-token", e2.Percentage = "percentage-token", e2.Semicolon = "semicolon-token", e2.String = "string-token", e2.URL = "url-token", e2.Whitespace = "whitespace-token", e2.OpenParen = "(-token", e2.CloseParen = ")-token", e2.OpenSquare = "[-token", e2.CloseSquare = "]-token", e2.OpenCurly = "{-token", e2.CloseCurly = "}-token", e2.UnicodeRange = "unicode-range-token";
-})(u || (u = {})), (function(e2) {
-  e2.Integer = "integer", e2.Number = "number";
-})(a || (a = {})), (function(e2) {
-  e2.Unrestricted = "unrestricted", e2.ID = "id";
-})(d || (d = {}));
-var l = Object.values(u);
-function isTokenAtKeyword(e2) {
-  return !!e2 && e2[0] === u.AtKeyword;
-}
-function isTokenFunction(e2) {
-  return !!e2 && e2[0] === u.Function;
-}
-function isTokenString(e2) {
-  return !!e2 && e2[0] === u.String;
-}
-function isTokenURL(e2) {
-  return !!e2 && e2[0] === u.URL;
-}
-
-// src/modules/whiteboard/domain/embed-resource-validation.ts
-var urlAttributes2 = /* @__PURE__ */ new Set(["src", "href", "poster", "background", "data"]);
-var sourceSetAttributes = /* @__PURE__ */ new Set(["srcset", "imagesrcset"]);
-var cssAttributes = /* @__PURE__ */ new Set([
-  "style",
-  "clip-path",
-  "color-profile",
-  "cursor",
-  "fill",
-  "filter",
-  "marker",
-  "marker-end",
-  "marker-mid",
-  "marker-start",
-  "mask",
-  "stroke"
-]);
-var urlStringFunctions = /* @__PURE__ */ new Set(["url", "src", "image", "image-set", "-webkit-image-set"]);
-var sourceSetSeparators2 = /[\t\n\f\r ,]*/uy;
-var sourceSetUrl2 = /[^\t\n\f\r ]+/uy;
-var sourceSetDescriptor2 = /(?:\([^)]*\)|[^,(])*/uy;
-function collectCss(css, collect) {
-  const functions = [];
-  let afterImport = false;
-  for (const token2 of tokenize({ css })) {
-    if (token2[0] === u.Whitespace || token2[0] === u.Comment) {
-      continue;
-    }
-    if (isTokenURL(token2)) {
-      collect(token2[4].value);
-    }
-    if (isTokenString(token2) && (afterImport || urlStringFunctions.has(functions.at(-1) ?? ""))) {
-      collect(token2[4].value);
-    }
-    afterImport = isTokenAtKeyword(token2) && token2[4].value.toLowerCase() === "import";
-    if (isTokenFunction(token2)) {
-      functions.push(token2[4].value.toLowerCase());
-    } else if (token2[0] === u.OpenParen) {
-      functions.push("");
-    } else if (token2[0] === u.CloseParen) {
-      functions.pop();
-    }
-  }
-}
-function collectSourceSet(source2, collect) {
-  let offset2 = 0;
-  while (offset2 < source2.length) {
-    sourceSetSeparators2.lastIndex = offset2;
-    const start = sourceSetSeparators2.exec(source2)?.[0].length ?? 0;
-    sourceSetUrl2.lastIndex = offset2 + start;
-    const url = sourceSetUrl2.exec(source2)?.[0];
-    if (!url) {
-      return;
-    }
-    offset2 += start + url.length;
-    let end2 = url.length;
-    while (url[end2 - 1] === ",") {
-      end2 -= 1;
-    }
-    collect(url.slice(0, end2));
-    if (end2 === url.length) {
-      sourceSetDescriptor2.lastIndex = offset2;
-      offset2 += sourceSetDescriptor2.exec(source2)?.[0].length ?? 0;
-      if (source2[offset2] === ",") {
-        offset2 += 1;
-      }
-    }
-  }
-}
-function collectElement(element, collect) {
-  for (const { name, value } of element.attrs) {
-    if (urlAttributes2.has(name) && (name !== "data" || element.tagName === "object")) {
-      collect(value);
-    } else if (sourceSetAttributes.has(name)) {
-      collectSourceSet(value, collect);
-    } else if (cssAttributes.has(name)) {
-      collectCss(value, collect);
-    }
-  }
-  if (element.tagName === "style") {
-    const css = element.childNodes.map((node) => "value" in node ? node.value : "").join("");
-    collectCss(css, collect);
-  }
-}
-function inlineResourceCounts(html) {
-  const counts = /* @__PURE__ */ new Map();
-  const collect = (source2) => {
-    const url = source2.trim().replace(/[\t\n\r]/gu, "");
-    if (url.slice(0, 5).toLowerCase() === "data:") {
-      const key = "data:" + url.slice(5);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  };
-  const pending = [parse(html)];
-  for (let node = pending.pop(); node; node = pending.pop()) {
-    if ("childNodes" in node) {
-      for (const child3 of node.childNodes) {
-        pending.push(child3);
-      }
-    }
-    if ("attrs" in node) {
-      collectElement(node, collect);
-    }
-    if ("content" in node) {
-      pending.push(node.content);
-    }
-  }
-  return counts;
-}
-function addsInlineEmbedResource(html, previous = "") {
-  if (html === previous) {
-    return false;
-  }
-  const next = inlineResourceCounts(html);
-  if (next.size === 0) {
-    return false;
-  }
-  const existing = inlineResourceCounts(previous);
-  return [...next].some(([url, count]) => count > (existing.get(url) ?? 0));
-}
-function hasInlineEmbedResource({ bodyKind, data }) {
-  return bodyKind === "embed" && typeof data.html === "string" && addsInlineEmbedResource(data.html);
 }
 
 // src/modules/whiteboard/domain/geometry-attachments.ts
@@ -18964,13 +9351,13 @@ function knownImages(current) {
   const sources = /* @__PURE__ */ new Set();
   const pending = Array.isArray(current.blocks) ? [...current.blocks] : [];
   while (pending.length) {
-    const block2 = contentRecord(pending.pop());
-    const source2 = contentRecord(block2?.props)?.url;
-    if (block2?.type === "image" && typeof source2 === "string") {
+    const block = contentRecord(pending.pop());
+    const source2 = contentRecord(block?.props)?.url;
+    if (block?.type === "image" && typeof source2 === "string") {
       sources.add(source2);
     }
-    if (Array.isArray(block2?.children)) {
-      for (const child3 of block2.children) {
+    if (Array.isArray(block?.children)) {
+      for (const child3 of block.children) {
         pending.push(child3);
       }
     }
@@ -19007,8 +9394,8 @@ function validImage(source2, assets, known) {
   }
   return preservedImage(source2, known);
 }
-function validBlock(block2, assets, known) {
-  const { type, children, props: rawProps } = block2;
+function validBlock(block, assets, known) {
+  const { type, children, props: rawProps } = block;
   const props = rawProps === void 0 ? {} : contentRecord(rawProps);
   const validType = typeof type === "string" && blockTypes.has(type);
   const validChildren = children === void 0 || Array.isArray(children);
@@ -19018,7 +9405,7 @@ function validBlock(block2, assets, known) {
   return type !== "image" || validImage(props.url, assets, known);
 }
 function checkBlocks(blocks, assets, known) {
-  const pending = blocks.map((block2) => ({ block: block2, depth: 0 }));
+  const pending = blocks.map((block) => ({ block, depth: 0 }));
   const ids = /* @__PURE__ */ new Set();
   while (pending.length) {
     if (pending.length + ids.size > maximumBlocks) {
@@ -19028,18 +9415,18 @@ function checkBlocks(blocks, assets, known) {
     if (!entry || entry.depth >= maximumDepth2) {
       return "tooLarge";
     }
-    const block2 = contentRecord(entry.block);
-    const id = block2?.blockId;
-    const validId4 = typeof id === "string" && contentIdentifier.test(id);
-    if (!block2 || !validId4) {
+    const block = contentRecord(entry.block);
+    const id = block?.blockId;
+    const validId3 = typeof id === "string" && contentIdentifier.test(id);
+    if (!block || !validId3) {
       return "invalidEdit";
     }
-    if (ids.has(id) || !validBlock(block2, assets, known)) {
+    if (ids.has(id) || !validBlock(block, assets, known)) {
       return "invalidEdit";
     }
     ids.add(id);
-    if (Array.isArray(block2.children)) {
-      for (const child3 of block2.children) {
+    if (Array.isArray(block.children)) {
+      for (const child3 of block.children) {
         pending.push({ block: child3, depth: entry.depth + 1 });
       }
     }
@@ -19079,8 +9466,8 @@ function validAlignment(value) {
   return value === void 0 || typeof value === "string" && alignment.has(value);
 }
 function editTextContent(edit, current) {
-  const { text: text3, color: color3, fontFamily, fontSize, align: align2, bold, italic } = edit;
-  const validFormatting = validStyle(color3) && validStyle(fontFamily) && validSize(fontSize);
+  const { text: text3, color: color2, fontFamily, fontSize, align: align2, bold, italic } = edit;
+  const validFormatting = validStyle(color2) && validStyle(fontFamily) && validSize(fontSize);
   const flags = [bold, italic].every((value) => value === void 0 || typeof value === "boolean");
   const validTextStyle = validAlignment(align2) && flags;
   if (typeof text3 !== "string" || !validFormatting || !validTextStyle) {
@@ -19131,8 +9518,8 @@ function readRows(value) {
   for (const raw of value) {
     const row = contentRecord(raw);
     const id = row?.itemId;
-    const validId4 = typeof id === "string" && contentIdentifier.test(id);
-    if (!row || !validId4 || ids.has(id)) {
+    const validId3 = typeof id === "string" && contentIdentifier.test(id);
+    if (!row || !validId3 || ids.has(id)) {
       return;
     }
     if (typeof row.text !== "string" || typeof row.checked !== "boolean") {
@@ -19248,83 +9635,6 @@ function editTodoContent(current, edits, canLink) {
     return { kind: "rejected", reason: "tooLarge" };
   }
   return { kind: "updated", label: title2, data };
-}
-
-// src/modules/whiteboard/domain/object-content-edits-embed.ts
-var maxStateDepth = 16;
-var maxStateBytes = 64 * 1024;
-var sourceVersionPattern = /^(?:0|[1-9]\d{0,18})$/u;
-var largestVersion = (1n << 63n) - 1n;
-var encoder4 = new TextEncoder();
-function embedSourceRevision({ data, payloadVersion }) {
-  const saved = data.sourceRevision;
-  if (saved === void 0) {
-    return payloadVersion;
-  }
-  if (typeof saved === "number" && Number.isSafeInteger(saved) && saved >= 0) {
-    return BigInt(saved);
-  }
-  if (typeof saved === "string" && sourceVersionPattern.test(saved)) {
-    const revision2 = BigInt(saved);
-    return revision2 <= largestVersion ? revision2 : void 0;
-  }
-}
-function validStateLeaf(state, depth) {
-  if (depth > maxStateDepth) {
-    return false;
-  }
-  if (Array.isArray(state)) {
-    return state.every((entry) => validStateLeaf(entry, depth + 1));
-  }
-  const record8 = contentRecord(state);
-  if (record8) {
-    return Object.values(record8).every((entry) => validStateLeaf(entry, depth + 1));
-  }
-  return typeof state !== "number" || Number.isFinite(state);
-}
-function persistSource(data, label2) {
-  return contentFits(data) ? { kind: "updated", data, label: label2 } : { kind: "rejected", reason: "tooLarge" };
-}
-function editEmbedSource(current, { title: title2, html, expectedSourceRevision }) {
-  const revision2 = embedSourceRevision(current);
-  if (revision2 === void 0) {
-    return { kind: "rejected", reason: "versionUnavailable" };
-  }
-  if (revision2 !== expectedSourceRevision) {
-    return { kind: "conflict" };
-  }
-  const sourceChanged = html !== (current.data.html ?? "");
-  if (sourceChanged && !canAdvanceVersion(revision2)) {
-    return { kind: "rejected", reason: "versionUnavailable" };
-  }
-  const label2 = title2.trim() || "HTML \u56FE\u89E3";
-  if (label2.length > contentTitleLimit || html.length > 1024 * 1024) {
-    return { kind: "rejected", reason: "tooLarge" };
-  }
-  const previous = typeof current.data.html === "string" ? current.data.html : "";
-  if (addsInlineEmbedResource(html, previous)) {
-    return { kind: "rejected", reason: "inlineHtmlResource" };
-  }
-  const sourceRevision = (sourceChanged ? revision2 + 1n : revision2).toString();
-  return persistSource({ ...current.data, title: label2, html, sourceRevision }, label2);
-}
-function editEmbedState(current, label2, state) {
-  const revision2 = embedSourceRevision(current);
-  if (revision2 === void 0) {
-    return { kind: "rejected", reason: "versionUnavailable" };
-  }
-  if (!contentRecord(state) || !validStateLeaf(state, 0)) {
-    return { kind: "rejected", reason: "invalidEdit" };
-  }
-  const encoded = JSON.stringify(state);
-  if (encoded.length > maxStateBytes || encoder4.encode(encoded).byteLength > maxStateBytes) {
-    return { kind: "rejected", reason: "tooLarge" };
-  }
-  return {
-    kind: "updated",
-    data: { ...current.data, state, sourceRevision: revision2.toString() },
-    label: label2
-  };
 }
 
 // src/modules/whiteboard/domain/object-content-edits-media.ts
@@ -19555,7 +9865,7 @@ function fourCc(view, offset2) {
 }
 function validDimensions({ width, height }) {
   const withinDimensions = [width, height].every(
-    (dimension2) => dimension2 > 0 && dimension2 <= maximumDimension
+    (dimension) => dimension > 0 && dimension <= maximumDimension
   );
   return withinDimensions && width * height <= maximumPixels2;
 }
@@ -19576,20 +9886,20 @@ function hasCompletePngData(view) {
   let hasPalette = false;
   let imageDataClosed = false;
   for (let offset2 = pngFirstDataOffset; offset2 + pngChunkOverhead <= view.byteLength; ) {
-    const length3 = view.getUint32(offset2);
+    const length = view.getUint32(offset2);
     const type = fourCc(view, offset2 + 4);
-    const end2 = offset2 + pngChunkOverhead + length3;
+    const end2 = offset2 + pngChunkOverhead + length;
     if (end2 > view.byteLength || type === "IHDR" || type === "acTL") {
       return false;
     }
     if (type === "IEND") {
-      return hasImageData && length3 === 0 && end2 === view.byteLength;
+      return hasImageData && length === 0 && end2 === view.byteLength;
     }
     if (type === "PLTE") {
-      if (hasPalette || hasImageData || length3 === 0) {
+      if (hasPalette || hasImageData || length === 0) {
         return false;
       }
-      hasPalette = length3 <= 768 && length3 % 3 === 0;
+      hasPalette = length <= 768 && length % 3 === 0;
       if (!hasPalette) {
         return false;
       }
@@ -19599,7 +9909,7 @@ function hasCompletePngData(view) {
       if (imageDataClosed || paletteMissing) {
         return false;
       }
-      hasImageData ||= length3 > 0;
+      hasImageData ||= length > 0;
     } else {
       imageDataClosed ||= hasImageData;
     }
@@ -19639,23 +9949,23 @@ function findJpegScanEnd(bytes, start) {
   }
   return -1;
 }
-function readJpegFrame(view, segment2, length3) {
-  if (length3 < 8 || view.getUint8(segment2 + 2) !== 8) {
+function readJpegFrame(view, segment2, length) {
+  if (length < 8 || view.getUint8(segment2 + 2) !== 8) {
     return void 0;
   }
   const components = view.getUint8(segment2 + 7);
-  if (![1, 3, 4].includes(components) || length3 !== 8 + 3 * components) {
+  if (![1, 3, 4].includes(components) || length !== 8 + 3 * components) {
     return void 0;
   }
   const size = { width: view.getUint16(segment2 + 5), height: view.getUint16(segment2 + 3) };
   return validDimensions(size) ? size : void 0;
 }
-function validJpegScanHeader(view, segment2, length3) {
-  if (length3 < 6) {
+function validJpegScanHeader(view, segment2, length) {
+  if (length < 6) {
     return false;
   }
   const components = view.getUint8(segment2 + 2);
-  return components > 0 && components <= 4 && length3 === 6 + 2 * components;
+  return components > 0 && components <= 4 && length === 6 + 2 * components;
 }
 function readJpegSize(view, bytes) {
   let size;
@@ -19671,16 +9981,16 @@ function readJpegSize(view, bytes) {
     if (markerOutOfRange || isRestartMarker(marker) || segment2 + 2 > view.byteLength) {
       return void 0;
     }
-    const length3 = view.getUint16(segment2);
-    const end2 = segment2 + length3;
-    if (length3 < 2 || end2 > view.byteLength) {
+    const length = view.getUint16(segment2);
+    const end2 = segment2 + length;
+    if (length < 2 || end2 > view.byteLength) {
       return void 0;
     }
     if (jpegFrameMarkers.has(marker)) {
       if (size) {
         return void 0;
       }
-      size = readJpegFrame(view, segment2, length3);
+      size = readJpegFrame(view, segment2, length);
       if (!size) {
         return void 0;
       }
@@ -19689,7 +9999,7 @@ function readJpegSize(view, bytes) {
       offset2 = end2;
       continue;
     }
-    if (!size || !validJpegScanHeader(view, segment2, length3)) {
+    if (!size || !validJpegScanHeader(view, segment2, length)) {
       return void 0;
     }
     offset2 = findJpegScanEnd(bytes, end2);
@@ -19703,8 +10013,8 @@ function readJpegSize(view, bytes) {
 function uint24le(view, offset2) {
   return view.getUint16(offset2, true) + view.getUint8(offset2 + 2) * 65536;
 }
-function readWebpCanvas(view, offset2, length3) {
-  if (length3 !== 10 || (view.getUint32(offset2, true) & 4294967235) !== 0) {
+function readWebpCanvas(view, offset2, length) {
+  if (length !== 10 || (view.getUint32(offset2, true) & 4294967235) !== 0) {
     return void 0;
   }
   const width = uint24le(view, offset2 + 4) + 1;
@@ -19712,14 +10022,14 @@ function readWebpCanvas(view, offset2, length3) {
   const size = { width, height };
   return validDimensions(size) ? size : void 0;
 }
-function readVp8Size(view, offset2, length3) {
-  if (length3 <= vp8HeaderSize) {
+function readVp8Size(view, offset2, length) {
+  if (length <= vp8HeaderSize) {
     return void 0;
   }
   const frameTag = uint24le(view, offset2);
   const partitionSize = frameTag >>> 5;
   const startCode = view.getUint32(offset2 + 2) & 16777215;
-  const invalidPartition = partitionSize === 0 || partitionSize > length3 - vp8HeaderSize;
+  const invalidPartition = partitionSize === 0 || partitionSize > length - vp8HeaderSize;
   if ((frameTag & 1) !== 0 || invalidPartition || startCode !== vp8StartCode) {
     return void 0;
   }
@@ -19728,8 +10038,8 @@ function readVp8Size(view, offset2, length3) {
     height: view.getUint16(offset2 + 8, true) & vp8DimensionMask
   };
 }
-function readVp8LosslessSize(view, offset2, length3) {
-  if (length3 <= 5 || view.getUint8(offset2) !== 47) {
+function readVp8LosslessSize(view, offset2, length) {
+  if (length <= 5 || view.getUint8(offset2) !== 47) {
     return void 0;
   }
   const header = view.getUint32(offset2 + 1, true);
@@ -19749,17 +10059,17 @@ function hasWebpSignature(view) {
 }
 function readWebpChunk(view, offset2) {
   const type = fourCc(view, offset2);
-  const length3 = view.getUint32(offset2 + 4, true);
+  const length = view.getUint32(offset2 + 4, true);
   const start = offset2 + riffChunkHeaderSize;
-  const end2 = start + length3 + length3 % 2;
+  const end2 = start + length + length % 2;
   const animation = type === "ANIM" || type === "ANMF";
   if (end2 > view.byteLength || animation) {
     return void 0;
   }
-  if (length3 % 2 === 1 && view.getUint8(end2 - 1) !== 0) {
+  if (length % 2 === 1 && view.getUint8(end2 - 1) !== 0) {
     return void 0;
   }
-  return { type, length: length3, start, end: end2 };
+  return { type, length, start, end: end2 };
 }
 function readWebpSize(view) {
   if (view.getUint32(4, true) !== view.byteLength - 8) {
@@ -19773,9 +10083,9 @@ function readWebpSize(view) {
     if (!chunk) {
       return void 0;
     }
-    const { type, length: length3, start, end: end2 } = chunk;
+    const { type, length, start, end: end2 } = chunk;
     if (type === "VP8X") {
-      canvas = readWebpCanvas(view, start, length3);
+      canvas = readWebpCanvas(view, start, length);
       if (offset2 !== riffHeaderSize || !canvas) {
         return void 0;
       }
@@ -19783,7 +10093,7 @@ function readWebpSize(view) {
       if (size) {
         return void 0;
       }
-      size = type === "VP8 " ? readVp8Size(view, start, length3) : readVp8LosslessSize(view, start, length3);
+      size = type === "VP8 " ? readVp8Size(view, start, length) : readVp8LosslessSize(view, start, length);
       if (!size || !validDimensions(size)) {
         return void 0;
       }
@@ -20153,7 +10463,6 @@ var boardWritePayloadLimit = 32n * 1024n * 1024n;
 // src/modules/whiteboard/domain/geometry-arrange.ts
 var gap = 24;
 var sectionLabelHeight = 35.5;
-var htmlLabelHeight = 32;
 var notTidied = /* @__PURE__ */ new Set(["connector", "ink", "section"]);
 function boundsOf(points) {
   const xs = points.map(({ x: x2 }) => x2);
@@ -20171,11 +10480,11 @@ function objectPoints(object3, scene, includeLabels) {
     }
   }
   const corners2 = geometryCorners(object3.geometry);
-  if (!includeLabels || kind !== "section" && kind !== "html") {
+  if (!includeLabels || kind !== "section") {
     return corners2;
   }
   const { x, y } = boundsOf(corners2);
-  const titleHeight = kind === "section" ? sectionLabelHeight : htmlLabelHeight;
+  const titleHeight = sectionLabelHeight;
   return [...corners2, { x, y: y - titleHeight }];
 }
 function selectionFrame({ scene, selected }, includeLabels = false) {
@@ -20243,7 +10552,7 @@ function alignDelta(target2, own, preset) {
   }
 }
 function tidyUnits(units) {
-  const ordered = [...units].sort((a2, b) => a2.bounds.y - b.bounds.y || a2.bounds.x - b.bounds.x);
+  const ordered = [...units].sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x);
   const columns = Math.ceil(Math.sqrt(ordered.length));
   const x = Math.min(...ordered.map((unit) => unit.bounds.x));
   const y = Math.min(...ordered.map((unit) => unit.bounds.y));
@@ -20295,7 +10604,7 @@ var shapes2 = /* @__PURE__ */ new Set([
 ]);
 var align = /* @__PURE__ */ new Set(["TEXT_ALIGNMENT_LEFT", "TEXT_ALIGNMENT_CENTER", "TEXT_ALIGNMENT_RIGHT"]);
 var maxLabelBytes = 4096;
-var encoder5 = new TextEncoder();
+var encoder4 = new TextEncoder();
 function validStylePatch(patch) {
   const palette2 = [patch.fill, patch.stroke, patch.textColor].every(
     (value) => value === void 0 || colorValue.test(value)
@@ -20305,7 +10614,7 @@ function validStylePatch(patch) {
   const fontFamily = patch.fontFamily === void 0 || patch.fontFamily.length <= 128 && !new RegExp("\\p{Cc}", "u").test(patch.fontFamily);
   const shape = patch.shapeForm === void 0 || patch.shapeForm === "text" || shapes2.has(patch.shapeForm);
   const alignment2 = patch.textAlign === void 0 || align.has(patch.textAlign);
-  const label2 = patch.label === void 0 || encoder5.encode(patch.label).byteLength <= maxLabelBytes;
+  const label2 = patch.label === void 0 || encoder4.encode(patch.label).byteLength <= maxLabelBytes;
   return [palette2, stroke, fontSize, fontFamily, shape, alignment2, label2].every(Boolean) && Object.values(patch).some((value) => value !== void 0);
 }
 function styleTouchesText(patch) {
@@ -20525,7 +10834,6 @@ var maxAssetBytes = 20 * 1024 * 1024;
 var encodingChunkBytes = 24 * 1024;
 var assetPrefix = "/studio-archive-assets/";
 var assetSource = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})$/u;
-var embeddedSource = /(?:\b(?:src|href|poster)\s*=\s*["']|\burl\(\s*["']?)(\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=["'\s)])/gu;
 function addAssetSource(sources, source2) {
   if (typeof source2 === "string" && source2.startsWith(assetPrefix)) {
     sources.add(source2);
@@ -20537,25 +10845,14 @@ function readObject(value) {
 function documentAssets(sources, blocks) {
   const pending = Array.isArray(blocks) ? [...blocks] : [];
   for (const entry of pending) {
-    const block2 = readObject(entry);
-    if (block2?.type === "image") {
-      addAssetSource(sources, readObject(block2.props)?.url);
+    const block = readObject(entry);
+    if (block?.type === "image") {
+      addAssetSource(sources, readObject(block.props)?.url);
     }
-    if (Array.isArray(block2?.children)) {
-      for (const child3 of block2.children) {
+    if (Array.isArray(block?.children)) {
+      for (const child3 of block.children) {
         pending.push(child3);
       }
-    }
-  }
-}
-function embedAssets(sources, markup) {
-  if (typeof markup !== "string") {
-    return;
-  }
-  for (const match of markup.matchAll(embeddedSource)) {
-    const source2 = match[1];
-    if (source2) {
-      sources.add(source2);
     }
   }
 }
@@ -20576,8 +10873,6 @@ function collectSources(payloads, format) {
       case "document":
         documentAssets(sources, data.blocks);
         break;
-      case "embed":
-        embedAssets(sources, data.html);
     }
   }
   return sources;
@@ -20627,32 +10922,9 @@ function captureExportAssets(reader2, boardId, payloads, format) {
 // src/modules/whiteboard/application/export-board.ts
 var maxExportObjects = 1e4;
 var maxSnapshotObjects = 2e4;
-function captureHtmlSource(reader2, board, objectIds) {
-  const [objectId] = objectIds;
-  if (objectIds.length !== 1 || !objectId) {
-    return { kind: "rejected", reason: "invalidSelection" };
-  }
-  const [object3] = reader2.getObjects(board.boardId, [objectId]);
-  if (!object3) {
-    return { kind: "rejected", reason: "invalidSelection" };
-  }
-  if (object3.kind !== "html" && object3.kind !== "diagram" && object3.kind !== "chart") {
-    return { kind: "rejected", reason: "unsupported" };
-  }
-  return {
-    board,
-    objects: [object3],
-    geometry: /* @__PURE__ */ new Map([[objectId, object3]]),
-    payloads: reader2.getPayloads(board.boardId, [objectId]),
-    assets: /* @__PURE__ */ new Map()
-  };
-}
 function captureSnapshot(reader2, command, board) {
   if (board.revision !== command.expectedRevision) {
     return { kind: "stale", revision: board.revision };
-  }
-  if (command.format === "html-source") {
-    return command.scope.kind === "selection" ? captureHtmlSource(reader2, board, command.scope.objectIds) : { kind: "rejected", reason: "invalidSelection" };
   }
   const objects = reader2.listObjects(command.boardId, maxSnapshotObjects + 1);
   if (objects.length > maxSnapshotObjects) {
@@ -20693,23 +10965,6 @@ function executeBoardExport(repository, actor, command, requireAccess4, readBoar
 
 // src/modules/whiteboard/application/export-png.ts
 async function renderExportPng(source2, render, assertAccess) {
-  if (source2.kind === "browserPng") {
-    if (!render || source2.regions.some((region) => !region.staticSource || region.scripted)) {
-      return source2;
-    }
-    const content2 = await render(source2.svgTemplate, source2.regions);
-    assertAccess();
-    if (!content2?.byteLength || content2.byteLength > maxExportFileBytes) {
-      return source2;
-    }
-    return {
-      kind: "file",
-      filename: source2.filename,
-      revision: source2.revision,
-      mimeType: "image/png",
-      content: content2
-    };
-  }
   if (source2.kind !== "file") {
     return source2;
   }
@@ -20894,6 +11149,63 @@ function executeMove(writer2, actor, command, now) {
   return receipt;
 }
 
+// src/modules/whiteboard/application/svg-previews.ts
+var svgPreviewEdges = [256, 640, 1024];
+var maximumBytes = 512 * 1024;
+var maximumTargets = 96;
+function isSvgPreviewEdge(edge) {
+  return svgPreviewEdges.some((value) => value === edge);
+}
+function currentSvg(object3, target2) {
+  return object3?.kind === "svg" && object3.payloadVersion === target2.payloadVersion;
+}
+function createSvgPreviewReader(repository, cache) {
+  function allowedObjects(actor, boardId, targets2) {
+    return repository.read((reader2) => {
+      requireBoardContentAccess(reader2, actor, boardId, false);
+      const objects = reader2.getObjects(
+        boardId,
+        targets2.map(({ objectId }) => objectId)
+      );
+      return new Map(objects.map((object3) => [object3.objectId, object3]));
+    });
+  }
+  return async (actor, boardId, requested) => {
+    const targets2 = requested.slice(0, maximumTargets);
+    const objects = allowedObjects(actor, boardId, targets2);
+    const previews = [];
+    let bytes = 0;
+    let processedCount = 0;
+    for (const target2 of targets2) {
+      const { objectId, payloadVersion, edge } = target2;
+      if (!isSvgPreviewEdge(edge) || !currentSvg(objects.get(objectId), target2)) {
+        processedCount += 1;
+        continue;
+      }
+      const png = await cache.read(boardId, target2);
+      if (!png) {
+        cache.enqueue(boardId, objectId, payloadVersion);
+        processedCount += 1;
+        continue;
+      }
+      const size = png.byteLength + objectId.length * 4 + 48;
+      if (size <= maximumBytes) {
+        if (bytes + size > maximumBytes) {
+          break;
+        }
+        previews.push({ ...target2, png });
+        bytes += size;
+      }
+      processedCount += 1;
+    }
+    const current = allowedObjects(actor, boardId, previews);
+    return {
+      processedCount,
+      previews: previews.filter((preview) => currentSvg(current.get(preview.objectId), preview))
+    };
+  };
+}
+
 // src/modules/whiteboard/application/export-backup.ts
 var maxVersions = 200;
 var maxObjects = 4e3;
@@ -21058,24 +11370,6 @@ var BackupCapture = class {
     this.readPayloads(objects, revision2);
     return objects.map((object3) => this.encodeObject(object3));
   }
-  convertedEmbedSources() {
-    if (!this.reader.listConvertedEmbedSources) {
-      return [];
-    }
-    const sources = this.reader.listConvertedEmbedSources(this.boardId, this.remainingPayload);
-    if (!sources) {
-      throw new BackupError("tooLarge");
-    }
-    return sources.map(
-      ({ objectId, conversionRevision, payloadVersion, sourceRevision, embed }) => ({
-        objectId,
-        conversionRevision: conversionRevision.toString(),
-        payloadVersion: payloadVersion.toString(),
-        sourceRevision: sourceRevision.toString(),
-        embed: rewritePayloadAssetReferences("embed", embed, this.resolveAsset)
-      })
-    );
-  }
 };
 function currentVersion(board) {
   return {
@@ -21167,14 +11461,13 @@ function capture(reader2, actor, command, formatTime, ownerName) {
     formatTime,
     (revision2, objectId) => historyElements.get(revision2)?.find((element) => element.id === objectId)
   );
-  const convertedEmbedSources = builder.convertedEmbedSources();
   const assetIndex = Object.fromEntries(
     [...builder.assets].map(([id, asset]) => [
       id,
       { id, filename: id, size: asset.bytes.byteLength, mimeType: asset.mimeType }
     ])
   );
-  const properties2 = {
+  const properties = {
     schemaVersion: 2,
     artifact: artifact(board, metadata, formatTime),
     ...legacyFeedback,
@@ -21188,16 +11481,15 @@ function capture(reader2, actor, command, formatTime, ownerName) {
       updatedAtMillis: metadata.updatedAtMillis,
       actors: [...authors.values()],
       feedback,
-      reviewSources: details?.reviewSources ?? { sources: [], targetSnapshots: [] },
-      ...convertedEmbedSources.length && { convertedEmbedSources }
+      reviewSources: details?.reviewSources ?? { sources: [], targetSnapshots: [] }
     }
   };
-  const nativeInks = reader2.getBoardCustomColors(boardId).map((color3) => color3.slice(1)).join(",");
+  const nativeInks = reader2.getBoardCustomColors(boardId).map((color2) => color2.slice(1)).join(",");
   return {
     board,
     archive: {
       boardId,
-      properties: properties2,
+      properties,
       contentFields: { style: { ...legacyStyle, ...nativeInks && { nativeInks } } },
       elements: elements2,
       history,
@@ -21361,7 +11653,6 @@ function createImageEdit(repository, now, validateUploadedSvg) {
 function createSuggestionOverlay(base, boardId, pinClocks) {
   const objects = /* @__PURE__ */ new Map();
   const payloads = /* @__PURE__ */ new Map();
-  const convertedEmbedSources = [];
   let order;
   let placement;
   let structuralEdits = 0;
@@ -21464,7 +11755,6 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
   return {
     reader: reader2,
     stage(changes) {
-      convertedEmbedSources.push(...changes.convertedEmbedSources ?? []);
       for (const object3 of changes.objects ?? []) {
         objects.set(object3.objectId, object3);
       }
@@ -21497,8 +11787,7 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
         ),
         removedPayloadObjectIds: [...payloads].filter(([id, payload]) => payload === null && objects.get(id) !== null).map(([id]) => id),
         order,
-        layerPlacement: structuralEdits === 1 ? placement : void 0,
-        ...convertedEmbedSources.length && { convertedEmbedSources }
+        layerPlacement: structuralEdits === 1 ? placement : void 0
       };
     }
   };
@@ -21510,13 +11799,13 @@ function rememberedColor(scope2, { patch, rememberColor }) {
   if (rememberColor === void 0) {
     return { kind: "changes" };
   }
-  const color3 = normalizeBoardCustomColor(rememberColor);
+  const color2 = normalizeBoardCustomColor(rememberColor);
   const inks = [patch.stroke?.toUpperCase(), patch.textColor?.toUpperCase()];
-  if (!color3 || !inks.includes(color3)) {
+  if (!color2 || !inks.includes(color2)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
   const current = scope2.writer.getBoardCustomColors(scope2.board.boardId);
-  const customColors = current.includes(color3) ? void 0 : [...current, color3].slice(-maximumBoardCustomColors);
+  const customColors = current.includes(color2) ? void 0 : [...current, color2].slice(-maximumBoardCustomColors);
   return { kind: "changes", customColors };
 }
 function textPayloads(scope2, objects, { targets: targets2, patch }) {
@@ -21892,9 +12181,6 @@ function createObject(scope2, { object: object3, payload, attachment }) {
   if (!body) {
     return reject("invalidEdit");
   }
-  if (hasInlineEmbedResource(body)) {
-    return reject("inlineHtmlResource");
-  }
   if (attachment) {
     return linkedCreation(scope2, object3, body, attachment);
   }
@@ -22173,7 +12459,7 @@ function duplicateChanges(scope2, sources, duplicate) {
   if (!payloads) {
     return reject("objectNotFound");
   }
-  return payloads.some(hasInlineEmbedResource) ? reject("inlineHtmlResource") : { kind: "changes", objects, payloads };
+  return { kind: "changes", objects, payloads };
 }
 function duplicateObjects(scope2, operation) {
   const targets2 = readTargets(
@@ -22244,12 +12530,12 @@ function planGeometryEdit(writer2, board, operation) {
     case "style":
       return planSelectionEdit(scope2, operation);
     case "removeCustomColor": {
-      const color3 = normalizeBoardCustomColor(operation.color);
-      if (!color3) {
+      const color2 = normalizeBoardCustomColor(operation.color);
+      if (!color2) {
         return reject("invalidEdit");
       }
       const current = writer2.getBoardCustomColors(board.boardId);
-      const customColors = current.includes(color3) ? current.filter((entry) => entry !== color3) : void 0;
+      const customColors = current.includes(color2) ? current.filter((entry) => entry !== color2) : void 0;
       return { kind: "changes", customColors };
     }
     case "paste":
@@ -22259,7 +12545,7 @@ function planGeometryEdit(writer2, board, operation) {
 
 // src/modules/whiteboard/application/edit-content.ts
 var stableId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
-var sourceVersionPattern2 = /^(?:0|[1-9]\d{0,18})$/u;
+var sourceVersionPattern = /^(?:0|[1-9]\d{0,18})$/u;
 var maxSourceVersion = (1n << 63n) - 1n;
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -22267,15 +12553,15 @@ function isRecord(value) {
 function hasBlock(blocks, blockId) {
   const pending = Array.isArray(blocks) ? [...blocks] : [];
   while (pending.length) {
-    const block2 = pending.pop();
-    if (!isRecord(block2)) {
+    const block = pending.pop();
+    if (!isRecord(block)) {
       continue;
     }
-    if (block2.blockId === blockId) {
+    if (block.blockId === blockId) {
       return true;
     }
-    if (Array.isArray(block2.children)) {
-      for (const child3 of block2.children) {
+    if (Array.isArray(block.children)) {
+      for (const child3 of block.children) {
         pending.push(child3);
       }
     }
@@ -22283,7 +12569,7 @@ function hasBlock(blocks, blockId) {
   return false;
 }
 function validSourceVersion(version3) {
-  return version3 === void 0 || sourceVersionPattern2.test(version3) && BigInt(version3) <= maxSourceVersion;
+  return version3 === void 0 || sourceVersionPattern.test(version3) && BigInt(version3) <= maxSourceVersion;
 }
 function optionalStableId(value) {
   return value === void 0 || stableId.test(value);
@@ -22317,10 +12603,6 @@ function validTodoSource(writer2, boardId, source2) {
 }
 function contentKinds(kind) {
   switch (kind) {
-    case "embedSource":
-    case "embedState":
-    case "convertEmbedToSvg":
-      return { objectKind: "html", bodyKind: "embed" };
     case "svgSource":
       return { objectKind: "svg", bodyKind: "svg" };
     case "crop":
@@ -22334,16 +12616,8 @@ function contentKinds(kind) {
       return { objectKind: kind, bodyKind: kind };
   }
 }
-function objectTakesContent(kind, expected, operation) {
-  if (kind === expected) {
-    return true;
-  }
-  if (expected === "text") {
-    return textObjects.has(kind);
-  }
-  const diagram = expected === "html" && kind === "diagram";
-  const chart = (operation === "embedState" || operation === "convertEmbedToSvg") && kind === "chart";
-  return diagram || chart;
+function objectTakesContent(kind, expected) {
+  return kind === expected || expected === "text" && textObjects.has(kind);
 }
 var textObjects = /* @__PURE__ */ new Set(["note", "shape", "section", "connector"]);
 function contentGeometryLocked(writer2, boardId, object3) {
@@ -22393,10 +12667,6 @@ function updatedPayload({ writer: writer2, boardId, object: object3, current }, 
         operation,
         contentGeometryLocked(writer2, boardId, object3)
       );
-    case "embedSource":
-      return editEmbedSource(current, operation);
-    case "embedState":
-      return editEmbedState(current, object3.label, operation.state);
     case "svgSource": {
       const result = validateSvgSource(operation.source);
       return result.kind === "updated" ? { ...result, label: object3.label } : result;
@@ -22418,41 +12688,6 @@ function contentVersionConflict(board, object3, current) {
     boardRevision: board.revision,
     objects: [object3],
     payloads: [current]
-  };
-}
-function convertEmbedToSvg({ writer: writer2, boardId, object: object3, current }, board, operation) {
-  const sourceRevision = embedSourceRevision(current);
-  if (sourceRevision === void 0) {
-    return { kind: "rejected", reason: "versionUnavailable" };
-  }
-  if (object3.geometryVersion !== operation.expectedGeometryVersion || sourceRevision !== operation.expectedSourceRevision) {
-    return contentVersionConflict(board, object3, current);
-  }
-  if (contentGeometryLocked(writer2, boardId, object3)) {
-    return { kind: "rejected", reason: "geometryLocked" };
-  }
-  if (!canAdvanceVersion(object3.geometryVersion)) {
-    return { kind: "rejected", reason: "versionUnavailable" };
-  }
-  const validated = validateSvgSource(operation.source);
-  if (validated.kind === "rejected") {
-    return validated;
-  }
-  const payloadVersion = current.payloadVersion + 1n;
-  return {
-    kind: "changes",
-    objects: [
-      { ...object3, kind: "svg", geometryVersion: object3.geometryVersion + 1n, payloadVersion }
-    ],
-    payloads: [{ ...current, bodyKind: "svg", payloadVersion, data: validated.data }],
-    convertedEmbedSources: [
-      {
-        objectId: object3.objectId,
-        payloadVersion: current.payloadVersion,
-        sourceRevision,
-        embed: current.data
-      }
-    ]
   };
 }
 function withTableFrame({ writer: writer2, boardId, object: object3 }, width, height, requiresUnlock) {
@@ -22495,9 +12730,6 @@ function metadataConnectorText(board, object3, operation) {
   };
 }
 function planPayloadReplacement(scope2, board, operation) {
-  if (operation.kind === "convertEmbedToSvg") {
-    return convertEmbedToSvg(scope2, board, operation);
-  }
   const { object: object3, current } = scope2;
   const planned = updatedPayload(scope2, operation);
   if (planned.kind === "rejected") {
@@ -22530,7 +12762,7 @@ function planContentEdit(writer2, board, operation) {
     return { kind: "rejected", reason: "objectNotFound" };
   }
   const { objectKind, bodyKind } = contentKinds(operation.kind);
-  if (!objectTakesContent(object3.kind, objectKind, operation.kind)) {
+  if (!objectTakesContent(object3.kind, objectKind)) {
     return { kind: "rejected", reason: "unsupportedKind" };
   }
   const [stored] = writer2.getPayloads(boardId, [objectId]);
@@ -22739,12 +12971,6 @@ function planDraftOptions(reader2, board, options, sourceIds, decodeEdit, digest
     if (decision.kind === "rejected" && decision.reason === "forbidden") {
       throw new BoardSuggestionError(403, "\u5EFA\u8BAE\u64CD\u4F5C\u8D85\u51FA\u5DF2\u9644\u52A0\u7684\u767D\u677F\u5BF9\u8C61\u3002");
     }
-    if (decision.kind === "rejected" && decision.reason === "inlineHtmlResource") {
-      throw new BoardSuggestionError(
-        422,
-        "HTML \u542B\u6709\u65B0\u589E\u7684 data: \u8D44\u6E90\u3002\u8BF7\u6539\u7528\u7CFB\u7EDF\u56DE\u9000\u5B57\u4F53\u6216\u5DF2\u5BFC\u5165\u7684\u767D\u677F\u7D20\u6750\u3002"
-      );
-    }
     if (decision.kind !== "changes") {
       throw new BoardSuggestionError(409, "\u5EFA\u8BAE\u65B9\u6848\u7684\u76EE\u6807\u3001\u57FA\u7EBF\u6216\u6743\u9650\u5DF2\u53D8\u5316\u3002");
     }
@@ -22871,7 +13097,7 @@ function agentOwnsChanges(reader2, boardId, scope2, changes) {
     )
   );
   const connectors = moved2.length ? reader2.listRelatedConnectors(boardId, moved2) : [];
-  if (connectors.some((line2) => !ownsObject(scope2, line2))) {
+  if (connectors.some((line) => !ownsObject(scope2, line))) {
     return false;
   }
   return affected.every((id) => {
@@ -23707,15 +13933,10 @@ function hasBoardSuggestionAssetReference(request, source2) {
   switch (operation.kind) {
     case "document":
       return hasPayloadAssetReference("document", operation.data, source2);
-    case "embedSource":
-      return hasPayloadAssetReference("embed", { html: operation.html }, source2);
-    case "embedState":
-      return hasPayloadAssetReference("embed", { state: operation.state }, source2);
     case "link":
       return hasPayloadAssetReference("link", { href: operation.href }, source2);
     case "crop":
     case "svgSource":
-    case "convertEmbedToSvg":
     case "sticker":
     case "table":
     case "text":
@@ -23967,9 +14188,6 @@ function pasteBoardObjects(writer2, board, actor, operation, signature) {
   const source2 = readSource(writer2, actor, operation);
   if (typeof source2 === "string") {
     return rejected4(source2);
-  }
-  if (source2.payloads.some(hasInlineEmbedResource)) {
-    return rejected4("inlineHtmlResource");
   }
   const groups = destinationGroups(writer2, boardId, source2.objects, ids);
   if (!groups) {
@@ -24669,7 +14887,11 @@ function readReverseOrder(reader2, boardId, source2, current, next) {
   return order && new Set(order).size === next.size ? order : void 0;
 }
 function samePalette(current, expected) {
-  return current.length === expected.length && current.every((color3, index) => color3 === expected[index]);
+  return current.length === expected.length && current.every((color2, index) => color2 === expected[index]);
+}
+function missingReverseVersion(reader2, boardId, revision2, actorId2) {
+  const version3 = reader2.getVersion(boardId, revision2);
+  return version3?.actorId !== actorId2 || version3.kind === "restore" || !reader2.getVersion(boardId, revision2 - 1n);
 }
 function planBoardReverse(reader2, board, actor, command) {
   const { boardId } = board;
@@ -24677,13 +14899,15 @@ function planBoardReverse(reader2, board, actor, command) {
   if (!source2 || source2.revision === 0n) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
-  const version3 = reader2.getVersion(boardId, source2.revision);
   const prior = source2.revision - 1n;
-  if (version3?.actorId !== actor.id || version3.kind === "restore" || !reader2.getVersion(boardId, prior)) {
+  if (missingReverseVersion(reader2, boardId, source2.revision, actor.id)) {
     return { kind: "rejected", reason: "versionUnavailable" };
   }
   if (source2.targets.length > maxTargets) {
     return { kind: "rejected", reason: "tooLarge" };
+  }
+  if (reader2.hasRetiredObjectsAt?.(boardId, prior, source2.targets)) {
+    return { kind: "rejected", reason: "unsupportedKind" };
   }
   const { palette: palette2 } = source2;
   if (palette2 && !samePalette(reader2.getBoardCustomColors(boardId), palette2.after)) {
@@ -24737,8 +14961,7 @@ function createBoardEditorApplication(repository, now, validateUploadedSvg, boar
         {
           kind: "content",
           signature,
-          savedAtMillis: now(),
-          requireOwner: operation.kind === "convertEmbedToSvg"
+          savedAtMillis: now()
         },
         (writer2, board) => planContentEdit(writer2, board, operation),
         boardChanges
@@ -24830,7 +15053,7 @@ function readonlySnapshotReader(reader2, revision2) {
     listObjects: (boardId, limit) => reader2.listVersionObjects(boardId, revision2).slice(0, limit),
     getObjects: (boardId, ids) => reader2.listVersionObjects(boardId, revision2, ids),
     getPayloads: (boardId, ids) => reader2.getVersionPayloads(boardId, revision2, ids),
-    getExportAsset: (boardId, assetId, maximumBytes) => reader2.getExportAsset?.(boardId, assetId, maximumBytes),
+    getExportAsset: (boardId, assetId, maximumBytes2) => reader2.getExportAsset?.(boardId, assetId, maximumBytes2),
     getReceipt: (boardId, actorId2, commandId) => reader2.getReceipt(boardId, actorId2, commandId)
   };
 }
@@ -24953,12 +15176,12 @@ function readPayloadResults(reader2, boardId, objectIds) {
   const byId3 = new Map(payloads.map((payload) => [payload.objectId, payload]));
   return objectIds.map((id) => payloadResult(id, byId3.get(id)));
 }
-function payloadPageSize(reader2, boardId, objectIds, maximumBytes) {
+function payloadPageSize(reader2, boardId, objectIds, maximumBytes2) {
   const limit = Math.min(objectIds.length, maxPayloadPageIds);
   if (!reader2.payloadByteSize) {
     return Math.min(limit, legacyPayloadPageIds);
   }
-  const budget = BigInt(Math.min(maxPayloadPageBytes, maximumBytes));
+  const budget = BigInt(Math.min(maxPayloadPageBytes, maximumBytes2));
   if (limit <= 1 || reader2.payloadByteSize(boardId, objectIds.slice(0, limit)) <= budget) {
     return limit;
   }
@@ -24974,7 +15197,7 @@ function payloadPageSize(reader2, boardId, objectIds, maximumBytes) {
   }
   return first;
 }
-function createWhiteboardApplication(repository, now, { boardChanges, renderPng, exportArchive } = {}) {
+function createWhiteboardApplication(repository, now, { boardChanges, renderPng, exportArchive, svgPreviewCache } = {}) {
   function exportBoard(actor, command) {
     return executeBoardExport(repository, actor, command, requireAccess3, (reader2) => {
       const board = reader2.getBoard(command.boardId);
@@ -24985,6 +15208,7 @@ function createWhiteboardApplication(repository, now, { boardChanges, renderPng,
     });
   }
   return {
+    ...svgPreviewCache && { getSvgPreviews: createSvgPreviewReader(repository, svgPreviewCache) },
     getBoardScene(actor, boardId, allowTrashedOwner = false) {
       return repository.read((reader2) => {
         const access = requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner);
@@ -25006,24 +15230,14 @@ function createWhiteboardApplication(repository, now, { boardChanges, renderPng,
         return readPayloadResults(reader2, boardId, objectIds);
       });
     },
-    getObjectPayloadPage(actor, boardId, objectIds, maximumBytes, allowTrashedOwner = false) {
+    getObjectPayloadPage(actor, boardId, objectIds, maximumBytes2, allowTrashedOwner = false) {
       return repository.read((reader2) => {
         requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner);
-        const size = payloadPageSize(reader2, boardId, objectIds, maximumBytes);
+        const size = payloadPageSize(reader2, boardId, objectIds, maximumBytes2);
         return {
           results: readPayloadResults(reader2, boardId, objectIds.slice(0, size)),
           deferredObjectIds: objectIds.slice(size)
         };
-      });
-    },
-    getConvertedEmbedSource(actor, { boardId, objectId, conversionRevision }) {
-      return repository.read((reader2) => {
-        const access = reader2.getAccess(boardId, actor.id);
-        const owner = access?.isOwner || reader2.isTrashedOwner?.(boardId, actor.id);
-        if (!owner) {
-          throw new WhiteboardAccessError();
-        }
-        return reader2.getConvertedEmbedSource?.(boardId, objectId, conversionRevision);
       });
     },
     moveObjects(actor, command) {
@@ -25313,7 +15527,7 @@ var visitUpdateInterval = 3e4;
 function validBrowserCredential(value) {
   return isBrowserCredential(value);
 }
-function join4(writer2, services, request) {
+function join5(writer2, services, request) {
   const { boardId, invitationToken, name: rawName, scope: scope2, browserToken } = request;
   const match = readInvitation(writer2, services, boardId, invitationToken, scope2);
   if ("rejection" in match) {
@@ -25390,7 +15604,7 @@ function createSharingApplication(repository, services) {
       const result = readInvitation(reader2, services, boardId, invitationToken, scope2);
       return "value" in result ? { value: result.value.view } : result;
     }),
-    joinInvitation: (request) => repository.write((writer2) => join4(writer2, services, request)),
+    joinInvitation: (request) => repository.write((writer2) => join5(writer2, services, request)),
     browserActor: (token2) => {
       const expires = readBrowser(token2);
       return expires && expires.expiresAt > services.now() ? expires.actorId : void 0;
@@ -25570,7 +15784,7 @@ function varint32write(value, bytes) {
     }
     bytes.push(value);
   } else {
-    for (let i2 = 0; i2 < 9; i2++) {
+    for (let i = 0; i < 9; i++) {
       bytes.push(value & 127 | 128);
       value = value >> 7;
     }
@@ -25757,11 +15971,11 @@ function isScalarZeroValue(type, value) {
 var IMPLICIT = 2;
 var unsafeLocal = /* @__PURE__ */ Symbol.for("reflect unsafe local");
 function unsafeOneofCase(target2, oneof) {
-  const c2 = target2[oneof.localName].case;
-  if (c2 === void 0) {
-    return c2;
+  const c = target2[oneof.localName].case;
+  if (c === void 0) {
+    return c;
   }
-  return oneof.fields.find((f) => f.localName === c2);
+  return oneof.fields.find((f) => f.localName === c);
 }
 function unsafeIsSet(target2, field) {
   const name = field.localName;
@@ -25856,9 +16070,9 @@ function isReflectList(arg, field) {
   var _a, _b, _c, _d;
   if (isObject(arg) && unsafeLocal in arg && "add" in arg && "field" in arg && typeof arg.field == "function") {
     if (field !== void 0) {
-      const a2 = field;
+      const a = field;
       const b = arg.field();
-      return a2.listKind == b.listKind && a2.scalar === b.scalar && ((_a = a2.message) === null || _a === void 0 ? void 0 : _a.typeName) === ((_b = b.message) === null || _b === void 0 ? void 0 : _b.typeName) && ((_c = a2.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
+      return a.listKind == b.listKind && a.scalar === b.scalar && ((_a = a.message) === null || _a === void 0 ? void 0 : _a.typeName) === ((_b = b.message) === null || _b === void 0 ? void 0 : _b.typeName) && ((_c = a.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
     }
     return true;
   }
@@ -25868,8 +16082,8 @@ function isReflectMap(arg, field) {
   var _a, _b, _c, _d;
   if (isObject(arg) && unsafeLocal in arg && "has" in arg && "field" in arg && typeof arg.field == "function") {
     if (field !== void 0) {
-      const a2 = field, b = arg.field();
-      return a2.mapKey === b.mapKey && a2.mapKind == b.mapKind && a2.scalar === b.scalar && ((_a = a2.message) === null || _a === void 0 ? void 0 : _a.typeName) === ((_b = b.message) === null || _b === void 0 ? void 0 : _b.typeName) && ((_c = a2.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
+      const a = field, b = arg.field();
+      return a.mapKey === b.mapKey && a.mapKind == b.mapKind && a.scalar === b.scalar && ((_a = a.message) === null || _a === void 0 ? void 0 : _a.typeName) === ((_b = b.message) === null || _b === void 0 ? void 0 : _b.typeName) && ((_c = a.enum) === null || _c === void 0 ? void 0 : _c.typeName) === ((_d = b.enum) === null || _d === void 0 ? void 0 : _d.typeName);
     }
     return true;
   }
@@ -25941,7 +16155,7 @@ var INIT_MAP = 2;
 var INIT_ONEOF = 3;
 function compileCreate(desc) {
   const typeName = desc.typeName;
-  const { properties: properties2, prototype } = compileInitMessage(desc);
+  const { properties, prototype } = compileInitMessage(desc);
   return (init) => {
     let message;
     if (prototype !== void 0) {
@@ -25950,8 +16164,8 @@ function compileCreate(desc) {
     } else {
       message = { $typeName: typeName };
     }
-    for (let i2 = 0; i2 < properties2.length; i2++) {
-      const property = properties2[i2];
+    for (let i = 0; i < properties.length; i++) {
+      const property = properties[i];
       const name = property.name;
       const initValue = init === null || init === void 0 ? void 0 : init[name];
       switch (property.kind) {
@@ -25999,13 +16213,13 @@ function compileCreate(desc) {
 }
 function compileInitMessage(desc) {
   var _a, _b;
-  const properties2 = [];
+  const properties = [];
   const prototype = {};
   const usePrototype = needsPrototypeChain(desc);
   for (const member of desc.members) {
     const name = member.localName;
     if (member.kind == "oneof") {
-      properties2.push({
+      properties.push({
         name,
         kind: INIT_ONEOF,
         constant: void 0,
@@ -26015,7 +16229,7 @@ function compileInitMessage(desc) {
     }
     switch (member.fieldKind) {
       case "message": {
-        properties2.push({
+        properties.push({
           name,
           kind: INIT_SINGULAR,
           constant: void 0,
@@ -26024,7 +16238,7 @@ function compileInitMessage(desc) {
         break;
       }
       case "list": {
-        properties2.push({
+        properties.push({
           name,
           kind: INIT_LIST,
           constant: void 0,
@@ -26033,7 +16247,7 @@ function compileInitMessage(desc) {
         break;
       }
       case "map": {
-        properties2.push({
+        properties.push({
           name,
           kind: INIT_MAP,
           constant: void 0,
@@ -26043,7 +16257,7 @@ function compileInitMessage(desc) {
       }
       default: {
         const zeroValue = createZeroValue(member);
-        properties2.push({
+        properties.push({
           name,
           kind: INIT_SINGULAR,
           constant: member.presence == IMPLICIT2 ? zeroValue : void 0,
@@ -26057,7 +16271,7 @@ function compileInitMessage(desc) {
     }
   }
   return {
-    properties: properties2,
+    properties,
     prototype: usePrototype ? prototype : void 0
   };
 }
@@ -26323,7 +16537,7 @@ var BinaryWriter = class {
       return this.uint32(value);
     }
     this.ensureCapacity(10);
-    for (let i2 = 0; i2 < 9; i2++) {
+    for (let i = 0; i < 9; i++) {
       this.buffer[this.pos++] = value & 127 | 128;
       value >>= 7;
     }
@@ -26358,14 +16572,14 @@ var BinaryWriter = class {
       const ascii = this.buffer;
       let pos = this.pos;
       ascii[pos++] = len;
-      let i2 = 0;
-      for (; i2 < len; i2++) {
-        const code = value.charCodeAt(i2);
+      let i = 0;
+      for (; i < len; i++) {
+        const code = value.charCodeAt(i);
         if (code > 127)
           break;
         ascii[pos++] = code;
       }
-      if (i2 == len) {
+      if (i == len) {
         this.pos = pos;
         return this;
       }
@@ -26485,8 +16699,8 @@ var BinaryWriter = class {
     this.ensureCapacity(10);
     const buf = this.buffer;
     let pos = this.pos;
-    for (let i2 = 0; i2 < 28; i2 = i2 + 7) {
-      const shift = lo >>> i2;
+    for (let i = 0; i < 28; i = i + 7) {
+      const shift = lo >>> i;
       const hasNext = !(shift >>> 7 == 0 && hi == 0);
       buf[pos++] = (hasNext ? shift | 128 : shift) & 255;
       if (!hasNext) {
@@ -26501,8 +16715,8 @@ var BinaryWriter = class {
       this.pos = pos;
       return this;
     }
-    for (let i2 = 3; i2 < 31; i2 = i2 + 7) {
-      const shift = hi >>> i2;
+    for (let i = 3; i < 31; i = i + 7) {
+      const shift = hi >>> i;
       const hasNext = !(shift >>> 7 == 0);
       buf[pos++] = (hasNext ? shift | 128 : shift) & 255;
       if (!hasNext) {
@@ -26648,9 +16862,9 @@ var BinaryReader = class {
     this.varint64();
     let lo = this.varint64Lo;
     let hi = this.varint64Hi;
-    let s2 = -(lo & 1);
-    lo = (lo >>> 1 | (hi & 1) << 31) ^ s2;
-    hi = hi >>> 1 ^ s2;
+    let s = -(lo & 1);
+    lo = (lo >>> 1 | (hi & 1) << 31) ^ s;
+    hi = hi >>> 1 ^ s;
     return protoInt64.dec(lo, hi);
   }
   /**
@@ -26722,12 +16936,12 @@ var BinaryReader = class {
     const buf = this.buf;
     if (len <= ASCII_MAX_LENGTH) {
       const codes = new Array(len);
-      for (let i2 = 0; i2 < len; i2++) {
-        const byte = buf[start + i2];
+      for (let i = 0; i < len; i++) {
+        const byte = buf[start + i];
         if (byte > 127) {
           return this.decodeUtf8(buf.subarray(start, this.pos), strict);
         }
-        codes[i2] = byte;
+        codes[i] = byte;
       }
       return String.fromCharCode.apply(String, codes);
     }
@@ -26754,10 +16968,10 @@ function assertUInt32(arg) {
 }
 function assertFloat32(arg) {
   if (typeof arg == "string") {
-    const o2 = arg;
+    const o = arg;
     arg = Number(arg);
-    if (Number.isNaN(arg) && o2 !== "NaN") {
-      throw new Error("invalid float32: " + o2);
+    if (Number.isNaN(arg) && o !== "NaN") {
+      throw new Error("invalid float32: " + o);
     }
   } else if (typeof arg != "number") {
     throw new Error("invalid float32: " + typeof arg);
@@ -27081,8 +17295,8 @@ function wktValueToReflect(json) {
           values: []
         };
         if (Array.isArray(json)) {
-          for (const e2 of json) {
-            listValue.values.push(wktValueToReflect(e2));
+          for (const e of json) {
+            listValue.values.push(wktValueToReflect(e));
           }
         }
         value.kind = {
@@ -27111,7 +17325,7 @@ var ReflectMessageImpl = class {
     if (cached) {
       return cached;
     }
-    const sortedFields = this.desc.fields.concat().sort((a2, b) => a2.number - b.number);
+    const sortedFields = this.desc.fields.concat().sort((a, b) => a.number - b.number);
     messageSortedFields.set(this.desc, sortedFields);
     return sortedFields;
   }
@@ -27258,8 +17472,8 @@ var ReflectListImpl = class {
     }
   }
   *entries() {
-    for (let i2 = 0; i2 < this._arr.length; i2++) {
-      yield [i2, listItemToReflect(this._field, this._arr[i2], this.check)];
+    for (let i = 0; i < this._arr.length; i++) {
+      yield [i, listItemToReflect(this._field, this._arr[i], this.check)];
     }
   }
 };
@@ -27396,9 +17610,9 @@ function mapKeyToReflect(key, type) {
     case ScalarType.UINT32:
     case ScalarType.SFIXED32:
     case ScalarType.SINT32: {
-      const n2 = Number.parseInt(key);
-      if (Number.isFinite(n2)) {
-        return n2;
+      const n = Number.parseInt(key);
+      if (Number.isFinite(n)) {
+        return n;
       }
       break;
     }
@@ -27494,10 +17708,10 @@ function base64Decode(base64Str) {
 function setFromBase64(bytes, base64Str) {
   const table = getDecodeTable();
   let bytePos = 0, groupPos = 0, b, p = 0;
-  for (let i2 = 0; i2 < base64Str.length; i2++) {
-    b = table[base64Str.charCodeAt(i2)];
+  for (let i = 0; i < base64Str.length; i++) {
+    b = table[base64Str.charCodeAt(i)];
     if (b === void 0) {
-      switch (base64Str[i2]) {
+      switch (base64Str[i]) {
         // @ts-ignore TS7029: Fallthrough case in switch -- ignore instead of expect-error for compiler settings without noFallthroughCasesInSwitch: true
         case "=":
           groupPos = 0;
@@ -27550,8 +17764,8 @@ function base64Encode(bytes, encoding = "std") {
   const table = getEncodeTable(encoding);
   const pad2 = encoding == "std";
   let base64 = "", groupPos = 0, b, p = 0;
-  for (let i2 = 0; i2 < bytes.length; i2++) {
-    b = bytes[i2];
+  for (let i = 0; i < bytes.length; i++) {
+    b = bytes[i];
     switch (groupPos) {
       case 0:
         base64 += table[b >> 2];
@@ -27597,8 +17811,8 @@ function getDecodeTable() {
   if (!decodeTable) {
     decodeTable = [];
     const encodeTable = getEncodeTable("std");
-    for (let i2 = 0; i2 < encodeTable.length; i2++)
-      decodeTable[encodeTable[i2].charCodeAt(0)] = i2;
+    for (let i = 0; i < encodeTable.length; i++)
+      decodeTable[encodeTable[i].charCodeAt(0)] = i;
     decodeTable["-".charCodeAt(0)] = encodeTable.indexOf("+");
     decodeTable["_".charCodeAt(0)] = encodeTable.indexOf("/");
   }
@@ -27609,9 +17823,9 @@ function getDecodeTable() {
 function protoCamelCase(snakeCase) {
   let capNext = false;
   const b = [];
-  for (let i2 = 0; i2 < snakeCase.length; i2++) {
-    let c2 = snakeCase.charAt(i2);
-    switch (c2) {
+  for (let i = 0; i < snakeCase.length; i++) {
+    let c = snakeCase.charAt(i);
+    switch (c) {
       case "_":
         capNext = true;
         break;
@@ -27625,15 +17839,15 @@ function protoCamelCase(snakeCase) {
       case "7":
       case "8":
       case "9":
-        b.push(c2);
+        b.push(c);
         capNext = false;
         break;
       default:
         if (capNext) {
           capNext = false;
-          c2 = c2.toUpperCase();
+          c = c.toUpperCase();
         }
-        b.push(c2);
+        b.push(c);
         break;
     }
   }
@@ -27676,11 +17890,11 @@ function parseTextFormatScalarValue(type, value) {
     case ScalarType.STRING:
       return value;
     case ScalarType.BYTES: {
-      const u2 = unescapeBytesDefaultValue(value);
-      if (u2 === false) {
+      const u = unescapeBytesDefaultValue(value);
+      if (u === false) {
         throw new Error(`cannot parse ${ScalarType[type]} default value: ${value}`);
       }
-      return u2;
+      return u;
     }
     case ScalarType.INT64:
     case ScalarType.SFIXED64:
@@ -27724,11 +17938,11 @@ function unescapeBytesDefaultValue(str) {
       this.tail = this.tail.substring(1);
       return true;
     },
-    take(n2) {
-      if (this.tail.length >= n2) {
-        const r2 = this.tail.substring(0, n2);
-        this.tail = this.tail.substring(n2);
-        return r2;
+    take(n) {
+      if (this.tail.length >= n) {
+        const r = this.tail.substring(0, n);
+        this.tail = this.tail.substring(n);
+        return r;
       }
       return false;
     }
@@ -27767,54 +17981,54 @@ function unescapeBytesDefaultValue(str) {
             case "5":
             case "6":
             case "7": {
-              const s2 = input.c;
-              const t2 = input.take(2);
-              if (t2 === false) {
+              const s = input.c;
+              const t = input.take(2);
+              if (t === false) {
                 return false;
               }
-              const n2 = parseInt(s2 + t2, 8);
-              if (Number.isNaN(n2)) {
+              const n = parseInt(s + t, 8);
+              if (Number.isNaN(n)) {
                 return false;
               }
-              b.push(n2);
+              b.push(n);
               break;
             }
             case "x": {
-              const s2 = input.c;
-              const t2 = input.take(2);
-              if (t2 === false) {
+              const s = input.c;
+              const t = input.take(2);
+              if (t === false) {
                 return false;
               }
-              const n2 = parseInt(s2 + t2, 16);
-              if (Number.isNaN(n2)) {
+              const n = parseInt(s + t, 16);
+              if (Number.isNaN(n)) {
                 return false;
               }
-              b.push(n2);
+              b.push(n);
               break;
             }
             case "u": {
-              const s2 = input.c;
-              const t2 = input.take(4);
-              if (t2 === false) {
+              const s = input.c;
+              const t = input.take(4);
+              if (t === false) {
                 return false;
               }
-              const n2 = parseInt(s2 + t2, 16);
-              if (Number.isNaN(n2)) {
+              const n = parseInt(s + t, 16);
+              if (Number.isNaN(n)) {
                 return false;
               }
               const chunk = new Uint8Array(4);
               const view = new DataView(chunk.buffer);
-              view.setInt32(0, n2, true);
+              view.setInt32(0, n, true);
               b.push(chunk[0], chunk[1], chunk[2], chunk[3]);
               break;
             }
             case "U": {
-              const s2 = input.c;
-              const t2 = input.take(8);
-              if (t2 === false) {
+              const s = input.c;
+              const t = input.take(8);
+              if (t === false) {
                 return false;
               }
-              const tc = protoInt64.uEnc(s2 + t2);
+              const tc = protoInt64.uEnc(s + t);
               const chunk = new Uint8Array(8);
               const view = new DataView(chunk.buffer);
               view.setInt32(0, tc.lo, true);
@@ -27954,28 +18168,28 @@ function createBaseRegistry() {
     get(typeName) {
       return types.get(typeName);
     },
-    getFile(fileName) {
-      return files.get(fileName);
+    getFile(fileName2) {
+      return files.get(fileName2);
     },
     getMessage(typeName) {
-      const t2 = types.get(typeName);
-      return (t2 === null || t2 === void 0 ? void 0 : t2.kind) == "message" ? t2 : void 0;
+      const t = types.get(typeName);
+      return (t === null || t === void 0 ? void 0 : t.kind) == "message" ? t : void 0;
     },
     getEnum(typeName) {
-      const t2 = types.get(typeName);
-      return (t2 === null || t2 === void 0 ? void 0 : t2.kind) == "enum" ? t2 : void 0;
+      const t = types.get(typeName);
+      return (t === null || t === void 0 ? void 0 : t.kind) == "enum" ? t : void 0;
     },
     getExtension(typeName) {
-      const t2 = types.get(typeName);
-      return (t2 === null || t2 === void 0 ? void 0 : t2.kind) == "extension" ? t2 : void 0;
+      const t = types.get(typeName);
+      return (t === null || t === void 0 ? void 0 : t.kind) == "extension" ? t : void 0;
     },
     getExtensionFor(extendee, no) {
       var _a;
       return (_a = extendees.get(extendee.typeName)) === null || _a === void 0 ? void 0 : _a.get(no);
     },
     getService(typeName) {
-      const t2 = types.get(typeName);
-      return (t2 === null || t2 === void 0 ? void 0 : t2.kind) == "service" ? t2 : void 0;
+      const t = types.get(typeName);
+      return (t === null || t === void 0 ? void 0 : t.kind) == "service" ? t : void 0;
     }
   };
 }
@@ -28192,7 +18406,7 @@ function addFields(message, reg, mapEntries) {
       }
     }
   }
-  for (const oneof of allOneofs.filter((o2) => oneofsSeen.has(o2))) {
+  for (const oneof of allOneofs.filter((o) => oneofsSeen.has(o))) {
     message.oneofs.push(oneof);
   }
   for (const child3 of message.nestedMessages) {
@@ -28495,9 +18709,9 @@ function findFileDependencies(proto, reg) {
     return dep;
   });
 }
-function findEnumSharedPrefix(enumName, values2) {
+function findEnumSharedPrefix(enumName, values) {
   const prefix = camelToSnakeCase(enumName) + "_";
-  for (const value of values2) {
+  for (const value of values) {
     if (!value.name.toLowerCase().startsWith(prefix)) {
       return void 0;
     }
@@ -28533,7 +18747,7 @@ function findEnumValueJsonName(proto) {
   return jsonName;
 }
 function camelToSnakeCase(camel) {
-  return (camel.substring(0, 1) + camel.substring(1).replace(/[A-Z]/g, (c2) => "_" + c2)).toLowerCase();
+  return (camel.substring(0, 1) + camel.substring(1).replace(/[A-Z]/g, (c) => "_" + c)).toLowerCase();
 }
 function makeTypeName(proto, parent, file) {
   let typeName;
@@ -28590,9 +18804,9 @@ function isPackedField(proto, parent) {
     case TYPE_MESSAGE:
       return false;
   }
-  const o2 = proto.options;
-  if (o2 && unsafeIsSetExplicit(o2, "packed")) {
-    return o2.packed;
+  const o = proto.options;
+  if (o && unsafeIsSetExplicit(o, "packed")) {
+    return o.packed;
   }
   return PACKED == resolveFeature("repeatedFieldEncoding", {
     proto,
@@ -28680,7 +18894,7 @@ function bootDescriptorProto(init) {
     extension: [],
     nestedType: (_d = (_c = init.nestedType) === null || _c === void 0 ? void 0 : _c.map(bootDescriptorProto)) !== null && _d !== void 0 ? _d : [],
     enumType: (_f = (_e = init.enumType) === null || _e === void 0 ? void 0 : _e.map(bootEnumDescriptorProto)) !== null && _f !== void 0 ? _f : [],
-    extensionRange: (_h = (_g = init.extensionRange) === null || _g === void 0 ? void 0 : _g.map((e2) => Object.assign({ $typeName: "google.protobuf.DescriptorProto.ExtensionRange" }, e2))) !== null && _h !== void 0 ? _h : [],
+    extensionRange: (_h = (_g = init.extensionRange) === null || _g === void 0 ? void 0 : _g.map((e) => Object.assign({ $typeName: "google.protobuf.DescriptorProto.ExtensionRange" }, e))) !== null && _h !== void 0 ? _h : [],
     oneofDecl: [],
     reservedRange: [],
     reservedName: []
@@ -28711,7 +18925,7 @@ function bootFieldOptions(init) {
     debugRedact: false,
     retention: 0
   });
-  return Object.assign(proto, Object.assign(Object.assign({ $typeName: "google.protobuf.FieldOptions" }, init), { targets: (_a = init.targets) !== null && _a !== void 0 ? _a : [], editionDefaults: (_c = (_b = init.editionDefaults) === null || _b === void 0 ? void 0 : _b.map((e2) => Object.assign({ $typeName: "google.protobuf.FieldOptions.EditionDefault" }, e2))) !== null && _c !== void 0 ? _c : [], uninterpretedOption: [] }));
+  return Object.assign(proto, Object.assign(Object.assign({ $typeName: "google.protobuf.FieldOptions" }, init), { targets: (_a = init.targets) !== null && _a !== void 0 ? _a : [], editionDefaults: (_c = (_b = init.editionDefaults) === null || _b === void 0 ? void 0 : _b.map((e) => Object.assign({ $typeName: "google.protobuf.FieldOptions.EditionDefault" }, e))) !== null && _c !== void 0 ? _c : [], uninterpretedOption: [] }));
 }
 function bootEnumDescriptorProto(init) {
   const proto = /* @__PURE__ */ Object.create({
@@ -28722,7 +18936,7 @@ function bootEnumDescriptorProto(init) {
     name: init.name,
     reservedName: [],
     reservedRange: [],
-    value: init.value.map((e2) => Object.assign({ $typeName: "google.protobuf.EnumValueDescriptorProto" }, e2))
+    value: init.value.map((e) => Object.assign({ $typeName: "google.protobuf.EnumValueDescriptorProto" }, e))
   });
 }
 
@@ -28736,8 +18950,8 @@ function enumDesc(file, path3, ...paths2) {
   if (paths2.length == 0) {
     return file.enums[path3];
   }
-  const e2 = paths2.pop();
-  return paths2.reduce((acc, cur) => acc.nestedMessages[cur], file.messages[path3]).nestedEnums[e2];
+  const e = paths2.pop();
+  return paths2.reduce((acc, cur) => acc.nestedMessages[cur], file.messages[path3]).nestedEnums[e];
 }
 function tsEnum(desc) {
   const enumObject = {};
@@ -28945,12 +19159,12 @@ function compileMessage(desc) {
   return compiled;
 }
 function compileMessageReader(descString, fieldReaders) {
-  return (message, reader2, ctx, length3) => {
+  return (message, reader2, ctx, length) => {
     var _a;
     if (++ctx.depth > ctx.recursionLimit) {
       throw new Error(`cannot decode ${descString} from binary: maximum recursion depth of ${ctx.recursionLimit} reached`);
     }
-    const end2 = reader2.pos + length3;
+    const end2 = reader2.pos + length;
     const unknownFields = (_a = message.$unknown) !== null && _a !== void 0 ? _a : [];
     while (reader2.pos < end2) {
       const [fieldNo, wireType] = reader2.tag();
@@ -29050,12 +19264,12 @@ function compileEnumFieldReader(field) {
       message[localName] = reader2.int32();
     };
   }
-  const values2 = field.enum.values;
+  const values = field.enum.values;
   const fieldNo = field.number;
   return (message, reader2, ctx, wireType) => {
     var _a2;
     const val = reader2.int32();
-    if (values2.some((v) => v.number === val)) {
+    if (values.some((v) => v.number === val)) {
       if (oneofLocalName !== void 0) {
         message[oneofLocalName] = { case: localName, value: val };
       } else {
@@ -29281,20 +19495,20 @@ function compiledWriter(desc) {
 }
 function compileMessage2(desc) {
   const typeName = desc.typeName;
-  const sortedFields = desc.fields.concat().sort((a2, b) => a2.number - b.number);
+  const sortedFields = desc.fields.concat().sort((a, b) => a.number - b.number);
   const foreignField = sortedFields[0];
   const fieldWriters = [];
   const compiled = (writer2, opts, message) => {
     if (message.$typeName !== typeName && foreignField !== void 0) {
       throw new FieldError(foreignField, `cannot use ${foreignField} with message ${message.$typeName}`, "ForeignFieldError");
     }
-    for (let i2 = 0; i2 < fieldWriters.length; i2++) {
-      fieldWriters[i2](writer2, opts, message);
+    for (let i = 0; i < fieldWriters.length; i++) {
+      fieldWriters[i](writer2, opts, message);
     }
     const unknown = message.$unknown;
     if (unknown !== void 0 && opts.writeUnknownFields) {
-      for (let i2 = 0; i2 < unknown.length; i2++) {
-        const { no, wireType, data } = unknown[i2];
+      for (let i = 0; i < unknown.length; i++) {
+        const { no, wireType, data } = unknown[i];
         writer2.tag(no, wireType).raw(data);
       }
     }
@@ -29419,8 +19633,8 @@ function compileListField(field) {
       const writeChild = compileChildWriter(field);
       return (writer2, opts, message) => {
         const items = message[localName];
-        for (let i2 = 0; i2 < items.length; i2++) {
-          writeChild(writer2, opts, toMessage(items[i2]));
+        for (let i = 0; i < items.length; i++) {
+          writeChild(writer2, opts, toMessage(items[i]));
         }
       };
     }
@@ -29435,8 +19649,8 @@ function compileListField(field) {
             return;
           }
           writer2.tag(fieldNo, WireType.LengthDelimited).fork();
-          for (let i2 = 0; i2 < items.length; i2++) {
-            writeScalar(writer2, items[i2]);
+          for (let i = 0; i < items.length; i++) {
+            writeScalar(writer2, items[i]);
           }
           writer2.join();
         };
@@ -29444,9 +19658,9 @@ function compileListField(field) {
       const wireType = writeTypeOfScalar(scalarType);
       return (writer2, opts, message) => {
         const items = message[localName];
-        for (let i2 = 0; i2 < items.length; i2++) {
+        for (let i = 0; i < items.length; i++) {
           writer2.tag(fieldNo, wireType);
-          writeScalar(writer2, items[i2]);
+          writeScalar(writer2, items[i]);
         }
       };
     }
@@ -29462,8 +19676,8 @@ function compileMapField(field) {
     return (writer2, opts, message) => {
       const record8 = message[localName];
       const keys = Object.keys(record8);
-      for (let i2 = 0; i2 < keys.length; i2++) {
-        const key = keys[i2];
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
         writer2.tag(fieldNo, WireType.LengthDelimited).fork();
         writeKey(writer2, key);
         writer2.tag(2, WireType.LengthDelimited).fork();
@@ -29479,8 +19693,8 @@ function compileMapField(field) {
   return (writer2, opts, message) => {
     const record8 = message[localName];
     const keys = Object.keys(record8);
-    for (let i2 = 0; i2 < keys.length; i2++) {
-      const key = keys[i2];
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
       writer2.tag(fieldNo, WireType.LengthDelimited).fork();
       writeKey(writer2, key);
       writer2.tag(2, valueWireType);
@@ -29525,8 +19739,8 @@ function compileMapKeyConverter(type) {
       };
     default:
       return (key) => {
-        const n2 = Number.parseInt(key);
-        return Number.isFinite(n2) ? n2 : key;
+        const n = Number.parseInt(key);
+        return Number.isFinite(n) ? n : key;
       };
   }
 }
@@ -29535,11 +19749,11 @@ function compileScalarValue(type, messageName, fieldName) {
   return (writer2, value) => {
     try {
       writeScalar(writer2, value);
-    } catch (e2) {
-      if (e2 instanceof Error) {
-        throw new Error(`cannot encode field ${messageName}.${fieldName} to binary: ${e2.message}`);
+    } catch (e) {
+      if (e instanceof Error) {
+        throw new Error(`cannot encode field ${messageName}.${fieldName} to binary: ${e.message}`);
       }
-      throw e2;
+      throw e;
     }
   };
 }
@@ -29695,9 +19909,9 @@ function filterUnknownFields(unknownFields, extension) {
   if (unknownFields === void 0)
     return [];
   if (extension.fieldKind === "enum" || extension.fieldKind === "scalar") {
-    for (let i2 = unknownFields.length - 1; i2 >= 0; --i2) {
-      if (unknownFields[i2].no == extension.number) {
-        return [unknownFields[i2]];
+    for (let i = unknownFields.length - 1; i >= 0; --i) {
+      if (unknownFields[i].no == extension.number) {
+        return [unknownFields[i]];
       }
     }
     return [];
@@ -29778,7 +19992,7 @@ function compileMessage3(desc) {
     compiledWriters2.set(desc, compiledWriter4);
     return compiledWriter4;
   }
-  const sortedFields = desc.fields.concat().sort((a2, b) => a2.number - b.number);
+  const sortedFields = desc.fields.concat().sort((a, b) => a.number - b.number);
   const foreignField = sortedFields[0];
   const fieldWriters = [];
   const compiledWriter3 = (opts, message) => {
@@ -29786,8 +20000,8 @@ function compileMessage3(desc) {
       throw new FieldError(foreignField, `cannot use ${foreignField} with message ${message.$typeName}`, "ForeignFieldError");
     }
     const json = {};
-    for (let i2 = 0; i2 < fieldWriters.length; i2++) {
-      fieldWriters[i2](opts, message, json);
+    for (let i = 0; i < fieldWriters.length; i++) {
+      fieldWriters[i](opts, message, json);
     }
     if (opts.registry) {
       writeExtensions(json, opts, opts.registry, message, desc);
@@ -29972,8 +20186,8 @@ function compileListValue(field) {
       return void 0;
     }
     const jsonArray = [];
-    for (let i2 = 0; i2 < items.length; i2++) {
-      jsonArray.push(writeItem(opts, items[i2]));
+    for (let i = 0; i < items.length; i++) {
+      jsonArray.push(writeItem(opts, items[i]));
     }
     return jsonArray;
   };
@@ -29997,8 +20211,8 @@ function compileMapValue(field) {
       return void 0;
     }
     const jsonObject = {};
-    for (let i2 = 0; i2 < keys.length; i2++) {
-      const key = keys[i2];
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
       setOwn(jsonObject, key, writeMapValue(opts, record8[key]));
     }
     return jsonObject;
@@ -30117,8 +20331,8 @@ function writeExtensions(json, opts, registry, message, desc) {
     return;
   }
   const tagSeen = /* @__PURE__ */ new Set();
-  for (let i2 = 0; i2 < unknown.length; i2++) {
-    const { no } = unknown[i2];
+  for (let i = 0; i < unknown.length; i++) {
+    const { no } = unknown[i];
     if (!tagSeen.has(no)) {
       tagSeen.add(no);
       const extension = registry.getExtensionFor(desc, no);
@@ -30193,8 +20407,8 @@ function fieldMaskToJson(val) {
 function structToJson(val) {
   const json = {};
   const keys = Object.keys(val.fields);
-  for (let i2 = 0; i2 < keys.length; i2++) {
-    const key = keys[i2];
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     setOwn(json, key, valueToJson(val.fields[key]));
   }
   return json;
@@ -30264,13 +20478,13 @@ function fromJson(schema2, json, options) {
 function readMessage(schema2, message, json, options) {
   try {
     compiledReader2(schema2)(message, json, makeReadContext2(options));
-  } catch (e2) {
-    if (isFieldError(e2)) {
-      throw new Error(`cannot decode ${e2.field()} from JSON: ${e2.message}`, {
-        cause: e2
+  } catch (e) {
+    if (isFieldError(e)) {
+      throw new Error(`cannot decode ${e.field()} from JSON: ${e.message}`, {
+        cause: e
       });
     }
-    throw e2;
+    throw e;
   }
 }
 var compiledReaders2 = /* @__PURE__ */ new WeakMap();
@@ -30308,8 +20522,8 @@ function compileMessage4(desc) {
     const oneofSeen = /* @__PURE__ */ new Map();
     const fieldSeen = /* @__PURE__ */ new Set();
     const jsonKeys = Object.keys(json);
-    for (let i2 = 0; i2 < jsonKeys.length; i2++) {
-      const jsonKey = jsonKeys[i2];
+    for (let i = 0; i < jsonKeys.length; i++) {
+      const jsonKey = jsonKeys[i];
       const jsonValue = json[jsonKey];
       const entry = fieldsByJsonKey.get(jsonKey);
       if (entry !== void 0) {
@@ -30530,8 +20744,8 @@ function compileListFieldReader2(field) {
       throw new FieldError(field, "expected Array, got " + formatVal(json));
     }
     const items = message[localName];
-    for (let i2 = 0; i2 < json.length; i2++) {
-      const value = readItem(json[i2], ctx, items.length);
+    for (let i = 0; i < json.length; i++) {
+      const value = readItem(json[i], ctx, items.length);
       if (value !== tokenIgnoredUnknownEnum) {
         items.push(value);
       }
@@ -30635,8 +20849,8 @@ function compileMapFieldReader2(field) {
     const record8 = message[localName];
     const seen = /* @__PURE__ */ new Set();
     const jsonMapKeys = Object.keys(json);
-    for (let i2 = 0; i2 < jsonMapKeys.length; i2++) {
-      const jsonMapKey = jsonMapKeys[i2];
+    for (let i = 0; i < jsonMapKeys.length; i++) {
+      const jsonMapKey = jsonMapKeys[i];
       const jsonMapValue = json[jsonMapKey];
       const key = parseMapKey(jsonMapKey);
       if (seen.has(key)) {
@@ -30702,8 +20916,8 @@ function compileEnumCheck(desc) {
   if (desc.open) {
     return checkScalarValue(ScalarType.INT32);
   }
-  const values2 = desc.values;
-  return (value) => values2.some((v) => v.number === value);
+  const values = desc.values;
+  return (value) => values.some((v) => v.number === value);
 }
 function compileScalarConverter(field) {
   const parseScalar = compileScalarParse(field);
@@ -30772,8 +20986,8 @@ function compileScalarParse(field) {
           }
           try {
             return base64Decode(json);
-          } catch (e2) {
-            const message = e2 instanceof Error ? e2.message : String(e2);
+          } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
             throw new FieldError(field, message);
           }
         }
@@ -30853,63 +21067,63 @@ function parseJsonString(jsonString, typeName) {
   let json;
   try {
     json = JSON.parse(jsonString);
-  } catch (e2) {
-    const message = e2 instanceof Error ? e2.message : String(e2);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
     throw new Error(
       `cannot decode message ${typeName} from JSON: ${message}`,
       // @ts-expect-error we use the ES2022 error CTOR option "cause" for better stack traces
-      { cause: e2 }
+      { cause: e }
     );
   }
   checkDuplicateKeys(jsonString, typeName);
   return json;
 }
 function checkDuplicateKeys(jsonString, typeName) {
-  const stack2 = [];
+  const stack = [];
   let expectKey = false;
-  let i2 = 0;
-  while (i2 < jsonString.length) {
-    switch (jsonString[i2]) {
+  let i = 0;
+  while (i < jsonString.length) {
+    switch (jsonString[i]) {
       case "{":
-        stack2.push(/* @__PURE__ */ new Set());
+        stack.push(/* @__PURE__ */ new Set());
         expectKey = true;
-        i2++;
+        i++;
         break;
       case "[":
-        stack2.push(null);
+        stack.push(null);
         expectKey = false;
-        i2++;
+        i++;
         break;
       case "}":
       case "]":
-        stack2.pop();
+        stack.pop();
         expectKey = false;
-        i2++;
+        i++;
         break;
       case ",":
-        expectKey = stack2[stack2.length - 1] != null;
-        i2++;
+        expectKey = stack[stack.length - 1] != null;
+        i++;
         break;
       case ":":
         expectKey = false;
-        i2++;
+        i++;
         break;
       case '"': {
-        const open2 = i2++;
+        const open2 = i++;
         let escaped = false;
-        while (i2 < jsonString.length) {
-          if (jsonString[i2] == "\\") {
+        while (i < jsonString.length) {
+          if (jsonString[i] == "\\") {
             escaped = true;
-            i2 += 2;
+            i += 2;
             continue;
           }
-          if (jsonString[i2] == '"') {
+          if (jsonString[i] == '"') {
             break;
           }
-          i2++;
+          i++;
         }
-        const close = i2++;
-        const seen = stack2[stack2.length - 1];
+        const close = i++;
+        const seen = stack[stack.length - 1];
         if (expectKey && seen) {
           const name = escaped ? JSON.parse(jsonString.substring(open2, close + 1)) : jsonString.substring(open2 + 1, close);
           if (seen.has(name)) {
@@ -30921,7 +21135,7 @@ function checkDuplicateKeys(jsonString, typeName) {
         break;
       }
       default:
-        i2++;
+        i++;
         break;
     }
   }
@@ -31025,8 +21239,8 @@ function structFromJson(struct, json, ctx) {
     throw new Error(`cannot decode message ${struct.$typeName} from JSON ${formatVal(json)}`);
   }
   const keys = Object.keys(json);
-  for (let i2 = 0; i2 < keys.length; i2++) {
-    const key = keys[i2];
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const parsedValue = create(ValueSchema);
     valueFromJson(parsedValue, json[key], ctx);
     setOwn(struct.fields, key, parsedValue);
@@ -31069,9 +21283,9 @@ function listValueFromJson(listValue, json, ctx) {
   if (!Array.isArray(json)) {
     throw new Error(`cannot decode message ${listValue.$typeName} from JSON ${formatVal(json)}`);
   }
-  for (let i2 = 0; i2 < json.length; i2++) {
+  for (let i = 0; i < json.length; i++) {
     const value = create(ValueSchema);
-    valueFromJson(value, json[i2], ctx);
+    valueFromJson(value, json[i], ctx);
     listValue.values.push(value);
   }
 }
@@ -31096,19 +21310,18 @@ var BendAxisSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_s
 var BendAxis = /* @__PURE__ */ tsEnum(BendAxisSchema);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_payload_pb.js
-var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKZBQoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIvCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkSAASLQoEdG9kbxgFIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVG9kb1BheWxvYWRIABIvCgV0YWJsZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVGFibGVQYXlsb2FkSAASLwoFaW1hZ2UYByABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlUGF5bG9hZEgAEi8KBXZpZGVvGAggASgLMh4ubHVtaW5nLnN0dWRpby52MS5WaWRlb1BheWxvYWRIABItCgRsaW5rGAkgASgLMh0ubHVtaW5nLnN0dWRpby52MS5MaW5rUGF5bG9hZEgAEjMKB3N0aWNrZXIYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlN0aWNrZXJQYXlsb2FkSAASKwoDaW5rGAsgASgLMhwubHVtaW5nLnN0dWRpby52MS5JbmtQYXlsb2FkSAASNwoJZXh0ZW5zaW9uGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHRlbnNpb25QYXlsb2FkSAASKwoDc3ZnGA0gASgLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQYXlsb2FkSABCBgoEYm9keUISChBfcGF5bG9hZF92ZXJzaW9uIvUBCgtUZXh0UGF5bG9hZBIMCgR0ZXh0GAEgASgJEhIKBWNvbG9yGAIgASgJSACIAQESGAoLZm9udF9mYW1pbHkYAyABKAlIAYgBARIWCglmb250X3NpemUYBCABKAFIAogBARIuCgVhbGlnbhgFIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuVGV4dEFsaWdubWVudBIRCgRib2xkGAYgASgISAOIAQESEwoGaXRhbGljGAcgASgISASIAQFCCAoGX2NvbG9yQg4KDF9mb250X2ZhbWlseUIMCgpfZm9udF9zaXplQgcKBV9ib2xkQgkKB19pdGFsaWMiaQoPRG9jdW1lbnRQYXlsb2FkEg0KBXRpdGxlGAEgASgJEhYKDnNjaGVtYV92ZXJzaW9uGAIgASgNEi8KBmJsb2NrcxgDIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKzAQoNRG9jdW1lbnRCbG9jaxIQCghibG9ja19pZBgBIAEoCRIMCgR0eXBlGAIgASgJEiYKBXByb3BzGAMgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBInCgdjb250ZW50GAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlEjEKCGNoaWxkcmVuGAUgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudEJsb2NrIqEBCgxFbWJlZFBheWxvYWQSEgoFdGl0bGUYASABKAlIAIgBARIRCgRodG1sGAIgASgJSAGIAQESHAoPc291cmNlX3JldmlzaW9uGAMgASgESAKIAQESJQoFc3RhdGUYBCABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWVCCAoGX3RpdGxlQgcKBV9odG1sQhIKEF9zb3VyY2VfcmV2aXNpb24iHAoKU3ZnUGF5bG9hZBIOCgZzb3VyY2UYASABKAkiRwoLVG9kb1BheWxvYWQSDQoFdGl0bGUYASABKAkSKQoFaXRlbXMYAiADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9JdGVtIm8KCFRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSDAoEdGV4dBgCIAEoCRIPCgdjaGVja2VkGAMgASgIEjMKCnNvdXJjZV9yZWYYBCABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9Tb3VyY2VSZWYirgEKDVRvZG9Tb3VyY2VSZWYSFQoIYm9hcmRfaWQYASABKAlIAIgBARIRCglvYmplY3RfaWQYAiABKAkSFQoIYmxvY2tfaWQYAyABKAlIAYgBARIUCgdpdGVtX2lkGAQgASgJSAKIAQESFAoHdmVyc2lvbhgFIAEoBEgDiAEBQgsKCV9ib2FyZF9pZEILCglfYmxvY2tfaWRCCgoIX2l0ZW1faWRCCgoIX3ZlcnNpb24iVQoMVGFibGVQYXlsb2FkEhEKBHRleHQYASABKAlIAIgBARIpCgRncmlkGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5UYWJsZUdyaWRCBwoFX3RleHQijQEKCVRhYmxlR3JpZBIoCgRyb3dzGAEgAygLMhoubHVtaW5nLnN0dWRpby52MS5UYWJsZVJvdxIPCgdyb3dfaWRzGAIgAygJEhIKCmNvbHVtbl9pZHMYAyADKAkSFQoNY29sdW1uX3dpZHRocxgEIAMoARIRCgRoZWFkGAUgASgISACIAQFCBwoFX2hlYWQiNgoIVGFibGVSb3cSKgoFY2VsbHMYASADKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlQ2VsbCJ+CglUYWJsZUNlbGwSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhQKCmJvb2xfdmFsdWUYAyABKAhIABIwCgpudWxsX3ZhbHVlGAQgASgOMhouZ29vZ2xlLnByb3RvYnVmLk51bGxWYWx1ZUgAQgcKBXZhbHVlIqIBCgxJbWFnZVBheWxvYWQSEAoDc3JjGAEgASgJSACIAQESEQoEaHJlZhgCIAEoCUgBiAEBEikKBGNyb3AYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlQ3JvcBIxCgxuYXR1cmFsX3NpemUYBCABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLkltYWdlU2l6ZUIGCgRfc3JjQgcKBV9ocmVmIi8KCUltYWdlQ3JvcBIMCgR6b29tGAEgASgBEgkKAXgYAiABKAESCQoBeRgDIAEoASIqCglJbWFnZVNpemUSDQoFd2lkdGgYASABKA0SDgoGaGVpZ2h0GAIgASgNIkgKDFZpZGVvUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARITCgZwb3N0ZXIYAiABKAlIAYgBAUIGCgRfc3JjQgkKB19wb3N0ZXIiKQoLTGlua1BheWxvYWQSEQoEaHJlZhgBIAEoCUgAiAEBQgcKBV9ocmVmIlwKDlN0aWNrZXJQYXlsb2FkEhcKCnN0aWNrZXJfaWQYASABKAlIAIgBARIVCghmYWxsYmFjaxgCIAEoCUgBiAEBQg0KC19zdGlja2VyX2lkQgsKCV9mYWxsYmFjayI1CgpJbmtQYXlsb2FkEicKBnBvaW50cxgBIAMoCzIXLmx1bWluZy5zdHVkaW8udjEuUG9pbnQiMwoQRXh0ZW5zaW9uUGF5bG9hZBIRCglzY2hlbWFfaWQYASABKAkSDAoEZGF0YRgCIAEoDCp9Cg1UZXh0QWxpZ25tZW50Eh4KGlRFWFRfQUxJR05NRU5UX1VOU1BFQ0lGSUVEEAASFwoTVEVYVF9BTElHTk1FTlRfTEVGVBABEhkKFVRFWFRfQUxJR05NRU5UX0NFTlRFUhACEhgKFFRFWFRfQUxJR05NRU5UX1JJR0hUEANiBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
+var file_luming_studio_v1_whiteboard_payload = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfcGF5bG9hZC5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKdBQoNT2JqZWN0UGF5bG9hZBIcCg9wYXlsb2FkX3ZlcnNpb24YASABKARIAYgBARItCgR0ZXh0GAIgASgLMh0ubHVtaW5nLnN0dWRpby52MS5UZXh0UGF5bG9hZEgAEjUKCGRvY3VtZW50GAMgASgLMiEubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFBheWxvYWRIABIzCgVlbWJlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuRW1iZWRQYXlsb2FkQgIYAUgAEi0KBHRvZG8YBSABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QYXlsb2FkSAASLwoFdGFibGUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZEgAEi8KBWltYWdlGAcgASgLMh4ubHVtaW5nLnN0dWRpby52MS5JbWFnZVBheWxvYWRIABIvCgV2aWRlbxgIIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuVmlkZW9QYXlsb2FkSAASLQoEbGluaxgJIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuTGlua1BheWxvYWRIABIzCgdzdGlja2VyGAogASgLMiAubHVtaW5nLnN0dWRpby52MS5TdGlja2VyUGF5bG9hZEgAEisKA2luaxgLIAEoCzIcLmx1bWluZy5zdHVkaW8udjEuSW5rUGF5bG9hZEgAEjcKCWV4dGVuc2lvbhgMIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXh0ZW5zaW9uUGF5bG9hZEgAEisKA3N2ZxgNIAEoCzIcLmx1bWluZy5zdHVkaW8udjEuU3ZnUGF5bG9hZEgAQgYKBGJvZHlCEgoQX3BheWxvYWRfdmVyc2lvbiL1AQoLVGV4dFBheWxvYWQSDAoEdGV4dBgBIAEoCRISCgVjb2xvchgCIAEoCUgAiAEBEhgKC2ZvbnRfZmFtaWx5GAMgASgJSAGIAQESFgoJZm9udF9zaXplGAQgASgBSAKIAQESLgoFYWxpZ24YBSABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLlRleHRBbGlnbm1lbnQSEQoEYm9sZBgGIAEoCEgDiAEBEhMKBml0YWxpYxgHIAEoCEgEiAEBQggKBl9jb2xvckIOCgxfZm9udF9mYW1pbHlCDAoKX2ZvbnRfc2l6ZUIHCgVfYm9sZEIJCgdfaXRhbGljImkKD0RvY3VtZW50UGF5bG9hZBINCgV0aXRsZRgBIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgCIAEoDRIvCgZibG9ja3MYAyADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkRvY3VtZW50QmxvY2siswEKDURvY3VtZW50QmxvY2sSEAoIYmxvY2tfaWQYASABKAkSDAoEdHlwZRgCIAEoCRImCgVwcm9wcxgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoHY29udGVudBgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZRIxCghjaGlsZHJlbhgFIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRCbG9jayKlAQoMRW1iZWRQYXlsb2FkEhIKBXRpdGxlGAEgASgJSACIAQESEQoEaHRtbBgCIAEoCUgBiAEBEhwKD3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgCiAEBEiUKBXN0YXRlGAQgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlOgIYAUIICgZfdGl0bGVCBwoFX2h0bWxCEgoQX3NvdXJjZV9yZXZpc2lvbiIcCgpTdmdQYXlsb2FkEg4KBnNvdXJjZRgBIAEoCSJHCgtUb2RvUGF5bG9hZBINCgV0aXRsZRgBIAEoCRIpCgVpdGVtcxgCIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0l0ZW0ibwoIVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEg8KB2NoZWNrZWQYAyABKAgSMwoKc291cmNlX3JlZhgEIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuVG9kb1NvdXJjZVJlZiKuAQoNVG9kb1NvdXJjZVJlZhIVCghib2FyZF9pZBgBIAEoCUgAiAEBEhEKCW9iamVjdF9pZBgCIAEoCRIVCghibG9ja19pZBgDIAEoCUgBiAEBEhQKB2l0ZW1faWQYBCABKAlIAogBARIUCgd2ZXJzaW9uGAUgASgESAOIAQFCCwoJX2JvYXJkX2lkQgsKCV9ibG9ja19pZEIKCghfaXRlbV9pZEIKCghfdmVyc2lvbiJVCgxUYWJsZVBheWxvYWQSEQoEdGV4dBgBIAEoCUgAiAEBEikKBGdyaWQYAiABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlR3JpZEIHCgVfdGV4dCKNAQoJVGFibGVHcmlkEigKBHJvd3MYASADKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUm93Eg8KB3Jvd19pZHMYAiADKAkSEgoKY29sdW1uX2lkcxgDIAMoCRIVCg1jb2x1bW5fd2lkdGhzGAQgAygBEhEKBGhlYWQYBSABKAhIAIgBAUIHCgVfaGVhZCI2CghUYWJsZVJvdxIqCgVjZWxscxgBIAMoCzIbLmx1bWluZy5zdHVkaW8udjEuVGFibGVDZWxsIn4KCVRhYmxlQ2VsbBIOCgR0ZXh0GAEgASgJSAASEAoGbnVtYmVyGAIgASgBSAASFAoKYm9vbF92YWx1ZRgDIAEoCEgAEjAKCm51bGxfdmFsdWUYBCABKA4yGi5nb29nbGUucHJvdG9idWYuTnVsbFZhbHVlSABCBwoFdmFsdWUiogEKDEltYWdlUGF5bG9hZBIQCgNzcmMYASABKAlIAIgBARIRCgRocmVmGAIgASgJSAGIAQESKQoEY3JvcBgDIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgEIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplQgYKBF9zcmNCBwoFX2hyZWYiLwoJSW1hZ2VDcm9wEgwKBHpvb20YASABKAESCQoBeBgCIAEoARIJCgF5GAMgASgBIioKCUltYWdlU2l6ZRINCgV3aWR0aBgBIAEoDRIOCgZoZWlnaHQYAiABKA0iSAoMVmlkZW9QYXlsb2FkEhAKA3NyYxgBIAEoCUgAiAEBEhMKBnBvc3RlchgCIAEoCUgBiAEBQgYKBF9zcmNCCQoHX3Bvc3RlciIpCgtMaW5rUGF5bG9hZBIRCgRocmVmGAEgASgJSACIAQFCBwoFX2hyZWYiXAoOU3RpY2tlclBheWxvYWQSFwoKc3RpY2tlcl9pZBgBIAEoCUgAiAEBEhUKCGZhbGxiYWNrGAIgASgJSAGIAQFCDQoLX3N0aWNrZXJfaWRCCwoJX2ZhbGxiYWNrIjUKCklua1BheWxvYWQSJwoGcG9pbnRzGAEgAygLMhcubHVtaW5nLnN0dWRpby52MS5Qb2ludCIzChBFeHRlbnNpb25QYXlsb2FkEhEKCXNjaGVtYV9pZBgBIAEoCRIMCgRkYXRhGAIgASgMKn0KDVRleHRBbGlnbm1lbnQSHgoaVEVYVF9BTElHTk1FTlRfVU5TUEVDSUZJRUQQABIXChNURVhUX0FMSUdOTUVOVF9MRUZUEAESGQoVVEVYVF9BTElHTk1FTlRfQ0VOVEVSEAISGAoUVEVYVF9BTElHTk1FTlRfUklHSFQQA2IGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_scene]);
 var ObjectPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 0);
 var TextPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 1);
 var DocumentPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 2);
-var EmbedPayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 4);
 var TablePayloadSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_payload, 9);
 var TextAlignmentSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_payload, 0);
 var TextAlignment = /* @__PURE__ */ tsEnum(TextAlignmentSchema);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_service_pb.js
-var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ/Ch5HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEQoJb2JqZWN0X2lkGAIgASgJEiAKE2NvbnZlcnNpb25fcmV2aXNpb24YAyABKARIAIgBAUIWChRfY29udmVyc2lvbl9yZXZpc2lvbiKBAgofR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXNwb25zZRIRCglvYmplY3RfaWQYASABKAkSIAoTY29udmVyc2lvbl9yZXZpc2lvbhgCIAEoBEgAiAEBEhwKD3BheWxvYWRfdmVyc2lvbhgDIAEoBEgBiAEBEhwKD3NvdXJjZV9yZXZpc2lvbhgEIAEoBEgCiAEBEi0KBWVtYmVkGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5FbWJlZFBheWxvYWRCFgoUX2NvbnZlcnNpb25fcmV2aXNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkISChBfc291cmNlX3JldmlzaW9uIuUCChJFeHBvcnRCb2FyZFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKARIAYgBARIzCgV3aG9sZRgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V2hvbGVCb2FyZEgAEjsKCXNlbGVjdGlvbhgEIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTZWxlY3Rpb25IABIzCgZmb3JtYXQYBSABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRXhwb3J0Rm9ybWF0EjkKCXJlY3RhbmdsZRgGIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZWN0YW5nbGUSEgoFc2NhbGUYByABKAFIAogBAUIHCgVzY29wZUIUChJfZXhwZWN0ZWRfcmV2aXNpb25CCAoGX3NjYWxlIhIKEEV4cG9ydFdob2xlQm9hcmQiKgoURXhwb3J0Qm9hcmRTZWxlY3Rpb24SEgoKb2JqZWN0X2lkcxgBIAMoCSJLChRFeHBvcnRCb2FyZFJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIoICChNFeHBvcnRCb2FyZFJlc3BvbnNlEjEKBGZpbGUYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkRmlsZUgAEjMKBXN0YWxlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFN0YWxlSAASOQoIcmVqZWN0ZWQYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVqZWN0ZWRIABI+Cgticm93c2VyX3BuZxgEIAEoCzInLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRCcm93c2VyUG5nSABCCAoGcmVzdWx0IqQBChVFeHBvcnRCb2FyZEJyb3dzZXJQbmcSEAoIZmlsZW5hbWUYASABKAkSEAoIcmV2aXNpb24YAiABKAQSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhQKDHN2Z190ZW1wbGF0ZRgFIAEoCRIyCgdyZWdpb25zGAYgAygLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRQbmdSZWdpb24icQoPRXhwb3J0UG5nUmVnaW9uEg0KBWluZGV4GAEgASgNEgwKBGh0bWwYAiABKAkSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhUKCHNjcmlwdGVkGAUgASgISACIAQFCCwoJX3NjcmlwdGVkIlkKD0V4cG9ydEJvYXJkRmlsZRIQCghmaWxlbmFtZRgBIAEoCRIRCgltaW1lX3R5cGUYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSDwoHY29udGVudBgEIAEoDCIkChBFeHBvcnRCb2FyZFN0YWxlEhAKCHJldmlzaW9uGAEgASgEIlMKE0V4cG9ydEJvYXJkUmVqZWN0ZWQSPAoGcmVhc29uGAEgASgOMiwubHVtaW5nLnN0dWRpby52MS5Cb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbiIoChRHZXRCb2FyZFNjZW5lUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCSJiChVHZXRCb2FyZFNjZW5lUmVzcG9uc2USKwoFc2NlbmUYASABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU2NlbmUSHAoUYm91bmRlZF9wYXlsb2FkX3JlYWQYAiABKAgigAEKGEdldE9iamVjdFBheWxvYWRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpvYmplY3RfaWRzGAIgAygJEiMKFm1heF9wYXlsb2FkX2pzb25fYnl0ZXMYAyABKA1IAIgBAUIZChdfbWF4X3BheWxvYWRfanNvbl9ieXRlcyKCAQoZR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRIQCghib2FyZF9pZBgBIAEoCRI2CgdyZXN1bHRzGAIgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhsKE2RlZmVycmVkX29iamVjdF9pZHMYAyADKAkiqQEKE09iamVjdFBheWxvYWRSZXN1bHQSEQoJb2JqZWN0X2lkGAEgASgJEjIKB3BheWxvYWQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRIABJBCgt1bmF2YWlsYWJsZRgDIAEoCzIqLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlSABCCAoGcmVzdWx0IlwKGE9iamVjdFBheWxvYWRVbmF2YWlsYWJsZRJACgZyZWFzb24YASABKA4yMC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRVbmF2YWlsYWJsZVJlYXNvbiKVAQoSTW92ZU9iamVjdHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSKgoFZGVsdGEYAyABKAsyGy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVEZWx0YRItCgd0YXJnZXRzGAQgAygLMhwubHVtaW5nLnN0dWRpby52MS5Nb3ZlVGFyZ2V0IiMKCU1vdmVEZWx0YRIKCgJkeBgBIAEoARIKCgJkeRgCIAEoASJlCgpNb3ZlVGFyZ2V0EhEKCW9iamVjdF9pZBgBIAEoCRImChlleHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uGAIgASgESACIAQFCHAoaX2V4cGVjdGVkX2dlb21ldHJ5X3ZlcnNpb24iSAoTTW92ZU9iamVjdHNSZXNwb25zZRIxCgdyZWNlaXB0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdCLbAQoOQ29tbWFuZFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIwCgdhcHBsaWVkGAMgASgLMh0ubHVtaW5nLnN0dWRpby52MS5Nb3ZlQXBwbGllZEgAEjIKCGNvbmZsaWN0GAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlQ29uZmxpY3RIABIyCghyZWplY3RlZBgFIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZVJlamVjdGVkSABCCQoHb3V0Y29tZSJwCgtNb3ZlQXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjEKB29iamVjdHMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhQhEKD19ib2FyZF9yZXZpc2lvbiLLAQoMTW92ZUNvbmZsaWN0EjQKBnJlYXNvbhgBIAEoDjIkLmx1bWluZy5zdHVkaW8udjEuTW92ZUNvbmZsaWN0UmVhc29uEhsKDmJvYXJkX3JldmlzaW9uGAIgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRIaChJtaXNzaW5nX29iamVjdF9pZHMYBCADKAlCEQoPX2JvYXJkX3JldmlzaW9uIkUKDE1vdmVSZWplY3RlZBI1CgZyZWFzb24YASABKA4yJS5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVSZWplY3Rpb25SZWFzb24iQAoYR2V0Q29tbWFuZFJlY2VpcHRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkinwEKGUdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USMwoHcmVjZWlwdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiQQoZQ29tbWFuZFJlY2VpcHROb3RSZWNvcmRlZBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJKvABChFCb2FyZEV4cG9ydEZvcm1hdBIjCh9CT0FSRF9FWFBPUlRfRk9STUFUX1VOU1BFQ0lGSUVEEAASHAoYQk9BUkRfRVhQT1JUX0ZPUk1BVF9KU09OEAESGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9TVkcQAhIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1BORxADEhwKGEJPQVJEX0VYUE9SVF9GT1JNQVRfSFRNTBAEEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfWklQEAUSIwofQk9BUkRfRVhQT1JUX0ZPUk1BVF9IVE1MX1NPVVJDRRAGKpECChpCb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbhItCilCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEjMKL0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfU0VMRUNUSU9OEAESLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURUQQAhIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9BU1NFVF9VTkFWQUlMQUJMRRADEisKJ0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAEKrwBCh5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24SMQotT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLworT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX05PVF9GT1VORBABEjYKMk9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNVUFBPUlRFRF9LSU5EEAIqlwEKEk1vdmVDb25mbGljdFJlYXNvbhIkCiBNT1ZFX0NPTkZMSUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEjEKLU1PVkVfQ09ORkxJQ1RfUkVBU09OX0dFT01FVFJZX1ZFUlNJT05fQ0hBTkdFRBABEigKJE1PVkVfQ09ORkxJQ1RfUkVBU09OX1RBUkdFVFNfQ0hBTkdFRBACKuABChNNb3ZlUmVqZWN0aW9uUmVhc29uEiUKIU1PVkVfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiMKH01PVkVfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIpCiVNT1ZFX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAISJgoiTU9WRV9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfTU9WRRADEioKJk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQyiQUKEVdoaXRlYm9hcmRTZXJ2aWNlEmAKDUdldEJvYXJkU2NlbmUSJi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2NlbmVSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVzcG9uc2USbAoRR2V0T2JqZWN0UGF5bG9hZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRJaCgtNb3ZlT2JqZWN0cxIkLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlT2JqZWN0c1Jlc3BvbnNlEmwKEUdldENvbW1hbmRSZWNlaXB0EioubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USWgoLRXhwb3J0Qm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZXNwb25zZRJ+ChdHZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZRIwLmx1bWluZy5zdHVkaW8udjEuR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
-var ObjectPayloadResultSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 16);
-var CommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 22);
+var file_luming_studio_v1_whiteboard_service = /* @__PURE__ */ fileDesc("CilsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSKDAQoeR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhEKCW9iamVjdF9pZBgCIAEoCRIgChNjb252ZXJzaW9uX3JldmlzaW9uGAMgASgESACIAQE6AhgBQhYKFF9jb252ZXJzaW9uX3JldmlzaW9uIoUCCh9HZXRDb252ZXJ0ZWRFbWJlZFNvdXJjZVJlc3BvbnNlEhEKCW9iamVjdF9pZBgBIAEoCRIgChNjb252ZXJzaW9uX3JldmlzaW9uGAIgASgESACIAQESHAoPcGF5bG9hZF92ZXJzaW9uGAMgASgESAGIAQESHAoPc291cmNlX3JldmlzaW9uGAQgASgESAKIAQESLQoFZW1iZWQYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkVtYmVkUGF5bG9hZDoCGAFCFgoUX2NvbnZlcnNpb25fcmV2aXNpb25CEgoQX3BheWxvYWRfdmVyc2lvbkISChBfc291cmNlX3JldmlzaW9uIuUCChJFeHBvcnRCb2FyZFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKARIAYgBARIzCgV3aG9sZRgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V2hvbGVCb2FyZEgAEjsKCXNlbGVjdGlvbhgEIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRTZWxlY3Rpb25IABIzCgZmb3JtYXQYBSABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRXhwb3J0Rm9ybWF0EjkKCXJlY3RhbmdsZRgGIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZWN0YW5nbGUSEgoFc2NhbGUYByABKAFIAogBAUIHCgVzY29wZUIUChJfZXhwZWN0ZWRfcmV2aXNpb25CCAoGX3NjYWxlIhIKEEV4cG9ydFdob2xlQm9hcmQiKgoURXhwb3J0Qm9hcmRTZWxlY3Rpb24SEgoKb2JqZWN0X2lkcxgBIAMoCSJLChRFeHBvcnRCb2FyZFJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIoICChNFeHBvcnRCb2FyZFJlc3BvbnNlEjEKBGZpbGUYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkRmlsZUgAEjMKBXN0YWxlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5FeHBvcnRCb2FyZFN0YWxlSAASOQoIcmVqZWN0ZWQYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVqZWN0ZWRIABI+Cgticm93c2VyX3BuZxgEIAEoCzInLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRCcm93c2VyUG5nSABCCAoGcmVzdWx0IqQBChVFeHBvcnRCb2FyZEJyb3dzZXJQbmcSEAoIZmlsZW5hbWUYASABKAkSEAoIcmV2aXNpb24YAiABKAQSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhQKDHN2Z190ZW1wbGF0ZRgFIAEoCRIyCgdyZWdpb25zGAYgAygLMiEubHVtaW5nLnN0dWRpby52MS5FeHBvcnRQbmdSZWdpb24idQoPRXhwb3J0UG5nUmVnaW9uEg0KBWluZGV4GAEgASgNEgwKBGh0bWwYAiABKAkSDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEhkKCHNjcmlwdGVkGAUgASgIQgIYAUgAiAEBQgsKCV9zY3JpcHRlZCJZCg9FeHBvcnRCb2FyZEZpbGUSEAoIZmlsZW5hbWUYASABKAkSEQoJbWltZV90eXBlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEg8KB2NvbnRlbnQYBCABKAwiJAoQRXhwb3J0Qm9hcmRTdGFsZRIQCghyZXZpc2lvbhgBIAEoBCJTChNFeHBvcnRCb2FyZFJlamVjdGVkEjwKBnJlYXNvbhgBIAEoDjIsLmx1bWluZy5zdHVkaW8udjEuQm9hcmRFeHBvcnRSZWplY3Rpb25SZWFzb24iKAoUR2V0Qm9hcmRTY2VuZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkieAoVR2V0Qm9hcmRTY2VuZVJlc3BvbnNlEisKBXNjZW5lGAEgASgLMhwubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNjZW5lEhwKFGJvdW5kZWRfcGF5bG9hZF9yZWFkGAIgASgIEhQKDHN2Z19wcmV2aWV3cxgDIAEoCCJlChBTdmdQcmV2aWV3VGFyZ2V0EhEKCW9iamVjdF9pZBgBIAEoCRIcCg9wYXlsb2FkX3ZlcnNpb24YAiABKARIAIgBARIMCgRlZGdlGAMgASgNQhIKEF9wYXlsb2FkX3ZlcnNpb24iXgoVR2V0U3ZnUHJldmlld3NSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEjMKB3RhcmdldHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlN2Z1ByZXZpZXdUYXJnZXQibAoKU3ZnUHJldmlldxIRCglvYmplY3RfaWQYASABKAkSHAoPcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQESDAoEZWRnZRgDIAEoDRILCgNwbmcYBCABKAxCEgoQX3BheWxvYWRfdmVyc2lvbiJzChZHZXRTdmdQcmV2aWV3c1Jlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEi4KCHByZXZpZXdzGAIgAygLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQcmV2aWV3EhcKD3Byb2Nlc3NlZF9jb3VudBgDIAEoDSKAAQoYR2V0T2JqZWN0UGF5bG9hZHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCm9iamVjdF9pZHMYAiADKAkSIwoWbWF4X3BheWxvYWRfanNvbl9ieXRlcxgDIAEoDUgAiAEBQhkKF19tYXhfcGF5bG9hZF9qc29uX2J5dGVzIoIBChlHZXRPYmplY3RQYXlsb2Fkc1Jlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEjYKB3Jlc3VsdHMYAiADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdFBheWxvYWRSZXN1bHQSGwoTZGVmZXJyZWRfb2JqZWN0X2lkcxgDIAMoCSKpAQoTT2JqZWN0UGF5bG9hZFJlc3VsdBIRCglvYmplY3RfaWQYASABKAkSMgoHcGF5bG9hZBgCIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZEgAEkEKC3VuYXZhaWxhYmxlGAMgASgLMioubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVIAEIICgZyZXN1bHQiXAoYT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlEkAKBnJlYXNvbhgBIAEoDjIwLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0UGF5bG9hZFVuYXZhaWxhYmxlUmVhc29uIpUBChJNb3ZlT2JqZWN0c1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIqCgVkZWx0YRgDIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuTW92ZURlbHRhEi0KB3RhcmdldHMYBCADKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVUYXJnZXQiIwoJTW92ZURlbHRhEgoKAmR4GAEgASgBEgoKAmR5GAIgASgBImUKCk1vdmVUYXJnZXQSEQoJb2JqZWN0X2lkGAEgASgJEiYKGWV4cGVjdGVkX2dlb21ldHJ5X3ZlcnNpb24YAiABKARIAIgBAUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbiJIChNNb3ZlT2JqZWN0c1Jlc3BvbnNlEjEKB3JlY2VpcHQYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNvbW1hbmRSZWNlaXB0ItsBCg5Db21tYW5kUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjAKB2FwcGxpZWQYAyABKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVBcHBsaWVkSAASMgoIY29uZmxpY3QYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVDb25mbGljdEgAEjIKCHJlamVjdGVkGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlUmVqZWN0ZWRIAEIJCgdvdXRjb21lInAKC01vdmVBcHBsaWVkEhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESMQoHb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGFCEQoPX2JvYXJkX3JldmlzaW9uIssBCgxNb3ZlQ29uZmxpY3QSNAoGcmVhc29uGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Nb3ZlQ29uZmxpY3RSZWFzb24SGwoOYm9hcmRfcmV2aXNpb24YAiABKARIAIgBARI5Cg9jdXJyZW50X29iamVjdHMYAyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLk9iamVjdE1ldGFkYXRhEhoKEm1pc3Npbmdfb2JqZWN0X2lkcxgEIAMoCUIRCg9fYm9hcmRfcmV2aXNpb24iRQoMTW92ZVJlamVjdGVkEjUKBnJlYXNvbhgBIAEoDjIlLmx1bWluZy5zdHVkaW8udjEuTW92ZVJlamVjdGlvblJlYXNvbiJAChhHZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSKfAQoZR2V0Q29tbWFuZFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Db21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ29tbWFuZFJlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCJBChlDb21tYW5kUmVjZWlwdE5vdFJlY29yZGVkEhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkq9AEKEUJvYXJkRXhwb3J0Rm9ybWF0EiMKH0JPQVJEX0VYUE9SVF9GT1JNQVRfVU5TUEVDSUZJRUQQABIcChhCT0FSRF9FWFBPUlRfRk9STUFUX0pTT04QARIbChdCT0FSRF9FWFBPUlRfRk9STUFUX1NWRxACEhsKF0JPQVJEX0VYUE9SVF9GT1JNQVRfUE5HEAMSHAoYQk9BUkRfRVhQT1JUX0ZPUk1BVF9IVE1MEAQSGwoXQk9BUkRfRVhQT1JUX0ZPUk1BVF9aSVAQBRInCh9CT0FSRF9FWFBPUlRfRk9STUFUX0hUTUxfU09VUkNFEAYaAggBKpECChpCb2FyZEV4cG9ydFJlamVjdGlvblJlYXNvbhItCilCT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEjMKL0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfU0VMRUNUSU9OEAESLQopQk9BUkRfRVhQT1JUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURUQQAhIzCi9CT0FSRF9FWFBPUlRfUkVKRUNUSU9OX1JFQVNPTl9BU1NFVF9VTkFWQUlMQUJMRRADEisKJ0JPQVJEX0VYUE9SVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAEKrwBCh5PYmplY3RQYXlsb2FkVW5hdmFpbGFibGVSZWFzb24SMQotT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLworT0JKRUNUX1BBWUxPQURfVU5BVkFJTEFCTEVfUkVBU09OX05PVF9GT1VORBABEjYKMk9CSkVDVF9QQVlMT0FEX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNVUFBPUlRFRF9LSU5EEAIqlwEKEk1vdmVDb25mbGljdFJlYXNvbhIkCiBNT1ZFX0NPTkZMSUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEjEKLU1PVkVfQ09ORkxJQ1RfUkVBU09OX0dFT01FVFJZX1ZFUlNJT05fQ0hBTkdFRBABEigKJE1PVkVfQ09ORkxJQ1RfUkVBU09OX1RBUkdFVFNfQ0hBTkdFRBACKuABChNNb3ZlUmVqZWN0aW9uUmVhc29uEiUKIU1PVkVfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiMKH01PVkVfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIpCiVNT1ZFX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAISJgoiTU9WRV9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfTU9WRRADEioKJk1PVkVfUkVKRUNUSU9OX1JFQVNPTl9DT01NQU5EX0lEX1JFVVNFEAQy9AUKEVdoaXRlYm9hcmRTZXJ2aWNlEmAKDUdldEJvYXJkU2NlbmUSJi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkU2NlbmVSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFNjZW5lUmVzcG9uc2USbAoRR2V0T2JqZWN0UGF5bG9hZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldE9iamVjdFBheWxvYWRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0T2JqZWN0UGF5bG9hZHNSZXNwb25zZRJaCgtNb3ZlT2JqZWN0cxIkLmx1bWluZy5zdHVkaW8udjEuTW92ZU9iamVjdHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5Nb3ZlT2JqZWN0c1Jlc3BvbnNlEmwKEUdldENvbW1hbmRSZWNlaXB0EioubHVtaW5nLnN0dWRpby52MS5HZXRDb21tYW5kUmVjZWlwdFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbW1hbmRSZWNlaXB0UmVzcG9uc2USWgoLRXhwb3J0Qm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydEJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0Qm9hcmRSZXNwb25zZRKDAQoXR2V0Q29udmVydGVkRW1iZWRTb3VyY2USMC5sdW1pbmcuc3R1ZGlvLnYxLkdldENvbnZlcnRlZEVtYmVkU291cmNlUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0Q29udmVydGVkRW1iZWRTb3VyY2VSZXNwb25zZSIDiAIBEmMKDkdldFN2Z1ByZXZpZXdzEicubHVtaW5nLnN0dWRpby52MS5HZXRTdmdQcmV2aWV3c1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkdldFN2Z1ByZXZpZXdzUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene]);
+var ObjectPayloadResultSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 20);
+var CommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_service, 26);
 var BoardExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 0);
 var BoardExportFormat = /* @__PURE__ */ tsEnum(BoardExportFormatSchema);
 var BoardExportRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_service, 1);
@@ -31122,8 +21335,7 @@ var MoveRejectionReason = /* @__PURE__ */ tsEnum(MoveRejectionReasonSchema);
 var WhiteboardService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_whiteboard_service, 0);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/whiteboard_edits_pb.js
-var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiqAYKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEjkKDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlSAASNwoLZW1iZWRfc3RhdGUYCiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVFbWJlZFN0YXRlSAASOQoHc3RpY2tlchgLIAEoCzImLmx1bWluZy5zdHVkaW8udjEuU2VsZWN0U3RpY2tlckNvbnRlbnRIABIwCgRjcm9wGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Dcm9wQm9hcmRJbWFnZUgAEi8KBGxpbmsYDSABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVCb2FyZExpbmtIABIyCgpzdmdfc291cmNlGA8gASgLMhwubHVtaW5nLnN0dWRpby52MS5TdmdQYXlsb2FkSAASQwoUY29udmVydF9lbWJlZF90b19zdmcYECABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNvbnZlcnRFbWJlZFRvU3ZnSAASHgoRZGVsZXRlX2VtcHR5X3RleHQYDiABKAhIAogBAUIGCgRlZGl0QhsKGV9leHBlY3RlZF9wYXlsb2FkX3ZlcnNpb25CFAoSX2RlbGV0ZV9lbXB0eV90ZXh0Iq0BChFDb252ZXJ0RW1iZWRUb1N2ZxIOCgZzb3VyY2UYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiUKGGV4cGVjdGVkX3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgBiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uQhsKGV9leHBlY3RlZF9zb3VyY2VfcmV2aXNpb24iLAoNU2F2ZUJvYXJkTGluaxINCgV0aXRsZRgBIAEoCRIMCgRocmVmGAIgASgJInsKEFNhdmVUYWJsZUNvbnRlbnQSLQoFdGFibGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlUGF5bG9hZBI4Cgx3aWR0aF9jaGFuZ2UYAiABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlRhYmxlV2lkdGhDaGFuZ2UiOQoQVGFibGVXaWR0aENoYW5nZRIWCg5leHBlY3RlZF93aWR0aBgBIAEoARINCgV3aWR0aBgCIAEoASJyCg9TYXZlRW1iZWRTb3VyY2USDQoFdGl0bGUYASABKAkSDAoEaHRtbBgCIAEoCRIlChhleHBlY3RlZF9zb3VyY2VfcmV2aXNpb24YAyABKARIAIgBAUIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIjcKDlNhdmVFbWJlZFN0YXRlEiUKBXN0YXRlGAEgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrbBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI0CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCzKnBgoQQm9hcmRFZGl0U2VydmljZRJsChFFZGl0Qm9hcmRHZW9tZXRyeRIqLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEmwKEUVkaXRPYmplY3RDb250ZW50EioubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRPYmplY3RDb250ZW50UmVzcG9uc2USaQoQQXR0YWNoQm9hcmRJbWFnZRIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRJbWFnZVJlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXNwb25zZRJpChBBdHRhY2hCb2FyZFZpZGVvEikubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZFZpZGVvUmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1Jlc3BvbnNlEoEBChhVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2USMS5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLlVwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlc3BvbnNlEmkKEFJldmVyc2VCb2FyZEVkaXQSKS5sdW1pbmcuc3R1ZGlvLnYxLlJldmVyc2VCb2FyZEVkaXRSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVzcG9uc2UScgoTR2V0Qm9hcmRFZGl0UmVjZWlwdBIsLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRFZGl0UmVjZWlwdFJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
-var SaveEmbedStateSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_whiteboard_edits, 28);
+var file_luming_studio_v1_whiteboard_edits = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3doaXRlYm9hcmRfZWRpdHMucHJvdG8SEGx1bWluZy5zdHVkaW8udjEi2gYKGEVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjUKBmNyZWF0ZRgDIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRPYmplY3RIABI8Cgl0cmFuc2Zvcm0YBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLlRyYW5zZm9ybUJvYXJkT2JqZWN0c0gAEj4KC2NoYW5nZV9sb2NrGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DaGFuZ2VCb2FyZE9iamVjdExvY2tIABI2CgZkZWxldGUYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUJvYXJkT2JqZWN0c0gAEjgKB3Jlb3JkZXIYByABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlJlb3JkZXJCb2FyZE9iamVjdHNIABI8CglkdXBsaWNhdGUYCCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0c0gAEjQKBWdyb3VwGAkgASgLMiMubHVtaW5nLnN0dWRpby52MS5Hcm91cEJvYXJkT2JqZWN0c0gAEjgKB3VuZ3JvdXAYCiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlVuZ3JvdXBCb2FyZE9iamVjdHNIABJCCg5jcmVhdGVfc2VjdGlvbhgLIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlU2VsZWN0aW9uU2VjdGlvbkgAEjgKB2FycmFuZ2UYDCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkFycmFuZ2VCb2FyZE9iamVjdHNIABI5CgVzdHlsZRgNIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2hhbmdlQm9hcmRPYmplY3RTdHlsZUgAEjQKBXBhc3RlGA4gASgLMiMubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0c0gAEkcKE3JlbW92ZV9jdXN0b21fY29sb3IYDyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLlJlbW92ZUJvYXJkQ3VzdG9tQ29sb3JIAEILCglvcGVyYXRpb24ivgEKEUNyZWF0ZUJvYXJkT2JqZWN0EjAKBm9iamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESOAoPaW5pdGlhbF9wYXlsb2FkGAIgASgLMh8ubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkEj0KCmF0dGFjaG1lbnQYAyABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkQ3JlYXRpb25BdHRhY2htZW50IpoCChdCb2FyZENyZWF0aW9uQXR0YWNobWVudBIxCgZzb3VyY2UYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBI0Cgtzb3VyY2VfcG9ydBgCIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBI0Cgt0YXJnZXRfcG9ydBgDIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9yUG9ydBIUCgxjb25uZWN0b3JfaWQYBCABKAkSEwoGc3Ryb2tlGAUgASgJSACIAQESGQoMc3Ryb2tlX3dpZHRoGAYgASgBSAGIAQFCCQoHX3N0cm9rZUIPCg1fc3Ryb2tlX3dpZHRoImoKD0VkaXRCb2FyZFRhcmdldBIRCglvYmplY3RfaWQYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhwKGl9leHBlY3RlZF9nZW9tZXRyeV92ZXJzaW9uItoBChRUcmFuc2Zvcm1Cb2FyZE9iamVjdBIxCgZ0YXJnZXQYASABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIsCghnZW9tZXRyeRgCIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSNgoJY29ubmVjdG9yGAMgASgLMiMubHVtaW5nLnN0dWRpby52MS5Db25uZWN0b3JHZW9tZXRyeRIpCgNpbmsYBCABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLklua1BheWxvYWQihAEKFVRyYW5zZm9ybUJvYXJkT2JqZWN0cxIyCgRraW5kGAEgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRyYW5zZm9ybUtpbmQSNwoHb2JqZWN0cxgCIAMoCzImLmx1bWluZy5zdHVkaW8udjEuVHJhbnNmb3JtQm9hcmRPYmplY3QiWwoVQ2hhbmdlQm9hcmRPYmplY3RMb2NrEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldBIOCgZsb2NrZWQYAiABKAgiSAoSRGVsZXRlQm9hcmRPYmplY3RzEjIKB3RhcmdldHMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZFRhcmdldCLFAQoTUmVvcmRlckJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSOAoJZGlyZWN0aW9uGAIgASgOMiUubHVtaW5nLnN0dWRpby52MS5Cb2FyZExheWVyRGlyZWN0aW9uEiQKF2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uGAMgASgESACIAQFCGgoYX2V4cGVjdGVkX2JvYXJkX3JldmlzaW9uImAKFER1cGxpY2F0ZUJvYXJkT2JqZWN0EjEKBnNvdXJjZRgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhUKDW5ld19vYmplY3RfaWQYAiABKAkifAoVRHVwbGljYXRlQm9hcmRPYmplY3RzEjcKB3RhcmdldHMYASADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAIgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGEiWQoRR3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhAKCGdyb3VwX2lkGAIgASgJIkkKE1VuZ3JvdXBCb2FyZE9iamVjdHMSMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0In4KFkNyZWF0ZVNlbGVjdGlvblNlY3Rpb24SMgoHdGFyZ2V0cxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkVGFyZ2V0EhIKCnNlY3Rpb25faWQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBAUIICgZfdGl0bGUifwoTQXJyYW5nZUJvYXJkT2JqZWN0cxIyCgd0YXJnZXRzGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSNAoGcHJlc2V0GAIgASgOMiQubHVtaW5nLnN0dWRpby52MS5Cb2FyZEFycmFuZ2VQcmVzZXQijwEKFkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSMQoGdGFyZ2V0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5FZGl0Qm9hcmRUYXJnZXQSJQoYZXhwZWN0ZWRfcGF5bG9hZF92ZXJzaW9uGAIgASgESACIAQFCGwoZX2V4cGVjdGVkX3BheWxvYWRfdmVyc2lvbiKQBQoVQm9hcmRPYmplY3RTdHlsZVBhdGNoEhEKBGZpbGwYASABKAlIAIgBARITCgZzdHJva2UYAiABKAlIAYgBARIZCgxzdHJva2Vfd2lkdGgYAyABKAFIAogBARITCgZkYXNoZWQYBCABKAhIA4gBARITCgZob2xsb3cYBSABKAhIBIgBARIXCgp0ZXh0X2NvbG9yGAYgASgJSAWIAQESGAoLZm9udF9mYW1pbHkYByABKAlIBogBARIWCglmb250X3NpemUYCCABKAFIB4gBARI4Cgp0ZXh0X2FsaWduGAkgASgOMh8ubHVtaW5nLnN0dWRpby52MS5UZXh0QWxpZ25tZW50SAiIAQESFwoKc2hhcGVfZm9ybRgKIAEoCUgJiAEBEjgKCnN0YXJ0X2hlYWQYCyABKA4yHy5sdW1pbmcuc3R1ZGlvLnYxLkNvbm5lY3RvckhlYWRICogBARI2CghlbmRfaGVhZBgMIAEoDjIfLmx1bWluZy5zdHVkaW8udjEuQ29ubmVjdG9ySGVhZEgLiAEBEhIKBWxhYmVsGA0gASgJSAyIAQESEQoEYm9sZBgOIAEoCEgNiAEBEhMKBml0YWxpYxgPIAEoCEgOiAEBQgcKBV9maWxsQgkKB19zdHJva2VCDwoNX3N0cm9rZV93aWR0aEIJCgdfZGFzaGVkQgkKB19ob2xsb3dCDQoLX3RleHRfY29sb3JCDgoMX2ZvbnRfZmFtaWx5QgwKCl9mb250X3NpemVCDQoLX3RleHRfYWxpZ25CDQoLX3NoYXBlX2Zvcm1CDQoLX3N0YXJ0X2hlYWRCCwoJX2VuZF9oZWFkQggKBl9sYWJlbEIHCgVfYm9sZEIJCgdfaXRhbGljIrsBChZDaGFuZ2VCb2FyZE9iamVjdFN0eWxlEjkKB3RhcmdldHMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVUYXJnZXQSNgoFcGF0Y2gYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkT2JqZWN0U3R5bGVQYXRjaBIbCg5yZW1lbWJlcl9jb2xvchgDIAEoCUgAiAEBQhEKD19yZW1lbWJlcl9jb2xvciInChZSZW1vdmVCb2FyZEN1c3RvbUNvbG9yEg0KBWNvbG9yGAEgASgJIj8KEFBhc3RlQm9hcmRPYmplY3QSGAoQc291cmNlX29iamVjdF9pZBgBIAEoCRIRCglvYmplY3RfaWQYAiABKAkivwEKEVBhc3RlQm9hcmRPYmplY3RzEhcKD3NvdXJjZV9ib2FyZF9pZBgBIAEoCRIcCg9zb3VyY2VfcmV2aXNpb24YAiABKARIAIgBARIzCgd0YXJnZXRzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5QYXN0ZUJvYXJkT2JqZWN0EioKBWRlbHRhGAQgASgLMhsubHVtaW5nLnN0dWRpby52MS5Nb3ZlRGVsdGFCEgoQX3NvdXJjZV9yZXZpc2lvbiJQChlFZGl0Qm9hcmRHZW9tZXRyeVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQitAYKGEVkaXRPYmplY3RDb250ZW50UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIlChhleHBlY3RlZF9wYXlsb2FkX3ZlcnNpb24YBCABKARIAYgBARI1Cghkb2N1bWVudBgFIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRQYXlsb2FkSAASKwoEdG9kbxgGIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXRzSAASLQoEdGV4dBgHIAEoCzIdLmx1bWluZy5zdHVkaW8udjEuVGV4dFBheWxvYWRIABIzCgV0YWJsZRgIIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuU2F2ZVRhYmxlQ29udGVudEgAEj0KDGVtYmVkX3NvdXJjZRgJIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuU2F2ZUVtYmVkU291cmNlQgIYAUgAEjsKC2VtYmVkX3N0YXRlGAogASgLMiAubHVtaW5nLnN0dWRpby52MS5TYXZlRW1iZWRTdGF0ZUICGAFIABI5CgdzdGlja2VyGAsgASgLMiYubHVtaW5nLnN0dWRpby52MS5TZWxlY3RTdGlja2VyQ29udGVudEgAEjAKBGNyb3AYDCABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNyb3BCb2FyZEltYWdlSAASLwoEbGluaxgNIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuU2F2ZUJvYXJkTGlua0gAEjIKCnN2Z19zb3VyY2UYDyABKAsyHC5sdW1pbmcuc3R1ZGlvLnYxLlN2Z1BheWxvYWRIABJHChRjb252ZXJ0X2VtYmVkX3RvX3N2ZxgQIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuQ29udmVydEVtYmVkVG9TdmdCAhgBSAASHgoRZGVsZXRlX2VtcHR5X3RleHQYDiABKAhIAogBAUIGCgRlZGl0QhsKGV9leHBlY3RlZF9wYXlsb2FkX3ZlcnNpb25CFAoSX2RlbGV0ZV9lbXB0eV90ZXh0IrEBChFDb252ZXJ0RW1iZWRUb1N2ZxIOCgZzb3VyY2UYASABKAkSJgoZZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbhgCIAEoBEgAiAEBEiUKGGV4cGVjdGVkX3NvdXJjZV9yZXZpc2lvbhgDIAEoBEgBiAEBOgIYAUIcChpfZXhwZWN0ZWRfZ2VvbWV0cnlfdmVyc2lvbkIbChlfZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uIiwKDVNhdmVCb2FyZExpbmsSDQoFdGl0bGUYASABKAkSDAoEaHJlZhgCIAEoCSJ7ChBTYXZlVGFibGVDb250ZW50Ei0KBXRhYmxlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5UYWJsZVBheWxvYWQSOAoMd2lkdGhfY2hhbmdlGAIgASgLMiIubHVtaW5nLnN0dWRpby52MS5UYWJsZVdpZHRoQ2hhbmdlIjkKEFRhYmxlV2lkdGhDaGFuZ2USFgoOZXhwZWN0ZWRfd2lkdGgYASABKAESDQoFd2lkdGgYAiABKAEidgoPU2F2ZUVtYmVkU291cmNlEg0KBXRpdGxlGAEgASgJEgwKBGh0bWwYAiABKAkSJQoYZXhwZWN0ZWRfc291cmNlX3JldmlzaW9uGAMgASgESACIAQE6AhgBQhsKGV9leHBlY3RlZF9zb3VyY2VfcmV2aXNpb24iOwoOU2F2ZUVtYmVkU3RhdGUSJQoFc3RhdGUYASABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWU6AhgBIk4KFFNlbGVjdFN0aWNrZXJDb250ZW50EhIKCnN0aWNrZXJfaWQYASABKAkSFQoIZmFsbGJhY2sYAiABKAlIAIgBAUILCglfZmFsbGJhY2sibgoOQ3JvcEJvYXJkSW1hZ2USKQoEY3JvcBgBIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VDcm9wEjEKDG5hdHVyYWxfc2l6ZRgCIAEoCzIbLmx1bWluZy5zdHVkaW8udjEuSW1hZ2VTaXplIjYKCVRvZG9FZGl0cxIpCgVlZGl0cxgBIAMoCzIaLmx1bWluZy5zdHVkaW8udjEuVG9kb0VkaXQi2wEKCFRvZG9FZGl0EhAKBnJlbmFtZRgBIAEoCUgAEjIKBmluc2VydBgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuSW5zZXJ0VG9kb0l0ZW1IABIyCgZ1cGRhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVRvZG9JdGVtSAASGAoOZGVsZXRlX2l0ZW1faWQYBCABKAlIABIuCgRtb3ZlGAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlVG9kb0l0ZW1IAEILCglvcGVyYXRpb24iVwoNVG9kb1BsYWNlbWVudBIPCgVmaXJzdBgBIAEoCEgAEhAKBmFwcGVuZBgCIAEoCEgAEhcKDWFmdGVyX2l0ZW1faWQYAyABKAlIAEIKCghwb3NpdGlvbiJuCg5JbnNlcnRUb2RvSXRlbRIoCgRpdGVtGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Ub2RvSXRlbRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQivwEKDlVwZGF0ZVRvZG9JdGVtEg8KB2l0ZW1faWQYASABKAkSEQoEdGV4dBgCIAEoCUgBiAEBEhQKB2NoZWNrZWQYAyABKAhIAogBARI1Cgpzb3VyY2VfcmVmGAQgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Ub2RvU291cmNlUmVmSAASFgoMY2xlYXJfc291cmNlGAUgASgISABCDwoNc291cmNlX2NoYW5nZUIHCgVfdGV4dEIKCghfY2hlY2tlZCJTCgxNb3ZlVG9kb0l0ZW0SDwoHaXRlbV9pZBgBIAEoCRIyCglwbGFjZW1lbnQYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLlRvZG9QbGFjZW1lbnQiUAoZRWRpdE9iamVjdENvbnRlbnRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0IqcBChdBdHRhY2hCb2FyZEltYWdlUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEhEKCW9iamVjdF9pZBgDIAEoCRIUCgxkaXNwbGF5X25hbWUYBCABKAkSLAoIZ2VvbWV0cnkYBSABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLkdlb21ldHJ5Eg8KB2NvbnRlbnQYBiABKAwiTwoYQXR0YWNoQm9hcmRJbWFnZVJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQiuwEKF0F0dGFjaEJvYXJkVmlkZW9SZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSEQoJb2JqZWN0X2lkGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIsCghnZW9tZXRyeRgFIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuR2VvbWV0cnkSDwoHY29udGVudBgGIAEoDBISCgptZWRpYV90eXBlGAcgASgJIk8KGEF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0ImsKH1VwbG9hZEJvYXJkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIRCglvYmplY3RfaWQYAyABKAkSDwoHY29udGVudBgEIAEoDCJ9CiBVcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0EhYKCWFzc2V0X3VybBgCIAEoCUgAiAEBQgwKCl9hc3NldF91cmwifwoXUmV2ZXJzZUJvYXJkRWRpdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIZCg9lZGl0X2NvbW1hbmRfaWQYAyABKAlIABIZCg9tb3ZlX2NvbW1hbmRfaWQYBCABKAlIAEIICgZzb3VyY2UiTwoYUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEjMKB3JlY2VpcHQYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlY2VpcHQi7AEKEEJvYXJkRWRpdFJlY2VpcHQSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRI1CgdhcHBsaWVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRBcHBsaWVkSAASNwoIY29uZmxpY3QYBCABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdENvbmZsaWN0SAASNwoIcmVqZWN0ZWQYBSABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGVkSABCCQoHb3V0Y29tZSLFAgoQQm9hcmRFZGl0QXBwbGllZBIbCg5ib2FyZF9yZXZpc2lvbhgBIAEoBEgAiAEBEjkKD2NoYW5nZWRfb2JqZWN0cxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuT2JqZWN0TWV0YWRhdGESGgoScmVtb3ZlZF9vYmplY3RfaWRzGAMgAygJEhQKDG9iamVjdF9vcmRlchgEIAMoCRI/ChBjaGFuZ2VkX3BheWxvYWRzGAUgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0EhcKD2RldGFpbHNfZXhwaXJlZBgGIAEoCBI6Cg1jdXN0b21fY29sb3JzGAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Cb2FyZEN1c3RvbUNvbG9yc0IRCg9fYm9hcmRfcmV2aXNpb24ivwEKEUJvYXJkRWRpdENvbmZsaWN0EhsKDmJvYXJkX3JldmlzaW9uGAEgASgESACIAQESOQoPY3VycmVudF9vYmplY3RzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5PYmplY3RNZXRhZGF0YRI/ChBjdXJyZW50X3BheWxvYWRzGAMgAygLMiUubHVtaW5nLnN0dWRpby52MS5PYmplY3RQYXlsb2FkUmVzdWx0QhEKD19ib2FyZF9yZXZpc2lvbiJPChFCb2FyZEVkaXRSZWplY3RlZBI6CgZyZWFzb24YASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkRWRpdFJlamVjdGlvblJlYXNvbiJCChpHZXRCb2FyZEVkaXRSZWNlaXB0UmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIlIKG0dldEJvYXJkRWRpdFJlY2VpcHRSZXNwb25zZRIzCgdyZWNlaXB0GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Cb2FyZEVkaXRSZWNlaXB0Kp4BChJCb2FyZFRyYW5zZm9ybUtpbmQSJAogQk9BUkRfVFJBTlNGT1JNX0tJTkRfVU5TUEVDSUZJRUQQABIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9SRVNJWkUQARIfChtCT0FSRF9UUkFOU0ZPUk1fS0lORF9ST1RBVEUQAhIgChxCT0FSRF9UUkFOU0ZPUk1fS0lORF9DT05ORUNUEAMqxAEKE0JvYXJkTGF5ZXJEaXJlY3Rpb24SJQohQk9BUkRfTEFZRVJfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIQodQk9BUkRfTEFZRVJfRElSRUNUSU9OX0ZPUldBUkQQARIiCh5CT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDS1dBUkQQAhIfChtCT0FSRF9MQVlFUl9ESVJFQ1RJT05fRlJPTlQQAxIeChpCT0FSRF9MQVlFUl9ESVJFQ1RJT05fQkFDSxAEKpsCChJCb2FyZEFycmFuZ2VQcmVzZXQSJAogQk9BUkRfQVJSQU5HRV9QUkVTRVRfVU5TUEVDSUZJRUQQABIdChlCT0FSRF9BUlJBTkdFX1BSRVNFVF9USURZEAESHQoZQk9BUkRfQVJSQU5HRV9QUkVTRVRfTEVGVBACEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX0hDRU5URVIQAxIeChpCT0FSRF9BUlJBTkdFX1BSRVNFVF9SSUdIVBAEEhwKGEJPQVJEX0FSUkFOR0VfUFJFU0VUX1RPUBAFEiAKHEJPQVJEX0FSUkFOR0VfUFJFU0VUX1ZDRU5URVIQBhIfChtCT0FSRF9BUlJBTkdFX1BSRVNFVF9CT1RUT00QByrfBAoYQm9hcmRFZGl0UmVqZWN0aW9uUmVhc29uEisKJ0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEikKJUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QARIsCihCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9FRElUEAISMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX09CSkVDVF9OT1RfRk9VTkQQAxIvCitCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fR0VPTUVUUllfTE9DS0VEEAQSMAosQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBRIwCixCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fVU5TVVBQT1JURURfS0lORBAGEjMKL0JPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX1VOQVZBSUxBQkxFEAcSKQolQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX1RPT19MQVJHRRAIEi0KKUJPQVJEX0VESVRfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0lNQUdFEAkSLQopQk9BUkRfRURJVF9SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVklERU8QChI4CjBCT0FSRF9FRElUX1JFSkVDVElPTl9SRUFTT05fSU5MSU5FX0hUTUxfUkVTT1VSQ0UQCxoCCAEypwYKEEJvYXJkRWRpdFNlcnZpY2USbAoRRWRpdEJvYXJkR2VvbWV0cnkSKi5sdW1pbmcuc3R1ZGlvLnYxLkVkaXRCb2FyZEdlb21ldHJ5UmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuRWRpdEJvYXJkR2VvbWV0cnlSZXNwb25zZRJsChFFZGl0T2JqZWN0Q29udGVudBIqLmx1bWluZy5zdHVkaW8udjEuRWRpdE9iamVjdENvbnRlbnRSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5FZGl0T2JqZWN0Q29udGVudFJlc3BvbnNlEmkKEEF0dGFjaEJvYXJkSW1hZ2USKS5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkSW1hZ2VSZXF1ZXN0GioubHVtaW5nLnN0dWRpby52MS5BdHRhY2hCb2FyZEltYWdlUmVzcG9uc2USaQoQQXR0YWNoQm9hcmRWaWRlbxIpLmx1bWluZy5zdHVkaW8udjEuQXR0YWNoQm9hcmRWaWRlb1JlcXVlc3QaKi5sdW1pbmcuc3R1ZGlvLnYxLkF0dGFjaEJvYXJkVmlkZW9SZXNwb25zZRKBAQoYVXBsb2FkQm9hcmREb2N1bWVudEltYWdlEjEubHVtaW5nLnN0dWRpby52MS5VcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5VcGxvYWRCb2FyZERvY3VtZW50SW1hZ2VSZXNwb25zZRJpChBSZXZlcnNlQm9hcmRFZGl0EikubHVtaW5nLnN0dWRpby52MS5SZXZlcnNlQm9hcmRFZGl0UmVxdWVzdBoqLmx1bWluZy5zdHVkaW8udjEuUmV2ZXJzZUJvYXJkRWRpdFJlc3BvbnNlEnIKE0dldEJvYXJkRWRpdFJlY2VpcHQSLC5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkRWRpdFJlY2VpcHRSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZEVkaXRSZWNlaXB0UmVzcG9uc2ViBnByb3RvMw", [file_google_protobuf_struct, file_luming_studio_v1_whiteboard_payload, file_luming_studio_v1_whiteboard_scene, file_luming_studio_v1_whiteboard_service]);
 var BoardTransformKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 0);
 var BoardTransformKind = /* @__PURE__ */ tsEnum(BoardTransformKindSchema);
 var BoardLayerDirectionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_whiteboard_edits, 1);
@@ -31156,16 +21368,16 @@ function parseStoredObjectPayload({ bodyKind, data, payloadVersion }) {
 
 // src/entrypoints/http/payload.ts
 function toPayloadResult(result) {
-  if (result.kind === "unavailable") {
-    const reason = result.reason === "notFound" ? ObjectPayloadUnavailableReason.NOT_FOUND : ObjectPayloadUnavailableReason.UNSUPPORTED_KIND;
+  if (result.kind === "payload" && result.payload.bodyKind !== "embed") {
     return create(ObjectPayloadResultSchema, {
-      objectId: result.objectId,
-      result: { case: "unavailable", value: { reason } }
+      objectId: result.payload.objectId,
+      result: { case: "payload", value: parseStoredObjectPayload(result.payload) }
     });
   }
+  const reason = result.kind === "unavailable" && result.reason === "notFound" ? ObjectPayloadUnavailableReason.NOT_FOUND : ObjectPayloadUnavailableReason.UNSUPPORTED_KIND;
   return create(ObjectPayloadResultSchema, {
-    objectId: result.payload.objectId,
-    result: { case: "payload", value: parseStoredObjectPayload(result.payload) }
+    objectId: result.kind === "payload" ? result.payload.objectId : result.objectId,
+    result: { case: "unavailable", value: { reason } }
   });
 }
 
@@ -31263,8 +21475,7 @@ var rejection2 = {
   versionUnavailable: BoardEditRejectionReason.VERSION_UNAVAILABLE,
   tooLarge: BoardEditRejectionReason.TOO_LARGE,
   invalidImage: BoardEditRejectionReason.INVALID_IMAGE,
-  invalidVideo: BoardEditRejectionReason.INVALID_VIDEO,
-  inlineHtmlResource: BoardEditRejectionReason.INLINE_HTML_RESOURCE
+  invalidVideo: BoardEditRejectionReason.INVALID_VIDEO
 };
 function encodePayload(payload) {
   return toPayloadResult({ kind: "payload", payload });
@@ -31512,35 +21723,12 @@ function readContentOperation({
         }
       };
     }
-    case "embedSource": {
-      const { title: title2, html, expectedSourceRevision } = edit.value;
-      if (expectedSourceRevision === void 0) {
-        throw new HttpRequestError(400, "An expected HTML source revision is required");
-      }
-      return { ...target2, kind: "embedSource", title: title2, html, expectedSourceRevision };
-    }
-    case "embedState": {
-      const { state } = contentJson(() => toJson(SaveEmbedStateSchema, edit.value));
-      if (state === void 0) {
-        throw new HttpRequestError(400, "An HTML state is required");
-      }
-      return { ...target2, kind: "embedState", state };
-    }
+    case "embedSource":
+    case "embedState":
+    case "convertEmbedToSvg":
+      throw new HttpRequestError(400, "Legacy whiteboard HTML is no longer supported");
     case "svgSource":
       return { ...target2, kind: "svgSource", source: edit.value.source };
-    case "convertEmbedToSvg": {
-      const { source: source2, expectedGeometryVersion, expectedSourceRevision } = edit.value;
-      if (expectedGeometryVersion === void 0 || expectedSourceRevision === void 0) {
-        throw new HttpRequestError(400, "Expected geometry and HTML source revisions are required");
-      }
-      return {
-        ...target2,
-        kind: "convertEmbedToSvg",
-        source: source2,
-        expectedGeometryVersion,
-        expectedSourceRevision
-      };
-    }
     case "sticker": {
       const { stickerId, fallback: fallback2 } = edit.value;
       if (fallback2 === void 0) {
@@ -31715,6 +21903,9 @@ function readInitialPayload(objectId, value) {
     return void 0;
   }
   const bodyKind = requireField(value.body.case, "Initial payload body");
+  if (bodyKind === "embed") {
+    throw new HttpRequestError(400, "Legacy whiteboard HTML is no longer supported");
+  }
   const converted = toJson(ObjectPayloadSchema, value);
   const data = converted && typeof converted === "object" && !Array.isArray(converted) ? converted[bodyKind] : void 0;
   if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -32518,30 +22709,6 @@ function createCatalogRoutes(application, changes) {
   ];
 }
 
-// src/entrypoints/http/converted-embed-source.ts
-function createConvertedEmbedSourceRoute(application) {
-  return unaryRoute(WhiteboardService.method.getConvertedEmbedSource, (actor, request) => {
-    const boardId = requireId(request.boardId);
-    actor.authorizeRead?.(boardId);
-    const source2 = application.getConvertedEmbedSource(actor, {
-      boardId,
-      objectId: requireId(request.objectId),
-      conversionRevision: request.conversionRevision
-    });
-    if (!source2) {
-      throw new HttpRequestError(404, "Converted HTML source not found");
-    }
-    const { objectId, conversionRevision, payloadVersion, sourceRevision, embed } = source2;
-    return {
-      objectId,
-      conversionRevision,
-      payloadVersion,
-      sourceRevision,
-      embed: fromJson(EmbedPayloadSchema, embed)
-    };
-  });
-}
-
 // src/entrypoints/http/document-image-route.ts
 var upload = BoardEditService.method.uploadBoardDocumentImage;
 var assetPrefix3 = "document-image-";
@@ -32651,7 +22818,7 @@ function createBoardEditRoutes(application, digest2) {
 }
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/feedback_service_pb.js
-var file_luming_studio_v1_feedback_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL2ZlZWRiYWNrX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiJQoNRmVlZGJhY2tQb2ludBIJCgF4GAEgASgBEgkKAXkYAiABKAEicgoTRmVlZGJhY2tPYmplY3RQb2ludBIRCglvYmplY3RfaWQYASABKAkSCQoBdRgCIAEoARIJCgF2GAMgASgBEh0KEGdlb21ldHJ5X3ZlcnNpb24YBCABKARIAIgBAUITChFfZ2VvbWV0cnlfdmVyc2lvbiKPAQoURmVlZGJhY2tTb3VyY2VPYmplY3QSEQoJb2JqZWN0X2lkGAEgASgJEh0KEGdlb21ldHJ5X3ZlcnNpb24YAiABKARIAIgBARIcCg9wYXlsb2FkX3ZlcnNpb24YAyABKARIAYgBAUITChFfZ2VvbWV0cnlfdmVyc2lvbkISChBfcGF5bG9hZF92ZXJzaW9uIkUKDkZlZWRiYWNrQm91bmRzEgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEi9QEKFkZlZWRiYWNrU2VsZWN0aW9uUG9pbnQSLgoFcG9pbnQYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUG9pbnQSMAoGYm91bmRzGAIgASgLMiAubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0JvdW5kcxI3CgdvYmplY3RzGAMgAygLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1NvdXJjZU9iamVjdBIkChdleHBlY3RlZF9ib2FyZF9yZXZpc2lvbhgEIAEoBEgAiAEBQhoKGF9leHBlY3RlZF9ib2FyZF9yZXZpc2lvbiIrChZGZWVkYmFja0RvY3VtZW50QW5jaG9yEhEKCWJsb2NrX2lkcxgBIAMoCSJYChJGZWVkYmFja0h0bWxBbmNob3ISEAoIbm9kZV9pZHMYASADKAkSHAoPc291cmNlX3JldmlzaW9uGAIgASgESACIAQFCEgoQX3NvdXJjZV9yZXZpc2lvbiK8AgoURmVlZGJhY2tDb250ZW50UG9pbnQSEQoJb2JqZWN0X2lkGAEgASgJEgkKAXUYAiABKAESCQoBdhgDIAEoARIdChBnZW9tZXRyeV92ZXJzaW9uGAQgASgESAGIAQESHAoPcGF5bG9hZF92ZXJzaW9uGAUgASgESAKIAQESPAoIZG9jdW1lbnQYBiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrRG9jdW1lbnRBbmNob3JIABIWCgx0b2RvX2l0ZW1faWQYByABKAlIABI0CgRodG1sGAggASgLMiQubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0h0bWxBbmNob3JIAEIJCgdjb250ZW50QhMKEV9nZW9tZXRyeV92ZXJzaW9uQhIKEF9wYXlsb2FkX3ZlcnNpb24ilwIKFEZlZWRiYWNrQW5jaG9yVGFyZ2V0EjYKC2JvYXJkX3BvaW50GAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1BvaW50SAASPQoMb2JqZWN0X3BvaW50GAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja09iamVjdFBvaW50SAASPwoNY29udGVudF9wb2ludBgDIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tDb250ZW50UG9pbnRIABI9CglzZWxlY3Rpb24YBCABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrU2VsZWN0aW9uUG9pbnRIAEIICgZ0YXJnZXQiegoURmVlZGJhY2tGcm96ZW5PYmplY3QSDAoEa2luZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIJCgF4GAMgASgBEgkKAXkYBCABKAESDQoFd2lkdGgYBSABKAESDgoGaGVpZ2h0GAYgASgBEhAKCHJvdGF0aW9uGAcgASgBIokBChRGZWVkYmFja0Zyb3plblRhcmdldBI5CglyZWZlcmVuY2UYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrU291cmNlT2JqZWN0EjYKBm9iamVjdBgCIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tGcm96ZW5PYmplY3Qi5QIKDkZlZWRiYWNrQW5jaG9yEjYKBnRhcmdldBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBbmNob3JUYXJnZXQSHQoVc291cmNlX2JvYXJkX3JldmlzaW9uGAIgASgEEjUKDGZyb3plbl9wb2ludBgDIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tQb2ludBI9Cg1mcm96ZW5fb2JqZWN0GAQgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0Zyb3plbk9iamVjdBIWCg50YXJnZXRfbWlzc2luZxgFIAEoCBIbCg5mcm96ZW5fZXhjZXJwdBgGIAEoCUgAiAEBEj4KDmZyb3plbl90YXJnZXRzGAcgAygLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0Zyb3plblRhcmdldEIRCg9fZnJvemVuX2V4Y2VycHQi6wEKD0ZlZWRiYWNrTWVzc2FnZRISCgptZXNzYWdlX2lkGAEgASgJEhcKD2F1dGhvcl9hY3Rvcl9pZBgCIAEoCRIaChJhdXRob3JlZF9ieV92aWV3ZXIYAyABKAgSDAoEdGV4dBgEIAEoCRIZChFjcmVhdGVkX2F0X21pbGxpcxgFIAEoBBIZChF1cGRhdGVkX2F0X21pbGxpcxgGIAEoBBIPCgd2ZXJzaW9uGAcgASgEEhAKCGNhbl9lZGl0GAggASgIEhgKC2F1dGhvcl9uYW1lGAkgASgJSACIAQFCDgoMX2F1dGhvcl9uYW1lIuMCCg5GZWVkYmFja1RocmVhZBIRCgl0aHJlYWRfaWQYASABKAkSNgoGc3RhdHVzGAIgASgOMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZFN0YXR1cxIwCgZhbmNob3IYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQW5jaG9yEjAKBWZpcnN0GAQgASgLMiEubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja01lc3NhZ2USDwoHdmVyc2lvbhgFIAEoBBIZChF1cGRhdGVkX2F0X21pbGxpcxgGIAEoBBITCgtyZXBseV9jb3VudBgHIAEoDRITCgtjYW5fcmVzb2x2ZRgIIAEoCBISCgpjYW5fZGVsZXRlGAkgASgIEjgKCmF0dGFjaG1lbnQYCiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQXR0YWNobWVudCJ6ChJGZWVkYmFja0F0dGFjaG1lbnQSEgoKcmVxdWVzdF9pZBgBIAEoCRI4CgVzdGF0ZRgCIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBdHRhY2htZW50U3RhdGUSFgoOdGhyZWFkX3ZlcnNpb24YAyABKAQi+wEKEkxpc3RUaHJlYWRzUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIRCglwYWdlX3NpemUYAiABKA0SEwoGY3Vyc29yGAMgASgJSACIAQESNgoGc3RhdHVzGAQgASgOMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZFN0YXR1cxIcCg9hdXRob3JfYWN0b3JfaWQYBSABKAlIAYgBARIaChJhdXRob3JlZF9ieV92aWV3ZXIYBiABKAgSGgoScGVuZGluZ19hdHRhY2htZW50GAcgASgIQgkKB19jdXJzb3JCEgoQX2F1dGhvcl9hY3Rvcl9pZCKFAQoTTGlzdFRocmVhZHNSZXNwb25zZRIxCgd0aHJlYWRzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZBIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhEKCWNhbl93cml0ZRgDIAEoCEIOCgxfbmV4dF9jdXJzb3IiagoQR2V0VGhyZWFkUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBQgkKB19jdXJzb3IitgEKEUdldFRocmVhZFJlc3BvbnNlEjAKBnRocmVhZBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tUaHJlYWQSMgoHcmVwbGllcxgCIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tNZXNzYWdlEhgKC25leHRfY3Vyc29yGAMgASgJSACIAQESEQoJY2FuX3dyaXRlGAQgASgIQg4KDF9uZXh0X2N1cnNvciJWCg5GZWVkYmFja0NyZWF0ZRI2CgZhbmNob3IYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQW5jaG9yVGFyZ2V0EgwKBHRleHQYAiABKAkiMAoNRmVlZGJhY2tSZXBseRIRCgl0aHJlYWRfaWQYASABKAkSDAoEdGV4dBgCIAEoCSKHAQoMRmVlZGJhY2tFZGl0EhEKCXRocmVhZF9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEiUKGGV4cGVjdGVkX21lc3NhZ2VfdmVyc2lvbhgDIAEoBEgAiAEBEgwKBHRleHQYBCABKAlCGwoZX2V4cGVjdGVkX21lc3NhZ2VfdmVyc2lvbiJrChRGZWVkYmFja1RocmVhZENoYW5nZRIRCgl0aHJlYWRfaWQYASABKAkSJAoXZXhwZWN0ZWRfdGhyZWFkX3ZlcnNpb24YAiABKARIAIgBAUIaChhfZXhwZWN0ZWRfdGhyZWFkX3ZlcnNpb24icAoZRmVlZGJhY2tSZXF1ZXN0QXR0YWNobWVudBIRCgl0aHJlYWRfaWQYASABKAkSJAoXZXhwZWN0ZWRfdGhyZWFkX3ZlcnNpb24YAiABKARIAIgBAUIaChhfZXhwZWN0ZWRfdGhyZWFkX3ZlcnNpb24iQAoXRmVlZGJhY2tBdHRhY2htZW50Q2xhaW0SEQoJdGhyZWFkX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkiVAoZRmVlZGJhY2tBdHRhY2htZW50Q29uZmlybRIRCgl0aHJlYWRfaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCRIQCghjbGFpbV9pZBgDIAEoCSK4BQoUQXBwbHlGZWVkYmFja1JlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIyCgZjcmVhdGUYAyABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQ3JlYXRlSAASMAoFcmVwbHkYBCABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVwbHlIABIuCgRlZGl0GAUgASgLMh4ubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0VkaXRIABI5CgdyZXNvbHZlGAYgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZENoYW5nZUgAEjgKBnJlb3BlbhgHIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tUaHJlYWRDaGFuZ2VIABI4CgZkZWxldGUYCCABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkQ2hhbmdlSAASSQoScmVxdWVzdF9hdHRhY2htZW50GAkgASgLMisubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlcXVlc3RBdHRhY2htZW50SAASRQoQY2xhaW1fYXR0YWNobWVudBgKIAEoCzIpLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBdHRhY2htZW50Q2xhaW1IABJJChJjb25maXJtX2F0dGFjaG1lbnQYCyABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQXR0YWNobWVudENvbmZpcm1IABJLChZyZXNldF9hdHRhY2htZW50X2NsYWltGAwgASgLMikubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0F0dGFjaG1lbnRDbGFpbUgAQgsKCW9wZXJhdGlvbiJLChVBcHBseUZlZWRiYWNrUmVzcG9uc2USMgoHcmVjZWlwdBgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tSZWNlaXB0IqcBCg9GZWVkYmFja0FwcGxpZWQSEQoJdGhyZWFkX2lkGAEgASgJEhYKDnRocmVhZF92ZXJzaW9uGAIgASgEEhcKCm1lc3NhZ2VfaWQYAyABKAlIAIgBARIcCg9tZXNzYWdlX3ZlcnNpb24YBCABKARIAYgBARIPCgdkZWxldGVkGAUgASgIQg0KC19tZXNzYWdlX2lkQhIKEF9tZXNzYWdlX3ZlcnNpb24ifwoQRmVlZGJhY2tSZWplY3RlZBI5CgZyZWFzb24YASABKA4yKS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVqZWN0aW9uUmVhc29uEhwKD2N1cnJlbnRfdmVyc2lvbhgCIAEoBEgAiAEBQhIKEF9jdXJyZW50X3ZlcnNpb24isAEKD0ZlZWRiYWNrUmVjZWlwdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjQKB2FwcGxpZWQYAyABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQXBwbGllZEgAEjYKCHJlamVjdGVkGAQgASgLMiIubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlamVjdGVkSABCCQoHb3V0Y29tZSJBChlHZXRGZWVkYmFja1JlY2VpcHRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkiMAoaRmVlZGJhY2tSZWNlaXB0Tm90UmVjb3JkZWQSEgoKY29tbWFuZF9pZBgBIAEoCSKiAQoaR2V0RmVlZGJhY2tSZWNlaXB0UmVzcG9uc2USNAoHcmVjZWlwdBgBIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tSZWNlaXB0SAASRAoMbm90X3JlY29yZGVkGAIgASgLMiwubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCqEAQoURmVlZGJhY2tUaHJlYWRTdGF0dXMSJgoiRkVFREJBQ0tfVEhSRUFEX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0ZFRURCQUNLX1RIUkVBRF9TVEFUVVNfT1BFThABEiMKH0ZFRURCQUNLX1RIUkVBRF9TVEFUVVNfUkVTT0xWRUQQAiq6AQoXRmVlZGJhY2tBdHRhY2htZW50U3RhdGUSKQolRkVFREJBQ0tfQVRUQUNITUVOVF9TVEFURV9VTlNQRUNJRklFRBAAEiUKIUZFRURCQUNLX0FUVEFDSE1FTlRfU1RBVEVfUEVORElORxABEiUKIUZFRURCQUNLX0FUVEFDSE1FTlRfU1RBVEVfQ0xBSU1FRBACEiYKIkZFRURCQUNLX0FUVEFDSE1FTlRfU1RBVEVfQVRUQUNIRUQQAyqvAwoXRmVlZGJhY2tSZWplY3Rpb25SZWFzb24SKQolRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9URVhUEAESLAooRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX0FOQ0hPUhACEiwKKEZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fVEFSR0VUX0NIQU5HRUQQAxInCiNGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX05PVF9GT1VORBAEEicKI0ZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAUSLQopRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9WRVJTSU9OX0NIQU5HRUQQBhIuCipGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQBxIwCixGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX0FUVEFDSE1FTlRfQ0xBSU1FRBAIMpYDCg9GZWVkYmFja1NlcnZpY2USWgoLTGlzdFRocmVhZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUaHJlYWRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTGlzdFRocmVhZHNSZXNwb25zZRJUCglHZXRUaHJlYWQSIi5sdW1pbmcuc3R1ZGlvLnYxLkdldFRocmVhZFJlcXVlc3QaIy5sdW1pbmcuc3R1ZGlvLnYxLkdldFRocmVhZFJlc3BvbnNlEmAKDUFwcGx5RmVlZGJhY2sSJi5sdW1pbmcuc3R1ZGlvLnYxLkFwcGx5RmVlZGJhY2tSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5BcHBseUZlZWRiYWNrUmVzcG9uc2USbwoSR2V0RmVlZGJhY2tSZWNlaXB0EisubHVtaW5nLnN0dWRpby52MS5HZXRGZWVkYmFja1JlY2VpcHRSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5HZXRGZWVkYmFja1JlY2VpcHRSZXNwb25zZWIGcHJvdG8z");
+var file_luming_studio_v1_feedback_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL2ZlZWRiYWNrX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiJQoNRmVlZGJhY2tQb2ludBIJCgF4GAEgASgBEgkKAXkYAiABKAEicgoTRmVlZGJhY2tPYmplY3RQb2ludBIRCglvYmplY3RfaWQYASABKAkSCQoBdRgCIAEoARIJCgF2GAMgASgBEh0KEGdlb21ldHJ5X3ZlcnNpb24YBCABKARIAIgBAUITChFfZ2VvbWV0cnlfdmVyc2lvbiKPAQoURmVlZGJhY2tTb3VyY2VPYmplY3QSEQoJb2JqZWN0X2lkGAEgASgJEh0KEGdlb21ldHJ5X3ZlcnNpb24YAiABKARIAIgBARIcCg9wYXlsb2FkX3ZlcnNpb24YAyABKARIAYgBAUITChFfZ2VvbWV0cnlfdmVyc2lvbkISChBfcGF5bG9hZF92ZXJzaW9uIkUKDkZlZWRiYWNrQm91bmRzEgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEi9QEKFkZlZWRiYWNrU2VsZWN0aW9uUG9pbnQSLgoFcG9pbnQYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUG9pbnQSMAoGYm91bmRzGAIgASgLMiAubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0JvdW5kcxI3CgdvYmplY3RzGAMgAygLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1NvdXJjZU9iamVjdBIkChdleHBlY3RlZF9ib2FyZF9yZXZpc2lvbhgEIAEoBEgAiAEBQhoKGF9leHBlY3RlZF9ib2FyZF9yZXZpc2lvbiIrChZGZWVkYmFja0RvY3VtZW50QW5jaG9yEhEKCWJsb2NrX2lkcxgBIAMoCSJcChJGZWVkYmFja0h0bWxBbmNob3ISEAoIbm9kZV9pZHMYASADKAkSHAoPc291cmNlX3JldmlzaW9uGAIgASgESACIAQE6AhgBQhIKEF9zb3VyY2VfcmV2aXNpb24iwAIKFEZlZWRiYWNrQ29udGVudFBvaW50EhEKCW9iamVjdF9pZBgBIAEoCRIJCgF1GAIgASgBEgkKAXYYAyABKAESHQoQZ2VvbWV0cnlfdmVyc2lvbhgEIAEoBEgBiAEBEhwKD3BheWxvYWRfdmVyc2lvbhgFIAEoBEgCiAEBEjwKCGRvY3VtZW50GAYgASgLMigubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0RvY3VtZW50QW5jaG9ySAASFgoMdG9kb19pdGVtX2lkGAcgASgJSAASOAoEaHRtbBgIIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tIdG1sQW5jaG9yQgIYAUgAQgkKB2NvbnRlbnRCEwoRX2dlb21ldHJ5X3ZlcnNpb25CEgoQX3BheWxvYWRfdmVyc2lvbiKXAgoURmVlZGJhY2tBbmNob3JUYXJnZXQSNgoLYm9hcmRfcG9pbnQYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUG9pbnRIABI9CgxvYmplY3RfcG9pbnQYAiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrT2JqZWN0UG9pbnRIABI/Cg1jb250ZW50X3BvaW50GAMgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0NvbnRlbnRQb2ludEgAEj0KCXNlbGVjdGlvbhgEIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tTZWxlY3Rpb25Qb2ludEgAQggKBnRhcmdldCJ6ChRGZWVkYmFja0Zyb3plbk9iamVjdBIMCgRraW5kGAEgASgJEg0KBWxhYmVsGAIgASgJEgkKAXgYAyABKAESCQoBeRgEIAEoARINCgV3aWR0aBgFIAEoARIOCgZoZWlnaHQYBiABKAESEAoIcm90YXRpb24YByABKAEiiQEKFEZlZWRiYWNrRnJvemVuVGFyZ2V0EjkKCXJlZmVyZW5jZRgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tTb3VyY2VPYmplY3QSNgoGb2JqZWN0GAIgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0Zyb3plbk9iamVjdCLlAgoORmVlZGJhY2tBbmNob3ISNgoGdGFyZ2V0GAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0FuY2hvclRhcmdldBIdChVzb3VyY2VfYm9hcmRfcmV2aXNpb24YAiABKAQSNQoMZnJvemVuX3BvaW50GAMgASgLMh8ubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1BvaW50Ej0KDWZyb3plbl9vYmplY3QYBCABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrRnJvemVuT2JqZWN0EhYKDnRhcmdldF9taXNzaW5nGAUgASgIEhsKDmZyb3plbl9leGNlcnB0GAYgASgJSACIAQESPgoOZnJvemVuX3RhcmdldHMYByADKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrRnJvemVuVGFyZ2V0QhEKD19mcm96ZW5fZXhjZXJwdCLrAQoPRmVlZGJhY2tNZXNzYWdlEhIKCm1lc3NhZ2VfaWQYASABKAkSFwoPYXV0aG9yX2FjdG9yX2lkGAIgASgJEhoKEmF1dGhvcmVkX2J5X3ZpZXdlchgDIAEoCBIMCgR0ZXh0GAQgASgJEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAUgASgEEhkKEXVwZGF0ZWRfYXRfbWlsbGlzGAYgASgEEg8KB3ZlcnNpb24YByABKAQSEAoIY2FuX2VkaXQYCCABKAgSGAoLYXV0aG9yX25hbWUYCSABKAlIAIgBAUIOCgxfYXV0aG9yX25hbWUi4wIKDkZlZWRiYWNrVGhyZWFkEhEKCXRocmVhZF9pZBgBIAEoCRI2CgZzdGF0dXMYAiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkU3RhdHVzEjAKBmFuY2hvchgDIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBbmNob3ISMAoFZmlyc3QYBCABKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrTWVzc2FnZRIPCgd2ZXJzaW9uGAUgASgEEhkKEXVwZGF0ZWRfYXRfbWlsbGlzGAYgASgEEhMKC3JlcGx5X2NvdW50GAcgASgNEhMKC2Nhbl9yZXNvbHZlGAggASgIEhIKCmNhbl9kZWxldGUYCSABKAgSOAoKYXR0YWNobWVudBgKIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBdHRhY2htZW50InoKEkZlZWRiYWNrQXR0YWNobWVudBISCgpyZXF1ZXN0X2lkGAEgASgJEjgKBXN0YXRlGAIgASgOMikubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0F0dGFjaG1lbnRTdGF0ZRIWCg50aHJlYWRfdmVyc2lvbhgDIAEoBCL7AQoSTGlzdFRocmVhZHNSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZjdXJzb3IYAyABKAlIAIgBARI2CgZzdGF0dXMYBCABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkU3RhdHVzEhwKD2F1dGhvcl9hY3Rvcl9pZBgFIAEoCUgBiAEBEhoKEmF1dGhvcmVkX2J5X3ZpZXdlchgGIAEoCBIaChJwZW5kaW5nX2F0dGFjaG1lbnQYByABKAhCCQoHX2N1cnNvckISChBfYXV0aG9yX2FjdG9yX2lkIoUBChNMaXN0VGhyZWFkc1Jlc3BvbnNlEjEKB3RocmVhZHMYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkEhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESEQoJY2FuX3dyaXRlGAMgASgIQg4KDF9uZXh0X2N1cnNvciJqChBHZXRUaHJlYWRSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQFCCQoHX2N1cnNvciK2AQoRR2V0VGhyZWFkUmVzcG9uc2USMAoGdGhyZWFkGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZBIyCgdyZXBsaWVzGAIgAygLMiEubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja01lc3NhZ2USGAoLbmV4dF9jdXJzb3IYAyABKAlIAIgBARIRCgljYW5fd3JpdGUYBCABKAhCDgoMX25leHRfY3Vyc29yIlYKDkZlZWRiYWNrQ3JlYXRlEjYKBmFuY2hvchgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBbmNob3JUYXJnZXQSDAoEdGV4dBgCIAEoCSIwCg1GZWVkYmFja1JlcGx5EhEKCXRocmVhZF9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJIocBCgxGZWVkYmFja0VkaXQSEQoJdGhyZWFkX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkSJQoYZXhwZWN0ZWRfbWVzc2FnZV92ZXJzaW9uGAMgASgESACIAQESDAoEdGV4dBgEIAEoCUIbChlfZXhwZWN0ZWRfbWVzc2FnZV92ZXJzaW9uImsKFEZlZWRiYWNrVGhyZWFkQ2hhbmdlEhEKCXRocmVhZF9pZBgBIAEoCRIkChdleHBlY3RlZF90aHJlYWRfdmVyc2lvbhgCIAEoBEgAiAEBQhoKGF9leHBlY3RlZF90aHJlYWRfdmVyc2lvbiJwChlGZWVkYmFja1JlcXVlc3RBdHRhY2htZW50EhEKCXRocmVhZF9pZBgBIAEoCRIkChdleHBlY3RlZF90aHJlYWRfdmVyc2lvbhgCIAEoBEgAiAEBQhoKGF9leHBlY3RlZF90aHJlYWRfdmVyc2lvbiJAChdGZWVkYmFja0F0dGFjaG1lbnRDbGFpbRIRCgl0aHJlYWRfaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSJUChlGZWVkYmFja0F0dGFjaG1lbnRDb25maXJtEhEKCXRocmVhZF9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEhAKCGNsYWltX2lkGAMgASgJIrgFChRBcHBseUZlZWRiYWNrUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEjIKBmNyZWF0ZRgDIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tDcmVhdGVIABIwCgVyZXBseRgEIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tSZXBseUgAEi4KBGVkaXQYBSABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrRWRpdEgAEjkKB3Jlc29sdmUYBiABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrVGhyZWFkQ2hhbmdlSAASOAoGcmVvcGVuGAcgASgLMiYubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1RocmVhZENoYW5nZUgAEjgKBmRlbGV0ZRgIIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tUaHJlYWRDaGFuZ2VIABJJChJyZXF1ZXN0X2F0dGFjaG1lbnQYCSABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVxdWVzdEF0dGFjaG1lbnRIABJFChBjbGFpbV9hdHRhY2htZW50GAogASgLMikubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja0F0dGFjaG1lbnRDbGFpbUgAEkkKEmNvbmZpcm1fYXR0YWNobWVudBgLIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBdHRhY2htZW50Q29uZmlybUgAEksKFnJlc2V0X2F0dGFjaG1lbnRfY2xhaW0YDCABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrQXR0YWNobWVudENsYWltSABCCwoJb3BlcmF0aW9uIksKFUFwcGx5RmVlZGJhY2tSZXNwb25zZRIyCgdyZWNlaXB0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlY2VpcHQipwEKD0ZlZWRiYWNrQXBwbGllZBIRCgl0aHJlYWRfaWQYASABKAkSFgoOdGhyZWFkX3ZlcnNpb24YAiABKAQSFwoKbWVzc2FnZV9pZBgDIAEoCUgAiAEBEhwKD21lc3NhZ2VfdmVyc2lvbhgEIAEoBEgBiAEBEg8KB2RlbGV0ZWQYBSABKAhCDQoLX21lc3NhZ2VfaWRCEgoQX21lc3NhZ2VfdmVyc2lvbiJ/ChBGZWVkYmFja1JlamVjdGVkEjkKBnJlYXNvbhgBIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tSZWplY3Rpb25SZWFzb24SHAoPY3VycmVudF92ZXJzaW9uGAIgASgESACIAQFCEgoQX2N1cnJlbnRfdmVyc2lvbiKwAQoPRmVlZGJhY2tSZWNlaXB0EhAKCGJvYXJkX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSNAoHYXBwbGllZBgDIAEoCzIhLmx1bWluZy5zdHVkaW8udjEuRmVlZGJhY2tBcHBsaWVkSAASNgoIcmVqZWN0ZWQYBCABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVqZWN0ZWRIAEIJCgdvdXRjb21lIkEKGUdldEZlZWRiYWNrUmVjZWlwdFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSIwChpGZWVkYmFja1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIqIBChpHZXRGZWVkYmFja1JlY2VpcHRSZXNwb25zZRI0CgdyZWNlaXB0GAEgASgLMiEubHVtaW5nLnN0dWRpby52MS5GZWVkYmFja1JlY2VpcHRIABJECgxub3RfcmVjb3JkZWQYAiABKAsyLC5sdW1pbmcuc3R1ZGlvLnYxLkZlZWRiYWNrUmVjZWlwdE5vdFJlY29yZGVkSABCCAoGcmVzdWx0KoQBChRGZWVkYmFja1RocmVhZFN0YXR1cxImCiJGRUVEQkFDS19USFJFQURfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHwobRkVFREJBQ0tfVEhSRUFEX1NUQVRVU19PUEVOEAESIwofRkVFREJBQ0tfVEhSRUFEX1NUQVRVU19SRVNPTFZFRBACKroBChdGZWVkYmFja0F0dGFjaG1lbnRTdGF0ZRIpCiVGRUVEQkFDS19BVFRBQ0hNRU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASJQohRkVFREJBQ0tfQVRUQUNITUVOVF9TVEFURV9QRU5ESU5HEAESJQohRkVFREJBQ0tfQVRUQUNITUVOVF9TVEFURV9DTEFJTUVEEAISJgoiRkVFREJBQ0tfQVRUQUNITUVOVF9TVEFURV9BVFRBQ0hFRBADKq8DChdGZWVkYmFja1JlamVjdGlvblJlYXNvbhIpCiVGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RFWFQQARIsCihGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQU5DSE9SEAISLAooRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9UQVJHRVRfQ0hBTkdFRBADEicKI0ZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fTk9UX0ZPVU5EEAQSJwojRkVFREJBQ0tfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QBRItCilGRUVEQkFDS19SRUpFQ1RJT05fUkVBU09OX1ZFUlNJT05fQ0hBTkdFRBAGEi4KKkZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRAHEjAKLEZFRURCQUNLX1JFSkVDVElPTl9SRUFTT05fQVRUQUNITUVOVF9DTEFJTUVEEAgylgMKD0ZlZWRiYWNrU2VydmljZRJaCgtMaXN0VGhyZWFkcxIkLmx1bWluZy5zdHVkaW8udjEuTGlzdFRocmVhZHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5MaXN0VGhyZWFkc1Jlc3BvbnNlElQKCUdldFRocmVhZBIiLmx1bWluZy5zdHVkaW8udjEuR2V0VGhyZWFkUmVxdWVzdBojLmx1bWluZy5zdHVkaW8udjEuR2V0VGhyZWFkUmVzcG9uc2USYAoNQXBwbHlGZWVkYmFjaxImLmx1bWluZy5zdHVkaW8udjEuQXBwbHlGZWVkYmFja1JlcXVlc3QaJy5sdW1pbmcuc3R1ZGlvLnYxLkFwcGx5RmVlZGJhY2tSZXNwb25zZRJvChJHZXRGZWVkYmFja1JlY2VpcHQSKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEZlZWRiYWNrUmVjZWlwdFJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkdldEZlZWRiYWNrUmVjZWlwdFJlc3BvbnNlYgZwcm90bzM");
 var FeedbackThreadStatusSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_feedback_service, 0);
 var FeedbackThreadStatus = /* @__PURE__ */ tsEnum(FeedbackThreadStatusSchema);
 var FeedbackAttachmentStateSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_feedback_service, 1);
@@ -32703,11 +22870,10 @@ function readContent(content) {
     case "todoItemId":
       return { kind: "todo", itemId: requireId(content.value) };
     case "html":
-      return {
-        kind: "html",
-        nodeIds: content.value.nodeIds,
-        sourceRevision: requireVersion(content.value.sourceRevision)
-      };
+      throw new HttpRequestError(
+        400,
+        "Legacy whiteboard HTML feedback anchors are no longer supported."
+      );
     case void 0:
       throw new HttpRequestError(400, "Feedback content anchor unit is required.");
   }
@@ -32721,21 +22887,21 @@ function readTarget2(anchor2) {
         point: { x: target2.value.x, y: target2.value.y }
       };
     case "objectPoint": {
-      const { objectId, u: u2, v, geometryVersion } = target2.value;
+      const { objectId, u, v, geometryVersion } = target2.value;
       return {
         kind: "object",
         objectId: requireId(objectId),
-        u: u2,
+        u,
         v,
         geometryVersion: requireVersion(geometryVersion)
       };
     }
     case "contentPoint": {
-      const { objectId, u: u2, v, geometryVersion, payloadVersion, content } = target2.value;
+      const { objectId, u, v, geometryVersion, payloadVersion, content } = target2.value;
       return {
         kind: "content",
         objectId: requireId(objectId),
-        u: u2,
+        u,
         v,
         geometryVersion: requireVersion(geometryVersion),
         payloadVersion: requireVersion(payloadVersion),
@@ -32830,11 +22996,6 @@ function writeContent(unit) {
       return { case: "document", value: { blockIds: [...unit.blockIds] } };
     case "todo":
       return { case: "todoItemId", value: unit.itemId };
-    case "html":
-      return {
-        case: "html",
-        value: { nodeIds: [...unit.nodeIds], sourceRevision: unit.sourceRevision }
-      };
   }
 }
 function writeAnchor(anchor2) {
@@ -32858,7 +23019,7 @@ function writeAnchor(anchor2) {
       }
     };
   }
-  const { objectId, u: u2, v, geometryVersion } = target2;
+  const { objectId, u, v, geometryVersion } = target2;
   if (target2.kind === "content") {
     return {
       ...source2,
@@ -32867,7 +23028,7 @@ function writeAnchor(anchor2) {
           case: "contentPoint",
           value: {
             objectId,
-            u: u2,
+            u,
             v,
             geometryVersion,
             payloadVersion: target2.payloadVersion,
@@ -32879,7 +23040,7 @@ function writeAnchor(anchor2) {
   }
   return {
     ...source2,
-    target: { target: { case: "objectPoint", value: { objectId, u: u2, v, geometryVersion } } }
+    target: { target: { case: "objectPoint", value: { objectId, u, v, geometryVersion } } }
   };
 }
 function writeThread(thread) {
@@ -32999,7 +23160,6 @@ var formatByWire = /* @__PURE__ */ new Map([
   [BoardExportFormat.SVG, "svg"],
   [BoardExportFormat.PNG, "png"],
   [BoardExportFormat.HTML, "html"],
-  [BoardExportFormat.HTML_SOURCE, "html-source"],
   [BoardExportFormat.ZIP, "zip"]
 ]);
 function toExportFormat(format) {
@@ -34085,6 +24245,7 @@ function path2(method5) {
 var paths = /* @__PURE__ */ new Map([
   [path2(WhiteboardService.method.getBoardScene), "read"],
   [path2(WhiteboardService.method.getObjectPayloads), "read"],
+  [path2(WhiteboardService.method.getSvgPreviews), "read"],
   [path2(WhiteboardService.method.exportBoard), "read"],
   [path2(WhiteboardService.method.moveObjects), "edit"],
   [path2(WhiteboardService.method.getCommandReceipt), "edit"],
@@ -34520,7 +24681,7 @@ function createHtmlPageRoutes(application) {
 }
 
 // src/entrypoints/http/mcp-panel-view.ts
-var validId3 = /^[A-Za-z0-9_-]{1,128}$/u;
+var validId2 = /^[A-Za-z0-9_-]{1,128}$/u;
 var validSession = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu;
 var leaseLifetime = 30 * 6e4;
 var viewLifetime = 6e4;
@@ -34544,9 +24705,9 @@ function cameraValid(camera) {
 function validateState(state) {
   const { boardId, selectedIds, selectedCount, viewport, focusedObjectId, returnViewport } = state;
   const validSelection2 = selectedIds.length <= maximumSelectedIds && selectedCount >= selectedIds.length && new Set(selectedIds).size === selectedIds.length;
-  const validFocus = focusedObjectId === void 0 || validId3.test(focusedObjectId);
+  const validFocus = focusedObjectId === void 0 || validId2.test(focusedObjectId);
   const validReturn = !returnViewport || Boolean(focusedObjectId && cameraValid(returnViewport));
-  if (!validId3.test(boardId) || !validSelection2 || !selectedIds.every((id) => validId3.test(id))) {
+  if (!validId2.test(boardId) || !validSelection2 || !selectedIds.every((id) => validId2.test(id))) {
     throw new HttpRequestError(400, "Invalid panel board or selection.");
   }
   if (!cameraValid(viewport) || !validFocus || !validReturn) {
@@ -34554,7 +24715,7 @@ function validateState(state) {
   }
 }
 function entryKey(actor, viewId) {
-  if (!validId3.test(viewId)) {
+  if (!validId2.test(viewId)) {
     throw new HttpRequestError(400, "Invalid panel view identity.");
   }
   return JSON.stringify([actor.id, viewId]);
@@ -34654,7 +24815,7 @@ function codeToString(value) {
   if (typeof name != "string") {
     return value.toString();
   }
-  return name[0].toLowerCase() + name.substring(1).replace(/[A-Z]/g, (c2) => "_" + c2.toLowerCase());
+  return name[0].toLowerCase() + name.substring(1).replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
 }
 var stringToCode;
 function codeFromString(value) {
@@ -34770,11 +24931,11 @@ function compressionNegotiate(available, requested, accepted2, headerNameAcceptE
   let response = null;
   let error = void 0;
   if (requested !== null && requested !== "identity") {
-    const found = available.find((c2) => c2.name === requested);
+    const found = available.find((c) => c.name === requested);
     if (found) {
       request = found;
     } else {
-      const acceptable = available.map((c2) => c2.name).join(",");
+      const acceptable = available.map((c) => c.name).join(",");
       error = new ConnectError(`unknown compression "${requested}": supported encodings are ${acceptable}`, Code.Unimplemented, {
         [headerNameAcceptEncoding]: acceptable
       });
@@ -34783,9 +24944,9 @@ function compressionNegotiate(available, requested, accepted2, headerNameAcceptE
   if (accepted2 === null || accepted2 === "") {
     response = request;
   } else {
-    const acceptNames = accepted2.split(",").map((n2) => n2.trim());
+    const acceptNames = accepted2.split(",").map((n) => n.trim());
     for (const name of acceptNames) {
-      const found = available.find((c2) => c2.name === name);
+      const found = available.find((c) => c.name === name);
       if (found) {
         response = found;
         break;
@@ -34842,7 +25003,7 @@ var EnvelopeDecoderImpl = class {
     this.buf = [];
   }
   get byteLength() {
-    return this.buf.reduce((a2, b) => a2 + b.byteLength, 0);
+    return this.buf.reduce((a, b) => a + b.byteLength, 0);
   }
   decode(chunk) {
     this.buf.push(chunk);
@@ -34877,11 +25038,11 @@ var EnvelopeDecoderImpl = class {
       return void 0;
     }
     const flags = this.headerView.getUint8(0);
-    const length3 = this.headerView.getUint32(1);
-    assertReadMaxBytes(this.readMaxBytes, length3, true);
+    const length = this.headerView.getUint32(1);
+    assertReadMaxBytes(this.readMaxBytes, length, true);
     return {
       flags,
-      data: new Uint8Array(length3)
+      data: new Uint8Array(length)
     };
   }
   // consume from buffer, fill target
@@ -34937,22 +25098,22 @@ function encodeEnvelope(flags, data) {
 }
 
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/protocol/async-iterable.js
-var __asyncValues = function(o2) {
+var __asyncValues = function(o) {
   if (!Symbol.asyncIterator) throw new TypeError("Symbol.asyncIterator is not defined.");
-  var m = o2[Symbol.asyncIterator], i2;
-  return m ? m.call(o2) : (o2 = typeof __values === "function" ? __values(o2) : o2[Symbol.iterator](), i2 = {}, verb("next"), verb("throw"), verb("return"), i2[Symbol.asyncIterator] = function() {
+  var m = o[Symbol.asyncIterator], i;
+  return m ? m.call(o) : (o = typeof __values === "function" ? __values(o) : o[Symbol.iterator](), i = {}, verb("next"), verb("throw"), verb("return"), i[Symbol.asyncIterator] = function() {
     return this;
-  }, i2);
-  function verb(n2) {
-    i2[n2] = o2[n2] && function(v) {
+  }, i);
+  function verb(n) {
+    i[n] = o[n] && function(v) {
       return new Promise(function(resolve, reject2) {
-        v = o2[n2](v), settle(resolve, reject2, v.done, v.value);
+        v = o[n](v), settle(resolve, reject2, v.done, v.value);
       });
     };
   }
-  function settle(resolve, reject2, d2, v) {
+  function settle(resolve, reject2, d, v) {
     Promise.resolve(v).then(function(v2) {
-      resolve({ value: v2, done: d2 });
+      resolve({ value: v2, done: d });
     }, reject2);
   }
 };
@@ -34961,34 +25122,34 @@ var __await = function(v) {
 };
 var __asyncGenerator = function(thisArg, _arguments, generator) {
   if (!Symbol.asyncIterator) throw new TypeError("Symbol.asyncIterator is not defined.");
-  var g = generator.apply(thisArg, _arguments || []), i2, q = [];
-  return i2 = Object.create((typeof AsyncIterator === "function" ? AsyncIterator : Object).prototype), verb("next"), verb("throw"), verb("return", awaitReturn), i2[Symbol.asyncIterator] = function() {
+  var g = generator.apply(thisArg, _arguments || []), i, q = [];
+  return i = Object.create((typeof AsyncIterator === "function" ? AsyncIterator : Object).prototype), verb("next"), verb("throw"), verb("return", awaitReturn), i[Symbol.asyncIterator] = function() {
     return this;
-  }, i2;
+  }, i;
   function awaitReturn(f) {
     return function(v) {
       return Promise.resolve(v).then(f, reject2);
     };
   }
-  function verb(n2, f) {
-    if (g[n2]) {
-      i2[n2] = function(v) {
-        return new Promise(function(a2, b) {
-          q.push([n2, v, a2, b]) > 1 || resume(n2, v);
+  function verb(n, f) {
+    if (g[n]) {
+      i[n] = function(v) {
+        return new Promise(function(a, b) {
+          q.push([n, v, a, b]) > 1 || resume(n, v);
         });
       };
-      if (f) i2[n2] = f(i2[n2]);
+      if (f) i[n] = f(i[n]);
     }
   }
-  function resume(n2, v) {
+  function resume(n, v) {
     try {
-      step2(g[n2](v));
-    } catch (e2) {
-      settle(q[0][3], e2);
+      step2(g[n](v));
+    } catch (e) {
+      settle(q[0][3], e);
     }
   }
-  function step2(r2) {
-    r2.value instanceof __await ? Promise.resolve(r2.value.v).then(fulfill, reject2) : settle(q[0][2], r2);
+  function step2(r) {
+    r.value instanceof __await ? Promise.resolve(r.value.v).then(fulfill, reject2) : settle(q[0][2], r);
   }
   function fulfill(value) {
     resume("next", value);
@@ -35000,16 +25161,16 @@ var __asyncGenerator = function(thisArg, _arguments, generator) {
     if (f(v), q.shift(), q.length) resume(q[0][0], q[0][1]);
   }
 };
-var __asyncDelegator = function(o2) {
-  var i2, p;
-  return i2 = {}, verb("next"), verb("throw", function(e2) {
-    throw e2;
-  }), verb("return"), i2[Symbol.iterator] = function() {
+var __asyncDelegator = function(o) {
+  var i, p;
+  return i = {}, verb("next"), verb("throw", function(e) {
+    throw e;
+  }), verb("return"), i[Symbol.iterator] = function() {
     return this;
-  }, i2;
-  function verb(n2, f) {
-    i2[n2] = o2[n2] ? function(v) {
-      return (p = !p) ? { value: __await(o2[n2](v)), done: false } : f ? f(v) : v;
+  }, i;
+  function verb(n, f) {
+    i[n] = o[n] ? function(v) {
+      return (p = !p) ? { value: __await(o[n](v)), done: false } : f ? f(v) : v;
     } : f;
   }
 };
@@ -35028,25 +25189,25 @@ function pipe(source2, ...rest) {
     if ((opt === null || opt === void 0 ? void 0 : opt.propagateDownStreamError) === true) {
       iterable = abortable = makeIterableAbortable(iterable);
     }
-    for (const t2 of transforms) {
-      iterable = t2(iterable);
+    for (const t of transforms) {
+      iterable = t(iterable);
     }
     const it = iterable[Symbol.asyncIterator]();
     try {
       for (; ; ) {
-        const r2 = yield __await(it.next());
-        if (r2.done === true) {
+        const r = yield __await(it.next());
+        if (r.done === true) {
           break;
         }
         if (!abortable) {
-          yield yield __await(r2.value);
+          yield yield __await(r.value);
           continue;
         }
         try {
-          yield yield __await(r2.value);
-        } catch (e2) {
-          yield __await(abortable.abort(e2));
-          throw e2;
+          yield yield __await(r.value);
+        } catch (e) {
+          yield __await(abortable.abort(e));
+          throw e;
         }
       }
     } finally {
@@ -35070,17 +25231,17 @@ function transformCatchFinally(catchFinally) {
       let err;
       const it = iterable[Symbol.asyncIterator]();
       for (; ; ) {
-        let r2;
+        let r;
         try {
-          r2 = yield __await(it.next());
-        } catch (e2) {
-          err = e2;
+          r = yield __await(it.next());
+        } catch (e) {
+          err = e;
           break;
         }
-        if (r2.done === true) {
+        if (r.done === true) {
           break;
         }
-        yield yield __await(r2.value);
+        yield yield __await(r.value);
       }
       const caught = yield __await(catchFinally(err));
       if (caught !== void 0) {
@@ -35391,11 +25552,11 @@ function parseLengthHint(lengthHint) {
   if (lengthHint === void 0 || lengthHint === null) {
     return [false, 0];
   }
-  const n2 = typeof lengthHint == "string" ? parseInt(lengthHint, 10) : lengthHint;
-  if (!Number.isSafeInteger(n2) || n2 < 0) {
-    return [false, n2];
+  const n = typeof lengthHint == "string" ? parseInt(lengthHint, 10) : lengthHint;
+  if (!Number.isSafeInteger(n) || n < 0) {
+    return [false, n];
   }
-  return [true, n2];
+  return [true, n];
 }
 async function untilFirst(iterable) {
   const it = iterable[Symbol.asyncIterator]();
@@ -35405,15 +25566,15 @@ async function untilFirst(iterable) {
       const w = {
         async next() {
           if (first !== null) {
-            const n2 = first;
+            const n = first;
             first = null;
-            return n2;
+            return n;
           }
           return await it.next();
         }
       };
       if (it.throw !== void 0) {
-        w.throw = (e2) => it.throw(e2);
+        w.throw = (e) => it.throw(e);
       }
       if (it.return !== void 0) {
         w.return = (value) => it.return(value);
@@ -35437,8 +25598,8 @@ function makeIterableAbortable(iterable) {
       });
       return resultPromise;
     },
-    throw(e2) {
-      return inner.throw(e2);
+    throw(e) {
+      return inner.throw(e);
     }
   };
   if (innerCandidate.return !== void 0) {
@@ -35453,7 +25614,7 @@ function makeIterableAbortable(iterable) {
         return aborted.state;
       }
       const f = () => {
-        return inner.throw(reason).then((r2) => r2.done === true ? "completed" : "caught", () => "rethrown");
+        return inner.throw(reason).then((r) => r.done === true ? "completed" : "caught", () => "rethrown");
       };
       if (resultPromise) {
         aborted = { reason, state: resultPromise.then(f, f) };
@@ -35480,7 +25641,7 @@ function createAsyncIterable(items) {
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/protocol/signals.js
 function createLinkedAbortController(...signals) {
   const controller = new AbortController();
-  const sa = signals.filter((s2) => s2 !== void 0).concat(controller.signal);
+  const sa = signals.filter((s) => s !== void 0).concat(controller.signal);
   for (const signal of sa) {
     if (signal.aborted) {
       onAbort.apply(signal);
@@ -35522,9 +25683,9 @@ function getAbortSignalReason(signal) {
   if (signal.reason !== void 0) {
     return signal.reason;
   }
-  const e2 = new Error("This operation was aborted");
-  e2.name = "AbortError";
-  return e2;
+  const e = new Error("This operation was aborted");
+  e.name = "AbortError";
+  return e;
 }
 
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/context-values.js
@@ -35572,7 +25733,7 @@ function createMethodImplSpec(method5, impl) {
   };
 }
 function createServiceImplSpec(service, impl) {
-  const s2 = { service, methods: {} };
+  const s = { service, methods: {} };
   for (const method5 of service.methods) {
     let fn = impl[method5.localName];
     if (typeof fn == "function") {
@@ -35583,9 +25744,9 @@ function createServiceImplSpec(service, impl) {
         throw new ConnectError(message, Code.Unimplemented);
       };
     }
-    s2.methods[method5.localName] = createMethodImplSpec(method5, fn);
+    s.methods[method5.localName] = createMethodImplSpec(method5, fn);
   }
-  return s2;
+  return s;
 }
 
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/trailer.js
@@ -35593,14 +25754,14 @@ var trailerFlag = 128;
 function trailerParse(data) {
   const headers3 = new Headers();
   const lines = new TextDecoder().decode(data).split("\r\n");
-  for (const line2 of lines) {
-    if (line2 === "") {
+  for (const line of lines) {
+    if (line === "") {
       continue;
     }
-    const i2 = line2.indexOf(":");
-    if (i2 > 0) {
-      const name = line2.substring(0, i2).trim();
-      const value = line2.substring(i2 + 1).trim();
+    const i = line.indexOf(":");
+    if (i > 0) {
+      const name = line.substring(0, i).trim();
+      const value = line.substring(i + 1).trim();
       headers3.append(name, value);
     }
   }
@@ -35809,7 +25970,7 @@ function normalizeIterable(desc, input) {
         next: () => it.next().then(transform)
       };
       if (it.throw !== void 0) {
-        res.throw = (e2) => it.throw(e2).then(transform);
+        res.throw = (e) => it.throw(e).then(transform);
       }
       if (it.return !== void 0) {
         res.return = (v) => it.return(v).then(transform);
@@ -35824,8 +25985,8 @@ function applyInterceptors(next, interceptors) {
   if (!interceptors) {
     return next;
   }
-  for (const i2 of interceptors.concat().reverse()) {
-    next = i2(next);
+  for (const i of interceptors.concat().reverse()) {
+    next = i(next);
   }
   return next;
 }
@@ -35836,34 +25997,34 @@ var __await2 = function(v) {
 };
 var __asyncGenerator2 = function(thisArg, _arguments, generator) {
   if (!Symbol.asyncIterator) throw new TypeError("Symbol.asyncIterator is not defined.");
-  var g = generator.apply(thisArg, _arguments || []), i2, q = [];
-  return i2 = Object.create((typeof AsyncIterator === "function" ? AsyncIterator : Object).prototype), verb("next"), verb("throw"), verb("return", awaitReturn), i2[Symbol.asyncIterator] = function() {
+  var g = generator.apply(thisArg, _arguments || []), i, q = [];
+  return i = Object.create((typeof AsyncIterator === "function" ? AsyncIterator : Object).prototype), verb("next"), verb("throw"), verb("return", awaitReturn), i[Symbol.asyncIterator] = function() {
     return this;
-  }, i2;
+  }, i;
   function awaitReturn(f) {
     return function(v) {
       return Promise.resolve(v).then(f, reject2);
     };
   }
-  function verb(n2, f) {
-    if (g[n2]) {
-      i2[n2] = function(v) {
-        return new Promise(function(a2, b) {
-          q.push([n2, v, a2, b]) > 1 || resume(n2, v);
+  function verb(n, f) {
+    if (g[n]) {
+      i[n] = function(v) {
+        return new Promise(function(a, b) {
+          q.push([n, v, a, b]) > 1 || resume(n, v);
         });
       };
-      if (f) i2[n2] = f(i2[n2]);
+      if (f) i[n] = f(i[n]);
     }
   }
-  function resume(n2, v) {
+  function resume(n, v) {
     try {
-      step2(g[n2](v));
-    } catch (e2) {
-      settle(q[0][3], e2);
+      step2(g[n](v));
+    } catch (e) {
+      settle(q[0][3], e);
     }
   }
-  function step2(r2) {
-    r2.value instanceof __await2 ? Promise.resolve(r2.value.v).then(fulfill, reject2) : settle(q[0][2], r2);
+  function step2(r) {
+    r.value instanceof __await2 ? Promise.resolve(r.value.v).then(fulfill, reject2) : settle(q[0][2], r);
   }
   function fulfill(value) {
     resume("next", value);
@@ -35875,35 +26036,35 @@ var __asyncGenerator2 = function(thisArg, _arguments, generator) {
     if (f(v), q.shift(), q.length) resume(q[0][0], q[0][1]);
   }
 };
-var __asyncValues2 = function(o2) {
+var __asyncValues2 = function(o) {
   if (!Symbol.asyncIterator) throw new TypeError("Symbol.asyncIterator is not defined.");
-  var m = o2[Symbol.asyncIterator], i2;
-  return m ? m.call(o2) : (o2 = typeof __values === "function" ? __values(o2) : o2[Symbol.iterator](), i2 = {}, verb("next"), verb("throw"), verb("return"), i2[Symbol.asyncIterator] = function() {
+  var m = o[Symbol.asyncIterator], i;
+  return m ? m.call(o) : (o = typeof __values === "function" ? __values(o) : o[Symbol.iterator](), i = {}, verb("next"), verb("throw"), verb("return"), i[Symbol.asyncIterator] = function() {
     return this;
-  }, i2);
-  function verb(n2) {
-    i2[n2] = o2[n2] && function(v) {
+  }, i);
+  function verb(n) {
+    i[n] = o[n] && function(v) {
       return new Promise(function(resolve, reject2) {
-        v = o2[n2](v), settle(resolve, reject2, v.done, v.value);
+        v = o[n](v), settle(resolve, reject2, v.done, v.value);
       });
     };
   }
-  function settle(resolve, reject2, d2, v) {
+  function settle(resolve, reject2, d, v) {
     Promise.resolve(v).then(function(v2) {
-      resolve({ value: v2, done: d2 });
+      resolve({ value: v2, done: d });
     }, reject2);
   }
 };
-var __asyncDelegator2 = function(o2) {
-  var i2, p;
-  return i2 = {}, verb("next"), verb("throw", function(e2) {
-    throw e2;
-  }), verb("return"), i2[Symbol.iterator] = function() {
+var __asyncDelegator2 = function(o) {
+  var i, p;
+  return i = {}, verb("next"), verb("throw", function(e) {
+    throw e;
+  }), verb("return"), i[Symbol.iterator] = function() {
     return this;
-  }, i2;
-  function verb(n2, f) {
-    i2[n2] = o2[n2] ? function(v) {
-      return (p = !p) ? { value: __await2(o2[n2](v)), done: false } : f ? f(v) : v;
+  }, i;
+  function verb(n, f) {
+    i[n] = o[n] ? function(v) {
+      return (p = !p) ? { value: __await2(o[n](v)), done: false } : f ? f(v) : v;
     } : f;
   }
 };
@@ -36016,9 +26177,9 @@ function copyHeaders(from, to) {
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/protocol/serialization.js
 function getJsonOptions(options) {
   var _a;
-  const o2 = Object.assign({}, options);
-  (_a = o2.ignoreUnknownFields) !== null && _a !== void 0 ? _a : o2.ignoreUnknownFields = true;
-  return o2;
+  const o = Object.assign({}, options);
+  (_a = o.ignoreUnknownFields) !== null && _a !== void 0 ? _a : o.ignoreUnknownFields = true;
+  return o;
 }
 function createMethodSerializationLookup(method5, binaryOptions, jsonOptions, limitOptions) {
   const inputBinary = limitSerialization(createBinarySerialization(method5.input, binaryOptions), limitOptions);
@@ -36052,16 +26213,16 @@ function createBinarySerialization(desc, options) {
     parse(data) {
       try {
         return fromBinary(desc, data, options);
-      } catch (e2) {
-        const m = e2 instanceof Error ? e2.message : String(e2);
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
         throw new ConnectError(`parse binary: ${m}`, Code.Internal);
       }
     },
     serialize(data) {
       try {
         return toBinary(desc, data, options);
-      } catch (e2) {
-        const m = e2 instanceof Error ? e2.message : String(e2);
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
         throw new ConnectError(`serialize binary: ${m}`, Code.Internal);
       }
     }
@@ -36071,22 +26232,22 @@ function createJsonSerialization(desc, options) {
   var _a, _b;
   const textEncoder = (_a = options === null || options === void 0 ? void 0 : options.textEncoder) !== null && _a !== void 0 ? _a : new TextEncoder();
   const textDecoder = (_b = options === null || options === void 0 ? void 0 : options.textDecoder) !== null && _b !== void 0 ? _b : new TextDecoder();
-  const o2 = getJsonOptions(options);
+  const o = getJsonOptions(options);
   return {
     parse(data) {
       try {
         const json = textDecoder.decode(data);
-        return fromJsonString(desc, json, o2);
-      } catch (e2) {
-        throw ConnectError.from(e2, Code.InvalidArgument);
+        return fromJsonString(desc, json, o);
+      } catch (e) {
+        throw ConnectError.from(e, Code.InvalidArgument);
       }
     },
     serialize(data) {
       try {
-        const json = toJsonString(desc, data, o2);
+        const json = toJsonString(desc, data, o);
         return textEncoder.encode(json);
-      } catch (e2) {
-        throw ConnectError.from(e2, Code.Internal);
+      } catch (e) {
+        throw ConnectError.from(e, Code.Internal);
       }
     }
   };
@@ -36235,10 +26396,10 @@ function createHandler(opt, trailerSerialization, spec) {
         [Symbol.asyncIterator]() {
           return {
             next: () => it.next(),
-            throw: (e2) => {
+            throw: (e) => {
               var _a, _b;
-              context.abort(e2);
-              return (_b = (_a = it.throw) === null || _a === void 0 ? void 0 : _a.call(it, e2)) !== null && _b !== void 0 ? _b : Promise.reject({ done: true });
+              context.abort(e);
+              return (_b = (_a = it.throw) === null || _a === void 0 ? void 0 : _a.call(it, e)) !== null && _b !== void 0 ? _b : Promise.reject({ done: true });
             },
             return: (v) => {
               var _a, _b;
@@ -36249,12 +26410,12 @@ function createHandler(opt, trailerSerialization, spec) {
         }
       },
       transformSerializeEnvelope(serialization.getO(type.binary)),
-      transformCatchFinally((e2) => {
-        context.abort(e2);
-        if (e2 instanceof ConnectError) {
-          setTrailerStatus(context.responseTrailer, e2);
-        } else if (e2 !== void 0) {
-          setTrailerStatus(context.responseTrailer, new ConnectError("internal error", Code.Internal, void 0, void 0, e2));
+      transformCatchFinally((e) => {
+        context.abort(e);
+        if (e instanceof ConnectError) {
+          setTrailerStatus(context.responseTrailer, e);
+        } else if (e !== void 0) {
+          setTrailerStatus(context.responseTrailer, new ConnectError("internal error", Code.Internal, void 0, void 0, e));
         }
         return {
           flags: trailerFlag,
@@ -36343,10 +26504,10 @@ function createHandler2(opt, spec) {
         [Symbol.asyncIterator]() {
           return {
             next: () => it.next(),
-            throw: (e2) => {
+            throw: (e) => {
               var _a, _b;
-              context.abort(e2);
-              return (_b = (_a = it.throw) === null || _a === void 0 ? void 0 : _a.call(it, e2)) !== null && _b !== void 0 ? _b : Promise.reject({ done: true });
+              context.abort(e);
+              return (_b = (_a = it.throw) === null || _a === void 0 ? void 0 : _a.call(it, e)) !== null && _b !== void 0 ? _b : Promise.reject({ done: true });
             },
             return: (v) => {
               var _a, _b;
@@ -36359,12 +26520,12 @@ function createHandler2(opt, spec) {
       transformSerializeEnvelope(serialization.getO(type.binary)),
       transformCompressEnvelope(compression.response, opt.compressMinBytes),
       transformJoinEnvelopes(),
-      transformCatchFinally((e2) => {
-        context.abort(e2);
-        if (e2 instanceof ConnectError) {
-          setTrailerStatus(context.responseTrailer, e2);
-        } else if (e2 !== void 0) {
-          setTrailerStatus(context.responseTrailer, new ConnectError("internal error", Code.Internal, void 0, void 0, e2));
+      transformCatchFinally((e) => {
+        context.abort(e);
+        if (e instanceof ConnectError) {
+          setTrailerStatus(context.responseTrailer, e);
+        } else if (e !== void 0) {
+          setTrailerStatus(context.responseTrailer, new ConnectError("internal error", Code.Internal, void 0, void 0, e));
         }
       }),
       { propagateDownStreamError: true }
@@ -36411,16 +26572,16 @@ function parseEncodingQuery(encoding) {
 }
 
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/protocol-connect/error-json.js
-var __rest = function(s2, e2) {
-  var t2 = {};
-  for (var p in s2) if (Object.prototype.hasOwnProperty.call(s2, p) && e2.indexOf(p) < 0)
-    t2[p] = s2[p];
-  if (s2 != null && typeof Object.getOwnPropertySymbols === "function")
-    for (var i2 = 0, p = Object.getOwnPropertySymbols(s2); i2 < p.length; i2++) {
-      if (e2.indexOf(p[i2]) < 0 && Object.prototype.propertyIsEnumerable.call(s2, p[i2]))
-        t2[p[i2]] = s2[p[i2]];
+var __rest = function(s, e) {
+  var t = {};
+  for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+    t[p] = s[p];
+  if (s != null && typeof Object.getOwnPropertySymbols === "function")
+    for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+      if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+        t[p[i]] = s[p[i]];
     }
-  return t2;
+  return t;
 };
 function errorFromJson(jsonValue, metadata, fallback2) {
   var _a;
@@ -36451,7 +26612,7 @@ function errorFromJson(jsonValue, metadata, fallback2) {
           value: base64Decode(detail.value),
           debug: detail.debug
         });
-      } catch (e2) {
+      } catch (e) {
         throw fallback2;
       }
     }
@@ -36459,25 +26620,25 @@ function errorFromJson(jsonValue, metadata, fallback2) {
   return error;
 }
 function errorToJson(error, jsonWriteOptions) {
-  const o2 = {
+  const o = {
     code: codeToString(error.code)
   };
   if (error.rawMessage.length > 0) {
-    o2.message = error.rawMessage;
+    o.message = error.rawMessage;
   }
   if (error.details.length > 0) {
-    o2.details = error.details.map((detail) => {
+    o.details = error.details.map((detail) => {
       if ("desc" in detail) {
         const msg = create(detail.desc, detail.value);
-        const i2 = {
+        const i = {
           type: detail.desc.typeName,
           value: toBinary(detail.desc, msg)
         };
         try {
-          i2.debug = toJson(detail.desc, msg, jsonWriteOptions);
-        } catch (e2) {
+          i.debug = toJson(detail.desc, msg, jsonWriteOptions);
+        } catch (e) {
         }
-        return i2;
+        return i;
       }
       return detail;
     }).map((_a) => {
@@ -36485,7 +26646,7 @@ function errorToJson(error, jsonWriteOptions) {
       return Object.assign(Object.assign({}, rest), { value: base64Encode(value, "std_raw") });
     });
   }
-  return o2;
+  return o;
 }
 function errorToJsonBytes(error, jsonWriteOptions) {
   const textEncoder = new TextEncoder();
@@ -36493,8 +26654,8 @@ function errorToJsonBytes(error, jsonWriteOptions) {
     const jsonObject = errorToJson(error, jsonWriteOptions);
     const jsonString = JSON.stringify(jsonObject);
     return textEncoder.encode(jsonString);
-  } catch (e2) {
-    const m = e2 instanceof Error ? e2.message : String(e2);
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
     throw new ConnectError(`failed to serialize Connect Error: ${m}`, Code.Internal);
   }
 }
@@ -36506,7 +26667,7 @@ function endStreamFromJson(data) {
   let jsonValue;
   try {
     jsonValue = JSON.parse(typeof data == "string" ? data : new TextDecoder().decode(data));
-  } catch (e2) {
+  } catch (e) {
     throw parseErr;
   }
   if (typeof jsonValue != "object" || jsonValue == null || Array.isArray(jsonValue)) {
@@ -36517,11 +26678,11 @@ function endStreamFromJson(data) {
     if (typeof jsonValue.metadata != "object" || jsonValue.metadata == null || Array.isArray(jsonValue.metadata)) {
       throw parseErr;
     }
-    for (const [key, values2] of Object.entries(jsonValue.metadata)) {
-      if (!Array.isArray(values2) || values2.some((value) => typeof value != "string")) {
+    for (const [key, values] of Object.entries(jsonValue.metadata)) {
+      if (!Array.isArray(values) || values.some((value) => typeof value != "string")) {
         throw parseErr;
       }
-      for (const value of values2) {
+      for (const value of values) {
         metadata.append(key, value);
       }
     }
@@ -36556,16 +26717,16 @@ function createEndStreamSerialization(options) {
         const jsonObject = endStreamToJson(data.metadata, data.error, options);
         const jsonString = JSON.stringify(jsonObject);
         return textEncoder.encode(jsonString);
-      } catch (e2) {
-        const m = e2 instanceof Error ? e2.message : String(e2);
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
         throw new ConnectError(`failed to serialize EndStreamResponse: ${m}`, Code.Internal);
       }
     },
     parse(data) {
       try {
         return endStreamFromJson(data);
-      } catch (e2) {
-        const m = e2 instanceof Error ? e2.message : String(e2);
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
         throw new ConnectError(`failed to parse EndStreamResponse: ${m}`, Code.InvalidArgument);
       }
     }
@@ -36770,13 +26931,13 @@ function createUnaryHandler(opt, spec, serialization) {
       const input = parseUnaryMessage(spec.method, type.binary, serialization, reqBody);
       const output = await invokeUnaryImplementation(spec, context, input, opt.interceptors);
       body = serialization.getO(type.binary).serialize(output);
-    } catch (e2) {
-      context.abort(e2);
+    } catch (e) {
+      context.abort(e);
       let error;
-      if (e2 instanceof ConnectError) {
-        error = e2;
+      if (e instanceof ConnectError) {
+        error = e;
       } else {
-        error = new ConnectError("internal error", Code.Internal, void 0, void 0, e2);
+        error = new ConnectError("internal error", Code.Internal, void 0, void 0, e);
       }
       status = codeToHttpStatus(error.code);
       context.responseHeader.set(headerContentType2, contentTypeUnaryJson);
@@ -36834,8 +26995,8 @@ function parseUnaryMessage(method5, useBinaryFormat, serialization, input) {
   }
   try {
     return fromJson(method5.input, input);
-  } catch (e2) {
-    throw ConnectError.from(e2, Code.InvalidArgument);
+  } catch (e) {
+    throw ConnectError.from(e, Code.InvalidArgument);
   }
 }
 function createStreamHandler(opt, spec, serialization, endStreamSerialization) {
@@ -36874,10 +27035,10 @@ function createStreamHandler(opt, spec, serialization, endStreamSerialization) {
         [Symbol.asyncIterator]() {
           return {
             next: () => it.next(),
-            throw: (e2) => {
+            throw: (e) => {
               var _a, _b;
-              context.abort(e2);
-              return (_b = (_a = it.throw) === null || _a === void 0 ? void 0 : _a.call(it, e2)) !== null && _b !== void 0 ? _b : Promise.reject({ done: true });
+              context.abort(e);
+              return (_b = (_a = it.throw) === null || _a === void 0 ? void 0 : _a.call(it, e)) !== null && _b !== void 0 ? _b : Promise.reject({ done: true });
             },
             return: (v) => {
               var _a, _b;
@@ -36888,15 +27049,15 @@ function createStreamHandler(opt, spec, serialization, endStreamSerialization) {
         }
       },
       transformSerializeEnvelope(serialization.getO(type.binary)),
-      transformCatchFinally((e2) => {
-        context.abort(e2);
+      transformCatchFinally((e) => {
+        context.abort(e);
         const end2 = {
           metadata: context.responseTrailer
         };
-        if (e2 instanceof ConnectError) {
-          end2.error = e2;
-        } else if (e2 !== void 0) {
-          end2.error = new ConnectError("internal error", Code.Internal, void 0, void 0, e2);
+        if (e instanceof ConnectError) {
+          end2.error = e;
+        } else if (e !== void 0) {
+          end2.error = new ConnectError("internal error", Code.Internal, void 0, void 0, e);
         }
         return {
           flags: endStreamFlag,
@@ -37095,9 +27256,9 @@ function asUint8ArrayArrayBuffer(bytes) {
   });
 }
 function wrapZLibErrors(promise, readMaxBytes) {
-  return promise.catch((e2) => {
+  return promise.catch((e) => {
     var _a;
-    const props = getNodeErrorProps(e2);
+    const props = getNodeErrorProps(e);
     let code = Code.Internal;
     let message = "decompression failed";
     switch (props.code) {
@@ -37115,7 +27276,7 @@ function wrapZLibErrors(promise, readMaxBytes) {
         }
         break;
     }
-    return Promise.reject(new ConnectError(message, code, void 0, void 0, e2));
+    return Promise.reject(new ConnectError(message, code, void 0, void 0, e));
   });
 }
 
@@ -37134,8 +27295,8 @@ function nodeHeaderToWebHeader(nodeHeaders) {
     } else if (typeof v == "number") {
       header.append(k, String(v));
     } else {
-      for (const e2 of v) {
-        header.append(k, e2);
+      for (const e of v) {
+        header.append(k, e);
       }
     }
   }
@@ -37145,26 +27306,26 @@ function webHeaderToNodeHeaders(headersInit, defaultNodeHeaders) {
   if (headersInit === void 0 && defaultNodeHeaders === void 0) {
     return void 0;
   }
-  const o2 = /* @__PURE__ */ Object.create(null);
+  const o = /* @__PURE__ */ Object.create(null);
   if (defaultNodeHeaders !== void 0) {
     if (Array.isArray(defaultNodeHeaders)) {
-      for (let i2 = 0; i2 + 1 < defaultNodeHeaders.length; i2 += 2) {
-        const key = defaultNodeHeaders[i2];
-        const value = defaultNodeHeaders[i2 + 1];
-        if (Array.isArray(o2[key])) {
-          o2[key].push(value);
-        } else if (typeof o2[key] == "string") {
-          o2[key] = [o2[key], value];
+      for (let i = 0; i + 1 < defaultNodeHeaders.length; i += 2) {
+        const key = defaultNodeHeaders[i];
+        const value = defaultNodeHeaders[i + 1];
+        if (Array.isArray(o[key])) {
+          o[key].push(value);
+        } else if (typeof o[key] == "string") {
+          o[key] = [o[key], value];
         } else {
-          o2[key] = value;
+          o[key] = value;
         }
       }
     } else {
       for (const [key, value] of Object.entries(defaultNodeHeaders)) {
         if (Array.isArray(value)) {
-          o2[key] = value.concat();
+          o[key] = value.concat();
         } else if (value !== void 0) {
-          o2[key] = value;
+          o[key] = value;
         }
       }
     }
@@ -37172,52 +27333,52 @@ function webHeaderToNodeHeaders(headersInit, defaultNodeHeaders) {
   if (headersInit !== void 0) {
     if (Array.isArray(headersInit)) {
       for (const [key, value] of headersInit) {
-        appendWebHeader(o2, key, value);
+        appendWebHeader(o, key, value);
       }
     } else if ("forEach" in headersInit) {
       if (typeof headersInit.forEach == "function") {
         headersInit.forEach((value, key) => {
-          appendWebHeader(o2, key, value);
+          appendWebHeader(o, key, value);
         });
       }
     } else {
       for (const [key, value] of Object.entries(headersInit)) {
-        appendWebHeader(o2, key, value);
+        appendWebHeader(o, key, value);
       }
     }
   }
-  return o2;
+  return o;
 }
-function appendWebHeader(o2, key, value) {
+function appendWebHeader(o, key, value) {
   key = key.toLowerCase();
-  const existing = o2[key];
+  const existing = o[key];
   if (Array.isArray(existing)) {
     existing.push(value);
   } else if (existing === void 0) {
-    o2[key] = value;
+    o[key] = value;
   } else {
-    o2[key] = [existing.toString(), value];
+    o[key] = [existing.toString(), value];
   }
 }
 
 // ../../../../node_modules/.pnpm/@connectrpc+connect-node@2._776f2cc8cd8b672833e46deb1c27bd76/node_modules/@connectrpc/connect-node/dist/esm/node-universal-handler.js
 import * as http2 from "node:http2";
-var __asyncValues3 = function(o2) {
+var __asyncValues3 = function(o) {
   if (!Symbol.asyncIterator) throw new TypeError("Symbol.asyncIterator is not defined.");
-  var m = o2[Symbol.asyncIterator], i2;
-  return m ? m.call(o2) : (o2 = typeof __values === "function" ? __values(o2) : o2[Symbol.iterator](), i2 = {}, verb("next"), verb("throw"), verb("return"), i2[Symbol.asyncIterator] = function() {
+  var m = o[Symbol.asyncIterator], i;
+  return m ? m.call(o) : (o = typeof __values === "function" ? __values(o) : o[Symbol.iterator](), i = {}, verb("next"), verb("throw"), verb("return"), i[Symbol.asyncIterator] = function() {
     return this;
-  }, i2);
-  function verb(n2) {
-    i2[n2] = o2[n2] && function(v) {
+  }, i);
+  function verb(n) {
+    i[n] = o[n] && function(v) {
       return new Promise(function(resolve, reject2) {
-        v = o2[n2](v), settle(resolve, reject2, v.done, v.value);
+        v = o[n](v), settle(resolve, reject2, v.done, v.value);
       });
     };
   }
-  function settle(resolve, reject2, d2, v) {
+  function settle(resolve, reject2, d, v) {
     Promise.resolve(v).then(function(v2) {
-      resolve({ value: v2, done: d2 });
+      resolve({ value: v2, done: d });
     }, reject2);
   }
 };
@@ -37248,10 +27409,10 @@ function universalRequestFromNodeRequest(nodeRequest, ...rest) {
     });
   } else {
     const nodeResponsOrRequest = nodeResponse !== null && nodeResponse !== void 0 ? nodeResponse : nodeRequest;
-    const onH1Error = (e2) => {
+    const onH1Error = (e) => {
       nodeRequest.off("error", onH1Error);
       nodeResponsOrRequest.off("close", onH1Close);
-      abortController.abort(connectErrorFromNodeReason(e2));
+      abortController.abort(connectErrorFromNodeReason(e));
     };
     const onH1Close = () => {
       nodeRequest.off("error", onH1Error);
@@ -37348,12 +27509,12 @@ async function universalResponseToNodeResponse(universalResponse, nodeResponse) 
       nodeResponse.once("end", resolve);
       nodeResponse.end();
     });
-  } catch (e2) {
+  } catch (e) {
     if (isWriteError) {
-      (_g = it === null || it === void 0 ? void 0 : it.throw) === null || _g === void 0 ? void 0 : _g.call(it, e2).catch(() => {
+      (_g = it === null || it === void 0 ? void 0 : it.throw) === null || _g === void 0 ? void 0 : _g.call(it, e).catch(() => {
       });
     }
-    throw connectErrorFromNodeReason(e2);
+    throw connectErrorFromNodeReason(e);
   } finally {
     (_h = it === null || it === void 0 ? void 0 : it.return) === null || _h === void 0 ? void 0 : _h.call(it).catch(() => {
     });
@@ -37883,17 +28044,61 @@ function toCommandReceipt(receipt) {
   });
 }
 
+// src/entrypoints/http/svg-preview-route.ts
+var maxTargets2 = 96;
+function readTargets2(wire) {
+  if (wire.length > maxTargets2) {
+    throw new HttpRequestError(400, "Too many SVG preview targets requested");
+  }
+  const seen = /* @__PURE__ */ new Set();
+  return wire.map(({ objectId, payloadVersion, edge }) => {
+    requireId(objectId);
+    if (payloadVersion === void 0 || !isSvgPreviewEdge(edge)) {
+      throw new HttpRequestError(
+        400,
+        "SVG preview targets require a payload version and valid edge"
+      );
+    }
+    const key = edge + ":" + objectId;
+    if (seen.has(key)) {
+      throw new HttpRequestError(400, "Duplicate SVG preview target");
+    }
+    seen.add(key);
+    return { objectId, payloadVersion, edge };
+  });
+}
+function createSvgPreviewRoute(application) {
+  return asyncUnaryRoute(WhiteboardService.method.getSvgPreviews, async (actor, request) => {
+    const boardId = requireId(request.boardId);
+    const targets2 = readTargets2(request.targets);
+    if (!application.getSvgPreviews) {
+      application.getObjectPayloads(actor, boardId, []);
+      return { boardId, processedCount: targets2.length };
+    }
+    const { previews, processedCount } = await application.getSvgPreviews(actor, boardId, targets2);
+    actor.authorizeRead?.(boardId);
+    return { boardId, previews: [...previews], processedCount };
+  });
+}
+
 // src/entrypoints/http/routes.ts
 function createWhiteboardRoutes(application) {
   const { getBoardScene, getObjectPayloads, moveObjects, getCommandReceipt } = WhiteboardService.method;
   return [
     createExportRoute(application),
-    unaryRoute(getBoardScene, (actor, request) => ({
-      boundedPayloadRead: true,
-      scene: toBoardScene(
-        application.getBoardScene(actor, requireId(request.boardId), canReadTrashedBoard(actor))
-      )
-    })),
+    createSvgPreviewRoute(application),
+    unaryRoute(getBoardScene, (actor, request) => {
+      const scene = application.getBoardScene(
+        actor,
+        requireId(request.boardId),
+        canReadTrashedBoard(actor)
+      );
+      return {
+        boundedPayloadRead: true,
+        scene: toBoardScene(scene),
+        svgPreviews: application.getSvgPreviews !== void 0 && !scene.access.trashed
+      };
+    }),
     unaryRoute(getObjectPayloads, (actor, request) => {
       const boardId = requireId(request.boardId);
       if (request.maxPayloadJsonBytes !== void 0) {
@@ -38578,7 +28783,6 @@ function createWhiteboardRequestHandler(options, guest) {
   const routes = {
     unary: new Map([
       ...createWhiteboardRoutes(application),
-      ...!guest ? [createConvertedEmbedSourceRoute(application)] : [],
       ...createMcpPanelViewRoutes(application, Date.now),
       ...studioRoutes,
       ...createCatalogRoutes(catalogApplication, options.catalogChanges),
@@ -38825,27 +29029,27 @@ var StateRecordReader = class {
   lines;
   structure = 0;
   async read() {
-    const line2 = await this.lines.next();
-    if (line2.done) {
+    const line = await this.lines.next();
+    if (line.done) {
       throw invalidArchive("Archive state is missing a record");
     }
-    this.structure += jsonStructure(line2.value);
+    this.structure += jsonStructure(line.value);
     if (this.structure > MAX_JSON_STRUCTURE) {
       throw archiveTooLarge();
     }
     try {
-      return JSON.parse(line2.value);
+      return JSON.parse(line.value);
     } catch (error) {
       throw invalidArchive("Invalid archive state JSON", { cause: error });
     }
   }
-  async section(length3, maximum) {
-    const count = archiveIndex(length3, maximum + 1);
-    const values2 = [];
+  async section(length, maximum) {
+    const count = archiveIndex(length, maximum + 1);
+    const values = [];
     for (let index = 0; index < count; index++) {
-      values2.push(await this.read());
+      values.push(await this.read());
     }
-    return values2;
+    return values;
   }
 };
 function restoreUnits(encoded, prior, payloadCount) {
@@ -38853,16 +29057,16 @@ function restoreUnits(encoded, prior, payloadCount) {
   if (!base || typeof base === "number") {
     throw invalidArchive("Archive delta has an invalid base");
   }
-  const length3 = archiveIndex(encoded.length, MAX_UNITS + 1);
+  const length = archiveIndex(encoded.length, MAX_UNITS + 1);
   const changes = archiveArray(encoded.changes);
-  if (changes.length > length3) {
+  if (changes.length > length) {
     throw invalidArchive("Archive delta contains too many changes");
   }
-  const restored = Array.from({ length: length3 }, (_, ordinal) => base.units[ordinal]);
+  const restored = Array.from({ length }, (_, ordinal) => base.units[ordinal]);
   let previousOrdinal = -1;
   for (const change of changes) {
     const pair = archiveArray(change);
-    const ordinal = archiveIndex(pair[0], length3);
+    const ordinal = archiveIndex(pair[0], length);
     if (pair.length !== 2 || previousOrdinal >= ordinal) {
       throw invalidArchive("Archive delta changes are out of order");
     }
@@ -38976,12 +29180,12 @@ function legacyStudioBackup(current, board, history, reader2, budget) {
   });
 }
 function projectState(header, contents, reader2, artifactId, history) {
-  const properties2 = archiveFields(header.properties);
-  if (properties2.size > MAX_PROPERTIES) {
+  const properties = archiveFields(header.properties);
+  if (properties.size > MAX_PROPERTIES) {
     throw archiveTooLarge();
   }
   const budget = { maximum: MAX_ARCHIVE_STATE_BYTES, bytes: 0, nodes: 0 };
-  const board = archiveRecord(reader2.payload(properties2.get("artifact"), budget));
+  const board = archiveRecord(reader2.payload(properties.get("artifact"), budget));
   const { title: title2 } = board;
   if (board.id !== artifactId) {
     throw invalidArchive("Archive manifest does not match the board identifier");
@@ -38997,8 +29201,8 @@ function projectState(header, contents, reader2, artifactId, history) {
   if (current === void 0) {
     throw invalidArchive("Archive contains no current board");
   }
-  const assets = archiveRecord(reader2.payload(properties2.get("assets"), budget));
-  const marker = properties2.get("studioII");
+  const assets = archiveRecord(reader2.payload(properties.get("assets"), budget));
+  const marker = properties.get("studioII");
   const details = marker === void 0 ? void 0 : archiveRecord(reader2.payload(marker, budget));
   const restore = details || legacyStudioBackup(current, board, history, reader2, budget);
   if (!restore) {
@@ -39156,12 +29360,12 @@ var ArchiveRecords = class {
       return retained;
     }
     const index = this.contents.length;
-    let length3 = 2 + elements2.length;
+    let length = 2 + elements2.length;
     const units = elements2.map((element) => {
       const bytes = this.elementBytes.get(element) ?? Buffer5.byteLength(JSON.stringify(element));
       this.elementBytes.set(element, bytes);
-      length3 += bytes;
-      if (length3 > MAX_ARCHIVE_BOARD_BYTES) {
+      length += bytes;
+      if (length > MAX_ARCHIVE_BOARD_BYTES) {
         throw new BackupLimit();
       }
       return this.payload(element);
@@ -39179,7 +29383,7 @@ var ArchiveRecords = class {
       this.content(elements2, fields3)
     ]);
     const current = this.content(state.elements, fields3);
-    const properties2 = Object.entries(state.properties).map(([field, value]) => [
+    const properties = Object.entries(state.properties).map(([field, value]) => [
       field,
       this.payload(value)
     ]);
@@ -39187,7 +29391,7 @@ var ArchiveRecords = class {
       version: 2,
       history,
       current,
-      properties: properties2,
+      properties,
       lengths: [this.texts.length, this.payloads.length, this.contents.length]
     });
     return Buffer5.from([header, ...this.texts, ...this.payloads, ...this.contents, ""].join("\n"));
@@ -39208,7 +29412,7 @@ function packBackupState(state) {
 import { Buffer as Buffer6 } from "node:buffer";
 import { createReadStream, createWriteStream } from "node:fs";
 import { open } from "node:fs/promises";
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { crc32, createInflateRaw } from "node:zlib";
@@ -39266,11 +29470,11 @@ async function readBytes(file, size, offset2) {
   const buffer = Buffer6.allocUnsafe(size);
   let read = 0;
   while (read < size) {
-    const block2 = await file.read(buffer, read, size - read, offset2 + read);
-    if (!block2.bytesRead) {
+    const block = await file.read(buffer, read, size - read, offset2 + read);
+    if (!block.bytesRead) {
       throw invalidZip();
     }
-    read += block2.bytesRead;
+    read += block.bytesRead;
   }
   return buffer;
 }
@@ -39279,14 +29483,14 @@ async function locateDirectory(file) {
   if (size > MAX_ARCHIVE_BYTES) {
     throw tooLargeZip();
   }
-  const length3 = Math.min(size, CENTRAL_END_LENGTH + MAX_ZIP_COMMENT);
-  const tail = await readBytes(file, length3, size - length3);
-  for (let index = length3 - CENTRAL_END_LENGTH; index >= 0; index--) {
+  const length = Math.min(size, CENTRAL_END_LENGTH + MAX_ZIP_COMMENT);
+  const tail = await readBytes(file, length, size - length);
+  for (let index = length - CENTRAL_END_LENGTH; index >= 0; index--) {
     if (tail.readUInt32LE(index) !== CENTRAL_END) {
       continue;
     }
     const recordLength = CENTRAL_END_LENGTH + tail.readUInt16LE(index + 20);
-    if (index + recordLength !== length3) {
+    if (index + recordLength !== length) {
       continue;
     }
     const count = tail.readUInt16LE(index + 10);
@@ -39296,7 +29500,7 @@ async function locateDirectory(file) {
       throw invalidZip("Invalid ZIP directory");
     }
     const offset2 = tail.readUInt32LE(index + 16);
-    const end2 = size - length3 + index;
+    const end2 = size - length + index;
     if (offset2 + tail.readUInt32LE(index + 12) !== end2) {
       throw invalidZip("Invalid ZIP directory");
     }
@@ -39413,7 +29617,7 @@ async function readEntries(archive, limitForName) {
       cursor = next;
       entries.push(entry);
     }
-    entries.sort((a2, b) => a2.offset - b.offset);
+    entries.sort((a, b) => a.offset - b.offset);
     if (cursor !== directory.end || entries[0]?.offset !== 0) {
       throw invalidZip();
     }
@@ -39472,7 +29676,7 @@ async function extractEntry(archive, entry, file) {
 async function extractEntries(archive, directory, entries) {
   const files = /* @__PURE__ */ new Map();
   for (const [index, entry] of entries.entries()) {
-    const path3 = join5(directory, "entry-" + index);
+    const path3 = join6(directory, "entry-" + index);
     await extractEntry(archive, entry, path3);
     files.set(entry.name, { path: path3, size: entry.size });
   }
@@ -39487,7 +29691,7 @@ async function extractZipAfterManifest(archive, directory, limitForName, manifes
   if (!manifestEntry) {
     throw invalidZip("ZIP archive is missing its manifest");
   }
-  const manifestPath = join5(directory, "manifest-entry");
+  const manifestPath = join6(directory, "manifest-entry");
   await extractEntry(archive, manifestEntry, manifestPath);
   const metadata = await manifest.read({ path: manifestPath, size: manifestEntry.size });
   const payloadEntries = entries.filter((entry) => entry !== manifestEntry);
@@ -39575,7 +29779,7 @@ async function writeZip(entries, limit) {
 }
 
 // src/infrastructure/platform/archives/backup-archive.ts
-async function writeBoardArchive(snapshot, maximumBytes) {
+async function writeBoardArchive(snapshot, maximumBytes2) {
   if (snapshot.assets.size + 2 > MAX_ARCHIVE_ENTRIES) {
     return void 0;
   }
@@ -39600,17 +29804,17 @@ async function writeBoardArchive(snapshot, maximumBytes) {
       { name: stateName, body: state, compressed: true },
       ...assets
     ],
-    maximumBytes
+    maximumBytes2
   );
 }
 
 // src/infrastructure/platform/archives/current-archive.ts
 import { Buffer as Buffer9 } from "node:buffer";
-import { createHash as createHash2 } from "node:crypto";
+import { createHash as createHash3 } from "node:crypto";
 import { closeSync, createReadStream as createReadStream2, openSync, readFileSync, readSync } from "node:fs";
-import { mkdtemp, readFile as readFile4, realpath as realpath2, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile as readFile5, realpath as realpath2, rm as rm2, writeFile as writeFile2 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join as join6 } from "node:path";
+import { dirname, join as join7 } from "node:path";
 var ARCHIVE_FORMAT = "luming-studio-archive";
 var ARCHIVE_VERSION = 4;
 var MANIFEST = "manifest.json";
@@ -39645,7 +29849,7 @@ function parseManifest(bytes) {
   }
 }
 async function readManifest(entry) {
-  const manifest = parseManifest(await readFile4(entry.path));
+  const manifest = parseManifest(await readFile5(entry.path));
   if (manifest.format !== ARCHIVE_FORMAT || manifest.version !== ARCHIVE_VERSION) {
     throw new ArchiveReadError("unsupportedVersion", "Only Studio ZIP v4 is supported");
   }
@@ -39684,7 +29888,7 @@ function archiveAssets(files, metadata) {
   return assets;
 }
 async function writePackedArchive(archivePath, body) {
-  const hash = createHash2("sha256");
+  const hash = createHash3("sha256");
   let bytes = 0;
   async function* boundedChunks() {
     for await (const chunk of body) {
@@ -39699,7 +29903,7 @@ async function writePackedArchive(archivePath, body) {
       yield chunk;
     }
   }
-  await writeFile(archivePath, boundedChunks(), { flag: "wx", mode: 384 });
+  await writeFile2(archivePath, boundedChunks(), { flag: "wx", mode: 384 });
   return hash.digest("hex");
 }
 async function discardStage(dispose, error) {
@@ -39720,13 +29924,13 @@ function readFailure(error, signature) {
 }
 async function stageCurrentArchive(chunks) {
   const temporaryRoot = await realpath2(tmpdir());
-  const stage = await mkdtemp(join6(temporaryRoot, "luming-ii-archive-"));
-  const archivePath = join6(stage, "source.zip");
+  const stage = await mkdtemp(join7(temporaryRoot, "luming-ii-archive-"));
+  const archivePath = join7(stage, "source.zip");
   function dispose() {
     if (dirname(stage) !== temporaryRoot) {
       throw new Error("Archive stage is outside its temporary directory");
     }
-    return rm(stage, { force: true, recursive: true });
+    return rm2(stage, { force: true, recursive: true });
   }
   let signature;
   try {
@@ -39955,8 +30159,8 @@ function historyWriter(connection, boardId) {
       );
     },
     object(revision2, objectId, before) {
-      const values2 = before ? objectValues(before) : absentObject;
-      insertObject.run(boardId, revision2, objectId, ...values2);
+      const values = before ? objectValues(before) : absentObject;
+      insertObject.run(boardId, revision2, objectId, ...values);
     },
     payload(revision2, objectId, before) {
       insertPayload.run(
@@ -40069,9 +30273,6 @@ function remapSource(value, name, resolveSource) {
   const source2 = optionalString2(value, name);
   return source2 ? resolveSource(source2, "reference") : source2;
 }
-function remapMarkup(text3, resolveSource) {
-  return rewriteAssetMarkup(text3, (source2) => resolveSource(source2, "text"));
-}
 function remapContent(value, resolveSource) {
   return rewriteAssetTextValues(value, resolveSource);
 }
@@ -40126,13 +30327,13 @@ function endpoint(value, side, fallback2, ids) {
     point: { x: numberValue(coords[0], "endpoint x"), y: numberValue(coords[1], "endpoint y") }
   };
 }
-function coordinatePairs(values2, field) {
-  if (values2.length % 2 !== 0) {
+function coordinatePairs(values, field) {
+  if (values.length % 2 !== 0) {
     throw new ArchiveObjectError(`Invalid archived ${field} coordinates.`);
   }
   const points = [];
-  for (let index = 0; index < values2.length; index += 2) {
-    points.push({ x: numberValue(values2[index], field), y: numberValue(values2[index + 1], field) });
+  for (let index = 0; index < values.length; index += 2) {
+    points.push({ x: numberValue(values[index], field), y: numberValue(values[index + 1], field) });
   }
   return points;
 }
@@ -40208,8 +30409,8 @@ function geometryDetail(element, geometry, ids) {
   }
 }
 function inkPoints(element, { width, height }) {
-  const values2 = element.points === void 0 ? [] : sequence2(element.points, "ink points");
-  return coordinatePairs(values2, "ink point").map(({ x, y }) => ({
+  const values = element.points === void 0 ? [] : sequence2(element.points, "ink points");
+  return coordinatePairs(values, "ink point").map(({ x, y }) => ({
     x: width === 0 ? x : x / width,
     y: height === 0 ? y : y / height
   }));
@@ -40237,14 +30438,14 @@ function textPayload(element, label2) {
   };
 }
 function documentBlock2(value, resolveSource) {
-  const block2 = record4(value, "document block");
-  const children = block2.children === void 0 ? [] : sequence2(block2.children, "child blocks");
-  const props = block2.props === void 0 ? {} : record4(block2.props, "document block props");
+  const block = record4(value, "document block");
+  const children = block.children === void 0 ? [] : sequence2(block.children, "child blocks");
+  const props = block.props === void 0 ? {} : record4(block.props, "document block props");
   return {
-    blockId: requiredId(block2.id, "document block identifier"),
-    type: stringValue2(block2.type, "document block type"),
+    blockId: requiredId(block.id, "document block identifier"),
+    type: stringValue2(block.type, "document block type"),
     props: remapContent(props, resolveSource),
-    content: remapContent(block2.content, resolveSource),
+    content: remapContent(block.content, resolveSource),
     children: children.map((child3) => documentBlock2(child3, resolveSource))
   };
 }
@@ -40257,7 +30458,7 @@ function documentPayload(value, title2, resolveSource) {
   return {
     title: title2,
     schemaVersion: 1,
-    blocks: blocks.map((block2) => documentBlock2(block2, resolveSource))
+    blocks: blocks.map((block) => documentBlock2(block, resolveSource))
   };
 }
 function todoSource2(value, origin) {
@@ -40343,15 +30544,6 @@ function cropValue(value) {
     zoom: numberValue(crop.zoom, "image crop zoom")
   };
 }
-function embedPayload(element, title2, resolveSource) {
-  const html = optionalString2(element.html, "embed markup");
-  return {
-    title: title2,
-    html: html === void 0 ? void 0 : remapMarkup(html, resolveSource),
-    sourceRevision: element.sourceRevision === void 0 ? void 0 : unsignedInteger(element.sourceRevision, "embed source revision"),
-    state: remapContent(element.state, resolveSource)
-  };
-}
 function payloadFor(element, context) {
   const { kind, label: label2, geometry, resolveSource, origin } = context;
   switch (kind) {
@@ -40370,10 +30562,6 @@ function payloadFor(element, context) {
       return { bodyKind: "todo", data: todoPayload(element.data, label2, origin) };
     case "table":
       return { bodyKind: "table", data: tablePayload(element.data, label2) };
-    case "html":
-    case "diagram":
-    case "chart":
-      return { bodyKind: "embed", data: embedPayload(element, label2, resolveSource) };
     case "image":
       return {
         bodyKind: "image",
@@ -40414,16 +30602,17 @@ var kinds = /* @__PURE__ */ new Set([
   "shape",
   "text",
   "image",
-  "html",
   "document",
   "table",
   "link",
   "note",
   "sticker",
-  "diagram",
-  "chart",
   "todo"
 ]);
+var retiredKinds = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
+function isRetiredCanvasObject(kind) {
+  return retiredKinds.has(kind);
+}
 var renamedKinds = /* @__PURE__ */ new Map([
   ["container", "section"],
   ["stroke", "ink"],
@@ -40432,6 +30621,9 @@ var renamedKinds = /* @__PURE__ */ new Map([
 var objectIdentifier = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/u;
 function sceneKind(element) {
   const type = stringValue2(element.type, "object type");
+  if (isRetiredCanvasObject(type)) {
+    throw new ArchiveObjectError("Archive contains retired whiteboard HTML objects.");
+  }
   if (type === "image" && element.video) {
     return "video";
   }
@@ -40462,9 +30654,9 @@ function prepareArchiveObject(objectId, element, ids, resolveSource, origin) {
     payload: payloadFor(element, { geometry, kind, label: label2, resolveSource, origin })
   };
 }
-function indexArchiveObjects(values2) {
+function indexArchiveObjects(values) {
   const ids = /* @__PURE__ */ new Set();
-  const objectsById = values2.map((value) => {
+  const objectsById = values.map((value) => {
     const element = record4(value, "object");
     const id = requiredId(element.id, "object identifier");
     if (!objectIdentifier.test(id)) {
@@ -40487,15 +30679,12 @@ var nativeKinds = /* @__PURE__ */ new Set([
   "text",
   "image",
   "video",
-  "html",
   "svg",
   "document",
   "table",
   "link",
   "note",
   "sticker",
-  "diagram",
-  "chart",
   "todo",
   "section",
   "ink",
@@ -40509,7 +30698,6 @@ var payloadKinds2 = /* @__PURE__ */ new Set([
   "todo",
   "table",
   "link",
-  "embed",
   "svg",
   "ink",
   "sticker",
@@ -40638,6 +30826,9 @@ function nativeObject(data, resolveSource, origin) {
   const objectId = requiredId(data.id, "object ID");
   const payloadVersion = optionalVersion(native.payloadVersion, "payload version");
   const bodyKind = optionalString2(native.bodyKind, "object content kind");
+  if (isRetiredCanvasObject(kind) || bodyKind === "embed") {
+    throw new ArchiveObjectError("Archive contains retired whiteboard HTML objects.");
+  }
   const invalidObject = !nativeKinds.has(kind) || !objectIdentifier2.test(objectId);
   const unknownBody = bodyKind !== void 0 && !payloadKinds2.has(bodyKind);
   const missingVersion = bodyKind === void 0 !== (payloadVersion === void 0);
@@ -40786,7 +30977,7 @@ function readVersions(restoration, revision2, sourceBoardId, objects, scene) {
   }
   return history;
 }
-function prepareArchiveScene(values2, resolveSource, origin, validate, restoration) {
+function prepareArchiveScene(values, resolveSource, origin, validate, restoration) {
   const metadata = boardMetadata(restoration);
   const sceneCache = /* @__PURE__ */ new Map();
   const readScene2 = restoration?.details ? nativeSceneReader(resolveSource, origin, validate) : legacySceneReader(resolveSource, origin);
@@ -40799,7 +30990,7 @@ function prepareArchiveScene(values2, resolveSource, origin, validate, restorati
     sceneCache.set(raw, objects2);
     return objects2;
   }
-  const objects = scene(values2);
+  const objects = scene(values);
   const history = restoration ? readVersions(restoration, metadata.revision, origin.sourceBoardId, objects, scene) : [];
   return {
     ...metadata,
@@ -40816,10 +31007,10 @@ var maximumDate = 8640000000000000n;
 function nullable(reader2) {
   return (value, name) => value === null ? null : reader2(value, name);
 }
-function oneOf(values2) {
+function oneOf(values) {
   return (value, name) => {
     const entry = stringValue2(value, name);
-    if (!values2.has(entry)) {
+    if (!values.has(entry)) {
       throw new ArchiveObjectError(`Invalid archived ${name}.`);
     }
     return entry;
@@ -40852,9 +31043,6 @@ function contentAnchor(value, name) {
       requiredId(unit.itemId, name);
       break;
     case "html":
-      sequence2(unit.nodeIds, name).forEach((id) => requiredId(id, name));
-      stringValue2(unit.sourceRevision, name);
-      unsigned(unit.sourceRevision, name);
       break;
     default:
       throw new ArchiveObjectError(`Invalid archived ${name} kind.`);
@@ -40990,8 +31178,8 @@ var actorColumns = {
   role: oneOf(roles)
 };
 function rows(value, name, columns) {
-  const values2 = value === void 0 ? [] : sequence2(value, name);
-  return values2.map((value2) => {
+  const values = value === void 0 ? [] : sequence2(value, name);
+  return values.map((value2) => {
     const row = record4(value2, name);
     return Object.fromEntries(
       Object.entries(columns).map(([key, read]) => [key, read(row[key], key)])
@@ -40999,8 +31187,8 @@ function rows(value, name, columns) {
   });
 }
 function actorRows(value) {
-  const values2 = value === void 0 ? [] : sequence2(value, "actors");
-  const translated = values2.map((entry) => {
+  const values = value === void 0 ? [] : sequence2(value, "actors");
+  const translated = values.map((entry) => {
     const actor = record4(entry, "actor");
     return { actor_id: actor.id, name: actor.name, kind: actor.kind, role: actor.role };
   });
@@ -41009,9 +31197,9 @@ function actorRows(value) {
 function optionalRecord(value, name) {
   return value === void 0 ? {} : record4(value, name);
 }
-function uniqueIds(values2, key, name) {
-  const ids = new Set(values2.map(key));
-  if (ids.size !== values2.length) {
+function uniqueIds(values, key, name) {
+  const ids = new Set(values.map(key));
+  if (ids.size !== values.length) {
     throw new ArchiveObjectError(`Duplicate archived ${name}.`);
   }
   return ids;
@@ -41063,7 +31251,7 @@ function checkThreads(threads, messages, anchors) {
     }
   }
 }
-function prepareRestoredMetadata(details, ownerActorId, resolveSource, boardRevision) {
+function prepareRestoredMetadata(details, ownerActorId, resolveSource) {
   const feedback = optionalRecord(details.feedback, "feedback details");
   const threads = rows(feedback.threads, "threads", threadColumns);
   const messages = rows(feedback.messages, "feedback messages", messageColumns);
@@ -41093,76 +31281,18 @@ function prepareRestoredMetadata(details, ownerActorId, resolveSource, boardRevi
       owner_actor_id: ownerActorId
     })),
     snapshots,
-    actors,
-    convertedEmbedSources: readConvertedEmbedSources(
-      details.convertedEmbedSources,
-      boardRevision,
-      resolveSource
-    )
+    actors
   };
 }
-var convertedSourceColumns = {
-  object_id: requiredId,
-  conversion_revision: unsigned,
-  payload_version: unsigned,
-  source_revision: unsigned,
-  embed_json: stringValue2
-};
-var embedFields = /* @__PURE__ */ new Set(["title", "html", "sourceRevision", "state"]);
-var embedBytes = new TextEncoder();
-function readConvertedEmbedSources(value, boardRevision, resolveSource) {
-  const name = "converted HTML sources";
-  const items = value === void 0 ? [] : sequence2(value, name);
-  if (items.length > 4e3) {
-    throw new ArchiveObjectError("Too many archived converted HTML sources.");
-  }
-  const ids = /* @__PURE__ */ new Set();
-  return items.map((item) => {
-    const entry = record4(item, "converted HTML source");
-    const objectId = requiredId(entry.objectId, "converted object ID");
-    const conversionRevision = within(boardRevision, 1n)(
-      entry.conversionRevision,
-      "conversion revision"
-    );
-    const payloadVersion = unsigned(entry.payloadVersion, "converted payload version");
-    const sourceRevision = unsigned(entry.sourceRevision, "converted HTML source revision");
-    const id = objectId + ":" + conversionRevision;
-    if (ids.has(id)) {
-      throw new ArchiveObjectError("Duplicate archived converted HTML source.");
-    }
-    ids.add(id);
-    const embed = record4(entry.embed, "converted HTML content");
-    const validFields = Object.keys(embed).every((field) => embedFields.has(field));
-    const validText2 = [embed.title, embed.html].every(
-      (field) => field === void 0 || typeof field === "string"
-    );
-    const matchingRevision = embed.sourceRevision === void 0 || unsigned(embed.sourceRevision, "converted embed revision") === sourceRevision;
-    if (!validFields || !validText2 || !matchingRevision) {
-      throw new ArchiveObjectError("Invalid archived converted HTML content.");
-    }
-    const rewritten = rewritePayloadAssetReferences("embed", embed, resolveSource);
-    const json = JSON.stringify(rewritten);
-    if (embedBytes.encode(json).byteLength > 1024 * 1024) {
-      throw new ArchiveObjectError("Archived converted HTML source is too large.");
-    }
-    return {
-      object_id: objectId,
-      conversion_revision: conversionRevision,
-      payload_version: payloadVersion,
-      source_revision: sourceRevision,
-      embed_json: json
-    };
-  });
-}
-function writeRows(connection, boardId, table, columns, values2) {
-  if (!values2.length) {
+function writeRows(connection, boardId, table, columns, values) {
+  if (!values.length) {
     return;
   }
   const keys = Object.keys(columns);
   const insert = connection.prepare(
     `INSERT INTO ${table} (board_id, ${keys.join(", ")}) VALUES (?, ${keys.map(() => "?").join(", ")})`
   );
-  for (const row of values2) {
+  for (const row of values) {
     insert.run(boardId, ...keys.map((key) => row[key] ?? null));
   }
 }
@@ -41179,13 +31309,6 @@ function writeRestoredMetadata(connection, boardId, metadata) {
     metadata.snapshots
   );
   writeRows(connection, boardId, "board_archive_actors", actorColumns, metadata.actors);
-  writeRows(
-    connection,
-    boardId,
-    "board_converted_embed_sources",
-    convertedSourceColumns,
-    metadata.convertedEmbedSources
-  );
 }
 
 // src/infrastructure/adapters/archives/publication.ts
@@ -41249,8 +31372,7 @@ function preparePublication(archive, { actorId: actorId2, boardId }, validate) {
   const metadata = details ? prepareRestoredMetadata(
     details,
     actorId2,
-    (source2, kind) => resolveSource(source2, source2.startsWith(prefix) ? kind : "text"),
-    scene.revision
+    (source2, kind) => resolveSource(source2, source2.startsWith(prefix) ? kind : "text")
   ) : void 0;
   return { ...scene, assetIds, metadata };
 }
@@ -41463,11 +31585,9 @@ function hasSuggestionReference(connection, boardId, source2, check) {
 }
 function hasReference(connection, boardId, source2) {
   const payloads = connection.prepare(`
-    SELECT body_kind, body_json FROM object_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+    SELECT body_kind, body_json FROM object_payloads WHERE board_id = ?1 AND body_kind <> 'embed' AND instr(body_json, ?2) > 0
     UNION ALL
-    SELECT body_kind, body_json FROM board_history_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
-    UNION ALL
-    SELECT 'embed', embed_json FROM board_converted_embed_sources WHERE board_id = ?1 AND instr(embed_json, ?2) > 0
+    SELECT body_kind, body_json FROM board_history_payloads WHERE board_id = ?1 AND body_kind <> 'embed' AND instr(body_json, ?2) > 0
   `);
   for (const { body_kind: kind, body_json: json } of payloads.iterate(boardId, source2)) {
     if (typeof kind !== "string" || typeof json !== "string") {
@@ -41579,8 +31699,8 @@ var archiveSchema = `
 `;
 
 // src/infrastructure/adapters/archives/index.ts
-function packWhiteboardBackup(snapshot, maximumBytes) {
-  return writeBoardArchive(snapshot, maximumBytes);
+function packWhiteboardBackup(snapshot, maximumBytes2) {
+  return writeBoardArchive(snapshot, maximumBytes2);
 }
 var rejectionReasons = /* @__PURE__ */ new Set([
   "invalidArchive",
@@ -41666,7 +31786,7 @@ function recordReadRejection(database, command, error) {
     (connection) => replayReceipt(connection, command, signature) ?? writeReceipt3(connection, command.actorId, signature, receipt)
   );
 }
-async function importCurrent(database, command, validate, onChanged) {
+async function importCurrent(database, command, validate, onChanged, onBoardImported) {
   let archive;
   try {
     archive = await stageCurrentArchive(command.chunks);
@@ -41682,16 +31802,17 @@ async function importCurrent(database, command, validate, onChanged) {
     );
     if (receipt.outcome.kind === "imported" && receipt.outcome.boardId === command.boardId) {
       onChanged?.();
+      onBoardImported?.(command.boardId);
     }
     return receipt;
   } finally {
     await archive.dispose();
   }
 }
-function createArchiveImportRepository(database, validate, checkSuggestionAsset, onChanged) {
+function createArchiveImportRepository(database, validate, checkSuggestionAsset, onChanged, onBoardImported) {
   database.write((connection) => connection.exec(archiveSchema));
   return {
-    importCurrent: (command) => importCurrent(database, command, validate, onChanged),
+    importCurrent: (command) => importCurrent(database, command, validate, onChanged, onBoardImported),
     getReceipt: (actorId2, commandId) => database.read((connection) => readReceipt(connection, actorId2, commandId)?.receipt),
     getAsset: (actorId2, boardId, assetId, allowTrashedOwner) => database.read(
       (connection) => readPublishedAsset(connection, actorId2, boardId, assetId, allowTrashedOwner)
@@ -41775,7 +31896,7 @@ function rewriteCopyPayload(bodyKind, bodyJson, scope2) {
 var maximumCopiedPayloadBytes = 32n * 1024n * 1024n;
 function payloadSize(connection, boardId) {
   const query = connection.prepare(
-    "SELECT COALESCE(SUM(length(CAST(body_json AS BLOB))), 0) AS bytes FROM object_payloads WHERE board_id = ?"
+    "SELECT COALESCE(SUM(length(CAST(body_json AS BLOB))), 0) AS bytes FROM object_payloads WHERE board_id = ?1 AND body_kind <> 'embed' AND object_id IN (SELECT object_id FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart'))"
   );
   query.setReadBigInts(true);
   const row = query.get(boardId);
@@ -41818,7 +31939,7 @@ function inspectCopy(connection, sourceBoardId, destinationBoardId) {
     }
   };
   const candidates = connection.prepare(
-    "SELECT object_id, body_kind, body_json FROM object_payloads WHERE board_id = ? AND body_kind IN ('image', 'video', 'link', 'document', 'embed', 'todo')"
+    "SELECT object_id, body_kind, body_json FROM object_payloads WHERE board_id = ? AND body_kind IN ('image', 'video', 'link', 'document', 'todo') AND object_id IN (SELECT object_id FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart'))"
   );
   try {
     for (const row of candidates.iterate(sourceBoardId)) {
@@ -41839,10 +31960,26 @@ function inspectCopy(connection, sourceBoardId, destinationBoardId) {
 function copyCurrentScene(connection, scope2) {
   const { sourceBoardId, destinationBoardId } = scope2;
   connection.prepare(
-    "INSERT INTO board_objects (board_id, object_id, kind, label, layer_index, x, y, width, height, rotation, geometry_version, locked, parent_id, group_id, appearance_json, detail_json) SELECT ?, object_id, kind, label, layer_index, x, y, width, height, rotation, 0, locked, parent_id, group_id, appearance_json, detail_json FROM board_objects WHERE board_id = ?"
-  ).run(destinationBoardId, sourceBoardId);
+    `
+      WITH retired AS (
+        SELECT object_id FROM board_objects WHERE board_id = ?1 AND kind IN ('html', 'diagram', 'chart')
+      )
+      INSERT INTO board_objects (board_id, object_id, kind, label, layer_index, x, y, width, height, rotation, geometry_version, locked, parent_id, group_id, appearance_json, detail_json)
+      SELECT ?2, object_id, kind, label, layer_index, x, y, width, height, rotation, 0, locked,
+        CASE WHEN parent_id IN (SELECT object_id FROM retired) THEN NULL ELSE parent_id END,
+        CASE WHEN group_id IN (SELECT object_id FROM retired) THEN NULL ELSE group_id END,
+        appearance_json,
+        CASE WHEN kind = 'connector' THEN json_remove(detail_json,
+          CASE WHEN json_extract(detail_json, '$.start.attachment.objectId') IN (SELECT object_id FROM retired)
+            THEN '$.start.attachment' ELSE '$.__retired_unused' END,
+          CASE WHEN json_extract(detail_json, '$.end.attachment.objectId') IN (SELECT object_id FROM retired)
+            THEN '$.end.attachment' ELSE '$.__retired_unused' END
+        ) ELSE detail_json END
+      FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart')
+      `
+  ).run(sourceBoardId, destinationBoardId);
   connection.prepare(
-    "INSERT INTO object_payloads (board_id, object_id, payload_version, body_kind, body_json) SELECT ?, object_id, 0, body_kind, body_json FROM object_payloads WHERE board_id = ?"
+    "INSERT INTO object_payloads (board_id, object_id, payload_version, body_kind, body_json) SELECT ?1, object_id, 0, body_kind, body_json FROM object_payloads WHERE board_id = ?2 AND body_kind <> 'embed' AND object_id IN (SELECT object_id FROM board_objects WHERE board_id = ?1)"
   ).run(destinationBoardId, sourceBoardId);
   connection.prepare(
     "INSERT INTO board_custom_colors (board_id, colors_json) SELECT ?, colors_json FROM board_custom_colors WHERE board_id = ?"
@@ -42152,195 +32289,6 @@ var catalogSchema = `
   WHERE NOT EXISTS (SELECT 1 FROM board_lifecycle AS lifecycle WHERE lifecycle.board_id = owner.board_id);
 `;
 
-// src/infrastructure/adapters/catalog/thumbnail-html.ts
-var svgNamespace2 = "http://www.w3.org/2000/svg";
-var htmlTags = new Set(
-  "article aside b blockquote br caption code dd div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hr i li main ol p pre section small span strong sub sup table tbody td th thead tr u ul".split(
-    " "
-  )
-);
-var svgTags2 = new Set(
-  "svg g path circle rect ellipse line polyline polygon text tspan defs clipPath marker linearGradient radialGradient stop".split(
-    " "
-  )
-);
-var excludedTags = new Set(
-  "audio canvas embed foreignObject head iframe link math meta noscript object script style template video".split(
-    " "
-  )
-);
-var svgAttributes2 = new Set(
-  "viewBox preserveAspectRatio width height x y x1 y1 x2 y2 cx cy r rx ry d points transform fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin opacity text-anchor dominant-baseline font-family font-size font-weight dx dy markerHeight markerWidth markerUnits orient refX refY gradientTransform gradientUnits offset stop-color stop-opacity".split(
-    " "
-  )
-);
-var cssProperties = new Set(
-  "background background-color border border-color border-radius border-style border-width box-sizing color column-gap display flex flex-basis flex-direction flex-grow flex-shrink flex-wrap font-family font-size font-style font-weight gap grid-area grid-auto-columns grid-auto-flow grid-auto-rows grid-column grid-row grid-template-areas grid-template-columns grid-template-rows height justify-content justify-items justify-self align-content align-items align-self left letter-spacing line-height margin margin-bottom margin-left margin-right margin-top max-height max-width min-height min-width opacity overflow padding padding-bottom padding-left padding-right padding-top position right row-gap text-align text-decoration text-overflow text-transform top bottom vertical-align white-space width word-break word-wrap z-index".split(
-    " "
-  )
-);
-var safeCssValue = /^[\w\s#.,%+'"()/-]+$/u;
-var safeCssFunctions = /* @__PURE__ */ new Set([
-  "calc",
-  "clamp",
-  "hsl",
-  "hsla",
-  "linear-gradient",
-  "max",
-  "min",
-  "minmax",
-  "radial-gradient",
-  "repeat",
-  "rgb",
-  "rgba"
-]);
-var safeSelector = /^[a-z\d_.#\s>+~-]+$/iu;
-var safeSvgValue = /^[\w\s#.,%+'()/-]+$/u;
-var safeId = /^[a-z_][\w-]{0,100}$/iu;
-var localSvgReference = /^url\(\s*#([a-z_][\w-]{0,100})\s*\)$/iu;
-var svgReferenceAttributes = /* @__PURE__ */ new Set([
-  "clip-path",
-  "fill",
-  "marker-end",
-  "marker-mid",
-  "marker-start",
-  "stroke"
-]);
-var maximumNodes = 400;
-var maximumDepth3 = 20;
-var maximumText = 3e3;
-function xml2(value) {
-  return value.replace(
-    new RegExp("\\p{Cc}|[\\uFFFE\\uFFFF]", "gu"),
-    (character) => /[\t\r\n]/u.test(character) ? character : ""
-  ).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
-function safeDeclaration(declaration) {
-  const colon = declaration.indexOf(":");
-  const property = declaration.slice(0, colon).trim().toLowerCase();
-  const value = declaration.slice(colon + 1).trim();
-  if (colon < 1 || !cssProperties.has(property) || !safeCssValue.test(value)) {
-    return [];
-  }
-  const functions = Array.from(value.matchAll(/(?<![\w-])([\w-]+)\s*\(/gu), (match) => match[1]);
-  return functions.every((name) => name && safeCssFunctions.has(name.toLowerCase())) ? [property + ":" + value] : [];
-}
-function safeDeclarations(value) {
-  return value.slice(0, 8e3).split(";").flatMap(safeDeclaration).join(";");
-}
-function safeSelectors(value, scope2) {
-  return value.split(",").flatMap((part) => {
-    const selector = part.trim();
-    if (!safeSelector.test(selector)) {
-      return [];
-    }
-    const local = selector.replace(/#([a-z_][\w-]*)/giu, scope2 + "-$1");
-    const root = /^(?:html\s+body|body|html)(?=[.#\s>+~]|$)/iu;
-    if (root.test(local)) {
-      return [local.replace(root, scope2)];
-    }
-    return [scope2 + " " + local];
-  });
-}
-function safeStylesheet(value, scope2) {
-  const rules = value.slice(0, 12e3).replace(/\/\*[\s\S]*?\*\//gu, "").split("}");
-  return rules.map((rule) => {
-    const [selectors, declarations2, nesting] = rule.split("{");
-    if (!selectors || !declarations2 || nesting !== void 0) {
-      return "";
-    }
-    const scoped = safeSelectors(selectors, scope2);
-    const style = safeDeclarations(declarations2);
-    return scoped.length && style ? scoped.join(",") + "{" + style + "}" : "";
-  }).join("");
-}
-function isElement2(node) {
-  return "tagName" in node;
-}
-function attribute(node, name) {
-  return node.attrs.find((value) => value.name === name && !value.namespace)?.value;
-}
-function svgAttribute2(name, value, id) {
-  const local = svgReferenceAttributes.has(name) ? localSvgReference.exec(value)?.[1] : void 0;
-  if (local) {
-    return [" " + name + '="url(#' + id + "-" + local + ')"'];
-  }
-  const literal = value.length <= 4096 && safeSvgValue.test(value) && !/url\s*\(/iu.test(value);
-  return svgAttributes2.has(name) && literal ? [" " + name + '="' + xml2(value) + '"'] : [];
-}
-function safeAttributes(node, svg, id) {
-  return node.attrs.flatMap(({ name, value, namespace: namespace2 }) => {
-    if (namespace2) {
-      return [];
-    }
-    if (name === "style") {
-      const style = safeDeclarations(value);
-      return style ? [' style="' + xml2(style) + '"'] : [];
-    }
-    if (name === "class" && /^[\w\s-]{1,300}$/u.test(value)) {
-      return [' class="' + xml2(value) + '"'];
-    }
-    if (name === "id" && safeId.test(value)) {
-      return [' id="' + id + "-" + value + '"'];
-    }
-    return svg ? svgAttribute2(name, value, id) : [];
-  }).join("");
-}
-function staticMarkup(node, budget, depth) {
-  if (depth > maximumDepth3 || budget.nodes <= 0) {
-    return "";
-  }
-  budget.nodes -= 1;
-  if ("value" in node) {
-    const text3 = node.value.slice(0, budget.characters);
-    budget.characters -= text3.length;
-    return xml2(text3);
-  }
-  if (!isElement2(node) || excludedTags.has(node.tagName)) {
-    return "";
-  }
-  if (attribute(node, "hidden") !== void 0 || attribute(node, "aria-hidden") === "true") {
-    return "";
-  }
-  const { tagName } = node;
-  const svg = node.namespaceURI === svgNamespace2;
-  const content = node.childNodes.map((child3) => staticMarkup(child3, budget, depth + 1)).join("");
-  if (!(svg ? svgTags2 : htmlTags).has(tagName)) {
-    return content;
-  }
-  const attributes2 = safeAttributes(node, svg, budget.id);
-  const ns = tagName === "svg" ? ' xmlns="' + svgNamespace2 + '"' : "";
-  return tagName === "br" || tagName === "hr" ? "<" + tagName + attributes2 + "/>" : "<" + tagName + ns + attributes2 + ">" + content + "</" + tagName + ">";
-}
-function childElement(node, tag2) {
-  return node?.childNodes.find(
-    (child3) => isElement2(child3) && child3.tagName === tag2
-  );
-}
-function sanitizeThumbnailHtml(source2, index) {
-  const document = parse(source2);
-  const html = childElement(document, "html");
-  const body = childElement(html, "body");
-  if (!body) {
-    return void 0;
-  }
-  const id = "thumbnail-html-" + index;
-  const budget = { id, nodes: maximumNodes, characters: maximumText };
-  const markup = body.childNodes.map((child3) => staticMarkup(child3, budget, 1)).join("");
-  if (!markup.trim()) {
-    return void 0;
-  }
-  const styles = [childElement(html, "head"), body].flatMap(
-    (root) => root?.childNodes.filter(
-      (child3) => isElement2(child3) && child3.tagName === "style"
-    ) ?? []
-  );
-  const css = styles.slice(0, 4).flatMap((style) => style.childNodes.map((child3) => "value" in child3 ? child3.value : "")).join("\n");
-  const stylesheet = safeStylesheet(css, "#" + id);
-  const bodyStyle = safeDeclarations(attribute(body, "style") ?? "");
-  return '<div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;overflow:hidden;font:14px sans-serif">' + (stylesheet && "<style>" + xml2(stylesheet) + "</style>") + '<div id="' + id + '" style="' + xml2("min-height:100%;" + bodyStyle) + '">' + markup + "</div></div>";
-}
-
 // src/infrastructure/adapters/catalog/thumbnail.ts
 var maximumObjects = 160;
 var maximumDetailedObjects = 32;
@@ -42392,7 +32340,7 @@ function readBounds(connection, boardId) {
       MIN(y - CASE WHEN rotation = 0 THEN 0.0 ELSE width / 2.0 END) AS top,
       MAX(x + width + CASE WHEN rotation = 0 THEN 0.0 ELSE height / 2.0 END) AS right,
       MAX(y + height + CASE WHEN rotation = 0 THEN 0.0 ELSE width / 2.0 END) AS bottom
-    FROM board_objects WHERE board_id = ?
+    FROM board_objects WHERE board_id = ? AND kind NOT IN ('html', 'diagram', 'chart')
   `).get(boardId);
   if (!row || row.total === 0) {
     return void 0;
@@ -42414,7 +32362,7 @@ function readRows2(connection, boardId, total) {
         SELECT slot + 1 FROM slots WHERE slot + 1 < ?2
       ), ordered AS (
       SELECT object_id, ROW_NUMBER() OVER (ORDER BY layer_index, object_id) - 1 AS slot
-      FROM board_objects WHERE board_id = ?1
+      FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart')
     ), sampled AS (
         SELECT ordered.* FROM ordered JOIN slots
           ON ordered.slot = CAST(slots.slot * ?3 / ?2 AS INTEGER)
@@ -42478,7 +32426,6 @@ function readObject2(row) {
   };
 }
 var payloadKinds3 = /* @__PURE__ */ new Map([
-  ["html", "embed"],
   ["document", "document"],
   ["todo", "todo"],
   ["sticker", "sticker"],
@@ -42495,7 +32442,7 @@ function readDetailedObjects(connection, boardId, objects) {
       AND length(CAST(body_json AS BLOB)) <= ?
   `);
   let remaining = maximumPayloadBytes;
-  return objects.map((object3, index) => {
+  return objects.map((object3) => {
     const bodyKind = payloadKinds3.get(object3.kind);
     if (!bodyKind || remaining === 0) {
       return object3;
@@ -42510,11 +32457,10 @@ function readDetailedObjects(connection, boardId, objects) {
       return object3;
     }
     const data = value;
-    const { html, src } = data;
+    const { src } = data;
     return {
       ...object3,
-      content: object3.kind === "html" ? void 0 : data,
-      html: object3.kind === "html" && typeof html === "string" ? sanitizeThumbnailHtml(html, index) : void 0,
+      content: data,
       image: object3.kind === "image" ? findImage(src) : void 0
     };
   });
@@ -42694,7 +32640,7 @@ function listRows(connection, lookup, condition, ordering) {
   const search = query ? [query.toLocaleLowerCase()] : [];
   const columns = ordering.columns + ", board_id";
   const boundary = after ? `WHERE (${columns}) > (${ordering.parameters})` : "";
-  const values2 = after ? ordering.values(after) : [];
+  const values = after ? ordering.values(after) : [];
   const statement = connection.prepare(`
     WITH visible AS (
       SELECT ${catalogColumns}, b.revision AS preview_revision
@@ -42709,7 +32655,7 @@ function listRows(connection, lookup, condition, ordering) {
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
-  return statement.all(actorId2, ...search, ...values2, limit, offset2);
+  return statement.all(actorId2, ...search, ...values, limit, offset2);
 }
 function listBoards2(connection, lookup) {
   const condition = lookup.pinnedOnly ? activePinnedBoards : activeBoards;
@@ -42929,7 +32875,7 @@ function saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt) {
   ).run(actorId2, receipt.commandId, sourceBoardId);
   return void 0;
 }
-function createCatalogRepository(database, recordLifecycleVersion, recordCreationVersion, onChanged) {
+function createCatalogRepository(database, recordLifecycleVersion, recordCreationVersion, onChanged, onBoardDuplicated) {
   database.write((connection) => connection.exec(catalogSchema));
   return {
     listBoards: (lookup) => database.read((connection) => listBoards2(connection, lookup)),
@@ -42942,6 +32888,7 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
     updatePreferences: (actorId2, changes) => database.write((connection) => updateWorkbenchPreferences(connection, actorId2, changes)),
     write: (work) => {
       let changed = false;
+      const duplicated = /* @__PURE__ */ new Set();
       const result = database.write(
         (connection) => work({
           getReceipt: (actorId2, commandId) => getReceipt(connection, actorId2, commandId),
@@ -42961,6 +32908,9 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
           duplicateBoard: (actorId2, sourceBoardId, receipt) => {
             const rejected8 = saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt);
             changed ||= rejected8 === void 0;
+            if (rejected8 === void 0) {
+              duplicated.add(receipt.board.boardId);
+            }
             return rejected8;
           },
           getManagedBoard: (actorId2, boardId) => getManagedBoard(connection, actorId2, boardId),
@@ -42992,6 +32942,9 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
       );
       if (changed) {
         onChanged?.();
+      }
+      for (const boardId of duplicated) {
+        onBoardDuplicated?.(boardId);
       }
       return result;
     }
@@ -43028,53 +32981,15 @@ function readBool(value, field) {
 }
 
 // src/infrastructure/adapters/feedback/content-source.ts
-var nonContentElements = /* @__PURE__ */ new Set(["head", "script", "style", "template", "noscript"]);
-var maximumHtmlLength = 1024 * 1024;
-function visibleElement(node) {
-  if (!("tagName" in node) || nonContentElements.has(node.tagName)) {
-    return false;
-  }
-  return !node.attrs.some(
-    ({ name, value }) => name === "hidden" || name === "aria-hidden" && value === "true"
-  );
-}
-function validateHtmlNodes(html, ids) {
-  if (html.length > maximumHtmlLength) {
-    return [];
-  }
-  const requested = new Set(ids);
-  const matches = /* @__PURE__ */ new Map();
-  const document = parse(html);
-  const nodes = [...document.childNodes];
-  for (let index = 0; index < nodes.length; index += 1) {
-    const node = nodes[index];
-    if (!node || !visibleElement(node)) {
-      continue;
-    }
-    const id = node.attrs.find((attribute2) => attribute2.name === "data-studio-id")?.value;
-    if (id && requested.has(id)) {
-      matches.set(id, (matches.get(id) ?? 0) + 1);
-    }
-    for (const child3 of node.childNodes) {
-      nodes.push(child3);
-    }
-  }
-  return ids.filter((id) => matches.get(id) === 1);
-}
 function contentData(row) {
   const data = JSON.parse(readText(row.body_json, "body_json"));
   return data;
-}
-function htmlOf(data) {
-  if (typeof data === "object" && data !== null && "html" in data) {
-    return typeof data.html === "string" ? data.html : void 0;
-  }
 }
 function readContentSource(connection, boardId, target2) {
   const statement = connection.prepare(`
     SELECT body_kind, payload_version, body_json
     FROM object_payloads
-    WHERE board_id = ? AND object_id = ?
+    WHERE board_id = ? AND object_id = ? AND body_kind IN ('document', 'todo')
   `);
   statement.setReadBigInts(true);
   const row = statement.get(boardId, target2.objectId);
@@ -43084,16 +32999,7 @@ function readContentSource(connection, boardId, target2) {
   const kind = readText(row.body_kind, "body_kind");
   const payloadVersion = readUnsigned2(row.payload_version, "payload_version");
   const data = contentData(row);
-  const { content } = target2;
-  const html = content.kind === "html" && kind === "embed" ? htmlOf(data) : void 0;
-  const htmlNodeIds = html !== void 0 && content.kind === "html" ? validateHtmlNodes(html, content.nodeIds) : void 0;
-  return { kind, payloadVersion, data, htmlNodeIds };
-}
-function versionFromText(value) {
-  if (typeof value !== "string" || !/^\d{1,20}$/u.test(value)) {
-    throw new Error("Invalid stored HTML anchor source revision.");
-  }
-  return BigInt(value);
+  return { kind, payloadVersion, data };
 }
 function unitIds(value) {
   if (!Array.isArray(value) || !value.every((id) => typeof id === "string")) {
@@ -43112,19 +33018,13 @@ function decodeFeedbackContentUnit(raw) {
   if (value.kind === "todo" && "itemId" in value) {
     return { kind: "todo", itemId: readText(value.itemId, "task identifier") };
   }
-  if (value.kind === "html" && "nodeIds" in value && "sourceRevision" in value) {
-    return {
-      kind: "html",
-      nodeIds: unitIds(value.nodeIds),
-      sourceRevision: versionFromText(value.sourceRevision)
-    };
+  if (value.kind === "html") {
+    return void 0;
   }
   throw new Error("Invalid stored content anchor unit.");
 }
 function encodeFeedbackContentUnit(unit) {
-  return JSON.stringify(
-    unit.kind === "html" ? { ...unit, sourceRevision: unit.sourceRevision.toString() } : unit
-  );
+  return JSON.stringify(unit);
 }
 
 // src/infrastructure/adapters/feedback/messages.ts
@@ -43365,6 +33265,10 @@ function version2(value) {
   }
   return BigInt(value);
 }
+var retiredObjectKinds2 = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
+function isRetiredFeedbackObject(kind) {
+  return retiredObjectKinds2.has(kind);
+}
 function point2(value) {
   const input = fields2(value);
   return { x: readFinite(input.x, "x"), y: readFinite(input.y, "y") };
@@ -43413,7 +33317,7 @@ function readSelectionSnapshot(value) {
   const frozenTargets = input.frozenTargets.map((entry) => {
     const source2 = fields2(entry);
     return { reference: targetReference(source2.reference), object: frozenObject(source2.object) };
-  });
+  }).filter(({ object: object3 }) => !isRetiredFeedbackObject(object3.kind));
   return {
     target: {
       kind: "selection",
@@ -43451,7 +33355,7 @@ var selectThreads = `
   FROM feedback_threads AS t
   JOIN feedback_messages AS m
     ON m.board_id = t.board_id AND m.thread_id = t.thread_id AND m.position = 0
-  LEFT JOIN board_objects AS live ON live.board_id = t.board_id AND live.object_id = t.object_id
+  LEFT JOIN board_objects AS live ON live.board_id = t.board_id AND live.object_id = t.object_id AND live.kind NOT IN ('html', 'diagram', 'chart')
   LEFT JOIN feedback_content_anchors AS content
     ON content.board_id = t.board_id AND content.thread_id = t.thread_id
 `;
@@ -43478,21 +33382,24 @@ function readAnchor(row) {
     x: readFinite(row.frozen_x, "frozen_x"),
     y: readFinite(row.frozen_y, "frozen_y")
   };
+  const frozenExcerpt = row.frozen_excerpt === null ? void 0 : readText(row.frozen_excerpt, "frozen_excerpt");
+  const boardAnchor = () => ({
+    target: { kind: "board", point: frozenPoint },
+    sourceBoardRevision,
+    frozenPoint,
+    frozenExcerpt,
+    targetMissing: false
+  });
   if (row.selection_json !== null) {
-    return {
-      ...readSelectionSnapshot(row.selection_json),
-      sourceBoardRevision,
-      frozenPoint,
-      targetMissing: false
-    };
+    const selection = readSelectionSnapshot(row.selection_json);
+    return selection.target.objects.length || selection.target.bounds ? { ...selection, sourceBoardRevision, frozenPoint, targetMissing: false } : boardAnchor();
   }
-  if (row.object_id === null) {
-    return {
-      target: { kind: "board", point: frozenPoint },
-      sourceBoardRevision,
-      frozenPoint,
-      targetMissing: false
-    };
+  if (row.object_id === null || isRetiredFeedbackObject(row.object_kind)) {
+    return boardAnchor();
+  }
+  const content = row.content_payload_version === null ? void 0 : decodeFeedbackContentUnit(row.content_unit_json);
+  if (!content && row.content_payload_version !== null) {
+    return boardAnchor();
   }
   const point3 = {
     objectId: readText(row.object_id, "object_id"),
@@ -43500,18 +33407,18 @@ function readAnchor(row) {
     v: readFinite(row.object_v, "object_v"),
     geometryVersion: readUnsigned2(row.object_geometry_version, "object_geometry_version")
   };
-  const target2 = row.content_payload_version === null ? { ...point3, kind: "object" } : {
+  const target2 = content ? {
     ...point3,
     kind: "content",
     payloadVersion: readUnsigned2(row.content_payload_version, "content_payload_version"),
-    content: decodeFeedbackContentUnit(row.content_unit_json)
-  };
+    content
+  } : { ...point3, kind: "object" };
   return {
     target: target2,
     sourceBoardRevision,
     frozenPoint,
     frozenObject: readFrozenObject(row),
-    frozenExcerpt: row.frozen_excerpt === null ? void 0 : readText(row.frozen_excerpt, "frozen_excerpt"),
+    frozenExcerpt,
     targetMissing: row.live_object_id === null
   };
 }
@@ -43658,7 +33565,7 @@ function getObject2(connection, boardId, objectId) {
            p.payload_version
     FROM board_objects AS o
     LEFT JOIN object_payloads AS p ON p.board_id = o.board_id AND p.object_id = o.object_id
-    WHERE o.board_id = ? AND o.object_id = ?
+    WHERE o.board_id = ? AND o.object_id = ? AND o.kind NOT IN ('html', 'diagram', 'chart')
   `);
   statement.setReadBigInts(true);
   const row = statement.get(boardId, objectId);
@@ -44298,7 +34205,7 @@ function decodePayload(text3) {
 var storedColor = /^#[0-9A-F]{6}$/u;
 function validateBoardCustomColors(colors) {
   const bounded2 = colors.length <= 64;
-  const canonical = colors.every((color3) => storedColor.test(color3));
+  const canonical = colors.every((color2) => storedColor.test(color2));
   if (!bounded2 || !canonical || new Set(colors).size !== colors.length) {
     throw new Error("Invalid board custom colors.");
   }
@@ -44322,6 +34229,47 @@ function writeBoardCustomColors(connection, boardId, colors) {
       INSERT INTO board_custom_colors (board_id, colors_json) VALUES (?, ?)
       ON CONFLICT (board_id) DO UPDATE SET colors_json = excluded.colors_json
     `).run(boardId, JSON.stringify(colors));
+}
+
+// src/infrastructure/adapters/whiteboard/retired-objects.ts
+var retiredKinds2 = "('html', 'diagram', 'chart')";
+var retiredObjectKinds3 = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
+function isRetiredObject({ kind }) {
+  return retiredObjectKinds3.has(kind);
+}
+function readRetiredIds(connection, boardId) {
+  const records = connection.prepare(`SELECT object_id FROM board_objects WHERE board_id = ? AND kind IN ${retiredKinds2}`).all(boardId);
+  return new Set(records.map(({ object_id }) => String(object_id)));
+}
+function hasRelationships({ parentId, groupId, detail }) {
+  return parentId !== void 0 || groupId !== void 0 || detail?.kind === "connector" && Boolean(detail.start.attachment ?? detail.end.attachment);
+}
+function discardReference(id, retired) {
+  return id !== void 0 && retired.has(id) ? void 0 : id;
+}
+function retainedDetail(detail, retired) {
+  if (detail?.kind !== "connector") {
+    return detail;
+  }
+  const { start, end: end2 } = detail;
+  const nextStart = start.attachment && retired.has(start.attachment.objectId) ? { point: start.point } : start;
+  const nextEnd = end2.attachment && retired.has(end2.attachment.objectId) ? { point: end2.point } : end2;
+  return nextStart === start && nextEnd === end2 ? detail : { ...detail, start: nextStart, end: nextEnd };
+}
+function detachRetiredObjects(objects, loadRetired) {
+  if (!objects.some(hasRelationships)) {
+    return objects;
+  }
+  const retired = loadRetired();
+  if (!retired.size) {
+    return objects;
+  }
+  return objects.map((object3) => ({
+    ...object3,
+    parentId: discardReference(object3.parentId, retired),
+    groupId: discardReference(object3.groupId, retired),
+    detail: retainedDetail(object3.detail, retired)
+  }));
 }
 
 // src/infrastructure/adapters/whiteboard/board-object-storage.ts
@@ -44773,10 +34721,10 @@ var historyPayloadSelection = `
     ${payloadHistoryJoin("target")}
   )
 `;
-function readVersionObjects(connection, boardId, revision2, objectIds) {
+function historyScene(objectIds) {
   const request = objectIds === void 0 ? "" : `${requestedObjects},`;
   const scope2 = objectIds === void 0 ? "" : requestedOnly;
-  const query = connection.prepare(`
+  return `
     WITH ${request} first_change AS (
       SELECT object_id, MIN(change_revision) AS change_revision
       FROM board_history_objects WHERE board_id = ?1 AND change_revision > ?2 ${scope2}
@@ -44792,16 +34740,32 @@ function readVersionObjects(connection, boardId, revision2, objectIds) {
         AND h.change_revision = change.change_revision
       WHERE h.kind IS NOT NULL
     )
+  `;
+}
+function readRetiredVersionIds(connection, boardId, revision2, objectIds) {
+  const query = connection.prepare(
+    `${historyScene(objectIds)} SELECT object_id FROM history_scene WHERE kind IN ${retiredKinds2}`
+  );
+  const rows2 = objectIds === void 0 ? query.all(boardId, revision2) : query.all(boardId, revision2, JSON.stringify(objectIds));
+  return new Set(rows2.map(({ object_id }) => String(object_id)));
+}
+function readVersionObjects(connection, boardId, revision2, objectIds) {
+  const query = connection.prepare(`
+    ${historyScene(objectIds)}
     SELECT geometry.*, ${payloadValue("payload_version")} AS payload_version
     FROM history_scene AS geometry
     LEFT JOIN object_payloads AS p INDEXED BY object_payloads_versions
       ON p.board_id = ?1 AND p.object_id = geometry.object_id
     ${payloadHistoryJoin("geometry")}
+    WHERE geometry.kind NOT IN ${retiredKinds2}
     ORDER BY geometry.layer_index, geometry.object_id
   `);
   query.setReadBigInts(true);
   const rows2 = objectIds === void 0 ? query.all(boardId, revision2) : query.all(boardId, revision2, JSON.stringify(objectIds));
-  return rows2.map(decodeSceneObject);
+  return detachRetiredObjects(
+    rows2.map(decodeSceneObject),
+    () => readRetiredVersionIds(connection, boardId, revision2)
+  );
 }
 function readVersionPayloads(connection, boardId, revision2, objectIds) {
   if (objectIds.length === 0) {
@@ -44809,7 +34773,7 @@ function readVersionPayloads(connection, boardId, revision2, objectIds) {
   }
   const query = connection.prepare(`
     ${historyPayloadSelection}
-    SELECT * FROM history_payloads WHERE payload_version IS NOT NULL
+    SELECT * FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'
   `);
   query.setReadBigInts(true);
   return query.all(boardId, revision2, JSON.stringify(objectIds)).map((row) => ({
@@ -44826,85 +34790,11 @@ function readVersionPayloadByteSize(connection, boardId, revision2, objectIds) {
   const query = connection.prepare(`
     ${historyPayloadSelection}
     SELECT COALESCE(SUM(length(CAST(body_json AS BLOB))), 0) AS byte_size
-    FROM history_payloads WHERE payload_version IS NOT NULL
+    FROM history_payloads WHERE payload_version IS NOT NULL AND body_kind <> 'embed'
   `);
   query.setReadBigInts(true);
   const row = query.get(boardId, revision2, JSON.stringify(objectIds));
   return storedVersion(row?.byte_size, "byte_size");
-}
-
-// src/infrastructure/adapters/whiteboard/converted-embed-sources.ts
-var convertedEmbedSourcesSchema = `
-  CREATE TABLE IF NOT EXISTS board_converted_embed_sources (
-    board_id TEXT NOT NULL REFERENCES boards (board_id) ON DELETE CASCADE,
-    object_id TEXT NOT NULL,
-    conversion_revision INTEGER NOT NULL CHECK (conversion_revision >= 0),
-    payload_version INTEGER NOT NULL CHECK (payload_version >= 0),
-    source_revision INTEGER NOT NULL CHECK (source_revision >= 0),
-    embed_json TEXT NOT NULL CHECK (json_valid(embed_json)),
-    PRIMARY KEY (board_id, object_id, conversion_revision)
-  ) STRICT;
-`;
-function storeConvertedEmbedSources(connection, boardId, sources) {
-  if (sources.length === 0) {
-    return;
-  }
-  const insert = connection.prepare(`
-    INSERT INTO board_converted_embed_sources (
-      board_id, object_id, conversion_revision, payload_version, source_revision, embed_json
-    ) VALUES (?, ?, ?, ?, ?, ?)
-  `);
-  for (const source2 of sources) {
-    insert.run(
-      boardId,
-      source2.objectId,
-      source2.conversionRevision,
-      source2.payloadVersion,
-      source2.sourceRevision,
-      JSON.stringify(source2.embed)
-    );
-  }
-}
-function decodeConvertedEmbedSource(row) {
-  return {
-    objectId: storedText(row.object_id, "object_id"),
-    conversionRevision: storedVersion(row.conversion_revision, "conversion_revision"),
-    payloadVersion: storedVersion(row.payload_version, "payload_version"),
-    sourceRevision: storedVersion(row.source_revision, "source_revision"),
-    embed: decodePayload(row.embed_json)
-  };
-}
-function readConvertedEmbedSource(connection, boardId, objectId, conversionRevision) {
-  const filter = conversionRevision === void 0 ? "" : "AND conversion_revision = ?";
-  const query = connection.prepare(`
-    SELECT object_id, conversion_revision, payload_version, source_revision, embed_json
-    FROM board_converted_embed_sources
-    WHERE board_id = ? AND object_id = ? ${filter}
-    ORDER BY conversion_revision DESC
-    LIMIT 1
-  `);
-  query.setReadBigInts(true);
-  const row = conversionRevision === void 0 ? query.get(boardId, objectId) : query.get(boardId, objectId, conversionRevision);
-  return row ? decodeConvertedEmbedSource(row) : void 0;
-}
-function listConvertedEmbedSources(connection, boardId, maximumBytes) {
-  const budget = connection.prepare(`
-    SELECT count(*) AS row_count, coalesce(sum(length(CAST(embed_json AS BLOB))), 0) AS bytes
-    FROM board_converted_embed_sources WHERE board_id = ?
-  `);
-  budget.setReadBigInts(true);
-  const counts = budget.get(boardId);
-  if (storedVersion(counts?.row_count, "row_count") > 4000n || storedVersion(counts?.bytes, "bytes") > maximumBytes) {
-    return void 0;
-  }
-  const query = connection.prepare(`
-    SELECT object_id, conversion_revision, payload_version, source_revision, embed_json
-    FROM board_converted_embed_sources
-    WHERE board_id = ?
-    ORDER BY object_id, conversion_revision
-  `);
-  query.setReadBigInts(true);
-  return query.all(boardId).map(decodeConvertedEmbedSource);
 }
 
 // src/infrastructure/adapters/whiteboard/board-edit-storage.ts
@@ -45045,7 +34935,7 @@ function decodeLayerRank(value) {
 }
 function readLayerRanks(connection, boardId) {
   const query = connection.prepare(`
-    SELECT object_id, layer_index FROM board_objects WHERE board_id = ?
+    SELECT object_id, layer_index FROM board_objects WHERE board_id = ? AND kind NOT IN ${retiredKinds2}
     ORDER BY layer_index, object_id
   `);
   query.setReadBigInts(true);
@@ -45184,8 +35074,7 @@ function applyBoardChanges(connection, board, changes, commit, getObjects) {
     order,
     layerPlacement,
     assets,
-    customColors,
-    convertedEmbedSources
+    customColors
   } = changes;
   saveAssets(connection, boardId, assets);
   const { metadataIds, normalizedLayerIds } = persistChanges(connection, boardId, {
@@ -45203,13 +35092,6 @@ function applyBoardChanges(connection, board, changes, commit, getObjects) {
   let boardRevision = board.revision;
   if (changed.size || customColors) {
     boardRevision = advanceBoardRevision(connection, boardId);
-    if (convertedEmbedSources?.length) {
-      storeConvertedEmbedSources(
-        connection,
-        boardId,
-        convertedEmbedSources.map((source2) => ({ ...source2, conversionRevision: boardRevision }))
-      );
-    }
     publishBoardVersion(connection, board, boardRevision, {
       ...commit,
       changedObjectCount: changed.size
@@ -45259,6 +35141,7 @@ function readMatchingCurrentPayloads(connection, boardId, references) {
     CROSS JOIN object_payloads AS p
       ON p.board_id = ? AND p.object_id = json_extract(expected.value, '$.objectId')
         AND p.payload_version = CAST(json_extract(expected.value, '$.payloadVersion') AS INTEGER)
+    WHERE p.body_kind <> 'embed'
   `);
   query.setReadBigInts(true);
   return query.all(JSON.stringify(references.map(serializedReference)), boardId).map((row) => ({
@@ -45306,6 +35189,7 @@ function readEditReceipt(connection, boardId, actorId2, commandId) {
   }
   const value = storedRecord(decodeJson(row.receipt_json, "receipt_json"), "receipt_json");
   const boardRevision = storedDecimalVersion(value.boardRevision, "boardRevision");
+  const restoredObjects = storedArray(value.objects, "objects").map(decodeReceiptObject).filter((object3) => !isRetiredObject(object3));
   return {
     signature: storedText(row.signature, "signature"),
     advancedRevision: value.advancedRevision === true || void 0,
@@ -45315,7 +35199,10 @@ function readEditReceipt(connection, boardId, actorId2, commandId) {
       outcome: {
         kind: "applied",
         boardRevision,
-        objects: storedArray(value.objects, "objects").map(decodeReceiptObject),
+        objects: detachRetiredObjects(
+          restoredObjects,
+          () => readRetiredVersionIds(connection, boardId, boardRevision)
+        ),
         ...readReceiptDetails(connection, boardId, boardRevision, value),
         customColors: optionalCustomColors(value.customColors),
         previousCustomColors: optionalCustomColors(value.previousCustomColors),
@@ -45469,9 +35356,9 @@ function storedInverse(value) {
   );
   return {
     kind: "changes",
-    objects: objects === void 0 ? void 0 : storedArray(objects, "inverse_objects").map(decodeReceiptObject),
+    objects: objects === void 0 ? void 0 : storedArray(objects, "inverse_objects").map(decodeReceiptObject).filter((object3) => !isRetiredObject(object3)),
     removedObjectIds: storedIds2(removedObjectIds, "inverse_removed_ids"),
-    payloads: payloads === void 0 ? void 0 : storedArray(payloads, "inverse_payloads").map(storedPayload),
+    payloads: payloads === void 0 ? void 0 : storedArray(payloads, "inverse_payloads").map(storedPayload).filter(({ bodyKind }) => bodyKind !== "embed"),
     removedPayloadObjectIds: storedIds2(removedPayloadObjectIds, "inverse_removed_payload_ids"),
     order: storedIds2(order, "inverse_order")
   };
@@ -45967,7 +35854,7 @@ var scopedScene = `
   ${sceneFields}
   FROM board_objects AS o
   ${payloadVersionJoin}
-  WHERE o.board_id = ?
+  WHERE o.board_id = ? AND o.kind NOT IN ${retiredKinds2}
 `;
 var listScene = `${scopedScene} ${sceneOrder}`;
 var listGroup = `${scopedScene} AND o.group_id = ? ${sceneOrder}`;
@@ -45977,6 +35864,7 @@ var listTargets = `
   FROM (SELECT DISTINCT value AS object_id FROM json_each(?)) AS target
   CROSS JOIN board_objects AS o ON o.board_id = ? AND o.object_id = target.object_id
   ${payloadVersionJoin}
+  WHERE o.kind NOT IN ${retiredKinds2}
   ${sceneOrder}
 `;
 function validateImportedObject(object3, isStaticSvg) {
@@ -46010,10 +35898,13 @@ function validateImportedObject(object3, isStaticSvg) {
     });
   }
 }
-function readObjects(connection, statement, ...params) {
+function readObjects(connection, boardId, statement, ...params) {
   const query = connection.prepare(statement);
   query.setReadBigInts(true);
-  return query.all(...params).map(decodeSceneObject);
+  return detachRetiredObjects(
+    query.all(...params).map(decodeSceneObject),
+    () => readRetiredIds(connection, boardId)
+  );
 }
 function readBoard2(connection, boardId) {
   const query = connection.prepare("SELECT title, revision FROM boards WHERE board_id = ?");
@@ -46035,7 +35926,7 @@ function readPayloads(connection, boardId, objectIds) {
   const query = connection.prepare(`
     SELECT object_id, payload_version, body_kind, body_json
     FROM object_payloads
-    WHERE board_id = ? AND object_id IN (SELECT value FROM json_each(?))
+    WHERE board_id = ? AND body_kind <> 'embed' AND object_id IN (SELECT value FROM json_each(?))
   `);
   query.setReadBigInts(true);
   return query.all(boardId, JSON.stringify(objectIds)).map((row) => ({
@@ -46055,17 +35946,17 @@ function readPayloadByteSize(connection, boardId, objectIds, revision2) {
   const query = connection.prepare(`
     SELECT coalesce(sum(octet_length(body_json)), 0) AS total_bytes
     FROM object_payloads
-    WHERE board_id = ? AND object_id IN (SELECT value FROM json_each(?))
+    WHERE board_id = ? AND body_kind <> 'embed' AND object_id IN (SELECT value FROM json_each(?))
   `);
   query.setReadBigInts(true);
   return storedVersion(query.get(boardId, JSON.stringify(objectIds))?.total_bytes, "total_bytes");
 }
-function readBackupAsset(connection, boardId, assetId, maximumBytes) {
+function readBackupAsset(connection, boardId, assetId, maximumBytes2) {
   const row = connection.prepare(`
       SELECT mime_type, CASE WHEN length(bytes) <= ? THEN bytes END AS bytes
       FROM board_archive_assets
       WHERE board_id = ? AND asset_id = ?
-    `).get(maximumBytes, boardId, assetId);
+    `).get(maximumBytes2, boardId, assetId);
   if (!row) {
     return void 0;
   }
@@ -46083,8 +35974,8 @@ function readBackupAsset(connection, boardId, assetId, maximumBytes) {
     }
   };
 }
-function readExportAsset(connection, boardId, assetId, maximumBytes) {
-  const result = readBackupAsset(connection, boardId, assetId, maximumBytes);
+function readExportAsset(connection, boardId, assetId, maximumBytes2) {
+  const result = readBackupAsset(connection, boardId, assetId, maximumBytes2);
   if (result?.kind !== "asset") {
     return result;
   }
@@ -46108,6 +35999,8 @@ function readReceipt4(connection, boardId, actorId2, commandId) {
     return void 0;
   }
   const data = storedRecord(decodeJson(row.receipt_json, "receipt_json"), "receipt_json");
+  const boardRevision = storedDecimalVersion(data.boardRevision, "boardRevision");
+  const objects = storedArray(data.objects, "objects").map(decodeReceiptObject).filter((object3) => !isRetiredObject(object3));
   return {
     signature: storedText(row.signature, "signature"),
     receipt: {
@@ -46115,8 +36008,11 @@ function readReceipt4(connection, boardId, actorId2, commandId) {
       commandId,
       outcome: {
         kind: "applied",
-        boardRevision: storedDecimalVersion(data.boardRevision, "boardRevision"),
-        objects: storedArray(data.objects, "objects").map(decodeReceiptObject)
+        boardRevision,
+        objects: detachRetiredObjects(
+          objects,
+          () => readRetiredVersionIds(connection, boardId, boardRevision)
+        )
       }
     }
   };
@@ -46179,19 +36075,18 @@ function createReader2(connection, ownerDisplayName) {
     getBoardCustomColors: (boardId) => readBoardCustomColors(connection, boardId),
     getBackupMetadata: (boardId, actorId2) => readBackupMetadata(connection, boardId, actorId2),
     getBackupDetails: (boardId) => readBackupDetails(connection, boardId),
-    getConvertedEmbedSource: (boardId, objectId, conversionRevision) => readConvertedEmbedSource(connection, boardId, objectId, conversionRevision),
-    listConvertedEmbedSources: (boardId, maximumBytes) => listConvertedEmbedSources(connection, boardId, maximumBytes),
-    getBackupAsset: (boardId, assetId, maximumBytes) => readBackupAsset(connection, boardId, assetId, maximumBytes),
-    listObjects: (boardId, limit) => limit === void 0 ? readObjects(connection, listScene, boardId) : readObjects(connection, listScene + " LIMIT ?", boardId, limit),
-    getObjects: (boardId, objectIds) => objectIds.length === 0 ? [] : readObjects(connection, listTargets, JSON.stringify(objectIds), boardId),
+    getBackupAsset: (boardId, assetId, maximumBytes2) => readBackupAsset(connection, boardId, assetId, maximumBytes2),
+    listObjects: (boardId, limit) => limit === void 0 ? readObjects(connection, boardId, listScene, boardId) : readObjects(connection, boardId, listScene + " LIMIT ?", boardId, limit),
+    getObjects: (boardId, objectIds) => objectIds.length === 0 ? [] : readObjects(connection, boardId, listTargets, JSON.stringify(objectIds), boardId),
     getPayloads: (boardId, objectIds) => readPayloads(connection, boardId, objectIds),
     payloadByteSize: (boardId, ids, revision2) => readPayloadByteSize(connection, boardId, ids, revision2),
-    getExportAsset: (boardId, assetId, maximumBytes) => readExportAsset(connection, boardId, assetId, maximumBytes),
+    getExportAsset: (boardId, assetId, maximumBytes2) => readExportAsset(connection, boardId, assetId, maximumBytes2),
     getReceipt: (boardId, actorId2, commandId) => readReceipt4(connection, boardId, actorId2, commandId),
     getEditReceipt: (boardId, actorId2, commandId) => readEditReceipt(connection, boardId, actorId2, commandId),
     listVersions: (boardId, before, limit) => readBoardVersions(connection, boardId, before, limit, ownerDisplayName),
     getVersion: (boardId, revision2) => readBoardVersion(connection, boardId, revision2, ownerDisplayName),
     listVersionObjects: (boardId, revision2, objectIds) => readVersionObjects(connection, boardId, revision2, objectIds),
+    hasRetiredObjectsAt: (boardId, revision2, ids) => ids.length > 0 && readRetiredVersionIds(connection, boardId, revision2, ids).size > 0,
     getVersionPayloads: (boardId, revision2, objectIds) => readVersionPayloads(connection, boardId, revision2, objectIds)
   };
 }
@@ -46220,14 +36115,14 @@ function readRelatedConnectors(connection, boardId, ids) {
     ${sceneOrder}
   `;
   const targets2 = JSON.stringify(ids);
-  return readObjects(connection, query, targets2, boardId, targets2, boardId, boardId);
+  return readObjects(connection, boardId, query, targets2, boardId, targets2, boardId, boardId);
 }
 function createPlanningReader(connection) {
   const reader2 = createReader2(connection);
   return {
     ...reader2,
-    listGroupObjects: (boardId, groupId) => readObjects(connection, listGroup, boardId, groupId),
-    listChildObjects: (boardId, parentId) => readObjects(connection, listChildren, boardId, parentId),
+    listGroupObjects: (boardId, groupId) => readObjects(connection, boardId, listGroup, boardId, groupId),
+    listChildObjects: (boardId, parentId) => readObjects(connection, boardId, listChildren, boardId, parentId),
     hasUsedObjectId: (boardId, objectId) => hasUsedObjectId(connection, boardId, objectId),
     listRelatedConnectors: (boardId, ids) => readRelatedConnectors(connection, boardId, ids)
   };
@@ -46256,19 +36151,27 @@ function createWriter(connection, markChange) {
         (ids) => reader2.getObjects(board.boardId, ids)
       );
       if (outcome.boardRevision > board.revision) {
-        markChange();
+        markChange(board.boardId, outcome.payloads);
       }
       return outcome;
     },
     saveEditReceipt: (actorId2, stored) => saveEditReceipt(connection, actorId2, stored)
   };
 }
-function writeBoardChanges(database, onChanged, work) {
+function writeBoardChanges(database, onChanged, work, onSvgCommitted) {
   let changed = false;
+  const svgChanges = [];
   const result = database.write(
     (connection) => work(
-      createWriter(connection, () => {
+      createWriter(connection, (boardId, payloads) => {
         changed = true;
+        if (onSvgCommitted && boardId && payloads) {
+          for (const { bodyKind, objectId, payloadVersion } of payloads) {
+            if (bodyKind === "svg") {
+              svgChanges.push([boardId, objectId, payloadVersion]);
+            }
+          }
+        }
       }),
       connection
     )
@@ -46276,21 +36179,23 @@ function writeBoardChanges(database, onChanged, work) {
   if (changed) {
     onChanged?.();
   }
+  for (const target2 of svgChanges) {
+    onSvgCommitted?.(...target2);
+  }
   return result;
 }
-function createWhiteboardRepository(database, onChanged, ownerDisplayName) {
+function createWhiteboardRepository(database, onChanged, ownerDisplayName, onSvgCommitted) {
   database.write((connection) => {
     connection.exec(whiteboardSchema);
     connection.exec(boardEditSchema);
-    connection.exec(convertedEmbedSourcesSchema);
     initializeBoardHistory(connection);
   });
   return {
     read: (work) => database.read((connection) => work(createReader2(connection, ownerDisplayName))),
-    write: (work) => writeBoardChanges(database, onChanged, work)
+    write: (work) => writeBoardChanges(database, onChanged, work, onSvgCommitted)
   };
 }
-function createBoardSuggestionRepository(database, onChanged) {
+function createBoardSuggestionRepository(database, onChanged, onSvgCommitted) {
   database.write((connection) => connection.exec(boardSuggestionsSchema));
   return {
     read: (work) => database.read(
@@ -46303,7 +36208,8 @@ function createBoardSuggestionRepository(database, onChanged) {
         ...writer2,
         ...createSuggestionQueries(connection),
         ...createSuggestionMutations(connection)
-      })
+      }),
+      onSvgCommitted
     )
   };
 }
@@ -46839,6 +36745,32 @@ function createRoomWorkspaceScope(repository) {
   });
 }
 
+// src/bootstrap/svg-preview-cache.ts
+function createBoardSvgPreviewCache(repository, runtime2, onError) {
+  return createSvgPreviewCache({
+    ...runtime2,
+    edges: svgPreviewEdges,
+    onError,
+    source: ({ boardId, objectId, payloadVersion }) => repository.read((reader2) => {
+      const [payload] = reader2.getPayloads(boardId, [objectId]);
+      if (payload?.bodyKind !== "svg" || payload.payloadVersion !== payloadVersion) {
+        return void 0;
+      }
+      const source2 = payload.data.source;
+      return typeof source2 === "string" ? source2 : void 0;
+    }),
+    current: ({ boardId, objectId, payloadVersion }) => repository.read((reader2) => {
+      const [object3] = reader2.getObjects(boardId, [objectId]);
+      return object3?.kind === "svg" && object3.payloadVersion === payloadVersion;
+    }),
+    list: (boardId) => repository.read(
+      (reader2) => reader2.listObjects(boardId).flatMap(
+        ({ kind, objectId, payloadVersion }) => kind === "svg" && payloadVersion !== void 0 ? [{ objectId, payloadVersion }] : []
+      )
+    )
+  });
+}
+
 // src/bootstrap/index.ts
 function createGuestWeb2(options, pickPort = randomInt) {
   return createGuestWeb({ ...options, pickPort });
@@ -46846,7 +36778,7 @@ function createGuestWeb2(options, pickPort = randomInt) {
 var loopback2 = "127.0.0.1";
 var maxPort = 65535;
 function digest(value) {
-  return createHash3("sha256").update(value).digest("hex");
+  return createHash4("sha256").update(value).digest("hex");
 }
 function equalToken(left, right) {
   const supplied = Buffer.from(left);
@@ -46889,12 +36821,15 @@ function stopListening(server) {
 }
 function createWhiteboardServer(options) {
   const database = openSqliteDatabase(options.databasePath);
-  const catalogChanges = createCatalogChangeEvents(randomUUID());
+  const catalogChanges = createCatalogChangeEvents(randomUUID2());
   const ownerDisplayName = options.sharing?.ownerDisplayName?.trim() || void 0;
   let server;
   let httpOptions;
   let rooms;
   let sharing;
+  let svgPreviews;
+  const enqueueSvg = (boardId, objectId, payloadVersion) => svgPreviews?.enqueue(boardId, objectId, payloadVersion);
+  const enqueueBoard = (boardId) => svgPreviews?.enqueueBoard(boardId);
   const boardChanges = {
     publish: (change) => rooms.publishContentChange(toRoomContentChange(change)),
     onError: options.onError
@@ -46903,10 +36838,15 @@ function createWhiteboardServer(options) {
     const repository = createWhiteboardRepository(
       database,
       catalogChanges.publish,
-      ownerDisplayName
+      ownerDisplayName,
+      enqueueSvg
     );
+    if (options.svgPreviews) {
+      svgPreviews = createBoardSvgPreviewCache(repository, options.svgPreviews, options.onError);
+    }
     const application = createWhiteboardApplication(repository, Date.now, {
       boardChanges,
+      svgPreviewCache: svgPreviews,
       renderPng: renderSvgPng,
       exportArchive: createBoardBackup(
         repository,
@@ -46919,24 +36859,26 @@ function createWhiteboardServer(options) {
       database,
       (object3) => validateImportedObject(object3, isWhiteboardSvgSource),
       (edit, source2) => hasBoardSuggestionAssetReference(decodeBoardSuggestionEdit(edit), source2),
-      catalogChanges.publish
+      catalogChanges.publish,
+      enqueueBoard
     );
     const catalog = createCatalogRepository(
       database,
       recordBoardLifecycleVersion,
       recordAgentBoardCreationVersion,
-      catalogChanges.publish
+      catalogChanges.publish,
+      enqueueBoard
     );
     const catalogApplication = createCatalogApplication(catalog, {
-      newBoardId: randomUUID,
+      newBoardId: randomUUID2,
       now: Date.now
     });
     const htmlPageApplication = createHtmlPageApplication(
       createHtmlPageRepository(database, catalogChanges.publish),
-      { now: Date.now, newPageId: randomUUID, fingerprint: digest }
+      { now: Date.now, newPageId: randomUUID2, fingerprint: digest }
     );
     const archiveApplication = createArchiveImportApplication(archives, {
-      newBoardId: randomUUID,
+      newBoardId: randomUUID2,
       now: Date.now,
       digest,
       prepareAsset: (boardId, assetId, content) => prepareBoardAsset(boardId, assetId, content, validateSvgUpload)
@@ -46949,11 +36891,11 @@ function createWhiteboardServer(options) {
       onChanged: (boardId) => rooms.publishDiscussionChange(boardId, "feedbackChanged")
     });
     const suggestions = createBoardSuggestionApplication(
-      createBoardSuggestionRepository(database, catalogChanges.publish),
+      createBoardSuggestionRepository(database, catalogChanges.publish, enqueueSvg),
       {
         decodeEdit: decodeBoardSuggestionEdit,
         now: Date.now,
-        newId: randomUUID,
+        newId: randomUUID2,
         digest,
         onChanged: (boardId) => rooms.publishDiscussionChange(boardId, "suggestionsChanged"),
         boardChanges,
@@ -46987,7 +36929,7 @@ function createWhiteboardServer(options) {
       digest,
       equalToken,
       newInvitationSeed: () => randomBytes(32).toString("hex"),
-      newGuestId: () => "guest-" + randomUUID(),
+      newGuestId: () => "guest-" + randomUUID2(),
       inviteOrigin: options.sharing?.inviteOrigin ?? (() => void 0)
     });
     rooms = createRoomsApplication(
@@ -46996,8 +36938,8 @@ function createWhiteboardServer(options) {
         return access?.isOwner && !access.name ? { ...access, name: ownerDisplayName } : access;
       }),
       { nowMillis: Date.now },
-      randomUUID(),
-      { mintGeneration: randomUUID, resolveScope: createRoomWorkspaceScope(repository) }
+      randomUUID2(),
+      { mintGeneration: randomUUID2, resolveScope: createRoomWorkspaceScope(repository) }
     );
     httpOptions = {
       application,
@@ -47059,7 +37001,11 @@ function createWhiteboardServer(options) {
         await stopListening(server);
       }
     } finally {
-      database.close();
+      try {
+        await svgPreviews?.close();
+      } finally {
+        database.close();
+      }
     }
   }
   function close() {
@@ -47191,8 +37137,13 @@ var guestWeb = createGuestWeb2({
   createHandler: (scope2, origin) => runtime.createGuestHandler({ scope: scope2, origin }),
   onError: reportFailure
 });
+var databasePath = readSetting(databaseVariable);
 var runtime = createWhiteboardServer({
-  databasePath: readSetting(databaseVariable),
+  databasePath,
+  svgPreviews: databasePath === ":memory:" ? void 0 : {
+    directory: join8(dirname2(databasePath), "svg-display-cache"),
+    worker: new URL("./svg-preview-worker.mjs", import.meta.url)
+  },
   serviceLifecycle: lifecycle2?.handle,
   resolveActor(request) {
     const supplied = suppliedToken(request.headers.authorization);

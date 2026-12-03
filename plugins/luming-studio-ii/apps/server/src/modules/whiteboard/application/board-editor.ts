@@ -72,7 +72,6 @@ export function createBoardEditorApplication(
           kind: 'content',
           signature,
           savedAtMillis: now(),
-          requireOwner: operation.kind === 'convertEmbedToSvg',
         },
         (writer, board) => planContentEdit(writer, board, operation),
         boardChanges,

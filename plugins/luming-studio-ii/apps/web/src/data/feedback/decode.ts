@@ -71,13 +71,6 @@ function readContent(content: WireContent['content']): FeedbackContentUnit {
     return { kind: 'todo', itemId: content.value };
   }
 
-  if (content.case === 'html') {
-    const { nodeIds, sourceRevision } = content.value;
-    if (sourceRevision !== undefined && validIds(nodeIds)) {
-      return { kind: 'html', nodeIds, sourceRevision };
-    }
-  }
-
   throw new Error('备注服务未返回有效的内容目标。');
 }
 
@@ -129,6 +122,9 @@ function readTarget({ target }: WireTarget): FeedbackTarget {
 
   if (target.case === 'contentPoint') {
     const { payloadVersion, content } = target.value;
+    if (content.case === 'html') {
+      return { kind: 'object', ...targetPoint(target.value) };
+    }
     if (payloadVersion === undefined) {
       throw new Error('备注服务缺少内容目标的正文版次。');
     }

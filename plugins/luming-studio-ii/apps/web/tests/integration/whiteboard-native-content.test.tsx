@@ -10,7 +10,7 @@ import type {
 } from '../../src/data/whiteboard/index.js';
 import { boardCommandId, createAppMock } from '../support/whiteboard-app-mock.js';
 
-type NativeKind = 'table' | 'html' | 'diagram' | 'svg' | 'sticker' | 'image';
+type NativeKind = 'table' | 'svg' | 'sticker' | 'image';
 type NativeValue = Exclude<WhiteboardPayload['body'], { kind: 'ink' }>;
 
 const boardId = 'native-edit-board';
@@ -30,10 +30,6 @@ const tableBody = {
       head: true,
     },
   },
-} as const satisfies NativeValue;
-const embedBody = {
-  kind: 'embed',
-  value: { html: '<p>初始源码</p>', sourceRevision: 0n, title: '图解', state: { votes: 1 } },
 } as const satisfies NativeValue;
 const picture = 'data:image/png;base64,AA';
 const pictureBody = {
@@ -78,20 +74,7 @@ function savedBody(
       return { kind: 'table', value: { text, data: { ...data, columnWidths: adjustedColumns } } };
     }
     case 'svgSource':
-    case 'convertEmbedToSvg':
       return { kind: 'svg', value: { source: edit.value.source } };
-    case 'embedSource':
-      return {
-        kind: 'embed',
-        value: {
-          ...native.value,
-          html: edit.value.html,
-          title: edit.value.title,
-          sourceRevision: edit.value.expectedSourceRevision + 1n,
-        },
-      };
-    case 'embedState':
-      return { kind: 'embed', value: { ...native.value, state: edit.value } };
     case 'sticker':
       return { kind: 'sticker', value: { ...edit.value } };
     case 'crop':
@@ -171,7 +154,6 @@ function nativeFixture(kind: NativeKind, initial: NativeValue, options: MockOpti
       const resized = width !== object.geometry.width;
       object = {
         ...object,
-        kind: edit.kind === 'convertEmbedToSvg' ? 'svg' : object.kind,
         payloadVersion: revision,
         geometry: { ...object.geometry, width },
         geometryVersion: resized ? object.geometryVersion + 1n : object.geometryVersion,
@@ -386,39 +368,6 @@ test('reports a stale SVG save and keeps the attempted source in the dialog', as
     expect(required<HTMLImageElement>(app.host, 'img[alt="原生对象"]').src).toContain(
       encodeURIComponent(svgSource),
     );
-  } finally {
-    app.dispose();
-  }
-});
-
-test('converts a legacy diagram to SVG with the same object ID and explicit versions', async () => {
-  const { app, writes } = nativeFixture('diagram', embedBody);
-  try {
-    await app.open(boardId);
-    await app.drag(selectPoint, selectPoint);
-    await app.click('查看原始 HTML');
-    expect(required(app.host, 'dialog[open] pre').textContent).toBe(embedBody.value.html);
-    expect(app.host.querySelector('iframe')).toBeNull();
-    await app.click('转为 SVG');
-    const field = required<HTMLTextAreaElement>(app.host, 'dialog[open] textarea');
-    await app.update(() => typeText(field, svgSource));
-    await app.click('保存');
-
-    expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({
-      objectId,
-      expectedPayloadVersion: 0n,
-      edit: {
-        kind: 'convertEmbedToSvg',
-        value: { source: svgSource, expectedGeometryVersion: 0n, expectedSourceRevision: 0n },
-      },
-    });
-    expect(app.host.querySelector('dialog[open]')).toBeNull();
-    await app.open(boardId, 'reopened');
-    expect(required<HTMLImageElement>(app.host, 'img[alt="原生对象"]').src).toContain(
-      encodeURIComponent(svgSource),
-    );
-    expect(app.host.querySelector('iframe')).toBeNull();
   } finally {
     app.dispose();
   }

@@ -9,6 +9,7 @@ import { toPayloadResult } from './payload.js';
 import { toCommandReceipt, toMoveCommand } from './receipt.js';
 import { requireId } from './request.js';
 import { toBoardScene } from './scene.js';
+import { createSvgPreviewRoute } from './svg-preview-route.js';
 import { canReadTrashedBoard, unaryRoute, type RouteEntry } from './unary-route.js';
 
 type ReceiptResponseInit = MessageInitShape<typeof GetCommandReceiptResponseSchema>;
@@ -19,12 +20,20 @@ export function createWhiteboardRoutes(application: WhiteboardApplication): read
 
   return [
     createExportRoute(application),
-    unaryRoute(getBoardScene, (actor, request) => ({
-      boundedPayloadRead: true,
-      scene: toBoardScene(
-        application.getBoardScene(actor, requireId(request.boardId), canReadTrashedBoard(actor)),
-      ),
-    })),
+    createSvgPreviewRoute(application),
+    unaryRoute(getBoardScene, (actor, request) => {
+      const scene = application.getBoardScene(
+        actor,
+        requireId(request.boardId),
+        canReadTrashedBoard(actor),
+      );
+
+      return {
+        boundedPayloadRead: true,
+        scene: toBoardScene(scene),
+        svgPreviews: application.getSvgPreviews !== undefined && !scene.access.trashed,
+      };
+    }),
     unaryRoute(getObjectPayloads, (actor, request) => {
       const boardId = requireId(request.boardId);
       if (request.maxPayloadJsonBytes !== undefined) {

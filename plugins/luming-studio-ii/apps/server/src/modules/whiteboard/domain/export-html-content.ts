@@ -10,11 +10,6 @@ import type { JsonObject, JsonValue } from './model.js';
 type AssetMap = ReadonlyMap<string, BoardExportAsset>;
 
 const assetUri = /^data:(?:image|video)\/[a-z\d.+-]+;base64,[a-z\d+/]+={0,2}$/iu;
-const markupAsset =
-  /(?:\b(?:src|href|poster)\s*=\s*["']|\burl\(\s*["']?)(\/studio-archive-assets\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128})(?=["'\s)])/gu;
-const csp =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-
 export const boardTableCss =
   '.board-export-table{box-sizing:border-box;width:100%;height:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font:17px/1.4 system-ui,sans-serif;background:#f5f5f5;color:#2d3142;border:1px solid #cdd0d5;border-radius:5px}' +
   '.board-export-table :is(th,td){padding:11px 13px;text-align:start;white-space:pre-wrap;overflow-wrap:anywhere;border-inline-end:1px solid #e1e2e5;border-block-end:1px solid #e1e2e5}' +
@@ -363,31 +358,4 @@ export function todoMarkup(value: JsonValue | undefined) {
   });
 
   return `<ul class="board-tasks">${rows.join('')}</ul>`;
-}
-
-function bridge(seed: JsonValue | undefined) {
-  const state = JSON.stringify(seed ?? null).replaceAll('<', '\\u003c');
-
-  return `<script>(()=>{let state=${state};const listeners=new Set();const load=()=>structuredClone(state);const save=(value)=>{const json=JSON.stringify(value);if(!value||typeof value!=='object'||Array.isArray(value)||!json||new TextEncoder().encode(json).length>65536)throw new TypeError('Invalid Studio state');state=JSON.parse(json);for(const listener of listeners)listener(load());};const onLoad=(listener)=>{listeners.add(listener);return()=>listeners.delete(listener);};Object.defineProperty(window,'studioEmbed',{value:Object.freeze({load,save,onLoad})});})()</script>`;
-}
-
-export function embedMarkup(data: JsonObject, assets: AssetMap, interactive = true) {
-  const html = typeof data.html === 'string' ? data.html : '';
-  const source = html.replaceAll(markupAsset, (match: string, previous: string) => {
-    const embedded = offlineAsset(previous, assets);
-
-    return embedded ? match.replace(previous, embedded) : match;
-  });
-  const body = source.replace(/^\s*<!doctype[^>]*>/iu, '');
-
-  const policy = interactive ? csp : csp.replace("script-src 'unsafe-inline'", "script-src 'none'");
-  const state = interactive ? bridge(data.state) : '';
-
-  return (
-    '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' +
-    policy +
-    '">' +
-    state +
-    body
-  );
 }

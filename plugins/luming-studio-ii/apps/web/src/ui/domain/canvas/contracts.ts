@@ -52,16 +52,13 @@ export type CanvasShape =
 
 export type CanvasContentKind =
   | 'native'
-  | 'html'
   | 'svg'
   | 'document'
   | 'todo'
   | 'table'
   | 'image'
   | 'video'
-  | 'link'
-  | 'diagram'
-  | 'chart';
+  | 'link';
 
 export type CanvasCustomObjectKind = `${string}:${string}`;
 
@@ -220,8 +217,7 @@ export interface CanvasNativeSourceRequest {
 
 type CanvasContentUnit =
   | { readonly kind: 'document'; readonly blockIds: readonly string[] }
-  | { readonly kind: 'todo'; readonly itemId: string }
-  | { readonly kind: 'html'; readonly nodeIds: readonly string[]; readonly sourceRevision: bigint };
+  | { readonly kind: 'todo'; readonly itemId: string };
 
 export interface CanvasContentAnnotationRequest {
   readonly target: CanvasContentUnit | { readonly kind: 'object' };
@@ -285,7 +281,6 @@ export interface CanvasObjectExtension {
   readonly blocksPlacement?: boolean;
   readonly activateOnDoubleClick?: boolean;
   readonly capturePointerTargetOnBodyDrag?: boolean;
-  readonly staticEmbed?: boolean;
   readonly bounds?: (context: CanvasObjectGeometryContext) => CanvasRect;
   readonly hitTest?: (context: CanvasObjectHitContext) => boolean;
   readonly isPassiveContentVisible?: (
@@ -457,5 +452,12 @@ export interface CanvasProps {
   readonly onGesturePreviewChange?: (preview: CanvasGesturePreview | undefined) => void;
   readonly remoteGesturePreviews?: readonly CanvasGesturePreview[];
   readonly onVisibleObjectsChange?: (ids: readonly string[]) => void;
+  readonly onVisibleViewportChange?: (
+    ids: readonly string[],
+    viewport: CanvasViewport,
+    size: CanvasViewportSize,
+    openingFitPending: boolean,
+  ) => void;
+  readonly immediateStaticZoom?: boolean;
   readonly ref?: Ref<CanvasHandle>;
 }

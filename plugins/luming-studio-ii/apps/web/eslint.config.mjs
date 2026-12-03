@@ -162,19 +162,6 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/ui/domain/objects/embed/' + scripts],
-    rules: {
-      'no-restricted-globals': [
-        'error',
-        {
-          globals: ['require', ...canvasGlobals.filter(({ name }) => name !== 'postMessage')],
-          checkGlobalObject: true,
-        },
-      ],
-      'base/no-browser-io': ['error', { frameMessaging: true }],
-    },
-  },
-  {
     files: [
       'ui/domain/objects/svg',
       'pages/html-page',

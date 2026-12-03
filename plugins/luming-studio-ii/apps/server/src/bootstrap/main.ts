@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { networkInterfaces, userInfo } from 'node:os';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -159,8 +160,16 @@ const guestWeb = createGuestWeb({
   createHandler: (scope, origin) => runtime.createGuestHandler({ scope, origin }),
   onError: reportFailure,
 });
+const databasePath = readSetting(databaseVariable);
 const runtime: ReturnType<typeof createWhiteboardServer> = createWhiteboardServer({
-  databasePath: readSetting(databaseVariable),
+  databasePath,
+  svgPreviews:
+    databasePath === ':memory:'
+      ? undefined
+      : {
+          directory: join(dirname(databasePath), 'svg-display-cache'),
+          worker: new URL('./svg-preview-worker.mjs', import.meta.url),
+        },
   serviceLifecycle: lifecycle?.handle,
   resolveActor(request) {
     const supplied = suppliedToken(request.headers.authorization);

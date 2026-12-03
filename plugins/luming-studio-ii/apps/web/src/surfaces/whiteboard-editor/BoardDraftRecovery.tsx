@@ -27,8 +27,6 @@ const draftTitles = new Map([
   ['document.commit', '文档'],
   ['todo.edit', '任务清单'],
   ['table.save', '表格'],
-  ['embed.save-source', 'HTML 源码'],
-  ['embed.save-state', 'HTML 交互状态'],
   ['sticker.select', '贴纸'],
   ['media.crop', '图片裁剪'],
   ['link.commit', '链接'],

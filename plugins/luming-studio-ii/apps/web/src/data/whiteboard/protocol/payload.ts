@@ -89,6 +89,10 @@ function readBody(
   body: ObjectPayload['body'],
   resolveAssetUrl: ResolveAssetUrl,
 ): WhiteboardPayload['body'] | undefined {
+  if (body.case === undefined || body.case === 'embed') {
+    return undefined;
+  }
+
   const { case: kind, value } = body;
 
   switch (kind) {
@@ -114,16 +118,6 @@ function readBody(
             schemaVersion: value.schemaVersion,
             blocks: value.blocks.map((block) => readDocumentBlock(block, resolveAssetUrl)),
           },
-        },
-      };
-    case 'embed':
-      return {
-        kind,
-        value: {
-          title: value.title,
-          html: value.html,
-          sourceRevision: value.sourceRevision,
-          state: value.state && toJson(ValueSchema, value.state),
         },
       };
     case 'svg':
@@ -166,8 +160,6 @@ function readBody(
       return { kind, points: value.points.map(readPoint) };
     case 'extension':
       return { kind, value: { schemaId: value.schemaId, data: value.data } };
-    case undefined:
-      return undefined;
   }
 }
 

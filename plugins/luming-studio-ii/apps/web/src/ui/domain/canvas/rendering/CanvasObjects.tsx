@@ -2,7 +2,6 @@ import { memo, useCallback, useMemo, useRef, useState, useSyncExternalStore } fr
 import type { CSSProperties, ReactNode } from 'react';
 
 import { builtInFrame, CanvasObjectContent } from '../adapters/index.js';
-import { hasEmbedCaption, type EmbedCaptionPlacement } from '../adapters/caption-metrics.js';
 import type { ResolvedConnection } from '../connectors/geometry.js';
 import type {
   CanvasObjectCapabilities,
@@ -43,7 +42,6 @@ interface CanvasObjectsProps {
   drafts?: readonly CanvasDraftView[];
   zoom?: number;
   sectionCaptionWidths?: ReadonlyMap<string, number>;
-  embedCaptionPlacements?: ReadonlyMap<string, EmbedCaptionPlacement>;
   activeZoom: CanvasObjectStore<number>;
   activeZoomIds: ReadonlySet<string>;
   activeEmbedId?: string;
@@ -86,7 +84,6 @@ interface CanvasRenderedObjectProps {
   selected?: boolean;
   singleSelected?: boolean;
   sectionCaptionWidth?: number;
-  embedCaption?: EmbedCaptionPlacement;
   keepPassiveContent?: boolean;
   embedActive?: boolean;
   canEdit?: boolean;
@@ -206,8 +203,7 @@ function objectStyle(
   const fill = object.fill?.toLowerCase();
   const pinnedNote = object.kind === 'note' && fill === '#f9e56f';
   const native = object.kind === 'document' || object.kind === 'todo';
-  const omitIdentity =
-    (native || object.kind === 'section' || object.kind === 'html') && rotation === 0;
+  const omitIdentity = (native || object.kind === 'section') && rotation === 0;
   const style: CanvasObjectStyle = {
     left: x,
     top: y,
@@ -249,13 +245,6 @@ function nativeBodyActive(
   return true;
 }
 
-function bodyInteractionMode(
-  mode: CanvasObjectCapabilities['content'],
-  extension: CanvasObjectExtension | undefined,
-) {
-  return extension?.staticEmbed ? 'passive' : mode;
-}
-
 function bodyInteraction(
   mode: CanvasObjectCapabilities['content'],
   draft: boolean,
@@ -276,9 +265,6 @@ const ownedFrameKinds = new Set<CanvasObjectDraft['kind']>([
   'link',
   'image',
   'video',
-  'html',
-  'diagram',
-  'chart',
 ]);
 
 function usesOwnedFrame(kind: CanvasObjectDraft['kind'], view: CanvasObjectExtension['View']) {
@@ -334,7 +320,7 @@ function hoverTitle(
 ) {
   const available = id !== undefined && !focusedReading;
   const { kind, label } = object;
-  const hasTitle = hasEmbedCaption(kind) || kind === 'document' || kind === 'todo';
+  const hasTitle = kind === 'document' || kind === 'todo';
 
   return available && hasTitle ? label : undefined;
 }
@@ -353,7 +339,6 @@ const CanvasObjectView = memo(
     selected = false,
     singleSelected,
     sectionCaptionWidth,
-    embedCaption,
     keepPassiveContent,
     embedActive = false,
     canEdit = false,
@@ -382,12 +367,11 @@ const CanvasObjectView = memo(
     const draft = id === undefined;
     const transparent = object.kind === 'section' && object.transparent;
     const mode = extension ? extension.capabilities.content : 'passive';
-    const bodyMode = bodyInteractionMode(mode, extension);
     const View = extension?.View;
     const root = useRef<HTMLDivElement>(null);
     const { embedded, revealing } = useContentTracking(root, {
       contentTracking,
-      mode: bodyMode,
+      mode,
       geometry,
       zoom,
       focusedReading,
@@ -403,7 +387,7 @@ const CanvasObjectView = memo(
     ].some(Boolean);
     const nativeActive = !View || nativeBodyActive(object.kind, geometry, zoom, bodySelected);
     const { interactive, blockedEmbed, inert } = bodyInteraction(
-      bodyMode,
+      mode,
       draft,
       embedActive,
       nativeActive,
@@ -476,7 +460,6 @@ const CanvasObjectView = memo(
           locked={locked === true}
           selected={selected}
           sectionCaptionWidth={sectionCaptionWidth}
-          embedCaption={embedCaption}
           mode={mode}
           Frame={frame?.Frame}
         />
@@ -600,7 +583,6 @@ export const CanvasObjects = memo(
     drafts,
     zoom = 1,
     sectionCaptionWidths,
-    embedCaptionPlacements,
     activeZoom,
     activeZoomIds,
     activeEmbedId,
@@ -720,7 +702,6 @@ export const CanvasObjects = memo(
           selected={selected}
           singleSelected={singleSelected}
           sectionCaptionWidth={sectionCaptionWidths?.get(id)}
-          embedCaption={viewing ? undefined : embedCaptionPlacements?.get(id)}
           keepPassiveContent={extension?.isPassiveContentVisible ? activeLabel : undefined}
           focusedReading={focused}
           expanded={expanded}

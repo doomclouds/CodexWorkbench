@@ -11,16 +11,23 @@ service WhiteboardService {
   rpc MoveObjects(MoveObjectsRequest) returns (MoveObjectsResponse);
   rpc GetCommandReceipt(GetCommandReceiptRequest) returns (GetCommandReceiptResponse);
   rpc ExportBoard(ExportBoardRequest) returns (ExportBoardResponse);
-  rpc GetConvertedEmbedSource(GetConvertedEmbedSourceRequest) returns (GetConvertedEmbedSourceResponse);
+  rpc GetConvertedEmbedSource(GetConvertedEmbedSourceRequest) returns (GetConvertedEmbedSourceResponse) {
+    option deprecated = true;
+  }
+  rpc GetSvgPreviews(GetSvgPreviewsRequest) returns (GetSvgPreviewsResponse);
 }
 
 message GetConvertedEmbedSourceRequest {
+  option deprecated = true;
+
   string board_id = 1;
   string object_id = 2;
   optional uint64 conversion_revision = 3;
 }
 
 message GetConvertedEmbedSourceResponse {
+  option deprecated = true;
+
   string object_id = 1;
   optional uint64 conversion_revision = 2;
   optional uint64 payload_version = 3;
@@ -62,7 +69,7 @@ enum BoardExportFormat {
   BOARD_EXPORT_FORMAT_PNG = 3;
   BOARD_EXPORT_FORMAT_HTML = 4;
   BOARD_EXPORT_FORMAT_ZIP = 5;
-  BOARD_EXPORT_FORMAT_HTML_SOURCE = 6;
+  BOARD_EXPORT_FORMAT_HTML_SOURCE = 6 [deprecated = true];
 }
 
 message ExportBoardResponse {
@@ -88,7 +95,7 @@ message ExportPngRegion {
   string html = 2;
   double width = 3;
   double height = 4;
-  optional bool scripted = 5;
+  optional bool scripted = 5 [deprecated = true];
 }
 
 message ExportBoardFile {
@@ -121,6 +128,31 @@ message GetBoardSceneRequest {
 message GetBoardSceneResponse {
   BoardScene scene = 1;
   bool bounded_payload_read = 2;
+  bool svg_previews = 3;
+}
+
+message SvgPreviewTarget {
+  string object_id = 1;
+  optional uint64 payload_version = 2;
+  uint32 edge = 3;
+}
+
+message GetSvgPreviewsRequest {
+  string board_id = 1;
+  repeated SvgPreviewTarget targets = 2;
+}
+
+message SvgPreview {
+  string object_id = 1;
+  optional uint64 payload_version = 2;
+  uint32 edge = 3;
+  bytes png = 4;
+}
+
+message GetSvgPreviewsResponse {
+  string board_id = 1;
+  repeated SvgPreview previews = 2;
+  uint32 processed_count = 3;
 }
 
 message GetObjectPayloadsRequest {

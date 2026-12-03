@@ -536,6 +536,7 @@ export function createCatalogRepository(
   recordLifecycleVersion: RecordLifecycleVersion,
   recordCreationVersion: RecordCreationVersion,
   onChanged?: () => void,
+  onBoardDuplicated?: (boardId: string) => void,
 ): CatalogRepository {
   database.write((connection) => connection.exec(catalogSchema));
 
@@ -555,6 +556,7 @@ export function createCatalogRepository(
       database.write((connection) => updateWorkbenchPreferences(connection, actorId, changes)),
     write: (work) => {
       let changed = false;
+      const duplicated = new Set<string>();
       const result = database.write((connection) =>
         work({
           getReceipt: (actorId, commandId) => getReceipt(connection, actorId, commandId),
@@ -574,6 +576,9 @@ export function createCatalogRepository(
           duplicateBoard: (actorId, sourceBoardId, receipt) => {
             const rejected = saveDuplicatedBoard(connection, actorId, sourceBoardId, receipt);
             changed ||= rejected === undefined;
+            if (rejected === undefined) {
+              duplicated.add(receipt.board.boardId);
+            }
 
             return rejected;
           },
@@ -608,6 +613,9 @@ export function createCatalogRepository(
 
       if (changed) {
         onChanged?.();
+      }
+      for (const boardId of duplicated) {
+        onBoardDuplicated?.(boardId);
       }
 
       return result;

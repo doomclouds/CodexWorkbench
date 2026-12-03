@@ -1,18 +1,10 @@
 import type { CanvasObject, CanvasObjectPayload } from '../../../src/ui/domain/canvas/index.js';
 import type { DocumentValue } from '../../../src/ui/domain/objects/document/index.js';
-import type { EmbedObjectValue } from '../../../src/ui/domain/objects/embed/index.js';
 import type { TableObjectValue } from '../../../src/ui/domain/objects/table/index.js';
 import type { TodoObjectSnapshot } from '../../../src/ui/domain/objects/todo/index.js';
 
 const sampleImage = new URL('../../../../../assets/icon.png', import.meta.url).href;
 const sampleVideo = new URL('./sample.webm', import.meta.url).href;
-const embedMarkup = {
-  html: '<section><h2>HTML 示例</h2><details><summary>查看说明</summary><p>可以修改源码并保存。</p></details></section>',
-  diagram:
-    '<section><h2>编辑回执</h2><ol><li>发出意图</li><li>校验版次</li><li>确认投影</li></ol></section>',
-  chart:
-    '<section><h2>阶段用时</h2><p>读取 <meter max="100" value="44">44</meter></p><p>布局 <meter max="100" value="21">21</meter></p></section>',
-};
 
 function documentValue(title: string): DocumentValue {
   return {
@@ -63,13 +55,6 @@ function tableValue(object: CanvasObject): TableObjectValue {
   };
 }
 
-function embedValue(object: CanvasObject): EmbedObjectValue {
-  const { kind } = object;
-  const html = kind === 'diagram' || kind === 'chart' ? embedMarkup[kind] : embedMarkup.html;
-
-  return { id: object.id, title: object.label, html, version: 1, sourceRevision: 1, state: null };
-}
-
 function initialBody(object: CanvasObject): unknown {
   switch (object.kind) {
     case 'document':
@@ -78,10 +63,6 @@ function initialBody(object: CanvasObject): unknown {
       return todoValue(object);
     case 'table':
       return tableValue(object);
-    case 'html':
-    case 'diagram':
-    case 'chart':
-      return embedValue(object);
     case 'svg':
       return {
         source:

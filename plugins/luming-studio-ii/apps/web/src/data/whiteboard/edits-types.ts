@@ -92,7 +92,6 @@ export type WhiteboardInitialPayload =
   | { readonly kind: 'todo'; readonly value: WhiteboardTodoContent }
   | { readonly kind: 'sticker'; readonly value: WhiteboardStickerContent }
   | { readonly kind: 'link'; readonly value: Pick<WhiteboardLinkContent, 'href'> }
-  | { readonly kind: 'embed'; readonly value: { readonly title: string; readonly html: string } }
   | { readonly kind: 'svg'; readonly value: { readonly source: string } }
   | { readonly kind: 'ink'; readonly points: readonly WhiteboardPoint[] };
 
@@ -246,12 +245,6 @@ interface WhiteboardTableWidthChange {
   readonly width: number;
 }
 
-interface WhiteboardEmbedSourceEdit {
-  readonly title: string;
-  readonly html: string;
-  readonly expectedSourceRevision: bigint;
-}
-
 type WhiteboardStickerSelection =
   | { readonly id: string; readonly fallback?: never }
   | { readonly id?: never; readonly fallback: string };
@@ -279,17 +272,7 @@ export type EditObjectContentOperation =
       readonly value: WhiteboardTableContent;
       readonly widthChange?: WhiteboardTableWidthChange;
     }
-  | { readonly kind: 'embedSource'; readonly value: WhiteboardEmbedSourceEdit }
-  | { readonly kind: 'embedState'; readonly value: WhiteboardJson }
   | { readonly kind: 'svgSource'; readonly value: { readonly source: string } }
-  | {
-      readonly kind: 'convertEmbedToSvg';
-      readonly value: {
-        readonly source: string;
-        readonly expectedGeometryVersion: bigint;
-        readonly expectedSourceRevision: bigint;
-      };
-    }
   | { readonly kind: 'sticker'; readonly value: WhiteboardStickerSelection }
   | { readonly kind: 'link'; readonly value: WhiteboardLinkContent }
   | { readonly kind: 'crop'; readonly value: WhiteboardImageCropEdit };
@@ -334,7 +317,6 @@ export type BoardEditRejection =
   | 'tooLarge'
   | 'invalidImage'
   | 'invalidVideo'
-  | 'inlineHtmlResource'
   | 'unknown';
 
 interface BoardEditApplied extends BoardEditIdentity {

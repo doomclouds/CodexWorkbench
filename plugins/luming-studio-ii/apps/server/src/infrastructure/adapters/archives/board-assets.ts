@@ -178,11 +178,9 @@ function hasSuggestionReference(
 
 function hasReference(connection: SqliteConnection, boardId: string, source: string): boolean {
   const payloads = connection.prepare(`
-    SELECT body_kind, body_json FROM object_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
+    SELECT body_kind, body_json FROM object_payloads WHERE board_id = ?1 AND body_kind <> 'embed' AND instr(body_json, ?2) > 0
     UNION ALL
-    SELECT body_kind, body_json FROM board_history_payloads WHERE board_id = ?1 AND instr(body_json, ?2) > 0
-    UNION ALL
-    SELECT 'embed', embed_json FROM board_converted_embed_sources WHERE board_id = ?1 AND instr(embed_json, ?2) > 0
+    SELECT body_kind, body_json FROM board_history_payloads WHERE board_id = ?1 AND body_kind <> 'embed' AND instr(body_json, ?2) > 0
   `);
 
   for (const { body_kind: kind, body_json: json } of payloads.iterate(boardId, source)) {

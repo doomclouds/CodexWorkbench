@@ -16,7 +16,7 @@ interface CopyPlan {
 
 function payloadSize(connection: SqliteConnection, boardId: string): bigint {
   const query = connection.prepare(
-    'SELECT COALESCE(SUM(length(CAST(body_json AS BLOB))), 0) AS bytes FROM object_payloads WHERE board_id = ?',
+    "SELECT COALESCE(SUM(length(CAST(body_json AS BLOB))), 0) AS bytes FROM object_payloads WHERE board_id = ?1 AND body_kind <> 'embed' AND object_id IN (SELECT object_id FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart'))",
   );
   query.setReadBigInts(true);
   const row = query.get(boardId);
@@ -72,7 +72,7 @@ function inspectCopy(
     },
   };
   const candidates = connection.prepare(
-    "SELECT object_id, body_kind, body_json FROM object_payloads WHERE board_id = ? AND body_kind IN ('image', 'video', 'link', 'document', 'embed', 'todo')",
+    "SELECT object_id, body_kind, body_json FROM object_payloads WHERE board_id = ? AND body_kind IN ('image', 'video', 'link', 'document', 'todo') AND object_id IN (SELECT object_id FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart'))",
   );
 
   try {
@@ -98,12 +98,28 @@ function copyCurrentScene(connection: SqliteConnection, scope: CopyPayloadScope)
   const { sourceBoardId, destinationBoardId } = scope;
   connection
     .prepare(
-      'INSERT INTO board_objects (board_id, object_id, kind, label, layer_index, x, y, width, height, rotation, geometry_version, locked, parent_id, group_id, appearance_json, detail_json) SELECT ?, object_id, kind, label, layer_index, x, y, width, height, rotation, 0, locked, parent_id, group_id, appearance_json, detail_json FROM board_objects WHERE board_id = ?',
+      `
+      WITH retired AS (
+        SELECT object_id FROM board_objects WHERE board_id = ?1 AND kind IN ('html', 'diagram', 'chart')
+      )
+      INSERT INTO board_objects (board_id, object_id, kind, label, layer_index, x, y, width, height, rotation, geometry_version, locked, parent_id, group_id, appearance_json, detail_json)
+      SELECT ?2, object_id, kind, label, layer_index, x, y, width, height, rotation, 0, locked,
+        CASE WHEN parent_id IN (SELECT object_id FROM retired) THEN NULL ELSE parent_id END,
+        CASE WHEN group_id IN (SELECT object_id FROM retired) THEN NULL ELSE group_id END,
+        appearance_json,
+        CASE WHEN kind = 'connector' THEN json_remove(detail_json,
+          CASE WHEN json_extract(detail_json, '$.start.attachment.objectId') IN (SELECT object_id FROM retired)
+            THEN '$.start.attachment' ELSE '$.__retired_unused' END,
+          CASE WHEN json_extract(detail_json, '$.end.attachment.objectId') IN (SELECT object_id FROM retired)
+            THEN '$.end.attachment' ELSE '$.__retired_unused' END
+        ) ELSE detail_json END
+      FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart')
+      `,
     )
-    .run(destinationBoardId, sourceBoardId);
+    .run(sourceBoardId, destinationBoardId);
   connection
     .prepare(
-      'INSERT INTO object_payloads (board_id, object_id, payload_version, body_kind, body_json) SELECT ?, object_id, 0, body_kind, body_json FROM object_payloads WHERE board_id = ?',
+      "INSERT INTO object_payloads (board_id, object_id, payload_version, body_kind, body_json) SELECT ?1, object_id, 0, body_kind, body_json FROM object_payloads WHERE board_id = ?2 AND body_kind <> 'embed' AND object_id IN (SELECT object_id FROM board_objects WHERE board_id = ?1)",
     )
     .run(destinationBoardId, sourceBoardId);
   connection

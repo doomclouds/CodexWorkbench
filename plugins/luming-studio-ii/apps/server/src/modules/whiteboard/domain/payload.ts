@@ -1,7 +1,6 @@
 const payloadKinds = new Set([
   'text',
   'document',
-  'embed',
   'svg',
   'todo',
   'table',

@@ -25,6 +25,12 @@ function version(value: unknown): bigint {
   return BigInt(value);
 }
 
+const retiredObjectKinds = new Set<unknown>(['html', 'diagram', 'chart']);
+
+export function isRetiredFeedbackObject(kind: unknown) {
+  return retiredObjectKinds.has(kind);
+}
+
 function point(value: unknown) {
   const input = fields(value);
 
@@ -84,11 +90,13 @@ export function readSelectionSnapshot(value: unknown): {
     throw new Error('Invalid stored feedback selection.');
   }
 
-  const frozenTargets = input.frozenTargets.map((entry: unknown) => {
-    const source = fields(entry);
+  const frozenTargets = input.frozenTargets
+    .map((entry: unknown) => {
+      const source = fields(entry);
 
-    return { reference: targetReference(source.reference), object: frozenObject(source.object) };
-  });
+      return { reference: targetReference(source.reference), object: frozenObject(source.object) };
+    })
+    .filter(({ object }) => !isRetiredFeedbackObject(object.kind));
 
   return {
     target: {

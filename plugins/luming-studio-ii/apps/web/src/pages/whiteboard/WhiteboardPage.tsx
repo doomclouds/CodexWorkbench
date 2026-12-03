@@ -52,6 +52,7 @@ export interface WhiteboardPageProps {
   readonly exportBoard?: ExportBoard;
   readonly downloadExport?: RequestBoardDownload;
   readonly downloadObjectFile?: WhiteboardEditorFeatures['downloadObjectFile'];
+  readonly prepareSvgPreview?: WhiteboardEditorFeatures['prepareSvgPreview'];
   readonly clipboard?: WhiteboardEditorFeatures['clipboard'];
   readonly localDrafts?: WhiteboardEditorFeatures['localDrafts'];
   readonly readDocumentAsset?: (
@@ -83,7 +84,6 @@ export interface WhiteboardPageProps {
   readonly prepareImage?: ComponentProps<typeof WhiteboardMediaSurface>['prepareImage'];
   readonly prepareVideo?: ComponentProps<typeof WhiteboardMediaSurface>['prepareVideo'];
   readonly renameBoard?: WhiteboardEditorSurfaceProps['renameBoard'];
-  readonly onSaveLegacyHtml?: WhiteboardEditorFeatures['onSaveLegacyHtml'];
 }
 
 function roomFeatures({
@@ -233,12 +233,12 @@ function whiteboardFeatures(props: WhiteboardPageProps): WhiteboardEditorFeature
   return {
     ...roomFeatures(props),
     fitOnMount: props.fitOnMount,
+    prepareSvgPreview: props.prepareSvgPreview,
     initialBoardView: props.initialBoardView,
     theme: props.theme,
     ...documentImages(props),
     Viewing: WhiteboardViewingSurface,
     editService,
-    onSaveLegacyHtml: props.onSaveLegacyHtml,
     downloadObjectFile,
     clipboard,
     localDrafts,

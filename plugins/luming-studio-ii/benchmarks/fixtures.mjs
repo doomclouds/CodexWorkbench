@@ -33,6 +33,21 @@ function cellOrigin(i, dimension, pitch, gutter) {
   return offset * pitch + (offset < 0 ? -gutter : gutter);
 }
 
+function svgSource(index) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 156">
+    <rect width="290" height="156" fill="#f5f5f5"/>
+    <text x="20" y="40" fill="#2d3142" font-size="20">白板流程 ${index}</text>
+    <g fill="white" stroke="#4f5d75">
+      <rect x="20" y="64" width="96" height="56" rx="6"/>
+      <rect x="174" y="64" width="96" height="56" rx="6"/>
+    </g>
+    <path d="M126 92h36m-7-7 7 7-7 7" fill="none" stroke="#eb6c36" stroke-width="3"/>
+    <g fill="#2d3142" font-size="16" text-anchor="middle">
+      <text x="68" y="98">准备</text><text x="222" y="98">核对</text>
+    </g>
+  </svg>`;
+}
+
 function fixtureObject(profile, index) {
   const id = `benchmark-${String(index).padStart(4, "0")}`;
   const x = cellOrigin(index % profile.columns, profile.columns, 176, 220);
@@ -48,9 +63,9 @@ function fixtureObject(profile, index) {
     case 1:
       return {
         ...geometry,
-        kind: "html",
-        label: `HTML ${index}`,
-        html: '<main style="padding:8px"><strong>合成网页</strong><p>白板正文</p></main>',
+        kind: "svg",
+        label: `SVG 图解 ${index}`,
+        source: svgSource(index),
       };
     case 2:
       return {
@@ -134,6 +149,78 @@ function worldBounds(objects) {
   };
 }
 
+function nativePayload(object) {
+  const { kind, label, document, items, naturalSize, source, src } = object;
+  switch (kind) {
+    case "svg":
+      return { bodyKind: kind, data: { source } };
+    case "document":
+      return {
+        bodyKind: kind,
+        data: {
+          title: label,
+          schemaVersion: document.schemaVersion,
+          blocks: document.blocks.map(({ id, type, content }) => ({
+            blockId: id,
+            type,
+            content,
+            props: {},
+            children: [],
+          })),
+        },
+      };
+    case "todo":
+      return {
+        bodyKind: kind,
+        data: { title: label, items: items.map(({ id, ...item }) => ({ itemId: id, ...item })) },
+      };
+    case "image":
+      return { bodyKind: kind, data: { src, naturalSize } };
+    default:
+      return { bodyKind: "text", data: { text: label } };
+  }
+}
+
+function nativeDetail({ kind, start, end }) {
+  switch (kind) {
+    case "shape":
+      return { kind, outline: "rounded" };
+    case "connector":
+      return {
+        kind,
+        start: { point: start },
+        end: { point: end },
+        startHead: "none",
+        endHead: "arrow",
+        bends: [],
+      };
+  }
+}
+
+function nativeObject(object) {
+  const { id, kind, label, x, y, width, height, fill } = object;
+
+  return {
+    id,
+    type: kind,
+    version: 1,
+    x,
+    y,
+    w: width,
+    h: height,
+    text: label,
+    label: kind === "connector" ? label : undefined,
+    studioII: {
+      kind,
+      geometryVersion: "0",
+      payloadVersion: "0",
+      appearance: { fill, dashed: false, hollow: false },
+      detail: nativeDetail(object),
+      ...nativePayload(object),
+    },
+  };
+}
+
 export function makeBenchmarkFixture(profile) {
   const objects = boardObjects(profile);
   const bytes = fixturePng();
@@ -142,6 +229,7 @@ export function makeBenchmarkFixture(profile) {
     title,
     artifactId: sourceBoardId,
     objects,
+    encodeNativeObject: nativeObject,
     entries: { [`assets/${assetId}`]: bytes },
     index: {
       [assetId]: {
@@ -173,8 +261,8 @@ export function makeBenchmarkFixture(profile) {
 
 function contentOf(object) {
   switch (object.kind) {
-    case "html":
-      return object.html;
+    case "svg":
+      return object.source;
     case "document":
       return object.document.blocks.map(({ id, type, content }) => ({ id, type, content }));
     case "todo":

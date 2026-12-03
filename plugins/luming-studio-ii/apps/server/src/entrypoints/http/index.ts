@@ -52,7 +52,6 @@ import {
 } from './archive-routes.js';
 import { catalogChangeWaitPath, serveCatalogChangeWait } from './catalog-change-wait.js';
 import { boardCreateRoutePath, createCatalogRoutes } from './catalog-routes.js';
-import { createConvertedEmbedSourceRoute } from './converted-embed-source.js';
 import { boardDocumentImageRoutePath, createDocumentImageRoute } from './document-image-route.js';
 import {
   boardImageRequestLimit,
@@ -381,7 +380,6 @@ export function createWhiteboardRequestHandler(
   const routes: Routes = {
     unary: new Map([
       ...createWhiteboardRoutes(application),
-      ...(!guest ? [createConvertedEmbedSourceRoute(application)] : []),
       ...createMcpPanelViewRoutes(application, Date.now),
       ...studioRoutes,
       ...createCatalogRoutes(catalogApplication, options.catalogChanges),

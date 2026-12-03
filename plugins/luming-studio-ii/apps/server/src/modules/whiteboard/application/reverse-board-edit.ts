@@ -353,6 +353,21 @@ function samePalette(current: readonly string[], expected: readonly string[]) {
   );
 }
 
+function missingReverseVersion(
+  reader: BoardEditReader,
+  boardId: string,
+  revision: bigint,
+  actorId: string,
+) {
+  const version = reader.getVersion(boardId, revision);
+
+  return (
+    version?.actorId !== actorId ||
+    version.kind === 'restore' ||
+    !reader.getVersion(boardId, revision - 1n)
+  );
+}
+
 export function planBoardReverse(
   reader: BoardEditWriter,
   board: BoardHeader,
@@ -365,17 +380,15 @@ export function planBoardReverse(
     return { kind: 'rejected', reason: 'versionUnavailable' };
   }
 
-  const version = reader.getVersion(boardId, source.revision);
   const prior = source.revision - 1n;
-  if (
-    version?.actorId !== actor.id ||
-    version.kind === 'restore' ||
-    !reader.getVersion(boardId, prior)
-  ) {
+  if (missingReverseVersion(reader, boardId, source.revision, actor.id)) {
     return { kind: 'rejected', reason: 'versionUnavailable' };
   }
   if (source.targets.length > maxTargets) {
     return { kind: 'rejected', reason: 'tooLarge' };
+  }
+  if (reader.hasRetiredObjectsAt?.(boardId, prior, source.targets)) {
+    return { kind: 'rejected', reason: 'unsupportedKind' };
   }
 
   const { palette } = source;

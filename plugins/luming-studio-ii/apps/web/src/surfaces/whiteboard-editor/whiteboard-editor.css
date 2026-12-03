@@ -199,14 +199,3 @@
   justify-content: flex-end;
   gap: 8px;
 }
-
-.whiteboard-editor__legacy-source {
-  max-height: 50vh;
-  overflow: auto;
-  padding: 12px;
-  background: var(--studio-ui-canvas);
-  color: var(--studio-ui-canvas-ink);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
-}

@@ -202,7 +202,6 @@ interface BrowserVectorRegion {
   readonly html: string;
   readonly width: number;
   readonly height: number;
-  readonly scripted?: boolean;
 }
 
 export async function captureVectorRegion(
@@ -210,10 +209,6 @@ export async function captureVectorRegion(
   signal: AbortSignal,
 ): Promise<string> {
   const { html, width, height } = region;
-  if (region.scripted) {
-    return `<rect width="${width}" height="${height}" fill="#f5f5f5"/><text x="16" y="28" fill="#2d3142">旧 HTML 图解</text>`;
-  }
-
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-same-origin');
   frame.setAttribute('aria-hidden', 'true');

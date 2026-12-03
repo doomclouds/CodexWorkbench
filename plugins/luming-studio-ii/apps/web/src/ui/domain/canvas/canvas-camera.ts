@@ -3,7 +3,6 @@ import { flushSync } from 'react-dom';
 import type { CanvasObject, CanvasProps, CanvasViewport } from './contracts.js';
 import { createCanvasObjectStore } from './rendering/object-store.js';
 import { createZoomAnimation, viewportTransform } from './zoom-animation.js';
-import { createCanvasComposite } from './canvas-composite.js';
 
 const cameraSettleMs = 100;
 const sectionStrokeProperty = '--studio-ui-section-overview-min-stroke';
@@ -73,7 +72,7 @@ interface CameraTransform {
   viewport: CanvasViewport;
 }
 
-function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void, afterSettle: () => void) {
+function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
   let scheduled: RasterSchedule | undefined;
 
   function reset() {
@@ -103,7 +102,6 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void, afterS
         layer.style.removeProperty('will-change');
         onSettle(viewport);
       });
-      afterSettle();
     } else {
       layer.style.removeProperty('will-change');
     }
@@ -180,8 +178,8 @@ function createCanvasRaster(onSettle: (viewport: CanvasViewport) => void, afterS
   return { reset, update };
 }
 
-function useCanvasRaster(onSettle: (viewport: CanvasViewport) => void, afterSettle: () => void) {
-  const [raster] = useState(() => createCanvasRaster(onSettle, afterSettle));
+function useCanvasRaster(onSettle: (viewport: CanvasViewport) => void) {
+  const [raster] = useState(() => createCanvasRaster(onSettle));
   useEffect(() => raster.reset, [raster]);
 
   return raster.update;
@@ -190,32 +188,13 @@ function useCanvasRaster(onSettle: (viewport: CanvasViewport) => void, afterSett
 export function useCanvasCamera(
   animateZoom: boolean,
   notifyZoomSettled: (viewport: CanvasViewport) => void,
-  compositedFrames: (viewport: CanvasViewport) => number,
+  immediateStaticZoom = false,
 ) {
   const world = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const scope = useRef<HTMLDivElement>(null);
   const applied = useRef<CameraTransform | undefined>(undefined);
   const [animation] = useState(createZoomAnimation);
   useEffect(() => animation.cancel, [animation]);
-  const [composite] = useState(createCanvasComposite);
-  useEffect(() => composite.cancel, [composite]);
-  const restoreAppliedTransform = useCallback(() => {
-    const current = applied.current;
-    if (current) {
-      current.layer.style.transform = current.transform;
-    }
-  }, []);
-  const reveal = useCallback(() => {
-    if (!composite.active()) {
-      return false;
-    }
-
-    restoreAppliedTransform();
-    composite.cancel();
-
-    return true;
-  }, [composite, restoreAppliedTransform]);
   const settle = useCallback(
     (viewport: CanvasViewport) => {
       const layer = world.current;
@@ -227,7 +206,7 @@ export function useCanvasCamera(
     },
     [animation, notifyZoomSettled],
   );
-  const updateRaster = useCanvasRaster(settle, composite.cancel);
+  const updateRaster = useCanvasRaster(settle);
   const presentTransform = useCallback(
     (
       layer: HTMLDivElement,
@@ -237,27 +216,6 @@ export function useCanvasCamera(
       continuousZoom?: boolean,
     ) => {
       const zooming = previous && continuousZoom;
-      const frames = zooming ? compositedFrames(viewport) : 0;
-      const fits = frames > 0 && zooming && compositedFrames(previous.viewport) === frames;
-      const targetScope = scope.current;
-      const composited =
-        fits &&
-        zooming &&
-        targetScope &&
-        composite.update(
-          targetScope,
-          layer,
-          previous.viewport,
-          viewport,
-          frames,
-          restoreAppliedTransform,
-        );
-
-      if (composited) {
-        return true;
-      }
-
-      composite.cancel();
       const animated =
         zooming && animateZoom && animation.update(layer, previous.viewport, viewport);
 
@@ -268,16 +226,12 @@ export function useCanvasCamera(
 
       return Boolean(animated);
     },
-    [animateZoom, animation, composite, compositedFrames, restoreAppliedTransform],
+    [animateZoom, animation],
   );
   const [sectionOutlines] = useState(createSectionOutlines);
   useLayoutEffect(() => sectionOutlines.syncMounted());
   const present = useCallback(
     (viewport: CanvasViewport, continuousZoom?: boolean) => {
-      if (!continuousZoom && composite.active()) {
-        reveal();
-      }
-
       const { x, y, zoom } = viewport;
       const layer = world.current;
       if (layer) {
@@ -285,14 +239,20 @@ export function useCanvasCamera(
         const previous = applied.current;
         if (previous?.layer !== layer || previous.transform !== transform) {
           const moving = previous?.layer === layer && Boolean(previous.transform && transform);
+          const delayedZoom = continuousZoom && !immediateStaticZoom;
           const animating = presentTransform(
             layer,
             viewport,
             transform,
             moving ? previous : undefined,
-            continuousZoom,
+            delayedZoom,
           );
-          updateRaster(layer, moving, continuousZoom ? viewport : undefined, !animating);
+          updateRaster(
+            layer,
+            moving && (!continuousZoom || !immediateStaticZoom),
+            delayedZoom ? viewport : undefined,
+            !animating,
+          );
           applied.current = { layer, transform, viewport };
         }
 
@@ -306,10 +266,10 @@ export function useCanvasCamera(
         background.style.backgroundSize = `${spacing}px ${spacing}px`;
       }
     },
-    [composite, presentTransform, reveal, sectionOutlines, updateRaster],
+    [immediateStaticZoom, presentTransform, sectionOutlines, updateRaster],
   );
 
-  return { world, grid, scope, present, reveal, compositing: composite.active };
+  return { world, grid, present };
 }
 
 export function useActiveObjectZoom(

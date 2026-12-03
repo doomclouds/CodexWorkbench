@@ -10,7 +10,7 @@ message ObjectPayload {
   oneof body {
     TextPayload text = 2;
     DocumentPayload document = 3;
-    EmbedPayload embed = 4;
+    EmbedPayload embed = 4 [deprecated = true];
     TodoPayload todo = 5;
     TablePayload table = 6;
     ImagePayload image = 7;
@@ -55,6 +55,8 @@ message DocumentBlock {
 }
 
 message EmbedPayload {
+  option deprecated = true;
+
   optional string title = 1;
   optional string html = 2;
   optional uint64 source_revision = 3;

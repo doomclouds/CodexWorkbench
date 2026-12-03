@@ -37,6 +37,7 @@ function path(method: Method) {
 const paths = new Map<string, Access>([
   [path(WhiteboardService.method.getBoardScene), 'read'],
   [path(WhiteboardService.method.getObjectPayloads), 'read'],
+  [path(WhiteboardService.method.getSvgPreviews), 'read'],
   [path(WhiteboardService.method.exportBoard), 'read'],
   [path(WhiteboardService.method.moveObjects), 'edit'],
   [path(WhiteboardService.method.getCommandReceipt), 'edit'],

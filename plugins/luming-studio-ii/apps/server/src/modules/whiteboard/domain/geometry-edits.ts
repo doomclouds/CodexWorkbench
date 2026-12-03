@@ -94,15 +94,7 @@ const shapes = new Set([
   'cloud',
   'person',
 ]);
-const fixedOrientationKinds = new Set([
-  'section',
-  'document',
-  'todo',
-  'table',
-  'html',
-  'diagram',
-  'chart',
-]);
+const fixedOrientationKinds = new Set(['section', 'document', 'todo', 'table']);
 const colorLiteral = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
 
 function inWorld(value: number): boolean {

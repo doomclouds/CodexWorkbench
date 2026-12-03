@@ -59,27 +59,8 @@ export function readZoomDetails(page) {
       };
     }
 
-    function htmlCaption(element) {
-      const selector = "[data-canvas-embed-caption],.studio-ui-canvas-embedded-title:has(strong)";
-      const layout = caption(element, selector, "strong");
-      if (layout) {
-        const node = element.querySelector(selector);
-        const styles = getComputedStyle(node);
-
-        return {
-          ...layout,
-          placement: node.getAttribute("data-canvas-embed-caption"),
-          background: styles.backgroundColor,
-          foreground: styles.color,
-        };
-      }
-    }
-
     return [...root.querySelectorAll(selector)].map((element) => {
       const image = element.querySelector("img");
-      const html = element.querySelector(
-        "iframe, .studio-ui-embed__preview, .studio-ui-embed--placeholder",
-      );
       const video = element.querySelector("video");
 
       return {
@@ -88,13 +69,11 @@ export function readZoomDetails(page) {
         label: caption(element, ".studio-ui-canvas-object-label"),
         section: caption(element, "[data-canvas-section-title]"),
         sectionEditor: sectionEditor(element),
-        htmlCaption: htmlCaption(element) ?? null,
         hoverTitle: element.getAttribute("title"),
         documentTitle: caption(element, ".studio-document-title"),
         todoTitle: caption(element, ".studio-object-todo__title > :is(h3, button)"),
         document: bounds(element.querySelector("[aria-label^='文档正文']")),
         todo: bounds(element.querySelector("progress,[role='progressbar']")),
-        html: bounds(html),
         renderedImage: image?.complete && image.naturalWidth > 0 ? bounds(image) : null,
         video: video && {
           bounds: bounds(video),

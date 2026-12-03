@@ -5,7 +5,6 @@ export type {
   BoardBackupDetails,
   BoardBackupMetadata,
   BoardChanges,
-  ConvertedEmbedSource,
   BoardEditApplied,
   BoardEditReceipt,
   BoardHeader,

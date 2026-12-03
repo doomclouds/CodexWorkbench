@@ -10,10 +10,7 @@ import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whi
 import { BoardHistoryService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
 import { ObjectPayloadSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import { BoardSceneSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
-import {
-  BoardExportFormat,
-  WhiteboardService,
-} from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
+import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Buffer } from 'node:buffer';
@@ -21,7 +18,6 @@ import { describe, expect, test } from 'vitest';
 import { createStudioMcpServer, type LocalRequest } from '../../src/entrypoints/mcp/index.js';
 import { actorHeader, callWhiteboard } from '../support/whiteboard-client.js';
 import { editorId, mainBoardId, shapeId, viewerId } from '../support/whiteboard-database.js';
-import { seedLegacyHtmlObject } from '../support/whiteboard-native-content-fixture.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const boardId = 'board-a';
@@ -36,6 +32,8 @@ const block = 'heading-a';
 const privateMarker = '未在备注所选段落中的文字';
 const savedExcerpt = '保存时冻结的段落摘录';
 const geometry = { x: 10, y: 12, width: 100, height: 80, rotation: 0 };
+const diagramSource =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><text x="8" y="32">图解原文</text><text aria-hidden="true">hiddenMarker</text></svg>';
 const board: MessageInitShape<typeof BoardSceneSchema> = {
   boardId,
   title: '发布计划白板',
@@ -68,8 +66,8 @@ const board: MessageInitShape<typeof BoardSceneSchema> = {
       payloadVersion: 4n,
     },
     {
-      objectId: 'embed-a',
-      kind: 'html',
+      objectId: 'svg-a',
+      kind: 'svg',
       label: '待检查图解',
       geometry,
       geometryVersion: 1n,
@@ -105,15 +103,12 @@ const seededPayloads = new Map<string, MessageInitShape<typeof ObjectPayloadSche
   ],
   ['image-a', { payloadVersion: 4n, body: { case: 'image', value: { src: scopedAsset } } }],
   [
-    'embed-a',
+    'svg-a',
     {
       payloadVersion: 5n,
       body: {
-        case: 'embed',
-        value: {
-          html: '<main>图解原文</main><script>privateScript</script><p hidden>hiddenMarker</p>',
-          sourceRevision: 9n,
-        },
+        case: 'svg',
+        value: { source: diagramSource },
       },
     },
   ],
@@ -517,20 +512,20 @@ test('returns actual PNG bytes and exposes the saved local image without reading
   }
 });
 
-test('returns exact HTML source only on request and reports a browser-required preview without fake pixels', async () => {
+test('returns exact SVG source on request and reports a browser-required preview without fake pixels', async () => {
   const fixture = await contextFixture();
   try {
     fixture.state.preview = 'browser';
-    const scope = { kind: 'objects', objectIds: ['embed-a'] };
+    const scope = { kind: 'objects', objectIds: ['svg-a'] };
     const result = await fixture.call({ boardId, scope, include: ['preview', 'source'] });
     expect(result.content).toMatchObject([
-      { type: 'text', text: expect.stringContaining('<main>图解原文</main>') },
+      { type: 'text', text: expect.stringContaining(diagramSource) },
     ]);
     expect(result.structuredContent).toMatchObject({
       ok: true,
       data: {
         returned: ['source'],
-        objects: [{ id: 'embed-a', source: { revision: '9', truncated: false } }],
+        objects: [{ id: 'svg-a', source: { revision: '5', truncated: false } }],
         missing: [
           {
             representation: 'preview',
@@ -546,14 +541,14 @@ test('returns exact HTML source only on request and reports a browser-required p
   }
 });
 
-test('reads Markdown, original markup, and plain text by object ID in one request', async () => {
+test('reads Markdown, original SVG, and plain text by object ID in one request', async () => {
   const fixture = await contextFixture();
   try {
     const { tools } = await fixture.client.listTools();
     expect(tools.find(({ name }) => name === 'artifact_context')?.title).toBe('读取白板上下文');
     const result = await fixture.call({
       boardId,
-      scope: { kind: 'objects', objectIds: ['document-a', 'embed-a', 'card-a'] },
+      scope: { kind: 'objects', objectIds: ['document-a', 'svg-a', 'card-a'] },
       include: ['text', 'source'],
     });
     expect(result.content).toEqual(
@@ -562,7 +557,7 @@ test('reads Markdown, original markup, and plain text by object ID in one reques
         { type: 'text', text: expect.stringMatching(/发布记录 \[document-a\]\n#{1,6} 所选记录/u) },
         {
           type: 'text',
-          text: '待检查图解 [embed-a]\n<main>图解原文</main><script>privateScript</script><p hidden>hiddenMarker</p>',
+          text: '待检查图解 [svg-a]\n' + diagramSource,
         },
       ]),
     );
@@ -573,7 +568,7 @@ test('reads Markdown, original markup, and plain text by object ID in one reques
         objects: expect.arrayContaining([
           expect.objectContaining({ id: 'card-a', kind: 'text', label: '重点' }),
           expect.objectContaining({ id: 'document-a', kind: 'document', label: '发布记录' }),
-          expect.objectContaining({ id: 'embed-a', source: { revision: '9', truncated: false } }),
+          expect.objectContaining({ id: 'svg-a', source: { revision: '5', truncated: false } }),
         ]),
       },
     });
@@ -582,19 +577,18 @@ test('reads Markdown, original markup, and plain text by object ID in one reques
   }
 });
 
-test('reads the saved markup text without executing script or returning hidden elements', async () => {
+test('reads visible text from saved SVG without returning aria-hidden elements', async () => {
   const fixture = await contextFixture();
   try {
-    const scope = { kind: 'objects', objectIds: ['embed-a'] };
+    const scope = { kind: 'objects', objectIds: ['svg-a'] };
     const result = await fixture.call({ boardId, scope, include: ['text'] });
     expect(result.content).toMatchObject([
       { type: 'text', text: expect.stringContaining('图解原文') },
     ]);
-    expect(JSON.stringify(result)).not.toContain('privateScript');
     expect(JSON.stringify(result)).not.toContain('hiddenMarker');
     expect(result.structuredContent).toMatchObject({
       ok: true,
-      data: { returned: ['text'], objects: [{ id: 'embed-a', textOrigin: 'savedMarkup' }] },
+      data: { returned: ['text'], objects: [{ id: 'svg-a', textOrigin: 'savedMarkup' }] },
     });
   } finally {
     await fixture.close();
@@ -619,46 +613,8 @@ test('keeps a denied primary board from proceeding to any payload or image reque
 describe('saved preview through the real whiteboard service', () => {
   const whiteboard = useWhiteboardTestServer();
 
-  test('QA-CTX-02 rejects new HTML and returns a PNG for saved legacy HTML', async () => {
-    const objectId = 'context-static-html';
-    const title = '发布预览';
-    const html = '<main style="background:#28657c;color:white"><h1>发布预览</h1></main>';
-    const objectGeometry = { ...geometry, width: 250, height: 144 };
-    const edit = await callWhiteboard(
-      whiteboard.address,
-      editorId,
-      BoardEditService.method.editBoardGeometry,
-      {
-        boardId: mainBoardId,
-        commandId: 'create-context-static-html',
-        operation: {
-          case: 'create',
-          value: {
-            object: {
-              objectId,
-              kind: 'html',
-              label: title,
-              geometry: objectGeometry,
-            },
-            initialPayload: {
-              body: {
-                case: 'embed',
-                value: { title, html },
-              },
-            },
-          },
-        },
-      },
-    );
-    expect(edit.receipt?.outcome.case).toBe('rejected');
-    seedLegacyHtmlObject(whiteboard.databasePath, {
-      objectId,
-      title,
-      html,
-      geometry: objectGeometry,
-    });
-
-    const fixture = await contextFixture((request, signal) => {
+  function viewerContext() {
+    return contextFixture((request, signal) => {
       const headers = new Headers({ [actorHeader]: viewerId });
       if (request.mediaType) {
         headers.set('content-type', request.mediaType);
@@ -671,65 +627,23 @@ describe('saved preview through the real whiteboard service', () => {
         signal,
       });
     });
+  }
 
-    try {
-      const result = await fixture.call({
-        boardId: mainBoardId,
-        revision: '0',
-        scope: { kind: 'objects', objectIds: [objectId] },
-        include: ['preview'],
-      });
-      expect(result.structuredContent).toMatchObject({
-        ok: true,
-        data: { revision: '0', returned: ['preview'], missing: [], count: 1 },
-      });
-
-      if (!Array.isArray(result.content)) {
-        throw new Error('Expected the tool content array.');
-      }
-
-      const image = result.content[0];
-      expect(image).toMatchObject({ type: 'image', mimeType: 'image/png' });
-      if (image?.type !== 'image') {
-        throw new Error('Expected an image from the saved HTML preview.');
-      }
-
-      const bytes = Buffer.from(image.data, 'base64');
-      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
-      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([314, 208]);
-    } finally {
-      await fixture.close();
-    }
-  });
-
-  test('renders historic static HTML and uses a placeholder for the later scripted version', async () => {
-    const sectionId = 'context-static-section';
-    const sectionGeometry = { ...geometry, x: 400, y: 100, width: 480, height: 390 };
-    const embedGeometry = { ...sectionGeometry, x: 420, y: 120, width: 440, height: 340 };
-    const regionHtml = `<!doctype html><style>
-html { background: #1d3d5e; color: white; }
-body { margin: 0; }
-.legend { margin: 12px; }
-.legend::before { content: ""; display: inline-block; width: 56px; height: 27px; background: #eb4484; margin-right: 8px; }
-svg { display: block; margin: 12px; }
-</style><main><p class="legend">分层图例</p>
-<svg xmlns="http://www.w3.org/2000/svg" width="200" height="86">
-<rect x="10" y="10" width="55" height="55" fill="#f4a025" />
-<foreignObject x="82" y="9" width="105" height="52">
-<div xmlns="http://www.w3.org/1999/xhtml" style="height:52px;background:#10a86d">HTML 节点</div>
-</foreignObject></svg></main>`;
+  test('QA-CTX-02 renders the saved SVG for a section at each requested revision', async () => {
+    const sectionId = 'context-svg-section';
+    const objectId = 'svg-legend';
     const edit = BoardEditService.method.editBoardGeometry;
     const section = await callWhiteboard(whiteboard.address, editorId, edit, {
       boardId: mainBoardId,
-      commandId: 'create-static-section',
+      commandId: 'create-svg-section',
       operation: {
         case: 'create',
         value: {
           object: {
             objectId: sectionId,
             kind: 'section',
-            label: '静态图解分区',
-            geometry: sectionGeometry,
+            label: 'SVG 图解分区',
+            geometry: { ...geometry, x: 400, y: 100, width: 480, height: 390 },
             geometryDetail: { case: 'section', value: { transparent: true } },
           },
         },
@@ -737,128 +651,80 @@ svg { display: block; margin: 12px; }
     });
     expect(section.receipt?.outcome.case).toBe('applied');
 
-    const objectId = 'static-legend';
-    seedLegacyHtmlObject(whiteboard.databasePath, {
-      objectId,
-      title: '原来的分层图例',
-      html: '<p>保存前的分层图例</p>',
-      geometry: embedGeometry,
-      parentId: sectionId,
-    });
-    const contentEdit = BoardEditService.method.editObjectContent;
-    for (const [sourceRevision, title, html] of [
-      [0n, '静态分层图例', regionHtml],
-      [
-        1n,
-        '带有脚本的图解',
-        '<main>脚本样板</main><script>document.body.dataset.ready="true"</script>',
-      ],
-    ] as const) {
-      const result = await callWhiteboard(whiteboard.address, editorId, contentEdit, {
-        boardId: mainBoardId,
-        commandId: 'edit-static-legend-' + sourceRevision,
-        objectId,
-        expectedPayloadVersion: sourceRevision,
-        edit: {
-          case: 'embedSource',
-          value: { title, html, expectedSourceRevision: sourceRevision },
+    const source = (color: string) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 340"><rect width="440" height="340" fill="${color}"/></svg>`;
+    const saved = await callWhiteboard(whiteboard.address, editorId, edit, {
+      boardId: mainBoardId,
+      commandId: 'create-svg-legend',
+      operation: {
+        case: 'create',
+        value: {
+          object: {
+            objectId,
+            kind: 'svg',
+            label: '图例',
+            geometry: { ...geometry, x: 420, y: 120, width: 440, height: 340 },
+            parentId: sectionId,
+          },
+          initialPayload: { body: { case: 'svg', value: { source: source('#28657c') } } },
         },
-      });
-      expect(result.receipt?.outcome.case).toBe('applied');
-    }
-
-    const fixture = await contextFixture((request, signal) => {
-      const headers = new Headers({ [actorHeader]: viewerId });
-      if (request.mediaType) {
-        headers.set('content-type', request.mediaType);
-      }
-
-      return fetch(new URL(request.route, whiteboard.address), {
-        method: request.method,
-        headers,
-        body: request.body instanceof Uint8Array ? Buffer.from(request.body) : request.body,
-        signal,
-      });
+      },
     });
+    expect(saved.receipt?.outcome.case).toBe('applied');
 
+    const updated = await callWhiteboard(
+      whiteboard.address,
+      editorId,
+      BoardEditService.method.editObjectContent,
+      {
+        boardId: mainBoardId,
+        commandId: 'edit-svg-legend',
+        objectId,
+        expectedPayloadVersion: 0n,
+        edit: { case: 'svgSource', value: { source: source('#eb4484') } },
+      },
+    );
+    expect(updated.receipt?.outcome.case).toBe('applied');
+
+    const fixture = await viewerContext();
     try {
       const request = {
         boardId: mainBoardId,
         scope: { kind: 'section' as const, sectionId },
         include: ['preview'],
       };
-      const archived = await fixture.call({ ...request, revision: '2' });
-      expect(archived.structuredContent).toMatchObject({
-        ok: true,
-        data: { revision: '2', count: 2, returned: ['preview'], missing: [] },
-      });
+      const readPreview = async (revision: string) => {
+        const result = await fixture.call({ ...request, revision });
+        expect(result.structuredContent).toMatchObject({
+          ok: true,
+          data: { revision, count: 2, returned: ['preview'], missing: [] },
+        });
 
-      if (!Array.isArray(archived.content)) {
-        throw new Error('Expected the archived board preview.');
-      }
+        if (!Array.isArray(result.content)) {
+          throw new Error('Expected the tool content array.');
+        }
 
-      const image = archived.content[0];
-      if (image?.type !== 'image') {
-        throw new Error('Expected the static section PNG.');
-      }
+        const image = result.content[0];
+        if (image?.type !== 'image') {
+          throw new Error('Expected a PNG of the saved SVG section.');
+        }
 
-      const bytes = Buffer.from(image.data, 'base64');
-      expect(image.mimeType).toBe('image/png');
-      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
-      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([544, 454]);
+        const bytes = Buffer.from(image.data, 'base64');
+        expect(image.mimeType).toBe('image/png');
+        expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+        expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([544, 454]);
 
-      const current = await fixture.call(request);
-      expect(current.structuredContent).toMatchObject({
-        ok: true,
-        data: { revision: '3', count: 2, returned: ['preview'], missing: [] },
-      });
+        return image.data;
+      };
 
-      if (!Array.isArray(current.content) || current.content[0]?.type !== 'image') {
-        throw new Error('Expected a static PNG for the scripted legacy object.');
-      }
-
-      const placeholder = current.content[0];
-      expect(placeholder.mimeType).toBe('image/png');
-      expect(placeholder.data).not.toEqual(image.data);
-
-      const svg = await callWhiteboard(
-        whiteboard.address,
-        viewerId,
-        WhiteboardService.method.exportBoard,
-        {
-          boardId: mainBoardId,
-          expectedRevision: 3n,
-          scope: { case: 'selection', value: { objectIds: [objectId] } },
-          format: BoardExportFormat.SVG,
-        },
-      );
-
-      if (svg.result.case !== 'file') {
-        throw new Error('Expected a standalone SVG placeholder from the saved legacy object.');
-      }
-
-      const markup = new TextDecoder().decode(svg.result.value.content);
-      expect(markup).toContain('带有脚本的图解');
-      expect(markup).not.toMatch(/<script|<iframe|dataset\.ready/u);
+      expect(await readPreview('2')).not.toEqual(await readPreview('3'));
     } finally {
       await fixture.close();
     }
   });
 
   test('returns the rasterized selection as a real MCP image for a viewer', async () => {
-    const fixture = await contextFixture((request, signal) => {
-      const headers = new Headers({ [actorHeader]: viewerId });
-      if (request.mediaType) {
-        headers.set('content-type', request.mediaType);
-      }
-
-      return fetch(new URL(request.route, whiteboard.address), {
-        method: request.method,
-        headers,
-        body: request.body instanceof Uint8Array ? Buffer.from(request.body) : request.body,
-        signal,
-      });
-    });
+    const fixture = await viewerContext();
 
     try {
       const result = await fixture.call({

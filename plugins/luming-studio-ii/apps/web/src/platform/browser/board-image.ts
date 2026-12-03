@@ -19,7 +19,7 @@ export interface PreparedBoardImage extends ImageDimensions {
   readonly dispose: () => void;
 }
 
-function pngDimensions(view: DataView): ImageDimensions | undefined {
+export function pngDimensions(view: DataView): ImageDimensions | undefined {
   if (
     view.byteLength < 33 ||
     !pngSignature.every((value, index) => view.getUint8(index) === value)

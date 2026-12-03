@@ -74,6 +74,7 @@ interface AppMockOptions extends Pick<
   | 'clipboard'
   | 'downloadObjectFile'
   | 'readDocumentImageFile'
+  | 'prepareSvgPreview'
 > {
   readonly editService?: WhiteboardEditService;
   readonly createCommandId?: () => string;
@@ -90,6 +91,7 @@ export function createAppMock(
     clipboard,
     downloadObjectFile,
     readDocumentImageFile,
+    prepareSvgPreview,
     createCommandId = () => boardCommandId,
   }: AppMockOptions = {},
 ) {
@@ -125,6 +127,7 @@ export function createAppMock(
             clipboard={clipboard}
             downloadObjectFile={downloadObjectFile}
             readDocumentImageFile={readDocumentImageFile}
+            prepareSvgPreview={prepareSvgPreview}
             editAccess={editAccess}
             createCommandId={createCommandId}
           />,

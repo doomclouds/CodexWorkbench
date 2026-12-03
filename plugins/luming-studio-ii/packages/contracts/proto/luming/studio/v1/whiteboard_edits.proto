@@ -199,18 +199,20 @@ message EditObjectContentRequest {
     TodoEdits todo = 6;
     TextPayload text = 7;
     SaveTableContent table = 8;
-    SaveEmbedSource embed_source = 9;
-    SaveEmbedState embed_state = 10;
+    SaveEmbedSource embed_source = 9 [deprecated = true];
+    SaveEmbedState embed_state = 10 [deprecated = true];
     SelectStickerContent sticker = 11;
     CropBoardImage crop = 12;
     SaveBoardLink link = 13;
     SvgPayload svg_source = 15;
-    ConvertEmbedToSvg convert_embed_to_svg = 16;
+    ConvertEmbedToSvg convert_embed_to_svg = 16 [deprecated = true];
   }
   optional bool delete_empty_text = 14;
 }
 
 message ConvertEmbedToSvg {
+  option deprecated = true;
+
   string source = 1;
   optional uint64 expected_geometry_version = 2;
   optional uint64 expected_source_revision = 3;
@@ -232,12 +234,16 @@ message TableWidthChange {
 }
 
 message SaveEmbedSource {
+  option deprecated = true;
+
   string title = 1;
   string html = 2;
   optional uint64 expected_source_revision = 3;
 }
 
 message SaveEmbedState {
+  option deprecated = true;
+
   google.protobuf.Value state = 1;
 }
 
@@ -391,7 +397,7 @@ enum BoardEditRejectionReason {
   BOARD_EDIT_REJECTION_REASON_TOO_LARGE = 8;
   BOARD_EDIT_REJECTION_REASON_INVALID_IMAGE = 9;
   BOARD_EDIT_REJECTION_REASON_INVALID_VIDEO = 10;
-  BOARD_EDIT_REJECTION_REASON_INLINE_HTML_RESOURCE = 11;
+  BOARD_EDIT_REJECTION_REASON_INLINE_HTML_RESOURCE = 11 [deprecated = true];
 }
 
 message GetBoardEditReceiptRequest {

@@ -8,10 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { FocusEvent, MouseEvent } from 'react';
-import { flushSync } from 'react-dom';
+import type { FocusEvent } from 'react';
 import { builtInFrame } from './adapters/index.js';
-import { embedCaptionGap, embedCaptionHeight } from './adapters/caption-metrics.js';
 import { useActiveObjectZoom, useCanvasCamera } from './canvas-camera.js';
 import { useCanvasDrafts } from './canvas-drafts.js';
 import { canvasNativeId } from './canvas-events.js';
@@ -46,6 +44,7 @@ import {
   mergeRects,
   normalizeViewport,
   rectContainsRect,
+  rectsOverlapArea,
   zoomViewport,
 } from './viewport/index.js';
 import './Canvas.css';
@@ -92,59 +91,18 @@ function activeSelectionViews(
   return { activeEmbedId, activeSelectedZoomId };
 }
 
-function useCompositedFrames(
-  props: CanvasProps,
-  size: CanvasViewportSize,
-  registry: CanvasObjectRegistry,
-  retainedId: string | undefined,
-  retainedIds: ReadonlySet<string>,
+function awaitsOpeningFit(
+  props: Pick<CanvasProps, 'fitOnMount' | 'initialViewport' | 'viewportRequest'>,
+  unchanged: boolean,
 ) {
-  const capture = useMemo(() => {
-    const html = registry.get('html');
-    if (html?.capabilities.content !== 'embedded' || html.staticEmbed) {
-      return undefined;
-    }
+  return Boolean(props.fitOnMount && !props.initialViewport && !props.viewportRequest && unchanged);
+}
 
-    const objects = props.scene.objects;
-    const frames = objects.filter(({ kind }) => kind === 'html').length;
-    const compatible = objects.every(({ kind, geometry }) => {
-      const supported = kind === 'html' || kind === 'shape';
+function canKeepStaticWindow(props: CanvasProps) {
+  const canPreview = props.immediateStaticZoom && props.onViewportPreview;
+  const geometryMoving = props.pendingEdits?.length || props.remoteGesturePreviews?.length;
 
-      return supported && !geometry.rotation;
-    });
-
-    if (frames < 64 || !compatible) {
-      return undefined;
-    }
-
-    const bounds = mergeRects(objects.map(({ geometry }) => geometry));
-
-    return bounds && { bounds, frames };
-  }, [props.scene.objects, registry]);
-  const unavailable = props.presentation || props.annotationActive || props.editObjectRequest;
-  const retaining = retainedId !== undefined || retainedIds.size > 0;
-  const editing = retaining || Boolean(props.pendingEdits?.length);
-  const observed = Boolean(props.contentTracking?.size || props.remoteGesturePreviews?.length);
-  const available = props.tool === 'select' && !editing && !observed;
-  const passive = available && !unavailable && props.selection.length === 0;
-
-  return useCallback(
-    (viewport: CanvasViewport) => {
-      if (!capture || !passive || viewport.zoom < 0.5) {
-        return 0;
-      }
-
-      const caption = (embedCaptionGap + embedCaptionHeight) / viewport.zoom;
-      const bounds = {
-        ...capture.bounds,
-        y: capture.bounds.y - caption,
-        height: capture.bounds.height + caption,
-      };
-
-      return rectContainsRect(getViewportBounds(viewport, size), bounds) ? capture.frames : 0;
-    },
-    [capture, passive, size],
-  );
+  return Boolean(canPreview && !geometryMoving && props.tool === 'select');
 }
 
 function CanvasSession(props: CanvasProps) {
@@ -200,24 +158,18 @@ function CanvasSession(props: CanvasProps) {
   const notifyZoomSettled = useCallback((viewport: CanvasViewport) => {
     finishZoom.current?.(viewport);
   }, []);
-  const compositedFrames = useCompositedFrames(props, size, registry, retainedId, retainedIds);
-  const {
-    grid,
-    world,
-    scope: compositeScope,
-    present,
-    reveal,
-    compositing,
-  } = useCanvasCamera(animateZoom, notifyZoomSettled, compositedFrames);
+  const { grid, world, present } = useCanvasCamera(
+    animateZoom,
+    notifyZoomSettled,
+    props.immediateStaticZoom,
+  );
+  const keepStaticWindow = canKeepStaticWindow(props);
   const holdViewport = useCallback(
     (previous: CanvasViewport, next: CanvasViewport) => {
-      if (compositing() && compositedFrames(next)) {
-        return true;
-      }
-
       const plainViewport =
         !presentation && !props.annotationActive && props.selection.length === 0;
-      const canRetainWindow = animateZoom && plainViewport && !props.editObjectRequest;
+      const canRetainWindow =
+        (animateZoom || keepStaticWindow) && plainViewport && !props.editObjectRequest;
       const detailJump = next.zoom / previous.zoom >= 2;
       if (!canRetainWindow || detailJump || next.zoom <= previous.zoom) {
         return false;
@@ -227,8 +179,7 @@ function CanvasSession(props: CanvasProps) {
     },
     [
       animateZoom,
-      compositedFrames,
-      compositing,
+      keepStaticWindow,
       presentation,
       props.annotationActive,
       props.editObjectRequest,
@@ -236,10 +187,16 @@ function CanvasSession(props: CanvasProps) {
       size,
     ],
   );
+  const retainedViewportObserver = useRef<(viewport: CanvasViewport) => void>(undefined);
+  const observeRetainedViewport = useCallback((viewport: CanvasViewport) => {
+    retainedViewportObserver.current?.(viewport);
+  }, []);
   const controller = useCanvasFrame(root, initialViewport, present, {
     onViewportChange,
     onViewportPreview: props.onViewportPreview,
+    onRetainedViewport: observeRetainedViewport,
     shouldHoldViewport: holdViewport,
+    immediateStaticZoom: props.immediateStaticZoom,
   });
   const { publishSettledViewport } = controller;
   useLayoutEffect(() => {
@@ -247,10 +204,12 @@ function CanvasSession(props: CanvasProps) {
   }, [publishSettledViewport]);
   const focusedId = presentation?.focusObjectId;
   const { frame, viewportRequestId, read, update } = controller;
+  const [openingFrame] = useState(() => frame);
   const request = props.viewportRequest;
   const restoringViewport =
     request && 'viewport' in request && request.requestId !== viewportRequestId;
   const modelFrame = restoringViewport ? { viewport: normalizeViewport(request.viewport) } : frame;
+  const openingFitPending = awaitsOpeningFit(props, frame === openingFrame);
   const detailZoom = restoringViewport ? modelFrame.viewport.zoom : controller.detailZoom;
   useLayoutEffect(() => present(read().viewport), [focusedId, present, read]);
   useCanvasGesturePreview(frame.preview, props.onGesturePreviewChange, canEdit);
@@ -264,6 +223,26 @@ function CanvasSession(props: CanvasProps) {
     () => (focusedId ? [focusedId] : visibleIds),
     [focusedId, visibleIds],
   );
+  useLayoutEffect(() => {
+    const report = props.onVisibleViewportChange;
+    if (!keepStaticWindow || !report) {
+      retainedViewportObserver.current = undefined;
+      return;
+    }
+
+    const candidates = visibleInMode.flatMap((id) => {
+      const entry = index.getEntry(id);
+
+      return entry ? [{ id, bounds: entry.bounds }] : [];
+    });
+    retainedViewportObserver.current = (viewport) => {
+      const region = getViewportBounds(viewport, size);
+      const ids = candidates
+        .filter(({ bounds }) => rectsOverlapArea(bounds, region))
+        .map(({ id }) => id);
+      report(ids, viewport, size, false);
+    };
+  }, [index, keepStaticWindow, props.onVisibleViewportChange, size, visibleInMode]);
 
   function fittedViewport(ids: readonly string[], maxZoom?: number, viewportSize = size) {
     const bounds = ids.flatMap((id) => {
@@ -298,33 +277,6 @@ function CanvasSession(props: CanvasProps) {
     return fittedViewport(ids, scope === 'selection' ? MAX_ZOOM : undefined);
   }
 
-  const handlePreviewInput = useCallback(() => {
-    if (!reveal()) {
-      return false;
-    }
-
-    flushSync(() => update({ ...read(), continuousZoom: undefined }, 'now'));
-
-    return true;
-  }, [read, reveal, update]);
-  const resolvePointerTarget = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
-      if (!handlePreviewInput()) {
-        return event.target;
-      }
-
-      const { currentTarget, clientX, clientY } = event;
-
-      return currentTarget.ownerDocument.elementFromPoint(clientX, clientY) ?? event.target;
-    },
-    [handlePreviewInput],
-  );
-  useEffect(() => {
-    const owner = root.current?.ownerDocument;
-    owner?.addEventListener('keydown', handlePreviewInput, true);
-
-    return () => owner?.removeEventListener('keydown', handlePreviewInput, true);
-  }, [handlePreviewInput]);
   const input = useCanvasInput({
     root,
     size,
@@ -333,7 +285,6 @@ function CanvasSession(props: CanvasProps) {
     registry,
     frame: controller,
     fitScene: resolveSceneFit,
-    resolvePointerTarget,
     props: { ...props, onObjectActivate: activateObject },
   });
   const actions = useCanvasRenderActions(props, input.handleObjectNavigation);
@@ -357,6 +308,14 @@ function CanvasSession(props: CanvasProps) {
   const previousVisible = useRef<readonly string[] | undefined>(undefined);
   const openingFitApplied = useRef(false);
   const observeVisible = useEffectEvent((ids: readonly string[]) => onVisibleObjectsChange?.(ids));
+  const observeVisibleViewport = useEffectEvent(
+    (
+      ids: readonly string[],
+      viewport: CanvasViewport,
+      measurement: CanvasViewportSize,
+      pending: boolean,
+    ) => props.onVisibleViewportChange?.(ids, viewport, measurement, pending),
+  );
   const observeViewportSize = useEffectEvent((value: CanvasViewportSize) =>
     onViewportSizeChange?.(value),
   );
@@ -404,6 +363,13 @@ function CanvasSession(props: CanvasProps) {
     previousVisible.current = visibleInMode;
     observeVisible(visibleInMode);
   }, [visibleInMode]);
+
+  const viewportObserved = Boolean(props.onVisibleViewportChange);
+  useEffect(() => {
+    if (viewportObserved) {
+      observeVisibleViewport(visibleInMode, modelFrame.viewport, size, openingFitPending);
+    }
+  }, [viewportObserved, visibleInMode, modelFrame.viewport, size, openingFitPending]);
 
   useEffect(() => {
     observeViewportSize(size);
@@ -563,7 +529,6 @@ function CanvasSession(props: CanvasProps) {
       onPointerDown={input.handlePointerDown}
       onDoubleClick={input.handleDoubleClick}
       onContextMenu={input.handleContextMenu}
-      onPointerMoveCapture={handlePreviewInput}
       onPointerMove={input.handlePointerMove}
       onPointerLeave={input.handlePointerLeave}
       onPointerUp={input.handlePointerUp}
@@ -582,7 +547,7 @@ function CanvasSession(props: CanvasProps) {
         }}
         aria-hidden="true"
       />
-      <div ref={compositeScope} className="studio-canvas__composite-scope">
+      <div className="studio-canvas__composite-scope">
         <div
           ref={world}
           className="studio-canvas__world"
@@ -596,7 +561,6 @@ function CanvasSession(props: CanvasProps) {
             drafts={drafts}
             zoom={detailZoom}
             sectionCaptionWidths={overviewTitles.sectionWidths}
-            embedCaptionPlacements={overviewTitles.embedPlacements}
             activeZoom={activeZoom}
             activeZoomIds={activeZoomIds}
             activeEmbedId={activeEmbedId}

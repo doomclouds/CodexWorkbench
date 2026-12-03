@@ -120,46 +120,6 @@ describe('fixed revision board export', () => {
     expect(repository.payloadQueries).toEqual([]);
   });
 
-  it('exports the exact source of a grouped imported diagram without collecting assets', () => {
-    const diagram = object('diagram', { kind: 'diagram', label: '阶段 / 计划', groupId: 'group' });
-    const neighbor = object('neighbor', { groupId: 'group' });
-    const html =
-      `<!doctype html>\r\n<img src="${coverSource}"><p>原始图解</p>\r\n` +
-      `<img src="data:image/png;base64,${png}">\r\n`;
-    const repository = new AssetRepository(
-      [diagram, neighbor],
-      [{ objectId: diagram.objectId, payloadVersion: 0n, bodyKind: 'embed', data: { html } }],
-    );
-    const application = createWhiteboardApplication(repository);
-    const command = { ...allJson, format: 'html-source' } as const;
-    const result = application.exportBoard(viewer, {
-      ...command,
-      scope: { kind: 'selection', objectIds: [diagram.objectId] },
-    });
-
-    expect(result).toMatchObject({
-      kind: 'file',
-      filename: '阶段 - 计划.html',
-      mimeType: 'text/html',
-    });
-    expect(fileText(result)).toBe(html);
-    expect(repository.sceneReads).toBe(0);
-    expect(repository.payloadQueries).toEqual([['diagram']]);
-    expect(repository.assetQueries).toEqual([]);
-    expect(
-      application.exportBoard(viewer, {
-        ...command,
-        scope: { kind: 'selection', objectIds: [diagram.objectId, neighbor.objectId] },
-      }),
-    ).toEqual({ kind: 'rejected', reason: 'invalidSelection' });
-    expect(
-      application.exportBoard(viewer, {
-        ...command,
-        scope: { kind: 'selection', objectIds: [neighbor.objectId] },
-      }),
-    ).toEqual({ kind: 'rejected', reason: 'unsupported' });
-  });
-
   it('composes scoped offline HTML with native tables, pictures, tasks, and formatted text', () => {
     const table = object('table', { kind: 'table', label: 'Schedule', geometry: outline });
     const doc = object('doc', {
@@ -422,9 +382,6 @@ describe('fixed revision board export', () => {
         [{ ...payload, data: { src: 'https://example.invalid/cover.png' } }],
       ),
     );
-    const rich = createWhiteboardApplication(
-      new TestWhiteboardRepository([object('html', { kind: 'html' })]),
-    );
     class ArchivedSvgRepository extends TestWhiteboardRepository {
       getExportAsset(): ExportAssetRead {
         const markup = '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject/></svg>';
@@ -447,7 +404,6 @@ describe('fixed revision board export', () => {
       reason: 'assetUnavailable',
     });
     expect(external.exportBoard(viewer, svg)).toEqual({ kind: 'rejected', reason: 'unsupported' });
-    expect(rich.exportBoard(viewer, svg)).toEqual({ kind: 'rejected', reason: 'unsupported' });
     expect(unsafeAsset.exportBoard(viewer, svg)).toEqual({
       kind: 'rejected',
       reason: 'unsupported',

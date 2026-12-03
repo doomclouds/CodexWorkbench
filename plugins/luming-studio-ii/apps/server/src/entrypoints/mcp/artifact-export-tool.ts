@@ -31,7 +31,7 @@ const exportSchema = z
   .object({
     artifactId: artifactIdentifier.optional(),
     boardId: artifactIdentifier.optional(),
-    format: z.enum(['html', 'html-source', 'json', 'svg', 'png', 'zip']),
+    format: z.enum(['html', 'json', 'svg', 'png', 'zip']),
     regionId: artifactIdentifier.optional(),
     ids: z.array(artifactIdentifier).min(1).max(100).optional(),
     atRevision: artifactVersion.optional(),
@@ -49,7 +49,6 @@ type ExportResult = ExportBoardResponse['result'] | ExportBoardVersionResponse['
 
 const formats = {
   html: { wire: BoardExportFormat.HTML, mime: 'text/html', suffix: '.html' },
-  'html-source': { wire: BoardExportFormat.HTML_SOURCE, mime: 'text/html', suffix: '.html' },
   json: { wire: BoardExportFormat.JSON, mime: 'application/json', suffix: '.json' },
   svg: { wire: BoardExportFormat.SVG, mime: 'image/svg+xml', suffix: '.svg' },
   png: { wire: BoardExportFormat.PNG, mime: 'image/png', suffix: '.png' },
@@ -73,9 +72,6 @@ function exportScope(input: ExportInput): Scope {
   const objectIds = ids ?? (regionId ? [regionId] : []);
   if (objectIds.length !== new Set(objectIds).size) {
     throw invalidArgument('选区不能包含重复的对象 ID。');
-  }
-  if (format === 'html-source' && objectIds.length !== 1) {
-    throw invalidArgument('每次只下载一个 HTML 图解的原始源码。');
   }
   if (format === 'zip' && (objectIds.length || atRevision !== undefined)) {
     throw invalidArgument('完整 ZIP 备份适用于当前整板，可以另行导出某个历史版。');
@@ -289,7 +285,7 @@ export function registerArtifactExportTool(server: McpServer, options: ModelTool
     {
       title: '导出白板作品',
       description:
-        '按当前或指定历史版次导出整板、对象 ID 选区或单个图解源码。PNG 支持按世界坐标矩形裁切和像素倍率。需要浏览器渲染时提示通过已打开的 Studio 白板完成。ZIP 仅限有权限的当前整板。',
+        '按当前或指定历史版次导出整板或对象 ID 选区。PNG 支持按世界坐标矩形裁切和像素倍率。需要浏览器渲染时提示通过已打开的 Studio 白板完成。ZIP 仅限有权限的当前整板。',
       inputSchema: exportSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },

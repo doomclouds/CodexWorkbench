@@ -5,8 +5,13 @@ import type {
 } from '../../../modules/whiteboard/ports/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
 import { decodeBoardCustomColors } from './board-custom-colors.js';
-import { readVersionObjects, readVersionPayloads } from './board-history-storage.js';
+import {
+  readRetiredVersionIds,
+  readVersionObjects,
+  readVersionPayloads,
+} from './board-history-storage.js';
 import { decodeReceiptObject } from './board-object-storage.js';
+import { detachRetiredObjects, isRetiredObject } from './retired-objects.js';
 import {
   decodeJson,
   decodePayload,
@@ -66,6 +71,7 @@ function readMatchingCurrentPayloads(
     CROSS JOIN object_payloads AS p
       ON p.board_id = ? AND p.object_id = json_extract(expected.value, '$.objectId')
         AND p.payload_version = CAST(json_extract(expected.value, '$.payloadVersion') AS INTEGER)
+    WHERE p.body_kind <> 'embed'
   `);
   query.setReadBigInts(true);
 
@@ -144,6 +150,9 @@ export function readEditReceipt(
 
   const value = storedRecord(decodeJson(row.receipt_json, 'receipt_json'), 'receipt_json');
   const boardRevision = storedDecimalVersion(value.boardRevision, 'boardRevision');
+  const restoredObjects = storedArray(value.objects, 'objects')
+    .map(decodeReceiptObject)
+    .filter((object) => !isRetiredObject(object));
 
   return {
     signature: storedText(row.signature, 'signature'),
@@ -154,7 +163,9 @@ export function readEditReceipt(
       outcome: {
         kind: 'applied',
         boardRevision,
-        objects: storedArray(value.objects, 'objects').map(decodeReceiptObject),
+        objects: detachRetiredObjects(restoredObjects, () =>
+          readRetiredVersionIds(connection, boardId, boardRevision),
+        ),
         ...readReceiptDetails(connection, boardId, boardRevision, value),
         customColors: optionalCustomColors(value.customColors),
         previousCustomColors: optionalCustomColors(value.previousCustomColors),

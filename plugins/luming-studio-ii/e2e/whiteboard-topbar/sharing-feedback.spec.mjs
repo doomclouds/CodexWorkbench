@@ -632,16 +632,15 @@ const nativeTargets = [
     items: [{ id: "release-check", text: noteTodoItem }],
   },
   {
-    id: "note-html",
-    kind: "html",
-    label: "说明嵌入卡片",
+    id: "note-svg",
+    kind: "svg",
+    label: "说明图解",
     x: 420,
     y: 420,
     width: 265,
     height: 155,
-    html:
-      '<p data-studio-id="delivery" style="margin:0;height:64px">交付说明</p>' +
-      '<p style="margin:0;height:78px">补充说明</p>',
+    source:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 265 155"><rect width="265" height="155" fill="teal"/></svg>',
   },
   {
     ...object,
@@ -809,8 +808,8 @@ test("[TOPBAR-NOTE-06] 待办正文仍精确，待办标题和其他白板对象
 }, testInfo) => {
   await openNativeNotes(page, studio);
   const todoLabel = "任务清单 · " + noteTodoTitle;
-  const embedLabel = "网页嵌入 · 说明嵌入卡片";
-  const embedNote = "已保存的静态嵌入对象备注";
+  const svgLabel = "SVG 图解 · 说明图解";
+  const svgNote = "已保存的 SVG 对象备注";
   await ensurePointNotes(page);
   await page.getByText(noteTodoItem, { exact: true }).click();
   await checkNoteDraft(page, noteTodoItem);
@@ -833,21 +832,21 @@ test("[TOPBAR-NOTE-06] 待办正文仍精确，待办标题和其他白板对象
   await closeNoteDraft(page);
 
   await ensurePointNotes(page);
-  await clickNativeNotePoint(page, studio, "note-html", 0.31, 0.19);
-  await checkNoteDraft(page, embedLabel);
-  await screenshot(page, testInfo, "note-embedded-content");
-  await saveBoardNote(page, embedNote);
-  await expect(notePin(page, embedNote)).toBeVisible();
+  await clickNativeNotePoint(page, studio, "note-svg", 0.31, 0.19);
+  await checkNoteDraft(page, svgLabel);
+  await screenshot(page, testInfo, "note-svg-content");
+  await saveBoardNote(page, svgNote);
+  await expect(notePin(page, svgNote)).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("发布节点", { exact: true })).toBeVisible();
-  await expect(notePin(page, embedNote)).toBeVisible();
-  await screenshot(page, testInfo, "note-embedded-object-persisted");
+  await expect(notePin(page, svgNote)).toBeVisible();
+  await screenshot(page, testInfo, "note-svg-object-persisted");
   await ensurePointNotes(page);
-  await clickNativeNotePoint(page, studio, "note-html", 0.52, 0.75);
-  await checkNoteDraft(page, embedLabel);
+  await clickNativeNotePoint(page, studio, "note-svg", 0.52, 0.75);
+  await checkNoteDraft(page, svgLabel);
   await closeNoteDraft(page);
-  await observe(testInfo, "note-native-targets", { todo: true, embed: true, shape: true });
+  await observe(testInfo, "note-native-targets", { todo: true, svg: true, shape: true });
 });
 
 test("[TOPBAR-NOTE-07] 图片与链接正文可备注，视频退出备注后恢复原生播放", async ({

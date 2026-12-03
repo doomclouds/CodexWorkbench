@@ -82,7 +82,6 @@ interface CanvasInputOptions {
   frame: CanvasFrameController;
   props: CanvasProps;
   fitScene: (scope: CanvasFitScope) => CanvasViewport | undefined;
-  resolvePointerTarget: (event: ReactMouseEvent<HTMLDivElement>) => EventTarget;
 }
 
 const primaryButton = 0;
@@ -152,7 +151,6 @@ export function useCanvasInput({
   frame,
   props,
   fitScene,
-  resolvePointerTarget,
 }: CanvasInputOptions) {
   const active = useRef<CapturedPointerSession | null>(null);
   const nudges = useRef<QueuedNudges | undefined>(undefined);
@@ -496,7 +494,7 @@ export function useCanvasInput({
     }
 
     const container = event.currentTarget;
-    const target = resolvePointerTarget(event);
+    const target = event.target;
     if (!ownsEvent(target, container)) {
       return;
     }
@@ -591,7 +589,7 @@ export function useCanvasInput({
 
   function handleContextMenu(event: ReactMouseEvent<HTMLDivElement>) {
     const container = event.currentTarget;
-    const target = resolvePointerTarget(event);
+    const target = event.target;
     if (!props.onContextMenu || event.defaultPrevented || !ownsEvent(target, container)) {
       return;
     }

@@ -1,22 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
-import { staticEmbedVector } from '../export-static-html.js';
 
 const maxSide = 16_384;
 const maxPixels = 32_000_000;
 const maxStaticMarkup = 32 * 1024 * 1024;
-const regionMarker =
-  /<foreignObject width="[^"<>]+" height="[^"<>]+"><div xmlns="http:\/\/www\.w3\.org\/1999\/xhtml" data-studio-png-region="(\d+)"><\/div><\/foreignObject>/gu;
 const svgSourceImage = /href="data:image\/svg\+xml;charset=utf-8,([^"]+)"/gu;
-
-interface StaticRegion {
-  readonly index: number;
-  readonly width: number;
-  readonly height: number;
-  readonly scripted?: boolean;
-  readonly staticSource?: string;
-}
 
 let renderer: Promise<void> | undefined;
 let fonts: ReturnType<typeof readFonts> | undefined;
@@ -90,16 +79,17 @@ function validImageSize(width: number, height: number) {
   return validWidth && validHeight && width * height <= maxPixels;
 }
 
-function withinCanvasLimit(svg: string) {
+function canvasSize(svg: string) {
   const dimensions = /^<svg [^>]*\bwidth="([^"]+)" height="([^"]+)"/u.exec(svg);
   const width = Number(dimensions?.[1]);
   const height = Number(dimensions?.[2]);
 
-  return validImageSize(Math.ceil(width), Math.ceil(height));
+  return validImageSize(Math.ceil(width), Math.ceil(height)) ? { width, height } : undefined;
 }
 
-async function openSvg(svg: string, requireFont: boolean) {
-  if (!withinCanvasLimit(svg)) {
+async function openSvg(svg: string, requireFont: boolean, edge?: number) {
+  const size = canvasSize(svg);
+  if (!size) {
     return undefined;
   }
 
@@ -110,37 +100,30 @@ async function openSvg(svg: string, requireFont: boolean) {
     throw new Error('PNG export requires a readable system font for its text.');
   }
 
-  return new Resvg(svg, { font: { fontBuffers, defaultFontFamily } });
+  return new Resvg(svg, {
+    font: { fontBuffers, defaultFontFamily },
+    fitTo:
+      edge === undefined
+        ? undefined
+        : { mode: size.width >= size.height ? 'width' : 'height', value: edge },
+  });
 }
 
-function replaceStaticRegions(svg: string, regions: readonly StaticRegion[]) {
-  const markup = new Map<number, string>();
-  for (const { index, width, height, scripted, staticSource } of regions) {
-    if (scripted || !staticSource || markup.has(index)) {
+function renderPngBytes(resvg: InstanceType<typeof Resvg>): Uint8Array | undefined {
+  try {
+    if (!validImageSize(resvg.width, resvg.height)) {
       return undefined;
     }
 
-    const vector = staticEmbedVector(staticSource, width, height, index);
-    if (vector === undefined) {
-      return undefined;
+    const image = resvg.render();
+    try {
+      return Uint8Array.from(image.asPng());
+    } finally {
+      image.free();
     }
-
-    markup.set(index, vector);
+  } finally {
+    resvg.free();
   }
-
-  let matched = true;
-  const output = svg.replaceAll(regionMarker, (marker, index: string) => {
-    const key = Number(index);
-    const vector = markup.get(key);
-    matched &&= vector !== undefined;
-    markup.delete(key);
-
-    return vector ?? marker;
-  });
-
-  const complete = matched && markup.size === 0;
-
-  return complete && output.length <= maxStaticMarkup ? output : undefined;
 }
 
 async function outlineEmbeddedSvgText(svg: string): Promise<string | undefined> {
@@ -186,35 +169,20 @@ async function outlineEmbeddedSvgText(svg: string): Promise<string | undefined> 
     : svg;
 }
 
-export async function renderSvgPng(
-  svg: string,
-  regions?: readonly StaticRegion[],
-): Promise<Uint8Array | undefined> {
-  const source = regions ? replaceStaticRegions(svg, regions) : svg;
-  if (!source) {
-    return undefined;
-  }
-
-  const renderable = await outlineEmbeddedSvgText(source);
+export async function renderSvgPng(svg: string): Promise<Uint8Array | undefined> {
+  const renderable = await outlineEmbeddedSvgText(svg);
   const resvg = renderable ? await openSvg(renderable, true) : undefined;
   if (!resvg) {
     return undefined;
   }
 
-  try {
-    if (!validImageSize(resvg.width, resvg.height)) {
-      return undefined;
-    }
+  return renderPngBytes(resvg);
+}
 
-    const image = resvg.render();
-    try {
-      return Uint8Array.from(image.asPng());
-    } finally {
-      image.free();
-    }
-  } finally {
-    resvg.free();
-  }
+export async function renderSvgPreviewPng(svg: string, edge: number) {
+  const resvg = await openSvg(svg, true, edge);
+
+  return resvg && renderPngBytes(resvg);
 }
 
 export async function validateSvgUpload(svg: string): Promise<boolean> {

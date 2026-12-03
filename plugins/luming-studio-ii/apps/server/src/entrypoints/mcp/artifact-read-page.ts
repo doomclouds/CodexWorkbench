@@ -31,7 +31,6 @@ const modes = [
   'blocks',
   'tasks',
   'source',
-  'converted-source',
   'context',
   'history',
   'diff',
@@ -62,7 +61,6 @@ export const artifactReadSchema = z.strictObject({
   parentId: identifier.optional(),
   atRevision: revision.optional().describe('保留的白板修订，uint64 十进制字符串或安全整数'),
   sourceRevision: revision.optional(),
-  conversionRevision: revision.optional().describe('原 HTML 对象转换为 SVG 时的白板修订'),
   feedbackId: identifier.optional(),
   contextId: identifier.optional(),
   viewId: identifier.optional(),
@@ -93,7 +91,7 @@ export type ReadArguments = ReadInput & {
   readonly feedbackId?: string;
 };
 
-const elementModes = new Set<ReadMode>(['blocks', 'tasks', 'source', 'converted-source']);
+const elementModes = new Set<ReadMode>(['blocks', 'tasks', 'source']);
 const explicitModes = new Set<ReadMode>(['objects', 'units', 'diff']);
 const frozenModes = new Set<ReadMode>(['context', 'blocks', 'tasks', 'source']);
 const discoveryModes = new Set<ReadMode>(['summary', 'search', 'region']);
@@ -143,7 +141,6 @@ function rejectExtra(args: ReadArguments) {
     [mode === 'tasks', ['itemIds', 'checked']],
     [mode === 'diff', ['adjacent', 'fromVersionId', 'toVersionId', 'versionId']],
     [mode === 'source', ['sourceRevision']],
-    [mode === 'converted-source', ['conversionRevision']],
     [mode === 'search', ['query']],
     [discoveryModes.has(mode), ['rect', 'type', 'parentId']],
     [mode === 'resource', ['assetId']],
@@ -156,7 +153,6 @@ function rejectExtra(args: ReadArguments) {
         mode !== 'resource' &&
         mode !== 'history' &&
         mode !== 'diff' &&
-        mode !== 'converted-source' &&
         mode !== 'operation-receipt',
       ['atRevision'],
     ],

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 
 import {
   Canvas,
-  type CanvasContentTracking,
   type CanvasEditIntent,
   type CanvasObject,
   type CanvasObjectActivation,
@@ -284,52 +283,6 @@ describe('Canvas object extensions', () => {
     expect(switched.root.querySelector('[data-canvas-object="neighbor"]')?.textContent).toContain(
       neighbor.label,
     );
-  });
-
-  it('locates an unselected HTML annotation using the exact continuous camera zoom', async () => {
-    const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
-    const report = vi.fn<CanvasContentTracking['report']>();
-    const onViewportChange = vi.fn<(viewport: CanvasViewport) => void>();
-    const extension = createBadgeExtension(observe);
-    const tracking: CanvasContentTracking = {
-      requests: [
-        {
-          id: 'note',
-          target: { kind: 'html', nodeIds: ['title'], sourceRevision: 1n },
-          u: 0.2,
-          v: 0.5,
-        },
-      ],
-      report,
-    };
-    const { root } = renderCanvas({
-      objectExtensions: [
-        { ...extension, capabilities: { ...extension.capabilities, content: 'embedded' } },
-      ],
-      contentTracking: new Map([[badge.id, tracking]]),
-      onViewportChange,
-    });
-    act(() => {
-      root.dispatchEvent(
-        new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: 80 }),
-      );
-    });
-    await flushFrame();
-
-    const viewport = onViewportChange.mock.lastCall?.[0];
-    const current = observe.mock.lastCall?.[0];
-    expect(viewport?.zoom).toBeLessThan(1);
-    expect(current?.selected).toBe(false);
-    expect(current?.interactive).toBe(false);
-    if (!viewport || !current?.contentTracking) {
-      throw new Error('Expected the current viewport and the embedded content tracking port.');
-    }
-
-    const screen = { x: 360 + 24 * viewport.zoom, y: 250 };
-    current.contentTracking.report(new Map([['note', { point: screen }]]));
-    const position = report.mock.lastCall?.[0].get('note')?.point;
-    expect(position?.x).toBeCloseTo(badge.geometry.x + badge.geometry.width / 2 + 24);
-    expect(position?.y).toBeCloseTo(badge.geometry.y + badge.geometry.height / 2);
   });
 
   it('uses registered bounds and exact hit tests and restricts available geometry operations', () => {
@@ -853,44 +806,30 @@ describe('Canvas object extensions', () => {
   });
 
   it.each([
-    { source: 'canvas', zoom: 0.05, outwardDelta: 120 },
-    { source: 'canvas', zoom: 8, outwardDelta: -120 },
-    { source: 'embedded object', zoom: 0.05, outwardDelta: 120 },
-    { source: 'embedded object', zoom: 8, outwardDelta: -120 },
-  ])('skips a $source zoom frame at the $zoom limit', async ({ source, zoom, outwardDelta }) => {
-    const observe = vi.fn<(props: CanvasObjectViewProps) => void>();
+    { zoom: 0.05, outwardDelta: 120 },
+    { zoom: 8, outwardDelta: -120 },
+  ])('skips a canvas zoom frame at the $zoom limit', async ({ zoom, outwardDelta }) => {
     const onViewportNavigation = vi.fn<NonNullable<CanvasProps['onViewportNavigation']>>();
     const onViewportChange = vi.fn<(viewport: CanvasViewport) => void>();
-    const extension = createBadgeExtension(observe);
     const { root } = renderCanvas({
       initialViewport: { x: 40 - badge.geometry.x * zoom, y: 30 - badge.geometry.y * zoom, zoom },
-      objectExtensions: [
-        { ...extension, capabilities: { ...extension.capabilities, content: 'embedded' } },
-      ],
+      objectExtensions: [createBadgeExtension()],
       selection: selectedBadge,
       onViewportNavigation,
       onViewportChange,
     });
-    const navigate = observe.mock.lastCall?.[0].onNavigation;
-    if (!navigate) {
-      throw new Error('Expected the selected embedded object to forward navigation.');
-    }
 
     const scroll = (deltaY: number) => {
-      if (source === 'canvas') {
-        const event = new WheelEvent('wheel', {
-          bubbles: true,
-          cancelable: true,
-          ctrlKey: true,
-          clientX: 100,
-          clientY: 75,
-          deltaY,
-        });
-        root.dispatchEvent(event);
-        expect(event.defaultPrevented).toBe(true);
-      } else {
-        navigate({ kind: 'zoom', x: 100, y: 75, deltaY, deltaMode: 0 });
-      }
+      const event = new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: true,
+        clientX: 100,
+        clientY: 75,
+        deltaY,
+      });
+      root.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
     };
 
     const scheduleFrame = vi.spyOn(window, 'requestAnimationFrame');

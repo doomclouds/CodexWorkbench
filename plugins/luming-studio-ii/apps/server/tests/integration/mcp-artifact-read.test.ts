@@ -23,11 +23,7 @@ import {
   secondBoardId,
   shapeId,
 } from '../support/whiteboard-database.js';
-import {
-  embedId,
-  seedNativeObjects,
-  tableId,
-} from '../support/whiteboard-native-content-fixture.js';
+import { seedNativeObjects, tableId } from '../support/whiteboard-native-content-fixture.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const server = useWhiteboardTestServer();
@@ -338,59 +334,69 @@ test('returns full typed object payloads, exact document blocks and filtered tas
   }
 });
 
-async function editSource(text: string, expectedPayloadVersion: bigint) {
-  const { receipt } = await callWhiteboard(server.address, editorId, editObjectContent, {
-    boardId,
-    commandId: 'edit-read-source-' + expectedPayloadVersion,
-    objectId: embedId,
-    expectedPayloadVersion,
-    edit: {
-      case: 'embedSource',
-      value: {
-        title: 'Read source test',
-        html: text,
-        expectedSourceRevision: expectedPayloadVersion,
+const svgObjectId = 'read-source-svg';
+
+function svgMarkup(text: string) {
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><text x="8" y="32">' +
+    text +
+    '</text></svg>'
+  );
+}
+
+async function createSvg(source: string) {
+  const { receipt } = await callWhiteboard(
+    server.address,
+    editorId,
+    BoardEditService.method.editBoardGeometry,
+    {
+      boardId,
+      commandId: 'create-read-svg',
+      operation: {
+        case: 'create',
+        value: {
+          object: {
+            objectId: svgObjectId,
+            kind: 'svg',
+            label: 'Read source test',
+            geometry: { x: 0, y: 0, width: 200, height: 120, rotation: 0 },
+          },
+          initialPayload: { body: { case: 'svg', value: { source } } },
+        },
       },
     },
-  });
+  );
   assert.equal(receipt?.outcome.case, 'applied');
 }
 
-async function reassembleHtml(mcp: ReadFixture, requested: Record<string, unknown>) {
+async function reassembleSvg(mcp: ReadFixture, requested: Record<string, unknown>) {
   let cursor: string | undefined;
-  let html = '';
+  let svg = '';
   do {
     const page = await mcp.read({ ...requested, cursor });
-    assert.ok(page && typeof page === 'object' && 'html' in page);
-    assert.ok(typeof page.html === 'string');
-    expect(page).toMatchObject({ offset: html.length, sourceRevision: '1', payloadVersion: '1' });
+    assert.ok(page && typeof page === 'object' && 'svg' in page);
+    assert.ok(typeof page.svg === 'string');
+    expect(page).toMatchObject({ offset: svg.length, sourceRevision: '0', payloadVersion: '0' });
     expect(Buffer.byteLength(JSON.stringify(page), 'utf8')).toBeLessThanOrEqual(32 * 1024);
-    html += page.html;
+    svg += page.svg;
     cursor = 'nextCursor' in page ? String(page.nextCursor) : undefined;
   } while (cursor);
 
-  return html;
+  return svg;
 }
 
-async function commentOnSource() {
+async function commentOnSvg() {
   const { receipt } = await callWhiteboard(server.address, editorId, applyFeedback, {
     boardId,
-    commandId: 'feedback-frozen-source',
+    commandId: 'feedback-frozen-svg',
     operation: {
       case: 'create',
       value: {
-        text: 'Read this original HTML node.',
+        text: 'Read this saved SVG.',
         anchor: {
           target: {
-            case: 'contentPoint',
-            value: {
-              objectId: embedId,
-              u: 0.3,
-              v: 0.4,
-              geometryVersion: 0n,
-              payloadVersion: 1n,
-              content: { case: 'html', value: { nodeIds: ['read-node'], sourceRevision: 1n } },
-            },
+            case: 'objectPoint',
+            value: { objectId: svgObjectId, u: 0.3, v: 0.4, geometryVersion: 0n },
           },
         },
       },
@@ -401,23 +407,29 @@ async function commentOnSource() {
   return receipt.outcome.value.threadId;
 }
 
-test('pages exact HTML without splitting Unicode and refuses latest-content substitution', async () => {
-  seedNativeObjects(server.databasePath, false);
-  const html = '<div data-studio-id="read-node">' + '协作🧪\n'.repeat(13_000) + '</div>';
-  await editSource(html, 0n);
-  const feedbackId = await commentOnSource();
+test('pages exact SVG without splitting Unicode and refuses latest-content substitution', async () => {
+  const svg = svgMarkup('协作🧪\n'.repeat(13_000));
+  await createSvg(svg);
+  const feedbackId = await commentOnSvg();
   const mcp = await fixture();
   try {
-    const request = { boardId, mode: 'source', regionId: embedId, sourceRevision: '1' };
+    const request = { boardId, mode: 'source', regionId: svgObjectId, sourceRevision: '0' };
     const first = await mcp.read(request);
     expect(first).toHaveProperty('nextCursor');
-    expect(await reassembleHtml(mcp, request)).toBe(html);
+    expect(await reassembleSvg(mcp, request)).toBe(svg);
 
-    await editSource('<p>Current source, different content.</p>', 1n);
-    await mcp.denied({ ...request, cursor: cursor(first), sourceRevision: '2' }, 'INVALID_CURSOR');
+    const { receipt } = await callWhiteboard(server.address, editorId, editObjectContent, {
+      boardId,
+      commandId: 'replace-read-svg',
+      objectId: svgObjectId,
+      expectedPayloadVersion: 0n,
+      edit: { case: 'svgSource', value: { source: svgMarkup('Current source.') } },
+    });
+    assert.equal(receipt?.outcome.case, 'applied');
+    await mcp.denied({ ...request, cursor: cursor(first), sourceRevision: '1' }, 'INVALID_CURSOR');
     await mcp.denied(request, 'VERSION_NOT_FOUND');
-    expect(await reassembleHtml(mcp, { ...request, atRevision: '1' })).toBe(html);
-    expect(await reassembleHtml(mcp, { ...request, feedbackId })).toBe(html);
+    expect(await reassembleSvg(mcp, { ...request, atRevision: '1' })).toBe(svg);
+    expect(await reassembleSvg(mcp, { ...request, feedbackId })).toBe(svg);
     await mcp.denied({ ...request, atRevision: '100' }, 'VERSION_NOT_FOUND');
   } finally {
     await mcp.close();

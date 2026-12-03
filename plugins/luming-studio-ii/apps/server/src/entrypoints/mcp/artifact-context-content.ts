@@ -1,6 +1,5 @@
 import type {
   DocumentBlock,
-  EmbedPayload,
   ObjectPayload,
   TableCell,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
@@ -24,8 +23,7 @@ export type ContextRepresentation = (typeof contextRepresentations)[number];
 type RichValue = NonNullable<DocumentBlock['content']>;
 export type ContentFocus =
   | { readonly kind: 'document'; readonly ids: readonly string[] }
-  | { readonly kind: 'todo'; readonly id: string }
-  | { readonly kind: 'html'; readonly ids: readonly string[]; readonly sourceRevision?: bigint };
+  | { readonly kind: 'todo'; readonly id: string };
 
 const maximumText = 2_400;
 const maximumSource = 6_000;
@@ -170,12 +168,12 @@ function appendMarkupChildren(
   }
 }
 
-function savedMarkup(html: string | undefined) {
-  if (!html) {
+function savedMarkup(markup: string | undefined) {
+  if (!markup) {
     return;
   }
 
-  const input = html.slice(0, maximumMarkup);
+  const input = markup.slice(0, maximumMarkup);
   const pending: DefaultTreeAdapterMap['node'][] = [];
   appendMarkupChildren(pending, parse(input));
   const parts: string[] = [];
@@ -202,7 +200,7 @@ function savedMarkup(html: string | undefined) {
 
   return {
     text: parts.join(' '),
-    truncated: pending.length > 0 || input.length < html.length,
+    truncated: pending.length > 0 || input.length < markup.length,
   };
 }
 
@@ -211,22 +209,6 @@ interface PayloadProjection {
   readonly textTruncated?: boolean;
   readonly textOrigin?: 'savedMarkup';
   readonly structure?: Readonly<Record<string, unknown>>;
-}
-
-function embedContent(
-  value: EmbedPayload,
-  focus: ContentFocus | undefined,
-  includeText: boolean,
-): PayloadProjection {
-  return {
-    ...markupContent(value.html, focus, includeText),
-    structure: {
-      title: contextLabel(value.title ?? ''),
-      sourceRevision: value.sourceRevision?.toString(),
-      hasSource: Boolean(value.html),
-      ...(focus?.kind === 'html' && { nodeIds: focus.ids }),
-    },
-  };
 }
 
 function markupContent(
@@ -299,8 +281,6 @@ function payloadContent(
         },
       };
     }
-    case 'embed':
-      return embedContent(body.value, focus, includeText);
     case 'svg':
       return {
         ...markupContent(body.value.source, focus, includeText),
@@ -318,6 +298,7 @@ function payloadContent(
       return { structure: { points: body.value.points.length } };
     case 'extension':
       return { structure: { schemaId: body.value.schemaId } };
+    case 'embed':
     case undefined:
       return {};
   }
@@ -325,24 +306,14 @@ function payloadContent(
 
 function savedSource(payload: ObjectPayload, focus?: ContentFocus) {
   const { body } = payload;
-  if (focus) {
-    return undefined;
-  }
-  if (body.case === 'svg') {
-    return {
-      svg: body.value.source.slice(0, maximumSource),
-      sourceRevision: payload.payloadVersion?.toString(),
-      truncated: body.value.source.length > maximumSource,
-    };
-  }
-  if (body.case !== 'embed' || !body.value.html) {
+  if (focus || body.case !== 'svg') {
     return undefined;
   }
 
   return {
-    html: body.value.html.slice(0, maximumSource),
-    sourceRevision: body.value.sourceRevision?.toString(),
-    truncated: body.value.html.length > maximumSource,
+    svg: body.value.source.slice(0, maximumSource),
+    sourceRevision: payload.payloadVersion?.toString(),
+    truncated: body.value.source.length > maximumSource,
   };
 }
 

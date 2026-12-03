@@ -170,73 +170,34 @@ function targetBase(snapshot: ReadSnapshot, target: TargetContent, frozen?: Froz
   };
 }
 
-function requireSourceVersion(
-  revision: bigint,
-  expected: bigint | undefined,
-  anchored: bigint | undefined,
-) {
-  if (anchored !== undefined && revision !== anchored) {
-    throw new ArtifactReadFailure('VERSION_NOT_FOUND', '无法核对冻结 HTML 的源码版本。');
-  }
-  if (expected !== undefined && revision !== expected) {
-    throw new ArtifactReadFailure('VERSION_NOT_FOUND', '当前快照的 HTML 源码版本不匹配。');
-  }
-}
-
-function versionedSource(target: TargetContent) {
-  const { anchor, object, payload } = target;
-  if (!payload) {
-    return undefined;
-  }
-
-  const { body } = payload;
-  if (body.case === 'svg') {
-    return {
-      text: body.value.source,
-      key: 'svg' as const,
-      revision: payload.payloadVersion ?? object.payloadVersion ?? 0n,
-    };
-  }
-
-  if (body.case === 'embed' && body.value.html !== undefined) {
-    const htmlAnchor = anchor?.case === 'html' ? anchor.value : undefined;
-
-    return {
-      text: body.value.html,
-      key: 'html' as const,
-      revision: body.value.sourceRevision ?? object.payloadVersion ?? 0n,
-      anchorRevision: htmlAnchor?.sourceRevision,
-      nodeIds: htmlAnchor?.nodeIds,
-    };
-  }
-}
-
 function readSource(
   snapshot: ReadSnapshot,
   target: TargetContent,
   args: ReadArguments,
   frozen?: FrozenRead,
 ) {
-  const { anchor, object } = target;
+  const { anchor, object, payload } = target;
   const base = targetBase(snapshot, target, frozen);
   const page = readPage(args, snapshot.revision.toString(), contentBytes);
   const expected = parseRevision(args.sourceRevision);
-  const current = versionedSource(target);
-  if (current) {
-    requireSourceVersion(current.revision, expected, current.anchorRevision);
+  if (payload?.body.case === 'svg') {
+    const revision = payload.payloadVersion ?? object.payloadVersion ?? 0n;
+    if (expected !== undefined && revision !== expected) {
+      throw new ArtifactReadFailure('VERSION_NOT_FOUND', '当前快照的 SVG 源码版本不匹配。');
+    }
+
     return sourcePage(
-      current.text,
-      current.key,
+      payload.body.value.source,
+      'svg',
       {
         ...base,
         regionId: object.objectId,
-        sourceRevision: current.revision.toString(),
-        nodeIds: current.nodeIds,
+        sourceRevision: revision.toString(),
       },
       page,
     );
   }
-  if (expected !== undefined || anchor?.case === 'html') {
+  if (expected !== undefined) {
     throw invalidArgument('该对象没有对应的图解源码版本。');
   }
 
