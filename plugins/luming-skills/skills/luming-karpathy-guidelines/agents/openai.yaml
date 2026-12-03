@@ -1,2 +1,4 @@
 interface:
   display_name: "Luming · 卡帕西编程准则"
+  short_description: "编写、审查或重构代码时，明确假设、控制改动范围，并核验完成标准"
+  default_prompt: "使用 $luming-karpathy-guidelines 处理当前代码任务，说明影响实现的假设，集中修改需要变动的部分，并核验完成标准。"
