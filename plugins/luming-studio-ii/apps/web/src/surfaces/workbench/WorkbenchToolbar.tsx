@@ -252,7 +252,13 @@ export function WorkbenchToolbar({
 
   return (
     <div className="studio-workbench-controls" role="toolbar" aria-label="作品工具栏">
-      <div ref={searchGroup} className="studio-workbench-search-group" data-open={searchVisible}>
+      <div
+        ref={searchGroup}
+        className="studio-workbench-search-group"
+        role="search"
+        aria-label="作品搜索"
+        data-open={searchVisible}
+      >
         <button
           ref={searchButton}
           type="button"

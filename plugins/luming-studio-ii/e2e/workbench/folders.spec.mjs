@@ -110,8 +110,15 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   await expect(openBoardButton(page, moved.title)).toHaveCount(0);
 
   await openFolderButton(page, "项目").click();
-  await openFolderButton(page, "设计").click();
-  await expect(openFolderButton(page, "设计")).toHaveAttribute("aria-current", "page");
+  const design = openFolderButton(page, "设计");
+  await design.click();
+  await expect(design).toHaveAttribute("aria-current", "page");
+  await expect(design).toHaveAttribute("aria-expanded", "true");
+  await design.click();
+  await expect(design).toHaveAttribute("aria-expanded", "false");
+  await expect(openBoardButton(page, moved.title)).toHaveCount(0);
+  await design.press("Enter");
+  await expect(design).toHaveAttribute("aria-expanded", "true");
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await screenshot(page, testInfo, "workbench-nested-folder-list");
 
@@ -127,8 +134,15 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   await expect(currentFolder(page, "项目")).toHaveAttribute("aria-current", "page");
   await expect(openFolderButton(page, "设计")).toBeVisible();
   await expect(openBoardButton(page, moved.title)).toHaveCount(0);
+  const designCard = button(page, "进入文件夹：设计");
+  await expect(designCard).toBeVisible();
+  await expect(page.getByText("此文件夹为空", { exact: true })).toHaveCount(0);
   await screenshot(page, testInfo, "workbench-parent-folder-card");
-  await openFolderButton(page, "设计").click();
+  await designCard.press("Enter");
+  await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
+  await expect(openBoardButton(page, moved.title)).toBeVisible();
+  await design.press("Enter");
+  await expect(design).toHaveAttribute("aria-expanded", "false");
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
   await button(page, "切换为列表视图").click();
@@ -228,6 +242,10 @@ test("[WB-FOLDERS-02] 作品库展开目录并原地建板，可从卡片拖入�
   await expect(newBoard).toHaveCount(0);
   await target.click();
   await expect(currentFolder(page, "验收")).toHaveAttribute("aria-current", "page");
+  await expect(target).toHaveAttribute("aria-expanded", "true");
+  await expect(newBoard).toBeVisible();
+  await target.click();
+  await expect(target).toHaveAttribute("aria-expanded", "false");
   await expect(newBoard).toBeVisible();
   await screenshot(page, testInfo, "workbench-directory-card-drop");
 
@@ -241,9 +259,14 @@ test("[WB-FOLDERS-02] 作品库展开目录并原地建板，可从卡片拖入�
   await button(page, "切换为列表视图").click();
   await expect(button(page, "折叠文件夹：项目")).toBeVisible();
   await expect(button(page, "折叠文件夹：设计")).toBeVisible();
-  await expect(openFolderButton(page, "验收")).toHaveAttribute("aria-current", "page");
+  await expect(target).toHaveAttribute("aria-current", "page");
+  await expect(target).toHaveAttribute("aria-expanded", "false");
   await expect(newBoard).toHaveCount(0);
-  await button(page, "展开文件夹：验收").click();
+  await target.click();
+  await expect(newBoard).toBeVisible();
+  await target.press("Enter");
+  await expect(newBoard).toHaveCount(0);
+  await target.click();
   await expect(newBoard).toBeVisible();
   await newBoard.dragTo(openFolderButton(page, library));
   await button(page, "切换为卡片视图").click();

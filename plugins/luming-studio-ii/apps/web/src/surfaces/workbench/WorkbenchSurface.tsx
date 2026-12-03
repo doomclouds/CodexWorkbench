@@ -656,37 +656,51 @@ export function WorkbenchSurface({
   }
 
   function renderCatalog() {
+    const newWorks = (
+      <NewWorkCards
+        disabled={createBlocked}
+        onCreateBoard={creation.create}
+        onCreateHtml={onCreateHtml}
+      />
+    );
+
     if (browser.library && browser.scope === 'all' && !snapshot.query.trim()) {
       return (
-        <WorkbenchLibrary
-          library={browser.library}
-          navigation={browser.navigation}
-          layout={preferences.layout}
-          blocked={createBlocked}
-          drag={drag}
-          actions={{
-            select: browser.select,
-            toggle: browser.toggle,
-            createBoard: handleCreateInFolder,
-            createHtmlPage: onCreateHtml,
-            createFolder: (parentFolderId, trigger) =>
-              setFolderNameTarget({ parentFolderId, trigger }),
-            rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
-          }}
-          renderWork={(work, folderId) => renderWork(work, true, { folderId })}
-        />
+        <>
+          {preferences.layout === 'list' && newWorks}
+          <WorkbenchLibrary
+            library={browser.library}
+            navigation={browser.navigation}
+            layout={preferences.layout}
+            blocked={createBlocked}
+            drag={drag}
+            actions={{
+              select: browser.select,
+              toggle: browser.toggle,
+              createBoard: handleCreateInFolder,
+              createHtmlPage: onCreateHtml,
+              createFolder: (parentFolderId, trigger) =>
+                setFolderNameTarget({ parentFolderId, trigger }),
+              rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
+            }}
+            renderWork={(work, folderId) => renderWork(work, true, { folderId })}
+          />
+        </>
       );
     }
 
     return (
-      <CatalogResults
-        snapshot={snapshot}
-        directory={directory}
-        layout={preferences.layout}
-        createBlocked={createBlocked}
-        onCreate={creation.create}
-        renderWork={renderWork}
-      />
+      <>
+        {newWorks}
+        <CatalogResults
+          snapshot={snapshot}
+          directory={directory}
+          layout={preferences.layout}
+          createBlocked={createBlocked}
+          onCreate={creation.create}
+          renderWork={renderWork}
+        />
+      </>
     );
   }
 
@@ -875,11 +889,6 @@ export function WorkbenchSurface({
       {renderMoveError()}
       <WorkbenchScrollArea>
         <main className="studio-workbench-main" aria-label="Luming Studio II">
-          <NewWorkCards
-            disabled={createBlocked}
-            onCreateBoard={creation.create}
-            onCreateHtml={onCreateHtml}
-          />
           {archiveImport && (
             <input
               ref={archiveInput}

@@ -100,6 +100,10 @@ test.describe("工作台浏览与导航", () => {
     await expect(board(page, beta)).toBeVisible();
 
     const input = await openSearch(page);
+    const search = page.getByRole("search", { name: "作品搜索", exact: true });
+    await expect(search).toHaveCSS("outline-style", "solid");
+    await expect(search).toHaveCSS("outline-width", "2px");
+    await expect(input).toHaveCSS("outline-style", "none");
     await input.fill("  ALPHA  ");
     await expect(board(page, alpha)).toBeVisible();
     await expect(board(page, beta)).toHaveCount(0);

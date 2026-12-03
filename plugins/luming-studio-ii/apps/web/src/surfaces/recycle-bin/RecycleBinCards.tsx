@@ -136,10 +136,17 @@ function RecycleCard({
   const openLabel = item.kind === 'board' ? '打开白板：' : '打开 HTML 页面：';
   const Icon = item.kind === 'board' ? Share2 : FileCode2;
   const when = trashedAtLabel(item.trashedAtMillis);
-  const details = item.kind === 'board' ? when : ['HTML 页面', when].filter(Boolean).join(' · ');
+  const details =
+    layout === 'grid' && item.kind === 'htmlPage'
+      ? ['HTML 页面', when].filter(Boolean).join(' · ')
+      : when;
 
   return (
-    <article className="studio-recycle-card" data-selected={checked || undefined}>
+    <article
+      className="studio-recycle-card"
+      data-selected={checked || undefined}
+      data-work-kind={item.kind}
+    >
       <label className="studio-recycle-row-select">
         <input
           type="checkbox"
@@ -171,7 +178,7 @@ function RecycleCard({
       <div className="studio-recycle-card-actions">
         <button
           type="button"
-          className="studio-recycle-icon"
+          className="studio-recycle-icon studio-recycle-restore"
           aria-label={'恢复作品：' + title}
           title="恢复"
           disabled={busy || !canManage}
@@ -207,6 +214,13 @@ export function RecycleBinCards({
 }: RecycleCardsProps) {
   return (
     <div className="studio-recycle-cards" data-layout={layout}>
+      {layout === 'list' && (
+        <div className="studio-recycle-list-header" aria-hidden="true">
+          <span>名称</span>
+          <span>移入时间</span>
+          <span>操作</span>
+        </div>
+      )}
       {works.map((item) => (
         <RecycleCard
           key={toRecycleTarget(item).key}

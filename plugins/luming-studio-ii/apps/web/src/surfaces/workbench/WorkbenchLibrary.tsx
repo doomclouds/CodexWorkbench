@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -8,10 +8,10 @@ import {
   FolderPlus,
   MoreHorizontal,
   Pencil,
-  Plus,
   Share2,
 } from 'lucide-react';
 import type { CatalogFolder, CatalogWork } from '../../data/catalog/index.js';
+import { NewWorkCards } from './WorkbenchCards.js';
 import { FolderPageStatus, FolderPath } from './WorkbenchFolders.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import { useLibraryPage, workbenchLibraryName, type FolderLibrary } from './folder-library.js';
@@ -166,7 +166,7 @@ function DirectoryRow({
   readonly tree: FolderTreeProps;
   readonly childrenId: string;
 }) {
-  const { layout, navigation, actions, blocked, drag } = tree;
+  const { navigation, actions, blocked, drag } = tree;
   const folderId = folder?.folderId;
   const name = folder?.name ?? workbenchLibraryName;
   const selected = navigation.selectedFolderId === folderId;
@@ -175,6 +175,15 @@ function DirectoryRow({
   const Icon = expanded ? FolderOpen : Folder;
   const Caret = expanded ? ChevronDown : ChevronRight;
   const toggleLabel = (expanded ? '折叠文件夹：' : '展开文件夹：') + name;
+
+  function handleFolderPress() {
+    if (selected) {
+      actions.toggle(folderId);
+      return;
+    }
+
+    actions.select(folderId, true);
+  }
 
   return (
     <div
@@ -201,9 +210,11 @@ function DirectoryRow({
         className="studio-workbench-directory-open"
         aria-label={'打开文件夹：' + name}
         aria-current={selected ? 'page' : undefined}
+        aria-expanded={expanded}
+        aria-controls={expanded ? childrenId : undefined}
         data-drop-target={target || undefined}
         title={name}
-        onClick={() => actions.select(folderId, layout === 'list')}
+        onClick={handleFolderPress}
       >
         <Icon size={16} />
         <span>{name}</span>
@@ -271,15 +282,24 @@ function FolderBranch({
 }
 
 function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
-  const { library, navigation, actions, blocked, renderWork } = tree;
+  const { library, navigation, actions, blocked, drag, renderWork } = tree;
   const { selectedFolderId } = navigation;
   const contents = useLibraryPage(library, selectedFolderId);
   const { page } = contents;
-  const works = page?.items.filter((item) => item.kind !== 'folder') ?? [];
-  const empty = page !== undefined && works.length === 0 && page.nextOffset === undefined;
+  const section = useRef<HTMLElement>(null);
+  const items = page?.items ?? [];
+  const folders = items.filter((item) => item.kind === 'folder');
+  const works = items.filter((item) => item.kind !== 'folder');
+  const empty = page !== undefined && items.length === 0 && page.nextOffset === undefined;
+  const inFolder = selectedFolderId !== undefined;
 
   return (
-    <section className="studio-workbench-folder-cards" aria-label="当前文件夹">
+    <section
+      ref={section}
+      className="studio-workbench-folder-cards"
+      aria-label="当前文件夹"
+      tabIndex={-1}
+    >
       <div className="studio-workbench-folder-header">
         <FolderPath
           label="文件夹路径"
@@ -287,31 +307,42 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
           folderId={selectedFolderId}
           onOpen={(id) => actions.select(id, true)}
         />
-        <div className="studio-workbench-folder-actions">
-          <button
-            type="button"
-            className="studio-workbench-folder-create"
-            aria-label="在当前文件夹新建白板"
-            disabled={blocked || !page}
-            onClick={() => actions.createBoard(selectedFolderId)}
-          >
-            <Plus size={16} />
-            新建白板
-          </button>
-          {actions.createHtmlPage && (
-            <button
-              type="button"
-              className="studio-workbench-folder-create"
-              aria-label="在当前文件夹新建 HTML 页面"
-              disabled={blocked || !page}
-              onClick={() => actions.createHtmlPage?.(selectedFolderId)}
-            >
-              <FileCode2 size={16} />
-              新建 HTML 页面
-            </button>
-          )}
-        </div>
+        <NewWorkCards
+          disabled={blocked || (inFolder && !page)}
+          inFolder={inFolder}
+          onCreateBoard={() => actions.createBoard(selectedFolderId)}
+          onCreateHtml={
+            actions.createHtmlPage && (() => actions.createHtmlPage?.(selectedFolderId))
+          }
+        />
       </div>
+      {folders.length > 0 && (
+        <ul className="studio-workbench-child-folders" aria-label="子文件夹">
+          {folders.map(({ folder }) => (
+            <li
+              key={folder.folderId}
+              data-drop-target={drag.target?.folderId === folder.folderId || undefined}
+              onDragEnter={(event) => drag.over(event, folder.folderId)}
+              onDragOver={(event) => drag.over(event, folder.folderId)}
+              onDragLeave={(event) => drag.leave(event, folder.folderId)}
+              onDrop={(event) => drag.drop(event, folder.folderId)}
+            >
+              <button
+                type="button"
+                aria-label={'进入文件夹：' + folder.name}
+                title={folder.name}
+                onClick={() => {
+                  section.current?.focus({ preventScroll: true });
+                  actions.select(folder.folderId, true);
+                }}
+              >
+                <Folder size={20} />
+                <span>{folder.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {works.length > 0 && (
         <div className="studio-workbench-cards studio-workbench-cards-grid">
           {works.map((work) => renderWork(work, selectedFolderId))}

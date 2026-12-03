@@ -1,14 +1,5 @@
 import { useId, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import {
-  Copy,
-  FileCode2,
-  FolderInput,
-  MoreHorizontal,
-  Pin,
-  Plus,
-  Share2,
-  Trash2,
-} from 'lucide-react';
+import { Copy, FileCode2, FolderInput, MoreHorizontal, Pin, Share2, Trash2 } from 'lucide-react';
 import type {
   CatalogBoardSummary,
   CatalogThumbnailRequest,
@@ -80,12 +71,14 @@ function NewWorkCard({
   disabled,
   label,
   title,
+  kind,
   icon,
   onCreate,
 }: {
   readonly disabled: boolean;
   readonly label: string;
   readonly title: string;
+  readonly kind: CatalogWork['kind'];
   readonly icon: ReactNode;
   readonly onCreate: () => void;
 }) {
@@ -93,48 +86,49 @@ function NewWorkCard({
     <button
       type="button"
       className="studio-workbench-create-card"
+      data-work-kind={kind}
       aria-label={label}
       disabled={disabled}
       onClick={() => onCreate()}
     >
-      <div className="studio-workbench-create-art">
-        {icon}
-        <span className="studio-workbench-create-dot studio-workbench-create-dot-one" />
-        <span className="studio-workbench-create-dot studio-workbench-create-dot-two" />
-      </div>
-      <span className="studio-workbench-create-label">
-        {title} <Plus size={16} />
-      </span>
+      <span className="studio-workbench-create-art">{icon}</span>
+      <span className="studio-workbench-create-label">{title}</span>
     </button>
   );
 }
 
 export function NewWorkCards({
   disabled,
+  inFolder = false,
   onCreateBoard,
   onCreateHtml,
 }: {
   readonly disabled: boolean;
+  readonly inFolder?: boolean;
   readonly onCreateBoard: () => void;
   readonly onCreateHtml?: () => void;
 }) {
+  const location = inFolder ? '在当前文件夹' : '';
+
   return (
     <section className="studio-workbench-create" aria-label="新建作品">
       <h2>新建</h2>
       <div className="studio-workbench-create-cards">
         <NewWorkCard
           disabled={disabled}
-          label="新建白板"
+          label={location + '新建白板'}
           title="白板"
-          icon={<Share2 size={36} strokeWidth={1.3} />}
+          kind="board"
+          icon={<Share2 size={31} strokeWidth={1.55} />}
           onCreate={onCreateBoard}
         />
         {onCreateHtml && (
           <NewWorkCard
             disabled={disabled}
-            label="新建 HTML 页面"
+            label={location + '新建 HTML 页面'}
             title="HTML 页面"
-            icon={<FileCode2 size={36} strokeWidth={1.3} />}
+            kind="htmlPage"
+            icon={<FileCode2 size={31} strokeWidth={1.55} />}
             onCreate={onCreateHtml}
           />
         )}
@@ -340,7 +334,11 @@ export function WorkCard({
   const details = work.kind === 'board' ? time : ['HTML 页面', time].filter(Boolean).join(' · ');
 
   return (
-    <article className="studio-workbench-card" data-dragging={drag?.active || undefined}>
+    <article
+      className="studio-workbench-card"
+      data-work-kind={work.kind}
+      data-dragging={drag?.active || undefined}
+    >
       <button
         type="button"
         className="studio-workbench-card-open"
