@@ -214,7 +214,11 @@ describe('legacy Workbench creation through the Studio app', () => {
           }
 
           if (offset === undefined) {
-            return { path: [], items: [{ kind: 'folder', folder }], nextOffset: 1 };
+            return {
+              path: [],
+              items: [{ kind: 'folder', folder, hasChildFolders: true }],
+              nextOffset: 1,
+            };
           }
 
           offsets.push(offset);
@@ -237,16 +241,22 @@ describe('legacy Workbench creation through the Studio app', () => {
       await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
       expect(currentFolder()?.textContent).toBe('作品库');
       await click(host, '打开文件夹：项目');
-      const project = host.querySelector('[aria-label="打开文件夹：项目"]');
-      expect(project?.getAttribute('aria-expanded')).toBe('true');
-      await click(host, '打开文件夹：项目');
-      expect(project?.getAttribute('aria-expanded')).toBe('false');
+      await click(host, '展开文件夹：项目');
+      expect(host.querySelector('[aria-label="折叠文件夹：项目"]')).not.toBeNull();
+      await click(host, '折叠文件夹：项目');
+      expect(host.querySelector('[aria-label="展开文件夹：项目"]')).not.toBeNull();
       expect(openedSignal?.aborted).toBe(false);
       await click(host, '打开文件夹：作品库');
 
       expect(openedSignal?.aborted).toBe(true);
       await act(async () => {
-        finishOpen({ path: [folder], items: [{ kind: 'board', board: existingBoard }] });
+        finishOpen({
+          path: [folder],
+          items: [
+            { kind: 'folder', folder: { folderId: 'rules', name: '规则' }, hasChildFolders: false },
+            { kind: 'board', board: existingBoard },
+          ],
+        });
       });
       expect(currentFolder()?.textContent).toBe('作品库');
       expect(host.textContent).not.toContain(existingBoard.title);

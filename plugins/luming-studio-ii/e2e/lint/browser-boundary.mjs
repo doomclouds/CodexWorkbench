@@ -47,6 +47,7 @@ const scopedFixtureMethods = new Map([
   ["seedVersionMoves", pathOfSpec("whiteboard-topbar/history")],
   ["seedHtmlPage", pathOfSpec("workbench/html-pages")],
   ["saveHtmlPage", pathOfSpec("workbench/html-pages")],
+  ["moveFixtureChildFolderToRoot", pathOfSpec("workbench/folders")],
 ]);
 const whiteboardFixtureMethods = new Set([
   "readBoard",

@@ -39,7 +39,7 @@ interface FolderTreeProps {
 }
 
 interface FolderActions {
-  readonly select: (folderId?: string, expand?: boolean) => void;
+  readonly select: (folderId?: string, folderIdsToExpand?: readonly (string | undefined)[]) => void;
   readonly toggle: (folderId?: string) => void;
   readonly createBoard: (folderId?: string) => void;
   readonly createHtmlPage?: (folderId?: string) => void;
@@ -161,28 +161,32 @@ function DirectoryRow({
   folder,
   tree,
   childrenId,
+  showToggle,
+  expanded,
 }: {
   readonly folder?: CatalogFolder;
   readonly tree: FolderTreeProps;
   readonly childrenId: string;
+  readonly showToggle: boolean;
+  readonly expanded: boolean;
 }) {
-  const { navigation, actions, blocked, drag } = tree;
+  const { navigation, actions, blocked, drag, layout } = tree;
   const folderId = folder?.folderId;
   const name = folder?.name ?? workbenchLibraryName;
   const selected = navigation.selectedFolderId === folderId;
-  const expanded = navigation.expandedFolderIds.has(folderId);
   const target = drag.target !== undefined && drag.target.folderId === folderId;
   const Icon = expanded ? FolderOpen : Folder;
   const Caret = expanded ? ChevronDown : ChevronRight;
   const toggleLabel = (expanded ? '折叠文件夹：' : '展开文件夹：') + name;
 
   function handleFolderPress() {
-    if (selected) {
+    if (layout === 'grid') {
+      actions.select(folderId);
+    } else if (selected) {
       actions.toggle(folderId);
-      return;
+    } else {
+      actions.select(folderId, [folderId]);
     }
-
-    actions.select(folderId, true);
   }
 
   return (
@@ -194,24 +198,28 @@ function DirectoryRow({
       onDragLeave={(event) => drag.leave(event, folderId)}
       onDrop={(event) => drag.drop(event, folderId)}
     >
-      <button
-        type="button"
-        className="studio-workbench-icon-button studio-workbench-directory-toggle"
-        aria-label={toggleLabel}
-        title={toggleLabel}
-        aria-expanded={expanded}
-        aria-controls={expanded ? childrenId : undefined}
-        onClick={() => actions.toggle(folderId)}
-      >
-        <Caret size={15} />
-      </button>
+      {showToggle ? (
+        <button
+          type="button"
+          className="studio-workbench-icon-button studio-workbench-directory-toggle"
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          aria-expanded={expanded}
+          aria-controls={expanded ? childrenId : undefined}
+          onClick={() => actions.toggle(folderId)}
+        >
+          <Caret size={15} />
+        </button>
+      ) : (
+        <span className="studio-workbench-directory-toggle-placeholder" aria-hidden="true" />
+      )}
       <button
         type="button"
         className="studio-workbench-directory-open"
         aria-label={'打开文件夹：' + name}
         aria-current={selected ? 'page' : undefined}
-        aria-expanded={expanded}
-        aria-controls={expanded ? childrenId : undefined}
+        aria-expanded={layout === 'list' ? expanded : undefined}
+        aria-controls={layout === 'list' && expanded ? childrenId : undefined}
         data-drop-target={target || undefined}
         title={name}
         onClick={handleFolderPress}
@@ -228,17 +236,27 @@ function DirectoryRow({
 function FolderBranch({
   folder,
   tree,
+  hasChildFolders,
 }: {
   readonly folder?: CatalogFolder;
   readonly tree: FolderTreeProps;
+  readonly hasChildFolders?: boolean;
 }) {
   const { library, navigation, layout, renderWork } = tree;
   const folderId = folder?.folderId;
-  const expanded = navigation.expandedFolderIds.has(folderId);
-  const contents = useLibraryPage(library, folderId, expanded);
+  const requestedExpansion = navigation.expandedFolderIds.has(folderId);
+  const isGridRoot = layout === 'grid' && !folder;
+  const canExpand = layout === 'list' || hasChildFolders === true;
+  const contents = useLibraryPage(
+    library,
+    folderId,
+    isGridRoot || (requestedExpansion && canExpand),
+  );
   const childrenId = useId();
   const showPageStatus = layout === 'list' || navigation.selectedFolderId !== folderId;
   const items = contents.page?.items ?? [];
+  const showToggle = isGridRoot ? items.some((item) => item.kind === 'folder') : canExpand;
+  const expanded = requestedExpansion && (showToggle || (isGridRoot && !contents.page));
   const empty =
     contents.page !== undefined && items.length === 0 && contents.page.nextOffset === undefined;
 
@@ -255,12 +273,25 @@ function FolderBranch({
 
   return (
     <div className="studio-workbench-directory-branch">
-      <DirectoryRow folder={folder} tree={tree} childrenId={childrenId} />
+      <DirectoryRow
+        folder={folder}
+        tree={tree}
+        childrenId={childrenId}
+        showToggle={showToggle}
+        expanded={showToggle && expanded}
+      />
       {expanded && (
         <div id={childrenId} className="studio-workbench-directory-children">
           {items.map((item) => {
             if (item.kind === 'folder') {
-              return <FolderBranch key={item.folder.folderId} folder={item.folder} tree={tree} />;
+              return (
+                <FolderBranch
+                  key={item.folder.folderId}
+                  folder={item.folder}
+                  tree={tree}
+                  hasChildFolders={item.hasChildFolders}
+                />
+              );
             }
 
             return layout === 'list' ? renderWorkRow(item) : null;
@@ -286,12 +317,22 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
   const { selectedFolderId } = navigation;
   const contents = useLibraryPage(library, selectedFolderId);
   const { page } = contents;
+  const path = page?.path ?? [];
   const section = useRef<HTMLElement>(null);
   const items = page?.items ?? [];
   const folders = items.filter((item) => item.kind === 'folder');
   const works = items.filter((item) => item.kind !== 'folder');
   const empty = page !== undefined && items.length === 0 && page.nextOffset === undefined;
   const inFolder = selectedFolderId !== undefined;
+
+  function handleOpenFolder(folderId?: string) {
+    const target = path.findIndex((folder) => folder.folderId === folderId);
+    const ancestors = target === -1 ? path : path.slice(0, target);
+    actions.select(
+      folderId,
+      folderId === undefined ? [] : [undefined, ...ancestors.map((folder) => folder.folderId)],
+    );
+  }
 
   return (
     <section
@@ -303,9 +344,9 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
       <div className="studio-workbench-folder-header">
         <FolderPath
           label="文件夹路径"
-          path={page?.path ?? []}
+          path={path}
           folderId={selectedFolderId}
-          onOpen={(id) => actions.select(id, true)}
+          onOpen={handleOpenFolder}
         />
         <NewWorkCards
           disabled={blocked || (inFolder && !page)}
@@ -333,7 +374,7 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
                 title={folder.name}
                 onClick={() => {
                   section.current?.focus({ preventScroll: true });
-                  actions.select(folder.folderId, true);
+                  handleOpenFolder(folder.folderId);
                 }}
               >
                 <Folder size={20} />

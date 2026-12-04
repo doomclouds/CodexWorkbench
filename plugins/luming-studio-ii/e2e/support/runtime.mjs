@@ -4,6 +4,7 @@ import { createServer, request as httpRequest } from "node:http";
 import { access, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -447,6 +448,24 @@ function privateRequest(service, path, init) {
   });
 }
 
+function moveFixtureChildFolderToRoot(directory, parentName, childName) {
+  const database = new DatabaseSync(join(directory, "studio.sqlite"));
+  try {
+    const result = database
+      .prepare(`UPDATE catalog_folders SET parent_folder_id = NULL
+        WHERE actor_id = 'e2e-owner' AND name = ? AND parent_folder_id = (
+          SELECT folder_id FROM catalog_folders WHERE actor_id = 'e2e-owner' AND name = ?
+        )`)
+      .run(childName, parentName);
+
+    if (result.changes !== 1) {
+      throw new Error("Expected exactly one child folder in the isolated Studio fixture.");
+    }
+  } finally {
+    database.close();
+  }
+}
+
 export async function launchStudio(edition, { agentSuggestions = false } = {}) {
   if (edition !== "ii") {
     throw new Error("Unknown Studio test edition: " + edition);
@@ -498,6 +517,18 @@ export async function launchStudio(edition, { agentSuggestions = false } = {}) {
     });
   }
 
+  function restart(whileStopped) {
+    if (closing) {
+      return Promise.reject(new Error("The isolated Studio service has closed."));
+    }
+
+    restarting ??= replaceChild(whileStopped).finally(() => {
+      restarting = undefined;
+    });
+
+    return restarting;
+  }
+
   return {
     edition: "ii",
     url: `http://${loopback}:${proxy.address().port}/`,
@@ -514,16 +545,9 @@ export async function launchStudio(edition, { agentSuggestions = false } = {}) {
     openAgentWorkspace(body) {
       return postAgent("/luming.studio.v1.BoardRoomService/ChangeAgentActivity", body);
     },
-    restart(whileStopped) {
-      if (closing) {
-        return Promise.reject(new Error("The isolated Studio service has closed."));
-      }
-
-      restarting ??= replaceChild(whileStopped).finally(() => {
-        restarting = undefined;
-      });
-
-      return restarting;
+    restart,
+    moveFixtureChildFolderToRoot(parentName, childName) {
+      return restart(() => moveFixtureChildFolderToRoot(directory, parentName, childName));
     },
     close() {
       closing ??= shutdown();

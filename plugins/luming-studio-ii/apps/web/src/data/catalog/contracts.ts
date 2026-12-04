@@ -122,7 +122,7 @@ export interface CatalogFolder {
 }
 
 export type CatalogFolderItem =
-  | { readonly kind: 'folder'; readonly folder: CatalogFolder }
+  | { readonly kind: 'folder'; readonly folder: CatalogFolder; readonly hasChildFolders?: boolean }
   | CatalogWork;
 
 export interface CatalogFolderPage {

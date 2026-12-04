@@ -142,14 +142,16 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await design.press("Enter");
-  await expect(design).toHaveAttribute("aria-expanded", "false");
+  await expect(design).toHaveAttribute("aria-current", "page");
+  await expect(button(page, "展开文件夹：设计")).toHaveCount(0);
+  await expect(button(page, "折叠文件夹：设计")).toHaveCount(0);
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
   await button(page, "切换为列表视图").click();
   await runFolderAction(page, "设计", "重命名");
   await saveFolder(page, "重命名文件夹", "设计资料", "保存");
   await expect(openFolderButton(page, "设计")).toHaveCount(0);
-  await openFolderButton(page, "设计资料").click();
+  await expect(openFolderButton(page, "设计资料")).toHaveAttribute("aria-expanded", "true");
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
   await page.goto(moved.url);
@@ -236,16 +238,16 @@ test("[WB-FOLDERS-02] 作品库展开目录并原地建板，可从卡片拖入�
   await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   const target = openFolderButton(page, "验收");
   await expect(target).toBeVisible();
-  await expect(button(page, "展开文件夹：验收")).toBeVisible();
+  await expect(button(page, "展开文件夹：验收")).toHaveCount(0);
   await newBoard.dragTo(target);
   await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   await expect(newBoard).toHaveCount(0);
   await target.click();
   await expect(currentFolder(page, "验收")).toHaveAttribute("aria-current", "page");
-  await expect(target).toHaveAttribute("aria-expanded", "true");
+  await expect(button(page, "折叠文件夹：验收")).toHaveCount(0);
   await expect(newBoard).toBeVisible();
   await target.click();
-  await expect(target).toHaveAttribute("aria-expanded", "false");
+  await expect(target).toHaveAttribute("aria-current", "page");
   await expect(newBoard).toBeVisible();
   await screenshot(page, testInfo, "workbench-directory-card-drop");
 
@@ -320,4 +322,92 @@ test("[WB-FOLDERS-03] 取消或写入失败的拖动保留白板并移除目标�
   await target.click();
   await expect(currentFolder(page, "目标")).toHaveAttribute("aria-current", "page");
   await expect(source).toHaveCount(0);
+});
+
+test("[WB-FOLDERS-04] 卡片视图只在有子文件夹的目录显示展开按钮，目录名切换右栏", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const sidebar = page.getByRole("navigation", { name: "作品库目录", exact: true });
+  const parent = openFolderButton(sidebar, "BMS HIL");
+  const project = openFolderButton(sidebar, "项目管理");
+  const expandParent = button(sidebar, "展开文件夹：BMS HIL");
+  const collapseParent = button(sidebar, "折叠文件夹：BMS HIL");
+  const expandProject = button(sidebar, "展开文件夹：项目管理");
+  const collapseProject = button(sidebar, "折叠文件夹：项目管理");
+  const board = openBoardButton(page, newTitle);
+
+  await page.goto(studio.url);
+  await createFolder(page, library, "BMS HIL");
+  for (const name of ["手动测试", "设备资源配置", "项目管理"]) {
+    await createFolder(page, "BMS HIL", name);
+  }
+  await runFolderAction(page, "项目管理", "新建白板");
+  await expect(titleField(page)).toHaveValue(newTitle);
+  await button(page, studio.workbenchBackLabel).click();
+  await expect(board).toBeVisible();
+  await openFolderButton(sidebar, library).click();
+  await collapseParent.click();
+  await button(page, "切换为卡片视图").click();
+  await expect(button(page, "进入文件夹：BMS HIL")).toBeVisible();
+
+  await test.step("点左栏箭头展开三个子目录，右栏仍显示作品库", async () => {
+    await expandParent.click();
+    await expect(openFolderButton(sidebar, "手动测试")).toBeVisible();
+    await expect(openFolderButton(sidebar, "设备资源配置")).toBeVisible();
+    await expect(project).toBeVisible();
+    await expect(currentFolder(page, library)).toHaveAttribute("aria-current", "page");
+    await expect(button(page, "进入文件夹：BMS HIL")).toBeVisible();
+  });
+
+  await test.step("从左栏进入只有白板的目录，逐项核对选中项、面包屑和箭头", async () => {
+    await project.click();
+    await expect(project).toHaveAttribute("aria-current", "page");
+    await expect(currentFolder(page, "项目管理")).toHaveAttribute("aria-current", "page");
+    await expect(board).toBeVisible();
+    await screenshot(page, testInfo, "workbench-project-folder-leaf");
+    await expect(expandProject).toHaveCount(0);
+    await expect(collapseProject).toHaveCount(0);
+    await project.click();
+    await expect(project).toHaveAttribute("aria-current", "page");
+    await expect(board).toBeVisible();
+  });
+
+  await test.step("目录名与箭头互不触发，从右栏卡片进入得到同一位置", async () => {
+    await parent.click();
+    await parent.press("Enter");
+    await expect(project).toBeVisible();
+    await collapseParent.click();
+    await expect(project).toHaveCount(0);
+    await expect(currentFolder(page, "BMS HIL")).toHaveAttribute("aria-current", "page");
+    await button(page, "进入文件夹：项目管理").click();
+    await expect(project).toHaveAttribute("aria-current", "page");
+    await expect(currentFolder(page, "项目管理")).toHaveAttribute("aria-current", "page");
+    await expect(board).toBeVisible();
+  });
+
+  await test.step("新建第一个子文件夹后显示箭头，展开与折叠保留右栏卡片", async () => {
+    await createFolder(page, "项目管理", "交付资料");
+    await expect(collapseProject).toBeVisible();
+    await screenshot(page, testInfo, "workbench-project-folder-with-child");
+    await collapseProject.click();
+    await expect(expandProject).toBeVisible();
+    await expect(openFolderButton(sidebar, "交付资料")).toHaveCount(0);
+    await expect(button(page, "进入文件夹：交付资料")).toBeVisible();
+    await expect(board).toBeVisible();
+  });
+
+  await test.step("在隔离数据中移走最后一个子文件夹，刷新后隐藏原目录箭头", async () => {
+    await expandProject.click();
+    await expect(openFolderButton(sidebar, "交付资料")).toBeVisible();
+    await studio.moveFixtureChildFolderToRoot("项目管理", "交付资料");
+    await createFolder(page, library, "刷新目录");
+    await expect(button(page, "进入文件夹：交付资料")).toHaveCount(0);
+    await expect(openFolderButton(sidebar, "交付资料")).toHaveCount(1);
+    await expect(expandProject).toHaveCount(0);
+    await expect(collapseProject).toHaveCount(0);
+    await expect(currentFolder(page, "项目管理")).toHaveAttribute("aria-current", "page");
+    await expect(board).toBeVisible();
+    await screenshot(page, testInfo, "workbench-project-folder-after-child-relocation");
+  });
 });

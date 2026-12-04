@@ -211,7 +211,11 @@ function listBoards(connection: SqliteConnection, lookup: CatalogLookup): Catalo
 
 function readFolderItem(row: SqliteRow): CatalogFolderItem {
   return row.item_kind === 0n
-    ? { kind: 'folder', folder: readFolderSummary(row) }
+    ? {
+        kind: 'folder',
+        folder: readFolderSummary(row),
+        hasChildFolders: row.has_child_folders === 1n,
+      }
     : readWorkItem(row);
 }
 
@@ -265,7 +269,7 @@ function listFolder(
     ? `
       UNION ALL
       SELECT 2, NULL, NULL, ${htmlPageColumns}, NULL,
-        p.page_id, p.folder_id, 'htmlPage:' || p.page_id
+        p.page_id, p.folder_id, 'htmlPage:' || p.page_id, NULL
       FROM html_pages AS p
       WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS NULL AND p.folder_id IS ?
     `
@@ -275,12 +279,16 @@ function listFolder(
       SELECT 0 AS item_kind, folder_id, name, NULL AS board_id, NULL AS title,
         NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
         NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision,
-        NULL AS page_id, NULL AS page_folder_id, NULL AS work_key
-      FROM catalog_folders
-      WHERE actor_id = ? AND parent_folder_id IS ?
+        NULL AS page_id, NULL AS page_folder_id, NULL AS work_key,
+        EXISTS (
+          SELECT 1 FROM catalog_folders AS child
+          WHERE child.actor_id = folder.actor_id AND child.parent_folder_id = folder.folder_id
+        ) AS has_child_folders
+      FROM catalog_folders AS folder
+      WHERE folder.actor_id = ? AND folder.parent_folder_id IS ?
       UNION ALL
       SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
-        NULL, NULL, 'board:' || b.board_id
+        NULL, NULL, 'board:' || b.board_id, NULL
       ${catalogTables}
       LEFT JOIN catalog_board_placements AS placement
         ON placement.actor_id = m.actor_id AND placement.board_id = b.board_id

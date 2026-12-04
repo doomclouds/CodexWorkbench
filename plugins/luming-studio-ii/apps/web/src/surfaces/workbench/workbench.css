@@ -296,6 +296,10 @@
   padding: 3px;
 }
 
+.studio-workbench-directory-toggle-placeholder {
+  flex: 0 0 24px;
+}
+
 .studio-workbench-directory-children {
   margin-inline-start: clamp(5px, 1.1vw, 13px);
   padding-inline-start: clamp(5px, 0.78vw, 9px);

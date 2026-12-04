@@ -157,10 +157,11 @@ function useFolderBrowser(
     update({ ...navigation, expandedFolderIds });
   }
 
-  function select(folderId?: string, reveal = false) {
-    const expandedFolderIds = reveal
-      ? new Set(navigation.expandedFolderIds).add(folderId)
-      : navigation.expandedFolderIds;
+  function select(folderId?: string, folderIdsToExpand: readonly (string | undefined)[] = []) {
+    const expandedFolderIds =
+      folderIdsToExpand.length > 0
+        ? new Set([...navigation.expandedFolderIds, ...folderIdsToExpand])
+        : navigation.expandedFolderIds;
     update({ selectedFolderId: folderId, expandedFolderIds });
   }
 
@@ -594,7 +595,7 @@ export function WorkbenchSurface({
   }
 
   function handleCreateInFolder(folderId?: string) {
-    browser.select(folderId, true);
+    browser.select(folderId, [folderId]);
     creation.create(folderId);
   }
 
@@ -603,7 +604,7 @@ export function WorkbenchSurface({
       return;
     }
 
-    browser.select(folderId, true);
+    browser.select(folderId, [folderId]);
     pageActions.create(folderId, onOpenHtmlPage);
   }
 

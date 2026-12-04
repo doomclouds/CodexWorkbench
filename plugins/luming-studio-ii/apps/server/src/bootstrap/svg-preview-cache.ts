@@ -13,7 +13,7 @@ export function createBoardSvgPreviewCache(
   repository: Repository,
   runtime: SvgPreviewRuntime,
   onError: (error: unknown) => void,
-) {
+): ReturnType<typeof createSvgPreviewCache> {
   return createSvgPreviewCache({
     ...runtime,
     edges: svgPreviewEdges,

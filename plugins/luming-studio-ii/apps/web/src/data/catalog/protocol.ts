@@ -258,10 +258,10 @@ function readFolder(folder: WireFolder | undefined, expectedId?: string): Catalo
   return { folderId: folder.folderId, name: folder.name };
 }
 
-function readFolderItem({ item }: WireFolderItem): CatalogFolderItem {
+function readFolderItem({ item, hasChildFolders }: WireFolderItem): CatalogFolderItem {
   switch (item.case) {
     case 'folder':
-      return { kind: 'folder', folder: readFolder(item.value) };
+      return { kind: 'folder', folder: readFolder(item.value), hasChildFolders };
     case 'board':
       return { kind: 'board', board: readBoard(item.value) };
     case 'htmlPage':

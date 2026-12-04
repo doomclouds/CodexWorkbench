@@ -41,7 +41,7 @@ export type CatalogWork =
 export type CatalogWorkItem = CatalogWork & { readonly trashedAtMillis?: bigint };
 
 export type CatalogFolderItem =
-  | { readonly kind: 'folder'; readonly folder: CatalogFolder }
+  | { readonly kind: 'folder'; readonly folder: CatalogFolder; readonly hasChildFolders: boolean }
   | CatalogWork;
 
 export interface CatalogFolderContents {

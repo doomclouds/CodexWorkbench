@@ -65,6 +65,8 @@ export const test = base.extend({
             readPreparedSvgPreviews(runtime, board, ids, edge),
           seedVersionMoves: (board, count) => recordVersionMoves(runtime, edition, board, count),
           restart: () => runtime.restart(),
+          moveFixtureChildFolderToRoot: (parentName, childName) =>
+            runtime.moveFixtureChildFolderToRoot(parentName, childName),
         },
         runtime,
       );

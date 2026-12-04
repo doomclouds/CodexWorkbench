@@ -37,9 +37,11 @@ description: "在鹿鸣 · Luming Studio II 查找和管理白板与独立 HTML 
 | 创建、读取或整理独立 HTML 页面 | [独立 HTML 页面](references/operations.md#独立-html-页面) |
 | 编辑文档区域的指定段落、表格块或标题，保留稳定块 ID | [文档区域与段落修改](references/document-regions.md) |
 
-新建专业图解时，用 Diagram Design 选图种和主题，向 `artifact_apply` 提交 SVG 源码。遵循[默认样式与图种规则](references/appearance.md#新建专业-svg-图解的默认样式)，保留图面和节点的稳定身份。写入只涉及任务确定的对象及确实需要联动的内容。
+新建专业图解时，先在本会话可用技能中找到并读取 Diagram Design 的主技能，再读取所选图种和连线的参考。按[默认样式与图种规则](references/appearance.md#新建专业-svg-图解的默认样式)选主题并绘制，向 `artifact_apply` 提交 SVG 源码，保留图面和节点的稳定身份。确实无法读取 Diagram Design 时，先说明原因，经用户同意后才按 [Studio II 的备用样式](references/appearance.md#经用户同意的备用样式)绘制。写入只涉及任务确定的对象及确实需要联动的内容。
 
 新建或扩展成套图解时，按[章节、图组与组内顺序](references/whiteboard-craft.md#章节图组与组内顺序)先读原板、列出图组和阅读顺序。提交前核对计划坐标。保存后回读分区归属和世界坐标，再查看整板概览。用户指定的排布优先。
+
+从选区创建分区或继续使用本次负责的已有分区时，交付前按[分区标题检查](references/whiteboard-craft.md#分区标题检查)逐个核对分区自己的标题。补齐缺失、空白或默认占位的标题，按保存版次回读，并在正常阅读倍率下查看分区左上角。
 
 采用多 Agent 绘图时，按[分区派工与验收](references/whiteboard-craft.md#分区派工与验收)分派互不重叠的区域。子 Agent 使用当前可用的工具直接保存到各自分区并回读，主 Agent 核对历史作者和整板呈现。
 

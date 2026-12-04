@@ -76,6 +76,7 @@ message CatalogFolderItem {
     BoardSummary board = 2;
     CatalogHtmlPageSummary html_page = 3;
   }
+  optional bool has_child_folders = 4;
 }
 
 message ListFolderRequest {

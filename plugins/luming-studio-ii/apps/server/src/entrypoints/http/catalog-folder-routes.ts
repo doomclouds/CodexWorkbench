@@ -42,12 +42,14 @@ export function createCatalogFolderRoutes(application: CatalogApplication): read
 
       return {
         path: [...result.path],
-        items: result.items.map((item) => ({
-          item:
-            item.kind === 'folder'
-              ? { case: 'folder' as const, value: item.folder }
-              : toCatalogWorkCase(item),
-        })),
+        items: result.items.map((item) =>
+          item.kind === 'folder'
+            ? {
+                item: { case: 'folder' as const, value: item.folder },
+                hasChildFolders: item.hasChildFolders,
+              }
+            : { item: toCatalogWorkCase(item) },
+        ),
         nextOffset: result.nextOffset,
       };
     }),
