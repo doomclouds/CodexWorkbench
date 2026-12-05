@@ -611,3 +611,205 @@ test("[WB-HTML-WORK-05] 缩放和滚动后框选成功提示，换版仍可回�
     await screenshot(page, testInfo, "html-note-delete-empty");
   });
 });
+
+const reviewTitle = "发货申请";
+const reviewSource = `<!doctype html>
+<style>
+  body { margin: 48px; min-height: 160vh; background: #f4f5f7; color: #233249; font: 20px system-ui; }
+  form { background: white; padding: 24px; width: 350px; border-radius: 12px; }
+  input, button { font: inherit; padding: 6px; }
+</style>
+<h1>发货申请</h1>
+<form><label>收件人 <input name="recipient" aria-label="收件人"></label>
+<p><button type="button" id="save">保存申请</button></p></form>`;
+
+async function openReviewPage(page, studio) {
+  const work = await studio.seedHtmlPage({ title: reviewTitle, source: reviewSource });
+  await page.goto(studio.url);
+  await pageCard(page, reviewTitle).click();
+  await expect(heading(htmlPageFrame(page), reviewTitle)).toBeVisible();
+  return work;
+}
+
+async function saveReviewNote(page, text) {
+  await page.getByRole("textbox", { name: "备注内容" }).fill(text);
+  await button(page, "保存备注").click();
+  await expect(page.getByText("备注已保存", { exact: true })).toBeVisible();
+}
+
+async function markReviewControl(page, target, text) {
+  const box = await target.boundingBox();
+  await button(page, "备注").click();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await saveReviewNote(page, text);
+}
+
+test("[WB-HTML-WORK-06] 同一页面连续新建并解决两条备注", async ({ page, studio }, testInfo) => {
+  const work = await openReviewPage(page, studio);
+  const save = button(htmlPageFrame(page), "保存申请");
+  for (const text of ["确认保存按钮文案", "核对按钮对齐"]) {
+    await test.step(text, async () => {
+      await markReviewControl(page, save, text);
+      await button(page, "解决").click();
+      await expect(page.getByText("已解决", { exact: true })).toBeVisible();
+      await screenshot(
+        page,
+        testInfo,
+        text === "核对按钮对齐" ? "second-note-resolved" : "first-note-resolved",
+      );
+      await button(page, "关闭备注").click();
+    });
+  }
+  const notes = await studio.readHtmlPageNotes(work);
+  expect(notes.map((note) => [note.text, note.resolved])).toEqual([
+    ["确认保存按钮文案", true],
+    ["核对按钮对齐", true],
+  ]);
+});
+
+test("[WB-HTML-WORK-07] 从针点重开具名输入框的备注", async ({ page, studio }, testInfo) => {
+  const work = await openReviewPage(page, studio);
+  const input = htmlPageFrame(page).getByRole("textbox", { name: "收件人" });
+  await input.fill("合成输入值");
+  await markReviewControl(page, input, "核对收件人字段");
+  const [note] = await studio.readHtmlPageNotes(work);
+  expect(note.targets).toHaveLength(1);
+  expect(note.targets[0].tag).toBe("input");
+  expect(JSON.stringify(note.targets)).not.toContain("合成输入值");
+  await button(page, "关闭备注").click();
+  await page.reload();
+  const pin = button(page, "备注 · 核对收件人字段");
+  await expect(pin).toBeInViewport();
+  await pin.click();
+  await expect(page.getByRole("dialog", { name: "原型备注" })).toContainText("核对收件人字段");
+  await screenshot(page, testInfo, "named-input-note");
+});
+
+test("[WB-HTML-WORK-08] 同版次同画面可定位保存的留白区域", async ({ page, studio }, testInfo) => {
+  const work = await openReviewPage(page, studio);
+  await button(page, "备注").click();
+  const overlay = await page.getByRole("button", { name: /框选备注位置/ }).boundingBox();
+  const x = overlay.x + overlay.width * 0.6;
+  const y = overlay.y + overlay.height * 0.55;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 48, y + 40, { steps: 4 });
+  await page.mouse.up();
+  await saveReviewNote(page, "协调留白");
+  await button(page, "关闭备注").click();
+  const [note] = await studio.readHtmlPageNotes(work);
+  expect(note.targets).toHaveLength(0);
+  expect(note.width * note.viewportWidth).toBeCloseTo(48, 0);
+  expect(note.height * note.viewportHeight).toBeCloseTo(40, 0);
+  await page.reload();
+  await button(page, "备注列表").click();
+  const list = page.getByRole("dialog", { name: "所有备注" });
+  await button(list, "展开备注 · 协调留白").click();
+  await runMenuAction(list, "备注操作", "定位备注");
+  const pin = button(page, "备注 · 协调留白");
+  await expect(pin).toBeInViewport();
+  const box = await pin.boundingBox();
+  expect(Math.abs(box.x - x)).toBeLessThan(40);
+  expect(Math.abs(box.y - y)).toBeLessThan(40);
+  await screenshot(page, testInfo, "blank-area-location");
+  await button(list, "关闭所有备注").click();
+  await page.mouse.move(x - 120, y);
+  await page.mouse.wheel(0, 380);
+  await expect(pin).toBeHidden();
+  await button(page, "备注列表").click();
+  await button(list, "展开备注 · 协调留白").click();
+  await expect(pin).toBeInViewport();
+  const restored = await pin.boundingBox();
+  expect(Math.abs(restored.y - box.y)).toBeLessThan(2);
+  await button(list, "关闭所有备注").click();
+  await page.setViewportSize({ width: 750, height: 650 });
+  await expect(pin).toBeHidden();
+});
+
+test("[WB-HTML-WORK-09] 跨窗口删除后旧详情不能复制失效备注", async ({ page, studio }, testInfo) => {
+  const clipboard = await enableCanvasClipboard(page, studio);
+  const work = await openReviewPage(page, studio);
+  const text = "核对按钮文案";
+  await markReviewControl(page, button(htmlPageFrame(page), "保存申请"), text);
+  await button(page, "关闭备注").click();
+  const pin = button(page, "备注 · " + text);
+  await pin.click();
+  const peer = await page.context().newPage();
+  try {
+    await peer.goto(studio.url);
+    await pageCard(peer, reviewTitle).click();
+    await button(peer, "备注 · " + text).click();
+    const otherDetail = peer.getByRole("dialog", { name: "原型备注" });
+    await runMenuAction(otherDetail, "备注操作", "删除");
+    await button(otherDetail, "确认删除").click();
+    await expect(otherDetail).toBeHidden();
+    expect(await studio.readHtmlPageNotes(work)).toHaveLength(0);
+  } finally {
+    await peer.close();
+  }
+  const detail = page.getByRole("dialog", { name: "原型备注" });
+  await runMenuAction(detail, "备注操作", "复制修改指令");
+  await expect(page.getByRole("status")).toContainText("这条备注已删除。");
+  await expect(pin).toBeHidden();
+  expect(clipboard.contents()).toBe("");
+  await screenshot(page, testInfo, "removed-note-copy");
+});
+
+test("[WB-HTML-WORK-10] 在另一窗口恢复后原预览自动重新打开", async ({ page, studio }, testInfo) => {
+  await openReviewPage(page, studio);
+  const url = page.url();
+  const peer = await page.context().newPage();
+  try {
+    await peer.goto(studio.url);
+    await pageCard(peer, reviewTitle).hover();
+    await runMenuAction(peer, "管理作品：" + reviewTitle, "移入回收站");
+    await expect(page.getByRole("alert")).toContainText("找不到这个 HTML 页面");
+    await chooseScope(peer, "回收站");
+    const restore = button(peer, "恢复作品：" + reviewTitle);
+    await restore.click();
+    await expect(restore).toBeHidden();
+    await expect(heading(htmlPageFrame(page), reviewTitle)).toBeVisible();
+    await expect(page).toHaveURL(url);
+    await screenshot(page, testInfo, "live-restored-prototype");
+  } finally {
+    await peer.close();
+  }
+});
+
+test("[WB-HTML-WORK-11] 删除前页末条后仍能读齐剩余备注", async ({ page, studio }, testInfo) => {
+  const texts = Array.from({ length: 22 }, (_, index) => "核对字段 " + String(index + 1));
+  await studio.seedHtmlPage({ title: reviewTitle, source: reviewSource, noteTexts: texts });
+  await page.goto(studio.url);
+  await pageCard(page, reviewTitle).click();
+  await button(page, "备注列表").click();
+  const list = page.getByRole("dialog", { name: "所有备注" });
+  const rows = list.getByText(/^核对字段 \d+$/);
+  await expect(rows).toHaveCount(20);
+  const firstPage = await rows.allTextContents();
+  const lastOnPage = firstPage.at(-1);
+  const unread = texts.filter((text) => !firstPage.includes(text));
+  expect(unread).toHaveLength(2);
+  const row = (panel, text) => button(panel, "展开备注 · " + text);
+
+  const peer = await page.context().newPage();
+  try {
+    await peer.goto(studio.url);
+    await pageCard(peer, reviewTitle).click();
+    await button(peer, "备注列表").click();
+    const peerList = peer.getByRole("dialog", { name: "所有备注" });
+    await row(peerList, lastOnPage).click();
+    await runMenuAction(peerList, "备注操作", "删除");
+    await button(peerList, "确认删除").click();
+    await expect(peerList.getByText("备注已删除", { exact: true })).toBeVisible();
+  } finally {
+    await peer.close();
+  }
+
+  await button(list, "加载更多").click();
+  for (const text of unread) {
+    await expect(row(list, text)).toBeVisible();
+  }
+  await expect(button(list, "加载更多")).toHaveCount(0);
+  await row(list, unread[1]).scrollIntoViewIfNeeded();
+  await screenshot(page, testInfo, "paged-notes-after-delete");
+});

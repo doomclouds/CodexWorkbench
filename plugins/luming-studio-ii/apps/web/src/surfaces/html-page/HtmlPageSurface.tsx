@@ -334,7 +334,6 @@ function HtmlPageViewer({
               onUnresolvedChange={setUnresolvedNotes}
               anchor={noteAnchor}
               onClose={() => setNotes(null)}
-              viewport={viewport}
               pageId={pageId}
               revision={revision}
               service={service}
@@ -343,7 +342,10 @@ function HtmlPageViewer({
               resolveTargets={resolveTargets}
               watchLayout={watchLayout}
               createCommandId={createCommandId}
-              onAttach={onDraft ? (note) => onDraft(page, viewport, note) : undefined}
+              onMissingNote={() => setMessage('这条备注已删除。')}
+              onAttach={
+                onDraft && service.getNote ? (note) => onDraft(page, viewport, note) : undefined
+              }
             />
           </div>
         )}

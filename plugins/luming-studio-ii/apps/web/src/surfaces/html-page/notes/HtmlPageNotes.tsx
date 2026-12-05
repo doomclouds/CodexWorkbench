@@ -1,6 +1,10 @@
 import { usePreviewDismiss } from '../use-preview-dismiss.js';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import type { HtmlPageNote, HtmlPageService } from '../../../data/html-pages/index.js';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import type {
+  HtmlPageNote,
+  HtmlNotePagePosition,
+  HtmlPageService,
+} from '../../../data/html-pages/index.js';
 import { ArrowUp, Check, Ellipsis, MessageSquare, X } from 'lucide-react';
 import {
   type AnchoredPopoverCloseReason,
@@ -23,9 +27,9 @@ export interface HtmlPageNotesProps {
   anchor?: HTMLElement | null;
   pageId: string;
   revision: bigint;
-  viewport: { width: number; height: number };
   service: HtmlPageService;
   onClose: () => void;
+  onMissingNote: () => void;
   onAttach?: ((note: HtmlPageNote) => Promise<void>) | undefined;
   draftMode?: 'copy' | 'attach' | undefined;
   locateTargets: LocateTargets;
@@ -54,6 +58,21 @@ function firstScreen(mode: HtmlPageNotesProps['mode'], pin?: HtmlPageNote) {
   return mode === 'list' ? 'list' : 'edit';
 }
 
+function useSessionSignal(visible: boolean) {
+  const session = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (!visible) {
+      return;
+    }
+
+    const controller = new AbortController();
+    session.current = controller;
+    return () => controller.abort();
+  }, [visible]);
+
+  return useCallback(() => session.current?.signal, []);
+}
+
 function NotesSession({
   visible,
   pin,
@@ -63,17 +82,16 @@ function NotesSession({
   anchor,
   pageId,
   revision,
-  viewport,
   service,
   onClose,
   onAttach,
+  onMissingNote,
   draftMode,
   locateTargets,
   createCommandId,
   canDelete,
 }: SessionProps) {
   const [screen, setScreen] = useState<'edit' | 'list' | 'detail'>(firstScreen(mode, pin));
-  const [size, setSize] = useState(viewport);
   const [draftHidden, setDraftHidden] = useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [pointAnchor, setPointAnchor] = useState<HTMLElement | null>(null);
@@ -85,7 +103,7 @@ function NotesSession({
   const [text, setText] = useState('');
   const [steps, setSteps] = useState('');
   const [notes, setNotes] = useState<readonly HtmlPageNote[]>();
-  const [next, setNext] = useState<number>();
+  const [next, setNext] = useState<HtmlNotePagePosition>();
   const [detail, setDetail] = useState<HtmlPageNote | undefined>(pin);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -100,9 +118,10 @@ function NotesSession({
     }
   }, [deleteTarget]);
 
+  const readSessionSignal = useSessionSignal(visible);
   const panel = useRef<HTMLElement>(null);
   const saveId = useRef<string | undefined>(undefined);
-  const resolveId = useRef<string | undefined>(undefined);
+  const resolveCommands = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (screen !== 'list') {
@@ -122,7 +141,7 @@ function NotesSession({
         }
 
         setNotes(result.notes);
-        setNext(result.nextOffset);
+        setNext(result.next);
       })
       .catch((e) => {
         if (!abort.signal.aborted) {
@@ -133,13 +152,57 @@ function NotesSession({
     return () => abort.abort();
   }, [screen, pageId, service]);
 
-  function run(action: () => Promise<void>) {
+  function run(action: (signal: AbortSignal) => Promise<void>) {
+    const signal = readSessionSignal();
+    if (!signal || signal.aborted) {
+      return;
+    }
+
     setError('');
     setNotice('');
     setBusy(true);
-    void action()
-      .catch((e) => setError(reason(e)))
+    void action(signal)
+      .catch((e) => {
+        if (!signal.aborted) {
+          setError(reason(e));
+        }
+      })
       .finally(() => setBusy(false));
+  }
+
+  async function readCurrentNote(noteId: string, signal: AbortSignal) {
+    if (!service.getNote) {
+      throw new Error('当前服务无法读取备注。');
+    }
+
+    try {
+      const current = await service.getNote({ pageId, noteId }, signal);
+      return signal.aborted ? undefined : current;
+    } catch (cause) {
+      if (signal.aborted) {
+        return;
+      }
+      if (!(cause instanceof Error && 'status' in cause && cause.status === 404)) {
+        throw cause;
+      }
+
+      onClose();
+      onChanged();
+      onMissingNote();
+      return undefined;
+    }
+  }
+
+  async function attachNote(noteId: string, signal: AbortSignal) {
+    if (onAttach && !signal.aborted) {
+      const current = await readCurrentNote(noteId, signal);
+      if (current && !signal.aborted) {
+        await onAttach(current);
+        if (!signal.aborted) {
+          setNotice(draftMode === 'copy' ? '已复制修改指令' : '已附加到对话草稿');
+        }
+      }
+    }
   }
 
   function showDetail(value: HtmlPageNote) {
@@ -176,7 +239,7 @@ function NotesSession({
 
   function renderEdit() {
     function save() {
-      run(async () => {
+      run(async (signal) => {
         if (!selection || !createCommandId || !service.createNote) {
           return;
         }
@@ -185,8 +248,9 @@ function NotesSession({
           commandId: (saveId.current ??= createCommandId()),
           pageId,
           revision,
-          viewportWidth: size.width,
-          viewportHeight: size.height,
+          viewportWidth: selection.viewportWidth,
+          viewportHeight: selection.viewportHeight,
+          ...(!selection.targets.length && { scroll: selection.scroll }),
           text: text.trim(),
           steps: steps.trim(),
           ...selection.area,
@@ -202,11 +266,14 @@ function NotesSession({
         setSteps('');
         setAttachOnSave(false);
         onChanged();
+        if (signal.aborted) {
+          setSelection(null);
+          return;
+        }
         showDetail(note);
         setNotice('备注已保存');
-        if (attachOnSave && onAttach) {
-          await onAttach(note);
-          setNotice(draftMode === 'copy' ? '已复制修改指令' : '已附加到对话草稿');
+        if (attachOnSave) {
+          await attachNote(note.noteId, signal);
         }
       });
     }
@@ -229,7 +296,6 @@ function NotesSession({
               return;
             }
             setError('');
-            setSize(viewport);
             setSelection(value);
             saveId.current = undefined;
           }}
@@ -353,13 +419,12 @@ function NotesSession({
           text: note.text,
           disabled: busy,
           onOpen: () =>
-            run(async () => {
-              if (!service.getNote) {
-                throw new Error('当前服务无法读取备注。');
+            run(async (signal) => {
+              const value = await readCurrentNote(note.noteId, signal);
+              if (!value || signal.aborted) {
+                return;
               }
 
-              const value = await service.getNote({ pageId, noteId: note.noteId });
-              resolveId.current = undefined;
               deleteId.current = undefined;
               setDeleteTarget(undefined);
               setDetail(value);
@@ -379,11 +444,11 @@ function NotesSession({
                     return;
                   }
 
-                  const result = await service.listNotes({ pageId, offset: next ?? 0 });
+                  const result = await service.listNotes({ pageId, position: next });
                   const merged = new Map((notes ?? []).map((note) => [note.noteId, note]));
                   result.notes.forEach((note) => merged.set(note.noteId, note));
                   setNotes([...merged.values()]);
-                  setNext(result.nextOffset);
+                  setNext(result.next);
                 })
               }
             />
@@ -407,7 +472,9 @@ function NotesSession({
       setDeleteTarget(undefined);
       setDetail(undefined);
       setNotes((previous) => previous?.filter((row) => row.noteId !== detail.noteId));
-      setNext((offset) => (offset === undefined ? undefined : Math.max(0, offset - 1)));
+      setNext((position) =>
+        position && 'offset' in position ? { offset: Math.max(0, position.offset - 1) } : position,
+      );
       onChanged();
       if (screen === 'list') {
         setNotice('备注已删除');
@@ -459,11 +526,15 @@ function NotesSession({
                         return;
                       }
 
+                      const noteId = detail.noteId;
+                      const commandId = resolveCommands.current.get(noteId) ?? createCommandId();
+                      resolveCommands.current.set(noteId, commandId);
                       const note = await service.resolveNote({
                         pageId,
-                        noteId: detail.noteId,
-                        commandId: (resolveId.current ??= createCommandId()),
+                        noteId,
+                        commandId,
                       });
+                      resolveCommands.current.delete(noteId);
                       setDetail(note);
                       onChanged();
                       setNotes((previous) =>
@@ -498,7 +569,6 @@ function NotesSession({
                     return;
                   }
                   setDetail(undefined);
-                  resolveId.current = undefined;
                   setDeleteTarget(undefined);
                   setNotice('');
                   setError('');
@@ -530,12 +600,7 @@ function NotesSession({
                     run(async () => setNotice(await onLocate(detail)));
                     return;
                   }
-                  if (onAttach) {
-                    run(async () => {
-                      await onAttach(detail);
-                      setNotice(draftMode === 'copy' ? '已复制修改指令' : '已附加到对话草稿');
-                    });
-                  }
+                  run((signal) => attachNote(detail.noteId, signal));
                 }}
               />
             </div>
@@ -564,6 +629,12 @@ function NotesSession({
               第 {String(detail.revision)} 版 · {detail.viewportWidth} × {detail.viewportHeight}
             </span>
             <NoteContext targets={detail.targets} />
+            {!detail.targets.length && (
+              <span>
+                画面选区 · 左 {Math.round(detail.x * 100)}% · 上 {Math.round(detail.y * 100)}% · 宽{' '}
+                {Math.round(detail.width * 100)}% · 高 {Math.round(detail.height * 100)}%
+              </span>
+            )}
             {detail.steps && (
               <p>
                 复现步骤
@@ -700,9 +771,18 @@ export function HtmlPageNotes(props: HtmlPageNotesProps) {
       setSelected(undefined);
       return '这条备注来自第 ' + String(note.revision) + ' 版，请先在版本历史中打开对应版本。';
     }
-    const [targets] = await props.resolveTargets([note.targets], true);
-    setSelected(targets?.length ? note.noteId : undefined);
-    return targets?.length ? '' : '当前画面没有匹配的元素，请重现备注中的操作步骤。';
+    const [rect] = await props.resolveTargets([note], true);
+    setSelected(rect ? note.noteId : undefined);
+    if (!note.targets.length) {
+      if (rect) {
+        return '已定位原画面选区。';
+      }
+
+      return note.scroll
+        ? '请恢复备注记录的预览尺寸和滚动位置，再定位画面选区。'
+        : '这条备注未记录原滚动位置，无法核对画面选区。';
+    }
+    return rect ? '' : '当前画面没有匹配的元素，请重现备注中的操作步骤。';
   };
   const [previousMode, setPreviousMode] = useState(props.mode);
   if (previousMode !== props.mode) {

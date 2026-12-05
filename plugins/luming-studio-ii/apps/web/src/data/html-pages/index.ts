@@ -2,6 +2,7 @@ export type {
   CreateHtmlPageInput,
   CreateHtmlPageNoteInput,
   HtmlPageNote,
+  HtmlNotePagePosition,
   HtmlPageNoteTarget,
   GetHtmlPageInput,
   HtmlPageEntry,

@@ -162,6 +162,22 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/' + scripts],
+    ignores: [
+      'src/surfaces/html-page/HtmlPagePreview.tsx',
+      'src/platform/browser/vector-region.ts',
+    ],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          property: 'contentWindow',
+          message: 'Keep frame access in the HTML preview and browser vector renderer.',
+        },
+      ],
+    },
+  },
+  {
     files: [
       'ui/domain/objects/svg',
       'pages/html-page',

@@ -26,6 +26,7 @@ test('备注列表按创建时的版次显示目标，标记解决失败可重�
   const draft = async (...args: unknown[]) => {
     attached.push(args[2]);
   };
+  let reads = 0;
   const inputs: string[] = [];
   const deletions: string[] = [];
   const note: HtmlPageNote = {
@@ -49,7 +50,7 @@ test('备注列表按创建时的版次显示目标，标记解决失败可重�
   };
   const service: HtmlPageService = {
     listNotes: async () => ({ notes: [note] }),
-    getNote: async () => note,
+    getNote: async () => ({ ...note, resolved: ++reads > 1 }),
     deleteNote: async (input) => {
       expect(input).toMatchObject({ pageId: 'p', noteId: 'note' });
       deletions.push(input.commandId);
@@ -118,7 +119,8 @@ test('备注列表按创建时的版次显示目标，标记解决失败可重�
     expect(attached).toHaveLength(0);
     await click('备注操作');
     await click('附加到 Codex 对话');
-    expect(attached[0]).toMatchObject({ noteId: 'note', revision: 2n });
+    expect(attached[0]).toMatchObject({ noteId: 'note', revision: 2n, resolved: true });
+    expect(reads).toBe(2);
     await click('备注操作');
     await click('删除');
     await click('取消');
@@ -145,13 +147,18 @@ test('备注列表按创建时的版次显示目标，标记解决失败可重�
   }
 });
 
-test('新建备注可隐藏并恢复选区和文字，中文输入法与保存期间不会丢失草稿', async () => {
+test('保留输入法与待发送草稿，新建后附加并连续解决两条备注', async () => {
   const fixture = createControlFixture();
   let complete: (() => void) | undefined;
   const pending = new Promise<void>((resolve) => {
     complete = resolve;
   });
   let saves = 0;
+  let command = 0;
+  let saved: HtmlPageNote;
+  const resolved: string[] = [];
+  const reads: string[] = [];
+  const attachments: HtmlPageNote[] = [];
   const unexpected = async () => {
     throw new Error('Unexpected call');
   };
@@ -171,7 +178,17 @@ test('新建备注可隐藏并恢复选区和文字，中文输入法与保存�
     createNote: async (input) => {
       saves++;
       await pending;
-      return { ...input, noteId: 'n', createdAtMillis: 1n, resolved: false };
+      saved = { ...input, noteId: 'n' + saves, createdAtMillis: 1n, resolved: false };
+      return saved;
+    },
+    getNote: async ({ noteId }) => {
+      reads.push(noteId);
+      return saved;
+    },
+    resolveNote: async ({ noteId, commandId }) => {
+      expect(noteId).toBe(saved.noteId);
+      resolved.push(commandId);
+      return { ...saved, resolved: true };
     },
     create: unexpected,
     save: unexpected,
@@ -211,7 +228,12 @@ test('新建备注可隐藏并恢复选区和文字，中文输入法与保存�
         <HtmlPageSurface
           pageId="p"
           service={service}
-          createCommandId={() => String(saves)}
+          createCommandId={() => String(++command)}
+          onDraft={async (_page, _viewport, note) => {
+            if (note) {
+              attachments.push(note);
+            }
+          }}
           onBack={() => {}}
         />,
       ),
@@ -225,15 +247,20 @@ test('新建备注可隐藏并恢复选区和文字，中文输入法与保存�
     Object.defineProperty(frame, 'postMessage', {
       configurable: true,
       value: (_message: unknown, _origin: string, ports: MessagePort[]) => {
-        ports[0]?.postMessage([
-          {
-            nodeId: target,
-            tag: 'p',
-            selector: '#' + target,
-            excerpt: target,
-            rect: { x: 0, y: 0, width: 1, height: 1 },
-          },
-        ]);
+        ports[0]?.postMessage({
+          viewportWidth: 390,
+          viewportHeight: 720,
+          scroll: { x: 0, y: 0 },
+          targets: [
+            {
+              nodeId: target,
+              tag: 'p',
+              selector: '#' + target,
+              excerpt: target,
+              rect: { x: 0, y: 0, width: 1, height: 1 },
+            },
+          ],
+        });
       },
     });
     await click('备注');
@@ -282,23 +309,39 @@ test('新建备注可隐藏并恢复选区和文字，中文输入法与保存�
     target = 'updated';
     await choose();
     expect(input()?.value).toBe('调整成功提示');
+    await act(async () => {
+      document.querySelector<HTMLInputElement>('.work-note-composer-attachment input')?.click();
+    });
     await key('Enter');
     expect(saves).toBe(1);
     await key('Escape');
     expect(input()?.value).toBe('调整成功提示');
     await act(async () => complete?.());
-    expect(document.body.textContent).toContain('备注已保存');
+    expect(document.body.textContent).toContain('已附加到对话草稿');
+    expect(reads).toEqual(['n1']);
+    expect(attachments.map((note) => note.noteId)).toEqual(['n1']);
+    await click('解决');
     await click('关闭备注');
     await click('备注');
     expect(input()).toBeNull();
     await choose();
     expect(input()?.value).toBe('');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+        input(),
+        '第二条备注',
+      );
+      input()?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click('保存备注');
+    await click('解决');
+    expect(resolved).toEqual(['2', '4']);
   } finally {
     fixture.dispose();
   }
 });
 
-test('同一元素的已解决备注不计入默认针点聚合', async () => {
+test('针点只聚合未解决备注，复制时回读并清理已删除的备注', async () => {
   const fixture = createControlFixture();
   const target = { tag: 'p', excerpt: '欢迎', nodeId: 'welcome', selector: 'p' };
   const rect = { x: 0, y: 0, width: 1, height: 1 };
@@ -322,6 +365,9 @@ test('同一元素的已解决备注不计入默认针点聚合', async () => {
   const unexpected = async () => {
     throw new Error('Unexpected call');
   };
+  let removed = false;
+  let readAttempts = 0;
+  let copies = 0;
   const service: HtmlPageService = {
     get: async () => ({
       entry: {
@@ -337,7 +383,15 @@ test('同一元素的已解决备注不计入默认针点聚合', async () => {
     }),
     listNotes: async () => {
       await gate;
-      return { notes: [note, { ...note, noteId: 'solved', text: '已经解决', resolved: true }] };
+      return {
+        notes: removed
+          ? []
+          : [note, { ...note, noteId: 'solved', text: '已经解决', resolved: true }],
+      };
+    },
+    getNote: async () => {
+      readAttempts++;
+      throw Object.assign(new Error('读取暂时失败'), { status: removed ? 404 : 503 });
     },
     create: unexpected,
     save: unexpected,
@@ -347,7 +401,17 @@ test('同一元素的已解决备注不计入默认针点聚合', async () => {
 
   try {
     await act(async () =>
-      fixture.render(<HtmlPageSurface pageId="p" service={service} onBack={() => {}} />),
+      fixture.render(
+        <HtmlPageSurface
+          pageId="p"
+          service={service}
+          onBack={() => {}}
+          draftMode="copy"
+          onDraft={async () => {
+            copies++;
+          }}
+        />,
+      ),
     );
     const frame = document.querySelector('iframe')?.contentWindow;
     if (!frame) {
@@ -358,7 +422,7 @@ test('同一元素的已解决备注不计入默认针点聚合', async () => {
       configurable: true,
       value: (message: { groups?: unknown[] }, _origin: string, ports: MessagePort[]) => {
         if (message.groups) {
-          ports[0]?.postMessage(message.groups.map(() => [{ ...target, rect }]));
+          ports[0]?.postMessage(message.groups.map(() => rect));
         }
       },
     });
@@ -368,7 +432,134 @@ test('同一元素的已解决备注不计入默认针点聚合', async () => {
       .toBe(true);
     expect(document.querySelector('[aria-label="2 条备注"]')).toBeNull();
     expect(document.querySelector('[aria-label="备注 · 已经解决"]')).toBeNull();
+    const clickButton = async (selector: string) => {
+      const button = document.querySelector<HTMLButtonElement>(selector);
+      expect(button, selector).toBeTruthy();
+      await act(async () => button?.click());
+    };
+    await clickButton('[aria-label="备注 · 需要修改"]');
+    async function copyNote() {
+      await clickButton('[aria-label="备注操作"]');
+      const item = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+      ).find((button) => button.textContent === '复制修改指令');
+      expect(item).toBeDefined();
+      await act(async () => item?.click());
+    }
+    await copyNote();
+    expect(document.body.textContent).toContain('读取暂时失败');
+    expect(document.querySelector('[aria-label="备注 · 需要修改"]')).toBeTruthy();
+    removed = true;
+    await copyNote();
+    expect(readAttempts).toBe(2);
+    expect(copies).toBe(0);
+    expect(document.querySelector('[aria-label="备注 · 需要修改"]')).toBeNull();
+    expect(document.body.textContent).toContain('这条备注已删除。');
   } finally {
     fixture.dispose();
   }
 });
+
+test.each(['展开后迟到的 404', '附加前迟到的成功'])(
+  '%s 不会关闭后来打开的备注或发送旧上下文',
+  async (scenario) => {
+    const fixture = createControlFixture();
+    const note: HtmlPageNote = {
+      noteId: 'old-note',
+      pageId: 'p',
+      revision: 0n,
+      text: '旧备注',
+      steps: '',
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      viewportWidth: 390,
+      viewportHeight: 720,
+      createdAtMillis: 1n,
+      resolved: false,
+      targets: [],
+    };
+    const attaches = scenario === '附加前迟到的成功';
+    let release: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let delayed = false;
+    let sent = 0;
+    let reads = 0;
+    const unexpected = async () => {
+      throw new Error('Unexpected call');
+    };
+    const service: HtmlPageService = {
+      get: async () => ({
+        entry: {
+          pageId: 'p',
+          title: '作品',
+          pinned: false,
+          canManage: true,
+          updatedAtMillis: 1n,
+          entryVersion: 1n,
+        },
+        revision: 1n,
+        source: '<p>作品</p>',
+      }),
+      listNotes: async () => ({ notes: [note] }),
+      getNote: async () => {
+        if (attaches && reads++ === 0) {
+          return note;
+        }
+
+        delayed = true;
+        await pending;
+        if (!attaches) {
+          throw Object.assign(new Error('旧备注已删除'), { status: 404 });
+        }
+
+        return note;
+      },
+      createNote: unexpected,
+      create: unexpected,
+      save: unexpected,
+      manage: unexpected,
+      listRevisions: unexpected,
+    };
+    async function click(label: string) {
+      const button = Array.from(document.querySelectorAll('button')).find(
+        (item) => item.getAttribute('aria-label') === label || item.textContent === label,
+      );
+      expect(button, label).toBeDefined();
+      await act(async () => button?.click());
+    }
+    try {
+      await act(async () =>
+        fixture.render(
+          <HtmlPageSurface
+            pageId="p"
+            service={service}
+            onBack={() => {}}
+            createCommandId={() => 'command'}
+            onDraft={async () => {
+              sent++;
+            }}
+          />,
+        ),
+      );
+      await click('备注列表');
+      await click('展开备注 · 旧备注');
+      if (attaches) {
+        await click('备注操作');
+        await click('附加到 Codex 对话');
+      }
+      expect(delayed).toBe(true);
+      await click('备注');
+      expect(document.querySelector('.html-note-overlay')).toBeTruthy();
+      await act(async () => release());
+      expect(document.querySelector('.html-note-overlay')).toBeTruthy();
+      expect(document.body.textContent).not.toContain('这条备注已删除。');
+      expect(sent).toBe(0);
+    } finally {
+      fixture.dispose();
+    }
+  },
+);

@@ -65,6 +65,7 @@ export type HtmlPageWriteResult =
     };
 
 export interface HtmlNoteDetails {
+  scroll?: { x: number; y: number } | undefined;
   targets: { nodeId: string; selector: string; tag: string; excerpt: string }[];
   text: string;
   steps: string;
@@ -90,6 +91,12 @@ export interface DeleteNoteCommand extends HtmlPageWriteContext {
   pageId: string;
   noteId: string;
 }
+export type HtmlNoteCursor = Pick<HtmlNote, 'createdAtMillis' | 'noteId'>;
+export interface HtmlNotePage {
+  notes: HtmlNote[];
+  nextOffset?: number;
+  nextCursor?: HtmlNoteCursor;
+}
 export interface HtmlPageRepository {
   deleteNote(command: DeleteNoteCommand): { noteId: string } | HtmlPageRejected;
   writeNote(command: NoteCommand): HtmlNote | HtmlPageRejected;
@@ -98,7 +105,8 @@ export interface HtmlPageRepository {
     actorId: string,
     pageId: string,
     offset: number,
-  ): { notes: HtmlNote[]; nextOffset?: number } | undefined;
+    cursor?: HtmlNoteCursor,
+  ): HtmlNotePage | undefined;
   get(actorId: string, pageId: string, revision?: bigint): HtmlPageSnapshot | undefined;
   listRevisions(
     actorId: string,

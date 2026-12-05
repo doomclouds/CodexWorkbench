@@ -251,6 +251,7 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
                 steps,
                 viewportWidth,
                 viewportHeight,
+                ...(note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } }),
                 x,
                 y,
                 width,

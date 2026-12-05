@@ -107,6 +107,11 @@ message HtmlPageNoteTarget {
   string excerpt = 4;
 }
 
+message HtmlPageNoteScroll {
+  double x = 1;
+  double y = 2;
+}
+
 message HtmlPageNote {
   string page_id = 1;
   optional uint64 revision = 2;
@@ -122,6 +127,7 @@ message HtmlPageNote {
   uint64 created_at_millis = 12;
   bool resolved = 13;
   repeated HtmlPageNoteTarget targets = 14;
+  HtmlPageNoteScroll scroll = 15;
 }
 
 message CreateHtmlPageNoteRequest {
@@ -137,6 +143,7 @@ message CreateHtmlPageNoteRequest {
   double height = 10;
   string command_id = 11;
   repeated HtmlPageNoteTarget targets = 12;
+  HtmlPageNoteScroll scroll = 13;
 }
 
 message CreateHtmlPageNoteResponse {
@@ -172,14 +179,21 @@ message GetHtmlPageNoteResponse {
   HtmlPageNote note = 1;
 }
 
+message HtmlPageNoteCursor {
+  uint64 created_at_millis = 1;
+  string note_id = 2;
+}
+
 message ListHtmlPageNotesRequest {
   string page_id = 1;
   uint32 offset = 2;
+  HtmlPageNoteCursor cursor = 3;
 }
 
 message ListHtmlPageNotesResponse {
   repeated HtmlPageNote notes = 1;
   optional uint32 next_offset = 2;
+  HtmlPageNoteCursor next_cursor = 3;
 }
 
 message GetHtmlPageThumbnailRequest {

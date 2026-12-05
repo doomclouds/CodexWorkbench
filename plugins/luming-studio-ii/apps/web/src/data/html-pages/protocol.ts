@@ -84,6 +84,7 @@ function readNote(note: WireNote | undefined, pageId: string, noteId?: string): 
     height,
     createdAtMillis,
     resolved,
+    ...(note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } }),
     targets: targets.map(({ nodeId, selector, tag, excerpt }) => ({
       nodeId,
       selector,
@@ -153,12 +154,20 @@ export function createHtmlPageService(post: HtmlPagePost): HtmlPageService {
 
       return readNote(response.note, input.pageId);
     },
-    async listNotes(input, signal) {
-      const response = await request(method.listHtmlPageNotes, input, signal);
-      return {
-        notes: response.notes.map((note) => readNote(note, input.pageId)),
-        nextOffset: response.nextOffset,
-      };
+    async listNotes({ pageId, position }, signal) {
+      const response = await request(
+        method.listHtmlPageNotes,
+        { pageId, ...(position ?? { cursor: {} }) },
+        signal,
+      );
+      const notes = response.notes.map((note) => readNote(note, pageId));
+      const { nextCursor, nextOffset } = response;
+      if (nextCursor) {
+        const { createdAtMillis, noteId } = nextCursor;
+        return { notes, next: { cursor: { createdAtMillis, noteId } } };
+      }
+
+      return { notes, next: nextOffset === undefined ? undefined : { offset: nextOffset } };
     },
     async getNote(input, signal) {
       const response = await request(method.getHtmlPageNote, input, signal);

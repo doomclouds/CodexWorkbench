@@ -1,4 +1,4 @@
-import { resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import { sourceRoot } from './project-paths.mjs';
 
 const previewFile = resolve(sourceRoot, 'surfaces/html-page/HtmlPagePreview.tsx');
@@ -49,9 +49,6 @@ export default {
   create(context) {
     const preview = context.physicalFilename === previewFile;
 
-    const privateFrame =
-      !preview && context.physicalFilename.startsWith(resolve(sourceRoot, 'surfaces') + sep);
-
     function approvedFrame(element) {
       if (!preview || element.name.name !== 'iframe') {
         return false;
@@ -84,21 +81,11 @@ export default {
       },
       MemberExpression(node) {
         const name = memberName(node);
-        if (privateFrame && name === 'contentWindow') {
-          reject(node, 'frame');
-        }
         if (markupSinks.has(name) || name === 'insertAdjacentHTML' || name === 'sandbox') {
           reject(node, 'injection');
         }
       },
       Property(node) {
-        if (
-          privateFrame &&
-          node.parent.type === 'ObjectPattern' &&
-          (node.key.value ?? node.key.name) === 'contentWindow'
-        ) {
-          reject(node, 'frame');
-        }
         if (
           node.parent.type === 'ObjectExpression' &&
           markupSinks.has(node.key.name ?? node.key.value)

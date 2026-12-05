@@ -11,6 +11,7 @@ import {
   callWhiteboard,
   sendWhiteboardRequest,
 } from '../support/whiteboard-client.js';
+import { seedSameTimeHtmlNotes } from '../support/html-page-notes.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const owner = 'html-owner';
@@ -466,4 +467,49 @@ test('deletes only the selected note and preserves idempotency after restart', a
     (await callWhiteboard(server.address, owner, listHtmlPageNotes, { pageId })).notes,
     [survivor],
   );
+});
+
+test('note cursor survives deletions before and at the boundary of a same-time batch', async () => {
+  const { listHtmlPageNotes, deleteHtmlPageNote } = HtmlPageService.method;
+  const { pageId } = (await createPage()).entry;
+  const ids = Array.from({ length: 22 }, (_, i) => 'note-' + String(i + 1).padStart(2, '0'));
+  seedSameTimeHtmlNotes(server.databasePath, pageId, [...ids].reverse());
+  const first = await callWhiteboard(server.address, owner, listHtmlPageNotes, {
+    pageId,
+    cursor: {},
+  });
+  assert.deepEqual(
+    first.notes.map((n) => n.noteId),
+    ids.slice(0, 20),
+  );
+  assert.equal(first.nextCursor?.noteId, ids[19]);
+  assert.equal(first.nextCursor?.createdAtMillis, 1000n);
+  assert.equal(first.nextOffset, undefined);
+  const legacy = await callWhiteboard(server.address, owner, listHtmlPageNotes, { pageId });
+  assert.equal(legacy.nextOffset, 20);
+  assert.equal(legacy.nextCursor, undefined);
+  assert.deepEqual(
+    (
+      await callWhiteboard(server.address, owner, listHtmlPageNotes, { pageId, offset: 20 })
+    ).notes.map((n) => n.noteId),
+    [ids[1], ids[0]],
+  );
+
+  for (const note of [first.notes[0]!, first.notes[19]!]) {
+    await callWhiteboard(server.address, owner, deleteHtmlPageNote, {
+      pageId,
+      noteId: note.noteId,
+      commandId: 'remove-' + note.noteId,
+    });
+  }
+  await server.restart();
+  const next = await callWhiteboard(server.address, owner, listHtmlPageNotes, {
+    pageId,
+    cursor: first.nextCursor,
+  });
+  assert.deepEqual(
+    next.notes.map((n) => n.noteId),
+    ids.slice(20),
+  );
+  assert.equal(next.nextCursor, undefined);
 });

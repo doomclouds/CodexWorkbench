@@ -3,10 +3,15 @@ import type { HtmlPageNote, HtmlPageNoteTarget } from '../../../data/html-pages/
 import type { LocatedHtmlTarget } from '../HtmlPagePreview.js';
 
 type Area = Pick<HtmlPageNote, 'x' | 'y' | 'width' | 'height'>;
-export type LocateTargets = (area: Area) => Promise<readonly LocatedHtmlTarget[]>;
-export interface Selection {
-  area: Area;
+interface LocatedSelection {
   targets: readonly LocatedHtmlTarget[];
+  viewportWidth: number;
+  viewportHeight: number;
+  scroll: { x: number; y: number };
+}
+export type LocateTargets = (area: Area) => Promise<LocatedSelection>;
+export interface Selection extends LocatedSelection {
+  area: Area;
   side: 'left' | 'right';
   vertical: 'top' | 'bottom';
 }
@@ -112,7 +117,7 @@ export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
     const id = request.current;
     timeout.current = setTimeout(() => {
       void locate(here)
-        .then(([target]) => {
+        .then(({ targets: [target] }) => {
           if (id === request.current && target) {
             setHover({ target, x: event.clientX, y: event.clientY });
           }
@@ -131,15 +136,15 @@ export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
     setMessage('正在定位…');
     setDrag(area);
     locate(area)
-      .then((targets) => {
+      .then((located) => {
         if (request.current !== id) {
           return;
         }
 
-        const chosen = area.width && area.height ? area : (targets[0]?.rect ?? area);
+        const chosen = area.width && area.height ? area : (located.targets[0]?.rect ?? area);
         onSelect({
           area: chosen,
-          targets,
+          ...located,
           side: x < 0 ? 'right' : 'left',
           vertical: y < 0 ? 'bottom' : 'top',
         });

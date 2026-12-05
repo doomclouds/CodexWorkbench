@@ -24,15 +24,22 @@ type ReadLocation = StudioAppProps['navigation']['read'];
 function pageFixture() {
   let snapshot = first;
   let readCount = 0;
+  let readFailure: number | undefined;
   let onCatalogChange: ((cursor: string) => void) | undefined;
   let watchSignal: AbortSignal | undefined;
   const notify = () => onCatalogChange?.('new-cursor');
+  function checkAvailable() {
+    if (readFailure !== undefined) {
+      throw Object.assign(new Error('HTML page request failed'), { status: readFailure });
+    }
+  }
   const htmlPages: HtmlPageService = {
     async create() {
       throw new Error('Unexpected page creation');
     },
     async get({ revision }) {
       readCount += 1;
+      checkAvailable();
       return revision === 0n ? first : snapshot;
     },
     async save({ expectedRevision, source }) {
@@ -45,6 +52,7 @@ function pageFixture() {
       throw new Error('Unexpected page metadata mutation');
     },
     async listRevisions({ pageSize }) {
+      checkAvailable();
       return {
         revisions: [
           { revision: snapshot.revision, updatedAtMillis: snapshot.entry.updatedAtMillis },
@@ -102,6 +110,9 @@ function pageFixture() {
     notify,
     props,
     reads: () => readCount,
+    failReads: (status?: number) => {
+      readFailure = status;
+    },
     watching: () => watchSignal,
   };
 }
@@ -176,6 +187,76 @@ test('keeps the live preview until the user switches revisions and runs read-onl
     await act(async () => back?.click());
     expect(navigation).toEqual([{ kind: 'workbench' }]);
     expect(watching()?.aborted).toBe(true);
+  } finally {
+    fixture.dispose();
+  }
+});
+
+test('restores the latest page after trashing it during revision selection', async () => {
+  const { htmlPages, props, notify, failReads } = pageFixture();
+  let finishSelection!: () => void;
+  let selectionSignal: AbortSignal | undefined;
+  const service: HtmlPageService = {
+    ...htmlPages,
+    async get(input, signal) {
+      const page = await htmlPages.get(input, signal);
+      if (input.revision === undefined) {
+        return page;
+      }
+
+      selectionSignal = signal;
+      return new Promise((resolve) => {
+        finishSelection = () => resolve(page);
+      });
+    },
+  };
+  const fixture = createControlFixture();
+  const frame = () => fixture.host.querySelector('iframe');
+  try {
+    await act(async () => fixture.render(<StudioApp {...props} htmlPages={service} />));
+    const live = frame();
+    expect(live).toBeTruthy();
+    failReads(503);
+    await act(async () => notify());
+    expect(frame()).toBe(live);
+
+    failReads();
+    await act(async () => {
+      await htmlPages.save({
+        pageId,
+        commandId: 'first-save',
+        expectedRevision: 0n,
+        source: newSource,
+      });
+    });
+    const previewNew = [...fixture.host.querySelectorAll('button')].find(
+      (button) => button.textContent === '查看新版',
+    );
+    await act(async () => previewNew?.click());
+    expect(selectionSignal?.aborted).toBe(false);
+
+    failReads(404);
+    await act(async () => notify());
+    expect(selectionSignal?.aborted).toBe(true);
+    expect(frame()).toBeNull();
+    expect(fixture.host.textContent).toContain('找不到这个 HTML 页面');
+    await act(async () => notify());
+    expect(frame()).toBeNull();
+
+    failReads();
+    await act(async () => {
+      await htmlPages.save({
+        pageId,
+        commandId: 'restored-save',
+        expectedRevision: 1n,
+        source: '<button>恢复后的按钮</button>',
+      });
+    });
+    const restored = frame();
+    expect(restored?.getAttribute('srcdoc')).toContain('恢复后的按钮');
+    await act(async () => finishSelection());
+    expect(frame()).toBe(restored);
+    expect(fixture.host.querySelector('[role="alert"]')).toBeNull();
   } finally {
     fixture.dispose();
   }

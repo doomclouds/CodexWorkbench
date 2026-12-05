@@ -64,6 +64,20 @@ const locator = `<script>
   const privateText = "input,textarea,select,option,[contenteditable],script,style";
   const semantic = "button,a,input,textarea,select,label,[role=button]";
 
+  function controlSelector(element, expected) {
+    if (!element.matches("input,textarea,select,button")) return "";
+    const type = element.getAttribute("type");
+    const tag = element.localName + (type ? '[type="' + CSS.escape(type) + '"]' : "");
+    for (const key of ["name", "aria-label", "aria-labelledby"]) {
+      const value = element.getAttribute(key);
+      if (!value || value.length > 128) continue;
+      const result = tag + '[' + key + '="' + CSS.escape(value) + '"]';
+      if (result.length > 512 || (expected && result !== expected)) continue;
+      if (document.querySelectorAll(result).length === 1) return result;
+    }
+    return "";
+  }
+
   function selector(element) {
     const path = [];
     for (let node = element; node && path.length < 12; node = node.parentElement) {
@@ -75,6 +89,10 @@ const locator = `<script>
       if (node.id && node.id.length <= 128) {
         path.unshift("#" + CSS.escape(node.id));
         break;
+      }
+      if (node === element) {
+        const control = controlSelector(element);
+        if (control) return control;
       }
       const index = node.parentElement ? Array.prototype.indexOf.call(node.parentElement.children, node) + 1 : 1;
       path.unshift(CSS.escape(node.localName) + ":nth-child(" + index + ")");
@@ -155,7 +173,7 @@ const locator = `<script>
       const stable = el.closest("[data-studio-id]")?.getAttribute("data-studio-id") || "";
       if (el.localName !== target.tag || stable !== target.nodeId) continue;
       const exactId = el.id && target.selector === "#" + CSS.escape(el.id);
-      if (!target.nodeId && !target.excerpt && !exactId) continue;
+      if (!target.nodeId && !target.excerpt && !exactId && target.selector !== controlSelector(el, target.selector)) continue;
       if (target.excerpt && ![excerpt(el), excerpt(el, true)].includes(target.excerpt)) continue;
       if (!el.getClientRects().length || getComputedStyle(el).visibility !== "visible") continue;
       elements.push(el);
@@ -170,6 +188,14 @@ const locator = `<script>
       return [[x,y], [left+0.5,top+0.5], [right-0.5,bottom-0.5]]
         .some(([a,b]) => el.contains(document.elementFromPoint(a,b)));
     }));
+  }
+
+  function resolveGroup(group, reveal) {
+    if (Array.isArray(group)) return resolveTargets(group, reveal)[0]?.rect;
+    if (!group?.scroll || group.viewportWidth !== innerWidth || group.viewportHeight !== innerHeight) return;
+    if (reveal) scrollTo({left:group.scroll.x, top:group.scroll.y, behavior:"instant"});
+    if (Math.abs(scrollX - group.scroll.x) > 0.5 || Math.abs(scrollY - group.scroll.y) > 0.5) return;
+    return group.area;
   }
 
   function watchLayout(port) {
@@ -208,8 +234,8 @@ const locator = `<script>
     try {
       const { groups, reveal } = event.data;
       port.postMessage(Array.isArray(groups)
-        ? groups.slice(0, 32).map(group => resolveTargets(group, reveal === true && groups.length === 1))
-        : locate(event.data.area));
+        ? groups.slice(0, 32).map(group => resolveGroup(group, reveal === true && groups.length === 1))
+        : { targets: locate(event.data.area), viewportWidth: innerWidth, viewportHeight: innerHeight, scroll: {x: scrollX, y: scrollY} });
     } finally {
       port.close();
     }

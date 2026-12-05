@@ -73,6 +73,7 @@ export interface HtmlPageNoteTarget {
 }
 
 interface HtmlNoteContent {
+  readonly scroll?: { x: number; y: number };
   readonly targets: readonly HtmlPageNoteTarget[];
   readonly pageId: string;
   readonly revision: bigint;
@@ -100,6 +101,9 @@ export interface HtmlPageNote extends HtmlNoteContent, NoteIdentity {
   readonly resolved: boolean;
 }
 
+type HtmlNoteCursor = Pick<HtmlPageNote, 'createdAtMillis' | 'noteId'>;
+export type HtmlNotePagePosition = { cursor: HtmlNoteCursor } | { offset: number };
+
 export interface HtmlPageService {
   getThumbnail?(input: GetHtmlPageInput, signal?: AbortSignal): Promise<string | undefined>;
   createNote?(input: CreateHtmlPageNoteInput, signal?: AbortSignal): Promise<HtmlPageNote>;
@@ -110,9 +114,9 @@ export interface HtmlPageService {
     signal?: AbortSignal,
   ): Promise<HtmlPageNote>;
   listNotes?(
-    input: { pageId: string; offset?: number },
+    input: { pageId: string; position?: HtmlNotePagePosition },
     signal?: AbortSignal,
-  ): Promise<{ notes: readonly HtmlPageNote[]; nextOffset?: number }>;
+  ): Promise<{ notes: readonly HtmlPageNote[]; next?: HtmlNotePagePosition }>;
   create(input: CreateHtmlPageInput, signal?: AbortSignal): Promise<HtmlPageSnapshot>;
   get(input: GetHtmlPageInput, signal?: AbortSignal): Promise<HtmlPageSnapshot>;
   save(input: SaveHtmlPageInput, signal?: AbortSignal): Promise<HtmlPageSnapshot>;

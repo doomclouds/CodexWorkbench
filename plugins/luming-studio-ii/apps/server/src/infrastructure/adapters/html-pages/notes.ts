@@ -60,23 +60,32 @@ export function noteRepository(
         return note ? { note } : undefined;
       });
     },
-    listNotes(actorId, pageId, offset) {
+    listNotes(actorId, pageId, offset, cursor) {
       return database.read((db) => {
         if (findPage(db, actorId, pageId)?.trashedAtMillis !== null) {
           return;
         }
 
+        const query = 'SELECT ' + columns + ' FROM html_page_notes WHERE page_id=? ';
         const stmt = db.prepare(
-          'SELECT ' +
-            columns +
-            ' FROM html_page_notes WHERE page_id=? ORDER BY rowid LIMIT 21 OFFSET ?',
+          query +
+            (cursor
+              ? 'AND (created,note_id) > (?,?) ORDER BY created,note_id LIMIT 21'
+              : 'ORDER BY rowid LIMIT 21 OFFSET ?'),
         );
         stmt.setReadBigInts(true);
-        const rows = stmt.all(pageId, offset);
-        return {
-          notes: rows.slice(0, 20).map(readNote),
-          nextOffset: rows.length > 20 ? offset + 20 : undefined,
-        };
+        const rows = cursor
+          ? stmt.all(pageId, cursor.createdAtMillis, cursor.noteId)
+          : stmt.all(pageId, offset);
+        const notes = rows.slice(0, 20).map(readNote);
+        const last = notes.at(-1);
+        if (rows.length <= 20 || !last) {
+          return { notes };
+        }
+
+        return cursor
+          ? { notes, nextCursor: { createdAtMillis: last.createdAtMillis, noteId: last.noteId } }
+          : { notes, nextOffset: offset + notes.length };
       });
     },
     deleteNote(command) {

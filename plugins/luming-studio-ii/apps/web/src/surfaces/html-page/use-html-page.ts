@@ -28,6 +28,7 @@ export function useHtmlPage(
   const [attempt, setAttempt] = useState(0);
   const checkForUpdates = useRef<() => void>(() => {});
   const selection = useRef<AbortController | null>(null);
+  const loaded = useRef(false);
 
   function failed(error: unknown) {
     const message = describePageProblem(error, 'HTML 页面加载失败。');
@@ -35,6 +36,7 @@ export function useHtmlPage(
       error instanceof Error && 'status' in error && (error.status === 403 || error.status === 404);
 
     if (lost) {
+      loaded.current = false;
       selection.current?.abort();
     }
     setState((prev) =>
@@ -45,7 +47,7 @@ export function useHtmlPage(
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    let loaded = false;
+    loaded.current = false;
     let queued = false;
     let pending = Promise.resolve();
 
@@ -56,10 +58,10 @@ export function useHtmlPage(
       }
 
       try {
-        if (!loaded) {
+        if (!loaded.current) {
           const page = await service.get({ pageId }, signal);
           if (!signal.aborted) {
-            loaded = true;
+            loaded.current = true;
             setState({ kind: 'ready', page, latest: page.revision, historical: false });
           }
           return;
@@ -73,7 +75,7 @@ export function useHtmlPage(
         if (latest === undefined) {
           selection.current?.abort();
           setState({ kind: 'error', message: '找不到这个 HTML 页面。' });
-          loaded = false;
+          loaded.current = false;
         } else {
           setState((prev) =>
             prev.kind === 'ready' && latest >= prev.latest

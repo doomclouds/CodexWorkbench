@@ -1,16 +1,18 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import type {
   HtmlPageNote,
-  HtmlPageNoteTarget,
+  HtmlNotePagePosition,
   HtmlPageService,
 } from '../../../data/html-pages/index.js';
 import type { LocatedHtmlTarget } from '../HtmlPagePreview.js';
 
 import { HtmlNotePinGroups } from './HtmlNotePinGroup.js';
 
-type TargetGroup = readonly HtmlPageNoteTarget[];
-type Matches = LocatedHtmlTarget[][];
-export type ResolveTargets = (groups: readonly TargetGroup[], reveal: boolean) => Promise<Matches>;
+type PinRect = LocatedHtmlTarget['rect'] | undefined;
+export type ResolveTargets = (
+  notes: readonly HtmlPageNote[],
+  reveal: boolean,
+) => Promise<PinRect[]>;
 export type WatchLayout = (listener: () => void) => (() => void) | undefined;
 interface Pin {
   note: HtmlPageNote;
@@ -56,23 +58,22 @@ export function HtmlNotePins({
         return;
       }
 
-      let offset: number | undefined;
+      let position: HtmlNotePagePosition | undefined;
       const result: HtmlPageNote[] = [];
       do {
-        const page = await service.listNotes(
-          { pageId, ...(offset !== undefined ? { offset } : {}) },
-          controller.signal,
-        );
+        const page = await service.listNotes({ pageId, position }, controller.signal);
 
         if (controller.signal.aborted) {
           return;
         }
 
         result.push(...page.notes);
-        offset = page.nextOffset;
-      } while (offset !== undefined);
+        position = page.next;
+      } while (position);
       unresolved(result.some((note) => !note.resolved));
-      setNotes(result.filter((note) => note.revision === revision && note.targets.length));
+      setNotes(
+        result.filter((note) => note.revision === revision && (note.targets.length || note.scroll)),
+      );
     }
     load().catch((cause: unknown) => {
       if (!controller.signal.aborted && cause instanceof Error) {
@@ -94,18 +95,15 @@ export function HtmlNotePins({
       const next: Pin[] = [];
       for (let i = 0; i < notes.length; i += 32) {
         const chunk = notes.slice(i, i + 32);
-        const matches = await query(
-          chunk.map((n) => n.targets),
-          false,
-        );
+        const matches = await query(chunk, false);
 
         if (!active) {
           return;
         }
 
-        matches.forEach(([first], i) => {
-          if (first) {
-            next.push({ note: chunk[i]!, rect: first.rect });
+        matches.forEach((rect, i) => {
+          if (rect) {
+            next.push({ note: chunk[i]!, rect });
           }
         });
       }

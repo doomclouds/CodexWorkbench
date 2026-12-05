@@ -11,6 +11,8 @@ import {
 } from '../domain/index.js';
 import type {
   HtmlNoteDetails,
+  HtmlNoteCursor,
+  HtmlNotePage,
   HtmlNote,
   NoteCommand,
   HtmlPageRepository,
@@ -80,7 +82,8 @@ export interface HtmlPageApplication {
     actor: HtmlPageActor,
     pageId: string,
     offset: number,
-  ): { notes: HtmlNote[]; nextOffset?: number };
+    cursor?: HtmlNoteCursor,
+  ): HtmlNotePage;
   create(actor: HtmlPageActor, request: CreatePageRequest): HtmlPageSnapshot;
   get(actor: HtmlPageActor, pageId: string, revision?: bigint): HtmlPageSnapshot;
   save(actor: HtmlPageActor, request: SavePageRequest): HtmlPageSnapshot;
@@ -227,7 +230,12 @@ export function createHtmlPageApplication(
       const pageId = identifier(request.pageId);
       const version = revision(request.revision);
       const { x, y, width, height, viewportWidth, viewportHeight } = request;
+      if (request.scroll && ![request.scroll.x, request.scroll.y].every(Number.isFinite)) {
+        throw new HtmlPageError('invalid');
+      }
+
       const details = {
+        ...(request.scroll && { scroll: { x: request.scroll.x, y: request.scroll.y } }),
         targets: normalizeTargets(request.targets),
         text: request.text.trim(),
         steps: request.steps.trim(),
@@ -294,8 +302,19 @@ export function createHtmlPageApplication(
         'notFound',
       );
     },
-    listNotes(actor, pageId, offset) {
-      return required(repository.listNotes(ownerId(actor), identifier(pageId), offset), 'notFound');
+    listNotes(actor, pageId, offset, cursor) {
+      const actorId = ownerId(actor);
+      if (cursor) {
+        const first = cursor.createdAtMillis === 0n && cursor.noteId === '';
+        const validNote = first || htmlPageIdentifier(cursor.noteId) !== undefined;
+        if (offset !== 0 || htmlPageVersion(cursor.createdAtMillis) === undefined || !validNote) {
+          throw new HtmlPageError('invalid');
+        }
+      }
+      return required(
+        repository.listNotes(actorId, identifier(pageId), offset, cursor),
+        'notFound',
+      );
     },
     create(actor, request) {
       const actorId = ownerId(actor);

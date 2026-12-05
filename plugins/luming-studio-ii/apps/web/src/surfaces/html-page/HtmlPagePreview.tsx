@@ -1,4 +1,4 @@
-import type { HtmlPageNoteTarget } from '../../data/html-pages/index.js';
+import type { HtmlPageNote, HtmlPageNoteTarget } from '../../data/html-pages/index.js';
 
 import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';
 import { useMemo } from 'react';
@@ -92,25 +92,53 @@ async function queryFrame(frame: HTMLIFrameElement, message: object): Promise<un
   }
 }
 
+function viewportDimension(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
 export async function locateHtmlTargets(frame: HTMLIFrameElement, area: PreviewArea) {
   if (!validArea(area)) {
     throw new Error('预览选区无效。');
   }
 
-  return decodeTargets(await queryFrame(frame, { area }));
+  const reply = await queryFrame(frame, { area });
+  const { targets, viewportWidth, viewportHeight, scroll } = (reply ?? {}) as Partial<HtmlPageNote>;
+  const validScroll = scroll && Number.isFinite(scroll.x) && Number.isFinite(scroll.y);
+  if (!validScroll || !viewportDimension(viewportWidth) || !viewportDimension(viewportHeight)) {
+    throw new Error('页面返回的视口信息无效。');
+  }
+
+  return {
+    targets: decodeTargets(targets),
+    viewportWidth,
+    viewportHeight,
+    scroll: { x: scroll.x, y: scroll.y },
+  };
 }
 
 export async function resolveHtmlTargets(
   frame: HTMLIFrameElement,
-  groups: readonly (readonly HtmlPageNoteTarget[])[],
+  notes: readonly HtmlPageNote[],
   reveal: boolean,
 ) {
+  const groups = notes.map(
+    ({ targets, viewportWidth, viewportHeight, scroll, x, y, width, height }) =>
+      targets.length
+        ? targets
+        : { viewportWidth, viewportHeight, scroll, area: { x, y, width, height } },
+  );
   const result = await queryFrame(frame, { groups, reveal });
   if (!Array.isArray(result) || result.length !== groups.length) {
     throw new Error('页面定位信息无效。');
   }
 
-  return Array.from(result, decodeTargets);
+  return Array.from(result, (rect: unknown) => {
+    if (rect === undefined || validArea(rect)) {
+      return rect;
+    }
+
+    throw new Error('页面定位信息无效。');
+  });
 }
 
 export function watchHtmlLayout(frame: HTMLIFrameElement, onLayout: () => void) {

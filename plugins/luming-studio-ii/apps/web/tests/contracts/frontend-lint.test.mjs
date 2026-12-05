@@ -115,6 +115,7 @@ const accepted = [
   [htmlData, `import { HtmlPageService } from '${htmlProtocol}';`],
   ['src/app/main.tsx', "import { createHtmlPageService } from '../data/html-pages/index.js';"],
   [htmlPreview, 'frame.contentWindow.postMessage(area, origin, [port]);'],
+  ['src/platform/browser/vector-region.ts', 'const view = frame.contentWindow;'],
   [htmlPreview, '<iframe title="HTML preview" sandbox="allow-scripts" srcDoc={pageDocument} />;'],
   ['src/platform/mcp/protocol.ts', `import { panelOperation } from '${panelProtocol}';`],
   [
@@ -422,7 +423,25 @@ const rejected = [
     'another component using the preview messaging window',
     htmlSurface,
     'frame.contentWindow.postMessage(area, origin);',
-    embeddedMarkup,
+    'no-restricted-properties',
+  ],
+  [
+    'the HTML page entry reading the preview window',
+    htmlPage,
+    'const { contentWindow: view } = frame;',
+    'no-restricted-properties',
+  ],
+  [
+    'the HTML page data adapter reading the preview window',
+    htmlData,
+    "const view = frame['contentWindow'];",
+    'no-restricted-properties',
+  ],
+  [
+    'the workbench cards messaging an embedded preview',
+    workbenchCard,
+    'frame.contentWindow?.postMessage(area, origin);',
+    'no-restricted-properties',
   ],
   [
     'another component mounting the HTML preview frame',

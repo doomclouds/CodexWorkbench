@@ -93,8 +93,8 @@ export function createHtmlPageRoutes(application: HtmlPageApplication): readonly
     unaryRoute(methods.getHtmlPageNote, (actor, { pageId, noteId }) =>
       reply(() => application.getNote(actor, pageId, noteId)),
     ),
-    unaryRoute(methods.listHtmlPageNotes, (actor, { pageId, offset }) =>
-      reply(() => application.listNotes(actor, pageId, offset)),
+    unaryRoute(methods.listHtmlPageNotes, (actor, { pageId, offset, cursor }) =>
+      reply(() => application.listNotes(actor, pageId, offset, cursor)),
     ),
     asyncUnaryRoute(methods.getHtmlPageThumbnail, async (actor, { pageId, revision }) => {
       const png = await reply(() => application.thumbnail(actor, pageId, revision));

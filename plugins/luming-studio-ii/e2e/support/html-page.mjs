@@ -13,11 +13,23 @@ export function createHtmlPageFixtures(runtime) {
   const { call } = createIiFixtureProtocol(runtime);
 
   return {
-    async seedHtmlPage({ title, source }) {
+    async seedHtmlPage({ title, source, noteTexts = [] }) {
       const { page } = await call(createHtmlPage, { commandId: randomUUID(), title, source });
       assert.ok(page?.entry?.pageId);
       assert.notEqual(page.revision, undefined);
       assert.equal(page.source, source);
+      for (const text of noteTexts) {
+        await call(HtmlPageService.method.createHtmlPageNote, {
+          pageId: page.entry.pageId,
+          revision: page.revision,
+          commandId: randomUUID(),
+          text,
+          viewportWidth: 1280,
+          viewportHeight: 800,
+          x: 0.5,
+          y: 0.5,
+        });
+      }
       return { id: page.entry.pageId, revision: page.revision };
     },
     async readHtmlPageNotes({ id: pageId }) {

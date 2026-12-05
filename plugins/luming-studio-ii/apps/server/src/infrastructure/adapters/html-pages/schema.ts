@@ -47,6 +47,7 @@ export const htmlPageSchema = `
     FOREIGN KEY(page_id, revision) REFERENCES html_page_revisions(page_id, revision) ON DELETE CASCADE
   ) STRICT;
   CREATE INDEX IF NOT EXISTS html_notes_by_page ON html_page_notes(page_id);
+  CREATE INDEX IF NOT EXISTS html_notes_by_creation ON html_page_notes(page_id,created,note_id);
   CREATE TABLE IF NOT EXISTS html_note_receipts (
     actor TEXT NOT NULL, command_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
     note_id TEXT NOT NULL REFERENCES html_page_notes(note_id) ON DELETE CASCADE,
