@@ -610,6 +610,34 @@ test('attaches only the chosen note as an unsent draft in the active Codex conve
   );
 });
 
+test('HTML drafts require the active page and never send a message or publish view context', async () => {
+  await withBridge(
+    async (bridge, host) => {
+      const attach = bridge.attachHtmlDraft;
+      if (!attach) {
+        throw new Error('Expected the draft capability.');
+      }
+
+      const contextUpdates = host.modelContextUpdates.length;
+      bridge.navigation.write({ kind: 'html-page', pageId: 'page-a' });
+      await expect(attach('page-b', '原型', '修改')).rejects.toThrow('当前 HTML');
+      expect(host.recorder).toHaveLength(0);
+      await attach('page-a', '原型', '修改');
+      expect(host.modelContextUpdates).toHaveLength(contextUpdates);
+      expect(host.recorder).toMatchObject([
+        {
+          method: 'ui/message',
+          params: {
+            _meta: { 'openai/message': { target: 'active', send: false } },
+            content: [{ type: 'text', text: '修改' }],
+          },
+        },
+      ]);
+    },
+    { hostCapabilities: draftCapabilities },
+  );
+});
+
 test('requires the draft capability and rejects a stale board, aborted action or failed host acknowledgement', async () => {
   await withBridge(async (bridge, host) => {
     expect(bridge.attachReviewSource).toBeUndefined();

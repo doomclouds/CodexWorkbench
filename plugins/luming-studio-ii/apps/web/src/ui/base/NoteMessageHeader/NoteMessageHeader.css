@@ -1,0 +1,27 @@
+.note-message-header {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 8px;
+}
+.note-message-header__author {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 7px;
+}
+.note-message-header[data-compact] .note-message-header__author {
+  justify-content: space-between;
+}
+.note-message-header__author strong {
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.note-message-header__author time {
+  font-size: 10px;
+  color: var(--board-chrome-muted);
+  white-space: nowrap;
+}

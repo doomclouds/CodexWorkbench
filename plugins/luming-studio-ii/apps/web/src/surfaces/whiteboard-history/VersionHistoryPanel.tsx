@@ -646,6 +646,7 @@ export function VersionHistoryPanel({
   return (
     <AnchoredPopover
       open
+      arrow={!previewAnchor}
       anchor={previewAnchor ?? anchor}
       label="版本历史面板"
       placement="bottom"

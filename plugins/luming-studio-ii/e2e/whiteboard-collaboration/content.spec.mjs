@@ -31,7 +31,7 @@ function visibleText(scope, text) {
 }
 
 function viewport(page, studio, board) {
-  return page.getByLabel(board.title, { exact: true });
+  return page.getByRole("region", { name: board.title, exact: true });
 }
 
 function object(kind, id, label, x, y, width = 205, height = 130) {

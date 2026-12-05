@@ -1,4 +1,4 @@
-import babelParser from '@babel/eslint-parser';
+import packageLint from '../eslint.config.mjs';
 import localReference from './lint/local-reference.mjs';
 
 const runtimeImports =
@@ -43,21 +43,10 @@ const runtimeGlobals = [
 ];
 
 export default [
+  ...packageLint,
   {
     files: ['src/**/*.{js,cjs,mjs,ts,cts,mts,jsx,tsx}'],
     plugins: { shared: { rules: { 'local-reference': localReference } } },
-    languageOptions: {
-      parser: babelParser,
-      parserOptions: {
-        requireConfigFile: false,
-        babelOptions: {
-          configFile: false,
-          babelrc: false,
-          parserOpts: { plugins: ['typescript'] },
-        },
-      },
-    },
-    linterOptions: { noInlineConfig: true },
     rules: {
       'shared/local-reference': 'error',
       'no-restricted-globals': ['error', ...runtimeGlobals],

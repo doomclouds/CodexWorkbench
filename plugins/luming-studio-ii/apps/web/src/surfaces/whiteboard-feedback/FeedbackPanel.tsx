@@ -1,6 +1,6 @@
 import { MessageSquare, X } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
-import { Button, StatusText } from '../../ui/base/index.js';
+import { Button, NotePanelHeading, StatusText } from '../../ui/base/index.js';
 import { FeedbackPopup } from './FeedbackPopup.js';
 
 type SaveProgress =
@@ -67,18 +67,12 @@ export function FeedbackPanel({
       restoreFocus={restoreFocus}
     >
       <section className="whiteboard-feedback__panel" aria-label="备注列表面板">
-        <header className="whiteboard-feedback__header">
-          <MessageSquare size={16} aria-hidden="true" />
-          <h2>所有备注</h2>
-          <button
-            type="button"
-            className="whiteboard-feedback__icon"
-            aria-label="关闭所有备注"
-            onClick={onClose}
-          >
-            <X size={18} />
-          </button>
-        </header>
+        <NotePanelHeading
+          icon={<MessageSquare size={16} />}
+          title="所有备注"
+          closeIcon={<X size={18} />}
+          onClose={onClose}
+        />
         <FeedbackSaveNotice progress={progress} onRetry={onRetry} onCheck={onCheck} />
         {children}
       </section>

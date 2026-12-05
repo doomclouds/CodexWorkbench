@@ -2,12 +2,14 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
 import {
   HtmlPageLifecycleAction,
+  type HtmlPageNote as WireNote,
   HtmlPageService as wireService,
   type HtmlPageSnapshot as WireSnapshot,
   ManageHtmlPageRequestSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import type {
   HtmlPageEntry,
+  HtmlPageNote,
   HtmlPageOperation,
   HtmlPagePost,
   HtmlPageService,
@@ -20,7 +22,16 @@ function readEntry(entry: WireSnapshot['entry']): HtmlPageEntry {
   }
 
   const { pageId, title, updatedAtMillis, entryVersion, pinned, canManage, folderId } = entry;
-  return { pageId, title, updatedAtMillis, entryVersion, pinned, canManage, folderId };
+  return {
+    headRevision: entry.headRevision,
+    pageId,
+    title,
+    updatedAtMillis,
+    entryVersion,
+    pinned,
+    canManage,
+    folderId,
+  };
 }
 
 function readSnapshot(snapshot: WireSnapshot | undefined): HtmlPageSnapshot {
@@ -32,6 +43,53 @@ function readSnapshot(snapshot: WireSnapshot | undefined): HtmlPageSnapshot {
     entry: readEntry(snapshot.entry),
     revision: snapshot.revision,
     source: snapshot.source,
+    starter: snapshot.starter,
+  };
+}
+
+function readNote(note: WireNote | undefined, pageId: string, noteId?: string): HtmlPageNote {
+  if (!note?.noteId || note.pageId !== pageId || note.revision === undefined) {
+    throw new Error('HTML 备注响应缺少有效来源。');
+  }
+  if (noteId !== undefined && noteId !== note.noteId) {
+    throw new Error('HTML 备注响应与请求不符。');
+  }
+
+  const {
+    revision,
+    text,
+    steps,
+    viewportWidth,
+    viewportHeight,
+    x,
+    y,
+    width,
+    height,
+    createdAtMillis,
+    resolved,
+    targets,
+  } = note;
+
+  return {
+    pageId,
+    noteId: note.noteId,
+    revision,
+    text,
+    steps,
+    viewportWidth,
+    viewportHeight,
+    x,
+    y,
+    width,
+    height,
+    createdAtMillis,
+    resolved,
+    targets: targets.map(({ nodeId, selector, tag, excerpt }) => ({
+      nodeId,
+      selector,
+      tag,
+      excerpt,
+    })),
   };
 }
 
@@ -73,6 +131,49 @@ export function createHtmlPageService(post: HtmlPagePost): HtmlPageService {
   }
 
   return {
+    async getThumbnail(input, signal) {
+      const { png } = await request(method.getHtmlPageThumbnail, input, signal);
+      if (!png.length) {
+        return undefined;
+      }
+
+      let binary = '';
+      for (let offset = 0; offset < png.length; offset += 8192) {
+        binary += String.fromCharCode(...png.subarray(offset, offset + 8192));
+      }
+
+      return 'data:image/png;base64,' + btoa(binary);
+    },
+    async createNote(input, signal) {
+      const response = await request(
+        method.createHtmlPageNote,
+        { ...input, targets: [...input.targets] },
+        signal,
+      );
+
+      return readNote(response.note, input.pageId);
+    },
+    async listNotes(input, signal) {
+      const response = await request(method.listHtmlPageNotes, input, signal);
+      return {
+        notes: response.notes.map((note) => readNote(note, input.pageId)),
+        nextOffset: response.nextOffset,
+      };
+    },
+    async getNote(input, signal) {
+      const response = await request(method.getHtmlPageNote, input, signal);
+      return readNote(response.note, input.pageId, input.noteId);
+    },
+    async resolveNote(input, signal) {
+      const response = await request(method.resolveHtmlPageNote, input, signal);
+      return readNote(response.note, input.pageId, input.noteId);
+    },
+    async deleteNote(input, signal) {
+      const response = await request(method.deleteHtmlPageNote, input, signal);
+      if (response.noteId !== input.noteId) {
+        throw new Error('删除回执中的备注与所选备注不一致。');
+      }
+    },
     async create(input, signal) {
       const { page } = await request(method.createHtmlPage, input, signal);
       return readSnapshot(page);

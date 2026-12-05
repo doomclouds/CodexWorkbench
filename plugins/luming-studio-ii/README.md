@@ -49,7 +49,9 @@ luming-studio-ii/
 
 在白板粘贴 SVG 源码创建图解，Agent 可用 `artifact_apply` 创建 `kind: "svg"`。后台按保存版本生成预览缓存，浏览和缩放时可先用缓存，编辑源码时读取保存的 SVG。从 1.0.19 起，画布及版本预览跳过旧 HTML、图解和图表对象，旧数据库记录留在原位。包含这些对象的归档会被拒绝导入。
 
-在工作台「新建」选择「HTML 页面」，创建后直接打开查看。Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源码与修订。列表和文件夹加 `includeHtmlPages: true` 查询两类作品。
+在工作台「新建」选择「HTML 页面」。独立页面用于运行和评审交互原型。顶栏可调整预览尺寸和缩放，点时钟查看版本历史。主动切换版本会重置页面内部状态。网格首屏由本机 Chrome 或 Edge 在隔离的临时环境渲染，按源码版次缓存。浏览器不可用时仍可打开作品。
+
+点「备注」后悬停查看元素提示，点选或框选目标。确认备注时保存源码版次、视口、位置、元素信息和可选复现步骤。顶栏气泡旁的下拉按钮打开「所有备注」。折叠行显示作者、时间和备注正文，点开查看目标和操作。当前修订中可以定位的备注在画面上显示针点，点针可重开讨论。聚合针点菜单、单条备注详情和「所有备注」都可点击外部收起；点原型控件时，本次点击同时交给原型。房主可在详情的「备注操作」里选择「删除」，确认后同时移除该条备注和针点。目标属于旧版或已随页面状态消失时，列表仍保留原来的元素依据。用户可主动附加到 Codex 草稿，独立 Web 提供复制指令。Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源码、修订和备注。列表和文件夹加 `includeHtmlPages: true` 查询两类作品。
 
 ## 对话面板与打包
 
@@ -153,6 +155,8 @@ pnpm --filter @codexworkbench/luming-studio-ii-contracts build
 SQLite 将白板、成员、场景元数据、对象正文和成功回执分别保存。几何与正文版本独立推进。正文在自己的记录中保存结构化数据。服务端按白板和对象 ID 读取，移动只更新目标几何及版次并留存成功回执。
 
 服务端构建先运行通用代码规则、分层依赖检查、类型检查和 Lint 契约测试，再执行领域与真实 SQLite 的集成测试。源码、测试和规则文件沿用 Studio 的格式、复杂度、无注释与异步约束。
+
+`packages/contracts` 和 `packages/whiteboard-shared` 的手写 JavaScript、TypeScript、测试及检查脚本共用 `studio/no-source-comments`。两个包各自的 `pnpm lint` 和 `pnpm check` 都执行它，协议生成物由 Buf 的检查与兼容性测试覆盖。
 
 ```sh
 pnpm --filter @codexworkbench/luming-studio-ii-server build

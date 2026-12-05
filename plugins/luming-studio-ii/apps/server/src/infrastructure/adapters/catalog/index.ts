@@ -146,6 +146,7 @@ function readHtmlPageSummary(row: SqliteRow): CatalogHtmlPageSummary {
 
   return {
     pageId,
+    headRevision: readUnsigned(row.preview_revision, 'head_revision'),
     title,
     updatedAtMillis: readUnsigned(row.updated_at_millis, 'updated_at_millis'),
     pinned: pinned === 1n,
@@ -240,7 +241,7 @@ function listWorks(
       ${catalogTables}
       WHERE m.actor_id = ? AND ${trashed ? ownedTrash : activeBoards}
       UNION ALL
-      SELECT 2, ${htmlPageColumns}, NULL, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
+      SELECT 2, ${htmlPageColumns}, p.head_revision, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
       FROM html_pages AS p
       WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? 'NOT NULL' : 'NULL'}
     )
@@ -268,7 +269,7 @@ function listFolder(
   const pages = includeHtmlPages
     ? `
       UNION ALL
-      SELECT 2, NULL, NULL, ${htmlPageColumns}, NULL,
+      SELECT 2, NULL, NULL, ${htmlPageColumns}, p.head_revision,
         p.page_id, p.folder_id, 'htmlPage:' || p.page_id, NULL
       FROM html_pages AS p
       WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS NULL AND p.folder_id IS ?

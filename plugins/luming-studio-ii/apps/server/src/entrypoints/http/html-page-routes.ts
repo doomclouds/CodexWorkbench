@@ -11,7 +11,7 @@ import {
   type HtmlPageSnapshot,
 } from '../../modules/html-pages/application/index.js';
 import { HttpRequestError } from './request.js';
-import { unaryRoute, type RouteEntry } from './unary-route.js';
+import { asyncUnaryRoute, unaryRoute, type RouteEntry } from './unary-route.js';
 
 const errors: Record<HtmlPageError['reason'], readonly [400 | 403 | 404 | 409 | 413, string]> = {
   forbidden: [403, 'Only the local owner can open HTML pages.'],
@@ -71,15 +71,36 @@ function toEntry(entry: HtmlPageEntry, canManage = true) {
   return { ...entry, canManage };
 }
 
-function toSnapshot({ entry, revision, source }: HtmlPageSnapshot) {
-  return { entry: toEntry(entry), revision, source };
+function toSnapshot({ entry, revision, source, starter }: HtmlPageSnapshot) {
+  return { entry: toEntry(entry), revision, source, starter };
 }
 
 export function createHtmlPageRoutes(application: HtmlPageApplication): readonly RouteEntry[] {
   const { createHtmlPage, getHtmlPage, saveHtmlPage, manageHtmlPage, listHtmlPageRevisions } =
     HtmlPageService.method;
 
+  const methods = HtmlPageService.method;
   return [
+    unaryRoute(methods.createHtmlPageNote, (actor, request) => ({
+      note: reply(() => application.createNote(actor, request)),
+    })),
+    unaryRoute(methods.resolveHtmlPageNote, (actor, { pageId, noteId, commandId }) => ({
+      note: reply(() => application.resolveNote(actor, pageId, noteId, commandId)),
+    })),
+    unaryRoute(methods.deleteHtmlPageNote, (actor, { pageId, noteId, commandId }) =>
+      reply(() => application.deleteNote(actor, pageId, noteId, commandId)),
+    ),
+    unaryRoute(methods.getHtmlPageNote, (actor, { pageId, noteId }) =>
+      reply(() => application.getNote(actor, pageId, noteId)),
+    ),
+    unaryRoute(methods.listHtmlPageNotes, (actor, { pageId, offset }) =>
+      reply(() => application.listNotes(actor, pageId, offset)),
+    ),
+    asyncUnaryRoute(methods.getHtmlPageThumbnail, async (actor, { pageId, revision }) => {
+      const png = await reply(() => application.thumbnail(actor, pageId, revision));
+      reply(() => application.get(actor, pageId, revision));
+      return { png };
+    }),
     unaryRoute(createHtmlPage, (actor, request) => {
       const snapshot = reply(() => application.create(actor, request));
       return { page: toSnapshot(snapshot) };

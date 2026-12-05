@@ -1,10 +1,9 @@
-import { X } from 'lucide-react';
+import { ArrowUp, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FeedbackPoint } from '../../data/feedback/index.js';
-import { StatusText } from '../../ui/base/index.js';
+import { StatusText, WorkNoteComposer } from '../../ui/base/index.js';
 import type { FeedbackViewport, WhiteboardFeedbackSurfaceProps } from './contracts.js';
 import { FeedbackAttachmentNotice } from './FeedbackAttachmentNotice.js';
-import { FeedbackComposer } from './FeedbackComposer.js';
 import { FeedbackList } from './FeedbackList.js';
 import { FeedbackPanel, FeedbackSaveNotice } from './FeedbackPanel.js';
 import { FeedbackDetails } from './FeedbackPanelContent.js';
@@ -181,37 +180,30 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
             onOutside={surface.handleDraftOutside}
             restoreFocus={surface.restoreCanvasFocus}
           >
-            <div className="whiteboard-feedback__target">
-              <span className="whiteboard-feedback__target-label" title={createDraft.label}>
-                {createDraft.label}
-              </span>
-              <button
-                type="button"
-                aria-label="关闭备注"
-                className="whiteboard-feedback__icon"
-                disabled={surface.blocked}
-                onClick={surface.handleHideDraft}
-              >
-                <X size={15} />
-              </button>
-            </div>
-            {createDraft.excerpt && (
-              <blockquote className="whiteboard-feedback__frozen-excerpt">
-                {createDraft.excerpt}
-              </blockquote>
-            )}
-            {surface.draftTargetConflict && (
-              <StatusText
-                message="已有未发送的备注草稿，请先完成或清空当前备注，再选择新目标。"
-                announcement="polite"
-              />
-            )}
-            <FeedbackSaveNotice
-              progress={command.progress}
-              onRetry={command.retry}
-              onCheck={command.check}
-            />
-            <FeedbackComposer
+            <WorkNoteComposer
+              maximumLength={16000}
+              submitIcon={<ArrowUp size={20} />}
+              target={{
+                label: createDraft.label,
+                excerpt: createDraft.excerpt,
+                closeIcon: <X size={15} />,
+                onClose: surface.handleHideDraft,
+              }}
+              notice={
+                <>
+                  {surface.draftTargetConflict && (
+                    <StatusText
+                      message="已有未发送的备注草稿，请先完成或清空当前备注，再选择新目标。"
+                      announcement="polite"
+                    />
+                  )}
+                  <FeedbackSaveNotice
+                    progress={command.progress}
+                    onRetry={command.retry}
+                    onCheck={command.check}
+                  />
+                </>
+              }
               label="批注内容"
               submitLabel="保存备注"
               value={createDraft.text}

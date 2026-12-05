@@ -339,6 +339,9 @@ importers:
       '@bufbuild/protoc-gen-es':
         specifier: 2.17.0
         version: 2.17.0(@bufbuild/protobuf@2.17.0)
+      eslint:
+        specifier: 10.15.0
+        version: 10.15.0
 
   plugins/luming-studio-ii/packages/whiteboard-shared:
     devDependencies:

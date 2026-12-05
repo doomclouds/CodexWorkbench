@@ -121,7 +121,18 @@ export function getPage(
 
   const requested = revision ?? page.headRevision;
   const source = readRevision(connection, pageId, requested);
-  return source === undefined ? undefined : { entry: page.entry, revision: requested, source };
+  return source === undefined
+    ? undefined
+    : {
+        entry: page.entry,
+        revision: requested,
+        source,
+        starter:
+          requested === 0n &&
+          Boolean(
+            connection.prepare('SELECT 1 FROM html_page_starters WHERE page_id=?').get(pageId),
+          ),
+      };
 }
 
 function readRevisionSummary(row: Record<string, unknown>): HtmlPageRevision {

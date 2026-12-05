@@ -26,6 +26,7 @@ import {
   WorkCard,
   NewWorkCards,
   type RenderWorkbenchThumbnail,
+  type RenderHtmlThumbnail,
   type WorkbenchBoardAction,
 } from './WorkbenchCards.js';
 import { FolderNameDialog, MoveWorkDialog } from './WorkbenchFolders.js';
@@ -74,6 +75,7 @@ export interface WorkbenchSurfaceProps {
   readonly onOpenTrash?: () => void;
   readonly copyBoardLink?: CopyBoardLink;
   readonly onOpenSharing?: (boardId: string) => void;
+  readonly renderHtmlThumbnail?: RenderHtmlThumbnail;
   readonly renderThumbnail?: RenderWorkbenchThumbnail;
 }
 
@@ -415,6 +417,7 @@ export function WorkbenchSurface({
   copyBoardLink,
   onOpenSharing,
   renderThumbnail,
+  renderHtmlThumbnail,
 }: WorkbenchSurfaceProps) {
   const includeHtmlPages = Boolean(htmlPages || createPage);
   const directory = useMemo(
@@ -642,6 +645,7 @@ export function WorkbenchSurface({
         }
         onCopyLink={board && copyLink ? () => copyLink(board.boardId) : undefined}
         onMove={folderService ? (trigger) => handleMove(work, trigger) : undefined}
+        renderHtmlThumbnail={showThumbnail ? renderHtmlThumbnail : undefined}
         renderThumbnail={showThumbnail ? renderThumbnail : undefined}
         drag={
           canDrag

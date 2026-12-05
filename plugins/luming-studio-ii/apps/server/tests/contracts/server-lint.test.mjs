@@ -282,6 +282,10 @@ const permitted = [
     htmlPages + 'application/index.ts',
     "import { normalizePageTitle } from '../domain/index.js';\nimport type { HtmlPageRepository } from '../ports/index.js';",
   ],
+  [
+    htmlPagesAdapter + 'thumbnail.ts',
+    "import { spawn } from 'node:child_process'; import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';",
+  ],
   [htmlPages + 'ports/index.ts', "import type { HtmlPage } from '../domain/index.js';"],
   [
     htmlPagesAdapter + 'index.ts',
@@ -740,6 +744,16 @@ const rejected = [
     'HTML page adapter opens SQLite outside platform',
     htmlPagesAdapter + 'index.ts',
     "import { DatabaseSync } from 'node:sqlite';",
+  ],
+  [
+    'browser launch outside renderer',
+    htmlPagesAdapter + 'index.ts',
+    "import { spawn } from 'node:child_process';",
+  ],
+  [
+    'sandbox outside renderer',
+    htmlPagesAdapter + 'index.ts',
+    "import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';",
   ],
   [
     'HTML page adapter reaches the catalog adapter internals',

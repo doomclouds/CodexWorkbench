@@ -46,6 +46,7 @@ const scopedFixtureMethods = new Map([
   ["readPreparedSvgPreviews", pathOfSpec("whiteboard-editing/svg")],
   ["seedVersionMoves", pathOfSpec("whiteboard-topbar/history")],
   ["seedHtmlPage", pathOfSpec("workbench/html-pages")],
+  ["readHtmlPageNotes", pathOfSpec("workbench/html-pages")],
   ["saveHtmlPage", pathOfSpec("workbench/html-pages")],
   ["moveFixtureChildFolderToRoot", pathOfSpec("workbench/folders")],
 ]);
@@ -62,7 +63,7 @@ const scopedFixtureImports = new Map(
     ["workbench/create", ["interceptNextBoardCreation"]],
     ["workbench/display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
     ["workbench/folders", ["failNextFolderMove"]],
-    ["workbench/html-pages", ["htmlPageFrame"]],
+    ["workbench/html-pages", ["enableCanvasClipboard", "htmlPageFrame", "readCardCover"]],
     [
       "workbench/import",
       ["chooseArchive", "failNextArchiveImport", "holdNextArchiveImport", "imageLoaded"],

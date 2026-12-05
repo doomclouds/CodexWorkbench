@@ -12,15 +12,9 @@ import {
   Share2,
   Sun,
 } from 'lucide-react';
-import {
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-} from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { WorkHeader, WorkNoteTools } from '../../ui/base/index.js';
 import type { GeometryToolbarProps } from './GeometryToolbar.js';
 import type { WhiteboardEditorFeatures } from './board-features.js';
 import type { BoardTitleEditor } from './use-board-title.js';
@@ -63,7 +57,6 @@ interface BoardHeaderProps {
   readonly unresolvedFeedback?: boolean;
 }
 
-type BoardTitleProps = Pick<BoardHeaderProps, 'title' | 'titleEditor'>;
 type FeedbackToolsProps = Pick<
   BoardHeaderProps,
   | 'onToggleFeedback'
@@ -83,7 +76,6 @@ export function BoardDocumentChrome(props: FeedbackToolsProps) {
 
 const unavailable = '当前白板服务暂未提供此操作';
 const lanSharingLabel = '局域网共享已开启';
-const titleLimit = 200;
 
 function BoardStatus({ status }: Pick<BoardHeaderProps, 'status'>) {
   const { label, icon: Icon, pending } = boardStatuses[status];
@@ -103,60 +95,6 @@ function BoardStatus({ status }: Pick<BoardHeaderProps, 'status'>) {
   );
 }
 
-function BoardTitle({ title, titleEditor }: BoardTitleProps) {
-  const skipBlur = useRef(false);
-
-  function handleTitleBlur() {
-    if (skipBlur.current) {
-      skipBlur.current = false;
-      return;
-    }
-
-    titleEditor?.submit();
-  }
-
-  function handleTitleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || !titleEditor || titleEditor.saving) {
-      return;
-    }
-
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      skipBlur.current = true;
-      titleEditor.submit(true);
-      event.currentTarget.blur();
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      skipBlur.current = true;
-      titleEditor.discard();
-      event.currentTarget.blur();
-    }
-  }
-
-  return (
-    <input
-      className="whiteboard-chrome__name"
-      type="text"
-      aria-label="白板名称"
-      title={title}
-      maxLength={titleLimit}
-      value={titleEditor?.draft ?? title}
-      readOnly={!titleEditor || titleEditor.saving}
-      onChange={(event) => titleEditor?.change(event.currentTarget.value)}
-      onBlur={handleTitleBlur}
-      onKeyDown={handleTitleKeyDown}
-    />
-  );
-}
-
-function handleAnnotationPointer(event: PointerEvent<HTMLButtonElement>) {
-  if (event.button === 0) {
-    event.preventDefault();
-  }
-}
-
 function FeedbackTools({
   onToggleFeedback,
   feedbackOpen = false,
@@ -165,36 +103,17 @@ function FeedbackTools({
   unresolvedFeedback = false,
 }: FeedbackToolsProps) {
   return (
-    <div className="whiteboard-chrome__comments">
-      <button
-        className="whiteboard-chrome__action whiteboard-chrome__annotation"
-        aria-label="备注"
-        title={onToggleAnnotation ? '备注（9）：点击目标添加备注' : unavailable}
-        aria-keyshortcuts="9"
-        aria-pressed={annotationActive}
-        type="button"
-        disabled={!onToggleAnnotation}
-        onPointerDown={handleAnnotationPointer}
-        onClick={onToggleAnnotation}
-      >
-        <MessageSquare size={20} fill={annotationActive ? 'currentColor' : 'none'} />
-      </button>
-      <button
-        className="whiteboard-chrome__action whiteboard-chrome__comment-list"
-        aria-label="备注列表"
-        aria-description={unresolvedFeedback ? '有未解决备注' : undefined}
-        aria-expanded={feedbackOpen}
-        title={onToggleFeedback ? '备注列表' : unavailable}
-        type="button"
-        disabled={!onToggleFeedback}
-        onClick={(event) => onToggleFeedback?.(event.currentTarget)}
-      >
-        <ChevronDown size={15} />
-        {unresolvedFeedback && (
-          <span className="whiteboard-chrome__comment-dot" aria-hidden="true" />
-        )}
-      </button>
-    </div>
+    <WorkNoteTools
+      annotationIcon={<MessageSquare size={20} fill={annotationActive ? 'currentColor' : 'none'} />}
+      listIcon={<ChevronDown size={15} />}
+      active={annotationActive}
+      open={feedbackOpen}
+      onAnnotate={onToggleAnnotation}
+      onList={onToggleFeedback}
+      unresolved={unresolvedFeedback}
+      unavailable={unavailable}
+      shortcut="9"
+    />
   );
 }
 
@@ -256,61 +175,69 @@ export function BoardHeader({
   }, [canOpenOnEntry]);
 
   return (
-    <header className="whiteboard-chrome">
-      <div className="whiteboard-chrome__identity">
-        {canManage && onBack && (
+    <WorkHeader
+      title={title}
+      titleLabel="白板名称"
+      titleEditor={canManage ? titleEditor : undefined}
+      status={<BoardStatus status={status} />}
+      leading={
+        <>
+          {canManage && onBack && (
+            <button
+              className="whiteboard-chrome__action whiteboard-chrome__back"
+              type="button"
+              aria-label="返回 Luming Studio II"
+              onClick={onBack}
+            >
+              <ArrowLeft size={20} />
+            </button>
+          )}
+          {!canManage && (
+            <Share2 className="whiteboard-chrome__guest" size={22} aria-hidden="true" />
+          )}
+        </>
+      }
+      actions={
+        <>
+          {participants}
           <button
-            className="whiteboard-chrome__action whiteboard-chrome__back"
+            className="whiteboard-chrome__action"
+            aria-label="版本历史"
+            aria-expanded={historyOpen}
+            title={onOpenHistory ? '版本历史' : unavailable}
             type="button"
-            aria-label="返回 Luming Studio II"
-            onClick={onBack}
+            disabled={!onOpenHistory}
+            onClick={(event) => onOpenHistory?.(event.currentTarget)}
           >
-            <ArrowLeft size={20} />
+            <Clock3 size={20} />
           </button>
-        )}
-        {!canManage && <Share2 className="whiteboard-chrome__guest" size={22} aria-hidden="true" />}
-        <BoardTitle title={title} titleEditor={canManage ? titleEditor : undefined} />
-        <BoardStatus status={status} />
-      </div>
-      <div className="whiteboard-chrome__actions">
-        {participants}
-        <button
-          className="whiteboard-chrome__action"
-          aria-label="版本历史"
-          aria-expanded={historyOpen}
-          title={onOpenHistory ? '版本历史' : unavailable}
-          type="button"
-          disabled={!onOpenHistory}
-          onClick={(event) => onOpenHistory?.(event.currentTarget)}
-        >
-          <Clock3 size={20} />
-        </button>
-        <BoardThemeButton theme={theme} />
-        <button
-          ref={shareButton}
-          className="whiteboard-chrome__action whiteboard-chrome__share"
-          aria-label="分享"
-          aria-description={lanSharing ? lanSharingLabel : undefined}
-          title={lanSharing ? lanSharingLabel : shareHint}
-          aria-expanded={onOpenShare ? shareOpen : undefined}
-          aria-haspopup={onOpenShare ? 'dialog' : undefined}
-          type="button"
-          disabled={!onOpenShare}
-          onClick={(event) => onOpenShare?.(event.currentTarget)}
-        >
-          <Share2 size={19} />
-          <span className="whiteboard-chrome__share-label">分享</span>
-          {lanSharing && <span className="whiteboard-chrome__lan-dot" aria-hidden="true" />}
-        </button>
-        <FeedbackTools
-          onToggleFeedback={onToggleFeedback}
-          feedbackOpen={feedbackOpen}
-          annotationActive={annotationActive}
-          onToggleAnnotation={onToggleAnnotation}
-          unresolvedFeedback={unresolvedFeedback}
-        />
-      </div>
-    </header>
+          <BoardThemeButton theme={theme} />
+          <button
+            ref={shareButton}
+            className="whiteboard-chrome__action whiteboard-chrome__share"
+            aria-label="分享"
+            aria-description={lanSharing ? lanSharingLabel : undefined}
+            title={lanSharing ? lanSharingLabel : shareHint}
+            aria-expanded={onOpenShare ? shareOpen : undefined}
+            aria-haspopup={onOpenShare ? 'dialog' : undefined}
+            type="button"
+            disabled={!onOpenShare}
+            onClick={(event) => onOpenShare?.(event.currentTarget)}
+          >
+            <Share2 size={19} />
+            <span className="whiteboard-chrome__share-label">分享</span>
+            {lanSharing && <span className="whiteboard-chrome__lan-dot" aria-hidden="true" />}
+          </button>
+          <FeedbackTools
+            onToggleFeedback={onToggleFeedback}
+            feedbackOpen={feedbackOpen}
+            annotationActive={annotationActive}
+            onToggleAnnotation={onToggleAnnotation}
+            unresolvedFeedback={unresolvedFeedback}
+          />
+        </>
+      }
+    />
   );
 }
 

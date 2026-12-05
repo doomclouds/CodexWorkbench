@@ -33,6 +33,33 @@ export const htmlPageSchema = `
     PRIMARY KEY (owner_actor_id, command_id)
   ) STRICT;
 
+  CREATE TABLE IF NOT EXISTS html_page_starters (
+    page_id TEXT PRIMARY KEY REFERENCES html_pages(page_id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS html_page_notes (
+    note_id TEXT PRIMARY KEY,
+    page_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    created INTEGER NOT NULL,
+    details TEXT NOT NULL,
+    resolved INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(page_id, revision) REFERENCES html_page_revisions(page_id, revision) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS html_notes_by_page ON html_page_notes(page_id);
+  CREATE TABLE IF NOT EXISTS html_note_receipts (
+    actor TEXT NOT NULL, command_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
+    note_id TEXT NOT NULL REFERENCES html_page_notes(note_id) ON DELETE CASCADE,
+    PRIMARY KEY(actor, command_id)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS html_deleted_note_receipts (
+    actor TEXT NOT NULL, command_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
+    page_id TEXT NOT NULL REFERENCES html_pages(page_id) ON DELETE CASCADE,
+    deleted_note_id TEXT,
+    PRIMARY KEY(actor, command_id)
+  ) STRICT;
+
   CREATE INDEX IF NOT EXISTS html_page_receipts_by_page
     ON html_page_command_receipts (owner_actor_id, page_id);
 `;

@@ -8,6 +8,7 @@ import {
   type MessageInitShape,
 } from '@bufbuild/protobuf';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import { HtmlPageService } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, test } from 'vitest';
@@ -192,6 +193,32 @@ test('creates and reads an independent HTML page through MCP while the workbench
       ok: true,
       data: { items: [{ id: pageId, type: 'html-page', name: title }] },
     });
+
+    const noteMethod = HtmlPageService.method.createHtmlPageNote;
+    const targets = [{ nodeId: 'ok', selector: '#submit', tag: 'button', excerpt: '提交' }];
+    const annotated = await catalogPanelRequest(studio, noteMethod, {
+      pageId,
+      revision: 0n,
+      commandId: 'annotate',
+      text: 'review',
+      viewportWidth: 390,
+      viewportHeight: 640,
+      width: 1,
+      height: 1,
+      targets,
+    });
+    expect(annotated.status).toBe(200);
+    const { note } = fromBinary(noteMethod.output, Buffer.from(annotated.body, 'base64'));
+    const readNote = { action: 'note', pageId, noteId: note?.noteId };
+    const response = await studio.call('html_page_read', readNote);
+    expect(response.structuredContent).toMatchObject({
+      ok: true,
+      data: { revision: '0', text: 'review' },
+    });
+    expect(response.content).toEqual([]);
+    expect(response.structuredContent).toMatchObject({ data: { targets } });
+    expect(response._meta).toBeUndefined();
+    expect((await outsider.call('html_page_read', readNote)).isError).toBe(true);
 
     const first = data<{ html: string; nextCursor: string }>(
       await studio.call('html_page_read', { action: 'source', pageId }),

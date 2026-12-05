@@ -527,8 +527,8 @@ var require_graceful_fs = __commonJS({
       fs2.createReadStream = createReadStream3;
       fs2.createWriteStream = createWriteStream2;
       var fs$readFile = fs2.readFile;
-      fs2.readFile = readFile6;
-      function readFile6(path3, options, cb) {
+      fs2.readFile = readFile7;
+      function readFile7(path3, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         return go$readFile(path3, options, cb);
@@ -544,8 +544,8 @@ var require_graceful_fs = __commonJS({
         }
       }
       var fs$writeFile = fs2.writeFile;
-      fs2.writeFile = writeFile3;
-      function writeFile3(path3, data, options, cb) {
+      fs2.writeFile = writeFile4;
+      function writeFile4(path3, data, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
         return go$writeFile(path3, data, options, cb);
@@ -1076,11 +1076,11 @@ var require_signals = __commonJS({
 // ../../../../node_modules/.pnpm/signal-exit@3.0.7/node_modules/signal-exit/index.js
 var require_signal_exit = __commonJS({
   "../../../../node_modules/.pnpm/signal-exit@3.0.7/node_modules/signal-exit/index.js"(exports, module) {
-    var process3 = global.process;
-    var processOk = function(process4) {
-      return process4 && typeof process4 === "object" && typeof process4.removeListener === "function" && typeof process4.emit === "function" && typeof process4.reallyExit === "function" && typeof process4.listeners === "function" && typeof process4.kill === "function" && typeof process4.pid === "number" && typeof process4.on === "function";
+    var process4 = global.process;
+    var processOk = function(process5) {
+      return process5 && typeof process5 === "object" && typeof process5.removeListener === "function" && typeof process5.emit === "function" && typeof process5.reallyExit === "function" && typeof process5.listeners === "function" && typeof process5.kill === "function" && typeof process5.pid === "number" && typeof process5.on === "function";
     };
-    if (!processOk(process3)) {
+    if (!processOk(process4)) {
       module.exports = function() {
         return function() {
         };
@@ -1088,15 +1088,15 @@ var require_signal_exit = __commonJS({
     } else {
       assert2 = __require("assert");
       signals = require_signals();
-      isWin = /^win/i.test(process3.platform);
+      isWin = /^win/i.test(process4.platform);
       EE = __require("events");
       if (typeof EE !== "function") {
         EE = EE.EventEmitter;
       }
-      if (process3.__signal_exit_emitter__) {
-        emitter = process3.__signal_exit_emitter__;
+      if (process4.__signal_exit_emitter__) {
+        emitter = process4.__signal_exit_emitter__;
       } else {
-        emitter = process3.__signal_exit_emitter__ = new EE();
+        emitter = process4.__signal_exit_emitter__ = new EE();
         emitter.count = 0;
         emitter.emitted = {};
       }
@@ -1133,12 +1133,12 @@ var require_signal_exit = __commonJS({
         loaded = false;
         signals.forEach(function(sig) {
           try {
-            process3.removeListener(sig, sigListeners[sig]);
+            process4.removeListener(sig, sigListeners[sig]);
           } catch (er) {
           }
         });
-        process3.emit = originalProcessEmit;
-        process3.reallyExit = originalProcessReallyExit;
+        process4.emit = originalProcessEmit;
+        process4.reallyExit = originalProcessReallyExit;
         emitter.count -= 1;
       };
       module.exports.unload = unload;
@@ -1155,7 +1155,7 @@ var require_signal_exit = __commonJS({
           if (!processOk(global.process)) {
             return;
           }
-          var listeners = process3.listeners(sig);
+          var listeners = process4.listeners(sig);
           if (listeners.length === emitter.count) {
             unload();
             emit("exit", null, sig);
@@ -1163,7 +1163,7 @@ var require_signal_exit = __commonJS({
             if (isWin && sig === "SIGHUP") {
               sig = "SIGINT";
             }
-            process3.kill(process3.pid, sig);
+            process4.kill(process4.pid, sig);
           }
         };
       });
@@ -1179,36 +1179,36 @@ var require_signal_exit = __commonJS({
         emitter.count += 1;
         signals = signals.filter(function(sig) {
           try {
-            process3.on(sig, sigListeners[sig]);
+            process4.on(sig, sigListeners[sig]);
             return true;
           } catch (er) {
             return false;
           }
         });
-        process3.emit = processEmit;
-        process3.reallyExit = processReallyExit;
+        process4.emit = processEmit;
+        process4.reallyExit = processReallyExit;
       };
       module.exports.load = load;
-      originalProcessReallyExit = process3.reallyExit;
+      originalProcessReallyExit = process4.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
           return;
         }
-        process3.exitCode = code || /* istanbul ignore next */
+        process4.exitCode = code || /* istanbul ignore next */
         0;
-        emit("exit", process3.exitCode, null);
-        emit("afterexit", process3.exitCode, null);
-        originalProcessReallyExit.call(process3, process3.exitCode);
+        emit("exit", process4.exitCode, null);
+        emit("afterexit", process4.exitCode, null);
+        originalProcessReallyExit.call(process4, process4.exitCode);
       };
-      originalProcessEmit = process3.emit;
+      originalProcessEmit = process4.emit;
       processEmit = function processEmit2(ev, arg) {
         if (ev === "exit" && processOk(global.process)) {
           if (arg !== void 0) {
-            process3.exitCode = arg;
+            process4.exitCode = arg;
           }
           var ret = originalProcessEmit.apply(this, arguments);
-          emit("exit", process3.exitCode, null);
-          emit("afterexit", process3.exitCode, null);
+          emit("exit", process4.exitCode, null);
+          emit("afterexit", process4.exitCode, null);
           return ret;
         } else {
           return originalProcessEmit.apply(this, arguments);
@@ -1240,11 +1240,11 @@ var require_mtime_precision = __commonJS({
     function probe(file, fs, callback) {
       const cachedPrecision = fs[cacheSymbol];
       if (cachedPrecision) {
-        return fs.stat(file, (err, stat) => {
+        return fs.stat(file, (err, stat2) => {
           if (err) {
             return callback(err);
           }
-          callback(null, stat.mtime, cachedPrecision);
+          callback(null, stat2.mtime, cachedPrecision);
         });
       }
       const mtime = new Date(Math.ceil(Date.now() / 1e3) * 1e3 + 5);
@@ -1252,13 +1252,13 @@ var require_mtime_precision = __commonJS({
         if (err) {
           return callback(err);
         }
-        fs.stat(file, (err2, stat) => {
+        fs.stat(file, (err2, stat2) => {
           if (err2) {
             return callback(err2);
           }
-          const precision = stat.mtime.getTime() % 1e3 === 0 ? "s" : "ms";
+          const precision = stat2.mtime.getTime() % 1e3 === 0 ? "s" : "ms";
           Object.defineProperty(fs, cacheSymbol, { value: precision });
-          callback(null, stat.mtime, precision);
+          callback(null, stat2.mtime, precision);
         });
       });
     }
@@ -1312,14 +1312,14 @@ var require_lockfile = __commonJS({
         if (options.stale <= 0) {
           return callback(Object.assign(new Error("Lock file is already being held"), { code: "ELOCKED", file }));
         }
-        options.fs.stat(lockfilePath, (err2, stat) => {
+        options.fs.stat(lockfilePath, (err2, stat2) => {
           if (err2) {
             if (err2.code === "ENOENT") {
               return acquireLock(file, { ...options, stale: 0 }, callback);
             }
             return callback(err2);
           }
-          if (!isLockStale(stat, options)) {
+          if (!isLockStale(stat2, options)) {
             return callback(Object.assign(new Error("Lock file is already being held"), { code: "ELOCKED", file }));
           }
           removeLock(file, options, (err3) => {
@@ -1331,8 +1331,8 @@ var require_lockfile = __commonJS({
         });
       });
     }
-    function isLockStale(stat, options) {
-      return stat.mtime.getTime() < Date.now() - options.stale;
+    function isLockStale(stat2, options) {
+      return stat2.mtime.getTime() < Date.now() - options.stale;
     }
     function removeLock(file, options, callback) {
       options.fs.rmdir(getLockFile(file, options), (err) => {
@@ -1350,7 +1350,7 @@ var require_lockfile = __commonJS({
       lock2.updateDelay = lock2.updateDelay || options.update;
       lock2.updateTimeout = setTimeout(() => {
         lock2.updateTimeout = null;
-        options.fs.stat(lock2.lockfilePath, (err, stat) => {
+        options.fs.stat(lock2.lockfilePath, (err, stat2) => {
           const isOverThreshold = lock2.lastUpdate + options.stale < Date.now();
           if (err) {
             if (err.code === "ENOENT" || isOverThreshold) {
@@ -1359,7 +1359,7 @@ var require_lockfile = __commonJS({
             lock2.updateDelay = 1e3;
             return updateLock(file, options);
           }
-          const isMtimeOurs = lock2.mtime.getTime() === stat.mtime.getTime();
+          const isMtimeOurs = lock2.mtime.getTime() === stat2.mtime.getTime();
           if (!isMtimeOurs) {
             return setLockAsCompromised(
               file,
@@ -1484,11 +1484,11 @@ var require_lockfile = __commonJS({
         if (err) {
           return callback(err);
         }
-        options.fs.stat(getLockFile(file2, options), (err2, stat) => {
+        options.fs.stat(getLockFile(file2, options), (err2, stat2) => {
           if (err2) {
             return err2.code === "ENOENT" ? callback(null, false) : callback(err2);
           }
-          return callback(null, !isLockStale(stat, options));
+          return callback(null, !isLockStale(stat2, options));
         });
       });
     }
@@ -1615,8 +1615,8 @@ var require_proper_lockfile = __commonJS({
 // src/bootstrap/main.ts
 import { timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 import { networkInterfaces, userInfo } from "node:os";
-import { dirname as dirname2, join as join8 } from "node:path";
-import process2 from "node:process";
+import { dirname as dirname2, join as join9 } from "node:path";
+import process3 from "node:process";
 import { fileURLToPath } from "node:url";
 
 // src/infrastructure/platform/index.ts
@@ -1754,12 +1754,12 @@ async function readServiceBuild(directory, retainWeb = false) {
   const html = await readFile2(join2(directory, "app.html"));
   const webSnapshot = /* @__PURE__ */ new Map();
   for (const path3 of files) {
-    const content = path3 === "app.html" ? html : await readFile2(join2(directory, path3));
-    build.update(path3).update("\0").update(createHash("sha256").update(content).digest());
+    const content2 = path3 === "app.html" ? html : await readFile2(join2(directory, path3));
+    build.update(path3).update("\0").update(createHash("sha256").update(content2).digest());
     if (retainWeb && path3.startsWith("web/")) {
       const name = path3.slice("web/".length);
       if (isGuestWebFile(name)) {
-        webSnapshot.set(name, content);
+        webSnapshot.set(name, content2);
       }
     }
   }
@@ -2541,16 +2541,16 @@ async function readFonts() {
     fontBuffers: [primary ?? replacement, ...additional].flatMap((bytes) => bytes ? [bytes] : [])
   };
 }
-function validImageSize(width, height) {
-  const validWidth2 = width > 0 && width <= maxSide;
-  const validHeight = height > 0 && height <= maxSide;
-  return validWidth2 && validHeight && width * height <= maxPixels;
+function validImageSize(width2, height2) {
+  const validWidth2 = width2 > 0 && width2 <= maxSide;
+  const validHeight = height2 > 0 && height2 <= maxSide;
+  return validWidth2 && validHeight && width2 * height2 <= maxPixels;
 }
 function canvasSize(svg) {
   const dimensions3 = /^<svg [^>]*\bwidth="([^"]+)" height="([^"]+)"/u.exec(svg);
-  const width = Number(dimensions3?.[1]);
-  const height = Number(dimensions3?.[2]);
-  return validImageSize(Math.ceil(width), Math.ceil(height)) ? { width, height } : void 0;
+  const width2 = Number(dimensions3?.[1]);
+  const height2 = Number(dimensions3?.[2]);
+  return validImageSize(Math.ceil(width2), Math.ceil(height2)) ? { width: width2, height: height2 } : void 0;
 }
 async function openSvg(svg, requireFont, edge) {
   const size = canvasSize(svg);
@@ -2667,9 +2667,9 @@ function isPng(png, edge) {
     return false;
   }
   const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
-  const width = header.getUint32(16);
-  const height = header.getUint32(20);
-  return width > 0 && height > 0 && Math.max(width, height) <= edge + 1;
+  const width2 = header.getUint32(16);
+  const height2 = header.getUint32(20);
+  return width2 > 0 && height2 > 0 && Math.max(width2, height2) <= edge + 1;
 }
 function svgPreviewFileName(namespace3, boardId, objectId, payloadVersion, edge) {
   const identity = JSON.stringify([namespace3, boardId, objectId, String(payloadVersion), edge]);
@@ -2715,8 +2715,8 @@ function createSvgPreviewFiles(directory) {
   async function read(name, edge) {
     const path3 = join4(directory, name);
     try {
-      const stat = await lstat3(path3);
-      if (!stat.isFile() || stat.size > maximumPngBytes) {
+      const stat2 = await lstat3(path3);
+      if (!stat2.isFile() || stat2.size > maximumPngBytes) {
         return void 0;
       }
       const png = await readFile4(path3);
@@ -2794,7 +2794,7 @@ function createSvgPreviewRenderer(url, onError) {
     });
     return instance;
   }
-  function render(source2) {
+  function render2(source2) {
     if (disabled || finish) {
       return Promise.resolve([]);
     }
@@ -2816,7 +2816,7 @@ function createSvgPreviewRenderer(url, onError) {
     settle([]);
     await worker?.terminate();
   }
-  return { render, close };
+  return { render: render2, close };
 }
 
 // src/infrastructure/platform/svg-preview/index.ts
@@ -2829,7 +2829,7 @@ function fileName(job, edge) {
 function createSvgPreviewCache(options) {
   const files = createSvgPreviewFiles(options.directory);
   const renderer2 = createSvgPreviewRenderer(options.worker, options.onError);
-  const pending = /* @__PURE__ */ new Map();
+  const pending2 = /* @__PURE__ */ new Map();
   const boards = /* @__PURE__ */ new Set();
   const completed = /* @__PURE__ */ new Set();
   let active;
@@ -2848,8 +2848,8 @@ function createSvgPreviewCache(options) {
     if (key === active || completed.has(key)) {
       return;
     }
-    if (pending.size < maximumPending) {
-      pending.set(key, job);
+    if (pending2.size < maximumPending) {
+      pending2.set(key, job);
     }
   }
   function addBoardEntries(boardId) {
@@ -2862,16 +2862,16 @@ function createSvgPreviewCache(options) {
     }
   }
   function next() {
-    if (pending.size === 0) {
+    if (pending2.size === 0) {
       const boardId = boards.values().next().value;
       if (boardId !== void 0) {
         boards.delete(boardId);
         addBoardEntries(boardId);
       }
     }
-    const entry = pending.entries().next().value;
+    const entry = pending2.entries().next().value;
     if (entry) {
-      pending.delete(entry[0]);
+      pending2.delete(entry[0]);
     }
     return entry;
   }
@@ -2898,7 +2898,7 @@ function createSvgPreviewCache(options) {
     return count === options.edges.length;
   }
   async function drain() {
-    while (!closed && (pending.size > 0 || boards.size > 0)) {
+    while (!closed && (pending2.size > 0 || boards.size > 0)) {
       const entry = next();
       if (!entry) {
         continue;
@@ -2925,7 +2925,7 @@ function createSvgPreviewCache(options) {
       setImmediate(resolve);
     }).then(drain).catch(options.onError).finally(() => {
       draining = void 0;
-      if (pending.size || boards.size) {
+      if (pending2.size || boards.size) {
         schedule();
       }
     });
@@ -2950,7 +2950,7 @@ function createSvgPreviewCache(options) {
     },
     async close() {
       closed = true;
-      pending.clear();
+      pending2.clear();
       boards.clear();
       await renderer2.close();
       await draining;
@@ -3067,22 +3067,22 @@ function createArchiveImportApplication(port, dependencies) {
       }
       return requireOwnerResult(port.listBoardAssets(actorId2, boardId, cursor, limit));
     },
-    async importBoardAsset(actorId2, boardId, commandId, content) {
+    async importBoardAsset(actorId2, boardId, commandId, content2) {
       requireAssetId(boardId);
       requireCommandId(commandId);
       if (!port.isActiveBoardOwner(actorId2, boardId)) {
         throw new BoardAssetAccessError("Board assets require an active board owner.");
       }
-      if (content.byteLength > MAX_BOARD_ASSET_IMPORT_BYTES) {
+      if (content2.byteLength > MAX_BOARD_ASSET_IMPORT_BYTES) {
         return { kind: "rejected", reason: "tooLarge" };
       }
       const assetId = "managed-" + dependencies.digest(JSON.stringify([boardId, actorId2, commandId]));
-      const asset = await dependencies.prepareAsset(boardId, assetId, content);
+      const asset = await dependencies.prepareAsset(boardId, assetId, content2);
       if (!asset) {
         return { kind: "rejected", reason: "invalidMedia" };
       }
       return requireOwnerResult(
-        port.importBoardAsset(actorId2, boardId, assetId, dependencies.digest(content), asset)
+        port.importBoardAsset(actorId2, boardId, assetId, dependencies.digest(content2), asset)
       );
     },
     deleteBoardAsset(actorId2, boardId, assetId) {
@@ -3107,8 +3107,8 @@ function path(d, fill = "none") {
 function circle(cx, cy, r, fill) {
   return { kind: "circle", cx, cy, r, fill };
 }
-function rect(x, y, width, height, fill, rx = 1) {
-  return { kind: "rect", x, y, width, height, rx, fill };
+function rect(x, y, width2, height2, fill, rx = 1) {
+  return { kind: "rect", x, y, width: width2, height: height2, rx, fill };
 }
 function sticker(id, label2, keywords, ...graphics) {
   return { id, label: label2, keywords, graphics };
@@ -3477,19 +3477,19 @@ function color(value, fallback2) {
 function xml(value) {
   return value.replace(new RegExp("\\p{Cc}|[\\uFFFE\\uFFFF]", "gu"), "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
 }
-function dimensions({ x, y, width, height }) {
-  return `x="${x}" y="${y}" width="${width}" height="${height}"`;
+function dimensions({ x, y, width: width2, height: height2 }) {
+  return `x="${x}" y="${y}" width="${width2}" height="${height2}"`;
 }
 function previewShape(frame, outline, paint) {
-  const { x, y, width, height } = frame;
-  const centerX = x + width / 2;
-  const centerY = y + height / 2;
-  const right = x + width;
-  const bottom = y + height;
-  const bevel = width / 6;
+  const { x, y, width: width2, height: height2 } = frame;
+  const centerX = x + width2 / 2;
+  const centerY = y + height2 / 2;
+  const right = x + width2;
+  const bottom = y + height2;
+  const bevel = width2 / 6;
   switch (outline) {
     case "ellipse":
-      return `<ellipse cx="${centerX}" cy="${centerY}" rx="${width / 2}" ry="${height / 2}" ${paint}/>`;
+      return `<ellipse cx="${centerX}" cy="${centerY}" rx="${width2 / 2}" ry="${height2 / 2}" ${paint}/>`;
     case "diamond":
       return `<polygon points="${centerX},${y} ${right},${centerY} ${centerX},${bottom} ${x},${centerY}" ${paint}/>`;
     case "hexagon":
@@ -3497,11 +3497,11 @@ function previewShape(frame, outline, paint) {
     case "parallelogram":
       return `<polygon points="${x + bevel},${y} ${right},${y} ${right - bevel},${bottom} ${x},${bottom}" ${paint}/>`;
     case "pill":
-      return `<rect ${dimensions(frame)} rx="${Math.min(width, height) / 2}" ${paint}/>`;
+      return `<rect ${dimensions(frame)} rx="${Math.min(width2, height2) / 2}" ${paint}/>`;
     case "rect":
       return `<rect ${dimensions(frame)} ${paint}/>`;
     default:
-      return `<rect ${dimensions(frame)} rx="${Math.min(5, width / 4, height / 4)}" ${paint}/>`;
+      return `<rect ${dimensions(frame)} rx="${Math.min(5, width2 / 4, height2 / 4)}" ${paint}/>`;
   }
 }
 function previewLabel(label2, frame) {
@@ -3530,30 +3530,30 @@ function blockText(value) {
     return entry?.type === "link" && Array.isArray(children) ? children.slice(0, 24).map((item) => textValue(record(item)?.text)).join("") : textValue(entry?.text ?? run);
   }).join("");
 }
-function documentLines(content, count) {
-  const pending = Array.isArray(content.blocks) ? content.blocks.slice(0, 48).reverse() : [];
+function documentLines(content2, count) {
+  const pending2 = Array.isArray(content2.blocks) ? content2.blocks.slice(0, 48).reverse() : [];
   const lines = [];
-  for (let visited = 0; visited < 48 && pending.length && lines.length < count; visited += 1) {
-    const block = record(pending.pop());
+  for (let visited = 0; visited < 48 && pending2.length && lines.length < count; visited += 1) {
+    const block = record(pending2.pop());
     const text3 = blockText(block?.content) || textValue(record(block?.props)?.caption);
     if (text3.trim()) {
       lines.push(text3);
     }
     if (Array.isArray(block?.children)) {
-      pending.push(...block.children.slice(0, 48).reverse());
+      pending2.push(...block.children.slice(0, 48).reverse());
     }
   }
   return lines;
 }
-function todoLines(content, count) {
-  const items = Array.isArray(content.items) ? content.items : [];
+function todoLines(content2, count) {
+  const items = Array.isArray(content2.items) ? content2.items : [];
   return items.slice(0, count).map((raw) => {
     const item = record(raw);
     return (item?.checked === true ? "\u2713 " : "\u25A1 ") + textValue(item?.text);
   });
 }
-function truncateLine(text3, width, fontSize) {
-  const end2 = width / fontSize;
+function truncateLine(text3, width2, fontSize) {
+  const end2 = width2 / fontSize;
   let extent = 0;
   let result = "";
   for (const character of text3.trim().replace(/\s+/gu, " ").slice(0, 360)) {
@@ -3565,26 +3565,26 @@ function truncateLine(text3, width, fontSize) {
   }
   return result;
 }
-function previewTextContent(object3, frame, scale) {
-  const { content, kind, label: label2 } = object3;
-  if (!content || frame.width < 27 || frame.height < 12) {
+function previewTextContent(object3, frame, scale2) {
+  const { content: content2, kind, label: label2 } = object3;
+  if (!content2 || frame.width < 27 || frame.height < 12) {
     return void 0;
   }
   const isCard = kind === "document" || kind === "todo";
-  const plain = textValue(content.text);
+  const plain = textValue(content2.text);
   if (!isCard && !plain.trim()) {
     return void 0;
   }
-  const textSize = typeof content.fontSize === "number" ? content.fontSize : 15;
-  const fontSize = Math.min(16, Math.max(5, textSize * scale));
+  const textSize = typeof content2.fontSize === "number" ? content2.fontSize : 15;
+  const fontSize = Math.min(16, Math.max(5, textSize * scale2));
   const pad2 = Math.max(2, fontSize * 0.5);
   const step2 = fontSize * 1.35;
   const count = Math.min(12, Math.floor((frame.height - pad2 * 2) / step2));
   if (count < 1) {
     return void 0;
   }
-  const title2 = textValue(content.title) || label2;
-  const lines = kind === "document" ? documentLines(content, count - 1) : todoLines(content, count - 1);
+  const title2 = textValue(content2.title) || label2;
+  const lines = kind === "document" ? documentLines(content2, count - 1) : todoLines(content2, count - 1);
   const text3 = isCard ? [title2, ...lines] : plain.split("\n", count);
   const x = frame.x + pad2;
   const y = frame.y + pad2 + fontSize;
@@ -3593,9 +3593,9 @@ function previewTextContent(object3, frame, scale) {
     const weight = isCard && index === 0 ? ' font-weight="bold"' : "";
     return `<tspan x="${x}" y="${y + index * step2}"${weight}>${xml(display)}</tspan>`;
   }).join("");
-  return rows2 ? `<text fill="${color(content.color, ink)}" font-family="sans-serif" font-size="${fontSize}">${rows2}</text>` : void 0;
+  return rows2 ? `<text fill="${color(content2.color, ink)}" font-family="sans-serif" font-size="${fontSize}">${rows2}</text>` : void 0;
 }
-function detailedContent(object3, frame, scale, shape) {
+function detailedContent(object3, frame, scale2, shape) {
   if (object3.kind === "sticker") {
     const graphic = renderThumbnailSticker(object3.content?.stickerId, dimensions(frame));
     return graphic ?? previewLabel(textValue(object3.content?.fallback) || object3.label, frame);
@@ -3603,7 +3603,7 @@ function detailedContent(object3, frame, scale, shape) {
   if (object3.image && inlineImage.test(object3.image)) {
     return shape + previewImage(object3.image, object3.content, frame);
   }
-  const text3 = previewTextContent(object3, frame, scale);
+  const text3 = previewTextContent(object3, frame, scale2);
   return text3 === void 0 ? void 0 : shape + text3;
 }
 function finiteNumber(value, fallback2) {
@@ -3620,14 +3620,14 @@ function previewImage(image, data, frame) {
   if (!crop || !usableSize) {
     return `<image ${dimensions(frame)} preserveAspectRatio="xMidYMid meet" href="${image}"/>`;
   }
-  const { width, height } = frame;
+  const { width: width2, height: height2 } = frame;
   const zoom = Math.max(1, Math.min(10, finiteNumber(crop.zoom, 1)));
-  const scale = Math.max(width / naturalWidth, height / naturalHeight) * zoom;
-  const imageWidth2 = naturalWidth * scale;
-  const imageHeight2 = naturalHeight * scale;
-  const x = (width - imageWidth2) * Math.max(0, Math.min(1, finiteNumber(crop.x, 0.5)));
-  const y = (height - imageHeight2) * Math.max(0, Math.min(1, finiteNumber(crop.y, 0.5)));
-  return `<svg ${dimensions(frame)} viewBox="0 0 ${width} ${height}" overflow="hidden"><image x="${x}" y="${y}" width="${imageWidth2}" height="${imageHeight2}" preserveAspectRatio="none" href="${image}"/></svg>`;
+  const scale2 = Math.max(width2 / naturalWidth, height2 / naturalHeight) * zoom;
+  const imageWidth2 = naturalWidth * scale2;
+  const imageHeight2 = naturalHeight * scale2;
+  const x = (width2 - imageWidth2) * Math.max(0, Math.min(1, finiteNumber(crop.x, 0.5)));
+  const y = (height2 - imageHeight2) * Math.max(0, Math.min(1, finiteNumber(crop.y, 0.5)));
+  return `<svg ${dimensions(frame)} viewBox="0 0 ${width2} ${height2}" overflow="hidden"><image x="${x}" y="${y}" width="${imageWidth2}" height="${imageHeight2}" preserveAspectRatio="none" href="${image}"/></svg>`;
 }
 function point(input) {
   const value = record(input);
@@ -3637,18 +3637,18 @@ function point(input) {
   return isNumeric && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : void 0;
 }
 function attachedPoint(object3, port) {
-  const { x, y, width, height } = object3;
+  const { x, y, width: width2, height: height2 } = object3;
   switch (port) {
     case "top":
-      return { x: x + width / 2, y };
+      return { x: x + width2 / 2, y };
     case "bottom":
-      return { x: x + width / 2, y: y + height };
+      return { x: x + width2 / 2, y: y + height2 };
     case "left":
-      return { x, y: y + height / 2 };
+      return { x, y: y + height2 / 2 };
     case "right":
-      return { x: x + width, y: y + height / 2 };
+      return { x: x + width2, y: y + height2 / 2 };
     default:
-      return { x: x + width / 2, y: y + height / 2 };
+      return { x: x + width2 / 2, y: y + height2 / 2 };
   }
 }
 function previewEndpoint(endpoint2, byId3, fallback2) {
@@ -3683,55 +3683,55 @@ function previewObject(object3, projection2, detailed) {
     return previewConnector(object3, projection2, stroke);
   }
   const position = projection2.project(object3);
-  const width = Math.max(1, Math.round(object3.width * projection2.scale * 10) / 10);
-  const height = Math.max(1, Math.round(object3.height * projection2.scale * 10) / 10);
-  const frame = { ...position, width, height };
+  const width2 = Math.max(1, Math.round(object3.width * projection2.scale * 10) / 10);
+  const height2 = Math.max(1, Math.round(object3.height * projection2.scale * 10) / 10);
+  const frame = { ...position, width: width2, height: height2 };
   const info = readRecord(object3.detail);
   const paint = `fill="${fill}" stroke="${stroke}" stroke-width="1"${dash}`;
   const shape = previewShape(frame, info?.outline, paint);
   const details = detailed ? detailedContent(object3, frame, projection2.scale, shape) : void 0;
-  const content = details ?? shape + previewLabel(object3.label, frame);
+  const content2 = details ?? shape + previewLabel(object3.label, frame);
   if (object3.rotation === 0) {
-    return content;
+    return content2;
   }
-  return `<g transform="rotate(${object3.rotation} ${frame.x + width / 2} ${frame.y + height / 2})">${content}</g>`;
+  return `<g transform="rotate(${object3.rotation} ${frame.x + width2 / 2} ${frame.y + height2 / 2})">${content2}</g>`;
 }
 function projectScene({ objects, left, top, right, bottom }) {
-  const width = Math.max(1, right - left);
-  const height = Math.max(1, bottom - top);
-  const scale = Math.min(
-    (imageWidth - 2 * previewPadding) / width,
-    (imageHeight - 2 * previewPadding) / height
+  const width2 = Math.max(1, right - left);
+  const height2 = Math.max(1, bottom - top);
+  const scale2 = Math.min(
+    (imageWidth - 2 * previewPadding) / width2,
+    (imageHeight - 2 * previewPadding) / height2
   );
-  const offsetX = (imageWidth - width * scale) / 2;
-  const offsetY = (imageHeight - height * scale) / 2;
+  const offsetX = (imageWidth - width2 * scale2) / 2;
+  const offsetY = (imageHeight - height2 * scale2) / 2;
   return {
     byId: new Map(objects.map((object3) => [object3.id, object3])),
-    scale,
+    scale: scale2,
     project: ({ x, y }) => ({
-      x: Math.round((offsetX + (x - left) * scale) * 10) / 10,
-      y: Math.round((offsetY + (y - top) * scale) * 10) / 10
+      x: Math.round((offsetX + (x - left) * scale2) * 10) / 10,
+      y: Math.round((offsetY + (y - top) * scale2) * 10) / 10
     })
   };
 }
 function renderOverview(scene, projection2, detailed) {
-  const content = scene.objects.map((object3) => previewObject(object3, projection2, detailed)).join("");
+  const content2 = scene.objects.map((object3) => previewObject(object3, projection2, detailed)).join("");
   return new TextEncoder().encode(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="${imageHeight}" viewBox="0 0 ${imageWidth} ${imageHeight}"><rect width="100%" height="100%" fill="${paper}"/>${content}</svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="${imageHeight}" viewBox="0 0 ${imageWidth} ${imageHeight}"><rect width="100%" height="100%" fill="${paper}"/>${content2}</svg>`
   );
 }
 function renderCatalogThumbnail(scene, trashed) {
   if (scene.objects.length === 0) {
     const trashStyle = trashed ? "<style>rect{fill:#fafafa}@media(prefers-color-scheme:dark){rect{fill:#848586}}</style>" : "";
-    const content2 = new TextEncoder().encode(
+    const content3 = new TextEncoder().encode(
       '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">' + trashStyle + '<rect width="100%" height="100%" fill="#f5f5f5"/></svg>'
     );
-    return { revision: scene.revision, mimeType: "image/svg+xml", content: content2 };
+    return { revision: scene.revision, mimeType: "image/svg+xml", content: content3 };
   }
   const projection2 = projectScene(scene);
   const detailed = renderOverview(scene, projection2, true);
-  const content = detailed.byteLength > previewBytes ? renderOverview(scene, projection2, false) : detailed;
-  return content.byteLength <= previewBytes ? { revision: scene.revision, mimeType: "image/svg+xml", content } : void 0;
+  const content2 = detailed.byteLength > previewBytes ? renderOverview(scene, projection2, false) : detailed;
+  return content2.byteLength <= previewBytes ? { revision: scene.revision, mimeType: "image/svg+xml", content: content2 } : void 0;
 }
 
 // src/modules/catalog/domain/index.ts
@@ -3759,25 +3759,25 @@ function catalogTimestamp(now) {
 
 // src/modules/catalog/application/catalog-thumbnail.ts
 var previewCacheEntries = 24;
-function keep(cache, key, thumbnail) {
-  cache.delete(key);
-  cache.set(key, thumbnail);
-  if (cache.size > previewCacheEntries) {
-    const oldest = cache.keys().next().value;
+function keep(cache2, key, thumbnail) {
+  cache2.delete(key);
+  cache2.set(key, thumbnail);
+  if (cache2.size > previewCacheEntries) {
+    const oldest = cache2.keys().next().value;
     if (oldest !== void 0) {
-      cache.delete(oldest);
+      cache2.delete(oldest);
     }
   }
 }
 function createCatalogThumbnailReader(repository) {
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   return (actorId2, request) => {
     const { boardId, trashed } = request;
     const key = JSON.stringify([boardId, trashed]);
-    const result = repository.readThumbnail({ ...request, actorId: actorId2 }, cache.get(key));
+    const result = repository.readThumbnail({ ...request, actorId: actorId2 }, cache2.get(key));
     if (result.kind !== "scene") {
       if (result.kind === "thumbnail") {
-        keep(cache, key, result.thumbnail);
+        keep(cache2, key, result.thumbnail);
       }
       return result;
     }
@@ -3785,7 +3785,7 @@ function createCatalogThumbnailReader(repository) {
     if (!thumbnail) {
       return { kind: "unavailable" };
     }
-    keep(cache, key, thumbnail);
+    keep(cache2, key, thumbnail);
     return { kind: "thumbnail", thumbnail };
   };
 }
@@ -4453,17 +4453,17 @@ function freezeFeedbackAnchor(sourceBoardRevision, target2, object3, contentSour
   if (!validPoint(frozenPoint)) {
     return { kind: "rejected", reason: "invalidAnchor" };
   }
-  const { kind, label: label2, x, y, width, height, rotation } = object3;
-  const content = target2.kind === "content" ? freezeFeedbackContent(target2, kind, contentSource) : {};
-  if ("kind" in content) {
-    return content;
+  const { kind, label: label2, x, y, width: width2, height: height2, rotation } = object3;
+  const content2 = target2.kind === "content" ? freezeFeedbackContent(target2, kind, contentSource) : {};
+  if ("kind" in content2) {
+    return content2;
   }
   return {
     target: target2,
     sourceBoardRevision,
     frozenPoint,
-    frozenObject: { kind, label: label2, x, y, width, height, rotation },
-    ...content,
+    frozenObject: { kind, label: label2, x, y, width: width2, height: height2, rotation },
+    ...content2,
     targetMissing: false
   };
 }
@@ -4516,37 +4516,37 @@ var FeedbackQueryError = class extends Error {
 };
 
 // src/modules/feedback/application/access.ts
-function permitsFeedback(access) {
-  return access.canComment ?? access.canEdit;
+function permitsFeedback(access2) {
+  return access2.canComment ?? access2.canEdit;
 }
 function requireAccess(reader2, actor, boardId) {
   const principalId = actor.kind === "agent" ? actor.principalId ?? actor.id : actor.id;
-  const access = reader2.getAccess(boardId, principalId);
-  if (!access) {
+  const access2 = reader2.getAccess(boardId, principalId);
+  if (!access2) {
     throw new FeedbackAccessError();
   }
-  return access;
+  return access2;
 }
 function requireWriteAccess(reader2, actor, boardId) {
-  const access = requireAccess(reader2, actor, boardId);
-  if (!permitsFeedback(access)) {
+  const access2 = requireAccess(reader2, actor, boardId);
+  if (!permitsFeedback(access2)) {
     throw new FeedbackAccessError();
   }
-  return access;
+  return access2;
 }
-function canDeleteThread(actor, access, thread) {
-  return permitsFeedback(access) && (access.isOwner || thread.first.authorActorId === actor.id);
+function canDeleteThread(actor, access2, thread) {
+  return permitsFeedback(access2) && (access2.isOwner || thread.first.authorActorId === actor.id);
 }
-function viewMessage(actor, access, message, legacyNames) {
+function viewMessage(actor, access2, message, legacyNames) {
   const authoredByViewer = message.authorActorId === actor.id;
   return {
     ...message,
     authorName: message.authorName ?? legacyNames?.(message.authorActorId),
     authoredByViewer,
-    canEdit: permitsFeedback(access) && authoredByViewer
+    canEdit: permitsFeedback(access2) && authoredByViewer
   };
 }
-function viewThread(actor, access, thread, legacyNames) {
+function viewThread(actor, access2, thread, legacyNames) {
   const { attachment } = thread;
   return {
     ...thread,
@@ -4555,9 +4555,9 @@ function viewThread(actor, access, thread, legacyNames) {
       state: attachment.state,
       threadVersion: attachment.threadVersion
     },
-    first: viewMessage(actor, access, thread.first, legacyNames),
-    canResolve: permitsFeedback(access),
-    canDelete: canDeleteThread(actor, access, thread)
+    first: viewMessage(actor, access2, thread.first, legacyNames),
+    canResolve: permitsFeedback(access2),
+    canDelete: canDeleteThread(actor, access2, thread)
   };
 }
 
@@ -4622,9 +4622,9 @@ function applyAttachment(writer2, actor, owner, boardId, thread, operation, comm
 // src/modules/feedback/application/commands.ts
 var maximumTextLength = 16e3;
 function normalizedText(text3) {
-  const content = text3.trim();
-  const validLength = content.length <= maximumTextLength;
-  return validLength && !content.includes("\0") ? content : "";
+  const content2 = text3.trim();
+  const validLength = content2.length <= maximumTextLength;
+  return validLength && !content2.includes("\0") ? content2 : "";
 }
 function timestamp(now, previous = 0n) {
   const current = now();
@@ -4741,8 +4741,8 @@ function freezeThreadAnchor({ writer: writer2, boardId }, target2) {
     return { kind: "rejected", reason: "invalidAnchor" };
   }
   const object3 = target2.kind === "board" ? void 0 : writer2.getObject(boardId, target2.objectId);
-  const content = target2.kind === "content" && object3 ? writer2.getContentSource(boardId, target2) : void 0;
-  return freezeFeedbackAnchor(revision2, target2, object3, content);
+  const content2 = target2.kind === "content" && object3 ? writer2.getContentSource(boardId, target2) : void 0;
+  return freezeFeedbackAnchor(revision2, target2, object3, content2);
 }
 function createThread(context, operation) {
   const text3 = normalizedText(operation.text);
@@ -4815,8 +4815,8 @@ function editMessage(context, thread, operation) {
   return applied(updated, message);
 }
 function changeThread(context, thread, operation) {
-  const { actor, access, writer: writer2, boardId, now } = context;
-  if (operation.kind === "delete" && !canDeleteThread(actor, access, thread)) {
+  const { actor, access: access2, writer: writer2, boardId, now } = context;
+  if (operation.kind === "delete" && !canDeleteThread(actor, access2, thread)) {
     return { kind: "rejected", reason: "forbidden" };
   }
   if (thread.version !== operation.expectedThreadVersion) {
@@ -4876,7 +4876,7 @@ function applyFeedback(repository, services, actor, command) {
   const { boardId, commandId, operation } = command;
   let changed = false;
   const receipt = repository.write((writer2) => {
-    const access = requireWriteAccess(writer2, actor, boardId);
+    const access2 = requireWriteAccess(writer2, actor, boardId);
     const signature = services.digest(commandSignature(operation));
     const previous = writer2.getReceipt(boardId, actor.id, commandId);
     if (previous) {
@@ -4885,13 +4885,13 @@ function applyFeedback(repository, services, actor, command) {
       }
       return { boardId, commandId, outcome: { kind: "rejected", reason: "commandIdReuse" } };
     }
-    const principalName = access.isOwner ? services.ownerDisplayName : access.name;
+    const principalName = access2.isOwner ? services.ownerDisplayName : access2.name;
     const authorName = actor.kind === "agent" ? "Codex \xB7 " + actor.id.slice(-8) : principalName;
     const outcome = executeCommand(
       {
         writer: writer2,
         actor,
-        access,
+        access: access2,
         boardId,
         commandId,
         now: services.now,
@@ -4973,15 +4973,15 @@ function createFeedbackApplication(repository, services) {
     const names = /* @__PURE__ */ new Map();
     return (authorId) => {
       if (!names.has(authorId)) {
-        const access = reader2.getAccess(boardId, authorId);
-        names.set(authorId, access?.isOwner ? services.ownerDisplayName : access?.name);
+        const access2 = reader2.getAccess(boardId, authorId);
+        names.set(authorId, access2?.isOwner ? services.ownerDisplayName : access2?.name);
       }
       return names.get(authorId);
     };
   }
   return {
     listThreads: (actor, boardId, query) => repository.read((reader2) => {
-      const access = requireAccess(reader2, actor, boardId);
+      const access2 = requireAccess(reader2, actor, boardId);
       const { cursor, status, authorActorId, pendingAttachment } = query;
       const limit = pageLimit(query.pageSize);
       const position = readThreadPosition(cursor);
@@ -4998,14 +4998,14 @@ function createFeedbackApplication(repository, services) {
       const names = legacyNames(reader2, boardId);
       return {
         threads: page.map(
-          (thread) => viewThread(actor, access, currentThread(reader2, boardId, thread), names)
+          (thread) => viewThread(actor, access2, currentThread(reader2, boardId, thread), names)
         ),
         nextCursor: last && rows2.length > limit ? writeThreadPosition(last) : void 0,
-        canWrite: permitsFeedback(access)
+        canWrite: permitsFeedback(access2)
       };
     }),
     getThread: (actor, boardId, threadId, query) => repository.read((reader2) => {
-      const access = requireAccess(reader2, actor, boardId);
+      const access2 = requireAccess(reader2, actor, boardId);
       const thread = reader2.getThread(boardId, threadId);
       if (!thread) {
         throw new FeedbackThreadNotFoundError();
@@ -5015,10 +5015,10 @@ function createFeedbackApplication(repository, services) {
       const replies = reader2.listReplies(boardId, threadId, position, limit + 1);
       const names = legacyNames(reader2, boardId);
       return {
-        thread: viewThread(actor, access, currentThread(reader2, boardId, thread), names),
-        replies: replies.slice(0, limit).map((reply2) => viewMessage(actor, access, reply2, names)),
+        thread: viewThread(actor, access2, currentThread(reader2, boardId, thread), names),
+        replies: replies.slice(0, limit).map((reply2) => viewMessage(actor, access2, reply2, names)),
         nextCursor: replies.length > limit ? String(position + limit) : void 0,
-        canWrite: permitsFeedback(access)
+        canWrite: permitsFeedback(access2)
       };
     }),
     applyFeedback: (actor, command) => applyFeedback(repository, services, actor, command),
@@ -5041,9 +5041,9 @@ function validAgentActivityId(value) {
 function insideWorld(value) {
   return Number.isFinite(value) && Math.abs(value) <= coordinateLimit;
 }
-function validBounds({ x, y, width, height }) {
-  const withinLimits = [x, y, width, height, x + width, y + height].every(insideWorld);
-  return withinLimits && width > 0 && height > 0;
+function validBounds({ x, y, width: width2, height: height2 }) {
+  const withinLimits = [x, y, width2, height2, x + width2, y + height2].every(insideWorld);
+  return withinLimits && width2 > 0 && height2 > 0;
 }
 function validActivityObjectIds(ids) {
   const bounded2 = ids.length <= maxAgentActivityObjects;
@@ -5085,9 +5085,9 @@ function intersects(left, right) {
   const overlapsY = left.y < right.y + right.height && right.y < left.y + left.height;
   return overlapsX && overlapsY;
 }
-function projectedActivityAreas(scope2, metadata) {
-  const ids = metadata.map(({ id }) => id);
-  const validGeometry2 = metadata.every(({ bounds: bounds2 }) => validBounds(bounds2));
+function projectedActivityAreas(scope2, metadata2) {
+  const ids = metadata2.map(({ id }) => id);
+  const validGeometry2 = metadata2.every(({ bounds: bounds2 }) => validBounds(bounds2));
   if (!validGeometry2 || !validActivityObjectIds(ids)) {
     return void 0;
   }
@@ -5096,7 +5096,7 @@ function projectedActivityAreas(scope2, metadata) {
   if (missingTargets) {
     return void 0;
   }
-  const areas = metadata.map(({ id, bounds: bounds2 }) => ({ id, bounds: { ...bounds2 }, active: false }));
+  const areas = metadata2.map(({ id, bounds: bounds2 }) => ({ id, bounds: { ...bounds2 }, active: false }));
   if (scope2.kind === "area") {
     const withinScope = areas.filter(({ bounds: bounds2 }) => contains(scope2.bounds, bounds2));
     return [{ id: declaredAreaId, bounds: scope2.bounds, active: false }, ...withinScope];
@@ -5136,10 +5136,10 @@ function validViewport(viewport) {
   if (!viewport) {
     return true;
   }
-  const { centerX, centerY, zoom, width, height } = viewport;
+  const { centerX, centerY, zoom, width: width2, height: height2 } = viewport;
   const center2 = [centerX, centerY].every(withinWorld);
   const magnification = Number.isFinite(zoom) && zoom >= 1e-3 && zoom <= maximumZoom;
-  const dimensions3 = [width, height].every(
+  const dimensions3 = [width2, height2].every(
     (value) => Number.isFinite(value) && value > 0 && value <= maximumScreenDimension
   );
   return center2 && magnification && dimensions3;
@@ -5164,9 +5164,9 @@ function validEditingObjects(ids) {
 function validGestureChange({ objectId, expectedGeometryVersion, geometry }) {
   const validId3 = objectId.trim().length > 0 && objectId.length <= maxGestureObjectIdLength;
   const validVersion2 = expectedGeometryVersion >= 0n && expectedGeometryVersion <= maxGeometryVersion;
-  const { x, y, width, height, rotation } = geometry;
-  const coordinatesFit = [x, y, width, height, rotation].every(withinWorld);
-  const positiveSize = width > 0 && height > 0;
+  const { x, y, width: width2, height: height2, rotation } = geometry;
+  const coordinatesFit = [x, y, width2, height2, rotation].every(withinWorld);
+  const positiveSize = width2 > 0 && height2 > 0;
   return validId3 && validVersion2 && coordinatesFit && positiveSize;
 }
 function validGesture(gesture) {
@@ -5402,8 +5402,8 @@ function createAgentActivity(options) {
   function resolve(principal, scope2, focus = []) {
     const { boardId, ownerId: ownerId2 } = principal;
     const metadataScope = scope2.kind === "area" && focus.length ? { kind: "objects", objectIds: focus } : scope2;
-    const metadata = options.resolveScope(boardId, ownerId2, metadataScope);
-    return metadata && projectedActivityAreas(scope2, metadata);
+    const metadata2 = options.resolveScope(boardId, ownerId2, metadataScope);
+    return metadata2 && projectedActivityAreas(scope2, metadata2);
   }
   function begin(principal, input, now) {
     const scope2 = normalizedActivityScope(input.scope);
@@ -5658,10 +5658,10 @@ function contentBytes(event) {
     return 0;
   }
   const { changedObjects, changedObjectIds: changedObjectIds2, removedObjectIds } = payload.change;
-  const metadata = changedObjects?.reduce((sum, value) => sum + value.byteLength, 0) ?? 0;
+  const metadata2 = changedObjects?.reduce((sum, value) => sum + value.byteLength, 0) ?? 0;
   const changedIds = changedObjectIds2?.reduce((sum, id) => sum + id.length * 2, 0) ?? 0;
   const removedIds = removedObjectIds?.reduce((sum, id) => sum + id.length * 2, 0) ?? 0;
-  return metadata + changedIds + removedIds;
+  return metadata2 + changedIds + removedIds;
 }
 var RoomEventJournal = class {
   entries = [];
@@ -5885,7 +5885,7 @@ var RoomMemory = class {
       this.change({ upserts: [], removals }, now);
     }
   }
-  update(actorId2, input, access, now) {
+  update(actorId2, input, access2, now) {
     this.sweep(now);
     const key = { actorId: actorId2, viewId: input.viewId };
     const id = peerKey(key);
@@ -5906,8 +5906,8 @@ var RoomMemory = class {
     const editingObjectIds = input.editingObjectIds?.length ? [...new Set(input.editingObjectIds)].sort() : void 0;
     const participant = {
       key,
-      displayName: access.displayName,
-      role: access.role,
+      displayName: access2.displayName,
+      role: access2.role,
       sequence: input.sequence,
       expiresAtUnixMs: now + presenceTtlMs,
       activityAtUnixMs: prior && !moved(prior, input) ? prior.activityAtUnixMs ?? now : now,
@@ -6001,11 +6001,11 @@ var RoomInputError = class extends Error {
 };
 var RoomCapacityError = class extends Error {
 };
-function requireAccess2(access) {
-  if (!access) {
+function requireAccess2(access2) {
+  if (!access2) {
     throw new RoomAccessError("Room access is unavailable");
   }
-  return access;
+  return access2;
 }
 function sameItems(previous, incoming) {
   return previous.length === incoming.length && previous.every((entry, index) => entry === incoming[index]);
@@ -6049,7 +6049,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
     rooms.set(boardId, room);
     return room;
   }
-  function access(boardId, actorId2) {
+  function access2(boardId, actorId2) {
     return repository.read((reader2) => reader2.access(boardId, actorId2));
   }
   function syncAgentWorkspaces(boardId, room, now) {
@@ -6068,7 +6068,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
     }
   }
   function authorizeAgentActivity(boardId, ownerId2) {
-    if (!agentActivity || access(boardId, ownerId2)?.role !== "owner") {
+    if (!agentActivity || access2(boardId, ownerId2)?.role !== "owner") {
       throw new RoomAccessError("Agent workspaces require current board ownership.");
     }
     return agentActivity;
@@ -6127,7 +6127,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
     return {
       release: release2,
       currentAccess() {
-        const live = requireAccess2(access(boardId, key.actorId));
+        const live = requireAccess2(access2(boardId, key.actorId));
         if (live.role !== baseline2.role || live.canEdit !== baseline2.canEdit) {
           throw new RoomRoleChangedError("Room permissions have changed");
         }
@@ -6144,7 +6144,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       return new Set(live.map(({ key }) => key.actorId));
     },
     publishPresence(boardId, actorId2, input) {
-      const authorized = requireAccess2(access(boardId, actorId2));
+      const authorized = requireAccess2(access2(boardId, actorId2));
       const editingActivity = input.gesture || input.editingObjectIds?.length;
       if (editingActivity && !authorized.canEdit) {
         throw new RoomAccessError("Editing presence requires editing access");
@@ -6157,7 +6157,7 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       return room.update(actorId2, input, authorized, now);
     },
     leavePresence(boardId, key, sequence3) {
-      const authorized = requireAccess2(access(boardId, key.actorId));
+      const authorized = requireAccess2(access2(boardId, key.actorId));
       if (!validViewId(key.viewId) || sequence3 <= 0n) {
         throw new RoomInputError("Invalid room presence identity");
       }
@@ -6168,15 +6168,15 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
       if (!validViewId(key.viewId)) {
         throw new RoomInputError("Invalid room presence identity");
       }
-      const { room, event, access: access2 } = readSnapshot3(boardId, key.actorId, clock.nowMillis());
-      return { initial: event, ...listen2(room, boardId, key, listener2, access2) };
+      const { room, event, access: access3 } = readSnapshot3(boardId, key.actorId, clock.nowMillis());
+      return { initial: event, ...listen2(room, boardId, key, listener2, access3) };
     },
     subscribeAfter(boardId, key, cursor, listener2, connection) {
       if (!validViewId(key.viewId)) {
         throw new RoomInputError("Invalid room presence identity");
       }
       const now = clock.nowMillis();
-      const currentAccess = requireAccess2(access(boardId, key.actorId));
+      const currentAccess = requireAccess2(access2(boardId, key.actorId));
       const room = roomFor(boardId, currentAccess.boardRevision, now);
       room.sweep(now);
       syncAgentWorkspaces(boardId, room, now);
@@ -6283,8 +6283,8 @@ var connectorArrowHalfWidthRatio = 2.5;
 function finite({ x, y }) {
   return Number.isFinite(x) && Number.isFinite(y);
 }
-function center({ x, y, width, height }) {
-  return { x: x + width / 2, y: y + height / 2 };
+function center({ x, y, width: width2, height: height2 }) {
+  return { x: x + width2 / 2, y: y + height2 / 2 };
 }
 function delta(from, to) {
   return { x: to.x - from.x, y: to.y - from.y };
@@ -6620,8 +6620,8 @@ function rotatePoint({ x, y }, rotation) {
   const sine = Math.sin(angle);
   return { x: x * cosine - y * sine, y: x * sine + y * cosine };
 }
-function geometryCenter({ x, y, width, height }) {
-  return { x: x + width / 2, y: y + height / 2 };
+function geometryCenter({ x, y, width: width2, height: height2 }) {
+  return { x: x + width2 / 2, y: y + height2 / 2 };
 }
 function geometryCorners(geometry) {
   const center2 = geometryCenter(geometry);
@@ -6670,9 +6670,9 @@ function rotationOf({ rotation }) {
   return { cosine: Math.cos(angle), sine: Math.sin(angle) };
 }
 function corners(geometry) {
-  const { x, y, width, height } = geometry;
-  const halfWidth = width / 2;
-  const halfHeight = height / 2;
+  const { x, y, width: width2, height: height2 } = geometry;
+  const halfWidth = width2 / 2;
+  const halfHeight = height2 / 2;
   const { cosine, sine } = rotationOf(geometry);
   const offsets = [
     { x: -halfWidth, y: -halfHeight },
@@ -6767,9 +6767,9 @@ function selectExportObjects(objects, byId3, scope2) {
   }
   return objects.filter(({ objectId }) => ids.has(objectId));
 }
-function selectExportRectangle(objects, byId3, { x, y, width, height }) {
-  const right = x + width;
-  const bottom = y + height;
+function selectExportRectangle(objects, byId3, { x, y, width: width2, height: height2 }) {
+  const right = x + width2;
+  const bottom = y + height2;
   const selected = objects.filter((object3) => {
     const route = object3.detail?.kind === "connector" && exportConnector(object3.detail, byId3);
     const points = route ? [...route.points, route.label] : geometryCorners(object3.geometry);
@@ -6979,65 +6979,65 @@ function svgColor(value, fallback2) {
 function svgStrokeWidth(value, fallback2 = defaultStrokeWidth) {
   return value !== void 0 && value >= 0 && value <= maximumStrokeWidth ? value : fallback2;
 }
-function databaseShape(width, height) {
-  const top = Math.min(18, height / 4);
-  const lower = height - top;
+function databaseShape(width2, height2) {
+  const top = Math.min(18, height2 / 4);
+  const lower = height2 - top;
   const rim = top * 4 / 3;
-  return `<path d="M 0 ${top} C 0 ${top - rim} ${width} ${top - rim} ${width} ${top} V ${lower} C ${width} ${lower + rim} 0 ${lower + rim} 0 ${lower} Z M 0 ${top} C 0 ${top + rim} ${width} ${top + rim} ${width} ${top}"/>`;
+  return `<path d="M 0 ${top} C 0 ${top - rim} ${width2} ${top - rim} ${width2} ${top} V ${lower} C ${width2} ${lower + rim} 0 ${lower + rim} 0 ${lower} Z M 0 ${top} C 0 ${top + rim} ${width2} ${top + rim} ${width2} ${top}"/>`;
 }
-function documentShape(width, height) {
-  const fold = Math.min(15, height / 3);
-  return `<path d="M 0 0 H ${width} V ${height - fold} Q ${width * 0.75} ${height - fold * 2} ${width / 2} ${height - fold} Q ${width * 0.25} ${height + fold / 3} 0 ${height - fold} Z"/>`;
+function documentShape(width2, height2) {
+  const fold = Math.min(15, height2 / 3);
+  return `<path d="M 0 0 H ${width2} V ${height2 - fold} Q ${width2 * 0.75} ${height2 - fold * 2} ${width2 / 2} ${height2 - fold} Q ${width2 * 0.25} ${height2 + fold / 3} 0 ${height2 - fold} Z"/>`;
 }
-function personShape(width, height) {
-  const radius = Math.min(width * 0.19, height * 0.16);
-  const center2 = width / 2;
-  const y = height * 0.17;
-  const left = width * 0.12;
-  const right = width - left;
-  const shoulder = height * 0.55;
-  return `<circle cx="${center2}" cy="${y}" r="${radius}"/><path d="M ${left} ${height} V ${shoulder} C ${left} ${height * 0.3} ${right} ${height * 0.3} ${right} ${shoulder} V ${height} Z"/>`;
+function personShape(width2, height2) {
+  const radius = Math.min(width2 * 0.19, height2 * 0.16);
+  const center2 = width2 / 2;
+  const y = height2 * 0.17;
+  const left = width2 * 0.12;
+  const right = width2 - left;
+  const shoulder = height2 * 0.55;
+  return `<circle cx="${center2}" cy="${y}" r="${radius}"/><path d="M ${left} ${height2} V ${shoulder} C ${left} ${height2 * 0.3} ${right} ${height2 * 0.3} ${right} ${shoulder} V ${height2} Z"/>`;
 }
-function cloudShape(width, height) {
-  const edge = height * 0.8;
-  return `<path d="M ${width * 0.2} ${edge} C ${width * -0.08} ${edge} ${width * -0.03} ${height * 0.25} ${width * 0.25} ${height * 0.28} C ${width * 0.27} ${height * -0.03} ${width * 0.7} ${height * -0.03} ${width * 0.75} ${height * 0.3} C ${width * 1.07} ${height * 0.25} ${width * 1.09} ${edge} ${width * 0.8} ${edge} Z"/>`;
+function cloudShape(width2, height2) {
+  const edge = height2 * 0.8;
+  return `<path d="M ${width2 * 0.2} ${edge} C ${width2 * -0.08} ${edge} ${width2 * -0.03} ${height2 * 0.25} ${width2 * 0.25} ${height2 * 0.28} C ${width2 * 0.27} ${height2 * -0.03} ${width2 * 0.7} ${height2 * -0.03} ${width2 * 0.75} ${height2 * 0.3} C ${width2 * 1.07} ${height2 * 0.25} ${width2 * 1.09} ${edge} ${width2 * 0.8} ${edge} Z"/>`;
 }
-function shapeOutline(shape, width, height) {
+function shapeOutline(shape, width2, height2) {
   switch (shape) {
     case "rect":
-      return `<rect width="${width}" height="${height}"/>`;
+      return `<rect width="${width2}" height="${height2}"/>`;
     case "rounded":
-      return `<rect width="${width}" height="${height}" rx="${Math.min(7, width / 2, height / 2)}"/>`;
+      return `<rect width="${width2}" height="${height2}" rx="${Math.min(7, width2 / 2, height2 / 2)}"/>`;
     case "pill":
-      return `<rect width="${width}" height="${height}" rx="${Math.min(width, height) / 2}"/>`;
+      return `<rect width="${width2}" height="${height2}" rx="${Math.min(width2, height2) / 2}"/>`;
     case "ellipse":
-      return `<ellipse cx="${width / 2}" cy="${height / 2}" rx="${width / 2}" ry="${height / 2}"/>`;
+      return `<ellipse cx="${width2 / 2}" cy="${height2 / 2}" rx="${width2 / 2}" ry="${height2 / 2}"/>`;
     case "diamond":
-      return `<path d="M ${width / 2} 0 L ${width} ${height / 2} L ${width / 2} ${height} L 0 ${height / 2} Z"/>`;
+      return `<path d="M ${width2 / 2} 0 L ${width2} ${height2 / 2} L ${width2 / 2} ${height2} L 0 ${height2 / 2} Z"/>`;
     case "hexagon": {
-      const inset = width * 0.18;
-      return `<path d="M ${inset} 0 H ${width - inset} L ${width} ${height / 2} L ${width - inset} ${height} H ${inset} L 0 ${height / 2} Z"/>`;
+      const inset = width2 * 0.18;
+      return `<path d="M ${inset} 0 H ${width2 - inset} L ${width2} ${height2 / 2} L ${width2 - inset} ${height2} H ${inset} L 0 ${height2 / 2} Z"/>`;
     }
     case "parallelogram":
-      return `<path d="M ${width * 0.18} 0 H ${width} L ${width * 0.82} ${height} H 0 Z"/>`;
+      return `<path d="M ${width2 * 0.18} 0 H ${width2} L ${width2 * 0.82} ${height2} H 0 Z"/>`;
     case "database":
-      return databaseShape(width, height);
+      return databaseShape(width2, height2);
     case "queue": {
-      const inset = Math.min(14, width / 3);
-      return `<rect width="${width}" height="${height}"/><path d="M ${inset} 0 V ${height} M ${width - inset} 0 V ${height}" fill="none"/>`;
+      const inset = Math.min(14, width2 / 3);
+      return `<rect width="${width2}" height="${height2}"/><path d="M ${inset} 0 V ${height2} M ${width2 - inset} 0 V ${height2}" fill="none"/>`;
     }
     case "document":
-      return documentShape(width, height);
+      return documentShape(width2, height2);
     case "person":
-      return personShape(width, height);
+      return personShape(width2, height2);
     case "cloud":
-      return cloudShape(width, height);
+      return cloudShape(width2, height2);
     default:
       return void 0;
   }
 }
-function svgShape(shape, width, height, appearance3) {
-  const outline = shapeOutline(shape, width, height);
+function svgShape(shape, width2, height2, appearance3) {
+  const outline = shapeOutline(shape, width2, height2);
   if (outline === void 0) {
     return void 0;
   }
@@ -7214,11 +7214,11 @@ function dimensions2(attributes) {
   const viewHeight = viewBox?.length === 4 ? viewBox[3] : void 0;
   const rawWidth = attributes.get("width")?.trim().match(absoluteDimension)?.[1];
   const rawHeight = attributes.get("height")?.trim().match(absoluteDimension)?.[1];
-  const width = Math.ceil(rawWidth === void 0 ? viewWidth ?? 300 : Number(rawWidth));
-  const height = Math.ceil(rawHeight === void 0 ? viewHeight ?? 150 : Number(rawHeight));
-  const validWidth2 = width > 0 && width <= maximumSide;
-  const validHeight = height > 0 && height <= maximumSide;
-  return validWidth2 && validHeight && width * height <= maximumPixels ? { width, height } : void 0;
+  const width2 = Math.ceil(rawWidth === void 0 ? viewWidth ?? 300 : Number(rawWidth));
+  const height2 = Math.ceil(rawHeight === void 0 ? viewHeight ?? 150 : Number(rawHeight));
+  const validWidth2 = width2 > 0 && width2 <= maximumSide;
+  const validHeight = height2 > 0 && height2 <= maximumSide;
+  return validWidth2 && validHeight && width2 * height2 <= maximumPixels ? { width: width2, height: height2 } : void 0;
 }
 function looksLikeSvgImage(bytes) {
   const head2 = new TextDecoder().decode(bytes.subarray(0, 4096)).trimStart();
@@ -7295,9 +7295,9 @@ function stringValue(value) {
 function bounded(value, minimum, maximum, fallback2) {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(minimum, Math.min(maximum, value)) : fallback2;
 }
-function compactLines(label2, width, fontSize, count) {
-  const columns = Math.max(1, Math.floor(width / (fontSize * 0.67)));
-  return label2.split(/\r?\n/u).slice(0, count).map((line) => line.length > columns ? line.slice(0, columns) + "\u2026" : line);
+function compactLines(label2, width2, fontSize, count) {
+  const columns2 = Math.max(1, Math.floor(width2 / (fontSize * 0.67)));
+  return label2.split(/\r?\n/u).slice(0, count).map((line) => line.length > columns2 ? line.slice(0, columns2) + "\u2026" : line);
 }
 function svgTextRun(segment2, text3) {
   const bold = segment2.bold || segment2.type === "bold" ? ' font-weight="700"' : "";
@@ -7308,11 +7308,11 @@ function svgTextRun(segment2, text3) {
   const value = escapeXml(text3);
   return style ? `<tspan${style}>${value}</tspan>` : value;
 }
-function svgTextLine(line, width, fontSize) {
+function svgTextLine(line, width2, fontSize) {
   const marker = line.marker ? line.marker + " " : "";
-  const columns = Math.max(1, Math.floor(width / (fontSize * 0.67)));
-  const indent = Math.min(line.indent ?? 0, Math.floor(columns / 4));
-  let remaining = Math.max(1, columns - marker.length - indent * 2);
+  const columns2 = Math.max(1, Math.floor(width2 / (fontSize * 0.67)));
+  const indent = Math.min(line.indent ?? 0, Math.floor(columns2 / 4));
+  let remaining = Math.max(1, columns2 - marker.length - indent * 2);
   let output = escapeXml(" ".repeat(indent * 2) + marker);
   for (const segment2 of line.segments) {
     const text3 = Array.from(segment2.text);
@@ -7325,20 +7325,20 @@ function svgTextLine(line, width, fontSize) {
   }
   return output;
 }
-function svgCaption(value, width, fontSize) {
+function svgCaption(value, width2, fontSize) {
   const [line] = parseRichText(value.split(/\r?\n/u, 1)[0] ?? "");
-  return line ? svgTextLine(line, width, fontSize) : "";
+  return line ? svgTextLine(line, width2, fontSize) : "";
 }
-function svgLabel(label2, width, height, data, centered, mode = "rich") {
+function svgLabel(label2, width2, height2, data, centered, mode = "rich") {
   const fontSize = bounded(data.fontSize, 8, 72, 14);
   const fill = svgColor(stringValue(data.color), "#2d3142");
-  const count = Math.max(1, Math.min(maxRows, Math.floor(height / rowHeight)));
-  const lines = mode === "rich" ? parseRichText(label2).slice(0, count).map((line) => svgTextLine(line, width, fontSize)) : compactLines(label2, width, fontSize, count).map(escapeXml);
+  const count = Math.max(1, Math.min(maxRows, Math.floor(height2 / rowHeight)));
+  const lines = mode === "rich" ? parseRichText(label2).slice(0, count).map((line) => svgTextLine(line, width2, fontSize)) : compactLines(label2, width2, fontSize, count).map(escapeXml);
   const right = data.align === "TEXT_ALIGNMENT_RIGHT";
   const center2 = centered || data.align === "TEXT_ALIGNMENT_CENTER";
-  const alignedX = center2 ? width / 2 : 0;
-  const x = right ? width : alignedX;
-  const y = centered ? Math.max(fontSize, (height - lines.length * rowHeight) / 2 + fontSize) : fontSize;
+  const alignedX = center2 ? width2 / 2 : 0;
+  const x = right ? width2 : alignedX;
+  const y = centered ? Math.max(fontSize, (height2 - lines.length * rowHeight) / 2 + fontSize) : fontSize;
   const alignedAnchor = center2 ? "middle" : "start";
   const anchor2 = right ? "end" : alignedAnchor;
   const body = lines.map((line) => `<tspan x="${x}" dy="${rowHeight}">${line}</tspan>`).join("");
@@ -7364,7 +7364,7 @@ function todoSourceAttribute(source2) {
   return ` data-source-ref="${escapeXml(JSON.stringify(reference2))}"`;
 }
 function todoCard(object3, data) {
-  const { width, height } = object3.geometry;
+  const { width: width2, height: height2 } = object3.geometry;
   const items = Array.isArray(data.items) ? data.items : [];
   const rows2 = items.map(record3).filter((row) => row !== void 0);
   const count = rows2.filter(({ checked }) => checked === true).length;
@@ -7374,48 +7374,48 @@ function todoCard(object3, data) {
   const muted2 = "#4f5d75";
   const accent = "#7657c6";
   const title2 = stringValue(data.title) || object3.label || "\u4EFB\u52A1\u6E05\u5355";
-  const progress = rows2.length ? Math.max(width - 24, 0) * count / rows2.length : 0;
-  const heading = `<svg x="12" width="${Math.max(1, width - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink2}" font-size="17" font-weight="600">${escapeXml(title2)}</text></svg><text x="${width - 12}" y="25" fill="${muted2}" font-size="12" text-anchor="end">${count}/${rows2.length}</text>`;
-  const bar = `<rect x="12" y="32" width="${Math.max(width - 24, 0)}" height="3" rx="1.5" fill="${line}"/><rect x="12" y="32" width="${progress}" height="3" rx="1.5" fill="${accent}"/>`;
-  const content = rows2.map((row, index) => {
+  const progress = rows2.length ? Math.max(width2 - 24, 0) * count / rows2.length : 0;
+  const heading = `<svg x="12" width="${Math.max(1, width2 - 72)}" height="36" overflow="hidden"><text y="25" fill="${ink2}" font-size="17" font-weight="600">${escapeXml(title2)}</text></svg><text x="${width2 - 12}" y="25" fill="${muted2}" font-size="12" text-anchor="end">${count}/${rows2.length}</text>`;
+  const bar = `<rect x="12" y="32" width="${Math.max(width2 - 24, 0)}" height="3" rx="1.5" fill="${line}"/><rect x="12" y="32" width="${progress}" height="3" rx="1.5" fill="${accent}"/>`;
+  const content2 = rows2.map((row, index) => {
     const checked = row.checked === true;
     const taskId = escapeXml(stringValue(row.itemId));
     const source2 = todoSourceAttribute(record3(row.sourceRef));
     const check = checked ? `<path d="M17 16l3 3 5-6" fill="none" stroke="${paper2}" stroke-width="1.5"/>` : "";
     const text3 = stringValue(row.text).replace(/\s+/gu, " ");
-    const caption = svgCaption(text3, Math.max(0, width - (source2 ? 72 : 48)), 14);
-    const sourceIcon = source2 ? `<g transform="translate(${width - 24} 10)" fill="none" stroke="${accent}" stroke-width="1.4" stroke-linecap="round"><title>\u4EFB\u52A1\u6765\u6E90</title><path d="M5 8l4-4M4 5l-2 2a2.8 2.8 0 0 0 4 4l2-2M6 4l2-2a2.8 2.8 0 0 1 4 4l-2 2"/></g>` : "";
-    return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source2}><title>${escapeXml(text3)}</title><path d="M0 0H${width}" stroke="${line}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent : paper2}" stroke="${checked ? accent : line}"/>${check}<text x="38" y="21" fill="${checked ? muted2 : ink2}" font-size="14">${caption}</text>${sourceIcon}</g>`;
+    const caption = svgCaption(text3, Math.max(0, width2 - (source2 ? 72 : 48)), 14);
+    const sourceIcon = source2 ? `<g transform="translate(${width2 - 24} 10)" fill="none" stroke="${accent}" stroke-width="1.4" stroke-linecap="round"><title>\u4EFB\u52A1\u6765\u6E90</title><path d="M5 8l4-4M4 5l-2 2a2.8 2.8 0 0 0 4 4l2-2M6 4l2-2a2.8 2.8 0 0 1 4 4l-2 2"/></g>` : "";
+    return `<g transform="translate(0 ${40 + index * 32})" data-studio-task-id="${taskId}" data-checked="${checked}"${source2}><title>${escapeXml(text3)}</title><path d="M0 0H${width2}" stroke="${line}"/><rect x="14" y="9" width="14" height="14" rx="3" fill="${checked ? accent : paper2}" stroke="${checked ? accent : line}"/>${check}<text x="38" y="21" fill="${checked ? muted2 : ink2}" font-size="14">${caption}</text>${sourceIcon}</g>`;
   });
-  return `<rect width="${width}" height="${height}" rx="7" fill="${paper2}" stroke="${line}"/>${heading}${bar}${content.join("")}`;
+  return `<rect width="${width2}" height="${height2}" rx="7" fill="${paper2}" stroke="${line}"/>${heading}${bar}${content2.join("")}`;
 }
 function svgNote(object3, data) {
-  const { width, height } = object3.geometry;
+  const { width: width2, height: height2 } = object3.geometry;
   const text3 = stringValue(data.text ?? data.title) || object3.label;
   const fill = svgColor(object3.appearance?.fill, "#f6e39c");
   const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  const caption = svgLabel(text3, Math.max(0, width - 20), height, data, false);
-  return `<rect width="${width}" height="${height}" rx="4" fill="${fill}" stroke="${stroke}"/><g transform="translate(10 8)">${caption}</g>`;
+  const caption = svgLabel(text3, Math.max(0, width2 - 20), height2, data, false);
+  return `<rect width="${width2}" height="${height2}" rx="4" fill="${fill}" stroke="${stroke}"/><g transform="translate(10 8)">${caption}</g>`;
 }
 function svgSticker(object3, data) {
-  const { width, height } = object3.geometry;
+  const { width: width2, height: height2 } = object3.geometry;
   const graphic = stickerSvgContent(stringValue(data.stickerId));
   if (graphic) {
-    return `<svg width="${width}" height="${height}" viewBox="0 0 24 24" overflow="visible">${graphic}</svg>`;
+    return `<svg width="${width2}" height="${height2}" viewBox="0 0 24 24" overflow="visible">${graphic}</svg>`;
   }
   const fallback2 = stringValue(data.fallback) || object3.label;
   return svgLabel(
     fallback2,
-    width,
-    height,
-    { fontSize: Math.min(width, height) * 0.8 },
+    width2,
+    height2,
+    { fontSize: Math.min(width2, height2) * 0.8 },
     true,
     "literal"
   );
 }
 function svgLink(object3, data) {
-  const { width, height } = object3.geometry;
-  const textWidth = Math.max(0, width - 54);
+  const { width: width2, height: height2 } = object3.geometry;
+  const textWidth = Math.max(0, width2 - 54);
   const title2 = svgLabel(object3.label, textWidth, 22, { bold: true }, false, "literal");
   const address = stringValue(data.href);
   const href = svgLabel(
@@ -7426,11 +7426,11 @@ function svgLink(object3, data) {
     false,
     "literal"
   );
-  const centerY = Math.max(0, (height - 42) / 2);
+  const centerY = Math.max(0, (height2 - 42) / 2);
   const icon = '<path d="m10 13 4-4m-6 7-1 1a3.5 3.5 0 1 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 7a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 1 0-5-5l-1 1" fill="none" stroke="#526179" stroke-width="2" stroke-linecap="round"/>';
   const fill = svgColor(object3.appearance?.fill, "#ffffff");
   const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  return `<title>${escapeXml(address || object3.label)}</title><rect width="${width}" height="${height}" rx="7" fill="${fill}" stroke="${stroke}"/><g transform="translate(12 ${centerY + 8})">${icon}</g><g transform="translate(43 ${centerY})">${title2}<g transform="translate(0 22)">${href}</g></g>`;
+  return `<title>${escapeXml(address || object3.label)}</title><rect width="${width2}" height="${height2}" rx="7" fill="${fill}" stroke="${stroke}"/><g transform="translate(12 ${centerY + 8})">${icon}</g><g transform="translate(43 ${centerY})">${title2}<g transform="translate(0 22)">${href}</g></g>`;
 }
 function imageUri(source2, assets) {
   if (typeof source2 !== "string") {
@@ -7443,10 +7443,10 @@ function imageUri(source2, assets) {
   const match = embeddedRaster.exec(source2);
   return match?.[1] && rasterMimeTypes.has(match[1].toLowerCase()) ? source2 : void 0;
 }
-function imageExtent(width, height, data) {
+function imageExtent(width2, height2, data) {
   const crop = record3(data.crop);
   if (!crop) {
-    return { x: 0, y: 0, width, height, aspect: "xMidYMid meet" };
+    return { x: 0, y: 0, width: width2, height: height2, aspect: "xMidYMid meet" };
   }
   const zoom = bounded(crop.zoom, 1, 10, 1);
   const x = bounded(crop.x, 0, 1, 0.5);
@@ -7456,19 +7456,19 @@ function imageExtent(width, height, data) {
   const naturalHeight = bounded(naturalSize2?.height, 0, 4294967295, 0);
   if (naturalWidth === 0 || naturalHeight === 0) {
     return {
-      x: (1 - zoom) * width * x,
-      y: (1 - zoom) * height * y,
-      width: width * zoom,
-      height: height * zoom,
+      x: (1 - zoom) * width2 * x,
+      y: (1 - zoom) * height2 * y,
+      width: width2 * zoom,
+      height: height2 * zoom,
       aspect: "xMidYMid slice"
     };
   }
-  const scale = Math.max(width / naturalWidth, height / naturalHeight) * zoom;
-  const scaledWidth = naturalWidth * scale;
-  const scaledHeight = naturalHeight * scale;
+  const scale2 = Math.max(width2 / naturalWidth, height2 / naturalHeight) * zoom;
+  const scaledWidth = naturalWidth * scale2;
+  const scaledHeight = naturalHeight * scale2;
   return {
-    x: (width - scaledWidth) * x,
-    y: (height - scaledHeight) * y,
+    x: (width2 - scaledWidth) * x,
+    y: (height2 - scaledHeight) * y,
     width: scaledWidth,
     height: scaledHeight,
     aspect: "none"
@@ -7483,21 +7483,21 @@ function svgImage(object3, data, assets) {
   if (!uri) {
     return void 0;
   }
-  const { width, height } = object3.geometry;
-  const rect2 = imageExtent(width, height, data);
+  const { width: width2, height: height2 } = object3.geometry;
+  const rect2 = imageExtent(width2, height2, data);
   return `<image x="${rect2.x}" y="${rect2.y}" width="${rect2.width}" height="${rect2.height}" preserveAspectRatio="${rect2.aspect}" href="${uri}"/>`;
 }
 function svgInk(object3, data) {
   if (!Array.isArray(data.points)) {
     return void 0;
   }
-  const { width, height } = object3.geometry;
+  const { width: width2, height: height2 } = object3.geometry;
   const points = data.points.map((point3) => {
     const entry = record3(point3);
     if (typeof entry?.x !== "number" || typeof entry.y !== "number") {
       return void 0;
     }
-    return `${entry.x * width},${entry.y * height}`;
+    return `${entry.x * width2},${entry.y * height2}`;
   });
   if (points.includes(void 0)) {
     return void 0;
@@ -7513,13 +7513,13 @@ function svgSourceMarkup(object3, source2) {
   if (!svg) {
     return void 0;
   }
-  const { width, height } = object3.geometry;
+  const { width: width2, height: height2 } = object3.geometry;
   const uri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.markup);
-  return `<image width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" href="${uri}"/>`;
+  return `<image width="${width2}" height="${height2}" preserveAspectRatio="xMidYMid meet" href="${uri}"/>`;
 }
 function svgContent(object3, payload, assets) {
   const data = payload?.data ?? {};
-  const { width, height } = object3.geometry;
+  const { width: width2, height: height2 } = object3.geometry;
   switch (object3.kind) {
     case "svg":
       return payload?.bodyKind === "svg" ? svgSourceMarkup(object3, data.source) : void 0;
@@ -7529,7 +7529,7 @@ function svgContent(object3, payload, assets) {
     case "ink":
       return svgInk(object3, data);
     case "text":
-      return svgLabel(stringValue(data.text) || object3.label, width, height, data, false);
+      return svgLabel(stringValue(data.text) || object3.label, width2, height2, data, false);
     case "sticker":
       return svgSticker(object3, data);
     case "link":
@@ -7627,7 +7627,7 @@ function inline(value, depth = 0) {
   }
   const styles = object(run.styles);
   const formatted = formatTags.reduce(
-    (content, [property, tag2]) => styles?.[property] ? `<${tag2}>${content}</${tag2}>` : content,
+    (content2, [property, tag2]) => styles?.[property] ? `<${tag2}>${content2}</${tag2}>` : content2,
     text(run.text).replaceAll("\n", "<br>")
   );
   const ink2 = documentColor(styles?.textColor);
@@ -7679,19 +7679,19 @@ function boardTableRows(data) {
 }
 function tableColumns(value, count) {
   const widths = sequence(value).filter(
-    (width) => typeof width === "number" && Number.isFinite(width) && width > 0
+    (width2) => typeof width2 === "number" && Number.isFinite(width2) && width2 > 0
   );
   if (widths.length !== count) {
     return "";
   }
-  const total = widths.reduce((sum, width) => sum + width, 0);
-  const columns = widths.map((width) => `<col style="width:${100 * width / total}%">`);
-  return `<colgroup>${columns.join("")}</colgroup>`;
+  const total = widths.reduce((sum, width2) => sum + width2, 0);
+  const columns2 = widths.map((width2) => `<col style="width:${100 * width2 / total}%">`);
+  return `<colgroup>${columns2.join("")}</colgroup>`;
 }
 function boardTableMarkup(data, fill) {
   const grid = object(data.grid);
   const rows2 = boardTableRows(data);
-  const count = rows2.reduce((width, row) => Math.max(width, row.length), 1);
+  const count = rows2.reduce((width2, row) => Math.max(width2, row.length), 1);
   const contents = rows2.map((row, index) => {
     const cell2 = index === 0 && grid?.head !== false ? "th" : "td";
     const cells = Array.from(
@@ -7701,8 +7701,8 @@ function boardTableMarkup(data, fill) {
     return `<tr>${cells.join("")}</tr>`;
   });
   const header = svgColor(fill, "#eff0f1");
-  const columns = tableColumns(grid?.columnWidths, count);
-  return `<table class="board-export-table" style="--board-export-table-head:${header}">${columns}<tbody>${contents.join("")}</tbody></table>`;
+  const columns2 = tableColumns(grid?.columnWidths, count);
+  return `<table class="board-export-table" style="--board-export-table-head:${header}">${columns2}<tbody>${contents.join("")}</tbody></table>`;
 }
 function documentAssetsAvailable(value, assets, depth = 0) {
   if (depth >= 64) {
@@ -7718,7 +7718,7 @@ function documentAssetsAvailable(value, assets, depth = 0) {
   });
 }
 function blockMarkup(block, assets) {
-  const content = inline(block.content);
+  const content2 = inline(block.content);
   const props = object(block.props);
   const type = typeof block.type === "string" ? block.type : "";
   const align2 = props?.textAlignment;
@@ -7727,26 +7727,26 @@ function blockMarkup(block, assets) {
     case "heading": {
       const chosen = props?.level;
       const level = typeof chosen === "number" && Number.isInteger(chosen) ? Math.max(1, Math.min(6, chosen)) : 1;
-      return `<h${level}${style}>${content}</h${level}>`;
+      return `<h${level}${style}>${content2}</h${level}>`;
     }
     case "quote":
-      return `<blockquote>${content}</blockquote>`;
+      return `<blockquote>${content2}</blockquote>`;
     case "codeBlock":
-      return `<pre><code>${content}</code></pre>`;
+      return `<pre><code>${content2}</code></pre>`;
     case "divider":
       return "<hr>";
     case "table":
       return tableMarkup(block.content);
     case "image": {
       const source2 = offlineAsset(props?.url, assets);
-      const width = props?.previewWidth;
-      const size = typeof width === "number" && Number.isFinite(width) && width > 0 ? ` width="${Math.min(width, 1e4)}"` : "";
+      const width2 = props?.previewWidth;
+      const size = typeof width2 === "number" && Number.isFinite(width2) && width2 > 0 ? ` width="${Math.min(width2, 1e4)}"` : "";
       const label2 = text(props?.caption || props?.name);
       const caption = props?.caption ? `<figcaption>${text(props.caption)}</figcaption>` : "";
       return source2 ? `<figure><img src="${escapeXml(source2)}" alt="${label2}"${size}>${caption}</figure>` : `<figure aria-label="\u672A\u6DFB\u52A0\u56FE\u7247">${caption}</figure>`;
     }
     default:
-      return `<p${style}>${content}</p>`;
+      return `<p${style}>${content2}</p>`;
   }
 }
 var documentLists = /* @__PURE__ */ new Set(["bulletListItem", "numberedListItem", "checkListItem"]);
@@ -7832,15 +7832,15 @@ function expandFrame(frame, points) {
     bottom: Math.max(frame.bottom, bounds2.bottom)
   };
 }
-function arrowHead(head2, points, atStart, stroke, width) {
+function arrowHead(head2, points, atStart, stroke, width2) {
   if (!head2 || head2 === "none" || points.length < 2) {
     return "";
   }
   if (head2 === "circle") {
     const tip2 = atStart ? points[0] : points.at(-1);
-    return `<circle cx="${tip2.x}" cy="${tip2.y}" r="${2 * width}" fill="${stroke}"/>`;
+    return `<circle cx="${tip2.x}" cy="${tip2.y}" r="${2 * width2}" fill="${stroke}"/>`;
   }
-  const arrow = connectorArrowPoints(points, atStart, width);
+  const arrow = connectorArrowPoints(points, atStart, width2);
   if (!arrow) {
     return "";
   }
@@ -7858,34 +7858,34 @@ function connectorMarkup(object3, geometry) {
   }
   const { points, label: label2 } = route;
   const stroke = svgColor(object3.appearance?.stroke, "#4f5d75");
-  const width = svgStrokeWidth(object3.appearance?.strokeWidth, 2);
+  const width2 = svgStrokeWidth(object3.appearance?.strokeWidth, 2);
   const dash = object3.appearance?.dashed ? ' stroke-dasharray="6 5"' : "";
-  const start = arrowHead(detail.startHead, points, true, stroke, width);
-  const end2 = arrowHead(detail.endHead ?? "arrow", points, false, stroke, width);
+  const start = arrowHead(detail.startHead, points, true, stroke, width2);
+  const end2 = arrowHead(detail.endHead ?? "arrow", points, false, stroke, width2);
   const caption = svgCaption(object3.label, 200, 13);
   const text3 = caption ? `<text x="${label2.x}" y="${label2.y - 4}" text-anchor="middle" font-size="13" fill="#2d3142">${caption}</text>` : "";
-  const line = `<path d="${connectionPathData(points)}" fill="none" stroke-linecap="round" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`;
+  const line = `<path d="${connectionPathData(points)}" fill="none" stroke-linecap="round" stroke="${stroke}" stroke-width="${width2}" stroke-linejoin="round"${dash}/>`;
   return { value: line + start + end2 + text3, bounds: [...points, label2] };
 }
 function sectionMarkup(object3) {
   const transparent = object3.detail?.kind === "section" && object3.detail.transparent;
   const fill = transparent ? "none" : svgColor(object3.appearance?.fill, "#ececec");
   const stroke = svgColor(object3.appearance?.stroke, "#bfc0c0");
-  const { width, height } = object3.geometry;
-  const caption = svgCaption(object3.label, Math.max(0, width - 16), 13);
-  return `<rect width="${width}" height="${height}" fill="${fill}" stroke="${stroke}" stroke-dasharray="6 5"/><text x="8" y="17" font-size="13" fill="#4f5d75">${caption}</text>`;
+  const { width: width2, height: height2 } = object3.geometry;
+  const caption = svgCaption(object3.label, Math.max(0, width2 - 16), 13);
+  return `<rect width="${width2}" height="${height2}" fill="${fill}" stroke="${stroke}" stroke-dasharray="6 5"/><text x="8" y="17" font-size="13" fill="#4f5d75">${caption}</text>`;
 }
 function objectMarkup(object3, payload, assets) {
   if (object3.kind === "section") {
     return sectionMarkup(object3);
   }
   if (object3.kind === "shape") {
-    const { width, height } = object3.geometry;
+    const { width: width2, height: height2 } = object3.geometry;
     const outline = object3.detail?.kind === "shape" ? object3.detail.outline : "rounded";
-    const shape = svgShape(outline, width, height, object3.appearance);
+    const shape = svgShape(outline, width2, height2, object3.appearance);
     const data = payload?.data ?? {};
     const label2 = typeof data.text === "string" ? data.text : object3.label;
-    const text3 = svgLabel(label2, width, height, data, true);
+    const text3 = svgLabel(label2, width2, height2, data, true);
     return shape === void 0 ? void 0 : shape + text3;
   }
   return svgContent(object3, payload, assets);
@@ -7902,32 +7902,32 @@ function positionedSvgMarkup(object3, index, snapshot, payload, richMarkup2) {
   if (markup === void 0) {
     return void 0;
   }
-  const { x, y, width, height, rotation } = object3.geometry;
-  const transform = `translate(${x} ${y}) rotate(${rotation % 360} ${width / 2} ${height / 2})`;
+  const { x, y, width: width2, height: height2, rotation } = object3.geometry;
+  const transform = `translate(${x} ${y}) rotate(${rotation % 360} ${width2 / 2} ${height2 / 2})`;
   const id = "board-object-" + index;
-  const clip = object3.kind === "image" || object3.kind === "video" ? `<clipPath id="${id}"><rect width="${width}" height="${height}" rx="4"/></clipPath>` : `<clipPath id="${id}"><rect width="${width}" height="${height}"/></clipPath>`;
+  const clip = object3.kind === "image" || object3.kind === "video" ? `<clipPath id="${id}"><rect width="${width2}" height="${height2}" rx="4"/></clipPath>` : `<clipPath id="${id}"><rect width="${width2}" height="${height2}"/></clipPath>`;
   const body = `<g clip-path="url(#${id})">${markup}</g>`;
   return { value: `<g transform="${transform}">${clip}${body}</g>`, bounds: points };
 }
 function exportViewport(frame) {
   const x = (frame?.left ?? 0) - pad;
   const y = (frame?.top ?? 0) - pad;
-  const width = (frame ? frame.right - frame.left : 1) + pad * 2;
-  const height = (frame ? frame.bottom - frame.top : 1) + pad * 2;
-  return { x, y, width, height };
+  const width2 = (frame ? frame.right - frame.left : 1) + pad * 2;
+  const height2 = (frame ? frame.bottom - frame.top : 1) + pad * 2;
+  return { x, y, width: width2, height: height2 };
 }
 function svgDocument(snapshot, viewBox, viewport, body, exactCrop) {
-  const { x, y, width, height } = viewBox;
+  const { x, y, width: width2, height: height2 } = viewBox;
   const title2 = escapeXml(snapshot.board.title);
   const revision2 = snapshot.board.revision.toString();
   const description = `\u767D\u677F\u7248\u672C ${revision2}\uFF0C\u5305\u542B ${snapshot.objects.length} \u4E2A\u5BF9\u8C61\u3002`;
   const aspectRatio = exactCrop ? ' preserveAspectRatio="none"' : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${viewport.width}" height="${viewport.height}" viewBox="${x} ${y} ${width} ${height}"${aspectRatio} role="img" font-family="sans-serif"><title>${title2}</title><desc>${description}</desc><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#f5f5f5"/>${body}</svg>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${viewport.width}" height="${viewport.height}" viewBox="${x} ${y} ${width2} ${height2}"${aspectRatio} role="img" font-family="sans-serif"><title>${title2}</title><desc>${description}</desc><rect x="${x}" y="${y}" width="${width2}" height="${height2}" fill="#f5f5f5"/>${body}</svg>
 `;
 }
 function richRegion(object3, index, payload, snapshot) {
-  const { width, height } = object3.geometry;
-  if (!payload || !(width > 0 && height > 0)) {
+  const { width: width2, height: height2 } = object3.geometry;
+  if (!payload || !(width2 > 0 && height2 > 0)) {
     return void 0;
   }
   const { bodyKind, data } = payload;
@@ -7936,23 +7936,23 @@ function richRegion(object3, index, payload, snapshot) {
       return void 0;
     }
     const title2 = typeof data.title === "string" ? data.title : object3.label;
-    const content = documentMarkup(data.blocks, snapshot.assets);
-    const html = `<style>body{margin:0;background:#fff;color:#2d3142;font:14px/1.5 system-ui,sans-serif}header,main{box-sizing:border-box;padding:10px 14px;overflow-wrap:anywhere}header{font-weight:600;border-bottom:1px solid #dedee3}main :first-child{margin-top:0}h1,h2,h3,p,blockquote,pre,figure{margin:.6em 0}pre{white-space:pre-wrap}blockquote{padding-left:8px;border-left:3px solid #bfc0c0}.list-item{display:list-item;margin-left:1.25em}.numbered{list-style:decimal}table{border-collapse:collapse}th,td{border:1px solid #dedee3;padding:3px 5px}img{display:block;max-width:100%;height:auto}figcaption{font-size:.85em}</style><header>${escapeXml(title2)}</header><main>${content}</main>`;
-    return { index, width, height, html };
+    const content2 = documentMarkup(data.blocks, snapshot.assets);
+    const html = `<style>body{margin:0;background:#fff;color:#2d3142;font:14px/1.5 system-ui,sans-serif}header,main{box-sizing:border-box;padding:10px 14px;overflow-wrap:anywhere}header{font-weight:600;border-bottom:1px solid #dedee3}main :first-child{margin-top:0}h1,h2,h3,p,blockquote,pre,figure{margin:.6em 0}pre{white-space:pre-wrap}blockquote{padding-left:8px;border-left:3px solid #bfc0c0}.list-item{display:list-item;margin-left:1.25em}.numbered{list-style:decimal}table{border-collapse:collapse}th,td{border:1px solid #dedee3;padding:3px 5px}img{display:block;max-width:100%;height:auto}figcaption{font-size:.85em}</style><header>${escapeXml(title2)}</header><main>${content2}</main>`;
+    return { index, width: width2, height: height2, html };
   }
   if (bodyKind === "table") {
     const table = boardTableMarkup(data, object3.appearance?.fill);
     const html = `<style>body{margin:0;overflow:hidden}${boardTableCss}</style>${table}`;
-    return { index, width, height, html };
+    return { index, width: width2, height: height2, html };
   }
   const source2 = bodyKind === "video" && !data.poster && offlineAsset(data.src, snapshot.assets);
   if (source2 && source2.startsWith("data:video/")) {
     const html = `<style>body{margin:0}video,img{display:block;width:100vw;height:100vh;object-fit:contain;background:#111}</style><video data-studio-export-video src="${escapeXml(source2)}" preload="none" playsinline></video>`;
-    return { index, width, height, html };
+    return { index, width: width2, height: height2, html };
   }
 }
-function richMarkup({ index, width, height }) {
-  return `<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" data-studio-png-region="${index}"></div></foreignObject>`;
+function richMarkup({ index, width: width2, height: height2 }) {
+  return `<foreignObject width="${width2}" height="${height2}"><div xmlns="http://www.w3.org/1999/xhtml" data-studio-png-region="${index}"></div></foreignObject>`;
 }
 function renderExportSvg(snapshot, options) {
   const payloads = new Map(snapshot.payloads.map((payload) => [payload.objectId, payload]));
@@ -7988,11 +7988,11 @@ function renderExportSvg(snapshot, options) {
     }
   }
   const viewBox = options?.rectangle ?? exportViewport(frame);
-  const scale = options?.scale ?? 1;
+  const scale2 = options?.scale ?? 1;
   const exactCrop = options?.rectangle !== void 0;
-  const viewport = exactCrop || scale !== 1 ? {
-    width: Math.max(1, Math.floor(viewBox.width * scale)),
-    height: Math.max(1, Math.floor(viewBox.height * scale))
+  const viewport = exactCrop || scale2 !== 1 ? {
+    width: Math.max(1, Math.floor(viewBox.width * scale2)),
+    height: Math.max(1, Math.floor(viewBox.height * scale2))
   } : viewBox;
   return {
     svg: svgDocument(snapshot, viewBox, viewport, layers.join(""), exactCrop),
@@ -8019,8 +8019,8 @@ a{color:#2e5aa8}img{max-width:100%;height:auto}figcaption{font-size:.85em}video{
 @media print{main{margin:0}}
 ${boardTableCss}</style>`;
 var nativePayloadKinds = /* @__PURE__ */ new Set(["document", "todo", "table", "video", "link"]);
-function positioned({ x, y, width, height, rotation }) {
-  return `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px;transform:rotate(${rotation % 360}deg)`;
+function positioned({ x, y, width: width2, height: height2, rotation }) {
+  return `position:absolute;left:${x}px;top:${y}px;width:${width2}px;height:${height2}px;transform:rotate(${rotation % 360}deg)`;
 }
 function textStyle(data, centered) {
   const color2 = svgColor(typeof data.color === "string" ? data.color : void 0, "#2d3142");
@@ -8044,14 +8044,14 @@ function textCard(object3, data) {
   return `<div class="board-rich-text" style="${style}">${objectText(object3, data)}</div>`;
 }
 function shapeMarkup(object3, data) {
-  const { width, height } = object3.geometry;
+  const { width: width2, height: height2 } = object3.geometry;
   const outline = object3.detail?.kind === "shape" ? object3.detail.outline : "rounded";
-  const shape = svgShape(outline, width, height, object3.appearance);
+  const shape = svgShape(outline, width2, height2, object3.appearance);
   if (shape === void 0) {
     return void 0;
   }
   const style = textStyle(data, true);
-  return `${shape}<foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" class="board-rich-text board-shape-label" style="${style}"><div>${objectText(object3, data)}</div></div></foreignObject>`;
+  return `${shape}<foreignObject width="${width2}" height="${height2}"><div xmlns="http://www.w3.org/1999/xhtml" class="board-rich-text board-shape-label" style="${style}"><div>${objectText(object3, data)}</div></div></foreignObject>`;
 }
 function nativeLayer(object3, payload, snapshot) {
   if (object3.kind === "text" || object3.kind === "note") {
@@ -8093,12 +8093,12 @@ function vectorLayer(object3, index, payload, snapshot) {
   }
   const frame = expandFrame(void 0, shape.bounds);
   const { left, top, right, bottom } = frame;
-  const width = Math.max(1, right - left + 4);
-  const height = Math.max(1, bottom - top + 4);
+  const width2 = Math.max(1, right - left + 4);
+  const height2 = Math.max(1, bottom - top + 4);
   const x = left - 2;
   const y = top - 2;
-  const style = `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
-  const value = `<svg xmlns="http://www.w3.org/2000/svg" style="${style}" viewBox="${x} ${y} ${width} ${height}">${shape.value}</svg>`;
+  const style = `position:absolute;left:${x}px;top:${y}px;width:${width2}px;height:${height2}px`;
+  const value = `<svg xmlns="http://www.w3.org/2000/svg" style="${style}" viewBox="${x} ${y} ${width2} ${height2}">${shape.value}</svg>`;
   return { value, bounds: shape.bounds };
 }
 function objectLayer(object3, index, snapshot, payload) {
@@ -8133,10 +8133,10 @@ function renderExportHtml(snapshot) {
     frame = expandFrame(frame, layer.bounds);
     layers.push(layer.value);
   }
-  const { x, y, width, height } = exportViewport(frame);
+  const { x, y, width: width2, height: height2 } = exportViewport(frame);
   const title2 = escapeXml(snapshot.board.title);
   return `<!doctype html>
-<html lang="zh-CN"><head>${head}<title>${title2}</title></head><body><main aria-label="${title2}" style="width:${width}px;height:${height}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${layers.join("")}</div></main></body></html>
+<html lang="zh-CN"><head>${head}<title>${title2}</title></head><body><main aria-label="${title2}" style="width:${width2}px;height:${height2}px"><div class="world" style="transform:translate(${-x}px,${-y}px)">${layers.join("")}</div></main></body></html>
 `;
 }
 
@@ -8196,8 +8196,8 @@ function encodeFile(snapshot, data, extension, mimeType, title2 = snapshot.board
   if (typeof data !== "string") {
     return data;
   }
-  const content = new TextEncoder().encode(data);
-  if (content.byteLength > maxExportFileBytes) {
+  const content2 = new TextEncoder().encode(data);
+  if (content2.byteLength > maxExportFileBytes) {
     return { kind: "rejected", reason: "tooLarge" };
   }
   return {
@@ -8205,7 +8205,7 @@ function encodeFile(snapshot, data, extension, mimeType, title2 = snapshot.board
     filename: exportFilename(title2, extension),
     mimeType,
     revision: snapshot.board.revision,
-    content
+    content: content2
   };
 }
 function renderVectorFile(snapshot, format, options) {
@@ -8213,10 +8213,10 @@ function renderVectorFile(snapshot, format, options) {
   if (scene.kind === "rejected") {
     return scene;
   }
-  const { width, height } = scene.viewport;
+  const { width: width2, height: height2 } = scene.viewport;
   if (format === "png" || scene.regions.length) {
-    const dimensions3 = width <= 16384 && height <= 16384;
-    if (!dimensions3 || Math.ceil(width) * Math.ceil(height) > 32e6) {
+    const dimensions3 = width2 <= 16384 && height2 <= 16384;
+    if (!dimensions3 || Math.ceil(width2) * Math.ceil(height2) > 32e6) {
       return { kind: "rejected", reason: "tooLarge" };
     }
   }
@@ -8225,8 +8225,8 @@ function renderVectorFile(snapshot, format, options) {
       kind: "browserPng",
       filename: exportFilename(snapshot.board.title, format),
       revision: snapshot.board.revision,
-      width,
-      height,
+      width: width2,
+      height: height2,
       svgTemplate: scene.svg,
       regions: scene.regions
     };
@@ -8407,12 +8407,12 @@ function documentBlock(value, depth) {
   if (depth >= 64) {
     throw new BackupElementError("tooLarge");
   }
-  const { blockId, type, props, content, children } = object2(value);
+  const { blockId, type, props, content: content2, children } = object2(value);
   return {
     id: blockId,
     type,
     props: object2(props),
-    content,
+    content: content2,
     children: array(children).map((child3) => documentBlock(child3, depth + 1))
   };
 }
@@ -8526,7 +8526,7 @@ function backupElement(element, payload, source2) {
   if (!supported.has(kind)) {
     return void 0;
   }
-  const { width, height, x, y, rotation } = geometry;
+  const { width: width2, height: height2, x, y, rotation } = geometry;
   const { geometryVersion, payloadVersion } = element;
   const version3 = geometryVersion > (payloadVersion ?? 0n) ? geometryVersion : payloadVersion ?? 0n;
   const data = payload && rewritePayloadAssetReferences(payload.bodyKind, payload.data, source2);
@@ -8536,8 +8536,8 @@ function backupElement(element, payload, source2) {
     version: Number(version3 < maxLegacyVersion ? version3 + 1n : maxLegacyVersion),
     x,
     y,
-    w: width,
-    h: height,
+    w: width2,
+    h: height2,
     rotation,
     text: label2,
     label: kind === "connector" ? label2 : void 0,
@@ -8561,7 +8561,7 @@ function backupElement(element, payload, source2) {
 
 // src/modules/whiteboard/domain/backup-feedback.ts
 var retiredObjectKinds = /* @__PURE__ */ new Set(["html", "diagram", "chart"]);
-function anchor(thread, content, elementVersion) {
+function anchor(thread, content2, elementVersion) {
   const { object_id: objectId, object_u: u, object_v: v, frozen_x: x, frozen_y: y } = thread;
   const pin = { coordinateSpace: "board", x, y };
   const validPin = Math.abs(Number(x)) <= 1e7 && Math.abs(Number(y)) <= 1e7;
@@ -8576,12 +8576,12 @@ function anchor(thread, content, elementVersion) {
     y: v,
     pin: boardPin
   };
-  if (typeof content?.unit_json !== "string") {
+  if (typeof content2?.unit_json !== "string") {
     return element;
   }
-  const unit = JSON.parse(content.unit_json);
-  const excerpt2 = content.frozen_excerpt ?? void 0;
-  const sourceVersion = elementVersion ?? Math.max(1, Number(content.payload_version) + 1);
+  const unit = JSON.parse(content2.unit_json);
+  const excerpt2 = content2.frozen_excerpt ?? void 0;
+  const sourceVersion = elementVersion ?? Math.max(1, Number(content2.payload_version) + 1);
   if (unit.kind === "document") {
     return {
       ...element,
@@ -8727,9 +8727,9 @@ function translateConnector(detail, delta2) {
   }
   return { ...detail, start, end: end2, bends };
 }
-function hasFiniteGeometry({ x, y, width, height, rotation }) {
-  const coordinates = [x, y, width, height, rotation, x + width, y + height];
-  return coordinates.every(Number.isFinite) && Math.min(width, height) >= 0;
+function hasFiniteGeometry({ x, y, width: width2, height: height2, rotation }) {
+  const coordinates = [x, y, width2, height2, rotation, x + width2, y + height2];
+  return coordinates.every(Number.isFinite) && Math.min(width2, height2) >= 0;
 }
 function translateObject(object3, delta2) {
   const geometry = { ...object3.geometry, ...translatePoint(object3.geometry, delta2) };
@@ -8792,8 +8792,8 @@ function inWorld(value) {
 function pointInWorld({ x, y }) {
   return inWorld(x) && inWorld(y);
 }
-function validGeometry({ x, y, width, height, rotation }) {
-  return [x, y, width, height, x + width, y + height].every(inWorld) && width >= 0 && height >= 0 && Number.isFinite(rotation) && Math.abs(rotation) <= rotationLimit;
+function validGeometry({ x, y, width: width2, height: height2, rotation }) {
+  return [x, y, width2, height2, x + width2, y + height2].every(inWorld) && width2 >= 0 && height2 >= 0 && Number.isFinite(rotation) && Math.abs(rotation) <= rotationLimit;
 }
 function validAppearance({ appearance: appearance3 }) {
   if (!appearance3) {
@@ -8802,8 +8802,8 @@ function validAppearance({ appearance: appearance3 }) {
   const { fill, stroke, strokeWidth } = appearance3;
   return [fill, stroke].every((value) => value === void 0 || colorLiteral3.test(value)) && (strokeWidth === void 0 || strokeWidth >= 0 && strokeWidth <= maximumInkWidth);
 }
-function validInkWidth(width) {
-  return width >= minimumInkWidth && width <= maximumInkWidth;
+function validInkWidth(width2) {
+  return width2 >= minimumInkWidth && width2 <= maximumInkWidth;
 }
 function hasValidEditInk(points) {
   return points.length > 0 && points.length <= maximumInkSamples && points.every(({ x, y }) => x >= 0 && x <= 1 && y >= 0 && y <= 1);
@@ -8844,11 +8844,11 @@ function validateCreatedObject(object3) {
   const hasArea = object3.kind === "connector" || geometry.width > 0 && geometry.height > 0;
   return validNewObjectId(objectId) && label2.length <= maximumLabelLength && validVersion2 && !locked && groupId === void 0 && hasArea && validGeometry(geometry) && validAppearance(object3) && validDetail(object3);
 }
-function scaleInkWidth(width, before, after) {
+function scaleInkWidth(width2, before, after) {
   const scaleX = before.width > 0 ? after.width / before.width : 1;
   const scaleY = before.height > 0 ? after.height / before.height : 1;
   const averageScale = (scaleX + scaleY) / 2;
-  return Math.min(maximumInkWidth, Math.max(minimumInkWidth, width * averageScale));
+  return Math.min(maximumInkWidth, Math.max(minimumInkWidth, width2 * averageScale));
 }
 function nextDetail(object3, { geometry, connector: connector2 }, transform) {
   if (connector2) {
@@ -8976,28 +8976,28 @@ function cellValueValid(raw) {
   }
   return cell2.nullValue === null || cell2.nullValue === "NULL_VALUE";
 }
-function validRow(raw, columns) {
+function validRow(raw, columns2) {
   const cells = contentRecord(raw)?.cells;
-  return Array.isArray(cells) && cells.length === columns && cells.every(cellValueValid);
+  return Array.isArray(cells) && cells.length === columns2 && cells.every(cellValueValid);
 }
-function validWidths(value, columns) {
-  return Array.isArray(value) && value.length === columns && value.every((width) => typeof width === "number" && Number.isFinite(width) && width > 0);
+function validWidths(value, columns2) {
+  return Array.isArray(value) && value.length === columns2 && value.every((width2) => typeof width2 === "number" && Number.isFinite(width2) && width2 > 0);
 }
-function widthsAllowed(value, columns) {
-  return value === void 0 || validWidths(value, columns) || Array.isArray(value) && value.length === 0;
+function widthsAllowed(value, columns2) {
+  return value === void 0 || validWidths(value, columns2) || Array.isArray(value) && value.length === 0;
 }
 function tableContentIssue(data) {
   const grid = contentRecord(data.grid);
   const rows2 = grid?.rows;
-  const columns = Array.isArray(grid?.columnIds) ? grid.columnIds.length : 0;
+  const columns2 = Array.isArray(grid?.columnIds) ? grid.columnIds.length : 0;
   if (!grid || !Array.isArray(rows2) || !rows2.length) {
     return "invalidEdit";
   }
-  if (rows2.length > maxRows2 || columns > maxColumns || rows2.length * columns > maxCells) {
+  if (rows2.length > maxRows2 || columns2 > maxColumns || rows2.length * columns2 > maxCells) {
     return "tooLarge";
   }
-  const axes = columns > 0 && validAxis(grid.rowIds, rows2.length) && validAxis(grid.columnIds, columns);
-  const widths = widthsAllowed(grid.columnWidths, columns);
+  const axes = columns2 > 0 && validAxis(grid.rowIds, rows2.length) && validAxis(grid.columnIds, columns2);
+  const widths = widthsAllowed(grid.columnWidths, columns2);
   const header = grid.head === void 0 || typeof grid.head === "boolean";
   if (!axes || !widths || !header) {
     return "invalidEdit";
@@ -9005,7 +9005,7 @@ function tableContentIssue(data) {
   if (data.text !== void 0 && typeof data.text !== "string") {
     return "invalidEdit";
   }
-  if (!rows2.every((row) => validRow(row, columns))) {
+  if (!rows2.every((row) => validRow(row, columns2))) {
     return "invalidEdit";
   }
   if (!contentFits(data)) {
@@ -9023,7 +9023,7 @@ function existingColumns(data, grid) {
       return Array.isArray(cells) ? Math.max(count, cells.length) : count;
     }, 1);
   }
-  return textRows(data).reduce((columns, row) => Math.max(columns, row.split("	").length), 1);
+  return textRows(data).reduce((columns2, row) => Math.max(columns2, row.split("	").length), 1);
 }
 function rowCount(data) {
   const rows2 = contentRecord(data.grid)?.rows;
@@ -9035,13 +9035,13 @@ function tableHeight(frameHeight, current, data, locked) {
   if (locked || before === after) {
     return void 0;
   }
-  const height = Math.max(minimumRowHeight, frameHeight / before) * after;
-  return height === frameHeight ? void 0 : height;
+  const height2 = Math.max(minimumRowHeight, frameHeight / before) * after;
+  return height2 === frameHeight ? void 0 : height2;
 }
 function columnShares(widths) {
-  const scale = widths.reduce((maximum, width) => Math.max(maximum, width), 0);
-  const total = widths.reduce((sum, width) => sum + width / scale, 0);
-  return widths.map((width) => width / scale / total);
+  const scale2 = widths.reduce((maximum, width2) => Math.max(maximum, width2), 0);
+  const total = widths.reduce((sum, width2) => sum + width2 / scale2, 0);
+  return widths.map((width2) => width2 / scale2 / total);
 }
 function sharedColumnsResized(priorWidths, ids, widths) {
   const prior = [];
@@ -9056,28 +9056,28 @@ function sharedColumnsResized(priorWidths, ids, widths) {
   const oldShares = columnShares(prior);
   const newShares = columnShares(next);
   return newShares.some(
-    (width, index) => Math.abs(width - (oldShares[index] ?? 0)) > widthTolerance
+    (width2, index) => Math.abs(width2 - (oldShares[index] ?? 0)) > widthTolerance
   );
 }
 function layoutChanges(objectId, current, next) {
   const before = contentRecord(current.grid);
   const after = contentRecord(next.grid);
-  const columns = existingColumns(current, before);
+  const columns2 = existingColumns(current, before);
   const rawIds = before?.columnIds;
-  const priorIds = Array.isArray(rawIds) && validAxis(rawIds, columns) ? rawIds : Array.from({ length: columns }, (_, index) => objectId + ":col:" + index);
+  const priorIds = Array.isArray(rawIds) && validAxis(rawIds, columns2) ? rawIds : Array.from({ length: columns2 }, (_, index) => objectId + ":col:" + index);
   const nextIds = Array.isArray(after?.columnIds) ? after.columnIds : [];
   const prior = before?.columnWidths;
   const updated = after?.columnWidths;
-  const validPrior = validWidths(prior, columns) ? prior : [];
+  const validPrior = validWidths(prior, columns2) ? prior : [];
   const validUpdated = validWidths(updated, nextIds.length) ? updated : [];
   const priorById = new Map(priorIds.map((id, index) => [id, validPrior[index] ?? 1]));
   return {
-    axesChanged: columns !== nextIds.length || nextIds.some((id, index) => priorIds[index] !== id),
+    axesChanged: columns2 !== nextIds.length || nextIds.some((id, index) => priorIds[index] !== id),
     columnsResized: sharedColumnsResized(priorById, nextIds, validUpdated)
   };
 }
-function validWidth(width) {
-  return Number.isFinite(width) && width > 0 && width <= maxTableWidth;
+function validWidth(width2) {
+  return Number.isFinite(width2) && width2 > 0 && width2 <= maxTableWidth;
 }
 function editTableContent(object3, current, { data, widthChange }, locked) {
   const issue = tableContentIssue(data);
@@ -9095,17 +9095,17 @@ function editTableContent(object3, current, { data, widthChange }, locked) {
   if (changesLayout && !widthChange) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  const width = widthChange?.width ?? object3.geometry.width;
-  const resizedFrame = width !== object3.geometry.width;
+  const width2 = widthChange?.width ?? object3.geometry.width;
+  const resizedFrame = width2 !== object3.geometry.width;
   const geometryChanged = changesLayout || resizedFrame;
-  const height = tableHeight(object3.geometry.height, current, data, locked);
+  const height2 = tableHeight(object3.geometry.height, current, data, locked);
   const label2 = typeof data.text === "string" ? data.text : object3.label;
   return {
     kind: "updated",
     label: label2,
     data,
-    geometryWidth: geometryChanged ? width : void 0,
-    geometryHeight: height,
+    geometryWidth: geometryChanged ? width2 : void 0,
+    geometryHeight: height2,
     requiresGeometryUnlock: columnsResized || resizedFrame
   };
 }
@@ -9349,16 +9349,16 @@ var blockTypes = /* @__PURE__ */ new Set([
 ]);
 function knownImages(current) {
   const sources = /* @__PURE__ */ new Set();
-  const pending = Array.isArray(current.blocks) ? [...current.blocks] : [];
-  while (pending.length) {
-    const block = contentRecord(pending.pop());
+  const pending2 = Array.isArray(current.blocks) ? [...current.blocks] : [];
+  while (pending2.length) {
+    const block = contentRecord(pending2.pop());
     const source2 = contentRecord(block?.props)?.url;
     if (block?.type === "image" && typeof source2 === "string") {
       sources.add(source2);
     }
     if (Array.isArray(block?.children)) {
       for (const child3 of block.children) {
-        pending.push(child3);
+        pending2.push(child3);
       }
     }
   }
@@ -9405,13 +9405,13 @@ function validBlock(block, assets, known) {
   return type !== "image" || validImage(props.url, assets, known);
 }
 function checkBlocks(blocks, assets, known) {
-  const pending = blocks.map((block) => ({ block, depth: 0 }));
+  const pending2 = blocks.map((block) => ({ block, depth: 0 }));
   const ids = /* @__PURE__ */ new Set();
-  while (pending.length) {
-    if (pending.length + ids.size > maximumBlocks) {
+  while (pending2.length) {
+    if (pending2.length + ids.size > maximumBlocks) {
       return "tooLarge";
     }
-    const entry = pending.pop();
+    const entry = pending2.pop();
     if (!entry || entry.depth >= maximumDepth2) {
       return "tooLarge";
     }
@@ -9427,7 +9427,7 @@ function checkBlocks(blocks, assets, known) {
     ids.add(id);
     if (Array.isArray(block.children)) {
       for (const child3 of block.children) {
-        pending.push({ block: child3, depth: entry.depth + 1 });
+        pending2.push({ block: child3, depth: entry.depth + 1 });
       }
     }
   }
@@ -9772,10 +9772,10 @@ function readFrame(view, offset2, screen) {
   }
   const left = view.getUint16(offset2 + 1, true);
   const top = view.getUint16(offset2 + 3, true);
-  const width = view.getUint16(offset2 + 5, true);
-  const height = view.getUint16(offset2 + 7, true);
-  const emptyFrame = width === 0 || height === 0;
-  const outsideScreen = left + width > screen.width || top + height > screen.height;
+  const width2 = view.getUint16(offset2 + 5, true);
+  const height2 = view.getUint16(offset2 + 7, true);
+  const emptyFrame = width2 === 0 || height2 === 0;
+  const outsideScreen = left + width2 > screen.width || top + height2 > screen.height;
   if (emptyFrame || outsideScreen) {
     return void 0;
   }
@@ -9863,11 +9863,11 @@ function fourCc(view, offset2) {
     view.getUint8(offset2 + 3)
   );
 }
-function validDimensions({ width, height }) {
-  const withinDimensions = [width, height].every(
+function validDimensions({ width: width2, height: height2 }) {
+  const withinDimensions = [width2, height2].every(
     (dimension) => dimension > 0 && dimension <= maximumDimension
   );
-  return withinDimensions && width * height <= maximumPixels2;
+  return withinDimensions && width2 * height2 <= maximumPixels2;
 }
 function hasPngSignature(view) {
   return view.byteLength >= pngFirstDataOffset && view.getUint32(0) === pngSignatureStart && view.getUint32(4) === pngSignatureEnd;
@@ -10017,9 +10017,9 @@ function readWebpCanvas(view, offset2, length) {
   if (length !== 10 || (view.getUint32(offset2, true) & 4294967235) !== 0) {
     return void 0;
   }
-  const width = uint24le(view, offset2 + 4) + 1;
-  const height = uint24le(view, offset2 + 7) + 1;
-  const size = { width, height };
+  const width2 = uint24le(view, offset2 + 4) + 1;
+  const height2 = uint24le(view, offset2 + 7) + 1;
+  const size = { width: width2, height: height2 };
   return validDimensions(size) ? size : void 0;
 }
 function readVp8Size(view, offset2, length) {
@@ -10107,25 +10107,25 @@ function readWebpSize(view) {
   }
   return !canvas || matchingSize(canvas, size) ? size : void 0;
 }
-function inspectImage(content) {
-  const view = new DataView(content.buffer, content.byteOffset, content.byteLength);
+function inspectImage(content2) {
+  const view = new DataView(content2.buffer, content2.byteOffset, content2.byteLength);
   if (hasPngSignature(view)) {
     return { mimeType: "image/png", size: readPngSize(view) };
   }
   if (view.byteLength >= 2 && view.getUint16(0) === jpegStart) {
-    return { mimeType: "image/jpeg", size: readJpegSize(view, content) };
+    return { mimeType: "image/jpeg", size: readJpegSize(view, content2) };
   }
   if (hasWebpSignature(view)) {
     return { mimeType: "image/webp", size: readWebpSize(view) };
   }
   return void 0;
 }
-function inspectCanvasImage(content) {
-  const raster = inspectImage(content);
+function inspectCanvasImage(content2) {
+  const raster = inspectImage(content2);
   if (raster) {
     return raster;
   }
-  const size = readGifSize(content);
+  const size = readGifSize(content2);
   return size && validDimensions(size) ? { mimeType: "image/gif", size } : void 0;
 }
 function validImagePlacement(boardId, assetId, operation) {
@@ -10138,34 +10138,34 @@ function validImagePlacement(boardId, assetId, operation) {
 function archiveImageSource(boardId, assetId) {
   return archiveAssetPath + boardId + "/" + assetId;
 }
-function inspectImageAsset(content, vector) {
-  const bytes = vector ? encodeSafeSvgImage(vector, maximumBoardImageBytes) : content;
-  if (content.byteLength > maximumBoardImageBytes || bytes.byteLength > maximumBoardImageBytes) {
+function inspectImageAsset(content2, vector) {
+  const bytes = vector ? encodeSafeSvgImage(vector, maximumBoardImageBytes) : content2;
+  if (content2.byteLength > maximumBoardImageBytes || bytes.byteLength > maximumBoardImageBytes) {
     return { kind: "rejected", reason: "tooLarge" };
   }
-  const image = vector ? { mimeType: "image/svg+xml", size: vector.size } : inspectCanvasImage(content);
+  const image = vector ? { mimeType: "image/svg+xml", size: vector.size } : inspectCanvasImage(content2);
   if (!image?.size) {
     return { kind: "rejected", reason: "invalidImage" };
   }
   return { kind: "image", mimeType: image.mimeType, size: image.size, bytes };
 }
-function planDocumentImageAsset(boardId, assetId, content, vector) {
+function planDocumentImageAsset(boardId, assetId, content2, vector) {
   if (!pathSegment.test(boardId) || !pathSegment.test(assetId)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  const image = inspectImageAsset(content, vector);
+  const image = inspectImageAsset(content2, vector);
   if (image.kind === "rejected") {
     return image;
   }
   return { kind: "changes", assets: [{ assetId, mimeType: image.mimeType, bytes: image.bytes }] };
 }
 function planImageChanges(boardId, operation, vector) {
-  const { objectId, displayName, geometry, content } = operation;
+  const { objectId, displayName, geometry, content: content2 } = operation;
   const assetId = assetIdPrefix + objectId;
   if (!validImagePlacement(boardId, assetId, operation)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  const image = inspectImageAsset(content, vector);
+  const image = inspectImageAsset(content2, vector);
   if (image.kind === "rejected") {
     return image;
   }
@@ -10263,8 +10263,8 @@ function videoTrack(view, track) {
     handler && handler.end - handler.data >= handlerOffset + 4 && tag(view, handler.data + handlerOffset) === "vide"
   );
 }
-function hasVideoTrack(view, metadata) {
-  for (const box of boxes(view, metadata.data, metadata.end)) {
+function hasVideoTrack(view, metadata2) {
+  for (const box of boxes(view, metadata2.data, metadata2.end)) {
     if (box.name === "trak" && videoTrack(view, box)) {
       return true;
     }
@@ -10326,13 +10326,13 @@ function vint(bytes, offset2, maximumWidth, isSize) {
     return void 0;
   }
   let mask = 128;
-  let width = 1;
+  let width2 = 1;
   while (!(first & mask)) {
     mask >>= 1;
-    width += 1;
+    width2 += 1;
   }
-  const end2 = offset2 + width;
-  if (width > maximumWidth || end2 > bytes.length) {
+  const end2 = offset2 + width2;
+  if (width2 > maximumWidth || end2 > bytes.length) {
     return void 0;
   }
   let value = isSize ? first & mask - 1 : first;
@@ -10405,10 +10405,10 @@ var unsafeName2 = new RegExp("[/\\\\]|\\p{Cc}|^[A-Za-z]:", "u");
 var maximumDisplayName2 = 160;
 var maximumVideoBytes = 20 * 1024 * 1024;
 var webmSignature = 440786851;
-function inspectVideo(content) {
-  const view = new DataView(content.buffer, content.byteOffset, content.byteLength);
+function inspectVideo(content2) {
+  const view = new DataView(content2.buffer, content2.byteOffset, content2.byteLength);
   if (view.byteLength >= 4 && view.getUint32(0) === webmSignature) {
-    return isWebmVideo(content) ? "video/webm" : void 0;
+    return isWebmVideo(content2) ? "video/webm" : void 0;
   }
   return inspectIsoVideo(view);
 }
@@ -10420,15 +10420,15 @@ function validPlacement(boardId, assetId, operation) {
   return idsFitPath && validName && validSize2;
 }
 function planVideoChanges(boardId, operation) {
-  const { objectId, displayName, geometry, content, mediaType: mediaType2 } = operation;
+  const { objectId, displayName, geometry, content: content2, mediaType: mediaType2 } = operation;
   const assetId = "video-" + objectId;
-  if (content.byteLength > maximumVideoBytes) {
+  if (content2.byteLength > maximumVideoBytes) {
     return { kind: "rejected", reason: "tooLarge" };
   }
   if (!validPlacement(boardId, assetId, operation)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  const detected = inspectVideo(content);
+  const detected = inspectVideo(content2);
   if (!detected || detected !== mediaType2) {
     return { kind: "rejected", reason: "invalidVideo" };
   }
@@ -10453,7 +10453,7 @@ function planVideoChanges(boardId, operation) {
         data: { src: archiveAssetPath2 + boardId + "/" + assetId }
       }
     ],
-    assets: [{ assetId, mimeType: detected, bytes: content }]
+    assets: [{ assetId, mimeType: detected, bytes: content2 }]
   };
 }
 
@@ -10553,16 +10553,16 @@ function alignDelta(target2, own, preset) {
 }
 function tidyUnits(units) {
   const ordered = [...units].sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x);
-  const columns = Math.ceil(Math.sqrt(ordered.length));
+  const columns2 = Math.ceil(Math.sqrt(ordered.length));
   const x = Math.min(...ordered.map((unit) => unit.bounds.x));
   const y = Math.min(...ordered.map((unit) => unit.bounds.y));
-  const width = Math.max(...ordered.map((unit) => unit.bounds.width));
-  const height = Math.max(...ordered.map((unit) => unit.bounds.height));
+  const width2 = Math.max(...ordered.map((unit) => unit.bounds.width));
+  const height2 = Math.max(...ordered.map((unit) => unit.bounds.height));
   return ordered.map(({ bounds: bounds2, ids }, index) => ({
     ids,
     delta: {
-      dx: x + index % columns * (width + gap) + (width - bounds2.width) / 2 - bounds2.x,
-      dy: y + Math.floor(index / columns) * (height + gap) - bounds2.y
+      dx: x + index % columns2 * (width2 + gap) + (width2 - bounds2.width) / 2 - bounds2.x,
+      dy: y + Math.floor(index / columns2) * (height2 + gap) - bounds2.y
     }
   }));
 }
@@ -10803,16 +10803,16 @@ var WhiteboardAccessError = class extends Error {
   }
 };
 function requireAccess3(reader2, actor, boardId) {
-  const access = reader2.getAccess(boardId, actor.id);
-  if (!access) {
+  const access2 = reader2.getAccess(boardId, actor.id);
+  if (!access2) {
     throw new WhiteboardAccessError();
   }
-  return access;
+  return access2;
 }
 function requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner) {
-  const access = reader2.getAccess(boardId, actor.id);
-  if (access) {
-    return access;
+  const access2 = reader2.getAccess(boardId, actor.id);
+  if (access2) {
+    return access2;
   }
   if (allowTrashedOwner && reader2.isTrashedOwner?.(boardId, actor.id)) {
     return { canEdit: false, trashed: true };
@@ -10843,15 +10843,15 @@ function readObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
 }
 function documentAssets(sources, blocks) {
-  const pending = Array.isArray(blocks) ? [...blocks] : [];
-  for (const entry of pending) {
+  const pending2 = Array.isArray(blocks) ? [...blocks] : [];
+  for (const entry of pending2) {
     const block = readObject(entry);
     if (block?.type === "image") {
       addAssetSource(sources, readObject(block.props)?.url);
     }
     if (Array.isArray(block?.children)) {
       for (const child3 of block.children) {
-        pending.push(child3);
+        pending2.push(child3);
       }
     }
   }
@@ -10964,15 +10964,15 @@ function executeBoardExport(repository, actor, command, requireAccess4, readBoar
 }
 
 // src/modules/whiteboard/application/export-png.ts
-async function renderExportPng(source2, render, assertAccess) {
+async function renderExportPng(source2, render2, assertAccess) {
   if (source2.kind !== "file") {
     return source2;
   }
-  if (!render) {
+  if (!render2) {
     return { kind: "rejected", reason: "unsupported" };
   }
-  const content = await render(new TextDecoder().decode(source2.content));
-  if (!content || !content.byteLength || content.byteLength > maxExportFileBytes) {
+  const content2 = await render2(new TextDecoder().decode(source2.content));
+  if (!content2 || !content2.byteLength || content2.byteLength > maxExportFileBytes) {
     return { kind: "rejected", reason: "tooLarge" };
   }
   assertAccess();
@@ -10980,7 +10980,7 @@ async function renderExportPng(source2, render, assertAccess) {
     ...source2,
     filename: source2.filename.slice(0, -4) + ".png",
     mimeType: "image/png",
-    content
+    content: content2
   };
 }
 
@@ -10998,15 +10998,15 @@ function ancestorsLocked(object3, getObject3) {
   return false;
 }
 function collectObjects(initial, getRelated, isLocked2) {
-  const pending = new Map(initial.map((object3) => [object3.objectId, object3]));
-  for (const object3 of pending.values()) {
+  const pending2 = new Map(initial.map((object3) => [object3.objectId, object3]));
+  for (const object3 of pending2.values()) {
     for (const candidate of getRelated(object3)) {
-      if (!pending.has(candidate.objectId) && !isLocked2(candidate)) {
-        pending.set(candidate.objectId, candidate);
+      if (!pending2.has(candidate.objectId) && !isLocked2(candidate)) {
+        pending2.set(candidate.objectId, candidate);
       }
     }
   }
-  return [...pending.values()].filter(canTranslate);
+  return [...pending2.values()].filter(canTranslate);
 }
 function createMoveScope(writer2, boardId, targets2) {
   const objectIds = targets2.map(({ objectId }) => objectId);
@@ -11125,16 +11125,16 @@ function applyMove(writer2, board, command, stamp) {
 }
 function executeMove(writer2, actor, command, now) {
   const { boardId, commandId } = command;
-  const access = writer2.getAccess(boardId, actor.id);
-  const board = access && writer2.getBoard(boardId);
-  if (!access || !board) {
+  const access2 = writer2.getAccess(boardId, actor.id);
+  const board = access2 && writer2.getBoard(boardId);
+  if (!access2 || !board) {
     return receiptFor(command, { kind: "rejected", reason: "forbidden" });
   }
   const stored = writer2.getReceipt(boardId, actor.id, commandId);
   if (stored) {
     return stored.signature === commandSignature2(command) ? stored.receipt : receiptFor(command, { kind: "rejected", reason: "commandIdReuse" });
   }
-  if (!access.canEdit) {
+  if (!access2.canEdit) {
     return receiptFor(command, { kind: "rejected", reason: "forbidden" });
   }
   if (!hasValidMoveInput(command)) {
@@ -11159,7 +11159,7 @@ function isSvgPreviewEdge(edge) {
 function currentSvg(object3, target2) {
   return object3?.kind === "svg" && object3.payloadVersion === target2.payloadVersion;
 }
-function createSvgPreviewReader(repository, cache) {
+function createSvgPreviewReader(repository, cache2) {
   function allowedObjects(actor, boardId, targets2) {
     return repository.read((reader2) => {
       requireBoardContentAccess(reader2, actor, boardId, false);
@@ -11182,9 +11182,9 @@ function createSvgPreviewReader(repository, cache) {
         processedCount += 1;
         continue;
       }
-      const png = await cache.read(boardId, target2);
+      const png = await cache2.read(boardId, target2);
       if (!png) {
-        cache.enqueue(boardId, objectId, payloadVersion);
+        cache2.enqueue(boardId, objectId, payloadVersion);
         processedCount += 1;
         continue;
       }
@@ -11230,11 +11230,11 @@ var BackupError = class extends Error {
   reason;
 };
 function requireOwner(reader2, actor, boardId) {
-  const metadata = reader2.getBackupMetadata?.(boardId, actor.id);
-  if (!metadata) {
+  const metadata2 = reader2.getBackupMetadata?.(boardId, actor.id);
+  if (!metadata2) {
     throw new WhiteboardAccessError();
   }
-  return metadata;
+  return metadata2;
 }
 function numericVersion(value) {
   const version3 = Number(value);
@@ -11243,15 +11243,15 @@ function numericVersion(value) {
   }
   return version3;
 }
-function artifact(board, metadata, formatTime, version3) {
+function artifact(board, metadata2, formatTime, version3) {
   return {
     id: board.boardId,
     title: version3?.title ?? board.title,
     type: "whiteboard",
     revision: numericVersion(version3?.revision ?? board.revision),
-    createdAt: formatTime(metadata.createdAtMillis ?? metadata.updatedAtMillis),
-    updatedAt: formatTime(version3?.savedAtMillis ?? metadata.updatedAtMillis),
-    pinned: metadata.pinned,
+    createdAt: formatTime(metadata2.createdAtMillis ?? metadata2.updatedAtMillis),
+    updatedAt: formatTime(version3?.savedAtMillis ?? metadata2.updatedAtMillis),
+    pinned: metadata2.pinned,
     sharing: false
   };
 }
@@ -11259,13 +11259,13 @@ var lifecycleSummaries = {
   trash: "\u79FB\u5165\u56DE\u6536\u7AD9",
   restoreTrash: "\u6062\u590D\u4F5C\u54C1"
 };
-function historyEntry(version3, actor, metadata, formatTime, changedIds) {
+function historyEntry(version3, actor, metadata2, formatTime, changedIds) {
   const { actorId: actorId2, revision: revision2, savedAtMillis, kind, sourceRevision, changedObjectCount } = version3;
   const lifecycleKind = kind === "trash" || kind === "restoreTrash" ? kind : void 0;
   return {
     id: "revision-" + revision2,
     revision: numericVersion(revision2),
-    createdAt: formatTime(savedAtMillis ?? metadata.createdAtMillis ?? metadata.updatedAtMillis),
+    createdAt: formatTime(savedAtMillis ?? metadata2.createdAtMillis ?? metadata2.updatedAtMillis),
     actor,
     summary: lifecycleSummaries[kind] ?? kind,
     changedIds,
@@ -11391,7 +11391,7 @@ function changedObjectIds(previous, elements2) {
 }
 function capture(reader2, actor, command, formatTime, ownerName) {
   const { boardId, expectedRevision, scope: scope2 } = command;
-  const metadata = requireOwner(reader2, actor, boardId);
+  const metadata2 = requireOwner(reader2, actor, boardId);
   const board = reader2.getBoard(boardId);
   if (!board) {
     throw new WhiteboardAccessError();
@@ -11436,11 +11436,11 @@ function capture(reader2, actor, command, formatTime, ownerName) {
           version3.actorName,
           version3.actorKind
         ),
-        metadata,
+        metadata2,
         formatTime,
         changedIds
       ),
-      artifact: artifact(board, metadata, formatTime, version3),
+      artifact: artifact(board, metadata2, formatTime, version3),
       elements: scene
     };
   });
@@ -11469,7 +11469,7 @@ function capture(reader2, actor, command, formatTime, ownerName) {
   );
   const properties = {
     schemaVersion: 2,
-    artifact: artifact(board, metadata, formatTime),
+    artifact: artifact(board, metadata2, formatTime),
     ...legacyFeedback,
     operations: [],
     sharing: { enabled: false, generation: 0, tokens: {} },
@@ -11477,8 +11477,8 @@ function capture(reader2, actor, command, formatTime, ownerName) {
     studioII: {
       version: 1,
       revision: board.revision.toString(),
-      createdAtMillis: metadata.createdAtMillis ?? metadata.updatedAtMillis,
-      updatedAtMillis: metadata.updatedAtMillis,
+      createdAtMillis: metadata2.createdAtMillis ?? metadata2.updatedAtMillis,
+      updatedAtMillis: metadata2.updatedAtMillis,
       actors: [...authors.values()],
       feedback,
       reviewSources: details?.reviewSources ?? { sources: [], targetSnapshots: [] }
@@ -11506,8 +11506,8 @@ function createBoardBackup(repository, encode, formatTime, ownerName) {
       if ("kind" in snapshot) {
         return snapshot;
       }
-      const content = await encode(snapshot.archive, maxBoardBackupBytes);
-      if (!content?.byteLength || content.byteLength > maxBoardBackupBytes) {
+      const content2 = await encode(snapshot.archive, maxBoardBackupBytes);
+      if (!content2?.byteLength || content2.byteLength > maxBoardBackupBytes) {
         return { kind: "rejected", reason: "tooLarge" };
       }
       repository.read((reader2) => requireOwner(reader2, actor, command.boardId));
@@ -11516,7 +11516,7 @@ function createBoardBackup(repository, encode, formatTime, ownerName) {
         filename: exportFilename(snapshot.board.title, "studio.zip"),
         mimeType: "application/zip",
         revision: snapshot.board.revision,
-        content
+        content: content2
       };
     } catch (error) {
       if (error instanceof BackupError || error instanceof BackupElementError) {
@@ -11540,9 +11540,9 @@ function runBoardEdit(repository, actor, identity, request, plan, boardChanges) 
 function runBoardEditInTransaction(writer2, actor, identity, request, plan) {
   const { boardId, commandId } = identity;
   const { ownerActorId } = request;
-  const access = writer2.getAccess(boardId, ownerActorId ?? actor.id);
+  const access2 = writer2.getAccess(boardId, ownerActorId ?? actor.id);
   const requiresOwner = request.requireOwner || ownerActorId !== void 0;
-  const canEdit = access?.canEdit && (!requiresOwner || access.isOwner);
+  const canEdit = access2?.canEdit && (!requiresOwner || access2.isOwner);
   const board = canEdit ? writer2.getBoard(boardId) : void 0;
   if (!board) {
     return rejected3(identity, "forbidden");
@@ -11581,8 +11581,8 @@ function readBoardEditReceipt(repository, actor, identity) {
 function checkBoardEditBeforePreparation(repository, actor, identity, signature, ownerActorId) {
   const { boardId, commandId } = identity;
   return repository.read((reader2) => {
-    const access = reader2.getAccess(boardId, ownerActorId ?? actor.id);
-    if (!access?.canEdit || ownerActorId !== void 0 && !access.isOwner) {
+    const access2 = reader2.getAccess(boardId, ownerActorId ?? actor.id);
+    if (!access2?.canEdit || ownerActorId !== void 0 && !access2.isOwner) {
       return rejected3(identity, "forbidden");
     }
     const stored = reader2.getEditReceipt(boardId, actor.id, commandId);
@@ -11594,32 +11594,32 @@ function checkBoardEditBeforePreparation(repository, actor, identity, signature,
 }
 
 // src/modules/whiteboard/application/prepare-board-image.ts
-function readArchivedSvgImage(content) {
-  if (content.byteLength > maximumBoardImageBytes) {
+function readArchivedSvgImage(content2) {
+  if (content2.byteLength > maximumBoardImageBytes) {
     return void 0;
   }
-  const svg = readSafeSvgImage(content);
+  const svg = readSafeSvgImage(content2);
   if (!svg) {
     return void 0;
   }
   const bytes = encodeSafeSvgImage(svg, maximumBoardImageBytes);
   return bytes.byteLength <= maximumBoardImageBytes ? bytes : void 0;
 }
-async function prepareBoardAsset(boardId, assetId, content, validateUploadedSvg) {
+async function prepareBoardAsset(boardId, assetId, content2, validateUploadedSvg) {
   let vector;
-  if (looksLikeSvgImage(content)) {
-    vector = readSafeSvgImage(content);
+  if (looksLikeSvgImage(content2)) {
+    vector = readSafeSvgImage(content2);
     if (!vector || !await validateUploadedSvg(vector.markup)) {
       return void 0;
     }
   }
-  const image = planDocumentImageAsset(boardId, assetId, content, vector);
+  const image = planDocumentImageAsset(boardId, assetId, content2, vector);
   if (image.kind === "changes") {
     const [{ mimeType: mimeType2, bytes }] = image.assets;
     return { mimeType: mimeType2, bytes };
   }
-  const mimeType = inspectVideo(content);
-  return mimeType ? { mimeType, bytes: content } : void 0;
+  const mimeType = inspectVideo(content2);
+  return mimeType ? { mimeType, bytes: content2 } : void 0;
 }
 function createImageEdit(repository, now, validateUploadedSvg) {
   return async function editImage(actor, command, plan) {
@@ -11707,8 +11707,8 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
     const result = [];
     for (const id of ids) {
       const saved = byId3.get(id);
-      const pending = payloads.get(id);
-      const next = pending === void 0 ? saved : pending;
+      const pending2 = payloads.get(id);
+      const next = pending2 === void 0 ? saved : pending2;
       if (next) {
         result.push(pinClocks && saved ? { ...next, payloadVersion: saved.payloadVersion } : next);
       }
@@ -11723,11 +11723,11 @@ function createSuggestionOverlay(base, boardId, pinClocks) {
     }
     const unchanged = ids.filter((id) => !payloads.has(id));
     const bytes = ids.reduce((sum, id) => {
-      const pending = payloads.get(id);
-      if (!pending) {
+      const pending2 = payloads.get(id);
+      if (!pending2) {
         return sum;
       }
-      return sum + new TextEncoder().encode(JSON.stringify(pending.data)).byteLength;
+      return sum + new TextEncoder().encode(JSON.stringify(pending2.data)).byteLength;
     }, 0);
     return (measurePayloads?.(current, unchanged) ?? 0n) + BigInt(bytes);
   }
@@ -11868,9 +11868,9 @@ function styleObjects(selected, payloads, patch) {
   const versions = new Map(
     payloads.map(({ objectId, payloadVersion }) => [objectId, payloadVersion])
   );
-  const metadata = styleTouchesObject(patch);
+  const metadata2 = styleTouchesObject(patch);
   return selected.map((object3) => {
-    const next = metadata ? styledObject(object3, patch) : object3;
+    const next = metadata2 ? styledObject(object3, patch) : object3;
     const payloadVersion = versions.get(object3.objectId);
     return payloadVersion === void 0 ? next : { ...next, payloadVersion };
   });
@@ -12050,19 +12050,19 @@ function reject(reason) {
   return { kind: "rejected", reason };
 }
 function createGeometryScope(writer2, board) {
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   function objects(objectIds) {
     const found = writer2.getObjects(board.boardId, objectIds);
     for (const item of found) {
-      cache.set(item.objectId, item);
+      cache2.set(item.objectId, item);
     }
     return found;
   }
   function object3(objectId) {
-    if (!cache.has(objectId)) {
-      cache.set(objectId, objects([objectId])[0]);
+    if (!cache2.has(objectId)) {
+      cache2.set(objectId, objects([objectId])[0]);
     }
-    return cache.get(objectId);
+    return cache2.get(objectId);
   }
   return { board, writer: writer2, object: object3, objects };
 }
@@ -12551,9 +12551,9 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function hasBlock(blocks, blockId) {
-  const pending = Array.isArray(blocks) ? [...blocks] : [];
-  while (pending.length) {
-    const block = pending.pop();
+  const pending2 = Array.isArray(blocks) ? [...blocks] : [];
+  while (pending2.length) {
+    const block = pending2.pop();
     if (!isRecord(block)) {
       continue;
     }
@@ -12562,7 +12562,7 @@ function hasBlock(blocks, blockId) {
     }
     if (Array.isArray(block.children)) {
       for (const child3 of block.children) {
-        pending.push(child3);
+        pending2.push(child3);
       }
     }
   }
@@ -12690,7 +12690,7 @@ function contentVersionConflict(board, object3, current) {
     payloads: [current]
   };
 }
-function withTableFrame({ writer: writer2, boardId, object: object3 }, width, height, requiresUnlock) {
+function withTableFrame({ writer: writer2, boardId, object: object3 }, width2, height2, requiresUnlock) {
   if (requiresUnlock && contentGeometryLocked(writer2, boardId, object3)) {
     return { kind: "rejected", reason: "geometryLocked" };
   }
@@ -12699,8 +12699,8 @@ function withTableFrame({ writer: writer2, boardId, object: object3 }, width, he
   }
   const geometry = {
     ...object3.geometry,
-    width: width ?? object3.geometry.width,
-    height: height ?? object3.geometry.height
+    width: width2 ?? object3.geometry.width,
+    height: height2 ?? object3.geometry.height
   };
   if (!geometryInWorld(geometry)) {
     return { kind: "rejected", reason: "invalidEdit" };
@@ -12986,15 +12986,15 @@ function planDraftOptions(reader2, board, options, sourceIds, decodeEdit, digest
 }
 
 // src/modules/whiteboard/application/agent-board-write-scope.ts
-function agentWriteBounds({ x, y, width, height, rotation }) {
+function agentWriteBounds({ x, y, width: width2, height: height2, rotation }) {
   const angle = rotation * Math.PI / 180;
   const sine = Math.abs(Math.sin(angle));
   const cosine = Math.abs(Math.cos(angle));
-  const wrappedWidth = Math.max(1, cosine * width + sine * height);
-  const wrappedHeight = Math.max(1, sine * width + cosine * height);
+  const wrappedWidth = Math.max(1, cosine * width2 + sine * height2);
+  const wrappedHeight = Math.max(1, sine * width2 + cosine * height2);
   return {
-    x: x + (width - wrappedWidth) / 2,
-    y: y + (height - wrappedHeight) / 2,
+    x: x + (width2 - wrappedWidth) / 2,
+    y: y + (height2 - wrappedHeight) / 2,
     width: wrappedWidth,
     height: wrappedHeight
   };
@@ -13285,7 +13285,7 @@ function materialize(reader2, board, changes) {
     board.boardId,
     changes.payloads?.map(({ objectId }) => objectId) ?? []
   );
-  const metadata = new Map(objects.map((object3) => [object3.objectId, object3]));
+  const metadata2 = new Map(objects.map((object3) => [object3.objectId, object3]));
   const bodies = new Map(payloads.map((payload) => [payload.objectId, payload]));
   const exhaustedPayload = changes.payloads?.some(
     (payload) => !canAdvanceVersion(
@@ -13297,7 +13297,7 @@ function materialize(reader2, board, changes) {
     )
   );
   const exhaustedGeometry = changes.objects?.some((object3) => {
-    const live = metadata.get(object3.objectId);
+    const live = metadata2.get(object3.objectId);
     return advancesGeometry(live, object3) && !canAdvanceVersion(clockBase(board.revision, object3.geometryVersion, live?.geometryVersion));
   });
   if (exhaustedGeometry || exhaustedPayload) {
@@ -13319,7 +13319,7 @@ function materialize(reader2, board, changes) {
     ...changes,
     payloads: updatedPayloads,
     objects: changes.objects?.map((object3) => {
-      const live = metadata.get(object3.objectId);
+      const live = metadata2.get(object3.objectId);
       const payloadVersion = removedBodies.has(object3.objectId) ? void 0 : versions.get(object3.objectId) ?? live?.payloadVersion ?? object3.payloadVersion;
       return {
         ...object3,
@@ -14217,7 +14217,7 @@ function pasteBoardObjects(writer2, board, actor, operation, signature) {
 
 // src/modules/whiteboard/application/document-image.ts
 function planDocumentImageUpload(writer2, { boardId }, operation, vector) {
-  const { objectId, assetId, content } = operation;
+  const { objectId, assetId, content: content2 } = operation;
   const [document] = writer2.getObjects(boardId, [objectId]);
   if (!document) {
     return { kind: "rejected", reason: "objectNotFound" };
@@ -14228,7 +14228,7 @@ function planDocumentImageUpload(writer2, { boardId }, operation, vector) {
   if (writer2.getExportAsset?.(boardId, assetId, 0)) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
-  return planDocumentImageAsset(boardId, assetId, content, vector);
+  return planDocumentImageAsset(boardId, assetId, content2, vector);
 }
 
 // src/modules/whiteboard/application/board-restore.ts
@@ -15211,14 +15211,14 @@ function createWhiteboardApplication(repository, now, { boardChanges, renderPng,
     ...svgPreviewCache && { getSvgPreviews: createSvgPreviewReader(repository, svgPreviewCache) },
     getBoardScene(actor, boardId, allowTrashedOwner = false) {
       return repository.read((reader2) => {
-        const access = requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner);
+        const access2 = requireBoardContentAccess(reader2, actor, boardId, allowTrashedOwner);
         const board = reader2.getBoard(boardId);
         if (!board) {
           throw new WhiteboardAccessError();
         }
         return {
           board,
-          access,
+          access: access2,
           objects: reader2.listObjects(boardId),
           customColors: reader2.getBoardCustomColors(boardId)
         };
@@ -21807,8 +21807,8 @@ function readTarget(value) {
   };
 }
 function readGeometry(value) {
-  const { x, y, width, height, rotation } = requireField(value, "Object geometry");
-  return { x, y, width, height, rotation };
+  const { x, y, width: width2, height: height2, rotation } = requireField(value, "Object geometry");
+  return { x, y, width: width2, height: height2, rotation };
 }
 function readPoint({ x, y }) {
   return { x, y };
@@ -22272,8 +22272,8 @@ function createBoardAssetRoutes(application) {
       const { assets, nextCursor } = application.listBoardAssets(id, boardId, cursor, limit);
       return { assets: [...assets], nextCursor };
     }),
-    asyncUnaryRoute(importBoardAsset2, async ({ id }, { boardId, commandId, content }) => {
-      const outcome = await application.importBoardAsset(id, boardId, commandId, content);
+    asyncUnaryRoute(importBoardAsset2, async ({ id }, { boardId, commandId, content: content2 }) => {
+      const outcome = await application.importBoardAsset(id, boardId, commandId, content2);
       const result = outcome.kind === "asset" ? { case: "asset", value: outcome.asset } : { case: "rejected", value: assetRejectionCodes[outcome.reason] };
       return { result };
     }),
@@ -22356,7 +22356,7 @@ function archiveRoute(path3, application) {
 }
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24i5gEKFkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSDwoHcGFnZV9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CDAoKX2ZvbGRlcl9pZCIwCg1DYXRhbG9nRm9sZGVyEhEKCWZvbGRlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIvQBChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAMgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASHgoRaGFzX2NoaWxkX2ZvbGRlcnMYBCABKAhIAYgBAUIGCgRpdGVtQhQKEl9oYXNfY2hpbGRfZm9sZGVycyKIAQoRTGlzdEZvbGRlclJlcXVlc3QSFgoJZm9sZGVyX2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhoKEmluY2x1ZGVfaHRtbF9wYWdlcxgEIAEoCEIMCgpfZm9sZGVyX2lkQgkKB19vZmZzZXQioQEKEkxpc3RGb2xkZXJSZXNwb25zZRItCgRwYXRoGAEgAygLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEjIKBWl0ZW1zGAIgAygLMiMubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySXRlbRIYCgtuZXh0X29mZnNldBgDIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCJqChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCUITChFfcGFyZW50X2ZvbGRlcl9pZCJHChRDcmVhdGVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiNgoTUmVuYW1lRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJHChRSZW5hbWVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiUgoYTW92ZUJvYXJkVG9Gb2xkZXJSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBQgwKCl9mb2xkZXJfaWQiUwoZTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIrsBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCKGAQoSTGlzdEJvYXJkc1Jlc3BvbnNlEi4KBmJvYXJkcxgBIAMoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESFgoOY2F0YWxvZ19jdXJzb3IYAyABKAlCDgoMX25leHRfY3Vyc29yIssBChBMaXN0V29ya3NSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESDwoHdHJhc2hlZBgHIAEoCEIJCgdfY3Vyc29yQgkKB19vZmZzZXQivwEKD0NhdGFsb2dXb3JrSXRlbRIvCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAIgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASHgoRdHJhc2hlZF9hdF9taWxsaXMYAyABKARIAYgBAUIGCgRpdGVtQhQKEl90cmFzaGVkX2F0X21pbGxpcyKHAQoRTGlzdFdvcmtzUmVzcG9uc2USMAoFaXRlbXMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrSXRlbRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCLCAQoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0InwKGUxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USNQoGYm9hcmRzGAEgAygLMiUubHVtaW5nLnN0dWRpby52MS5UcmFzaGVkQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQFCDgoMX25leHRfY3Vyc29yImEKGEdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEg8KB3RyYXNoZWQYAyABKAhCCwoJX3JldmlzaW9uIlAKGUdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USMwoJdGh1bWJuYWlsGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRodW1ibmFpbCJYCg5Cb2FyZFRodW1ibmFpbBIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhEKCW1pbWVfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMQgsKCV9yZXZpc2lvbiJdChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQBzKzDQoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElQKCUxpc3RXb3JrcxIiLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVxdWVzdBojLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVzcG9uc2USVwoKTGlzdEZvbGRlchIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXNwb25zZRJdCgxDcmVhdGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEl0KDFJlbmFtZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVzcG9uc2USbAoRTW92ZUJvYXJkVG9Gb2xkZXISKi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRKEAQoZV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZRIyLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QaMy5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRJsChFMaXN0VHJhc2hlZEJvYXJkcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEmwKEUdldEJvYXJkVGh1bWJuYWlsEioubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USWgoLQ3JlYXRlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXNwb25zZRJjCg5EdXBsaWNhdGVCb2FyZBInLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlc3BvbnNlEloKC01hbmFnZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVzcG9uc2USWgoLUHVyZ2VCb2FyZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXNwb25zZRKBAQoYR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRJ+ChdHZXRXb3JrYmVuY2hQcmVmZXJlbmNlcxIwLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEocBChpVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlcxIzLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlYgZwcm90bzM");
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24ilAIKFkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSDwoHcGFnZV9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQFCFAoSX3VwZGF0ZWRfYXRfbWlsbGlzQhAKDl9lbnRyeV92ZXJzaW9uQgwKCl9mb2xkZXJfaWRCEAoOX2hlYWRfcmV2aXNpb24iMAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSL0AQoRQ2F0YWxvZ0ZvbGRlckl0ZW0SMQoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySAASLwoFYm9hcmQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgDIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMiiAEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAhCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0IqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiagoTQ3JlYXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIlIKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIlMKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCK7AQoRTGlzdEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXQihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciLLAQoQTGlzdFdvcmtzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEg8KB3RyYXNoZWQYByABKAhCCQoHX2N1cnNvckIJCgdfb2Zmc2V0Ir8BCg9DYXRhbG9nV29ya0l0ZW0SLwoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgCIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEXRyYXNoZWRfYXRfbWlsbGlzGAMgASgESAGIAQFCBgoEaXRlbUIUChJfdHJhc2hlZF9hdF9taWxsaXMihwEKEUxpc3RXb3Jrc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0l0ZW0SGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiOAogV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QSFAoMYWZ0ZXJfY3Vyc29yGAEgASgJIjsKIVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRIWCg5jYXRhbG9nX2N1cnNvchgBIAEoCSJfChNUcmFzaGVkQm9hcmRTdW1tYXJ5Ei0KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGQoRdHJhc2hlZF9hdF9taWxsaXMYAiABKAQiwgEKGExpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24iXQoSQ3JlYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFgoJZm9sZGVyX2lkGAMgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCJPChNDcmVhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJEChVEdXBsaWNhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIXCg9zb3VyY2VfYm9hcmRfaWQYAiABKAkiUgoWRHVwbGljYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQi5wEKEk1hbmFnZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhAKCGJvYXJkX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEjsKCWxpZmVjeWNsZRgGIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iTwoTTWFuYWdlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiZAoQUHVyZ2VCb2FyZFRhcmdldBIQCghib2FyZF9pZBgBIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAIgASgESACIAQFCGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iXQoSUHVyZ2VCb2FyZHNSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSMwoHdGFyZ2V0cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZFRhcmdldCJPChNQdXJnZUJvYXJkc1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCKAAQoWQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdBIQCghib2FyZF9pZBgBIAEoCRIRCgdkZWxldGVkGAIgASgISAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IAEIJCgdvdXRjb21lIk0KEkNhdGFsb2dQdXJnZVJlc3VsdBI3CgVpdGVtcxgBIAMoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdCKyAgoVQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0EhIKCmNvbW1hbmRfaWQYASABKAkSMQoHY3JlYXRlZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IABIxCgdjaGFuZ2VkGAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CgZwdXJnZWQYBSABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZVJlc3VsdEgAEhYKCWZvbGRlcl9pZBgGIAEoCUgBiAEBQgkKB291dGNvbWVCDAoKX2ZvbGRlcl9pZCJMChBDYXRhbG9nUmVqZWN0aW9uEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvblJlYXNvbiI1Ch9HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkiLwoZQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIq0BCiBHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRI6CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcysw0KE0JvYXJkQ2F0YWxvZ1NlcnZpY2USVwoKTGlzdEJvYXJkcxIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1JlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXNwb25zZRJUCglMaXN0V29ya3MSIi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3Jrc1JlcXVlc3QaIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3Jrc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
 var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 41);
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
@@ -22738,14 +22738,14 @@ function createDocumentImageRoute(application, digest2) {
 function readImageOperation({
   objectId,
   displayName,
-  content,
+  content: content2,
   geometry
 }) {
   if (!geometry) {
     throw new HttpRequestError(400, "Image geometry is required.");
   }
-  const { x, y, width, height, rotation } = geometry;
-  return { objectId, displayName, content, geometry: { x, y, width, height, rotation } };
+  const { x, y, width: width2, height: height2, rotation } = geometry;
+  return { objectId, displayName, content: content2, geometry: { x, y, width: width2, height: height2, rotation } };
 }
 
 // src/entrypoints/http/edit-routes.ts
@@ -22866,12 +22866,12 @@ function requireVersion(version3) {
   }
   return version3;
 }
-function readContent(content) {
-  switch (content.case) {
+function readContent(content2) {
+  switch (content2.case) {
     case "document":
-      return { kind: "document", blockIds: content.value.blockIds };
+      return { kind: "document", blockIds: content2.value.blockIds };
     case "todoItemId":
-      return { kind: "todo", itemId: requireId(content.value) };
+      return { kind: "todo", itemId: requireId(content2.value) };
     case "html":
       throw new HttpRequestError(
         400,
@@ -22900,7 +22900,7 @@ function readTarget2(anchor2) {
       };
     }
     case "contentPoint": {
-      const { objectId, u, v, geometryVersion, payloadVersion, content } = target2.value;
+      const { objectId, u, v, geometryVersion, payloadVersion, content: content2 } = target2.value;
       return {
         kind: "content",
         objectId: requireId(objectId),
@@ -22908,7 +22908,7 @@ function readTarget2(anchor2) {
         v,
         geometryVersion: requireVersion(geometryVersion),
         payloadVersion: requireVersion(payloadVersion),
-        content: readContent(content)
+        content: readContent(content2)
       };
     }
     case "selection": {
@@ -23183,24 +23183,24 @@ function toExportScope(scope2) {
   }
 }
 function toExportOptions(request) {
-  const { scope: scope2, format, rectangle, scale } = request;
+  const { scope: scope2, format, rectangle, scale: scale2 } = request;
   if (rectangle && (format !== BoardExportFormat.PNG || scope2.case !== "whole")) {
     throw new HttpRequestError(400, "A crop rectangle requires PNG and the whole board scope");
   }
   if (rectangle) {
-    const { x, y, width, height } = rectangle;
-    const bounds2 = [x, y, x + width, y + height];
+    const { x, y, width: width2, height: height2 } = rectangle;
+    const bounds2 = [x, y, x + width2, y + height2];
     const finiteBounds = bounds2.every((value) => Number.isFinite(value));
-    if (!finiteBounds || x + width <= x || y + height <= y) {
+    if (!finiteBounds || x + width2 <= x || y + height2 <= y) {
       throw new HttpRequestError(
         400,
         "A crop rectangle requires finite bounds and positive dimensions"
       );
     }
   }
-  if (scale !== void 0) {
-    const validScale = Number.isFinite(scale) && scale >= 0.1 && scale <= 4;
-    if (!validScale || scale !== 1 && format !== BoardExportFormat.PNG) {
+  if (scale2 !== void 0) {
+    const validScale = Number.isFinite(scale2) && scale2 >= 0.1 && scale2 <= 4;
+    if (!validScale || scale2 !== 1 && format !== BoardExportFormat.PNG) {
       throw new HttpRequestError(400, "Custom PNG export scale must be between 0.1 and 4");
     }
   }
@@ -23208,7 +23208,7 @@ function toExportOptions(request) {
     scope: toExportScope(scope2),
     format: toExportFormat(format),
     rectangle,
-    scale
+    scale: scale2
   };
 }
 function toExportCommand(request) {
@@ -23224,17 +23224,17 @@ function toExportCommand(request) {
 function toExportResponse(result) {
   switch (result.kind) {
     case "file": {
-      const { filename, mimeType, revision: revision2, content } = result;
-      return { result: { case: "file", value: { filename, mimeType, revision: revision2, content } } };
+      const { filename, mimeType, revision: revision2, content: content2 } = result;
+      return { result: { case: "file", value: { filename, mimeType, revision: revision2, content: content2 } } };
     }
     case "stale":
       return { result: { case: "stale", value: { revision: result.revision } } };
     case "browserPng": {
-      const { filename, revision: revision2, width, height, svgTemplate, regions } = result;
+      const { filename, revision: revision2, width: width2, height: height2, svgTemplate, regions } = result;
       return {
         result: {
           case: "browserPng",
-          value: { filename, revision: revision2, width, height, svgTemplate, regions: [...regions] }
+          value: { filename, revision: revision2, width: width2, height: height2, svgTemplate, regions: [...regions] }
         }
       };
     }
@@ -23481,8 +23481,8 @@ function readScope(scope2) {
     return { kind: "objects", objectIds: target2.value.objectIds };
   }
   if (target2?.case === "area") {
-    const { x, y, width, height } = target2.value;
-    return { kind: "area", bounds: { x, y, width, height } };
+    const { x, y, width: width2, height: height2 } = target2.value;
+    return { kind: "area", bounds: { x, y, width: width2, height: height2 } };
   }
   throw new RoomInputError("An Agent workspace scope is required.");
 }
@@ -23829,8 +23829,8 @@ var RoomStream = class {
     this.write(eventFrame(event));
   }
   tick() {
-    const access = this.currentAccess();
-    this.options.application.tick(this.options.boardId, access.boardRevision);
+    const access2 = this.currentAccess();
+    this.options.application.tick(this.options.boardId, access2.boardRevision);
     if (!this.backpressured) {
       this.write(": keepalive\n\n");
     }
@@ -24002,11 +24002,11 @@ function readGesture(wire) {
       if (!geometry) {
         throw new HttpRequestError(400, "A room gesture requires object geometry");
       }
-      const { x, y, width, height, rotation } = geometry;
+      const { x, y, width: width2, height: height2, rotation } = geometry;
       return {
         objectId: roomId(objectId),
         expectedGeometryVersion: requireVersion2(expectedGeometryVersion),
-        geometry: { x, y, width, height, rotation }
+        geometry: { x, y, width: width2, height: height2, rotation }
       };
     })
   };
@@ -24319,8 +24319,8 @@ function boardIdIn(value) {
   }
   throw new SharingAccessError("Board-scoped guest access is required.");
 }
-function permits(session, access) {
-  switch (access) {
+function permits(session, access2) {
+  switch (access2) {
     case "read":
       return true;
     case "edit":
@@ -24329,7 +24329,7 @@ function permits(session, access) {
       return session.canComment;
   }
 }
-function resolveGuestActor(request, options, guest, access) {
+function resolveGuestActor(request, options, guest, access2) {
   const token2 = readBrowserToken(request);
   const actorId2 = token2 ? options.application.browserActor(token2) : void 0;
   if (!actorId2) {
@@ -24344,7 +24344,7 @@ function resolveGuestActor(request, options, guest, access) {
   return {
     id: actorId2,
     guestScope: guest.scope,
-    authorize: (value) => requireGuestAccess(boardIdIn(value), access),
+    authorize: (value) => requireGuestAccess(boardIdIn(value), access2),
     authorizeRead: (boardId) => requireGuestAccess(requireId(boardId), "read")
   };
 }
@@ -24416,7 +24416,7 @@ async function handleGuestInvitation(request, response, options, guest) {
 }
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/html_page_service_pb.js
-var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIn8KEEh0bWxQYWdlU25hcHNob3QSNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSFQoIcmV2aXNpb24YAiABKARIAIgBARIOCgZzb3VyY2UYAyABKAlCCwoJX3JldmlzaW9uInAKFUNyZWF0ZUh0bWxQYWdlUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBnNvdXJjZRgDIAEoCRIWCglmb2xkZXJfaWQYBCABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIkoKFkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCJJChJHZXRIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiJHChNHZXRIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QigAEKE1NhdmVIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAMgASgESACIAQESDgoGc291cmNlGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJIChRTYXZlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IjQKDE1vdmVIdG1sUGFnZRIWCglmb2xkZXJfaWQYASABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIpwCChVNYW5hZ2VIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEi4KBG1vdmUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVIdG1sUGFnZUgAEj4KCWxpZmVjeWNsZRgHIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iUQoWTWFuYWdlSHRtbFBhZ2VSZXNwb25zZRI3CgVlbnRyeRgBIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeSJ0ChxMaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSHAoPYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQESEQoJcGFnZV9zaXplGAMgASgNQhIKEF9iZWZvcmVfcmV2aXNpb24iWAoXSHRtbFBhZ2VSZXZpc2lvblN1bW1hcnkSFQoIcmV2aXNpb24YASABKARIAIgBARIZChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEILCglfcmV2aXNpb24imQEKHUxpc3RIdG1sUGFnZVJldmlzaW9uc1Jlc3BvbnNlEjwKCXJldmlzaW9ucxgBIAMoCzIpLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VSZXZpc2lvblN1bW1hcnkSIQoUbmV4dF9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBAUIXChVfbmV4dF9iZWZvcmVfcmV2aXNpb24quQEKF0h0bWxQYWdlTGlmZWN5Y2xlQWN0aW9uEioKJkhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fVFJBU0gQARImCiJIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fUFVSR0UQAzKQBAoPSHRtbFBhZ2VTZXJ2aWNlEmMKDkNyZWF0ZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5DcmVhdGVIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USWgoLR2V0SHRtbFBhZ2USJC5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VSZXNwb25zZRJdCgxTYXZlSHRtbFBhZ2USJS5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlc3BvbnNlEmMKDk1hbmFnZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUh0bWxQYWdlUmVzcG9uc2USeAoVTGlzdEh0bWxQYWdlUmV2aXNpb25zEi4ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXF1ZXN0Gi8ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXNwb25zZWIGcHJvdG8z", [file_luming_studio_v1_board_catalog_service]);
+var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIpABChBIdG1sUGFnZVNuYXBzaG90EjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5EhUKCHJldmlzaW9uGAIgASgESACIAQESDgoGc291cmNlGAMgASgJEg8KB3N0YXJ0ZXIYBCABKAhCCwoJX3JldmlzaW9uIpIBChVDcmVhdGVIdG1sUGFnZVJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSFgoJZm9sZGVyX2lkGAQgASgJSACIAQESFAoHc3RhcnRlchgFIAEoCEgBiAEBQgwKCl9mb2xkZXJfaWRCCgoIX3N0YXJ0ZXIiSgoWQ3JlYXRlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IkkKEkdldEh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQFCCwoJX3JldmlzaW9uIkcKE0dldEh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCKAAQoTU2F2ZUh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKARIAIgBARIOCgZzb3VyY2UYBCABKAlCFAoSX2V4cGVjdGVkX3JldmlzaW9uIkgKFFNhdmVIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QiNAoMTW92ZUh0bWxQYWdlEhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBQgwKCl9mb2xkZXJfaWQinAIKFU1hbmFnZUh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASLgoEbW92ZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZUh0bWxQYWdlSAASPgoJbGlmZWN5Y2xlGAcgASgOMikubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZUxpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJRChZNYW5hZ2VIdG1sUGFnZVJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5InQKHExpc3RIdG1sUGFnZVJldmlzaW9uc1JlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIcCg9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBARIRCglwYWdlX3NpemUYAyABKA1CEgoQX2JlZm9yZV9yZXZpc2lvbiJYChdIdG1sUGFnZVJldmlzaW9uU3VtbWFyeRIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhkKEXVwZGF0ZWRfYXRfbWlsbGlzGAIgASgEQgsKCV9yZXZpc2lvbiKZAQodTGlzdEh0bWxQYWdlUmV2aXNpb25zUmVzcG9uc2USPAoJcmV2aXNpb25zGAEgAygLMikubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVJldmlzaW9uU3VtbWFyeRIhChRuZXh0X2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBQhcKFV9uZXh0X2JlZm9yZV9yZXZpc2lvbiJVChJIdG1sUGFnZU5vdGVUYXJnZXQSDwoHbm9kZV9pZBgBIAEoCRIQCghzZWxlY3RvchgCIAEoCRILCgN0YWcYAyABKAkSDwoHZXhjZXJwdBgEIAEoCSK7AgoMSHRtbFBhZ2VOb3RlEg8KB3BhZ2VfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIMCgR0ZXh0GAMgASgJEg0KBXN0ZXBzGAQgASgJEhYKDnZpZXdwb3J0X3dpZHRoGAUgASgNEhcKD3ZpZXdwb3J0X2hlaWdodBgGIAEoDRIJCgF4GAcgASgBEgkKAXkYCCABKAESDQoFd2lkdGgYCSABKAESDgoGaGVpZ2h0GAogASgBEg8KB25vdGVfaWQYCyABKAkSGQoRY3JlYXRlZF9hdF9taWxsaXMYDCABKAQSEAoIcmVzb2x2ZWQYDSABKAgSNQoHdGFyZ2V0cxgOIAMoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlVGFyZ2V0QgsKCV9yZXZpc2lvbiKeAgoZQ3JlYXRlSHRtbFBhZ2VOb3RlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDAoEdGV4dBgDIAEoCRINCgVzdGVwcxgEIAEoCRIWCg52aWV3cG9ydF93aWR0aBgFIAEoDRIXCg92aWV3cG9ydF9oZWlnaHQYBiABKA0SCQoBeBgHIAEoARIJCgF5GAggASgBEg0KBXdpZHRoGAkgASgBEg4KBmhlaWdodBgKIAEoARISCgpjb21tYW5kX2lkGAsgASgJEjUKB3RhcmdldHMYDCADKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZVRhcmdldEILCglfcmV2aXNpb24iSgoaQ3JlYXRlSHRtbFBhZ2VOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlIlIKGlJlc29sdmVIdG1sUGFnZU5vdGVSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCRISCgpjb21tYW5kX2lkGAMgASgJIksKG1Jlc29sdmVIdG1sUGFnZU5vdGVSZXNwb25zZRIsCgRub3RlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUiUQoZRGVsZXRlSHRtbFBhZ2VOb3RlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkSEgoKY29tbWFuZF9pZBgDIAEoCSItChpEZWxldGVIdG1sUGFnZU5vdGVSZXNwb25zZRIPCgdub3RlX2lkGAEgASgJIjoKFkdldEh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIPCgdub3RlX2lkGAIgASgJIkcKF0dldEh0bWxQYWdlTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZSI7ChhMaXN0SHRtbFBhZ2VOb3Rlc1JlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIOCgZvZmZzZXQYAiABKA0idAoZTGlzdEh0bWxQYWdlTm90ZXNSZXNwb25zZRItCgVub3RlcxgBIAMoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlEhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IlIKG0dldEh0bWxQYWdlVGh1bWJuYWlsUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQFCCwoJX3JldmlzaW9uIisKHEdldEh0bWxQYWdlVGh1bWJuYWlsUmVzcG9uc2USCwoDcG5nGAEgASgMKrkBChdIdG1sUGFnZUxpZmVjeWNsZUFjdGlvbhIqCiZIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9VTlNQRUNJRklFRBAAEiQKIEhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESJgoiSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACEiQKIEhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1BVUkdFEAMyswkKD0h0bWxQYWdlU2VydmljZRJjCg5DcmVhdGVIdG1sUGFnZRInLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5DcmVhdGVIdG1sUGFnZVJlc3BvbnNlEloKC0dldEh0bWxQYWdlEiQubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZVJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlUmVzcG9uc2USXQoMU2F2ZUh0bWxQYWdlEiUubHVtaW5nLnN0dWRpby52MS5TYXZlSHRtbFBhZ2VSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5TYXZlSHRtbFBhZ2VSZXNwb25zZRJjCg5NYW5hZ2VIdG1sUGFnZRInLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlSHRtbFBhZ2VSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VIdG1sUGFnZVJlc3BvbnNlEngKFUxpc3RIdG1sUGFnZVJldmlzaW9ucxIuLmx1bWluZy5zdHVkaW8udjEuTGlzdEh0bWxQYWdlUmV2aXNpb25zUmVxdWVzdBovLmx1bWluZy5zdHVkaW8udjEuTGlzdEh0bWxQYWdlUmV2aXNpb25zUmVzcG9uc2USbwoSQ3JlYXRlSHRtbFBhZ2VOb3RlEisubHVtaW5nLnN0dWRpby52MS5DcmVhdGVIdG1sUGFnZU5vdGVSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5DcmVhdGVIdG1sUGFnZU5vdGVSZXNwb25zZRJyChNSZXNvbHZlSHRtbFBhZ2VOb3RlEiwubHVtaW5nLnN0dWRpby52MS5SZXNvbHZlSHRtbFBhZ2VOb3RlUmVxdWVzdBotLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEm8KEkRlbGV0ZUh0bWxQYWdlTm90ZRIrLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlSHRtbFBhZ2VOb3RlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlSHRtbFBhZ2VOb3RlUmVzcG9uc2USZgoPR2V0SHRtbFBhZ2VOb3RlEigubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZU5vdGVSZXF1ZXN0GikubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZU5vdGVSZXNwb25zZRJsChFMaXN0SHRtbFBhZ2VOb3RlcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdEh0bWxQYWdlTm90ZXNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VOb3Rlc1Jlc3BvbnNlEnUKFEdldEh0bWxQYWdlVGh1bWJuYWlsEi0ubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZVRodW1ibmFpbFJlcXVlc3QaLi5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlVGh1bWJuYWlsUmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_board_catalog_service]);
 var HtmlPageLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_html_page_service, 0);
 var HtmlPageLifecycleAction = /* @__PURE__ */ tsEnum(HtmlPageLifecycleActionSchema);
 var HtmlPageService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_html_page_service, 0);
@@ -24488,6 +24488,18 @@ function revision(value) {
 function optionalRevision(value) {
   return value === void 0 ? void 0 : revision(value);
 }
+function normalizeTargets(targets2) {
+  if (targets2.length > 8) {
+    throw new HtmlPageError("invalid");
+  }
+  return targets2.map(({ nodeId, selector, tag: tag2, excerpt: excerpt2 }) => {
+    const validIdentity2 = nodeId.length <= 128 && selector.length <= 512;
+    if (!validIdentity2 || tag2.length > 64 || excerpt2.length > 256) {
+      throw new HtmlPageError("invalid");
+    }
+    return { nodeId, selector, tag: tag2, excerpt: excerpt2 };
+  });
+}
 function normalizeChange(change) {
   switch (change.kind) {
     case "title":
@@ -24523,21 +24535,111 @@ function createHtmlPageApplication(repository, services) {
       fingerprint: services.fingerprint(JSON.stringify(input))
     };
   }
+  function writeNote(command) {
+    const result = repository.writeNote(command);
+    if ("kind" in result) {
+      throw new HtmlPageError(result.reason);
+    }
+    return result;
+  }
   return {
+    thumbnail(actor, pageId, requested) {
+      const page = this.get(actor, pageId, requested);
+      if (page.starter) {
+        return Promise.resolve(new Uint8Array());
+      }
+      return services.renderThumbnail(pageId, page.revision, page.source);
+    },
+    createNote(actor, request) {
+      const actorId2 = ownerId(actor);
+      const pageId = identifier3(request.pageId);
+      const version3 = revision(request.revision);
+      const { x, y, width: width2, height: height2, viewportWidth, viewportHeight } = request;
+      const details = {
+        targets: normalizeTargets(request.targets),
+        text: request.text.trim(),
+        steps: request.steps.trim(),
+        viewportWidth,
+        viewportHeight,
+        x,
+        y,
+        width: width2,
+        height: height2
+      };
+      const validText2 = details.text.length > 0 && details.text.length <= 4e3 && details.steps.length <= 4e3;
+      const validViewport2 = [viewportWidth, viewportHeight].every(
+        (v) => Number.isInteger(v) && v > 0 && v <= 65535
+      );
+      const unitCoordinates = [x, y, width2, height2].every(
+        (v) => Number.isFinite(v) && v >= 0 && v <= 1
+      );
+      const inViewport = unitCoordinates && x + width2 <= 1 + Number.EPSILON && y + height2 <= 1 + Number.EPSILON;
+      if (!validText2 || !validViewport2 || !inViewport) {
+        throw new HtmlPageError("invalid");
+      }
+      return writeNote({
+        ...writeContext(actorId2, request.commandId, [
+          "create-note",
+          pageId,
+          version3.toString(),
+          details
+        ]),
+        kind: "create",
+        pageId,
+        noteId: identifier3(services.newPageId()),
+        revision: version3,
+        details
+      });
+    },
+    deleteNote(actor, pageId, noteId, commandId) {
+      const result = repository.deleteNote({
+        ...writeContext(ownerId(actor), commandId, ["delete-note", pageId, noteId]),
+        pageId: identifier3(pageId),
+        noteId: identifier3(noteId)
+      });
+      if ("kind" in result) {
+        throw new HtmlPageError(result.reason);
+      }
+      return result;
+    },
+    resolveNote(actor, pageId, noteId, commandId) {
+      return writeNote({
+        ...writeContext(ownerId(actor), commandId, ["resolve-note", pageId, noteId]),
+        kind: "resolve",
+        pageId: identifier3(pageId),
+        noteId: identifier3(noteId)
+      });
+    },
+    getNote(actor, pageId, noteId) {
+      return required(
+        repository.getNote(ownerId(actor), identifier3(pageId), identifier3(noteId)),
+        "notFound"
+      );
+    },
+    listNotes(actor, pageId, offset2) {
+      return required(repository.listNotes(ownerId(actor), identifier3(pageId), offset2), "notFound");
+    },
     create(actor, request) {
       const actorId2 = ownerId(actor);
       const pageTitle = title(request.title);
       const pageSource = source(request.source);
       const folderId = optionalIdentifier(request.folderId);
       const command = {
-        ...writeContext(actorId2, request.commandId, ["create", pageTitle, folderId, pageSource]),
+        ...writeContext(actorId2, request.commandId, [
+          "create",
+          pageTitle,
+          folderId,
+          pageSource,
+          ...request.starter ? [true] : []
+        ]),
         kind: "create",
+        starter: request.starter,
         createPageId: () => identifier3(services.newPageId()),
         title: pageTitle,
         folderId,
         source: pageSource
       };
-      return savedSnapshot(repository.write(command));
+      return { ...savedSnapshot(repository.write(command)), starter: request.starter };
     },
     get(actor, pageId, atRevision) {
       const result = repository.get(
@@ -24649,12 +24751,36 @@ function readChange(operation) {
 function toEntry(entry, canManage = true) {
   return { ...entry, canManage };
 }
-function toSnapshot({ entry, revision: revision2, source: source2 }) {
-  return { entry: toEntry(entry), revision: revision2, source: source2 };
+function toSnapshot({ entry, revision: revision2, source: source2, starter }) {
+  return { entry: toEntry(entry), revision: revision2, source: source2, starter };
 }
 function createHtmlPageRoutes(application) {
   const { createHtmlPage, getHtmlPage, saveHtmlPage, manageHtmlPage, listHtmlPageRevisions } = HtmlPageService.method;
+  const methods = HtmlPageService.method;
   return [
+    unaryRoute(methods.createHtmlPageNote, (actor, request) => ({
+      note: reply(() => application.createNote(actor, request))
+    })),
+    unaryRoute(methods.resolveHtmlPageNote, (actor, { pageId, noteId, commandId }) => ({
+      note: reply(() => application.resolveNote(actor, pageId, noteId, commandId))
+    })),
+    unaryRoute(
+      methods.deleteHtmlPageNote,
+      (actor, { pageId, noteId, commandId }) => reply(() => application.deleteNote(actor, pageId, noteId, commandId))
+    ),
+    unaryRoute(
+      methods.getHtmlPageNote,
+      (actor, { pageId, noteId }) => reply(() => application.getNote(actor, pageId, noteId))
+    ),
+    unaryRoute(
+      methods.listHtmlPageNotes,
+      (actor, { pageId, offset: offset2 }) => reply(() => application.listNotes(actor, pageId, offset2))
+    ),
+    asyncUnaryRoute(methods.getHtmlPageThumbnail, async (actor, { pageId, revision: revision2 }) => {
+      const png = await reply(() => application.thumbnail(actor, pageId, revision2));
+      reply(() => application.get(actor, pageId, revision2));
+      return { png };
+    }),
     unaryRoute(createHtmlPage, (actor, request) => {
       const snapshot = reply(() => application.create(actor, request));
       return { page: toSnapshot(snapshot) };
@@ -24843,14 +24969,14 @@ var ConnectError = class _ConnectError extends Error {
    * raise an error with details, and it is up to the protocol implementation
    * to encode and send the details along with the error.
    */
-  constructor(message, code = Code.Unknown, metadata, outgoingDetails, cause) {
+  constructor(message, code = Code.Unknown, metadata2, outgoingDetails, cause) {
     super(createMessage(message, code));
     this.name = "ConnectError";
     this.isWireError = false;
     Object.setPrototypeOf(this, new.target.prototype);
     this.rawMessage = message;
     this.code = code;
-    this.metadata = new Headers(metadata !== null && metadata !== void 0 ? metadata : {});
+    this.metadata = new Headers(metadata2 !== null && metadata2 !== void 0 ? metadata2 : {});
     this.details = outgoingDetails !== null && outgoingDetails !== void 0 ? outgoingDetails : [];
     this.cause = cause;
   }
@@ -25927,19 +26053,19 @@ function setTrailerStatus(target2, error) {
 // ../../../../node_modules/.pnpm/@connectrpc+connect@2.3.0_@bufbuild+protobuf@2.17.0/node_modules/@connectrpc/connect/dist/esm/protocol/content-type-matcher.js
 var contentTypeMatcherCacheSize = 1024;
 function contentTypeMatcher(...supported2) {
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   const source2 = supported2.reduce((previousValue, currentValue) => previousValue.concat("supported" in currentValue ? currentValue.supported : currentValue), []);
   function match(contentType) {
     if (contentType === null || contentType.length == 0) {
       return false;
     }
-    const cached = cache.get(contentType);
+    const cached = cache2.get(contentType);
     if (cached !== void 0) {
       return cached;
     }
     const ok = source2.some((re) => re.test(contentType));
-    if (cache.size < contentTypeMatcherCacheSize) {
-      cache.set(contentType, ok);
+    if (cache2.size < contentTypeMatcherCacheSize) {
+      cache2.set(contentType, ok);
     }
     return ok;
   }
@@ -26586,10 +26712,10 @@ var __rest = function(s, e) {
     }
   return t;
 };
-function errorFromJson(jsonValue, metadata, fallback2) {
+function errorFromJson(jsonValue, metadata2, fallback2) {
   var _a;
-  if (metadata) {
-    new Headers(metadata).forEach((value, key) => fallback2.metadata.append(key, value));
+  if (metadata2) {
+    new Headers(metadata2).forEach((value, key) => fallback2.metadata.append(key, value));
   }
   if (typeof jsonValue !== "object" || jsonValue == null || Array.isArray(jsonValue)) {
     throw fallback2;
@@ -26602,7 +26728,7 @@ function errorFromJson(jsonValue, metadata, fallback2) {
   if (message != null && typeof message !== "string") {
     throw fallback2;
   }
-  const error = new ConnectError(message !== null && message !== void 0 ? message : "", code, metadata);
+  const error = new ConnectError(message !== null && message !== void 0 ? message : "", code, metadata2);
   error.isWireError = true;
   if ("details" in jsonValue && Array.isArray(jsonValue.details)) {
     for (const detail of jsonValue.details) {
@@ -26676,7 +26802,7 @@ function endStreamFromJson(data) {
   if (typeof jsonValue != "object" || jsonValue == null || Array.isArray(jsonValue)) {
     throw parseErr;
   }
-  const metadata = new Headers();
+  const metadata2 = new Headers();
   if ("metadata" in jsonValue) {
     if (typeof jsonValue.metadata != "object" || jsonValue.metadata == null || Array.isArray(jsonValue.metadata)) {
       throw parseErr;
@@ -26686,24 +26812,24 @@ function endStreamFromJson(data) {
         throw parseErr;
       }
       for (const value of values) {
-        metadata.append(key, value);
+        metadata2.append(key, value);
       }
     }
   }
-  const error = "error" in jsonValue && jsonValue.error != null ? errorFromJson(jsonValue.error, metadata, parseErr) : void 0;
-  return { metadata, error };
+  const error = "error" in jsonValue && jsonValue.error != null ? errorFromJson(jsonValue.error, metadata2, parseErr) : void 0;
+  return { metadata: metadata2, error };
 }
-function endStreamToJson(metadata, error, jsonWriteOptions) {
+function endStreamToJson(metadata2, error, jsonWriteOptions) {
   const es = {};
   if (error !== void 0) {
     es.error = errorToJson(error, jsonWriteOptions);
     if (!error.isWireError) {
-      mergeNonProtocolHeaders(metadata, error.metadata);
+      mergeNonProtocolHeaders(metadata2, error.metadata);
     }
   }
   let hasMetadata = false;
   const md = {};
-  metadata.forEach((value, key) => {
+  metadata2.forEach((value, key) => {
     hasMetadata = true;
     md[key] = [value];
   });
@@ -27728,8 +27854,8 @@ var RoomEventStream = class {
     }
   }
   tick() {
-    const access = this.checkAccess();
-    this.options.application.tick(this.options.boardId, access.boardRevision);
+    const access2 = this.checkAccess();
+    this.options.application.tick(this.options.boardId, access2.boardRevision);
   }
   enqueue(event) {
     const packed = packEvent(event);
@@ -28393,25 +28519,25 @@ var boardVideoRequestLimit = 20 * 1024 * 1024 + 32 * 1024;
 function readOperation5({
   objectId,
   displayName,
-  content,
+  content: content2,
   geometry,
   mediaType: mediaType2
 }) {
   if (!geometry) {
     throw new HttpRequestError(400, "Video geometry is required.");
   }
-  const { x, y, width, height, rotation } = geometry;
-  return { objectId, displayName, content, mediaType: mediaType2, geometry: { x, y, width, height, rotation } };
+  const { x, y, width: width2, height: height2, rotation } = geometry;
+  return { objectId, displayName, content: content2, mediaType: mediaType2, geometry: { x, y, width: width2, height: height2, rotation } };
 }
 function createVideoEditRoute(application, digest2) {
   return unaryRoute(attach, (actor, request) => {
-    const { boardId, commandId, content } = request;
-    const metadata = toBinary(attach.input, { ...request, content: emptyContent });
+    const { boardId, commandId, content: content2 } = request;
+    const metadata2 = toBinary(attach.input, { ...request, content: emptyContent });
     const receipt = application.attachVideo(actor, {
       boardId: requireId(boardId),
       commandId: requireId(commandId),
       operation: readOperation5(request),
-      signature: "video:" + digest2(metadata) + ":" + digest2(content)
+      signature: "video:" + digest2(metadata2) + ":" + digest2(content2)
     });
     return { receipt: toBoardEditReceipt(receipt) };
   });
@@ -28752,14 +28878,14 @@ async function handleGuestRequest(request, response, routes, options, guest) {
     await handleGuestInvitation(request, response, sharing, guest);
     return;
   }
-  const access = guestAccessForPath(path3);
-  if (!access) {
+  const access2 = guestAccessForPath(path3);
+  if (!access2) {
     sendStatus(response, 404);
     return;
   }
   await handleRequest(request, response, routes, {
     ...options,
-    resolveActor: (incoming) => resolveGuestActor(incoming, sharing, guest, access)
+    resolveActor: (incoming) => resolveGuestActor(incoming, sharing, guest, access2)
   });
 }
 function createWhiteboardRequestHandler(options, guest) {
@@ -29119,12 +29245,12 @@ function readHistory(value, contentCount, payloadCount) {
 function readScene(value, readPayload) {
   const budget = { maximum: MAX_ARCHIVE_BOARD_BYTES, bytes: 0, nodes: 0 };
   if (typeof value === "number") {
-    const content = archiveRecord(readPayload(value, budget));
-    const elements2 = archiveArray(content.elements);
+    const content2 = archiveRecord(readPayload(value, budget));
+    const elements2 = archiveArray(content2.elements);
     if (elements2.length > MAX_UNITS) {
       throw archiveTooLarge();
     }
-    return { objects: elements2, style: content.style };
+    return { objects: elements2, style: content2.style };
   }
   const fields3 = archiveRecord(readPayload(value.fields, budget));
   if (Object.hasOwn(fields3, "elements")) {
@@ -29147,9 +29273,9 @@ function currentSceneFields({ objects, style }) {
   return { objects, customColors };
 }
 function cachedPayload(reader2, total) {
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   return (reference2, budget) => {
-    let entry = cache.get(reference2);
+    let entry = cache2.get(reference2);
     if (!entry) {
       const measured = { maximum: total.maximum - total.bytes, bytes: 0, nodes: 0 };
       const value = reader2.payload(reference2, measured);
@@ -29159,7 +29285,7 @@ function cachedPayload(reader2, total) {
         throw archiveTooLarge();
       }
       entry = { value, bytes: measured.bytes, nodes: measured.nodes };
-      cache.set(reference2, entry);
+      cache2.set(reference2, entry);
     }
     budget.bytes += entry.bytes;
     budget.nodes += entry.nodes;
@@ -29228,10 +29354,10 @@ function projectState(header, contents, reader2, artifactId, history) {
     scenes.set(index, result);
     return result;
   }
-  const restoredHistory = history.map(({ entry, artifact: artifact2, content }) => ({
+  const restoredHistory = history.map(({ entry, artifact: artifact2, content: content2 }) => ({
     entry: archiveRecord(reader2.payload(entry, budget)),
     artifact: archiveRecord(reader2.payload(artifact2, budget)),
-    objects: scene(content).objects
+    objects: scene(content2).objects
   }));
   return {
     title: title2,
@@ -29696,7 +29822,7 @@ async function extractZipAfterManifest(archive, directory, limitForName, manifes
   }
   const manifestPath = join6(directory, "manifest-entry");
   await extractEntry(archive, manifestEntry, manifestPath);
-  const metadata = await manifest.read({ path: manifestPath, size: manifestEntry.size });
+  const metadata2 = await manifest.read({ path: manifestPath, size: manifestEntry.size });
   const payloadEntries = entries.filter((entry) => entry !== manifestEntry);
   for (const entry of payloadEntries) {
     entry.limit = requireEntryLimit(entry.name, limitForName);
@@ -29704,7 +29830,7 @@ async function extractZipAfterManifest(archive, directory, limitForName, manifes
       throw tooLargeZip();
     }
   }
-  return { metadata, files: await extractEntries(archive, directory, payloadEntries) };
+  return { metadata: metadata2, files: await extractEntries(archive, directory, payloadEntries) };
 }
 
 // src/infrastructure/platform/archives/zip-writer.ts
@@ -29865,8 +29991,8 @@ async function readManifest(entry) {
   }
   return artifactId;
 }
-function selectedAsset(id, entry, metadata) {
-  const row = archiveRecord(Object.hasOwn(metadata, id) ? metadata[id] : void 0);
+function selectedAsset(id, entry, metadata2) {
+  const row = archiveRecord(Object.hasOwn(metadata2, id) ? metadata2[id] : void 0);
   if (row.id !== id || row.size !== entry.size) {
     throw invalidArchive("Archive asset does not match its declared size or identifier");
   }
@@ -29876,16 +30002,16 @@ function selectedAsset(id, entry, metadata) {
   }
   return { ...entry, mimeType };
 }
-function archiveAssets(files, metadata) {
+function archiveAssets(files, metadata2) {
   const assets = /* @__PURE__ */ new Map();
   for (const [name, entry] of files) {
     if (!name.startsWith(ASSET_PREFIX) || name === ASSET_PREFIX) {
       continue;
     }
     const id = name.slice(ASSET_PREFIX.length);
-    assets.set(id, selectedAsset(id, entry, metadata));
+    assets.set(id, selectedAsset(id, entry, metadata2));
   }
-  if (assets.size !== Object.keys(metadata).length) {
+  if (assets.size !== Object.keys(metadata2).length) {
     throw invalidArchive("Archive is missing a declared asset");
   }
   return assets;
@@ -30288,16 +30414,16 @@ var transparentHex = /^#(?:[\da-f]{3}|[\da-f]{6}0)0$/iu;
 var transparentRgba = /^rgba?\(\s*(?:[\d.%]+\s*,\s*){3}0(?:\.0+)?%?\s*\)$/iu;
 var transparentRgbAlpha = /^rgba?\(\s*[\d.%]+(?:\s+[\d.%]+){2}\s*\/\s*0(?:\.0+)?%?\s*\)$/iu;
 function readGeometry2(element) {
-  const width = numberValue(element.w, "object width");
-  const height = numberValue(element.h, "object height");
-  if (width < 0 || height < 0) {
+  const width2 = numberValue(element.w, "object width");
+  const height2 = numberValue(element.h, "object height");
+  if (width2 < 0 || height2 < 0) {
     throw new ArchiveObjectError("Archived object dimensions cannot be negative.");
   }
   return {
     x: numberValue(element.x, "object x"),
     y: numberValue(element.y, "object y"),
-    width,
-    height,
+    width: width2,
+    height: height2,
     rotation: optionalNumber(element.rotation, "object rotation") ?? 0
   };
 }
@@ -30380,11 +30506,11 @@ function connectorLabelOffset(value) {
   return { x: numberValue(offset2.x, "label x offset"), y: numberValue(offset2.y, "label y offset") };
 }
 function connector(element, geometry, ids) {
-  const { x, y, width, height } = geometry;
+  const { x, y, width: width2, height: height2 } = geometry;
   return {
     kind: "connector",
     start: endpoint(element.from, element.fromSide, { x, y }, ids),
-    end: endpoint(element.to, element.toSide, { x: x + width, y: y + height }, ids),
+    end: endpoint(element.to, element.toSide, { x: x + width2, y: y + height2 }, ids),
     ...connectorBends(element.bends),
     labelOffset: connectorLabelOffset(element.labelOffset),
     ...heads2(element)
@@ -30411,11 +30537,11 @@ function geometryDetail(element, geometry, ids) {
       };
   }
 }
-function inkPoints(element, { width, height }) {
+function inkPoints(element, { width: width2, height: height2 }) {
   const values = element.points === void 0 ? [] : sequence2(element.points, "ink points");
   return coordinatePairs(values, "ink point").map(({ x, y }) => ({
-    x: width === 0 ? x : x / width,
-    y: height === 0 ? y : y / height
+    x: width2 === 0 ? x : x / width2,
+    y: height2 === 0 ? y : y / height2
   }));
 }
 
@@ -30519,7 +30645,7 @@ function tablePayload(value, text3) {
       rows: rows2.map((row) => ({ cells: sequence2(row, "table cells").map(cell) })),
       rowIds: rowIds.map((id) => requiredId(id, "table row identifier")),
       columnIds: columnIds.map((id) => requiredId(id, "table column identifier")),
-      columnWidths: widths.map((width) => numberValue(width, "table column width")),
+      columnWidths: widths.map((width2) => numberValue(width2, "table column width")),
       head: table.head === void 0 ? void 0 : booleanValue(table.head, "table header")
     }
   };
@@ -30529,12 +30655,12 @@ function naturalSize(value) {
   if (data.naturalWidth === void 0 || data.naturalHeight === void 0) {
     return;
   }
-  const width = unsignedInteger(data.naturalWidth, "image natural width");
-  const height = unsignedInteger(data.naturalHeight, "image natural height");
-  if (width > maximumImageDimension || height > maximumImageDimension) {
+  const width2 = unsignedInteger(data.naturalWidth, "image natural width");
+  const height2 = unsignedInteger(data.naturalHeight, "image natural height");
+  if (width2 > maximumImageDimension || height2 > maximumImageDimension) {
     throw new ArchiveObjectError("Archived image dimensions exceed the supported range.");
   }
-  return { width, height };
+  return { width: width2, height: height2 };
 }
 function cropValue(value) {
   if (value === void 0) {
@@ -30765,7 +30891,7 @@ function projection(object3, layerIndex) {
   };
 }
 function legacySceneReader(resolveSource, origin) {
-  const cache = /* @__PURE__ */ new WeakMap();
+  const cache2 = /* @__PURE__ */ new WeakMap();
   return (raw) => {
     const { ids, objectsById } = indexArchiveObjects(raw);
     return objectsById.map(({ id, element }, layerIndex) => {
@@ -30775,13 +30901,13 @@ function legacySceneReader(resolveSource, origin) {
           layerIndex
         );
       }
-      let cached = cache.get(element);
+      let cached = cache2.get(element);
       if (!cached) {
         cached = projection(
           prepareArchiveObject(id, element, ids, resolveSource, origin),
           layerIndex
         );
-        cache.set(element, cached);
+        cache2.set(element, cached);
       }
       return cached.layerIndex === layerIndex ? cached : { ...cached, layerIndex };
     });
@@ -30862,12 +30988,12 @@ function nativeObject(data, resolveSource, origin) {
   };
 }
 function nativeSceneReader(resolveSource, origin, validate) {
-  const cache = /* @__PURE__ */ new WeakMap();
+  const cache2 = /* @__PURE__ */ new WeakMap();
   return (raw) => {
     const ids = /* @__PURE__ */ new Set();
     return raw.map((value, index) => {
       const data = record4(value, "object");
-      let object3 = cache.get(data);
+      let object3 = cache2.get(data);
       if (!object3) {
         object3 = { ...nativeObject(data, resolveSource, origin), layerIndex: index };
         try {
@@ -30875,7 +31001,7 @@ function nativeSceneReader(resolveSource, origin, validate) {
         } catch (error) {
           throw new ArchiveObjectError("Invalid archived Studio II object.", { cause: error });
         }
-        cache.set(data, object3);
+        cache2.set(data, object3);
       }
       if (ids.has(object3.objectId)) {
         throw new ArchiveObjectError("Duplicate archived object identifier.");
@@ -30981,7 +31107,7 @@ function readVersions(restoration, revision2, sourceBoardId, objects, scene) {
   return history;
 }
 function prepareArchiveScene(values, resolveSource, origin, validate, restoration) {
-  const metadata = boardMetadata(restoration);
+  const metadata2 = boardMetadata(restoration);
   const sceneCache = /* @__PURE__ */ new Map();
   const readScene2 = restoration?.details ? nativeSceneReader(resolveSource, origin, validate) : legacySceneReader(resolveSource, origin);
   function scene(raw) {
@@ -30994,9 +31120,9 @@ function prepareArchiveScene(values, resolveSource, origin, validate, restoratio
     return objects2;
   }
   const objects = scene(values);
-  const history = restoration ? readVersions(restoration, metadata.revision, origin.sourceBoardId, objects, scene) : [];
+  const history = restoration ? readVersions(restoration, metadata2.revision, origin.sourceBoardId, objects, scene) : [];
   return {
-    ...metadata,
+    ...metadata2,
     objects,
     history
   };
@@ -31180,12 +31306,12 @@ var actorColumns = {
   kind: oneOf(actorKinds),
   role: oneOf(roles)
 };
-function rows(value, name, columns) {
+function rows(value, name, columns2) {
   const values = value === void 0 ? [] : sequence2(value, name);
   return values.map((value2) => {
     const row = record4(value2, name);
     return Object.fromEntries(
-      Object.entries(columns).map(([key, read]) => [key, read(row[key], key)])
+      Object.entries(columns2).map(([key, read]) => [key, read(row[key], key)])
     );
   });
 }
@@ -31287,11 +31413,11 @@ function prepareRestoredMetadata(details, ownerActorId, resolveSource) {
     actors
   };
 }
-function writeRows(connection, boardId, table, columns, values) {
+function writeRows(connection, boardId, table, columns2, values) {
   if (!values.length) {
     return;
   }
-  const keys = Object.keys(columns);
+  const keys = Object.keys(columns2);
   const insert = connection.prepare(
     `INSERT INTO ${table} (board_id, ${keys.join(", ")}) VALUES (?, ${keys.map(() => "?").join(", ")})`
   );
@@ -31299,19 +31425,19 @@ function writeRows(connection, boardId, table, columns, values) {
     insert.run(boardId, ...keys.map((key) => row[key] ?? null));
   }
 }
-function writeRestoredMetadata(connection, boardId, metadata) {
-  writeRows(connection, boardId, "feedback_threads", threadColumns, metadata.threads);
-  writeRows(connection, boardId, "feedback_messages", messageColumns, metadata.messages);
-  writeRows(connection, boardId, "feedback_content_anchors", anchorColumns, metadata.anchors);
-  writeRows(connection, boardId, "board_review_sources", reviewColumns, metadata.sources);
+function writeRestoredMetadata(connection, boardId, metadata2) {
+  writeRows(connection, boardId, "feedback_threads", threadColumns, metadata2.threads);
+  writeRows(connection, boardId, "feedback_messages", messageColumns, metadata2.messages);
+  writeRows(connection, boardId, "feedback_content_anchors", anchorColumns, metadata2.anchors);
+  writeRows(connection, boardId, "board_review_sources", reviewColumns, metadata2.sources);
   writeRows(
     connection,
     boardId,
     "board_review_target_snapshots",
     snapshotColumns,
-    metadata.snapshots
+    metadata2.snapshots
   );
-  writeRows(connection, boardId, "board_archive_actors", actorColumns, metadata.actors);
+  writeRows(connection, boardId, "board_archive_actors", actorColumns, metadata2.actors);
 }
 
 // src/infrastructure/adapters/archives/publication.ts
@@ -31372,12 +31498,12 @@ function preparePublication(archive, { actorId: actorId2, boardId }, validate) {
     archive.restoration
   );
   const details = archive.restoration?.details ?? legacyVersionAuthors(scene.history);
-  const metadata = details ? prepareRestoredMetadata(
+  const metadata2 = details ? prepareRestoredMetadata(
     details,
     actorId2,
     (source2, kind) => resolveSource(source2, source2.startsWith(prefix) ? kind : "text")
   ) : void 0;
-  return { ...scene, assetIds, metadata };
+  return { ...scene, assetIds, metadata: metadata2 };
 }
 function writeBoard(connection, command, title2, { revision: revision2, pinned, createdAtMillis, updatedAtMillis }) {
   const { actorId: actorId2, boardId } = command;
@@ -31476,8 +31602,8 @@ function writePublication(connection, command, archive, publication) {
   retainSource(connection, boardId, archive);
 }
 function readPublishedAsset(connection, actorId2, boardId, assetId, allowTrashedOwner) {
-  const access = readBoardAccess(connection, boardId, actorId2);
-  if (!access && !(allowTrashedOwner && isTrashedBoardOwner(connection, boardId, actorId2))) {
+  const access2 = readBoardAccess(connection, boardId, actorId2);
+  if (!access2 && !(allowTrashedOwner && isTrashedBoardOwner(connection, boardId, actorId2))) {
     return void 0;
   }
   const row = connection.prepare(`
@@ -31941,11 +32067,11 @@ function inspectCopy(connection, sourceBoardId, destinationBoardId) {
       return true;
     }
   };
-  const candidates = connection.prepare(
+  const candidates2 = connection.prepare(
     "SELECT object_id, body_kind, body_json FROM object_payloads WHERE board_id = ? AND body_kind IN ('image', 'video', 'link', 'document', 'todo') AND object_id IN (SELECT object_id FROM board_objects WHERE board_id = ?1 AND kind NOT IN ('html', 'diagram', 'chart'))"
   );
   try {
-    for (const row of candidates.iterate(sourceBoardId)) {
+    for (const row of candidates2.iterate(sourceBoardId)) {
       const kind = payloadText(row, "body_kind");
       const json = payloadText(row, "body_json");
       if (rewriteCopyPayload(kind, json, scope2) !== void 0) {
@@ -32619,6 +32745,7 @@ function readHtmlPageSummary(row) {
   }
   return {
     pageId,
+    headRevision: readUnsigned(row.preview_revision, "head_revision"),
     title: title2,
     updatedAtMillis: readUnsigned(row.updated_at_millis, "updated_at_millis"),
     pinned: pinned === 1n,
@@ -32641,8 +32768,8 @@ function listRows(connection, lookup, condition, ordering) {
   const { actorId: actorId2, query, limit, after, offset: offset2 = 0 } = lookup;
   const titleFilter = query ? "AND instr(studio_unicode_lower(b.title), ?) > 0" : "";
   const search = query ? [query.toLocaleLowerCase()] : [];
-  const columns = ordering.columns + ", board_id";
-  const boundary = after ? `WHERE (${columns}) > (${ordering.parameters})` : "";
+  const columns2 = ordering.columns + ", board_id";
+  const boundary = after ? `WHERE (${columns2}) > (${ordering.parameters})` : "";
   const values = after ? ordering.values(after) : [];
   const statement = connection.prepare(`
     WITH visible AS (
@@ -32654,7 +32781,7 @@ function listRows(connection, lookup, condition, ordering) {
       trashed_at_millis, preview_revision
     FROM visible
     ${boundary}
-    ORDER BY ${columns}
+    ORDER BY ${columns2}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
@@ -32677,11 +32804,11 @@ function listWorks2(connection, lookup) {
   const { actorId: actorId2, query, order, view, pinnedOnly, after, limit, offset: offset2 = 0 } = lookup;
   const trashed = view === "works-trash";
   const ordering = (trashed ? trashOrderings : catalogOrderings)[order];
-  const columns = ordering.columns + ", work_key";
+  const columns2 = ordering.columns + ", work_key";
   const filters = [
     ...query ? ["instr(studio_unicode_lower(title), ?) > 0"] : [],
     ...pinnedOnly ? ["pinned = 1"] : [],
-    ...after ? [`(${columns}) > (${ordering.parameters})`] : []
+    ...after ? [`(${columns2}) > (${ordering.parameters})`] : []
   ];
   const where = filters.length ? "WHERE " + filters.join(" AND ") : "";
   const statement = connection.prepare(`
@@ -32691,13 +32818,13 @@ function listWorks2(connection, lookup) {
       ${catalogTables}
       WHERE m.actor_id = ? AND ${trashed ? ownedTrash : activeBoards}
       UNION ALL
-      SELECT 2, ${htmlPageColumns}, NULL, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
+      SELECT 2, ${htmlPageColumns}, p.head_revision, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
       FROM html_pages AS p
       WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? "NOT NULL" : "NULL"}
     )
     SELECT * FROM visible
     ${where}
-    ORDER BY ${columns}
+    ORDER BY ${columns2}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
@@ -32712,7 +32839,7 @@ function listFolder2(connection, { actorId: actorId2, folderId, includeHtmlPages
   }
   const pages = includeHtmlPages ? `
       UNION ALL
-      SELECT 2, NULL, NULL, ${htmlPageColumns}, NULL,
+      SELECT 2, NULL, NULL, ${htmlPageColumns}, p.head_revision,
         p.page_id, p.folder_id, 'htmlPage:' || p.page_id, NULL
       FROM html_pages AS p
       WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS NULL AND p.folder_id IS ?
@@ -33408,8 +33535,8 @@ function readAnchor(row) {
   if (row.object_id === null || isRetiredFeedbackObject(row.object_kind)) {
     return boardAnchor();
   }
-  const content = row.content_payload_version === null ? void 0 : decodeFeedbackContentUnit(row.content_unit_json);
-  if (!content && row.content_payload_version !== null) {
+  const content2 = row.content_payload_version === null ? void 0 : decodeFeedbackContentUnit(row.content_unit_json);
+  if (!content2 && row.content_payload_version !== null) {
     return boardAnchor();
   }
   const point3 = {
@@ -33418,11 +33545,11 @@ function readAnchor(row) {
     v: readFinite(row.object_v, "object_v"),
     geometryVersion: readUnsigned2(row.object_geometry_version, "object_geometry_version")
   };
-  const target2 = content ? {
+  const target2 = content2 ? {
     ...point3,
     kind: "content",
     payloadVersion: readUnsigned2(row.content_payload_version, "content_payload_version"),
-    content
+    content: content2
   } : { ...point3, kind: "object" };
   return {
     target: target2,
@@ -33490,7 +33617,7 @@ function objectFields2(anchor2) {
   if (!frozenObject2) {
     throw new Error("Object feedback requires frozen source geometry.");
   }
-  const { kind, label: label2, x, y, width, height, rotation } = frozenObject2;
+  const { kind, label: label2, x, y, width: width2, height: height2, rotation } = frozenObject2;
   return [
     target2.objectId,
     target2.u,
@@ -33500,8 +33627,8 @@ function objectFields2(anchor2) {
     label2,
     x,
     y,
-    width,
-    height,
+    width2,
+    height2,
     rotation
   ];
 }
@@ -33624,8 +33751,8 @@ function createFeedbackRepository(database) {
         );
       }
     }
-    const columns = connection.prepare("PRAGMA table_info(feedback_messages)").all();
-    if (!columns.some(({ name }) => name === "author_name")) {
+    const columns2 = connection.prepare("PRAGMA table_info(feedback_messages)").all();
+    if (!columns2.some(({ name }) => name === "author_name")) {
       connection.exec("ALTER TABLE feedback_messages ADD COLUMN author_name TEXT");
     }
   });
@@ -33646,45 +33773,179 @@ function createFeedbackRepository(database) {
   };
 }
 
-// src/infrastructure/adapters/html-pages/schema.ts
-var htmlPageSchema = `
-  CREATE TABLE IF NOT EXISTS html_pages (
-    page_id TEXT PRIMARY KEY NOT NULL,
-    owner_actor_id TEXT NOT NULL,
-    title TEXT NOT NULL,
-    updated_at_millis INTEGER NOT NULL,
-    pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)),
-    entry_version INTEGER NOT NULL CHECK (entry_version >= 0),
-    trashed_at_millis INTEGER,
-    folder_id TEXT,
-    head_revision INTEGER NOT NULL CHECK (head_revision >= 0),
-    FOREIGN KEY (owner_actor_id, folder_id) REFERENCES catalog_folders (actor_id, folder_id)
-  ) STRICT;
+// src/infrastructure/adapters/html-pages/thumbnail.ts
+import { spawn } from "node:child_process";
+import { access, mkdtemp as mkdtemp2, readFile as readFile6, rm as rm3, stat, writeFile as writeFile3 } from "node:fs/promises";
+import { homedir, tmpdir as tmpdir2 } from "node:os";
+import { join as join8 } from "node:path";
+import process2 from "node:process";
+import { pathToFileURL } from "node:url";
 
-  CREATE INDEX IF NOT EXISTS html_pages_by_owner
-    ON html_pages (owner_actor_id, trashed_at_millis, folder_id, pinned, updated_at_millis);
+// ../../packages/contracts/src/html-preview.ts
+var offlineContent = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  "img-src data: blob:",
+  "font-src data:",
+  "media-src data: blob:",
+  "connect-src 'none'",
+  "object-src 'none'",
+  "worker-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'"
+];
+var disableRealtimeConnections = '<script>for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "mozRTCPeerConnection"]) {Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });}</script>';
+function previewHead(framePolicy) {
+  const policy = [...offlineContent, framePolicy].join("; ");
+  return '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="' + policy + '">';
+}
+function escapeAttribute(text3) {
+  return text3.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+function sandbox(page, size = "width:100%;height:100%") {
+  return previewHead("frame-src about:") + "<style>html,body,iframe{" + size + ';border:0;margin:0;display:block;background:white}</style><iframe title="HTML \u9875\u9762\u5185\u5BB9" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' + escapeAttribute(page) + '"></iframe>';
+}
+function content(source2) {
+  return previewHead("frame-src 'none'") + disableRealtimeConnections + source2;
+}
+function buildThumbnailDocument(source2, width2, height2) {
+  const size = `width:${width2}px;height:${height2}px`;
+  return sandbox(sandbox(content(source2), size), size);
+}
 
-  CREATE TABLE IF NOT EXISTS html_page_revisions (
-    page_id TEXT NOT NULL REFERENCES html_pages (page_id) ON DELETE CASCADE,
-    revision INTEGER NOT NULL CHECK (revision >= 0),
-    updated_at_millis INTEGER NOT NULL,
-    source TEXT NOT NULL,
-    PRIMARY KEY (page_id, revision)
-  ) STRICT;
-
-  CREATE TABLE IF NOT EXISTS html_page_command_receipts (
-    owner_actor_id TEXT NOT NULL,
-    command_id TEXT NOT NULL,
-    request_fingerprint TEXT NOT NULL,
-    page_id TEXT NOT NULL,
-    entry_snapshot TEXT,
-    body_revision INTEGER,
-    PRIMARY KEY (owner_actor_id, command_id)
-  ) STRICT;
-
-  CREATE INDEX IF NOT EXISTS html_page_receipts_by_page
-    ON html_page_command_receipts (owner_actor_id, page_id);
-`;
+// src/infrastructure/adapters/html-pages/thumbnail.ts
+var width = 1280;
+var height = 800;
+var scale = 0.5;
+function candidates() {
+  if (process2.platform === "darwin") {
+    return ["/Applications", join8(homedir(), "Applications")].flatMap(
+      (root) => ["Google Chrome", "Microsoft Edge"].map(
+        (name) => join8(root, name + ".app", "Contents", "MacOS", name)
+      )
+    );
+  }
+  if (process2.platform === "win32") {
+    return [
+      process2.env.ProgramFiles,
+      process2.env["ProgramFiles(x86)"],
+      process2.env.LOCALAPPDATA
+    ].flatMap(
+      (root) => root ? [
+        join8(root, "Microsoft", "Edge", "Application", "msedge.exe"),
+        join8(root, "Google", "Chrome", "Application", "chrome.exe")
+      ] : []
+    );
+  }
+  return [];
+}
+async function browserPath() {
+  for (const path3 of candidates()) {
+    try {
+      await access(path3);
+      return path3;
+    } catch (error) {
+      if (error.code !== "ENOENT") {
+        throw error;
+      }
+    }
+  }
+  throw new Error("HTML \u7F29\u7565\u56FE\u9700\u8981\u672C\u673A\u5B89\u88C5 Chrome \u6216 Edge\u3002");
+}
+async function capture2(browser, directory, document, output) {
+  const child3 = spawn(
+    browser,
+    [
+      "--headless",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-extensions",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-sync",
+      "--proxy-server=http://127.0.0.1:9",
+      "--proxy-bypass-list=<-loopback>",
+      "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+      "--use-mock-keychain",
+      "--mute-audio",
+      "--js-flags=--max-old-space-size=96",
+      `--window-size=${width},${height}`,
+      `--force-device-scale-factor=${scale}`,
+      "--hide-scrollbars",
+      "--virtual-time-budget=500",
+      "--user-data-dir=" + join8(directory, "profile"),
+      "--screenshot=" + output,
+      pathToFileURL(document).href
+    ],
+    { stdio: "ignore", windowsHide: true, timeout: 1e4, killSignal: "SIGKILL" }
+  );
+  await new Promise((resolve, reject2) => {
+    child3.once("error", reject2);
+    child3.once("close", (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        reject2(new Error("HTML \u7F29\u7565\u56FE\u6E32\u67D3\u5931\u8D25\u6216\u8D85\u65F6\u3002"));
+      }
+    });
+  });
+}
+async function render(source2) {
+  const browser = await browserPath();
+  const directory = await mkdtemp2(join8(tmpdir2(), "studio-html-"));
+  const document = join8(directory, "index.html");
+  const output = join8(directory, "preview.png");
+  try {
+    await writeFile3(document, buildThumbnailDocument(source2, width, height));
+    await capture2(browser, directory, document, output);
+    if ((await stat(output)).size > 1024 * 1024) {
+      throw new Error("HTML \u7F29\u7565\u56FE\u8D85\u8FC7\u5927\u5C0F\u9650\u5236\u3002");
+    }
+    const bytes = await readFile6(output);
+    const png = bytes.length >= 24 && bytes.readUInt32BE(0) === 2303741511;
+    if (!png || bytes.readUInt32BE(16) !== width * scale || bytes.readUInt32BE(20) !== height * scale) {
+      throw new Error("HTML \u7F29\u7565\u56FE\u683C\u5F0F\u6216\u5C3A\u5BF8\u9519\u8BEF\u3002");
+    }
+    return bytes;
+  } finally {
+    await rm3(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+var cache = /* @__PURE__ */ new Map();
+var pending = /* @__PURE__ */ new Map();
+var slots = [Promise.resolve(), Promise.resolve()];
+var nextSlot = 0;
+function renderHtmlThumbnail(pageId, revision2, source2) {
+  const key = pageId + ":" + revision2;
+  const cached = cache.get(key);
+  if (cached) {
+    cache.delete(key);
+    cache.set(key, cached);
+    return Promise.resolve(cached);
+  }
+  const running = pending.get(key);
+  if (running) {
+    return running;
+  }
+  if (pending.size >= 24) {
+    return Promise.reject(new Error("HTML \u7F29\u7565\u56FE\u4EFB\u52A1\u7E41\u5FD9\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002"));
+  }
+  const slot = nextSlot;
+  nextSlot = (nextSlot + 1) % slots.length;
+  const task = slots[slot].then(async () => {
+    const bytes = await render(source2);
+    cache.set(key, bytes);
+    if (cache.size > 32) {
+      cache.delete(cache.keys().next().value);
+    }
+    return bytes;
+  }).finally(() => pending.delete(key));
+  pending.set(key, task);
+  slots[slot] = Promise.allSettled([task]).then(() => void 0);
+  return task;
+}
 
 // src/infrastructure/adapters/html-pages/storage.ts
 function requiredText(value) {
@@ -33749,7 +34010,14 @@ function getPage(connection, actorId2, pageId, revision2) {
   }
   const requested = revision2 ?? page.headRevision;
   const source2 = readRevision(connection, pageId, requested);
-  return source2 === void 0 ? void 0 : { entry: page.entry, revision: requested, source: source2 };
+  return source2 === void 0 ? void 0 : {
+    entry: page.entry,
+    revision: requested,
+    source: source2,
+    starter: requested === 0n && Boolean(
+      connection.prepare("SELECT 1 FROM html_page_starters WHERE page_id=?").get(pageId)
+    )
+  };
 }
 function readRevisionSummary(row) {
   return {
@@ -33842,6 +34110,215 @@ function forgetPurgedSnapshots(connection, actorId2, pageId) {
   ).run(actorId2, pageId);
 }
 
+// src/infrastructure/adapters/html-pages/notes.ts
+var columns = "note_id, page_id, revision, created, details, resolved";
+function readNote(row) {
+  return {
+    ...JSON.parse(String(row.details)),
+    noteId: String(row.note_id),
+    pageId: String(row.page_id),
+    revision: BigInt(String(row.revision)),
+    createdAtMillis: BigInt(String(row.created)),
+    resolved: row.resolved === 1n
+  };
+}
+function findNote(db, pageId, id) {
+  const stmt = db.prepare(
+    "SELECT " + columns + " FROM html_page_notes WHERE page_id=? AND note_id=?"
+  );
+  stmt.setReadBigInts(true);
+  const row = stmt.get(pageId, id);
+  return row ? readNote(row) : void 0;
+}
+function metadata(db, pageId, id) {
+  const note = findNote(db, pageId, id);
+  if (!note) {
+    throw new Error("Missing HTML note after write.");
+  }
+  return note;
+}
+function deletedReceipt(db, actor, commandId) {
+  return db.prepare(
+    "SELECT fingerprint,deleted_note_id FROM html_deleted_note_receipts WHERE actor=? AND command_id=?"
+  ).get(actor, commandId);
+}
+function noteRepository(database) {
+  return {
+    getNote(actorId2, pageId, noteId) {
+      return database.read((db) => {
+        if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
+          return;
+        }
+        const note = findNote(db, pageId, noteId);
+        return note ? { note } : void 0;
+      });
+    },
+    listNotes(actorId2, pageId, offset2) {
+      return database.read((db) => {
+        if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
+          return;
+        }
+        const stmt = db.prepare(
+          "SELECT " + columns + " FROM html_page_notes WHERE page_id=? ORDER BY rowid LIMIT 21 OFFSET ?"
+        );
+        stmt.setReadBigInts(true);
+        const rows2 = stmt.all(pageId, offset2);
+        return {
+          notes: rows2.slice(0, 20).map(readNote),
+          nextOffset: rows2.length > 20 ? offset2 + 20 : void 0
+        };
+      });
+    },
+    deleteNote(command) {
+      return database.write((db) => {
+        const { actorId: actorId2, pageId, noteId, commandId, fingerprint } = command;
+        if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
+          return rejected7("notFound");
+        }
+        const prior = deletedReceipt(db, actorId2, commandId);
+        if (prior) {
+          return prior.fingerprint === fingerprint && prior.deleted_note_id === noteId ? { noteId } : rejected7("commandConflict");
+        }
+        if (db.prepare("SELECT 1 FROM html_note_receipts WHERE actor=? AND command_id=?").get(actorId2, commandId)) {
+          return rejected7("commandConflict");
+        }
+        if (!findNote(db, pageId, noteId)) {
+          return rejected7("notFound");
+        }
+        db.prepare(
+          "INSERT INTO html_deleted_note_receipts (actor,command_id,fingerprint,page_id) SELECT actor,command_id,fingerprint,? FROM html_note_receipts WHERE note_id=?"
+        ).run(pageId, noteId);
+        db.prepare("DELETE FROM html_page_notes WHERE page_id=? AND note_id=?").run(pageId, noteId);
+        db.prepare("INSERT INTO html_deleted_note_receipts VALUES (?,?,?,?,?)").run(
+          actorId2,
+          commandId,
+          fingerprint,
+          pageId,
+          noteId
+        );
+        return { noteId };
+      });
+    },
+    writeNote(command) {
+      return database.write((db) => {
+        const { actorId: actorId2, pageId, noteId, commandId, fingerprint } = command;
+        if (findPage(db, actorId2, pageId)?.trashedAtMillis !== null) {
+          return rejected7("notFound");
+        }
+        const retired = deletedReceipt(db, actorId2, commandId);
+        if (retired) {
+          return rejected7(retired.fingerprint === fingerprint ? "notFound" : "commandConflict");
+        }
+        const receipt = db.prepare(
+          "SELECT fingerprint,note_id FROM html_note_receipts WHERE actor=? AND command_id=?"
+        ).get(actorId2, commandId);
+        if (receipt) {
+          if (receipt.fingerprint !== fingerprint) {
+            return rejected7("commandConflict");
+          }
+          return {
+            ...metadata(db, pageId, String(receipt.note_id)),
+            resolved: command.kind === "resolve"
+          };
+        }
+        if (command.kind === "create") {
+          if (!db.prepare("SELECT 1 FROM html_page_revisions WHERE page_id=? AND revision=?").get(pageId, command.revision)) {
+            return rejected7("notFound");
+          }
+          db.prepare(
+            "INSERT INTO html_page_notes (note_id,page_id,revision,created,details) VALUES (?,?,?,?,?)"
+          ).run(
+            noteId,
+            pageId,
+            command.revision,
+            command.atMillis,
+            JSON.stringify(command.details)
+          );
+        } else {
+          const result = db.prepare("UPDATE html_page_notes SET resolved=1 WHERE page_id=? AND note_id=?").run(pageId, noteId);
+          if (!result.changes) {
+            return rejected7("notFound");
+          }
+        }
+        db.prepare("INSERT INTO html_note_receipts VALUES (?,?,?,?)").run(
+          actorId2,
+          commandId,
+          fingerprint,
+          noteId
+        );
+        return metadata(db, pageId, noteId);
+      });
+    }
+  };
+}
+
+// src/infrastructure/adapters/html-pages/schema.ts
+var htmlPageSchema = `
+  CREATE TABLE IF NOT EXISTS html_pages (
+    page_id TEXT PRIMARY KEY NOT NULL,
+    owner_actor_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    updated_at_millis INTEGER NOT NULL,
+    pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)),
+    entry_version INTEGER NOT NULL CHECK (entry_version >= 0),
+    trashed_at_millis INTEGER,
+    folder_id TEXT,
+    head_revision INTEGER NOT NULL CHECK (head_revision >= 0),
+    FOREIGN KEY (owner_actor_id, folder_id) REFERENCES catalog_folders (actor_id, folder_id)
+  ) STRICT;
+
+  CREATE INDEX IF NOT EXISTS html_pages_by_owner
+    ON html_pages (owner_actor_id, trashed_at_millis, folder_id, pinned, updated_at_millis);
+
+  CREATE TABLE IF NOT EXISTS html_page_revisions (
+    page_id TEXT NOT NULL REFERENCES html_pages (page_id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL CHECK (revision >= 0),
+    updated_at_millis INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    PRIMARY KEY (page_id, revision)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS html_page_command_receipts (
+    owner_actor_id TEXT NOT NULL,
+    command_id TEXT NOT NULL,
+    request_fingerprint TEXT NOT NULL,
+    page_id TEXT NOT NULL,
+    entry_snapshot TEXT,
+    body_revision INTEGER,
+    PRIMARY KEY (owner_actor_id, command_id)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS html_page_starters (
+    page_id TEXT PRIMARY KEY REFERENCES html_pages(page_id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS html_page_notes (
+    note_id TEXT PRIMARY KEY,
+    page_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    created INTEGER NOT NULL,
+    details TEXT NOT NULL,
+    resolved INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(page_id, revision) REFERENCES html_page_revisions(page_id, revision) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS html_notes_by_page ON html_page_notes(page_id);
+  CREATE TABLE IF NOT EXISTS html_note_receipts (
+    actor TEXT NOT NULL, command_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
+    note_id TEXT NOT NULL REFERENCES html_page_notes(note_id) ON DELETE CASCADE,
+    PRIMARY KEY(actor, command_id)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS html_deleted_note_receipts (
+    actor TEXT NOT NULL, command_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
+    page_id TEXT NOT NULL REFERENCES html_pages(page_id) ON DELETE CASCADE,
+    deleted_note_id TEXT,
+    PRIMARY KEY(actor, command_id)
+  ) STRICT;
+
+  CREATE INDEX IF NOT EXISTS html_page_receipts_by_page
+    ON html_page_command_receipts (owner_actor_id, page_id);
+`;
+
 // src/infrastructure/adapters/html-pages/writes.ts
 function insertPage(connection, command) {
   if (!folderExists(connection, command.actorId, command.folderId)) {
@@ -33861,6 +34338,9 @@ function insertPage(connection, command) {
           (page_id, owner_actor_id, title, updated_at_millis, pinned, entry_version, folder_id, head_revision)
         VALUES (?, ?, ?, ?, 0, 0, ?, 0)`
   ).run(pageId, command.actorId, entry.title, entry.updatedAtMillis, entry.folderId ?? null);
+  if (command.starter) {
+    connection.prepare("INSERT INTO html_page_starters VALUES (?)").run(pageId);
+  }
   writeRevision(connection, pageId, 0n, command.atMillis, command.source);
   return { kind: "committed", entry, body: { revision: 0n, source: command.source } };
 }
@@ -33977,6 +34457,7 @@ function writeHtmlPage(connection, command) {
 function createHtmlPageRepository(database, onCommitted) {
   database.write((connection) => connection.exec(htmlPageSchema));
   return {
+    ...noteRepository(database),
     get: (actorId2, pageId, revision2) => database.read((connection) => getPage(connection, actorId2, pageId, revision2)),
     listRevisions: (actorId2, pageId, beforeRevision, pageSize) => database.read(
       (connection) => listPageRevisions(connection, actorId2, pageId, beforeRevision, pageSize)
@@ -34060,9 +34541,9 @@ function readPortableRows(connection, boardId, table) {
   if (!hasTable(connection, table)) {
     return [];
   }
-  const { columns, order } = backupRows[table];
+  const { columns: columns2, order } = backupRows[table];
   const query = connection.prepare(
-    `SELECT ${columns} FROM ${table} WHERE board_id = ? ORDER BY ${order}`
+    `SELECT ${columns2} FROM ${table} WHERE board_id = ? ORDER BY ${order}`
   );
   query.setReadBigInts(true);
   return query.all(boardId).map(
@@ -34371,12 +34852,12 @@ function decodeDetail(value) {
   }
 }
 function decodeGeometry(value) {
-  const { x, y, width, height, rotation } = value;
+  const { x, y, width: width2, height: height2, rotation } = value;
   return {
     x: storedNumber(x, "x"),
     y: storedNumber(y, "y"),
-    width: storedNumber(width, "width"),
-    height: storedNumber(height, "height"),
+    width: storedNumber(width2, "width"),
+    height: storedNumber(height2, "height"),
     rotation: storedNumber(rotation, "rotation")
   };
 }
@@ -34498,8 +34979,8 @@ var requestedObjects = "requested AS (SELECT DISTINCT value AS object_id FROM js
 var requestedOnly = "AND object_id IN (SELECT object_id FROM requested)";
 function initializeBoardHistory(connection) {
   connection.exec(boardHistorySchema);
-  const columns = connection.prepare("PRAGMA table_info(board_versions)").all();
-  if (!columns.some(({ name }) => name === "lifecycle_kind")) {
+  const columns2 = connection.prepare("PRAGMA table_info(board_versions)").all();
+  if (!columns2.some(({ name }) => name === "lifecycle_kind")) {
     connection.exec(`ALTER TABLE board_versions ADD COLUMN ${lifecycleColumn}`);
   }
 }
@@ -35522,7 +36003,7 @@ function decodeReviewTarget(value) {
     value,
     "review_target"
   );
-  const { x, y, width, height, rotation } = storedRecord(geometry, "review_target_geometry");
+  const { x, y, width: width2, height: height2, rotation } = storedRecord(geometry, "review_target_geometry");
   return {
     objectId: storedText(objectId, "object_id"),
     kind: storedText(kind, "kind"),
@@ -35531,8 +36012,8 @@ function decodeReviewTarget(value) {
     geometry: {
       x: storedNumber(x, "x"),
       y: storedNumber(y, "y"),
-      width: storedNumber(width, "width"),
-      height: storedNumber(height, "height"),
+      width: storedNumber(width2, "width"),
+      height: storedNumber(height2, "height"),
       rotation: storedNumber(rotation, "rotation")
     }
   };
@@ -35713,8 +36194,8 @@ function readReceipt3(connection, boardId, actorId2, commandId) {
 function createSuggestionQueries(connection) {
   return {
     canReviewBoard(boardId, actorId2) {
-      const access = readBoardAccess(connection, boardId, actorId2);
-      return access?.isOwner === true && access.canEdit;
+      const access2 = readBoardAccess(connection, boardId, actorId2);
+      return access2?.isOwner === true && access2.canEdit;
     },
     getReviewSource: (boardId, sourceId) => readSource2(connection, boardId, sourceId),
     getSuggestion: (boardId, proposalId) => readProposal(connection, boardId, proposalId),
@@ -36078,8 +36559,8 @@ function saveReceipt2(connection, actorId2, stored) {
 function createReader2(connection, ownerDisplayName) {
   return {
     getAccess: (boardId, actorId2) => {
-      const access = readBoardAccess(connection, boardId, actorId2);
-      return access && { canEdit: access.canEdit, isOwner: access.isOwner };
+      const access2 = readBoardAccess(connection, boardId, actorId2);
+      return access2 && { canEdit: access2.canEdit, isOwner: access2.isOwner };
     },
     isTrashedOwner: (boardId, actorId2) => isTrashedBoardOwner(connection, boardId, actorId2),
     getBoard: (boardId) => readBoard2(connection, boardId),
@@ -36708,8 +37189,8 @@ function createSharingWriter(connection) {
 function createSharingRepository(database) {
   database.write((connection) => {
     connection.exec(sharingSchema);
-    const columns = connection.prepare("PRAGMA table_info(board_sharing_members)").all();
-    if (!columns.some(({ name }) => name === "last_seen_at_millis")) {
+    const columns2 = connection.prepare("PRAGMA table_info(board_sharing_members)").all();
+    if (!columns2.some(({ name }) => name === "last_seen_at_millis")) {
       connection.exec("ALTER TABLE board_sharing_members ADD COLUMN last_seen_at_millis INTEGER");
     }
   });
@@ -36886,13 +37367,18 @@ function createWhiteboardServer(options) {
     });
     const htmlPageApplication = createHtmlPageApplication(
       createHtmlPageRepository(database, catalogChanges.publish),
-      { now: Date.now, newPageId: randomUUID2, fingerprint: digest }
+      {
+        now: Date.now,
+        newPageId: randomUUID2,
+        fingerprint: digest,
+        renderThumbnail: renderHtmlThumbnail
+      }
     );
     const archiveApplication = createArchiveImportApplication(archives, {
       newBoardId: randomUUID2,
       now: Date.now,
       digest,
-      prepareAsset: (boardId, assetId, content) => prepareBoardAsset(boardId, assetId, content, validateSvgUpload)
+      prepareAsset: (boardId, assetId, content2) => prepareBoardAsset(boardId, assetId, content2, validateSvgUpload)
     });
     const feedbackRepository = createFeedbackRepository(database);
     const feedback = createFeedbackApplication(feedbackRepository, {
@@ -36945,8 +37431,8 @@ function createWhiteboardServer(options) {
     });
     rooms = createRoomsApplication(
       createRoomsRepository(database, (connection, boardId, actorId2) => {
-        const access = readBoardAccess(connection, boardId, actorId2);
-        return access?.isOwner && !access.name ? { ...access, name: ownerDisplayName } : access;
+        const access2 = readBoardAccess(connection, boardId, actorId2);
+        return access2?.isOwner && !access2.name ? { ...access2, name: ownerDisplayName } : access2;
       }),
       { nowMillis: Date.now },
       randomUUID2(),
@@ -37044,14 +37530,14 @@ var lanHostVariable = "LUMING_STUDIO_II_LAN_HOST";
 var lanPortVariable = "LUMING_STUDIO_II_LAN_PORT";
 var privateAddress = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/u;
 function readSetting(name) {
-  const value = process2.env[name];
+  const value = process3.env[name];
   if (!value?.trim()) {
     throw new Error("Set " + name + " before starting the whiteboard service.");
   }
   return value;
 }
 function lanHost() {
-  const configured = process2.env[lanHostVariable];
+  const configured = process3.env[lanHostVariable];
   if (configured) {
     return configured;
   }
@@ -37068,7 +37554,7 @@ function lanHost() {
 }
 var actorId = readSetting(actorVariable);
 var token = Buffer.from(readSetting(tokenVariable), "utf8");
-var agentSecret = process2.env[agentTokenVariable]?.trim();
+var agentSecret = process3.env[agentTokenVariable]?.trim();
 var agentToken = agentSecret ? Buffer.from(agentSecret, "utf8") : void 0;
 function matchesToken(supplied, expected) {
   return expected !== void 0 && supplied.length === expected.length && timingSafeEqual2(supplied, expected);
@@ -37085,8 +37571,8 @@ if (matchesToken(token, agentToken)) {
   throw new Error("Studio App and Agent credentials must be distinct.");
 }
 async function managedRuntime() {
-  const instanceId = process2.env[instanceVariable];
-  const version3 = process2.env[versionVariable];
+  const instanceId = process3.env[instanceVariable];
+  const version3 = process3.env[versionVariable];
   if (instanceId === void 0 && version3 === void 0) {
     return void 0;
   }
@@ -37100,7 +37586,7 @@ async function managedRuntime() {
     version: version3,
     build,
     actorId,
-    pid: process2.pid
+    pid: process3.pid
   });
   if (!identity || !guestAssets) {
     throw new Error("Invalid managed Studio service identity.");
@@ -37109,7 +37595,7 @@ async function managedRuntime() {
 }
 function reportFailure(error) {
   const name = error instanceof Error ? error.name : "UnknownError";
-  process2.stderr.write("Whiteboard request failed (" + name + ").\n");
+  process3.stderr.write("Whiteboard request failed (" + name + ").\n");
 }
 function readOwnerDisplayName() {
   try {
@@ -37136,11 +37622,11 @@ var guestWeb = createGuestWeb2({
       return Promise.resolve(managed.guestAssets);
     }
     return loadGuestWebAssets(
-      process2.env[webRootVariable] ?? fileURLToPath(new URL("../../../web/dist/app/", import.meta.url))
+      process3.env[webRootVariable] ?? fileURLToPath(new URL("../../../web/dist/app/", import.meta.url))
     );
   },
   lanHost,
-  lanPort: Number(process2.env[lanPortVariable] ?? "0"),
+  lanPort: Number(process3.env[lanPortVariable] ?? "0"),
   bindings: {
     read: (scope2) => runtime.sharingListenerBindings.read(scope2),
     write: (scope2, binding) => runtime.sharingListenerBindings.write(scope2, binding)
@@ -37152,7 +37638,7 @@ var databasePath = readSetting(databaseVariable);
 var runtime = createWhiteboardServer({
   databasePath,
   svgPreviews: databasePath === ":memory:" ? void 0 : {
-    directory: join8(dirname2(databasePath), "svg-display-cache"),
+    directory: join9(dirname2(databasePath), "svg-display-cache"),
     worker: new URL("./svg-preview-worker.mjs", import.meta.url)
   },
   serviceLifecycle: lifecycle2?.handle,
@@ -37183,11 +37669,11 @@ var runtime = createWhiteboardServer({
   }
 });
 try {
-  const address = await runtime.listen(Number(process2.env[portVariable] ?? "0"));
+  const address = await runtime.listen(Number(process3.env[portVariable] ?? "0"));
   await Promise.all(
     runtime.activeSharingScopes().map((scope2) => guestWeb.activate(scope2).catch(reportFailure))
   );
-  process2.stdout.write(address.origin + "\n");
+  process3.stdout.write(address.origin + "\n");
 } catch (error) {
   await runtime.close();
   throw error;
@@ -37198,16 +37684,16 @@ async function shutdown() {
     await guestWeb.close();
   } catch (error) {
     reportFailure(error);
-    process2.exitCode = 1;
+    process3.exitCode = 1;
   }
   await runtime.close();
 }
 function handleShutdown() {
   shuttingDown ??= shutdown().catch((error) => {
     const message = error instanceof Error ? error.message : String(error);
-    process2.stderr.write("Could not stop the whiteboard service. " + message + "\n");
-    process2.exitCode = 1;
+    process3.stderr.write("Could not stop the whiteboard service. " + message + "\n");
+    process3.exitCode = 1;
   });
 }
-process2.once("SIGINT", handleShutdown);
-process2.once("SIGTERM", handleShutdown);
+process3.once("SIGINT", handleShutdown);
+process3.once("SIGTERM", handleShutdown);

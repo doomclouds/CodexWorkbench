@@ -14,7 +14,10 @@ import {
 import { readBoardAccess } from '../infrastructure/adapters/authorization/index.js';
 import { createCatalogRepository } from '../infrastructure/adapters/catalog/index.js';
 import { createFeedbackRepository } from '../infrastructure/adapters/feedback/index.js';
-import { createHtmlPageRepository } from '../infrastructure/adapters/html-pages/index.js';
+import {
+  createHtmlPageRepository,
+  renderHtmlThumbnail,
+} from '../infrastructure/adapters/html-pages/index.js';
 import {
   createBoardSuggestionRepository,
   createWhiteboardRepository,
@@ -215,7 +218,12 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
     });
     const htmlPageApplication = createHtmlPageApplication(
       createHtmlPageRepository(database, catalogChanges.publish),
-      { now: Date.now, newPageId: randomUUID, fingerprint: digest },
+      {
+        now: Date.now,
+        newPageId: randomUUID,
+        fingerprint: digest,
+        renderThumbnail: renderHtmlThumbnail,
+      },
     );
     const archiveApplication = createArchiveImportApplication(archives, {
       newBoardId: randomUUID,

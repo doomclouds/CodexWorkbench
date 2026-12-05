@@ -1,7 +1,7 @@
 .studio-html-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  position: relative;
   inline-size: 100%;
   block-size: 100%;
   min-inline-size: 0;
@@ -9,49 +9,6 @@
   overflow: hidden;
   background: var(--studio-ui-canvas, Canvas);
   color: var(--board-chrome-text, CanvasText);
-}
-
-.studio-html-page__header {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: var(--studio-work-header-title-gap, 9px);
-  block-size: var(--studio-work-header-height, 57px);
-  padding: var(--studio-work-header-padding, 8px 20px);
-  border-block-end: 1px solid var(--board-chrome-border, #d9d9d9);
-  background: var(--board-chrome, Canvas);
-}
-
-.studio-html-page__header h1 {
-  min-inline-size: 0;
-  margin: 0;
-  padding-inline: 7px;
-  overflow: hidden;
-  font-size: 19px;
-  font-weight: 650;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.studio-html-page__header [data-icon-only] {
-  flex-shrink: 0;
-  inline-size: 40px;
-  block-size: 40px;
-  min-inline-size: 0;
-  min-block-size: 0;
-  padding: 6px;
-  border: 0;
-  border-radius: 7px;
-  color: var(--board-chrome-muted, currentColor);
-}
-
-.studio-html-page__header [data-icon-only]:hover {
-  color: var(--board-chrome-text, CanvasText);
-  background: var(--board-chrome-hover, #f1f3f4);
-}
-
-.studio-html-page__header [data-icon-only]:hover:not(:focus-visible) {
-  outline: none;
 }
 
 .studio-html-page__preview {
@@ -83,13 +40,97 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 690px) {
-  .studio-html-page__header h1 {
-    font-size: 14px;
+.html-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+}
+.html-stage > .studio-html-page__status {
+  margin: auto;
+}
+.html-viewport {
+  position: relative;
+  flex: none;
+  height: 100%;
+  margin: auto;
+  overflow: clip;
+}
+.html-document {
+  transform-origin: top left;
+}
+.html-controls button:not(:where(.work-note-tools button)),
+.html-menu button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 36px;
+  height: 38px;
+  padding: 0 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.html-controls button:not(:where(.work-note-tools button)):hover,
+.html-controls button:not(:where(.work-note-tools button))[aria-expanded='true'],
+.html-controls button:not(:where(.work-note-tools button))[aria-pressed='true'],
+.html-menu button:hover,
+.html-menu button[aria-pressed='true'] {
+  background: var(--board-chrome-hover, #f1f3f4);
+}
+.html-controls button:not(:where(.work-note-tools button)):focus-visible,
+.html-menu button:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+}
+.html-controls svg:not(:where(.work-note-tools svg)) {
+  width: 19px;
+  height: 19px;
+}
+.html-menu {
+  display: grid;
+  min-width: 170px;
+  max-height: min(56vh, 420px);
+  overflow: auto;
+  padding: 6px;
+}
+.html-menu button {
+  justify-content: flex-start;
+}
+.html-menu span {
+  padding: 8px;
+  font-size: 13px;
+}
+.html-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px;
+  font-size: 13px;
+  background: var(--board-chrome, Canvas);
+}
+@media (max-width: 850px) {
+  .html-controls .html-wide {
+    display: none;
   }
+  .html-controls button:not(:where(.work-note-tools button)) {
+    min-width: 32px;
+    padding: 0 4px;
+    height: 34px;
+  }
+}
 
-  .studio-html-page__header [data-icon-only] {
-    inline-size: 32px;
-    block-size: 34px;
-  }
+.html-revision {
+  font-size: 13px;
+  white-space: nowrap;
+  display: block;
+  max-width: max(48px, 12vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

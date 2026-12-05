@@ -88,3 +88,29 @@ test('rejects I/O, host globals, clocks, injected code and implicit entropy', as
     assert.notDeepEqual(await ruleIds(source), [], source);
   }
 });
+
+for (const [name, filePath, originalComment] of [
+  ["contracts", "src/html-preview.ts", "// The live viewer provides the outer sandbox in React."],
+  [
+    "whiteboard-shared",
+    "src/connector-route.ts",
+    "// The two padded endpoint boxes can overlap along the lead. Each pass can exit one box.",
+  ],
+]) {
+  test(name + " rejects source comments but accepts literal comment markers", async () => {
+    const cwd = fileURLToPath(new URL("../../" + name + "/", import.meta.url));
+    const lint = new ESLint({ cwd });
+    const source = 'export const address: string = "https://example.test/";';
+    for (const [code, expected] of [
+      [source, []],
+      [originalComment + "\n" + source, ["studio/no-source-comments"]],
+      ["/* explanation */\n" + source, ["studio/no-source-comments"]],
+    ]) {
+      const [result] = await lint.lintText(code, { filePath });
+      assert.deepEqual(
+        result.messages.map(({ ruleId }) => ruleId),
+        expected,
+      );
+    }
+  });
+}

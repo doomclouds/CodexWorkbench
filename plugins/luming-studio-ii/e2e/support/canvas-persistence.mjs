@@ -82,7 +82,7 @@ export async function enableCanvasClipboard(page, studio) {
     { origin, read, write },
   );
 
-  return { reads: () => reads };
+  return { reads: () => reads, contents: () => contents };
 }
 
 export async function controlNextCanvasSave(page, studio, { boardId, action, mode }) {

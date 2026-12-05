@@ -16,6 +16,11 @@ import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-t
 
 const readSchema = z.discriminatedUnion('action', [
   z.strictObject({
+    action: z.literal('note'),
+    pageId: artifactIdentifier,
+    noteId: artifactIdentifier,
+  }),
+  z.strictObject({
     action: z.literal('source'),
     pageId: artifactIdentifier,
     revision: artifactVersion.optional(),
@@ -98,7 +103,11 @@ function operation(
   }
 }
 
-async function readHtmlPage(input: ReadInput, options: ModelToolOptions, signal: AbortSignal) {
+async function readHtmlPage(
+  input: Exclude<ReadInput, { action: 'note' }>,
+  options: ModelToolOptions,
+  signal: AbortSignal,
+) {
   const { getHtmlPage, listHtmlPageRevisions } = HtmlPageService.method;
   if (input.action === 'versions') {
     const { revisions, nextBeforeRevision } = await callModelRpc(
@@ -197,12 +206,66 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
     {
       title: '读取 HTML 页面',
       description:
-        '读取当前账号的独立 HTML 作品。source 按修订返回源码，续页用相同 pageId 和修订并传 nextCursor。versions 按 beforeRevision 分页返回修订。',
+        '读取当前账号的独立 HTML 作品。source 按修订返回源码，续页用相同 pageId 和修订并传 nextCursor。versions 按 beforeRevision 分页返回修订。note 按 pageId、noteId 返回原始版次、圈选和页面元素的语义摘录。',
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async (input, { signal }) => {
       try {
+        if (input.action === 'note') {
+          const { note } = await callModelRpc(
+            options,
+            HtmlPageService.method.getHtmlPageNote,
+            { pageId: input.pageId, noteId: input.noteId },
+            signal,
+          );
+
+          if (note?.revision === undefined) {
+            throw new Error('Missing HTML note revision.');
+          }
+
+          const {
+            pageId,
+            noteId,
+            text,
+            steps,
+            viewportWidth,
+            viewportHeight,
+            x,
+            y,
+            width,
+            height,
+            resolved,
+            targets,
+          } = note;
+
+          return {
+            content: [],
+            structuredContent: {
+              ok: true,
+              data: {
+                pageId,
+                noteId,
+                revision: note.revision.toString(),
+                text,
+                steps,
+                viewportWidth,
+                viewportHeight,
+                x,
+                y,
+                width,
+                height,
+                resolved,
+                targets: targets.map(({ nodeId, selector, tag, excerpt }) => ({
+                  nodeId,
+                  selector,
+                  tag,
+                  excerpt,
+                })),
+              },
+            },
+          };
+        }
         return {
           content: [],
           structuredContent: { ok: true, data: await readHtmlPage(input, options, signal) },

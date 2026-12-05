@@ -11,6 +11,7 @@ export interface HtmlPageSnapshot {
   readonly entry: HtmlPageEntry;
   readonly revision: bigint;
   readonly source: string;
+  readonly starter?: boolean;
 }
 
 export interface HtmlPageRevision {

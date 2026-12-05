@@ -25,6 +25,7 @@ export interface CatalogFolder {
 }
 
 export interface CatalogHtmlPageSummary {
+  readonly headRevision?: bigint;
   readonly pageId: string;
   readonly title: string;
   readonly updatedAtMillis: bigint;

@@ -7,6 +7,7 @@ import type {
   CatalogFolderPage,
   CatalogManagementService,
 } from '../../src/data/catalog/index.js';
+import { createHtmlPageService } from '../../src/data/html-pages/index.js';
 import { createControlFixture } from '../support/render-control.js';
 
 type CreateCommand = Parameters<BoardCatalogService['createBoard']>[0];
@@ -557,6 +558,61 @@ describe('legacy Workbench creation through the Studio app', () => {
       expect(subscriptions).toHaveLength(2);
     } finally {
       fixture.dispose();
+    }
+  });
+
+  it('lazily reads the HTML source revision, retries failures and keeps older entries usable', async () => {
+    const { props } = appMock();
+    const visibility = observePreviewVisibility();
+    const fixture = createControlFixture();
+    const page = {
+      pageId: 'html-a',
+      title: '活动',
+      entryVersion: 7n,
+      canManage: true,
+      pinned: false,
+    };
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      listWorks: async () => ({
+        items: [
+          { kind: 'htmlPage', page: { ...page, headRevision: 0n } },
+          { kind: 'htmlPage', page: { ...page, pageId: 'legacy' } },
+          {
+            kind: 'htmlPage',
+            page: { ...page, pageId: 'restricted', canManage: false, headRevision: 0n },
+          },
+        ],
+      }),
+    };
+    const requests: unknown[] = [];
+    const htmlPages = createHtmlPageService(async () => new Uint8Array());
+    htmlPages.getThumbnail = async (input) => {
+      requests.push(input);
+      if (requests.length === 1) {
+        throw new Error('暂时无法生成');
+      }
+
+      return 'data:image/png;base64,iVBORw0KGgo=';
+    };
+
+    try {
+      await act(async () =>
+        fixture.render(<StudioApp {...props} catalog={catalog} htmlPages={htmlPages} />),
+      );
+      await act(async () => visibility.report(false));
+      expect(requests).toEqual([]);
+      await act(async () => visibility.report(true));
+      expect(requests).toEqual([{ pageId: 'html-a', revision: 0n }]);
+      expect(fixture.host.textContent).toContain('预览暂不可用');
+      await click(fixture.host, '重试生成缩略图：活动');
+      await act(async () => visibility.report(true));
+      expect(requests).toHaveLength(2);
+      expect(fixture.host.querySelectorAll('.studio-workbench-html-preview img')).toHaveLength(1);
+      expect(fixture.host.querySelector('iframe')).toBeNull();
+    } finally {
+      fixture.dispose();
+      visibility.restore();
     }
   });
 

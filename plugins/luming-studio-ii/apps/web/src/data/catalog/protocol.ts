@@ -93,6 +93,7 @@ export function listInput(input: CatalogListRequest) {
 }
 
 function readHtmlPage({
+  headRevision,
   pageId,
   title,
   updatedAtMillis,
@@ -105,7 +106,16 @@ function readHtmlPage({
     throw new Error('目录响应缺少 HTML 页面资料。');
   }
 
-  return { pageId, title, updatedAtMillis, pinned, entryVersion, canManage, folderId };
+  return {
+    headRevision,
+    pageId,
+    title,
+    updatedAtMillis,
+    pinned,
+    entryVersion,
+    canManage,
+    folderId,
+  };
 }
 
 function readWorkItem({ item, trashedAtMillis }: WireWorkItem): CatalogWorkItem {

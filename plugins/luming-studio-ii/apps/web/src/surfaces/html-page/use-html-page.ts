@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { HtmlPageService, HtmlPageSnapshot } from '../../data/html-pages/index.js';
+import { useEffect, useRef, useState } from 'react';
+import type {
+  HtmlPageEntry,
+  HtmlPageService,
+  HtmlPageSnapshot,
+} from '../../data/html-pages/index.js';
 import { describePageProblem } from './page-problem.js';
 
 export type WatchHtmlPageChanges = (onChange: () => void, signal: AbortSignal) => void;
@@ -7,26 +11,41 @@ export type WatchHtmlPageChanges = (onChange: () => void, signal: AbortSignal) =
 type ViewerState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error'; readonly message: string }
-  | { readonly kind: 'ready'; readonly page: HtmlPageSnapshot };
-
-function accessLost(error: unknown) {
-  return (
-    error instanceof Error && 'status' in error && (error.status === 403 || error.status === 404)
-  );
-}
+  | {
+      readonly kind: 'ready';
+      readonly page: HtmlPageSnapshot;
+      readonly latest: bigint;
+      readonly historical: boolean;
+      readonly warning?: string;
+    };
 
 export function useHtmlPage(
   pageId: string,
-  service: Pick<HtmlPageService, 'get' | 'listRevisions'>,
-  watchChanges: WatchHtmlPageChanges | undefined,
+  service: HtmlPageService,
+  watchChanges?: WatchHtmlPageChanges,
 ) {
   const [state, setState] = useState<ViewerState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const checkForUpdates = useRef<() => void>(() => {});
+  const selection = useRef<AbortController | null>(null);
+
+  function failed(error: unknown) {
+    const message = describePageProblem(error, 'HTML 页面加载失败。');
+    const lost =
+      error instanceof Error && 'status' in error && (error.status === 403 || error.status === 404);
+
+    if (lost) {
+      selection.current?.abort();
+    }
+    setState((prev) =>
+      prev.kind === 'ready' && !lost ? { ...prev, warning: message } : { kind: 'error', message },
+    );
+  }
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    let revision: bigint | undefined;
+    let loaded = false;
     let queued = false;
     let pending = Promise.resolve();
 
@@ -37,22 +56,34 @@ export function useHtmlPage(
       }
 
       try {
-        if (revision !== undefined) {
-          const { revisions } = await service.listRevisions({ pageId, pageSize: 1 }, signal);
-          if (signal.aborted || revisions[0]?.revision === revision) {
-            return;
+        if (!loaded) {
+          const page = await service.get({ pageId }, signal);
+          if (!signal.aborted) {
+            loaded = true;
+            setState({ kind: 'ready', page, latest: page.revision, historical: false });
           }
+          return;
+        }
+        const result = await service.listRevisions({ pageId, pageSize: 1 }, signal);
+        if (signal.aborted) {
+          return;
         }
 
-        const page = await service.get({ pageId }, signal);
-        if (!signal.aborted) {
-          revision = page.revision;
-          setState({ kind: 'ready', page });
+        const latest = result.revisions[0]?.revision;
+        if (latest === undefined) {
+          selection.current?.abort();
+          setState({ kind: 'error', message: '找不到这个 HTML 页面。' });
+          loaded = false;
+        } else {
+          setState((prev) =>
+            prev.kind === 'ready' && latest >= prev.latest
+              ? { ...prev, latest, warning: undefined }
+              : prev,
+          );
         }
       } catch (error) {
-        if (!signal.aborted && (revision === undefined || accessLost(error))) {
-          revision = undefined;
-          setState({ kind: 'error', message: describePageProblem(error, 'HTML 页面加载失败。') });
+        if (!signal.aborted) {
+          failed(error);
         }
       }
     }
@@ -63,17 +94,56 @@ export function useHtmlPage(
         pending = pending.then(load);
       }
     }
-
+    checkForUpdates.current = refresh;
     refresh();
     watchChanges?.(refresh, signal);
-
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      selection.current?.abort();
+    };
   }, [attempt, pageId, service, watchChanges]);
 
+  async function select(revision: bigint, historical: boolean) {
+    selection.current?.abort();
+    const controller = new AbortController();
+    selection.current = controller;
+    try {
+      const page = await service.get({ pageId, revision }, controller.signal);
+      if (!controller.signal.aborted) {
+        setState((prev) => {
+          if (prev.kind !== 'ready') {
+            return prev;
+          }
+
+          const latest = page.entry.headRevision ?? page.revision;
+          const entry =
+            prev.page.entry.entryVersion > page.entry.entryVersion ? prev.page.entry : page.entry;
+
+          return {
+            kind: 'ready',
+            page: { ...page, entry },
+            latest: latest > prev.latest ? latest : prev.latest,
+            historical,
+          };
+        });
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        failed(error);
+      }
+    }
+  }
+
+  function updateEntry(entry: HtmlPageEntry) {
+    setState((prev) =>
+      prev.kind === 'ready' && entry.entryVersion >= prev.page.entry.entryVersion
+        ? { ...prev, page: { ...prev.page, entry } }
+        : prev,
+    );
+  }
   function retry() {
     setState({ kind: 'loading' });
     setAttempt((previous) => previous + 1);
   }
-
-  return { state, retry };
+  return { state, retry, refresh: () => checkForUpdates.current(), select, updateEntry, failed };
 }

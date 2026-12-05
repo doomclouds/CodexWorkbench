@@ -32,6 +32,7 @@ interface HtmlPageCreate extends HtmlPageWriteContext {
   readonly title: string;
   readonly folderId?: string;
   readonly source: string;
+  readonly starter?: boolean;
 }
 
 interface HtmlPageSave extends HtmlPageWriteContext {
@@ -63,7 +64,41 @@ export type HtmlPageWriteResult =
       readonly body?: { readonly revision: bigint; readonly source: string };
     };
 
+export interface HtmlNoteDetails {
+  targets: { nodeId: string; selector: string; tag: string; excerpt: string }[];
+  text: string;
+  steps: string;
+  viewportWidth: number;
+  viewportHeight: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+export interface HtmlNote extends HtmlNoteDetails {
+  pageId: string;
+  noteId: string;
+  revision: bigint;
+  createdAtMillis: bigint;
+  resolved: boolean;
+}
+export type NoteCommand = HtmlPageWriteContext & { pageId: string; noteId: string } & (
+    | { kind: 'create'; revision: bigint; details: HtmlNoteDetails }
+    | { kind: 'resolve' }
+  );
+export interface DeleteNoteCommand extends HtmlPageWriteContext {
+  pageId: string;
+  noteId: string;
+}
 export interface HtmlPageRepository {
+  deleteNote(command: DeleteNoteCommand): { noteId: string } | HtmlPageRejected;
+  writeNote(command: NoteCommand): HtmlNote | HtmlPageRejected;
+  getNote(actorId: string, pageId: string, noteId: string): { note: HtmlNote } | undefined;
+  listNotes(
+    actorId: string,
+    pageId: string,
+    offset: number,
+  ): { notes: HtmlNote[]; nextOffset?: number } | undefined;
   get(actorId: string, pageId: string, revision?: bigint): HtmlPageSnapshot | undefined;
   listRevisions(
     actorId: string,

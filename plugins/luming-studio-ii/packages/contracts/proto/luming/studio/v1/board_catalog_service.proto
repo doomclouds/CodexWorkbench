@@ -63,6 +63,7 @@ message CatalogHtmlPageSummary {
   optional uint64 entry_version = 5;
   bool can_manage = 6;
   optional string folder_id = 7;
+  optional uint64 head_revision = 8;
 }
 
 message CatalogFolder {

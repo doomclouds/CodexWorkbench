@@ -108,8 +108,13 @@ const accepted = [
   ],
   [htmlSurface, "import type { HtmlPageService } from '../../data/html-pages/index.js';"],
   [htmlSurface, "import { Button } from '../../ui/base/index.js';"],
+  [
+    htmlPreview,
+    "import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';",
+  ],
   [htmlData, `import { HtmlPageService } from '${htmlProtocol}';`],
   ['src/app/main.tsx', "import { createHtmlPageService } from '../data/html-pages/index.js';"],
+  [htmlPreview, 'frame.contentWindow.postMessage(area, origin, [port]);'],
   [htmlPreview, '<iframe title="HTML preview" sandbox="allow-scripts" srcDoc={pageDocument} />;'],
   ['src/platform/mcp/protocol.ts', `import { panelOperation } from '${panelProtocol}';`],
   [
@@ -388,6 +393,13 @@ const rejected = [
     'dependency',
   ],
   [
+    'sandbox outside preview',
+    htmlSurface,
+    "import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';",
+    boundary,
+    'protocol',
+  ],
+  [
     'the HTML page Surface importing generated Protobuf',
     htmlSurface,
     `import type { HtmlPageService } from '${htmlProtocol}';`,
@@ -405,6 +417,12 @@ const rejected = [
     htmlSurface,
     'const read = (file: File) => file.text();',
     'base/no-file-reads',
+  ],
+  [
+    'another component using the preview messaging window',
+    htmlSurface,
+    'frame.contentWindow.postMessage(area, origin);',
+    embeddedMarkup,
   ],
   [
     'another component mounting the HTML preview frame',

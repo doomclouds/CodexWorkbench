@@ -1,27 +1,3 @@
-.whiteboard-chrome {
-  position: relative;
-  z-index: 20;
-  display: flex;
-  box-sizing: border-box;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  block-size: var(--studio-work-header-height, 57px);
-  padding: var(--studio-work-header-padding, 8px 20px);
-  border-block-end: 1px solid var(--board-chrome-border, #d9d9d9);
-  color: var(--board-chrome-text, CanvasText);
-  background: var(--board-chrome, Canvas);
-}
-
-.whiteboard-chrome__identity {
-  display: flex;
-  min-inline-size: 0;
-  flex: 1;
-  align-items: center;
-  gap: var(--studio-work-header-title-gap, 9px);
-}
-
 .whiteboard-editor:has(.whiteboard-chrome--document) {
   --whiteboard-document-header-height: 52px;
   --whiteboard-document-feedback-space: 72px;
@@ -29,6 +5,11 @@
 }
 
 .whiteboard-chrome.whiteboard-chrome--document {
+  z-index: 20;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  color: var(--board-chrome-text, CanvasText);
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
@@ -40,48 +21,19 @@
   background: transparent;
 }
 
-.whiteboard-chrome--document .whiteboard-chrome__action {
+.whiteboard-chrome--document .work-note-tools > button {
   inline-size: 32px;
   block-size: 32px;
   border-radius: 7px;
 }
 
-.whiteboard-chrome--document .whiteboard-chrome__comment-list {
+.whiteboard-chrome--document .work-note-tools > .work-note-tools__list {
   inline-size: 22px;
 }
 
-.whiteboard-chrome--document .whiteboard-chrome__annotation > svg {
+.whiteboard-chrome--document .work-note-tools__annotation > svg {
   inline-size: 17px;
   block-size: 17px;
-}
-
-.whiteboard-chrome__name {
-  box-sizing: border-box;
-  inline-size: clamp(110px, 22vw, 242px);
-  min-inline-size: 40px;
-  padding: 4px 6px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  font-size: 19px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-}
-
-.whiteboard-chrome__name:hover:not([readonly]),
-.whiteboard-chrome__name:focus {
-  border-color: var(--board-chrome-border, #d9d9d9);
-}
-
-.whiteboard-chrome__name:focus {
-  background: var(--board-chrome-hover, #f1f3f4);
-}
-
-.whiteboard-chrome__name:focus-visible {
-  outline: 2px solid var(--studio-ui-focus, Highlight);
-  outline-offset: 1px;
 }
 
 .whiteboard-chrome__status {
@@ -145,21 +97,6 @@
   color: var(--studio-ui-accent, #eb6c36);
 }
 
-.whiteboard-chrome__actions,
-.whiteboard-chrome__comments {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-}
-
-.whiteboard-chrome__actions {
-  gap: 14px;
-}
-
-.whiteboard-chrome__comments {
-  gap: 1px;
-}
-
 .whiteboard-chrome__action {
   position: relative;
   display: inline-flex;
@@ -179,7 +116,7 @@
 }
 
 @media (width > 690px) {
-  .whiteboard-chrome__action:not(.whiteboard-chrome__comment-list) > svg {
+  .whiteboard-chrome__action > svg {
     inline-size: 21px;
     block-size: 21px;
   }
@@ -234,28 +171,6 @@
   box-shadow: 0 0 0 2px var(--board-chrome, Canvas);
 }
 
-.whiteboard-chrome__annotation[aria-pressed='true'] {
-  color: var(--studio-ui-accent, #eb6c36);
-  background: color-mix(in srgb, var(--studio-ui-accent, #eb6c36) 16%, transparent);
-}
-
-.whiteboard-chrome__comment-list {
-  inline-size: 23px;
-  block-size: 33px;
-  padding: 3px;
-  border-radius: 7px;
-}
-
-.whiteboard-chrome__comment-dot {
-  position: absolute;
-  inset-block-start: 5px;
-  inset-inline-end: 5px;
-  inline-size: 5px;
-  block-size: 5px;
-  border-radius: 50%;
-  background: var(--studio-ui-accent, #eb6c36);
-}
-
 .whiteboard-chrome__selection-viewing {
   inline-size: 29px;
   block-size: 30px;
@@ -263,35 +178,17 @@
 }
 
 @media (max-width: 690px) {
-  .whiteboard-chrome {
-    gap: 4px;
-  }
-
-  .whiteboard-chrome__actions {
-    gap: 3px;
-  }
-
-  .whiteboard-chrome__name {
-    inline-size: clamp(90px, 25vw, 170px);
-    font-size: 13px;
-    padding: 3px;
-  }
-
   .whiteboard-chrome__back {
     inline-size: 32px;
     block-size: 34px;
   }
 
-  .whiteboard-chrome__actions .whiteboard-chrome__action {
+  .whiteboard-chrome__action:not(.whiteboard-chrome__back, .whiteboard-chrome__selection-viewing) {
     inline-size: 32px;
     block-size: 32px;
   }
 
   .whiteboard-chrome__share-label {
     display: none;
-  }
-
-  .whiteboard-chrome__actions .whiteboard-chrome__comment-list {
-    inline-size: 22px;
   }
 }

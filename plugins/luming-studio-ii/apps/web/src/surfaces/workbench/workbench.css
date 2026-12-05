@@ -1202,3 +1202,36 @@
     animation: none;
   }
 }
+
+.studio-workbench-html-preview {
+  --catalog-thumbnail-padding: 0;
+}
+
+.studio-workbench-html-preview .studio-catalog-thumbnail img {
+  object-position: top center;
+}
+
+.studio-workbench-html-preview .studio-catalog-thumbnail:has(small) {
+  position: static;
+  padding: 0;
+  background: transparent;
+  color: var(--workbench-muted);
+  font-size: 12px;
+}
+
+.studio-workbench-retry-thumbnail {
+  display: none;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--workbench-border);
+  border-radius: 6px;
+  background: var(--workbench-soft);
+  color: inherit;
+  cursor: pointer;
+}
+
+.studio-workbench-card:has([data-preview-failed]) > .studio-workbench-retry-thumbnail {
+  display: block;
+}

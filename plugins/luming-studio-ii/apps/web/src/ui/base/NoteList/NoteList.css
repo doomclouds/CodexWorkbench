@@ -1,0 +1,79 @@
+.note-list__controls {
+  margin: 0 0 6px;
+  border-bottom: 1px solid var(--board-float-border);
+}
+.note-list__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 9px 0;
+}
+.note-list__filters label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.note-list__filters input {
+  margin: 0;
+  accent-color: var(--studio-ui-accent);
+}
+.note-list__threads {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.note-list__item {
+  min-width: 0;
+  border-bottom: 1px solid var(--board-float-border);
+}
+.note-list__item[data-expanded] {
+  margin: 6px 0;
+  padding: 9px;
+  border: 1px solid var(--board-float-border);
+  border-inline-start: 2px solid var(--studio-ui-accent);
+  border-radius: 10px;
+  background: var(--board-soft);
+}
+.note-list__row {
+  display: block;
+  width: 100%;
+  padding: 10px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.note-list__row:hover,
+.note-list__row:focus-visible {
+  background: var(--board-chrome-hover);
+}
+.note-list__row[data-resolved] > .note-list__summary {
+  color: var(--board-chrome-muted);
+}
+.note-list__summary {
+  display: -webkit-box;
+  margin: 7px 0 0 7px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--board-float-border);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.note-list__empty {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 16px 8px;
+  color: var(--board-chrome-muted);
+}
+.note-list__empty p {
+  margin: 0;
+}

@@ -73,14 +73,35 @@ function openingBoard(args: unknown) {
   return { valid: false } as const;
 }
 
+function createDraftSender(app: App, extensions: OpenAIExtensions) {
+  const message = extensions.message;
+  if (!message || !app.getHostCapabilities()?.message?.text) {
+    return undefined;
+  }
+
+  return async (title: string, text: string, signal: AbortSignal) => {
+    signal.throwIfAborted();
+    const response = await message.send(
+      {
+        role: 'user',
+        content: [{ type: 'text', text, _meta: { 'openai/title': title } }],
+        _meta: { 'openai/message': { target: 'active', send: false } },
+      },
+      { signal },
+    );
+    signal.throwIfAborted();
+    if (response.isError) {
+      throw new Error('宿主尚未确认已附加备注或指令，请检查对话输入框后重试。');
+    }
+  };
+}
+
 function createReviewAttachment(
-  app: App,
-  extensions: OpenAIExtensions,
+  sendDraft: ReturnType<typeof createDraftSender>,
   navigation: ReturnType<typeof createMcpNavigation>,
   lifetime: AbortSignal,
 ) {
-  const message = extensions.message;
-  if (!message || !app.getHostCapabilities()?.message?.text) {
+  if (!sendDraft) {
     return undefined;
   }
 
@@ -119,27 +140,11 @@ function createReviewAttachment(
       }),
       '以用户在当前对话中发送的任务为准。',
     ].join('\n');
-    const response = await message.send(
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'text',
-            text,
-            _meta: {
-              'openai/title': targetLabel ? '白板备注 · ' + targetLabel.slice(0, 48) : '白板备注',
-            },
-          },
-        ],
-        _meta: { 'openai/message': { target: 'active', send: false } },
-      },
-      { signal },
+    await sendDraft(
+      targetLabel ? '白板备注 · ' + targetLabel.slice(0, 48) : '白板备注',
+      text,
+      signal,
     );
-
-    signal.throwIfAborted();
-    if (response.isError) {
-      throw new Error('宿主尚未确认已附加备注，请检查对话输入框后重试。');
-    }
   };
 }
 
@@ -283,6 +288,7 @@ export async function connectMcpApp(onClosed: () => void) {
     });
   }
   ready = true;
+  const sendDraft = createDraftSender(app, extensions);
 
   return {
     navigation,
@@ -291,7 +297,17 @@ export async function connectMcpApp(onClosed: () => void) {
     postProtobuf: transport.postProtobuf,
     postArchive: transport.postArchive,
     downloadFile: createMcpDownload(app, signal),
-    attachReviewSource: createReviewAttachment(app, extensions, navigation, signal),
+    attachReviewSource: createReviewAttachment(sendDraft, navigation, signal),
+    attachHtmlDraft:
+      sendDraft &&
+      (async (pageId: string, title: string, text: string) => {
+        const location = navigation.read();
+        if (location.kind !== 'html-page' || location.pageId !== pageId || !isIdentifier(pageId)) {
+          throw new Error('请从当前 HTML 页面附加指令。');
+        }
+
+        await sendDraft(title.slice(0, 64), text, signal);
+      }),
     handleBoardLoadFailure(boardId: string, error: unknown) {
       const unavailable =
         error instanceof StudioMcpRequestError && (error.status === 403 || error.status === 404);

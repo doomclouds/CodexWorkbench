@@ -20,6 +20,7 @@ export interface AnchoredPopoverProps {
   label?: string;
   placement?: AnchoredPopoverPlacement;
   align?: OverlayAlignment;
+  arrow?: boolean;
   persistent?: boolean;
   portalRoot?: HTMLElement | null;
   initialFocus?: () => void;
@@ -48,6 +49,7 @@ function AnchoredPopoverLayer({
   label,
   placement,
   align,
+  arrow,
   persistent,
   onRequestClose,
 }: AnchoredPopoverLayerProps) {
@@ -61,6 +63,7 @@ function AnchoredPopoverLayer({
     <div
       ref={layer}
       className="studio-ui-anchored-popover"
+      data-arrow={arrow || undefined}
       role={label ? 'dialog' : undefined}
       aria-label={label}
     >

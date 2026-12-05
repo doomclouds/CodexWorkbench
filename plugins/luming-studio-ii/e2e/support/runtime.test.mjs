@@ -11,6 +11,12 @@ test("the Studio II browser proxy only adds the published HTML page POST operati
     "SaveHtmlPage",
     "ManageHtmlPage",
     "ListHtmlPageRevisions",
+    "CreateHtmlPageNote",
+    "ResolveHtmlPageNote",
+    "DeleteHtmlPageNote",
+    "GetHtmlPageNote",
+    "ListHtmlPageNotes",
+    "GetHtmlPageThumbnail",
   ]) {
     const url = new URL(base + method);
     assert.equal(allowedRoute(url, "POST"), true);

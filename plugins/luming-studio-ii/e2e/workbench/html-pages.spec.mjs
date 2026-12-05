@@ -1,12 +1,31 @@
-import { expect, htmlPageFrame, screenshot, test } from "../support/studio.mjs";
+import {
+  enableCanvasClipboard,
+  expect,
+  htmlPageFrame,
+  readCardCover,
+  screenshot,
+  test,
+} from "../support/studio.mjs";
 
 const workTitle = "已保存的 HTML 页面";
 const folderPageTitle = "发布检查页面";
 const untitledPage = "未命名 HTML 页面";
 const library = "作品库";
+const commentCursor = /M4%2028V16a12.*4 28, pointer/i;
 const source = `<!doctype html>
 <meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 24px; color: #213655; background: #eef3fc; font: 18px system-ui; }
+  main { padding: 24px; background: white; border-top: 8px solid #2863ac; }
+  input, button { font: inherit; padding: 8px; max-width: 90%; }
+  #phone { display: none; }
+  @media (width: 390px) { #phone { display: block; } }
+  #desktop { display: none; }
+  @media (width: 1280px) { #desktop { display: block; } }
+</style>
 <main>
+  <div id="phone">手机布局</div><div id="desktop">桌面布局</div>
+  <label>姓名 <input /></label>
   <h1>发布计数器</h1>
   <p id="access">正在核对隔离</p><button id="add">增加次数</button><p id="count">次数：0</p>
 </main>
@@ -71,12 +90,12 @@ async function newPageAddress(page) {
   await expect(heading(page, untitledPage)).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBeTruthy();
   await expect(button(page, "编辑源码")).toHaveCount(0);
-  await expect(button(page, "修订历史")).toHaveCount(0);
+  await expect(page.getByLabel("当前版本 r0", { exact: true })).toBeVisible();
 
   return page.url();
 }
 
-test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，服务更新在查看时生效", async ({
+test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，主动切换后查看新版与只读历史", async ({
   page,
   studio,
 }, testInfo) => {
@@ -94,6 +113,11 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，服务更新�
     );
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
+    await button(page, "切换为卡片视图").click();
+    await expect
+      .poll(async () => (await readCardCover(pageCard(page, workTitle))).state, { timeout: 20000 })
+      .toBe("ready");
+    await screenshot(page, testInfo, "html-card-initial-screen");
     await pageCard(page, workTitle).click();
     await expect(heading(page, workTitle)).toBeVisible();
     await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe(work.id);
@@ -102,20 +126,75 @@ test("[WB-HTML-WORK-01] 已保存的 HTML 页面可隔离运行，服务更新�
 
   await test.step("浏览器界面提供隔离查看和页面内部交互", async () => {
     await expect(button(page, "编辑源码")).toHaveCount(0);
-    await expect(button(page, "修订历史")).toHaveCount(0);
+    await expect(button(page, "版本历史")).toBeVisible();
     await expect(button(page, "导入 HTML")).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: "HTML 源码", exact: true })).toHaveCount(0);
     await expectSavedPage(page, "发布计数器");
     await screenshot(page, testInfo, "html-page-viewer-isolated");
   });
 
+  const frame = htmlPageFrame(page);
+  const name = frame.getByRole("textbox", { name: "姓名" });
+  await test.step("切换实际视口，保留姓名和计数", async () => {
+    await name.fill("测试访客");
+    for (const [size, layout] of [
+      ["手机 · 390 px", "手机布局"],
+      ["桌面 · 1280 px", "桌面布局"],
+    ]) {
+      await button(page, "预览尺寸").click();
+      await button(page, size).click();
+      await expect(frame.getByText(layout, { exact: true })).toBeVisible();
+      await expect(name).toHaveValue("测试访客");
+      await screenshot(
+        page,
+        testInfo,
+        layout === "手机布局" ? "html-preview-mobile" : "html-preview-desktop",
+      );
+    }
+    await expect(button(page, "演示")).toHaveCount(0);
+    await expect(button(page, "更多操作")).toHaveCount(0);
+    await expect(frame.getByText("次数：1", { exact: true })).toBeVisible();
+  });
+
   const updatedTitle = "新版发布计数器";
-  await test.step("通过页面服务保存新版，在当前查看页读到更新", async () => {
+  await test.step("保存后旧版继续运行，点查看新版才重置", async () => {
     await studio.saveHtmlPage(work, source.replace("发布计数器", updatedTitle));
+    await expect(button(page, "查看新版")).toBeVisible();
+    await expect(name).toHaveValue("测试访客");
+    await expect(frame.getByText("次数：1", { exact: true })).toBeVisible();
+    await screenshot(page, testInfo, "html-revision-pending");
+    await button(page, "查看新版").click();
+    await expect(page.getByLabel("当前版本 r1", { exact: true })).toBeVisible();
+    await expect(name).toHaveValue("");
     await expectSavedPage(page, updatedTitle);
     await expect(heading(htmlPageFrame(page), "发布计数器")).toHaveCount(0);
     await expect(page).toHaveURL(url);
     await screenshot(page, testInfo, "html-page-live-revision");
+  });
+
+  await test.step("从历史面板预览旧版并返回最新版", async () => {
+    await button(page, "版本历史").click();
+    const panel = page.getByRole("dialog", { name: "版本历史面板" });
+    await expect(heading(panel, "版本历史")).toBeVisible();
+    await expect(panel).toHaveCSS("content", '""', { pseudo: "before" });
+    await button(frame, "增加次数").click();
+    await expect(panel).toBeHidden();
+    await button(page, "版本历史").click();
+    await button(panel, "关闭版本历史").click();
+    await expect(button(page, "版本历史")).toBeFocused();
+    await button(page, "版本历史").click();
+    await button(panel, "展开版本 0").click();
+    await screenshot(page, testInfo, "html-history-panel");
+    await button(panel, "预览版本").click();
+    await expect(button(panel, "返回当前版本").first()).toBeVisible();
+    await expect(heading(htmlPageFrame(page), "发布计数器")).toBeVisible();
+    await screenshot(page, testInfo, "html-readonly-history");
+    await page.keyboard.press("Escape");
+    await expect(heading(htmlPageFrame(page), updatedTitle)).toBeVisible();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expectSavedPage(page, updatedTitle);
   });
 
   await test.step("返回工作台并从原作品入口重开新版", async () => {
@@ -217,10 +296,14 @@ test("[WB-HTML-WORK-03] 根目录快捷入口新建 HTML 页面，刷新工作�
   page,
   studio,
 }, testInfo) => {
+  const clipboard = await enableCanvasClipboard(page, studio);
   await page.goto(studio.url);
   const creation = page.getByRole("region", { name: "新建作品", exact: true });
   await button(creation, "新建 HTML 页面").click();
   const url = await newPageAddress(page);
+  await button(page, "复制生成指令").click();
+  await expect(page.getByText("已复制指令，请粘贴到 Codex 对话。")).toBeVisible();
+  expect(clipboard.contents()).toContain(new URL(url).searchParams.get("page"));
   await screenshot(page, testInfo, "new-html-page-viewer");
 
   await button(page, "返回工作台").click();
@@ -251,11 +334,280 @@ test("[WB-HTML-WORK-04] 窄窗的长作品名不裁切 HTML 正文右侧控件",
     await pageCard(page, title).click();
     await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe(work.id);
     await expect(heading(page, title)).toBeInViewport({ ratio: 1 });
+    for (const label of ["预览尺寸", "版本历史", "备注", "备注列表"]) {
+      await expect(button(page, label)).toBeInViewport({ ratio: 1 });
+    }
+    await expect(button(page, "切换为暗色主题")).toHaveCount(0);
+    await expect(button(page, "切换为明亮主题")).toHaveCount(0);
     const authored = htmlPageFrame(page);
     const run = button(authored, "运行预览");
     await expect(run).toBeInViewport({ ratio: 1 });
     await screenshot(page, testInfo, "narrow-long-html-title-" + colorScheme);
     await run.click();
-    await expect(button(authored, "已运行")).toBeVisible();
+    const active = button(authored, "已运行");
+    await expect(active).toBeVisible();
+    await button(page, "备注").click();
+    const box = await active.boundingBox();
+    const x = box.x + box.width - 3;
+    const y = box.y + box.height - 3;
+    await page.mouse.move(x, y);
+    const hint = page.getByRole("tooltip");
+    await expect(hint).toContainText("已运行");
+    await expect(hint).toHaveCSS("cursor", commentCursor);
+    await expect(hint).toBeInViewport({ ratio: 1 });
+    await screenshot(page, testInfo, "html-edge-hover-" + colorScheme);
+    await page.mouse.click(x, y);
+    const editor = page.getByRole("dialog", { name: "原型备注" });
+    await expect(editor).toHaveCSS(
+      "background-color",
+      colorScheme === "light" ? "rgb(255, 253, 249)" : "rgb(45, 38, 33)",
+    );
+    await expect(button(page, "保存备注")).toBeVisible();
+    const text = page.getByRole("textbox", { name: "备注内容" });
+    await text.fill("将丢弃");
+    await button(page, "取消").click();
+    await expect(page.getByRole("button", { name: /框选备注位置/ })).toBeVisible();
+    await page.mouse.click(x, y);
+    await expect(text).toHaveValue("");
+    await button(page, "取消").click();
+    await expect(active).toBeVisible();
   }
+});
+
+test("[WB-HTML-WORK-05] 缩放和滚动后框选成功提示，换版仍可回读备注并复制准确的指令", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const registration = `<!doctype html>
+<style>
+  body { color: #213655; background: #eef3fc; font: 24px system-ui; }
+  main { margin: 150vh auto 20px; padding: 32px; max-width: 620px; background: white; }
+  button { font: inherit; padding: 8px 28px; }
+</style>
+<main>
+  <h1>城市漫步报名</h1>
+  <button onclick="this.hidden=true; document.querySelector('h2').hidden=false">提交报名</button>
+  <h2 data-studio-id="result" hidden>报名成功</h2>
+  <button onclick="document.querySelector('h2').remove()">清除成功提示</button>
+  <aside style="position:fixed;top:16px;left:16px"><button onclick="this.nextElementSibling.value++">测试计数</button><output aria-label="测试计数结果">0</output></aside>
+</main>`;
+  const work = await studio.seedHtmlPage({ title: workTitle, source: registration });
+  const clipboard = await enableCanvasClipboard(page, studio);
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.goto(studio.url);
+  await pageCard(page, workTitle).click();
+  await button(page, "预览尺寸").click();
+  await button(page, "桌面 · 1280 px").click();
+  const frame = htmlPageFrame(page);
+  await button(frame, "提交报名").click();
+  const result = heading(frame, "报名成功");
+  await result.scrollIntoViewIfNeeded();
+
+  await test.step("在缩放后的原型里悬停和框选动态提示", async () => {
+    await button(page, "备注").click();
+    const overlay = page.getByRole("button", { name: /框选备注位置/ });
+    const area = await result.boundingBox();
+    await page.mouse.move(area.x + 18, area.y + area.height / 2);
+    const hint = page.getByRole("tooltip");
+    await expect(hint).toContainText("报名成功");
+    await expect(overlay).toHaveCSS("cursor", commentCursor);
+    await expect(hint).toHaveCSS("cursor", commentCursor);
+    await screenshot(page, testInfo, "html-note-hover");
+    await page.mouse.move(area.x + 6, area.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(area.x + 105, area.y + area.height - 3, { steps: 5 });
+    await page.mouse.up();
+    await page.getByRole("textbox", { name: "备注内容" }).fill("改为报名已确认");
+    await page.getByText("复现步骤（可选）", { exact: true }).first().click();
+    await page.getByRole("textbox", { name: /复现步骤/ }).fill("滚动到底部并提交");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("textbox", { name: "备注内容" })).toBeHidden();
+    await page.mouse.click(area.x + 18, area.y + area.height / 2);
+    await expect(page.getByRole("textbox", { name: "备注内容" })).toHaveValue("改为报名已确认");
+    await expect(page.getByText("报名成功", { exact: false }).first()).toBeVisible();
+    const attach = page.getByRole("checkbox", { name: "复制修改指令" });
+    await expect(attach).not.toBeChecked();
+    await attach.check();
+    await screenshot(page, testInfo, "html-note-selection");
+    await button(page, "保存备注").click();
+    await expect(page.getByText("已复制修改指令", { exact: true })).toBeVisible();
+    expect(clipboard.contents()).toContain(work.id);
+    await button(page, "关闭备注").click();
+    await expect(result).toBeVisible();
+  });
+
+  const notes = await studio.readHtmlPageNotes(work);
+  expect(notes).toHaveLength(1);
+  const [note] = notes;
+  expect(note).toMatchObject({ pageId: work.id, revision: work.revision, viewportWidth: 1280 });
+  expect(note.targets).toContainEqual(
+    expect.objectContaining({
+      nodeId: "result",
+      selector: '[data-studio-id="result"]',
+      excerpt: "报名成功",
+    }),
+  );
+  await test.step("从针点打开备注，目标消失后拒绝错位定位", async () => {
+    const pin = button(page, "备注 · 改为报名已确认");
+    await expect(pin).toBeInViewport();
+    await pin.click();
+    await expect(page.getByRole("dialog", { name: "原型备注" })).toContainText("改为报名已确认");
+    const pinDetail = page.getByRole("dialog", { name: "原型备注" });
+    await screenshot(page, testInfo, "html-pin-detail");
+    await button(pinDetail, "备注操作").click();
+    const actions = page.getByRole("menu", { name: "备注操作" });
+    await expect(actions).toBeVisible();
+    await pinDetail.getByText("改为报名已确认", { exact: true }).click();
+    await expect(actions).toBeHidden();
+    await expect(pinDetail).toBeVisible();
+    await button(pinDetail, "备注操作").click();
+    await expect(actions).toBeVisible();
+    const left = await button(page, "返回工作台").boundingBox();
+    const right = await button(page, "备注列表").boundingBox();
+    await page.mouse.click((left.x + right.x) / 2, left.y);
+    await expect(actions).toBeHidden();
+    await expect(pinDetail).toBeHidden();
+    await pin.click();
+    await button(pinDetail, "备注操作").click();
+    await button(frame, "测试计数").click();
+    await expect(frame.getByLabel("测试计数结果")).toHaveText("1");
+    await expect(actions).toBeHidden();
+    await expect(pinDetail).toBeHidden();
+    await screenshot(page, testInfo, "html-dismiss-pin");
+    const hit = await result.boundingBox();
+    await page.mouse.move(hit.x + hit.width / 2, hit.y + hit.height / 2);
+    await page.mouse.wheel(0, -2400);
+    await expect(result).not.toBeInViewport();
+    await expect(pin).toBeHidden();
+    await button(page, "备注列表").click();
+    const currentList = page.getByRole("dialog", { name: "所有备注" });
+    await button(currentList, "展开备注 · 改为报名已确认").click();
+    await button(currentList, "备注操作").click();
+    await page.getByRole("menuitem", { name: "定位备注" }).click();
+    await expect(result).toBeInViewport();
+    await expect(pin).toBeInViewport();
+    await button(currentList, "关闭所有备注").click();
+    await button(page, "备注").click();
+    const target = await result.boundingBox();
+    await page.mouse.click(target.x + 24, target.y + target.height / 2);
+    await page.getByRole("textbox", { name: "备注内容" }).fill("复核同一标题的字重");
+    await button(page, "保存备注").click();
+    await expect(page.getByText("备注已保存", { exact: true })).toBeVisible();
+    await button(page, "关闭备注").click();
+    await button(page, "2 条备注").click();
+    const cluster = page.getByRole("menu", { name: "此处的备注" });
+    await button(frame, "测试计数").click();
+    await expect(frame.getByLabel("测试计数结果")).toHaveText("2");
+    await expect(cluster).toBeHidden();
+    await screenshot(page, testInfo, "html-dismiss-cluster");
+    await button(page, "2 条备注").click();
+    await cluster.getByRole("menuitem", { name: /复核同一标题的字重/ }).click();
+    await expect(page.getByRole("dialog", { name: "原型备注" })).toContainText(
+      "复核同一标题的字重",
+    );
+    await button(page, "关闭备注").click();
+    await button(frame, "清除成功提示").click();
+    await expect(result).toBeHidden();
+    await expect(pin).toBeHidden();
+    await button(page, "备注列表").click();
+    const list = page.getByRole("dialog", { name: "所有备注" });
+    await button(list, "展开备注 · 改为报名已确认").click();
+    await expect(page.getByText(/当前画面没有匹配的元素/)).toBeVisible();
+    await screenshot(page, testInfo, "html-missing-target");
+    await button(list, "关闭所有备注").click();
+    await page.reload();
+    const group = button(page, "2 条备注");
+    await expect(group).toBeHidden();
+    await button(frame, "提交报名").click();
+    await expect(group).toBeInViewport();
+  });
+  await test.step("从聚合针点删除一条，另一条仍可定位", async () => {
+    await button(page, "2 条备注").click();
+    const cluster = page.getByRole("menu", { name: "此处的备注" });
+    await cluster.getByRole("menuitem", { name: /复核同一标题的字重/ }).click();
+    const detail = page.getByRole("dialog", { name: "原型备注" });
+    await runMenuAction(detail, "备注操作", "删除");
+    const confirm = detail.getByRole("group", { name: "删除备注确认" });
+    await button(frame, "测试计数").click();
+    await expect(frame.getByLabel("测试计数结果")).toHaveText("1");
+    expect(await studio.readHtmlPageNotes(work)).toHaveLength(2);
+    await expect(detail).toBeHidden();
+    await button(page, "2 条备注").click();
+    await cluster.getByRole("menuitem", { name: /复核同一标题的字重/ }).click();
+    await runMenuAction(detail, "备注操作", "删除");
+    await button(confirm, "取消").click();
+    await expect(confirm).toBeHidden();
+    expect(await studio.readHtmlPageNotes(work)).toHaveLength(2);
+    await runMenuAction(detail, "备注操作", "删除");
+    await screenshot(page, testInfo, "html-note-delete-confirm");
+    await button(confirm, "确认删除").click();
+    await expect(detail).toBeHidden();
+    await expect(button(page, "2 条备注")).toBeHidden();
+    await expect(button(page, "备注 · 改为报名已确认")).toBeInViewport();
+    expect(await studio.readHtmlPageNotes(work)).toEqual([note]);
+  });
+  await studio.saveHtmlPage(work, registration.replace("报名成功", "报名已确认"));
+  await button(page, "查看新版").click();
+  await expect(page.getByLabel("当前版本 r1", { exact: true })).toBeVisible();
+
+  await test.step("从新版回看原备注并复制引用", async () => {
+    await button(page, "备注列表").click();
+    const list = page.getByRole("dialog", { name: "所有备注" });
+    await expect(list).toHaveCSS("background-color", "rgb(45, 38, 33)");
+    await expect(list).toHaveCSS("content", '""', { pseudo: "before" });
+    const filter = list.getByRole("checkbox", { name: "显示已解决" });
+    await filter.check();
+    await expect(list).toBeVisible();
+    await filter.uncheck();
+    await page.getByLabel("当前版本 r1", { exact: true }).click();
+    await expect(list).toBeHidden();
+    await button(page, "备注列表").click();
+    await button(frame, "提交报名").click();
+    await expect(heading(frame, "报名已确认")).toBeVisible();
+    await expect(list).toBeHidden();
+    await screenshot(page, testInfo, "html-dismiss-list");
+    await button(page, "备注列表").click();
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(button(page, "备注列表")).toBeFocused();
+    await button(page, "备注列表").click();
+    await button(list, "展开备注 · 改为报名已确认").click();
+    await expect(page.getByText(/这条备注来自第 0 版/)).toBeVisible();
+    await screenshot(page, testInfo, "html-notes-panel");
+    await list.getByText("元素上下文", { exact: true }).click();
+    await button(list, "备注操作").click();
+    await page.keyboard.press("Escape");
+    await expect(list).toBeVisible();
+    await expect(button(list, "备注操作")).toBeFocused();
+    await button(list, "备注操作").click();
+    await expect(page.getByText(/滚动到底部并提交/)).toBeVisible();
+    await expect(list.getByText("报名成功", { exact: true })).toBeVisible();
+    await screenshot(page, testInfo, "html-note-delete-menu");
+    await page.getByRole("menuitem", { name: "复制修改指令" }).click();
+    await expect(page.getByText("已复制修改指令")).toBeVisible();
+    expect(clipboard.contents()).toContain(work.id);
+    expect(clipboard.contents()).toContain(note.noteId);
+    await screenshot(page, testInfo, "html-historical-note");
+  });
+
+  await button(page, "解决").click();
+  await button(page, "关闭所有备注").click();
+  await button(page, "备注列表").click();
+  const reopened = page.getByRole("dialog", { name: "所有备注" });
+  await expect(button(reopened, "展开备注 · 改为报名已确认")).toBeHidden();
+  await reopened.getByRole("checkbox", { name: "显示已解决" }).check();
+  await expect(button(reopened, "展开备注 · 改为报名已确认")).toBeVisible();
+  await test.step("从列表删除已解决备注，重开后核对", async () => {
+    await button(reopened, "展开备注 · 改为报名已确认").click();
+    await runMenuAction(reopened, "备注操作", "删除");
+    await button(reopened.getByRole("group", { name: "删除备注确认" }), "确认删除").click();
+    await expect(reopened).toBeVisible();
+    await expect(reopened.getByText("还没有备注")).toBeVisible();
+    await expect(button(page, "备注列表")).not.toHaveAttribute("aria-description", "有未解决备注");
+    await page.reload();
+    await button(page, "备注列表").click();
+    await expect(reopened.getByText("还没有备注")).toBeVisible();
+    expect(await studio.readHtmlPageNotes(work)).toHaveLength(0);
+    await screenshot(page, testInfo, "html-note-delete-empty");
+  });
 });

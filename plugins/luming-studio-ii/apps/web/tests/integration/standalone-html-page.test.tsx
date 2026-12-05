@@ -31,9 +31,9 @@ function pageFixture() {
     async create() {
       throw new Error('Unexpected page creation');
     },
-    async get() {
+    async get({ revision }) {
       readCount += 1;
-      return snapshot;
+      return revision === 0n ? first : snapshot;
     },
     async save({ expectedRevision, source }) {
       expect(expectedRevision).toBe(snapshot.revision);
@@ -44,10 +44,13 @@ function pageFixture() {
     async manage() {
       throw new Error('Unexpected page metadata mutation');
     },
-    async listRevisions() {
+    async listRevisions({ pageSize }) {
       return {
         revisions: [
           { revision: snapshot.revision, updatedAtMillis: snapshot.entry.updatedAtMillis },
+          ...(pageSize > 1 && snapshot.revision > 0n
+            ? [{ revision: 0n, updatedAtMillis: 1n }]
+            : []),
         ],
       };
     },
@@ -103,7 +106,7 @@ function pageFixture() {
   };
 }
 
-test('displays the saved HTML page and follows Agent revisions without reloading for unrelated catalog changes', async () => {
+test('keeps the live preview until the user switches revisions and runs read-only history', async () => {
   const { htmlPages, navigation, notify, props, reads, watching } = pageFixture();
   const fixture = createControlFixture();
   const { host } = fixture;
@@ -113,13 +116,16 @@ test('displays the saved HTML page and follows Agent revisions without reloading
     expect(host.querySelector('h1')?.textContent).toBe(first.entry.title);
     const frame = host.querySelector('iframe[title="HTML 页面预览"]');
     expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame?.parentElement?.style.transform).toBe('');
     const initialPreview = frame?.getAttribute('srcdoc');
     expect(initialPreview).toContain('frame-src about:');
     expect(initialPreview).toContain('HTML 页面内容');
     expect(initialPreview).toContain('原稿按钮');
 
+    expect(host.querySelector('button[aria-label="演示"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="更多操作"]')).toBeNull();
     const back = host.querySelector<HTMLButtonElement>('button[aria-label="返回工作台"]');
-    expect([...host.querySelectorAll('button')]).toEqual([back]);
+    expect(back).toBeTruthy();
     expect(host.querySelector('textarea')).toBeNull();
 
     await act(async () => notify());
@@ -134,8 +140,38 @@ test('displays the saved HTML page and follows Agent revisions without reloading
         source: newSource,
       });
     });
-    expect(frame?.getAttribute('srcdoc')).toContain('Agent 更新的按钮');
+    expect(frame?.getAttribute('srcdoc')).toBe(initialPreview);
+    const update = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === '查看新版',
+    );
+    expect(update).toBeTruthy();
+    await act(async () => update?.click());
+    expect(host.querySelector('iframe')?.getAttribute('srcdoc')).toContain('Agent 更新的按钮');
     expect(reads()).toBe(2);
+    const buttons = () => Array.from(host.ownerDocument.querySelectorAll('button'));
+    await act(async () =>
+      buttons()
+        .find((b) => b.getAttribute('aria-label') === '版本历史')
+        ?.click(),
+    );
+    await act(async () =>
+      buttons()
+        .find((b) => b.getAttribute('aria-label') === '展开版本 0')
+        ?.click(),
+    );
+    await act(async () =>
+      buttons()
+        .find((b) => b.textContent === '预览版本')
+        ?.click(),
+    );
+    expect(host.querySelector('iframe')?.getAttribute('srcdoc')).toBe(initialPreview);
+    expect(host.textContent).toContain('历史版 · 只读');
+    await act(async () =>
+      buttons()
+        .find((b) => b.textContent === '返回最新版')
+        ?.click(),
+    );
+    expect(host.querySelector('iframe')?.getAttribute('srcdoc')).toContain('Agent 更新的按钮');
 
     await act(async () => back?.click());
     expect(navigation).toEqual([{ kind: 'workbench' }]);

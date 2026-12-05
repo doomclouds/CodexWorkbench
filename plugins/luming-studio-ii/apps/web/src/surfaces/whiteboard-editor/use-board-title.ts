@@ -1,3 +1,4 @@
+import type { WorkHeaderProps } from '../../ui/base/index.js';
 import { useState } from 'react';
 
 export type RenameBoard = (boardId: string, currentTitle: string, title: string) => Promise<void>;
@@ -15,13 +16,7 @@ interface TitleDraft {
   readonly error?: string;
 }
 
-export interface BoardTitleEditor {
-  readonly draft: string;
-  readonly saving: boolean;
-  readonly change: (value: string) => void;
-  readonly submit: (retry?: boolean) => void;
-  readonly discard: () => void;
-}
+export type BoardTitleEditor = NonNullable<WorkHeaderProps['titleEditor']>;
 
 export function useBoardTitle({ boardId, title, renameBoard, onSaved }: BoardTitleOptions) {
   const [draft, setDraft] = useState<TitleDraft>();

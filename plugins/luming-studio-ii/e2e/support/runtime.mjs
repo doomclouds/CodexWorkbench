@@ -23,7 +23,7 @@ const emptyBodyStatuses = new Set([204, 205, 304]);
 const studioRpc =
   /^\/luming\.studio\.v1\.(?:Whiteboard|BoardCatalog|BoardRoom|BoardEdit|BoardHistory|BoardSharing|BoardSuggestion|BoardArchive|Feedback)Service\/[A-Za-z][A-Za-z0-9]*$/u;
 const htmlPageRpc =
-  /^\/luming\.studio\.v1\.HtmlPageService\/(?:CreateHtmlPage|GetHtmlPage|SaveHtmlPage|ManageHtmlPage|ListHtmlPageRevisions)$/u;
+  /^\/luming\.studio\.v1\.HtmlPageService\/(?:CreateHtmlPage|GetHtmlPage|SaveHtmlPage|ManageHtmlPage|ListHtmlPageRevisions|CreateHtmlPageNote|ResolveHtmlPageNote|DeleteHtmlPageNote|GetHtmlPageNote|ListHtmlPageNotes|GetHtmlPageThumbnail)$/u;
 const hopHeaders = [
   "connection",
   "keep-alive",

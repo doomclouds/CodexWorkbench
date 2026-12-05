@@ -1,0 +1,83 @@
+.work-note-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1px;
+}
+
+.work-note-tools > button {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 43px;
+  block-size: 43px;
+  padding: 6px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--board-chrome-text, CanvasText);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (width > 690px) {
+  .work-note-tools__annotation > svg {
+    inline-size: 21px;
+    block-size: 21px;
+  }
+}
+
+.work-note-tools > button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.work-note-tools > button:not(:disabled):hover {
+  color: var(--board-chrome-text, CanvasText);
+  background: var(--board-chrome-hover, #f1f3f4);
+}
+
+.work-note-tools > button[aria-expanded='true'] {
+  color: var(--studio-ui-accent, Highlight);
+  background: var(--board-selected, ButtonFace);
+}
+
+.work-note-tools > button:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: 1px;
+}
+
+.work-note-tools__annotation[aria-pressed='true'] {
+  color: var(--studio-ui-accent, #eb6c36);
+  background: color-mix(in srgb, var(--studio-ui-accent, #eb6c36) 16%, transparent);
+}
+
+.work-note-tools > .work-note-tools__list {
+  inline-size: 23px;
+  block-size: 33px;
+  padding: 3px;
+  border-radius: 7px;
+}
+
+.work-note-tools__dot {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  inline-size: 5px;
+  block-size: 5px;
+  border-radius: 50%;
+  background: var(--studio-ui-accent, #eb6c36);
+}
+
+@media (max-width: 690px) {
+  .work-note-tools > button {
+    inline-size: 32px;
+    block-size: 32px;
+  }
+  .work-note-tools > .work-note-tools__list {
+    inline-size: 22px;
+  }
+}

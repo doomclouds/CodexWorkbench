@@ -1,53 +1,7 @@
+import type { HtmlPageNoteTarget } from '../../data/html-pages/index.js';
+
+import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';
 import { useMemo } from 'react';
-
-const offlineContent = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'",
-  'img-src data: blob:',
-  'font-src data:',
-  'media-src data: blob:',
-  "connect-src 'none'",
-  "object-src 'none'",
-  "worker-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-];
-
-const disableRealtimeConnections =
-  '<script>for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "mozRTCPeerConnection"]) {' +
-  'Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });' +
-  '}</script>';
-
-function previewHead(framePolicy: string) {
-  const policy = [...offlineContent, framePolicy].join('; ');
-
-  return (
-    '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">' +
-    '<meta http-equiv="Content-Security-Policy" content="' +
-    policy +
-    '">'
-  );
-}
-
-function escapeAttribute(text: string) {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}
-
-function buildPreview(source: string) {
-  const page = previewHead("frame-src 'none'") + disableRealtimeConnections + source;
-  return (
-    previewHead('frame-src about:') +
-    '<style>html,body,iframe{width:100%;height:100%;border:0;margin:0;display:block;background:white}</style>' +
-    '<iframe title="HTML 页面内容" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' +
-    escapeAttribute(page) +
-    '"></iframe>'
-  );
-}
 
 export function HtmlPagePreview({ source }: { readonly source: string }) {
   const preview = useMemo(() => buildPreview(source), [source]);
@@ -61,4 +15,125 @@ export function HtmlPagePreview({ source }: { readonly source: string }) {
       srcDoc={preview}
     />
   );
+}
+
+interface PreviewArea {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface LocatedHtmlTarget extends HtmlPageNoteTarget {
+  readonly rect: PreviewArea;
+}
+
+function validArea(value: unknown): value is PreviewArea {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const { x, y, width, height } = value as PreviewArea;
+  return (
+    [x, y, width, height].every((v) => Number.isFinite(v) && v >= 0) &&
+    x + width <= 1 + Number.EPSILON &&
+    y + height <= 1 + Number.EPSILON
+  );
+}
+
+function bounded(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length <= max;
+}
+
+function decodeTargets(value: unknown): LocatedHtmlTarget[] {
+  if (!Array.isArray(value) || value.length > 8) {
+    throw new Error('页面返回的定位信息无效。');
+  }
+
+  return Array.from(value, (item: unknown) => {
+    const { nodeId, selector, tag, excerpt, rect } = (item ?? {}) as Partial<LocatedHtmlTarget>;
+    const validIdentity = bounded(nodeId, 128) && bounded(selector, 512);
+    const validText = bounded(tag, 64) && tag !== '' && bounded(excerpt, 256);
+    const validRect = validArea(rect) && rect.width > 0 && rect.height > 0;
+    if (!validIdentity || !validText || !validRect) {
+      throw new Error('页面返回的定位信息无效。');
+    }
+
+    const { x, y, width, height } = rect;
+    return { nodeId, selector, tag, excerpt, rect: { x, y, width, height } };
+  });
+}
+
+async function queryFrame(frame: HTMLIFrameElement, message: object): Promise<unknown> {
+  const destination = frame.contentWindow;
+  if (!destination) {
+    throw new Error('预览选区无效。');
+  }
+
+  const { port1, port2 } = new MessageChannel();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const source = frame.getAttribute('srcdoc');
+  try {
+    const result = await new Promise<unknown>((resolve, reject) => {
+      port1.onmessage = (event) => resolve(event.data);
+      timer = setTimeout(() => reject(new Error('页面定位超时，请重试。')), 2000);
+      destination.postMessage({ type: 'studio-locate', ...message }, '*', [port2]);
+    });
+
+    if (!frame.isConnected || frame.getAttribute('srcdoc') !== source) {
+      throw new Error('页面已切换，请重新选择。');
+    }
+
+    return result;
+  } finally {
+    clearTimeout(timer);
+    port1.close();
+    port2.close();
+  }
+}
+
+export async function locateHtmlTargets(frame: HTMLIFrameElement, area: PreviewArea) {
+  if (!validArea(area)) {
+    throw new Error('预览选区无效。');
+  }
+
+  return decodeTargets(await queryFrame(frame, { area }));
+}
+
+export async function resolveHtmlTargets(
+  frame: HTMLIFrameElement,
+  groups: readonly (readonly HtmlPageNoteTarget[])[],
+  reveal: boolean,
+) {
+  const result = await queryFrame(frame, { groups, reveal });
+  if (!Array.isArray(result) || result.length !== groups.length) {
+    throw new Error('页面定位信息无效。');
+  }
+
+  return Array.from(result, decodeTargets);
+}
+
+export function watchHtmlLayout(frame: HTMLIFrameElement, onLayout: () => void) {
+  let port: MessagePort | undefined;
+  function close() {
+    port?.postMessage('stop');
+    port?.close();
+  }
+  function connect() {
+    close();
+    const channel = new MessageChannel();
+    port = channel.port1;
+    port.onmessage = (e) => {
+      if (e.data === 'layout') {
+        onLayout();
+      }
+    };
+    frame.contentWindow?.postMessage({ type: 'studio-watch-layout' }, '*', [channel.port2]);
+  }
+  connect();
+  frame.addEventListener('load', connect);
+  return () => {
+    frame.removeEventListener('load', connect);
+    close();
+  };
 }

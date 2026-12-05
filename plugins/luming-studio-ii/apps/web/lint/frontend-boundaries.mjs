@@ -199,7 +199,11 @@ function isProtocol(specifier) {
   return family === contractPackage || family === '@bufbuild/protobuf';
 }
 
-function allowedProtocol(specifier, owner, suite) {
+function allowedProtocol(specifier, owner, suite, file) {
+  if (specifier === contractPackage + '/html-pages/preview') {
+    return file === resolve(htmlPageSurface, 'HtmlPagePreview.tsx');
+  }
+
   const test = protocolTestSuites.has(suite);
   if (protocolRuntimes.has(specifier)) {
     return owner?.layer === 'data' || test;
@@ -540,7 +544,9 @@ const contractBoundary = {
 
       const targets = referenceTargets(file, specifier);
       if (targets.length === 0 && isProtocol(specifier)) {
-        return allowedProtocol(written, owner, suite) && !reexport ? undefined : 'protocol';
+        return allowedProtocol(written, owner, suite, context.physicalFilename) && !reexport
+          ? undefined
+          : 'protocol';
       }
       if (explicitReference && specifier !== written) {
         return 'literal';

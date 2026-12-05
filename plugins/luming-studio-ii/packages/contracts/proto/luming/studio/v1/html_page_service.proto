@@ -10,12 +10,19 @@ service HtmlPageService {
   rpc SaveHtmlPage(SaveHtmlPageRequest) returns (SaveHtmlPageResponse);
   rpc ManageHtmlPage(ManageHtmlPageRequest) returns (ManageHtmlPageResponse);
   rpc ListHtmlPageRevisions(ListHtmlPageRevisionsRequest) returns (ListHtmlPageRevisionsResponse);
+  rpc CreateHtmlPageNote(CreateHtmlPageNoteRequest) returns (CreateHtmlPageNoteResponse);
+  rpc ResolveHtmlPageNote(ResolveHtmlPageNoteRequest) returns (ResolveHtmlPageNoteResponse);
+  rpc DeleteHtmlPageNote(DeleteHtmlPageNoteRequest) returns (DeleteHtmlPageNoteResponse);
+  rpc GetHtmlPageNote(GetHtmlPageNoteRequest) returns (GetHtmlPageNoteResponse);
+  rpc ListHtmlPageNotes(ListHtmlPageNotesRequest) returns (ListHtmlPageNotesResponse);
+  rpc GetHtmlPageThumbnail(GetHtmlPageThumbnailRequest) returns (GetHtmlPageThumbnailResponse);
 }
 
 message HtmlPageSnapshot {
   CatalogHtmlPageSummary entry = 1;
   optional uint64 revision = 2;
   string source = 3;
+  bool starter = 4;
 }
 
 message CreateHtmlPageRequest {
@@ -23,6 +30,7 @@ message CreateHtmlPageRequest {
   string title = 2;
   string source = 3;
   optional string folder_id = 4;
+  optional bool starter = 5;
 }
 
 message CreateHtmlPageResponse {
@@ -90,4 +98,95 @@ message HtmlPageRevisionSummary {
 message ListHtmlPageRevisionsResponse {
   repeated HtmlPageRevisionSummary revisions = 1;
   optional uint64 next_before_revision = 2;
+}
+
+message HtmlPageNoteTarget {
+  string node_id = 1;
+  string selector = 2;
+  string tag = 3;
+  string excerpt = 4;
+}
+
+message HtmlPageNote {
+  string page_id = 1;
+  optional uint64 revision = 2;
+  string text = 3;
+  string steps = 4;
+  uint32 viewport_width = 5;
+  uint32 viewport_height = 6;
+  double x = 7;
+  double y = 8;
+  double width = 9;
+  double height = 10;
+  string note_id = 11;
+  uint64 created_at_millis = 12;
+  bool resolved = 13;
+  repeated HtmlPageNoteTarget targets = 14;
+}
+
+message CreateHtmlPageNoteRequest {
+  string page_id = 1;
+  optional uint64 revision = 2;
+  string text = 3;
+  string steps = 4;
+  uint32 viewport_width = 5;
+  uint32 viewport_height = 6;
+  double x = 7;
+  double y = 8;
+  double width = 9;
+  double height = 10;
+  string command_id = 11;
+  repeated HtmlPageNoteTarget targets = 12;
+}
+
+message CreateHtmlPageNoteResponse {
+  HtmlPageNote note = 1;
+}
+
+message ResolveHtmlPageNoteRequest {
+  string page_id = 1;
+  string note_id = 2;
+  string command_id = 3;
+}
+
+message ResolveHtmlPageNoteResponse {
+  HtmlPageNote note = 1;
+}
+
+message DeleteHtmlPageNoteRequest {
+  string page_id = 1;
+  string note_id = 2;
+  string command_id = 3;
+}
+
+message DeleteHtmlPageNoteResponse {
+  string note_id = 1;
+}
+
+message GetHtmlPageNoteRequest {
+  string page_id = 1;
+  string note_id = 2;
+}
+
+message GetHtmlPageNoteResponse {
+  HtmlPageNote note = 1;
+}
+
+message ListHtmlPageNotesRequest {
+  string page_id = 1;
+  uint32 offset = 2;
+}
+
+message ListHtmlPageNotesResponse {
+  repeated HtmlPageNote notes = 1;
+  optional uint32 next_offset = 2;
+}
+
+message GetHtmlPageThumbnailRequest {
+  string page_id = 1;
+  optional uint64 revision = 2;
+}
+
+message GetHtmlPageThumbnailResponse {
+  bytes png = 1;
 }

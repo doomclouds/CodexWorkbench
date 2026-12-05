@@ -100,6 +100,13 @@ it('supports only end alignment as the optional public override', () => {
   expectTypeOf<{ align: 'center' }>().not.toExtend<Pick<AnchoredPopoverProps, 'align'>>();
 });
 
+it('shows the anchor arrow only when the caller requests it', () => {
+  renderPopover();
+  expect(findPopover()?.hasAttribute('data-arrow')).toBe(false);
+  renderPopover({ arrow: true });
+  expect(findPopover()?.getAttribute('data-arrow')).toBe('true');
+});
+
 it('aligns the end of an element popover and keeps the offset on its anchor', () => {
   mockPlacement(new DOMRect(586, 12, 36, 32));
   renderPopover({ align: 'end' });

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { CatalogThumbnailRequest, ReadCatalogThumbnail } from '../data/catalog/index.js';
+import type { HtmlPageService } from '../data/html-pages/index.js';
 import './catalog-thumbnails.css';
 
 const cacheSize = 32;
@@ -10,10 +11,40 @@ interface CatalogThumbnailProps {
   readonly read: ReadCatalogThumbnail;
 }
 
-function VisibleThumbnail({
-  request: { boardId, revision, trashed },
+function BoardThumbnail({ request: { boardId, revision, trashed }, read }: CatalogThumbnailProps) {
+  const load = useCallback(
+    (signal: AbortSignal) => read({ boardId, revision, trashed }, signal),
+    [boardId, revision, trashed, read],
+  );
+
+  return <VisibleThumbnail read={load} />;
+}
+
+type ReadHtmlThumbnail = NonNullable<HtmlPageService['getThumbnail']>;
+type HtmlThumbnailInput = { pageId: string; revision: bigint };
+
+function HtmlThumbnail({
+  pageId,
+  revision,
   read,
-}: CatalogThumbnailProps) {
+}: HtmlThumbnailInput & { read: ReadHtmlThumbnail }) {
+  const load = useCallback(
+    (signal: AbortSignal) => read({ pageId, revision }, signal),
+    [pageId, revision, read],
+  );
+
+  return <VisibleThumbnail read={load} html />;
+}
+
+export function createHtmlThumbnailRenderer(read: ReadHtmlThumbnail) {
+  return (request: HtmlThumbnailInput) => (
+    <HtmlThumbnail key={request.pageId + '/' + request.revision} {...request} read={read} />
+  );
+}
+
+type ReadVisibleThumbnail = (signal: AbortSignal) => Promise<string | undefined>;
+
+function VisibleThumbnail({ read, html }: { read: ReadVisibleThumbnail; html?: boolean }) {
   const mount = useRef<HTMLSpanElement>(null);
   const [source, setSource] = useState<string>();
   const [failure, setFailure] = useState<string>();
@@ -37,7 +68,7 @@ function VisibleThumbnail({
       }
 
       started = true;
-      read({ boardId, revision, trashed }, signal)
+      read(signal)
         .then((next) => {
           if (!signal.aborted) {
             setSource(next);
@@ -69,7 +100,7 @@ function VisibleThumbnail({
       observer?.disconnect();
       controller.abort();
     };
-  }, [boardId, revision, trashed, read]);
+  }, [read]);
 
   return (
     <span
@@ -83,6 +114,8 @@ function VisibleThumbnail({
       {source && !failure && (
         <img src={source} alt="" draggable={false} onError={() => setFailure('缩略图无法显示。')} />
       )}
+      {html && pending && <small>正在生成预览…</small>}
+      {html && !pending && !source && !failure && <small>待生成</small>}
       {failure && <small>预览暂不可用</small>}
     </span>
   );
@@ -121,6 +154,6 @@ export function createCatalogThumbnailRenderer(read: ReadCatalogThumbnail) {
   };
 
   return (request: CatalogThumbnailRequest) => (
-    <VisibleThumbnail key={thumbnailKey(request)} request={request} read={readCached} />
+    <BoardThumbnail key={thumbnailKey(request)} request={request} read={readCached} />
   );
 }

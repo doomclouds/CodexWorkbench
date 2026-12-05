@@ -566,7 +566,7 @@ test.each([
   const captionText = caption + ' · ' + object.label;
   const draftSelector = '.whiteboard-feedback__draft-pin';
   const position = { left: '332px', top: '158px' };
-  expect(element('.whiteboard-feedback__target-label').textContent).toBe(captionText);
+  expect(element('.work-note-composer-target span').textContent).toBe(captionText);
   expect(element('blockquote').textContent).toBe('选取的原文');
   expect(element(draftSelector).style).toMatchObject(position);
 
@@ -803,14 +803,38 @@ test('requires explicit confirmation to delete and uses the confirmed thread ver
   );
 });
 
+test('waits for the refreshed thread version before resolving a newly replied discussion', async () => {
+  const service = testService();
+  await render(service);
+  await clickPin();
+  let release: (page: FeedbackThreadPage) => void = () => {};
+  const refresh = new Promise<FeedbackThreadPage>((resolve) => {
+    release = resolve;
+  });
+  service.getThread.mockReturnValue(refresh);
+  await typeMessage('核对已完成');
+  await click('发送回复');
+  await click('解决');
+  expect(service.apply).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    release({ thread: { ...sample, version: 2n }, items: [], canWrite: true });
+    await refresh;
+  });
+  await click('解决');
+  expect(service.apply).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      operation: { kind: 'resolve', threadId: sample.id, expectedVersion: 2n },
+    }),
+    expect.any(AbortSignal),
+  );
+});
+
 test('uses server message and thread versions when editing, replying and reopening', async () => {
   const thread = { ...sample, status: 'resolved' as const, version: 4n };
   const service = testService(thread);
   await render(service);
   await click('打开备注');
-  await act(async () =>
-    element<HTMLInputElement>('.whiteboard-feedback__resolved-filter input').click(),
-  );
+  await act(async () => element<HTMLInputElement>('.note-list__filters input').click());
   await clickPin();
 
   await chooseAction('备注操作', '编辑');
@@ -864,9 +888,7 @@ test('filters by authoritative author and status with independently loaded pins'
     expect.any(AbortSignal),
   );
 
-  await act(async () =>
-    element<HTMLInputElement>('.whiteboard-feedback__resolved-filter input').click(),
-  );
+  await act(async () => element<HTMLInputElement>('.note-list__filters input').click());
   expect(service.listThreads).toHaveBeenCalledWith(
     expect.objectContaining({ boardId, status: undefined, authorId: sample.first.authorId }),
     expect.any(AbortSignal),
@@ -893,9 +915,9 @@ test('retains an unfinished reply when returning to the list and opening the dis
   await render(service);
   await click('打开备注');
   await click('展开备注 · 核对流程卡片');
-  expect(
-    element('.whiteboard-feedback__list-row[data-expanded]').contains(element('textarea')),
-  ).toBe(true);
+  expect(element('[aria-label^="备注讨论 · "][tabindex="-1"]').contains(element('textarea'))).toBe(
+    true,
+  );
   await typeMessage('带回讨论的草稿');
   await click('关闭备注');
 

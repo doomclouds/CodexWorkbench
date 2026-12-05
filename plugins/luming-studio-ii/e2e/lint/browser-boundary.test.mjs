@@ -388,13 +388,14 @@ test("limits typed HTML page creation and saving to the independent viewer scena
   const allowed = "workbench/html-pages.spec.mjs";
   const actions = scenario(
     "  const work = await studio.seedHtmlPage({ title: 'Release', source: '<p>Draft</p>' });\n" +
+      "  await studio.readHtmlPageNotes(work);\n" +
       "  await studio.saveHtmlPage(work, '<p>Ready</p>');",
   );
   assert.deepEqual(await messages(actions, allowed), []);
   for (const file of ["workbench/manage.spec.mjs", "whiteboard-editing/svg.spec.mjs"]) {
     assert.deepEqual(
       (await messages(actions, file)).map(({ messageId }) => messageId),
-      ["fixtureMethod", "fixtureMethod"],
+      ["fixtureMethod", "fixtureMethod", "fixtureMethod"],
     );
   }
 

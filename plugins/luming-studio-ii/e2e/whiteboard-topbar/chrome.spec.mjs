@@ -86,7 +86,7 @@ test("[TOPBAR-CHROME-02] 主题切换改变画布颜色并沿用工作台偏好"
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(board.url);
   await expect(boardName(page)).toHaveValue(title);
-  const canvas = page.getByLabel(title, { exact: true }).last();
+  const canvas = page.getByRole("region", { name: title, exact: true });
   const selectedTool = button(page, "选择");
   const share = button(page, "分享");
   const toDark = button(page, "切换为暗色主题");

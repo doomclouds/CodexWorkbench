@@ -1,0 +1,148 @@
+.work-note-composer textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  resize: vertical;
+  padding: 7px 9px;
+  border: 1px solid var(--studio-ui-border);
+  border-radius: 9px;
+  background: var(--studio-ui-surface);
+  color: inherit;
+  font: inherit;
+  line-height: 1.65;
+}
+
+.work-note-composer textarea:focus-visible {
+  border-color: var(--studio-ui-focus-ring);
+  outline: 1px solid var(--studio-ui-focus-ring);
+}
+
+.work-note-composer textarea::placeholder {
+  color: var(--studio-ui-muted);
+  opacity: 1;
+}
+
+.work-note-composer[data-variant='reply'] {
+  margin-top: 14px;
+}
+
+.work-note-composer[data-variant='reply'] textarea {
+  min-height: 36px;
+  padding-block: 5px;
+}
+
+.work-note-composer[data-variant='edit'] textarea {
+  min-height: 72px;
+}
+
+.work-note-composer-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.work-note-composer-attachment {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: auto;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.work-note-composer-attachment input {
+  margin: 0;
+  accent-color: var(--studio-ui-accent, Highlight);
+}
+
+.work-note-composer[data-variant='reply'] .work-note-composer-footer {
+  margin-top: 4px;
+}
+
+@media (max-height: 420px) {
+  .work-note-composer[data-variant='create'] {
+    margin-block: 6px;
+  }
+
+  .work-note-composer[data-variant='create'] textarea {
+    min-block-size: 46px;
+    padding-block: 5px;
+    line-height: 1.5;
+  }
+
+  .work-note-composer[data-variant='create'] .work-note-composer-footer {
+    margin-block-start: 6px;
+  }
+}
+
+.work-note-composer-submit {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--studio-ui-canvas-paper-2, ButtonFace);
+}
+
+.work-note-composer-submit:not(:disabled) {
+  background: var(--studio-ui-accent);
+  color: var(--studio-ui-accent-text);
+}
+
+.work-note-composer-submit:not(:disabled):hover {
+  background: color-mix(in srgb, var(--studio-ui-accent) 87%, var(--studio-ui-text));
+}
+
+.work-note-composer {
+  margin-block: 8px;
+}
+.work-note-composer-footer {
+  flex-wrap: wrap;
+}
+.work-note-composer-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.work-note-composer-target span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-note-composer-target button,
+.work-note-composer-submit {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  color: inherit;
+}
+.work-note-composer-target button {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: transparent;
+}
+.work-note-composer-target button:hover {
+  background: var(--studio-ui-hover, ButtonFace);
+}
+.work-note-composer-submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.work-note-composer-quote {
+  margin: 0 0 10px;
+  padding: 0.375rem 0.625rem;
+  border-inline-start: 2px solid var(--studio-ui-accent);
+  border-radius: 0 7px 7px 0;
+  background: var(--studio-ui-canvas-paper-2, ButtonFace);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 6em;
+  overflow: auto;
+}

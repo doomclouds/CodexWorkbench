@@ -31,7 +31,7 @@ function tool(page, name) {
 }
 
 function canvas(page, studio, board) {
-  return page.getByLabel(board.title, { exact: true });
+  return page.getByRole("region", { name: board.title, exact: true });
 }
 
 function label(page, name) {

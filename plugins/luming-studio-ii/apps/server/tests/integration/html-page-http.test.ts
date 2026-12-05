@@ -280,3 +280,190 @@ test('restores source history and purges saved source without allowing an old re
   });
   assert.equal(history.status, 404);
 });
+
+test('a note freezes the viewed version, replays across restart and keeps targets owner scoped', async () => {
+  const {
+    createHtmlPageNote,
+    getHtmlPageNote,
+    listHtmlPageNotes,
+    resolveHtmlPageNote,
+    getHtmlPageThumbnail,
+  } = HtmlPageService.method;
+  const first = await createPage({ ...seed, starter: true });
+  const { pageId } = first.entry;
+  assert.equal(first.starter, true);
+  assert.equal(
+    (await callWhiteboard(server.address, owner, getHtmlPageThumbnail, { pageId, revision: 0n }))
+      .png.length,
+    0,
+  );
+  const { page } = await callWhiteboard(server.address, owner, saveHtmlPage, {
+    pageId,
+    commandId: 'save-new',
+    expectedRevision: 0n,
+    source: 'New',
+  });
+  assert.equal(page?.starter, false);
+  const targets = [{ nodeId: 'ok', selector: '#submit', tag: 'button', excerpt: '提交' }];
+  const request = {
+    pageId,
+    commandId: 'test-note',
+    revision: 0n,
+    viewportWidth: 390,
+    viewportHeight: 820,
+    x: 0.3,
+    y: 0.1,
+    width: 0.1,
+    height: 0.2,
+    text: '调整标题',
+    steps: '填写姓名并提交',
+    targets,
+  };
+  const { note } = await callWhiteboard(server.address, owner, createHtmlPageNote, request);
+  assert.equal(note?.revision, 0n);
+  assert.equal(note.targets[0]?.excerpt, '提交');
+  const target = { pageId, noteId: note.noteId };
+  await server.restart();
+  assert.deepEqual(
+    (await callWhiteboard(server.address, owner, createHtmlPageNote, request)).note,
+    note,
+  );
+  assert.equal(
+    (
+      await sendWhiteboardRequest(server.address, owner, createHtmlPageNote, {
+        ...request,
+        text: 'changed',
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await sendWhiteboardRequest(server.address, owner, createHtmlPageNote, {
+        ...request,
+        width: 0.9,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await sendWhiteboardRequest(server.address, outsider, getHtmlPageNote, target)).status,
+    404,
+  );
+  assert.equal(
+    (await sendWhiteboardRequest(server.address, 'guest', getHtmlPageThumbnail, { pageId })).status,
+    403,
+  );
+  const resolved = await callWhiteboard(server.address, owner, resolveHtmlPageNote, {
+    ...target,
+    commandId: 'resolve-note',
+  });
+  assert.equal(resolved.note?.resolved, true);
+  const current = await callWhiteboard(server.address, owner, getHtmlPageNote, target);
+  assert.deepEqual(current.note?.targets, note.targets);
+  assert.equal(
+    (
+      await sendWhiteboardRequest(server.address, owner, createHtmlPageNote, {
+        ...request,
+        targets: Array(9).fill(targets[0]),
+      })
+    ).status,
+    400,
+  );
+  assert.deepEqual(
+    (await callWhiteboard(server.address, owner, listHtmlPageNotes, { pageId })).notes,
+    [resolved.note],
+  );
+  const manage = (value: HtmlPageLifecycleAction, expectedEntryVersion: bigint) =>
+    callWhiteboard(server.address, owner, manageHtmlPage, {
+      commandId: 'transition-' + expectedEntryVersion,
+      pageId,
+      expectedEntryVersion,
+      operation: { case: 'lifecycle', value },
+    });
+  await manage(HtmlPageLifecycleAction.TRASH, 0n);
+  assert.equal(
+    (await sendWhiteboardRequest(server.address, owner, getHtmlPageNote, target)).status,
+    404,
+  );
+  await manage(HtmlPageLifecycleAction.RESTORE, 1n);
+  assert.deepEqual(await callWhiteboard(server.address, owner, getHtmlPageNote, target), current);
+  await manage(HtmlPageLifecycleAction.TRASH, 2n);
+  await manage(HtmlPageLifecycleAction.PURGE, 3n);
+  assert.equal(
+    (await sendWhiteboardRequest(server.address, owner, createHtmlPageNote, request)).status,
+    404,
+  );
+});
+
+test('deletes only the selected note and preserves idempotency after restart', async () => {
+  const {
+    createHtmlPageNote,
+    resolveHtmlPageNote,
+    deleteHtmlPageNote,
+    getHtmlPageNote,
+    listHtmlPageNotes,
+  } = HtmlPageService.method;
+  const { pageId } = (await createPage()).entry;
+  const other = await createPage({ ...seed, commandId: 'other' });
+  const request = {
+    pageId,
+    commandId: 'create-note',
+    revision: 0n,
+    viewportWidth: 390,
+    viewportHeight: 820,
+    x: 0.1,
+    y: 0.4,
+    width: 0.3,
+    height: 0.1,
+    text: '修改标题',
+    steps: '进入首页',
+    targets: [],
+  };
+  const { note } = await callWhiteboard(server.address, owner, createHtmlPageNote, request);
+  assert.ok(note);
+  const { note: survivor } = await callWhiteboard(server.address, owner, createHtmlPageNote, {
+    ...request,
+    commandId: 'second-note',
+  });
+  const deletion = { pageId, noteId: note.noteId, commandId: 'delete-note' };
+  const resolution = { ...deletion, commandId: 'resolve-note' };
+  const attempt = (actor: string, args: typeof deletion) =>
+    sendWhiteboardRequest(server.address, actor, deleteHtmlPageNote, args);
+  assert.equal((await attempt('guest', deletion)).status, 403);
+  assert.equal((await attempt('agent', deletion)).status, 403);
+  assert.equal((await attempt(outsider, deletion)).status, 404);
+  assert.equal((await attempt(owner, { ...deletion, pageId: other.entry.pageId })).status, 404);
+  assert.equal((await attempt(owner, { ...deletion, commandId: request.commandId })).status, 409);
+  await callWhiteboard(server.address, owner, resolveHtmlPageNote, resolution);
+  const removed = await callWhiteboard(server.address, owner, deleteHtmlPageNote, deletion);
+  assert.equal(removed.noteId, note.noteId);
+  await server.restart();
+  assert.deepEqual(
+    await callWhiteboard(server.address, owner, deleteHtmlPageNote, deletion),
+    removed,
+  );
+  assert.equal(
+    (
+      await sendWhiteboardRequest(server.address, owner, getHtmlPageNote, {
+        pageId,
+        noteId: note.noteId,
+      })
+    ).status,
+    404,
+  );
+  assert.ok(survivor);
+  assert.equal((await attempt(owner, { ...deletion, noteId: survivor.noteId })).status, 409);
+  assert.equal(
+    (await sendWhiteboardRequest(server.address, owner, createHtmlPageNote, request)).status,
+    404,
+  );
+  assert.equal(
+    (await sendWhiteboardRequest(server.address, owner, resolveHtmlPageNote, resolution)).status,
+    404,
+  );
+  assert.deepEqual(
+    (await callWhiteboard(server.address, owner, listHtmlPageNotes, { pageId })).notes,
+    [survivor],
+  );
+});

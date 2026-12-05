@@ -20,7 +20,10 @@ import type {
 } from '../data/whiteboard/index.js';
 import type { StudioLocation } from '../platform/navigation/index.js';
 import './app.css';
-import { createCatalogThumbnailRenderer } from './catalog-thumbnails.js';
+import {
+  createCatalogThumbnailRenderer,
+  createHtmlThumbnailRenderer,
+} from './catalog-thumbnails.js';
 import { createWorkbenchBoardLinkCopy } from './copy-workbench-board-link.js';
 import { studioPages } from './routes.js';
 import { AppShell } from './shell/index.js';
@@ -68,6 +71,7 @@ export interface StudioAppProps {
   readonly catalog: BoardCatalogService;
   readonly catalogManagement?: CatalogManagementService;
   readonly htmlPages?: HtmlPageService;
+  readonly attachHtmlDraft?: (pageId: string, title: string, text: string) => Promise<void>;
   readonly service: WhiteboardService;
   readonly navigation: StudioNavigation;
   readonly preferences: StudioPreferences;
@@ -192,6 +196,7 @@ export function StudioApp({
   catalog,
   catalogManagement,
   htmlPages,
+  attachHtmlDraft,
   service,
   navigation,
   preferences,
@@ -255,6 +260,12 @@ export function StudioApp({
   const renderThumbnail = useMemo(
     () => catalog.getBoardThumbnail && createCatalogThumbnailRenderer(catalog.getBoardThumbnail),
     [catalog],
+  );
+  const renderHtmlThumbnail = useMemo(
+    () =>
+      htmlPages?.getThumbnail &&
+      createHtmlThumbnailRenderer(htmlPages.getThumbnail.bind(htmlPages)),
+    [htmlPages],
   );
   const importFlow = useArchiveImport({
     service: archiveImport,
@@ -328,12 +339,54 @@ export function StudioApp({
     }
 
     const { entry } = await htmlPages.create(
-      { commandId, title: newHtmlPageTitle, source: newHtmlPageSource, folderId },
+      { commandId, title: newHtmlPageTitle, source: newHtmlPageSource, starter: true, folderId },
       signal,
     );
 
     return entry.pageId;
   }
+
+  const prepareHtmlDraft: NonNullable<ComponentProps<typeof HtmlPage>['onDraft']> = async (
+    page,
+    viewport,
+    note,
+  ) => {
+    const pageId = page.entry.pageId;
+    const current = navigation.read();
+    const samePage = current.kind === 'html-page' && current.pageId === pageId;
+    if (!samePage || (note && note.pageId !== pageId)) {
+      throw new Error('请从当前 HTML 页面发起修改。');
+    }
+
+    const revision = String(note?.revision ?? page.revision);
+    const target = note?.targets[0];
+    const noteLabel = target?.excerpt || target?.nodeId || page.entry.title;
+    const title = note
+      ? 'HTML 备注 · ' + noteLabel.slice(0, 48)
+      : 'HTML 原型 · ' + page.entry.title;
+    const text = [
+      '鹿鸣 HTML 原型',
+      JSON.stringify({
+        pageId,
+        title: page.entry.title,
+        revision,
+        viewport: note ? { width: note.viewportWidth, height: note.viewportHeight } : viewport,
+        comment: note?.text,
+        steps: note?.steps,
+        targets: note?.targets,
+        read: note
+          ? { action: 'note', pageId, noteId: note.noteId }
+          : { action: 'source', pageId, revision },
+      }),
+      '请用 html_page_read 读取上述来源和对应版次的源码。按用户发送的要求修改本作品，保存前核对基线修订。',
+    ].join('\n');
+
+    if (attachHtmlDraft) {
+      await attachHtmlDraft(pageId, title, text);
+    } else if (copyShareLink) {
+      await copyShareLink(text);
+    }
+  };
 
   function handleOpenBoardSharing(boardId: string) {
     navigate({ kind: 'whiteboard', boardId }, boardId);
@@ -421,6 +474,9 @@ export function StudioApp({
           pageId={location.pageId}
           service={htmlPages}
           watchChanges={watchHtmlPageChanges}
+          createCommandId={createCommandId}
+          draftMode={attachHtmlDraft ? 'attach' : 'copy'}
+          onDraft={attachHtmlDraft || copyShareLink ? prepareHtmlDraft : undefined}
           onBack={handleReturnFromBoard}
         />
       );
@@ -457,6 +513,7 @@ export function StudioApp({
         htmlPages={htmlPages}
         createCommandId={createCommandId}
         onOpenBoard={handleOpenBoard}
+        renderHtmlThumbnail={renderHtmlThumbnail}
         onOpenHtmlPage={htmlPages ? handleOpenHtmlPage : undefined}
         createHtmlPage={htmlPages ? createWorkbenchHtmlPage : undefined}
         copyBoardLink={copyBoardLink}

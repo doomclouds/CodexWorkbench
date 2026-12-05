@@ -10,6 +10,9 @@ import {
   type HtmlPageSnapshot,
 } from '../domain/index.js';
 import type {
+  HtmlNoteDetails,
+  HtmlNote,
+  NoteCommand,
   HtmlPageRepository,
   HtmlPageRevisionPage,
   HtmlPageWrite,
@@ -28,6 +31,11 @@ interface HtmlPageServices {
   readonly now: () => number;
   readonly newPageId: () => string;
   readonly fingerprint: (payload: string) => string;
+  readonly renderThumbnail: (
+    pageId: string,
+    revision: bigint,
+    source: string,
+  ) => Promise<Uint8Array>;
 }
 
 interface CreatePageRequest {
@@ -35,6 +43,7 @@ interface CreatePageRequest {
   readonly title: string;
   readonly folderId?: string;
   readonly source: string;
+  readonly starter?: boolean;
 }
 
 interface SavePageRequest {
@@ -51,7 +60,27 @@ interface ManagePageRequest {
   readonly change: HtmlPageChange;
 }
 
+type CreateNote = HtmlNoteDetails & {
+  commandId: string;
+  pageId: string;
+  revision?: bigint;
+};
 export interface HtmlPageApplication {
+  thumbnail(actor: HtmlPageActor, pageId: string, revision?: bigint): Promise<Uint8Array>;
+  createNote(actor: HtmlPageActor, request: CreateNote): HtmlNote;
+  deleteNote(
+    actor: HtmlPageActor,
+    pageId: string,
+    noteId: string,
+    commandId: string,
+  ): { noteId: string };
+  resolveNote(actor: HtmlPageActor, pageId: string, noteId: string, commandId: string): HtmlNote;
+  getNote(actor: HtmlPageActor, pageId: string, noteId: string): { note: HtmlNote };
+  listNotes(
+    actor: HtmlPageActor,
+    pageId: string,
+    offset: number,
+  ): { notes: HtmlNote[]; nextOffset?: number };
   create(actor: HtmlPageActor, request: CreatePageRequest): HtmlPageSnapshot;
   get(actor: HtmlPageActor, pageId: string, revision?: bigint): HtmlPageSnapshot;
   save(actor: HtmlPageActor, request: SavePageRequest): HtmlPageSnapshot;
@@ -116,6 +145,21 @@ function optionalRevision(value: bigint | undefined): bigint | undefined {
   return value === undefined ? undefined : revision(value);
 }
 
+function normalizeTargets(targets: HtmlNoteDetails['targets']) {
+  if (targets.length > 8) {
+    throw new HtmlPageError('invalid');
+  }
+
+  return targets.map(({ nodeId, selector, tag, excerpt }) => {
+    const validIdentity = nodeId.length <= 128 && selector.length <= 512;
+    if (!validIdentity || tag.length > 64 || excerpt.length > 256) {
+      throw new HtmlPageError('invalid');
+    }
+
+    return { nodeId, selector, tag, excerpt };
+  });
+}
+
 function normalizeChange(change: HtmlPageChange): HtmlPageChange {
   switch (change.kind) {
     case 'title':
@@ -160,22 +204,121 @@ export function createHtmlPageApplication(
     };
   }
 
+  function writeNote(command: NoteCommand) {
+    const result = repository.writeNote(command);
+    if ('kind' in result) {
+      throw new HtmlPageError(result.reason);
+    }
+
+    return result;
+  }
+
   return {
+    thumbnail(actor, pageId, requested) {
+      const page = this.get(actor, pageId, requested);
+      if (page.starter) {
+        return Promise.resolve(new Uint8Array());
+      }
+
+      return services.renderThumbnail(pageId, page.revision, page.source);
+    },
+    createNote(actor, request) {
+      const actorId = ownerId(actor);
+      const pageId = identifier(request.pageId);
+      const version = revision(request.revision);
+      const { x, y, width, height, viewportWidth, viewportHeight } = request;
+      const details = {
+        targets: normalizeTargets(request.targets),
+        text: request.text.trim(),
+        steps: request.steps.trim(),
+        viewportWidth,
+        viewportHeight,
+        x,
+        y,
+        width,
+        height,
+      };
+      const validText =
+        details.text.length > 0 && details.text.length <= 4000 && details.steps.length <= 4000;
+      const validViewport = [viewportWidth, viewportHeight].every(
+        (v) => Number.isInteger(v) && v > 0 && v <= 65535,
+      );
+      const unitCoordinates = [x, y, width, height].every(
+        (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+      );
+      const inViewport =
+        unitCoordinates && x + width <= 1 + Number.EPSILON && y + height <= 1 + Number.EPSILON;
+
+      if (!validText || !validViewport || !inViewport) {
+        throw new HtmlPageError('invalid');
+      }
+
+      return writeNote({
+        ...writeContext(actorId, request.commandId, [
+          'create-note',
+          pageId,
+          version.toString(),
+          details,
+        ]),
+        kind: 'create',
+        pageId,
+        noteId: identifier(services.newPageId()),
+        revision: version,
+        details,
+      });
+    },
+    deleteNote(actor, pageId, noteId, commandId) {
+      const result = repository.deleteNote({
+        ...writeContext(ownerId(actor), commandId, ['delete-note', pageId, noteId]),
+        pageId: identifier(pageId),
+        noteId: identifier(noteId),
+      });
+
+      if ('kind' in result) {
+        throw new HtmlPageError(result.reason);
+      }
+
+      return result;
+    },
+    resolveNote(actor, pageId, noteId, commandId) {
+      return writeNote({
+        ...writeContext(ownerId(actor), commandId, ['resolve-note', pageId, noteId]),
+        kind: 'resolve',
+        pageId: identifier(pageId),
+        noteId: identifier(noteId),
+      });
+    },
+    getNote(actor, pageId, noteId) {
+      return required(
+        repository.getNote(ownerId(actor), identifier(pageId), identifier(noteId)),
+        'notFound',
+      );
+    },
+    listNotes(actor, pageId, offset) {
+      return required(repository.listNotes(ownerId(actor), identifier(pageId), offset), 'notFound');
+    },
     create(actor, request) {
       const actorId = ownerId(actor);
       const pageTitle = title(request.title);
       const pageSource = source(request.source);
       const folderId = optionalIdentifier(request.folderId);
       const command: HtmlPageWrite = {
-        ...writeContext(actorId, request.commandId, ['create', pageTitle, folderId, pageSource]),
+        ...writeContext(actorId, request.commandId, [
+          'create',
+          pageTitle,
+          folderId,
+          pageSource,
+          ...(request.starter ? [true] : []),
+        ]),
         kind: 'create',
+        starter: request.starter,
         createPageId: () => identifier(services.newPageId()),
         title: pageTitle,
         folderId,
         source: pageSource,
       };
 
-      return savedSnapshot(repository.write(command));
+      return { ...savedSnapshot(repository.write(command)), starter: request.starter };
     },
     get(actor, pageId, atRevision) {
       const result = repository.get(

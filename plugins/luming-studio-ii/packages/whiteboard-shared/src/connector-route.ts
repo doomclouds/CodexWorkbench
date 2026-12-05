@@ -228,7 +228,6 @@ function lead({ point, normal }: Terminal, obstacles: readonly Bounds[]) {
   }
 
   let distance = clearance;
-  // The two padded endpoint boxes can overlap along the lead. Each pass can exit one box.
   for (let pass = 0; pass < obstacles.length; pass += 1) {
     const insideBox = obstacles.find((bounds) => inside(offset(point, normal, distance), bounds));
     if (!insideBox) {

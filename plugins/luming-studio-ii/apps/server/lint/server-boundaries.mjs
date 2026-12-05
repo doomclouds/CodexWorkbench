@@ -236,6 +236,10 @@ const assetReferenceOwners = new Set([
 const vectorGeometryRoot = whiteboard + 'domain/vector-geometry/';
 const pngRendererRoot = 'src/infrastructure/platform/png-renderer/';
 const ownerLibraries = new Map([
+  [
+    '@codexworkbench/luming-studio-ii-contracts/html-pages/preview',
+    (_layer, from) => from === thumbnailRenderer,
+  ],
   [assetReferences, (layer) => assetReferenceOwners.has(layer)],
   ['@resvg/resvg-wasm', (_, from) => from.startsWith(pngRendererRoot)],
 ]);
@@ -263,6 +267,8 @@ const mcpTestLibraries = new Set([
   '@modelcontextprotocol/sdk/client/index.js',
   '@modelcontextprotocol/sdk/inMemory.js',
 ]);
+const thumbnailRenderer = 'src/infrastructure/adapters/html-pages/thumbnail';
+const rendererBuiltins = new Set(['child_process', 'fs/promises', 'os', 'path', 'url', 'process']);
 const mcpRuntime = 'src/infrastructure/platform/mcp-runtime';
 const mcpRuntimeBuiltins = new Set(['child_process', 'readline', 'process']);
 const serviceLifecycle = 'src/infrastructure/platform/service-lifecycle';
@@ -443,6 +449,9 @@ function allowsBuiltin(layer, name, from, node) {
             (entry.type === 'ImportSpecifier' && entry.imported.name === 'createServer'),
         ))
     );
+  }
+  if (from === thumbnailRenderer && rendererBuiltins.has(name)) {
+    return true;
   }
   if (from === mcpRuntime && mcpRuntimeBuiltins.has(name)) {
     return true;

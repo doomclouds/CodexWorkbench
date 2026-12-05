@@ -10,7 +10,10 @@ import type { WorkbenchLayout } from './preferences.js';
 
 export type RenderWorkbenchThumbnail = (request: CatalogThumbnailRequest) => ReactNode;
 
+export type RenderHtmlThumbnail = (request: { pageId: string; revision: bigint }) => ReactNode;
+
 interface WorkCardProps {
+  readonly renderHtmlThumbnail?: RenderHtmlThumbnail;
   readonly work: CatalogWork;
   readonly layout: WorkbenchLayout;
   readonly onOpen: () => void;
@@ -303,7 +306,11 @@ function WorkCardMenu({
   );
 }
 
-function WorkPreview({ work, renderThumbnail }: Pick<WorkCardProps, 'work' | 'renderThumbnail'>) {
+function WorkPreview({
+  work,
+  renderThumbnail,
+  renderHtmlThumbnail,
+}: Pick<WorkCardProps, 'work' | 'renderThumbnail' | 'renderHtmlThumbnail'>) {
   if (work.kind === 'board') {
     return <BoardPreview board={work.board} renderThumbnail={renderThumbnail} />;
   }
@@ -311,6 +318,9 @@ function WorkPreview({ work, renderThumbnail }: Pick<WorkCardProps, 'work' | 're
   return (
     <div className="studio-workbench-preview studio-workbench-html-preview" aria-hidden="true">
       <FileCode2 size={36} strokeWidth={1.4} />
+      {work.page.canManage &&
+        work.page.headRevision !== undefined &&
+        renderHtmlThumbnail?.({ pageId: work.page.pageId, revision: work.page.headRevision })}
     </div>
   );
 }
@@ -325,8 +335,10 @@ export function WorkCard({
   onCopyLink,
   onMove,
   renderThumbnail,
+  renderHtmlThumbnail,
   drag,
 }: WorkCardProps) {
+  const [attempt, setAttempt] = useState(0);
   const { title, updatedAtMillis } = work.kind === 'board' ? work.board : work.page;
   const openLabel = work.kind === 'board' ? '打开白板：' : '打开 HTML 页面：';
   const Icon = work.kind === 'board' ? Share2 : FileCode2;
@@ -348,7 +360,14 @@ export function WorkCard({
         onDragEnd={drag?.onEnd}
         onClick={onOpen}
       >
-        {layout === 'grid' && <WorkPreview work={work} renderThumbnail={renderThumbnail} />}
+        {layout === 'grid' && (
+          <WorkPreview
+            key={attempt}
+            work={work}
+            renderThumbnail={renderThumbnail}
+            renderHtmlThumbnail={renderHtmlThumbnail}
+          />
+        )}
         <div className="studio-workbench-card-details">
           <span className="studio-workbench-card-icon">
             <Icon size={19} />
@@ -359,6 +378,16 @@ export function WorkCard({
           </div>
         </div>
       </button>
+      {layout === 'grid' && work.kind === 'htmlPage' && renderHtmlThumbnail && (
+        <button
+          type="button"
+          className="studio-workbench-retry-thumbnail"
+          aria-label={'重试生成缩略图：' + title}
+          onClick={() => setAttempt((value) => value + 1)}
+        >
+          重试
+        </button>
+      )}
       <WorkCardMenu
         work={work}
         managementBlocked={managementBlocked}

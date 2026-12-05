@@ -20,6 +20,10 @@ export function createHtmlPageFixtures(runtime) {
       assert.equal(page.source, source);
       return { id: page.entry.pageId, revision: page.revision };
     },
+    async readHtmlPageNotes({ id: pageId }) {
+      const { notes } = await call(HtmlPageService.method.listHtmlPageNotes, { pageId });
+      return notes;
+    },
     async saveHtmlPage({ id: pageId, revision: expectedRevision }, source) {
       const { page } = await call(savePageSource, {
         pageId,

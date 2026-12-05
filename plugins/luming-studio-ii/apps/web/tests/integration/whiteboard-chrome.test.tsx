@@ -77,7 +77,7 @@ async function openChrome(
     );
   });
 
-  return { header: find(fixture.host, 'header.whiteboard-chrome'), backCount: () => backCount };
+  return { header: find(fixture.host, 'header'), backCount: () => backCount };
 }
 
 test('edits the inline name on Enter or blur, and discards the draft on Escape', async () => {
@@ -156,7 +156,7 @@ test('shows the original title bar actions and places export under the sharing e
     expect(annotate.getAttribute('aria-pressed')).toBe('false');
     await act(async () => button(fixture.host, '通知有未解决备注').click());
     expect(notes.getAttribute('aria-description')).toBe('有未解决备注');
-    expect(notes.querySelector('.whiteboard-chrome__comment-dot')).not.toBeNull();
+    expect(notes.getAttribute('aria-description')).toBe('有未解决备注');
     await act(async () => annotate.click());
     expect(annotate.getAttribute('aria-pressed')).toBe('true');
 

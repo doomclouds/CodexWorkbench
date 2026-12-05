@@ -13,3 +13,32 @@
   color: var(--studio-ui-text, CanvasText);
   box-shadow: 0 0.75rem 3rem var(--studio-ui-shadow, rgb(0 0 0 / 22%));
 }
+
+.studio-ui-anchored-popover[data-arrow='true'] {
+  overflow: visible;
+}
+
+.studio-ui-anchored-popover[data-arrow='true'][style*='--studio-ui-anchor-offset']:where(
+    [data-placement='top'],
+    [data-placement='bottom']
+  )::before {
+  position: absolute;
+  left: var(--studio-ui-anchor-offset);
+  top: -7px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: inherit;
+  border-right: 0;
+  border-bottom: 0;
+  background: inherit;
+  content: '';
+  pointer-events: none;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.studio-ui-anchored-popover[data-arrow='true'][data-placement='top']::before {
+  top: auto;
+  bottom: -7px;
+  transform: translateX(-50%) rotate(225deg);
+}

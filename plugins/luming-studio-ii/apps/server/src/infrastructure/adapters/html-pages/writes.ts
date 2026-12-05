@@ -33,6 +33,10 @@ function insertPage(connection: SqliteConnection, command: CreatePage): HtmlPage
         VALUES (?, ?, ?, ?, 0, 0, ?, 0)`,
     )
     .run(pageId, command.actorId, entry.title, entry.updatedAtMillis, entry.folderId ?? null);
+
+  if (command.starter) {
+    connection.prepare('INSERT INTO html_page_starters VALUES (?)').run(pageId);
+  }
   writeRevision(connection, pageId, 0n, command.atMillis, command.source);
 
   return { kind: 'committed', entry, body: { revision: 0n, source: command.source } };

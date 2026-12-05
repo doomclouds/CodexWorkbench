@@ -208,6 +208,7 @@ async function mount(bridge: Bridge) {
       preferences={{ ...preferences, ...preferences.read() }}
       onViewContext={bridge.updateViewContext}
       onAttachReviewSource={bridge.attachReviewSource}
+      attachHtmlDraft={bridge.attachHtmlDraft}
     />,
   );
 }

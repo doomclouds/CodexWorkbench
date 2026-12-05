@@ -260,7 +260,19 @@ test('declares the request, response and streaming direction of every Studio RPC
     ['FeedbackService', ['ListThreads', 'GetThread', 'ApplyFeedback', 'GetFeedbackReceipt']],
     [
       'HtmlPageService',
-      ['CreateHtmlPage', 'GetHtmlPage', 'SaveHtmlPage', 'ManageHtmlPage', 'ListHtmlPageRevisions'],
+      [
+        'CreateHtmlPage',
+        'GetHtmlPage',
+        'SaveHtmlPage',
+        'ManageHtmlPage',
+        'ListHtmlPageRevisions',
+        'CreateHtmlPageNote',
+        'ResolveHtmlPageNote',
+        'DeleteHtmlPageNote',
+        'GetHtmlPageNote',
+        'ListHtmlPageNotes',
+        'GetHtmlPageThumbnail',
+      ],
     ],
     ['McpPanelViewService', ['UpdatePanelView', 'ReadPanelView']],
     [

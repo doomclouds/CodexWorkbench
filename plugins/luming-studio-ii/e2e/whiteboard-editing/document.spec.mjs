@@ -33,7 +33,7 @@ function reader(page, studio, title) {
 }
 
 function viewport(page, studio, board) {
-  return page.getByLabel(board.title, { exact: true });
+  return page.getByRole("region", { name: board.title, exact: true });
 }
 
 function paragraph(id, content) {

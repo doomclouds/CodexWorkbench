@@ -352,7 +352,9 @@ test("[TOPBAR-NOTE-02] 列表筛选作者和我发起，回复、解决及删除
       .getByRole("textbox", { name: "回复批注：" + peer, exact: true })
       .fill(reply);
     await button(noteList(page), "发送回复").click();
-    await expect(threadText(page, reply)).toBeVisible();
+    await expect(
+      noteList(page).getByRole("list", { name: "讨论回复" }).getByText(reply, { exact: true }),
+    ).toBeVisible();
     await button(noteList(page), "解决").click();
     await expect(threadText(page, peer)).toHaveCount(0);
 
@@ -959,7 +961,7 @@ test("[TOPBAR-NOTE-07] 图片与链接正文可备注，视频退出备注后恢
     ],
   });
   await page.goto(board.url);
-  const canvas = page.getByLabel(board.title, { exact: true });
+  const canvas = page.getByRole("region", { name: board.title, exact: true });
   const nativeVideo = { naturalWidth: 16, naturalHeight: 16, controls: true };
   await expect.poll(() => mediaDisplaySize(canvas)).toMatchObject(nativeVideo);
 

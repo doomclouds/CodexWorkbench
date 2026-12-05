@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-studio-ii-contracts",
-  "version": "1.0.23",
+  "version": "1.0.24",
   "private": true,
   "type": "module",
   "description": "Luming Studio II cross-language protocol contracts",
@@ -51,6 +51,7 @@
       "types": "./dist/proto/luming/studio/v1/board_catalog_service_pb.d.ts",
       "default": "./dist/proto/luming/studio/v1/board_catalog_service_pb.js"
     },
+    "./html-pages/preview": "./src/html-preview.ts",
     "./html-pages/service": {
       "types": "./dist/proto/luming/studio/v1/html_page_service_pb.d.ts",
       "default": "./dist/proto/luming/studio/v1/html_page_service_pb.js"
@@ -61,7 +62,8 @@
     }
   },
   "scripts": {
-    "check": "buf format --diff --exit-code && buf lint && buf build && pnpm check:compatibility",
+    "lint": "eslint --max-warnings 0 .",
+    "check": "pnpm lint && buf format --diff --exit-code && buf lint && buf build && pnpm check:compatibility",
     "check:compatibility": "node check-compatibility.mjs",
     "test": "node --test tests/whiteboard-proto.test.mjs tests/compatibility.test.mjs",
     "generate": "buf generate",
@@ -71,6 +73,7 @@
     "@bufbuild/protobuf": "2.17.0"
   },
   "devDependencies": {
+    "eslint": "10.15.0",
     "@bufbuild/buf": "1.75.0",
     "@bufbuild/protoc-gen-es": "2.17.0"
   }

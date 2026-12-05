@@ -15,6 +15,8 @@ description: "在鹿鸣 · Luming Studio II 查找和管理白板与独立 HTML 
 
 查找独立 HTML 页面时，对 `artifact_list` 或 `folder_list` 加 `includeHtmlPages: true`。条目类型 `html-page` 的 ID 作为 `html_page_read` 或 `html_page_manage` 的 `pageId`。
 
+用户附加独立 HTML 原型备注时，按 `pageId` 和 `noteId` 读取备注，再读取对应源码修订。结合节点标识、选择器、可见文字及复现步骤定位。后台读写和回读使用业务工具，只有用户要求操作界面时才切换插件标签。
+
 用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台打开白板或独立 HTML 页面。`studio_open` 和 `studio_app_request` 是界面入口。用户可以在面板中主动把具体备注附加到当前聊天草稿。
 
 ## 选对读取入口
@@ -37,7 +39,9 @@ description: "在鹿鸣 · Luming Studio II 查找和管理白板与独立 HTML 
 | 创建、读取或整理独立 HTML 页面 | [独立 HTML 页面](references/operations.md#独立-html-页面) |
 | 编辑文档区域的指定段落、表格块或标题，保留稳定块 ID | [文档区域与段落修改](references/document-regions.md) |
 
-新建专业图解时，先在本会话可用技能中找到并读取 Diagram Design 的主技能，再读取所选图种和连线的参考。按[默认样式与图种规则](references/appearance.md#新建专业-svg-图解的默认样式)选主题并绘制，向 `artifact_apply` 提交 SVG 源码，保留图面和节点的稳定身份。确实无法读取 Diagram Design 时，先说明原因，经用户同意后才按 [Studio II 的备用样式](references/appearance.md#经用户同意的备用样式)绘制。写入只涉及任务确定的对象及确实需要联动的内容。
+新建或重绘专业图解时，先读 [Studio II 的样式选择与验收规则](references/appearance.md#新建专业-svg-图解的默认样式)和 Diagram Design 主技能。用户说「图种你决定」时，按内容选图种和布局。视觉样式依次取用户指定、有效项目配置、已定制的工作样式、Diagram Design 内置浅色。白板主题和报告配色不参与选择。
+
+绘制前读完整的有效样式指南、图种和连线参考。采用内置浅色时，对照[交易归档架构样例](assets/diagram-design-light.html)的衬线标题、无衬线节点、等宽技术标签和少量橙色重点。先渲染一张代表图核对样式，再批量生成。提交前检查每张 SVG 的实际颜色、字体和连线。通过 `artifact_apply` 写入，保留图面和节点的稳定身份，回读后按相同样式复核。确实无法读取 Diagram Design 时，说明原因，经用户同意后才采用[备用样式](references/appearance.md#经用户同意的备用样式)。
 
 新建或扩展成套图解时，按[章节、图组与组内顺序](references/whiteboard-craft.md#章节图组与组内顺序)先读原板、列出图组和阅读顺序。提交前核对计划坐标。保存后回读分区归属和世界坐标，再查看整板概览。用户指定的排布优先。
 

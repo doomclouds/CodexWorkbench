@@ -1,4 +1,4 @@
-import { Check, Ellipsis, X } from 'lucide-react';
+import { ArrowUp, Check, Ellipsis, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type {
@@ -9,14 +9,15 @@ import type {
   FeedbackThreadPage,
 } from '../../data/feedback/index.js';
 import {
+  WorkNoteComposer,
   ActionMenu,
   Button,
   Dialog,
+  NoteMessageHeader,
   StatusText,
   type ActionMenuItem,
   type ButtonHandle,
 } from '../../ui/base/index.js';
-import { FeedbackComposer } from './FeedbackComposer.js';
 import { FeedbackPager } from './FeedbackPager.js';
 import { FeedbackAvatar, feedbackAuthorName } from './feedback-author.js';
 import { hasDraftChanges, type ThreadDraft } from './thread-draft.js';
@@ -42,14 +43,6 @@ interface FeedbackThreadViewProps {
   readonly onSubmit: (operation: FeedbackOperation, attach?: boolean) => void;
   readonly attachment: FeedbackAttachment;
 }
-
-const displayTime = new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
 
 interface MenuAction extends ActionMenuItem {
   readonly run: () => void;
@@ -107,16 +100,13 @@ function MessageHeader({
   readonly actions?: ReactNode;
 }) {
   return (
-    <div className="whiteboard-feedback__message-header">
-      <FeedbackAvatar author={message} />
-      <span className="whiteboard-feedback__message-author">
-        <strong>{feedbackAuthorName(message)}</strong>
-        <time dateTime={new Date(message.createdAt).toISOString()}>
-          {displayTime.format(message.createdAt)}
-        </time>
-      </span>
-      {actions && <div className="whiteboard-feedback__message-actions">{actions}</div>}
-    </div>
+    <NoteMessageHeader
+      avatar={<FeedbackAvatar author={message} />}
+      author={feedbackAuthorName(message)}
+      timestamp={message.createdAt}
+    >
+      {actions && <span className="whiteboard-feedback__message-actions">{actions}</span>}
+    </NoteMessageHeader>
   );
 }
 
@@ -161,7 +151,9 @@ function ThreadComposer({
   }
 
   return (
-    <FeedbackComposer
+    <WorkNoteComposer
+      maximumLength={16000}
+      submitIcon={<ArrowUp size={20} />}
       key={editing ? 'edit-' + draft.messageId : 'reply'}
       label={editing ? '编辑备注内容' : '回复批注：' + thread.first.text}
       submitLabel={editing ? '保存' : '发送回复'}
@@ -185,6 +177,7 @@ function ThreadComposer({
 }
 
 interface ThreadContentsProps extends ThreadComposerProps {
+  readonly versionReady: boolean;
   readonly replies: readonly FeedbackMessage[];
   readonly canEdit: boolean;
   readonly hasMore: boolean;
@@ -196,7 +189,7 @@ interface ThreadContentsProps extends ThreadComposerProps {
 }
 
 function threadMenu(
-  { thread, canEdit, canWrite, onEdit, onLocate, attachment }: ThreadContentsProps,
+  { thread, canEdit, canWrite, onEdit, onLocate, attachment, versionReady }: ThreadContentsProps,
   onReopen: () => void,
   onDelete: () => void,
 ): MenuAction[] {
@@ -205,7 +198,7 @@ function threadMenu(
     menu.push({ id: 'edit', label: '编辑', run: () => onEdit(thread.first) });
   }
   if (thread.canResolve && thread.status === 'resolved' && canEdit) {
-    menu.push({ id: 'reopen', label: '重新打开', run: onReopen });
+    menu.push({ id: 'reopen', label: '重新打开', disabled: !versionReady, run: onReopen });
   }
 
   menu.push({ id: 'locate', label: '定位备注', run: onLocate });
@@ -215,6 +208,7 @@ function threadMenu(
   ) {
     menu.push({
       id: 'attach',
+      disabled: !versionReady,
       label: attachment.actionLabel,
       run: () => attachment.request({ threadId: thread.id, threadVersion: thread.version }),
     });
@@ -223,6 +217,7 @@ function threadMenu(
     const { requestId } = thread.attachment;
     menu.push({
       id: 'reset-attachment',
+      disabled: !versionReady,
       label: '核对草稿后重新附加',
       run: () =>
         attachment.request(
@@ -233,7 +228,13 @@ function threadMenu(
     });
   }
   if (thread.canDelete && canEdit) {
-    menu.push({ id: 'delete', label: '删除备注线程', tone: 'danger', run: onDelete });
+    menu.push({
+      id: 'delete',
+      label: '删除备注线程',
+      tone: 'danger',
+      disabled: !versionReady,
+      run: onDelete,
+    });
   }
 
   return menu;
@@ -260,6 +261,7 @@ function ThreadContents(props: ThreadContentsProps) {
     draft,
     canEdit,
     canWrite,
+    versionReady,
     blocked,
     setDraft,
     onSubmit,
@@ -289,14 +291,16 @@ function ThreadContents(props: ThreadContentsProps) {
     }
   }, [confirm]);
 
+  const canWriteThread = canWrite && versionReady;
+
   function handleChangeStatus(kind: 'resolve' | 'reopen') {
-    if (thread.canResolve && canWrite) {
+    if (thread.canResolve && canWriteThread) {
       onSubmit({ kind, threadId: thread.id, expectedVersion: thread.version });
     }
   }
 
   function handleDelete() {
-    if (thread.canDelete && canWrite) {
+    if (thread.canDelete && canWriteThread) {
       setConfirm(false);
       onSubmit({ kind: 'delete', threadId: thread.id, expectedVersion: thread.version });
     }
@@ -346,7 +350,7 @@ function ThreadContents(props: ThreadContentsProps) {
                   className="whiteboard-feedback__icon"
                   aria-label="解决"
                   title="解决"
-                  disabled={!canWrite}
+                  disabled={!canWriteThread}
                   onClick={() => handleChangeStatus('resolve')}
                 >
                   <Check size={16} />
@@ -395,7 +399,7 @@ function ThreadContents(props: ThreadContentsProps) {
               label="确认删除"
               variant="primary"
               tone="danger"
-              disabled={!canWrite}
+              disabled={!canWriteThread}
               onActivate={handleDelete}
             />
           </div>
@@ -539,6 +543,7 @@ export function FeedbackThreadView({
       )}
       {thread && (
         <ThreadContents
+          versionReady={!pending && !error}
           draft={draft}
           thread={thread}
           replies={replies}

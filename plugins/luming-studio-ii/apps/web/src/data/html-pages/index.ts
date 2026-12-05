@@ -1,5 +1,8 @@
 export type {
   CreateHtmlPageInput,
+  CreateHtmlPageNoteInput,
+  HtmlPageNote,
+  HtmlPageNoteTarget,
   GetHtmlPageInput,
   HtmlPageEntry,
   HtmlPageOperation,

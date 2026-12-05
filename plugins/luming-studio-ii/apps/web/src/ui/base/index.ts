@@ -89,3 +89,18 @@ export type {
 } from './AnchoredPopover/AnchoredPopover.js';
 export { Tooltip } from './Tooltip/Tooltip.js';
 export type { TooltipPlacement, TooltipProps } from './Tooltip/Tooltip.js';
+export { WorkHeader } from './WorkHeader/WorkHeader.js';
+export type { WorkHeaderProps } from './WorkHeader/WorkHeader.js';
+export { WorkNoteTools } from './WorkNoteTools/WorkNoteTools.js';
+export type { WorkNoteToolsProps } from './WorkNoteTools/WorkNoteTools.js';
+export { NoteMessageHeader } from './NoteMessageHeader/NoteMessageHeader.js';
+export type { NoteMessageHeaderProps } from './NoteMessageHeader/NoteMessageHeader.js';
+export { NotePanelHeading } from './NotePanelHeading/NotePanelHeading.js';
+export type { NotePanelHeadingProps } from './NotePanelHeading/NotePanelHeading.js';
+export { NoteList } from './NoteList/NoteList.js';
+export type { NoteListProps } from './NoteList/NoteList.js';
+
+export {
+  WorkNoteComposer,
+  type WorkNoteComposerProps,
+} from './WorkNoteComposer/WorkNoteComposer.js';
