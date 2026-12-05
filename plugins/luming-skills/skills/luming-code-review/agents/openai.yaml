@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 代码审查"
-  short_description: "沿实际调用审查改动，找出行为回归和能省去的复杂实现"
-  default_prompt: "请用 $luming-code-review 看看这份改动有没有破坏已有行为，哪些复杂实现可以省去。给出依据和最小改法。"
+  short_description: "核对真实需求，找出多余的抽象、工程机制、防御、业务限制和兼容分支"
+  default_prompt: "请用 $luming-code-review 按五类问题审查这份改动。对值得改的地方，说明依据、最小改法和验证方法。"
 policy:
   allow_implicit_invocation: false
