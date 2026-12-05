@@ -1,6 +1,6 @@
 # Luming Skills
 
-Luming Skills 为 Codex 提供十三项技能，涵盖需求沟通、协作习惯、文稿和技能说明的写作、代码讲解、工程审查与护栏设计。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
+Luming Skills 为 Codex 提供十五项技能，涵盖需求沟通、协作习惯、文稿和技能说明的写作、代码讲解、工程审查与护栏设计。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
 
 ## 安装
 
@@ -17,6 +17,8 @@ codex plugin add luming-skills@codex-workbench
 
 在 Codex 输入框输入 `$` 可以选取技能。标为「可自动」的技能也可以由 Codex 根据任务选用。
 
+代码写好后，用 `$luming-code-review` 看这次改动是否破坏已有行为，以及哪些抽象或防御可以省去。准备提交时，用 `$luming-pre-commit-review` 对同一份差异先做架构与 Lint 审查，再做代码审查。两者都只给出审查意见。
+
 「设计工程护栏」从一条明确的工程约定出发。用户想设计或检验这条约束，或已授权的实施任务按项目约定需要配套检查时，Codex 可以选用它。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
 
 | 技能 | 调用方式 | 来源与调整 |
@@ -28,6 +30,8 @@ codex plugin add luming-skills@codex-workbench
 | [整理我的协作习惯](skills/luming-capture-preferences/SKILL.md) | 手动 | 改编自 pstack 的 [automate-me](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/automate-me/SKILL.md)。从用户指定的材料提炼长期约定，按适用范围归入已有规则或专项技能。 |
 | [讲清代码怎么运行](skills/luming-how/SKILL.md) | 可自动 | 改编自 pstack 的 [how](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/how/SKILL.md)。沿实际入口讲清一次操作调用哪些代码、谁更新数据，并附上源码位置。 |
 | [架构与 Lint 审查](skills/luming-architecture-review/SKILL.md) | 手动 | 本地编写。对照目标架构审查职责、依赖和规范，用正反例验证 Lint 规则。 |
+| [代码审查](skills/luming-code-review/SKILL.md) | 手动 | 本地编写。沿真实调用区分必要的复杂性和可以省去的实现。见[审查方法的来源与取舍](skills/luming-code-review/references/review-sources.md)。 |
+| [提交前审查](skills/luming-pre-commit-review/SKILL.md) | 手动 | 本地编写。依次调用架构与 Lint 审查、代码审查，合并同一原因引起的发现。 |
 | [变更影响审查](skills/luming-change-impact/SKILL.md) | 手动 | 改编自 pstack 的 [blast-radius](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/blast-radius/SKILL.md)。查清改动在什么情况下会影响其他功能、调用方或旧数据。 |
 | [性能基准核验](skills/luming-benchmark-review/SKILL.md) | 手动 | 改编自 pstack 的 [benchmark-checklist](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/benchmark-checklist/SKILL.md)。核实测到了什么、结果对不对，以及测速数据能否支持提速或回退的结论。 |
 | [设计工程护栏](skills/luming-guardrails/SKILL.md) | 可自动 | 本地编写。把新约定落实到代码结构、类型、Lint 或行为测试，并验证违规用法能被拦住、正常用法能通过。参考 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)、[将经验落实到结构](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-encode-lessons-in-structure/SKILL.md)和[测试行为](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-test-behavior-not-implementation/SKILL.md)。 |

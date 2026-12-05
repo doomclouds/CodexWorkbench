@@ -4,6 +4,8 @@
 
 规划、开发或评审工作台插件前，使用 [workbench-plugin-development](.agents/skills/workbench-plugin-development/SKILL.md)，按任务读取其参考。技术栈、扩展点与工程约定由该 Skill 维护；本文件只保留仓库执行规则。
 
+编写、修改或评审本仓库的 Skill 时，先读取并使用 [luming-writing-style](plugins/luming-skills/skills/luming-writing-style/SKILL.md)。按它的写作约定处理技能名称、触发描述、正文、界面简介和默认提示词。
+
 当前用户的明确要求优先于项目指导性约定。尚未确定的业务细节在对应任务中澄清，不把建议或参考项目的做法直接升级为全仓库要求。
 
 ## 交付报告
