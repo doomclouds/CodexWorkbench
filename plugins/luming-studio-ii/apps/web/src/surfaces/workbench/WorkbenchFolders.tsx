@@ -16,22 +16,28 @@ const maxFolderNameLength = 200;
 export function FolderPath({
   path,
   folderId,
+  rootFolderId,
   label,
   onOpen,
   focusOnChange,
 }: {
   readonly path: readonly CatalogFolder[];
   readonly folderId?: string;
+  readonly rootFolderId?: string;
   readonly label: string;
   readonly onOpen: OpenFolder;
   readonly focusOnChange?: boolean;
 }) {
   const navigation = useRef<HTMLElement>(null);
   const previousFolder = useRef(folderId);
-  const crumbs: ReadonlyArray<{ readonly folderId?: string; readonly name: string }> = [
-    { name: workbenchLibraryName },
-    ...path,
-  ];
+  const crumbs: ReadonlyArray<{ readonly folderId?: string; readonly name: string }> = rootFolderId
+    ? path.slice(
+        Math.max(
+          0,
+          path.findIndex((folder) => folder.folderId === rootFolderId),
+        ),
+      )
+    : [{ name: workbenchLibraryName }, ...path];
 
   useEffect(() => {
     if (focusOnChange && previousFolder.current !== folderId) {
@@ -107,7 +113,7 @@ export function FolderPageStatus({
   const { loading, error, page, loadingMore } = contents;
   const hasMore = page?.nextOffset !== undefined;
 
-  if (loading) {
+  if (loading && !page) {
     return (
       <p className="studio-workbench-folder-message" role="status">
         正在读取文件夹
@@ -134,7 +140,7 @@ export function FolderPageStatus({
       <Button
         label="加载更多"
         icon={loadingMore ? <Loader2 size={16} className="studio-workbench-spin" /> : undefined}
-        disabled={loadingMore || blocked}
+        disabled={loading || loadingMore || blocked}
         onActivate={onLoadMore}
       />
     </div>
@@ -148,7 +154,7 @@ interface FolderDialogProps {
   readonly restoreFocus: () => void;
 }
 
-function useFolderMutation(onSaved: () => void) {
+export function useFolderMutation(onSaved: () => void) {
   const pending = useRef<AbortController>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -192,7 +198,7 @@ function useFolderMutation(onSaved: () => void) {
   return { busy, error, submit, requestClose };
 }
 
-function MutationError({ error }: { readonly error?: string }) {
+export function MutationError({ error }: { readonly error?: string }) {
   return error ? (
     <div className="studio-workbench-error" role="alert">
       <AlertCircle size={16} />
@@ -205,6 +211,7 @@ export function FolderNameDialog({
   service,
   folder,
   parentFolderId,
+  removed,
   createCommandId,
   onClose,
   onSaved,
@@ -212,6 +219,7 @@ export function FolderNameDialog({
 }: FolderDialogProps & {
   readonly folder?: CatalogFolder;
   readonly parentFolderId?: string;
+  readonly removed?: boolean;
   readonly createCommandId: () => string;
 }) {
   const [name, setName] = useState(folder?.name ?? '');
@@ -221,7 +229,7 @@ export function FolderNameDialog({
   const { busy, error, submit, requestClose } = useFolderMutation(onSaved);
   const trimmedName = name.trim();
   const unchanged = folder?.name === trimmedName;
-  const canSubmit = !busy && !!trimmedName && !unchanged;
+  const canSubmit = !busy && !removed && !!trimmedName && !unchanged;
   const close = () => requestClose(onClose);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -258,7 +266,7 @@ export function FolderNameDialog({
         onRequestClose={close}
       >
         <form onSubmit={handleSubmit}>
-          <MutationError error={error} />
+          <MutationError error={removed ? '此文件夹已移至回收站。' : error} />
           <label className="studio-workbench-rename-label" htmlFor={inputId}>
             文件夹名称
           </label>
@@ -292,6 +300,7 @@ export function MoveWorkDialog({
   title,
   workType,
   initialFolderId,
+  projectId,
   onClose,
   onMove,
   busy,
@@ -301,11 +310,12 @@ export function MoveWorkDialog({
   readonly title: string;
   readonly workType: '白板' | 'HTML 页面';
   readonly initialFolderId?: string;
+  readonly projectId?: string;
   readonly busy: boolean;
   readonly error?: string;
   readonly onMove: OpenFolder;
 }) {
-  const [folderId, setFolderId] = useState(initialFolderId);
+  const [folderId, setFolderId] = useState(initialFolderId ?? projectId);
   const library = useMemo(() => createFolderLibrary(service), [service]);
   const contents = useLibraryPage(library, folderId);
   const { page } = contents;
@@ -340,6 +350,7 @@ export function MoveWorkDialog({
           label="目标文件夹路径"
           path={page?.path ?? []}
           folderId={folderId}
+          rootFolderId={projectId}
           onOpen={handleOpenFolder}
           focusOnChange
         />

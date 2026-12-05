@@ -1,5 +1,10 @@
 import { expect, it, vi } from 'vitest';
-import { createCatalogDirectory, type BoardCatalogService } from '../../src/data/catalog/index.js';
+import {
+  createCatalogDirectory,
+  type BoardCatalogService,
+  type CatalogListRequest,
+  type CatalogWorkPage,
+} from '../../src/data/catalog/index.js';
 
 it('notifies folder readers of changes even when the flat catalog stays the same', async () => {
   let cursor = 'initial';
@@ -28,6 +33,258 @@ it('notifies folder readers of changes even when the flat catalog stays the same
     unsubscribe?.();
     notify?.('folder-renamed');
     expect(changed).toHaveBeenCalledTimes(1);
+  } finally {
+    close();
+  }
+});
+
+it.each(['receipt first', 'watch first'])(
+  'refreshes once for a tag write with %s',
+  async (order) => {
+    let cursor = 'catalog:1';
+    let notify: ((next: string) => void) | undefined;
+    const listBoards = vi.fn(async () => ({ boards: [], catalogCursor: cursor }));
+    const directory = createCatalogDirectory({
+      listBoards,
+      watchChanges(_cursor, onChange) {
+        notify = onChange;
+      },
+      createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+      getReceipt: () => Promise.resolve(undefined),
+    });
+    const changed = vi.fn();
+    const unsubscribe = directory.subscribeChanges?.(changed);
+    const close = directory.open();
+    try {
+      await vi.waitFor(() => expect(notify).toBeTypeOf('function'));
+      cursor = 'catalog:2';
+      if (order === 'receipt first') {
+        directory.refreshAfterChange?.(cursor);
+        notify?.(cursor);
+      } else {
+        notify?.(cursor);
+        directory.refreshAfterChange?.(cursor);
+      }
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(listBoards).toHaveBeenCalledTimes(2);
+
+      await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+      cursor = 'catalog:4';
+      notify?.(cursor);
+      directory.refreshAfterChange?.('catalog:3');
+      expect(changed).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(listBoards).toHaveBeenCalledTimes(3));
+    } finally {
+      close();
+      unsubscribe?.();
+    }
+  },
+);
+
+it('notifies local readers after a write when there is no catalog watch', async () => {
+  const listBoards = vi.fn(async () => ({ boards: [] }));
+  const directory = createCatalogDirectory({
+    listBoards,
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  const changed = vi.fn();
+  const unsubscribe = directory.subscribeChanges?.(changed);
+  const close = directory.open();
+  try {
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    directory.refreshAfterChange?.();
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(listBoards).toHaveBeenCalledTimes(2);
+  } finally {
+    close();
+    unsubscribe?.();
+  }
+});
+
+it('discards an in-flight cursor from the previous label match when the filter changes', async () => {
+  let finishPreviousPage!: (page: CatalogWorkPage) => void;
+  const previousPage = new Promise<CatalogWorkPage>((resolve) => {
+    finishPreviousPage = resolve;
+  });
+  const scope = { projectId: 'studio', workKind: 'htmlPage' } as const;
+  const listWorks = vi.fn((input: CatalogListRequest): Promise<CatalogWorkPage> => {
+    if (input.cursor) {
+      return previousPage;
+    }
+
+    const filter = input.tagFilter;
+    const nextCursor = filter && 'match' in filter ? filter.match + '-more' : undefined;
+    return Promise.resolve({ items: [], nextCursor });
+  });
+  const directory = createCatalogDirectory(
+    {
+      listWorks,
+      listBoards: () => Promise.reject(new Error('Unexpected board-only listing.')),
+      createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+      getReceipt: () => Promise.resolve(undefined),
+    },
+    false,
+    true,
+  );
+  directory.setLibraryFilter?.({ ...scope, tagFilter: { ids: ['a', 'b'], match: 'all' } });
+  const close = directory.open();
+
+  try {
+    await vi.waitFor(() => expect(directory.getSnapshot().nextCursor).toBe('all-more'));
+    directory.setLibraryFilter?.({ ...scope, tagFilter: { ids: ['a', 'b'], match: 'all' } });
+    expect(listWorks).toHaveBeenCalledTimes(1);
+
+    directory.loadMore();
+    expect(listWorks).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cursor: 'all-more', tagFilter: { ids: ['a', 'b'], match: 'all' } }),
+      expect.any(AbortSignal),
+    );
+
+    const tagFilter = { ids: ['a', 'b'], match: 'any' } as const;
+    directory.setLibraryFilter?.({ ...scope, tagFilter });
+    expect(listWorks).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ...scope, tagFilter }),
+      expect.any(AbortSignal),
+    );
+    expect(listWorks.mock.lastCall?.[0].cursor).toBeUndefined();
+
+    finishPreviousPage({ items: [], nextCursor: 'stale-cursor' });
+    await vi.waitFor(() =>
+      expect(directory.getSnapshot()).toMatchObject({ kind: 'ready', tagFilter }),
+    );
+    expect(directory.getSnapshot().nextCursor).toBe('any-more');
+  } finally {
+    close();
+  }
+});
+
+it('publishes changed tag colors when the work entry version is unchanged', async () => {
+  let color = '#64748B';
+  let cursor = 'initial';
+  let notify: ((next: string) => void) | undefined;
+  const directory = createCatalogDirectory({
+    listBoards: () =>
+      Promise.resolve({
+        boards: [
+          {
+            boardId: 'ppt',
+            title: 'PPT',
+            pinned: false,
+            entryVersion: 1n,
+            purposes: [{ purposeId: 'review', name: '待评审', retired: false, version: 1n, color }],
+          },
+        ],
+        catalogCursor: cursor,
+      }),
+    watchChanges(_cursor, onChange) {
+      notify = onChange;
+    },
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  const close = directory.open();
+  try {
+    await vi.waitFor(() => expect(notify).toBeTypeOf('function'));
+    color = '#C2410C';
+    cursor = 'tag-recolored';
+    notify?.(cursor);
+    await vi.waitFor(() =>
+      expect(directory.getSnapshot().works[0]).toMatchObject({
+        board: { entryVersion: 1n, purposes: [{ color }] },
+      }),
+    );
+  } finally {
+    close();
+  }
+});
+
+it('keeps a settled search visible during an explicit reload without a change feed', async () => {
+  let rejectReload!: (cause: Error) => void;
+  const pendingReload = new Promise<CatalogWorkPage>((_resolve, reject) => {
+    rejectReload = reject;
+  });
+  const listWorks = vi
+    .fn<() => Promise<CatalogWorkPage>>()
+    .mockResolvedValueOnce({ items: [] })
+    .mockReturnValueOnce(pendingReload)
+    .mockResolvedValueOnce({ items: [] });
+  const directory = createCatalogDirectory(
+    {
+      listWorks,
+      listBoards: () => Promise.reject(new Error('Unexpected board-only listing.')),
+      createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+      getReceipt: () => Promise.resolve(undefined),
+    },
+    false,
+    true,
+  );
+  const projectId = 'studio';
+  directory.setLibraryFilter?.({ projectId, tagFilter: { untaggedOnly: true } });
+  const close = directory.open();
+
+  try {
+    expect(directory.getSnapshot().kind).toBe('loading');
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+    const ready = directory.getSnapshot();
+
+    directory.reload();
+    expect(directory.getSnapshot()).toBe(ready);
+    rejectReload(new Error('读取失败'));
+    await vi.waitFor(() =>
+      expect(directory.getSnapshot()).toMatchObject({ kind: 'failed', error: '读取失败' }),
+    );
+
+    directory.setLibraryFilter?.({ projectId });
+    expect(directory.getSnapshot().kind).toBe('loading');
+    expect(directory.getSnapshot().tagFilter).toBeUndefined();
+    expect(directory.getSnapshot().error).toBeUndefined();
+    await vi.waitFor(() => expect(directory.getSnapshot().kind).toBe('ready'));
+  } finally {
+    close();
+  }
+});
+
+it('refreshes both loaded pages after loading more interrupts a reload', async () => {
+  const board = { boardId: 'one', title: '原型', pinned: false, entryVersion: 1n };
+  const second = { ...board, boardId: 'two', title: '评审' };
+  const listBoards = vi
+    .fn<BoardCatalogService['listBoards']>()
+    .mockResolvedValueOnce({ boards: [board], nextCursor: 'next' })
+    .mockImplementationOnce(
+      (_input, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+    )
+    .mockResolvedValueOnce({ boards: [second] })
+    .mockResolvedValueOnce({ boards: [{ ...board, title: '新版原型' }, second] });
+  const directory = createCatalogDirectory({
+    listBoards,
+    createBoard: () => Promise.reject(new Error('Unexpected creation.')),
+    getReceipt: () => Promise.resolve(undefined),
+  });
+  const close = directory.open();
+
+  try {
+    await vi.waitFor(() => expect(directory.getSnapshot().nextCursor).toBe('next'));
+    directory.reload();
+    expect(directory.getSnapshot().nextCursor).toBe('next');
+    directory.loadMore();
+    expect(listBoards.mock.calls[1]?.[1]?.aborted).toBe(true);
+
+    await vi.waitFor(() =>
+      expect(directory.getSnapshot().works).toEqual([
+        { kind: 'board', board: { ...board, title: '新版原型' } },
+        { kind: 'board', board: second },
+      ]),
+    );
+    expect(listBoards.mock.calls.map(([input]) => input.cursor)).toEqual([
+      undefined,
+      undefined,
+      'next',
+      undefined,
+    ]);
   } finally {
     close();
   }

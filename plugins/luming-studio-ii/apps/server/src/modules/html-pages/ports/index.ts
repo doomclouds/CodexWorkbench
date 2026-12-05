@@ -1,4 +1,5 @@
 import type {
+  ProjectPlacement,
   HtmlPageChange,
   HtmlPageEntry,
   HtmlPageRejection,
@@ -26,7 +27,7 @@ interface HtmlPageWriteContext {
   readonly atMillis: bigint;
 }
 
-interface HtmlPageCreate extends HtmlPageWriteContext {
+interface HtmlPageCreate extends HtmlPageWriteContext, ProjectPlacement {
   readonly kind: 'create';
   readonly createPageId: () => string;
   readonly title: string;

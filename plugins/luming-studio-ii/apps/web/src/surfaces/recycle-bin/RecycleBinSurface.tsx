@@ -1,6 +1,10 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
-import type { CatalogHtmlPageActions, CatalogManagementService } from '../../data/catalog/index.js';
+import type {
+  CatalogFolderLifecycle,
+  CatalogHtmlPageActions,
+  CatalogManagementService,
+} from '../../data/catalog/index.js';
 import {
   Button,
   Dialog,
@@ -22,10 +26,12 @@ import {
 import { toRecycleTarget, type PurgeScope } from './recycle-bin-commands.js';
 import { useRecycleBinActions } from './useRecycleBinActions.js';
 import { useRecycleBinDirectory } from './useRecycleBinDirectory.js';
+import { RecycleFolders, useRecycleFolders } from './RecycleFolders.js';
 import './recycle-bin.css';
 
 export interface RecycleBinSurfaceProps {
   readonly management?: CatalogManagementService;
+  readonly folderLifecycle?: CatalogFolderLifecycle;
   readonly htmlPages?: CatalogHtmlPageActions;
   readonly createCommandId: () => string;
   readonly onBack: () => void;
@@ -45,17 +51,26 @@ type Actions = ReturnType<typeof useRecycleBinActions>;
 
 interface PurgeDialogProps {
   readonly scope: PurgeScope;
+  readonly worksOnly: boolean;
   readonly purging: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
   readonly restoreFocus: (returnToTrigger: boolean) => void;
 }
 
-function PurgeDialog({ scope, purging, onCancel, onConfirm, restoreFocus }: PurgeDialogProps) {
+function PurgeDialog({
+  scope,
+  worksOnly,
+  purging,
+  onCancel,
+  onConfirm,
+  restoreFocus,
+}: PurgeDialogProps) {
   const returnToTrigger = useRef(true);
   const quantity = scope.targets.length;
   const single = quantity === 1 ? scope.targets[0]?.title : undefined;
-  const confirmLabel = scope.all ? '清空回收站' : '永久删除';
+  const emptyLabel = worksOnly ? '清空单独回收的作品' : '清空回收站';
+  const confirmLabel = scope.all ? emptyLabel : '永久删除';
 
   function handleDismiss(reason: DialogCloseReason) {
     returnToTrigger.current = reason !== 'backdrop';
@@ -65,7 +80,7 @@ function PurgeDialog({ scope, purging, onCancel, onConfirm, restoreFocus }: Purg
   return (
     <Dialog
       open
-      title={scope.all ? '清空回收站' : '永久删除作品'}
+      title={scope.all ? confirmLabel : '永久删除作品'}
       description={'将永久删除 ' + quantity + ' 项作品，此操作无法恢复。'}
       closeLabel="关闭弹窗"
       restoreFocus={() => restoreFocus(returnToTrigger.current)}
@@ -140,12 +155,14 @@ function RecycleFeedback({ actions }: { readonly actions: Actions }) {
 
 function RecycleResults({
   directory,
+  showEmpty,
   actions,
   layout,
   onDelete,
   renderThumbnail,
 }: {
   readonly directory: Directory;
+  readonly showEmpty: boolean;
   readonly actions: Actions;
   readonly layout: RecycleBinPreferences['layout'];
   readonly onDelete: DeleteRecycleTargets;
@@ -168,7 +185,12 @@ function RecycleResults({
       />
     );
   }
+
   if (!directory.works.length) {
+    if (!showEmpty) {
+      return null;
+    }
+
     return (
       <div className="studio-recycle-empty">
         <Trash2 size={32} />
@@ -211,6 +233,7 @@ function RecycleResults({
 
 function LiveRecycleBin({
   management,
+  folderLifecycle,
   htmlPages,
   createCommandId,
   onBack,
@@ -221,6 +244,7 @@ function LiveRecycleBin({
   searchExpansion,
 }: LiveRecycleBinProps) {
   const directory = useRecycleBinDirectory(management, initialQuery, Boolean(htmlPages));
+  const folderDirectory = useRecycleFolders(directory.query, folderLifecycle);
   const actions = useRecycleBinActions({
     works: directory.works,
     management,
@@ -228,6 +252,11 @@ function LiveRecycleBin({
     createCommandId,
     refresh: directory.refresh,
   });
+  const folderList = folderDirectory.list;
+  const worksOnly =
+    Boolean(folderLifecycle) && (folderList.kind !== 'ready' || folderList.batches.length > 0);
+  const showEmpty =
+    !folderLifecycle || (folderList.kind === 'ready' && folderDirectory.matches.length === 0);
   const busy = Boolean(actions.activity);
   const replacingResults = directory.status === 'loading' && directory.nextCursor === undefined;
   const visible = directory.works.map(toRecycleTarget).filter(({ canManage }) => canManage);
@@ -282,6 +311,7 @@ function LiveRecycleBin({
         preferences={preferences}
         onBack={onBack}
         emptyButton={emptyButton}
+        worksOnly={worksOnly}
         onQueryChange={handleChangeQuery}
         searchExpansion={searchExpansion}
         onEmpty={handlePrepareEmpty}
@@ -298,7 +328,16 @@ function LiveRecycleBin({
           />
         )}
         <RecycleFeedback actions={actions} />
+        {folderLifecycle && (
+          <RecycleFolders
+            service={folderLifecycle}
+            createCommandId={createCommandId}
+            directory={folderDirectory}
+            onRestored={directory.refresh}
+          />
+        )}
         <RecycleResults
+          showEmpty={showEmpty}
           directory={directory}
           actions={actions}
           layout={preferences.layout}
@@ -308,6 +347,7 @@ function LiveRecycleBin({
         {actions.confirmation && (
           <PurgeDialog
             scope={actions.confirmation}
+            worksOnly={worksOnly}
             purging={actions.activity === 'purging'}
             onCancel={actions.cancelConfirmation}
             onConfirm={actions.deleteConfirmed}
@@ -321,6 +361,7 @@ function LiveRecycleBin({
 
 export function RecycleBinSurface({
   management,
+  folderLifecycle,
   htmlPages,
   createCommandId,
   onBack,
@@ -334,6 +375,7 @@ export function RecycleBinSurface({
         {management ? (
           <LiveRecycleBin
             management={management}
+            folderLifecycle={folderLifecycle}
             htmlPages={htmlPages}
             createCommandId={createCommandId}
             onBack={onBack}

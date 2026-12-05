@@ -75,6 +75,7 @@ const fixtureFiles = [
   catalogAdapter + 'index.ts',
   catalogAdapter + 'duplicate-board.ts',
   catalogAdapter + 'lifecycle.ts',
+  'src/infrastructure/adapters/library-placement/index.ts',
   catalogAdapter + 'private.ts',
   htmlPages + 'application/index.ts',
   htmlPages + 'application/private.ts',
@@ -524,10 +525,30 @@ const permitted = [
     `import { BoardCatalogService } from '${catalogProtocol}';\nimport type { CatalogApplication } from '@catalog/application/index.js';`,
   ],
   [
+    'src/entrypoints/http/catalog-library-routes.ts',
+    `import { CatalogPurposeAction } from '${catalogProtocol}';\nimport type { CatalogApplication } from '@catalog/application/index.js';`,
+  ],
+  [
     catalog + 'application/duplicate-board.ts',
     "import { normalizeTitle } from '../domain/index.js';\nimport type { CatalogWriter } from '../ports/index.js';",
   ],
   [catalogAdapter + 'index.ts', "import { duplicateBoard } from './duplicate-board.js';"],
+  [
+    catalogAdapter + 'folder-lifecycle.ts',
+    "import { CatalogLibraryError } from '@catalog/domain/index.js';",
+  ],
+  [
+    htmlPagesAdapter + 'index.ts',
+    "import { preparePlacement } from '../library-placement/index.js';",
+  ],
+  [
+    catalogAdapter + 'index.ts',
+    "import { preparePlacement } from '../library-placement/index.js';",
+  ],
+  [
+    htmlPages + 'domain/index.ts',
+    "import type { ProjectPlacement } from '../../catalog/domain/index.js';",
+  ],
   [
     'src/entrypoints/http/catalog-preferences.ts',
     `import { BoardCatalogService } from '${catalogProtocol}';\nimport type { CatalogApplication } from '@catalog/application/index.js';`,
@@ -702,6 +723,21 @@ for (const [file, code] of permitted) {
 }
 
 const rejected = [
+  [
+    'a catalog adapter bypassing the domain entry',
+    catalogAdapter + 'folder-lifecycle.ts',
+    "import { CatalogLibraryError } from '@catalog/domain/library-error.js';",
+  ],
+  [
+    'application reaching atomic placement storage',
+    catalog + 'application/index.ts',
+    "import { preparePlacement } from '../../../infrastructure/adapters/library-placement/index.js';",
+  ],
+  [
+    'HTTP tag management reaching placement storage',
+    'src/entrypoints/http/catalog-library-routes.ts',
+    "import { managePurpose } from '../../infrastructure/adapters/library-placement/index.js';",
+  ],
   [
     'an unclassified HTML page leaf',
     htmlPages + 'index.ts',
@@ -2029,3 +2065,96 @@ for (const [name, file, code, rule = boundaryRule, message] of rejected) {
     equal(matched, true, JSON.stringify(reports));
   });
 }
+
+const sqliteWriteOwner = 'server/sqlite-write-owner';
+
+test('composes the HTML lifecycle writer through bootstrap', async () => {
+  const name = 'changeHtmlPageInFolder';
+  deepEqual(
+    await inspect(
+      'src/bootstrap/index.ts',
+      `import { ${name} } from '../infrastructure/adapters/html-pages/index.js';`,
+    ),
+    [],
+  );
+  deepEqual(
+    await inspect(
+      catalogAdapter + 'folder-lifecycle.ts',
+      `import { ${name} } from '../html-pages/index.js';`,
+    ),
+    [{ ruleId: boundaryRule, messageId: 'dependency' }],
+  );
+});
+
+test('allows owners to write their tables and catalog to query HTML placement', async () => {
+  const queries = [
+    [catalogAdapter, 'db.prepare("SELECT folder_id FROM html_pages").all();'],
+    [catalogAdapter, 'db.prepare("UPDATE boards SET title = ?").run(title);'],
+    [catalogAdapter, 'db.prepare("SELECT \'UPDATE html_pages SET folder_id = 0\'").get();'],
+    [catalogAdapter, 'db.exec("/* DELETE FROM html_pages */ SELECT 1");'],
+    [htmlPagesAdapter, 'db.prepare("UPDATE html_pages SET title = ?").run(title);'],
+    [htmlPagesAdapter, 'db.exec("CREATE TABLE links(id REFERENCES boards(board_id))");'],
+    [boardRegistration, 'db.prepare("INSERT INTO boards VALUES (?, ?, ?)").run(id, title, 0);'],
+  ];
+
+  for (const [folder, query] of queries) {
+    deepEqual(await inspect(folder + 'index.ts', query), []);
+  }
+});
+
+test('rejects SQLite writes to another owner’s tables across SQL forms', async () => {
+  const queries = [
+    [catalogAdapter, 'db.prepare("UPDATE html_pages SET folder_id = ?").run(id);'],
+    [
+      catalogAdapter,
+      'db.prepare(`WITH moved(id) AS (VALUES (?))\nDELETE FROM [html_pages]`).run(id);',
+    ],
+    [catalogAdapter, 'db.exec(\'SELECT 1; REPLACE INTO main."html_page_starters" VALUES (1)\');'],
+    [catalogAdapter, 'db.prepare("INSERT OR IGNORE INTO html_note_receipts VALUES (?)");'],
+    [
+      catalogAdapter,
+      'const table = "html_" + "pages";\ndb.prepare(`UPDATE ${table} SET title = ?`);',
+    ],
+    [catalogAdapter, 'db.exec("DROP TABLE IF EXISTS html_page_revisions");'],
+    [
+      htmlPagesAdapter,
+      'db["prepare"]("update /* keep */ or replace main.`boards` set title = ?");',
+    ],
+    [htmlPagesAdapter, 'const sql = "DELETE FROM \'boards\'";\ndb.prepare(sql).run();'],
+  ];
+
+  for (const [folder, query] of queries) {
+    deepEqual(await inspect(folder + 'index.ts', query), [
+      { ruleId: sqliteWriteOwner, messageId: 'owner' },
+    ]);
+  }
+});
+
+test('requires a statically identifiable target for a template SQL write', async () => {
+  const query = 'db.prepare(`UPDATE main.catalog_${suffix} SET value = ?`);';
+  deepEqual(await inspect(catalogAdapter + 'index.ts', query), [
+    { ruleId: sqliteWriteOwner, messageId: 'target' },
+  ]);
+});
+
+test('checks each conditional SQL write without treating log text as SQL', async () => {
+  const allowed = `const statement = attach
+    ? 'INSERT INTO catalog_work_purposes VALUES (?)'
+    : 'DELETE FROM catalog_work_purposes WHERE actor_id = ?';
+
+  db.prepare(statement).run(actorId);
+  log(attach ? 'UPDATE html_pages SET folder_id = ?' : 'DELETE FROM boards');`;
+  const denied = `const statement = attach
+    ? 'UPDATE catalog_folders SET parent_folder_id = ?'
+    : 'UPDATE html_pages SET folder_id = ?';
+
+  db.prepare(statement).run(folderId);`;
+  const deniedTemplate = `const table = attach ? 'catalog_folders' : 'html_pages';
+  db.prepare(\`DELETE FROM \${table} WHERE folder_id = ?\`).run(folderId);`;
+  const file = catalogAdapter + 'index.ts';
+
+  deepEqual(await inspect(file, allowed), []);
+  for (const query of [denied, deniedTemplate]) {
+    deepEqual(await inspect(file, query), [{ ruleId: sqliteWriteOwner, messageId: 'owner' }]);
+  }
+});

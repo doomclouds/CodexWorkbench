@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type {
+  CatalogFolder,
   CatalogFolderItem,
   CatalogFolderPage,
   CatalogFolderService,
@@ -13,6 +14,7 @@ export interface FolderLibraryPage {
   readonly loading: boolean;
   readonly loadingMore: boolean;
   readonly page?: CatalogFolderPage;
+  readonly removed?: boolean;
   readonly error?: string;
   readonly retryMode?: ReadMode;
 }
@@ -21,6 +23,7 @@ interface Branch {
   contents: FolderLibraryPage;
   viewers: number;
   stale: boolean;
+  path?: readonly CatalogFolder[];
   request?: AbortController;
 }
 
@@ -116,26 +119,108 @@ export function createFolderLibrary(service: CatalogFolderService, includeHtmlPa
       loading: mode === 'refresh',
       loadingMore: mode === 'append',
       page: previous,
+      removed: branch.contents.removed,
     });
 
     readPages(service, folderId, previous, mode, signal, includeHtmlPages)
       .then((page) => {
         if (!signal.aborted) {
+          branch.path = page.path;
           settle(folderId, branch, { loading: false, loadingMore: false, page });
         }
       })
       .catch((error: unknown) => {
         if (!signal.aborted) {
           const detail = error instanceof Error ? error.message : '';
+          const removed =
+            branch.contents.removed ||
+            (folderId !== undefined &&
+              error instanceof Error &&
+              'status' in error &&
+              error.status === 404);
           settle(folderId, branch, {
             loading: false,
             loadingMore: false,
-            page: previous,
-            error: '读取文件夹失败。' + detail,
+            page: removed ? undefined : previous,
+            removed,
+            error: removed ? '此文件夹已移至回收站。' : '读取文件夹失败。' + detail,
             retryMode: mode,
           });
         }
       });
+  }
+
+  function open(folderId: FolderId) {
+    const branch = getBranch(folderId);
+    branch.viewers += 1;
+    if (branch.stale && !branch.request) {
+      read(folderId, branch, 'refresh');
+    }
+
+    return () => {
+      branch.viewers -= 1;
+      if (branch.viewers === 0 && branch.request) {
+        branch.request.abort();
+        branch.request = undefined;
+        branch.stale = true;
+      }
+    };
+  }
+
+  function knownPath(folderId: string) {
+    const path = branches.get(folderId)?.path;
+    if (path) {
+      return path;
+    }
+
+    for (const { contents } of branches.values()) {
+      const item = contents.page?.items.find(
+        (entry) => entry.kind === 'folder' && entry.folder.folderId === folderId,
+      );
+
+      if (item?.kind === 'folder' && contents.page) {
+        return [...contents.page.path, item.folder];
+      }
+    }
+  }
+
+  async function findReadableAncestor(folderId: string, signal: AbortSignal) {
+    const parents = knownPath(folderId)?.slice(0, -1).reverse() ?? [];
+    for (const candidate of [...parents.map((parent) => parent.folderId), undefined]) {
+      if (signal.aborted) {
+        return;
+      }
+
+      const branch = getBranch(candidate);
+      const close = open(candidate);
+      try {
+        const contents = await new Promise<FolderLibraryPage | undefined>((resolve) => {
+          function finish(value?: FolderLibraryPage) {
+            listeners.delete(check);
+            signal.removeEventListener('abort', stop);
+            resolve(value);
+          }
+          function check() {
+            if (!branch.request && !branch.stale) {
+              finish(branch.contents);
+            }
+          }
+          function stop() {
+            finish();
+          }
+
+          listeners.add(check);
+          signal.addEventListener('abort', stop, { once: true });
+          check();
+        });
+
+        if (contents?.page && !contents.error) {
+          return { folderId: candidate, path: contents.page.path };
+        }
+      } finally {
+        close();
+      }
+    }
   }
 
   return {
@@ -148,22 +233,8 @@ export function createFolderLibrary(service: CatalogFolderService, includeHtmlPa
     getPage(folderId: FolderId) {
       return branches.get(folderId)?.contents ?? loadingPage;
     },
-    open(folderId: FolderId) {
-      const branch = getBranch(folderId);
-      branch.viewers += 1;
-      if (branch.stale && !branch.request) {
-        read(folderId, branch, 'refresh');
-      }
-
-      return () => {
-        branch.viewers -= 1;
-        if (branch.viewers === 0 && branch.request) {
-          branch.request.abort();
-          branch.request = undefined;
-          branch.stale = true;
-        }
-      };
-    },
+    open,
+    findReadableAncestor,
     loadMore(folderId: FolderId) {
       const branch = branches.get(folderId);
       if (branch && !branch.request && branch.contents.page?.nextOffset !== undefined) {
@@ -179,6 +250,30 @@ export function createFolderLibrary(service: CatalogFolderService, includeHtmlPa
         branch.stale = true;
         if (branch.viewers > 0 && !branch.request) {
           read(folderId, branch, 'refresh');
+        }
+      }
+    },
+    projectFor(folderId?: string) {
+      if (!folderId) {
+        return;
+      }
+
+      const path = branches.get(folderId)?.contents.page?.path;
+      if (path) {
+        return path.find((folder) => folder.projectId === folder.folderId)?.projectId;
+      }
+
+      for (const branch of branches.values()) {
+        const page = branch.contents.page;
+        const item = page?.items.find(
+          (entry) => entry.kind === 'folder' && entry.folder.folderId === folderId,
+        );
+
+        if (item?.kind === 'folder') {
+          return (
+            item.folder.projectId ??
+            page?.path.find((folder) => folder.projectId === folder.folderId)?.projectId
+          );
         }
       }
     },
@@ -198,11 +293,20 @@ export function createFolderLibrary(service: CatalogFolderService, includeHtmlPa
 
 export type FolderLibrary = ReturnType<typeof createFolderLibrary>;
 
-export function useLibraryPage(library: FolderLibrary, folderId: FolderId, visible = true) {
-  const page = useSyncExternalStore(library.subscribe, () => library.getPage(folderId));
+const noSubscription = () => () => {};
+
+export function useLibraryPage(
+  library: FolderLibrary | undefined,
+  folderId: FolderId,
+  visible = true,
+) {
+  const page = useSyncExternalStore(
+    library?.subscribe ?? noSubscription,
+    () => library?.getPage(folderId) ?? loadingPage,
+  );
   useEffect(() => {
     if (visible) {
-      return library.open(folderId);
+      return library?.open(folderId);
     }
   }, [library, folderId, visible]);
 

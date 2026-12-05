@@ -1,6 +1,77 @@
 export type CatalogSortOrder = 'recent' | 'title';
 
-export interface CatalogBoardSummary {
+export const defaultCatalogTagColor = '#64748B';
+
+export interface CatalogPurpose {
+  readonly purposeId: string;
+  readonly name: string;
+  readonly retired: boolean;
+  readonly version: bigint;
+  readonly color?: string;
+  readonly affectedWorks?: number;
+}
+
+export type CatalogTag = CatalogPurpose;
+
+export interface CatalogProject {
+  readonly projectId: string;
+  readonly name: string;
+  readonly archived: boolean;
+  readonly hostRef?: {
+    readonly hostId: string;
+    readonly projectId: string;
+    readonly path?: string;
+  };
+}
+
+export interface CatalogPurposeInput {
+  readonly action:
+    | 'create'
+    | 'update'
+    | 'attach'
+    | 'detach'
+    | 'previewRetire'
+    | 'retire'
+    | 'undoRetire';
+  readonly projectId: string;
+  readonly purposeId?: string;
+  readonly name?: string;
+  readonly color?: string;
+  readonly commandId?: string;
+  readonly expectedVersion?: bigint;
+  readonly workId?: string;
+  readonly workKind?: 'board' | 'htmlPage';
+}
+
+export interface CatalogProjectService {
+  resolve(
+    projectId: string,
+    signal?: AbortSignal,
+  ): Promise<{ project?: CatalogProject; purposes: readonly CatalogPurpose[] }>;
+  list(
+    input: { includeArchived: boolean; pageSize: number; offset?: number },
+    signal?: AbortSignal,
+  ): Promise<{ projects: readonly CatalogProject[]; nextOffset?: number }>;
+  managePurpose(
+    input: CatalogPurposeInput,
+    signal?: AbortSignal,
+  ): Promise<{
+    purpose?: CatalogPurpose;
+    affectedWorks: number;
+    created?: boolean;
+    purposes: readonly CatalogPurpose[];
+    catalogCursor?: string;
+  }>;
+}
+
+interface CatalogWorkLocation {
+  readonly folderId?: string;
+  readonly projectId?: string;
+  readonly projectName?: string;
+  readonly purposes?: readonly CatalogPurpose[];
+}
+
+export interface CatalogBoardSummary extends CatalogWorkLocation {
   readonly boardId: string;
   readonly title: string;
   readonly updatedAtMillis?: bigint;
@@ -10,7 +81,7 @@ export interface CatalogBoardSummary {
   readonly previewRevision?: bigint;
 }
 
-export interface CatalogHtmlPageSummary {
+export interface CatalogHtmlPageSummary extends CatalogWorkLocation {
   readonly headRevision?: bigint;
   readonly pageId: string;
   readonly title: string;
@@ -50,7 +121,15 @@ export interface CatalogHtmlPageActions {
   readonly manage: (input: CatalogManageHtmlPage, signal?: AbortSignal) => Promise<unknown>;
 }
 
+export type CatalogTagFilter =
+  | { readonly ids: readonly string[]; readonly match: 'all' | 'any' }
+  | { readonly untaggedOnly: true };
+
 export interface CatalogListRequest {
+  readonly projectId?: string;
+  readonly tagFilter?: CatalogTagFilter;
+  readonly workKind?: CatalogWork['kind'];
+  readonly unassignedOnly?: boolean;
   readonly query: string;
   readonly order: CatalogSortOrder;
   readonly pageSize: number;
@@ -81,6 +160,8 @@ export interface CatalogCreateRequest {
   readonly commandId: string;
   readonly title: string;
   readonly folderId?: string;
+  readonly projectId?: string;
+  readonly tagIds?: readonly string[];
 }
 
 export interface CatalogDuplicateRequest {
@@ -118,6 +199,7 @@ export type CatalogPost = (
 ) => Promise<Uint8Array>;
 
 export interface CatalogFolder {
+  readonly projectId?: string;
   readonly folderId: string;
   readonly name: string;
 }
@@ -156,7 +238,61 @@ export interface CatalogFolderService {
   ): Promise<void>;
 }
 
+export interface FolderContentCounts {
+  readonly folders: number;
+  readonly boards: number;
+  readonly htmlPages: number;
+}
+
+export interface FolderDeletePreview {
+  readonly folder: CatalogFolder;
+  readonly parentFolderId?: string;
+  readonly direct: FolderContentCounts;
+  readonly recursive: FolderContentCounts;
+  readonly version: string;
+  readonly conflicts: readonly string[];
+}
+
+export interface DeletedCatalogFolder {
+  readonly batchId: string;
+  readonly folder: CatalogFolder;
+  readonly parentFolderId?: string;
+  readonly recursive: boolean;
+  readonly counts: FolderContentCounts;
+  readonly trashedAtMillis: bigint;
+  readonly originalProjectId?: string;
+  readonly originalProjectName?: string;
+  readonly originalPath: readonly CatalogFolder[];
+}
+
+export interface CatalogFolderLifecycle {
+  preview(folderId: string, signal?: AbortSignal): Promise<FolderDeletePreview>;
+  delete(
+    input: {
+      folderId: string;
+      recursive: boolean;
+      expectedVersion: string;
+      commandId: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<DeletedCatalogFolder>;
+  list(
+    input: { pageSize: number; cursor?: string; offset?: number; projectId?: string },
+    signal?: AbortSignal,
+  ): Promise<{
+    batches: readonly DeletedCatalogFolder[];
+    nextCursor?: string;
+    nextOffset?: number;
+  }>;
+  restore(
+    input: { batchId: string; commandId: string },
+    signal?: AbortSignal,
+  ): Promise<CatalogFolder>;
+}
+
 export interface BoardCatalogService {
+  readonly projects?: CatalogProjectService;
+  readonly folderLifecycle?: CatalogFolderLifecycle;
   readonly folders?: CatalogFolderService;
   listBoards(request: CatalogListRequest, signal?: AbortSignal): Promise<CatalogPage>;
   listWorks?(request: CatalogListRequest, signal?: AbortSignal): Promise<CatalogWorkPage>;

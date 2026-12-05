@@ -1,0 +1,68 @@
+import type { CatalogFolder } from '../domain/index.js';
+
+export interface FolderContentCounts {
+  readonly folders: number;
+  readonly boards: number;
+  readonly htmlPages: number;
+}
+
+export interface FolderDeletePreview {
+  readonly folder: CatalogFolder;
+  readonly parentFolderId?: string;
+  readonly direct: FolderContentCounts;
+  readonly recursive: FolderContentCounts;
+  readonly version: string;
+  readonly conflicts: readonly string[];
+}
+
+export interface DeletedCatalogFolder {
+  readonly batchId: string;
+  readonly folder: CatalogFolder;
+  readonly parentFolderId?: string;
+  readonly recursive: boolean;
+  readonly counts: FolderContentCounts;
+  readonly trashedAtMillis: bigint;
+  readonly originalProjectId?: string;
+  readonly originalProjectName?: string;
+  readonly originalPath: readonly CatalogFolder[];
+}
+
+export interface DeleteFolderCommand {
+  readonly folderId: string;
+  readonly commandId: string;
+  readonly expectedVersion: string;
+  readonly recursive: boolean;
+}
+
+export interface RestoreFolderCommand {
+  readonly batchId: string;
+  readonly commandId: string;
+}
+
+export interface DeletedFoldersLookup {
+  readonly projectId?: string;
+  readonly pageSize: number;
+  readonly offset?: number;
+}
+
+export interface DeletedFoldersPosition {
+  readonly batchId: string;
+  readonly trashedAtMillis: bigint;
+}
+
+export interface DeletedFoldersPage {
+  readonly batches: DeletedCatalogFolder[];
+  readonly nextOffset?: number;
+  readonly nextPosition?: DeletedFoldersPosition;
+}
+
+export interface FolderLifecycleRepository {
+  previewFolderDelete(actorId: string, folderId: string): FolderDeletePreview;
+  deleteFolder(actorId: string, command: DeleteFolderCommand, now: number): DeletedCatalogFolder;
+  restoreFolder(actorId: string, command: RestoreFolderCommand, now: number): CatalogFolder;
+  listDeletedFolders(
+    actorId: string,
+    lookup: DeletedFoldersLookup,
+    position?: DeletedFoldersPosition,
+  ): DeletedFoldersPage;
+}

@@ -1,19 +1,21 @@
 ---
 name: luming-studio-ii
-description: "在鹿鸣 · Luming Studio II 查找和管理白板与独立 HTML 页面，编辑白板对象、协作与版本。使用 Diagram Design 绘制图解并传入 SVG 源码。"
+description: "在鹿鸣 · Luming Studio II 按 Codex 项目、需求文件夹和标签查找、创建或整理白板与独立 HTML 页面，编辑白板对象、协作与版本。使用 Diagram Design 绘制图解并传入 SVG 源码。"
 ---
 
 # Luming Studio II
 
 白板和独立 HTML 页面共用作品目录。理解、解释和讨论建议时先读取和回应。用户已授权创建、修改或恢复时，定位实际范围后执行并读回核对。
 
-## 定位白板和目标
+## 定位项目和作品
 
-沿用当前对话中用户提供或已附加的 II 白板 ID。只有名称时，以 `artifact_list` 的 `query` 查找，按返回的游标继续。只有多个匹配项会改变执行目标时，向用户确认。
+已有作品 ID 或备注引用时，直接读取指定作品。按名称找作品时，先确定用户要查的项目。若用户说「当前项目」，用宿主提供的当前对话与项目的对应关系核对身份，再用 `project_catalog` 的 `resolve` 解析宿主项目。首次创建时可以传入已确认的宿主引用。已有项目返回 `hostMetadataChanged:true` 时，用同一引用执行 `project_sync`，继续使用原 Studio 项目 ID。工作目录、磁盘路径和项目名只用于辨认。身份不明确且会影响归属时，先请用户选项目。[项目归属、标签和文件夹](references/project-library.md)
 
-用户按文件夹定位时，用 `folder_list` 从根目录开始，沿返回的文件夹 ID 逐层查询。找到白板后，把其 ID 用作 `artifact_read` 的 `boardId`。
+在已知项目内，用 `artifact_list` 传 Studio 的 `projectId`、标题关键词和需要的 `tagFilter`。结果包括 HTML 和白板，续页保留查询条件。用户按文件夹定位时，从 `folder_list({projectId})` 开始，每深入一层都同时传原 `projectId` 和子目录的 `folderId`；翻页保留两者。全库或未归属目录需显式传 `includeHtmlPages: true` 才能同时列出 HTML 和白板。白板 ID 用于 `artifact_read`，独立 HTML 的 ID 用于 `html_page_read` 或 `html_page_manage`。
 
-查找独立 HTML 页面时，对 `artifact_list` 或 `folder_list` 加 `includeHtmlPages: true`。条目类型 `html-page` 的 ID 作为 `html_page_read` 或 `html_page_manage` 的 `pageId`。
+为同一需求新建白板和 HTML 时，先按[需求文件夹的选择规则](references/project-library.md#选择需求文件夹)确定保存位置，再按用户的任务给作品打标签。用户指定了目标目录就直接使用；继续已有需求时，优先复用已确认的需求目录。
+
+给作品打标签或筛选多件作品，先用 `tag_manage` 读取本项目的标签。明确要求制作原型时可复用「设计原型」；「待评审」「已定稿」等状态按用户说明添加。[打标签与组合检索](references/project-library.md#打标签与组合检索)
 
 用户附加独立 HTML 原型备注时，按 `pageId` 和 `noteId` 读取备注，再读取对应源码修订。结合节点标识、选择器、可见文字及复现步骤定位。后台读写和回读使用业务工具，只有用户要求操作界面时才切换插件标签。
 

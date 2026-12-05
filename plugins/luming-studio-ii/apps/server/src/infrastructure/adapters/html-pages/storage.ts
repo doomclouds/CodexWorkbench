@@ -1,3 +1,4 @@
+import { readPlacement } from '../library-placement/index.js';
 import type {
   HtmlPageEntry,
   HtmlPageRevision,
@@ -6,7 +7,7 @@ import type {
 } from '../../../modules/html-pages/ports/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
 
-interface StoredPage {
+export interface StoredPage {
   readonly entry: HtmlPageEntry;
   readonly headRevision: bigint;
   readonly trashedAtMillis: bigint | null;
@@ -46,7 +47,7 @@ export function readEntry(row: Record<string, unknown>): HtmlPageEntry {
   };
 }
 
-export function findPage(
+export function findStoredPage(
   connection: SqliteConnection,
   actorId: string,
   pageId: string,
@@ -69,6 +70,25 @@ export function findPage(
     : undefined;
 }
 
+export function findPage(
+  connection: SqliteConnection,
+  actorId: string,
+  pageId: string,
+): StoredPage | undefined {
+  const page = findStoredPage(connection, actorId, pageId);
+  if (!page) {
+    return;
+  }
+
+  return {
+    ...page,
+    entry: {
+      ...page.entry,
+      ...readPlacement(connection, actorId, 'htmlPage', pageId, page.entry.folderId),
+    },
+  };
+}
+
 export function folderExists(
   connection: SqliteConnection,
   actorId: string,
@@ -77,7 +97,7 @@ export function folderExists(
   return (
     folderId === undefined ||
     connection
-      .prepare('SELECT 1 FROM catalog_folders WHERE actor_id = ? AND folder_id = ?')
+      .prepare('SELECT 1 FROM catalog_active_folders WHERE actor_id = ? AND folder_id = ?')
       .get(actorId, folderId) !== undefined
   );
 }

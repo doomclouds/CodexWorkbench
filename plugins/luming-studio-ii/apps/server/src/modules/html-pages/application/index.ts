@@ -4,6 +4,7 @@ import {
   htmlPageRevisionPageSize,
   htmlPageVersion,
   normalizeHtmlPageTitle,
+  type ProjectPlacement,
   type HtmlPageChange,
   type HtmlPageEntry,
   type HtmlPageRejection,
@@ -40,7 +41,7 @@ interface HtmlPageServices {
   ) => Promise<Uint8Array>;
 }
 
-interface CreatePageRequest {
+interface CreatePageRequest extends ProjectPlacement {
   readonly commandId: string;
   readonly title: string;
   readonly folderId?: string;
@@ -168,7 +169,11 @@ function normalizeChange(change: HtmlPageChange): HtmlPageChange {
     case 'title':
       return { kind: 'title', title: title(change.title) };
     case 'move':
-      return { kind: 'move', folderId: optionalIdentifier(change.folderId) };
+      return {
+        kind: 'move',
+        folderId: optionalIdentifier(change.folderId),
+        ...(change.projectId && { projectId: identifier(change.projectId) }),
+      };
     case 'pinned':
     case 'purge':
     case 'restore':
@@ -321,6 +326,8 @@ export function createHtmlPageApplication(
       const pageTitle = title(request.title);
       const pageSource = source(request.source);
       const folderId = optionalIdentifier(request.folderId);
+      const tagIds = [...new Set(request.tagIds ?? [])].sort();
+      const explicitProject = request.projectId || request.hostRef;
       const command: HtmlPageWrite = {
         ...writeContext(actorId, request.commandId, [
           'create',
@@ -328,8 +335,23 @@ export function createHtmlPageApplication(
           folderId,
           pageSource,
           ...(request.starter ? [true] : []),
+          ...(explicitProject || request.purposeNames?.length || tagIds.length
+            ? [
+                [
+                  request.projectId,
+                  request.hostRef?.hostId,
+                  request.hostRef?.projectId,
+                  [...new Set(request.purposeNames ?? [])].sort(),
+                  ...(tagIds.length ? [tagIds] : []),
+                ],
+              ]
+            : []),
         ]),
         kind: 'create',
+        projectId: request.projectId,
+        hostRef: request.hostRef,
+        purposeNames: request.purposeNames,
+        tagIds,
         starter: request.starter,
         createPageId: () => identifier(services.newPageId()),
         title: pageTitle,

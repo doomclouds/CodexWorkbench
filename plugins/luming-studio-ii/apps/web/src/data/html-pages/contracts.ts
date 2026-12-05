@@ -22,6 +22,8 @@ export interface CreateHtmlPageInput {
   readonly title: string;
   readonly source: string;
   readonly folderId?: string;
+  readonly projectId?: string;
+  readonly tagIds?: readonly string[];
 }
 
 export interface GetHtmlPageInput {

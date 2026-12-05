@@ -5,7 +5,9 @@ import {
   BoardSortOrder,
   CatalogCommandReceiptSchema,
   CatalogRejectionReason,
+  CatalogTagMatch,
   type CatalogCommandReceipt,
+  type CatalogTagFilter,
   type GetCatalogCommandReceiptResponseSchema,
   type ManageBoardRequest,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
@@ -14,14 +16,21 @@ import type {
   CatalogChangeEvents,
   CatalogReceipt,
   CatalogRejectionReason as ApplicationRejection,
+  CatalogWorksRequest,
   ManageBoardCommand,
 } from '../../modules/catalog/application/index.js';
 import { WhiteboardAccessError } from '../../modules/whiteboard/application/index.js';
 import {
   createCatalogFolderRoutes,
   requireLocalCatalogActor,
+  toBoardSummary,
   toCatalogWorkCase,
 } from './catalog-folder-routes.js';
+import {
+  catalogWorkKind,
+  createFolderLifecycleRoutes,
+  createProjectCatalogRoutes,
+} from './catalog-library-routes.js';
 import { createCatalogPreferenceRoutes } from './catalog-preferences.js';
 import { HttpRequestError, requireId } from './request.js';
 import { unaryRoute, type RouteEntry } from './unary-route.js';
@@ -31,6 +40,22 @@ type ReceiptOutcomeInit = NonNullable<
   MessageInitShape<typeof CatalogCommandReceiptSchema>['outcome']
 >;
 type ManageOperation = ManageBoardCommand['operation'];
+
+function readTagFilter(filter: CatalogTagFilter | undefined): CatalogWorksRequest['tagFilter'] {
+  if (!filter) {
+    return undefined;
+  }
+
+  const { ids, match, untaggedOnly } = filter;
+  if (untaggedOnly && !ids.length && match === CatalogTagMatch.UNSPECIFIED) {
+    return { untaggedOnly: true };
+  }
+  if (!untaggedOnly && (match === CatalogTagMatch.ALL || match === CatalogTagMatch.ANY)) {
+    return { ids, match: match === CatalogTagMatch.ALL ? 'all' : 'any' };
+  }
+
+  throw new HttpRequestError(400, 'Choose all tags, any tags, or untagged works.');
+}
 
 const catalogRejections: Record<ApplicationRejection, CatalogRejectionReason> = {
   invalidTitle: CatalogRejectionReason.INVALID_TITLE,
@@ -57,9 +82,9 @@ function toSortOrder(order: BoardSortOrder): 'recent' | 'title' {
 function toReceiptOutcome(receipt: CatalogReceipt): ReceiptOutcomeInit {
   switch (receipt.kind) {
     case 'created':
-      return { case: 'created', value: receipt.board };
+      return { case: 'created', value: toBoardSummary(receipt.board) };
     case 'changed':
-      return { case: 'changed', value: receipt.board };
+      return { case: 'changed', value: toBoardSummary(receipt.board) };
     case 'purged':
       return {
         case: 'purged',
@@ -132,6 +157,7 @@ export function createCatalogRoutes(
     listBoards,
     listTrashedBoards,
     listWorks,
+    listWorkTags,
     getBoardThumbnail,
     createBoard,
     duplicateBoard,
@@ -142,9 +168,11 @@ export function createCatalogRoutes(
 
   return [
     ...createCatalogFolderRoutes(application),
+    ...createProjectCatalogRoutes(application, changes),
+    ...createFolderLifecycleRoutes(application),
     ...createCatalogPreferenceRoutes(application),
     unaryRoute(listBoards, (actor, request) => {
-      const { query, order, pageSize, cursor, pinnedOnly, offset } = request;
+      const { query, order, pageSize, cursor, pinnedOnly, offset, maxPurposesPerWork } = request;
       const result = application.listBoards(actor, {
         query,
         order: toSortOrder(order),
@@ -152,16 +180,17 @@ export function createCatalogRoutes(
         cursor,
         pinnedOnly,
         offset,
+        maxPurposesPerWork,
       });
 
       return {
-        boards: [...result.boards],
+        boards: result.boards.map(toBoardSummary),
         nextCursor: result.nextCursor,
         catalogCursor: changes?.cursor,
       };
     }),
     unaryRoute(listTrashedBoards, (actor, request) => {
-      const { query, order, pageSize, cursor, pinnedOnly, offset } = request;
+      const { query, order, pageSize, cursor, pinnedOnly, offset, maxPurposesPerWork } = request;
       const result = application.listTrashedBoards(actor, {
         query,
         order: toSortOrder(order),
@@ -169,13 +198,21 @@ export function createCatalogRoutes(
         cursor,
         pinnedOnly,
         offset,
+        maxPurposesPerWork,
       });
 
-      return { boards: [...result.boards], nextCursor: result.nextCursor };
+      return {
+        boards: result.boards.map(({ board, trashedAtMillis }) => ({
+          board: toBoardSummary(board),
+          trashedAtMillis,
+        })),
+        nextCursor: result.nextCursor,
+      };
     }),
     unaryRoute(listWorks, (actor, request) => {
       requireLocalCatalogActor(actor);
-      const { query, order, pageSize, cursor, pinnedOnly, offset, trashed } = request;
+      const { query, order, pageSize, cursor, pinnedOnly, offset, trashed, maxPurposesPerWork } =
+        request;
       const result = application.listWorks(actor, {
         query,
         order: toSortOrder(order),
@@ -184,6 +221,12 @@ export function createCatalogRoutes(
         pinnedOnly,
         offset,
         trashed,
+        maxPurposesPerWork,
+        projectId: request.projectId,
+        unassignedOnly: request.unassignedOnly,
+        kinds: request.kinds.map(catalogWorkKind),
+        purposeIds: request.purposeIds.length ? request.purposeIds : undefined,
+        tagFilter: readTagFilter(request.tagFilter),
       });
 
       return {
@@ -194,6 +237,22 @@ export function createCatalogRoutes(
         nextCursor: result.nextCursor,
         catalogCursor: changes?.cursor,
       };
+    }),
+    unaryRoute(listWorkTags, (actor, { projectId, workKind, workId, pageSize, offset }) => {
+      requireLocalCatalogActor(actor);
+      const result = application.listWorkTags(actor, {
+        projectId: requireId(projectId),
+        workKind: catalogWorkKind(workKind),
+        workId: requireId(workId),
+        pageSize,
+        offset,
+      });
+
+      if (!result) {
+        throw new HttpRequestError(404, 'The work was not found in the requested project.');
+      }
+
+      return { tags: [...result.tags], nextOffset: result.nextOffset };
     }),
     unaryRoute(getBoardThumbnail, (actor, { boardId, revision, trashed }) => {
       const result = application.getBoardThumbnail(actor, {
@@ -223,6 +282,10 @@ export function createCatalogRoutes(
           commandId: requireId(request.commandId),
           title: request.title,
           folderId: request.folderId,
+          projectId: request.projectId,
+          hostRef: request.hostRef,
+          purposeNames: request.purposeNames,
+          tagIds: request.tagIds,
         },
       );
 

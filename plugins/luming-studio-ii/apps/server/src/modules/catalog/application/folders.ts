@@ -5,6 +5,7 @@ import { CatalogQueryError } from './cursor.js';
 import { maxCatalogOffset, validateCatalogPagination } from './pagination.js';
 
 export interface CatalogFolderListRequest {
+  readonly projectId?: string;
   readonly folderId?: string;
   readonly includeHtmlPages?: boolean;
   readonly pageSize: number;
@@ -20,6 +21,7 @@ export interface CreateCatalogFolderRequest extends CatalogFolder {
 }
 
 export interface MoveCatalogBoardRequest {
+  readonly projectId?: string;
   readonly boardId: string;
   readonly folderId?: string;
 }
@@ -69,6 +71,7 @@ export function listFolder(
   const listing = repository.listFolder({
     actorId,
     folderId: optionalFolderId(request.folderId),
+    ...(request.projectId !== undefined && { projectId: requireFolderId(request.projectId) }),
     ...(request.includeHtmlPages && { includeHtmlPages: true }),
     limit: pageSize + 1,
     offset,
@@ -94,25 +97,38 @@ export function createFolder(
   request: CreateCatalogFolderRequest,
 ): CatalogFolder | undefined {
   const folderId = requireFolderId(request.folderId);
-  const parentFolderId = optionalFolderId(request.parentFolderId);
+  const parentFolderId = optionalFolderId(request.parentFolderId ?? request.projectId);
   const name = requireFolderName(request.name);
 
   return repository.write((writer) => {
+    if (!hasFolder(writer, actorId, parentFolderId)) {
+      return undefined;
+    }
+
+    const placement = parentFolderId
+      ? writer.preparePlacement(actorId, { projectId: request.projectId }, parentFolderId)
+      : {};
+    const folder = {
+      folderId,
+      name,
+      ...(placement.projectId && { projectId: placement.projectId }),
+    };
     const existing = writer.readFolder(actorId, folderId);
     if (existing) {
       if (existing.parentFolderId !== parentFolderId) {
         throw new CatalogQueryError('The catalog folder identifier already has another parent.');
       }
 
-      return { folderId, name: existing.name };
-    }
-    if (!hasFolder(writer, actorId, parentFolderId)) {
-      return undefined;
+      return {
+        ...folder,
+        name: existing.name,
+        ...(existing.projectId && { projectId: existing.projectId }),
+      };
     }
 
     writer.saveFolder(actorId, { folderId, parentFolderId, name });
 
-    return { folderId, name };
+    return folder;
   });
 }
 
@@ -129,21 +145,25 @@ export function renameFolder(
     if (!existing) {
       return undefined;
     }
+    if (existing.projectId === folderId) {
+      throw new CatalogQueryError('Project names follow the host.');
+    }
 
     if (existing.name !== name) {
       writer.renameFolder(actorId, { folderId, name });
     }
 
-    return { folderId, name };
+    const { projectId } = writer.preparePlacement(actorId, {}, folderId);
+    return { folderId, name, ...(projectId && { projectId }) };
   });
 }
 
 export function moveBoardToFolder(
   repository: CatalogRepository,
   actorId: string,
-  { boardId, folderId: target }: MoveCatalogBoardRequest,
+  { boardId, folderId: target, projectId }: MoveCatalogBoardRequest,
 ): MoveCatalogBoardResult {
-  const folderId = target || undefined;
+  const folderId = target || projectId || undefined;
 
   return repository.write((writer) => {
     const board = writer.getActiveBoard(actorId, boardId);
@@ -157,8 +177,9 @@ export function moveBoardToFolder(
       return { kind: 'notFound' };
     }
 
-    writer.placeBoard(actorId, boardId, folderId);
+    const placement = writer.assertMove(actorId, boardId, folderId, projectId);
+    writer.placeBoard(actorId, boardId, placement.folderId);
 
-    return { kind: 'moved', boardId, folderId };
+    return { kind: 'moved', boardId, ...placement };
   });
 }

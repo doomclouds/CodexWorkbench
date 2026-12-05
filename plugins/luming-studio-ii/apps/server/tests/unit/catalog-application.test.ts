@@ -29,12 +29,23 @@ function fixture() {
   }
 
   const repository: CatalogRepository = {
+    folderLifecycle: {
+      previewFolderDelete: vi.fn(),
+      deleteFolder: vi.fn(),
+      restoreFolder: vi.fn(),
+      listDeletedFolders: vi.fn(),
+    },
     readThumbnail: () => ({ kind: 'unavailable' }),
     readPreferences: () => ({}),
     updatePreferences: vi.fn(),
+    listProjects: vi.fn(),
+    resolveProject: vi.fn(),
+    syncProject: vi.fn(),
+    managePurpose: vi.fn(),
     listBoards,
     listTrashedBoards,
     listWorks: vi.fn(() => []),
+    listWorkTags: vi.fn(() => []),
     listFolder: vi.fn(),
     getReceipt,
     write(work) {
@@ -50,6 +61,9 @@ function fixture() {
             receipts.set(JSON.stringify([actorId, receipt.commandId]), receipt);
           };
         },
+        preparePlacement: (_actor, _req, folderId) => ({ folderId }),
+        saveCreationPlacement: vi.fn(),
+        assertMove: vi.fn(),
         duplicateBoard: vi.fn(),
         getManagedBoard: vi.fn(),
         getActiveBoard: vi.fn(),
@@ -69,7 +83,7 @@ function fixture() {
   };
 
   return {
-    app: createCatalogApplication(repository, { newBoardId, now }),
+    app: createCatalogApplication(repository, { newBoardId, now, fingerprint: (value) => value }),
     listBoards,
     listTrashedBoards,
     beforeCommit,

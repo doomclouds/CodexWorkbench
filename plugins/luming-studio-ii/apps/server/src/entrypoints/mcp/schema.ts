@@ -26,7 +26,7 @@ const panelState = z.strictObject({
   returnViewport: panelCamera.optional(),
 });
 
-export const openSchema = z.object({ boardId: id.optional() }).strict();
+export const openSchema = z.object({ boardId: id.optional(), projectId: id.optional() }).strict();
 
 export const bridgeSchema = z.discriminatedUnion('action', [
   z.object({ version, action: z.literal('connect'), boardId: id.optional() }).strict(),

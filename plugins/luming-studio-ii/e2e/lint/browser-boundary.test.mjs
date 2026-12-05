@@ -96,6 +96,10 @@ const workbenchFixtures = [
   ["import", ["chooseArchive", "failNextArchiveImport", "holdNextArchiveImport", "imageLoaded"]],
   ["link", ["workbenchLinkProbe"]],
   ["live", ["observeWorkbenchCatalog", "trackWorkbenchCard"]],
+  [
+    "project-library",
+    ["deferTagFolderReads", "failNextTagWrite", "observeTagFolderRendering", "readTagChipColor"],
+  ],
 ];
 
 function importFixture(names, source = "../support/studio.mjs") {
@@ -381,6 +385,40 @@ test("keeps prepared SVG preview reads in the SVG scenario", async () => {
       ({ messageId }) => messageId,
     ),
     ["fixtureMethod"],
+  );
+});
+
+test("allows project library seeding in the split project scenarios", async () => {
+  const call = scenario("  await studio.seedProjectLibrary();");
+  for (const name of ["project-library", "project-search", "project-tags"]) {
+    assert.deepEqual(await messages(call, `workbench/${name}.spec.mjs`), []);
+  }
+  for (const file of [
+    "workbench/folders.spec.mjs",
+    "workbench/project-other.spec.mjs",
+    "recycle-bin/folders.spec.mjs",
+  ]) {
+    assert.deepEqual(
+      (await messages(call, file)).map(({ messageId }) => messageId),
+      ["fixtureMethod"],
+    );
+  }
+});
+
+test("isolates the folder recovery seed and tag refresh observer", async () => {
+  const seed = scenario("  await studio.seedFolderRecovery();");
+  assert.deepEqual(await messages(seed, "recycle-bin/folders.spec.mjs"), []);
+  assert.deepEqual(
+    (await messages(seed, "workbench/project-library.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
+  );
+  const observer = importFixture(["observeTagRefreshRequests"]);
+  assert.deepEqual(await messages(observer, "workbench/project-tags.spec.mjs"), []);
+  assert.deepEqual(
+    (await messages(observer, "workbench/project-search.spec.mjs")).map(
+      ({ messageId }) => messageId,
+    ),
+    ["fixture"],
   );
 });
 

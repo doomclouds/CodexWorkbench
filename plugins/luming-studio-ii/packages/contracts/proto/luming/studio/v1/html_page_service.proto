@@ -31,6 +31,10 @@ message CreateHtmlPageRequest {
   string source = 3;
   optional string folder_id = 4;
   optional bool starter = 5;
+  optional string project_id = 6;
+  CatalogHostProjectRef host_ref = 7;
+  repeated string purpose_names = 8;
+  repeated string tag_ids = 9;
 }
 
 message CreateHtmlPageResponse {
@@ -66,6 +70,7 @@ enum HtmlPageLifecycleAction {
 
 message MoveHtmlPage {
   optional string folder_id = 1;
+  optional string project_id = 2;
 }
 
 message ManageHtmlPageRequest {

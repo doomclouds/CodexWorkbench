@@ -1,4 +1,5 @@
 import type { CatalogPosition, CatalogScope } from '../domain/index.js';
+import type { DeletedFoldersPosition } from '../ports/index.js';
 
 const cursorVersion = 1;
 const maxCursorLength = 4_096;
@@ -46,7 +47,11 @@ function cursorTimestamp(value: unknown): bigint | undefined {
   return timestamp;
 }
 
-export function readCatalogCursor(cursor: string, scope: CatalogScope): CatalogPosition {
+export function readCatalogCursor(
+  cursor: string,
+  scope: CatalogScope,
+  workFilterFingerprint?: string,
+): CatalogPosition {
   const values = cursorRecord(cursor);
   if (values.version !== cursorVersion || values.actorId !== scope.actorId) {
     throw new CatalogQueryError('The catalog cursor is invalid for this actor.');
@@ -56,6 +61,9 @@ export function readCatalogCursor(cursor: string, scope: CatalogScope): CatalogP
   }
   if (values.pinnedOnly !== (scope.pinnedOnly ? true : undefined)) {
     throw new CatalogQueryError('The catalog cursor belongs to another pin filter.');
+  }
+  if (values.workFilters !== undefined || values.workFilterFingerprint !== workFilterFingerprint) {
+    throw new CatalogQueryError('The catalog cursor belongs to another work filter.');
   }
 
   const { boardId, title, pinned, updatedAtMillis } = values;
@@ -79,7 +87,11 @@ export function readCatalogCursor(cursor: string, scope: CatalogScope): CatalogP
   return { ...position, trashedAtMillis };
 }
 
-export function writeCatalogCursor(scope: CatalogScope, position: CatalogPosition): string {
+export function writeCatalogCursor(
+  scope: CatalogScope,
+  position: CatalogPosition,
+  workFilterFingerprint?: string,
+): string {
   const { actorId, query, order, view, pinnedOnly } = scope;
   const { boardId, title, pinned, updatedAtMillis, trashedAtMillis } = position;
 
@@ -90,10 +102,49 @@ export function writeCatalogCursor(scope: CatalogScope, position: CatalogPositio
     order,
     view,
     pinnedOnly: pinnedOnly ? true : undefined,
+    workFilterFingerprint,
     boardId,
     title,
     pinned,
     updatedAtMillis: updatedAtMillis?.toString(),
     trashedAtMillis: trashedAtMillis?.toString(),
+  });
+}
+
+export function readDeletedFoldersCursor(
+  cursor: string,
+  actorId: string,
+  projectId: string | undefined,
+): DeletedFoldersPosition {
+  const values = cursorRecord(cursor);
+  const sameScope = values.actorId === actorId && values.projectId === projectId;
+  if (values.version !== cursorVersion || values.view !== 'deleted-folders' || !sameScope) {
+    throw new CatalogQueryError('The deleted folders cursor belongs to another query.');
+  }
+
+  const { batchId } = values;
+  const trashedAtMillis = cursorTimestamp(values.trashedAtMillis);
+  const validBatchId =
+    typeof batchId === 'string' && batchId.trim().length > 0 && batchId.length <= 256;
+
+  if (!validBatchId || trashedAtMillis === undefined) {
+    throw new CatalogQueryError('The deleted folders cursor position is invalid.');
+  }
+
+  return { batchId, trashedAtMillis };
+}
+
+export function writeDeletedFoldersCursor(
+  actorId: string,
+  projectId: string | undefined,
+  position: DeletedFoldersPosition,
+): string {
+  return JSON.stringify({
+    version: cursorVersion,
+    view: 'deleted-folders',
+    actorId,
+    projectId,
+    batchId: position.batchId,
+    trashedAtMillis: position.trashedAtMillis.toString(),
   });
 }

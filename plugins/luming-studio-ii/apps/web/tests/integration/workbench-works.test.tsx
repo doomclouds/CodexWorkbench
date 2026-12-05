@@ -128,6 +128,11 @@ it('opens parallel works and lets the workbench organize existing pages without 
     );
     await click(fixture.host, '打开文件夹：项目');
     expect(folderReads.at(-1)).toMatchObject({ folderId: 'project', includeHtmlPages: true });
+    await click(fixture.host, '筛选作品');
+    await click(fixture.host, '最近作品');
+    await click(fixture.host, '筛选作品');
+    await click(fixture.host, '全部作品');
+    expect(button(fixture.host, '打开文件夹：项目').getAttribute('aria-current')).toBe('page');
     await click(fixture.host, '打开白板：工作白板');
     await click(fixture.host, '打开 HTML 页面：交互清单');
     expect(openedBoards).toEqual([board.boardId]);

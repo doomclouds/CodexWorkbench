@@ -5,6 +5,15 @@ package luming.studio.v1;
 service BoardCatalogService {
   rpc ListBoards(ListBoardsRequest) returns (ListBoardsResponse);
   rpc ListWorks(ListWorksRequest) returns (ListWorksResponse);
+  rpc ListWorkTags(ListWorkTagsRequest) returns (ListWorkTagsResponse);
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+  rpc ResolveProject(ResolveProjectRequest) returns (ResolveProjectResponse);
+  rpc SyncProject(SyncProjectRequest) returns (SyncProjectResponse);
+  rpc ManagePurpose(ManagePurposeRequest) returns (ManagePurposeResponse);
+  rpc PreviewFolderDelete(PreviewFolderDeleteRequest) returns (PreviewFolderDeleteResponse);
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
+  rpc RestoreFolder(RestoreFolderRequest) returns (RestoreFolderResponse);
+  rpc ListDeletedFolders(ListDeletedFoldersRequest) returns (ListDeletedFoldersResponse);
   rpc ListFolder(ListFolderRequest) returns (ListFolderResponse);
   rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
   rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
@@ -53,6 +62,11 @@ message BoardSummary {
   optional uint64 entry_version = 5;
   bool can_manage = 6;
   optional uint64 preview_revision = 7;
+  optional string folder_id = 8;
+  optional string project_id = 9;
+  optional string project_name = 10;
+  repeated CatalogPurpose purposes = 11;
+  optional uint32 next_tag_offset = 12;
 }
 
 message CatalogHtmlPageSummary {
@@ -64,11 +78,16 @@ message CatalogHtmlPageSummary {
   bool can_manage = 6;
   optional string folder_id = 7;
   optional uint64 head_revision = 8;
+  optional string project_id = 9;
+  optional string project_name = 10;
+  repeated CatalogPurpose purposes = 11;
+  optional uint32 next_tag_offset = 12;
 }
 
 message CatalogFolder {
   string folder_id = 1;
   string name = 2;
+  optional string project_id = 3;
 }
 
 message CatalogFolderItem {
@@ -85,6 +104,7 @@ message ListFolderRequest {
   uint32 page_size = 2;
   optional uint32 offset = 3;
   bool include_html_pages = 4;
+  optional string project_id = 5;
 }
 
 message ListFolderResponse {
@@ -97,6 +117,7 @@ message CreateFolderRequest {
   string folder_id = 1;
   optional string parent_folder_id = 2;
   string name = 3;
+  optional string project_id = 4;
 }
 
 message CreateFolderResponse {
@@ -115,11 +136,13 @@ message RenameFolderResponse {
 message MoveBoardToFolderRequest {
   string board_id = 1;
   optional string folder_id = 2;
+  optional string project_id = 3;
 }
 
 message MoveBoardToFolderResponse {
   string board_id = 1;
   optional string folder_id = 2;
+  optional string project_id = 3;
 }
 
 message ListBoardsRequest {
@@ -129,6 +152,7 @@ message ListBoardsRequest {
   optional string cursor = 4;
   bool pinned_only = 5;
   optional uint32 offset = 6;
+  optional uint32 max_purposes_per_work = 7;
 }
 
 message ListBoardsResponse {
@@ -145,6 +169,25 @@ message ListWorksRequest {
   bool pinned_only = 5;
   optional uint32 offset = 6;
   bool trashed = 7;
+  optional string project_id = 8;
+  repeated string purpose_ids = 9;
+  repeated CatalogWorkKind kinds = 10;
+  bool unassigned_only = 11;
+  CatalogTagFilter tag_filter = 12;
+  optional uint32 max_purposes_per_work = 13;
+}
+
+enum CatalogTagMatch {
+  CATALOG_TAG_MATCH_UNSPECIFIED = 0;
+  CATALOG_TAG_MATCH_ALL = 1;
+  CATALOG_TAG_MATCH_ANY = 2;
+}
+
+message CatalogTagFilter {
+  // Provide IDs with an explicit match mode, or set untagged_only.
+  repeated string ids = 1;
+  CatalogTagMatch match = 2;
+  bool untagged_only = 3;
 }
 
 message CatalogWorkItem {
@@ -159,6 +202,19 @@ message ListWorksResponse {
   repeated CatalogWorkItem items = 1;
   optional string next_cursor = 2;
   string catalog_cursor = 3;
+}
+
+message ListWorkTagsRequest {
+  string project_id = 1;
+  CatalogWorkKind work_kind = 2;
+  string work_id = 3;
+  uint32 page_size = 4;
+  optional uint32 offset = 5;
+}
+
+message ListWorkTagsResponse {
+  repeated CatalogPurpose tags = 1;
+  optional uint32 next_offset = 2;
 }
 
 message WaitForBoardCatalogChangeRequest {
@@ -181,6 +237,7 @@ message ListTrashedBoardsRequest {
   optional string cursor = 4;
   bool pinned_only = 5;
   optional uint32 offset = 6;
+  optional uint32 max_purposes_per_work = 7;
 }
 
 message ListTrashedBoardsResponse {
@@ -208,6 +265,10 @@ message CreateBoardRequest {
   string command_id = 1;
   string title = 2;
   optional string folder_id = 3;
+  optional string project_id = 4;
+  CatalogHostProjectRef host_ref = 5;
+  repeated string purpose_names = 6;
+  repeated string tag_ids = 7;
 }
 
 message CreateBoardResponse {
@@ -309,4 +370,166 @@ message GetCatalogCommandReceiptResponse {
     CatalogCommandReceipt receipt = 1;
     CatalogReceiptNotRecorded not_recorded = 2;
   }
+}
+
+message CatalogHostProjectRef {
+  string host_id = 1;
+  string project_id = 2;
+  string label = 3;
+  optional string path = 4;
+}
+
+message CatalogProject {
+  string project_id = 1;
+  string name = 2;
+  CatalogHostProjectRef host_ref = 3;
+  bool archived = 4;
+}
+
+message CatalogPurpose {
+  string purpose_id = 1;
+  string name = 2;
+  bool retired = 3;
+  uint64 version = 4;
+  string color = 5;
+  optional uint32 affected_works = 6;
+}
+
+enum CatalogWorkKind {
+  CATALOG_WORK_KIND_UNSPECIFIED = 0;
+  CATALOG_WORK_KIND_WHITEBOARD = 1;
+  CATALOG_WORK_KIND_HTML_PAGE = 2;
+}
+
+message ListProjectsRequest {
+  bool include_archived = 1;
+  uint32 page_size = 2;
+  optional uint32 offset = 3;
+}
+
+message ListProjectsResponse {
+  repeated CatalogProject projects = 1;
+  optional uint32 next_offset = 2;
+}
+
+message ResolveProjectRequest {
+  optional string project_id = 1;
+  CatalogHostProjectRef host_ref = 2;
+}
+
+message ResolveProjectResponse {
+  CatalogProject project = 1;
+  repeated CatalogPurpose purposes = 2;
+  optional bool host_metadata_changed = 3;
+}
+
+message SyncProjectRequest {
+  CatalogHostProjectRef host_ref = 1;
+}
+
+message SyncProjectResponse {
+  CatalogProject project = 1;
+}
+
+enum CatalogPurposeAction {
+  CATALOG_PURPOSE_ACTION_UNSPECIFIED = 0;
+  CATALOG_PURPOSE_ACTION_LIST = 1;
+  CATALOG_PURPOSE_ACTION_ENABLE = 2;
+  CATALOG_PURPOSE_ACTION_ATTACH = 3;
+  CATALOG_PURPOSE_ACTION_DETACH = 4;
+  CATALOG_PURPOSE_ACTION_PREVIEW_RETIRE = 5;
+  CATALOG_PURPOSE_ACTION_RETIRE = 6;
+  CATALOG_PURPOSE_ACTION_UNDO_RETIRE = 7;
+  CATALOG_PURPOSE_ACTION_CREATE = 8;
+  CATALOG_PURPOSE_ACTION_UPDATE = 9;
+}
+
+message ManagePurposeRequest {
+  string project_id = 1;
+  CatalogPurposeAction action = 2;
+  optional string purpose_id = 3;
+  optional string name = 4;
+  optional string work_id = 5;
+  CatalogWorkKind work_kind = 6;
+  optional uint64 expected_version = 7;
+  optional string command_id = 8;
+  optional string color = 9;
+}
+
+message ManagePurposeResponse {
+  repeated CatalogPurpose purposes = 1;
+  CatalogPurpose purpose = 2;
+  uint32 affected_works = 3;
+  optional bool created = 4;
+  optional string catalog_cursor = 5;
+}
+
+message FolderContentCounts {
+  uint32 folders = 1;
+  uint32 boards = 2;
+  uint32 html_pages = 3;
+}
+
+message PreviewFolderDeleteRequest {
+  string folder_id = 1;
+}
+
+message FolderDeletePreview {
+  CatalogFolder folder = 1;
+  optional string parent_folder_id = 2;
+  FolderContentCounts direct = 3;
+  FolderContentCounts recursive = 4;
+  string version = 5;
+  repeated string conflicts = 6;
+}
+
+message PreviewFolderDeleteResponse {
+  FolderDeletePreview preview = 1;
+}
+
+message DeleteFolderRequest {
+  string folder_id = 1;
+  optional bool recursive = 2;
+  string expected_version = 3;
+  string command_id = 4;
+}
+
+message DeletedCatalogFolder {
+  string batch_id = 1;
+  CatalogFolder folder = 2;
+  optional string parent_folder_id = 3;
+  bool recursive = 4;
+  FolderContentCounts counts = 5;
+  uint64 trashed_at_millis = 6;
+  optional string original_project_id = 7;
+  optional string original_project_name = 8;
+  // The deletion-time path from the root through the deleted folder. Older records may lack it.
+  repeated CatalogFolder original_path = 9;
+}
+
+message DeleteFolderResponse {
+  DeletedCatalogFolder batch = 1;
+}
+
+message RestoreFolderRequest {
+  string batch_id = 1;
+  string command_id = 2;
+}
+
+message RestoreFolderResponse {
+  CatalogFolder folder = 1;
+}
+
+message ListDeletedFoldersRequest {
+  optional string project_id = 1;
+  uint32 page_size = 2;
+  optional uint32 offset = 3;
+  // Continue from next_cursor without setting offset.
+  optional string cursor = 4;
+}
+
+message ListDeletedFoldersResponse {
+  repeated DeletedCatalogFolder batches = 1;
+  optional uint32 next_offset = 2;
+  optional string next_cursor = 3;
 }

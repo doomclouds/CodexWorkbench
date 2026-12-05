@@ -2,6 +2,7 @@ import type { HtmlPageRepository } from '../../../modules/html-pages/ports/index
 import type { SqliteDatabase } from '../../platform/index.js';
 
 export { renderHtmlThumbnail } from './thumbnail.js';
+export { changeHtmlPageInFolder } from './writes.js';
 import { noteRepository } from './notes.js';
 import { htmlPageSchema } from './schema.js';
 import { getPage, listPageRevisions } from './storage.js';

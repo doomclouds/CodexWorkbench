@@ -1,4 +1,37 @@
-import { catalogTimestamp, normalizeBoardTitle } from '../domain/index.js';
+import type {
+  CatalogHostRef,
+  CatalogProject,
+  ProjectPlacement,
+  WorkPlacement,
+  CatalogPurpose,
+  ProjectPageRequest,
+  ProjectPage,
+  ProjectLookup,
+  ResolvedProject,
+  PurposeRequest,
+  PurposeResult,
+} from '../domain/index.js';
+
+export type {
+  CatalogHostRef,
+  CatalogProject,
+  CatalogPurpose,
+  WorkPlacement,
+  ProjectPageRequest,
+  ProjectPage,
+  ProjectLookup,
+  ResolvedProject,
+  PurposeRequest,
+  PurposeResult,
+} from '../domain/index.js';
+import type {
+  DeleteFolderCommand,
+  RestoreFolderCommand,
+  DeletedFoldersLookup,
+  FolderDeletePreview,
+  DeletedCatalogFolder,
+} from '../ports/index.js';
+import { CatalogLibraryError, catalogTimestamp, normalizeBoardTitle } from '../domain/index.js';
 import type {
   CatalogBoardSummary,
   CatalogCreatedReceipt,
@@ -10,11 +43,23 @@ import type {
   CatalogThumbnailRequest,
   CatalogThumbnailResult,
   CatalogTrashedBoard,
+  ProjectScope,
   CatalogWorkItem,
 } from '../domain/index.js';
-import type { CatalogLookup, CatalogRepository, WorkbenchPreferences } from '../ports/index.js';
+import type {
+  CatalogLookup,
+  CatalogRepository,
+  CatalogWorkTagsLookup,
+  WorkbenchPreferences,
+} from '../ports/index.js';
 import { createCatalogThumbnailReader } from './catalog-thumbnail.js';
-import { CatalogQueryError, readCatalogCursor, writeCatalogCursor } from './cursor.js';
+import {
+  CatalogQueryError,
+  readCatalogCursor,
+  readDeletedFoldersCursor,
+  writeCatalogCursor,
+  writeDeletedFoldersCursor,
+} from './cursor.js';
 import { duplicateBoard, type DuplicateBoardCommand } from './duplicate-board.js';
 import {
   createFolder,
@@ -48,7 +93,7 @@ export type {
   CatalogWork,
 } from '../domain/index.js';
 export type { ManageBoardCommand, PurgeBoardsCommand } from './management.js';
-export type { WorkbenchPreferences } from '../ports/index.js';
+export type { DeletedCatalogFolder, WorkbenchPreferences } from '../ports/index.js';
 
 export interface CatalogActor {
   readonly id: string;
@@ -62,6 +107,7 @@ export interface CatalogListRequest {
   readonly cursor?: string;
   readonly pinnedOnly?: boolean;
   readonly offset?: number;
+  readonly maxPurposesPerWork?: number;
 }
 
 export interface CatalogPage {
@@ -74,7 +120,8 @@ export interface CatalogTrashPage {
   readonly nextCursor?: string;
 }
 
-export interface CatalogWorksRequest extends CatalogListRequest {
+export interface CatalogWorksRequest extends CatalogListRequest, ProjectScope {
+  readonly purposeIds?: readonly string[];
   readonly trashed?: boolean;
 }
 
@@ -83,16 +130,43 @@ export interface CatalogWorksPage {
   readonly nextCursor?: string;
 }
 
-export interface CreateBoardCommand {
+interface CatalogWorkTagsRequest {
+  readonly projectId: CatalogWorkTagsLookup['projectId'];
+  readonly workKind: CatalogWorkTagsLookup['workKind'];
+  readonly workId: CatalogWorkTagsLookup['workId'];
+  readonly pageSize: number;
+  readonly offset?: number;
+}
+
+export interface CreateBoardCommand extends ProjectPlacement {
   readonly commandId: string;
   readonly title: string;
   readonly folderId?: string;
 }
 
 export interface CatalogApplication {
+  listProjects(actor: CatalogActor, request: ProjectPageRequest): ProjectPage;
+  resolveProject(actor: CatalogActor, request: ProjectLookup): ResolvedProject;
+  syncProject(actor: CatalogActor, hostRef: CatalogHostRef): CatalogProject;
+  managePurpose(actor: CatalogActor, request: PurposeRequest): PurposeResult;
+  previewFolderDelete(
+    actor: CatalogActor,
+    request: { readonly folderId: string },
+  ): FolderDeletePreview;
+  deleteFolder(actor: CatalogActor, request: DeleteFolderCommand): DeletedCatalogFolder;
+  restoreFolder(actor: CatalogActor, request: RestoreFolderCommand): CatalogFolder;
+  listDeletedFolders(
+    actor: CatalogActor,
+    request: DeletedFoldersLookup & { readonly cursor?: string },
+  ): { batches: DeletedCatalogFolder[]; nextOffset?: number; nextCursor?: string };
+
   listBoards(actor: CatalogActor, request: CatalogListRequest): CatalogPage;
   listTrashedBoards(actor: CatalogActor, request: CatalogListRequest): CatalogTrashPage;
   listWorks(actor: CatalogActor, request: CatalogWorksRequest): CatalogWorksPage;
+  listWorkTags(
+    actor: CatalogActor,
+    request: CatalogWorkTagsRequest,
+  ): { tags: readonly CatalogPurpose[]; nextOffset?: number } | undefined;
   listFolder(actor: CatalogActor, request: CatalogFolderListRequest): CatalogFolderPage | undefined;
   createFolder(actor: CatalogActor, request: CreateCatalogFolderRequest): CatalogFolder | undefined;
   renameFolder(actor: CatalogActor, request: CatalogFolder): CatalogFolder | undefined;
@@ -110,17 +184,24 @@ export interface CatalogApplication {
 interface CatalogServices {
   readonly newBoardId: () => string;
   readonly now: () => number;
+  readonly fingerprint: (value: string) => string;
 }
 
 const maxQueryLength = 512;
 const initialEntryVersion = 1n;
 
+export function isCatalogLibraryError(error: unknown): error is CatalogLibraryError {
+  return error instanceof CatalogLibraryError;
+}
+
 function catalogLookup(
   actor: CatalogActor,
   request: CatalogListRequest,
   view?: CatalogScope['view'],
+  workFilters?: ProjectScope,
+  workFilterFingerprint?: string,
 ): CatalogLookup {
-  const { order, pageSize, cursor, offset } = request;
+  const { order, pageSize, cursor, offset, maxPurposesPerWork } = request;
   const query = request.query.trim();
   if (query.length > maxQueryLength) {
     throw new CatalogQueryError('The catalog search query is too long.');
@@ -130,15 +211,28 @@ function catalogLookup(
   }
 
   validateCatalogPagination(pageSize, offset);
+  const purposeLimit = maxPurposesPerWork ?? 1;
+  if (!Number.isInteger(purposeLimit) || purposeLimit < 1 || purposeLimit > 512) {
+    throw new CatalogQueryError('The catalog tag projection is invalid.');
+  }
   if (offset !== undefined && cursor !== undefined) {
     throw new CatalogQueryError('The catalog offset and cursor are mutually exclusive.');
   }
 
-  const scope = { actorId: actor.id, query, order, view };
+  const scope = { actorId: actor.id, query, order, view, ...(workFilters && { workFilters }) };
   const pinnedScope = request.pinnedOnly ? { ...scope, pinnedOnly: true } : scope;
-  const after = cursor === undefined ? undefined : readCatalogCursor(cursor, pinnedScope);
+  const after =
+    cursor === undefined
+      ? undefined
+      : readCatalogCursor(cursor, pinnedScope, workFilterFingerprint);
 
-  return { ...pinnedScope, limit: pageSize + 1, after, offset };
+  return {
+    ...pinnedScope,
+    limit: pageSize + 1,
+    after,
+    offset,
+    ...(maxPurposesPerWork !== undefined && { maxPurposesPerWork }),
+  };
 }
 
 function listBoards(
@@ -191,18 +285,94 @@ function workPosition(item: CatalogWorkItem): CatalogPosition {
   };
 }
 
+function catalogTagFilter({
+  projectId,
+  purposeIds,
+  tagFilter,
+}: CatalogWorksRequest): ProjectScope['tagFilter'] {
+  if (tagFilter && purposeIds !== undefined) {
+    throw new CatalogQueryError('Tag and legacy purpose filters are mutually exclusive.');
+  }
+
+  const filter =
+    tagFilter ?? (purposeIds?.length ? { ids: purposeIds, match: 'any' as const } : undefined);
+
+  if (!filter) {
+    return undefined;
+  }
+  if (!projectId) {
+    throw new CatalogQueryError('A tag filter requires a project.');
+  }
+  if ('untaggedOnly' in filter) {
+    return filter;
+  }
+
+  const { ids, match } = filter;
+  if (tagFilter && (!ids.length || ids.some((id) => !id.trim()))) {
+    throw new CatalogQueryError('A tag filter requires at least one valid tag ID.');
+  }
+
+  return { ids: [...new Set(ids)].sort(), match };
+}
+
+function catalogWorkFilters(request: CatalogWorksRequest): ProjectScope | undefined {
+  const { projectId, unassignedOnly } = request;
+  if (projectId !== undefined && (!projectId.trim() || unassignedOnly)) {
+    throw new CatalogQueryError('The catalog project filter is invalid.');
+  }
+
+  const tags = catalogTagFilter(request);
+  const kinds = [...new Set(request.kinds)].sort();
+  const hasWorkFilters = tags || kinds.length;
+  if (!projectId && !unassignedOnly && !hasWorkFilters) {
+    return undefined;
+  }
+
+  return {
+    ...(projectId && { projectId }),
+    ...(unassignedOnly && { unassignedOnly: true }),
+    ...(tags && { tagFilter: tags }),
+    ...(kinds.length && { kinds }),
+  };
+}
+
+function compatibleWorkFilterKey({
+  projectId,
+  unassignedOnly,
+  tagFilter,
+  kinds,
+}: ProjectScope): string {
+  const filter =
+    tagFilter && 'match' in tagFilter && tagFilter.match === 'any'
+      ? { purposeIds: tagFilter.ids }
+      : { tagFilter };
+
+  return JSON.stringify({ projectId, unassignedOnly, ...filter, kinds });
+}
+
 function listWorks(
   repository: CatalogRepository,
   actor: CatalogActor,
   request: CatalogWorksRequest,
+  fingerprint: CatalogServices['fingerprint'],
 ): CatalogWorksPage {
   const { pageSize, trashed } = request;
-  const lookup = catalogLookup(actor, request, trashed ? 'works-trash' : 'works');
+  const workFilters = catalogWorkFilters(request);
+  const workFilterFingerprint = workFilters && fingerprint(compatibleWorkFilterKey(workFilters));
+  const lookup = catalogLookup(
+    actor,
+    request,
+    trashed ? 'works-trash' : 'works',
+    workFilters,
+    workFilterFingerprint,
+  );
   const found = repository.listWorks(lookup);
   const items = found.slice(0, pageSize);
   const last = items.at(-1);
   const nextCursor =
-    last && found.length > pageSize ? writeCatalogCursor(lookup, workPosition(last)) : undefined;
+    last && found.length > pageSize
+      ? writeCatalogCursor(lookup, workPosition(last), workFilterFingerprint)
+      : undefined;
 
   return { items, nextCursor };
 }
@@ -237,6 +407,19 @@ function createBoard(
   const { commandId } = command;
   const folderId = command.folderId || undefined;
   const title = normalizeBoardTitle(command.title);
+  const ref = command.hostRef;
+  const tagIds = [...new Set(command.tagIds ?? [])].sort();
+  const scoped = Boolean(command.projectId || ref || command.purposeNames?.length || tagIds.length);
+  const signature = scoped
+    ? JSON.stringify([
+        folderId,
+        command.projectId,
+        ref?.hostId,
+        ref?.projectId,
+        [...new Set(command.purposeNames ?? [])].sort(),
+        ...(tagIds.length ? [tagIds] : []),
+      ])
+    : undefined;
 
   return repository.write((creation) => {
     const stored = creation.getReceipt(actor.id, commandId);
@@ -244,7 +427,10 @@ function createBoard(
       const { receipt, duplicateSourceId } = stored;
       const originalCreation = duplicateSourceId === undefined && receipt.kind === 'created';
       const replay =
-        originalCreation && receipt.board.title === title && receipt.folderId === folderId;
+        originalCreation &&
+        receipt.board.title === title &&
+        stored.signature === signature &&
+        (signature !== undefined || receipt.folderId === folderId);
 
       return replay ? receipt : { kind: 'rejected', commandId, reason: 'commandIdReuse' };
     }
@@ -255,8 +441,17 @@ function createBoard(
       return { kind: 'rejected', commandId, reason: 'folderNotFound' };
     }
 
-    const created = newBoard(services, commandId, title, folderId);
+    const placement: WorkPlacement =
+      scoped || folderId ? creation.preparePlacement(actor.id, command, folderId) : {};
+    const base = newBoard(services, commandId, title, placement.folderId ?? folderId);
+    const created = placement.projectId
+      ? { ...base, board: { ...base.board, ...placement } }
+      : base;
     creation.saveBoard(actor.id, created, actor.creationAuthorId);
+    if (placement.projectId) {
+      const savedPlacement = creation.saveCreationPlacement(actor.id, created, signature ?? '');
+      return { ...created, board: { ...created.board, ...savedPlacement } };
+    }
 
     return created;
   });
@@ -269,9 +464,63 @@ export function createCatalogApplication(
   const readThumbnail = createCatalogThumbnailReader(repository);
 
   return {
+    previewFolderDelete: (actor, request) =>
+      repository.folderLifecycle.previewFolderDelete(actor.id, request.folderId),
+    deleteFolder: (actor, request) =>
+      repository.folderLifecycle.deleteFolder(actor.id, request, services.now()),
+    restoreFolder: (actor, request) =>
+      repository.folderLifecycle.restoreFolder(actor.id, request, services.now()),
+    listDeletedFolders: (actor, { cursor, projectId, pageSize, offset }) => {
+      validateCatalogPagination(pageSize, offset);
+      if (cursor !== undefined && offset !== undefined) {
+        throw new CatalogQueryError('Specify a deleted folders cursor or offset.');
+      }
+
+      const scopeProjectId = projectId || undefined;
+      const position =
+        cursor === undefined
+          ? undefined
+          : readDeletedFoldersCursor(cursor, actor.id, scopeProjectId);
+      const { batches, nextOffset, nextPosition } = repository.folderLifecycle.listDeletedFolders(
+        actor.id,
+        { projectId: scopeProjectId, pageSize, offset },
+        position,
+      );
+
+      return {
+        batches,
+        nextOffset,
+        nextCursor:
+          nextPosition && writeDeletedFoldersCursor(actor.id, scopeProjectId, nextPosition),
+      };
+    },
+    listProjects: (actor, request) => repository.listProjects(actor.id, request),
+    resolveProject: (actor, request) => repository.resolveProject(actor.id, request),
+    syncProject: (actor, hostRef) => repository.syncProject(actor.id, hostRef),
+    managePurpose: (actor, request) => repository.managePurpose(actor.id, request),
     listBoards: (actor, request) => listBoards(repository, actor, request),
     listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
-    listWorks: (actor, request) => listWorks(repository, actor, request),
+    listWorks: (actor, request) => listWorks(repository, actor, request, services.fingerprint),
+    listWorkTags: (actor, { pageSize, offset = 0, ...work }) => {
+      validateCatalogPagination(pageSize, offset);
+      if (pageSize > 20) {
+        throw new CatalogQueryError('The work tag page size exceeds 20.');
+      }
+
+      const found = repository.listWorkTags({
+        ...work,
+        actorId: actor.id,
+        limit: pageSize + 1,
+        offset,
+      });
+
+      return (
+        found && {
+          tags: found.slice(0, pageSize),
+          nextOffset: found.length > pageSize ? offset + pageSize : undefined,
+        }
+      );
+    },
     listFolder: (actor, request) => listFolder(repository, actor.id, request),
     createFolder: (actor, request) => createFolder(repository, actor.id, request),
     renameFolder: (actor, request) => renameFolder(repository, actor.id, request),

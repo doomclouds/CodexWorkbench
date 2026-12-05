@@ -65,9 +65,11 @@ function openingBoard(args: unknown) {
     return { valid: false } as const;
   }
 
-  const boardId = incoming.boardId;
-  if (boardId === undefined || isIdentifier(boardId)) {
-    return { valid: true, boardId } as const;
+  const { boardId, projectId } = incoming;
+  const validBoard = boardId === undefined || isIdentifier(boardId);
+  const validProject = projectId === undefined || isIdentifier(projectId);
+  if (validBoard && validProject) {
+    return { valid: true, boardId, projectId } as const;
   }
 
   return { valid: false } as const;
@@ -249,6 +251,7 @@ export async function connectMcpApp(onClosed: () => void) {
       return;
     }
 
+    navigation.receiveProject(data.projectId);
     route(data.boardId);
     const lease = decodeSession(result, data.boardId);
     if (lease) {

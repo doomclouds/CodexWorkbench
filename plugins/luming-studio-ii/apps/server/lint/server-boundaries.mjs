@@ -24,6 +24,7 @@ const adapterLayers = [
   ['rooms', 'rooms-adapters'],
   ['authorization', 'authorization-adapters'],
   ['board-registration', 'board-registration'],
+  ['library-placement', 'library-placement'],
   ['payload-codec', 'payload-codec'],
   ['scene-codec', 'scene-codec'],
 ].map(([owner, layer]) => [adapterRoot + owner + '/', layer]);
@@ -141,12 +142,16 @@ const dependencies = new Map([
   ['application', ['domain', 'ports']],
   ['ports', ['domain']],
   ['whiteboard-adapters', ['ports', 'platform', 'authorization-adapters', 'payload-codec']],
+  ['library-placement', ['catalog-domain', 'platform']],
   ['catalog-application', ['catalog-domain', 'catalog-ports']],
   ['catalog-ports', ['catalog-domain']],
-  ['catalog-adapters', ['catalog-ports', 'platform', 'board-registration']],
+  [
+    'catalog-adapters',
+    ['catalog-ports', 'catalog-domain', 'platform', 'board-registration', 'library-placement'],
+  ],
   ['html-pages-application', ['html-pages-domain', 'html-pages-ports']],
   ['html-pages-ports', ['html-pages-domain']],
-  ['html-pages-adapters', ['html-pages-ports', 'platform']],
+  ['html-pages-adapters', ['html-pages-ports', 'platform', 'library-placement']],
   ['archives-application', ['archives-domain', 'archives-ports']],
   ['archives-ports', ['archives-domain']],
   [
@@ -408,6 +413,9 @@ function allowsLocal(sourceLayer, targetPath, typeOnly, from) {
   }
   if (sourceLayer === targetLayer) {
     return true;
+  }
+  if (sourceLayer === 'html-pages-domain' && targetLayer === 'catalog-domain') {
+    return typeOnly && targetPath === entries.get(targetLayer);
   }
   if (targetLayer === 'scene-codec') {
     return targetPath === entries.get(targetLayer) && sceneCodecConsumers.has(from);

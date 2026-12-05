@@ -21,6 +21,7 @@ const workbenchPage = 'src/pages/workbench/WorkbenchPage.tsx';
 const workbenchMount = 'src/surfaces/workbench/WorkbenchSurface.tsx';
 const workbenchCard = 'src/surfaces/workbench/WorkbenchCards.tsx';
 const workbenchCopy = 'src/surfaces/workbench/useBoardCopy.ts';
+const workbenchTags = 'src/surfaces/workbench/WorkbenchTags.tsx';
 const catalog = 'src/data/catalog/client.ts';
 const catalogProtocol = '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 const archiveWorkflow = 'src/app/workflows/archive-import/useArchiveImport.ts';
@@ -208,6 +209,10 @@ const accepted = [
     "import { createCatalogDirectory, type BoardCatalogService } from '../../data/catalog/index.js';",
   ],
   [workbenchCopy, "import type { CatalogCopyService } from '../../data/catalog/index.js';"],
+  [
+    workbenchTags,
+    "import { defaultCatalogTagColor, type CatalogPurpose } from '../../data/catalog/index.js';",
+  ],
   [
     'src/data/catalog/copy-protocol.ts',
     `import { BoardCatalogService } from '${catalogProtocol}';`,
@@ -1109,6 +1114,22 @@ const rejected = [
     'the workbench copy hook creates a catalog copy client',
     workbenchCopy,
     "import { createCatalogCopyService } from '../../data/catalog/index.js';",
+  ],
+  [
+    'the tag editor uses the public color but constructs a catalog client',
+    workbenchTags,
+    "import { defaultCatalogTagColor, createBoardCatalogService } from '../../data/catalog/index.js';",
+  ],
+  [
+    'the tag editor bypasses the public color export',
+    workbenchTags,
+    "import { defaultCatalogTagColor } from '../../data/catalog/contracts.js';",
+  ],
+  [
+    'the tag editor with the public color performs direct I/O',
+    workbenchTags,
+    "import { defaultCatalogTagColor } from '../../data/catalog/index.js';\nconst response = fetch(path);",
+    'no-restricted-globals',
   ],
   [
     'the workbench card loads the catalog client dynamically',

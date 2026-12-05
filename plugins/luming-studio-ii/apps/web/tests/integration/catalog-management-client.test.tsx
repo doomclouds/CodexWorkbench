@@ -6,7 +6,10 @@ import {
   CatalogRejectionReason,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { expect, test } from 'vitest';
-import { createCatalogManagementService } from '../../src/data/catalog/index.js';
+import {
+  createBoardCatalogService,
+  createCatalogManagementService,
+} from '../../src/data/catalog/index.js';
 
 const { listTrashedBoards, manageBoard, purgeBoards, getCatalogCommandReceipt } =
   BoardCatalogService.method;
@@ -43,6 +46,40 @@ test('reads a trashed page with its cursor, timestamp and management capability'
   await expect(service.listTrashedBoards(input)).resolves.toEqual({
     boards: [trashed],
     nextCursor: 'page-3',
+  });
+});
+
+test('preserves a deleted folder origin and continuation cursor from the wire response', async () => {
+  const { listDeletedFolders } = BoardCatalogService.method;
+  const input = { pageSize: 12, cursor: 'position-2' };
+  const parent = { folderId: 'project-root', projectId: 'project-1', name: '商户端' };
+  const folder = { folderId: 'folder-deleted', name: '归档' };
+  const batch = {
+    batchId: 'batch-1',
+    folder,
+    parentFolderId: parent.folderId,
+    counts: { folders: 1, boards: 2, htmlPages: 3 },
+    recursive: true,
+    trashedAtMillis: 1_794_657_600_000n,
+    originalProjectId: 'project-1',
+    originalProjectName: '商户端',
+    originalPath: [parent, folder],
+  };
+  const client = createBoardCatalogService(async (path, body) => {
+    expect(path).toBe(catalogPath + 'ListDeletedFolders');
+    const request = fromBinary(listDeletedFolders.input, body);
+    expect(request).toMatchObject(input);
+    expect(request.offset).toBeUndefined();
+
+    return toBinary(
+      listDeletedFolders.output,
+      create(listDeletedFolders.output, { batches: [batch], nextCursor: 'position-3' }),
+    );
+  });
+
+  await expect(client.folderLifecycle.list(input)).resolves.toMatchObject({
+    batches: [batch],
+    nextCursor: 'position-3',
   });
 });
 

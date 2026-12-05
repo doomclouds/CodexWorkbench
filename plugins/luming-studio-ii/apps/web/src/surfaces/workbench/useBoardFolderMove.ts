@@ -57,6 +57,7 @@ export function useBoardFolderMove(service: CatalogFolderService | undefined, on
 type WorkDrag = {
   readonly work: CatalogWork;
   readonly sourceFolderId?: string;
+  readonly projectId?: string;
 };
 
 const workDragType = 'application/x-luming-studio-work';
@@ -64,6 +65,7 @@ const workDragType = 'application/x-luming-studio-work';
 export function useWorkFolderDrag(
   blocked: boolean,
   onDropWork: (work: CatalogWork, folderId: FolderId) => void,
+  projectFor: (folderId: FolderId) => string | undefined,
 ) {
   const active = useRef<WorkDrag>(undefined);
   const [draggedWorkKey, setDraggedWorkKey] = useState<string>();
@@ -85,17 +87,18 @@ export function useWorkFolderDrag(
     const key = workKey(work);
     event.dataTransfer.setData(workDragType, key);
     event.dataTransfer.effectAllowed = 'move';
-    active.current = { work, sourceFolderId: folderId };
+    active.current = { work, sourceFolderId: folderId, projectId: entry.projectId };
     setDraggedWorkKey(key);
   }
 
   function accepts(event: DragEvent<HTMLElement>, folderId: FolderId) {
-    return (
-      !blocked &&
-      active.current !== undefined &&
-      active.current.sourceFolderId !== folderId &&
-      event.dataTransfer.types.includes(workDragType)
-    );
+    const source = active.current;
+    if (blocked || !source || source.sourceFolderId === folderId) {
+      return false;
+    }
+
+    const inProject = !source.projectId || source.projectId === projectFor(folderId);
+    return inProject && event.dataTransfer.types.includes(workDragType);
   }
 
   function over(event: DragEvent<HTMLElement>, folderId: FolderId) {

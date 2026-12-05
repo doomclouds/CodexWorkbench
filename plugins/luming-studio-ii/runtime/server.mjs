@@ -19,8 +19,8 @@ var __commonJS = (cb, mod) => function __require2() {
   }
 };
 var __export = (target2, all) => {
-  for (var name2 in all)
-    __defProp(target2, name2, { get: all[name2], enumerable: true });
+  for (var name3 in all)
+    __defProp(target2, name3, { get: all[name3], enumerable: true });
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
@@ -201,9 +201,9 @@ var require_scope = __commonJS({
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
     var code_1 = require_code();
     var ValueError = class extends Error {
-      constructor(name2) {
-        super(`CodeGen: "code" for ${name2} not defined`);
-        this.value = name2.value;
+      constructor(name3) {
+        super(`CodeGen: "code" for ${name3} not defined`);
+        this.value = name3.value;
       }
     };
     var UsedValueState;
@@ -270,8 +270,8 @@ var require_scope = __commonJS({
         var _a3;
         if (value.ref === void 0)
           throw new Error("CodeGen: ref must be passed in value");
-        const name2 = this.toName(nameOrPrefix);
-        const { prefix } = name2;
+        const name3 = this.toName(nameOrPrefix);
+        const { prefix } = name3;
         const valueKey = (_a3 = value.key) !== null && _a3 !== void 0 ? _a3 : value.ref;
         let vs = this._values[prefix];
         if (vs) {
@@ -281,12 +281,12 @@ var require_scope = __commonJS({
         } else {
           vs = this._values[prefix] = /* @__PURE__ */ new Map();
         }
-        vs.set(valueKey, name2);
+        vs.set(valueKey, name3);
         const s = this._scope[prefix] || (this._scope[prefix] = []);
         const itemIndex = s.length;
         s[itemIndex] = value.ref;
-        name2.setValue(value, { property: prefix, itemIndex });
-        return name2;
+        name3.setValue(value, { property: prefix, itemIndex });
+        return name3;
       }
       getValue(prefix, keyOrRef) {
         const vs = this._values[prefix];
@@ -295,17 +295,17 @@ var require_scope = __commonJS({
         return vs.get(keyOrRef);
       }
       scopeRefs(scopeName2, values = this._values) {
-        return this._reduceValues(values, (name2) => {
-          if (name2.scopePath === void 0)
-            throw new Error(`CodeGen: name "${name2}" has no value`);
-          return (0, code_1._)`${scopeName2}${name2.scopePath}`;
+        return this._reduceValues(values, (name3) => {
+          if (name3.scopePath === void 0)
+            throw new Error(`CodeGen: name "${name3}" has no value`);
+          return (0, code_1._)`${scopeName2}${name3.scopePath}`;
         });
       }
       scopeCode(values = this._values, usedValues, getCode) {
-        return this._reduceValues(values, (name2) => {
-          if (name2.value === void 0)
-            throw new Error(`CodeGen: name "${name2}" has no value`);
-          return name2.value.code;
+        return this._reduceValues(values, (name3) => {
+          if (name3.value === void 0)
+            throw new Error(`CodeGen: name "${name3}" has no value`);
+          return name3.value.code;
         }, usedValues, getCode);
       }
       _reduceValues(values, valueCode, usedValues = {}, getCode) {
@@ -315,20 +315,20 @@ var require_scope = __commonJS({
           if (!vs)
             continue;
           const nameSet = usedValues[prefix] = usedValues[prefix] || /* @__PURE__ */ new Map();
-          vs.forEach((name2) => {
-            if (nameSet.has(name2))
+          vs.forEach((name3) => {
+            if (nameSet.has(name3))
               return;
-            nameSet.set(name2, UsedValueState.Started);
-            let c = valueCode(name2);
+            nameSet.set(name3, UsedValueState.Started);
+            let c = valueCode(name3);
             if (c) {
               const def = this.opts.es5 ? exports.varKinds.var : exports.varKinds.const;
-              code = (0, code_1._)`${code}${def} ${name2} = ${c};${this.opts._n}`;
-            } else if (c = getCode === null || getCode === void 0 ? void 0 : getCode(name2)) {
+              code = (0, code_1._)`${code}${def} ${name3} = ${c};${this.opts._n}`;
+            } else if (c = getCode === null || getCode === void 0 ? void 0 : getCode(name3)) {
               code = (0, code_1._)`${code}${c}${this.opts._n}`;
             } else {
-              throw new ValueError(name2);
+              throw new ValueError(name3);
             }
-            nameSet.set(name2, UsedValueState.Completed);
+            nameSet.set(name3, UsedValueState.Completed);
           });
         }
         return code;
@@ -405,10 +405,10 @@ var require_codegen = __commonJS({
       }
     };
     var Def = class extends Node {
-      constructor(varKind, name2, rhs) {
+      constructor(varKind, name3, rhs) {
         super();
         this.varKind = varKind;
-        this.name = name2;
+        this.name = name3;
         this.rhs = rhs;
       }
       render({ es5, _n }) {
@@ -628,17 +628,17 @@ var require_codegen = __commonJS({
       }
     };
     var ForRange = class extends For {
-      constructor(varKind, name2, from, to) {
+      constructor(varKind, name3, from, to) {
         super();
         this.varKind = varKind;
-        this.name = name2;
+        this.name = name3;
         this.from = from;
         this.to = to;
       }
       render(opts) {
         const varKind = opts.es5 ? scope_1.varKinds.var : this.varKind;
-        const { name: name2, from, to } = this;
-        return `for(${varKind} ${name2}=${from}; ${name2}<${to}; ${name2}++)` + super.render(opts);
+        const { name: name3, from, to } = this;
+        return `for(${varKind} ${name3}=${from}; ${name3}<${to}; ${name3}++)` + super.render(opts);
       }
       get names() {
         const names = addExprNames(super.names, this.from);
@@ -646,11 +646,11 @@ var require_codegen = __commonJS({
       }
     };
     var ForIter = class extends For {
-      constructor(loop, varKind, name2, iterable) {
+      constructor(loop, varKind, name3, iterable) {
         super();
         this.loop = loop;
         this.varKind = varKind;
-        this.name = name2;
+        this.name = name3;
         this.iterable = iterable;
       }
       render(opts) {
@@ -667,9 +667,9 @@ var require_codegen = __commonJS({
       }
     };
     var Func = class extends BlockNode {
-      constructor(name2, args, async) {
+      constructor(name3, args, async) {
         super();
-        this.name = name2;
+        this.name = name3;
         this.args = args;
         this.async = async;
       }
@@ -756,10 +756,10 @@ var require_codegen = __commonJS({
       }
       // reserves unique name in the external scope and assigns value to it
       scopeValue(prefixOrName, value) {
-        const name2 = this._extScope.value(prefixOrName, value);
-        const vs = this._values[name2.prefix] || (this._values[name2.prefix] = /* @__PURE__ */ new Set());
-        vs.add(name2);
-        return name2;
+        const name3 = this._extScope.value(prefixOrName, value);
+        const vs = this._values[name3.prefix] || (this._values[name3.prefix] = /* @__PURE__ */ new Set());
+        vs.add(name3);
+        return name3;
       }
       getScopeValue(prefix, keyOrRef) {
         return this._extScope.getValue(prefix, keyOrRef);
@@ -773,11 +773,11 @@ var require_codegen = __commonJS({
         return this._extScope.scopeCode(this._values);
       }
       _def(varKind, nameOrPrefix, rhs, constant) {
-        const name2 = this._scope.toName(nameOrPrefix);
+        const name3 = this._scope.toName(nameOrPrefix);
         if (rhs !== void 0 && constant)
-          this._constants[name2.str] = rhs;
-        this._leafNode(new Def(varKind, name2, rhs));
-        return name2;
+          this._constants[name3.str] = rhs;
+        this._leafNode(new Def(varKind, name3, rhs));
+        return name3;
       }
       // `const` declaration (`var` in es5 mode)
       const(nameOrPrefix, rhs, _constant) {
@@ -858,20 +858,20 @@ var require_codegen = __commonJS({
       }
       // `for` statement for a range of values
       forRange(nameOrPrefix, from, to, forBody, varKind = this.opts.es5 ? scope_1.varKinds.var : scope_1.varKinds.let) {
-        const name2 = this._scope.toName(nameOrPrefix);
-        return this._for(new ForRange(varKind, name2, from, to), () => forBody(name2));
+        const name3 = this._scope.toName(nameOrPrefix);
+        return this._for(new ForRange(varKind, name3, from, to), () => forBody(name3));
       }
       // `for-of` statement (in es5 mode replace with a normal for loop)
       forOf(nameOrPrefix, iterable, forBody, varKind = scope_1.varKinds.const) {
-        const name2 = this._scope.toName(nameOrPrefix);
+        const name3 = this._scope.toName(nameOrPrefix);
         if (this.opts.es5) {
           const arr = iterable instanceof code_1.Name ? iterable : this.var("_arr", iterable);
           return this.forRange("_i", 0, (0, code_1._)`${arr}.length`, (i) => {
-            this.var(name2, (0, code_1._)`${arr}[${i}]`);
-            forBody(name2);
+            this.var(name3, (0, code_1._)`${arr}[${i}]`);
+            forBody(name3);
           });
         }
-        return this._for(new ForIter("of", varKind, name2, iterable), () => forBody(name2));
+        return this._for(new ForIter("of", varKind, name3, iterable), () => forBody(name3));
       }
       // `for-in` statement.
       // With option `ownProperties` replaced with a `for-of` loop for object keys
@@ -879,8 +879,8 @@ var require_codegen = __commonJS({
         if (this.opts.ownProperties) {
           return this.forOf(nameOrPrefix, (0, code_1._)`Object.keys(${obj})`, forBody);
         }
-        const name2 = this._scope.toName(nameOrPrefix);
-        return this._for(new ForIter("in", varKind, name2, obj), () => forBody(name2));
+        const name3 = this._scope.toName(nameOrPrefix);
+        return this._for(new ForIter("in", varKind, name3, obj), () => forBody(name3));
       }
       // end `for` loop
       endFor() {
@@ -945,8 +945,8 @@ var require_codegen = __commonJS({
         return this;
       }
       // `function` heading (or definition if funcBody is passed)
-      func(name2, args = code_1.nil, async, funcBody) {
-        this._blockNode(new Func(name2, args, async));
+      func(name3, args = code_1.nil, async, funcBody) {
+        this._blockNode(new Func(name3, args, async));
         if (funcBody)
           this.code(funcBody).endFunc();
         return this;
@@ -3660,10 +3660,10 @@ var require_schemes = __commonJS({
         "urn:uuid"
       ]
     );
-    function isValidSchemeName(name2) {
+    function isValidSchemeName(name3) {
       return supportedSchemeNames.indexOf(
         /** @type {*} */
-        name2
+        name3
       ) !== -1;
     }
     function wsIsSecure(wsComponent) {
@@ -4678,10 +4678,10 @@ var require_core = __commonJS({
         return this;
       }
       // Add format
-      addFormat(name2, format) {
+      addFormat(name3, format) {
         if (typeof format == "string")
           format = new RegExp(format);
-        this.formats[name2] = format;
+        this.formats[name3] = format;
         return this;
       }
       errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
@@ -4798,10 +4798,10 @@ var require_core = __commonJS({
           this.addSchema(optsSchemas[key], key);
     }
     function addInitialFormats() {
-      for (const name2 in this.opts.formats) {
-        const format = this.opts.formats[name2];
+      for (const name3 in this.opts.formats) {
+        const format = this.opts.formats[name3];
         if (format)
-          this.addFormat(name2, format);
+          this.addFormat(name3, format);
       }
     }
     function addInitialKeywords(defs) {
@@ -6624,7 +6624,7 @@ var require_discriminator = __commonJS({
     var util_1 = require_util();
     var error62 = {
       message: ({ params: { discrError, tagName } }) => discrError === types_1.DiscrError.Tag ? `tag "${tagName}" must be string` : `value of tag "${tagName}" must be in oneOf`,
-      params: ({ params: { discrError, tag, tagName } }) => (0, codegen_1._)`{error: ${discrError}, tag: ${tagName}, tagValue: ${tag}}`
+      params: ({ params: { discrError, tag: tag2, tagName } }) => (0, codegen_1._)`{error: ${discrError}, tag: ${tagName}, tagValue: ${tag2}}`
     };
     var def = {
       keyword: "discriminator",
@@ -6645,18 +6645,18 @@ var require_discriminator = __commonJS({
         if (!oneOf)
           throw new Error("discriminator: requires oneOf keyword");
         const valid = gen.let("valid", false);
-        const tag = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
-        gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
+        const tag2 = gen.const("tag", (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(tagName)}`);
+        gen.if((0, codegen_1._)`typeof ${tag2} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag: tag2, tagName }));
         cxt.ok(valid);
         function validateMapping() {
           const mapping = getMapping();
           gen.if(false);
           for (const tagValue in mapping) {
-            gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
+            gen.elseIf((0, codegen_1._)`${tag2} === ${tagValue}`);
             gen.assign(valid, applyTagSchema(mapping[tagValue]));
           }
           gen.else();
-          cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
+          cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag: tag2, tagName });
           gen.endIf();
         }
         function applyTagSchema(schemaProp) {
@@ -7241,11 +7241,11 @@ var require_dist = __commonJS({
         (0, limit_1.default)(ajv);
       return ajv;
     };
-    formatsPlugin.get = (name2, mode = "full") => {
+    formatsPlugin.get = (name3, mode = "full") => {
       const formats2 = mode === "fast" ? formats_1.fastFormats : formats_1.fullFormats;
-      const f = formats2[name2];
+      const f = formats2[name3];
       if (!f)
-        throw new Error(`Unknown format "${name2}"`);
+        throw new Error(`Unknown format "${name3}"`);
       return f;
     };
     function addFormats(ajv, list, fs, exportName) {
@@ -8216,21 +8216,21 @@ var require_retry = __commonJS({
       timeout = Math.min(timeout, opts.maxTimeout);
       return timeout;
     };
-    exports.wrap = function(obj, options, methods2) {
+    exports.wrap = function(obj, options, methods3) {
       if (options instanceof Array) {
-        methods2 = options;
+        methods3 = options;
         options = null;
       }
-      if (!methods2) {
-        methods2 = [];
+      if (!methods3) {
+        methods3 = [];
         for (var key in obj) {
           if (typeof obj[key] === "function") {
-            methods2.push(key);
+            methods3.push(key);
           }
         }
       }
-      for (var i = 0; i < methods2.length; i++) {
-        var method5 = methods2[i];
+      for (var i = 0; i < methods3.length; i++) {
+        var method5 = methods3[i];
         var original = obj[method5];
         obj[method5] = function retryWrapper(original2) {
           var op = exports.operation(options);
@@ -8743,9 +8743,9 @@ var require_adapter = __commonJS({
     "use strict";
     var fs = require_graceful_fs();
     function createSyncFs(fs2) {
-      const methods2 = ["mkdir", "realpath", "stat", "rmdir", "utimes"];
+      const methods3 = ["mkdir", "realpath", "stat", "rmdir", "utimes"];
       const newFs = { ...fs2 };
-      methods2.forEach((method5) => {
+      methods3.forEach((method5) => {
         newFs[method5] = (...args) => {
           const callback = args.pop();
           let ret;
@@ -9833,22 +9833,22 @@ function unsafeOneofCase(target2, oneof) {
   return oneof.fields.find((f) => f.localName === c);
 }
 function unsafeIsSet(target2, field) {
-  const name2 = field.localName;
+  const name3 = field.localName;
   if (field.oneof) {
-    return target2[field.oneof.localName].case === name2;
+    return target2[field.oneof.localName].case === name3;
   }
   if (field.presence != IMPLICIT) {
-    return target2[name2] !== void 0 && Object.prototype.hasOwnProperty.call(target2, name2);
+    return target2[name3] !== void 0 && Object.prototype.hasOwnProperty.call(target2, name3);
   }
   switch (field.fieldKind) {
     case "list":
-      return target2[name2].length > 0;
+      return target2[name3].length > 0;
     case "map":
-      return Object.keys(target2[name2]).length > 0;
+      return Object.keys(target2[name3]).length > 0;
     case "scalar":
-      return !isScalarZeroValue(field.scalar, target2[name2]);
+      return !isScalarZeroValue(field.scalar, target2[name3]);
     case "enum":
-      return target2[name2] !== field.enum.values[0].number;
+      return target2[name3] !== field.enum.values[0].number;
   }
   throw new Error("message field with implicit presence");
 }
@@ -9891,27 +9891,27 @@ function getOwn(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : void 0;
 }
 function unsafeClear(target2, field) {
-  const name2 = field.localName;
+  const name3 = field.localName;
   if (field.oneof) {
     const oneofLocalName = field.oneof.localName;
-    if (target2[oneofLocalName].case === name2) {
+    if (target2[oneofLocalName].case === name3) {
       target2[oneofLocalName] = { case: void 0 };
     }
   } else if (field.presence != IMPLICIT) {
-    delete target2[name2];
+    delete target2[name3];
   } else {
     switch (field.fieldKind) {
       case "map":
-        target2[name2] = {};
+        target2[name3] = {};
         break;
       case "list":
-        target2[name2] = [];
+        target2[name3] = [];
         break;
       case "enum":
-        target2[name2] = field.enum.values[0].number;
+        target2[name3] = field.enum.values[0].number;
         break;
       case "scalar":
-        target2[name2] = scalarZeroValue(field.scalar, field.longAsString);
+        target2[name3] = scalarZeroValue(field.scalar, field.longAsString);
         break;
     }
   }
@@ -9981,8 +9981,8 @@ var wrapperTypeNames = /* @__PURE__ */ new Set([
   "google.protobuf.StringValue",
   "google.protobuf.BytesValue"
 ]);
-function isWrapperTypeName(name2) {
-  return wrapperTypeNames.has(name2);
+function isWrapperTypeName(name3) {
+  return wrapperTypeNames.has(name3);
 }
 
 // ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/create.js
@@ -10021,29 +10021,29 @@ function compileCreate(desc) {
     }
     for (let i = 0; i < properties.length; i++) {
       const property = properties[i];
-      const name2 = property.name;
-      const initValue = init === null || init === void 0 ? void 0 : init[name2];
+      const name3 = property.name;
+      const initValue = init === null || init === void 0 ? void 0 : init[name3];
       switch (property.kind) {
         case INIT_SINGULAR:
           if (initValue != null) {
-            message[name2] = property.convert !== void 0 ? property.convert(initValue) : initValue;
+            message[name3] = property.convert !== void 0 ? property.convert(initValue) : initValue;
           } else if (property.constant !== void 0) {
-            message[name2] = property.constant;
+            message[name3] = property.constant;
           }
           break;
         case INIT_LIST:
-          message[name2] = property.convert !== void 0 && Array.isArray(initValue) ? initValue.map(property.convert) : initValue !== null && initValue !== void 0 ? initValue : [];
+          message[name3] = property.convert !== void 0 && Array.isArray(initValue) ? initValue.map(property.convert) : initValue !== null && initValue !== void 0 ? initValue : [];
           break;
         case INIT_MAP:
           if (property.convert === void 0 || !isObject(initValue)) {
-            message[name2] = initValue !== null && initValue !== void 0 ? initValue : {};
+            message[name3] = initValue !== null && initValue !== void 0 ? initValue : {};
           } else {
             const converted = {};
             const keys = Object.keys(initValue);
             for (let k = 0; k < keys.length; k++) {
               setOwn(converted, keys[k], property.convert(initValue[keys[k]]));
             }
-            message[name2] = converted;
+            message[name3] = converted;
           }
           break;
         case INIT_ONEOF: {
@@ -10051,14 +10051,14 @@ function compileCreate(desc) {
           if ((oneofValue === null || oneofValue === void 0 ? void 0 : oneofValue.case) != null) {
             const convert = property.convert.get(oneofValue.case);
             if (convert !== void 0) {
-              message[name2] = {
+              message[name3] = {
                 case: oneofValue.case,
                 value: convert(oneofValue.value)
               };
               break;
             }
           }
-          message[name2] = { case: void 0 };
+          message[name3] = { case: void 0 };
           break;
         }
       }
@@ -10072,10 +10072,10 @@ function compileInitMessage(desc) {
   const prototype = {};
   const usePrototype = needsPrototypeChain(desc);
   for (const member of desc.members) {
-    const name2 = member.localName;
+    const name3 = member.localName;
     if (member.kind == "oneof") {
       properties.push({
-        name: name2,
+        name: name3,
         kind: INIT_ONEOF,
         constant: void 0,
         convert: compileConvertOneof(member)
@@ -10085,7 +10085,7 @@ function compileInitMessage(desc) {
     switch (member.fieldKind) {
       case "message": {
         properties.push({
-          name: name2,
+          name: name3,
           kind: INIT_SINGULAR,
           constant: void 0,
           convert: compileConvertMessage(member)
@@ -10094,7 +10094,7 @@ function compileInitMessage(desc) {
       }
       case "list": {
         properties.push({
-          name: name2,
+          name: name3,
           kind: INIT_LIST,
           constant: void 0,
           convert: member.listKind == "message" ? (_a3 = compileConvertMessage(member)) !== null && _a3 !== void 0 ? _a3 : ((value) => value) : member.scalar == ScalarType.BYTES ? toU8Arr : void 0
@@ -10103,7 +10103,7 @@ function compileInitMessage(desc) {
       }
       case "map": {
         properties.push({
-          name: name2,
+          name: name3,
           kind: INIT_MAP,
           constant: void 0,
           convert: member.mapKind == "message" ? (_b = compileConvertMessage(member)) !== null && _b !== void 0 ? _b : ((value) => value) : member.scalar == ScalarType.BYTES ? toU8Arr : void 0
@@ -10113,13 +10113,13 @@ function compileInitMessage(desc) {
       default: {
         const zeroValue = createZeroValue(member);
         properties.push({
-          name: name2,
+          name: name3,
           kind: INIT_SINGULAR,
           constant: member.presence == IMPLICIT2 ? zeroValue : void 0,
           convert: member.fieldKind == "scalar" && member.scalar == ScalarType.BYTES ? toU8Arr : void 0
         });
         if (usePrototype) {
-          prototype[name2] = zeroValue;
+          prototype[name3] = zeroValue;
         }
         break;
       }
@@ -10188,9 +10188,9 @@ var errorNames = [
   "ForeignFieldError"
 ];
 var FieldError = class extends Error {
-  constructor(fieldOrOneof, message, name2 = "FieldValueInvalidError") {
+  constructor(fieldOrOneof, message, name3 = "FieldValueInvalidError") {
     super(message);
-    this.name = name2;
+    this.name = name3;
     this.field = () => fieldOrOneof;
   }
 };
@@ -10618,13 +10618,13 @@ var BinaryReader = class {
    */
   tag() {
     const start = this.pos;
-    const tag = this.uint32();
+    const tag2 = this.uint32();
     const bytesRead = this.pos - start;
     if (bytesRead > 5 || bytesRead == 5 && this.buf[this.pos - 1] > 15) {
       throw new Error("illegal tag: varint overflows uint32");
     }
-    const fieldNo = tag >>> 3;
-    const wireType = tag & 7;
+    const fieldNo = tag2 >>> 3;
+    const wireType = tag2 & 7;
     if (fieldNo <= 0 || wireType > 5) {
       throw new Error("illegal tag: field no " + fieldNo + " wire type " + wireType);
     }
@@ -11718,8 +11718,8 @@ var reservedObjectProperties = /* @__PURE__ */ new Set([
   "toJSON",
   "valueOf"
 ]);
-function safeObjectProperty(name2) {
-  return reservedObjectProperties.has(name2) ? name2 + "$" : name2;
+function safeObjectProperty(name3) {
+  return reservedObjectProperties.has(name3) ? name3 + "$" : name3;
 }
 
 // ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/codegenv2/restore-json-names.js
@@ -12291,18 +12291,18 @@ function addEnum(proto, file2, parent, reg) {
   desc.open = isEnumOpen(desc);
   reg.add(desc);
   for (const p of proto.value) {
-    const name2 = p.name;
+    const name3 = p.name;
     const value = {
       kind: "enum_value",
       proto: p,
       deprecated: (_d = (_c = p.options) === null || _c === void 0 ? void 0 : _c.deprecated) !== null && _d !== void 0 ? _d : false,
       parent: desc,
-      name: name2,
-      localName: safeObjectProperty(sharedPrefix == void 0 ? name2 : name2.substring(sharedPrefix.length)),
+      name: name3,
+      localName: safeObjectProperty(sharedPrefix == void 0 ? name3 : name3.substring(sharedPrefix.length)),
       number: p.number,
-      jsonName: (_e = findEnumValueJsonName(p)) !== null && _e !== void 0 ? _e : name2,
+      jsonName: (_e = findEnumValueJsonName(p)) !== null && _e !== void 0 ? _e : name3,
       toString() {
-        return `enum value ${desc.typeName}.${name2}`;
+        return `enum value ${desc.typeName}.${name3}`;
       }
     };
     desc.values.push(value);
@@ -12383,20 +12383,20 @@ function newMethod(proto, parent, reg) {
   const output2 = reg.getMessage(trimLeadingDot(proto.outputType));
   assert(input2, `invalid MethodDescriptorProto: input_type ${proto.inputType} not found`);
   assert(output2, `invalid MethodDescriptorProto: output_type ${proto.inputType} not found`);
-  const name2 = proto.name;
+  const name3 = proto.name;
   return {
     kind: "rpc",
     proto,
     deprecated: (_b = (_a3 = proto.options) === null || _a3 === void 0 ? void 0 : _a3.deprecated) !== null && _b !== void 0 ? _b : false,
     parent,
-    name: name2,
-    localName: safeObjectProperty(name2.length ? safeObjectProperty(name2[0].toLowerCase() + name2.substring(1)) : name2),
+    name: name3,
+    localName: safeObjectProperty(name3.length ? safeObjectProperty(name3[0].toLowerCase() + name3.substring(1)) : name3),
     methodKind,
     input: input2,
     output: output2,
     idempotency: (_d = (_c = proto.options) === null || _c === void 0 ? void 0 : _c.idempotencyLevel) !== null && _d !== void 0 ? _d : IDEMPOTENCY_UNKNOWN,
     toString() {
-      return `rpc ${parent.typeName}.${name2}`;
+      return `rpc ${parent.typeName}.${name3}`;
     }
   };
 }
@@ -12696,26 +12696,26 @@ function isUtf8Validated(proto, parent) {
     parent
   });
 }
-function resolveFeature(name2, ref) {
+function resolveFeature(name3, ref) {
   var _a3, _b;
   const featureSet = (_a3 = ref.proto.options) === null || _a3 === void 0 ? void 0 : _a3.features;
   if (featureSet) {
-    const val = featureSet[name2];
+    const val = featureSet[name3];
     if (val != 0) {
       return val;
     }
   }
   if ("kind" in ref) {
     if (ref.kind == "message") {
-      return resolveFeature(name2, (_b = ref.parent) !== null && _b !== void 0 ? _b : ref.file);
+      return resolveFeature(name3, (_b = ref.parent) !== null && _b !== void 0 ? _b : ref.file);
     }
     const editionDefaults = featureDefaults[ref.edition];
     if (!editionDefaults) {
       throw new Error(`feature default for edition ${ref.edition} not found`);
     }
-    return editionDefaults[name2];
+    return editionDefaults[name3];
   }
-  return resolveFeature(name2, ref.parent);
+  return resolveFeature(name3, ref.parent);
 }
 function assert(condition, msg) {
   if (!condition) {
@@ -13712,16 +13712,16 @@ function anyUnpack(any2, registryOrMessageDesc) {
   }
   return fromBinary(desc, any2.value);
 }
-function typeNameToUrl(name2) {
-  return `type.googleapis.com/${name2}`;
+function typeNameToUrl(name3) {
+  return `type.googleapis.com/${name3}`;
 }
 function typeUrlToName(url2) {
   const slash = url2.lastIndexOf("/");
-  const name2 = slash >= 0 ? url2.substring(slash + 1) : url2;
-  if (!name2.length) {
+  const name3 = slash >= 0 ? url2.substring(slash + 1) : url2;
+  if (!name3.length) {
     throw new Error(`invalid type url: ${url2}`);
   }
-  return name2;
+  return name3;
 }
 
 // ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/wkt/google/protobuf/struct_pb.js
@@ -15222,18 +15222,37 @@ var assetRejectionCodes = {
 };
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24ilAIKFkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSDwoHcGFnZV9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQFCFAoSX3VwZGF0ZWRfYXRfbWlsbGlzQhAKDl9lbnRyeV92ZXJzaW9uQgwKCl9mb2xkZXJfaWRCEAoOX2hlYWRfcmV2aXNpb24iMAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSL0AQoRQ2F0YWxvZ0ZvbGRlckl0ZW0SMQoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySAASLwoFYm9hcmQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgDIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMiiAEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAhCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0IqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiagoTQ3JlYXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIlIKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIlMKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCK7AQoRTGlzdEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXQihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciLLAQoQTGlzdFdvcmtzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEg8KB3RyYXNoZWQYByABKAhCCQoHX2N1cnNvckIJCgdfb2Zmc2V0Ir8BCg9DYXRhbG9nV29ya0l0ZW0SLwoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgCIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEXRyYXNoZWRfYXRfbWlsbGlzGAMgASgESAGIAQFCBgoEaXRlbUIUChJfdHJhc2hlZF9hdF9taWxsaXMihwEKEUxpc3RXb3Jrc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0l0ZW0SGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiOAogV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QSFAoMYWZ0ZXJfY3Vyc29yGAEgASgJIjsKIVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRIWCg5jYXRhbG9nX2N1cnNvchgBIAEoCSJfChNUcmFzaGVkQm9hcmRTdW1tYXJ5Ei0KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGQoRdHJhc2hlZF9hdF9taWxsaXMYAiABKAQiwgEKGExpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24iXQoSQ3JlYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFgoJZm9sZGVyX2lkGAMgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCJPChNDcmVhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJEChVEdXBsaWNhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIXCg9zb3VyY2VfYm9hcmRfaWQYAiABKAkiUgoWRHVwbGljYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQi5wEKEk1hbmFnZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhAKCGJvYXJkX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEjsKCWxpZmVjeWNsZRgGIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iTwoTTWFuYWdlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiZAoQUHVyZ2VCb2FyZFRhcmdldBIQCghib2FyZF9pZBgBIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAIgASgESACIAQFCGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iXQoSUHVyZ2VCb2FyZHNSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSMwoHdGFyZ2V0cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZFRhcmdldCJPChNQdXJnZUJvYXJkc1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCKAAQoWQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdBIQCghib2FyZF9pZBgBIAEoCRIRCgdkZWxldGVkGAIgASgISAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IAEIJCgdvdXRjb21lIk0KEkNhdGFsb2dQdXJnZVJlc3VsdBI3CgVpdGVtcxgBIAMoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdCKyAgoVQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0EhIKCmNvbW1hbmRfaWQYASABKAkSMQoHY3JlYXRlZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IABIxCgdjaGFuZ2VkGAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CgZwdXJnZWQYBSABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZVJlc3VsdEgAEhYKCWZvbGRlcl9pZBgGIAEoCUgBiAEBQgkKB291dGNvbWVCDAoKX2ZvbGRlcl9pZCJMChBDYXRhbG9nUmVqZWN0aW9uEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvblJlYXNvbiI1Ch9HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkiLwoZQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIq0BCiBHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRI6CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcysw0KE0JvYXJkQ2F0YWxvZ1NlcnZpY2USVwoKTGlzdEJvYXJkcxIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1JlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXNwb25zZRJUCglMaXN0V29ya3MSIi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3Jrc1JlcXVlc3QaIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3Jrc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJYCg1DYXRhbG9nRm9sZGVyEhEKCWZvbGRlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhcKCnByb2plY3RfaWQYAyABKAlIAIgBAUINCgtfcHJvamVjdF9pZCL0AQoRQ2F0YWxvZ0ZvbGRlckl0ZW0SMQoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySAASLwoFYm9hcmQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgDIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMisAEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBQgwKCl9mb2xkZXJfaWRCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZCKhAQoSTGlzdEZvbGRlclJlc3BvbnNlEi0KBHBhdGgYASADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISMgoFaXRlbXMYAiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJJdGVtEhgKC25leHRfb2Zmc2V0GAMgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IpIBChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCRIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQFCEwoRX3BhcmVudF9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyInoKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAMgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJ7ChlNb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYAyABKAlIAYgBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIvkBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgHIAEoDUgCiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrIoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiyQMKEExpc3RXb3Jrc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIPCgd0cmFzaGVkGAcgASgIEhcKCnByb2plY3RfaWQYCCABKAlIAogBARITCgtwdXJwb3NlX2lkcxgJIAMoCRIwCgVraW5kcxgKIAMoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEhcKD3VuYXNzaWduZWRfb25seRgLIAEoCBI2Cgp0YWdfZmlsdGVyGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnRmlsdGVyEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgNIAEoDUgDiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrImgKEENhdGFsb2dUYWdGaWx0ZXISCwoDaWRzGAEgAygJEjAKBW1hdGNoGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnTWF0Y2gSFQoNdW50YWdnZWRfb25seRgDIAEoCCK/AQoPQ2F0YWxvZ1dvcmtJdGVtEi8KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI9CglodG1sX3BhZ2UYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnlIABIeChF0cmFzaGVkX2F0X21pbGxpcxgDIAEoBEgBiAEBQgYKBGl0ZW1CFAoSX3RyYXNoZWRfYXRfbWlsbGlzIocBChFMaXN0V29ya3NSZXNwb25zZRIwCgVpdGVtcxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtJdGVtEhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESFgoOY2F0YWxvZ19jdXJzb3IYAyABKAlCDgoMX25leHRfY3Vyc29yIqMBChNMaXN0V29ya1RhZ3NSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSNAoJd29ya19raW5kGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSDwoHd29ya19pZBgDIAEoCRIRCglwYWdlX3NpemUYBCABKA0SEwoGb2Zmc2V0GAUgASgNSACIAQFCCQoHX29mZnNldCJwChRMaXN0V29ya1RhZ3NSZXNwb25zZRIuCgR0YWdzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCKAAgoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGAcgASgNSAKIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0QhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsifAoZTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRI1CgZib2FyZHMYASADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlRyYXNoZWRCb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiYQoYR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDwoHdHJhc2hlZBgDIAEoCEILCglfcmV2aXNpb24iUAoZR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRIzCgl0aHVtYm5haWwYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGh1bWJuYWlsIlgKDkJvYXJkVGh1bWJuYWlsEhUKCHJldmlzaW9uGAEgASgESACIAQESEQoJbWltZV90eXBlGAIgASgJEg8KB2NvbnRlbnQYAyABKAxCCwoJX3JldmlzaW9uIugBChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQESOQoIaG9zdF9yZWYYBSABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIVCg1wdXJwb3NlX25hbWVzGAYgAygJEg8KB3RhZ19pZHMYByADKAlCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJPChNDcmVhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJEChVEdXBsaWNhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIXCg9zb3VyY2VfYm9hcmRfaWQYAiABKAkiUgoWRHVwbGljYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQi5wEKEk1hbmFnZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhAKCGJvYXJkX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEjsKCWxpZmVjeWNsZRgGIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iTwoTTWFuYWdlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiZAoQUHVyZ2VCb2FyZFRhcmdldBIQCghib2FyZF9pZBgBIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAIgASgESACIAQFCGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iXQoSUHVyZ2VCb2FyZHNSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSMwoHdGFyZ2V0cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZFRhcmdldCJPChNQdXJnZUJvYXJkc1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCKAAQoWQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdBIQCghib2FyZF9pZBgBIAEoCRIRCgdkZWxldGVkGAIgASgISAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IAEIJCgdvdXRjb21lIk0KEkNhdGFsb2dQdXJnZVJlc3VsdBI3CgVpdGVtcxgBIAMoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdCKyAgoVQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0EhIKCmNvbW1hbmRfaWQYASABKAkSMQoHY3JlYXRlZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IABIxCgdjaGFuZ2VkGAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CgZwdXJnZWQYBSABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZVJlc3VsdEgAEhYKCWZvbGRlcl9pZBgGIAEoCUgBiAEBQgkKB291dGNvbWVCDAoKX2ZvbGRlcl9pZCJMChBDYXRhbG9nUmVqZWN0aW9uEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvblJlYXNvbiI1Ch9HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkiLwoZQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIq0BCiBHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRI6CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiZwoVQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEg8KB2hvc3RfaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRINCgVsYWJlbBgDIAEoCRIRCgRwYXRoGAQgASgJSACIAQFCBwoFX3BhdGgifwoOQ2F0YWxvZ1Byb2plY3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjkKCGhvc3RfcmVmGAMgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYSEAoIYXJjaGl2ZWQYBCABKAgikwEKDkNhdGFsb2dQdXJwb3NlEhIKCnB1cnBvc2VfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdyZXRpcmVkGAMgASgIEg8KB3ZlcnNpb24YBCABKAQSDQoFY29sb3IYBSABKAkSGwoOYWZmZWN0ZWRfd29ya3MYBiABKA1IAIgBAUIRCg9fYWZmZWN0ZWRfd29ya3MiYgoTTGlzdFByb2plY3RzUmVxdWVzdBIYChBpbmNsdWRlX2FyY2hpdmVkGAEgASgIEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAIgBAUIJCgdfb2Zmc2V0InQKFExpc3RQcm9qZWN0c1Jlc3BvbnNlEjIKCHByb2plY3RzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCJ6ChVSZXNvbHZlUHJvamVjdFJlcXVlc3QSFwoKcHJvamVjdF9pZBgBIAEoCUgAiAEBEjkKCGhvc3RfcmVmGAIgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWZCDQoLX3Byb2plY3RfaWQivQEKFlJlc29sdmVQcm9qZWN0UmVzcG9uc2USMQoHcHJvamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1Byb2plY3QSMgoIcHVycG9zZXMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEiIKFWhvc3RfbWV0YWRhdGFfY2hhbmdlZBgDIAEoCEgAiAEBQhgKFl9ob3N0X21ldGFkYXRhX2NoYW5nZWQiTwoSU3luY1Byb2plY3RSZXF1ZXN0EjkKCGhvc3RfcmVmGAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYiSAoTU3luY1Byb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdCL4AgoUTWFuYWdlUHVycG9zZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI2CgZhY3Rpb24YAiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlQWN0aW9uEhcKCnB1cnBvc2VfaWQYAyABKAlIAIgBARIRCgRuYW1lGAQgASgJSAGIAQESFAoHd29ya19pZBgFIAEoCUgCiAEBEjQKCXdvcmtfa2luZBgGIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEh0KEGV4cGVjdGVkX3ZlcnNpb24YByABKARIA4gBARIXCgpjb21tYW5kX2lkGAggASgJSASIAQESEgoFY29sb3IYCSABKAlIBYgBAUINCgtfcHVycG9zZV9pZEIHCgVfbmFtZUIKCghfd29ya19pZEITChFfZXhwZWN0ZWRfdmVyc2lvbkINCgtfY29tbWFuZF9pZEIICgZfY29sb3Ii6AEKFU1hbmFnZVB1cnBvc2VSZXNwb25zZRIyCghwdXJwb3NlcxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USMQoHcHVycG9zZRgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USFgoOYWZmZWN0ZWRfd29ya3MYAyABKA0SFAoHY3JlYXRlZBgEIAEoCEgAiAEBEhsKDmNhdGFsb2dfY3Vyc29yGAUgASgJSAGIAQFCCgoIX2NyZWF0ZWRCEQoPX2NhdGFsb2dfY3Vyc29yIkoKE0ZvbGRlckNvbnRlbnRDb3VudHMSDwoHZm9sZGVycxgBIAEoDRIOCgZib2FyZHMYAiABKA0SEgoKaHRtbF9wYWdlcxgDIAEoDSIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJNChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXIiPAoUUmVzdG9yZUZvbGRlclJlcXVlc3QSEAoIYmF0Y2hfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSJIChVSZXN0b3JlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIpYBChlMaXN0RGVsZXRlZEZvbGRlcnNSZXF1ZXN0EhcKCnByb2plY3RfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQESEwoGY3Vyc29yGAQgASgJSAKIAQFCDQoLX3Byb2plY3RfaWRCCQoHX29mZnNldEIJCgdfY3Vyc29yIqkBChpMaXN0RGVsZXRlZEZvbGRlcnNSZXNwb25zZRI3CgdiYXRjaGVzGAEgAygLMiYubHVtaW5nLnN0dWRpby52MS5EZWxldGVkQ2F0YWxvZ0ZvbGRlchIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBEhgKC25leHRfY3Vyc29yGAMgASgJSAGIAQFCDgoMX25leHRfb2Zmc2V0Qg4KDF9uZXh0X2N1cnNvciprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqagoPQ2F0YWxvZ1RhZ01hdGNoEiEKHUNBVEFMT0dfVEFHX01BVENIX1VOU1BFQ0lGSUVEEAASGQoVQ0FUQUxPR19UQUdfTUFUQ0hfQUxMEAESGQoVQ0FUQUxPR19UQUdfTUFUQ0hfQU5ZEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQByp3Cg9DYXRhbG9nV29ya0tpbmQSIQodQ0FUQUxPR19XT1JLX0tJTkRfVU5TUEVDSUZJRUQQABIgChxDQVRBTE9HX1dPUktfS0lORF9XSElURUJPQVJEEAESHwobQ0FUQUxPR19XT1JLX0tJTkRfSFRNTF9QQUdFEAIqhAMKFENhdGFsb2dQdXJwb3NlQWN0aW9uEiYKIkNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIfChtDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0xJU1QQARIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0VOQUJMRRACEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQVRUQUNIEAMSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9ERVRBQ0gQBBIpCiVDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1BSRVZJRVdfUkVUSVJFEAUSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9SRVRJUkUQBhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VORE9fUkVUSVJFEAcSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9DUkVBVEUQCBIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VQREFURRAJMroUChNCb2FyZENhdGFsb2dTZXJ2aWNlElcKCkxpc3RCb2FyZHMSIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVzcG9uc2USVAoJTGlzdFdvcmtzEiIubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXF1ZXN0GiMubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXNwb25zZRJdCgxMaXN0V29ya1RhZ3MSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1Jlc3BvbnNlEl0KDExpc3RQcm9qZWN0cxIlLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVzcG9uc2USYwoOUmVzb2x2ZVByb2plY3QSJy5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZVByb2plY3RSZXNwb25zZRJaCgtTeW5jUHJvamVjdBIkLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5TeW5jUHJvamVjdFJlc3BvbnNlEmAKDU1hbmFnZVB1cnBvc2USJi5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVB1cnBvc2VSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVzcG9uc2UScgoTUHJldmlld0ZvbGRlckRlbGV0ZRIsLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlckRlbGV0ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRJdCgxEZWxldGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlEmAKDVJlc3RvcmVGb2xkZXISJi5sdW1pbmcuc3R1ZGlvLnYxLlJlc3RvcmVGb2xkZXJSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVzcG9uc2USbwoSTGlzdERlbGV0ZWRGb2xkZXJzEisubHVtaW5nLnN0dWRpby52MS5MaXN0RGVsZXRlZEZvbGRlcnNSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5MaXN0RGVsZXRlZEZvbGRlcnNSZXNwb25zZRJXCgpMaXN0Rm9sZGVyEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlc3BvbnNlEl0KDENyZWF0ZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVzcG9uc2USXQoMUmVuYW1lRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXNwb25zZRJsChFNb3ZlQm9hcmRUb0ZvbGRlchIqLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEoQBChlXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlEjIubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBozLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEmwKEUxpc3RUcmFzaGVkQm9hcmRzEioubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USbAoRR2V0Qm9hcmRUaHVtYm5haWwSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRJaCgtDcmVhdGVCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlc3BvbnNlEmMKDkR1cGxpY2F0ZUJvYXJkEicubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USWgoLTWFuYWdlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXNwb25zZRJaCgtQdXJnZUJvYXJkcxIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1Jlc3BvbnNlEoEBChhHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHQSMS5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEn4KF0dldFdvcmtiZW5jaFByZWZlcmVuY2VzEjAubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaMS5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2UShwEKGlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzEjMubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaNC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2ViBnByb3RvMw");
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
-var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
+var CatalogTagMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
+var CatalogTagMatch = /* @__PURE__ */ tsEnum(CatalogTagMatchSchema);
+var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 2);
 var BoardLifecycleAction = /* @__PURE__ */ tsEnum(BoardLifecycleActionSchema);
-var CatalogRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 2);
+var CatalogRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 3);
 var CatalogRejectionReason = /* @__PURE__ */ tsEnum(CatalogRejectionReasonSchema);
+var CatalogWorkKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 4);
+var CatalogWorkKind = /* @__PURE__ */ tsEnum(CatalogWorkKindSchema);
+var CatalogPurposeActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 5);
+var CatalogPurposeAction = /* @__PURE__ */ tsEnum(CatalogPurposeActionSchema);
 var BoardCatalogService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_catalog_service, 0);
 
 // src/entrypoints/http/catalog-change-wait.ts
 var method = BoardCatalogService.method.waitForBoardCatalogChange;
 var catalogChangeWaitPath = `/${method.parent.typeName}/${method.name}`;
+
+// src/entrypoints/http/catalog-library-routes.ts
+var actions = {
+  [CatalogPurposeAction.LIST]: "list",
+  [CatalogPurposeAction.ENABLE]: "enable",
+  [CatalogPurposeAction.ATTACH]: "attach",
+  [CatalogPurposeAction.DETACH]: "detach",
+  [CatalogPurposeAction.PREVIEW_RETIRE]: "preview_retire",
+  [CatalogPurposeAction.RETIRE]: "retire",
+  [CatalogPurposeAction.UNDO_RETIRE]: "undo_retire",
+  [CatalogPurposeAction.CREATE]: "create",
+  [CatalogPurposeAction.UPDATE]: "update"
+};
 
 // src/entrypoints/http/catalog-routes.ts
 var catalogRejections = {
@@ -15275,7 +15294,7 @@ var FeedbackService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_feedback
 var { listThreads, getThread, applyFeedback: applyFeedback2, getFeedbackReceipt } = FeedbackService.method;
 var agentFeedbackPaths = new Set(
   [listThreads, getThread, applyFeedback2, getFeedbackReceipt].map(
-    ({ parent, name: name2 }) => "/" + parent.typeName + "/" + name2
+    ({ parent, name: name3 }) => "/" + parent.typeName + "/" + name3
   )
 );
 var rejections = {
@@ -15482,7 +15501,7 @@ var inspectPath = path2(inspectBoardInvitation);
 var joinPath = path2(joinBoardInvitation);
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/html_page_service_pb.js
-var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIpABChBIdG1sUGFnZVNuYXBzaG90EjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5EhUKCHJldmlzaW9uGAIgASgESACIAQESDgoGc291cmNlGAMgASgJEg8KB3N0YXJ0ZXIYBCABKAhCCwoJX3JldmlzaW9uIpIBChVDcmVhdGVIdG1sUGFnZVJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSFgoJZm9sZGVyX2lkGAQgASgJSACIAQESFAoHc3RhcnRlchgFIAEoCEgBiAEBQgwKCl9mb2xkZXJfaWRCCgoIX3N0YXJ0ZXIiSgoWQ3JlYXRlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IkkKEkdldEh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQFCCwoJX3JldmlzaW9uIkcKE0dldEh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCKAAQoTU2F2ZUh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKARIAIgBARIOCgZzb3VyY2UYBCABKAlCFAoSX2V4cGVjdGVkX3JldmlzaW9uIkgKFFNhdmVIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QiNAoMTW92ZUh0bWxQYWdlEhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBQgwKCl9mb2xkZXJfaWQinAIKFU1hbmFnZUh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASLgoEbW92ZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZUh0bWxQYWdlSAASPgoJbGlmZWN5Y2xlGAcgASgOMikubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZUxpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJRChZNYW5hZ2VIdG1sUGFnZVJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5InQKHExpc3RIdG1sUGFnZVJldmlzaW9uc1JlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIcCg9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBARIRCglwYWdlX3NpemUYAyABKA1CEgoQX2JlZm9yZV9yZXZpc2lvbiJYChdIdG1sUGFnZVJldmlzaW9uU3VtbWFyeRIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhkKEXVwZGF0ZWRfYXRfbWlsbGlzGAIgASgEQgsKCV9yZXZpc2lvbiKZAQodTGlzdEh0bWxQYWdlUmV2aXNpb25zUmVzcG9uc2USPAoJcmV2aXNpb25zGAEgAygLMikubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVJldmlzaW9uU3VtbWFyeRIhChRuZXh0X2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBQhcKFV9uZXh0X2JlZm9yZV9yZXZpc2lvbiJVChJIdG1sUGFnZU5vdGVUYXJnZXQSDwoHbm9kZV9pZBgBIAEoCRIQCghzZWxlY3RvchgCIAEoCRILCgN0YWcYAyABKAkSDwoHZXhjZXJwdBgEIAEoCSIqChJIdG1sUGFnZU5vdGVTY3JvbGwSCQoBeBgBIAEoARIJCgF5GAIgASgBIvECCgxIdG1sUGFnZU5vdGUSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEgwKBHRleHQYAyABKAkSDQoFc3RlcHMYBCABKAkSFgoOdmlld3BvcnRfd2lkdGgYBSABKA0SFwoPdmlld3BvcnRfaGVpZ2h0GAYgASgNEgkKAXgYByABKAESCQoBeRgIIAEoARINCgV3aWR0aBgJIAEoARIOCgZoZWlnaHQYCiABKAESDwoHbm90ZV9pZBgLIAEoCRIZChFjcmVhdGVkX2F0X21pbGxpcxgMIAEoBBIQCghyZXNvbHZlZBgNIAEoCBI1Cgd0YXJnZXRzGA4gAygLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVUYXJnZXQSNAoGc2Nyb2xsGA8gASgLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVTY3JvbGxCCwoJX3JldmlzaW9uItQCChlDcmVhdGVIdG1sUGFnZU5vdGVSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIMCgR0ZXh0GAMgASgJEg0KBXN0ZXBzGAQgASgJEhYKDnZpZXdwb3J0X3dpZHRoGAUgASgNEhcKD3ZpZXdwb3J0X2hlaWdodBgGIAEoDRIJCgF4GAcgASgBEgkKAXkYCCABKAESDQoFd2lkdGgYCSABKAESDgoGaGVpZ2h0GAogASgBEhIKCmNvbW1hbmRfaWQYCyABKAkSNQoHdGFyZ2V0cxgMIAMoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlVGFyZ2V0EjQKBnNjcm9sbBgNIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlU2Nyb2xsQgsKCV9yZXZpc2lvbiJKChpDcmVhdGVIdG1sUGFnZU5vdGVSZXNwb25zZRIsCgRub3RlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUiUgoaUmVzb2x2ZUh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIPCgdub3RlX2lkGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiSwobUmVzb2x2ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZSJRChlEZWxldGVIdG1sUGFnZU5vdGVSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCRISCgpjb21tYW5kX2lkGAMgASgJIi0KGkRlbGV0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEg8KB25vdGVfaWQYASABKAkiOgoWR2V0SHRtbFBhZ2VOb3RlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkiRwoXR2V0SHRtbFBhZ2VOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlIkAKEkh0bWxQYWdlTm90ZUN1cnNvchIZChFjcmVhdGVkX2F0X21pbGxpcxgBIAEoBBIPCgdub3RlX2lkGAIgASgJInEKGExpc3RIdG1sUGFnZU5vdGVzUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEg4KBm9mZnNldBgCIAEoDRI0CgZjdXJzb3IYAyABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZUN1cnNvciKvAQoZTGlzdEh0bWxQYWdlTm90ZXNSZXNwb25zZRItCgVub3RlcxgBIAMoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlEhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQESOQoLbmV4dF9jdXJzb3IYAyABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZUN1cnNvckIOCgxfbmV4dF9vZmZzZXQiUgobR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBAUILCglfcmV2aXNpb24iKwocR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXNwb25zZRILCgNwbmcYASABKAwquQEKF0h0bWxQYWdlTGlmZWN5Y2xlQWN0aW9uEioKJkhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fVFJBU0gQARImCiJIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fUFVSR0UQAzKzCQoPSHRtbFBhZ2VTZXJ2aWNlEmMKDkNyZWF0ZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5DcmVhdGVIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USWgoLR2V0SHRtbFBhZ2USJC5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VSZXNwb25zZRJdCgxTYXZlSHRtbFBhZ2USJS5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlc3BvbnNlEmMKDk1hbmFnZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUh0bWxQYWdlUmVzcG9uc2USeAoVTGlzdEh0bWxQYWdlUmV2aXNpb25zEi4ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXF1ZXN0Gi8ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXNwb25zZRJvChJDcmVhdGVIdG1sUGFnZU5vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEnIKE1Jlc29sdmVIdG1sUGFnZU5vdGUSLC5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVIdG1sUGFnZU5vdGVSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5SZXNvbHZlSHRtbFBhZ2VOb3RlUmVzcG9uc2USbwoSRGVsZXRlSHRtbFBhZ2VOb3RlEisubHVtaW5nLnN0dWRpby52MS5EZWxldGVIdG1sUGFnZU5vdGVSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5EZWxldGVIdG1sUGFnZU5vdGVSZXNwb25zZRJmCg9HZXRIdG1sUGFnZU5vdGUSKC5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlTm90ZVJlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlTm90ZVJlc3BvbnNlEmwKEUxpc3RIdG1sUGFnZU5vdGVzEioubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VOb3Rlc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZU5vdGVzUmVzcG9uc2USdQoUR2V0SHRtbFBhZ2VUaHVtYm5haWwSLS5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlVGh1bWJuYWlsUmVxdWVzdBouLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXNwb25zZWIGcHJvdG8z", [file_luming_studio_v1_board_catalog_service]);
+var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIpABChBIdG1sUGFnZVNuYXBzaG90EjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5EhUKCHJldmlzaW9uGAIgASgESACIAQESDgoGc291cmNlGAMgASgJEg8KB3N0YXJ0ZXIYBCABKAhCCwoJX3JldmlzaW9uIp0CChVDcmVhdGVIdG1sUGFnZVJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSFgoJZm9sZGVyX2lkGAQgASgJSACIAQESFAoHc3RhcnRlchgFIAEoCEgBiAEBEhcKCnByb2plY3RfaWQYBiABKAlIAogBARI5Cghob3N0X3JlZhgHIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhUKDXB1cnBvc2VfbmFtZXMYCCADKAkSDwoHdGFnX2lkcxgJIAMoCUIMCgpfZm9sZGVyX2lkQgoKCF9zdGFydGVyQg0KC19wcm9qZWN0X2lkIkoKFkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCJJChJHZXRIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiJHChNHZXRIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QigAEKE1NhdmVIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAMgASgESACIAQESDgoGc291cmNlGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJIChRTYXZlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IlwKDE1vdmVIdG1sUGFnZRIWCglmb2xkZXJfaWQYASABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAIgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCKcAgoVTWFuYWdlSHRtbFBhZ2VSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAMgASgESAGIAQESDwoFdGl0bGUYBCABKAlIABIQCgZwaW5uZWQYBSABKAhIABIuCgRtb3ZlGAYgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlSHRtbFBhZ2VIABI+CglsaWZlY3ljbGUYByABKA4yKS5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTGlmZWN5Y2xlQWN0aW9uSABCCwoJb3BlcmF0aW9uQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIlEKFk1hbmFnZUh0bWxQYWdlUmVzcG9uc2USNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkidAocTGlzdEh0bWxQYWdlUmV2aXNpb25zUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhwKD2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBEhEKCXBhZ2Vfc2l6ZRgDIAEoDUISChBfYmVmb3JlX3JldmlzaW9uIlgKF0h0bWxQYWdlUmV2aXNpb25TdW1tYXJ5EhUKCHJldmlzaW9uGAEgASgESACIAQESGQoRdXBkYXRlZF9hdF9taWxsaXMYAiABKARCCwoJX3JldmlzaW9uIpkBCh1MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXNwb25zZRI8CglyZXZpc2lvbnMYASADKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlUmV2aXNpb25TdW1tYXJ5EiEKFG5leHRfYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQFCFwoVX25leHRfYmVmb3JlX3JldmlzaW9uIlUKEkh0bWxQYWdlTm90ZVRhcmdldBIPCgdub2RlX2lkGAEgASgJEhAKCHNlbGVjdG9yGAIgASgJEgsKA3RhZxgDIAEoCRIPCgdleGNlcnB0GAQgASgJIioKEkh0bWxQYWdlTm90ZVNjcm9sbBIJCgF4GAEgASgBEgkKAXkYAiABKAEi8QIKDEh0bWxQYWdlTm90ZRIPCgdwYWdlX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDAoEdGV4dBgDIAEoCRINCgVzdGVwcxgEIAEoCRIWCg52aWV3cG9ydF93aWR0aBgFIAEoDRIXCg92aWV3cG9ydF9oZWlnaHQYBiABKA0SCQoBeBgHIAEoARIJCgF5GAggASgBEg0KBXdpZHRoGAkgASgBEg4KBmhlaWdodBgKIAEoARIPCgdub3RlX2lkGAsgASgJEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAwgASgEEhAKCHJlc29sdmVkGA0gASgIEjUKB3RhcmdldHMYDiADKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZVRhcmdldBI0CgZzY3JvbGwYDyABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZVNjcm9sbEILCglfcmV2aXNpb24i1AIKGUNyZWF0ZUh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEgwKBHRleHQYAyABKAkSDQoFc3RlcHMYBCABKAkSFgoOdmlld3BvcnRfd2lkdGgYBSABKA0SFwoPdmlld3BvcnRfaGVpZ2h0GAYgASgNEgkKAXgYByABKAESCQoBeRgIIAEoARINCgV3aWR0aBgJIAEoARIOCgZoZWlnaHQYCiABKAESEgoKY29tbWFuZF9pZBgLIAEoCRI1Cgd0YXJnZXRzGAwgAygLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVUYXJnZXQSNAoGc2Nyb2xsGA0gASgLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVTY3JvbGxCCwoJX3JldmlzaW9uIkoKGkNyZWF0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZSJSChpSZXNvbHZlSHRtbFBhZ2VOb3RlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkSEgoKY29tbWFuZF9pZBgDIAEoCSJLChtSZXNvbHZlSHRtbFBhZ2VOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlIlEKGURlbGV0ZUh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIPCgdub3RlX2lkGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiLQoaRGVsZXRlSHRtbFBhZ2VOb3RlUmVzcG9uc2USDwoHbm90ZV9pZBgBIAEoCSI6ChZHZXRIdG1sUGFnZU5vdGVSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCSJHChdHZXRIdG1sUGFnZU5vdGVSZXNwb25zZRIsCgRub3RlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUiQAoSSHRtbFBhZ2VOb3RlQ3Vyc29yEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAEgASgEEg8KB25vdGVfaWQYAiABKAkicQoYTGlzdEh0bWxQYWdlTm90ZXNSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDgoGb2Zmc2V0GAIgASgNEjQKBmN1cnNvchgDIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlQ3Vyc29yIq8BChlMaXN0SHRtbFBhZ2VOb3Rlc1Jlc3BvbnNlEi0KBW5vdGVzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUSGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARI5CgtuZXh0X2N1cnNvchgDIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlQ3Vyc29yQg4KDF9uZXh0X29mZnNldCJSChtHZXRIdG1sUGFnZVRodW1ibmFpbFJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiIrChxHZXRIdG1sUGFnZVRodW1ibmFpbFJlc3BvbnNlEgsKA3BuZxgBIAEoDCq5AQoXSHRtbFBhZ2VMaWZlY3ljbGVBY3Rpb24SKgomSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIkCiBIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiYKIkhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1JFU1RPUkUQAhIkCiBIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9QVVJHRRADMrMJCg9IdG1sUGFnZVNlcnZpY2USYwoOQ3JlYXRlSHRtbFBhZ2USJy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VSZXNwb25zZRJaCgtHZXRIdG1sUGFnZRIkLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZVJlc3BvbnNlEl0KDFNhdmVIdG1sUGFnZRIlLmx1bWluZy5zdHVkaW8udjEuU2F2ZUh0bWxQYWdlUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuU2F2ZUh0bWxQYWdlUmVzcG9uc2USYwoOTWFuYWdlSHRtbFBhZ2USJy5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUh0bWxQYWdlUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlSHRtbFBhZ2VSZXNwb25zZRJ4ChVMaXN0SHRtbFBhZ2VSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZVJldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZVJldmlzaW9uc1Jlc3BvbnNlEm8KEkNyZWF0ZUh0bWxQYWdlTm90ZRIrLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VOb3RlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VOb3RlUmVzcG9uc2UScgoTUmVzb2x2ZUh0bWxQYWdlTm90ZRIsLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZUh0bWxQYWdlTm90ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVIdG1sUGFnZU5vdGVSZXNwb25zZRJvChJEZWxldGVIdG1sUGFnZU5vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUh0bWxQYWdlTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEmYKD0dldEh0bWxQYWdlTm90ZRIoLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VOb3RlUmVxdWVzdBopLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VOb3RlUmVzcG9uc2USbAoRTGlzdEh0bWxQYWdlTm90ZXMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZU5vdGVzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdEh0bWxQYWdlTm90ZXNSZXNwb25zZRJ1ChRHZXRIdG1sUGFnZVRodW1ibmFpbBItLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXF1ZXN0Gi4ubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZVRodW1ibmFpbFJlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_board_catalog_service]);
 var HtmlPageLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_html_page_service, 0);
 var HtmlPageLifecycleAction = /* @__PURE__ */ tsEnum(HtmlPageLifecycleActionSchema);
 var HtmlPageService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_html_page_service, 0);
@@ -15562,13 +15581,13 @@ function responseFailure(status) {
   return refusal("INVALID_ARGUMENT", "\u5EFA\u8BAE\u4E0E\u5F53\u524D\u51BB\u7ED3\u6765\u6E90\u6216\u652F\u6301\u7684\u64CD\u4F5C\u4E0D\u5339\u914D\u3002");
 }
 function modelOption(option2) {
-  const { optionId, label, description, edit, operations: operations3 } = option2;
+  const { optionId, label, description, edit, operations: operations7 } = option2;
   const metadata = { optionId, label, ...description === void 0 ? {} : { description } };
-  if (edit && operations3 === void 0) {
+  if (edit && operations7 === void 0) {
     return { ...metadata, ...edit };
   }
-  if (!edit && operations3?.length && operations3.length <= 60) {
-    return { ...metadata, operations: operations3.map((item) => ({ ...item })) };
+  if (!edit && operations7?.length && operations7.length <= 60) {
+    return { ...metadata, operations: operations7.map((item) => ({ ...item })) };
   }
   throw new TypeError("A model suggestion option requires one edit or a bounded list of edits.");
 }
@@ -20379,12 +20398,12 @@ function merge(a, b) {
   });
   return clone(a, def);
 }
-function partial(Class2, schema, mask, name2 = "partial") {
+function partial(Class2, schema, mask, name3 = "partial") {
   const currDef = schema._zod.def;
   const checks = currDef.checks;
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
-    throw new Error(`.${name2}() cannot be used on object schemas containing refinements`);
+    throw new Error(`.${name3}() cannot be used on object schemas containing refinements`);
   }
   const selected = mask ? new Set(maskedKeys(schema, mask)) : void 0;
   const newShape = {};
@@ -20724,7 +20743,7 @@ function newError(Definition) {
   return new Definition();
 }
 // @__NO_SIDE_EFFECTS__
-function $constructor(name2, initializer3, proto, params) {
+function $constructor(name3, initializer3, proto, params) {
   const zodProto = {};
   function Internals(def) {
     this.def = def;
@@ -20742,10 +20761,10 @@ function $constructor(name2, initializer3, proto, params) {
       } finally {
         _zodDesc.value = void 0;
       }
-    } else if (inst._zod.traits.has(name2)) {
+    } else if (inst._zod.traits.has(name3)) {
       return;
     }
-    inst._zod.traits.add(name2);
+    inst._zod.traits.add(name3);
     initializer3(inst, def);
     if (initialized) {
       const own2 = Object.getPrototypeOf(inst);
@@ -20771,7 +20790,7 @@ function $constructor(name2, initializer3, proto, params) {
   const Parent = params?.Parent ?? Object;
   class Definition extends Parent {
   }
-  Object.defineProperty(Definition, "name", { value: name2 });
+  Object.defineProperty(Definition, "name", { value: name3 });
   function _(def) {
     const inst = params?.Parent ? newError(Definition) : this;
     init(inst, def);
@@ -20792,10 +20811,10 @@ function $constructor(name2, initializer3, proto, params) {
     value: (inst) => {
       if (params?.Parent && inst instanceof params.Parent)
         return true;
-      return inst?._zod?.traits?.has(name2);
+      return inst?._zod?.traits?.has(name3);
     }
   });
-  Object.defineProperty(_, "name", { value: name2 });
+  Object.defineProperty(_, "name", { value: name3 });
   return _;
 }
 var $brand = /* @__PURE__ */ Symbol("zod_brand");
@@ -20805,8 +20824,8 @@ var $ZodAsyncError = class extends Error {
   }
 };
 var $ZodEncodeError = class extends Error {
-  constructor(name2) {
-    super(`Encountered unidirectional transform during encode: ${name2}`);
+  constructor(name3) {
+    super(`Encountered unidirectional transform during encode: ${name3}`);
     this.name = "ZodEncodeError";
   }
 };
@@ -32333,13 +32352,13 @@ ${code}
   return fn;
 }
 function addConstant(ctx, value) {
-  for (const [name3, v] of ctx.constants) {
+  for (const [name4, v] of ctx.constants) {
     if (v === value)
-      return name3;
+      return name4;
   }
-  const name2 = `c${ctx.constantCounter++}`;
-  ctx.constants.set(name2, value);
-  return name2;
+  const name3 = `c${ctx.constantCounter++}`;
+  ctx.constants.set(name3, value);
+  return name3;
 }
 function addUserConstant(ctx, fn) {
   ctx.definite = false;
@@ -41045,11 +41064,11 @@ var getRefs = (options) => {
     flags: { hasReferencedOpenAiAnyType: false },
     currentPath,
     propertyPath: void 0,
-    seen: new Map(Object.entries(_options.definitions).map(([name2, def]) => [
+    seen: new Map(Object.entries(_options.definitions).map(([name3, def]) => [
       def._def,
       {
         def: def._def,
-        path: [..._options.basePath, _options.definitionPath, name2],
+        path: [..._options.basePath, _options.definitionPath, name3],
         // Resolution of references will be forced even though seen, so it's ok that the schema is undefined here for now.
         jsonSchema: void 0
       }
@@ -42227,17 +42246,17 @@ var addMeta = (def, refs, jsonSchema) => {
 // ../../../../node_modules/.pnpm/zod-to-json-schema@3.25.2_zod@4.6.7/node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js
 var zodToJsonSchema = (schema, options) => {
   const refs = getRefs(options);
-  let definitions2 = typeof options === "object" && options.definitions ? Object.entries(options.definitions).reduce((acc, [name3, schema2]) => ({
+  let definitions2 = typeof options === "object" && options.definitions ? Object.entries(options.definitions).reduce((acc, [name4, schema2]) => ({
     ...acc,
-    [name3]: parseDef(schema2._def, {
+    [name4]: parseDef(schema2._def, {
       ...refs,
-      currentPath: [...refs.basePath, refs.definitionPath, name3]
+      currentPath: [...refs.basePath, refs.definitionPath, name4]
     }, true) ?? parseAnyDef(refs)
   }), {}) : void 0;
-  const name2 = typeof options === "string" ? options : options?.nameStrategy === "title" ? void 0 : options?.name;
-  const main = parseDef(schema._def, name2 === void 0 ? refs : {
+  const name3 = typeof options === "string" ? options : options?.nameStrategy === "title" ? void 0 : options?.name;
+  const main = parseDef(schema._def, name3 === void 0 ? refs : {
     ...refs,
-    currentPath: [...refs.basePath, refs.definitionPath, name2]
+    currentPath: [...refs.basePath, refs.definitionPath, name3]
   }, false) ?? parseAnyDef(refs);
   const title2 = typeof options === "object" && options.name !== void 0 && options.nameStrategy === "title" ? options.name : void 0;
   if (title2 !== void 0) {
@@ -42261,18 +42280,18 @@ var zodToJsonSchema = (schema, options) => {
       };
     }
   }
-  const combined = name2 === void 0 ? definitions2 ? {
+  const combined = name3 === void 0 ? definitions2 ? {
     ...main,
     [refs.definitionPath]: definitions2
   } : main : {
     $ref: [
       ...refs.$refStrategy === "relative" ? [] : refs.basePath,
       refs.definitionPath,
-      name2
+      name3
     ].join("/"),
     [refs.definitionPath]: {
       ...definitions2,
-      [name2]: main
+      [name3]: main
     }
   };
   if (refs.target === "jsonSchema7") {
@@ -43279,8 +43298,8 @@ var Protocol = class {
           }
         }
       },
-      listTasks: (cursor) => {
-        return taskStore.listTasks(cursor, sessionId2);
+      listTasks: (cursor2) => {
+        return taskStore.listTasks(cursor2, sessionId2);
       }
     };
   }
@@ -43570,8 +43589,8 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  async listTasks(cursor, options) {
-    return this._server.listTasks(cursor ? { cursor } : void 0, options);
+  async listTasks(cursor2, options) {
+    return this._server.listTasks(cursor2 ? { cursor: cursor2 } : void 0, options);
   }
   /**
    * Cancels a running task.
@@ -44008,34 +44027,34 @@ var McpZodTypeKind;
 
 // ../../../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_ce399f1e4e31d6809a54d35f78d374fe/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/toolNameValidation.js
 var TOOL_NAME_REGEX = /^[A-Za-z0-9._-]{1,128}$/;
-function validateToolName(name2) {
+function validateToolName(name3) {
   const warnings = [];
-  if (name2.length === 0) {
+  if (name3.length === 0) {
     return {
       isValid: false,
       warnings: ["Tool name cannot be empty"]
     };
   }
-  if (name2.length > 128) {
+  if (name3.length > 128) {
     return {
       isValid: false,
-      warnings: [`Tool name exceeds maximum length of 128 characters (current: ${name2.length})`]
+      warnings: [`Tool name exceeds maximum length of 128 characters (current: ${name3.length})`]
     };
   }
-  if (name2.includes(" ")) {
+  if (name3.includes(" ")) {
     warnings.push("Tool name contains spaces, which may cause parsing issues");
   }
-  if (name2.includes(",")) {
+  if (name3.includes(",")) {
     warnings.push("Tool name contains commas, which may cause parsing issues");
   }
-  if (name2.startsWith("-") || name2.endsWith("-")) {
+  if (name3.startsWith("-") || name3.endsWith("-")) {
     warnings.push("Tool name starts or ends with a dash, which may cause parsing issues in some contexts");
   }
-  if (name2.startsWith(".") || name2.endsWith(".")) {
+  if (name3.startsWith(".") || name3.endsWith(".")) {
     warnings.push("Tool name starts or ends with a dot, which may cause parsing issues in some contexts");
   }
-  if (!TOOL_NAME_REGEX.test(name2)) {
-    const invalidChars = name2.split("").filter((char) => !/[A-Za-z0-9._-]/.test(char)).filter((char, index, arr) => arr.indexOf(char) === index);
+  if (!TOOL_NAME_REGEX.test(name3)) {
+    const invalidChars = name3.split("").filter((char) => !/[A-Za-z0-9._-]/.test(char)).filter((char, index, arr) => arr.indexOf(char) === index);
     warnings.push(`Tool name contains invalid characters: ${invalidChars.map((c) => `"${c}"`).join(", ")}`, "Allowed characters are: A-Z, a-z, 0-9, underscore (_), dash (-), and dot (.)");
     return {
       isValid: false,
@@ -44047,9 +44066,9 @@ function validateToolName(name2) {
     warnings
   };
 }
-function issueToolNameWarning(name2, warnings) {
+function issueToolNameWarning(name3, warnings) {
   if (warnings.length > 0) {
-    console.warn(`Tool name validation warning for "${name2}":`);
+    console.warn(`Tool name validation warning for "${name3}":`);
     for (const warning of warnings) {
       console.warn(`  - ${warning}`);
     }
@@ -44058,9 +44077,9 @@ function issueToolNameWarning(name2, warnings) {
     console.warn("See SEP: Specify Format for Tool Names (https://github.com/modelcontextprotocol/modelcontextprotocol/issues/986) for more details.");
   }
 }
-function validateAndWarnToolName(name2) {
-  const result = validateToolName(name2);
-  issueToolNameWarning(name2, result.warnings);
+function validateAndWarnToolName(name3) {
+  const result = validateToolName(name3);
+  issueToolNameWarning(name3, result.warnings);
   return result.isValid;
 }
 
@@ -44069,13 +44088,13 @@ var ExperimentalMcpServerTasks = class {
   constructor(_mcpServer) {
     this._mcpServer = _mcpServer;
   }
-  registerToolTask(name2, config2, handler) {
+  registerToolTask(name3, config2, handler) {
     const execution = { taskSupport: "required", ...config2.execution };
     if (execution.taskSupport === "forbidden") {
-      throw new Error(`Cannot register task-based tool '${name2}' with taskSupport 'forbidden'. Use registerTool() instead.`);
+      throw new Error(`Cannot register task-based tool '${name3}' with taskSupport 'forbidden'. Use registerTool() instead.`);
     }
     const mcpServerInternal = this._mcpServer;
-    return mcpServerInternal._createRegisteredTool(name2, config2.title, config2.description, config2.inputSchema, config2.outputSchema, config2.annotations, execution, config2._meta, handler);
+    return mcpServerInternal._createRegisteredTool(name3, config2.title, config2.description, config2.inputSchema, config2.outputSchema, config2.annotations, execution, config2._meta, handler);
   }
 };
 
@@ -44179,9 +44198,9 @@ var McpServer = class {
       }
     });
     this.server.setRequestHandler(ListToolsRequestSchema, () => ({
-      tools: Object.entries(this._registeredTools).filter(([, tool]) => tool.enabled).map(([name2, tool]) => {
+      tools: Object.entries(this._registeredTools).filter(([, tool]) => tool.enabled).map(([name3, tool]) => {
         const toolDefinition = {
-          name: name2,
+          name: name3,
           title: tool.title,
           description: tool.description,
           inputSchema: (() => {
@@ -44456,8 +44475,8 @@ var McpServer = class {
       return { resources: [...resources, ...templateResources] };
     });
     this.server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
-      const resourceTemplates = Object.entries(this._registeredResourceTemplates).map(([name2, template]) => ({
-        name: name2,
+      const resourceTemplates = Object.entries(this._registeredResourceTemplates).map(([name3, template]) => ({
+        name: name3,
         uriTemplate: template.resourceTemplate.uriTemplate.toString(),
         ...template.metadata
       }));
@@ -44494,9 +44513,9 @@ var McpServer = class {
       }
     });
     this.server.setRequestHandler(ListPromptsRequestSchema, () => ({
-      prompts: Object.entries(this._registeredPrompts).filter(([, prompt]) => prompt.enabled).map(([name2, prompt]) => {
+      prompts: Object.entries(this._registeredPrompts).filter(([, prompt]) => prompt.enabled).map(([name3, prompt]) => {
         return {
-          name: name2,
+          name: name3,
           title: prompt.title,
           description: prompt.description,
           arguments: prompt.argsSchema ? promptArgumentsFromSchema(prompt.argsSchema) : void 0
@@ -44529,7 +44548,7 @@ var McpServer = class {
     });
     this._promptHandlersInitialized = true;
   }
-  resource(name2, uriOrTemplate, ...rest) {
+  resource(name3, uriOrTemplate, ...rest) {
     let metadata;
     if (typeof rest[0] === "object") {
       metadata = rest.shift();
@@ -44539,42 +44558,42 @@ var McpServer = class {
       if (this._registeredResources[uriOrTemplate]) {
         throw new Error(`Resource ${uriOrTemplate} is already registered`);
       }
-      const registeredResource = this._createRegisteredResource(name2, void 0, uriOrTemplate, metadata, readCallback);
+      const registeredResource = this._createRegisteredResource(name3, void 0, uriOrTemplate, metadata, readCallback);
       this.setResourceRequestHandlers();
       this.sendResourceListChanged();
       return registeredResource;
     } else {
-      if (this._registeredResourceTemplates[name2]) {
-        throw new Error(`Resource template ${name2} is already registered`);
+      if (this._registeredResourceTemplates[name3]) {
+        throw new Error(`Resource template ${name3} is already registered`);
       }
-      const registeredResourceTemplate = this._createRegisteredResourceTemplate(name2, void 0, uriOrTemplate, metadata, readCallback);
+      const registeredResourceTemplate = this._createRegisteredResourceTemplate(name3, void 0, uriOrTemplate, metadata, readCallback);
       this.setResourceRequestHandlers();
       this.sendResourceListChanged();
       return registeredResourceTemplate;
     }
   }
-  registerResource(name2, uriOrTemplate, config2, readCallback) {
+  registerResource(name3, uriOrTemplate, config2, readCallback) {
     if (typeof uriOrTemplate === "string") {
       if (this._registeredResources[uriOrTemplate]) {
         throw new Error(`Resource ${uriOrTemplate} is already registered`);
       }
-      const registeredResource = this._createRegisteredResource(name2, config2.title, uriOrTemplate, config2, readCallback);
+      const registeredResource = this._createRegisteredResource(name3, config2.title, uriOrTemplate, config2, readCallback);
       this.setResourceRequestHandlers();
       this.sendResourceListChanged();
       return registeredResource;
     } else {
-      if (this._registeredResourceTemplates[name2]) {
-        throw new Error(`Resource template ${name2} is already registered`);
+      if (this._registeredResourceTemplates[name3]) {
+        throw new Error(`Resource template ${name3} is already registered`);
       }
-      const registeredResourceTemplate = this._createRegisteredResourceTemplate(name2, config2.title, uriOrTemplate, config2, readCallback);
+      const registeredResourceTemplate = this._createRegisteredResourceTemplate(name3, config2.title, uriOrTemplate, config2, readCallback);
       this.setResourceRequestHandlers();
       this.sendResourceListChanged();
       return registeredResourceTemplate;
     }
   }
-  _createRegisteredResource(name2, title2, uri, metadata, readCallback) {
+  _createRegisteredResource(name3, title2, uri, metadata, readCallback) {
     const registeredResource = {
-      name: name2,
+      name: name3,
       title: title2,
       metadata,
       readCallback,
@@ -44604,7 +44623,7 @@ var McpServer = class {
     this._registeredResources[uri] = registeredResource;
     return registeredResource;
   }
-  _createRegisteredResourceTemplate(name2, title2, template, metadata, readCallback) {
+  _createRegisteredResourceTemplate(name3, title2, template, metadata, readCallback) {
     const registeredResourceTemplate = {
       resourceTemplate: template,
       title: title2,
@@ -44615,8 +44634,8 @@ var McpServer = class {
       enable: () => registeredResourceTemplate.update({ enabled: true }),
       remove: () => registeredResourceTemplate.update({ name: null }),
       update: (updates) => {
-        if (typeof updates.name !== "undefined" && updates.name !== name2) {
-          delete this._registeredResourceTemplates[name2];
+        if (typeof updates.name !== "undefined" && updates.name !== name3) {
+          delete this._registeredResourceTemplates[name3];
           if (updates.name)
             this._registeredResourceTemplates[updates.name] = registeredResourceTemplate;
         }
@@ -44633,7 +44652,7 @@ var McpServer = class {
         this.sendResourceListChanged();
       }
     };
-    this._registeredResourceTemplates[name2] = registeredResourceTemplate;
+    this._registeredResourceTemplates[name3] = registeredResourceTemplate;
     const variableNames = template.uriTemplate.variableNames;
     const hasCompleter = Array.isArray(variableNames) && variableNames.some((v) => !!template.completeCallback(v));
     if (hasCompleter) {
@@ -44641,7 +44660,7 @@ var McpServer = class {
     }
     return registeredResourceTemplate;
   }
-  _createRegisteredPrompt(name2, title2, description, argsSchema, callback) {
+  _createRegisteredPrompt(name3, title2, description, argsSchema, callback) {
     const registeredPrompt = {
       title: title2,
       description,
@@ -44652,8 +44671,8 @@ var McpServer = class {
       enable: () => registeredPrompt.update({ enabled: true }),
       remove: () => registeredPrompt.update({ name: null }),
       update: (updates) => {
-        if (typeof updates.name !== "undefined" && updates.name !== name2) {
-          delete this._registeredPrompts[name2];
+        if (typeof updates.name !== "undefined" && updates.name !== name3) {
+          delete this._registeredPrompts[name3];
           if (updates.name)
             this._registeredPrompts[updates.name] = registeredPrompt;
         }
@@ -44670,7 +44689,7 @@ var McpServer = class {
         this.sendPromptListChanged();
       }
     };
-    this._registeredPrompts[name2] = registeredPrompt;
+    this._registeredPrompts[name3] = registeredPrompt;
     if (argsSchema) {
       const hasCompletable = Object.values(argsSchema).some((field) => {
         const inner = field instanceof ZodOptional2 ? field._def?.innerType : field;
@@ -44682,12 +44701,12 @@ var McpServer = class {
     }
     return registeredPrompt;
   }
-  _createRegisteredTool(name2, title2, description, inputSchema5, outputSchema, annotations, execution, _meta, handler) {
-    validateAndWarnToolName(name2);
+  _createRegisteredTool(name3, title2, description, inputSchema8, outputSchema, annotations, execution, _meta, handler) {
+    validateAndWarnToolName(name3);
     const registeredTool = {
       title: title2,
       description,
-      inputSchema: getZodSchemaObject(inputSchema5),
+      inputSchema: getZodSchemaObject(inputSchema8),
       outputSchema: getZodSchemaObject(outputSchema),
       annotations,
       execution,
@@ -44698,11 +44717,11 @@ var McpServer = class {
       enable: () => registeredTool.update({ enabled: true }),
       remove: () => registeredTool.update({ name: null }),
       update: (updates) => {
-        if (typeof updates.name !== "undefined" && updates.name !== name2) {
+        if (typeof updates.name !== "undefined" && updates.name !== name3) {
           if (typeof updates.name === "string") {
             validateAndWarnToolName(updates.name);
           }
-          delete this._registeredTools[name2];
+          delete this._registeredTools[name3];
           if (updates.name)
             this._registeredTools[updates.name] = registeredTool;
         }
@@ -44725,7 +44744,7 @@ var McpServer = class {
         this.sendToolListChanged();
       }
     };
-    this._registeredTools[name2] = registeredTool;
+    this._registeredTools[name3] = registeredTool;
     this.setToolRequestHandlers();
     this.sendToolListChanged();
     return registeredTool;
@@ -44733,12 +44752,12 @@ var McpServer = class {
   /**
    * tool() implementation. Parses arguments passed to overrides defined above.
    */
-  tool(name2, ...rest) {
-    if (this._registeredTools[name2]) {
-      throw new Error(`Tool ${name2} is already registered`);
+  tool(name3, ...rest) {
+    if (this._registeredTools[name3]) {
+      throw new Error(`Tool ${name3} is already registered`);
     }
     let description;
-    let inputSchema5;
+    let inputSchema8;
     let outputSchema;
     let annotations;
     if (typeof rest[0] === "string") {
@@ -44747,33 +44766,33 @@ var McpServer = class {
     if (rest.length > 1) {
       const firstArg = rest[0];
       if (isZodRawShapeCompat(firstArg)) {
-        inputSchema5 = rest.shift();
+        inputSchema8 = rest.shift();
         if (rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null && !isZodRawShapeCompat(rest[0])) {
           annotations = rest.shift();
         }
       } else if (typeof firstArg === "object" && firstArg !== null) {
         if (Object.values(firstArg).some((v) => typeof v === "object" && v !== null)) {
-          throw new Error(`Tool ${name2} expected a Zod schema or ToolAnnotations, but received an unrecognized object`);
+          throw new Error(`Tool ${name3} expected a Zod schema or ToolAnnotations, but received an unrecognized object`);
         }
         annotations = rest.shift();
       }
     }
     const callback = rest[0];
-    return this._createRegisteredTool(name2, void 0, description, inputSchema5, outputSchema, annotations, { taskSupport: "forbidden" }, void 0, callback);
+    return this._createRegisteredTool(name3, void 0, description, inputSchema8, outputSchema, annotations, { taskSupport: "forbidden" }, void 0, callback);
   }
   /**
    * Registers a tool with a config object and callback.
    */
-  registerTool(name2, config2, cb) {
-    if (this._registeredTools[name2]) {
-      throw new Error(`Tool ${name2} is already registered`);
+  registerTool(name3, config2, cb) {
+    if (this._registeredTools[name3]) {
+      throw new Error(`Tool ${name3} is already registered`);
     }
-    const { title: title2, description, inputSchema: inputSchema5, outputSchema, annotations, _meta } = config2;
-    return this._createRegisteredTool(name2, title2, description, inputSchema5, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
+    const { title: title2, description, inputSchema: inputSchema8, outputSchema, annotations, _meta } = config2;
+    return this._createRegisteredTool(name3, title2, description, inputSchema8, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
   }
-  prompt(name2, ...rest) {
-    if (this._registeredPrompts[name2]) {
-      throw new Error(`Prompt ${name2} is already registered`);
+  prompt(name3, ...rest) {
+    if (this._registeredPrompts[name3]) {
+      throw new Error(`Prompt ${name3} is already registered`);
     }
     let description;
     if (typeof rest[0] === "string") {
@@ -44784,7 +44803,7 @@ var McpServer = class {
       argsSchema = rest.shift();
     }
     const cb = rest[0];
-    const registeredPrompt = this._createRegisteredPrompt(name2, void 0, description, argsSchema, cb);
+    const registeredPrompt = this._createRegisteredPrompt(name3, void 0, description, argsSchema, cb);
     this.setPromptRequestHandlers();
     this.sendPromptListChanged();
     return registeredPrompt;
@@ -44792,12 +44811,12 @@ var McpServer = class {
   /**
    * Registers a prompt with a config object and callback.
    */
-  registerPrompt(name2, config2, cb) {
-    if (this._registeredPrompts[name2]) {
-      throw new Error(`Prompt ${name2} is already registered`);
+  registerPrompt(name3, config2, cb) {
+    if (this._registeredPrompts[name3]) {
+      throw new Error(`Prompt ${name3} is already registered`);
     }
     const { title: title2, description, argsSchema } = config2;
-    const registeredPrompt = this._createRegisteredPrompt(name2, title2, description, argsSchema, cb);
+    const registeredPrompt = this._createRegisteredPrompt(name3, title2, description, argsSchema, cb);
     this.setPromptRequestHandlers();
     this.sendPromptListChanged();
     return registeredPrompt;
@@ -44882,11 +44901,11 @@ function promptArgumentsFromSchema(schema) {
   const shape = getObjectShape(schema);
   if (!shape)
     return [];
-  return Object.entries(shape).map(([name2, field]) => {
+  return Object.entries(shape).map(([name3, field]) => {
     const description = getSchemaDescription(field);
     const isOptional = isSchemaOptional(field);
     return {
-      name: name2,
+      name: name3,
       description,
       required: !isOptional
     };
@@ -45448,8 +45467,8 @@ function editRequest(input2, agentId) {
     });
   }
 }
-function requireSectionCreationDetail({ operations: operations3 }) {
-  for (const [index, { edit }] of operations3.entries()) {
+function requireSectionCreationDetail({ operations: operations7 }) {
+  for (const [index, { edit }] of operations7.entries()) {
     if (edit.case !== "geometry" || edit.value.operation.case !== "create") {
       continue;
     }
@@ -45999,7 +46018,7 @@ function initDecodeData(packed) {
   const lengthBits = new Uint32Array(PAIR_TABLE_SIZE);
   const middleOffsets = /* @__PURE__ */ new Map();
   const middles = [];
-  let name2 = "";
+  let name3 = "";
   let suffixOffset = HEADER_LENGTH;
   let valueOffset = 0;
   for (let index = 0; index < nameCount; index++) {
@@ -46008,16 +46027,16 @@ function initDecodeData(packed) {
     const prefixLength = meta0 & 31;
     const length2 = prefixLength + (meta1 & 31);
     const valueLength = (meta1 >> 5) + 1;
-    name2 = name2.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length2 - prefixLength);
+    name3 = name3.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length2 - prefixLength);
     suffixOffset += length2 - prefixLength;
-    const key = exactKey(name2, 0, length2);
+    const key = exactKey(name3, 0, length2);
     const choice = data.charCodeAt(choicesStart + Math.floor(index / CHOICE_BITS_PER_CHAR)) - HEADER_BIAS & 1 << index % CHOICE_BITS_PER_CHAR;
     let slot = 2 * (choice === 0 ? bucketOne : bucketTwo)(key, buckets);
     if (keys[slot] !== 0)
       slot += 1;
     keys[slot] = key;
     if (length2 > 4) {
-      const middle = name2.slice(2, length2 - 2);
+      const middle = name3.slice(2, length2 - 2);
       const existing = middleOffsets.get(middle);
       if (existing === void 0) {
         middleOffsets.set(middle, middles.length);
@@ -46029,7 +46048,7 @@ function initDecodeData(packed) {
         slotMidOff[slot] = existing;
       }
     }
-    const pair = pairIndex(name2.charCodeAt(0), name2.charCodeAt(1));
+    const pair = pairIndex(name3.charCodeAt(0), name3.charCodeAt(1));
     lengthBits[pair] |= length2 <= 16 ? 1 << length2 - 2 : 32768;
     if ((meta0 & 32) !== 0) {
       lengthBits[pair] |= 1 << length2 - 2 + 16;
@@ -47458,18 +47477,18 @@ var Tokenizer = class {
     var _a3;
     var _b;
     const token = this.currentToken;
-    const { name: name2 } = this.currentAttr;
+    const { name: name3 } = this.currentAttr;
     const names = this.currentAttrNames;
     let duplicate;
     if (names === null) {
-      duplicate = getTokenAttr(token, name2) !== null;
+      duplicate = getTokenAttr(token, name3) !== null;
       if (!duplicate && token.attrs.length === ATTR_NAME_SET_THRESHOLD) {
-        this.currentAttrNames = new Set(token.attrs.map((attr) => attr.name)).add(name2);
+        this.currentAttrNames = new Set(token.attrs.map((attr) => attr.name)).add(name3);
       }
     } else {
-      duplicate = names.has(name2);
+      duplicate = names.has(name3);
       if (!duplicate)
-        names.add(name2);
+        names.add(name3);
     }
     if (duplicate) {
       this._err(ERR.duplicateAttribute);
@@ -49999,12 +50018,12 @@ var OpenElementStack = class {
   //Index
   _nameKey(ns, tagName, create2) {
     var _a3, _b;
-    const name2 = `${ns} ${tagName}`;
-    let key = (_a3 = this.nameKeys) === null || _a3 === void 0 ? void 0 : _a3.get(name2);
+    const name3 = `${ns} ${tagName}`;
+    let key = (_a3 = this.nameKeys) === null || _a3 === void 0 ? void 0 : _a3.get(name3);
     if (key === void 0 && create2) {
       (_b = this.nameKeys) !== null && _b !== void 0 ? _b : this.nameKeys = /* @__PURE__ */ new Map();
       key = NAME_KEYS + this.nameKeys.size;
-      this.nameKeys.set(name2, key);
+      this.nameKeys.set(name3, key);
       if (key === this.keyTops.length) {
         const keyTops = new Int32Array(2 * key).fill(-1);
         keyTops.set(this.keyTops);
@@ -50507,7 +50526,7 @@ var FormattingElementList = class {
   }
   _addToIndex(index, entry) {
     const { tagName, attrs } = entry.token;
-    const key = tagName + attrs.map(({ name: name2, value }) => `\0${name2}\0${value}`).sort().join("");
+    const key = tagName + attrs.map(({ name: name3, value }) => `\0${name3}\0${value}`).sort().join("");
     let ark = index.arks.get(key);
     if (ark === void 0) {
       ark = { entries: [], key };
@@ -50705,16 +50724,16 @@ var defaultTreeAdapter = {
   getTemplateContent(templateElement) {
     return templateElement.content;
   },
-  setDocumentType(document, name2, publicId, systemId) {
+  setDocumentType(document, name3, publicId, systemId) {
     const doctypeNode = document.childNodes.find((node2) => node2.nodeName === "#documentType");
     if (doctypeNode) {
-      doctypeNode.name = name2;
+      doctypeNode.name = name3;
       doctypeNode.publicId = publicId;
       doctypeNode.systemId = systemId;
     } else {
       const node2 = {
         nodeName: "#documentType",
-        name: name2,
+        name: name3,
         publicId,
         systemId,
         parentNode: null
@@ -50765,10 +50784,10 @@ var defaultTreeAdapter = {
     if (attrs.length === 0 || attrs === recipient.attrs)
       return;
     const cached2 = attrListIndexes.get(recipient.attrs);
-    const isIndexed = (cached2 === null || cached2 === void 0 ? void 0 : cached2.size) === recipient.attrs.length && attrs.every(({ name: name2 }) => {
+    const isIndexed = (cached2 === null || cached2 === void 0 ? void 0 : cached2.size) === recipient.attrs.length && attrs.every(({ name: name3 }) => {
       var _a3;
-      const index = cached2.get(name2);
-      return index === void 0 || ((_a3 = recipient.attrs[index]) === null || _a3 === void 0 ? void 0 : _a3.name) === name2;
+      const index = cached2.get(name3);
+      return index === void 0 || ((_a3 = recipient.attrs[index]) === null || _a3 === void 0 ? void 0 : _a3.name) === name3;
     });
     const recipientAttrsMap = isIndexed ? cached2 : /* @__PURE__ */ new Map();
     if (!isIndexed) {
@@ -51127,7 +51146,7 @@ var EXITS_FOREIGN_CONTENT = /* @__PURE__ */ new Set([
 ]);
 function causesExit(startTagToken) {
   const tn = startTagToken.tagID;
-  const isFontWithAttrs = tn === TAG_ID.FONT && startTagToken.attrs.some(({ name: name2 }) => name2 === ATTRS.COLOR || name2 === ATTRS.SIZE || name2 === ATTRS.FACE);
+  const isFontWithAttrs = tn === TAG_ID.FONT && startTagToken.attrs.some(({ name: name3 }) => name3 === ATTRS.COLOR || name3 === ATTRS.SIZE || name3 === ATTRS.FACE);
   return isFontWithAttrs || EXITS_FOREIGN_CONTENT.has(tn);
 }
 function adjustTokenMathMLAttrs(token) {
@@ -51418,10 +51437,10 @@ var Parser = class {
   //Tree mutation
   /** @protected */
   _setDocumentType(token) {
-    const name2 = token.name || "";
+    const name3 = token.name || "";
     const publicId = token.publicId || "";
     const systemId = token.systemId || "";
-    this.treeAdapter.setDocumentType(this.document, name2, publicId, systemId);
+    this.treeAdapter.setDocumentType(this.document, name3, publicId, systemId);
     if (token.location) {
       const documentChildren = this.treeAdapter.getChildNodes(this.document);
       const docTypeNode = documentChildren.find((node2) => this.treeAdapter.isDocumentTypeNode(node2));
@@ -54375,7 +54394,7 @@ function hiddenMarkup(node2) {
     return false;
   }
   const hidden = node2.attrs.some(
-    ({ name: name2, value }) => name2 === "hidden" || name2 === "aria-hidden" && value === "true"
+    ({ name: name3, value }) => name3 === "hidden" || name3 === "aria-hidden" && value === "true"
   );
   return hidden || nonContentTags.has(node2.tagName);
 }
@@ -54423,11 +54442,11 @@ function payloadContent(payload, focus, includeText) {
   const { body } = payload;
   switch (body.case) {
     case "text": {
-      const { text, color, fontFamily, fontSize, bold, italic } = body.value;
+      const { text, color: color2, fontFamily, fontSize, bold, italic } = body.value;
       return {
         text,
         structure: {
-          color,
+          color: color2,
           fontFamily: fontFamily && contextLabel(fontFamily),
           fontSize,
           bold,
@@ -55049,23 +55068,23 @@ function categoryCounts(objects) {
 }
 function readPage(input2, location) {
   const requested = contextRepresentations.filter(
-    (name2) => (input2.include ?? ["overview"]).includes(name2)
+    (name3) => (input2.include ?? ["overview"]).includes(name3)
   );
   const key = JSON.stringify([location.boardId, location.scope, location.sourceRef, requested]);
-  const cursor = contextCursor(input2.cursor);
-  if (cursor && cursor.key !== key) {
+  const cursor2 = contextCursor(input2.cursor);
+  if (cursor2 && cursor2.key !== key) {
     throw invalidArgument("\u7EED\u8BFB\u65F6\u8BF7\u6CBF\u7528\u76F8\u540C\u767D\u677F\u3001\u8303\u56F4\u548C\u8868\u793A\u7C7B\u578B\u3002");
   }
   const expected = location.revision;
-  const revision3 = cursor ? BigInt(cursor.revision) : expected;
+  const revision3 = cursor2 ? BigInt(cursor2.revision) : expected;
   if (expected !== void 0 && expected !== revision3) {
     throw invalidArgument("\u7EED\u8BFB\u6E38\u6807\u4E0E\u8BF7\u6C42\u7248\u6B21\u4E0D\u4E00\u81F4\u3002");
   }
-  return { requested, key, revision: revision3, offset: cursor?.offset ?? 0, pageSize: input2.pageSize ?? 8 };
+  return { requested, key, revision: revision3, offset: cursor2?.offset ?? 0, pageSize: input2.pageSize ?? 8 };
 }
 async function artifactContext(options, input2, signal) {
   const location = await locate(options, input2, signal);
-  const { requested, key, revision: pinned, offset: offset2, pageSize: pageSize2 } = readPage(input2, location);
+  const { requested, key, revision: pinned, offset: offset2, pageSize: pageSize3 } = readPage(input2, location);
   const source2 = { ...location, revision: pinned };
   const snapshot = await retainedScene(options, source2, signal);
   if (!snapshot) {
@@ -55073,19 +55092,19 @@ async function artifactContext(options, input2, signal) {
   }
   const { scene, revision: revision3 } = snapshot;
   const selected = selectContextObjects(scene.objects, source2.scope);
-  const page = selected.objects.slice(offset2, offset2 + pageSize2);
+  const page = selected.objects.slice(offset2, offset2 + pageSize3);
   const nextOffset = offset2 + page.length;
   let payloads = /* @__PURE__ */ new Map();
   let missingPayloadIds = [];
   const missing = [];
-  const payloadRequests = requested.filter((name2) => name2 !== "overview" && name2 !== "preview");
+  const payloadRequests = requested.filter((name3) => name3 !== "overview" && name3 !== "preview");
   if (payloadRequests.length) {
     try {
       const result = await readPayloads(options, source2, page, signal);
       payloads = result.payloads;
       missingPayloadIds = result.missing;
     } catch (error62) {
-      missing.push(...payloadRequests.map((name2) => contentError(error62, name2)));
+      missing.push(...payloadRequests.map((name3) => contentError(error62, name3)));
     }
   }
   const rendered = representObjects(page, payloads, requested, source2);
@@ -55161,7 +55180,7 @@ function archivedContext(location, requested) {
     scope: scope3,
     point,
     returned,
-    missing: requested.filter((name2) => !returned.includes(name2)).map((representation) => ({
+    missing: requested.filter((name3) => !returned.includes(name3)).map((representation) => ({
       representation,
       reason: "revisionUnavailable",
       next: "\u786E\u8BA4\u4ECD\u9700\u67E5\u770B\u73B0\u6709\u5BF9\u8C61\u65F6\uFF0C\u6309\u5BF9\u8C61\u6216\u5206\u533A\u8303\u56F4\u8BFB\u53D6\u5F53\u524D\u4FDD\u5B58\u7248\u6B21\u3002"
@@ -55198,223 +55217,6 @@ function registerArtifactContext(server2, options) {
   );
 }
 
-// src/entrypoints/mcp/catalog/artifact-list.ts
-var maxResponseBytes2 = 16 * 1024;
-var defaultPageSize = 10;
-var pageSize = external_exports.number().int().min(1).max(20).optional();
-var artifactListSchema = external_exports.strictObject({
-  query: external_exports.string().max(512).optional(),
-  trashed: external_exports.boolean().optional(),
-  pinned: external_exports.boolean().optional(),
-  includeHtmlPages: external_exports.boolean().optional(),
-  sort: external_exports.enum(["recent", "title"]).optional(),
-  cursor: external_exports.string().min(1).max(4096).optional(),
-  offset: external_exports.number().int().min(0).max(4294967295).optional(),
-  limit: pageSize,
-  pageSize
-});
-function describeArtifact(board, trashedAtMillis) {
-  if (!board) {
-    throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u767D\u677F\u6458\u8981\u3002");
-  }
-  const { boardId: boardId3, title: title2, pinned, canManage, entryVersion, previewRevision, updatedAtMillis } = board;
-  return {
-    id: boardId3,
-    type: "whiteboard",
-    title: title2,
-    pinned,
-    canManage,
-    entryVersion: entryVersion?.toString(),
-    revision: previewRevision?.toString(),
-    updatedAt: updatedAtMillis === void 0 ? void 0 : new Date(Number(updatedAtMillis)).toISOString(),
-    trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
-  };
-}
-function describeHtmlPage(page, trashedAtMillis) {
-  const { pageId, title: title2, pinned, canManage, entryVersion, updatedAtMillis, folderId } = page;
-  return {
-    id: pageId,
-    type: "html-page",
-    title: title2,
-    pinned,
-    canManage,
-    entryVersion: entryVersion?.toString(),
-    folderId,
-    updatedAt: updatedAtMillis === void 0 ? void 0 : new Date(Number(updatedAtMillis)).toISOString(),
-    trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
-  };
-}
-function describeWork({ item, trashedAtMillis }) {
-  switch (item.case) {
-    case "board":
-      return describeArtifact(item.value, trashedAtMillis);
-    case "htmlPage":
-      return describeHtmlPage(item.value, trashedAtMillis);
-    case void 0:
-      throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u4F5C\u54C1\u6458\u8981\u3002");
-  }
-}
-async function fetchArtifacts(options, input2, signal) {
-  const request = {
-    query: input2.query ?? "",
-    pinnedOnly: input2.pinned ?? false,
-    order: input2.sort === "title" ? BoardSortOrder.TITLE : BoardSortOrder.RECENT,
-    pageSize: input2.pageSize ?? input2.limit ?? defaultPageSize,
-    cursor: input2.cursor,
-    offset: input2.offset
-  };
-  const { listBoards, listTrashedBoards, listWorks } = BoardCatalogService.method;
-  if (input2.includeHtmlPages) {
-    const { items, nextCursor: nextCursor2 } = await callModelRpc(
-      options,
-      listWorks,
-      { ...request, trashed: input2.trashed ?? false },
-      signal,
-      maxResponseBytes2
-    );
-    return { artifacts: items.map(describeWork), nextCursor: nextCursor2 };
-  }
-  if (input2.trashed) {
-    const { boards: boards2, nextCursor: nextCursor2 } = await callModelRpc(
-      options,
-      listTrashedBoards,
-      request,
-      signal,
-      maxResponseBytes2
-    );
-    return {
-      artifacts: boards2.map(
-        ({ board, trashedAtMillis }) => describeArtifact(board, trashedAtMillis)
-      ),
-      nextCursor: nextCursor2
-    };
-  }
-  const { boards, nextCursor } = await callModelRpc(
-    options,
-    listBoards,
-    request,
-    signal,
-    maxResponseBytes2
-  );
-  return { artifacts: boards.map((board) => describeArtifact(board)), nextCursor };
-}
-async function listArtifacts(options, input2, signal) {
-  const { cursor, offset: offset2, pageSize: pageSize2, limit } = input2;
-  if (cursor !== void 0 && offset2 !== void 0) {
-    throw invalidArgument("\u6E38\u6807 cursor \u548C\u504F\u79FB offset \u53EA\u80FD\u4F7F\u7528\u5176\u4E2D\u4E00\u4E2A\u3002");
-  }
-  if (pageSize2 !== void 0 && limit !== void 0 && pageSize2 !== limit) {
-    throw invalidArgument("pageSize \u4E0E limit \u540C\u65F6\u63D0\u4F9B\u65F6\u5FC5\u987B\u76F8\u7B49\u3002");
-  }
-  const result = await fetchArtifacts(options, input2, signal);
-  if (cursor !== void 0) {
-    return result;
-  }
-  const start = offset2 ?? 0;
-  return {
-    ...result,
-    offset: start,
-    nextOffset: result.nextCursor === void 0 ? void 0 : start + result.artifacts.length
-  };
-}
-
-// src/entrypoints/mcp/catalog/folder-list.ts
-var folderIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var folderListSchema = external_exports.strictObject({
-  folderId: folderIdSchema.optional(),
-  pageSize: external_exports.number().int().min(1).max(20).optional(),
-  offset: external_exports.number().int().min(0).max(4294967295).optional(),
-  includeHtmlPages: external_exports.boolean().optional()
-});
-function describeFolder({ folderId, name: name2 }) {
-  return { type: "folder", id: folderId, name: name2 };
-}
-function describeItem({ item }) {
-  switch (item.case) {
-    case "folder":
-      return describeFolder(item.value);
-    case "board":
-      return { type: "whiteboard", id: item.value.boardId, name: item.value.title };
-    case "htmlPage":
-      return { type: "html-page", id: item.value.pageId, name: item.value.title };
-    case void 0:
-      throw new Error("\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u76EE\u5F55\u9879\u3002");
-  }
-}
-function registerFolderList(server2, options) {
-  server2.registerTool(
-    "folder_list",
-    {
-      title: "\u6D4F\u89C8\u4F5C\u54C1\u6587\u4EF6\u5939",
-      description: "\u67E5\u770B\u5F53\u524D\u8D26\u53F7\u7684\u4E00\u5C42\u6587\u4EF6\u5939\u548C\u53EF\u89C1\u767D\u677F\u3002includeHtmlPages=true \u65F6\u4E5F\u8FD4\u56DE\u72EC\u7ACB HTML \u9875\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u7EED\u9875\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u5E76\u4F7F\u7528 nextOffset\u3002\u767D\u677F\u7528 artifact_read \u8BFB\u53D6\uFF0CHTML \u9875\u7528 html_page_read \u8BFB\u53D6\u3002",
-      inputSchema: folderListSchema,
-      annotations: { readOnlyHint: true, openWorldHint: false }
-    },
-    async ({ folderId, pageSize: pageSize2 = 10, offset: offset2, includeHtmlPages }, { signal }) => {
-      try {
-        const { path: path3, items, nextOffset } = await callModelRpc(
-          options,
-          BoardCatalogService.method.listFolder,
-          { folderId, pageSize: pageSize2, offset: offset2, includeHtmlPages },
-          signal
-        );
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: { path: path3.map(describeFolder), items: items.map(describeItem), nextOffset }
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
-  );
-}
-
-// src/entrypoints/mcp/catalog/folder-manage.ts
-var inputSchema2 = external_exports.strictObject({
-  action: external_exports.enum(["create", "rename"]),
-  folderId: folderIdSchema,
-  parentFolderId: folderIdSchema.optional(),
-  name: external_exports.string().trim().min(1).max(200)
-});
-function registerFolderManage(server2, options) {
-  const { createFolder: createFolder2, renameFolder: renameFolder2 } = BoardCatalogService.method;
-  server2.registerTool(
-    "folder_manage",
-    {
-      title: "\u65B0\u5EFA\u6216\u91CD\u547D\u540D\u6587\u4EF6\u5939",
-      description: "\u7BA1\u7406\u5F53\u524D\u8D26\u53F7\u7684\u5DE5\u4F5C\u53F0\u76EE\u5F55\u3002create \u63D0\u4F9B\u7A33\u5B9A folderId\u3001name \u548C\u53EF\u9009 parentFolderId\uFF0C\u7701\u7565\u7236\u76EE\u5F55\u8868\u793A\u5728\u6839\u76EE\u5F55\u65B0\u5EFA\uFF0C\u91CD\u8BD5\u6CBF\u7528\u540C\u4E00 ID\u3002rename \u63D0\u4F9B\u5DF2\u67E5\u5230\u7684 folderId \u548C\u65B0\u540D\u79F0\u3002\u7528 folder_list \u6309\u8DEF\u5F84\u5B9A\u4F4D\u6216\u6838\u5BF9\u7ED3\u679C\u3002",
-      inputSchema: inputSchema2,
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
-    },
-    async ({ action, folderId, parentFolderId, name: name2 }, { signal }) => {
-      try {
-        if (action === "rename" && parentFolderId !== void 0) {
-          throw invalidArgument("\u91CD\u547D\u540D\u53EA\u63A5\u53D7\u6587\u4EF6\u5939 ID \u548C\u65B0\u540D\u79F0\u3002");
-        }
-        const { folder } = action === "create" ? await callModelRpc(options, createFolder2, { folderId, parentFolderId, name: name2 }, signal) : await callModelRpc(options, renameFolder2, { folderId, name: name2 }, signal);
-        if (folder?.folderId !== folderId) {
-          throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u6587\u4EF6\u5939\u5199\u5165\u7ED3\u679C\uFF0C\u8BF7\u7528 folder_list \u6838\u5BF9\u3002");
-        }
-        return {
-          content: [],
-          structuredContent: { ok: true, data: { folder: describeFolder(folder) } }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
-  );
-}
-
-// src/entrypoints/mcp/artifact-read.ts
-import { Buffer as Buffer7 } from "node:buffer";
-
-// src/entrypoints/mcp/artifact-read-page.ts
-import { Buffer as Buffer6 } from "node:buffer";
-
 // src/entrypoints/mcp/artifact-tool-input.ts
 var artifactIdentifier = external_exports.string().trim().min(1).max(200).regex(/^[^\p{Cc}]+$/u);
 var artifactVersion = external_exports.union([
@@ -55446,14 +55248,855 @@ function modelBoardId(value) {
   return boardId3;
 }
 function modelCommandId(value) {
-  const commandId = sharedIdentifier(value.commandId, value.operationId);
-  if (!commandId) {
+  const commandId2 = sharedIdentifier(value.commandId, value.operationId);
+  if (!commandId2) {
     throw invalidArgument("\u8BF7\u63D0\u4F9B\u7A33\u5B9A\u7684 operationId\uFF0C\u91CD\u8BD5\u65F6\u4F7F\u7528\u540C\u4E00 ID\u3002");
   }
-  return commandId;
+  return commandId2;
 }
 
+// src/entrypoints/mcp/catalog/project.ts
+var withoutControlCharacters = /^[^\p{Cc}]*$/u;
+var hostIdentity = external_exports.string().min(1).max(256).regex(withoutControlCharacters).regex(/\S/u);
+var purposeName = external_exports.string().trim().min(1).max(200).regex(withoutControlCharacters);
+var hostReference = external_exports.strictObject({
+  hostId: hostIdentity,
+  projectId: hostIdentity,
+  label: hostIdentity,
+  path: external_exports.string().max(4096).regex(withoutControlCharacters).optional()
+});
+var projectCreateFields = {
+  projectId: artifactIdentifier.optional(),
+  hostRef: hostReference.optional(),
+  purposeNames: external_exports.array(purposeName).optional(),
+  tagIds: external_exports.array(artifactIdentifier).optional().describe("\u5DF2\u6709\u9879\u76EE\u5185\u5DF2\u542F\u7528\u7684\u6807\u7B7E ID\u3002")
+};
+var workKindSchema = external_exports.enum(["whiteboard", "html-page"]);
+var workKinds = {
+  whiteboard: CatalogWorkKind.WHITEBOARD,
+  "html-page": CatalogWorkKind.HTML_PAGE
+};
+function describePurpose({ purposeId, name: name3, retired, version: version4 }) {
+  return { purposeId, name: name3, retired, version: version4.toString() };
+}
+function describeTag({
+  purposeId,
+  name: name3,
+  retired,
+  version: version4,
+  color: color2,
+  affectedWorks
+}) {
+  return {
+    tagId: purposeId,
+    name: name3,
+    retired,
+    version: version4.toString(),
+    color: color2,
+    ...affectedWorks !== void 0 && { affectedWorks }
+  };
+}
+function describeHost({ hostId, projectId, label, path: path3 }) {
+  return { hostId, projectId, label, path: path3 };
+}
+function describeProject({ projectId, name: name3, hostRef, archived }) {
+  return { projectId, name: name3, archived, hostRef: hostRef && describeHost(hostRef) };
+}
+var projectPage = {
+  includeArchived: external_exports.boolean().optional(),
+  pageSize: external_exports.number().int().min(1).max(20).optional(),
+  offset: external_exports.number().int().min(0).max(4294967295).optional()
+};
+var projectIdentity = {
+  projectId: artifactIdentifier.optional(),
+  hostRef: hostReference.optional()
+};
+var inputSchema2 = external_exports.strictObject({
+  action: external_exports.enum(["list", "resolve"]),
+  ...projectPage,
+  ...projectIdentity
+});
+var operations2 = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({
+    action: external_exports.literal("list"),
+    ...projectPage
+  }),
+  external_exports.strictObject({
+    action: external_exports.literal("resolve"),
+    ...projectIdentity
+  }).refine((input2) => Boolean(input2.projectId) !== Boolean(input2.hostRef), {
+    message: "\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002"
+  })
+]);
+function registerProjectCatalog(server2, options) {
+  server2.registerTool(
+    "project_catalog",
+    {
+      title: "\u67E5\u627E\u4F5C\u54C1\u5E93\u9879\u76EE",
+      description: "list \u6D4F\u89C8\u5DF2\u5EFA\u6863\u9879\u76EE\uFF0C\u53EF\u7528 includeArchived \u67E5\u770B\u5F52\u6863\u9879\u3002resolve \u6309 Studio \u9879\u76EE ID \u6216\u5F53\u524D\u804A\u5929\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u5F15\u7528\u67E5\u9879\u76EE\u548C\u7528\u9014\u3002\u672A\u5EFA\u6863\u65F6\u8FD4\u56DE unbound\u3002hostMetadataChanged \u4E3A true \u65F6\uFF0C\u53EF\u7528 project_sync \u66F4\u65B0\u5DF2\u5EFA\u6863\u9879\u76EE\u7684\u540D\u79F0\u548C\u8DEF\u5F84\u3002",
+      inputSchema: inputSchema2,
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        const operation4 = operations2.safeParse(input2);
+        if (!operation4.success) {
+          throw invalidArgument("\u67E5\u8BE2\u9879\u76EE\u65F6\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002");
+        }
+        const request = operation4.data;
+        if (request.action === "list") {
+          const { projects, nextOffset } = await callModelRpc(
+            options,
+            BoardCatalogService.method.listProjects,
+            {
+              includeArchived: request.includeArchived,
+              pageSize: request.pageSize ?? 10,
+              offset: request.offset
+            },
+            signal
+          );
+          return {
+            content: [],
+            structuredContent: {
+              ok: true,
+              data: { projects: projects.map(describeProject), nextOffset }
+            }
+          };
+        }
+        const { project: project3, purposes, hostMetadataChanged } = await callModelRpc(
+          options,
+          BoardCatalogService.method.resolveProject,
+          { projectId: request.projectId, hostRef: request.hostRef },
+          signal
+        );
+        const binding = project3?.archived ? "archived" : "bound";
+        return {
+          content: [],
+          structuredContent: {
+            ok: true,
+            data: {
+              status: project3 ? binding : "unbound",
+              project: project3 && describeProject(project3),
+              purposes: purposes.map(describePurpose),
+              ...hostMetadataChanged !== void 0 && { hostMetadataChanged }
+            }
+          }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+  server2.registerTool(
+    "project_sync",
+    {
+      title: "\u540C\u6B65\u5DF2\u5EFA\u6863\u7684\u5BBF\u4E3B\u9879\u76EE",
+      description: "\u4F7F\u7528\u5F53\u524D\u5DF2\u6838\u5BF9\u7684\u5BBF\u4E3B\u9879\u76EE\u5F15\u7528\uFF0C\u540C\u6B65\u5DF2\u7ED1\u5B9A Studio \u9879\u76EE\u7684\u540D\u79F0\u548C\u8DEF\u5F84\u3002\u4FDD\u7559 Studio \u9879\u76EE ID \u53CA\u4F5C\u54C1\u5F52\u5C5E\u3002\u672A\u63D0\u4F9B path \u65F6\u4FDD\u7559\u5DF2\u6709\u8DEF\u5F84\u3002",
+      inputSchema: external_exports.strictObject({ hostRef: hostReference }),
+      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    },
+    async ({ hostRef }, { signal }) => {
+      try {
+        const { project: project3 } = await callModelRpc(
+          options,
+          BoardCatalogService.method.syncProject,
+          { hostRef },
+          signal
+        );
+        return {
+          content: [],
+          structuredContent: { ok: true, data: { project: project3 && describeProject(project3) } }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
+// src/entrypoints/mcp/catalog/artifact-list.ts
+var maxResponseBytes2 = 16 * 1024;
+var defaultPageSize = 10;
+var generatedTagIdBytes = 32;
+var maxPurposesPerWork = Math.floor(maxResponseBytes2 / generatedTagIdBytes);
+var previewPurposesPerWork = 5;
+var pageSize = external_exports.number().int().min(1).max(20).optional();
+var tagFilterSchema = external_exports.union([
+  external_exports.strictObject({
+    ids: external_exports.array(artifactIdentifier).min(1),
+    match: external_exports.enum(["all", "any"])
+  }),
+  external_exports.strictObject({ untaggedOnly: external_exports.literal(true) })
+]).describe("\u9879\u76EE\u5185\u6807\u7B7E\u7B5B\u9009\u3002\u4F20 ids \u548C match\uFF0C\u6216\u4EC5\u4F20 untaggedOnly:true\u3002\u987B\u6307\u5B9A projectId\u3002");
+var artifactListSchema = external_exports.strictObject({
+  query: external_exports.string().max(512).optional(),
+  trashed: external_exports.boolean().optional(),
+  pinned: external_exports.boolean().optional(),
+  includeHtmlPages: external_exports.boolean().optional(),
+  projectId: artifactIdentifier.optional(),
+  unassignedOnly: external_exports.boolean().optional(),
+  purposeIds: external_exports.array(artifactIdentifier).min(1).optional(),
+  tagFilter: tagFilterSchema.optional(),
+  kinds: external_exports.array(workKindSchema).min(1).optional(),
+  sort: external_exports.enum(["recent", "title"]).optional(),
+  cursor: external_exports.string().min(1).max(4096).optional(),
+  offset: external_exports.number().int().min(0).max(4294967295).optional(),
+  limit: pageSize,
+  pageSize
+});
+function describeArtifact(board, trashedAtMillis) {
+  if (!board) {
+    throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u767D\u677F\u6458\u8981\u3002");
+  }
+  const { boardId: boardId3, title: title2, pinned, canManage, entryVersion, previewRevision, updatedAtMillis } = board;
+  return {
+    id: boardId3,
+    folderId: board.folderId,
+    projectId: board.projectId,
+    projectName: board.projectName,
+    ...board.projectId && {
+      purposes: board.purposes.map(describePurpose),
+      tags: board.purposes.map(describeTag),
+      nextTagOffset: board.nextTagOffset
+    },
+    type: "whiteboard",
+    title: title2,
+    pinned,
+    canManage,
+    entryVersion: entryVersion?.toString(),
+    revision: previewRevision?.toString(),
+    updatedAt: updatedAtMillis === void 0 ? void 0 : new Date(Number(updatedAtMillis)).toISOString(),
+    trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
+  };
+}
+function describeHtmlPage(page, trashedAtMillis) {
+  const { pageId, title: title2, pinned, canManage, entryVersion, updatedAtMillis, folderId: folderId2 } = page;
+  return {
+    id: pageId,
+    projectId: page.projectId,
+    projectName: page.projectName,
+    ...page.projectId && {
+      purposes: page.purposes.map(describePurpose),
+      tags: page.purposes.map(describeTag),
+      nextTagOffset: page.nextTagOffset
+    },
+    type: "html-page",
+    title: title2,
+    pinned,
+    canManage,
+    entryVersion: entryVersion?.toString(),
+    folderId: folderId2,
+    updatedAt: updatedAtMillis === void 0 ? void 0 : new Date(Number(updatedAtMillis)).toISOString(),
+    trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
+  };
+}
+function describeWork({ item, trashedAtMillis }) {
+  switch (item.case) {
+    case "board":
+      return describeArtifact(item.value, trashedAtMillis);
+    case "htmlPage":
+      return describeHtmlPage(item.value, trashedAtMillis);
+    case void 0:
+      throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u4F5C\u54C1\u6458\u8981\u3002");
+  }
+}
+async function fetchArtifacts(options, input2, pageSize3, purposeLimit, signal) {
+  const request = {
+    query: input2.query ?? "",
+    pinnedOnly: input2.pinned ?? false,
+    order: input2.sort === "title" ? BoardSortOrder.TITLE : BoardSortOrder.RECENT,
+    pageSize: pageSize3,
+    cursor: input2.cursor,
+    offset: input2.offset,
+    maxPurposesPerWork: purposeLimit
+  };
+  const { listBoards, listTrashedBoards, listWorks } = BoardCatalogService.method;
+  const scoped = input2.projectId || input2.unassignedOnly;
+  const { tagFilter } = input2;
+  if (input2.includeHtmlPages || scoped || input2.kinds) {
+    const { items, nextCursor: nextCursor2 } = await callModelRpc(
+      options,
+      listWorks,
+      {
+        ...request,
+        trashed: input2.trashed ?? false,
+        projectId: input2.projectId,
+        unassignedOnly: input2.unassignedOnly,
+        purposeIds: input2.purposeIds,
+        tagFilter: tagFilter && "ids" in tagFilter ? {
+          ids: tagFilter.ids,
+          match: tagFilter.match === "all" ? CatalogTagMatch.ALL : CatalogTagMatch.ANY
+        } : tagFilter,
+        kinds: input2.kinds?.map((kind) => workKinds[kind]) ?? (input2.includeHtmlPages === false ? [workKinds.whiteboard] : [])
+      },
+      signal,
+      maxResponseBytes2
+    );
+    return { artifacts: items.map(describeWork), nextCursor: nextCursor2 };
+  }
+  if (input2.trashed) {
+    const { boards: boards2, nextCursor: nextCursor2 } = await callModelRpc(
+      options,
+      listTrashedBoards,
+      request,
+      signal,
+      maxResponseBytes2
+    );
+    return {
+      artifacts: boards2.map(
+        ({ board, trashedAtMillis }) => describeArtifact(board, trashedAtMillis)
+      ),
+      nextCursor: nextCursor2
+    };
+  }
+  const { boards, nextCursor } = await callModelRpc(
+    options,
+    listBoards,
+    request,
+    signal,
+    maxResponseBytes2
+  );
+  return { artifacts: boards.map((board) => describeArtifact(board)), nextCursor };
+}
+async function fetchFittingPage(options, input2, signal) {
+  for (let size = input2.pageSize ?? input2.limit ?? defaultPageSize; ; size = Math.ceil(size / 2)) {
+    try {
+      return await fetchArtifacts(options, input2, size, maxPurposesPerWork, signal);
+    } catch (error62) {
+      if (!(error62 instanceof BridgeError) || error62.code !== "TOO_LARGE") {
+        throw error62;
+      }
+      if (size === 1) {
+        return fetchArtifacts(options, input2, 1, previewPurposesPerWork, signal);
+      }
+    }
+  }
+}
+async function listArtifacts(options, input2, signal) {
+  const { cursor: cursor2, offset: offset2, pageSize: pageSize3, limit } = input2;
+  if (input2.purposeIds && !input2.projectId) {
+    throw invalidArgument("\u6309\u7528\u9014\u7B5B\u9009\u65F6\u8BF7\u6307\u5B9A\u7528\u9014\u6240\u5C5E\u7684\u9879\u76EE\u3002");
+  }
+  if (input2.tagFilter && (!input2.projectId || input2.purposeIds)) {
+    throw invalidArgument("\u6309\u6807\u7B7E\u7B5B\u9009\u65F6\u987B\u6307\u5B9A projectId\uFF0C\u5E76\u53EA\u4F7F\u7528 tagFilter\u3002");
+  }
+  if (input2.projectId && input2.unassignedOnly) {
+    throw invalidArgument("\u5DF2\u6307\u5B9A\u9879\u76EE\u548C\u672A\u5F52\u5C5E\u8303\u56F4\u4E0D\u80FD\u540C\u65F6\u4F7F\u7528\u3002");
+  }
+  if (input2.kinds?.includes("html-page") && input2.includeHtmlPages === false) {
+    throw invalidArgument("\u4F5C\u54C1\u5F62\u5F0F\u4E0E includeHtmlPages \u4E0D\u4E00\u81F4\u3002");
+  }
+  if (cursor2 !== void 0 && offset2 !== void 0) {
+    throw invalidArgument("\u6E38\u6807 cursor \u548C\u504F\u79FB offset \u53EA\u80FD\u4F7F\u7528\u5176\u4E2D\u4E00\u4E2A\u3002");
+  }
+  if (pageSize3 !== void 0 && limit !== void 0 && pageSize3 !== limit) {
+    throw invalidArgument("pageSize \u4E0E limit \u540C\u65F6\u63D0\u4F9B\u65F6\u5FC5\u987B\u76F8\u7B49\u3002");
+  }
+  const result = await fetchFittingPage(options, input2, signal);
+  if (cursor2 !== void 0) {
+    return result;
+  }
+  const start = offset2 ?? 0;
+  return {
+    ...result,
+    offset: start,
+    nextOffset: result.nextCursor === void 0 ? void 0 : start + result.artifacts.length
+  };
+}
+var artifactTagListSchema = external_exports.strictObject({
+  projectId: artifactIdentifier,
+  workKind: workKindSchema,
+  workId: artifactIdentifier,
+  pageSize,
+  offset: external_exports.number().int().min(0).max(4294967295).optional()
+});
+function registerArtifactTagList(server2, options) {
+  server2.registerTool(
+    "artifact_tag_list",
+    {
+      title: "\u8BFB\u53D6\u4F5C\u54C1\u6807\u7B7E",
+      description: "\u6309\u4F5C\u54C1\u8BFB\u53D6\u5F53\u524D\u542F\u7528\u7684\u6807\u7B7E\u3002\u4F7F\u7528 artifact_list \u8FD4\u56DE\u7684 projectId\u3001type \u548C id \u4F5C\u4E3A projectId\u3001workKind \u548C workId\u3002\u9ED8\u8BA4\u4ECE\u9996\u4E2A\u6807\u7B7E\u5F00\u59CB\uFF0C\u6BCF\u9875 10 \u4E2A\uFF0C\u6700\u591A 20 \u4E2A\u3002\u4F7F\u7528 nextOffset \u7EED\u9875\uFF0C\u4E5F\u53EF\u4ECE\u4F5C\u54C1\u6458\u8981\u7684 nextTagOffset \u7EE7\u7EED\u8BFB\u3002",
+      inputSchema: artifactTagListSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async ({ projectId, workKind, workId, pageSize: pageSize3 = defaultPageSize, offset: offset2 }, { signal }) => {
+      try {
+        const { tags, nextOffset } = await callModelRpc(
+          options,
+          BoardCatalogService.method.listWorkTags,
+          { projectId, workKind: workKinds[workKind], workId, pageSize: pageSize3, offset: offset2 },
+          signal,
+          maxResponseBytes2
+        );
+        return {
+          content: [],
+          structuredContent: {
+            ok: true,
+            data: { tags: tags.map(describeTag), purposes: tags.map(describePurpose), nextOffset }
+          }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
+// src/entrypoints/mcp/catalog/folder-list.ts
+var folderIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var folderListSchema = external_exports.strictObject({
+  folderId: folderIdSchema.optional(),
+  pageSize: external_exports.number().int().min(1).max(20).optional(),
+  offset: external_exports.number().int().min(0).max(4294967295).optional(),
+  cursor: external_exports.string().min(1).max(4096).optional(),
+  includeHtmlPages: external_exports.boolean().optional(),
+  projectId: artifactIdentifier.optional(),
+  trashed: external_exports.boolean().optional()
+});
+function describeFolder({ folderId: folderId2, name: name3, projectId }) {
+  return { type: "folder", id: folderId2, name: name3, projectId };
+}
+function describeCounts({ folders, boards, htmlPages }) {
+  return { folders, boards, htmlPages };
+}
+function describeBatch({
+  batchId,
+  folder,
+  recursive: recursive2,
+  parentFolderId,
+  counts,
+  trashedAtMillis,
+  originalProjectId,
+  originalProjectName,
+  originalPath
+}) {
+  return {
+    batchId,
+    folder: folder && describeFolder(folder),
+    recursive: recursive2,
+    parentFolderId: parentFolderId ?? null,
+    counts: counts && describeCounts(counts),
+    trashedAtMillis: trashedAtMillis.toString(),
+    originalProjectId,
+    originalProjectName,
+    originalPath: originalPath.map(describeFolder)
+  };
+}
+function describeItem({ item }) {
+  switch (item.case) {
+    case "folder":
+      return describeFolder(item.value);
+    case "board":
+      return { type: "whiteboard", id: item.value.boardId, name: item.value.title };
+    case "htmlPage":
+      return { type: "html-page", id: item.value.pageId, name: item.value.title };
+    case void 0:
+      throw new Error("\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u76EE\u5F55\u9879\u3002");
+  }
+}
+function registerFolderList(server2, options) {
+  server2.registerTool(
+    "folder_list",
+    {
+      title: "\u6D4F\u89C8\u4F5C\u54C1\u6587\u4EF6\u5939",
+      description: "\u67E5\u770B\u4E00\u5C42\u6587\u4EF6\u5939\u3002projectId \u9650\u5B9A\u9879\u76EE\uFF0C\u5E76\u9ED8\u8BA4\u5305\u542B\u4E24\u79CD\u4F5C\u54C1\u3002includeHtmlPages=true \u65F6\u4E5F\u8FD4\u56DE\u72EC\u7ACB HTML \u9875\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\uFF0C\u4F7F\u7528 nextOffset \u7EED\u9875\u3002trashed=true \u5217\u51FA\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\uFF0C\u8FD4\u56DE\u539F\u9879\u76EE\u3001\u539F\u8DEF\u5F84\u548C\u79FB\u5165\u56DE\u6536\u7AD9\u7684\u65F6\u95F4\uFF0C\u4F7F\u7528 nextCursor \u7EED\u9875\uFF0C\u7EED\u9875\u65F6\u4FDD\u7559 projectId\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u767D\u677F\u7528 artifact_read \u8BFB\u53D6\uFF0CHTML \u9875\u7528 html_page_read \u8BFB\u53D6\u3002",
+      inputSchema: folderListSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async ({ folderId: folderId2, pageSize: pageSize3 = 10, offset: offset2, cursor: cursor2, includeHtmlPages, projectId, trashed }, { signal }) => {
+      try {
+        if (trashed) {
+          if (folderId2 || includeHtmlPages !== void 0) {
+            throw invalidArgument(
+              "\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\u6309\u9879\u76EE\u5217\u51FA\uFF0C\u8BF7\u7701\u7565 folderId \u548C includeHtmlPages\u3002"
+            );
+          }
+          if (cursor2 !== void 0 && offset2 !== void 0) {
+            throw invalidArgument("\u6E38\u6807 cursor \u548C\u504F\u79FB offset \u53EA\u80FD\u4F7F\u7528\u5176\u4E2D\u4E00\u4E2A\u3002");
+          }
+          const { batches, nextOffset: nextOffset2, nextCursor } = await callModelRpc(
+            options,
+            BoardCatalogService.method.listDeletedFolders,
+            { projectId, pageSize: pageSize3, offset: offset2, cursor: cursor2 },
+            signal
+          );
+          return {
+            content: [],
+            structuredContent: {
+              ok: true,
+              data: { batches: batches.map(describeBatch), nextOffset: nextOffset2, nextCursor }
+            }
+          };
+        }
+        if (cursor2 !== void 0) {
+          throw invalidArgument("cursor \u7528\u4E8E\u8BFB\u53D6\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\u3002\u666E\u901A\u6587\u4EF6\u5939\u5217\u8868\u4F7F\u7528 offset\u3002");
+        }
+        const { path: path3, items, nextOffset } = await callModelRpc(
+          options,
+          BoardCatalogService.method.listFolder,
+          {
+            folderId: folderId2,
+            projectId,
+            pageSize: pageSize3,
+            offset: offset2,
+            includeHtmlPages: includeHtmlPages ?? Boolean(projectId)
+          },
+          signal
+        );
+        return {
+          content: [],
+          structuredContent: {
+            ok: true,
+            data: { path: path3.map(describeFolder), items: items.map(describeItem), nextOffset }
+          }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
+// src/entrypoints/mcp/catalog/folder-manage.ts
+var folderId = folderIdSchema;
+var name = external_exports.string().trim().min(1).max(200);
+var commandId = artifactIdentifier;
+var expectedVersion = external_exports.string().min(1);
+var inputSchema3 = external_exports.strictObject({
+  action: external_exports.enum(["create", "rename", "delete_preview", "delete", "restore"]),
+  folderId: folderId.optional(),
+  name: name.optional(),
+  parentFolderId: folderId.optional(),
+  projectId: artifactIdentifier.optional(),
+  recursive: external_exports.boolean().optional(),
+  expectedVersion: expectedVersion.optional(),
+  commandId: commandId.optional(),
+  batchId: artifactIdentifier.optional()
+});
+var operations3 = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({
+    action: external_exports.literal("create"),
+    folderId,
+    name,
+    parentFolderId: folderId.optional(),
+    projectId: artifactIdentifier.optional()
+  }),
+  external_exports.strictObject({ action: external_exports.literal("rename"), folderId, name }),
+  external_exports.strictObject({ action: external_exports.literal("delete_preview"), folderId }),
+  external_exports.strictObject({
+    action: external_exports.literal("delete"),
+    folderId,
+    recursive: external_exports.boolean(),
+    expectedVersion,
+    commandId
+  }),
+  external_exports.strictObject({ action: external_exports.literal("restore"), batchId: artifactIdentifier, commandId })
+]);
+var methods = BoardCatalogService.method;
+async function deletePreview(options, folderId2, signal) {
+  const { preview: preview2 } = await callModelRpc(
+    options,
+    methods.previewFolderDelete,
+    { folderId: folderId2 },
+    signal
+  );
+  const direct = preview2?.direct;
+  const recursive2 = preview2?.recursive;
+  const completeCounts = direct && recursive2;
+  if (preview2?.folder?.folderId !== folderId2 || !completeCounts || !preview2.version) {
+    throw new BridgeError("UNAVAILABLE", "\u672A\u53D6\u5F97\u6587\u4EF6\u5939\u5185\u5BB9\u53CA\u7248\u672C\uFF0C\u8BF7\u91CD\u65B0\u9884\u89C8\u3002");
+  }
+  return {
+    preview: {
+      folder: describeFolder(preview2.folder),
+      parentFolderId: preview2.parentFolderId ?? null,
+      direct: describeCounts(direct),
+      recursive: describeCounts(recursive2),
+      version: preview2.version,
+      conflicts: preview2.conflicts
+    }
+  };
+}
+async function manage(options, input2, signal) {
+  if (input2.action === "delete_preview") {
+    return deletePreview(options, input2.folderId, signal);
+  }
+  if (input2.action === "delete") {
+    const { batch } = await callModelRpc(
+      options,
+      methods.deleteFolder,
+      {
+        folderId: input2.folderId,
+        recursive: input2.recursive,
+        expectedVersion: input2.expectedVersion,
+        commandId: input2.commandId
+      },
+      signal
+    );
+    if (batch?.folder?.folderId !== input2.folderId || batch.recursive !== input2.recursive || !batch.batchId) {
+      throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u5220\u9664\u7ED3\u679C\uFF0C\u8BF7\u4F7F\u7528\u76F8\u540C\u547D\u4EE4 ID \u91CD\u8BD5\u3002");
+    }
+    return { batch: describeBatch(batch) };
+  }
+  if (input2.action === "restore") {
+    const { folder: folder2 } = await callModelRpc(
+      options,
+      methods.restoreFolder,
+      { batchId: input2.batchId, commandId: input2.commandId },
+      signal
+    );
+    if (!folder2?.folderId) {
+      throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u6062\u590D\u7ED3\u679C\uFF0C\u8BF7\u4F7F\u7528\u76F8\u540C\u547D\u4EE4 ID \u91CD\u8BD5\u3002");
+    }
+    return { folder: describeFolder(folder2) };
+  }
+  const { folder } = input2.action === "create" ? await callModelRpc(
+    options,
+    methods.createFolder,
+    {
+      folderId: input2.folderId,
+      parentFolderId: input2.parentFolderId,
+      projectId: input2.projectId,
+      name: input2.name
+    },
+    signal
+  ) : await callModelRpc(
+    options,
+    methods.renameFolder,
+    { folderId: input2.folderId, name: input2.name },
+    signal
+  );
+  if (folder?.folderId !== input2.folderId) {
+    throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u6587\u4EF6\u5939\u5199\u5165\u7ED3\u679C\uFF0C\u8BF7\u7528 folder_list \u6838\u5BF9\u3002");
+  }
+  return { folder: describeFolder(folder) };
+}
+function registerFolderManage(server2, options) {
+  server2.registerTool(
+    "folder_manage",
+    {
+      title: "\u7BA1\u7406\u666E\u901A\u6587\u4EF6\u5939",
+      description: "create \u65B0\u5EFA\u76EE\u5F55\uFF0Crename \u6539\u540D\u3002\u5220\u9664\u524D\u7528 delete_preview \u8BFB\u53D6\u76F4\u63A5\u5B50\u9879\u3001\u5168\u90E8\u540E\u4EE3\u548C\u7248\u672C\u3002delete \u4F20 expectedVersion\u3001\u7A33\u5B9A commandId \u548C\u660E\u786E\u7684 recursive\uFF1Afalse \u4FDD\u7559\u5185\u5BB9\u5E76\u4E0A\u79FB\u76F4\u63A5\u5B50\u9879\uFF0Ctrue \u5C06\u5168\u90E8\u540E\u4EE3\u4E00\u8D77\u79FB\u5165\u56DE\u6536\u7AD9\u3002restore \u6309 batchId \u6062\u590D\u3002\u9879\u76EE\u4E0D\u63A5\u53D7\u5220\u9664\u3002",
+      inputSchema: inputSchema3,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        const operation4 = operations3.safeParse(input2);
+        if (!operation4.success) {
+          throw invalidArgument("\u8BF7\u6309\u6587\u4EF6\u5939\u64CD\u4F5C\u586B\u5199\u6240\u9700\u53C2\u6570\uFF0C\u5220\u9664\u65F6\u987B\u660E\u786E recursive\u3002");
+        }
+        return {
+          content: [],
+          structuredContent: { ok: true, data: await manage(options, operation4.data, signal) }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
+// src/entrypoints/mcp/catalog/purpose-manage.ts
+var project = { projectId: artifactIdentifier };
+var purpose = { ...project, purposeId: artifactIdentifier };
+var mutation = { commandId: artifactIdentifier };
+var operations4 = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({ action: external_exports.literal("list"), ...project }),
+  external_exports.strictObject({ action: external_exports.literal("enable"), ...project, ...mutation, name: purposeName }),
+  external_exports.strictObject({
+    action: external_exports.enum(["attach", "detach"]),
+    ...purpose,
+    ...mutation,
+    workId: artifactIdentifier,
+    workKind: workKindSchema
+  }),
+  external_exports.strictObject({ action: external_exports.literal("preview_retire"), ...purpose }),
+  external_exports.strictObject({
+    action: external_exports.enum(["retire", "undo_retire"]),
+    ...purpose,
+    ...mutation,
+    expectedVersion: artifactVersion
+  })
+]);
+var actions2 = {
+  list: CatalogPurposeAction.LIST,
+  enable: CatalogPurposeAction.ENABLE,
+  attach: CatalogPurposeAction.ATTACH,
+  detach: CatalogPurposeAction.DETACH,
+  preview_retire: CatalogPurposeAction.PREVIEW_RETIRE,
+  retire: CatalogPurposeAction.RETIRE,
+  undo_retire: CatalogPurposeAction.UNDO_RETIRE
+};
+var inputSchema4 = external_exports.strictObject({
+  action: external_exports.enum(["list", "enable", "attach", "detach", "preview_retire", "retire", "undo_retire"]),
+  ...project,
+  purposeId: artifactIdentifier.optional(),
+  commandId: artifactIdentifier.optional(),
+  name: purposeName.optional(),
+  workId: artifactIdentifier.optional(),
+  workKind: workKindSchema.optional(),
+  expectedVersion: artifactVersion.optional()
+});
+function registerPurposeManage(server2, options) {
+  server2.registerTool(
+    "purpose_manage",
+    {
+      title: "\u7BA1\u7406\u9879\u76EE\u5185\u7684\u4F5C\u54C1\u7528\u9014",
+      description: "list \u67E5\u770B\u9879\u76EE\u7528\u9014\uFF0Cenable \u6309\u540D\u79F0\u542F\u7528\u7528\u9014\uFF0Cattach \u548C detach \u53EA\u8C03\u6574\u5355\u4EF6\u4F5C\u54C1\u3002\u64A4\u6389\u6574\u4E2A\u9879\u76EE\u7684\u67D0\u4E00\u7528\u9014\u65F6\uFF0C\u5148\u7528 preview_retire \u6838\u5BF9\u7528\u9014\u53CA\u53D7\u5F71\u54CD\u4F5C\u54C1\u6570\uFF0C\u518D\u7528 retire \u548C\u8FD4\u56DE\u7684\u7528\u9014\u7248\u672C\u505C\u7528\u3002undo_retire \u6062\u590D\u8BE5\u6B21\u505C\u7528\u7684\u5173\u8054\u3002\u5199\u5165\u91CD\u8BD5\u6CBF\u7528\u76F8\u540C commandId\u3002",
+      inputSchema: inputSchema4,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        if (!operations4.safeParse(input2).success) {
+          throw invalidArgument("\u8BF7\u6309\u7528\u9014\u64CD\u4F5C\u586B\u5199\u4F5C\u54C1\u3001\u7528\u9014\u548C\u7248\u672C\u53C2\u6570\uFF0C\u5199\u5165\u65F6\u987B\u63D0\u4F9B commandId\u3002");
+        }
+        const {
+          purposes,
+          purpose: updated,
+          affectedWorks
+        } = await callModelRpc(
+          options,
+          BoardCatalogService.method.managePurpose,
+          {
+            action: actions2[input2.action],
+            projectId: input2.projectId,
+            commandId: input2.commandId,
+            purposeId: input2.purposeId,
+            name: input2.name,
+            workId: input2.workId,
+            workKind: input2.workKind && workKinds[input2.workKind],
+            expectedVersion: modelVersion(input2.expectedVersion)
+          },
+          signal
+        );
+        return {
+          content: [],
+          structuredContent: {
+            ok: true,
+            data: {
+              projectId: input2.projectId,
+              purposes: purposes.map(describePurpose),
+              purpose: updated && describePurpose(updated),
+              affectedWorks
+            }
+          }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
+// src/entrypoints/mcp/catalog/tag-manage.ts
+var actions3 = {
+  list: CatalogPurposeAction.LIST,
+  create: CatalogPurposeAction.CREATE,
+  update: CatalogPurposeAction.UPDATE,
+  attach: CatalogPurposeAction.ATTACH,
+  detach: CatalogPurposeAction.DETACH,
+  preview_retire: CatalogPurposeAction.PREVIEW_RETIRE,
+  retire: CatalogPurposeAction.RETIRE,
+  undo_retire: CatalogPurposeAction.UNDO_RETIRE
+};
+var project2 = { projectId: artifactIdentifier };
+var tag = { ...project2, tagId: artifactIdentifier };
+var mutation2 = { commandId: artifactIdentifier };
+var versionedMutation = { ...mutation2, expectedVersion: artifactVersion };
+var work = { workId: artifactIdentifier, workKind: workKindSchema };
+var optionalWork = { workId: work.workId.optional(), workKind: work.workKind.optional() };
+var color = external_exports.string().regex(/^#[0-9A-Fa-f]{6}$/u);
+var optionalEdits = { name: purposeName.optional(), color: color.optional() };
+var inputSchema5 = external_exports.strictObject({
+  action: external_exports.enum(Object.keys(actions3)),
+  ...project2,
+  tagId: tag.tagId.optional().describe("\u672C\u9879\u76EE\u7684\u6807\u7B7E ID\u3002\u9664 list \u548C create \u5916\u5FC5\u586B\u3002"),
+  commandId: mutation2.commandId.optional().describe("\u5199\u5165\u5FC5\u586B\u3002\u91CD\u8BD5\u4F7F\u7528\u76F8\u540C ID \u548C\u53C2\u6570\u3002"),
+  name: optionalEdits.name.describe("create \u5FC5\u586B\u3002update \u53EF\u6539\u540D\u3002"),
+  color: optionalEdits.color.describe("create \u6216 update \u4F7F\u7528\u7684\u989C\u8272\uFF0C\u683C\u5F0F\u4E3A #RRGGBB\u3002"),
+  workId: optionalWork.workId.describe("\u4F5C\u54C1 ID\u3002attach \u548C detach \u5FC5\u586B\uFF0Ccreate \u53EF\u6307\u5B9A\u3002"),
+  workKind: optionalWork.workKind.describe("\u4F5C\u54C1\u5F62\u5F0F\u3002\u4E0E workId \u540C\u65F6\u63D0\u4F9B\u3002"),
+  expectedVersion: versionedMutation.expectedVersion.optional().describe("update\u3001retire \u6216 undo_retire \u5FC5\u586B\uFF0C\u4F7F\u7528\u6807\u7B7E\u5F53\u524D version\u3002")
+});
+var operations5 = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({ action: external_exports.literal("list"), ...project2 }),
+  external_exports.strictObject({
+    action: external_exports.literal("create"),
+    ...project2,
+    ...mutation2,
+    name: purposeName,
+    color: optionalEdits.color,
+    ...optionalWork
+  }).refine(({ workId, workKind }) => workId === void 0 === (workKind === void 0)),
+  external_exports.strictObject({
+    action: external_exports.literal("update"),
+    ...tag,
+    ...versionedMutation,
+    ...optionalEdits
+  }).refine(({ name: name3, color: color2 }) => name3 !== void 0 || color2 !== void 0),
+  external_exports.strictObject({ action: external_exports.enum(["attach", "detach"]), ...tag, ...work, ...mutation2 }),
+  external_exports.strictObject({ action: external_exports.literal("preview_retire"), ...tag }),
+  external_exports.strictObject({ action: external_exports.enum(["retire", "undo_retire"]), ...tag, ...versionedMutation })
+]);
+function registerTagManage(server2, options) {
+  server2.registerTool(
+    "tag_manage",
+    {
+      title: "\u7BA1\u7406\u9879\u76EE\u4F5C\u54C1\u6807\u7B7E",
+      description: "list \u67E5\u770B\u9879\u76EE\u6807\u7B7E\u3002create \u6309\u540D\u79F0\u65B0\u5EFA\u6216\u590D\u7528\u6D3B\u8DC3\u6807\u7B7E\uFF0C\u53EF\u540C\u65F6\u7ED9\u4E00\u4EF6\u4F5C\u54C1\u52A0\u4E0A\u6807\u7B7E\u3002update \u4FEE\u6539\u6807\u7B7E\u540D\u79F0\u6216\u989C\u8272\u3002attach \u548C detach \u8C03\u6574\u5355\u4EF6\u4F5C\u54C1\u3002\u505C\u7528\u524D\u5148\u7528 preview_retire \u6838\u5BF9\u5F71\u54CD\u4EF6\u6570\u548C\u7248\u672C\uFF0C\u518D\u7528 retire\uFF0Cundo_retire \u53EF\u64A4\u9500\u8FD9\u6B21\u505C\u7528\u3002\u5199\u5165\u91CD\u8BD5\u4F7F\u7528\u76F8\u540C commandId \u548C\u53C2\u6570\u3002",
+      inputSchema: inputSchema5,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        if (!operations5.safeParse(input2).success) {
+          throw invalidArgument("\u8BF7\u6309\u6807\u7B7E\u64CD\u4F5C\u586B\u5199\u6807\u7B7E\u3001\u4F5C\u54C1\u548C\u7248\u672C\u53C2\u6570\u3002\u5199\u5165\u987B\u63D0\u4F9B commandId\u3002");
+        }
+        const { purposes, purpose: purpose2, affectedWorks, created } = await callModelRpc(
+          options,
+          BoardCatalogService.method.managePurpose,
+          {
+            action: actions3[input2.action],
+            projectId: input2.projectId,
+            commandId: input2.commandId,
+            purposeId: input2.tagId,
+            name: input2.name,
+            color: input2.color,
+            workId: input2.workId,
+            workKind: input2.workKind && workKinds[input2.workKind],
+            expectedVersion: modelVersion(input2.expectedVersion)
+          },
+          signal
+        );
+        return {
+          content: [],
+          structuredContent: {
+            ok: true,
+            data: {
+              projectId: input2.projectId,
+              tags: purposes.map(describeTag),
+              tag: purpose2 && describeTag(purpose2),
+              workId: input2.workId,
+              workKind: input2.workKind,
+              affectedWorks,
+              created
+            }
+          }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
+// src/entrypoints/mcp/artifact-read.ts
+import { Buffer as Buffer7 } from "node:buffer";
+
 // src/entrypoints/mcp/artifact-read-page.ts
+import { Buffer as Buffer6 } from "node:buffer";
 var maxIds = 10;
 var maxRows = 20;
 var defaultRows = 10;
@@ -55632,9 +56275,9 @@ var cursorSchema2 = external_exports.tuple([
 function cursorFields({ cursor: _cursor, ...fields2 }) {
   return JSON.stringify(Object.entries(fields2).sort(([a], [b]) => a.localeCompare(b)));
 }
-function decodeCursor(cursor) {
+function decodeCursor(cursor2) {
   try {
-    return cursorSchema2.parse(JSON.parse(Buffer6.from(cursor, "base64url").toString("utf8")));
+    return cursorSchema2.parse(JSON.parse(Buffer6.from(cursor2, "base64url").toString("utf8")));
   } catch (error62) {
     throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u65E0\u6548\u3002", { cause: error62 });
   }
@@ -55642,11 +56285,11 @@ function decodeCursor(cursor) {
 function readPage2(args, revision3, bytes) {
   return readPageForScope(cursorFields(args), revision3, bytes, args.limit, args.cursor);
 }
-function readPageForScope(scope3, revision3, bytes, limit, cursor) {
+function readPageForScope(scope3, revision3, bytes, limit, cursor2) {
   const encode3 = (offset2, inner = 0) => Buffer6.from(JSON.stringify([scope3, revision3, offset2, inner]), "utf8").toString("base64url");
   let position = { offset: 0 };
-  if (cursor) {
-    const [previousScope, previousRevision, offset2, inner] = decodeCursor(cursor);
+  if (cursor2) {
+    const [previousScope, previousRevision, offset2, inner] = decodeCursor(cursor2);
     if (scope3 !== previousScope) {
       throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u5C5E\u4E8E\u4E0D\u540C\u7684\u76EE\u6807\u6216\u67E5\u8BE2\u8303\u56F4\u3002");
     }
@@ -55838,12 +56481,12 @@ var ArtifactReadData = class {
     }
     return page;
   }
-  async assets(cursor, limit) {
+  async assets(cursor2, limit) {
     const { boardId: boardId3, options, signal } = this;
     const { assets, nextCursor } = await callModelRpc(
       options,
       listBoardAssets,
-      { boardId: boardId3, cursor, limit },
+      { boardId: boardId3, cursor: cursor2, limit },
       signal,
       replyBytes
     );
@@ -56167,7 +56810,7 @@ function markupText(markup) {
       continue;
     }
     if ("attrs" in node2 && node2.attrs.some(
-      ({ name: name2, value }) => name2 === "hidden" || name2 === "aria-hidden" && value === "true"
+      ({ name: name3, value }) => name3 === "hidden" || name3 === "aria-hidden" && value === "true"
     )) {
       continue;
     }
@@ -56471,12 +57114,12 @@ var maximumAssetBytes = 20 * 1024 * 1024;
 var pathBoard = /^[A-Za-z0-9_-]{1,128}$/u;
 var historyCursor = /^(0|[1-9]\d{0,19})\.(0|[1-9]\d{0,19})\.([A-Za-z0-9_-]+)\.(\d{1,2})$/u;
 async function readAssets(data, args) {
-  const { boardId: boardId3, cursor, limit } = args;
+  const { boardId: boardId3, cursor: cursor2, limit } = args;
   const prefix = Buffer7.from(boardId3, "utf8").toString("base64url") + ".";
-  if (cursor && !cursor.startsWith(prefix)) {
+  if (cursor2 && !cursor2.startsWith(prefix)) {
     throw new ArtifactReadFailure("INVALID_CURSOR", "\u7D20\u6750\u6E38\u6807\u5C5E\u4E8E\u4E0D\u540C\u7684\u767D\u677F\u3002");
   }
-  const { assets, nextCursor } = await data.assets(cursor?.slice(prefix.length), limit);
+  const { assets, nextCursor } = await data.assets(cursor2?.slice(prefix.length), limit);
   return requireReadBudget(
     {
       boardId: boardId3,
@@ -56720,6 +57363,13 @@ var allowedPanelOperations = [
   protobufOperation(BoardCatalogService.method.listBoards),
   protobufOperation(BoardCatalogService.method.listWorks),
   protobufOperation(BoardCatalogService.method.listFolder),
+  protobufOperation(BoardCatalogService.method.listProjects),
+  protobufOperation(BoardCatalogService.method.resolveProject),
+  protobufOperation(BoardCatalogService.method.managePurpose),
+  protobufOperation(BoardCatalogService.method.previewFolderDelete),
+  protobufOperation(BoardCatalogService.method.deleteFolder),
+  protobufOperation(BoardCatalogService.method.restoreFolder),
+  protobufOperation(BoardCatalogService.method.listDeletedFolders),
   protobufOperation(BoardCatalogService.method.createFolder),
   protobufOperation(BoardCatalogService.method.renameFolder),
   boardOperation(BoardCatalogService.method.moveBoardToFolder),
@@ -56753,9 +57403,9 @@ var allowedPanelOperations = [
     maximumBytes: panelMaximumBytes
   }
 ];
-var operations2 = new Map(allowedPanelOperations.map((entry) => [entry.route, entry]));
+var operations6 = new Map(allowedPanelOperations.map((entry) => [entry.route, entry]));
 function panelOperation(route) {
-  return operations2.get(route);
+  return operations6.get(route);
 }
 
 // src/entrypoints/mcp/artifact-export-tool.ts
@@ -57309,15 +57959,15 @@ async function messageEdit(options, boardId3, input2, signal) {
     }
   };
 }
-function feedbackReceipt(receipt, boardId3, commandId) {
-  if (receipt?.boardId !== boardId3 || receipt.commandId !== commandId) {
+function feedbackReceipt(receipt, boardId3, commandId2) {
+  if (receipt?.boardId !== boardId3 || receipt.commandId !== commandId2) {
     throw new BridgeError("UNAVAILABLE", "\u672A\u53D6\u5F97\u5BF9\u5E94\u64CD\u4F5C\u56DE\u6267\uFF0C\u8BF7\u6309 operationId \u6838\u5BF9\u3002");
   }
   switch (receipt.outcome.case) {
     case "applied": {
       const { threadId: threadId2, threadVersion, messageId, messageVersion, deleted } = receipt.outcome.value;
       return success2({
-        commandId,
+        commandId: commandId2,
         feedbackId: threadId2,
         threadId: threadId2,
         threadVersion: threadVersion.toString(),
@@ -57330,7 +57980,7 @@ function feedbackReceipt(receipt, boardId3, commandId) {
       const { reason, currentVersion } = receipt.outcome.value;
       const [code, message] = rejections5.get(reason) ?? ["UNAVAILABLE", "\u5907\u6CE8\u64CD\u4F5C\u88AB\u62D2\u7EDD\u3002"];
       return feedbackError(code, message, {
-        commandId,
+        commandId: commandId2,
         currentVersion: currentVersion?.toString()
       });
     }
@@ -57340,28 +57990,28 @@ function feedbackReceipt(receipt, boardId3, commandId) {
 }
 async function mutateFeedback(options, boardId3, input2, operation4, signal) {
   const legacy = input2.action === "reply" && !input2.commandId && !input2.operationId ? input2.replyId : void 0;
-  const commandId = legacy ?? modelCommandId(input2);
+  const commandId2 = legacy ?? modelCommandId(input2);
   const { receipt } = await callModelRpc(
     feedbackRpcOptions(options),
     FeedbackService.method.applyFeedback,
     {
       boardId: boardId3,
-      commandId,
+      commandId: commandId2,
       operation: operation4
     },
     signal
   );
-  return feedbackReceipt(receipt, boardId3, commandId);
+  return feedbackReceipt(receipt, boardId3, commandId2);
 }
 async function getReceipt(options, boardId3, input2, signal) {
-  const commandId = modelCommandId(input2);
+  const commandId2 = modelCommandId(input2);
   const { result } = await callModelRpc(
     feedbackRpcOptions(options),
     FeedbackService.method.getFeedbackReceipt,
-    { boardId: boardId3, commandId },
+    { boardId: boardId3, commandId: commandId2 },
     signal
   );
-  return result.case === "receipt" ? feedbackReceipt(result.value, boardId3, commandId) : success2({ commandId, state: "notRecorded" });
+  return result.case === "receipt" ? feedbackReceipt(result.value, boardId3, commandId2) : success2({ commandId: commandId2, state: "notRecorded" });
 }
 function proposalTarget(input2) {
   return {
@@ -57412,7 +58062,7 @@ async function chooseSuggestion(options, boardId3, input2, signal) {
     );
   }
   const method5 = BoardSuggestionService.method.chooseAgentBoardSuggestion;
-  const commandId = modelCommandId(input2);
+  const commandId2 = modelCommandId(input2);
   const result = await callModelRpc(
     {
       ...options,
@@ -57427,7 +58077,7 @@ async function chooseSuggestion(options, boardId3, input2, signal) {
     {
       ...proposalTarget(input2),
       boardId: boardId3,
-      commandId,
+      commandId: commandId2,
       agentId,
       taskId: required2(input2.taskId, "\u8BF7\u63D0\u4F9B artifact_activity \u8FD4\u56DE\u7684 taskId\u3002"),
       generation: required2(input2.generation, "\u8BF7\u63D0\u4F9B\u5F53\u524D\u5DE5\u4F5C\u533A generation\u3002"),
@@ -57437,13 +58087,13 @@ async function chooseSuggestion(options, boardId3, input2, signal) {
     maximumSuggestionReply
   );
   const { receipt } = result;
-  if (receipt?.commandId !== commandId || receipt.boardId !== boardId3) {
+  if (receipt?.commandId !== commandId2 || receipt.boardId !== boardId3) {
     throw new BridgeError("UNAVAILABLE", "\u672A\u53D6\u5F97\u8BE5\u5EFA\u8BAE\u7684\u4FDD\u5B58\u56DE\u6267\u3002");
   }
   if (receipt.outcome.case === "applied") {
     const { boardRevision, changedObjects, removedObjectIds } = receipt.outcome.value;
     return success2({
-      commandId,
+      commandId: commandId2,
       boardRevision: boardRevision?.toString(),
       changedIds: changedObjects.map(({ objectId }) => objectId),
       removedObjectIds
@@ -57452,22 +58102,22 @@ async function chooseSuggestion(options, boardId3, input2, signal) {
   return feedbackError(
     receipt.outcome.case === "conflict" ? "CONFLICT" : "INVALID_ARGUMENT",
     "\u672A\u4FDD\u5B58\u8BE5\u65B9\u6848\u7684\u66F4\u6539\u3002\u8BF7\u6838\u5BF9\u5DE5\u4F5C\u533A\u4EE3\u6B21\u3001\u5B9E\u9645\u5F71\u54CD\u8303\u56F4\u548C\u5EFA\u8BAE\u7248\u672C\u3002",
-    { commandId }
+    { commandId: commandId2 }
   );
 }
 async function withdrawSuggestion(options, boardId3, input2, signal) {
   const method5 = BoardSuggestionService.method.rejectBoardSuggestion;
-  const commandId = modelCommandId(input2);
+  const commandId2 = modelCommandId(input2);
   const result = await callModelRpc(
     options,
     method5,
-    { ...proposalTarget(input2), boardId: boardId3, commandId },
+    { ...proposalTarget(input2), boardId: boardId3, commandId: commandId2 },
     signal
   );
   if (!result.suggestion) {
     throw new BridgeError("UNAVAILABLE", "\u672A\u53D6\u5F97\u5EFA\u8BAE\u5173\u95ED\u786E\u8BA4\u3002");
   }
-  return success2({ commandId, proposal: toJson(method5.output, result) });
+  return success2({ commandId: commandId2, proposal: toJson(method5.output, result) });
 }
 async function submitSuggestion(options, boardId3, input2, signal) {
   const submit2 = options.submitSuggestion;
@@ -57610,7 +58260,7 @@ var version2 = external_exports.union([
   external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   external_exports.string().regex(/^(?:0|[1-9]\d{0,19})$/u)
 ]);
-var inputSchema3 = external_exports.strictObject({
+var inputSchema6 = external_exports.strictObject({
   action: external_exports.enum([
     "create",
     "move",
@@ -57629,6 +58279,7 @@ var inputSchema3 = external_exports.strictObject({
   artifactId: id2.optional(),
   boardId: id2.optional(),
   folderId: id2.optional(),
+  ...projectCreateFields,
   artifactIds: external_exports.array(id2).min(1).max(100).optional(),
   type: external_exports.literal("whiteboard").optional(),
   title: external_exports.string().trim().max(200).optional(),
@@ -57668,8 +58319,17 @@ var targetFields = ["boardId", "artifactId"];
 var versionFields = ["expectedEntryVersion", "entryVersion"];
 var managementFields = [...commandFields, ...targetFields, ...versionFields];
 var permittedFields = {
-  create: [...commandFields, "title", "type", "folderId"],
-  move: [...targetFields, "folderId"],
+  create: [
+    ...commandFields,
+    "title",
+    "type",
+    "folderId",
+    "projectId",
+    "hostRef",
+    "purposeNames",
+    "tagIds"
+  ],
+  move: [...targetFields, "folderId", "projectId"],
   duplicate: [...commandFields, ...targetFields, "title", "type"],
   rename: [...managementFields, "title"],
   pin: [...managementFields, "pinned"],
@@ -57803,10 +58463,16 @@ function artifact(board) {
     pinned: board.pinned,
     entryVersion: board.entryVersion?.toString(),
     updatedAtMillis: board.updatedAtMillis?.toString(),
-    canManage: board.canManage
+    canManage: board.canManage,
+    projectId: board.projectId,
+    projectName: board.projectName,
+    ...board.projectId && {
+      purposes: board.purposes.map(describePurpose),
+      tags: board.purposes.map(describeTag)
+    }
   };
 }
-function purged(outcome, commandId) {
+function purged(outcome, commandId2) {
   const deletedIds = [];
   const failures = [];
   for (const item of outcome.value.items) {
@@ -57817,49 +58483,49 @@ function purged(outcome, commandId) {
       failures.push({ artifactId: item.boardId, ...issue2(item.outcome.value.reason) });
     }
   }
-  return success3({ commandId, status: "purged", deletedIds, failures });
+  return success3({ commandId: commandId2, status: "purged", deletedIds, failures });
 }
-function reply(value, commandId) {
-  if (!value || value.commandId !== commandId) {
+function reply(value, commandId2) {
+  if (!value || value.commandId !== commandId2) {
     return failure2("COMMIT_RESULT_UNKNOWN", "\u672A\u786E\u8BA4\u547D\u4EE4\u56DE\u6267\uFF0C\u8BF7\u4F7F\u7528\u540C\u4E00\u547D\u4EE4 ID \u67E5\u8BE2 receipt\u3002", {
-      commandId
+      commandId: commandId2
     });
   }
   const outcome = value.outcome;
   switch (outcome.case) {
     case "created":
       return success3({
-        commandId,
+        commandId: commandId2,
         status: "created",
         artifact: artifact(outcome.value),
         folderId: value.folderId ?? null
       });
     case "changed":
-      return success3({ commandId, status: outcome.case, artifact: artifact(outcome.value) });
+      return success3({ commandId: commandId2, status: outcome.case, artifact: artifact(outcome.value) });
     case "rejected": {
       const reason = issue2(outcome.value.reason);
-      return failure2(reason.code, reason.message, { commandId, status: "rejected" });
+      return failure2(reason.code, reason.message, { commandId: commandId2, status: "rejected" });
     }
     case "purged":
-      return purged(outcome, commandId);
+      return purged(outcome, commandId2);
     case void 0:
       return failure2("COMMIT_RESULT_UNKNOWN", "\u56DE\u6267\u672A\u5305\u542B\u7ED3\u679C\uFF0C\u8BF7\u4F7F\u7528\u540C\u4E00\u547D\u4EE4 ID \u67E5\u8BE2 receipt\u3002", {
-        commandId
+        commandId: commandId2
       });
   }
 }
-async function readReceipt(options, commandId, signal) {
+async function readReceipt(options, commandId2, signal) {
   const { result } = await callModelRpc(
     options,
     routes.getCatalogCommandReceipt,
-    { commandId },
+    { commandId: commandId2 },
     signal,
     maximumCatalogResponse
   );
-  if (result.case === "notRecorded" && result.value.commandId === commandId) {
-    return success3({ commandId, status: "not_recorded" });
+  if (result.case === "notRecorded" && result.value.commandId === commandId2) {
+    return success3({ commandId: commandId2, status: "not_recorded" });
   }
-  return reply(result.case === "receipt" ? result.value : void 0, commandId);
+  return reply(result.case === "receipt" ? result.value : void 0, commandId2);
 }
 var archiveIssues = /* @__PURE__ */ new Map([
   [ArchiveImportRejectionReason.INVALID_ARCHIVE, ["INVALID_ARCHIVE", "\u65E0\u6CD5\u8BFB\u53D6\u6B64\u767D\u677F\u5907\u4EFD\u3002"]],
@@ -57876,9 +58542,9 @@ var archiveIssues = /* @__PURE__ */ new Map([
     ["COMMAND_ID_REUSE", "\u6B64\u547D\u4EE4 ID \u5DF2\u7528\u4E8E\u5176\u4ED6\u64CD\u4F5C\u3002"]
   ]
 ]);
-function archiveReply(value, commandId) {
-  const detail = { commandId, receiptKind: "archive" };
-  if (!value || value.commandId !== commandId) {
+function archiveReply(value, commandId2) {
+  const detail = { commandId: commandId2, receiptKind: "archive" };
+  if (!value || value.commandId !== commandId2) {
     return failure2(
       "COMMIT_RESULT_UNKNOWN",
       "\u672A\u786E\u8BA4\u5BFC\u5165\u56DE\u6267\uFF0C\u8BF7\u67E5\u8BE2 archive \u7C7B\u578B\u7684 receipt\u3002",
@@ -57913,18 +58579,18 @@ function archiveReply(value, commandId) {
       );
   }
 }
-async function readArchiveReceipt(options, commandId, signal) {
+async function readArchiveReceipt(options, commandId2, signal) {
   const { result } = await callModelRpc(
     options,
     BoardArchiveService.method.getArchiveImportReceipt,
-    { commandId },
+    { commandId: commandId2 },
     signal,
     maximumCatalogResponse
   );
-  if (result.case === "notRecorded" && result.value.commandId === commandId) {
-    return success3({ commandId, receiptKind: "archive", status: "not_recorded" });
+  if (result.case === "notRecorded" && result.value.commandId === commandId2) {
+    return success3({ commandId: commandId2, receiptKind: "archive", status: "not_recorded" });
   }
-  return archiveReply(result.case === "receipt" ? result.value : void 0, commandId);
+  return archiveReply(result.case === "receipt" ? result.value : void 0, commandId2);
 }
 async function decodeArchiveReply(response) {
   const bytes = await readModelBytes(response, maximumCatalogResponse);
@@ -57934,7 +58600,7 @@ async function decodeArchiveReply(response) {
   }
   return fromBinary(ImportBoardArchiveResponseSchema, bytes, { readUnknownFields: false });
 }
-function writeFailure(error62, options, commandId, receiptKind) {
+function writeFailure(error62, options, commandId2, receiptKind) {
   const result = modelToolFailure(error62, options.onError);
   if (result.structuredContent.error.code === "UNAVAILABLE") {
     if (receiptKind === "asset") {
@@ -57942,19 +58608,19 @@ function writeFailure(error62, options, commandId, receiptKind) {
         "COMMIT_RESULT_UNKNOWN",
         "\u5BFC\u5165\u7ED3\u679C\u672A\u786E\u8BA4\u3002\u8BF7\u7528\u540C\u4E00\u547D\u4EE4 ID \u4E0E\u539F\u59CB\u6587\u4EF6\u91CD\u8BD5\uFF0C\u6216\u67E5\u8BE2\u8D44\u4EA7\u5217\u8868\u3002",
         {
-          commandId,
+          commandId: commandId2,
           action: "asset-import"
         }
       );
     }
     return failure2("COMMIT_RESULT_UNKNOWN", "\u547D\u4EE4\u7ED3\u679C\u672A\u786E\u8BA4\u3002\u8BF7\u4F7F\u7528\u540C\u4E00\u547D\u4EE4 ID \u67E5\u8BE2\u56DE\u6267\u3002", {
-      commandId,
+      commandId: commandId2,
       receiptKind
     });
   }
   return result;
 }
-async function importArchive(options, input2, commandId, signal) {
+async function importArchive(options, input2, commandId2, signal) {
   if (!options.readArchiveFile) {
     return failure2("UNSUPPORTED", "\u5F53\u524D\u6A21\u578B\u5165\u53E3\u6CA1\u6709\u672C\u673A\u5907\u4EFD\u8BFB\u53D6\u6743\u9650\u3002\u53EF\u901A\u8FC7\u5DE5\u4F5C\u53F0\u5BFC\u5165\u5907\u4EFD\u3002");
   }
@@ -57978,15 +58644,15 @@ async function importArchive(options, input2, commandId, signal) {
         route: archiveImportRoute,
         method: "POST",
         mediaType: archiveMediaType,
-        commandId,
+        commandId: commandId2,
         body
       },
       signal
     );
     const { receipt } = await decodeArchiveReply(response);
-    return archiveReply(receipt, commandId);
+    return archiveReply(receipt, commandId2);
   } catch (error62) {
-    return writeFailure(error62, options, commandId, "archive");
+    return writeFailure(error62, options, commandId2, "archive");
   }
 }
 var assetIssues = /* @__PURE__ */ new Map([
@@ -57996,9 +58662,9 @@ var assetIssues = /* @__PURE__ */ new Map([
   [BoardAssetRejection.NOT_FOUND, ["NOT_FOUND", "\u8BE5\u767D\u677F\u8D44\u6E90\u4E0D\u5B58\u5728\u6216\u5DF2\u79FB\u9664\u3002"]],
   [BoardAssetRejection.REFERENCE_IN_USE, ["REFERENCE_IN_USE", "\u6B64\u8D44\u6E90\u4ECD\u88AB\u767D\u677F\u6216\u5386\u53F2\u5185\u5BB9\u5F15\u7528\u3002"]]
 ]);
-function assetRejection(boardId3, reason, commandId) {
+function assetRejection(boardId3, reason, commandId2) {
   const [code, message] = assetIssues.get(reason) ?? ["REJECTED", "\u670D\u52A1\u62D2\u7EDD\u8D44\u6E90\u64CD\u4F5C\u3002"];
-  return failure2(code, message, { boardId: boardId3, commandId });
+  return failure2(code, message, { boardId: boardId3, commandId: commandId2 });
 }
 function assetReference({ assetId, src, mediaType: mediaType2, byteLength }) {
   return { assetId, src, mediaType: mediaType2, byteLength };
@@ -58010,7 +58676,7 @@ async function importAsset(options, input2, boardId3, signal) {
   if (!input2.assetPath?.trim()) {
     throw invalidArgument("\u8BF7\u63D0\u4F9B\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u5A92\u4F53\u6587\u4EF6\u8DEF\u5F84\u3002");
   }
-  const commandId = requireAlias(input2.commandId, input2.operationId, "\u7A33\u5B9A\u547D\u4EE4 ID");
+  const commandId2 = requireAlias(input2.commandId, input2.operationId, "\u7A33\u5B9A\u547D\u4EE4 ID");
   const content = await options.readAssetFile(input2.assetPath, signal);
   if (!content.byteLength) {
     throw invalidArgument("\u5A92\u4F53\u6587\u4EF6\u4E3A\u7A7A\u3002");
@@ -58022,27 +58688,27 @@ async function importAsset(options, input2, boardId3, signal) {
     const { result } = await callModelRpc(
       options,
       BoardArchiveService.method.importBoardAsset,
-      { boardId: boardId3, commandId, content },
+      { boardId: boardId3, commandId: commandId2, content },
       signal,
       maximumCatalogResponse
     );
     if (result.case === "asset") {
       return success3({
         boardId: boardId3,
-        commandId,
+        commandId: commandId2,
         status: "imported",
         asset: assetReference(result.value)
       });
     }
     if (result.case === "rejected") {
-      return assetRejection(boardId3, result.value, commandId);
+      return assetRejection(boardId3, result.value, commandId2);
     }
     return failure2("COMMIT_RESULT_UNKNOWN", "\u5BFC\u5165\u7ED3\u679C\u4E0D\u660E\u3002\u8BF7\u4FDD\u7559\u540C\u4E00\u547D\u4EE4 ID \u4E0E\u539F\u6587\u4EF6\u91CD\u8BD5\u3002", {
       boardId: boardId3,
-      commandId
+      commandId: commandId2
     });
   } catch (error62) {
-    return writeFailure(error62, options, commandId, "asset");
+    return writeFailure(error62, options, commandId2, "asset");
   }
 }
 function assetDeleteUnknown(boardId3, assetId) {
@@ -58092,12 +58758,20 @@ async function manageAsset(options, input2, signal) {
   }
   return deleteAsset(options, boardId3, input2.assetId, signal);
 }
-async function catalogueWrite(options, input2, commandId, signal) {
+async function catalogueWrite(options, input2, commandId2, signal) {
   if (input2.action === "create") {
     return callModelRpc(
       { dispatch: options.dispatchCreateBoard ?? options.dispatch },
       routes.createBoard,
-      { commandId, title: input2.title ?? "", folderId: input2.folderId },
+      {
+        commandId: commandId2,
+        title: input2.title ?? "",
+        folderId: input2.folderId,
+        projectId: input2.projectId,
+        hostRef: input2.hostRef,
+        purposeNames: input2.purposeNames,
+        tagIds: input2.tagIds
+      },
       signal,
       maximumCatalogResponse
     );
@@ -58106,7 +58780,7 @@ async function catalogueWrite(options, input2, commandId, signal) {
     return callModelRpc(
       options,
       routes.purgeBoards,
-      { commandId, targets: purgeTargets(input2) },
+      { commandId: commandId2, targets: purgeTargets(input2) },
       signal,
       maximumCatalogResponse
     );
@@ -58119,13 +58793,13 @@ async function catalogueWrite(options, input2, commandId, signal) {
     return callModelRpc(
       options,
       routes.duplicateBoard,
-      { commandId, sourceBoardId: boardId3 },
+      { commandId: commandId2, sourceBoardId: boardId3 },
       signal,
       maximumCatalogResponse
     );
   }
   const request = {
-    commandId,
+    commandId: commandId2,
     boardId: boardId3,
     expectedEntryVersion: targetVersion(input2),
     operation: operation2(input2)
@@ -58138,14 +58812,17 @@ async function moveBoard(options, input2, signal) {
     const moved = await callModelRpc(
       options,
       routes.moveBoardToFolder,
-      { boardId: boardId3, folderId: input2.folderId },
+      { boardId: boardId3, folderId: input2.folderId, projectId: input2.projectId },
       signal,
       maximumCatalogResponse
     );
-    if (moved.boardId !== boardId3 || moved.folderId !== input2.folderId) {
+    const checkFolder = input2.folderId !== void 0 || input2.projectId === void 0;
+    const wrongFolder = checkFolder && moved.folderId !== input2.folderId;
+    const wrongProject = input2.projectId !== void 0 && moved.projectId !== input2.projectId;
+    if (moved.boardId !== boardId3 || wrongProject || wrongFolder) {
       throw new BridgeError("UNAVAILABLE", "\u672A\u786E\u8BA4\u767D\u677F\u7684\u76EE\u6807\u5F52\u5C5E\u3002");
     }
-    return success3({ boardId: boardId3, folderId: moved.folderId ?? null });
+    return success3({ boardId: boardId3, folderId: moved.folderId ?? null, projectId: moved.projectId });
   } catch (error62) {
     if (error62 instanceof BridgeError && error62.code !== "UNAVAILABLE") {
       throw error62;
@@ -58166,18 +58843,18 @@ async function manageArtifact(options, input2, signal) {
   if (input2.action === "move") {
     return moveBoard(options, input2, signal);
   }
-  const commandId = requireAlias(input2.commandId, input2.operationId, "\u7A33\u5B9A\u547D\u4EE4 ID");
+  const commandId2 = requireAlias(input2.commandId, input2.operationId, "\u7A33\u5B9A\u547D\u4EE4 ID");
   if (input2.action === "receipt") {
-    return input2.receiptKind === "archive" ? readArchiveReceipt(options, commandId, signal) : readReceipt(options, commandId, signal);
+    return input2.receiptKind === "archive" ? readArchiveReceipt(options, commandId2, signal) : readReceipt(options, commandId2, signal);
   }
   if (input2.action === "import") {
-    return importArchive(options, input2, commandId, signal);
+    return importArchive(options, input2, commandId2, signal);
   }
   try {
-    const { receipt } = await catalogueWrite(options, input2, commandId, signal);
-    return reply(receipt, commandId);
+    const { receipt } = await catalogueWrite(options, input2, commandId2, signal);
+    return reply(receipt, commandId2);
   } catch (error62) {
-    return writeFailure(error62, options, commandId, "catalog");
+    return writeFailure(error62, options, commandId2, "catalog");
   }
 }
 function registerArtifactManageTool(server2, options) {
@@ -58185,8 +58862,8 @@ function registerArtifactManageTool(server2, options) {
     "artifact_manage",
     {
       title: "\u7BA1\u7406\u767D\u677F\u53CA\u56DE\u6536\u7AD9",
-      description: "\u7BA1\u7406\u767D\u677F\u4E0E\u56DE\u6536\u7AD9\uFF0C\u5BFC\u5165\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u5907\u4EFD ZIP\uFF0C\u6216\u5BFC\u5165\u3001\u5217\u51FA\u3001\u79FB\u9664\u767D\u677F\u8D44\u6E90\u3002create \u53EF\u7ED9 folderId\uFF0C\u521B\u5EFA\u56DE\u6267\u8FD4\u56DE\u5F53\u65F6\u7684\u5F52\u5C5E\u3002move \u6309 boardId \u548C\u53EF\u9009 folderId \u8BBE\u7F6E\u5F52\u5C5E\uFF0C\u7701\u7565\u76EE\u5F55\u8868\u793A\u79FB\u56DE\u6839\uFF0C\u53EF\u7528 folder_list \u6838\u5BF9\u540E\u91CD\u8BD5\u3002\u5176\u4ED6\u76EE\u5F55\u9879\u4FEE\u6539\u4F7F\u7528 artifact_list \u6216\u56DE\u6267\u4E2D\u7684 entryVersion\uFF0C\u6279\u91CF\u5220\u9664\u9700\u7ED9\u5404\u76EE\u6807\u7248\u672C\u3002\u9664 move \u5916\u7684\u76EE\u5F55\u9879\u5199\u5165\u548C\u5BFC\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u53EF\u67E5\u8BE2 receipt\uFF0C\u5907\u4EFD\u5BFC\u5165\u56DE\u6267\u6307\u5B9A receiptKind=archive\u3002",
-      inputSchema: inputSchema3,
+      description: "\u7BA1\u7406\u767D\u677F\u4E0E\u56DE\u6536\u7AD9\uFF0C\u5BFC\u5165\u7528\u6237\u6307\u5B9A\u7684\u672C\u673A\u5907\u4EFD ZIP\uFF0C\u6216\u5BFC\u5165\u3001\u5217\u51FA\u3001\u79FB\u9664\u767D\u677F\u8D44\u6E90\u3002create \u53EF\u6309 projectId \u6216\u5DF2\u786E\u8BA4\u7684 hostRef \u5F52\u5165\u9879\u76EE\uFF0C\u6309\u9700\u4F20 folderId \u548C\u9879\u76EE\u5DF2\u6709\u7684 tagIds\uFF0C\u517C\u5BB9\u65E7 purposeNames\u3002\u56DE\u6267\u8FD4\u56DE\u5B9E\u9645\u5F52\u5C5E\u3002move \u6309 boardId \u548C\u76EE\u6807 projectId\u3001folderId \u8BBE\u7F6E\u5F52\u5C5E\uFF0C\u7701\u7565\u6587\u4EF6\u5939\u8868\u793A\u79FB\u81F3\u76EE\u6807\u6839\uFF0C\u53EF\u7528 folder_list \u6838\u5BF9\u540E\u91CD\u8BD5\u3002\u5176\u4ED6\u76EE\u5F55\u9879\u4FEE\u6539\u4F7F\u7528 artifact_list \u6216\u56DE\u6267\u4E2D\u7684 entryVersion\uFF0C\u6279\u91CF\u5220\u9664\u9700\u7ED9\u5404\u76EE\u6807\u7248\u672C\u3002\u9664 move \u5916\u7684\u76EE\u5F55\u9879\u5199\u5165\u548C\u5BFC\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u53EF\u67E5\u8BE2 receipt\uFF0C\u5907\u4EFD\u5BFC\u5165\u56DE\u6267\u6307\u5B9A receiptKind=archive\u3002",
+      inputSchema: inputSchema6,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -58207,7 +58884,7 @@ function registerArtifactManageTool(server2, options) {
 
 // src/entrypoints/mcp/artifact-share-tool.ts
 var id3 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var inputSchema4 = external_exports.object({
+var inputSchema7 = external_exports.object({
   artifactId: id3.optional(),
   boardId: id3.optional(),
   action: external_exports.enum([
@@ -58230,7 +58907,7 @@ var inputSchema4 = external_exports.object({
   operationId: id3.optional(),
   expectedVersion: artifactVersion.optional().describe("\u5206\u4EAB\u914D\u7F6E\u7248\u672C\u3002\u8C03\u7528\u65B9\u63D0\u4F9B commandId \u65F6\u540C\u65F6\u586B\u5199\uFF0C\u91CD\u8BD5\u6CBF\u7528\u539F\u503C\u3002")
 }).strict();
-var methods = BoardSharingService.method;
+var methods2 = BoardSharingService.method;
 var wireRole = {
   editor: SharingRole.EDITOR,
   commenter: SharingRole.COMMENTER,
@@ -58343,7 +59020,7 @@ function change(input2) {
   }
 }
 async function readState(options, boardId3, signal) {
-  const { sharing } = await callModelRpc(options, methods.getBoardSharing, { boardId: boardId3 }, signal);
+  const { sharing } = await callModelRpc(options, methods2.getBoardSharing, { boardId: boardId3 }, signal);
   if (sharing?.boardId !== boardId3 || sharing.version === void 0) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u5206\u4EAB\u670D\u52A1\u8FD4\u56DE\u7684\u72B6\u6001\u4E0D\u5B8C\u6574\u3002");
   }
@@ -58368,9 +59045,9 @@ function presentState(sharing, invitationRole) {
     canComment: sharing.canComment,
     links: sharing.links.map(({ role, enabled }) => ({ role: roleName.get(role), enabled })),
     members: sharing.members.map(
-      ({ actorId, name: name2, role, removed, active, online, lastSeenAtMillis }) => ({
+      ({ actorId, name: name3, role, removed, active, online, lastSeenAtMillis }) => ({
         id: actorId,
-        name: name2,
+        name: name3,
         role: roleName.get(role),
         removed,
         active,
@@ -58382,23 +59059,23 @@ function presentState(sharing, invitationRole) {
     ...listenerFailure ? { listenerFailure } : {}
   };
 }
-async function readReceipt2(options, boardId3, commandId, signal) {
+async function readReceipt2(options, boardId3, commandId2, signal) {
   const { receipt } = await callModelRpc(
     options,
-    methods.getBoardSharingReceipt,
-    { boardId: boardId3, commandId },
+    methods2.getBoardSharingReceipt,
+    { boardId: boardId3, commandId: commandId2 },
     signal
   );
-  assertReceipt(receipt, boardId3, commandId);
+  assertReceipt(receipt, boardId3, commandId2);
   return receipt;
 }
-function assertReceipt(receipt, boardId3, commandId) {
+function assertReceipt(receipt, boardId3, commandId2) {
   if (!receipt) {
     return;
   }
   const outcome = receipt.outcome;
   const applied = outcome.case === "applied" && outcome.value.version !== void 0;
-  const matches2 = receipt.boardId === boardId3 && receipt.commandId === commandId;
+  const matches2 = receipt.boardId === boardId3 && receipt.commandId === commandId2;
   const complete = applied || outcome.case === "rejected";
   if (!matches2 || !complete) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u5206\u4EAB\u670D\u52A1\u8FD4\u56DE\u7684\u56DE\u6267\u4E0E\u8BF7\u6C42\u4E0D\u5339\u914D\u3002");
@@ -58412,7 +59089,7 @@ function missingConfirmation(options, error62) {
 }
 async function submit(options, command, signal) {
   try {
-    const { receipt } = await callModelRpc(options, methods.updateBoardSharing, command, signal);
+    const { receipt } = await callModelRpc(options, methods2.updateBoardSharing, command, signal);
     assertReceipt(receipt, command.boardId, command.commandId);
     if (receipt) {
       return receipt;
@@ -58460,9 +59137,9 @@ async function share(input2, options, signal) {
     return ok(presentState(await readState(options, boardId3, signal), invite));
   }
   if (input2.action === "receipt") {
-    const commandId2 = modelCommandId(input2);
-    const receipt2 = await readReceipt2(options, boardId3, commandId2, signal);
-    const details2 = { boardId: boardId3, commandId: commandId2, recorded: Boolean(receipt2) };
+    const commandId3 = modelCommandId(input2);
+    const receipt2 = await readReceipt2(options, boardId3, commandId3, signal);
+    const details2 = { boardId: boardId3, commandId: commandId3, recorded: Boolean(receipt2) };
     return receipt2 ? showOutcome(receipt2, details2) : ok(details2);
   }
   const operation4 = change(input2);
@@ -58471,11 +59148,11 @@ async function share(input2, options, signal) {
   if (supplied !== void 0 && requestedVersion === void 0) {
     throw invalidArgument("\u63D0\u4F9B\u547D\u4EE4 ID \u65F6\u8BF7\u540C\u65F6\u586B\u5199\u539F\u5206\u4EAB\u7248\u672C expectedVersion\u3002");
   }
-  const commandId = supplied ?? options.allocateId();
-  const expectedVersion = requestedVersion ?? (await readState(options, boardId3, signal)).version;
-  const command = { boardId: boardId3, commandId, expectedVersion, operation: operation4 };
+  const commandId2 = supplied ?? options.allocateId();
+  const expectedVersion2 = requestedVersion ?? (await readState(options, boardId3, signal)).version;
+  const command = { boardId: boardId3, commandId: commandId2, expectedVersion: expectedVersion2, operation: operation4 };
   const receipt = await submit(options, command, signal);
-  const details = { boardId: boardId3, commandId, expectedVersion: expectedVersion.toString() };
+  const details = { boardId: boardId3, commandId: commandId2, expectedVersion: expectedVersion2.toString() };
   if (!receipt) {
     return fail(
       "COMMIT_RESULT_UNKNOWN",
@@ -58504,7 +59181,7 @@ function registerArtifactShareTool(server2, options) {
     {
       title: "\u7BA1\u7406\u767D\u677F\u5206\u4EAB",
       description: "\u67E5\u8BE2\u72B6\u6001\u3001\u5F00\u542F\u6216\u505C\u6B62\u5206\u4EAB\u3001\u91CD\u7F6E\u9080\u8BF7\u3001\u542F\u7528\u6216\u5173\u95ED\u89D2\u8272\u94FE\u63A5\u3001\u4FEE\u6539\u6216\u79FB\u9664\u6210\u5458\uFF0C\u4EE5\u53CA\u6062\u590D\u8BBF\u95EE\u6216\u5220\u9664\u5DF2\u79FB\u9664\u6210\u5458\u8BB0\u5F55\u3002status \u6307\u5B9A role \u53EF\u8BFB\u53D6\u8BE5\u9080\u8BF7\u94FE\u63A5\u3002\u82E5\u8FD4\u56DE listenerFailure\uFF0C\u6392\u9664\u6545\u969C\u540E\u7528\u76F8\u540C access \u6267\u884C start \u91CD\u8BD5\u3002start \u7F3A\u7701\u4EC5\u672C\u673A\uFF0C\u53EA\u6709\u6307\u5B9A access=lan \u624D\u5F00\u542F\u5C40\u57DF\u7F51\u3002reset \u4E0D\u6307\u5B9A role \u65F6\u91CD\u7F6E\u5168\u90E8\u9080\u8BF7\u3002\u5199\u64CD\u4F5C\u987B\u7531\u6240\u6709\u8005\u8C03\u7528\u3002\u53EF\u7528 receipt \u548C\u539F\u547D\u4EE4 ID \u67E5\u8BE2\u56DE\u6267\u3002",
-      inputSchema: inputSchema4,
+      inputSchema: inputSchema7,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -58532,7 +59209,18 @@ function registerArtifactTools(server2, options) {
 }
 
 // src/entrypoints/mcp/html-page-tool.ts
-var readSchema = external_exports.discriminatedUnion("action", [
+var cursor = external_exports.string().min(1).max(4096).optional();
+var pageSize2 = external_exports.number().int().min(1).max(20).optional();
+var readSchema = external_exports.strictObject({
+  action: external_exports.enum(["note", "source", "versions"]),
+  pageId: artifactIdentifier,
+  noteId: artifactIdentifier.optional(),
+  revision: artifactVersion.optional(),
+  cursor,
+  beforeRevision: artifactVersion.optional(),
+  pageSize: pageSize2
+});
+var readOperations = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({
     action: external_exports.literal("note"),
     pageId: artifactIdentifier,
@@ -58542,25 +59230,38 @@ var readSchema = external_exports.discriminatedUnion("action", [
     action: external_exports.literal("source"),
     pageId: artifactIdentifier,
     revision: artifactVersion.optional(),
-    cursor: external_exports.string().min(1).max(4096).optional()
+    cursor
   }),
   external_exports.strictObject({
     action: external_exports.literal("versions"),
     pageId: artifactIdentifier,
     beforeRevision: artifactVersion.optional(),
-    pageSize: external_exports.number().int().min(1).max(20).optional()
+    pageSize: pageSize2
   })
 ]);
 var target = { pageId: artifactIdentifier, commandId: artifactIdentifier };
 var entryTarget = { ...target, expectedEntryVersion: artifactVersion };
 var title = external_exports.string().trim().min(1).max(200);
 var source = external_exports.string().min(1).max(900 * 1024);
-var writeSchema = external_exports.discriminatedUnion("action", [
+var writeSchema = external_exports.strictObject({
+  action: external_exports.enum(["create", "save", "rename", "pin", "move", "trash", "restore", "purge"]),
+  commandId: artifactIdentifier,
+  pageId: artifactIdentifier.optional(),
+  title: title.optional(),
+  source: source.optional(),
+  ...projectCreateFields,
+  folderId: folderIdSchema.optional(),
+  expectedRevision: artifactVersion.optional(),
+  expectedEntryVersion: artifactVersion.optional(),
+  pinned: external_exports.boolean().optional()
+});
+var writeOperations = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({
     action: external_exports.literal("create"),
     commandId: artifactIdentifier,
     title,
     source,
+    ...projectCreateFields,
     folderId: folderIdSchema.optional()
   }),
   external_exports.strictObject({
@@ -58574,6 +59275,7 @@ var writeSchema = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({
     action: external_exports.literal("move"),
     ...entryTarget,
+    projectId: artifactIdentifier.optional(),
     folderId: folderIdSchema.optional()
   }),
   external_exports.strictObject({ action: external_exports.enum(["trash", "restore", "purge"]), ...entryTarget })
@@ -58600,7 +59302,7 @@ function operation3(input2) {
     case "pin":
       return { case: "pinned", value: input2.pinned };
     case "move":
-      return { case: "move", value: { folderId: input2.folderId } };
+      return { case: "move", value: { folderId: input2.folderId, projectId: input2.projectId } };
     case "trash":
     case "restore":
     case "purge":
@@ -58648,24 +59350,24 @@ async function readHtmlPage(input2, options, signal) {
 async function writeHtmlPage(input2, options, signal) {
   const { createHtmlPage, saveHtmlPage, manageHtmlPage } = HtmlPageService.method;
   if (input2.action === "create") {
-    const { commandId, title: title2, source: source2, folderId } = input2;
+    const { commandId: commandId2, title: title2, source: source2, folderId: folderId2, projectId, hostRef, purposeNames, tagIds } = input2;
     const { page } = await callModelRpc(
       options,
       createHtmlPage,
-      { commandId, title: title2, source: source2, folderId },
+      { commandId: commandId2, title: title2, source: source2, folderId: folderId2, projectId, hostRef, purposeNames, tagIds },
       signal
     );
     const record2 = pageRecord(page);
     return { page: record2.entry, revision: record2.revision };
   }
   if (input2.action === "save") {
-    const { pageId, commandId, expectedRevision, source: source2 } = input2;
+    const { pageId, commandId: commandId2, expectedRevision, source: source2 } = input2;
     const { page } = await callModelRpc(
       options,
       saveHtmlPage,
       {
         pageId,
-        commandId,
+        commandId: commandId2,
         expectedRevision: modelVersion(expectedRevision),
         source: source2
       },
@@ -58699,8 +59401,13 @@ function registerHtmlPageTools(server2, options) {
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async (input2, { signal }) => {
+    async (args, { signal }) => {
       try {
+        const operation4 = readOperations.safeParse(args);
+        if (!operation4.success) {
+          throw invalidArgument("\u8BF7\u6309 HTML \u8BFB\u53D6\u65B9\u5F0F\u586B\u5199\u9875 ID\u3001\u5907\u6CE8\u6216\u7248\u672C\u53C2\u6570\u3002");
+        }
+        const input2 = operation4.data;
         if (input2.action === "note") {
           const { note } = await callModelRpc(
             options,
@@ -58743,10 +59450,10 @@ function registerHtmlPageTools(server2, options) {
                 width,
                 height,
                 resolved,
-                targets: targets.map(({ nodeId, selector, tag, excerpt }) => ({
+                targets: targets.map(({ nodeId, selector, tag: tag2, excerpt }) => ({
                   nodeId,
                   selector,
-                  tag,
+                  tag: tag2,
                   excerpt
                 }))
               }
@@ -58773,15 +59480,22 @@ function registerHtmlPageTools(server2, options) {
     "html_page_manage",
     {
       title: "\u7BA1\u7406 HTML \u9875\u9762",
-      description: "\u521B\u5EFA\u3001\u4FDD\u5B58\u548C\u6574\u7406\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002\u521B\u5EFA\u548C\u4FDD\u5B58\u63A5\u6536 HTML \u6E90\u7801\u3002\u4FDD\u5B58\u6821\u9A8C expectedRevision\uFF0C\u76EE\u5F55\u64CD\u4F5C\u6821\u9A8C expectedEntryVersion\u3002\u6BCF\u6B21\u5199\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u91CD\u8BD5\u4F20\u76F8\u540C\u8BF7\u6C42\u3002\u6C38\u4E45\u5220\u9664\u53EA\u7528\u4E8E\u5DF2\u79FB\u5165\u56DE\u6536\u7AD9\u4E14\u7528\u6237\u786E\u8BA4\u7684\u9875\u9762\u3002",
+      description: "\u521B\u5EFA\u3001\u4FDD\u5B58\u548C\u6574\u7406\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002create \u6309 projectId \u6216\u5DF2\u786E\u8BA4\u7684 hostRef \u5F52\u5165\u9879\u76EE\uFF0C\u53EF\u4F20 folderId \u548C\u9879\u76EE\u5DF2\u6709\u7684 tagIds\uFF0C\u517C\u5BB9\u65E7 purposeNames\u3002\u521B\u5EFA\u548C\u4FDD\u5B58\u63A5\u6536 HTML \u6E90\u7801\u3002\u4FDD\u5B58\u6821\u9A8C expectedRevision\uFF0C\u76EE\u5F55\u64CD\u4F5C\u6821\u9A8C expectedEntryVersion\u3002\u6BCF\u6B21\u5199\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u91CD\u8BD5\u4F20\u76F8\u540C\u8BF7\u6C42\u3002\u6C38\u4E45\u5220\u9664\u53EA\u7528\u4E8E\u5DF2\u79FB\u5165\u56DE\u6536\u7AD9\u4E14\u7528\u6237\u786E\u8BA4\u7684\u9875\u9762\u3002",
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
     async (input2, { signal }) => {
       try {
+        const operation4 = writeOperations.safeParse(input2);
+        if (!operation4.success) {
+          throw invalidArgument("\u8BF7\u6309 HTML \u5199\u5165\u52A8\u4F5C\u586B\u5199\u5185\u5BB9\u3001\u76EE\u6807\u6216\u7248\u672C\u53C2\u6570\u3002");
+        }
         return {
           content: [],
-          structuredContent: { ok: true, data: await writeHtmlPage(input2, options, signal) }
+          structuredContent: {
+            ok: true,
+            data: await writeHtmlPage(operation4.data, options, signal)
+          }
         };
       } catch (error62) {
         return modelToolFailure(error62, options.onError);
@@ -58862,13 +59576,13 @@ function createTransfers(allocateId, createFile) {
       await cleanup(transfer);
     }
   }
-  async function use(transfer, work) {
+  async function use(transfer, work2) {
     if (transfer.active || transfer.removed) {
       throw invalidArgument("\u6587\u4EF6\u5206\u5757\u6B63\u5728\u5904\u7406\u6216\u5DF2\u5931\u6548\u3002");
     }
     transfer.active = true;
     try {
-      const result = await work(await transfer.file);
+      const result = await work2(await transfer.file);
       if (transfer.removed) {
         throw invalidArgument("\u6587\u4EF6\u4F20\u8F93\u5DF2\u5173\u95ED\u3002");
       }
@@ -58915,7 +59629,7 @@ function createTransfers(allocateId, createFile) {
       throw error62;
     }
   }
-  async function withUpload(sessionId2, id5, maximum, work) {
+  async function withUpload(sessionId2, id5, maximum, work2) {
     const transfer = lookup(sessionId2, id5, "upload");
     if (transfer.offset !== transfer.capacity) {
       throw invalidArgument("\u6587\u4EF6\u8FD8\u672A\u5B8C\u6574\u4E0A\u4F20\u3002");
@@ -58927,7 +59641,7 @@ function createTransfers(allocateId, createFile) {
       throw invalidArgument("\u8BE5\u4E0A\u4F20\u5DF2\u7ECF\u5728\u63D0\u4EA4\u3002");
     }
     try {
-      return await use(transfer, async (file2) => work(await file2.body()));
+      return await use(transfer, async (file2) => work2(await file2.body()));
     } finally {
       await retire(transfer);
     }
@@ -59180,7 +59894,7 @@ var panelState = external_exports.strictObject({
   focusedObjectId: id4.optional(),
   returnViewport: panelCamera.optional()
 });
-var openSchema = external_exports.object({ boardId: id4.optional() }).strict();
+var openSchema = external_exports.object({ boardId: id4.optional(), projectId: id4.optional() }).strict();
 var bridgeSchema = external_exports.discriminatedUnion("action", [
   external_exports.object({ version: version3, action: external_exports.literal("connect"), boardId: id4.optional() }).strict(),
   external_exports.strictObject({
@@ -59237,7 +59951,7 @@ var bridgeSchema = external_exports.discriminatedUnion("action", [
 var appUri = "ui://luming-studio-ii/app";
 var appMimeType = "text/html;profile=mcp-app";
 var appTitle = "\u9E7F\u9E23 \xB7 Luming Studio II";
-var name = "luming-studio-ii";
+var name2 = "luming-studio-ii";
 var maxAgentSuggestionBytes = 128 * 1024;
 var suggestionId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var commandObject = external_exports.record(external_exports.string(), external_exports.json());
@@ -59307,7 +60021,7 @@ function registerSuggestions(server2, options) {
 }
 function createStudioMcpServer(options) {
   const server2 = new McpServer({
-    name,
+    name: name2,
     title: appTitle,
     version: options.pluginVersion,
     icons: [studioMcpIcon]
@@ -59345,13 +60059,13 @@ function createStudioMcpServer(options) {
         "openai/ui": { entrypoints: [{ type: "thread" }] }
       }
     },
-    async ({ boardId: boardId3 }, { signal }) => {
+    async ({ boardId: boardId3, projectId }, { signal }) => {
       try {
         signal.throwIfAborted();
         const session = await bridge.connect(boardId3, signal);
         return {
           content: [],
-          structuredContent: { ok: true, data: { boardId: boardId3 } },
+          structuredContent: { ok: true, data: { boardId: boardId3, projectId } },
           _meta: { session }
         };
       } catch (error62) {
@@ -59382,7 +60096,7 @@ function createStudioMcpServer(options) {
     "artifact_list",
     {
       title: "\u67E5\u627E\u4F5C\u54C1",
-      description: "\u6309\u540D\u79F0\u67E5\u627E\u53EF\u8BFB\u53D6\u7684\u767D\u677F\u3002includeHtmlPages=true \u65F6\u4E5F\u67E5\u627E\u72EC\u7ACB HTML \u9875\u3002trashed:true \u67E5\u627E\u5DF2\u56DE\u6536\u7684\u4F5C\u54C1\uFF0Cpinned:true \u67E5\u627E\u7F6E\u9876\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\uFF0C\u7EED\u9875\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u3002",
+      description: "\u6309\u6807\u9898\u67E5\u627E\u4F5C\u54C1\u3002projectId \u9650\u5B9A\u9879\u76EE\u5185\u6240\u6709\u5B50\u76EE\u5F55\uFF0C\u9ED8\u8BA4\u5305\u542B\u767D\u677F\u548C HTML\u3002tagFilter \u5728\u9879\u76EE\u5185\u6309\u6807\u7B7E\u5168\u90E8\u5339\u914D\u3001\u4EFB\u4E00\u5339\u914D\u6216\u627E\u65E0\u6807\u7B7E\u4F5C\u54C1\uFF0C\u4E0D\u80FD\u4E0E\u65E7 purposeIds \u540C\u4F20\u3002kinds \u7B5B\u9009\u4F5C\u54C1\u5F62\u5F0F\u3002\u672A\u4F20\u8303\u56F4\u65F6\u9ED8\u8BA4\u67E5\u767D\u677F\uFF0CincludeHtmlPages=true \u65F6\u4E5F\u67E5 HTML\u3002trashed:true \u67E5\u627E\u5DF2\u56DE\u6536\u7684\u4F5C\u54C1\uFF0Cpinned:true \u67E5\u627E\u7F6E\u9876\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u4F7F\u7528 nextCursor \u7EED\u9875\u5E76\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u3002\u4F5C\u54C1\u5E26 nextTagOffset \u65F6\uFF0C\u7528 artifact_tag_list \u7EE7\u7EED\u8BFB\u6807\u7B7E\u3002",
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
@@ -59397,6 +60111,10 @@ function createStudioMcpServer(options) {
       }
     }
   );
+  registerArtifactTagList(server2, options);
+  registerProjectCatalog(server2, options);
+  registerPurposeManage(server2, options);
+  registerTagManage(server2, options);
   registerFolderList(server2, options);
   registerFolderManage(server2, options);
   registerHtmlPageTools(server2, options);
@@ -59484,12 +60202,12 @@ var assetTypes = /* @__PURE__ */ new Map([
 ]);
 var assetPath2 = /^\/assets\/([\w.-]+)$/u;
 var entryName = "index.html";
-function isBundledAsset(name2) {
-  const filename = assetPath2.exec("/" + name2)?.[1];
+function isBundledAsset(name3) {
+  const filename = assetPath2.exec("/" + name3)?.[1];
   return filename !== void 0 && assetTypes.has(extname(filename));
 }
-function isGuestWebFile(name2) {
-  return name2 === entryName || isBundledAsset(name2);
+function isGuestWebFile(name3) {
+  return name3 === entryName || isBundledAsset(name3);
 }
 function guestWebReader(read) {
   return async (pathname) => {
@@ -59515,7 +60233,7 @@ function snapshotGuestWebAssets(files) {
   if (!files.has(entryName)) {
     throw new Error("The managed Studio Web entry must be a regular file.");
   }
-  return guestWebReader((name2) => Promise.resolve(files.get(name2)));
+  return guestWebReader((name3) => Promise.resolve(files.get(name3)));
 }
 
 // src/infrastructure/platform/mcp-runtime.ts
@@ -59592,9 +60310,9 @@ async function readServiceBuild(directory, retainWeb = false) {
     const content = path3 === "app.html" ? html : await readFile(join2(directory, path3));
     build.update(path3).update("\0").update(createHash("sha256").update(content).digest());
     if (retainWeb && path3.startsWith("web/")) {
-      const name2 = path3.slice("web/".length);
-      if (isGuestWebFile(name2)) {
-        webSnapshot.set(name2, content);
+      const name3 = path3.slice("web/".length);
+      if (isGuestWebFile(name3)) {
+        webSnapshot.set(name3, content);
       }
     }
   }
@@ -60252,10 +60970,10 @@ function createMcpFileAccess(dataRoot2, archiveFileLimit) {
     readAssetFile(path3, signal) {
       return readLocalFile(path3, assetFileLimit, signal);
     },
-    async writeExportFile(name2, bytes, signal) {
+    async writeExportFile(name3, bytes, signal) {
       signal.throwIfAborted();
-      const validBasename = Boolean(name2.trim()) && basename(name2) === name2;
-      const unsafeName3 = /[\p{Cc}<>:"/\\|?*]|[. ]$/u.test(name2) || reservedName.test(name2);
+      const validBasename = Boolean(name3.trim()) && basename(name3) === name3;
+      const unsafeName3 = /[\p{Cc}<>:"/\\|?*]|[. ]$/u.test(name3) || reservedName.test(name3);
       if (!validBasename || unsafeName3) {
         throw new TypeError("\u5BFC\u51FA\u6587\u4EF6\u540D\u79F0\u65E0\u6548\u3002");
       }
@@ -60272,7 +60990,7 @@ function createMcpFileAccess(dataRoot2, archiveFileLimit) {
       if (!samePath(actualDirectory, directory) || !samePath(dirname(actualDirectory), exportsRoot)) {
         throw new Error("\u5BFC\u51FA\u76EE\u5F55\u4E0D\u5728 Studio \u6570\u636E\u6839\u5185\u3002");
       }
-      const path3 = join5(actualDirectory, name2);
+      const path3 = join5(actualDirectory, name3);
       await writeFile2(path3, bytes, { mode: 384, flag: "wx", signal });
       return path3;
     }
@@ -60307,8 +61025,8 @@ function dataRoot() {
   return process4.env[dataRootVariable] ?? join6(homedir(), ".codexworkbench", "luming-studio-ii");
 }
 function reportFailure(error62) {
-  const name2 = error62 instanceof Error ? error62.name : "UnknownError";
-  process4.stderr.write("Studio MCP request failed (" + name2 + ").\n");
+  const name3 = error62 instanceof Error ? error62.name : "UnknownError";
+  process4.stderr.write("Studio MCP request failed (" + name3 + ").\n");
 }
 var root = dataRoot();
 var { dispatchAgentActivity, ...runtime } = await loadMcpRuntime({

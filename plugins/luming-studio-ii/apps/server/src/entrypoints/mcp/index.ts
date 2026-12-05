@@ -5,9 +5,16 @@ import { Buffer } from 'node:buffer';
 import { registerAgentActivity } from './agent-activity.js';
 import { createAgentReceiptLookup, registerArtifactApply } from './artifact-apply.js';
 import { registerArtifactContext } from './artifact-context.js';
-import { artifactListSchema, listArtifacts } from './catalog/artifact-list.js';
+import {
+  artifactListSchema,
+  listArtifacts,
+  registerArtifactTagList,
+} from './catalog/artifact-list.js';
 import { registerFolderList } from './catalog/folder-list.js';
 import { registerFolderManage } from './catalog/folder-manage.js';
+import { registerProjectCatalog } from './catalog/project.js';
+import { registerPurposeManage } from './catalog/purpose-manage.js';
+import { registerTagManage } from './catalog/tag-manage.js';
 import { registerArtifactRead } from './artifact-read.js';
 import { registerArtifactTools } from './artifact-tools.js';
 import { registerHtmlPageTools } from './html-page-tool.js';
@@ -180,14 +187,14 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
         'openai/ui': { entrypoints: [{ type: 'thread' }] },
       },
     },
-    async ({ boardId }, { signal }) => {
+    async ({ boardId, projectId }, { signal }) => {
       try {
         signal.throwIfAborted();
         const session = await bridge.connect(boardId, signal);
 
         return {
           content: [],
-          structuredContent: { ok: true, data: { boardId } },
+          structuredContent: { ok: true, data: { boardId, projectId } },
           _meta: { session },
         };
       } catch (error) {
@@ -222,7 +229,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
     {
       title: '查找作品',
       description:
-        '按名称查找可读取的白板。includeHtmlPages=true 时也查找独立 HTML 页。trashed:true 查找已回收的作品，pinned:true 查找置顶。默认每页 10 条，最多 20 条，续页保留查询条件。',
+        '按标题查找作品。projectId 限定项目内所有子目录，默认包含白板和 HTML。tagFilter 在项目内按标签全部匹配、任一匹配或找无标签作品，不能与旧 purposeIds 同传。kinds 筛选作品形式。未传范围时默认查白板，includeHtmlPages=true 时也查 HTML。trashed:true 查找已回收的作品，pinned:true 查找置顶。默认每页 10 条，最多 20 条。使用 nextCursor 续页并保留查询条件。作品带 nextTagOffset 时，用 artifact_tag_list 继续读标签。',
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -237,6 +244,10 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
       }
     },
   );
+  registerArtifactTagList(server, options);
+  registerProjectCatalog(server, options);
+  registerPurposeManage(server, options);
+  registerTagManage(server, options);
   registerFolderList(server, options);
   registerFolderManage(server, options);
   registerHtmlPageTools(server, options);

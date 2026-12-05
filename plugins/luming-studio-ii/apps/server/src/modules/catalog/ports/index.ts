@@ -1,4 +1,43 @@
 import type {
+  CatalogHostRef,
+  CatalogProject,
+  CatalogPurpose,
+  ProjectPlacement,
+  WorkPlacement,
+  ProjectPageRequest,
+  ProjectPage,
+  ProjectLookup,
+  ResolvedProject,
+  PurposeRequest,
+  PurposeResult,
+} from '../domain/index.js';
+
+export type {
+  CatalogProject,
+  CatalogPurpose,
+  CatalogHostRef,
+  ProjectPlacement,
+  WorkPlacement,
+  ProjectPageRequest,
+  ProjectPage,
+  ProjectLookup,
+  ResolvedProject,
+  PurposeRequest,
+  PurposeResult,
+} from '../domain/index.js';
+import type { FolderLifecycleRepository } from './folder-lifecycle.js';
+
+export type {
+  FolderLifecycleRepository,
+  FolderContentCounts,
+  FolderDeletePreview,
+  DeletedCatalogFolder,
+  DeleteFolderCommand,
+  RestoreFolderCommand,
+  DeletedFoldersLookup,
+  DeletedFoldersPosition,
+} from './folder-lifecycle.js';
+import type {
   CatalogBoardSummary,
   CatalogCreatedReceipt,
   CatalogFolder,
@@ -42,9 +81,20 @@ export interface CatalogLookup extends CatalogScope {
   readonly limit: number;
   readonly after?: CatalogPosition;
   readonly offset?: number;
+  readonly maxPurposesPerWork?: number;
+}
+
+export interface CatalogWorkTagsLookup {
+  readonly actorId: string;
+  readonly projectId: string;
+  readonly workKind: 'board' | 'htmlPage';
+  readonly workId: string;
+  readonly limit: number;
+  readonly offset: number;
 }
 
 export interface CatalogFolderLookup {
+  readonly projectId?: string;
   readonly actorId: string;
   readonly folderId?: string;
   readonly includeHtmlPages?: boolean;
@@ -78,6 +128,19 @@ export interface CatalogLifecycleChange {
 }
 
 export interface CatalogWriter {
+  preparePlacement(actorId: string, request: ProjectPlacement, folderId?: string): WorkPlacement;
+  saveCreationPlacement(
+    actorId: string,
+    receipt: CatalogCreatedReceipt,
+    signature: string,
+  ): WorkPlacement;
+  assertMove(
+    actorId: string,
+    boardId: string,
+    folderId?: string,
+    projectId?: string,
+  ): WorkPlacement;
+
   getReceipt(actorId: string, commandId: string): StoredCatalogReceipt | undefined;
   saveBoard(actorId: string, receipt: CatalogCreatedReceipt, creationAuthorId?: string): void;
   duplicateBoard(
@@ -107,9 +170,16 @@ export interface WorkbenchPreferences {
 }
 
 export interface CatalogRepository {
+  listProjects(actorId: string, request: ProjectPageRequest): ProjectPage;
+  resolveProject(actorId: string, request: ProjectLookup): ResolvedProject;
+  syncProject(actorId: string, hostRef: CatalogHostRef): CatalogProject;
+  managePurpose(actorId: string, request: PurposeRequest): PurposeResult;
+
+  readonly folderLifecycle: FolderLifecycleRepository;
   listBoards(lookup: CatalogLookup): readonly CatalogBoardSummary[];
   listTrashedBoards(lookup: CatalogLookup): readonly CatalogTrashedBoard[];
   listWorks(lookup: CatalogLookup): readonly CatalogWorkItem[];
+  listWorkTags(lookup: CatalogWorkTagsLookup): readonly CatalogPurpose[] | undefined;
   listFolder(lookup: CatalogFolderLookup): CatalogFolderContents | undefined;
   readThumbnail(lookup: CatalogThumbnailLookup, cached?: CatalogThumbnail): CatalogThumbnailRead;
   getReceipt(actorId: string, commandId: string): CatalogReceipt | undefined;

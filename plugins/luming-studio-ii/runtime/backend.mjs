@@ -925,14 +925,14 @@ var require_retry_operation = __commonJS({
       if (this._errors.length === 0) {
         return null;
       }
-      var counts = {};
+      var counts2 = {};
       var mainError = null;
       var mainErrorCount = 0;
       for (var i = 0; i < this._errors.length; i++) {
         var error = this._errors[i];
         var message = error.message;
-        var count = (counts[message] || 0) + 1;
-        counts[message] = count;
+        var count = (counts2[message] || 0) + 1;
+        counts2[message] = count;
         if (count >= mainErrorCount) {
           mainError = error;
           mainErrorCount = count;
@@ -3093,6 +3093,15 @@ function createArchiveImportApplication(port, dependencies) {
   };
 }
 
+// src/modules/catalog/domain/library-error.ts
+var CatalogLibraryError = class extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+  status;
+};
+
 // ../../packages/whiteboard-shared/src/stickers.ts
 var yellow = "#f5c75e";
 var orange = "#e99662";
@@ -3829,7 +3838,7 @@ function cursorTimestamp(value) {
   }
   return timestamp2;
 }
-function readCatalogCursor(cursor, scope2) {
+function readCatalogCursor(cursor, scope2, workFilterFingerprint) {
   const values = cursorRecord(cursor);
   if (values.version !== cursorVersion || values.actorId !== scope2.actorId) {
     throw new CatalogQueryError("The catalog cursor is invalid for this actor.");
@@ -3839,6 +3848,9 @@ function readCatalogCursor(cursor, scope2) {
   }
   if (values.pinnedOnly !== (scope2.pinnedOnly ? true : void 0)) {
     throw new CatalogQueryError("The catalog cursor belongs to another pin filter.");
+  }
+  if (values.workFilters !== void 0 || values.workFilterFingerprint !== workFilterFingerprint) {
+    throw new CatalogQueryError("The catalog cursor belongs to another work filter.");
   }
   const { boardId, title: title2, pinned, updatedAtMillis } = values;
   if (typeof boardId !== "string" || !boardId) {
@@ -3857,7 +3869,7 @@ function readCatalogCursor(cursor, scope2) {
   }
   return { ...position, trashedAtMillis };
 }
-function writeCatalogCursor(scope2, position) {
+function writeCatalogCursor(scope2, position, workFilterFingerprint) {
   const { actorId: actorId2, query, order, view, pinnedOnly } = scope2;
   const { boardId, title: title2, pinned, updatedAtMillis, trashedAtMillis } = position;
   return JSON.stringify({
@@ -3867,11 +3879,36 @@ function writeCatalogCursor(scope2, position) {
     order,
     view,
     pinnedOnly: pinnedOnly ? true : void 0,
+    workFilterFingerprint,
     boardId,
     title: title2,
     pinned,
     updatedAtMillis: updatedAtMillis?.toString(),
     trashedAtMillis: trashedAtMillis?.toString()
+  });
+}
+function readDeletedFoldersCursor(cursor, actorId2, projectId) {
+  const values = cursorRecord(cursor);
+  const sameScope = values.actorId === actorId2 && values.projectId === projectId;
+  if (values.version !== cursorVersion || values.view !== "deleted-folders" || !sameScope) {
+    throw new CatalogQueryError("The deleted folders cursor belongs to another query.");
+  }
+  const { batchId } = values;
+  const trashedAtMillis = cursorTimestamp(values.trashedAtMillis);
+  const validBatchId = typeof batchId === "string" && batchId.trim().length > 0 && batchId.length <= 256;
+  if (!validBatchId || trashedAtMillis === void 0) {
+    throw new CatalogQueryError("The deleted folders cursor position is invalid.");
+  }
+  return { batchId, trashedAtMillis };
+}
+function writeDeletedFoldersCursor(actorId2, projectId, position) {
+  return JSON.stringify({
+    version: cursorVersion,
+    view: "deleted-folders",
+    actorId: actorId2,
+    projectId,
+    batchId: position.batchId,
+    trashedAtMillis: position.trashedAtMillis.toString()
   });
 }
 
@@ -3942,6 +3979,7 @@ function listFolder(repository, actorId2, request) {
   const listing = repository.listFolder({
     actorId: actorId2,
     folderId: optionalFolderId(request.folderId),
+    ...request.projectId !== void 0 && { projectId: requireFolderId(request.projectId) },
     ...request.includeHtmlPages && { includeHtmlPages: true },
     limit: pageSize + 1,
     offset: offset2
@@ -3959,21 +3997,31 @@ function listFolder(repository, actorId2, request) {
 }
 function createFolder(repository, actorId2, request) {
   const folderId = requireFolderId(request.folderId);
-  const parentFolderId = optionalFolderId(request.parentFolderId);
+  const parentFolderId = optionalFolderId(request.parentFolderId ?? request.projectId);
   const name = requireFolderName(request.name);
   return repository.write((writer2) => {
+    if (!hasFolder(writer2, actorId2, parentFolderId)) {
+      return void 0;
+    }
+    const placement = parentFolderId ? writer2.preparePlacement(actorId2, { projectId: request.projectId }, parentFolderId) : {};
+    const folder = {
+      folderId,
+      name,
+      ...placement.projectId && { projectId: placement.projectId }
+    };
     const existing = writer2.readFolder(actorId2, folderId);
     if (existing) {
       if (existing.parentFolderId !== parentFolderId) {
         throw new CatalogQueryError("The catalog folder identifier already has another parent.");
       }
-      return { folderId, name: existing.name };
-    }
-    if (!hasFolder(writer2, actorId2, parentFolderId)) {
-      return void 0;
+      return {
+        ...folder,
+        name: existing.name,
+        ...existing.projectId && { projectId: existing.projectId }
+      };
     }
     writer2.saveFolder(actorId2, { folderId, parentFolderId, name });
-    return { folderId, name };
+    return folder;
   });
 }
 function renameFolder(repository, actorId2, request) {
@@ -3984,14 +4032,18 @@ function renameFolder(repository, actorId2, request) {
     if (!existing) {
       return void 0;
     }
+    if (existing.projectId === folderId) {
+      throw new CatalogQueryError("Project names follow the host.");
+    }
     if (existing.name !== name) {
       writer2.renameFolder(actorId2, { folderId, name });
     }
-    return { folderId, name };
+    const { projectId } = writer2.preparePlacement(actorId2, {}, folderId);
+    return { folderId, name, ...projectId && { projectId } };
   });
 }
-function moveBoardToFolder(repository, actorId2, { boardId, folderId: target2 }) {
-  const folderId = target2 || void 0;
+function moveBoardToFolder(repository, actorId2, { boardId, folderId: target2, projectId }) {
+  const folderId = target2 || projectId || void 0;
   return repository.write((writer2) => {
     const board = writer2.getActiveBoard(actorId2, boardId);
     if (!board) {
@@ -4003,8 +4055,9 @@ function moveBoardToFolder(repository, actorId2, { boardId, folderId: target2 })
     if (!hasFolder(writer2, actorId2, folderId)) {
       return { kind: "notFound" };
     }
-    writer2.placeBoard(actorId2, boardId, folderId);
-    return { kind: "moved", boardId, folderId };
+    const placement = writer2.assertMove(actorId2, boardId, folderId, projectId);
+    writer2.placeBoard(actorId2, boardId, placement.folderId);
+    return { kind: "moved", boardId, ...placement };
   });
 }
 
@@ -4049,6 +4102,9 @@ function manage(writer2, actorId2, command, now) {
   const managed2 = writer2.getManagedBoard(actorId2, boardId);
   if (!managed2) {
     return rejection(commandId, "forbidden");
+  }
+  if (operation.kind === "restore" && managed2.parentRemoved) {
+    return rejection(commandId, "stateChanged");
   }
   const mismatch = targetMismatch(managed2, command, operation.kind === "restore");
   if (mismatch) {
@@ -4184,8 +4240,11 @@ function createCatalogChangeEvents(epoch) {
 // src/modules/catalog/application/index.ts
 var maxQueryLength = 512;
 var initialEntryVersion = 1n;
-function catalogLookup(actor, request, view) {
-  const { order, pageSize, cursor, offset: offset2 } = request;
+function isCatalogLibraryError(error) {
+  return error instanceof CatalogLibraryError;
+}
+function catalogLookup(actor, request, view, workFilters, workFilterFingerprint) {
+  const { order, pageSize, cursor, offset: offset2, maxPurposesPerWork } = request;
   const query = request.query.trim();
   if (query.length > maxQueryLength) {
     throw new CatalogQueryError("The catalog search query is too long.");
@@ -4194,13 +4253,23 @@ function catalogLookup(actor, request, view) {
     throw new CatalogQueryError("The catalog sort order is invalid.");
   }
   validateCatalogPagination(pageSize, offset2);
+  const purposeLimit = maxPurposesPerWork ?? 1;
+  if (!Number.isInteger(purposeLimit) || purposeLimit < 1 || purposeLimit > 512) {
+    throw new CatalogQueryError("The catalog tag projection is invalid.");
+  }
   if (offset2 !== void 0 && cursor !== void 0) {
     throw new CatalogQueryError("The catalog offset and cursor are mutually exclusive.");
   }
-  const scope2 = { actorId: actor.id, query, order, view };
+  const scope2 = { actorId: actor.id, query, order, view, ...workFilters && { workFilters } };
   const pinnedScope = request.pinnedOnly ? { ...scope2, pinnedOnly: true } : scope2;
-  const after = cursor === void 0 ? void 0 : readCatalogCursor(cursor, pinnedScope);
-  return { ...pinnedScope, limit: pageSize + 1, after, offset: offset2 };
+  const after = cursor === void 0 ? void 0 : readCatalogCursor(cursor, pinnedScope, workFilterFingerprint);
+  return {
+    ...pinnedScope,
+    limit: pageSize + 1,
+    after,
+    offset: offset2,
+    ...maxPurposesPerWork !== void 0 && { maxPurposesPerWork }
+  };
 }
 function listBoards(repository, actor, request) {
   const { pageSize } = request;
@@ -4234,13 +4303,72 @@ function workPosition(item) {
     trashedAtMillis: item.trashedAtMillis
   };
 }
-function listWorks(repository, actor, request) {
+function catalogTagFilter({
+  projectId,
+  purposeIds,
+  tagFilter
+}) {
+  if (tagFilter && purposeIds !== void 0) {
+    throw new CatalogQueryError("Tag and legacy purpose filters are mutually exclusive.");
+  }
+  const filter = tagFilter ?? (purposeIds?.length ? { ids: purposeIds, match: "any" } : void 0);
+  if (!filter) {
+    return void 0;
+  }
+  if (!projectId) {
+    throw new CatalogQueryError("A tag filter requires a project.");
+  }
+  if ("untaggedOnly" in filter) {
+    return filter;
+  }
+  const { ids, match } = filter;
+  if (tagFilter && (!ids.length || ids.some((id) => !id.trim()))) {
+    throw new CatalogQueryError("A tag filter requires at least one valid tag ID.");
+  }
+  return { ids: [...new Set(ids)].sort(), match };
+}
+function catalogWorkFilters(request) {
+  const { projectId, unassignedOnly } = request;
+  if (projectId !== void 0 && (!projectId.trim() || unassignedOnly)) {
+    throw new CatalogQueryError("The catalog project filter is invalid.");
+  }
+  const tags = catalogTagFilter(request);
+  const kinds2 = [...new Set(request.kinds)].sort();
+  const hasWorkFilters = tags || kinds2.length;
+  if (!projectId && !unassignedOnly && !hasWorkFilters) {
+    return void 0;
+  }
+  return {
+    ...projectId && { projectId },
+    ...unassignedOnly && { unassignedOnly: true },
+    ...tags && { tagFilter: tags },
+    ...kinds2.length && { kinds: kinds2 }
+  };
+}
+function compatibleWorkFilterKey({
+  projectId,
+  unassignedOnly,
+  tagFilter,
+  kinds: kinds2
+}) {
+  const filter = tagFilter && "match" in tagFilter && tagFilter.match === "any" ? { purposeIds: tagFilter.ids } : { tagFilter };
+  return JSON.stringify({ projectId, unassignedOnly, ...filter, kinds: kinds2 });
+}
+function listWorks(repository, actor, request, fingerprint) {
   const { pageSize, trashed } = request;
-  const lookup = catalogLookup(actor, request, trashed ? "works-trash" : "works");
+  const workFilters = catalogWorkFilters(request);
+  const workFilterFingerprint = workFilters && fingerprint(compatibleWorkFilterKey(workFilters));
+  const lookup = catalogLookup(
+    actor,
+    request,
+    trashed ? "works-trash" : "works",
+    workFilters,
+    workFilterFingerprint
+  );
   const found = repository.listWorks(lookup);
   const items = found.slice(0, pageSize);
   const last = items.at(-1);
-  const nextCursor = last && found.length > pageSize ? writeCatalogCursor(lookup, workPosition(last)) : void 0;
+  const nextCursor = last && found.length > pageSize ? writeCatalogCursor(lookup, workPosition(last), workFilterFingerprint) : void 0;
   return { items, nextCursor };
 }
 function newBoard(services, commandId, title2, folderId) {
@@ -4262,12 +4390,23 @@ function createBoard(repository, services, actor, command) {
   const { commandId } = command;
   const folderId = command.folderId || void 0;
   const title2 = normalizeBoardTitle(command.title);
+  const ref = command.hostRef;
+  const tagIds = [...new Set(command.tagIds ?? [])].sort();
+  const scoped = Boolean(command.projectId || ref || command.purposeNames?.length || tagIds.length);
+  const signature = scoped ? JSON.stringify([
+    folderId,
+    command.projectId,
+    ref?.hostId,
+    ref?.projectId,
+    [...new Set(command.purposeNames ?? [])].sort(),
+    ...tagIds.length ? [tagIds] : []
+  ]) : void 0;
   return repository.write((creation) => {
     const stored = creation.getReceipt(actor.id, commandId);
     if (stored) {
       const { receipt, duplicateSourceId } = stored;
       const originalCreation = duplicateSourceId === void 0 && receipt.kind === "created";
-      const replay2 = originalCreation && receipt.board.title === title2 && receipt.folderId === folderId;
+      const replay2 = originalCreation && receipt.board.title === title2 && stored.signature === signature && (signature !== void 0 || receipt.folderId === folderId);
       return replay2 ? receipt : { kind: "rejected", commandId, reason: "commandIdReuse" };
     }
     if (title2 === void 0) {
@@ -4276,17 +4415,64 @@ function createBoard(repository, services, actor, command) {
     if (!hasFolder(creation, actor.id, folderId)) {
       return { kind: "rejected", commandId, reason: "folderNotFound" };
     }
-    const created = newBoard(services, commandId, title2, folderId);
+    const placement = scoped || folderId ? creation.preparePlacement(actor.id, command, folderId) : {};
+    const base = newBoard(services, commandId, title2, placement.folderId ?? folderId);
+    const created = placement.projectId ? { ...base, board: { ...base.board, ...placement } } : base;
     creation.saveBoard(actor.id, created, actor.creationAuthorId);
+    if (placement.projectId) {
+      const savedPlacement = creation.saveCreationPlacement(actor.id, created, signature ?? "");
+      return { ...created, board: { ...created.board, ...savedPlacement } };
+    }
     return created;
   });
 }
 function createCatalogApplication(repository, services) {
   const readThumbnail = createCatalogThumbnailReader(repository);
   return {
+    previewFolderDelete: (actor, request) => repository.folderLifecycle.previewFolderDelete(actor.id, request.folderId),
+    deleteFolder: (actor, request) => repository.folderLifecycle.deleteFolder(actor.id, request, services.now()),
+    restoreFolder: (actor, request) => repository.folderLifecycle.restoreFolder(actor.id, request, services.now()),
+    listDeletedFolders: (actor, { cursor, projectId, pageSize, offset: offset2 }) => {
+      validateCatalogPagination(pageSize, offset2);
+      if (cursor !== void 0 && offset2 !== void 0) {
+        throw new CatalogQueryError("Specify a deleted folders cursor or offset.");
+      }
+      const scopeProjectId = projectId || void 0;
+      const position = cursor === void 0 ? void 0 : readDeletedFoldersCursor(cursor, actor.id, scopeProjectId);
+      const { batches, nextOffset, nextPosition } = repository.folderLifecycle.listDeletedFolders(
+        actor.id,
+        { projectId: scopeProjectId, pageSize, offset: offset2 },
+        position
+      );
+      return {
+        batches,
+        nextOffset,
+        nextCursor: nextPosition && writeDeletedFoldersCursor(actor.id, scopeProjectId, nextPosition)
+      };
+    },
+    listProjects: (actor, request) => repository.listProjects(actor.id, request),
+    resolveProject: (actor, request) => repository.resolveProject(actor.id, request),
+    syncProject: (actor, hostRef) => repository.syncProject(actor.id, hostRef),
+    managePurpose: (actor, request) => repository.managePurpose(actor.id, request),
     listBoards: (actor, request) => listBoards(repository, actor, request),
     listTrashedBoards: (actor, request) => listTrashedBoards(repository, actor, request),
-    listWorks: (actor, request) => listWorks(repository, actor, request),
+    listWorks: (actor, request) => listWorks(repository, actor, request, services.fingerprint),
+    listWorkTags: (actor, { pageSize, offset: offset2 = 0, ...work }) => {
+      validateCatalogPagination(pageSize, offset2);
+      if (pageSize > 20) {
+        throw new CatalogQueryError("The work tag page size exceeds 20.");
+      }
+      const found = repository.listWorkTags({
+        ...work,
+        actorId: actor.id,
+        limit: pageSize + 1,
+        offset: offset2
+      });
+      return found && {
+        tags: found.slice(0, pageSize),
+        nextOffset: found.length > pageSize ? offset2 + pageSize : void 0
+      };
+    },
     listFolder: (actor, request) => listFolder(repository, actor.id, request),
     createFolder: (actor, request) => createFolder(repository, actor.id, request),
     renameFolder: (actor, request) => renameFolder(repository, actor.id, request),
@@ -22356,14 +22542,20 @@ function archiveRoute(path3, application) {
 }
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLrAQoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CEwoRX3ByZXZpZXdfcmV2aXNpb24ilAIKFkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkSDwoHcGFnZV9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQFCFAoSX3VwZGF0ZWRfYXRfbWlsbGlzQhAKDl9lbnRyeV92ZXJzaW9uQgwKCl9mb2xkZXJfaWRCEAoOX2hlYWRfcmV2aXNpb24iMAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSL0AQoRQ2F0YWxvZ0ZvbGRlckl0ZW0SMQoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySAASLwoFYm9hcmQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgDIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMiiAEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAhCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0IqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiagoTQ3JlYXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIlIKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBAUIMCgpfZm9sZGVyX2lkIlMKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCK7AQoRTGlzdEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXQihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciLLAQoQTGlzdFdvcmtzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEg8KB3RyYXNoZWQYByABKAhCCQoHX2N1cnNvckIJCgdfb2Zmc2V0Ir8BCg9DYXRhbG9nV29ya0l0ZW0SLwoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgCIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEXRyYXNoZWRfYXRfbWlsbGlzGAMgASgESAGIAQFCBgoEaXRlbUIUChJfdHJhc2hlZF9hdF9taWxsaXMihwEKEUxpc3RXb3Jrc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0l0ZW0SGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiOAogV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QSFAoMYWZ0ZXJfY3Vyc29yGAEgASgJIjsKIVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRIWCg5jYXRhbG9nX2N1cnNvchgBIAEoCSJfChNUcmFzaGVkQm9hcmRTdW1tYXJ5Ei0KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGQoRdHJhc2hlZF9hdF9taWxsaXMYAiABKAQiwgEKGExpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldCJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24iXQoSQ3JlYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFgoJZm9sZGVyX2lkGAMgASgJSACIAQFCDAoKX2ZvbGRlcl9pZCJPChNDcmVhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJEChVEdXBsaWNhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIXCg9zb3VyY2VfYm9hcmRfaWQYAiABKAkiUgoWRHVwbGljYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQi5wEKEk1hbmFnZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhAKCGJvYXJkX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEjsKCWxpZmVjeWNsZRgGIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iTwoTTWFuYWdlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiZAoQUHVyZ2VCb2FyZFRhcmdldBIQCghib2FyZF9pZBgBIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAIgASgESACIAQFCGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iXQoSUHVyZ2VCb2FyZHNSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSMwoHdGFyZ2V0cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZFRhcmdldCJPChNQdXJnZUJvYXJkc1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCKAAQoWQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdBIQCghib2FyZF9pZBgBIAEoCRIRCgdkZWxldGVkGAIgASgISAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IAEIJCgdvdXRjb21lIk0KEkNhdGFsb2dQdXJnZVJlc3VsdBI3CgVpdGVtcxgBIAMoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdCKyAgoVQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0EhIKCmNvbW1hbmRfaWQYASABKAkSMQoHY3JlYXRlZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IABIxCgdjaGFuZ2VkGAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CgZwdXJnZWQYBSABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZVJlc3VsdEgAEhYKCWZvbGRlcl9pZBgGIAEoCUgBiAEBQgkKB291dGNvbWVCDAoKX2ZvbGRlcl9pZCJMChBDYXRhbG9nUmVqZWN0aW9uEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvblJlYXNvbiI1Ch9HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkiLwoZQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIq0BCiBHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRI6CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcysw0KE0JvYXJkQ2F0YWxvZ1NlcnZpY2USVwoKTGlzdEJvYXJkcxIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1JlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXNwb25zZRJUCglMaXN0V29ya3MSIi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3Jrc1JlcXVlc3QaIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3Jrc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
-var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 41);
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJYCg1DYXRhbG9nRm9sZGVyEhEKCWZvbGRlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhcKCnByb2plY3RfaWQYAyABKAlIAIgBAUINCgtfcHJvamVjdF9pZCL0AQoRQ2F0YWxvZ0ZvbGRlckl0ZW0SMQoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySAASLwoFYm9hcmQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgDIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMisAEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBQgwKCl9mb2xkZXJfaWRCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZCKhAQoSTGlzdEZvbGRlclJlc3BvbnNlEi0KBHBhdGgYASADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISMgoFaXRlbXMYAiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJJdGVtEhgKC25leHRfb2Zmc2V0GAMgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IpIBChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCRIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQFCEwoRX3BhcmVudF9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyInoKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAMgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJ7ChlNb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYAyABKAlIAYgBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIvkBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgHIAEoDUgCiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrIoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiyQMKEExpc3RXb3Jrc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIPCgd0cmFzaGVkGAcgASgIEhcKCnByb2plY3RfaWQYCCABKAlIAogBARITCgtwdXJwb3NlX2lkcxgJIAMoCRIwCgVraW5kcxgKIAMoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEhcKD3VuYXNzaWduZWRfb25seRgLIAEoCBI2Cgp0YWdfZmlsdGVyGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnRmlsdGVyEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgNIAEoDUgDiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrImgKEENhdGFsb2dUYWdGaWx0ZXISCwoDaWRzGAEgAygJEjAKBW1hdGNoGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnTWF0Y2gSFQoNdW50YWdnZWRfb25seRgDIAEoCCK/AQoPQ2F0YWxvZ1dvcmtJdGVtEi8KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI9CglodG1sX3BhZ2UYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnlIABIeChF0cmFzaGVkX2F0X21pbGxpcxgDIAEoBEgBiAEBQgYKBGl0ZW1CFAoSX3RyYXNoZWRfYXRfbWlsbGlzIocBChFMaXN0V29ya3NSZXNwb25zZRIwCgVpdGVtcxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtJdGVtEhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESFgoOY2F0YWxvZ19jdXJzb3IYAyABKAlCDgoMX25leHRfY3Vyc29yIqMBChNMaXN0V29ya1RhZ3NSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSNAoJd29ya19raW5kGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSDwoHd29ya19pZBgDIAEoCRIRCglwYWdlX3NpemUYBCABKA0SEwoGb2Zmc2V0GAUgASgNSACIAQFCCQoHX29mZnNldCJwChRMaXN0V29ya1RhZ3NSZXNwb25zZRIuCgR0YWdzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCKAAgoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGAcgASgNSAKIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0QhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsifAoZTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRI1CgZib2FyZHMYASADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlRyYXNoZWRCb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiYQoYR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDwoHdHJhc2hlZBgDIAEoCEILCglfcmV2aXNpb24iUAoZR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRIzCgl0aHVtYm5haWwYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGh1bWJuYWlsIlgKDkJvYXJkVGh1bWJuYWlsEhUKCHJldmlzaW9uGAEgASgESACIAQESEQoJbWltZV90eXBlGAIgASgJEg8KB2NvbnRlbnQYAyABKAxCCwoJX3JldmlzaW9uIugBChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQESOQoIaG9zdF9yZWYYBSABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIVCg1wdXJwb3NlX25hbWVzGAYgAygJEg8KB3RhZ19pZHMYByADKAlCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJPChNDcmVhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJEChVEdXBsaWNhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIXCg9zb3VyY2VfYm9hcmRfaWQYAiABKAkiUgoWRHVwbGljYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQi5wEKEk1hbmFnZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhAKCGJvYXJkX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEjsKCWxpZmVjeWNsZRgGIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iTwoTTWFuYWdlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiZAoQUHVyZ2VCb2FyZFRhcmdldBIQCghib2FyZF9pZBgBIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAIgASgESACIAQFCGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iXQoSUHVyZ2VCb2FyZHNSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSMwoHdGFyZ2V0cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZFRhcmdldCJPChNQdXJnZUJvYXJkc1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCKAAQoWQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdBIQCghib2FyZF9pZBgBIAEoCRIRCgdkZWxldGVkGAIgASgISAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IAEIJCgdvdXRjb21lIk0KEkNhdGFsb2dQdXJnZVJlc3VsdBI3CgVpdGVtcxgBIAMoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdCKyAgoVQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0EhIKCmNvbW1hbmRfaWQYASABKAkSMQoHY3JlYXRlZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IABIxCgdjaGFuZ2VkGAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CgZwdXJnZWQYBSABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZVJlc3VsdEgAEhYKCWZvbGRlcl9pZBgGIAEoCUgBiAEBQgkKB291dGNvbWVCDAoKX2ZvbGRlcl9pZCJMChBDYXRhbG9nUmVqZWN0aW9uEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvblJlYXNvbiI1Ch9HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkiLwoZQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIq0BCiBHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRI6CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiZwoVQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEg8KB2hvc3RfaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRINCgVsYWJlbBgDIAEoCRIRCgRwYXRoGAQgASgJSACIAQFCBwoFX3BhdGgifwoOQ2F0YWxvZ1Byb2plY3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjkKCGhvc3RfcmVmGAMgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYSEAoIYXJjaGl2ZWQYBCABKAgikwEKDkNhdGFsb2dQdXJwb3NlEhIKCnB1cnBvc2VfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdyZXRpcmVkGAMgASgIEg8KB3ZlcnNpb24YBCABKAQSDQoFY29sb3IYBSABKAkSGwoOYWZmZWN0ZWRfd29ya3MYBiABKA1IAIgBAUIRCg9fYWZmZWN0ZWRfd29ya3MiYgoTTGlzdFByb2plY3RzUmVxdWVzdBIYChBpbmNsdWRlX2FyY2hpdmVkGAEgASgIEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAIgBAUIJCgdfb2Zmc2V0InQKFExpc3RQcm9qZWN0c1Jlc3BvbnNlEjIKCHByb2plY3RzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCJ6ChVSZXNvbHZlUHJvamVjdFJlcXVlc3QSFwoKcHJvamVjdF9pZBgBIAEoCUgAiAEBEjkKCGhvc3RfcmVmGAIgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWZCDQoLX3Byb2plY3RfaWQivQEKFlJlc29sdmVQcm9qZWN0UmVzcG9uc2USMQoHcHJvamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1Byb2plY3QSMgoIcHVycG9zZXMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEiIKFWhvc3RfbWV0YWRhdGFfY2hhbmdlZBgDIAEoCEgAiAEBQhgKFl9ob3N0X21ldGFkYXRhX2NoYW5nZWQiTwoSU3luY1Byb2plY3RSZXF1ZXN0EjkKCGhvc3RfcmVmGAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYiSAoTU3luY1Byb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdCL4AgoUTWFuYWdlUHVycG9zZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI2CgZhY3Rpb24YAiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlQWN0aW9uEhcKCnB1cnBvc2VfaWQYAyABKAlIAIgBARIRCgRuYW1lGAQgASgJSAGIAQESFAoHd29ya19pZBgFIAEoCUgCiAEBEjQKCXdvcmtfa2luZBgGIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEh0KEGV4cGVjdGVkX3ZlcnNpb24YByABKARIA4gBARIXCgpjb21tYW5kX2lkGAggASgJSASIAQESEgoFY29sb3IYCSABKAlIBYgBAUINCgtfcHVycG9zZV9pZEIHCgVfbmFtZUIKCghfd29ya19pZEITChFfZXhwZWN0ZWRfdmVyc2lvbkINCgtfY29tbWFuZF9pZEIICgZfY29sb3Ii6AEKFU1hbmFnZVB1cnBvc2VSZXNwb25zZRIyCghwdXJwb3NlcxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USMQoHcHVycG9zZRgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USFgoOYWZmZWN0ZWRfd29ya3MYAyABKA0SFAoHY3JlYXRlZBgEIAEoCEgAiAEBEhsKDmNhdGFsb2dfY3Vyc29yGAUgASgJSAGIAQFCCgoIX2NyZWF0ZWRCEQoPX2NhdGFsb2dfY3Vyc29yIkoKE0ZvbGRlckNvbnRlbnRDb3VudHMSDwoHZm9sZGVycxgBIAEoDRIOCgZib2FyZHMYAiABKA0SEgoKaHRtbF9wYWdlcxgDIAEoDSIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJNChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXIiPAoUUmVzdG9yZUZvbGRlclJlcXVlc3QSEAoIYmF0Y2hfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSJIChVSZXN0b3JlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIpYBChlMaXN0RGVsZXRlZEZvbGRlcnNSZXF1ZXN0EhcKCnByb2plY3RfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQESEwoGY3Vyc29yGAQgASgJSAKIAQFCDQoLX3Byb2plY3RfaWRCCQoHX29mZnNldEIJCgdfY3Vyc29yIqkBChpMaXN0RGVsZXRlZEZvbGRlcnNSZXNwb25zZRI3CgdiYXRjaGVzGAEgAygLMiYubHVtaW5nLnN0dWRpby52MS5EZWxldGVkQ2F0YWxvZ0ZvbGRlchIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBEhgKC25leHRfY3Vyc29yGAMgASgJSAGIAQFCDgoMX25leHRfb2Zmc2V0Qg4KDF9uZXh0X2N1cnNvciprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqagoPQ2F0YWxvZ1RhZ01hdGNoEiEKHUNBVEFMT0dfVEFHX01BVENIX1VOU1BFQ0lGSUVEEAASGQoVQ0FUQUxPR19UQUdfTUFUQ0hfQUxMEAESGQoVQ0FUQUxPR19UQUdfTUFUQ0hfQU5ZEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQByp3Cg9DYXRhbG9nV29ya0tpbmQSIQodQ0FUQUxPR19XT1JLX0tJTkRfVU5TUEVDSUZJRUQQABIgChxDQVRBTE9HX1dPUktfS0lORF9XSElURUJPQVJEEAESHwobQ0FUQUxPR19XT1JLX0tJTkRfSFRNTF9QQUdFEAIqhAMKFENhdGFsb2dQdXJwb3NlQWN0aW9uEiYKIkNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIfChtDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0xJU1QQARIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0VOQUJMRRACEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQVRUQUNIEAMSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9ERVRBQ0gQBBIpCiVDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1BSRVZJRVdfUkVUSVJFEAUSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9SRVRJUkUQBhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VORE9fUkVUSVJFEAcSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9DUkVBVEUQCBIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VQREFURRAJMroUChNCb2FyZENhdGFsb2dTZXJ2aWNlElcKCkxpc3RCb2FyZHMSIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVzcG9uc2USVAoJTGlzdFdvcmtzEiIubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXF1ZXN0GiMubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXNwb25zZRJdCgxMaXN0V29ya1RhZ3MSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1Jlc3BvbnNlEl0KDExpc3RQcm9qZWN0cxIlLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVzcG9uc2USYwoOUmVzb2x2ZVByb2plY3QSJy5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZVByb2plY3RSZXNwb25zZRJaCgtTeW5jUHJvamVjdBIkLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5TeW5jUHJvamVjdFJlc3BvbnNlEmAKDU1hbmFnZVB1cnBvc2USJi5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVB1cnBvc2VSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVzcG9uc2UScgoTUHJldmlld0ZvbGRlckRlbGV0ZRIsLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlckRlbGV0ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRJdCgxEZWxldGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlEmAKDVJlc3RvcmVGb2xkZXISJi5sdW1pbmcuc3R1ZGlvLnYxLlJlc3RvcmVGb2xkZXJSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVzcG9uc2USbwoSTGlzdERlbGV0ZWRGb2xkZXJzEisubHVtaW5nLnN0dWRpby52MS5MaXN0RGVsZXRlZEZvbGRlcnNSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5MaXN0RGVsZXRlZEZvbGRlcnNSZXNwb25zZRJXCgpMaXN0Rm9sZGVyEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlc3BvbnNlEl0KDENyZWF0ZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVzcG9uc2USXQoMUmVuYW1lRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXNwb25zZRJsChFNb3ZlQm9hcmRUb0ZvbGRlchIqLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEoQBChlXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlEjIubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBozLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEmwKEUxpc3RUcmFzaGVkQm9hcmRzEioubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USbAoRR2V0Qm9hcmRUaHVtYm5haWwSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRJaCgtDcmVhdGVCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlc3BvbnNlEmMKDkR1cGxpY2F0ZUJvYXJkEicubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USWgoLTWFuYWdlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXNwb25zZRJaCgtQdXJnZUJvYXJkcxIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1Jlc3BvbnNlEoEBChhHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHQSMS5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEn4KF0dldFdvcmtiZW5jaFByZWZlcmVuY2VzEjAubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaMS5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2UShwEKGlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzEjMubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaNC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2ViBnByb3RvMw");
+var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 44);
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
-var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
+var CatalogTagMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
+var CatalogTagMatch = /* @__PURE__ */ tsEnum(CatalogTagMatchSchema);
+var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 2);
 var BoardLifecycleAction = /* @__PURE__ */ tsEnum(BoardLifecycleActionSchema);
-var CatalogRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 2);
+var CatalogRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 3);
 var CatalogRejectionReason = /* @__PURE__ */ tsEnum(CatalogRejectionReasonSchema);
+var CatalogWorkKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 4);
+var CatalogWorkKind = /* @__PURE__ */ tsEnum(CatalogWorkKindSchema);
+var CatalogPurposeActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 5);
+var CatalogPurposeAction = /* @__PURE__ */ tsEnum(CatalogPurposeActionSchema);
 var BoardCatalogService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_catalog_service, 0);
 
 // src/entrypoints/http/catalog-change-wait.ts
@@ -22411,8 +22603,14 @@ function requireLocalCatalogActor(actor) {
     throw new WhiteboardAccessError();
   }
 }
+function toBoardSummary(board) {
+  return { ...board, purposes: [...board.purposes ?? []] };
+}
 function toCatalogWorkCase(work) {
-  return work.kind === "board" ? { case: "board", value: work.board } : { case: "htmlPage", value: work.htmlPage };
+  return work.kind === "board" ? { case: "board", value: toBoardSummary(work.board) } : {
+    case: "htmlPage",
+    value: { ...work.htmlPage, purposes: [...work.htmlPage.purposes ?? []] }
+  };
 }
 function requireAvailableFolder(value) {
   if (value === void 0) {
@@ -22453,11 +22651,12 @@ function createCatalogFolderRoutes(application) {
       const folder = requireExistingFolder(application.renameFolder(actor, request));
       return { folder };
     }),
-    unaryRoute(moveBoardToFolder2, (actor, { boardId, folderId }) => {
+    unaryRoute(moveBoardToFolder2, (actor, { boardId, folderId, projectId }) => {
       requireLocalCatalogActor(actor);
       const result = application.moveBoardToFolder(actor, {
         boardId: requireId(boardId),
-        folderId
+        folderId,
+        projectId
       });
       if (result.kind === "forbidden") {
         throw new WhiteboardAccessError();
@@ -22465,7 +22664,113 @@ function createCatalogFolderRoutes(application) {
       if (result.kind !== "moved") {
         throw new HttpRequestError(404, "The catalog board or folder was not found.");
       }
-      return { boardId: result.boardId, folderId: result.folderId };
+      return { boardId: result.boardId, folderId: result.folderId, projectId: result.projectId };
+    })
+  ];
+}
+
+// src/entrypoints/http/catalog-library-routes.ts
+var actions = {
+  [CatalogPurposeAction.LIST]: "list",
+  [CatalogPurposeAction.ENABLE]: "enable",
+  [CatalogPurposeAction.ATTACH]: "attach",
+  [CatalogPurposeAction.DETACH]: "detach",
+  [CatalogPurposeAction.PREVIEW_RETIRE]: "preview_retire",
+  [CatalogPurposeAction.RETIRE]: "retire",
+  [CatalogPurposeAction.UNDO_RETIRE]: "undo_retire",
+  [CatalogPurposeAction.CREATE]: "create",
+  [CatalogPurposeAction.UPDATE]: "update"
+};
+function catalogWorkKind(kind) {
+  switch (kind) {
+    case CatalogWorkKind.WHITEBOARD:
+      return "board";
+    case CatalogWorkKind.HTML_PAGE:
+      return "htmlPage";
+    case CatalogWorkKind.UNSPECIFIED:
+    default:
+      throw new HttpRequestError(400, "Unsupported catalog work kind.");
+  }
+}
+function createProjectCatalogRoutes(application, changes) {
+  const { listProjects: listProjects2, resolveProject: resolveProject2, syncProject: syncProject2, managePurpose: managePurpose2 } = BoardCatalogService.method;
+  return [
+    unaryRoute(listProjects2, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      const page = application.listProjects(actor, request);
+      return { projects: [...page.projects], nextOffset: page.nextOffset };
+    }),
+    unaryRoute(resolveProject2, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      const result = application.resolveProject(actor, request);
+      return { ...result, purposes: [...result.purposes] };
+    }),
+    unaryRoute(syncProject2, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      if (!request.hostRef) {
+        throw new HttpRequestError(400, "Supply the confirmed host project reference.");
+      }
+      return { project: application.syncProject(actor, request.hostRef) };
+    }),
+    unaryRoute(managePurpose2, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      const { action, workKind } = request;
+      if (action === CatalogPurposeAction.UNSPECIFIED || !actions[action]) {
+        throw new HttpRequestError(400, "A valid purpose action is required.");
+      }
+      const purposeAction = actions[action];
+      const priorCursor = changes?.cursor;
+      const result = application.managePurpose(actor, {
+        projectId: request.projectId,
+        purposeId: request.purposeId,
+        name: request.name,
+        color: request.color,
+        workId: request.workId,
+        commandId: request.commandId,
+        expectedVersion: request.expectedVersion,
+        action: purposeAction,
+        workKind: workKind === CatalogWorkKind.UNSPECIFIED ? void 0 : catalogWorkKind(workKind)
+      });
+      const cursor = changes?.cursor;
+      return {
+        ...result,
+        purposes: [...result.purposes],
+        catalogCursor: cursor !== priorCursor ? cursor : void 0
+      };
+    })
+  ];
+}
+function folderBatch(batch) {
+  return { ...batch, originalPath: [...batch.originalPath] };
+}
+function createFolderLifecycleRoutes(application) {
+  const { previewFolderDelete, deleteFolder, restoreFolder, listDeletedFolders } = BoardCatalogService.method;
+  return [
+    unaryRoute(previewFolderDelete, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      const preview = application.previewFolderDelete(actor, request);
+      return { preview: { ...preview, conflicts: [...preview.conflicts] } };
+    }),
+    unaryRoute(deleteFolder, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      if (request.recursive === void 0) {
+        throw new HttpRequestError(400, "Specify whether to include the folder contents.");
+      }
+      const batch = application.deleteFolder(actor, { ...request, recursive: request.recursive });
+      return { batch: folderBatch(batch) };
+    }),
+    unaryRoute(restoreFolder, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      return { folder: application.restoreFolder(actor, request) };
+    }),
+    unaryRoute(listDeletedFolders, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      const result = application.listDeletedFolders(actor, request);
+      return {
+        batches: result.batches.map(folderBatch),
+        nextOffset: result.nextOffset,
+        nextCursor: result.nextCursor
+      };
     })
   ];
 }
@@ -22505,6 +22810,19 @@ function createCatalogPreferenceRoutes(application) {
 }
 
 // src/entrypoints/http/catalog-routes.ts
+function readTagFilter(filter) {
+  if (!filter) {
+    return void 0;
+  }
+  const { ids, match, untaggedOnly } = filter;
+  if (untaggedOnly && !ids.length && match === CatalogTagMatch.UNSPECIFIED) {
+    return { untaggedOnly: true };
+  }
+  if (!untaggedOnly && (match === CatalogTagMatch.ALL || match === CatalogTagMatch.ANY)) {
+    return { ids, match: match === CatalogTagMatch.ALL ? "all" : "any" };
+  }
+  throw new HttpRequestError(400, "Choose all tags, any tags, or untagged works.");
+}
 var catalogRejections = {
   invalidTitle: CatalogRejectionReason.INVALID_TITLE,
   commandIdReuse: CatalogRejectionReason.COMMAND_ID_REUSE,
@@ -22528,9 +22846,9 @@ function toSortOrder(order) {
 function toReceiptOutcome(receipt) {
   switch (receipt.kind) {
     case "created":
-      return { case: "created", value: receipt.board };
+      return { case: "created", value: toBoardSummary(receipt.board) };
     case "changed":
-      return { case: "changed", value: receipt.board };
+      return { case: "changed", value: toBoardSummary(receipt.board) };
     case "purged":
       return {
         case: "purged",
@@ -22588,6 +22906,7 @@ function createCatalogRoutes(application, changes) {
     listBoards: listBoards3,
     listTrashedBoards: listTrashedBoards3,
     listWorks: listWorks3,
+    listWorkTags: listWorkTags2,
     getBoardThumbnail,
     createBoard: createBoard2,
     duplicateBoard: duplicateBoard3,
@@ -22597,38 +22916,48 @@ function createCatalogRoutes(application, changes) {
   } = BoardCatalogService.method;
   return [
     ...createCatalogFolderRoutes(application),
+    ...createProjectCatalogRoutes(application, changes),
+    ...createFolderLifecycleRoutes(application),
     ...createCatalogPreferenceRoutes(application),
     unaryRoute(listBoards3, (actor, request) => {
-      const { query, order, pageSize, cursor, pinnedOnly, offset: offset2 } = request;
+      const { query, order, pageSize, cursor, pinnedOnly, offset: offset2, maxPurposesPerWork } = request;
       const result = application.listBoards(actor, {
         query,
         order: toSortOrder(order),
         pageSize,
         cursor,
         pinnedOnly,
-        offset: offset2
+        offset: offset2,
+        maxPurposesPerWork
       });
       return {
-        boards: [...result.boards],
+        boards: result.boards.map(toBoardSummary),
         nextCursor: result.nextCursor,
         catalogCursor: changes?.cursor
       };
     }),
     unaryRoute(listTrashedBoards3, (actor, request) => {
-      const { query, order, pageSize, cursor, pinnedOnly, offset: offset2 } = request;
+      const { query, order, pageSize, cursor, pinnedOnly, offset: offset2, maxPurposesPerWork } = request;
       const result = application.listTrashedBoards(actor, {
         query,
         order: toSortOrder(order),
         pageSize,
         cursor,
         pinnedOnly,
-        offset: offset2
+        offset: offset2,
+        maxPurposesPerWork
       });
-      return { boards: [...result.boards], nextCursor: result.nextCursor };
+      return {
+        boards: result.boards.map(({ board, trashedAtMillis }) => ({
+          board: toBoardSummary(board),
+          trashedAtMillis
+        })),
+        nextCursor: result.nextCursor
+      };
     }),
     unaryRoute(listWorks3, (actor, request) => {
       requireLocalCatalogActor(actor);
-      const { query, order, pageSize, cursor, pinnedOnly, offset: offset2, trashed } = request;
+      const { query, order, pageSize, cursor, pinnedOnly, offset: offset2, trashed, maxPurposesPerWork } = request;
       const result = application.listWorks(actor, {
         query,
         order: toSortOrder(order),
@@ -22636,7 +22965,13 @@ function createCatalogRoutes(application, changes) {
         cursor,
         pinnedOnly,
         offset: offset2,
-        trashed
+        trashed,
+        maxPurposesPerWork,
+        projectId: request.projectId,
+        unassignedOnly: request.unassignedOnly,
+        kinds: request.kinds.map(catalogWorkKind),
+        purposeIds: request.purposeIds.length ? request.purposeIds : void 0,
+        tagFilter: readTagFilter(request.tagFilter)
       });
       return {
         items: result.items.map((work) => ({
@@ -22646,6 +22981,20 @@ function createCatalogRoutes(application, changes) {
         nextCursor: result.nextCursor,
         catalogCursor: changes?.cursor
       };
+    }),
+    unaryRoute(listWorkTags2, (actor, { projectId, workKind, workId, pageSize, offset: offset2 }) => {
+      requireLocalCatalogActor(actor);
+      const result = application.listWorkTags(actor, {
+        projectId: requireId(projectId),
+        workKind: catalogWorkKind(workKind),
+        workId: requireId(workId),
+        pageSize,
+        offset: offset2
+      });
+      if (!result) {
+        throw new HttpRequestError(404, "The work was not found in the requested project.");
+      }
+      return { tags: [...result.tags], nextOffset: result.nextOffset };
     }),
     unaryRoute(getBoardThumbnail, (actor, { boardId, revision: revision2, trashed }) => {
       const result = application.getBoardThumbnail(actor, {
@@ -22671,7 +23020,11 @@ function createCatalogRoutes(application, changes) {
         {
           commandId: requireId(request.commandId),
           title: request.title,
-          folderId: request.folderId
+          folderId: request.folderId,
+          projectId: request.projectId,
+          hostRef: request.hostRef,
+          purposeNames: request.purposeNames,
+          tagIds: request.tagIds
         }
       );
       return { receipt: toCatalogReceipt(receipt) };
@@ -24416,7 +24769,7 @@ async function handleGuestInvitation(request, response, options, guest) {
 }
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/html_page_service_pb.js
-var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIpABChBIdG1sUGFnZVNuYXBzaG90EjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5EhUKCHJldmlzaW9uGAIgASgESACIAQESDgoGc291cmNlGAMgASgJEg8KB3N0YXJ0ZXIYBCABKAhCCwoJX3JldmlzaW9uIpIBChVDcmVhdGVIdG1sUGFnZVJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSFgoJZm9sZGVyX2lkGAQgASgJSACIAQESFAoHc3RhcnRlchgFIAEoCEgBiAEBQgwKCl9mb2xkZXJfaWRCCgoIX3N0YXJ0ZXIiSgoWQ3JlYXRlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IkkKEkdldEh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQFCCwoJX3JldmlzaW9uIkcKE0dldEh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCKAAQoTU2F2ZUh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKARIAIgBARIOCgZzb3VyY2UYBCABKAlCFAoSX2V4cGVjdGVkX3JldmlzaW9uIkgKFFNhdmVIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QiNAoMTW92ZUh0bWxQYWdlEhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBQgwKCl9mb2xkZXJfaWQinAIKFU1hbmFnZUh0bWxQYWdlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASLgoEbW92ZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZUh0bWxQYWdlSAASPgoJbGlmZWN5Y2xlGAcgASgOMikubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZUxpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJRChZNYW5hZ2VIdG1sUGFnZVJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5InQKHExpc3RIdG1sUGFnZVJldmlzaW9uc1JlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIcCg9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBARIRCglwYWdlX3NpemUYAyABKA1CEgoQX2JlZm9yZV9yZXZpc2lvbiJYChdIdG1sUGFnZVJldmlzaW9uU3VtbWFyeRIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhkKEXVwZGF0ZWRfYXRfbWlsbGlzGAIgASgEQgsKCV9yZXZpc2lvbiKZAQodTGlzdEh0bWxQYWdlUmV2aXNpb25zUmVzcG9uc2USPAoJcmV2aXNpb25zGAEgAygLMikubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVJldmlzaW9uU3VtbWFyeRIhChRuZXh0X2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBQhcKFV9uZXh0X2JlZm9yZV9yZXZpc2lvbiJVChJIdG1sUGFnZU5vdGVUYXJnZXQSDwoHbm9kZV9pZBgBIAEoCRIQCghzZWxlY3RvchgCIAEoCRILCgN0YWcYAyABKAkSDwoHZXhjZXJwdBgEIAEoCSIqChJIdG1sUGFnZU5vdGVTY3JvbGwSCQoBeBgBIAEoARIJCgF5GAIgASgBIvECCgxIdG1sUGFnZU5vdGUSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEgwKBHRleHQYAyABKAkSDQoFc3RlcHMYBCABKAkSFgoOdmlld3BvcnRfd2lkdGgYBSABKA0SFwoPdmlld3BvcnRfaGVpZ2h0GAYgASgNEgkKAXgYByABKAESCQoBeRgIIAEoARINCgV3aWR0aBgJIAEoARIOCgZoZWlnaHQYCiABKAESDwoHbm90ZV9pZBgLIAEoCRIZChFjcmVhdGVkX2F0X21pbGxpcxgMIAEoBBIQCghyZXNvbHZlZBgNIAEoCBI1Cgd0YXJnZXRzGA4gAygLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVUYXJnZXQSNAoGc2Nyb2xsGA8gASgLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVTY3JvbGxCCwoJX3JldmlzaW9uItQCChlDcmVhdGVIdG1sUGFnZU5vdGVSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIMCgR0ZXh0GAMgASgJEg0KBXN0ZXBzGAQgASgJEhYKDnZpZXdwb3J0X3dpZHRoGAUgASgNEhcKD3ZpZXdwb3J0X2hlaWdodBgGIAEoDRIJCgF4GAcgASgBEgkKAXkYCCABKAESDQoFd2lkdGgYCSABKAESDgoGaGVpZ2h0GAogASgBEhIKCmNvbW1hbmRfaWQYCyABKAkSNQoHdGFyZ2V0cxgMIAMoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlVGFyZ2V0EjQKBnNjcm9sbBgNIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlU2Nyb2xsQgsKCV9yZXZpc2lvbiJKChpDcmVhdGVIdG1sUGFnZU5vdGVSZXNwb25zZRIsCgRub3RlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUiUgoaUmVzb2x2ZUh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIPCgdub3RlX2lkGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiSwobUmVzb2x2ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZSJRChlEZWxldGVIdG1sUGFnZU5vdGVSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCRISCgpjb21tYW5kX2lkGAMgASgJIi0KGkRlbGV0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEg8KB25vdGVfaWQYASABKAkiOgoWR2V0SHRtbFBhZ2VOb3RlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkiRwoXR2V0SHRtbFBhZ2VOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlIkAKEkh0bWxQYWdlTm90ZUN1cnNvchIZChFjcmVhdGVkX2F0X21pbGxpcxgBIAEoBBIPCgdub3RlX2lkGAIgASgJInEKGExpc3RIdG1sUGFnZU5vdGVzUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEg4KBm9mZnNldBgCIAEoDRI0CgZjdXJzb3IYAyABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZUN1cnNvciKvAQoZTGlzdEh0bWxQYWdlTm90ZXNSZXNwb25zZRItCgVub3RlcxgBIAMoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlEhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQESOQoLbmV4dF9jdXJzb3IYAyABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZUN1cnNvckIOCgxfbmV4dF9vZmZzZXQiUgobR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBAUILCglfcmV2aXNpb24iKwocR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXNwb25zZRILCgNwbmcYASABKAwquQEKF0h0bWxQYWdlTGlmZWN5Y2xlQWN0aW9uEioKJkhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fVFJBU0gQARImCiJIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISJAogSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fUFVSR0UQAzKzCQoPSHRtbFBhZ2VTZXJ2aWNlEmMKDkNyZWF0ZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5DcmVhdGVIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USWgoLR2V0SHRtbFBhZ2USJC5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VSZXNwb25zZRJdCgxTYXZlSHRtbFBhZ2USJS5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlNhdmVIdG1sUGFnZVJlc3BvbnNlEmMKDk1hbmFnZUh0bWxQYWdlEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VIdG1sUGFnZVJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUh0bWxQYWdlUmVzcG9uc2USeAoVTGlzdEh0bWxQYWdlUmV2aXNpb25zEi4ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXF1ZXN0Gi8ubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXNwb25zZRJvChJDcmVhdGVIdG1sUGFnZU5vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEnIKE1Jlc29sdmVIdG1sUGFnZU5vdGUSLC5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVIdG1sUGFnZU5vdGVSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5SZXNvbHZlSHRtbFBhZ2VOb3RlUmVzcG9uc2USbwoSRGVsZXRlSHRtbFBhZ2VOb3RlEisubHVtaW5nLnN0dWRpby52MS5EZWxldGVIdG1sUGFnZU5vdGVSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5EZWxldGVIdG1sUGFnZU5vdGVSZXNwb25zZRJmCg9HZXRIdG1sUGFnZU5vdGUSKC5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlTm90ZVJlcXVlc3QaKS5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlTm90ZVJlc3BvbnNlEmwKEUxpc3RIdG1sUGFnZU5vdGVzEioubHVtaW5nLnN0dWRpby52MS5MaXN0SHRtbFBhZ2VOb3Rlc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZU5vdGVzUmVzcG9uc2USdQoUR2V0SHRtbFBhZ2VUaHVtYm5haWwSLS5sdW1pbmcuc3R1ZGlvLnYxLkdldEh0bWxQYWdlVGh1bWJuYWlsUmVxdWVzdBouLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXNwb25zZWIGcHJvdG8z", [file_luming_studio_v1_board_catalog_service]);
+var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIpABChBIdG1sUGFnZVNuYXBzaG90EjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5EhUKCHJldmlzaW9uGAIgASgESACIAQESDgoGc291cmNlGAMgASgJEg8KB3N0YXJ0ZXIYBCABKAhCCwoJX3JldmlzaW9uIp0CChVDcmVhdGVIdG1sUGFnZVJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSFgoJZm9sZGVyX2lkGAQgASgJSACIAQESFAoHc3RhcnRlchgFIAEoCEgBiAEBEhcKCnByb2plY3RfaWQYBiABKAlIAogBARI5Cghob3N0X3JlZhgHIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhUKDXB1cnBvc2VfbmFtZXMYCCADKAkSDwoHdGFnX2lkcxgJIAMoCUIMCgpfZm9sZGVyX2lkQgoKCF9zdGFydGVyQg0KC19wcm9qZWN0X2lkIkoKFkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCJJChJHZXRIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiJHChNHZXRIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QigAEKE1NhdmVIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAMgASgESACIAQESDgoGc291cmNlGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJIChRTYXZlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IlwKDE1vdmVIdG1sUGFnZRIWCglmb2xkZXJfaWQYASABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAIgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCKcAgoVTWFuYWdlSHRtbFBhZ2VSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAMgASgESAGIAQESDwoFdGl0bGUYBCABKAlIABIQCgZwaW5uZWQYBSABKAhIABIuCgRtb3ZlGAYgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlSHRtbFBhZ2VIABI+CglsaWZlY3ljbGUYByABKA4yKS5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTGlmZWN5Y2xlQWN0aW9uSABCCwoJb3BlcmF0aW9uQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIlEKFk1hbmFnZUh0bWxQYWdlUmVzcG9uc2USNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkidAocTGlzdEh0bWxQYWdlUmV2aXNpb25zUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhwKD2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBEhEKCXBhZ2Vfc2l6ZRgDIAEoDUISChBfYmVmb3JlX3JldmlzaW9uIlgKF0h0bWxQYWdlUmV2aXNpb25TdW1tYXJ5EhUKCHJldmlzaW9uGAEgASgESACIAQESGQoRdXBkYXRlZF9hdF9taWxsaXMYAiABKARCCwoJX3JldmlzaW9uIpkBCh1MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXNwb25zZRI8CglyZXZpc2lvbnMYASADKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlUmV2aXNpb25TdW1tYXJ5EiEKFG5leHRfYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQFCFwoVX25leHRfYmVmb3JlX3JldmlzaW9uIlUKEkh0bWxQYWdlTm90ZVRhcmdldBIPCgdub2RlX2lkGAEgASgJEhAKCHNlbGVjdG9yGAIgASgJEgsKA3RhZxgDIAEoCRIPCgdleGNlcnB0GAQgASgJIioKEkh0bWxQYWdlTm90ZVNjcm9sbBIJCgF4GAEgASgBEgkKAXkYAiABKAEi8QIKDEh0bWxQYWdlTm90ZRIPCgdwYWdlX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDAoEdGV4dBgDIAEoCRINCgVzdGVwcxgEIAEoCRIWCg52aWV3cG9ydF93aWR0aBgFIAEoDRIXCg92aWV3cG9ydF9oZWlnaHQYBiABKA0SCQoBeBgHIAEoARIJCgF5GAggASgBEg0KBXdpZHRoGAkgASgBEg4KBmhlaWdodBgKIAEoARIPCgdub3RlX2lkGAsgASgJEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAwgASgEEhAKCHJlc29sdmVkGA0gASgIEjUKB3RhcmdldHMYDiADKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZVRhcmdldBI0CgZzY3JvbGwYDyABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZVNjcm9sbEILCglfcmV2aXNpb24i1AIKGUNyZWF0ZUh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEgwKBHRleHQYAyABKAkSDQoFc3RlcHMYBCABKAkSFgoOdmlld3BvcnRfd2lkdGgYBSABKA0SFwoPdmlld3BvcnRfaGVpZ2h0GAYgASgNEgkKAXgYByABKAESCQoBeRgIIAEoARINCgV3aWR0aBgJIAEoARIOCgZoZWlnaHQYCiABKAESEgoKY29tbWFuZF9pZBgLIAEoCRI1Cgd0YXJnZXRzGAwgAygLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVUYXJnZXQSNAoGc2Nyb2xsGA0gASgLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVTY3JvbGxCCwoJX3JldmlzaW9uIkoKGkNyZWF0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZSJSChpSZXNvbHZlSHRtbFBhZ2VOb3RlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkSEgoKY29tbWFuZF9pZBgDIAEoCSJLChtSZXNvbHZlSHRtbFBhZ2VOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlIlEKGURlbGV0ZUh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIPCgdub3RlX2lkGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiLQoaRGVsZXRlSHRtbFBhZ2VOb3RlUmVzcG9uc2USDwoHbm90ZV9pZBgBIAEoCSI6ChZHZXRIdG1sUGFnZU5vdGVSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCSJHChdHZXRIdG1sUGFnZU5vdGVSZXNwb25zZRIsCgRub3RlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUiQAoSSHRtbFBhZ2VOb3RlQ3Vyc29yEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAEgASgEEg8KB25vdGVfaWQYAiABKAkicQoYTGlzdEh0bWxQYWdlTm90ZXNSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDgoGb2Zmc2V0GAIgASgNEjQKBmN1cnNvchgDIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlQ3Vyc29yIq8BChlMaXN0SHRtbFBhZ2VOb3Rlc1Jlc3BvbnNlEi0KBW5vdGVzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUSGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARI5CgtuZXh0X2N1cnNvchgDIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlQ3Vyc29yQg4KDF9uZXh0X29mZnNldCJSChtHZXRIdG1sUGFnZVRodW1ibmFpbFJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiIrChxHZXRIdG1sUGFnZVRodW1ibmFpbFJlc3BvbnNlEgsKA3BuZxgBIAEoDCq5AQoXSHRtbFBhZ2VMaWZlY3ljbGVBY3Rpb24SKgomSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIkCiBIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiYKIkhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1JFU1RPUkUQAhIkCiBIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9QVVJHRRADMrMJCg9IdG1sUGFnZVNlcnZpY2USYwoOQ3JlYXRlSHRtbFBhZ2USJy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VSZXNwb25zZRJaCgtHZXRIdG1sUGFnZRIkLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZVJlc3BvbnNlEl0KDFNhdmVIdG1sUGFnZRIlLmx1bWluZy5zdHVkaW8udjEuU2F2ZUh0bWxQYWdlUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuU2F2ZUh0bWxQYWdlUmVzcG9uc2USYwoOTWFuYWdlSHRtbFBhZ2USJy5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUh0bWxQYWdlUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlSHRtbFBhZ2VSZXNwb25zZRJ4ChVMaXN0SHRtbFBhZ2VSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZVJldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZVJldmlzaW9uc1Jlc3BvbnNlEm8KEkNyZWF0ZUh0bWxQYWdlTm90ZRIrLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VOb3RlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VOb3RlUmVzcG9uc2UScgoTUmVzb2x2ZUh0bWxQYWdlTm90ZRIsLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZUh0bWxQYWdlTm90ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVIdG1sUGFnZU5vdGVSZXNwb25zZRJvChJEZWxldGVIdG1sUGFnZU5vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUh0bWxQYWdlTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEmYKD0dldEh0bWxQYWdlTm90ZRIoLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VOb3RlUmVxdWVzdBopLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VOb3RlUmVzcG9uc2USbAoRTGlzdEh0bWxQYWdlTm90ZXMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZU5vdGVzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdEh0bWxQYWdlTm90ZXNSZXNwb25zZRJ1ChRHZXRIdG1sUGFnZVRodW1ibmFpbBItLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXF1ZXN0Gi4ubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZVRodW1ibmFpbFJlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_board_catalog_service]);
 var HtmlPageLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_html_page_service, 0);
 var HtmlPageLifecycleAction = /* @__PURE__ */ tsEnum(HtmlPageLifecycleActionSchema);
 var HtmlPageService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_html_page_service, 0);
@@ -24505,7 +24858,11 @@ function normalizeChange(change) {
     case "title":
       return { kind: "title", title: title(change.title) };
     case "move":
-      return { kind: "move", folderId: optionalIdentifier(change.folderId) };
+      return {
+        kind: "move",
+        folderId: optionalIdentifier(change.folderId),
+        ...change.projectId && { projectId: identifier3(change.projectId) }
+      };
     case "pinned":
     case "purge":
     case "restore":
@@ -24639,15 +24996,30 @@ function createHtmlPageApplication(repository, services) {
       const pageTitle = title(request.title);
       const pageSource = source(request.source);
       const folderId = optionalIdentifier(request.folderId);
+      const tagIds = [...new Set(request.tagIds ?? [])].sort();
+      const explicitProject = request.projectId || request.hostRef;
       const command = {
         ...writeContext(actorId2, request.commandId, [
           "create",
           pageTitle,
           folderId,
           pageSource,
-          ...request.starter ? [true] : []
+          ...request.starter ? [true] : [],
+          ...explicitProject || request.purposeNames?.length || tagIds.length ? [
+            [
+              request.projectId,
+              request.hostRef?.hostId,
+              request.hostRef?.projectId,
+              [...new Set(request.purposeNames ?? [])].sort(),
+              ...tagIds.length ? [tagIds] : []
+            ]
+          ] : []
         ]),
         kind: "create",
+        projectId: request.projectId,
+        hostRef: request.hostRef,
+        purposeNames: request.purposeNames,
+        tagIds,
         starter: request.starter,
         createPageId: () => identifier3(services.newPageId()),
         title: pageTitle,
@@ -24756,7 +25128,11 @@ function readChange(operation) {
     case "pinned":
       return { kind: "pinned", pinned: operation.value };
     case "move":
-      return { kind: "move", folderId: operation.value.folderId };
+      return {
+        kind: "move",
+        folderId: operation.value.folderId,
+        projectId: operation.value.projectId
+      };
     case "lifecycle":
       return lifecycle(operation.value);
     case void 0:
@@ -24764,7 +25140,7 @@ function readChange(operation) {
   }
 }
 function toEntry(entry, canManage = true) {
-  return { ...entry, canManage };
+  return { ...entry, purposes: [...entry.purposes ?? []], canManage };
 }
 function toSnapshot({ entry, revision: revision2, source: source2, starter }) {
   return { entry: toEntry(entry), revision: revision2, source: source2, starter };
@@ -28841,7 +29217,7 @@ function eventWaitRoute(path3, { catalogChanges, features, resolveActor }) {
 function handleError2(response, error, onError) {
   const canRespond = !response.destroyed && !response.headersSent;
   const invalidRequest = error instanceof CatalogQueryError || error instanceof ArchiveRequestError || error instanceof FeedbackQueryError;
-  const routeError = error instanceof HttpRequestError || error instanceof BoardSuggestionError;
+  const routeError = error instanceof HttpRequestError || error instanceof BoardSuggestionError || isCatalogLibraryError(error);
   if (routeError || invalidRequest || error instanceof RoomInputError) {
     if (canRespond) {
       sendStatus(response, routeError ? error.status : 400);
@@ -31360,19 +31736,19 @@ function checkThreads(threads, messages, anchors) {
   if ([...anchorsById].some((id) => !ids.has(id))) {
     throw new ArchiveObjectError("An archived anchor has no feedback thread.");
   }
-  const counts = /* @__PURE__ */ new Map();
+  const counts2 = /* @__PURE__ */ new Map();
   for (const message of messages) {
     if (!ids.has(message.thread_id) || message.position === 0n !== (message.thread_id === message.message_id) || message.updated_at_millis < message.created_at_millis) {
       throw new ArchiveObjectError("Invalid archived feedback message.");
     }
-    const current = counts.get(message.thread_id) ?? { replies: 0n, root: false };
-    counts.set(message.thread_id, {
+    const current = counts2.get(message.thread_id) ?? { replies: 0n, root: false };
+    counts2.set(message.thread_id, {
       replies: current.replies + (message.position === 0n ? 0n : 1n),
       root: current.root || message.position === 0n
     });
   }
   for (const thread of threads) {
-    const count = counts.get(thread.thread_id);
+    const count = counts2.get(thread.thread_id);
     const fields3 = [
       thread.object_u,
       thread.object_v,
@@ -31972,6 +32348,1091 @@ function createArchiveImportRepository(database, validate, checkSuggestionAsset,
   };
 }
 
+// src/infrastructure/adapters/library-placement/schema.ts
+var defaultTagColor = "#64748B";
+var tagColorColumn = "color TEXT NOT NULL DEFAULT '" + defaultTagColor + "'";
+var libraryPlacementSchema = `
+  CREATE TABLE IF NOT EXISTS catalog_projects (
+    actor_id TEXT NOT NULL, project_id TEXT NOT NULL, host_id TEXT NOT NULL, host_project_id TEXT NOT NULL,
+    name TEXT NOT NULL, path TEXT, archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1)),
+    PRIMARY KEY(actor_id,project_id), UNIQUE(actor_id,host_id,host_project_id),
+    FOREIGN KEY(actor_id,project_id) REFERENCES catalog_folders(actor_id,folder_id)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS catalog_purposes (
+    actor_id TEXT NOT NULL, project_id TEXT NOT NULL, purpose_id TEXT NOT NULL, name TEXT NOT NULL,
+    retired INTEGER NOT NULL DEFAULT 0 CHECK(retired IN (0,1)), version INTEGER NOT NULL DEFAULT 1,
+    ${tagColorColumn},
+    PRIMARY KEY(actor_id,project_id,purpose_id), UNIQUE(actor_id,project_id,name),
+    FOREIGN KEY(actor_id,project_id) REFERENCES catalog_projects(actor_id,project_id)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS catalog_work_purposes (
+    actor_id TEXT NOT NULL, project_id TEXT NOT NULL, purpose_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('board','htmlPage')), work_id TEXT NOT NULL,
+    PRIMARY KEY(actor_id,project_id,purpose_id,kind,work_id),
+    FOREIGN KEY(actor_id,project_id,purpose_id) REFERENCES catalog_purposes(actor_id,project_id,purpose_id)
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS work_purposes_by_project_work
+    ON catalog_work_purposes(actor_id,kind,work_id,project_id,purpose_id);
+  CREATE TABLE IF NOT EXISTS catalog_purpose_receipts (
+    actor_id TEXT NOT NULL, command_id TEXT NOT NULL, signature TEXT NOT NULL, result TEXT NOT NULL,
+    PRIMARY KEY(actor_id,command_id)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS catalog_create_placements (
+    actor_id TEXT NOT NULL, command_id TEXT NOT NULL, signature TEXT NOT NULL, placement TEXT NOT NULL,
+    PRIMARY KEY(actor_id,command_id),
+    FOREIGN KEY(actor_id,command_id) REFERENCES catalog_create_receipts(actor_id,command_id) ON DELETE CASCADE
+  ) STRICT;
+`;
+function migrateLibraryPlacement(db) {
+  db.exec("DROP INDEX IF EXISTS work_purposes_by_work");
+  const columns2 = db.prepare("PRAGMA table_info(catalog_purposes)").all();
+  if (!columns2.some((column) => column.name === "color")) {
+    db.exec("ALTER TABLE catalog_purposes ADD COLUMN " + tagColorColumn);
+  }
+}
+
+// src/infrastructure/adapters/library-placement/tags.ts
+var tagCount = `SELECT COUNT(*) FROM catalog_work_purposes AS x
+  WHERE x.actor_id=p.actor_id AND x.project_id=p.project_id AND x.purpose_id=p.purpose_id`;
+var purposeColumns = `p.*, (${tagCount}) AS affected_works`;
+var activeWorkTagJoin = `CROSS JOIN catalog_purposes AS p
+  ON p.actor_id=links.actor_id AND p.project_id=links.project_id
+    AND p.purpose_id=links.purpose_id AND p.retired=0`;
+function readPurpose(row) {
+  return {
+    purposeId: String(row.purpose_id),
+    name: String(row.name),
+    retired: Boolean(row.retired),
+    version: BigInt(String(row.version)),
+    color: String(row.color),
+    affectedWorks: Number(row.affected_works)
+  };
+}
+function replayedPurpose(purpose, historicalCount) {
+  const affectedWorks = purpose.affectedWorks ?? historicalCount;
+  return {
+    ...purpose,
+    color: purpose.color ?? defaultTagColor,
+    ...affectedWorks !== void 0 && { affectedWorks }
+  };
+}
+function findPurpose(db, actor, projectId, column, value) {
+  const stmt = db.prepare(`SELECT ${purposeColumns} FROM catalog_purposes AS p
+    WHERE actor_id=? AND project_id=? AND ${column}=?`);
+  stmt.setReadBigInts(true);
+  const row = stmt.get(actor, projectId, value);
+  return row && readPurpose(row);
+}
+function requirePurpose(db, actor, projectId, id) {
+  const found = findPurpose(db, actor, projectId, "purpose_id", id ?? "");
+  if (!found) {
+    throw new CatalogLibraryError(404, "Project tag not found.");
+  }
+  return found;
+}
+function requireActiveTag(purpose) {
+  if (purpose.retired) {
+    throw new CatalogLibraryError(409, "The project tag has been retired.");
+  }
+  return purpose;
+}
+function projectPurposes(db, actor, projectId) {
+  const stmt = db.prepare(`SELECT ${purposeColumns} FROM catalog_purposes AS p
+    WHERE actor_id=? AND project_id=? ORDER BY name,purpose_id`);
+  stmt.setReadBigInts(true);
+  return stmt.all(actor, projectId).map(readPurpose);
+}
+function workPurposes(db, actor, projectId, kind, workId, page) {
+  const pagination = page ? "LIMIT ? OFFSET ?" : "";
+  const stmt = db.prepare(`SELECT ${purposeColumns} FROM (
+    SELECT p.* FROM catalog_work_purposes AS links
+    ${activeWorkTagJoin}
+    WHERE links.actor_id=? AND links.project_id=? AND links.kind=? AND links.work_id=?
+    ORDER BY p.name,p.purpose_id ${pagination}
+  ) AS p ORDER BY p.name,p.purpose_id`);
+  stmt.setReadBigInts(true);
+  return stmt.all(actor, projectId, kind, workId, ...page ? [page.limit, page.offset] : []).map(readPurpose);
+}
+function readWorkPurposesPage(db, actor, works, maxPurposes) {
+  const purposes = /* @__PURE__ */ new Map();
+  if (works.length === 0) {
+    return purposes;
+  }
+  const rank = maxPurposes === void 0 ? "" : ", ROW_NUMBER() OVER (PARTITION BY selected.key ORDER BY p.name,p.purpose_id) AS tag_rank";
+  const filterRank = maxPurposes === void 0 ? "" : "WHERE tag_rank<=?";
+  const stmt = db.prepare(`WITH matches AS (
+      SELECT p.*, links.kind || ':' || links.work_id AS work_key ${rank}
+      FROM json_each(?) AS selected
+      CROSS JOIN catalog_work_purposes AS links
+        ON links.actor_id=? AND links.project_id=json_extract(selected.value,'$[0]')
+        AND links.kind=json_extract(selected.value,'$[1]') AND links.work_id=json_extract(selected.value,'$[2]')
+      ${activeWorkTagJoin}
+    ), page_tags AS MATERIALIZED (
+      SELECT * FROM matches ${filterRank}
+    ), tag_counts AS MATERIALIZED (
+      SELECT p.*, (${tagCount}) AS affected_works
+      FROM (SELECT DISTINCT actor_id,project_id,purpose_id FROM page_tags) AS p
+    )
+    SELECT page_tags.*, tag_counts.affected_works FROM page_tags
+    JOIN tag_counts USING (actor_id,project_id,purpose_id)
+    ORDER BY page_tags.name,page_tags.purpose_id`);
+  stmt.setReadBigInts(true);
+  for (const row of stmt.all(
+    JSON.stringify(works),
+    actor,
+    ...maxPurposes === void 0 ? [] : [maxPurposes]
+  )) {
+    const key = String(row.work_key);
+    const entries = purposes.get(key) ?? [];
+    entries.push(readPurpose(row));
+    purposes.set(key, entries);
+  }
+  return purposes;
+}
+function writeWorkTagLinks(db, actor, projectId, kind, workId, purposeIds, attach2) {
+  const sql = attach2 ? `INSERT INTO catalog_work_purposes (actor_id,project_id,purpose_id,kind,work_id)
+       VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING` : `DELETE FROM catalog_work_purposes
+       WHERE actor_id=? AND project_id=? AND purpose_id=? AND kind=? AND work_id=?`;
+  const changeLink = db.prepare(sql);
+  const incrementVersion = db.prepare(`UPDATE catalog_purposes SET version=version+1
+      WHERE actor_id=? AND project_id=? AND purpose_id=?`);
+  let changedLinks = 0;
+  for (const purposeId of purposeIds) {
+    const { changes } = changeLink.run(actor, projectId, purposeId, kind, workId);
+    if (changes) {
+      incrementVersion.run(actor, projectId, purposeId);
+      changedLinks += Number(changes);
+    }
+  }
+  return changedLinks;
+}
+function tagName(value) {
+  const name = value.trim();
+  if (!name || name.length > 200 || new RegExp("\\p{Cc}", "u").test(value)) {
+    throw new CatalogLibraryError(400, "Invalid tag name.");
+  }
+  return name;
+}
+function tagColor(value) {
+  if (!/^#[\dA-F]{6}$/iu.test(value)) {
+    throw new CatalogLibraryError(400, "Tag color must use #RRGGBB.");
+  }
+  return value.toUpperCase();
+}
+function namedPurpose(db, actor, projectId, value, color2 = defaultTagColor) {
+  const name = tagName(value);
+  const insert = db.prepare(`INSERT INTO catalog_purposes (actor_id,project_id,purpose_id,name,color)
+    VALUES(?,?,lower(hex(randomblob(16))),?,?)
+    ON CONFLICT(actor_id,project_id,name) DO NOTHING`);
+  const created = Number(insert.run(actor, projectId, name, color2).changes) === 1;
+  return { purpose: findPurpose(db, actor, projectId, "name", name), created };
+}
+function updateTag(db, actor, projectId, purpose, values) {
+  const name = values.name === void 0 ? purpose.name : tagName(values.name);
+  const color2 = values.color === void 0 ? purpose.color : tagColor(values.color);
+  if (name !== purpose.name && findPurpose(db, actor, projectId, "name", name)) {
+    throw new CatalogLibraryError(409, "A tag with this name already exists.");
+  }
+  if (name === purpose.name && color2 === purpose.color) {
+    return purpose;
+  }
+  db.prepare(`UPDATE catalog_purposes SET name=?,color=?,version=version+1
+    WHERE actor_id=? AND project_id=? AND purpose_id=?`).run(
+    name,
+    color2,
+    actor,
+    projectId,
+    purpose.purposeId
+  );
+  return requirePurpose(db, actor, projectId, purpose.purposeId);
+}
+
+// src/infrastructure/adapters/library-placement/projects.ts
+function projectFoldersCte() {
+  return `project_folders(actor_id, folder_id, project_id) AS (
+    SELECT actor_id,project_id,project_id FROM catalog_projects WHERE actor_id=?
+    UNION ALL
+    SELECT f.actor_id,f.folder_id,p.project_id FROM catalog_folders f JOIN project_folders p
+      ON p.actor_id=f.actor_id AND p.folder_id=f.parent_folder_id
+  )`;
+}
+function project(row) {
+  const projectId = String(row.project_id);
+  const name = String(row.name);
+  return {
+    projectId,
+    name,
+    archived: Boolean(row.archived),
+    hostRef: {
+      hostId: String(row.host_id),
+      projectId: String(row.host_project_id),
+      label: name,
+      ...typeof row.path === "string" && { path: row.path }
+    }
+  };
+}
+function getProject(db, actor, projectId) {
+  const row = db.prepare("SELECT * FROM catalog_projects WHERE actor_id=? AND project_id=?").get(actor, projectId);
+  return row && project(row);
+}
+function checkedHost(ref) {
+  const validIdentity2 = [ref.hostId, ref.projectId, ref.label].every((value) => {
+    const hasText = value.trim().length > 0 && value.length <= 256;
+    return hasText && !new RegExp("\\p{Cc}", "u").test(value);
+  });
+  const invalidPath = ref.path !== void 0 && (ref.path.length > 4096 || new RegExp("\\p{Cc}", "u").test(ref.path));
+  if (!validIdentity2 || invalidPath) {
+    throw new CatalogLibraryError(400, "Invalid host project identity.");
+  }
+  return ref;
+}
+function fromHost(db, actor, hostRef) {
+  const { hostId, projectId } = checkedHost(hostRef);
+  const row = db.prepare("SELECT * FROM catalog_projects WHERE actor_id=? AND host_id=? AND host_project_id=?").get(actor, hostId, projectId);
+  return row && project(row);
+}
+function resolveProject(db, actor, request) {
+  if (Boolean(request.projectId) === Boolean(request.hostRef)) {
+    throw new CatalogLibraryError(400, "Supply one project identity.");
+  }
+  const found = request.hostRef ? fromHost(db, actor, request.hostRef) : getProject(db, actor, request.projectId);
+  return {
+    project: found,
+    purposes: found ? projectPurposes(db, actor, found.projectId) : [],
+    hostMetadataChanged: found && request.hostRef && hostMetadataChanged(found, request.hostRef)
+  };
+}
+function listProjects(db, actor, request) {
+  const offset2 = request.offset ?? 0;
+  const limit = request.pageSize || 20;
+  const validLimit = Number.isSafeInteger(limit) && limit >= 1 && limit <= 100;
+  const validOffset = Number.isSafeInteger(offset2) && offset2 >= 0;
+  if (!validLimit || !validOffset) {
+    throw new CatalogLibraryError(400, "Invalid project page.");
+  }
+  const found = db.prepare(
+    "SELECT * FROM catalog_projects WHERE actor_id=? AND (archived=0 OR ?) ORDER BY name,project_id LIMIT ? OFFSET ?"
+  ).all(actor, Number(Boolean(request.includeArchived)), limit + 1, offset2);
+  return {
+    projects: found.slice(0, limit).map(project),
+    nextOffset: found.length > limit ? offset2 + limit : void 0
+  };
+}
+function folderProject(db, actor, folderId) {
+  if (!folderId) {
+    return;
+  }
+  const row = db.prepare(`WITH RECURSIVE chain(folder_id,parent_folder_id) AS (
+    SELECT folder_id,parent_folder_id FROM catalog_folders WHERE actor_id=? AND folder_id=?
+    UNION ALL SELECT f.folder_id,f.parent_folder_id FROM catalog_folders f JOIN chain c
+      ON f.folder_id=c.parent_folder_id WHERE f.actor_id=?
+  ) SELECT p.* FROM chain JOIN catalog_projects p ON p.actor_id=? AND p.project_id=chain.folder_id`).get(actor, folderId, actor, actor);
+  return row && project(row);
+}
+function hostMetadataChanged(project2, ref) {
+  return project2.name !== ref.label || ref.path !== void 0 && project2.hostRef.path !== ref.path;
+}
+function updateProjectBinding(db, actor, prior, ref, archived = prior.archived) {
+  const changed = hostMetadataChanged(prior, ref) || archived !== prior.archived;
+  if (!changed) {
+    return { project: prior, changed };
+  }
+  db.prepare(
+    "UPDATE catalog_projects SET name=?,path=COALESCE(?,path),archived=? WHERE actor_id=? AND project_id=?"
+  ).run(ref.label, ref.path ?? null, Number(archived), actor, prior.projectId);
+  if (prior.name !== ref.label) {
+    db.prepare("UPDATE catalog_folders SET name=? WHERE actor_id=? AND folder_id=?").run(
+      ref.label,
+      actor,
+      prior.projectId
+    );
+  }
+  return { project: getProject(db, actor, prior.projectId), changed };
+}
+function syncProject(db, actor, ref) {
+  const prior = fromHost(db, actor, ref);
+  if (!prior) {
+    throw new CatalogLibraryError(404, "The host project is not bound to Studio.");
+  }
+  return updateProjectBinding(db, actor, prior, ref);
+}
+function ensureProject(db, actor, ref) {
+  const prior = fromHost(db, actor, ref);
+  if (prior) {
+    return updateProjectBinding(db, actor, prior, ref, false).project;
+  }
+  const id = String(db.prepare("SELECT lower(hex(randomblob(16))) AS id").get().id);
+  db.prepare("INSERT INTO catalog_folders (actor_id,folder_id,name) VALUES(?,?,?)").run(
+    actor,
+    id,
+    ref.label
+  );
+  db.prepare(
+    "INSERT INTO catalog_projects (actor_id,project_id,host_id,host_project_id,name,path) VALUES(?,?,?,?,?,?)"
+  ).run(actor, id, ref.hostId, ref.projectId, ref.label, ref.path ?? null);
+  return { projectId: id, name: ref.label, hostRef: ref, archived: false };
+}
+function placementPurposes(db, actor, projectId, request) {
+  const ids = [...new Set(request.tagIds ?? [])].sort();
+  const purposes = /* @__PURE__ */ new Map();
+  for (const id of ids) {
+    const purpose = requireActiveTag(requirePurpose(db, actor, projectId, id));
+    purposes.set(id, purpose);
+  }
+  const names = [...new Set((request.purposeNames ?? []).map((name) => name.trim()))].sort();
+  for (const name of names) {
+    const { purpose } = namedPurpose(db, actor, projectId, name);
+    if (!purpose.retired) {
+      purposes.set(purpose.purposeId, purpose);
+    }
+  }
+  return [...purposes.values()];
+}
+function preparePlacement(db, actor, request, folderId) {
+  if (request.projectId && request.hostRef) {
+    throw new CatalogLibraryError(400, "Supply one project identity.");
+  }
+  let explicit;
+  if (request.hostRef) {
+    explicit = ensureProject(db, actor, request.hostRef);
+  } else if (request.projectId) {
+    explicit = getProject(db, actor, request.projectId);
+  }
+  if (request.projectId && !explicit) {
+    throw new CatalogLibraryError(404, "Project not found.");
+  }
+  const parent = folderProject(db, actor, folderId);
+  if (folderId && explicit && explicit.projectId !== parent?.projectId) {
+    throw new CatalogLibraryError(409, "Folder belongs to another project.");
+  }
+  const selected = explicit ?? parent;
+  if (!selected) {
+    if (request.purposeNames?.length || request.tagIds?.length) {
+      throw new CatalogLibraryError(400, "A project is required to assign tags.");
+    }
+    return { folderId };
+  }
+  return {
+    projectId: selected.projectId,
+    projectName: selected.name,
+    folderId: folderId ?? selected.projectId,
+    purposes: placementPurposes(db, actor, selected.projectId, request)
+  };
+}
+function assignInitialPurposes(db, actor, kind, id, placement) {
+  const { projectId, purposes } = placement;
+  if (!projectId || !purposes?.length) {
+    return placement;
+  }
+  writeWorkTagLinks(
+    db,
+    actor,
+    projectId,
+    kind,
+    id,
+    purposes.map(({ purposeId }) => purposeId),
+    true
+  );
+  return {
+    ...placement,
+    purposes: workPurposes(db, actor, projectId, kind, id)
+  };
+}
+function moveTarget(db, actor, currentFolder, targetFolder, explicitProjectId) {
+  const target2 = targetFolder ?? explicitProjectId;
+  const project2 = folderProject(db, actor, target2);
+  if (explicitProjectId && project2?.projectId !== explicitProjectId) {
+    throw new CatalogLibraryError(409, "Target folder is outside the requested project.");
+  }
+  const current = folderProject(db, actor, currentFolder);
+  if (current && current.projectId !== project2?.projectId) {
+    throw new CatalogLibraryError(409, "Move would change the owning project.");
+  }
+  return { folderId: target2, projectId: project2?.projectId };
+}
+function readPlacement2(db, actor, kind, id, folderId) {
+  const bound = folderProject(db, actor, folderId);
+  if (!bound) {
+    return { folderId };
+  }
+  return {
+    folderId,
+    projectId: bound.projectId,
+    projectName: bound.name,
+    purposes: workPurposes(db, actor, bound.projectId, kind, id)
+  };
+}
+function encodePlacement(value) {
+  return JSON.stringify(value, (_key, v) => typeof v === "bigint" ? v.toString() : v);
+}
+function decodePlacement(text3) {
+  const placement = JSON.parse(
+    text3,
+    (key, v) => key === "version" && typeof v === "string" ? BigInt(v) : v
+  );
+  return { ...placement, purposes: placement.purposes?.map((purpose) => replayedPurpose(purpose)) };
+}
+
+// src/infrastructure/adapters/library-placement/purposes.ts
+var versionedActions = /* @__PURE__ */ new Set(["update", "retire", "undo_retire"]);
+function removeWorkPurposes(db, kind, workId) {
+  db.prepare(`UPDATE catalog_purposes AS purpose SET version=version+1 WHERE EXISTS (
+    SELECT 1 FROM catalog_work_purposes AS link WHERE link.kind=? AND link.work_id=?
+      AND link.actor_id=purpose.actor_id AND link.project_id=purpose.project_id
+      AND link.purpose_id=purpose.purpose_id
+  )`).run(kind, workId);
+  db.prepare("DELETE FROM catalog_work_purposes WHERE kind=? AND work_id=?").run(kind, workId);
+}
+function requireWork(db, actor, request) {
+  const { workKind, workId, projectId } = request;
+  if (!workId || workKind !== "board" && workKind !== "htmlPage") {
+    throw new CatalogLibraryError(400, "Supply a work kind and work ID.");
+  }
+  const row = workKind === "board" ? db.prepare(`SELECT p.folder_id FROM catalog_board_placements p
+        JOIN board_lifecycle l ON l.board_id=p.board_id
+        WHERE p.actor_id=? AND p.board_id=? AND l.owner_actor_id=p.actor_id AND l.trashed_at_millis IS NULL`).get(actor, workId) : db.prepare(
+    "SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=? AND trashed_at_millis IS NULL"
+  ).get(actor, workId);
+  if (!row || typeof row.folder_id !== "string" || folderProject(db, actor, row.folder_id)?.projectId !== projectId) {
+    throw new CatalogLibraryError(404, "Work not found in this project.");
+  }
+  return { workId, workKind };
+}
+function changeMembership(db, actor, request, purpose, { workKind, workId }) {
+  requireActiveTag(purpose);
+  const key = [actor, request.projectId, purpose.purposeId];
+  const affectedWorks = writeWorkTagLinks(
+    db,
+    actor,
+    request.projectId,
+    workKind,
+    workId,
+    [purpose.purposeId],
+    request.action !== "detach"
+  );
+  return {
+    result: {
+      purpose: requirePurpose(db, ...key),
+      purposes: workPurposes(db, actor, request.projectId, workKind, workId),
+      affectedWorks
+    },
+    changed: affectedWorks > 0
+  };
+}
+function createTag(db, actor, request) {
+  const { projectId, name, color: color2, workId, workKind } = request;
+  if (request.purposeId !== void 0 || request.expectedVersion !== void 0) {
+    throw new CatalogLibraryError(400, "Create a tag by name.");
+  }
+  const work = workId === void 0 && workKind === void 0 ? void 0 : requireWork(db, actor, request);
+  const { purpose, created } = namedPurpose(
+    db,
+    actor,
+    projectId,
+    name ?? "",
+    color2 === void 0 ? void 0 : tagColor(color2)
+  );
+  if (purpose.retired) {
+    throw new CatalogLibraryError(409, "A retired tag already uses this name.");
+  }
+  if (work) {
+    const { result, changed } = changeMembership(db, actor, request, purpose, work);
+    return { result: { ...result, created }, changed: created || changed };
+  }
+  return { result: { purpose, purposes: [], affectedWorks: 0, created }, changed: created };
+}
+function applyPurpose(db, actor, request) {
+  const { action, projectId } = request;
+  if (action === "list") {
+    return {
+      result: { purposes: projectPurposes(db, actor, projectId), affectedWorks: 0 },
+      changed: false
+    };
+  }
+  if (action === "create") {
+    return createTag(db, actor, request);
+  }
+  if (request.color !== void 0 && action !== "update") {
+    throw new CatalogLibraryError(400, "Set a color when creating or updating a tag.");
+  }
+  const { purpose, created } = action === "enable" && !request.purposeId ? namedPurpose(db, actor, projectId, request.name ?? "") : { purpose: requirePurpose(db, actor, projectId, request.purposeId), created: false };
+  const key = [actor, projectId, purpose.purposeId];
+  if (action === "preview_retire") {
+    return {
+      result: { purpose, purposes: [], affectedWorks: purpose.affectedWorks },
+      changed: false
+    };
+  }
+  if (versionedActions.has(action) || request.expectedVersion !== void 0) {
+    if (request.expectedVersion !== purpose.version) {
+      throw new CatalogLibraryError(
+        409,
+        "The tag or its assignments changed. Read it again before trying again."
+      );
+    }
+  }
+  let affectedWorks = 0;
+  switch (action) {
+    case "update": {
+      if (request.name === void 0 && request.color === void 0) {
+        throw new CatalogLibraryError(400, "Supply a tag name or color to update.");
+      }
+      const updated2 = updateTag(db, actor, projectId, purpose, request);
+      const changed = updated2.version !== purpose.version;
+      return {
+        result: {
+          purpose: updated2,
+          purposes: [],
+          affectedWorks: changed ? updated2.affectedWorks : 0
+        },
+        changed
+      };
+    }
+    case "enable":
+      if (purpose.retired) {
+        db.prepare(
+          "DELETE FROM catalog_work_purposes WHERE actor_id=? AND project_id=? AND purpose_id=?"
+        ).run(...key);
+        db.prepare(
+          "UPDATE catalog_purposes SET retired=0,version=version+1 WHERE actor_id=? AND project_id=? AND purpose_id=?"
+        ).run(...key);
+      }
+      break;
+    case "undo_retire":
+    case "retire": {
+      const retire2 = action === "retire";
+      if (purpose.retired === retire2) {
+        throw new CatalogLibraryError(409, "The tag lifecycle has changed.");
+      }
+      affectedWorks = purpose.affectedWorks;
+      db.prepare(
+        "UPDATE catalog_purposes SET retired=?,version=version+1 WHERE actor_id=? AND project_id=? AND purpose_id=?"
+      ).run(Number(retire2), ...key);
+      break;
+    }
+    case "attach":
+    case "detach":
+      return changeMembership(db, actor, request, purpose, requireWork(db, actor, request));
+    default:
+      throw new CatalogLibraryError(400, "Invalid purpose action.");
+  }
+  const updated = requirePurpose(db, ...key);
+  return {
+    result: { purpose: updated, purposes: [], affectedWorks },
+    changed: created || updated.version !== purpose.version
+  };
+}
+function managePurpose(db, actor, request) {
+  if (!getProject(db, actor, request.projectId)) {
+    throw new CatalogLibraryError(404, "Project not found.");
+  }
+  if (request.action === "list" || request.action === "preview_retire") {
+    return applyPurpose(db, actor, request);
+  }
+  const {
+    commandId,
+    projectId,
+    action,
+    purposeId,
+    name,
+    workKind,
+    workId,
+    expectedVersion,
+    color: color2
+  } = request;
+  if (!commandId?.trim() || commandId.length > 128) {
+    throw new CatalogLibraryError(400, "A command ID is required.");
+  }
+  const signature = JSON.stringify([
+    projectId,
+    action,
+    purposeId,
+    name,
+    workKind,
+    workId,
+    expectedVersion?.toString(),
+    ...color2 === void 0 ? [] : [color2]
+  ]);
+  const prior = db.prepare(
+    "SELECT signature,result FROM catalog_purpose_receipts WHERE actor_id=? AND command_id=?"
+  ).get(actor, commandId);
+  if (prior) {
+    if (prior.signature !== signature) {
+      throw new CatalogLibraryError(409, "Command ID already used.");
+    }
+    const replay2 = JSON.parse(
+      String(prior.result),
+      (k, v) => k === "version" && typeof v === "string" ? BigInt(v) : v
+    );
+    const sameTag = (tag2) => tag2.purposeId === replay2.purpose?.purposeId && tag2.version === replay2.purpose.version;
+    const historicalCount = replay2.purpose?.affectedWorks ?? replay2.purposes.find(sameTag)?.affectedWorks ?? (action === "retire" || action === "undo_retire" ? replay2.affectedWorks : void 0);
+    return {
+      result: {
+        ...replay2,
+        purpose: replay2.purpose && replayedPurpose(replay2.purpose, historicalCount),
+        purposes: replay2.purposes.map(
+          (tag2) => replayedPurpose(tag2, sameTag(tag2) ? historicalCount : void 0)
+        )
+      },
+      changed: false
+    };
+  }
+  const change = applyPurpose(db, actor, request);
+  const saved = JSON.stringify(
+    change.result,
+    (_k, v) => typeof v === "bigint" ? v.toString() : v
+  );
+  db.prepare("INSERT INTO catalog_purpose_receipts VALUES(?,?,?,?)").run(
+    actor,
+    commandId,
+    signature,
+    saved
+  );
+  return change;
+}
+
+// src/infrastructure/adapters/catalog/folder-storage.ts
+function readFolderSummary(row) {
+  const { folder_id: folderId, name } = row;
+  if (typeof folderId !== "string" || typeof name !== "string") {
+    throw new Error("Invalid catalog folder.");
+  }
+  return {
+    folderId,
+    name,
+    ...typeof row.project_id === "string" && { projectId: row.project_id }
+  };
+}
+function readFolder(connection, actorId2, folderId) {
+  const row = connection.prepare(
+    "SELECT folder_id, name, parent_folder_id, (SELECT project_id FROM catalog_projects WHERE actor_id=f.actor_id AND project_id=f.folder_id) AS project_id FROM catalog_active_folders f WHERE actor_id = ? AND folder_id = ?"
+  ).get(actorId2, folderId);
+  if (!row) {
+    return void 0;
+  }
+  const parent = row.parent_folder_id;
+  if (parent !== null && typeof parent !== "string") {
+    throw new Error("Invalid catalog folder parent.");
+  }
+  return { ...readFolderSummary(row), parentFolderId: parent ?? void 0 };
+}
+function readFolderPath(connection, actorId2, folderId) {
+  return connection.prepare(
+    `WITH RECURSIVE path (actor_id, folder_id, parent_folder_id, name, depth) AS (
+         SELECT actor_id, folder_id, parent_folder_id, name, 0
+         FROM catalog_active_folders WHERE actor_id = ? AND folder_id = ?
+         UNION ALL
+         SELECT f.actor_id, f.folder_id, f.parent_folder_id, f.name, path.depth + 1
+         FROM catalog_active_folders AS f
+         JOIN path ON f.actor_id = path.actor_id AND f.folder_id = path.parent_folder_id
+       )
+       SELECT path.folder_id, path.name, projects.project_id FROM path
+       LEFT JOIN catalog_projects AS projects
+         ON projects.actor_id = path.actor_id AND projects.project_id = path.folder_id
+       ORDER BY depth DESC`
+  ).all(actorId2, folderId).map(readFolderSummary);
+}
+function saveFolder(connection, actorId2, { folderId, parentFolderId, name }) {
+  if (connection.prepare(
+    "SELECT 1 FROM catalog_folder_batch_folders WHERE actor_id=? AND folder_id=? AND hidden=1"
+  ).get(actorId2, folderId)) {
+    throw new CatalogLibraryError(409, "\u6587\u4EF6\u5939\u5DF2\u79FB\u9664\uFF0C\u8BF7\u5148\u6062\u590D\u539F\u6587\u4EF6\u5939\u3002");
+  }
+  connection.prepare(
+    "INSERT INTO catalog_folders (actor_id, folder_id, parent_folder_id, name) VALUES (?, ?, ?, ?)"
+  ).run(actorId2, folderId, parentFolderId ?? null, name);
+}
+function renameFolder2(connection, actorId2, { folderId, name }) {
+  connection.prepare("UPDATE catalog_folders SET name = ? WHERE actor_id = ? AND folder_id = ?").run(name, actorId2, folderId);
+}
+function placeBoard(connection, actorId2, boardId, folderId) {
+  if (folderId === void 0) {
+    const removed = connection.prepare("DELETE FROM catalog_board_placements WHERE actor_id = ? AND board_id = ?").run(actorId2, boardId);
+    return removed.changes > 0;
+  }
+  const saved = connection.prepare(
+    `INSERT INTO catalog_board_placements (actor_id, board_id, folder_id) VALUES (?, ?, ?)
+      ON CONFLICT (actor_id, board_id) DO UPDATE SET folder_id = excluded.folder_id
+      WHERE catalog_board_placements.folder_id <> excluded.folder_id`
+  ).run(actorId2, boardId, folderId);
+  return saved.changes > 0;
+}
+
+// src/infrastructure/adapters/catalog/folder-impact.ts
+function folderWorkKind(value) {
+  if (value !== "board" && value !== "htmlPage") {
+    throw new TypeError("Invalid work kind in folder.");
+  }
+  return value;
+}
+function storedString(value) {
+  if (typeof value !== "string") {
+    throw new TypeError("Invalid stored folder identifier.");
+  }
+  return value;
+}
+function optionalString3(value) {
+  return value === null ? void 0 : storedString(value);
+}
+var tree = `WITH RECURSIVE tree(folder_id,parent_folder_id,name) AS (
+  SELECT folder_id,parent_folder_id,name FROM catalog_active_folders WHERE actor_id=$actor AND folder_id=$folder
+  UNION ALL
+  SELECT f.folder_id,f.parent_folder_id,f.name FROM catalog_active_folders f
+  JOIN tree ON f.parent_folder_id=tree.folder_id WHERE f.actor_id=$actor
+)`;
+function counts(folderCount, works) {
+  return {
+    folders: folderCount,
+    boards: works.filter((w) => w.kind === "board").length,
+    htmlPages: works.filter((w) => w.kind === "htmlPage").length
+  };
+}
+function folderImpact(connection, actorId2, folderId, fingerprint) {
+  const folder = readFolder(connection, actorId2, folderId);
+  if (!folder) {
+    throw new CatalogLibraryError(404, "\u6587\u4EF6\u5939\u4E0D\u5B58\u5728\u6216\u5DF2\u79FB\u9664\u3002");
+  }
+  const path3 = readFolderPath(connection, actorId2, folderId);
+  const project2 = path3[0]?.projectId ? path3[0] : void 0;
+  const projectId = project2?.projectId;
+  if (projectId === folderId) {
+    throw new CatalogLibraryError(403, "\u4E0D\u80FD\u5220\u9664\u9879\u76EE\u3002");
+  }
+  const args = { $actor: actorId2, $folder: folderId };
+  const dirs = connection.prepare(tree + " SELECT * FROM tree ORDER BY folder_id").all(args).map((row) => ({
+    id: storedString(row.folder_id),
+    parent: optionalString3(row.parent_folder_id),
+    name: storedString(row.name)
+  }));
+  const rows2 = connection.prepare(
+    tree + `
+    SELECT 'board' AS kind,p.board_id AS work_id,p.folder_id,
+      l.owner_actor_id IS p.actor_id AS owned
+    FROM catalog_board_placements p JOIN tree USING(folder_id)
+    LEFT JOIN board_lifecycle l ON l.board_id=p.board_id
+    WHERE p.actor_id=$actor AND l.trashed_at_millis IS NULL
+    UNION ALL
+    SELECT 'htmlPage',p.page_id,p.folder_id,1
+    FROM html_pages p JOIN tree USING(folder_id)
+    WHERE p.owner_actor_id=$actor AND p.trashed_at_millis IS NULL
+    ORDER BY kind,work_id`
+  ).all(args);
+  const works = rows2.map((row) => ({
+    kind: folderWorkKind(row.kind),
+    id: storedString(row.work_id),
+    folderId: storedString(row.folder_id),
+    owned: row.owned === 1
+  }));
+  const children = dirs.filter((d) => d.parent === folderId);
+  const directWorks = works.filter((w) => w.folderId === folderId);
+  const targets2 = connection.prepare(`SELECT name FROM catalog_active_folders
+    WHERE actor_id=? AND parent_folder_id IS ? AND folder_id<>?`).all(actorId2, folder.parentFolderId ?? null, folderId);
+  const siblingNames = new Set(targets2.map((row) => storedString(row.name)));
+  const conflicts = [
+    ...new Set(children.filter((d) => siblingNames.has(d.name)).map((d) => d.name))
+  ];
+  const preview = {
+    folder: { folderId, name: folder.name },
+    parentFolderId: folder.parentFolderId,
+    direct: counts(children.length, directWorks),
+    recursive: counts(dirs.length - 1, works),
+    conflicts,
+    version: fingerprint(JSON.stringify([dirs, works, conflicts]))
+  };
+  return { preview, dirs, works, children, directWorks, path: path3, project: project2 };
+}
+
+// src/infrastructure/adapters/catalog/folder-lifecycle.ts
+var batchWithOrigin = `SELECT b.*, o.project_name, o.path_json, o.same_name_siblings_json
+  FROM catalog_folder_batches b
+  LEFT JOIN catalog_folder_batch_origins o ON o.actor_id=b.actor_id AND o.batch_id=b.batch_id`;
+function readBatch(row) {
+  return {
+    batchId: storedString(row.batch_id),
+    folder: { folderId: storedString(row.folder_id), name: storedString(row.name) },
+    parentFolderId: optionalString3(row.parent_folder_id),
+    recursive: row.recursive === 1,
+    counts: {
+      folders: Number(row.folder_count),
+      boards: Number(row.board_count),
+      htmlPages: Number(row.html_count)
+    },
+    trashedAtMillis: BigInt(Number(row.at_millis)),
+    originalProjectId: optionalString3(row.project_id),
+    originalProjectName: optionalString3(row.project_name),
+    originalPath: row.path_json === null ? [] : JSON.parse(storedString(row.path_json))
+  };
+}
+function batchById(db, actorId2, batchId) {
+  return db.prepare(batchWithOrigin + " WHERE b.actor_id=? AND b.batch_id=?").get(actorId2, batchId);
+}
+function recordBatch(db, actor, batch, signature) {
+  db.prepare(
+    `INSERT INTO catalog_folder_batches(
+      actor_id,batch_id,signature,folder_id,project_id,parent_folder_id,name,
+      recursive,folder_count,board_count,html_count,at_millis
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`
+  ).run(
+    actor,
+    batch.batchId,
+    signature,
+    batch.folder.folderId,
+    batch.originalProjectId ?? null,
+    batch.parentFolderId ?? null,
+    batch.folder.name,
+    Number(batch.recursive),
+    batch.counts.folders,
+    batch.counts.boards,
+    batch.counts.htmlPages,
+    batch.trashedAtMillis
+  );
+  const sameNameSiblings = db.prepare(`SELECT folder_id FROM catalog_folders
+      WHERE actor_id=? AND parent_folder_id IS ? AND folder_id<>? AND name=?`).all(actor, batch.parentFolderId ?? null, batch.folder.folderId, batch.folder.name).map((row) => storedString(row.folder_id));
+  db.prepare(
+    `INSERT INTO catalog_folder_batch_origins
+      (actor_id,batch_id,project_name,path_json,same_name_siblings_json) VALUES(?,?,?,?,?)`
+  ).run(
+    actor,
+    batch.batchId,
+    batch.originalProjectName ?? null,
+    JSON.stringify(batch.originalPath),
+    JSON.stringify(sameNameSiblings)
+  );
+}
+function validateCommand(id) {
+  if (!id.trim() || id.length > 256) {
+    throw new CatalogLibraryError(400, "\u64CD\u4F5C\u6807\u8BC6\u65E0\u6548\u3002");
+  }
+}
+function moveWork(db, actor, kind, id, parent, now, htmlPage) {
+  if (kind === "board") {
+    placeBoard(db, actor, id, parent);
+  } else if (!htmlPage(db, actor, id, { kind: "move", folderId: parent }, BigInt(now))) {
+    movedMember();
+  }
+}
+function changeState(db, actor, kind, id, trash, now, board, htmlPage) {
+  const action = trash ? "trash" : "restore";
+  if (kind === "board") {
+    board(db, actor, id, action, now);
+  } else if (!htmlPage(db, actor, id, { kind: action }, BigInt(now))) {
+    movedMember();
+  }
+}
+function currentPlacement(db, actor, kind, id) {
+  return kind === "board" ? db.prepare(
+    `SELECT p.folder_id FROM boards b LEFT JOIN catalog_board_placements p ON b.board_id=p.board_id AND p.actor_id=? WHERE b.board_id=?`
+  ).get(actor, id) : db.prepare("SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=?").get(actor, id);
+}
+function changeParent(db, actor, folder, parent) {
+  db.prepare("UPDATE catalog_folders SET parent_folder_id=? WHERE actor_id=? AND folder_id=?").run(
+    parent ?? null,
+    actor,
+    folder
+  );
+}
+function differentCommand() {
+  throw new CatalogLibraryError(409, "\u64CD\u4F5C\u6807\u8BC6\u5DF2\u88AB\u53E6\u4E00\u9879\u8BF7\u6C42\u4F7F\u7528\u3002");
+}
+function movedMember() {
+  throw new CatalogLibraryError(409, "\u539F\u6210\u5458\u5DF2\u88AB\u79FB\u52A8\u6216\u5220\u9664\uFF0C\u65E0\u6CD5\u64A4\u9500\u8FD9\u6B21\u6574\u7406\u3002");
+}
+function createFolderLifecycleRepository(database, fingerprint, board, htmlPage, onChanged) {
+  return {
+    previewFolderDelete: (actor, folderId) => database.read((db) => folderImpact(db, actor, folderId, fingerprint).preview),
+    deleteFolder(actor, command, now) {
+      validateCommand(command.commandId);
+      const { recursive } = command;
+      const signature = JSON.stringify([command.folderId, recursive, command.expectedVersion]);
+      let changed = false;
+      const result = database.write((db) => {
+        const prior = batchById(db, actor, command.commandId);
+        if (prior) {
+          if (prior.signature !== signature) {
+            differentCommand();
+          }
+          return readBatch(prior);
+        }
+        if (db.prepare("SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND restore_command=?").get(actor, command.commandId)) {
+          differentCommand();
+        }
+        const { preview, works, dirs, children, directWorks, path: path3, project: project2 } = folderImpact(
+          db,
+          actor,
+          command.folderId,
+          fingerprint
+        );
+        if (preview.version !== command.expectedVersion) {
+          throw new CatalogLibraryError(409, "\u6587\u4EF6\u5939\u5185\u5BB9\u5DF2\u53D8\u66F4\uFF0C\u8BF7\u91CD\u65B0\u9884\u89C8\u3002");
+        }
+        if (!recursive && preview.conflicts.length) {
+          throw new CatalogLibraryError(409, "\u4E0A\u4E00\u7EA7\u5DF2\u6709\u540C\u540D\u5B50\u6587\u4EF6\u5939\uFF0C\u8BF7\u5148\u91CD\u547D\u540D\u3002");
+        }
+        if (recursive && works.some((w) => !w.owned)) {
+          throw new CatalogLibraryError(403, "\u6587\u4EF6\u5939\u5305\u542B\u65E0\u6743\u56DE\u6536\u7684\u4F5C\u54C1\u3002");
+        }
+        const batchId = command.commandId;
+        const batch = {
+          batchId,
+          folder: preview.folder,
+          parentFolderId: preview.parentFolderId,
+          recursive,
+          counts: recursive ? preview.recursive : preview.direct,
+          trashedAtMillis: BigInt(now),
+          originalProjectId: project2?.projectId,
+          originalProjectName: project2?.name,
+          originalPath: path3
+        };
+        recordBatch(db, actor, batch, signature);
+        const rememberFolder = db.prepare(
+          "INSERT INTO catalog_folder_batch_folders(actor_id,batch_id,folder_id,hidden) VALUES(?,?,?,?)"
+        );
+        if (recursive) {
+          for (const dir of dirs) {
+            rememberFolder.run(actor, batchId, dir.id, 1);
+          }
+        } else {
+          rememberFolder.run(actor, batchId, command.folderId, 1);
+          for (const child3 of children) {
+            rememberFolder.run(actor, batchId, child3.id, 0);
+            changeParent(db, actor, child3.id, preview.parentFolderId);
+          }
+        }
+        const rememberWork = db.prepare(
+          "INSERT INTO catalog_folder_batch_works(actor_id,batch_id,kind,work_id,inherited) VALUES(?,?,?,?,?)"
+        );
+        for (const work of recursive ? works : directWorks) {
+          rememberWork.run(actor, batchId, work.kind, work.id, Number(recursive));
+          if (recursive) {
+            changeState(db, actor, work.kind, work.id, true, now, board, htmlPage);
+          } else {
+            moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, htmlPage);
+          }
+        }
+        changed = true;
+        return batch;
+      });
+      if (changed) {
+        onChanged?.();
+      }
+      return result;
+    },
+    restoreFolder(actor, command, now) {
+      validateCommand(command.commandId);
+      let changed = false;
+      const folder = database.write((db) => {
+        const row = batchById(db, actor, command.batchId);
+        if (!row) {
+          throw new CatalogLibraryError(404, "\u627E\u4E0D\u5230\u8FD9\u6B21\u6587\u4EF6\u5939\u5220\u9664\u8BB0\u5F55\u3002");
+        }
+        const batch = readBatch(row);
+        if (row.restore_command === command.commandId) {
+          return batch.folder;
+        }
+        if (row.restore_command !== null) {
+          throw new CatalogLibraryError(409, "\u8BE5\u6587\u4EF6\u5939\u5DF2\u6062\u590D\u3002");
+        }
+        if (db.prepare(
+          "SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND (batch_id=? OR restore_command=?)"
+        ).get(actor, command.commandId, command.commandId)) {
+          differentCommand();
+        }
+        const parent = batch.parentFolderId;
+        if (parent && !readFolder(db, actor, parent)) {
+          throw new CatalogLibraryError(409, "\u8BF7\u5148\u6062\u590D\u539F\u7236\u6587\u4EF6\u5939\u3002");
+        }
+        if (db.prepare(
+          `SELECT 1 FROM catalog_active_folders f
+              WHERE f.actor_id=$actor AND f.parent_folder_id IS $parent AND f.name=$name
+                AND NOT EXISTS (SELECT 1 FROM json_each($allowed) WHERE value=f.folder_id)
+                AND NOT EXISTS (
+                  SELECT 1 FROM catalog_folder_batch_folders member
+                  WHERE member.actor_id=f.actor_id AND member.batch_id=$batch
+                    AND member.folder_id=f.folder_id AND member.hidden=0
+                )`
+        ).get({
+          $actor: actor,
+          $parent: parent ?? null,
+          $name: batch.folder.name,
+          $allowed: optionalString3(row.same_name_siblings_json) ?? "[]",
+          $batch: batch.batchId
+        })) {
+          throw new CatalogLibraryError(409, "\u539F\u4F4D\u7F6E\u5DF2\u6709\u540C\u540D\u6587\u4EF6\u5939\uFF0C\u8BF7\u5148\u91CD\u547D\u540D\u3002");
+        }
+        const works = db.prepare(
+          "SELECT kind,work_id FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?"
+        ).all(actor, batch.batchId);
+        for (const work of works) {
+          const kind = folderWorkKind(work.kind);
+          const id = storedString(work.work_id);
+          if (batch.recursive) {
+            changeState(db, actor, kind, id, false, now, board, htmlPage);
+          } else {
+            const current = currentPlacement(db, actor, kind, id);
+            if (!current || current.folder_id !== (parent ?? null)) {
+              movedMember();
+            }
+            moveWork(db, actor, kind, id, batch.folder.folderId, now, htmlPage);
+          }
+        }
+        if (!batch.recursive) {
+          const lifted = db.prepare(
+            "SELECT folder_id FROM catalog_folder_batch_folders WHERE actor_id=? AND batch_id=? AND hidden=0"
+          ).all(actor, batch.batchId);
+          for (const item of lifted) {
+            const id = storedString(item.folder_id);
+            const current = readFolder(db, actor, id);
+            if (!current || current.parentFolderId !== parent) {
+              movedMember();
+            }
+            changeParent(db, actor, id, batch.folder.folderId);
+          }
+        }
+        db.prepare("DELETE FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?").run(
+          actor,
+          batch.batchId
+        );
+        db.prepare("DELETE FROM catalog_folder_batch_folders WHERE actor_id=? AND batch_id=?").run(
+          actor,
+          batch.batchId
+        );
+        db.prepare(
+          "UPDATE catalog_folder_batches SET restore_command=? WHERE actor_id=? AND batch_id=?"
+        ).run(command.commandId, actor, batch.batchId);
+        changed = true;
+        return batch.folder;
+      });
+      if (changed) {
+        onChanged?.();
+      }
+      return folder;
+    },
+    listDeletedFolders(actor, { projectId, pageSize, offset: offset2 = 0 }, position) {
+      return database.read((db) => {
+        const projectFilter = projectId === void 0 ? "" : " AND b.project_id=$project";
+        const continuation = position ? " AND (b.at_millis < $at OR (b.at_millis = $at AND b.batch_id > $batch))" : "";
+        const rows2 = db.prepare(
+          batchWithOrigin + " WHERE b.actor_id=$actor AND b.restore_command IS NULL" + projectFilter + continuation + " ORDER BY b.at_millis DESC,b.batch_id LIMIT $limit OFFSET $offset"
+        ).all({
+          $actor: actor,
+          $limit: pageSize + 1,
+          $offset: offset2,
+          ...projectId !== void 0 && { $project: projectId },
+          ...position && { $at: position.trashedAtMillis, $batch: position.batchId }
+        });
+        const batches = rows2.slice(0, pageSize).map(readBatch);
+        const hasMore = rows2.length > pageSize;
+        const last = hasMore ? batches.at(-1) : void 0;
+        return {
+          batches,
+          nextOffset: hasMore && !position ? offset2 + pageSize : void 0,
+          nextPosition: last && { batchId: last.batchId, trashedAtMillis: last.trashedAtMillis }
+        };
+      });
+    }
+  };
+}
+
 // src/infrastructure/adapters/catalog/duplicate-payload.ts
 var CopyPayloadError = class extends Error {
   constructor() {
@@ -32177,61 +33638,6 @@ function duplicateBoard2(connection, sourceBoardId, destinationBoardId, publish)
   return void 0;
 }
 
-// src/infrastructure/adapters/catalog/folder-storage.ts
-function readFolderSummary(row) {
-  const { folder_id: folderId, name } = row;
-  if (typeof folderId !== "string" || typeof name !== "string") {
-    throw new Error("Invalid catalog folder.");
-  }
-  return { folderId, name };
-}
-function readFolder(connection, actorId2, folderId) {
-  const row = connection.prepare(
-    "SELECT folder_id, name, parent_folder_id FROM catalog_folders WHERE actor_id = ? AND folder_id = ?"
-  ).get(actorId2, folderId);
-  if (!row) {
-    return void 0;
-  }
-  const parent = row.parent_folder_id;
-  if (parent !== null && typeof parent !== "string") {
-    throw new Error("Invalid catalog folder parent.");
-  }
-  return { ...readFolderSummary(row), parentFolderId: parent ?? void 0 };
-}
-function readFolderPath(connection, actorId2, folderId) {
-  return connection.prepare(
-    `WITH RECURSIVE path (actor_id, folder_id, parent_folder_id, name, depth) AS (
-         SELECT actor_id, folder_id, parent_folder_id, name, 0
-         FROM catalog_folders WHERE actor_id = ? AND folder_id = ?
-         UNION ALL
-         SELECT f.actor_id, f.folder_id, f.parent_folder_id, f.name, path.depth + 1
-         FROM catalog_folders AS f
-         JOIN path ON f.actor_id = path.actor_id AND f.folder_id = path.parent_folder_id
-       )
-       SELECT folder_id, name FROM path ORDER BY depth DESC`
-  ).all(actorId2, folderId).map(readFolderSummary);
-}
-function saveFolder(connection, actorId2, { folderId, parentFolderId, name }) {
-  connection.prepare(
-    "INSERT INTO catalog_folders (actor_id, folder_id, parent_folder_id, name) VALUES (?, ?, ?, ?)"
-  ).run(actorId2, folderId, parentFolderId ?? null, name);
-}
-function renameFolder2(connection, actorId2, { folderId, name }) {
-  connection.prepare("UPDATE catalog_folders SET name = ? WHERE actor_id = ? AND folder_id = ?").run(name, actorId2, folderId);
-}
-function placeBoard(connection, actorId2, boardId, folderId) {
-  if (folderId === void 0) {
-    const removed = connection.prepare("DELETE FROM catalog_board_placements WHERE actor_id = ? AND board_id = ?").run(actorId2, boardId);
-    return removed.changes > 0;
-  }
-  const saved = connection.prepare(
-    `INSERT INTO catalog_board_placements (actor_id, board_id, folder_id) VALUES (?, ?, ?)
-      ON CONFLICT (actor_id, board_id) DO UPDATE SET folder_id = excluded.folder_id
-      WHERE catalog_board_placements.folder_id <> excluded.folder_id`
-  ).run(actorId2, boardId, folderId);
-  return saved.changes > 0;
-}
-
 // src/infrastructure/adapters/catalog/management-receipts.ts
 function text2(value) {
   if (typeof value !== "string") {
@@ -32326,6 +33732,50 @@ function saveManagementReceipt(connection, actorId2, signature, receipt) {
     `).run(actorId2, receipt.commandId, signature, json);
 }
 
+// src/infrastructure/adapters/catalog/folder-lifecycle-schema.ts
+var folderLifecycleSchema = `
+  CREATE TABLE IF NOT EXISTS catalog_folder_batches (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, signature TEXT NOT NULL,
+    folder_id TEXT NOT NULL, project_id TEXT, parent_folder_id TEXT, name TEXT NOT NULL,
+    recursive INTEGER NOT NULL, folder_count INTEGER NOT NULL, board_count INTEGER NOT NULL,
+    html_count INTEGER NOT NULL, at_millis INTEGER NOT NULL, restore_command TEXT,
+    PRIMARY KEY (actor_id, batch_id), UNIQUE (actor_id, restore_command)
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS folder_batches_actor_time
+    ON catalog_folder_batches(actor_id,at_millis DESC,batch_id);
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_batch_origins (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, project_name TEXT,
+    path_json TEXT NOT NULL CHECK (json_valid(path_json)),
+    same_name_siblings_json TEXT NOT NULL CHECK (json_valid(same_name_siblings_json)),
+    PRIMARY KEY (actor_id,batch_id),
+    FOREIGN KEY (actor_id,batch_id) REFERENCES catalog_folder_batches(actor_id,batch_id)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_batch_folders (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, folder_id TEXT NOT NULL,
+    hidden INTEGER NOT NULL,
+    PRIMARY KEY (actor_id,batch_id,folder_id),
+    FOREIGN KEY (actor_id,batch_id) REFERENCES catalog_folder_batches(actor_id,batch_id)
+  ) STRICT;
+  CREATE UNIQUE INDEX IF NOT EXISTS hidden_catalog_folder
+    ON catalog_folder_batch_folders(actor_id,folder_id) WHERE hidden=1;
+  CREATE VIEW IF NOT EXISTS catalog_active_folders AS
+    SELECT f.* FROM catalog_folders AS f WHERE NOT EXISTS (
+      SELECT 1 FROM catalog_folder_batch_folders AS removed
+      WHERE removed.actor_id=f.actor_id AND removed.folder_id=f.folder_id AND removed.hidden=1
+    );
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_batch_works (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, kind TEXT NOT NULL, work_id TEXT NOT NULL,
+    inherited INTEGER NOT NULL,
+    PRIMARY KEY (actor_id,batch_id,kind,work_id),
+    FOREIGN KEY (actor_id,batch_id) REFERENCES catalog_folder_batches(actor_id,batch_id)
+  ) STRICT;
+  CREATE UNIQUE INDEX IF NOT EXISTS inherited_catalog_work
+    ON catalog_folder_batch_works(actor_id,kind,work_id) WHERE inherited=1;
+`;
+
 // src/infrastructure/adapters/catalog/schema.ts
 var catalogSchema = `
   CREATE TABLE IF NOT EXISTS workbench_preferences (
@@ -32351,6 +33801,7 @@ var catalogSchema = `
     FOREIGN KEY (actor_id, parent_folder_id) REFERENCES catalog_folders (actor_id, folder_id)
   ) STRICT;
 
+  ${folderLifecycleSchema}
   CREATE INDEX IF NOT EXISTS catalog_folders_by_parent
     ON catalog_folders (actor_id, parent_folder_id);
 
@@ -32399,6 +33850,8 @@ var catalogSchema = `
     FOREIGN KEY (actor_id, command_id)
       REFERENCES catalog_create_receipts (actor_id, command_id) ON DELETE CASCADE
   ) STRICT;
+
+  ${libraryPlacementSchema}
 
   CREATE INDEX IF NOT EXISTS catalog_members_by_actor
     ON board_members (actor_id, board_id);
@@ -32703,10 +34156,18 @@ var catalogTables = `
   LEFT JOIN catalog_entries AS c ON c.board_id = b.board_id
   LEFT JOIN board_lifecycle AS l ON l.board_id = b.board_id
 `;
+var boardPlacementJoin = `
+  LEFT JOIN catalog_board_placements AS placement
+    ON placement.actor_id=m.actor_id AND placement.board_id=b.board_id
+`;
 var activeBoards = "l.trashed_at_millis IS NULL";
 var activePinnedBoards = activeBoards + " AND c.pinned = 1";
-var ownedTrash = "l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL";
+var ownedTrash = `l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
+    WHERE bw.actor_id=m.actor_id AND bw.kind='board' AND bw.work_id=b.board_id AND bw.inherited=1)`;
 var ownedPinnedTrash = ownedTrash + " AND c.pinned = 1";
+var individualHtmlTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
+    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='htmlPage' AND bw.work_id=p.page_id AND bw.inherited=1)`;
 var htmlPageColumns = `
   NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
   1 AS can_manage, p.trashed_at_millis
@@ -32780,76 +34241,200 @@ function readWorkItem(row) {
   throw new Error("Invalid catalogue work type.");
 }
 function listRows(connection, lookup, condition, ordering) {
-  const { actorId: actorId2, query, limit, after, offset: offset2 = 0 } = lookup;
+  const { actorId: actorId2, query, limit, after, offset: offset2 = 0, maxPurposesPerWork } = lookup;
   const titleFilter = query ? "AND instr(studio_unicode_lower(b.title), ?) > 0" : "";
   const search = query ? [query.toLocaleLowerCase()] : [];
   const columns2 = ordering.columns + ", board_id";
   const boundary = after ? `WHERE (${columns2}) > (${ordering.parameters})` : "";
   const values = after ? ordering.values(after) : [];
+  const withPlacement = maxPurposesPerWork !== void 0;
   const statement = connection.prepare(`
-    WITH visible AS (
+    WITH ${withPlacement ? "RECURSIVE " + projectFoldersCte() + "," : ""} visible AS (
       SELECT ${catalogColumns}, b.revision AS preview_revision
+        ${withPlacement ? ", 1 AS item_kind, placement.folder_id AS page_folder_id, 'board:' || b.board_id AS work_key" : ""}
       ${catalogTables}
+      ${withPlacement ? boardPlacementJoin : ""}
       WHERE m.actor_id = ? ${titleFilter} AND ${condition}
     )
-    SELECT board_id, title, updated_at_millis, pinned, entry_version, can_manage,
-      trashed_at_millis, preview_revision
+    SELECT visible.* ${withPlacement ? ", places.project_id, project.name AS project_name" : ""}
     FROM visible
+    ${withPlacement ? workProjectJoin : ""}
     ${boundary}
     ORDER BY ${columns2}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
-  return statement.all(actorId2, ...search, ...values, limit, offset2);
+  return statement.all(
+    ...withPlacement ? [actorId2] : [],
+    actorId2,
+    ...search,
+    ...values,
+    limit,
+    offset2
+  );
 }
 function listBoards2(connection, lookup) {
   const condition = lookup.pinnedOnly ? activePinnedBoards : activeBoards;
-  return listRows(connection, lookup, condition, catalogOrderings[lookup.order]).map(
-    readListSummary
+  const rows2 = listRows(connection, lookup, condition, catalogOrderings[lookup.order]);
+  const placements = readPagePlacements(
+    connection,
+    lookup.actorId,
+    rows2,
+    lookup.maxPurposesPerWork
   );
+  return rows2.map((row, index) => ({ ...readListSummary(row), ...placements[index] }));
 }
-function readFolderItem(row) {
-  return row.item_kind === 0n ? {
-    kind: "folder",
-    folder: readFolderSummary(row),
-    hasChildFolders: row.has_child_folders === 1n
-  } : readWorkItem(row);
+function readPagePlacements(connection, actorId2, rows2, maxPurposesPerWork) {
+  const positioned2 = rows2.filter((row) => typeof row.project_id === "string").map(
+    (row) => [
+      String(row.project_id),
+      row.item_kind === 1n ? "board" : "htmlPage",
+      String(row.item_kind === 1n ? row.board_id : row.page_id)
+    ]
+  );
+  const purposes = readWorkPurposesPage(
+    connection,
+    actorId2,
+    positioned2,
+    maxPurposesPerWork === void 0 ? void 0 : maxPurposesPerWork + 1
+  );
+  return rows2.map((row) => {
+    const tags = purposes.get(String(row.work_key)) ?? [];
+    const nextTagOffset = maxPurposesPerWork !== void 0 && tags.length > maxPurposesPerWork ? maxPurposesPerWork : void 0;
+    return {
+      ...typeof row.page_folder_id === "string" && { folderId: row.page_folder_id },
+      ...typeof row.project_id === "string" && {
+        projectId: row.project_id,
+        projectName: String(row.project_name),
+        purposes: nextTagOffset === void 0 ? tags : tags.slice(0, nextTagOffset),
+        ...nextTagOffset !== void 0 && { nextTagOffset }
+      }
+    };
+  });
+}
+function readWorkPage(connection, actorId2, rows2, maxPurposesPerWork) {
+  const placements = readPagePlacements(connection, actorId2, rows2, maxPurposesPerWork);
+  return rows2.map((row, index) => {
+    const work = readWorkItem(row);
+    const placement = placements[index];
+    return work.kind === "board" ? { ...work, board: { ...work.board, ...placement } } : { ...work, htmlPage: { ...work.htmlPage, ...placement } };
+  });
+}
+var workProjectJoin = `
+  LEFT JOIN project_folders AS places ON places.folder_id=visible.page_folder_id
+  LEFT JOIN catalog_projects AS project
+    ON project.actor_id=places.actor_id AND project.project_id=places.project_id
+`;
+function workTagCondition(tags) {
+  if (!tags) {
+    return void 0;
+  }
+  const activeTagLinks = `FROM catalog_work_purposes AS links
+    ${activeWorkTagJoin}
+    WHERE links.actor_id=places.actor_id AND links.project_id=places.project_id
+      AND links.work_id=COALESCE(visible.board_id, visible.page_id)
+      AND links.kind=CASE visible.item_kind WHEN 1 THEN 'board' ELSE 'htmlPage' END`;
+  if ("untaggedOnly" in tags) {
+    return { sql: `NOT EXISTS (SELECT 1 ${activeTagLinks})`, values: [] };
+  }
+  const selectedLinks = `${activeTagLinks} AND links.purpose_id IN (SELECT value FROM json_each(?))`;
+  const ids = JSON.stringify(tags.ids);
+  return tags.match === "all" ? { sql: `(SELECT COUNT(*) ${selectedLinks}) = ?`, values: [ids, tags.ids.length] } : { sql: `EXISTS (SELECT 1 ${selectedLinks})`, values: [ids] };
 }
 function listWorks2(connection, lookup) {
   const { actorId: actorId2, query, order, view, pinnedOnly, after, limit, offset: offset2 = 0 } = lookup;
   const trashed = view === "works-trash";
   const ordering = (trashed ? trashOrderings : catalogOrderings)[order];
   const columns2 = ordering.columns + ", work_key";
-  const filters = [
-    ...query ? ["instr(studio_unicode_lower(title), ?) > 0"] : [],
-    ...pinnedOnly ? ["pinned = 1"] : [],
-    ...after ? [`(${columns2}) > (${ordering.parameters})`] : []
-  ];
+  const scope2 = lookup.workFilters;
+  const filters = [];
+  const values = [];
+  if (query) {
+    filters.push("instr(studio_unicode_lower(title), ?) > 0");
+    values.push(query.toLocaleLowerCase());
+  }
+  if (pinnedOnly) {
+    filters.push("pinned = 1");
+  }
+  if (scope2?.projectId) {
+    filters.push("places.project_id = ?");
+    values.push(scope2.projectId);
+  }
+  if (scope2?.unassignedOnly) {
+    filters.push("places.project_id IS NULL");
+  }
+  if (scope2?.kinds?.length) {
+    filters.push("item_kind IN (SELECT value FROM json_each(?))");
+    values.push(JSON.stringify(scope2.kinds.map((kind) => kind === "board" ? 1 : 2)));
+  }
+  const tagCondition = workTagCondition(scope2?.tagFilter);
+  if (tagCondition) {
+    filters.push(tagCondition.sql);
+    values.push(...tagCondition.values);
+  }
+  if (after) {
+    filters.push(`(${columns2}) > (${ordering.parameters})`);
+    values.push(...ordering.values(after));
+  }
   const where = filters.length ? "WHERE " + filters.join(" AND ") : "";
   const statement = connection.prepare(`
-    WITH visible AS (
+    WITH RECURSIVE ${projectFoldersCte()}, visible AS (
       SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision,
-        NULL AS page_id, NULL AS page_folder_id, 'board:' || b.board_id AS work_key
+        NULL AS page_id, placement.folder_id AS page_folder_id, 'board:' || b.board_id AS work_key
       ${catalogTables}
+      ${boardPlacementJoin}
       WHERE m.actor_id = ? AND ${trashed ? ownedTrash : activeBoards}
       UNION ALL
       SELECT 2, ${htmlPageColumns}, p.head_revision, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
       FROM html_pages AS p
-      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? "NOT NULL" : "NULL"}
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? "NOT NULL AND " + individualHtmlTrash : "NULL"}
     )
-    SELECT * FROM visible
+    SELECT visible.*, places.project_id, project.name AS project_name FROM visible
+    ${workProjectJoin}
     ${where}
     ORDER BY ${columns2}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
-  const search = query ? [query.toLocaleLowerCase()] : [];
-  const boundary = after ? ordering.values(after) : [];
-  return statement.all(actorId2, actorId2, ...search, ...boundary, limit, offset2).map(readWorkItem);
+  const rows2 = statement.all(actorId2, actorId2, actorId2, ...values, limit, offset2);
+  return readWorkPage(connection, actorId2, rows2, lookup.maxPurposesPerWork);
 }
-function listFolder2(connection, { actorId: actorId2, folderId, includeHtmlPages, limit, offset: offset2 }) {
+function listWorkTags(connection, lookup) {
+  const { actorId: actorId2, workId, workKind, projectId, limit, offset: offset2 } = lookup;
+  const placement = connection.prepare(
+    workKind === "board" ? `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
+          WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))` : `SELECT p.folder_id FROM html_pages AS p WHERE p.owner_actor_id=? AND p.page_id=?
+          AND (p.trashed_at_millis IS NULL OR ${individualHtmlTrash})`
+  ).get(actorId2, workId);
+  const folderId = placement?.folder_id;
+  if (typeof folderId !== "string" || folderProject(connection, actorId2, folderId)?.projectId !== projectId) {
+    return void 0;
+  }
+  return workPurposes(connection, actorId2, projectId, workKind, workId, { limit, offset: offset2 });
+}
+function listFolder2(connection, {
+  actorId: actorId2,
+  folderId: selectedFolderId,
+  projectId,
+  includeHtmlPages,
+  limit,
+  offset: offset2
+}) {
+  const folderId = selectedFolderId ?? projectId;
   const path3 = folderId === void 0 ? [] : readFolderPath(connection, actorId2, folderId);
   if (folderId !== void 0 && path3.length === 0) {
+    const removed = connection.prepare(
+      `SELECT b.project_id FROM catalog_folder_batch_folders f
+        JOIN catalog_folder_batches b ON b.actor_id=f.actor_id AND b.batch_id=f.batch_id
+        WHERE f.actor_id=? AND f.folder_id=? AND f.hidden=1`
+    ).get(actorId2, folderId);
+    if (removed && (projectId === void 0 || removed.project_id === projectId)) {
+      throw new CatalogLibraryError(404, "\u6587\u4EF6\u5939\u5DF2\u56DE\u6536\u3002");
+    }
+    return void 0;
+  }
+  const project2 = path3[0]?.projectId ? path3[0] : void 0;
+  if (projectId !== void 0 && projectId !== project2?.projectId) {
     return void 0;
   }
   const pages = includeHtmlPages ? `
@@ -32861,47 +34446,78 @@ function listFolder2(connection, { actorId: actorId2, folderId, includeHtmlPages
     ` : "";
   const statement = connection.prepare(`
     WITH members AS (
-      SELECT 0 AS item_kind, folder_id, name, NULL AS board_id, NULL AS title,
+      SELECT 0 AS item_kind, folder.folder_id, folder.name, NULL AS board_id, NULL AS title,
         NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
         NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision,
         NULL AS page_id, NULL AS page_folder_id, NULL AS work_key,
         EXISTS (
-          SELECT 1 FROM catalog_folders AS child
+          SELECT 1 FROM catalog_active_folders AS child
           WHERE child.actor_id = folder.actor_id AND child.parent_folder_id = folder.folder_id
         ) AS has_child_folders
-      FROM catalog_folders AS folder
+      FROM catalog_active_folders AS folder
       WHERE folder.actor_id = ? AND folder.parent_folder_id IS ?
+        AND NOT EXISTS (SELECT 1 FROM catalog_projects p WHERE p.actor_id=folder.actor_id
+          AND p.project_id=folder.folder_id AND p.archived=1)
       UNION ALL
       SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
-        NULL, NULL, 'board:' || b.board_id, NULL
+        NULL, placement.folder_id, 'board:' || b.board_id, NULL
       ${catalogTables}
       LEFT JOIN catalog_board_placements AS placement
         ON placement.actor_id = m.actor_id AND placement.board_id = b.board_id
       WHERE m.actor_id = ? AND ${activeBoards} AND placement.folder_id IS ?
       ${pages}
     )
-    SELECT * FROM members
-    ORDER BY item_kind > 0, lower(name), ${catalogOrderings.recent.columns}, work_key, folder_id
+    SELECT members.*, roots.project_id AS root_id FROM members
+    LEFT JOIN catalog_projects AS roots ON roots.actor_id=? AND roots.project_id=members.folder_id
+    ORDER BY item_kind > 0, lower(members.name), ${catalogOrderings.recent.columns}, work_key, folder_id
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
   const parent = folderId ?? null;
   const pageArguments = includeHtmlPages ? [actorId2, parent] : [];
-  const items = statement.all(actorId2, parent, actorId2, parent, ...pageArguments, limit, offset2);
-  return { path: path3, items: items.map(readFolderItem) };
+  const rows2 = statement.all(
+    actorId2,
+    parent,
+    actorId2,
+    parent,
+    ...pageArguments,
+    actorId2,
+    limit,
+    offset2
+  );
+  const folders = rows2.filter((row) => row.item_kind === 0n).map((row) => ({
+    kind: "folder",
+    folder: readFolderSummary({ ...row, project_id: row.root_id ?? project2?.projectId ?? null }),
+    hasChildFolders: row.has_child_folders === 1n
+  }));
+  const workRows = rows2.filter((row) => row.item_kind !== 0n).map((row) => ({
+    ...row,
+    project_id: project2?.projectId ?? null,
+    project_name: project2?.name ?? null
+  }));
+  const items = [...folders, ...readWorkPage(connection, actorId2, workRows)];
+  return { path: path3, items };
 }
 function listTrashedBoards2(connection, lookup) {
   const condition = lookup.pinnedOnly ? ownedPinnedTrash : ownedTrash;
-  return listRows(connection, lookup, condition, trashOrderings[lookup.order]).map((row) => ({
-    board: readListSummary(row),
+  const rows2 = listRows(connection, lookup, condition, trashOrderings[lookup.order]);
+  const placements = readPagePlacements(
+    connection,
+    lookup.actorId,
+    rows2,
+    lookup.maxPurposesPerWork
+  );
+  return rows2.map((row, index) => ({
+    board: { ...readListSummary(row), ...placements[index] },
     trashedAtMillis: readUnsigned(row.trashed_at_millis, "trashed_at_millis")
   }));
 }
 function getCreatedReceipt(connection, actorId2, commandId) {
   const statement = connection.prepare(`
     SELECT c.board_id, c.title, c.updated_at_millis, c.pinned, c.entry_version,
-      1 AS can_manage, d.source_board_id, f.folder_id
+      1 AS can_manage, d.source_board_id, f.folder_id, cp.signature, cp.placement
     FROM catalog_create_receipts AS c
+    LEFT JOIN catalog_create_placements AS cp ON cp.actor_id=c.actor_id AND cp.command_id=c.command_id
     LEFT JOIN catalog_duplicate_sources AS d
       ON d.actor_id = c.actor_id AND d.command_id = c.command_id
     LEFT JOIN catalog_create_folders AS f
@@ -32924,9 +34540,13 @@ function getCreatedReceipt(connection, actorId2, commandId) {
     receipt: {
       kind: "created",
       commandId,
-      board: readSummary(row),
+      board: {
+        ...readSummary(row),
+        ...typeof row.placement === "string" && decodePlacement(row.placement)
+      },
       ...folderId !== null && { folderId }
     },
+    signature: typeof row.signature === "string" && row.signature ? row.signature : void 0,
     duplicateSourceId: sourceBoardId ?? void 0
   };
 }
@@ -32982,6 +34602,7 @@ function changeBoard(connection, change, recordLifecycleVersion, lifecycle3) {
   connection.prepare("UPDATE board_lifecycle SET trashed_at_millis = ? WHERE board_id = ?").run(trashedAtMillis ?? null, boardId);
 }
 function deleteBoard(connection, boardId) {
+  removeWorkPurposes(connection, "board", boardId);
   connection.prepare("DELETE FROM boards WHERE board_id = ?").run(boardId);
 }
 function saveBoard(connection, actorId2, receipt) {
@@ -33028,13 +34649,62 @@ function saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt) {
   ).run(actorId2, receipt.commandId, sourceBoardId);
   return void 0;
 }
-function createCatalogRepository(database, recordLifecycleVersion, recordCreationVersion, onChanged, onBoardDuplicated) {
-  database.write((connection) => connection.exec(catalogSchema));
+function createCatalogRepository(database, fingerprint, recordLifecycleVersion, recordCreationVersion, changeHtmlPageInFolder2, onChanged, onBoardDuplicated) {
+  database.write((connection) => {
+    connection.exec(catalogSchema);
+    migrateLibraryPlacement(connection);
+  });
   return {
+    folderLifecycle: createFolderLifecycleRepository(
+      database,
+      fingerprint,
+      (connection, actorId2, boardId, action, now) => {
+        const managed2 = getManagedBoard(connection, actorId2, boardId);
+        if (!managed2) {
+          throw new Error("Folder lifecycle board owner is unavailable.");
+        }
+        const at = BigInt(now);
+        changeBoard(
+          connection,
+          {
+            board: {
+              ...managed2.board,
+              entryVersion: managed2.board.entryVersion + 1n,
+              updatedAtMillis: at
+            },
+            trashedAtMillis: action === "trash" ? at : void 0
+          },
+          recordLifecycleVersion,
+          { actorId: actorId2, action }
+        );
+      },
+      changeHtmlPageInFolder2,
+      onChanged
+    ),
+    listProjects: (actor, request) => database.read((db) => listProjects(db, actor, request)),
+    resolveProject: (actor, request) => database.read((db) => resolveProject(db, actor, request)),
+    syncProject: (actor, ref) => {
+      const { project: project2, changed } = database.write((db) => syncProject(db, actor, ref));
+      if (changed) {
+        onChanged?.();
+      }
+      return project2;
+    },
+    managePurpose: (actor, request) => {
+      if (request.action === "list" || request.action === "preview_retire") {
+        return database.read((db) => managePurpose(db, actor, request).result);
+      }
+      const { result, changed } = database.write((db) => managePurpose(db, actor, request));
+      if (changed) {
+        onChanged?.();
+      }
+      return result;
+    },
     listBoards: (lookup) => database.read((connection) => listBoards2(connection, lookup)),
     listFolder: (lookup) => database.read((connection) => listFolder2(connection, lookup)),
     listTrashedBoards: (lookup) => database.read((connection) => listTrashedBoards2(connection, lookup)),
     listWorks: (lookup) => database.read((connection) => listWorks2(connection, lookup)),
+    listWorkTags: (lookup) => database.read((connection) => listWorkTags(connection, lookup)),
     readThumbnail: (lookup, cached) => database.read((connection) => readCatalogThumbnail(connection, lookup, cached)),
     getReceipt: (actorId2, commandId) => database.read((connection) => getReceipt(connection, actorId2, commandId)?.receipt),
     readPreferences: (actorId2) => database.read((connection) => readWorkbenchPreferences(connection, actorId2)),
@@ -33045,6 +34715,35 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
       const result = database.write(
         (connection) => work({
           getReceipt: (actorId2, commandId) => getReceipt(connection, actorId2, commandId),
+          preparePlacement: (actor, request, folderId) => preparePlacement(connection, actor, request, folderId),
+          assertMove: (actor, boardId, targetFolder, projectId) => {
+            const current = connection.prepare(
+              "SELECT folder_id FROM catalog_board_placements WHERE actor_id=? AND board_id=?"
+            ).get(actor, boardId);
+            return moveTarget(
+              connection,
+              actor,
+              typeof current?.folder_id === "string" ? current.folder_id : void 0,
+              targetFolder,
+              projectId
+            );
+          },
+          saveCreationPlacement: (actor, receipt, signature) => {
+            const placement = assignInitialPurposes(
+              connection,
+              actor,
+              "board",
+              receipt.board.boardId,
+              {
+                projectId: receipt.board.projectId,
+                projectName: receipt.board.projectName,
+                folderId: receipt.folderId,
+                purposes: receipt.board.purposes
+              }
+            );
+            connection.prepare("INSERT INTO catalog_create_placements VALUES(?,?,?,?)").run(actor, receipt.commandId, signature, encodePlacement(placement));
+            return placement;
+          },
           saveBoard: (actorId2, receipt, creationAuthorId) => {
             const savedAtMillis = saveBoard(connection, actorId2, receipt);
             if (creationAuthorId) {
@@ -33066,7 +34765,21 @@ function createCatalogRepository(database, recordLifecycleVersion, recordCreatio
             }
             return rejected8;
           },
-          getManagedBoard: (actorId2, boardId) => getManagedBoard(connection, actorId2, boardId),
+          getManagedBoard: (actorId2, boardId) => {
+            const locked = connection.prepare(
+              "SELECT 1 FROM catalog_folder_batch_works WHERE actor_id=? AND kind='board' AND work_id=? AND inherited=1"
+            ).get(actorId2, boardId);
+            if (locked) {
+              return void 0;
+            }
+            const managed2 = getManagedBoard(connection, actorId2, boardId);
+            if (!managed2 || managed2.trashedAtMillis === void 0) {
+              return managed2;
+            }
+            const hidden = connection.prepare(`SELECT 1 FROM catalog_board_placements p JOIN catalog_folder_batch_folders f
+              ON f.actor_id=p.actor_id AND f.folder_id=p.folder_id AND f.hidden=1 WHERE p.actor_id=? AND p.board_id=?`).get(actorId2, boardId);
+            return hidden ? { ...managed2, parentRemoved: true } : managed2;
+          },
           getActiveBoard: (actorId2, boardId) => getActiveBoard(connection, actorId2, boardId),
           readFolder: (actorId2, folderId) => readFolder(connection, actorId2, folderId),
           saveFolder: (actorId2, folder) => {
@@ -33992,7 +35705,7 @@ function readEntry(row) {
     folderId: folder === null ? void 0 : requiredText(folder)
   };
 }
-function findPage(connection, actorId2, pageId) {
+function findStoredPage(connection, actorId2, pageId) {
   const lookup = connection.prepare(
     `SELECT page_id, title, pinned, updated_at_millis, entry_version, folder_id,
             head_revision, trashed_at_millis
@@ -34006,8 +35719,21 @@ function findPage(connection, actorId2, pageId) {
     trashedAtMillis: row.trashed_at_millis === null ? null : unsignedInteger2(row.trashed_at_millis)
   } : void 0;
 }
+function findPage(connection, actorId2, pageId) {
+  const page = findStoredPage(connection, actorId2, pageId);
+  if (!page) {
+    return;
+  }
+  return {
+    ...page,
+    entry: {
+      ...page.entry,
+      ...readPlacement2(connection, actorId2, "htmlPage", pageId, page.entry.folderId)
+    }
+  };
+}
 function folderExists(connection, actorId2, folderId) {
-  return folderId === void 0 || connection.prepare("SELECT 1 FROM catalog_folders WHERE actor_id = ? AND folder_id = ?").get(actorId2, folderId) !== void 0;
+  return folderId === void 0 || connection.prepare("SELECT 1 FROM catalog_active_folders WHERE actor_id = ? AND folder_id = ?").get(actorId2, folderId) !== void 0;
 }
 function readRevision(connection, pageId, revision2) {
   const row = connection.prepare("SELECT source FROM html_page_revisions WHERE page_id = ? AND revision = ?").get(pageId, revision2);
@@ -34070,7 +35796,15 @@ function recordSnapshot(entry) {
     pinned: entry.pinned ? 1 : 0,
     updated_at_millis: entry.updatedAtMillis.toString(),
     entry_version: entry.entryVersion.toString(),
-    folder_id: entry.folderId ?? null
+    folder_id: entry.folderId ?? null,
+    ...entry.projectId && {
+      placement: encodePlacement({
+        projectId: entry.projectId,
+        projectName: entry.projectName,
+        purposes: entry.purposes,
+        folderId: entry.folderId
+      })
+    }
   });
 }
 function readSnapshot2(value) {
@@ -34078,7 +35812,11 @@ function readSnapshot2(value) {
   if (!record8 || typeof record8 !== "object" || Array.isArray(record8)) {
     throw new TypeError("Invalid stored HTML page command receipt.");
   }
-  return readEntry(record8);
+  const row = record8;
+  return {
+    ...readEntry(row),
+    ...typeof row.placement === "string" && decodePlacement(row.placement)
+  };
 }
 function replay(connection, command) {
   const lookup = connection.prepare(
@@ -34123,6 +35861,196 @@ function forgetPurgedSnapshots(connection, actorId2, pageId) {
     `UPDATE html_page_command_receipts SET entry_snapshot = NULL, body_revision = NULL
         WHERE owner_actor_id = ? AND page_id = ?`
   ).run(actorId2, pageId);
+}
+
+// src/infrastructure/adapters/html-pages/writes.ts
+function insertPage(connection, command) {
+  if (!folderExists(connection, command.actorId, command.folderId)) {
+    return rejected7("folderNotFound");
+  }
+  const placement = preparePlacement(connection, command.actorId, command, command.folderId);
+  const pageId = command.createPageId();
+  const entry = {
+    pageId,
+    title: command.title,
+    updatedAtMillis: command.atMillis,
+    entryVersion: 0n,
+    pinned: false,
+    ...placement
+  };
+  connection.prepare(
+    `INSERT INTO html_pages
+          (page_id, owner_actor_id, title, updated_at_millis, pinned, entry_version, folder_id, head_revision)
+        VALUES (?, ?, ?, ?, 0, 0, ?, 0)`
+  ).run(pageId, command.actorId, entry.title, entry.updatedAtMillis, entry.folderId ?? null);
+  const savedPlacement = assignInitialPurposes(
+    connection,
+    command.actorId,
+    "htmlPage",
+    pageId,
+    placement
+  );
+  if (command.starter) {
+    connection.prepare("INSERT INTO html_page_starters VALUES (?)").run(pageId);
+  }
+  writeRevision(connection, pageId, 0n, command.atMillis, command.source);
+  return {
+    kind: "committed",
+    entry: { ...entry, ...savedPlacement },
+    body: { revision: 0n, source: command.source }
+  };
+}
+function savePage(connection, command) {
+  const current = findPage(connection, command.actorId, command.pageId);
+  if (!current || current.trashedAtMillis !== null) {
+    return rejected7("notFound");
+  }
+  if (current.headRevision !== command.expectedRevision) {
+    return rejected7("versionConflict");
+  }
+  const revision2 = current.headRevision + 1n;
+  const updated = connection.prepare(
+    `UPDATE html_pages SET head_revision = ?, updated_at_millis = ?
+        WHERE owner_actor_id = ? AND page_id = ? AND head_revision = ? AND trashed_at_millis IS NULL`
+  ).run(revision2, command.atMillis, command.actorId, command.pageId, command.expectedRevision);
+  if (Number(updated.changes) !== 1) {
+    return rejected7("versionConflict");
+  }
+  writeRevision(connection, command.pageId, revision2, command.atMillis, command.source);
+  return {
+    kind: "committed",
+    entry: { ...current.entry, updatedAtMillis: command.atMillis },
+    body: { revision: revision2, source: command.source }
+  };
+}
+function updatesEntry(change, isTrashed) {
+  return change.kind === "restore" || change.kind === "purge" ? isTrashed : !isTrashed;
+}
+function changedEntry(entry, change, atMillis) {
+  return {
+    pageId: entry.pageId,
+    title: change.kind === "title" ? change.title : entry.title,
+    pinned: change.kind === "pinned" ? change.pinned : entry.pinned,
+    folderId: change.kind === "move" ? change.folderId : entry.folderId,
+    updatedAtMillis: atMillis,
+    entryVersion: entry.entryVersion + 1n
+  };
+}
+function updateEntry(connection, actorId2, current, change, atMillis) {
+  const entry = changedEntry(current.entry, change, atMillis);
+  let trashedAtMillis = current.trashedAtMillis;
+  if (change.kind === "trash") {
+    trashedAtMillis = atMillis;
+  } else if (change.kind === "restore") {
+    trashedAtMillis = null;
+  }
+  const updated = connection.prepare(
+    `UPDATE html_pages SET title = ?, pinned = ?, folder_id = ?, updated_at_millis = ?,
+          entry_version = ?, trashed_at_millis = ?
+        WHERE owner_actor_id = ? AND page_id = ? AND entry_version = ?`
+  ).run(
+    entry.title,
+    entry.pinned ? 1 : 0,
+    entry.folderId ?? null,
+    entry.updatedAtMillis,
+    entry.entryVersion,
+    trashedAtMillis,
+    actorId2,
+    entry.pageId,
+    current.entry.entryVersion
+  );
+  return Number(updated.changes) === 1 ? entry : void 0;
+}
+function changeHtmlPageInFolder(connection, actorId2, pageId, change, atMillis) {
+  const current = findStoredPage(connection, actorId2, pageId);
+  if (!current) {
+    return false;
+  }
+  if (change.kind !== "move" && !updatesEntry(change, current.trashedAtMillis !== null)) {
+    return false;
+  }
+  return updateEntry(connection, actorId2, current, change, atMillis) !== void 0;
+}
+function purgePage(connection, command, entry) {
+  const removed = connection.prepare(
+    `DELETE FROM html_pages
+        WHERE owner_actor_id = ? AND page_id = ? AND entry_version = ? AND trashed_at_millis IS NOT NULL`
+  ).run(command.actorId, command.pageId, command.expectedEntryVersion);
+  if (Number(removed.changes) !== 1) {
+    return rejected7("versionConflict");
+  }
+  removeWorkPurposes(connection, "htmlPage", command.pageId);
+  forgetPurgedSnapshots(connection, command.actorId, command.pageId);
+  return {
+    kind: "committed",
+    entry: { ...entry, title: "", pinned: false, folderId: void 0 }
+  };
+}
+function managePage(connection, command) {
+  const current = findStoredPage(connection, command.actorId, command.pageId);
+  if (!current) {
+    return rejected7("notFound");
+  }
+  if (current.entry.entryVersion !== command.expectedEntryVersion) {
+    return rejected7("versionConflict");
+  }
+  const { change } = command;
+  if (current.trashedAtMillis !== null) {
+    const inherited = connection.prepare(
+      "SELECT 1 FROM catalog_folder_batch_works WHERE actor_id=? AND kind='htmlPage' AND work_id=? AND inherited=1"
+    ).get(command.actorId, command.pageId);
+    if (inherited || change.kind === "restore" && !folderExists(connection, command.actorId, current.entry.folderId)) {
+      return rejected7("invalidLifecycle");
+    }
+  }
+  if (!updatesEntry(change, current.trashedAtMillis !== null)) {
+    return rejected7("invalidLifecycle");
+  }
+  if (change.kind === "move" && !folderExists(connection, command.actorId, change.folderId)) {
+    return rejected7("folderNotFound");
+  }
+  if (change.kind === "purge") {
+    return purgePage(connection, command, changedEntry(current.entry, change, command.atMillis));
+  }
+  const resolvedChange = change.kind === "move" ? {
+    kind: "move",
+    folderId: moveTarget(
+      connection,
+      command.actorId,
+      current.entry.folderId,
+      change.folderId,
+      change.projectId
+    ).folderId
+  } : change;
+  const entry = updateEntry(connection, command.actorId, current, resolvedChange, command.atMillis);
+  return entry ? {
+    kind: "committed",
+    entry: {
+      ...entry,
+      ...readPlacement2(connection, command.actorId, "htmlPage", command.pageId, entry.folderId)
+    }
+  } : rejected7("versionConflict");
+}
+function applyWrite(connection, command) {
+  switch (command.kind) {
+    case "create":
+      return insertPage(connection, command);
+    case "save":
+      return savePage(connection, command);
+    case "manage":
+      return managePage(connection, command);
+  }
+}
+function writeHtmlPage(connection, command) {
+  const prior = replay(connection, command);
+  if (prior) {
+    return prior;
+  }
+  const result = applyWrite(connection, command);
+  if (result.kind === "committed") {
+    recordReceipt(connection, command, result);
+  }
+  return result;
 }
 
 // src/infrastructure/adapters/html-pages/notes.ts
@@ -34337,140 +36265,6 @@ var htmlPageSchema = `
   CREATE INDEX IF NOT EXISTS html_page_receipts_by_page
     ON html_page_command_receipts (owner_actor_id, page_id);
 `;
-
-// src/infrastructure/adapters/html-pages/writes.ts
-function insertPage(connection, command) {
-  if (!folderExists(connection, command.actorId, command.folderId)) {
-    return rejected7("folderNotFound");
-  }
-  const pageId = command.createPageId();
-  const entry = {
-    pageId,
-    title: command.title,
-    updatedAtMillis: command.atMillis,
-    entryVersion: 0n,
-    pinned: false,
-    folderId: command.folderId
-  };
-  connection.prepare(
-    `INSERT INTO html_pages
-          (page_id, owner_actor_id, title, updated_at_millis, pinned, entry_version, folder_id, head_revision)
-        VALUES (?, ?, ?, ?, 0, 0, ?, 0)`
-  ).run(pageId, command.actorId, entry.title, entry.updatedAtMillis, entry.folderId ?? null);
-  if (command.starter) {
-    connection.prepare("INSERT INTO html_page_starters VALUES (?)").run(pageId);
-  }
-  writeRevision(connection, pageId, 0n, command.atMillis, command.source);
-  return { kind: "committed", entry, body: { revision: 0n, source: command.source } };
-}
-function savePage(connection, command) {
-  const current = findPage(connection, command.actorId, command.pageId);
-  if (!current || current.trashedAtMillis !== null) {
-    return rejected7("notFound");
-  }
-  if (current.headRevision !== command.expectedRevision) {
-    return rejected7("versionConflict");
-  }
-  const revision2 = current.headRevision + 1n;
-  const updated = connection.prepare(
-    `UPDATE html_pages SET head_revision = ?, updated_at_millis = ?
-        WHERE owner_actor_id = ? AND page_id = ? AND head_revision = ? AND trashed_at_millis IS NULL`
-  ).run(revision2, command.atMillis, command.actorId, command.pageId, command.expectedRevision);
-  if (Number(updated.changes) !== 1) {
-    return rejected7("versionConflict");
-  }
-  writeRevision(connection, command.pageId, revision2, command.atMillis, command.source);
-  return {
-    kind: "committed",
-    entry: { ...current.entry, updatedAtMillis: command.atMillis },
-    body: { revision: revision2, source: command.source }
-  };
-}
-function updatesEntry(change, isTrashed) {
-  return change.kind === "restore" || change.kind === "purge" ? isTrashed : !isTrashed;
-}
-function changedEntry(entry, command) {
-  const change = command.change;
-  return {
-    pageId: entry.pageId,
-    title: change.kind === "title" ? change.title : entry.title,
-    pinned: change.kind === "pinned" ? change.pinned : entry.pinned,
-    folderId: change.kind === "move" ? change.folderId : entry.folderId,
-    updatedAtMillis: command.atMillis,
-    entryVersion: entry.entryVersion + 1n
-  };
-}
-function purgePage(connection, command, entry) {
-  const removed = connection.prepare(
-    `DELETE FROM html_pages
-        WHERE owner_actor_id = ? AND page_id = ? AND entry_version = ? AND trashed_at_millis IS NOT NULL`
-  ).run(command.actorId, command.pageId, command.expectedEntryVersion);
-  if (Number(removed.changes) !== 1) {
-    return rejected7("versionConflict");
-  }
-  forgetPurgedSnapshots(connection, command.actorId, command.pageId);
-  return {
-    kind: "committed",
-    entry: { ...entry, title: "", pinned: false, folderId: void 0 }
-  };
-}
-function managePage(connection, command) {
-  const current = findPage(connection, command.actorId, command.pageId);
-  if (!current) {
-    return rejected7("notFound");
-  }
-  if (current.entry.entryVersion !== command.expectedEntryVersion) {
-    return rejected7("versionConflict");
-  }
-  const { change } = command;
-  if (!updatesEntry(change, current.trashedAtMillis !== null)) {
-    return rejected7("invalidLifecycle");
-  }
-  if (change.kind === "move" && !folderExists(connection, command.actorId, change.folderId)) {
-    return rejected7("folderNotFound");
-  }
-  const entry = changedEntry(current.entry, command);
-  if (change.kind === "purge") {
-    return purgePage(connection, command, entry);
-  }
-  const updated = connection.prepare(
-    `UPDATE html_pages SET title = ?, pinned = ?, folder_id = ?, updated_at_millis = ?,
-          entry_version = ?, trashed_at_millis = ?
-        WHERE owner_actor_id = ? AND page_id = ? AND entry_version = ?`
-  ).run(
-    entry.title,
-    entry.pinned ? 1 : 0,
-    entry.folderId ?? null,
-    entry.updatedAtMillis,
-    entry.entryVersion,
-    change.kind === "trash" ? command.atMillis : null,
-    command.actorId,
-    command.pageId,
-    command.expectedEntryVersion
-  );
-  return Number(updated.changes) === 1 ? { kind: "committed", entry } : rejected7("versionConflict");
-}
-function applyWrite(connection, command) {
-  switch (command.kind) {
-    case "create":
-      return insertPage(connection, command);
-    case "save":
-      return savePage(connection, command);
-    case "manage":
-      return managePage(connection, command);
-  }
-}
-function writeHtmlPage(connection, command) {
-  const prior = replay(connection, command);
-  if (prior) {
-    return prior;
-  }
-  const result = applyWrite(connection, command);
-  if (result.kind === "committed") {
-    recordReceipt(connection, command, result);
-  }
-  return result;
-}
 
 // src/infrastructure/adapters/html-pages/index.ts
 function createHtmlPageRepository(database, onCommitted) {
@@ -37375,14 +39169,17 @@ function createWhiteboardServer(options) {
     );
     const catalog = createCatalogRepository(
       database,
+      digest,
       recordBoardLifecycleVersion,
       recordAgentBoardCreationVersion,
+      changeHtmlPageInFolder,
       catalogChanges.publish,
       enqueueBoard
     );
     const catalogApplication = createCatalogApplication(catalog, {
       newBoardId: randomUUID2,
-      now: Date.now
+      now: Date.now,
+      fingerprint: digest
     });
     const htmlPageApplication = createHtmlPageApplication(
       createHtmlPageRepository(database, catalogChanges.publish),

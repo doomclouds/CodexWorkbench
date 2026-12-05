@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardCatalogService,
   BoardLifecycleAction,
   BoardSortOrder,
+  CatalogPurposeAction,
+  CatalogTagMatch,
+  CatalogWorkKind,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import {
   HtmlPageLifecycleAction,
@@ -28,6 +33,8 @@ const {
   listTrashedBoards,
   listWorks,
   manageBoard,
+  managePurpose,
+  resolveProject,
 } = BoardCatalogService.method;
 const { createHtmlPage, manageHtmlPage } = HtmlPageService.method;
 const server = useWhiteboardTestServer((request) => {
@@ -256,4 +263,266 @@ test('rejects direct guest and agent work discovery requests', async () => {
     });
     expect(response.status).toBe(403);
   }
+});
+
+test('matches all, any and untagged works across project folders and work kinds', async () => {
+  const hostRef = { hostId: 'local', projectId: 'tagged-ppt', label: 'CodexWorkbench' };
+  const prototype = '设计原型';
+  const review = '待评审';
+  const previous = '上一轮评审';
+  const { page } = await callWhiteboard(server.address, owner, createHtmlPage, {
+    commandId: commandId('ppt-page'),
+    title: 'PPT · 翻页交互原型',
+    source: '<!doctype html><p>PPT</p>',
+    hostRef,
+    purposeNames: [prototype, review],
+  });
+  const pageId = page?.entry?.pageId;
+  const { project, purposes } = await callWhiteboard(server.address, owner, resolveProject, {
+    hostRef,
+  });
+  const projectId = project?.projectId;
+  const prototypeId = purposes.find(({ name }) => name === prototype)?.purposeId;
+  const reviewId = purposes.find(({ name }) => name === review)?.purposeId;
+  assert.ok(pageId && projectId && prototypeId && reviewId);
+
+  await callWhiteboard(server.address, owner, createFolder, {
+    projectId,
+    folderId,
+    name: 'Studio 2',
+  });
+  await callWhiteboard(server.address, owner, createFolder, {
+    parentFolderId: folderId,
+    folderId: childId,
+    name: '设计',
+  });
+  const { receipt } = await callWhiteboard(server.address, owner, createBoard, {
+    commandId: commandId('ppt-sketch'),
+    title: 'PPT · 页面设计',
+    projectId,
+    folderId: childId,
+    purposeNames: [prototype],
+  });
+  assert.equal(receipt?.outcome.case, 'created');
+  const boardId = receipt.outcome.value.boardId;
+
+  const { receipt: untagged } = await callWhiteboard(server.address, owner, createBoard, {
+    commandId: commandId('ppt-previous'),
+    title: '上一轮设计记录',
+    projectId,
+    purposeNames: [previous],
+  });
+  assert.equal(untagged?.outcome.case, 'created');
+  const previousTag = untagged.outcome.value.purposes[0];
+  assert.ok(previousTag);
+  await callWhiteboard(server.address, owner, managePurpose, {
+    action: CatalogPurposeAction.RETIRE,
+    expectedVersion: previousTag.version,
+    commandId: commandId('retire-previous-tag'),
+    projectId,
+    purposeId: previousTag.purposeId,
+  });
+  await callWhiteboard(server.address, owner, createBoard, {
+    commandId: commandId('unrelated-tagged'),
+    title: '另一个原型',
+    projectId,
+    purposeNames: [prototype],
+  });
+  await callWhiteboard(server.address, owner, createBoard, {
+    commandId: commandId('ops-ppt'),
+    title: 'PPT · 页面设计',
+    hostRef: { ...hostRef, projectId: 'tagged-ppt-ops', label: '运营' },
+    purposeNames: [prototype, review],
+  });
+
+  const scoped = { projectId, query: 'PPT', order: BoardSortOrder.TITLE, pageSize: 10 };
+  type ListRequest = MessageInitShape<typeof listWorks.input>;
+  const read = (input: ListRequest) =>
+    callWhiteboard(server.address, owner, listWorks, { ...scoped, ...input });
+  const selected = [prototypeId, reviewId];
+  const any = { ids: selected, match: CatalogTagMatch.ANY };
+  const all = { ids: selected, match: CatalogTagMatch.ALL };
+  const noTags = { untaggedOnly: true };
+  const pptItems = [
+    { item: { case: 'htmlPage', value: { pageId, projectId } } },
+    { item: { case: 'board', value: { boardId, projectId, folderId: childId } } },
+  ];
+  expect(
+    (await read({ tagFilter: { ids: [prototypeId], match: CatalogTagMatch.ALL } })).items,
+  ).toMatchObject(pptItems);
+  expect(
+    (await read({ tagFilter: { ...all, ids: [...selected, prototypeId] } })).items,
+  ).toMatchObject([pptItems[0]]);
+  expect((await read({ tagFilter: any })).items).toMatchObject(pptItems);
+  expect(
+    (
+      await read({
+        tagFilter: { ids: [reviewId], match: CatalogTagMatch.ALL },
+        kinds: [CatalogWorkKind.WHITEBOARD],
+      })
+    ).items,
+  ).toEqual([]);
+  expect((await read({ tagFilter: noTags })).items).toEqual([]);
+  expect((await read({ query: '', tagFilter: noTags })).items).toMatchObject([
+    { item: { case: 'board', value: { boardId: untagged.outcome.value.boardId } } },
+  ]);
+  expect(
+    (
+      await read({
+        query: '',
+        tagFilter: { ids: [previousTag.purposeId], match: CatalogTagMatch.ANY },
+      })
+    ).items,
+  ).toEqual([]);
+  expect(
+    (await callWhiteboard(server.address, outsider, listWorks, { ...scoped, tagFilter: any }))
+      .items,
+  ).toEqual([]);
+
+  const first = await read({ purposeIds: selected, pageSize: 1 });
+  expect(first.items).toMatchObject([pptItems[0]]);
+  assert.ok(first.nextCursor);
+  const legacyFilter = new TextEncoder().encode(
+    JSON.stringify({ projectId, purposeIds: selected.toSorted() }),
+  );
+  const legacyFingerprint = await crypto.subtle.digest('SHA-256', legacyFilter);
+  expect(first.nextCursor).toContain(Buffer.from(legacyFingerprint).toString('hex'));
+  const next = await read({
+    tagFilter: { ...any, ids: [reviewId, prototypeId, reviewId] },
+    cursor: first.nextCursor,
+    pageSize: 1,
+  });
+  expect(next.items).toMatchObject([pptItems[1]]);
+  expect(next.nextCursor).toBeUndefined();
+
+  const invalid: ListRequest[] = [
+    { tagFilter: any, projectId: undefined },
+    { tagFilter: noTags, projectId: undefined },
+    { tagFilter: any, purposeIds: selected },
+    { tagFilter: {} },
+    { tagFilter: { match: CatalogTagMatch.ALL } },
+    { tagFilter: { ids: [' '], match: CatalogTagMatch.ANY } },
+    { tagFilter: { ids: selected } },
+    { tagFilter: { ...any, ...noTags } },
+    { tagFilter: all, cursor: first.nextCursor },
+    { tagFilter: { ...any, ids: [prototypeId] }, cursor: first.nextCursor },
+    { tagFilter: noTags, cursor: first.nextCursor },
+  ];
+
+  for (const request of invalid) {
+    const response = await sendWhiteboardRequest(server.address, owner, listWorks, {
+      ...scoped,
+      ...request,
+    });
+    expect(response.status, JSON.stringify(request)).toBe(400);
+  }
+});
+
+test('finds scoped works in nested folders and binds pagination to the selected filters', async () => {
+  const hostRef = { hostId: 'local', projectId: 'merchant', label: '商户端' };
+  const first = await callWhiteboard(server.address, owner, createHtmlPage, {
+    commandId: commandId('first'),
+    hostRef,
+    title: '结算页',
+    purposeNames: ['设计原型'],
+  });
+  const projectId = first.page?.entry?.projectId;
+  const purposeId = first.page?.entry?.purposes[0]?.purposeId;
+  assert.ok(projectId && purposeId);
+  await callWhiteboard(server.address, owner, createFolder, {
+    folderId,
+    projectId,
+    name: '记录',
+  });
+  await callWhiteboard(server.address, owner, createFolder, {
+    folderId: childId,
+    parentFolderId: folderId,
+    name: '第一轮',
+  });
+  const { receipt } = await callWhiteboard(server.address, owner, createBoard, {
+    commandId: commandId('nested'),
+    projectId,
+    folderId: childId,
+    title: '结算页',
+    purposeNames: ['设计原型', '需求梳理'],
+  });
+  assert.equal(receipt?.outcome.case, 'created');
+  const ownBoardId = receipt.outcome.value.boardId;
+  const unassigned = await addPage('结算页');
+  await addPage('结算页', outsider);
+  const other = await callWhiteboard(server.address, owner, createHtmlPage, {
+    commandId: commandId('another'),
+    hostRef: { ...hostRef, projectId: 'other' },
+    title: '结算页',
+  });
+  assert.ok(other.page?.entry?.projectId);
+
+  const scoped = {
+    query: '结算页',
+    pageSize: 1,
+    projectId,
+    purposeIds: [purposeId],
+    order: BoardSortOrder.TITLE,
+  };
+  const a = await callWhiteboard(server.address, owner, listWorks, scoped);
+  assert.ok(a.nextCursor);
+  expect(a.items).toMatchObject([
+    { item: { case: 'board', value: { boardId: ownBoardId, projectId, folderId: childId } } },
+  ]);
+  const b = await callWhiteboard(server.address, owner, listWorks, {
+    ...scoped,
+    cursor: a.nextCursor,
+  });
+  expect(b.items).toMatchObject([
+    { item: { case: 'htmlPage', value: { pageId: first.page?.entry?.pageId, projectId } } },
+  ]);
+  expect(b.nextCursor).toBeUndefined();
+
+  for (const mismatch of [
+    { projectId: other.page.entry.projectId },
+    { purposeIds: [] },
+    { kinds: [CatalogWorkKind.WHITEBOARD] },
+  ]) {
+    const res = await sendWhiteboardRequest(server.address, owner, listWorks, {
+      ...scoped,
+      ...mismatch,
+      cursor: a.nextCursor,
+    });
+    expect(res.status).toBe(400);
+  }
+  const global = await callWhiteboard(server.address, owner, listWorks, {
+    query: '结算页',
+    pageSize: 10,
+  });
+  expect(global.items).toHaveLength(4);
+  const legacy = await callWhiteboard(server.address, owner, listWorks, {
+    unassignedOnly: true,
+    query: '结算页',
+    pageSize: 10,
+  });
+  expect(legacy.items).toMatchObject([
+    { item: { case: 'htmlPage', value: { pageId: unassigned.pageId } } },
+  ]);
+  const foreign = await callWhiteboard(server.address, outsider, listWorks, {
+    projectId,
+    pageSize: 10,
+  });
+  expect(foreign.items).toHaveLength(0);
+
+  const directory = await callWhiteboard(server.address, owner, listFolder, {
+    folderId: childId,
+    projectId,
+    includeHtmlPages: true,
+    pageSize: 10,
+  });
+  expect(directory.path[0]).toMatchObject({ projectId, folderId: projectId });
+  expect(directory.items).toMatchObject([
+    { item: { case: 'board', value: { projectId, boardId: ownBoardId, folderId: childId } } },
+  ]);
+  const wrongRoot = await sendWhiteboardRequest(server.address, owner, listFolder, {
+    folderId: childId,
+    projectId: other.page.entry.projectId,
+    pageSize: 10,
+  });
+  expect(wrongRoot.status).toBe(403);
 });

@@ -1,0 +1,363 @@
+import { act } from 'react';
+import { expect, it } from 'vitest';
+import { StudioApp } from '../../src/app/index.js';
+import type {
+  BoardCatalogService,
+  CatalogListRequest,
+  CatalogPurpose,
+  CatalogTagFilter,
+  CatalogWork,
+} from '../../src/data/catalog/index.js';
+import { createControlFixture } from '../support/render-control.js';
+
+const origin = { folderId: '11111111-origin', projectId: '11111111-origin', name: '结算' };
+const peer = { folderId: '22222222-origin', projectId: '22222222-origin', name: '结算' };
+const folder = { folderId: 'folder-one', projectId: origin.projectId, name: '走查记录' };
+const design = { purposeId: 'prototype', name: '设计原型', retired: false, version: 1n };
+const review = { ...design, purposeId: 'review', name: '待评审' };
+const peerDesign = { ...design, purposeId: 'peer-prototype' };
+const request = { pinned: false, entryVersion: 1n, canManage: true };
+const sketch: CatalogWork = {
+  kind: 'board',
+  board: {
+    ...request,
+    boardId: 'sketch',
+    title: '结算草图',
+    folderId: folder.folderId,
+    projectId: origin.projectId,
+    projectName: origin.name,
+    purposes: [design],
+  },
+};
+const html: CatalogWork = {
+  kind: 'htmlPage',
+  page: {
+    ...request,
+    pageId: 'page',
+    title: '结算交互页面',
+    folderId: origin.folderId,
+    projectId: origin.projectId,
+    projectName: origin.name,
+    purposes: [design, review],
+  },
+};
+const other: CatalogWork = {
+  kind: 'board',
+  board: {
+    ...request,
+    boardId: 'peer-board',
+    title: '结算运营白板',
+    folderId: peer.folderId,
+    projectId: peer.projectId,
+    projectName: peer.name,
+    purposes: [peerDesign],
+  },
+};
+const untagged: CatalogWork = {
+  kind: 'board',
+  board: {
+    ...request,
+    boardId: 'untagged',
+    title: '结算走查白板',
+    folderId: origin.folderId,
+    projectId: origin.projectId,
+    projectName: origin.name,
+  },
+};
+
+const noop = () => undefined;
+const unexpected = async () => {
+  throw new Error('不应写入数据');
+};
+
+function matchesTags(tags: readonly CatalogPurpose[] | undefined, filter?: CatalogTagFilter) {
+  if (!filter) {
+    return true;
+  }
+  if ('untaggedOnly' in filter) {
+    return !tags?.length;
+  }
+
+  const matchesTag = (id: string) => tags?.some((tag) => tag.purposeId === id);
+  return filter.match === 'all' ? filter.ids.every(matchesTag) : filter.ids.some(matchesTag);
+}
+
+function library(
+  reads: CatalogListRequest[],
+  catalog: {
+    retired: boolean;
+    cursor: string;
+    notify?: (cursor: string) => void;
+  },
+): BoardCatalogService {
+  return {
+    listBoards: unexpected,
+    async listWorks(input) {
+      reads.push(input);
+      const items = [sketch, html, untagged, other].filter((work) => {
+        const entry = work.kind === 'board' ? work.board : work.page;
+        const projectMatches = !input.projectId || input.projectId === entry.projectId;
+        const kindMatches = !input.workKind || input.workKind === work.kind;
+        const tags = catalog.retired
+          ? entry.purposes?.filter((tag) => tag.purposeId !== design.purposeId)
+          : entry.purposes;
+        const tagMatches = matchesTags(tags, input.tagFilter);
+        const titleMatches = entry.title.includes(input.query);
+
+        return (
+          projectMatches &&
+          kindMatches &&
+          tagMatches &&
+          titleMatches &&
+          (!input.pinnedOnly || entry.pinned) &&
+          (!input.unassignedOnly || !entry.projectId)
+        );
+      });
+
+      return { items, catalogCursor: catalog.cursor };
+    },
+    watchChanges(_cursor, notify) {
+      catalog.notify = notify;
+    },
+    createBoard: unexpected,
+    getReceipt: unexpected,
+    folders: {
+      async listFolder({ folderId }) {
+        switch (folderId) {
+          case origin.folderId:
+            return { path: [origin], items: [{ kind: 'folder', folder }, html, untagged] };
+          case folder.folderId:
+            return { path: [origin, folder], items: [sketch] };
+          case peer.folderId:
+            return { path: [peer], items: [other] };
+          case undefined:
+            return {
+              path: [],
+              items: [origin, peer].map((entry) => ({ kind: 'folder', folder: entry })),
+            };
+          default:
+            throw new Error('未知文件夹 ' + folderId);
+        }
+      },
+      createFolder: unexpected,
+      renameFolder: unexpected,
+      moveBoardToFolder: unexpected,
+    },
+    projects: {
+      async resolve(projectId) {
+        const project = projectId === origin.projectId ? origin : peer;
+        return {
+          project: { ...project, archived: false },
+          purposes:
+            project === origin ? [{ ...design, retired: catalog.retired }, review] : [peerDesign],
+        };
+      },
+      list: unexpected,
+      managePurpose: unexpected,
+    },
+  };
+}
+
+function buttons(host: HTMLElement, label: string) {
+  return [...host.querySelectorAll('button')].filter(
+    (button) => (button.getAttribute('aria-label') ?? button.textContent.trim()) === label,
+  );
+}
+
+function button(host: HTMLElement, label: string) {
+  const match = buttons(host, label).at(0);
+  if (!match) {
+    throw new Error('缺少按钮：' + label);
+  }
+
+  return match;
+}
+
+async function click(host: HTMLElement, label: string) {
+  await act(async () => button(host, label).click());
+}
+
+function workCard(host: HTMLElement, label: string) {
+  const card = button(host, label).closest<HTMLElement>('article');
+  if (!card) {
+    throw new Error('缺少作品卡片：' + label);
+  }
+
+  return card;
+}
+
+async function search(host: HTMLElement, query: string) {
+  await click(host, '搜索作品');
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="搜索作品名称"]');
+  if (!input) {
+    throw new Error('缺少搜索框');
+  }
+
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, query);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 210);
+    });
+  });
+}
+
+it('combines tags, titles and formats while keeping the selected directory and project scope', async () => {
+  const fixture = createControlFixture();
+  const { host } = fixture;
+  const reads: CatalogListRequest[] = [];
+  const listeners = new Set<() => void>();
+  const catalog: Parameters<typeof library>[1] = { cursor: 'test:0', retired: false };
+  const pinnedPreferences: boolean[] = [];
+  let currentProjectId: string | undefined;
+
+  try {
+    await act(async () =>
+      fixture.render(
+        <StudioApp
+          catalog={library(reads, catalog)}
+          service={{
+            getScene: unexpected,
+            getPayloads: unexpected,
+            moveObjects: unexpected,
+            getReceipt: unexpected,
+          }}
+          htmlPages={{
+            create: unexpected,
+            get: unexpected,
+            manage: unexpected,
+            save: unexpected,
+            listRevisions: unexpected,
+          }}
+          createCommandId={() => 'fixture-command'}
+          navigation={{
+            readCurrentProjectId: () => currentProjectId,
+            read: () => ({ kind: 'workbench' }),
+            write: noop,
+            subscribe(listener) {
+              listeners.add(listener);
+              return () => listeners.delete(listener);
+            },
+          }}
+          preferences={{
+            layout: 'list',
+            resolvedTheme: 'light',
+            rememberLayout: noop,
+            rememberPinnedOnly: (pinnedOnly) => pinnedPreferences.push(pinnedOnly),
+            rememberTheme: noop,
+          }}
+        />,
+      ),
+    );
+    await click(host, '打开项目：结算 · 11111111');
+    expect(button(host, '打开项目：结算 · 11111111').textContent).toContain('所选项目');
+    expect(button(host, '打开文件夹：走查记录').textContent).toBe('走查记录');
+    expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
+
+    await click(host, '打开文件夹：走查记录');
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+    await click(host, '按标签筛选：设计原型');
+    expect(button(host, '打开文件夹：走查记录').getAttribute('aria-current')).toBe('page');
+    expect(reads.at(-1)?.tagFilter).toEqual({ ids: [design.purposeId], match: 'all' });
+    expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);
+    expect(host.querySelector('[aria-label="筛选条件"]')?.textContent).toContain('范围：结算');
+    await click(host, '折叠文件夹：走查记录');
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+    await click(host, '展开文件夹：走查记录');
+
+    await search(host, '结算');
+    await click(host, '筛选作品');
+    await click(host, '待评审');
+    expect(button(host, '全部匹配').getAttribute('aria-checked')).toBe('true');
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
+    await click(host, '任一匹配');
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+    expect(reads.at(-1)).toMatchObject({
+      query: '结算',
+      projectId: origin.projectId,
+      tagFilter: { ids: [design.purposeId, review.purposeId], match: 'any' },
+    });
+    await click(host, '筛选作品');
+    await click(workCard(host, '打开白板：结算草图'), '按标签筛选：设计原型');
+    expect(reads.at(-1)?.tagFilter).toEqual({ ids: [design.purposeId], match: 'all' });
+    await click(host, '筛选作品');
+    await click(host, '待评审');
+    await click(host, '仅白板');
+    expect(reads.at(-1)?.workKind).toBe('board');
+    expect(host.textContent).toContain('没有找到匹配的作品');
+    await click(host, '移除标签：待评审');
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+    expect(reads.at(-1)?.tagFilter).toEqual({ ids: [design.purposeId], match: 'all' });
+
+    await click(host, '筛选作品');
+    await click(host, '无标签');
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
+    expect(buttons(host, '打开白板：结算走查白板')).toHaveLength(1);
+    expect(reads.at(-1)?.tagFilter).toEqual({ untaggedOnly: true });
+    expect(buttons(host, '移除标签：设计原型')).toHaveLength(0);
+    await click(host, '已固定');
+    expect(reads.at(-1)?.pinnedOnly).toBe(true);
+    await click(host, '筛选作品');
+    await click(host, '全部项目');
+    expect(reads.at(-1)).toMatchObject({
+      query: '结算',
+      projectId: undefined,
+      tagFilter: undefined,
+      workKind: 'board',
+    });
+    expect(reads.at(-1)?.pinnedOnly).toBeUndefined();
+    expect(pinnedPreferences.slice(-2)).toEqual([true, false]);
+    expect(buttons(host, '移除无标签条件')).toHaveLength(0);
+    expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(1);
+
+    await click(host, '筛选作品');
+    await click(host, '已固定');
+    await click(host, '筛选作品');
+    await click(host, '未归入项目');
+    expect(reads.at(-1)).toMatchObject({ query: '结算', workKind: 'board', unassignedOnly: true });
+    expect(reads.at(-1)?.pinnedOnly).toBeUndefined();
+    expect(pinnedPreferences.slice(-2)).toEqual([true, false]);
+    await click(host, '筛选作品');
+    await click(host, '全部项目');
+
+    await click(host, '移除作品形式');
+    expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);
+    await click(workCard(host, '打开白板：结算运营白板'), '按标签筛选：设计原型');
+    expect(reads.at(-1)).toMatchObject({
+      projectId: peer.projectId,
+      tagFilter: { ids: [peerDesign.purposeId], match: 'all' },
+    });
+    await click(host, '清除关键词');
+    expect(reads.at(-1)?.query).toBe('');
+
+    await act(async () => {
+      currentProjectId = origin.projectId;
+      listeners.forEach((listener) => listener());
+    });
+    expect(button(host, '打开项目：结算 · 11111111').textContent).toContain('当前项目');
+    expect(reads.at(-1)).toMatchObject({
+      projectId: origin.projectId,
+      tagFilter: undefined,
+      workKind: undefined,
+    });
+    expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
+    expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);
+
+    await click(workCard(host, '打开 HTML 页面：结算交互页面'), '按标签筛选：设计原型');
+    const chosenTag = { ids: [design.purposeId], match: 'all' };
+    expect(reads.at(-1)?.tagFilter).toEqual(chosenTag);
+    await act(async () => {
+      catalog.retired = true;
+      catalog.cursor = 'test:1';
+      catalog.notify?.(catalog.cursor);
+    });
+    expect(reads.at(-1)?.tagFilter).toEqual(chosenTag);
+    expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(0);
+    expect(buttons(host, '打开白板：结算走查白板')).toHaveLength(0);
+    await click(host, '移除标签：设计原型（已停用）');
+    expect(reads.at(-1)?.tagFilter).toBeUndefined();
+    expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);
+  } finally {
+    fixture.dispose();
+  }
+});

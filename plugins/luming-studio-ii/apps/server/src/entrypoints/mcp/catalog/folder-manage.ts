@@ -1,47 +1,167 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { z } from 'zod';
+import { artifactIdentifier } from '../artifact-tool-input.js';
 import { BridgeError, invalidArgument } from '../errors.js';
 import { callModelRpc, modelToolFailure, type ModelToolOptions } from '../model-tool.js';
-import { describeFolder, folderIdSchema } from './folder-list.js';
+import { describeBatch, describeCounts, describeFolder, folderIdSchema } from './folder-list.js';
 
+const folderId = folderIdSchema;
+const name = z.string().trim().min(1).max(200);
+const commandId = artifactIdentifier;
+const expectedVersion = z.string().min(1);
 const inputSchema = z.strictObject({
-  action: z.enum(['create', 'rename']),
-  folderId: folderIdSchema,
-  parentFolderId: folderIdSchema.optional(),
-  name: z.string().trim().min(1).max(200),
+  action: z.enum(['create', 'rename', 'delete_preview', 'delete', 'restore']),
+  folderId: folderId.optional(),
+  name: name.optional(),
+  parentFolderId: folderId.optional(),
+  projectId: artifactIdentifier.optional(),
+  recursive: z.boolean().optional(),
+  expectedVersion: expectedVersion.optional(),
+  commandId: commandId.optional(),
+  batchId: artifactIdentifier.optional(),
 });
+const operations = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('create'),
+    folderId,
+    name,
+    parentFolderId: folderId.optional(),
+    projectId: artifactIdentifier.optional(),
+  }),
+  z.strictObject({ action: z.literal('rename'), folderId, name }),
+  z.strictObject({ action: z.literal('delete_preview'), folderId }),
+  z.strictObject({
+    action: z.literal('delete'),
+    folderId,
+    recursive: z.boolean(),
+    expectedVersion,
+    commandId,
+  }),
+  z.strictObject({ action: z.literal('restore'), batchId: artifactIdentifier, commandId }),
+]);
+
+const methods = BoardCatalogService.method;
+
+async function deletePreview(options: ModelToolOptions, folderId: string, signal: AbortSignal) {
+  const { preview } = await callModelRpc(
+    options,
+    methods.previewFolderDelete,
+    { folderId: folderId },
+    signal,
+  );
+  const direct = preview?.direct;
+  const recursive = preview?.recursive;
+  const completeCounts = direct && recursive;
+  if (preview?.folder?.folderId !== folderId || !completeCounts || !preview.version) {
+    throw new BridgeError('UNAVAILABLE', '未取得文件夹内容及版本，请重新预览。');
+  }
+
+  return {
+    preview: {
+      folder: describeFolder(preview.folder),
+      parentFolderId: preview.parentFolderId ?? null,
+      direct: describeCounts(direct),
+      recursive: describeCounts(recursive),
+      version: preview.version,
+      conflicts: preview.conflicts,
+    },
+  };
+}
+
+async function manage(
+  options: ModelToolOptions,
+  input: z.infer<typeof operations>,
+  signal: AbortSignal,
+) {
+  if (input.action === 'delete_preview') {
+    return deletePreview(options, input.folderId, signal);
+  }
+
+  if (input.action === 'delete') {
+    const { batch } = await callModelRpc(
+      options,
+      methods.deleteFolder,
+      {
+        folderId: input.folderId,
+        recursive: input.recursive,
+        expectedVersion: input.expectedVersion,
+        commandId: input.commandId,
+      },
+      signal,
+    );
+
+    if (
+      batch?.folder?.folderId !== input.folderId ||
+      batch.recursive !== input.recursive ||
+      !batch.batchId
+    ) {
+      throw new BridgeError('UNAVAILABLE', '未确认删除结果，请使用相同命令 ID 重试。');
+    }
+
+    return { batch: describeBatch(batch) };
+  }
+  if (input.action === 'restore') {
+    const { folder } = await callModelRpc(
+      options,
+      methods.restoreFolder,
+      { batchId: input.batchId, commandId: input.commandId },
+      signal,
+    );
+
+    if (!folder?.folderId) {
+      throw new BridgeError('UNAVAILABLE', '未确认恢复结果，请使用相同命令 ID 重试。');
+    }
+
+    return { folder: describeFolder(folder) };
+  }
+  const { folder } =
+    input.action === 'create'
+      ? await callModelRpc(
+          options,
+          methods.createFolder,
+          {
+            folderId: input.folderId,
+            parentFolderId: input.parentFolderId,
+            projectId: input.projectId,
+            name: input.name,
+          },
+          signal,
+        )
+      : await callModelRpc(
+          options,
+          methods.renameFolder,
+          { folderId: input.folderId, name: input.name },
+          signal,
+        );
+
+  if (folder?.folderId !== input.folderId) {
+    throw new BridgeError('UNAVAILABLE', '未确认文件夹写入结果，请用 folder_list 核对。');
+  }
+
+  return { folder: describeFolder(folder) };
+}
 
 export function registerFolderManage(server: McpServer, options: ModelToolOptions) {
-  const { createFolder, renameFolder } = BoardCatalogService.method;
-
   server.registerTool(
     'folder_manage',
     {
-      title: '新建或重命名文件夹',
+      title: '管理普通文件夹',
       description:
-        '管理当前账号的工作台目录。create 提供稳定 folderId、name 和可选 parentFolderId，省略父目录表示在根目录新建，重试沿用同一 ID。rename 提供已查到的 folderId 和新名称。用 folder_list 按路径定位或核对结果。',
+        'create 新建目录，rename 改名。删除前用 delete_preview 读取直接子项、全部后代和版本。delete 传 expectedVersion、稳定 commandId 和明确的 recursive：false 保留内容并上移直接子项，true 将全部后代一起移入回收站。restore 按 batchId 恢复。项目不接受删除。',
       inputSchema,
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    async ({ action, folderId, parentFolderId, name }, { signal }) => {
+    async (input, { signal }) => {
       try {
-        if (action === 'rename' && parentFolderId !== undefined) {
-          throw invalidArgument('重命名只接受文件夹 ID 和新名称。');
-        }
-
-        const { folder } =
-          action === 'create'
-            ? await callModelRpc(options, createFolder, { folderId, parentFolderId, name }, signal)
-            : await callModelRpc(options, renameFolder, { folderId, name }, signal);
-
-        if (folder?.folderId !== folderId) {
-          throw new BridgeError('UNAVAILABLE', '未确认文件夹写入结果，请用 folder_list 核对。');
+        const operation = operations.safeParse(input);
+        if (!operation.success) {
+          throw invalidArgument('请按文件夹操作填写所需参数，删除时须明确 recursive。');
         }
 
         return {
           content: [],
-          structuredContent: { ok: true, data: { folder: describeFolder(folder) } },
+          structuredContent: { ok: true, data: await manage(options, operation.data, signal) },
         };
       } catch (error) {
         return modelToolFailure(error, options.onError);

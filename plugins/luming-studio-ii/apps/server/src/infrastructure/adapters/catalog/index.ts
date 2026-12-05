@@ -1,3 +1,23 @@
+import {
+  listProjects,
+  resolveProject,
+  syncProject,
+  managePurpose,
+  preparePlacement,
+  migrateLibraryPlacement,
+  assignInitialPurposes,
+  encodePlacement,
+  decodePlacement,
+  moveTarget,
+  folderProject,
+  projectFoldersCte,
+  readWorkPurposesPage,
+  activeWorkTagJoin,
+  removeWorkPurposes,
+  workPurposes,
+} from '../library-placement/index.js';
+import { createFolderLifecycleRepository, type ChangeFolderHtmlPage } from './folder-lifecycle.js';
+import { CatalogLibraryError } from '../../../modules/catalog/domain/index.js';
 import type {
   CatalogBoardSummary,
   CatalogCreatedReceipt,
@@ -14,7 +34,9 @@ import type {
   CatalogRepository,
   CatalogTrashedBoard,
   CatalogWorkItem,
+  CatalogWorkTagsLookup,
   StoredCatalogReceipt,
+  WorkPlacement,
 } from '../../../modules/catalog/ports/index.js';
 import type { SqliteConnection, SqliteDatabase, SqliteRow } from '../../platform/index.js';
 import { registerBoard } from '../board-registration/index.js';
@@ -79,10 +101,19 @@ const catalogTables = `
   LEFT JOIN catalog_entries AS c ON c.board_id = b.board_id
   LEFT JOIN board_lifecycle AS l ON l.board_id = b.board_id
 `;
+const boardPlacementJoin = `
+  LEFT JOIN catalog_board_placements AS placement
+    ON placement.actor_id=m.actor_id AND placement.board_id=b.board_id
+`;
 const activeBoards = 'l.trashed_at_millis IS NULL';
 const activePinnedBoards = activeBoards + ' AND c.pinned = 1';
-const ownedTrash = 'l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL';
+const ownedTrash = `l.owner_actor_id = m.actor_id AND l.trashed_at_millis IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
+    WHERE bw.actor_id=m.actor_id AND bw.kind='board' AND bw.work_id=b.board_id AND bw.inherited=1)`;
 const ownedPinnedTrash = ownedTrash + ' AND c.pinned = 1';
+
+const individualHtmlTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
+    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='htmlPage' AND bw.work_id=p.page_id AND bw.inherited=1)`;
 
 const htmlPageColumns = `
   NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
@@ -178,46 +209,138 @@ function listRows(
   condition: string,
   ordering: CatalogOrdering,
 ): SqliteRow[] {
-  const { actorId, query, limit, after, offset = 0 } = lookup;
+  const { actorId, query, limit, after, offset = 0, maxPurposesPerWork } = lookup;
   const titleFilter = query ? 'AND instr(studio_unicode_lower(b.title), ?) > 0' : '';
   const search = query ? [query.toLocaleLowerCase()] : [];
   const columns = ordering.columns + ', board_id';
   const boundary = after ? `WHERE (${columns}) > (${ordering.parameters})` : '';
   const values = after ? ordering.values(after) : [];
+  const withPlacement = maxPurposesPerWork !== undefined;
   const statement = connection.prepare(`
-    WITH visible AS (
+    WITH ${withPlacement ? 'RECURSIVE ' + projectFoldersCte() + ',' : ''} visible AS (
       SELECT ${catalogColumns}, b.revision AS preview_revision
+        ${withPlacement ? ", 1 AS item_kind, placement.folder_id AS page_folder_id, 'board:' || b.board_id AS work_key" : ''}
       ${catalogTables}
+      ${withPlacement ? boardPlacementJoin : ''}
       WHERE m.actor_id = ? ${titleFilter} AND ${condition}
     )
-    SELECT board_id, title, updated_at_millis, pinned, entry_version, can_manage,
-      trashed_at_millis, preview_revision
+    SELECT visible.* ${withPlacement ? ', places.project_id, project.name AS project_name' : ''}
     FROM visible
+    ${withPlacement ? workProjectJoin : ''}
     ${boundary}
     ORDER BY ${columns}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
 
-  return statement.all(actorId, ...search, ...values, limit, offset);
+  return statement.all(
+    ...(withPlacement ? [actorId] : []),
+    actorId,
+    ...search,
+    ...values,
+    limit,
+    offset,
+  );
 }
 
 function listBoards(connection: SqliteConnection, lookup: CatalogLookup): CatalogBoardSummary[] {
   const condition = lookup.pinnedOnly ? activePinnedBoards : activeBoards;
 
-  return listRows(connection, lookup, condition, catalogOrderings[lookup.order]).map(
-    readListSummary,
+  const rows = listRows(connection, lookup, condition, catalogOrderings[lookup.order]);
+  const placements = readPagePlacements(
+    connection,
+    lookup.actorId,
+    rows,
+    lookup.maxPurposesPerWork,
   );
+
+  return rows.map((row, index) => ({ ...readListSummary(row), ...placements[index] }));
 }
 
-function readFolderItem(row: SqliteRow): CatalogFolderItem {
-  return row.item_kind === 0n
-    ? {
-        kind: 'folder',
-        folder: readFolderSummary(row),
-        hasChildFolders: row.has_child_folders === 1n,
-      }
-    : readWorkItem(row);
+function readPagePlacements(
+  connection: SqliteConnection,
+  actorId: string,
+  rows: readonly SqliteRow[],
+  maxPurposesPerWork?: number,
+): WorkPlacement[] {
+  const positioned = rows
+    .filter((row) => typeof row.project_id === 'string')
+    .map(
+      (row) =>
+        [
+          String(row.project_id),
+          row.item_kind === 1n ? 'board' : 'htmlPage',
+          String(row.item_kind === 1n ? row.board_id : row.page_id),
+        ] as const,
+    );
+  const purposes = readWorkPurposesPage(
+    connection,
+    actorId,
+    positioned,
+    maxPurposesPerWork === undefined ? undefined : maxPurposesPerWork + 1,
+  );
+
+  return rows.map((row) => {
+    const tags = purposes.get(String(row.work_key)) ?? [];
+    const nextTagOffset =
+      maxPurposesPerWork !== undefined && tags.length > maxPurposesPerWork
+        ? maxPurposesPerWork
+        : undefined;
+
+    return {
+      ...(typeof row.page_folder_id === 'string' && { folderId: row.page_folder_id }),
+      ...(typeof row.project_id === 'string' && {
+        projectId: row.project_id,
+        projectName: String(row.project_name),
+        purposes: nextTagOffset === undefined ? tags : tags.slice(0, nextTagOffset),
+        ...(nextTagOffset !== undefined && { nextTagOffset }),
+      }),
+    };
+  });
+}
+
+function readWorkPage(
+  connection: SqliteConnection,
+  actorId: string,
+  rows: readonly SqliteRow[],
+  maxPurposesPerWork?: number,
+) {
+  const placements = readPagePlacements(connection, actorId, rows, maxPurposesPerWork);
+  return rows.map((row, index): CatalogWorkItem => {
+    const work = readWorkItem(row);
+    const placement = placements[index];
+    return work.kind === 'board'
+      ? { ...work, board: { ...work.board, ...placement } }
+      : { ...work, htmlPage: { ...work.htmlPage, ...placement } };
+  });
+}
+
+const workProjectJoin = `
+  LEFT JOIN project_folders AS places ON places.folder_id=visible.page_folder_id
+  LEFT JOIN catalog_projects AS project
+    ON project.actor_id=places.actor_id AND project.project_id=places.project_id
+`;
+
+function workTagCondition(tags: NonNullable<CatalogLookup['workFilters']>['tagFilter']) {
+  if (!tags) {
+    return undefined;
+  }
+
+  const activeTagLinks = `FROM catalog_work_purposes AS links
+    ${activeWorkTagJoin}
+    WHERE links.actor_id=places.actor_id AND links.project_id=places.project_id
+      AND links.work_id=COALESCE(visible.board_id, visible.page_id)
+      AND links.kind=CASE visible.item_kind WHEN 1 THEN 'board' ELSE 'htmlPage' END`;
+
+  if ('untaggedOnly' in tags) {
+    return { sql: `NOT EXISTS (SELECT 1 ${activeTagLinks})`, values: [] };
+  }
+
+  const selectedLinks = `${activeTagLinks} AND links.purpose_id IN (SELECT value FROM json_each(?))`;
+  const ids = JSON.stringify(tags.ids);
+  return tags.match === 'all'
+    ? { sql: `(SELECT COUNT(*) ${selectedLinks}) = ?`, values: [ids, tags.ids.length] }
+    : { sql: `EXISTS (SELECT 1 ${selectedLinks})`, values: [ids] };
 }
 
 function listWorks(
@@ -228,41 +351,114 @@ function listWorks(
   const trashed = view === 'works-trash';
   const ordering = (trashed ? trashOrderings : catalogOrderings)[order];
   const columns = ordering.columns + ', work_key';
-  const filters = [
-    ...(query ? ['instr(studio_unicode_lower(title), ?) > 0'] : []),
-    ...(pinnedOnly ? ['pinned = 1'] : []),
-    ...(after ? [`(${columns}) > (${ordering.parameters})`] : []),
-  ];
+  const scope = lookup.workFilters;
+  const filters: string[] = [];
+  const values: OrderingValue[] = [];
+  if (query) {
+    filters.push('instr(studio_unicode_lower(title), ?) > 0');
+    values.push(query.toLocaleLowerCase());
+  }
+  if (pinnedOnly) {
+    filters.push('pinned = 1');
+  }
+  if (scope?.projectId) {
+    filters.push('places.project_id = ?');
+    values.push(scope.projectId);
+  }
+  if (scope?.unassignedOnly) {
+    filters.push('places.project_id IS NULL');
+  }
+  if (scope?.kinds?.length) {
+    filters.push('item_kind IN (SELECT value FROM json_each(?))');
+    values.push(JSON.stringify(scope.kinds.map((kind) => (kind === 'board' ? 1 : 2))));
+  }
+  const tagCondition = workTagCondition(scope?.tagFilter);
+  if (tagCondition) {
+    filters.push(tagCondition.sql);
+    values.push(...tagCondition.values);
+  }
+  if (after) {
+    filters.push(`(${columns}) > (${ordering.parameters})`);
+    values.push(...ordering.values(after));
+  }
   const where = filters.length ? 'WHERE ' + filters.join(' AND ') : '';
   const statement = connection.prepare(`
-    WITH visible AS (
+    WITH RECURSIVE ${projectFoldersCte()}, visible AS (
       SELECT 1 AS item_kind, ${catalogColumns}, b.revision AS preview_revision,
-        NULL AS page_id, NULL AS page_folder_id, 'board:' || b.board_id AS work_key
+        NULL AS page_id, placement.folder_id AS page_folder_id, 'board:' || b.board_id AS work_key
       ${catalogTables}
+      ${boardPlacementJoin}
       WHERE m.actor_id = ? AND ${trashed ? ownedTrash : activeBoards}
       UNION ALL
       SELECT 2, ${htmlPageColumns}, p.head_revision, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
       FROM html_pages AS p
-      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? 'NOT NULL' : 'NULL'}
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? 'NOT NULL AND ' + individualHtmlTrash : 'NULL'}
     )
-    SELECT * FROM visible
+    SELECT visible.*, places.project_id, project.name AS project_name FROM visible
+    ${workProjectJoin}
     ${where}
     ORDER BY ${columns}
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
-  const search = query ? [query.toLocaleLowerCase()] : [];
-  const boundary = after ? ordering.values(after) : [];
+  const rows = statement.all(actorId, actorId, actorId, ...values, limit, offset);
 
-  return statement.all(actorId, actorId, ...search, ...boundary, limit, offset).map(readWorkItem);
+  return readWorkPage(connection, actorId, rows, lookup.maxPurposesPerWork);
+}
+
+function listWorkTags(connection: SqliteConnection, lookup: CatalogWorkTagsLookup) {
+  const { actorId, workId, workKind, projectId, limit, offset } = lookup;
+  const placement = connection
+    .prepare(
+      workKind === 'board'
+        ? `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
+          WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))`
+        : `SELECT p.folder_id FROM html_pages AS p WHERE p.owner_actor_id=? AND p.page_id=?
+          AND (p.trashed_at_millis IS NULL OR ${individualHtmlTrash})`,
+    )
+    .get(actorId, workId);
+  const folderId = placement?.folder_id;
+  if (
+    typeof folderId !== 'string' ||
+    folderProject(connection, actorId, folderId)?.projectId !== projectId
+  ) {
+    return undefined;
+  }
+
+  return workPurposes(connection, actorId, projectId, workKind, workId, { limit, offset });
 }
 
 function listFolder(
   connection: SqliteConnection,
-  { actorId, folderId, includeHtmlPages, limit, offset }: CatalogFolderLookup,
+  {
+    actorId,
+    folderId: selectedFolderId,
+    projectId,
+    includeHtmlPages,
+    limit,
+    offset,
+  }: CatalogFolderLookup,
 ): CatalogFolderContents | undefined {
+  const folderId = selectedFolderId ?? projectId;
   const path = folderId === undefined ? [] : readFolderPath(connection, actorId, folderId);
   if (folderId !== undefined && path.length === 0) {
+    const removed = connection
+      .prepare(
+        `SELECT b.project_id FROM catalog_folder_batch_folders f
+        JOIN catalog_folder_batches b ON b.actor_id=f.actor_id AND b.batch_id=f.batch_id
+        WHERE f.actor_id=? AND f.folder_id=? AND f.hidden=1`,
+      )
+      .get(actorId, folderId);
+
+    if (removed && (projectId === undefined || removed.project_id === projectId)) {
+      throw new CatalogLibraryError(404, '文件夹已回收。');
+    }
+
+    return undefined;
+  }
+
+  const project = path[0]?.projectId ? path[0] : undefined;
+  if (projectId !== undefined && projectId !== project?.projectId) {
     return undefined;
   }
 
@@ -277,35 +473,61 @@ function listFolder(
     : '';
   const statement = connection.prepare(`
     WITH members AS (
-      SELECT 0 AS item_kind, folder_id, name, NULL AS board_id, NULL AS title,
+      SELECT 0 AS item_kind, folder.folder_id, folder.name, NULL AS board_id, NULL AS title,
         NULL AS updated_at_millis, NULL AS pinned, NULL AS entry_version,
         NULL AS can_manage, NULL AS trashed_at_millis, NULL AS preview_revision,
         NULL AS page_id, NULL AS page_folder_id, NULL AS work_key,
         EXISTS (
-          SELECT 1 FROM catalog_folders AS child
+          SELECT 1 FROM catalog_active_folders AS child
           WHERE child.actor_id = folder.actor_id AND child.parent_folder_id = folder.folder_id
         ) AS has_child_folders
-      FROM catalog_folders AS folder
+      FROM catalog_active_folders AS folder
       WHERE folder.actor_id = ? AND folder.parent_folder_id IS ?
+        AND NOT EXISTS (SELECT 1 FROM catalog_projects p WHERE p.actor_id=folder.actor_id
+          AND p.project_id=folder.folder_id AND p.archived=1)
       UNION ALL
       SELECT 1, NULL, NULL, ${catalogColumns}, b.revision AS preview_revision,
-        NULL, NULL, 'board:' || b.board_id, NULL
+        NULL, placement.folder_id, 'board:' || b.board_id, NULL
       ${catalogTables}
       LEFT JOIN catalog_board_placements AS placement
         ON placement.actor_id = m.actor_id AND placement.board_id = b.board_id
       WHERE m.actor_id = ? AND ${activeBoards} AND placement.folder_id IS ?
       ${pages}
     )
-    SELECT * FROM members
-    ORDER BY item_kind > 0, lower(name), ${catalogOrderings.recent.columns}, work_key, folder_id
+    SELECT members.*, roots.project_id AS root_id FROM members
+    LEFT JOIN catalog_projects AS roots ON roots.actor_id=? AND roots.project_id=members.folder_id
+    ORDER BY item_kind > 0, lower(members.name), ${catalogOrderings.recent.columns}, work_key, folder_id
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
   const parent = folderId ?? null;
   const pageArguments = includeHtmlPages ? [actorId, parent] : [];
-  const items = statement.all(actorId, parent, actorId, parent, ...pageArguments, limit, offset);
-
-  return { path, items: items.map(readFolderItem) };
+  const rows = statement.all(
+    actorId,
+    parent,
+    actorId,
+    parent,
+    ...pageArguments,
+    actorId,
+    limit,
+    offset,
+  );
+  const folders: CatalogFolderItem[] = rows
+    .filter((row) => row.item_kind === 0n)
+    .map((row) => ({
+      kind: 'folder',
+      folder: readFolderSummary({ ...row, project_id: row.root_id ?? project?.projectId ?? null }),
+      hasChildFolders: row.has_child_folders === 1n,
+    }));
+  const workRows = rows
+    .filter((row) => row.item_kind !== 0n)
+    .map((row) => ({
+      ...row,
+      project_id: project?.projectId ?? null,
+      project_name: project?.name ?? null,
+    }));
+  const items = [...folders, ...readWorkPage(connection, actorId, workRows)];
+  return { path, items };
 }
 
 function listTrashedBoards(
@@ -313,8 +535,16 @@ function listTrashedBoards(
   lookup: CatalogLookup,
 ): CatalogTrashedBoard[] {
   const condition = lookup.pinnedOnly ? ownedPinnedTrash : ownedTrash;
-  return listRows(connection, lookup, condition, trashOrderings[lookup.order]).map((row) => ({
-    board: readListSummary(row),
+  const rows = listRows(connection, lookup, condition, trashOrderings[lookup.order]);
+  const placements = readPagePlacements(
+    connection,
+    lookup.actorId,
+    rows,
+    lookup.maxPurposesPerWork,
+  );
+
+  return rows.map((row, index) => ({
+    board: { ...readListSummary(row), ...placements[index] },
     trashedAtMillis: readUnsigned(row.trashed_at_millis, 'trashed_at_millis'),
   }));
 }
@@ -326,8 +556,9 @@ function getCreatedReceipt(
 ): StoredCatalogReceipt | undefined {
   const statement = connection.prepare(`
     SELECT c.board_id, c.title, c.updated_at_millis, c.pinned, c.entry_version,
-      1 AS can_manage, d.source_board_id, f.folder_id
+      1 AS can_manage, d.source_board_id, f.folder_id, cp.signature, cp.placement
     FROM catalog_create_receipts AS c
+    LEFT JOIN catalog_create_placements AS cp ON cp.actor_id=c.actor_id AND cp.command_id=c.command_id
     LEFT JOIN catalog_duplicate_sources AS d
       ON d.actor_id = c.actor_id AND d.command_id = c.command_id
     LEFT JOIN catalog_create_folders AS f
@@ -353,9 +584,13 @@ function getCreatedReceipt(
     receipt: {
       kind: 'created',
       commandId,
-      board: readSummary(row),
+      board: {
+        ...readSummary(row),
+        ...(typeof row.placement === 'string' && decodePlacement(row.placement)),
+      },
       ...(folderId !== null && { folderId }),
     },
+    signature: typeof row.signature === 'string' && row.signature ? row.signature : undefined,
     duplicateSourceId: sourceBoardId ?? undefined,
   };
 }
@@ -473,6 +708,7 @@ function changeBoard(
 }
 
 function deleteBoard(connection: SqliteConnection, boardId: string): void {
+  removeWorkPurposes(connection, 'board', boardId);
   connection.prepare('DELETE FROM boards WHERE board_id = ?').run(boardId);
 }
 
@@ -542,19 +778,72 @@ function saveDuplicatedBoard(
 
 export function createCatalogRepository(
   database: SqliteDatabase,
+  fingerprint: (input: string) => string,
   recordLifecycleVersion: RecordLifecycleVersion,
   recordCreationVersion: RecordCreationVersion,
+  changeHtmlPageInFolder: ChangeFolderHtmlPage,
   onChanged?: () => void,
   onBoardDuplicated?: (boardId: string) => void,
 ): CatalogRepository {
-  database.write((connection) => connection.exec(catalogSchema));
+  database.write((connection) => {
+    connection.exec(catalogSchema);
+    migrateLibraryPlacement(connection);
+  });
 
   return {
+    folderLifecycle: createFolderLifecycleRepository(
+      database,
+      fingerprint,
+      (connection, actorId, boardId, action, now) => {
+        const managed = getManagedBoard(connection, actorId, boardId);
+        if (!managed) {
+          throw new Error('Folder lifecycle board owner is unavailable.');
+        }
+
+        const at = BigInt(now);
+        changeBoard(
+          connection,
+          {
+            board: {
+              ...managed.board,
+              entryVersion: managed.board.entryVersion + 1n,
+              updatedAtMillis: at,
+            },
+            trashedAtMillis: action === 'trash' ? at : undefined,
+          },
+          recordLifecycleVersion,
+          { actorId, action },
+        );
+      },
+      changeHtmlPageInFolder,
+      onChanged,
+    ),
+    listProjects: (actor, request) => database.read((db) => listProjects(db, actor, request)),
+    resolveProject: (actor, request) => database.read((db) => resolveProject(db, actor, request)),
+    syncProject: (actor, ref) => {
+      const { project, changed } = database.write((db) => syncProject(db, actor, ref));
+      if (changed) {
+        onChanged?.();
+      }
+      return project;
+    },
+    managePurpose: (actor, request) => {
+      if (request.action === 'list' || request.action === 'preview_retire') {
+        return database.read((db) => managePurpose(db, actor, request).result);
+      }
+
+      const { result, changed } = database.write((db) => managePurpose(db, actor, request));
+      if (changed) {
+        onChanged?.();
+      }
+      return result;
+    },
     listBoards: (lookup) => database.read((connection) => listBoards(connection, lookup)),
     listFolder: (lookup) => database.read((connection) => listFolder(connection, lookup)),
     listTrashedBoards: (lookup) =>
       database.read((connection) => listTrashedBoards(connection, lookup)),
     listWorks: (lookup) => database.read((connection) => listWorks(connection, lookup)),
+    listWorkTags: (lookup) => database.read((connection) => listWorkTags(connection, lookup)),
     readThumbnail: (lookup, cached) =>
       database.read((connection) => readCatalogThumbnail(connection, lookup, cached)),
     getReceipt: (actorId, commandId) =>
@@ -569,6 +858,42 @@ export function createCatalogRepository(
       const result = database.write((connection) =>
         work({
           getReceipt: (actorId, commandId) => getReceipt(connection, actorId, commandId),
+          preparePlacement: (actor, request, folderId) =>
+            preparePlacement(connection, actor, request, folderId),
+          assertMove: (actor, boardId, targetFolder, projectId) => {
+            const current = connection
+              .prepare(
+                'SELECT folder_id FROM catalog_board_placements WHERE actor_id=? AND board_id=?',
+              )
+              .get(actor, boardId);
+
+            return moveTarget(
+              connection,
+              actor,
+              typeof current?.folder_id === 'string' ? current.folder_id : undefined,
+              targetFolder,
+              projectId,
+            );
+          },
+          saveCreationPlacement: (actor, receipt, signature) => {
+            const placement = assignInitialPurposes(
+              connection,
+              actor,
+              'board',
+              receipt.board.boardId,
+              {
+                projectId: receipt.board.projectId,
+                projectName: receipt.board.projectName,
+                folderId: receipt.folderId,
+                purposes: receipt.board.purposes,
+              },
+            );
+            connection
+              .prepare('INSERT INTO catalog_create_placements VALUES(?,?,?,?)')
+              .run(actor, receipt.commandId, signature, encodePlacement(placement));
+
+            return placement;
+          },
           saveBoard: (actorId, receipt, creationAuthorId) => {
             const savedAtMillis = saveBoard(connection, actorId, receipt);
             if (creationAuthorId) {
@@ -591,7 +916,29 @@ export function createCatalogRepository(
 
             return rejected;
           },
-          getManagedBoard: (actorId, boardId) => getManagedBoard(connection, actorId, boardId),
+          getManagedBoard: (actorId, boardId) => {
+            const locked = connection
+              .prepare(
+                "SELECT 1 FROM catalog_folder_batch_works WHERE actor_id=? AND kind='board' AND work_id=? AND inherited=1",
+              )
+              .get(actorId, boardId);
+
+            if (locked) {
+              return undefined;
+            }
+
+            const managed = getManagedBoard(connection, actorId, boardId);
+            if (!managed || managed.trashedAtMillis === undefined) {
+              return managed;
+            }
+
+            const hidden = connection
+              .prepare(`SELECT 1 FROM catalog_board_placements p JOIN catalog_folder_batch_folders f
+              ON f.actor_id=p.actor_id AND f.folder_id=p.folder_id AND f.hidden=1 WHERE p.actor_id=? AND p.board_id=?`)
+              .get(actorId, boardId);
+
+            return hidden ? { ...managed, parentRemoved: true } : managed;
+          },
           getActiveBoard: (actorId, boardId) => getActiveBoard(connection, actorId, boardId),
           readFolder: (actorId, folderId) => readFolder(connection, actorId, folderId),
           saveFolder: (actorId, folder) => {

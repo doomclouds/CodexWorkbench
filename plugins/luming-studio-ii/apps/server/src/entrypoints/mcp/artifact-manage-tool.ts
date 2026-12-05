@@ -26,6 +26,8 @@ import {
 } from './model-tool.js';
 import { archiveMediaType, protobufMediaType } from './media-types.js';
 
+import { describePurpose, describeTag, projectCreateFields } from './catalog/project.js';
+
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 const version = z.union([
   z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
@@ -50,6 +52,7 @@ const inputSchema = z.strictObject({
   artifactId: id.optional(),
   boardId: id.optional(),
   folderId: id.optional(),
+  ...projectCreateFields,
   artifactIds: z.array(id).min(1).max(100).optional(),
   type: z.literal('whiteboard').optional(),
   title: z.string().trim().max(200).optional(),
@@ -99,8 +102,17 @@ const targetFields = ['boardId', 'artifactId'];
 const versionFields = ['expectedEntryVersion', 'entryVersion'];
 const managementFields = [...commandFields, ...targetFields, ...versionFields];
 const permittedFields: Readonly<Record<Action, readonly string[]>> = {
-  create: [...commandFields, 'title', 'type', 'folderId'],
-  move: [...targetFields, 'folderId'],
+  create: [
+    ...commandFields,
+    'title',
+    'type',
+    'folderId',
+    'projectId',
+    'hostRef',
+    'purposeNames',
+    'tagIds',
+  ],
+  move: [...targetFields, 'folderId', 'projectId'],
   duplicate: [...commandFields, ...targetFields, 'title', 'type'],
   rename: [...managementFields, 'title'],
   pin: [...managementFields, 'pinned'],
@@ -259,6 +271,12 @@ function artifact(board: BoardSummary) {
     entryVersion: board.entryVersion?.toString(),
     updatedAtMillis: board.updatedAtMillis?.toString(),
     canManage: board.canManage,
+    projectId: board.projectId,
+    projectName: board.projectName,
+    ...(board.projectId && {
+      purposes: board.purposes.map(describePurpose),
+      tags: board.purposes.map(describeTag),
+    }),
   };
 }
 
@@ -626,7 +644,15 @@ async function catalogueWrite(
     return callModelRpc(
       { dispatch: options.dispatchCreateBoard ?? options.dispatch },
       routes.createBoard,
-      { commandId, title: input.title ?? '', folderId: input.folderId },
+      {
+        commandId,
+        title: input.title ?? '',
+        folderId: input.folderId,
+        projectId: input.projectId,
+        hostRef: input.hostRef,
+        purposeNames: input.purposeNames,
+        tagIds: input.tagIds,
+      },
       signal,
       maximumCatalogResponse,
     );
@@ -671,16 +697,19 @@ async function moveBoard(options: ModelToolOptions, input: Input, signal: AbortS
     const moved = await callModelRpc(
       options,
       routes.moveBoardToFolder,
-      { boardId, folderId: input.folderId },
+      { boardId, folderId: input.folderId, projectId: input.projectId },
       signal,
       maximumCatalogResponse,
     );
 
-    if (moved.boardId !== boardId || moved.folderId !== input.folderId) {
+    const checkFolder = input.folderId !== undefined || input.projectId === undefined;
+    const wrongFolder = checkFolder && moved.folderId !== input.folderId;
+    const wrongProject = input.projectId !== undefined && moved.projectId !== input.projectId;
+    if (moved.boardId !== boardId || wrongProject || wrongFolder) {
       throw new BridgeError('UNAVAILABLE', '未确认白板的目标归属。');
     }
 
-    return success({ boardId, folderId: moved.folderId ?? null });
+    return success({ boardId, folderId: moved.folderId ?? null, projectId: moved.projectId });
   } catch (error) {
     if (error instanceof BridgeError && error.code !== 'UNAVAILABLE') {
       throw error;
@@ -734,7 +763,7 @@ export function registerArtifactManageTool(server: McpServer, options: ModelTool
     {
       title: '管理白板及回收站',
       description:
-        '管理白板与回收站，导入用户指定的本机备份 ZIP，或导入、列出、移除白板资源。create 可给 folderId，创建回执返回当时的归属。move 按 boardId 和可选 folderId 设置归属，省略目录表示移回根，可用 folder_list 核对后重试。其他目录项修改使用 artifact_list 或回执中的 entryVersion，批量删除需给各目标版本。除 move 外的目录项写入和导入使用稳定 commandId，可查询 receipt，备份导入回执指定 receiptKind=archive。',
+        '管理白板与回收站，导入用户指定的本机备份 ZIP，或导入、列出、移除白板资源。create 可按 projectId 或已确认的 hostRef 归入项目，按需传 folderId 和项目已有的 tagIds，兼容旧 purposeNames。回执返回实际归属。move 按 boardId 和目标 projectId、folderId 设置归属，省略文件夹表示移至目标根，可用 folder_list 核对后重试。其他目录项修改使用 artifact_list 或回执中的 entryVersion，批量删除需给各目标版本。除 move 外的目录项写入和导入使用稳定 commandId，可查询 receipt，备份导入回执指定 receiptKind=archive。',
       inputSchema,
       annotations: {
         readOnlyHint: false,

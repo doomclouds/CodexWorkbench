@@ -98,6 +98,9 @@ function manage(
   if (!managed) {
     return rejection(commandId, 'forbidden');
   }
+  if (operation.kind === 'restore' && managed.parentRemoved) {
+    return rejection(commandId, 'stateChanged');
+  }
 
   const mismatch = targetMismatch(managed, command, operation.kind === 'restore');
   if (mismatch) {

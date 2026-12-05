@@ -10,8 +10,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const loopback = "127.0.0.1";
-const iiEntry = fileURLToPath(new URL("../../runtime/backend.mjs", import.meta.url));
-const iiWeb = fileURLToPath(new URL("../../runtime/web/", import.meta.url));
+const iiRoot =
+  process.env.LUMING_STUDIO_E2E_RUNTIME ??
+  fileURLToPath(new URL("../../runtime/", import.meta.url));
+const iiEntry = join(iiRoot, "backend.mjs");
+const iiWeb = join(iiRoot, "web");
 const directoryPrefix = "luming-studio-e2e-";
 const startupMs = 15_000;
 const proxyBindAttempts = 12;

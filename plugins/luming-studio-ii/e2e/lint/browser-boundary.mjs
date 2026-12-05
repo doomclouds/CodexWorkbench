@@ -41,15 +41,22 @@ const whiteboardFixtureSpecs = new Set(
     "whiteboard-collaboration/content",
   ].map(pathOfSpec),
 );
-const scopedFixtureMethods = new Map([
-  ["seedSvgBoard", pathOfSpec("whiteboard-editing/svg")],
-  ["readPreparedSvgPreviews", pathOfSpec("whiteboard-editing/svg")],
-  ["seedVersionMoves", pathOfSpec("whiteboard-topbar/history")],
-  ["seedHtmlPage", pathOfSpec("workbench/html-pages")],
-  ["readHtmlPageNotes", pathOfSpec("workbench/html-pages")],
-  ["saveHtmlPage", pathOfSpec("workbench/html-pages")],
-  ["moveFixtureChildFolderToRoot", pathOfSpec("workbench/folders")],
-]);
+const scopedFixtureMethods = new Map(
+  [
+    ["seedSvgBoard", ["whiteboard-editing/svg"]],
+    ["readPreparedSvgPreviews", ["whiteboard-editing/svg"]],
+    ["seedVersionMoves", ["whiteboard-topbar/history"]],
+    ["seedHtmlPage", ["workbench/html-pages"]],
+    [
+      "seedProjectLibrary",
+      ["workbench/project-library", "workbench/project-search", "workbench/project-tags"],
+    ],
+    ["seedFolderRecovery", ["recycle-bin/folders"]],
+    ["readHtmlPageNotes", ["workbench/html-pages"]],
+    ["saveHtmlPage", ["workbench/html-pages"]],
+    ["moveFixtureChildFolderToRoot", ["workbench/folders"]],
+  ].map(([method, specs]) => [method, new Set(specs.map(pathOfSpec))]),
+);
 const whiteboardFixtureMethods = new Set([
   "readBoard",
   "seedBasicBoard",
@@ -70,6 +77,18 @@ const scopedFixtureImports = new Map(
     ],
     ["workbench/link", ["workbenchLinkProbe"]],
     ["workbench/live", ["observeWorkbenchCatalog", "trackWorkbenchCard"]],
+    ["workbench/project-tags", ["observeTagRefreshRequests"]],
+    [
+      "workbench/project-library",
+      [
+        "deferTagFolderReads",
+        "failNextTagWrite",
+        "observeTagFolderRendering",
+        "readCardCover",
+        "readTagChipColor",
+        "workTitleFits",
+      ],
+    ],
     ["whiteboard-basics/organization", ["workbenchLinkProbe"]],
     ["whiteboard-basics/objects", ["controlNextCanvasSave"]],
     [
@@ -527,9 +546,9 @@ const userFlowBoundary = {
     const whiteboardScenario = whiteboardFixtureSpecs.has(context.physicalFilename);
 
     function inspectFixtureMethod(node, receiver, directCall, name) {
-      const assignedScenario = scopedFixtureMethods.get(name);
-      const assignedHere = assignedScenario
-        ? assignedScenario === context.physicalFilename
+      const assignedScenarios = scopedFixtureMethods.get(name);
+      const assignedHere = assignedScenarios
+        ? assignedScenarios.has(context.physicalFilename)
         : whiteboardScenario;
       const directStudioCall = directCall && isFixtureReference(source, receiver, "studio");
       if (!assignedHere || !directStudioCall) {

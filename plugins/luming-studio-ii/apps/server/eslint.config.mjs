@@ -4,6 +4,7 @@ import { defineConfig } from 'eslint/config';
 import studio from '../../../../tooling/studio-lint/script-plugin.mjs';
 import { errorHandlingSyntax, scriptRules } from '../../../../tooling/studio-lint/script-rules.mjs';
 import server from './lint/server-boundaries.mjs';
+import sqliteWriteOwner from './lint/sqlite-write-owner.mjs';
 
 const scripts = '**/*.{ts,mts,cts,js,mjs,cjs}';
 const indirectImports = [
@@ -80,9 +81,10 @@ export default defineConfig([
   },
   {
     files: ['src/' + scripts, 'tests/' + scripts],
-    plugins: { server },
+    plugins: { server: { rules: { ...server.rules, 'sqlite-write-owner': sqliteWriteOwner } } },
     rules: {
       'server/contract-boundary': 'error',
+      'server/sqlite-write-owner': 'error',
       'no-eval': 'error',
       'no-implied-eval': 'error',
       'no-new-func': 'error',

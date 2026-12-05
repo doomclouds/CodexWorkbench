@@ -3,6 +3,7 @@ import { createBoardFixtures } from "./board-fixtures.mjs";
 import { seedBoards } from "./boards.mjs";
 import { recordVersionMoves } from "./history-topbar.mjs";
 import { createHtmlPageFixtures } from "./html-page.mjs";
+import { seedFolderRecovery, seedProjectLibrary } from "./project-library.mjs";
 import { launchStudio } from "./runtime.mjs";
 import { readPreparedSvgPreviews, seedSvgBoard } from "./svg.mjs";
 import { registerTopbarOverlayRuntime } from "./topbar-overlays.mjs";
@@ -34,6 +35,12 @@ export { holdDocumentEditorChunk, readDocumentPaper } from "./document-editor.mj
 export { controlNextTodoSave } from "./todo-save.mjs";
 export { readTodoPresentation } from "./todo-presentation.mjs";
 export { holdNextInlineTextRefresh, holdNextInlineTextWrite } from "./inline-text-refresh.mjs";
+export {
+  observeTagFolderRendering,
+  observeTagRefreshRequests,
+  readTagChipColor,
+  workTitleFits,
+} from "./project-library.mjs";
 
 export {
   chooseArchive,
@@ -60,6 +67,8 @@ export const test = base.extend({
           ...createBoardFixtures(edition, runtime),
           ...createHtmlPageFixtures(runtime),
           seedBoards: (descriptors) => seedBoards(edition, runtime, descriptors),
+          seedProjectLibrary: (options) => seedProjectLibrary(runtime, options),
+          seedFolderRecovery: () => seedFolderRecovery(runtime),
           seedSvgBoard: (title, objects) => seedSvgBoard(runtime, title, objects),
           readPreparedSvgPreviews: (board, ids, edge) =>
             readPreparedSvgPreviews(runtime, board, ids, edge),
@@ -131,6 +140,34 @@ export async function failNextFolderMove(page, studio) {
   await page.route(catalogUrl(studio, "MoveBoardToFolder"), (route) => route.abort(), {
     times: 1,
   });
+}
+
+export async function failNextTagWrite(page, studio) {
+  await page.route(catalogUrl(studio, "ManagePurpose"), (route) => route.abort(), {
+    times: 1,
+  });
+}
+
+export async function deferTagFolderReads(page, studio) {
+  const address = catalogUrl(studio, "ListFolder");
+  const gate = Promise.withResolvers();
+  const pending = [];
+  const finish = (route) => {
+    const resumed = gate.promise.then(() => route.continue());
+    pending.push(resumed);
+
+    return resumed;
+  };
+  await page.route(address, finish);
+
+  return {
+    count: () => pending.length,
+    async release() {
+      gate.resolve();
+      await Promise.all(pending);
+      await page.unroute(address, finish);
+    },
+  };
 }
 
 export async function interceptNextBoardCreation(page, studio, mode) {

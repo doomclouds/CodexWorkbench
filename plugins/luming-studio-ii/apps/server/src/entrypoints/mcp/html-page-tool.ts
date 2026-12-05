@@ -11,10 +11,22 @@ import { ArtifactReadFailure, readPageForScope, sourcePage } from './artifact-re
 import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-tool-input.js';
 import { describeHtmlPage } from './catalog/artifact-list.js';
 import { folderIdSchema } from './catalog/folder-list.js';
-import { BridgeError } from './errors.js';
+import { projectCreateFields } from './catalog/project.js';
+import { BridgeError, invalidArgument } from './errors.js';
 import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
 
-const readSchema = z.discriminatedUnion('action', [
+const cursor = z.string().min(1).max(4096).optional();
+const pageSize = z.number().int().min(1).max(20).optional();
+const readSchema = z.strictObject({
+  action: z.enum(['note', 'source', 'versions']),
+  pageId: artifactIdentifier,
+  noteId: artifactIdentifier.optional(),
+  revision: artifactVersion.optional(),
+  cursor,
+  beforeRevision: artifactVersion.optional(),
+  pageSize,
+});
+const readOperations = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('note'),
     pageId: artifactIdentifier,
@@ -24,13 +36,13 @@ const readSchema = z.discriminatedUnion('action', [
     action: z.literal('source'),
     pageId: artifactIdentifier,
     revision: artifactVersion.optional(),
-    cursor: z.string().min(1).max(4096).optional(),
+    cursor,
   }),
   z.strictObject({
     action: z.literal('versions'),
     pageId: artifactIdentifier,
     beforeRevision: artifactVersion.optional(),
-    pageSize: z.number().int().min(1).max(20).optional(),
+    pageSize,
   }),
 ]);
 const target = { pageId: artifactIdentifier, commandId: artifactIdentifier };
@@ -40,12 +52,25 @@ const source = z
   .string()
   .min(1)
   .max(900 * 1024);
-const writeSchema = z.discriminatedUnion('action', [
+const writeSchema = z.strictObject({
+  action: z.enum(['create', 'save', 'rename', 'pin', 'move', 'trash', 'restore', 'purge']),
+  commandId: artifactIdentifier,
+  pageId: artifactIdentifier.optional(),
+  title: title.optional(),
+  source: source.optional(),
+  ...projectCreateFields,
+  folderId: folderIdSchema.optional(),
+  expectedRevision: artifactVersion.optional(),
+  expectedEntryVersion: artifactVersion.optional(),
+  pinned: z.boolean().optional(),
+});
+const writeOperations = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('create'),
     commandId: artifactIdentifier,
     title,
     source,
+    ...projectCreateFields,
     folderId: folderIdSchema.optional(),
   }),
   z.strictObject({
@@ -59,13 +84,14 @@ const writeSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('move'),
     ...entryTarget,
+    projectId: artifactIdentifier.optional(),
     folderId: folderIdSchema.optional(),
   }),
   z.strictObject({ action: z.enum(['trash', 'restore', 'purge']), ...entryTarget }),
 ]);
 
-type ReadInput = z.infer<typeof readSchema>;
-type WriteInput = z.infer<typeof writeSchema>;
+type ReadInput = z.infer<typeof readOperations>;
+type WriteInput = z.infer<typeof writeOperations>;
 type ManageInput = Exclude<WriteInput, { readonly action: 'create' | 'save' }>;
 
 const lifecycle = {
@@ -95,7 +121,7 @@ function operation(
     case 'pin':
       return { case: 'pinned', value: input.pinned };
     case 'move':
-      return { case: 'move', value: { folderId: input.folderId } };
+      return { case: 'move', value: { folderId: input.folderId, projectId: input.projectId } };
     case 'trash':
     case 'restore':
     case 'purge':
@@ -152,11 +178,11 @@ async function readHtmlPage(
 async function writeHtmlPage(input: WriteInput, options: ModelToolOptions, signal: AbortSignal) {
   const { createHtmlPage, saveHtmlPage, manageHtmlPage } = HtmlPageService.method;
   if (input.action === 'create') {
-    const { commandId, title, source, folderId } = input;
+    const { commandId, title, source, folderId, projectId, hostRef, purposeNames, tagIds } = input;
     const { page } = await callModelRpc(
       options,
       createHtmlPage,
-      { commandId, title, source, folderId },
+      { commandId, title, source, folderId, projectId, hostRef, purposeNames, tagIds },
       signal,
     );
     const record = pageRecord(page);
@@ -210,8 +236,14 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input, { signal }) => {
+    async (args, { signal }) => {
       try {
+        const operation = readOperations.safeParse(args);
+        if (!operation.success) {
+          throw invalidArgument('请按 HTML 读取方式填写页 ID、备注或版本参数。');
+        }
+
+        const input = operation.data;
         if (input.action === 'note') {
           const { note } = await callModelRpc(
             options,
@@ -289,15 +321,23 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
     {
       title: '管理 HTML 页面',
       description:
-        '创建、保存和整理当前账号的独立 HTML 作品。创建和保存接收 HTML 源码。保存校验 expectedRevision，目录操作校验 expectedEntryVersion。每次写入使用稳定 commandId，重试传相同请求。永久删除只用于已移入回收站且用户确认的页面。',
+        '创建、保存和整理当前账号的独立 HTML 作品。create 按 projectId 或已确认的 hostRef 归入项目，可传 folderId 和项目已有的 tagIds，兼容旧 purposeNames。创建和保存接收 HTML 源码。保存校验 expectedRevision，目录操作校验 expectedEntryVersion。每次写入使用稳定 commandId，重试传相同请求。永久删除只用于已移入回收站且用户确认的页面。',
       inputSchema: writeSchema,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (input, { signal }) => {
       try {
+        const operation = writeOperations.safeParse(input);
+        if (!operation.success) {
+          throw invalidArgument('请按 HTML 写入动作填写内容、目标或版本参数。');
+        }
+
         return {
           content: [],
-          structuredContent: { ok: true, data: await writeHtmlPage(input, options, signal) },
+          structuredContent: {
+            ok: true,
+            data: await writeHtmlPage(operation.data, options, signal),
+          },
         };
       } catch (error) {
         return modelToolFailure(error, options.onError);

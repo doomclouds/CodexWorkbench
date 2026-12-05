@@ -18,6 +18,7 @@ interface RecycleBinToolbarProps {
   readonly searchExpansion?: RecycleSearchExpansion;
   readonly busy: boolean;
   readonly available: boolean;
+  readonly worksOnly?: boolean;
   readonly preferences: RecycleBinPreferences;
   readonly onBack: () => void;
   readonly onQueryChange?: (query: string) => void;
@@ -30,6 +31,7 @@ export function RecycleBinToolbar({
   searchExpansion,
   busy,
   available,
+  worksOnly,
   preferences,
   onBack,
   onQueryChange,
@@ -162,8 +164,8 @@ export function RecycleBinToolbar({
           type="button"
           className="studio-recycle-icon"
           data-tone="danger"
-          aria-label="清空回收站"
-          title="清空回收站"
+          aria-label={worksOnly ? '清空单独回收的作品' : '清空回收站'}
+          title={worksOnly ? '清空单独回收的作品' : '清空回收站'}
           disabled={busy || !available}
           ref={emptyButton}
           onClick={(event) => onEmpty?.(event.currentTarget)}

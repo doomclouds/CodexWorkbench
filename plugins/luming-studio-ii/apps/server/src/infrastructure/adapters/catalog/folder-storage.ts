@@ -1,3 +1,4 @@
+import { CatalogLibraryError } from '../../../modules/catalog/domain/index.js';
 import type { CatalogFolder, StoredCatalogFolder } from '../../../modules/catalog/ports/index.js';
 import type { SqliteConnection, SqliteRow } from '../../platform/index.js';
 
@@ -7,7 +8,11 @@ export function readFolderSummary(row: SqliteRow): CatalogFolder {
     throw new Error('Invalid catalog folder.');
   }
 
-  return { folderId, name };
+  return {
+    folderId,
+    name,
+    ...(typeof row.project_id === 'string' && { projectId: row.project_id }),
+  };
 }
 
 export function readFolder(
@@ -17,7 +22,7 @@ export function readFolder(
 ): StoredCatalogFolder | undefined {
   const row = connection
     .prepare(
-      'SELECT folder_id, name, parent_folder_id FROM catalog_folders WHERE actor_id = ? AND folder_id = ?',
+      'SELECT folder_id, name, parent_folder_id, (SELECT project_id FROM catalog_projects WHERE actor_id=f.actor_id AND project_id=f.folder_id) AS project_id FROM catalog_active_folders f WHERE actor_id = ? AND folder_id = ?',
     )
     .get(actorId, folderId);
 
@@ -42,13 +47,16 @@ export function readFolderPath(
     .prepare(
       `WITH RECURSIVE path (actor_id, folder_id, parent_folder_id, name, depth) AS (
          SELECT actor_id, folder_id, parent_folder_id, name, 0
-         FROM catalog_folders WHERE actor_id = ? AND folder_id = ?
+         FROM catalog_active_folders WHERE actor_id = ? AND folder_id = ?
          UNION ALL
          SELECT f.actor_id, f.folder_id, f.parent_folder_id, f.name, path.depth + 1
-         FROM catalog_folders AS f
+         FROM catalog_active_folders AS f
          JOIN path ON f.actor_id = path.actor_id AND f.folder_id = path.parent_folder_id
        )
-       SELECT folder_id, name FROM path ORDER BY depth DESC`,
+       SELECT path.folder_id, path.name, projects.project_id FROM path
+       LEFT JOIN catalog_projects AS projects
+         ON projects.actor_id = path.actor_id AND projects.project_id = path.folder_id
+       ORDER BY depth DESC`,
     )
     .all(actorId, folderId)
     .map(readFolderSummary);
@@ -59,6 +67,16 @@ export function saveFolder(
   actorId: string,
   { folderId, parentFolderId, name }: StoredCatalogFolder,
 ): void {
+  if (
+    connection
+      .prepare(
+        'SELECT 1 FROM catalog_folder_batch_folders WHERE actor_id=? AND folder_id=? AND hidden=1',
+      )
+      .get(actorId, folderId)
+  ) {
+    throw new CatalogLibraryError(409, '文件夹已移除，请先恢复原文件夹。');
+  }
+
   connection
     .prepare(
       'INSERT INTO catalog_folders (actor_id, folder_id, parent_folder_id, name) VALUES (?, ?, ?, ?)',

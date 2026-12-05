@@ -183,8 +183,13 @@ export function createHtmlPageService(post: HtmlPagePost): HtmlPageService {
         throw new Error('删除回执中的备注与所选备注不一致。');
       }
     },
-    async create(input, signal) {
-      const { page } = await request(method.createHtmlPage, input, signal);
+    async create({ tagIds, ...input }, signal) {
+      const { page } = await request(
+        method.createHtmlPage,
+        { ...input, tagIds: tagIds && [...tagIds] },
+        signal,
+      );
+
       return readSnapshot(page);
     },
     async get(input, signal) {

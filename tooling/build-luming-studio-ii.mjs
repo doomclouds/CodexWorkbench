@@ -130,14 +130,50 @@ async function verifyAppTools(client) {
     'artifact_read',
     'artifact_share',
     'artifact_suggest',
+    'artifact_tag_list',
     'folder_list',
     'folder_manage',
     'html_page_manage',
     'html_page_read',
+    'project_catalog',
+    'project_sync',
+    'purpose_manage',
     'studio_app_request',
     'studio_open',
+    'tag_manage',
   ];
   assert.deepEqual(tools.map(({ name }) => name).sort(), expectedTools);
+  const projectInputs = {
+    artifact_list: ['projectId', 'purposeIds', 'tagFilter', 'kinds'],
+    artifact_tag_list: ['projectId', 'workKind', 'workId', 'pageSize', 'offset'],
+    artifact_manage: ['projectId', 'hostRef', 'purposeNames', 'tagIds'],
+    folder_list: ['projectId', 'trashed', 'cursor'],
+    folder_manage: ['action', 'projectId', 'recursive', 'expectedVersion', 'batchId'],
+    html_page_manage: ['action', 'projectId', 'hostRef', 'purposeNames', 'tagIds'],
+    html_page_read: ['action', 'pageId', 'revision'],
+    project_catalog: ['action', 'projectId', 'hostRef'],
+    project_sync: ['hostRef'],
+    purpose_manage: ['action', 'projectId', 'purposeId', 'expectedVersion'],
+    studio_open: ['projectId'],
+    tag_manage: [
+      'action',
+      'projectId',
+      'tagId',
+      'name',
+      'color',
+      'workId',
+      'workKind',
+      'expectedVersion',
+      'commandId',
+    ],
+  };
+
+  for (const [name, fields] of Object.entries(projectInputs)) {
+    const properties = tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {};
+    for (const field of fields) {
+      assert.ok(Object.hasOwn(properties, field), `MCP tool ${name} does not advertise ${field}.`);
+    }
+  }
   const openTool = tools.find(({ name }) => name === 'studio_open');
   const requestTool = tools.find(({ name }) => name === 'studio_app_request');
   assert.deepEqual(openTool?._meta?.ui?.visibility, ['app']);

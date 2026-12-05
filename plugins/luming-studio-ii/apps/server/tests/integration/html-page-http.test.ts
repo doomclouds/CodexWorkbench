@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import { test } from 'vitest';
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import {
   HtmlPageLifecycleAction,
   HtmlPageService,
-  type CreateHtmlPageRequest,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import {
   actorHeader,
@@ -44,7 +44,7 @@ const server = useWhiteboardTestServer((request) => {
   }
 });
 
-async function createPage(values: Omit<CreateHtmlPageRequest, '$typeName'> = seed) {
+async function createPage(values: MessageInitShape<typeof createHtmlPage.input> = seed) {
   const { page } = await callWhiteboard(server.address, owner, createHtmlPage, values);
   assert.ok(page?.entry);
   return { ...page, entry: page.entry };

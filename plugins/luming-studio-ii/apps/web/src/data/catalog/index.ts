@@ -1,10 +1,20 @@
 export type {
   BoardCatalogService,
   CatalogBoardSummary,
+  CatalogProjectService,
+  CatalogProject,
+  CatalogPurposeInput,
+  CatalogPurpose,
+  CatalogTag,
+  CatalogTagFilter,
   CatalogCreateRequest,
   CatalogDuplicateRequest,
   CatalogFolder,
   CatalogFolderItem,
+  CatalogFolderLifecycle,
+  DeletedCatalogFolder,
+  FolderContentCounts,
+  FolderDeletePreview,
   CatalogFolderPage,
   CatalogFolderService,
   CatalogHtmlPageActions,
@@ -30,6 +40,7 @@ export type {
   TrashedBoardSummary,
   TrashedCatalogPage,
 } from './contracts.js';
+export { defaultCatalogTagColor } from './contracts.js';
 export { createCatalogDirectory } from './directory.js';
 export type { CatalogDirectory, CatalogDirectorySnapshot } from './directory.js';
 export { createCatalogManagementService } from './management-protocol.js';

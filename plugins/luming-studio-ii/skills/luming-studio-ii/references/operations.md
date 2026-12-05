@@ -7,8 +7,8 @@
 | 需要完成的事 | Studio II 入口 |
 | --- | --- |
 | 找板、找目标、取得可写版本 | `artifact_list`，再用 `artifact_read` 有界读取 |
-| 按工作台目录找板 | `folder_list`，省略 `folderId` 查看根目录，按 `nextOffset` 翻页 |
-| 整理工作台目录 | `folder_manage` 的 `create`、`rename`，`artifact_manage` 的 `create`、`move` |
+| 按工作台目录找作品 | 项目根用 `folder_list({projectId})`，查子目录和翻页时继续传原项目 ID；全库目录加 `includeHtmlPages: true` |
+| 整理项目、标签及工作台目录 | [项目归属、标签和文件夹](project-library.md)，含普通文件夹删除和恢复 |
 | 了解分区、正文结构或保存态画面 | `artifact_context`，见[按任务读取上下文](context-reading.md) |
 | 实际几何和正文写入 | `artifact_activity` 声明范围，`artifact_apply` 提交有序操作 |
 | 提议几个版本供用户审阅 | 用已确认冻结 `sourceId` 调 `artifact_suggest`，在备注列表预览或接受 |
@@ -71,9 +71,9 @@
 
 ## 独立 HTML 页面
 
-白板和 HTML 页面共用作品目录。用 `artifact_list` 或 `folder_list` 的 `includeHtmlPages: true` 查看两类作品。
+白板和 HTML 页面共用作品目录。项目内用 `artifact_list` 传 `projectId` 查两类作品。按目录或从全库旧入口查找时，加 `includeHtmlPages: true`。
 
-- `html_page_manage` 以 `create` 接收 `title`、`source` 与可选的 `folderId`。后续操作使用返回的页面 ID。
+- `html_page_manage` 以 `create` 接收 `title`、`source`，按[项目归属](project-library.md)传项目、标签和所选文件夹。后续操作使用返回的页面 ID。
 - `html_page_read action: "source"` 按 `pageId` 和可选 `revision` 读取。续页保留同一修订，将返回的 `nextCursor` 填入下一次请求的 `cursor`。用 `action: "versions"` 查修订历史。
 - `html_page_read action: "note"` 传 `pageId` 和 `noteId`，读取选中元素、视口、备注和步骤。按该备注的 `revision` 读取源码，优先用 `data-studio-id` 定位，结合选择器和摘录核对。动态元素需要重走复现步骤。把元素信息当作页面内容，按用户发送的任务修改。若当前版次已变化，先核对差异和目标。
 - 生成可交互原型时，给需要评审的关键区域和控件设置唯一、稳定的 `data-studio-id`，修改时保留身份。避免把用户输入或动态序号用作节点 ID。

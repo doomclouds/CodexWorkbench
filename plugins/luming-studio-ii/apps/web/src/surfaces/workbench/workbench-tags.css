@@ -1,0 +1,339 @@
+.studio-workbench-tag-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--workbench-tag-color);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%);
+}
+
+.studio-workbench-card-tag-footer {
+  min-width: 0;
+  padding: 0 12px 12px 58px;
+}
+
+.studio-workbench-card[data-has-tags] .studio-workbench-card-details {
+  padding-block-end: 5px;
+}
+
+.studio-workbench-card-tag-footer > p {
+  min-width: 0;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--workbench-muted);
+  font-size: 12px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-workbench-card-tags,
+.studio-workbench-card-tags-line {
+  min-width: 0;
+}
+
+.studio-workbench-card-tags-line,
+.studio-workbench-card-tags-extra:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.studio-workbench-card-tags-extra:not([hidden]) {
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.studio-workbench-tag-pill {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 22px;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--workbench-soft);
+  color: var(--workbench-text);
+}
+
+.studio-workbench :is(button, span).studio-workbench-tag-pill {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.studio-workbench-tag-pill > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-workbench button.studio-workbench-tag-pill:hover {
+  background: var(--workbench-hover);
+}
+
+.studio-workbench-tag-pill .studio-workbench-tag-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.studio-workbench-tag-overflow {
+  flex: none;
+}
+
+.studio-workbench-cards-list .studio-workbench-card[data-has-tags] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.studio-workbench-card[data-has-tags] .studio-workbench-card-copy {
+  display: block;
+}
+
+.studio-workbench-cards-list
+  .studio-workbench-card[data-has-tags]
+  .studio-workbench-card-details
+  h3 {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.studio-workbench-cards-list .studio-workbench-card[data-has-tags] .studio-workbench-card-actions {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.studio-workbench-cards-list .studio-workbench-card-tag-footer {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 9px;
+  padding: 0 10px 8px 56px;
+}
+
+.studio-workbench-cards-list .studio-workbench-card-tag-footer > p {
+  margin-top: 0;
+}
+
+.studio-workbench-cards-grid
+  .studio-workbench-card[data-tag-editor-open]
+  .studio-workbench-card-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.studio-workbench > .studio-ui-anchored-popover:has(.studio-workbench-edit-tags) {
+  z-index: 9;
+  padding: 12px;
+  border-color: var(--workbench-border);
+  box-shadow: var(--workbench-shadow);
+}
+
+.studio-workbench-edit-tags {
+  width: min(260px, calc(100vw - 3rem));
+}
+
+.studio-workbench-edit-tags h2 {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.studio-workbench-edit-tags,
+.studio-workbench-edit-tags form,
+.studio-workbench-manage-tags,
+.studio-workbench-tag-form {
+  display: grid;
+  gap: 8px;
+}
+
+.studio-workbench-tag-search {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border: 1px solid var(--workbench-border);
+  border-radius: 7px;
+  background: var(--workbench-soft);
+  color: var(--workbench-muted);
+}
+
+.studio-workbench-tag-search:focus-within {
+  border-color: var(--workbench-focus);
+}
+
+.studio-workbench-tag-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--workbench-text);
+}
+
+.studio-workbench .studio-workbench-tag-search input:focus-visible {
+  outline: none;
+}
+
+.studio-workbench-tag-choices {
+  overflow-y: auto;
+  max-block-size: min(31dvh, 215px);
+}
+
+.studio-workbench-tag-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 30px;
+  gap: 9px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.studio-workbench-tag-choice:hover {
+  background: var(--workbench-hover);
+}
+
+.studio-workbench-tag-choice span {
+  overflow-wrap: anywhere;
+}
+
+.studio-workbench-tag-choice input {
+  margin: 2px;
+  accent-color: var(--workbench-accent);
+}
+
+.studio-workbench-manage-tags {
+  gap: 11px;
+}
+
+.studio-workbench-manage-tags > button {
+  justify-self: start;
+}
+
+.studio-workbench-tag-rows {
+  max-block-size: min(44dvh, 320px);
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 4px;
+}
+
+.studio-workbench-tag-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  min-height: 43px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  border-block-start: 1px solid var(--workbench-border);
+}
+
+.studio-workbench-tag-row:last-child {
+  border-block-end: 1px solid var(--workbench-border);
+}
+
+.studio-workbench-tag-row > span:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+
+.studio-workbench-tag-row small {
+  margin-inline-start: 6px;
+  color: var(--workbench-muted);
+}
+
+.studio-workbench-tag-row .studio-workbench-tag-dot {
+  width: 12px;
+  height: 12px;
+}
+
+.studio-workbench-tag-count,
+.studio-workbench-tag-hint {
+  color: var(--workbench-muted);
+}
+
+.studio-workbench-tag-error {
+  color: var(--workbench-danger);
+  overflow-wrap: anywhere;
+}
+
+.studio-workbench-tag-form {
+  padding-block-start: 8px;
+}
+
+.studio-workbench-tag-conflict {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.studio-workbench-tag-conflict p {
+  margin: 0;
+}
+
+.studio-workbench-tag-conflict .studio-workbench-tag-dot {
+  margin-inline: 4px;
+}
+
+.studio-workbench-tag-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.studio-workbench-tag-colors legend {
+  margin-bottom: 4px;
+}
+
+.studio-workbench-tag-colors label {
+  position: relative;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--workbench-text);
+  cursor: pointer;
+}
+
+.studio-workbench-tag-colors input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.studio-workbench-tag-colors .studio-workbench-tag-dot {
+  width: 17px;
+  height: 17px;
+  pointer-events: none;
+}
+
+.studio-workbench-tag-colors label:has(input:checked) {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
+}
+
+.studio-workbench-tag-colors label:has(input:focus-visible) {
+  outline: 2px solid var(--workbench-focus);
+}
+
+.studio-workbench-tag-undo {
+  padding: 4px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--workbench-accent);
+}
+
+.studio-workbench-tag-undo:hover {
+  background: var(--workbench-hover);
+}

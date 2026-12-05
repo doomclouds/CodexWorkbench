@@ -1,4 +1,8 @@
-export interface HtmlPageEntry {
+import type { WorkPlacement } from '../../catalog/domain/index.js';
+
+export type { ProjectPlacement } from '../../catalog/domain/index.js';
+
+export interface HtmlPageEntry extends WorkPlacement {
   readonly pageId: string;
   readonly title: string;
   readonly pinned: boolean;
@@ -22,7 +26,7 @@ export interface HtmlPageRevision {
 export type HtmlPageChange =
   | { readonly kind: 'title'; readonly title: string }
   | { readonly kind: 'pinned'; readonly pinned: boolean }
-  | { readonly kind: 'move'; readonly folderId?: string }
+  | { readonly kind: 'move'; readonly folderId?: string; readonly projectId?: string }
   | { readonly kind: 'trash' | 'restore' | 'purge' };
 
 export type HtmlPageRejection =

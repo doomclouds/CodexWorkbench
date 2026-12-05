@@ -59,7 +59,11 @@ function readChange(operation: ManageHtmlPageRequest['operation']): HtmlPageChan
     case 'pinned':
       return { kind: 'pinned', pinned: operation.value };
     case 'move':
-      return { kind: 'move', folderId: operation.value.folderId };
+      return {
+        kind: 'move',
+        folderId: operation.value.folderId,
+        projectId: operation.value.projectId,
+      };
     case 'lifecycle':
       return lifecycle(operation.value);
     case undefined:
@@ -68,7 +72,7 @@ function readChange(operation: ManageHtmlPageRequest['operation']): HtmlPageChan
 }
 
 function toEntry(entry: HtmlPageEntry, canManage = true) {
-  return { ...entry, canManage };
+  return { ...entry, purposes: [...(entry.purposes ?? [])], canManage };
 }
 
 function toSnapshot({ entry, revision, source, starter }: HtmlPageSnapshot) {

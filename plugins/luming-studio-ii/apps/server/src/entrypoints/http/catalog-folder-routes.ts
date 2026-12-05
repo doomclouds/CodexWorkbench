@@ -1,5 +1,9 @@
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
-import type { CatalogApplication, CatalogWork } from '../../modules/catalog/application/index.js';
+import type {
+  CatalogApplication,
+  CatalogBoardSummary,
+  CatalogWork,
+} from '../../modules/catalog/application/index.js';
 import { WhiteboardAccessError } from '../../modules/whiteboard/application/index.js';
 import { HttpRequestError, requireId } from './request.js';
 import { unaryRoute, type HttpActor, type RouteEntry } from './unary-route.js';
@@ -10,10 +14,17 @@ export function requireLocalCatalogActor(actor: HttpActor): void {
   }
 }
 
+export function toBoardSummary(board: CatalogBoardSummary) {
+  return { ...board, purposes: [...(board.purposes ?? [])] };
+}
+
 export function toCatalogWorkCase(work: CatalogWork) {
   return work.kind === 'board'
-    ? { case: 'board' as const, value: work.board }
-    : { case: 'htmlPage' as const, value: work.htmlPage };
+    ? { case: 'board' as const, value: toBoardSummary(work.board) }
+    : {
+        case: 'htmlPage' as const,
+        value: { ...work.htmlPage, purposes: [...(work.htmlPage.purposes ?? [])] },
+      };
 }
 
 function requireAvailableFolder<T>(value: T | undefined): T {
@@ -65,11 +76,12 @@ export function createCatalogFolderRoutes(application: CatalogApplication): read
 
       return { folder };
     }),
-    unaryRoute(moveBoardToFolder, (actor, { boardId, folderId }) => {
+    unaryRoute(moveBoardToFolder, (actor, { boardId, folderId, projectId }) => {
       requireLocalCatalogActor(actor);
       const result = application.moveBoardToFolder(actor, {
         boardId: requireId(boardId),
         folderId,
+        projectId,
       });
 
       if (result.kind === 'forbidden') {
@@ -79,7 +91,7 @@ export function createCatalogFolderRoutes(application: CatalogApplication): read
         throw new HttpRequestError(404, 'The catalog board or folder was not found.');
       }
 
-      return { boardId: result.boardId, folderId: result.folderId };
+      return { boardId: result.boardId, folderId: result.folderId, projectId: result.projectId };
     }),
   ];
 }

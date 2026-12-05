@@ -669,3 +669,31 @@
     gap: 1px;
   }
 }
+
+.studio-recycle-folders {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.studio-recycle-folder {
+  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--recycle-border);
+  border-radius: 8px;
+  background: var(--recycle-surface);
+}
+
+.studio-recycle-folder strong,
+.studio-recycle-folder p {
+  overflow-wrap: anywhere;
+}
+
+.studio-recycle-folder p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--recycle-muted);
+}

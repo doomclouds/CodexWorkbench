@@ -1,0 +1,618 @@
+import assert from 'node:assert/strict';
+import {
+  BoardCatalogService,
+  BoardLifecycleAction,
+} from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import {
+  HtmlPageLifecycleAction,
+  HtmlPageService,
+} from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
+import { expect, test } from 'vitest';
+import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
+import {
+  emulateFolderBatchesBeforeOrigins,
+  setFolderBatchTimes,
+} from '../support/whiteboard-database.js';
+import { useWhiteboardTestServer } from './whiteboard-test-server.js';
+
+const server = useWhiteboardTestServer();
+const catalog = BoardCatalogService.method;
+const html = HtmlPageService.method;
+const actor = 'folder-owner';
+const source = '<main>Folder lifecycle</main>';
+
+async function createProject(projectId = 'merchant', label = 'Merchant') {
+  const { page } = await callWhiteboard(server.address, actor, html.createHtmlPage, {
+    commandId: `create-project-work-${projectId}-${label}`,
+    title: 'Project root work',
+    source,
+    hostRef: { hostId: 'codex', projectId, label },
+  });
+  assert.ok(page?.entry?.projectId);
+  return page.entry.projectId;
+}
+
+function createFolder(folderId: string, parentFolderId?: string, name = folderId) {
+  return callWhiteboard(server.address, actor, catalog.createFolder, {
+    folderId,
+    parentFolderId,
+    name,
+  });
+}
+
+async function createBoard(commandId: string, folderId: string) {
+  const { receipt } = await callWhiteboard(server.address, actor, catalog.createBoard, {
+    commandId,
+    folderId,
+    title: commandId,
+  });
+  assert.equal(receipt?.outcome.case, 'created');
+  return receipt.outcome.value;
+}
+
+async function createPage(commandId: string, folderId: string) {
+  const { page } = await callWhiteboard(server.address, actor, html.createHtmlPage, {
+    commandId,
+    folderId,
+    title: commandId,
+    source,
+  });
+  assert.ok(page?.entry);
+  return page.entry;
+}
+
+async function previewFolder(folderId: string) {
+  const { preview } = await callWhiteboard(server.address, actor, catalog.previewFolderDelete, {
+    folderId,
+  });
+  assert.ok(preview);
+  return preview;
+}
+
+async function deleteFolder(folderId: string, recursive: boolean) {
+  const { version } = await previewFolder(folderId);
+  const command = {
+    folderId,
+    recursive,
+    commandId: `delete-${folderId}`,
+    expectedVersion: version,
+  };
+  const { batch } = await callWhiteboard(server.address, actor, catalog.deleteFolder, command);
+  assert.ok(batch);
+  return { command, batch };
+}
+
+function restoreFolder(batchId: string, commandId = `restore-${batchId}`) {
+  return callWhiteboard(server.address, actor, catalog.restoreFolder, { batchId, commandId });
+}
+
+async function listFolder(folderId: string) {
+  const { items, path } = await callWhiteboard(server.address, actor, catalog.listFolder, {
+    folderId,
+    includeHtmlPages: true,
+    pageSize: 20,
+  });
+
+  return { items: items.map(({ item }) => item), path: path.map((folder) => folder.folderId) };
+}
+
+async function trashIds(projectId: string) {
+  const { items } = await callWhiteboard(server.address, actor, catalog.listWorks, {
+    projectId,
+    trashed: true,
+    pageSize: 20,
+  });
+
+  return items
+    .flatMap(({ item }) => {
+      switch (item.case) {
+        case 'board':
+          return [item.value.boardId];
+        case 'htmlPage':
+          return [item.value.pageId];
+        case undefined:
+          return [];
+      }
+    })
+    .sort();
+}
+
+test('a refreshed, mixed subtree round-trips without restoring either kind of earlier trash', async () => {
+  const projectId = await createProject();
+  await createFolder('tree', projectId);
+  await createFolder('child', 'tree');
+  const board = await createBoard('active-board', 'tree');
+  const page = await createPage('active-page', 'child');
+  assert.ok(page.entryVersion !== undefined);
+  const original = await callWhiteboard(server.address, actor, html.getHtmlPage, {
+    pageId: page.pageId,
+  });
+  assert.ok(original.page?.revision !== undefined);
+  const oldBoard = await createBoard('individual-board', 'child');
+  const oldPage = await createPage('individual-page', 'tree');
+  const stale = await previewFolder('tree');
+
+  const { receipt } = await callWhiteboard(server.address, actor, catalog.manageBoard, {
+    boardId: oldBoard.boardId,
+    expectedEntryVersion: oldBoard.entryVersion,
+    commandId: 'trash-one-board',
+    operation: { case: 'lifecycle', value: BoardLifecycleAction.TRASH },
+  });
+  assert.equal(receipt?.outcome.case, 'changed');
+  const { entry } = await callWhiteboard(server.address, actor, html.manageHtmlPage, {
+    pageId: oldPage.pageId,
+    expectedEntryVersion: oldPage.entryVersion,
+    commandId: 'trash-one-page',
+    operation: { case: 'lifecycle', value: HtmlPageLifecycleAction.TRASH },
+  });
+  assert.ok(entry);
+
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.deleteFolder, {
+        commandId: 'stale-delete',
+        folderId: 'tree',
+        recursive: true,
+        expectedVersion: stale.version,
+      })
+    ).status,
+  ).toBe(409);
+
+  const fresh = await previewFolder('tree');
+  expect(fresh.direct).toMatchObject({ folders: 1, boards: 1, htmlPages: 0 });
+  expect(fresh.recursive).toMatchObject({ folders: 1, boards: 1, htmlPages: 1 });
+  const { command, batch } = await deleteFolder('tree', true);
+  expect(batch.counts).toEqual(fresh.recursive);
+  expect(await trashIds(projectId)).toEqual([oldBoard.boardId, oldPage.pageId].sort());
+  expect((await listFolder(projectId)).items).not.toContainEqual(
+    expect.objectContaining({
+      case: 'folder',
+      value: expect.objectContaining({ folderId: 'tree' }),
+    }),
+  );
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, html.manageHtmlPage, {
+        pageId: oldPage.pageId,
+        expectedEntryVersion: entry.entryVersion,
+        commandId: 'restore-individual-page-before-parent',
+        operation: { case: 'lifecycle', value: HtmlPageLifecycleAction.RESTORE },
+      })
+    ).status,
+  ).toBe(409);
+
+  await server.restart();
+  expect(
+    (await callWhiteboard(server.address, actor, catalog.deleteFolder, command)).batch,
+  ).toEqual(batch);
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.deleteFolder, {
+        ...command,
+        recursive: false,
+      })
+    ).status,
+  ).toBe(409);
+  expect(
+    (
+      await callWhiteboard(server.address, actor, catalog.listDeletedFolders, {
+        projectId,
+        pageSize: 20,
+      })
+    ).batches,
+  ).toEqual([batch]);
+
+  const restoration = await restoreFolder(batch.batchId);
+  expect(restoration.folder?.folderId).toBe('tree');
+  expect(await restoreFolder(batch.batchId)).toEqual(restoration);
+  expect((await listFolder('tree')).items).toContainEqual(
+    expect.objectContaining({
+      case: 'board',
+      value: expect.objectContaining({ boardId: board.boardId, projectId, folderId: 'tree' }),
+    }),
+  );
+  expect((await listFolder('child')).path).toEqual([projectId, 'tree', 'child']);
+  expect((await listFolder('child')).items).toMatchObject([
+    {
+      case: 'htmlPage',
+      value: {
+        pageId: page.pageId,
+        projectId,
+        folderId: 'child',
+        headRevision: original.page.revision,
+        entryVersion: page.entryVersion + 2n,
+      },
+    },
+  ]);
+  const read = await callWhiteboard(server.address, actor, html.getHtmlPage, {
+    pageId: page.pageId,
+  });
+  expect(read.page).toMatchObject({ source, revision: original.page.revision });
+  expect(await trashIds(projectId)).toEqual([oldBoard.boardId, oldPage.pageId].sort());
+});
+
+test('dissolving a folder lifts its direct children and a blocked undo rolls back every work move', async () => {
+  const projectId = await createProject();
+  await createFolder('layer', projectId);
+  await createFolder('child', 'layer', 'Duplicate name');
+  await createFolder('sibling', projectId, 'Duplicate name');
+  const board = await createBoard('direct-board', 'layer');
+  const page = await createPage('direct-page', 'layer');
+  const nested = await createPage('nested-page', 'child');
+  const blocked = await previewFolder('layer');
+  expect(blocked.conflicts).toEqual(['Duplicate name']);
+  expect(blocked.parentFolderId).toBe(projectId);
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.deleteFolder, {
+        folderId: 'layer',
+        commandId: 'conflicted-dissolve',
+        expectedVersion: blocked.version,
+        recursive: false,
+      })
+    ).status,
+  ).toBe(409);
+  expect((await listFolder('child')).path).toEqual([projectId, 'layer', 'child']);
+  await callWhiteboard(server.address, actor, catalog.renameFolder, {
+    folderId: 'sibling',
+    name: 'Sibling',
+  });
+
+  const { batch } = await deleteFolder('layer', false);
+  expect(batch.counts).toMatchObject({ folders: 1, boards: 1, htmlPages: 1 });
+  const root = await listFolder(projectId);
+  expect(root.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        case: 'folder',
+        value: expect.objectContaining({ folderId: 'child' }),
+      }),
+      expect.objectContaining({
+        case: 'board',
+        value: expect.objectContaining({ boardId: board.boardId, folderId: projectId, projectId }),
+      }),
+      expect.objectContaining({
+        case: 'htmlPage',
+        value: expect.objectContaining({ pageId: page.pageId, folderId: projectId, projectId }),
+      }),
+    ]),
+  );
+  expect((await listFolder('child')).items).toMatchObject([
+    { case: 'htmlPage', value: { pageId: nested.pageId, folderId: 'child' } },
+  ]);
+  const secondDeletion = await deleteFolder('child', true);
+  const afterSecondDeletion = await listFolder(projectId);
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.restoreFolder, {
+        batchId: batch.batchId,
+        commandId: `restore-${batch.batchId}`,
+      })
+    ).status,
+  ).toBe(409);
+  expect(await listFolder(projectId)).toEqual(afterSecondDeletion);
+
+  await restoreFolder(secondDeletion.batch.batchId);
+  await callWhiteboard(server.address, actor, catalog.moveBoardToFolder, {
+    boardId: board.boardId,
+    folderId: 'sibling',
+  });
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.restoreFolder, {
+        batchId: batch.batchId,
+        commandId: `restore-${batch.batchId}`,
+      })
+    ).status,
+  ).toBe(409);
+  expect((await listFolder('sibling')).items).toMatchObject([
+    { case: 'board', value: { boardId: board.boardId, folderId: 'sibling' } },
+  ]);
+  await callWhiteboard(server.address, actor, catalog.moveBoardToFolder, {
+    boardId: board.boardId,
+    folderId: projectId,
+  });
+
+  await createFolder('other-layer', projectId, 'layer');
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.restoreFolder, {
+        batchId: batch.batchId,
+        commandId: `restore-${batch.batchId}`,
+      })
+    ).status,
+  ).toBe(409);
+  await callWhiteboard(server.address, actor, catalog.renameFolder, {
+    folderId: 'other-layer',
+    name: 'Other layer',
+  });
+  expect((await restoreFolder(batch.batchId)).folder?.folderId).toBe('layer');
+  expect((await listFolder('child')).path).toEqual([projectId, 'layer', 'child']);
+  expect((await listFolder('layer')).items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        case: 'board',
+        value: expect.objectContaining({ boardId: board.boardId, folderId: 'layer' }),
+      }),
+      expect.objectContaining({
+        case: 'htmlPage',
+        value: expect.objectContaining({ pageId: page.pageId, folderId: 'layer' }),
+      }),
+    ]),
+  );
+});
+
+test('protects project roots and requires the original parent before restoring a nested batch', async () => {
+  const projectId = await createProject();
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.previewFolderDelete, {
+        folderId: projectId,
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.deleteFolder, {
+        folderId: projectId,
+        commandId: 'delete-project',
+        expectedVersion: 'invalid',
+        recursive: true,
+      })
+    ).status,
+  ).toBe(403);
+  await createFolder('parent', projectId);
+  await createFolder('child', 'parent');
+  const removedChild = await deleteFolder('child', true);
+  const removedParent = await deleteFolder('parent', true);
+  const restoreChild = { batchId: removedChild.batch.batchId, commandId: 'restore-child' };
+  expect(
+    (await sendWhiteboardRequest(server.address, actor, catalog.restoreFolder, restoreChild))
+      .status,
+  ).toBe(409);
+  expect(
+    (await sendWhiteboardRequest(server.address, 'outside', catalog.restoreFolder, restoreChild))
+      .status,
+  ).toBe(404);
+  await restoreFolder(removedParent.batch.batchId);
+  expect((await listFolder('parent')).items).toEqual([]);
+  await restoreFolder(restoreChild.batchId, restoreChild.commandId);
+  expect((await listFolder('child')).path).toEqual([projectId, 'parent', 'child']);
+});
+
+test('restores the same folder ID when same-name siblings already existed or a child was lifted', async () => {
+  const projectId = await createProject();
+  await createFolder('same-as-project', undefined, 'Merchant');
+  await createFolder('same-as-sibling', projectId, 'Duplicate');
+  await createFolder('other-sibling', projectId, 'Duplicate');
+  await createFolder('first-of-two', projectId, 'Both removed');
+  await createFolder('second-of-two', projectId, 'Both removed');
+  await createFolder('same-as-child', projectId, 'Parent and child');
+  await createFolder('lifted-child', 'same-as-child', 'Parent and child');
+
+  const root = (await deleteFolder('same-as-project', true)).batch;
+  const sibling = (await deleteFolder('same-as-sibling', true)).batch;
+  const firstOfTwo = (await deleteFolder('first-of-two', true)).batch;
+  const secondOfTwo = (await deleteFolder('second-of-two', true)).batch;
+  const dissolved = (await deleteFolder('same-as-child', false)).batch;
+  expect((await listFolder('lifted-child')).path).toEqual([projectId, 'lifted-child']);
+
+  expect((await restoreFolder(root.batchId)).folder?.folderId).toBe('same-as-project');
+  expect((await restoreFolder(sibling.batchId)).folder?.folderId).toBe('same-as-sibling');
+  expect((await restoreFolder(firstOfTwo.batchId)).folder?.folderId).toBe('first-of-two');
+  expect((await restoreFolder(secondOfTwo.batchId)).folder?.folderId).toBe('second-of-two');
+  expect((await restoreFolder(dissolved.batchId)).folder?.folderId).toBe('same-as-child');
+  expect((await listFolder('lifted-child')).path).toEqual([
+    projectId,
+    'same-as-child',
+    'lifted-child',
+  ]);
+});
+
+test('dissolve leaves earlier individual trash in place and restores after both works are purged', async () => {
+  const projectId = await createProject();
+  await createFolder('only-trashed-works', projectId);
+  const board = await createBoard('earlier-board', 'only-trashed-works');
+  const page = await createPage('earlier-page', 'only-trashed-works');
+  const { receipt } = await callWhiteboard(server.address, actor, catalog.manageBoard, {
+    boardId: board.boardId,
+    expectedEntryVersion: board.entryVersion,
+    commandId: 'trash-earlier-board',
+    operation: { case: 'lifecycle', value: BoardLifecycleAction.TRASH },
+  });
+  assert.ok(receipt?.outcome.case === 'changed');
+  const { entry } = await callWhiteboard(server.address, actor, html.manageHtmlPage, {
+    pageId: page.pageId,
+    expectedEntryVersion: page.entryVersion,
+    commandId: 'trash-earlier-page',
+    operation: { case: 'lifecycle', value: HtmlPageLifecycleAction.TRASH },
+  });
+  assert.ok(entry);
+
+  const { batch } = await deleteFolder('only-trashed-works', false);
+  expect(batch.counts).toMatchObject({ folders: 0, boards: 0, htmlPages: 0 });
+  const trash = await callWhiteboard(server.address, actor, catalog.listWorks, {
+    projectId,
+    trashed: true,
+    pageSize: 20,
+  });
+  expect(trash.items.map(({ item }) => item)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        case: 'board',
+        value: expect.objectContaining({ boardId: board.boardId, folderId: 'only-trashed-works' }),
+      }),
+      expect.objectContaining({
+        case: 'htmlPage',
+        value: expect.objectContaining({ pageId: page.pageId, folderId: 'only-trashed-works' }),
+      }),
+    ]),
+  );
+
+  const purgedBoard = await callWhiteboard(server.address, actor, catalog.purgeBoards, {
+    commandId: 'purge-earlier-board',
+    targets: [{ boardId: board.boardId, expectedEntryVersion: receipt.outcome.value.entryVersion }],
+  });
+  expect(purgedBoard.receipt?.outcome).toMatchObject({
+    case: 'purged',
+    value: { items: [{ outcome: { case: 'deleted', value: true } }] },
+  });
+  await callWhiteboard(server.address, actor, html.manageHtmlPage, {
+    pageId: page.pageId,
+    expectedEntryVersion: entry.entryVersion,
+    commandId: 'purge-earlier-page',
+    operation: { case: 'lifecycle', value: HtmlPageLifecycleAction.PURGE },
+  });
+  expect((await restoreFolder(batch.batchId)).folder?.folderId).toBe('only-trashed-works');
+  expect((await listFolder('only-trashed-works')).items).toEqual([]);
+});
+
+test('continues from a restored batch and uses batch IDs to page through equal timestamps', async () => {
+  const projectId = await createProject();
+  for (const id of ['a', 'b', 'c']) {
+    await createFolder(id, projectId);
+    await deleteFolder(id, true);
+  }
+  setFolderBatchTimes(server.databasePath, actor, {
+    'delete-a': 9800,
+    'delete-b': 9800,
+    'delete-c': 9900,
+  });
+
+  const input = { projectId, pageSize: 1 };
+  const page = await callWhiteboard(server.address, actor, catalog.listDeletedFolders, input);
+  expect(page.batches.map((batch) => batch.batchId)).toEqual(['delete-c']);
+  expect(page.nextOffset).toBe(1);
+  assert.ok(page.nextCursor);
+
+  const offsetPage = await callWhiteboard(server.address, actor, catalog.listDeletedFolders, {
+    ...input,
+    offset: page.nextOffset,
+  });
+  expect(offsetPage.batches.map((batch) => batch.batchId)).toEqual(['delete-a']);
+  expect(offsetPage.nextOffset).toBe(2);
+
+  const cursor = page.nextCursor;
+  for (const [requestActor, request] of [
+    ['other-actor', { ...input, cursor }],
+    [actor, { pageSize: 1, cursor }],
+    [actor, { ...input, cursor, offset: 0 }],
+    [actor, { ...input, cursor: 'malformed' }],
+  ] as const) {
+    expect(
+      (
+        await sendWhiteboardRequest(
+          server.address,
+          requestActor,
+          catalog.listDeletedFolders,
+          request,
+        )
+      ).status,
+    ).toBe(400);
+  }
+
+  await restoreFolder('delete-c');
+  const next = await callWhiteboard(server.address, actor, catalog.listDeletedFolders, {
+    ...input,
+    cursor,
+  });
+  expect(next.batches.map((batch) => batch.batchId)).toEqual(['delete-a']);
+  assert.ok(next.nextCursor);
+  const last = await callWhiteboard(server.address, actor, catalog.listDeletedFolders, {
+    ...input,
+    cursor: next.nextCursor,
+  });
+  expect(last.batches.map((batch) => batch.batchId)).toEqual(['delete-b']);
+  expect(last.nextCursor).toBeUndefined();
+});
+
+test('keeps deletion-time origins when projects and parent directories are renamed', async () => {
+  const first = await createProject('merchant', 'Merchant');
+  const second = await createProject('design', 'Design');
+  await createFolder('review', first, 'Review');
+  await createFolder('first-drafts', 'review', 'Drafts');
+  await createFolder('second-drafts', second, 'Drafts');
+  const firstBatch = (await deleteFolder('first-drafts', true)).batch;
+  const secondBatch = (await deleteFolder('second-drafts', true)).batch;
+  expect(await createProject('merchant', 'Renamed project')).toBe(first);
+  await callWhiteboard(server.address, actor, catalog.renameFolder, {
+    folderId: 'review',
+    name: 'Renamed parent',
+  });
+  await server.restart();
+
+  const { batches } = await callWhiteboard(server.address, actor, catalog.listDeletedFolders, {
+    pageSize: 20,
+  });
+  expect(batches).toEqual(expect.arrayContaining([firstBatch, secondBatch]));
+  expect(batches.find((batch) => batch.batchId === firstBatch.batchId)).toMatchObject({
+    originalProjectId: first,
+    originalProjectName: 'Merchant',
+    originalPath: [
+      { folderId: first, name: 'Merchant' },
+      { folderId: 'review', name: 'Review' },
+      { folderId: 'first-drafts', name: 'Drafts' },
+    ],
+  });
+  expect(batches.find((batch) => batch.batchId === secondBatch.batchId)).toMatchObject({
+    originalProjectId: second,
+    originalProjectName: 'Design',
+    originalPath: [
+      { folderId: second, name: 'Design' },
+      { folderId: 'second-drafts', name: 'Drafts' },
+    ],
+  });
+  await restoreFolder(secondBatch.batchId);
+  expect((await listFolder('second-drafts')).path).toEqual([second, 'second-drafts']);
+  expect(
+    (
+      await callWhiteboard(server.address, actor, catalog.listDeletedFolders, { pageSize: 20 })
+    ).batches.map((batch) => batch.batchId),
+  ).toEqual([firstBatch.batchId]);
+});
+
+test('lists legacy batches with their recorded identities and no invented original path', async () => {
+  const projectId = await createProject();
+  await createFolder('removed', projectId);
+  const { batch } = await deleteFolder('removed', true);
+  emulateFolderBatchesBeforeOrigins(server.databasePath);
+  await server.restart();
+
+  const { batches } = await callWhiteboard(server.address, actor, catalog.listDeletedFolders, {
+    projectId,
+    pageSize: 20,
+  });
+  expect(batches).toMatchObject([
+    {
+      batchId: batch.batchId,
+      folder: { folderId: 'removed', name: 'removed' },
+      parentFolderId: projectId,
+      originalProjectId: projectId,
+      originalPath: [],
+    },
+  ]);
+  expect(batches[0]?.originalProjectName).toBeUndefined();
+  expect((await restoreFolder(batch.batchId)).folder?.folderId).toBe('removed');
+});
+
+test('ListFolder distinguishes the caller’s recycled folder from an unavailable identifier', async () => {
+  const projectId = await createProject();
+  await createFolder('recycled', projectId);
+  const { batch } = await deleteFolder('recycled', true);
+  const input = { folderId: 'recycled', pageSize: 20 };
+
+  for (const [requestActor, request, status] of [
+    [actor, { ...input, projectId }, 404],
+    [actor, input, 404],
+    [actor, { ...input, projectId: 'wrong-project' }, 403],
+    ['other-actor', input, 403],
+    [actor, { ...input, folderId: 'never-existed' }, 403],
+  ] as const) {
+    expect(
+      (await sendWhiteboardRequest(server.address, requestActor, catalog.listFolder, request))
+        .status,
+    ).toBe(status);
+  }
+  await restoreFolder(batch.batchId);
+  expect((await listFolder('recycled')).path).toEqual([projectId, 'recycled']);
+});

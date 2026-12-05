@@ -37,6 +37,38 @@ export function createTemporaryDatabase() {
   };
 }
 
+export function setFolderBatchTimes(
+  path: string,
+  actorId: string,
+  times: Readonly<Record<string, number>>,
+) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      const setTime = connection.prepare(
+        'UPDATE catalog_folder_batches SET at_millis=? WHERE actor_id=? AND batch_id=?',
+      );
+
+      for (const [batchId, atMillis] of Object.entries(times)) {
+        setTime.run(atMillis, actorId, batchId);
+      }
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function emulateFolderBatchesBeforeOrigins(path: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      connection.exec('DROP TABLE catalog_folder_batch_origins');
+    });
+  } finally {
+    database.close();
+  }
+}
+
 export function seedWhiteboardDatabase(path: string) {
   const database = openSqliteDatabase(path);
   try {
@@ -103,6 +135,46 @@ export function insertUnreadableShapePayload(path: string) {
   try {
     database.write((connection) => {
       connection.prepare(insertPayload).run(mainBoardId, shapeId, 0n, 'text', 'null');
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function emulatePurposeTableBeforeTags(
+  path: string,
+  commands: {
+    readonly board: string;
+    readonly html: string;
+    readonly purposes: readonly string[];
+  },
+) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      connection.exec('ALTER TABLE catalog_purposes DROP COLUMN color');
+      connection
+        .prepare(`UPDATE catalog_create_placements
+          SET placement=json_remove(placement,'$.purposes[0].color','$.purposes[0].affectedWorks')
+          WHERE command_id=?`)
+        .run(commands.board);
+      connection
+        .prepare(`UPDATE html_page_command_receipts
+        SET entry_snapshot=json_set(entry_snapshot,'$.placement','' || json_remove(
+          json_extract(entry_snapshot,'$.placement'),
+          '$.purposes[0].color','$.purposes[0].affectedWorks',
+          '$.purposes[1].color','$.purposes[1].affectedWorks'))
+        WHERE command_id=?`)
+        .run(commands.html);
+      const purpose = connection.prepare(`UPDATE catalog_purpose_receipts
+        SET result=json_remove(result,'$.purpose.color','$.purpose.affectedWorks',
+          '$.purposes[0].color','$.purposes[0].affectedWorks',
+          '$.purposes[1].color','$.purposes[1].affectedWorks')
+        WHERE command_id=?`);
+
+      for (const commandId of commands.purposes) {
+        purpose.run(commandId);
+      }
     });
   } finally {
     database.close();

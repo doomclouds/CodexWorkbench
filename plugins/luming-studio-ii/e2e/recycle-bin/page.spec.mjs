@@ -83,7 +83,7 @@ test.describe("回收站界面", () => {
     await studio.seedBoards([{ title: alpha, trashed: true }, { title: "活动白板" }]);
     await page.goto(studio.url);
     const filter = button(page, "筛选作品");
-    const menu = page.getByRole("menu", { name: "作品范围" });
+    const menu = page.getByRole("menu", { name: "筛选作品", exact: true });
     const trash = menu.getByRole("menuitemradio", { name: "回收站" });
 
     await filter.press("ArrowDown");
@@ -374,7 +374,7 @@ test.describe("回收站双版本一致性", () => {
     await studio.seedBoards([{ title: alpha, trashed: true }]);
     await page.goto(studio.url);
     const filter = button(page, "筛选作品");
-    const menu = page.getByRole("menu", { name: "作品范围" });
+    const menu = page.getByRole("menu", { name: "筛选作品", exact: true });
     const recent = menu.getByRole("menuitemradio", { name: "最近作品" });
     const trash = menu.getByRole("menuitemradio", { name: "回收站" });
     await filter.press("ArrowDown");

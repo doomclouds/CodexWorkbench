@@ -143,6 +143,35 @@ test('round trips separate HTML page source and typed workspace entries', () => 
   assertRoundTrip('ListFolderRequest', { folderId: 'folder-one', includeHtmlPages: true });
 });
 
+test('preserves the host identity and project scope on both kinds of works', () => {
+  const hostRef = { hostId: 'local', projectId: 'codex-id', label: '商户端' };
+  const placement = { hostRef, purposeNames: ['设计原型', '需求梳理'] };
+  assertRoundTrip('CreateBoardRequest', { commandId, ...placement });
+  assertRoundTrip('CreateHtmlPageRequest', { commandId, ...placement });
+  assertRoundTrip('ResolveProjectRequest', { hostRef });
+  assertRoundTrip('ResolveProjectResponse', { hostMetadataChanged: false });
+  assertRoundTrip('SyncProjectRequest', { hostRef });
+  assertRoundTrip('ListWorksRequest', {
+    projectId: 'studio-id',
+    purposeIds: ['prototype'],
+    kinds: ['CATALOG_WORK_KIND_WHITEBOARD', 'CATALOG_WORK_KIND_HTML_PAGE'],
+  });
+});
+
+test('preserves omitted historical counts and known zero counts', () => {
+  const purpose = { purposeId: 'prototype', name: '原型', version: '2', color: '#64748B' };
+  assertRoundTrip('CatalogPurpose', purpose);
+  assertRoundTrip('CatalogPurpose', { ...purpose, affectedWorks: 0 });
+  assertRoundTrip('ManagePurposeResponse', { purpose, catalogCursor: 'epoch:1' });
+});
+
+test('distinguishes keeping folder contents from an unspecified deletion mode', () => {
+  const request = { commandId, folderId: 'folder', expectedVersion: 'preview' };
+  assertRoundTrip('DeleteFolderRequest', request);
+  assertRoundTrip('DeleteFolderRequest', { ...request, recursive: false });
+  assertRoundTrip('DeleteFolderRequest', { ...request, recursive: true });
+});
+
 test('keeps the online Agent roster independent of completed workspaces and private disconnect', () => {
   const agentId = 'agent-one';
   assertRoundTrip('BoardRoomSnapshot', {
@@ -184,6 +213,15 @@ test('declares the request, response and streaming direction of every Studio RPC
       [
         'ListBoards',
         'ListWorks',
+        'ListWorkTags',
+        'ListProjects',
+        'ResolveProject',
+        'SyncProject',
+        'ManagePurpose',
+        'PreviewFolderDelete',
+        'DeleteFolder',
+        'RestoreFolder',
+        'ListDeletedFolders',
         'ListFolder',
         'CreateFolder',
         'RenameFolder',

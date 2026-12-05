@@ -1171,6 +1171,13 @@
     gap: 10px;
   }
 
+  .studio-workbench-cards-list
+    .studio-workbench-card[data-project-details]
+    .studio-workbench-card-copy {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
   .studio-workbench-cards-list .studio-workbench-card-details {
     padding-right: 8px;
   }
@@ -1234,4 +1241,104 @@
 
 .studio-workbench-card:has([data-preview-failed]) > .studio-workbench-retry-thumbnail {
   display: block;
+}
+
+.studio-workbench-folder-notice {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 18px;
+  border-top: 1px solid var(--workbench-border);
+  background: var(--workbench-surface);
+  color: var(--workbench-text);
+}
+
+.studio-workbench-project-mark {
+  flex: none;
+  color: var(--workbench-muted);
+  font-size: 11px;
+}
+
+.studio-workbench-filter-conditions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 8px 14px;
+}
+
+.studio-workbench .studio-workbench-filter-conditions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--workbench-border);
+  border-radius: 6px;
+  background: var(--workbench-accent-soft);
+  color: var(--workbench-text);
+  font-size: 12px;
+}
+
+.studio-workbench-filter-conditions button:hover {
+  background: var(--workbench-hover);
+}
+
+.studio-workbench-filter-conditions button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-workbench-filter-conditions button svg {
+  flex: none;
+}
+
+.studio-workbench-filter-scope,
+.studio-workbench-filter-group-title {
+  color: var(--workbench-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.studio-workbench-menu [role='menuitemcheckbox'] span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studio-workbench-filter-group-title {
+  margin: 0;
+  padding: 7px 10px;
+}
+
+.studio-workbench-filter-match {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.studio-workbench-filter-match button {
+  gap: 5px;
+  padding-inline: 8px;
+}
+
+.studio-workbench-filter-match button[aria-checked='true'] {
+  color: var(--workbench-accent);
+}
+
+.studio-workbench-purpose-dialog,
+.studio-workbench-purpose-dialog form {
+  display: grid;
+  gap: 12px;
+}
+
+.studio-workbench-purpose-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }

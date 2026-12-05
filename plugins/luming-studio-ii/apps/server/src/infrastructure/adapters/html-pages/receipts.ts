@@ -1,3 +1,4 @@
+import { encodePlacement, decodePlacement } from '../library-placement/index.js';
 import type {
   HtmlPageEntry,
   HtmlPageRejected,
@@ -20,6 +21,14 @@ function recordSnapshot(entry: HtmlPageEntry): string {
     updated_at_millis: entry.updatedAtMillis.toString(),
     entry_version: entry.entryVersion.toString(),
     folder_id: entry.folderId ?? null,
+    ...(entry.projectId && {
+      placement: encodePlacement({
+        projectId: entry.projectId,
+        projectName: entry.projectName,
+        purposes: entry.purposes,
+        folderId: entry.folderId,
+      }),
+    }),
   });
 }
 
@@ -29,7 +38,11 @@ function readSnapshot(value: unknown): HtmlPageEntry {
     throw new TypeError('Invalid stored HTML page command receipt.');
   }
 
-  return readEntry(record as Record<string, unknown>);
+  const row = record as Record<string, unknown>;
+  return {
+    ...readEntry(row),
+    ...(typeof row.placement === 'string' && decodePlacement(row.placement)),
+  };
 }
 
 export function replay(

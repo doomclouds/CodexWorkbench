@@ -97,6 +97,7 @@ export function WorkbenchMenu({
   toolbar = false,
 }: WorkbenchMenuProps) {
   const host = anchor.closest<HTMLElement>('.studio-workbench') ?? anchor.ownerDocument.body;
+  const portalRoot = anchor.closest('dialog[open]') ?? host;
   const menuRef = useRef<HTMLDivElement>(null);
   const requestClose = useEffectEvent(onClose);
 
@@ -210,6 +211,6 @@ export function WorkbenchMenu({
     >
       {children}
     </div>,
-    host,
+    portalRoot,
   );
 }

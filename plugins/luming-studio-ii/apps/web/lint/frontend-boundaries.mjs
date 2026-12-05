@@ -220,19 +220,21 @@ function publicEntry(file, owner) {
     : stem(file) === resolve(owner.root, 'index');
 }
 
-function isSurfaceDataValueImport(file, node) {
+function isSurfaceDataValueImport(owner, file, node) {
   const value = contains(editorSession, file)
     ? 'createWhiteboardSession'
     : surfaceDataValues.get(file);
 
-  if (!value || !importsRuntimeBinding(node)) {
+  if (!importsRuntimeBinding(node)) {
     return false;
   }
 
   return node.specifiers.every(
     (member) =>
       member.type === 'ImportSpecifier' &&
-      (member.importKind === 'type' || member.imported.name === value),
+      (member.importKind === 'type' ||
+        member.imported.name === value ||
+        (owner.root === workbenchSurface && member.imported.name === 'defaultCatalogTagColor')),
   );
 }
 
@@ -349,7 +351,7 @@ function allowedLocal(owner, target, targetOwner, file, node) {
     const publicPort =
       targetOwner.root === injectedSurfacePorts.get(owner.root) && publicEntry(target, targetOwner);
 
-    return publicPort && (typeOnly || isSurfaceDataValueImport(file, node));
+    return publicPort && (typeOnly || isSurfaceDataValueImport(owner, file, node));
   }
 
   return publicEntry(target, targetOwner);

@@ -12,6 +12,7 @@ import {
   type ArchiveImportApplication,
 } from '../../modules/archives/application/index.js';
 import {
+  isCatalogLibraryError,
   CatalogQueryError,
   type CatalogApplication,
   type CatalogChangeEvents,
@@ -262,7 +263,10 @@ function handleError(
     error instanceof CatalogQueryError ||
     error instanceof ArchiveRequestError ||
     error instanceof FeedbackQueryError;
-  const routeError = error instanceof HttpRequestError || error instanceof BoardSuggestionError;
+  const routeError =
+    error instanceof HttpRequestError ||
+    error instanceof BoardSuggestionError ||
+    isCatalogLibraryError(error);
 
   if (routeError || invalidRequest || error instanceof RoomInputError) {
     if (canRespond) {

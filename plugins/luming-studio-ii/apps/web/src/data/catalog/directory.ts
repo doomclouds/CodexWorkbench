@@ -2,11 +2,17 @@ import type {
   BoardCatalogService,
   CatalogListRequest,
   CatalogSortOrder,
+  CatalogTagFilter,
   CatalogWorkItem,
   CatalogWorkPage,
 } from './contracts.js';
 
-export interface CatalogDirectorySnapshot {
+type LibraryFilter = Pick<
+  CatalogListRequest,
+  'projectId' | 'tagFilter' | 'workKind' | 'unassignedOnly'
+>;
+
+export interface CatalogDirectorySnapshot extends LibraryFilter {
   readonly kind: 'loading' | 'ready' | 'failed';
   readonly query: string;
   readonly order: CatalogSortOrder;
@@ -22,17 +28,49 @@ export interface CatalogDirectory {
   readonly subscribeChanges?: (listener: () => void) => () => void;
   readonly getSnapshot: () => CatalogDirectorySnapshot;
   readonly open: () => () => void;
+  readonly setLibraryFilter?: (scope: LibraryFilter) => void;
   readonly setQuery: (query: string) => void;
   readonly setOrder: (order: CatalogSortOrder) => void;
   readonly setPinnedOnly: (pinnedOnly: boolean, clearQuery?: boolean) => void;
   readonly loadMore: () => void;
   readonly reload: () => void;
+  readonly refreshAfterChange?: (cursor?: string) => void;
 }
 
 const pageSize = 60;
 const searchDelayMs = 180;
 
 type ReadMode = 'replace' | 'append' | 'refresh';
+
+function includesChange(current: string | undefined, cursor: string) {
+  if (current === cursor) {
+    return true;
+  }
+
+  const before = current?.match(/^(.*):(\d+)$/u);
+  const next = cursor.match(/^(.*):(\d+)$/u);
+  return Boolean(
+    before?.[2] && next?.[2] && before[1] === next[1] && BigInt(before[2]) >= BigInt(next[2]),
+  );
+}
+
+function sameTagFilter(left?: CatalogTagFilter, right?: CatalogTagFilter): boolean {
+  if (left === right) {
+    return true;
+  }
+  if (!left || !right) {
+    return false;
+  }
+  if ('untaggedOnly' in left || 'untaggedOnly' in right) {
+    return 'untaggedOnly' in left && 'untaggedOnly' in right;
+  }
+
+  return (
+    left.match === right.match &&
+    left.ids.length === right.ids.length &&
+    left.ids.every((id, index) => id === right.ids[index])
+  );
+}
 
 function loading(
   query: string,
@@ -83,6 +121,21 @@ function equalWork(previous: CatalogWorkItem, next: CatalogWorkItem) {
     left.entryVersion === right.entryVersion &&
     left.updatedAtMillis === right.updatedAtMillis &&
     left.canManage === right.canManage &&
+    left.projectId === right.projectId &&
+    left.projectName === right.projectName &&
+    left.folderId === right.folderId &&
+    (left.purposes?.length ?? 0) === (right.purposes?.length ?? 0) &&
+    (left.purposes ?? []).every((purpose, index) => {
+      const next = right.purposes?.[index];
+      return (
+        next?.purposeId === purpose.purposeId &&
+        next.name === purpose.name &&
+        next.color === purpose.color &&
+        next.retired === purpose.retired &&
+        next.version === purpose.version &&
+        next.affectedWorks === purpose.affectedWorks
+      );
+    }) &&
     sameDetails(previous, next)
   );
 }
@@ -133,6 +186,7 @@ export function createCatalogDirectory(
 ): CatalogDirectory {
   const listeners = new Set<() => void>();
   const changeListeners = new Set<() => void>();
+  let filter: LibraryFilter = {};
   let snapshot = loading('', 'recent', initialPinnedOnly);
   let owner: symbol | undefined;
   let active: AbortController | undefined;
@@ -159,7 +213,7 @@ export function createCatalogDirectory(
 
   function currentInput(): CatalogListRequest {
     const { query, order, pinnedOnly } = snapshot;
-    return { query, order, pageSize, ...(pinnedOnly ? { pinnedOnly: true } : {}) };
+    return { ...filter, query, order, pageSize, ...(pinnedOnly ? { pinnedOnly: true } : {}) };
   }
 
   function refreshIfReady() {
@@ -173,19 +227,29 @@ export function createCatalogDirectory(
   }
 
   function observedChange(cursor: string) {
-    const changed = catalogCursor !== cursor;
-    if (changed) {
+    if (!includesChange(catalogCursor, cursor)) {
+      catalogCursor = cursor;
       refreshRequested = true;
-      refreshRecoveryAttempted = false;
-    }
-
-    catalogCursor = cursor;
-    if (changed) {
-      for (const listener of changeListeners) {
-        listener();
-      }
+      notifyChangeListeners();
     }
     refreshIfReady();
+  }
+
+  function notifyChangeListeners() {
+    refreshRecoveryAttempted = false;
+    for (const listener of changeListeners) {
+      listener();
+    }
+  }
+
+  function refreshAfterChange(cursor?: string) {
+    if (cursor && catalogWatch) {
+      observedChange(cursor);
+      return;
+    }
+
+    notifyChangeListeners();
+    reload();
   }
 
   function watchCatalog(cursor: string) {
@@ -224,7 +288,7 @@ export function createCatalogDirectory(
     }
 
     active = undefined;
-    if (mode === 'refresh') {
+    if (mode === 'refresh' && catalogCursor !== undefined) {
       refreshRequested = true;
       if (catalogWatch && !refreshRecoveryAttempted) {
         refreshRecoveryAttempted = true;
@@ -234,10 +298,14 @@ export function createCatalogDirectory(
       return;
     }
 
+    if (mode === 'refresh') {
+      refreshRequested = false;
+    }
     publish({
       ...snapshot,
       kind: mode === 'append' ? 'ready' : 'failed',
       loadingMore: false,
+      nextCursor: mode === 'refresh' ? undefined : snapshot.nextCursor,
       error: cause instanceof Error ? cause.message : '无法读取白板列表。',
     });
   }
@@ -327,20 +395,26 @@ export function createCatalogDirectory(
   }
 
   function replace(query: string, order: CatalogSortOrder, pinnedOnly: boolean, delay = 0) {
-    const input = { query, order, pageSize, ...(pinnedOnly ? { pinnedOnly: true } : {}) };
-    startRead(loading(query, order, pinnedOnly), input, 'replace', delay);
+    const input = {
+      ...filter,
+      query,
+      order,
+      pageSize,
+      ...(pinnedOnly ? { pinnedOnly: true } : {}),
+    };
+    startRead({ ...loading(query, order, pinnedOnly), ...filter }, input, 'replace', delay);
   }
 
   function reload() {
     const { query, order, pinnedOnly } = snapshot;
-    if (snapshot.kind === 'ready' && catalogCursor !== undefined) {
+    if (snapshot.kind === 'ready') {
       refreshRequested = true;
       refreshIfReady();
       return;
     }
 
     startRead(
-      { ...loading(query, order, pinnedOnly), works: snapshot.works },
+      { ...loading(query, order, pinnedOnly), ...filter, works: snapshot.works },
       currentInput(),
       'replace',
       0,
@@ -385,6 +459,17 @@ export function createCatalogDirectory(
         }
       };
     },
+    setLibraryFilter(next) {
+      const filterChanged =
+        next.workKind !== filter.workKind || !sameTagFilter(next.tagFilter, filter.tagFilter);
+      const scopeChanged =
+        next.projectId !== filter.projectId || next.unassignedOnly !== filter.unassignedOnly;
+
+      if (filterChanged || scopeChanged) {
+        filter = next;
+        replace(snapshot.query, snapshot.order, snapshot.pinnedOnly);
+      }
+    },
     setQuery(query) {
       if (query !== snapshot.query) {
         replace(query, snapshot.order, snapshot.pinnedOnly, query.trim() ? searchDelayMs : 0);
@@ -407,13 +492,24 @@ export function createCatalogDirectory(
         return;
       }
 
+      if (active) {
+        refreshRequested = true;
+      }
       startRead(
         { ...snapshot, loadingMore: true, error: undefined },
-        { query, order, pageSize, cursor: nextCursor, ...(pinnedOnly ? { pinnedOnly: true } : {}) },
+        {
+          ...filter,
+          query,
+          order,
+          pageSize,
+          cursor: nextCursor,
+          ...(pinnedOnly ? { pinnedOnly: true } : {}),
+        },
         'append',
         0,
       );
     },
+    refreshAfterChange,
     reload,
   };
 }

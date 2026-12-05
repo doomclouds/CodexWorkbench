@@ -16,6 +16,7 @@ function sameLocation(first: StudioLocation, second: StudioLocation) {
 
 export function createMcpNavigation(readOpeningId: () => string | number | undefined) {
   let location: StudioLocation = { kind: 'workbench' };
+  let currentProjectId: string | undefined;
   let writtenLocally = false;
   let openingId: string | number | undefined;
   let restoredView: McpRestoredView | undefined;
@@ -32,6 +33,15 @@ export function createMcpNavigation(readOpeningId: () => string | number | undef
 
   return {
     read: () => location,
+    readCurrentProjectId: () => currentProjectId,
+    receiveProject(projectId: string | undefined) {
+      if (currentProjectId !== projectId) {
+        currentProjectId = projectId;
+        for (const listener of listeners) {
+          listener();
+        }
+      }
+    },
     readBoardView: () => restoredView,
     write(next: StudioLocation) {
       openingId ??= readOpeningId();

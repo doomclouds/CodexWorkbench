@@ -1,3 +1,22 @@
+export type {
+  CatalogHostRef,
+  CatalogProject,
+  CatalogPurpose,
+  ProjectLookup,
+  ProjectPage,
+  ProjectPageRequest,
+  ProjectPlacement,
+  ProjectScope,
+  PurposeAction,
+  PurposeRequest,
+  PurposeResult,
+  ResolvedProject,
+  WorkPlacement,
+} from './projects.js';
+import type { WorkPlacement, ProjectScope } from './projects.js';
+
+export { CatalogLibraryError } from './library-error.js';
+
 export type CatalogOrder = 'recent' | 'title';
 
 export { renderCatalogThumbnail } from './thumbnail.js';
@@ -9,7 +28,7 @@ export type {
   CatalogThumbnailScene,
 } from './thumbnail.js';
 
-export interface CatalogBoardSummary {
+export interface CatalogBoardSummary extends WorkPlacement {
   readonly boardId: string;
   readonly title: string;
   readonly updatedAtMillis?: bigint;
@@ -20,11 +39,12 @@ export interface CatalogBoardSummary {
 }
 
 export interface CatalogFolder {
+  readonly projectId?: string;
   readonly folderId: string;
   readonly name: string;
 }
 
-export interface CatalogHtmlPageSummary {
+export interface CatalogHtmlPageSummary extends WorkPlacement {
   readonly headRevision?: bigint;
   readonly pageId: string;
   readonly title: string;
@@ -51,6 +71,7 @@ export interface CatalogFolderContents {
 }
 
 export interface CatalogManagedBoard {
+  readonly parentRemoved?: boolean;
   readonly board: CatalogBoardSummary;
   readonly trashedAtMillis?: bigint;
 }
@@ -111,6 +132,7 @@ export type CatalogPosition = Pick<
 > & { readonly trashedAtMillis?: bigint };
 
 export interface CatalogScope {
+  readonly workFilters?: ProjectScope;
   readonly actorId: string;
   readonly query: string;
   readonly order: CatalogOrder;

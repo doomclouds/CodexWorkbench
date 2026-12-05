@@ -930,6 +930,25 @@ test('keeps the mounted board and viewport when a returning tab receives an empt
   });
 });
 
+test('the workbench follows the explicit opening project without publishing chat context', async () => {
+  await withBridge(
+    async (bridge, host) => {
+      expect(bridge.navigation.readCurrentProjectId()).toBeUndefined();
+      for (const projectId of ['merchant', 'operations', undefined]) {
+        await act(async () =>
+          host.notify('ui/notifications/tool-result', {
+            content: [],
+            structuredContent: { ok: true, data: { projectId } },
+          }),
+        );
+        expect(bridge.navigation.readCurrentProjectId()).toBe(projectId);
+      }
+      expect(host.modelContextUpdates).toEqual([]);
+    },
+    { modelContext: {} },
+  );
+});
+
 test('opening Studio and switching boards never adds context to a fresh chat draft', async () => {
   await withBridge(
     async (bridge, host) => {

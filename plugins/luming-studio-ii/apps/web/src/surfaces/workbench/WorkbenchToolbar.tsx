@@ -26,6 +26,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import type { CatalogWork } from '../../data/catalog/index.js';
+import { WorkbenchTagMenu, type WorkbenchTagOptions } from './WorkbenchFilters.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import type { WorkbenchPreferences } from './preferences.js';
 
@@ -57,6 +59,14 @@ interface WorkbenchToolbarProps {
   readonly onCreate: () => void;
   readonly onCreateHtml?: () => void;
   readonly onImport?: () => void;
+  readonly onUnassigned?: () => void;
+  readonly onGlobal?: () => void;
+  readonly unassignedOnly?: boolean;
+  readonly workFormat?: {
+    readonly kind?: CatalogWork['kind'];
+    readonly onChange: (kind?: CatalogWork['kind']) => void;
+  };
+  readonly tagOptions?: WorkbenchTagOptions;
   readonly onOpenTrash?: () => void;
   readonly filterButton?: Ref<HTMLButtonElement>;
 }
@@ -65,6 +75,11 @@ const scopeOptions = [
   { scope: 'all', label: '全部作品', icon: Folder },
   { scope: 'recent', label: '最近作品', icon: Clock3 },
   { scope: 'pinned', label: '已固定', icon: Pin },
+] as const;
+const formatOptions = [
+  { kind: undefined, label: '全部形式', icon: Folder },
+  { kind: 'board', label: '仅白板', icon: Share2 },
+  { kind: 'htmlPage', label: '仅 HTML 页面', icon: FileCode2 },
 ] as const;
 const unsupported = '当前阶段暂不支持';
 
@@ -104,6 +119,11 @@ export function WorkbenchToolbar({
   onCreateHtml,
   onImport,
   onOpenTrash,
+  onUnassigned,
+  onGlobal,
+  unassignedOnly,
+  workFormat,
+  tagOptions,
   filterButton,
 }: WorkbenchToolbarProps) {
   const { searchVisible, searchInput, setSearchOpen, expand } = useWorkbenchSearch(
@@ -117,7 +137,6 @@ export function WorkbenchToolbar({
   const layoutAction = layout === 'grid' ? '切换为列表视图' : '切换为卡片视图';
   const themeAction = resolvedTheme === 'dark' ? '切换为明亮主题' : '切换为暗色主题';
   const defaultScope = foldersAvailable ? 'all' : 'recent';
-  const scopeActive = scope !== defaultScope;
 
   function closeMenu() {
     setMenu(undefined);
@@ -205,11 +224,76 @@ export function WorkbenchToolbar({
     onOpenTrash?.();
   }
 
+  function handleGlobalSearch() {
+    onGlobal?.();
+    handleOpenSearch();
+  }
+
+  function renderFilterButton() {
+    const scopeActive =
+      unassignedOnly ||
+      scope !== defaultScope ||
+      Boolean(workFormat?.kind || tagOptions?.selected.length || tagOptions?.untaggedOnly);
+
+    return (
+      <button
+        ref={filterButton}
+        type="button"
+        className="studio-workbench-icon-button"
+        aria-label="筛选作品"
+        title="筛选作品"
+        aria-haspopup="menu"
+        aria-expanded={menu?.kind === 'filter'}
+        data-active={scopeActive || undefined}
+        onClick={(event) => switchMenu(event, 'filter')}
+        onKeyDown={(event) => openMenuFromKeyboard(event, 'filter')}
+      >
+        <SlidersHorizontal size={18} />
+        {scopeActive && <span className="studio-workbench-filter-dot" />}
+      </button>
+    );
+  }
+
+  function renderFormatOptions() {
+    if (!workFormat) {
+      return null;
+    }
+
+    const format = workFormat;
+    function chooseFormat(kind?: CatalogWork['kind']) {
+      format.onChange(kind);
+      finishMenuAction();
+    }
+
+    return (
+      <div role="group" aria-label="作品形式">
+        <div className="studio-workbench-menu-rule" role="separator" />
+        {formatOptions.map(({ kind, label, icon: Icon }) => {
+          const checked = format.kind === kind;
+
+          return (
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={checked}
+              key={label}
+              onClick={() => chooseFormat(kind)}
+            >
+              <Icon size={16} />
+              <span>{label}</span>
+              {checked && <Check size={14} />}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   function renderFilterMenu(filter: OpenMenu) {
     return (
       <WorkbenchMenu
         anchor={filter.anchor}
-        label="作品范围"
+        label="筛选作品"
         initialFocus={filter.keepTriggerFocus ? 'trigger' : undefined}
         toolbar
         onClose={closeMenu}
@@ -219,7 +303,7 @@ export function WorkbenchToolbar({
             return null;
           }
 
-          const checked = scope === candidate;
+          const checked = !unassignedOnly && scope === candidate;
 
           return (
             <button
@@ -235,6 +319,26 @@ export function WorkbenchToolbar({
             </button>
           );
         })}
+        {onGlobal && (
+          <button type="button" role="menuitem" onClick={handleGlobalSearch}>
+            <Folder size={16} />
+            <span>全部项目</span>
+          </button>
+        )}
+        {onUnassigned && (
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={Boolean(unassignedOnly)}
+            onClick={() => {
+              finishMenuAction();
+              onUnassigned();
+            }}
+          >
+            <Folder size={16} />
+            未归入项目
+          </button>
+        )}
         <button
           type="button"
           role="menuitemradio"
@@ -246,6 +350,8 @@ export function WorkbenchToolbar({
           <Trash2 size={16} />
           <span>回收站</span>
         </button>
+        {renderFormatOptions()}
+        {tagOptions && <WorkbenchTagMenu options={tagOptions} />}
       </WorkbenchMenu>
     );
   }
@@ -292,21 +398,7 @@ export function WorkbenchToolbar({
           </div>
         )}
       </div>
-      <button
-        ref={filterButton}
-        type="button"
-        className="studio-workbench-icon-button"
-        aria-label="筛选作品"
-        title="筛选作品"
-        aria-haspopup="menu"
-        aria-expanded={menu?.kind === 'filter'}
-        data-active={scopeActive || undefined}
-        onClick={(event) => switchMenu(event, 'filter')}
-        onKeyDown={(event) => openMenuFromKeyboard(event, 'filter')}
-      >
-        <SlidersHorizontal size={18} />
-        {scopeActive && <span className="studio-workbench-filter-dot" />}
-      </button>
+      {renderFilterButton()}
       <button
         type="button"
         className="studio-workbench-icon-button"

@@ -15,6 +15,7 @@ import { readBoardAccess } from '../infrastructure/adapters/authorization/index.
 import { createCatalogRepository } from '../infrastructure/adapters/catalog/index.js';
 import { createFeedbackRepository } from '../infrastructure/adapters/feedback/index.js';
 import {
+  changeHtmlPageInFolder,
   createHtmlPageRepository,
   renderHtmlThumbnail,
 } from '../infrastructure/adapters/html-pages/index.js';
@@ -207,14 +208,17 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
     );
     const catalog = createCatalogRepository(
       database,
+      digest,
       recordBoardLifecycleVersion,
       recordAgentBoardCreationVersion,
+      changeHtmlPageInFolder,
       catalogChanges.publish,
       enqueueBoard,
     );
     const catalogApplication = createCatalogApplication(catalog, {
       newBoardId: randomUUID,
       now: Date.now,
+      fingerprint: digest,
     });
     const htmlPageApplication = createHtmlPageApplication(
       createHtmlPageRepository(database, catalogChanges.publish),

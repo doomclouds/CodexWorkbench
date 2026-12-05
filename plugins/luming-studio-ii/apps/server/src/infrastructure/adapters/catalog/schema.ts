@@ -1,3 +1,6 @@
+import { libraryPlacementSchema } from '../library-placement/index.js';
+import { folderLifecycleSchema } from './folder-lifecycle-schema.js';
+
 export const catalogSchema = `
   CREATE TABLE IF NOT EXISTS workbench_preferences (
     actor_id TEXT PRIMARY KEY,
@@ -22,6 +25,7 @@ export const catalogSchema = `
     FOREIGN KEY (actor_id, parent_folder_id) REFERENCES catalog_folders (actor_id, folder_id)
   ) STRICT;
 
+  ${folderLifecycleSchema}
   CREATE INDEX IF NOT EXISTS catalog_folders_by_parent
     ON catalog_folders (actor_id, parent_folder_id);
 
@@ -70,6 +74,8 @@ export const catalogSchema = `
     FOREIGN KEY (actor_id, command_id)
       REFERENCES catalog_create_receipts (actor_id, command_id) ON DELETE CASCADE
   ) STRICT;
+
+  ${libraryPlacementSchema}
 
   CREATE INDEX IF NOT EXISTS catalog_members_by_actor
     ON board_members (actor_id, board_id);

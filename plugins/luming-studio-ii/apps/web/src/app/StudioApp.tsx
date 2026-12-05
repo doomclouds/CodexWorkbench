@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
 } from 'react';
 import type { ArchiveImportService } from '../data/archive-import/index.js';
@@ -50,7 +51,10 @@ interface GuestPorts extends Pick<
   readonly isAccessDenied: GuestShell['isAccessDenied'];
 }
 
+const readNoProject = () => undefined;
+
 interface StudioNavigation {
+  readonly readCurrentProjectId?: () => string | undefined;
   readonly read: () => StudioLocation;
   readonly readBoardView?: () => BoardPageProps['initialBoardView'];
   readonly write: (location: StudioLocation) => void;
@@ -223,6 +227,10 @@ export function StudioApp({
   copyShareLink,
   guest,
 }: StudioAppProps) {
+  const currentProject = useSyncExternalStore(
+    navigation.subscribe,
+    navigation.readCurrentProjectId ?? readNoProject,
+  );
   const [route, setRoute] = useState(() => ({
     location: navigation.read(),
     guestEntry: guest?.readEntry(),
@@ -231,7 +239,8 @@ export function StudioApp({
   const [layout, setLayout] = useState(preferences.layout);
   const [resolvedTheme, setTheme] = useState(preferences.resolvedTheme);
   const [searchExpanded, setSearchExpanded] = useState(false);
-  const [folderNavigation, setFolderNavigation] = useState<FolderNavigation>();
+  const [folderView, setFolderView] = useState<{ host?: string; selection: FolderNavigation }>();
+  const folderNavigation = folderView?.host === currentProject ? folderView?.selection : undefined;
   const subscribeTheme = preferences.subscribeTheme;
   const initialPinnedOnly = catalog.folders ? false : preferences.pinnedOnly;
   const includeHtmlPages = Boolean(htmlPages);
@@ -491,6 +500,7 @@ export function StudioApp({
     if (location.kind === 'recycle-bin') {
       return (
         <RecycleBinPage
+          folderLifecycle={catalog.folderLifecycle}
           management={catalogManagement}
           htmlPages={htmlPages}
           renderThumbnail={renderThumbnail}
@@ -506,6 +516,7 @@ export function StudioApp({
 
     return (
       <WorkbenchPage
+        currentProjectId={currentProject}
         catalog={catalog}
         directory={directory}
         renderThumbnail={renderThumbnail}
@@ -524,7 +535,7 @@ export function StudioApp({
         preferences={{ ...pagePreferences, onPinnedOnlyChange: preferences.rememberPinnedOnly }}
         searchExpansion={searchExpansion}
         folderNavigation={folderNavigation}
-        onFolderNavigationChange={setFolderNavigation}
+        onFolderNavigationChange={(selection) => setFolderView({ host: currentProject, selection })}
       />
     );
   }

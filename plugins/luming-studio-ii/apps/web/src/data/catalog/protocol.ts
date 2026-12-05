@@ -3,11 +3,16 @@ import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/p
 import {
   BoardCatalogService as wireService,
   BoardSortOrder,
+  CatalogPurposeAction,
+  CatalogTagMatch,
+  CatalogWorkKind,
   CatalogRejectionReason,
   type BoardSummary,
   type CatalogFolder as WireFolder,
+  type DeletedCatalogFolder as WireDeletedFolder,
   type CatalogFolderItem as WireFolderItem,
   type CatalogHtmlPageSummary as WireHtmlPageSummary,
+  type CatalogPurpose as WirePurpose,
   type CatalogWorkItem as WireWorkItem,
   type CatalogCommandReceipt,
   type GetCatalogCommandReceiptResponse,
@@ -18,16 +23,22 @@ import type {
   CatalogBoardSummary,
   CatalogFolder,
   CatalogFolderItem,
+  CatalogFolderLifecycle,
   CatalogFolderService,
   CatalogHtmlPageSummary,
   CatalogListRequest,
   CatalogPost,
+  CatalogProjectService,
+  CatalogPurpose,
+  CatalogPurposeInput,
   CatalogReceipt,
   CatalogRejectionReason as RejectionReason,
   CatalogSortOrder,
+  CatalogTagFilter,
   CatalogWorkItem,
   ObserveCatalogVisibility,
 } from './contracts.js';
+import { defaultCatalogTagColor } from './contracts.js';
 import { watchCatalogChanges } from './directory-watch.js';
 
 const orders: Readonly<Record<CatalogSortOrder, BoardSortOrder>> = {
@@ -61,6 +72,24 @@ export async function request<Input extends DescMessage, Output extends DescMess
   return fromBinary(method.output, response, { readUnknownFields: false });
 }
 
+function readPurpose({
+  purposeId,
+  name,
+  retired,
+  version,
+  color,
+  affectedWorks,
+}: WirePurpose): CatalogPurpose {
+  return {
+    purposeId,
+    name,
+    retired,
+    version,
+    color: color || defaultCatalogTagColor,
+    affectedWorks,
+  };
+}
+
 export function readBoard({
   boardId,
   title,
@@ -69,6 +98,10 @@ export function readBoard({
   entryVersion,
   canManage,
   previewRevision,
+  folderId,
+  projectId,
+  projectName,
+  purposes,
 }: BoardSummary): CatalogBoardSummary {
   if (!boardId.trim()) {
     throw new Error('Catalog response is missing a board ID.');
@@ -84,6 +117,8 @@ export function readBoard({
     pinned,
     entryVersion,
     canManage,
+    ...(folderId && { folderId }),
+    ...(projectId && { projectId, projectName, purposes: purposes.map(readPurpose) }),
     ...(previewRevision === undefined ? {} : { previewRevision }),
   };
 }
@@ -101,6 +136,9 @@ function readHtmlPage({
   entryVersion,
   canManage,
   folderId,
+  projectId,
+  projectName,
+  purposes,
 }: WireHtmlPageSummary): CatalogHtmlPageSummary {
   if (!pageId.trim() || entryVersion === undefined) {
     throw new Error('目录响应缺少 HTML 页面资料。');
@@ -115,6 +153,7 @@ function readHtmlPage({
     entryVersion,
     canManage,
     folderId,
+    ...(projectId && { projectId, projectName, purposes: purposes.map(readPurpose) }),
   };
 }
 
@@ -129,16 +168,30 @@ function readWorkItem({ item, trashedAtMillis }: WireWorkItem): CatalogWorkItem 
   }
 }
 
+const tagMatches = { all: CatalogTagMatch.ALL, any: CatalogTagMatch.ANY };
+
+function writeTagFilter(filter: CatalogTagFilter) {
+  return 'untaggedOnly' in filter
+    ? { untaggedOnly: true }
+    : { ids: [...filter.ids], match: tagMatches[filter.match] };
+}
+
 export async function listCatalogWorks(
   post: CatalogPost,
   input: CatalogListRequest,
   trashed: boolean,
   signal?: AbortSignal,
 ) {
+  const { tagFilter, ...scope } = input;
   const { items, nextCursor, catalogCursor } = await request(
     post,
     wireService.method.listWorks,
-    { ...listInput(input), trashed },
+    {
+      ...listInput(scope),
+      trashed,
+      kinds: input.workKind ? [workKinds[input.workKind]] : [],
+      tagFilter: tagFilter && writeTagFilter(tagFilter),
+    },
     signal,
   );
   const seen = new Set<string>();
@@ -265,7 +318,11 @@ function readFolder(folder: WireFolder | undefined, expectedId?: string): Catalo
     throw new Error('目录响应包含意外的文件夹 ID。');
   }
 
-  return { folderId: folder.folderId, name: folder.name };
+  return {
+    folderId: folder.folderId,
+    name: folder.name,
+    ...(folder.projectId && { projectId: folder.projectId }),
+  };
 }
 
 function readFolderItem({ item, hasChildFolders }: WireFolderItem): CatalogFolderItem {
@@ -279,6 +336,70 @@ function readFolderItem({ item, hasChildFolders }: WireFolderItem): CatalogFolde
     case undefined:
       throw new Error('目录响应缺少目录项。');
   }
+}
+
+function readDeletedFolder(value: WireDeletedFolder | undefined) {
+  if (!value?.batchId || !value.counts) {
+    throw new Error('缺少文件夹回收记录。');
+  }
+
+  return {
+    batchId: value.batchId,
+    folder: readFolder(value.folder),
+    recursive: value.recursive,
+    parentFolderId: value.parentFolderId,
+    counts: value.counts,
+    trashedAtMillis: value.trashedAtMillis,
+    originalProjectId: value.originalProjectId,
+    originalProjectName: value.originalProjectName,
+    originalPath: value.originalPath.map((folder) => readFolder(folder)),
+  };
+}
+
+function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
+  const { previewFolderDelete, deleteFolder, listDeletedFolders, restoreFolder } =
+    wireService.method;
+
+  return {
+    async preview(folderId, signal) {
+      const { preview } = await request(post, previewFolderDelete, { folderId }, signal);
+      if (!preview?.version || !preview.direct || !preview.recursive) {
+        throw new Error('缺少文件夹删除范围。');
+      }
+
+      return {
+        folder: readFolder(preview.folder, folderId),
+        parentFolderId: preview.parentFolderId,
+        direct: preview.direct,
+        recursive: preview.recursive,
+        conflicts: preview.conflicts,
+        version: preview.version,
+      };
+    },
+    async delete(input, signal) {
+      const { batch } = await request(post, deleteFolder, input, signal);
+      const result = readDeletedFolder(batch);
+      if (result.folder.folderId !== input.folderId || result.recursive !== input.recursive) {
+        throw new Error('回收记录与要删除的文件夹不符。');
+      }
+
+      return result;
+    },
+    async restore(input, signal) {
+      const { folder } = await request(post, restoreFolder, input, signal);
+      return readFolder(folder);
+    },
+    async list(input, signal) {
+      const { batches, nextCursor, nextOffset } = await request(
+        post,
+        listDeletedFolders,
+        input,
+        signal,
+      );
+
+      return { batches: batches.map(readDeletedFolder), nextCursor, nextOffset };
+    },
+  };
 }
 
 function createCatalogFolderService(post: CatalogPost): CatalogFolderService {
@@ -310,6 +431,53 @@ function createCatalogFolderService(post: CatalogPost): CatalogFolderService {
   };
 }
 
+const purposeActions = {
+  create: CatalogPurposeAction.CREATE,
+  update: CatalogPurposeAction.UPDATE,
+  attach: CatalogPurposeAction.ATTACH,
+  detach: CatalogPurposeAction.DETACH,
+  previewRetire: CatalogPurposeAction.PREVIEW_RETIRE,
+  retire: CatalogPurposeAction.RETIRE,
+  undoRetire: CatalogPurposeAction.UNDO_RETIRE,
+} satisfies Record<CatalogPurposeInput['action'], CatalogPurposeAction>;
+const workKinds = { board: CatalogWorkKind.WHITEBOARD, htmlPage: CatalogWorkKind.HTML_PAGE };
+
+function createProjectService(post: CatalogPost): CatalogProjectService {
+  return {
+    async resolve(projectId, signal) {
+      const { project, purposes } = await request(
+        post,
+        wireService.method.resolveProject,
+        { projectId },
+        signal,
+      );
+
+      return { project, purposes: purposes.map(readPurpose) };
+    },
+    list: (input, signal) => request(post, wireService.method.listProjects, input, signal),
+    async managePurpose(input, signal) {
+      const { purpose, purposes, affectedWorks, created, catalogCursor } = await request(
+        post,
+        wireService.method.managePurpose,
+        {
+          ...input,
+          action: purposeActions[input.action],
+          workKind: input.workKind && workKinds[input.workKind],
+        },
+        signal,
+      );
+
+      return {
+        purpose: purpose && readPurpose(purpose),
+        purposes: purposes.map(readPurpose),
+        affectedWorks,
+        created,
+        catalogCursor,
+      };
+    },
+  };
+}
+
 export function createBoardCatalogService(
   post: CatalogPost,
   observeVisibility?: ObserveCatalogVisibility,
@@ -324,7 +492,9 @@ export function createBoardCatalogService(
   } = wireService.method;
 
   return {
+    projects: createProjectService(post),
     folders: createCatalogFolderService(post),
+    folderLifecycle: createFolderLifecycle(post),
     listWorks(input, signal?: AbortSignal) {
       return listCatalogWorks(post, input, false, signal);
     },
@@ -366,10 +536,15 @@ export function createBoardCatalogService(
       signal?.throwIfAborted();
       return readThumbnail(response, input.revision);
     },
-    async createBoard({ commandId, title, folderId }, signal?: AbortSignal) {
+    async createBoard({ commandId, tagIds, ...input }, signal?: AbortSignal) {
       requireCommandId(commandId);
 
-      const response = await request(post, createBoard, { commandId, title, folderId }, signal);
+      const response = await request(
+        post,
+        createBoard,
+        { ...input, commandId, tagIds: tagIds && [...tagIds] },
+        signal,
+      );
 
       return readReceipt(response.receipt, commandId);
     },
