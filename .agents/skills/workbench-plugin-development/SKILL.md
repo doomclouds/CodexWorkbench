@@ -60,6 +60,7 @@ description: "在 CodexWorkbench 仓库中规划、开发、评审插件或维�
 
 ## 实现边界
 
+- 设计人和 Agent 共用的功能时，用同一句真实用户请求验收两个入口。先从界面完成任务，再让 Agent 按 Skill 的指引选择目标，通过 MCP 核对目标归属和操作结果。涉及写入时，回到界面找到 Agent 操作的对象，确认变更出现在预期位置。
 - MCP Server 提供可脱离界面使用的业务工具；WebMCP 提供依赖当前实时页面的操作。需要界面时，两者调用现有业务逻辑。
 - Global／Thread／File 是入口；inline／fullscreen 是显示方式；stdio／Streamable HTTP 是 MCP 传输方式。分别设计，不混为插件类型。
 - MCP 与 Web 接入层负责各自的宿主交互，不让业务模块直接依赖宿主全局对象。网页在内置浏览器打开不等于自动拥有 MCP App API。
