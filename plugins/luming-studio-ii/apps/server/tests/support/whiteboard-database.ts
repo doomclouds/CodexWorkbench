@@ -69,6 +69,68 @@ export function emulateFolderBatchesBeforeOrigins(path: string) {
   }
 }
 
+export function emulateFolderPurgeBeforeWorkOrigins(path: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => connection.exec('DROP TABLE catalog_folder_batch_work_origins'));
+  } finally {
+    database.close();
+  }
+}
+
+export function emulateFolderPurgeReceiptsWithoutDeleteSignature(path: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      connection.exec(
+        'ALTER TABLE catalog_folder_purge_receipts DROP COLUMN delete_signature_hash',
+      );
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function setFolderPurgeReceiptFailure(path: string, enabled: boolean) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      if (enabled) {
+        connection.exec(`CREATE TRIGGER reject_folder_purge_receipt BEFORE INSERT ON catalog_folder_purge_receipts
+          BEGIN SELECT RAISE(ABORT, 'Injected folder purge receipt failure'); END`);
+      } else {
+        connection.exec('DROP TRIGGER reject_folder_purge_receipt');
+      }
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function changeFolderPurgeMembers(
+  path: string,
+  moved: { readonly boardId: string; readonly pageId: string; readonly folderId: string },
+  restored: { readonly pageId: string; readonly folderId: string },
+) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      connection
+        .prepare('UPDATE catalog_board_placements SET folder_id=? WHERE board_id=?')
+        .run(moved.folderId, moved.boardId);
+      connection
+        .prepare('UPDATE html_pages SET folder_id=? WHERE page_id=?')
+        .run(moved.folderId, moved.pageId);
+      connection
+        .prepare(`UPDATE html_pages SET trashed_at_millis=NULL, folder_id=?, entry_version=entry_version+1
+        WHERE page_id=?`)
+        .run(restored.folderId, restored.pageId);
+    });
+  } finally {
+    database.close();
+  }
+}
+
 export function seedWhiteboardDatabase(path: string) {
   const database = openSqliteDatabase(path);
   try {

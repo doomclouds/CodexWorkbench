@@ -11,7 +11,11 @@ import { expect, test } from 'vitest';
 import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
 import {
   emulateFolderBatchesBeforeOrigins,
+  emulateFolderPurgeReceiptsWithoutDeleteSignature,
+  emulateFolderPurgeBeforeWorkOrigins,
+  changeFolderPurgeMembers,
   setFolderBatchTimes,
+  setFolderPurgeReceiptFailure,
 } from '../support/whiteboard-database.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
@@ -84,6 +88,23 @@ async function deleteFolder(folderId: string, recursive: boolean) {
 
 function restoreFolder(batchId: string, commandId = `restore-${batchId}`) {
   return callWhiteboard(server.address, actor, catalog.restoreFolder, { batchId, commandId });
+}
+
+async function previewFolderPurge(batchId: string) {
+  const { preview } = await callWhiteboard(server.address, actor, catalog.previewFolderPurge, {
+    batchId,
+  });
+  assert.ok(preview);
+  return preview;
+}
+
+async function purgeFolder(batchId: string) {
+  const { version } = await previewFolderPurge(batchId);
+  return callWhiteboard(server.address, actor, catalog.purgeFolder, {
+    batchId,
+    expectedVersion: version,
+    commandId: `purge-${batchId}`,
+  });
 }
 
 async function listFolder(folderId: string) {
@@ -615,4 +636,380 @@ test('ListFolder distinguishes the caller’s recycled folder from an unavailabl
   }
   await restoreFolder(batch.batchId);
   expect((await listFolder('recycled')).path).toEqual([projectId, 'recycled']);
+});
+
+test('recursive purge keeps independent works and allows them and an independent folder to be restored', async () => {
+  const projectId = await createProject();
+  await createFolder('parent', projectId);
+  await createFolder('nested', 'parent');
+  await createFolder('independent', 'nested');
+  const independent = (await deleteFolder('independent', true)).batch;
+  const originalBoard = await createBoard('independent-board', 'nested');
+  const originalHtml = await createPage('independent-html', 'nested');
+  const boardTrash = await callWhiteboard(server.address, actor, catalog.manageBoard, {
+    commandId: 'trash-independent-board',
+    boardId: originalBoard.boardId,
+    expectedEntryVersion: originalBoard.entryVersion,
+    operation: { case: 'lifecycle', value: BoardLifecycleAction.TRASH },
+  });
+  assert.equal(boardTrash.receipt?.outcome.case, 'changed');
+  const htmlTrash = await callWhiteboard(server.address, actor, html.manageHtmlPage, {
+    commandId: 'trash-independent-html',
+    pageId: originalHtml.pageId,
+    expectedEntryVersion: originalHtml.entryVersion,
+    operation: { case: 'lifecycle', value: HtmlPageLifecycleAction.TRASH },
+  });
+  assert.ok(htmlTrash.entry);
+
+  await createBoard('purged-board', 'parent');
+  await createPage('purged-html', 'nested');
+  const { batch } = await deleteFolder('parent', true);
+  const expectedCounts = { folders: 1, boards: 1, htmlPages: 1 };
+  expect((await previewFolderPurge(batch.batchId)).counts).toMatchObject(expectedCounts);
+  expect((await purgeFolder(batch.batchId)).receipt?.counts).toMatchObject(expectedCounts);
+  expect(await trashIds(projectId)).toEqual([originalBoard.boardId, originalHtml.pageId].sort());
+
+  const { batches } = await callWhiteboard(server.address, actor, catalog.listDeletedFolders, {
+    projectId,
+    pageSize: 20,
+  });
+  expect(batches).toEqual([independent]);
+  await restoreFolder(independent.batchId);
+  expect((await listFolder('independent')).path).toEqual([projectId, 'independent']);
+
+  const boardRestore = await callWhiteboard(server.address, actor, catalog.manageBoard, {
+    commandId: 'restore-independent-board',
+    boardId: originalBoard.boardId,
+    expectedEntryVersion: boardTrash.receipt.outcome.value.entryVersion,
+    operation: { case: 'lifecycle', value: BoardLifecycleAction.RESTORE },
+  });
+  expect(boardRestore.receipt?.outcome.case).toBe('changed');
+  const htmlRestore = await callWhiteboard(server.address, actor, html.manageHtmlPage, {
+    commandId: 'restore-independent-html',
+    pageId: originalHtml.pageId,
+    expectedEntryVersion: htmlTrash.entry.entryVersion,
+    operation: { case: 'lifecycle', value: HtmlPageLifecycleAction.RESTORE },
+  });
+  expect(htmlRestore.entry?.folderId).toBe(projectId);
+  expect((await listFolder(projectId)).items).toContainEqual(
+    expect.objectContaining({
+      case: 'board',
+      value: expect.objectContaining({ boardId: originalBoard.boardId, folderId: projectId }),
+    }),
+  );
+});
+
+test('moved and restored members invalidate confirmation and a failed receipt rolls all purges back', async () => {
+  const projectId = await createProject();
+  await createFolder('parent', projectId);
+  await createFolder('nested', 'parent');
+  const movedBoard = await createBoard('moved-board', 'parent');
+  const movedPage = await createPage('moved-html', 'parent');
+  const restored = await createPage('restored-html', 'nested');
+  await createBoard('purged-board', 'parent');
+  await createPage('purged-html', 'nested');
+  const { batch, command: earlierDelete } = await deleteFolder('parent', true);
+  const previous = await previewFolderPurge(batch.batchId);
+  expect(previous.counts).toMatchObject({ folders: 1, boards: 2, htmlPages: 3 });
+  changeFolderPurgeMembers(
+    server.databasePath,
+    { boardId: movedBoard.boardId, pageId: movedPage.pageId, folderId: 'nested' },
+    {
+      pageId: restored.pageId,
+      folderId: projectId,
+    },
+  );
+  const stale = {
+    batchId: batch.batchId,
+    commandId: 'purge-parent',
+    expectedVersion: previous.version,
+  };
+  expect(
+    (await sendWhiteboardRequest(server.address, actor, catalog.purgeFolder, stale)).status,
+  ).toBe(409);
+  const current = await previewFolderPurge(batch.batchId);
+  expect(current.counts).toMatchObject({ folders: 1, boards: 1, htmlPages: 1 });
+  const command = { ...stale, expectedVersion: current.version };
+  setFolderPurgeReceiptFailure(server.databasePath, true);
+  expect(
+    (await sendWhiteboardRequest(server.address, actor, catalog.purgeFolder, command)).status,
+  ).toBe(500);
+  expect(await previewFolderPurge(batch.batchId)).toEqual(current);
+  expect(await trashIds(projectId)).toEqual([]);
+
+  setFolderPurgeReceiptFailure(server.databasePath, false);
+  const committed = await callWhiteboard(server.address, actor, catalog.purgeFolder, command);
+  expect(committed.receipt?.counts).toEqual(current.counts);
+  await server.restart();
+  expect(await callWhiteboard(server.address, actor, catalog.purgeFolder, command)).toEqual(
+    committed,
+  );
+  expect(await trashIds(projectId)).toEqual([movedBoard.boardId, movedPage.pageId].sort());
+  const restoredPage = await callWhiteboard(server.address, actor, html.getHtmlPage, {
+    pageId: restored.pageId,
+  });
+  expect(restoredPage.page).toMatchObject({ entry: { folderId: projectId }, source });
+  const replayed = await callWhiteboard(server.address, actor, catalog.deleteFolder, earlierDelete);
+  expect(replayed).toMatchObject({ purgedBatchId: batch.batchId });
+  expect(replayed.batch).toBeUndefined();
+  for (const parameters of [
+    { recursive: false },
+    { folderId: 'nested' },
+    { expectedVersion: 'different-version' },
+    { commandId: command.commandId },
+  ]) {
+    const conflicting = await sendWhiteboardRequest(server.address, actor, catalog.deleteFolder, {
+      ...earlierDelete,
+      ...parameters,
+    });
+    expect(conflicting.status).toBe(409);
+  }
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.restoreFolder, {
+        batchId: batch.batchId,
+        commandId: 'restore-purged-parent',
+      })
+    ).status,
+  ).toBe(404);
+});
+
+test('purges legacy recursive members without stored work origins', async () => {
+  const projectId = await createProject();
+  await createFolder('parent', projectId);
+  await createFolder('nested', 'parent');
+  await createBoard('legacy-board', 'parent');
+  await createPage('legacy-html', 'nested');
+  const { batch } = await deleteFolder('parent', true);
+  const previous = await previewFolderPurge(batch.batchId);
+
+  emulateFolderPurgeBeforeWorkOrigins(server.databasePath);
+  await server.restart();
+  expect(await previewFolderPurge(batch.batchId)).toEqual(previous);
+  expect((await purgeFolder(batch.batchId)).receipt?.counts).toMatchObject({
+    folders: 1,
+    boards: 1,
+    htmlPages: 1,
+  });
+});
+
+test('upgrades old purge receipts without guessing the original delete request', async () => {
+  await createFolder('earlier');
+  const { batch, command } = await deleteFolder('earlier', false);
+  const preview = await previewFolderPurge(batch.batchId);
+  const purge = {
+    batchId: batch.batchId,
+    commandId: `purge-${batch.batchId}`,
+    expectedVersion: preview.version,
+  };
+  const committed = await callWhiteboard(server.address, actor, catalog.purgeFolder, purge);
+
+  emulateFolderPurgeReceiptsWithoutDeleteSignature(server.databasePath);
+  await server.restart();
+
+  expect(await callWhiteboard(server.address, actor, catalog.purgeFolder, purge)).toEqual(
+    committed,
+  );
+  const unverifiable = await sendWhiteboardRequest(
+    server.address,
+    actor,
+    catalog.deleteFolder,
+    command,
+  );
+  expect(unverifiable.status).toBe(409);
+
+  await createFolder('later');
+  const later = await deleteFolder('later', false);
+  await purgeFolder(later.batch.batchId);
+  const replayed = await callWhiteboard(server.address, actor, catalog.deleteFolder, later.command);
+  expect(replayed).toMatchObject({ purgedBatchId: later.batch.batchId });
+  expect(replayed.batch).toBeUndefined();
+});
+
+test('a purged dissolved parent preserves the recorded lifts of a separately dissolved child', async () => {
+  const projectId = await createProject();
+  await createFolder('parent', projectId);
+  await createFolder('child', 'parent');
+  await createFolder('nested', 'child');
+  const board = await createBoard('lifted-board', 'child');
+  const page = await createPage('lifted-html', 'child');
+  const child = (await deleteFolder('child', false)).batch;
+  const parent = (await deleteFolder('parent', false)).batch;
+  const expectedCounts = { folders: 0, boards: 0, htmlPages: 0 };
+  expect((await previewFolderPurge(parent.batchId)).counts).toMatchObject(expectedCounts);
+  expect((await purgeFolder(parent.batchId)).receipt?.counts).toMatchObject(expectedCounts);
+  expect((await listFolder('nested')).path).toEqual([projectId, 'nested']);
+
+  await restoreFolder(child.batchId);
+  expect((await listFolder('nested')).path).toEqual([projectId, 'child', 'nested']);
+  expect((await listFolder('child')).items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        case: 'board',
+        value: expect.objectContaining({ boardId: board.boardId }),
+      }),
+      expect.objectContaining({
+        case: 'htmlPage',
+        value: expect.objectContaining({ pageId: page.pageId }),
+      }),
+    ]),
+  );
+});
+
+test('a purged parent does not reinterpret a user move as that parent lifting a member', async () => {
+  const projectId = await createProject();
+  await createFolder('parent', projectId);
+  await createFolder('child', 'parent');
+  const board = await createBoard('moved-board', 'child');
+  const child = (await deleteFolder('child', false)).batch;
+  await callWhiteboard(server.address, actor, catalog.moveBoardToFolder, {
+    boardId: board.boardId,
+    folderId: projectId,
+  });
+  const parent = (await deleteFolder('parent', false)).batch;
+  await purgeFolder(parent.batchId);
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, actor, catalog.restoreFolder, {
+        batchId: child.batchId,
+        commandId: 'restore-child',
+      })
+    ).status,
+  ).toBe(409);
+  expect((await listFolder(projectId)).items).toContainEqual(
+    expect.objectContaining({
+      case: 'board',
+      value: expect.objectContaining({ boardId: board.boardId }),
+    }),
+  );
+});
+
+test.each([
+  ['folder', false],
+  ['folder', true],
+  ['board', false],
+  ['board', true],
+  ['htmlPage', false],
+  ['htmlPage', true],
+] as const)(
+  'restores a dissolved folder after its lifted %s independently returns from a purged parent (recursive: %s)',
+  async (kind, recursive) => {
+    const projectId = await createProject();
+    await createFolder('parent', projectId);
+    await createFolder('leaf', 'parent');
+    const createMember = { folder: createFolder, board: createBoard, htmlPage: createPage }[kind];
+    await createMember('lifted', 'leaf');
+
+    const leaf = (await deleteFolder('leaf', false)).batch;
+    const { items } = await listFolder('parent');
+    const lifted = items.find((item) => item.case === kind);
+    assert.ok(lifted?.case);
+    const expectedMember = expect.objectContaining({
+      case: kind,
+      value: expect.objectContaining(itemIdentity(lifted)),
+    });
+    const restoreLifted = await recycleLiftedMember(lifted);
+    const parent = (await deleteFolder('parent', recursive)).batch;
+    await purgeFolder(parent.batchId);
+
+    await restoreLifted();
+    expect((await listFolder(projectId)).items).toContainEqual(expectedMember);
+
+    await restoreFolder(leaf.batchId);
+    expect((await listFolder('leaf')).items).toContainEqual(expectedMember);
+  },
+);
+
+type FolderListing = Awaited<ReturnType<typeof listFolder>>;
+type ListedFolderItem = Exclude<FolderListing['items'][number], { case: undefined }>;
+
+function itemIdentity(item: ListedFolderItem) {
+  switch (item.case) {
+    case 'folder':
+      return { folderId: item.value.folderId };
+    case 'board':
+      return { boardId: item.value.boardId };
+    case 'htmlPage':
+      return { pageId: item.value.pageId };
+  }
+}
+
+async function recycleLiftedMember(lifted: ListedFolderItem) {
+  switch (lifted.case) {
+    case 'folder': {
+      const { batch } = await deleteFolder(lifted.value.folderId, true);
+      return () => restoreFolder(batch.batchId);
+    }
+    case 'board': {
+      const { boardId, entryVersion } = lifted.value;
+      const { receipt } = await callWhiteboard(server.address, actor, catalog.manageBoard, {
+        boardId,
+        expectedEntryVersion: entryVersion,
+        commandId: 'trash-lifted-board',
+        operation: { case: 'lifecycle', value: BoardLifecycleAction.TRASH },
+      });
+      assert.equal(receipt?.outcome.case, 'changed');
+      const restoreVersion = receipt.outcome.value.entryVersion;
+      return async () => {
+        const result = await callWhiteboard(server.address, actor, catalog.manageBoard, {
+          boardId,
+          expectedEntryVersion: restoreVersion,
+          commandId: 'restore-lifted-board',
+          operation: { case: 'lifecycle', value: BoardLifecycleAction.RESTORE },
+        });
+        expect(result.receipt?.outcome.case).toBe('changed');
+      };
+    }
+    case 'htmlPage': {
+      const { pageId, entryVersion } = lifted.value;
+      const { entry } = await callWhiteboard(server.address, actor, html.manageHtmlPage, {
+        pageId,
+        expectedEntryVersion: entryVersion,
+        commandId: 'trash-lifted-page',
+        operation: { case: 'lifecycle', value: HtmlPageLifecycleAction.TRASH },
+      });
+      assert.ok(entry);
+      return () =>
+        callWhiteboard(server.address, actor, html.manageHtmlPage, {
+          pageId,
+          expectedEntryVersion: entry.entryVersion,
+          commandId: 'restore-lifted-page',
+          operation: { case: 'lifecycle', value: HtmlPageLifecycleAction.RESTORE },
+        });
+    }
+  }
+}
+
+test('an independent restore from a different purged folder does not undo a manual move', async () => {
+  const projectId = await createProject();
+  await createFolder('parent', projectId);
+  await createFolder('leaf', 'parent');
+  await createFolder('different', projectId);
+  const board = await createBoard('lifted', 'leaf');
+  const leaf = (await deleteFolder('leaf', false)).batch;
+  await callWhiteboard(server.address, actor, catalog.moveBoardToFolder, {
+    boardId: board.boardId,
+    folderId: 'different',
+  });
+
+  const lifted = (await listFolder('different')).items.find((item) => item.case === 'board');
+  assert.ok(lifted);
+  const restoreLifted = await recycleLiftedMember(lifted);
+  const different = (await deleteFolder('different', true)).batch;
+  await purgeFolder(different.batchId);
+  await restoreLifted();
+  const parent = (await deleteFolder('parent', false)).batch;
+  await purgeFolder(parent.batchId);
+
+  const restore = await sendWhiteboardRequest(server.address, actor, catalog.restoreFolder, {
+    batchId: leaf.batchId,
+    commandId: 'restore-after-manual-move',
+  });
+  expect(restore.status).toBe(409);
+  expect((await listFolder(projectId)).items).toContainEqual(
+    expect.objectContaining({
+      case: 'board',
+      value: expect.objectContaining({ boardId: board.boardId, folderId: projectId }),
+    }),
+  );
 });

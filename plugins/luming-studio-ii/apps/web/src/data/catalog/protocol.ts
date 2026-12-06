@@ -357,8 +357,14 @@ function readDeletedFolder(value: WireDeletedFolder | undefined) {
 }
 
 function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
-  const { previewFolderDelete, deleteFolder, listDeletedFolders, restoreFolder } =
-    wireService.method;
+  const {
+    previewFolderDelete,
+    deleteFolder,
+    listDeletedFolders,
+    restoreFolder,
+    previewFolderPurge,
+    purgeFolder,
+  } = wireService.method;
 
   return {
     async preview(folderId, signal) {
@@ -377,7 +383,15 @@ function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
       };
     },
     async delete(input, signal) {
-      const { batch } = await request(post, deleteFolder, input, signal);
+      const { batch, purgedBatchId } = await request(post, deleteFolder, input, signal);
+      if (purgedBatchId !== undefined) {
+        if (purgedBatchId !== input.commandId || batch !== undefined) {
+          throw new Error('永久删除回执与原回收命令不符。');
+        }
+
+        return { purgedBatchId };
+      }
+
       const result = readDeletedFolder(batch);
       if (result.folder.folderId !== input.folderId || result.recursive !== input.recursive) {
         throw new Error('回收记录与要删除的文件夹不符。');
@@ -388,6 +402,22 @@ function createFolderLifecycle(post: CatalogPost): CatalogFolderLifecycle {
     async restore(input, signal) {
       const { folder } = await request(post, restoreFolder, input, signal);
       return readFolder(folder);
+    },
+    async previewPurge(input, signal) {
+      const { preview } = await request(post, previewFolderPurge, input, signal);
+      if (preview?.batchId !== input.batchId || !preview.counts || !preview.version) {
+        throw new Error('缺少该文件夹的永久删除范围。');
+      }
+
+      return { batchId: preview.batchId, counts: preview.counts, version: preview.version };
+    },
+    async purge(input, signal) {
+      const { receipt } = await request(post, purgeFolder, input, signal);
+      if (receipt?.batchId !== input.batchId || !receipt.counts) {
+        throw new Error('未确认文件夹永久删除结果。');
+      }
+
+      return { batchId: receipt.batchId, counts: receipt.counts };
     },
     async list(input, signal) {
       const { batches, nextCursor, nextOffset } = await request(

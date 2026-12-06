@@ -2,14 +2,16 @@ import type { HtmlPageRepository } from '../../../modules/html-pages/ports/index
 import type { SqliteDatabase } from '../../platform/index.js';
 
 export { renderHtmlThumbnail } from './thumbnail.js';
-export { changeHtmlPageInFolder } from './writes.js';
+export { changeHtmlPageInFolder, purgeHtmlPage } from './writes.js';
+export { readTrashedFolderHtmlPages } from './storage.js';
 import { noteRepository } from './notes.js';
 import { htmlPageSchema } from './schema.js';
 import { getPage, listPageRevisions } from './storage.js';
-import { writeHtmlPage } from './writes.js';
+import { writeHtmlPage, type RememberRestoredPageFolder } from './writes.js';
 
 export function createHtmlPageRepository(
   database: SqliteDatabase,
+  rememberRestoredFolder: RememberRestoredPageFolder,
   onCommitted?: () => void,
 ): HtmlPageRepository {
   database.write((connection) => connection.exec(htmlPageSchema));
@@ -23,7 +25,10 @@ export function createHtmlPageRepository(
         listPageRevisions(connection, actorId, pageId, beforeRevision, pageSize),
       ),
     write(command) {
-      const result = database.write((connection) => writeHtmlPage(connection, command));
+      const result = database.write((connection) =>
+        writeHtmlPage(connection, command, rememberRestoredFolder),
+      );
+
       if (result.kind === 'committed') {
         onCommitted?.();
       }

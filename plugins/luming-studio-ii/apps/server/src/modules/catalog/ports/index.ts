@@ -31,9 +31,13 @@ export type {
   FolderLifecycleRepository,
   FolderContentCounts,
   FolderDeletePreview,
+  FolderDeleteResult,
   DeletedCatalogFolder,
   DeleteFolderCommand,
   RestoreFolderCommand,
+  PurgeFolderCommand,
+  FolderPurgePreview,
+  FolderPurgeReceipt,
   DeletedFoldersLookup,
   DeletedFoldersPosition,
 } from './folder-lifecycle.js';

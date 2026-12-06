@@ -9,6 +9,7 @@ import {
   encodePlacement,
   decodePlacement,
   moveTarget,
+  folderAfterPurge,
   folderProject,
   projectFoldersCte,
   readWorkPurposesPage,
@@ -17,6 +18,7 @@ import {
   workPurposes,
 } from '../library-placement/index.js';
 import { createFolderLifecycleRepository, type ChangeFolderHtmlPage } from './folder-lifecycle.js';
+import type { ReadTrashedFolderHtmlPages } from './folder-purge.js';
 import { CatalogLibraryError } from '../../../modules/catalog/domain/index.js';
 import type {
   CatalogBoardSummary,
@@ -41,6 +43,7 @@ import type {
 import type { SqliteConnection, SqliteDatabase, SqliteRow } from '../../platform/index.js';
 import { registerBoard } from '../board-registration/index.js';
 import { duplicateBoard } from './duplicate-board.js';
+import { rememberRestoredLiftDestination } from './folder-lift-destinations.js';
 import {
   placeBoard,
   readFolder,
@@ -51,8 +54,11 @@ import {
 } from './folder-storage.js';
 import { getManagementReceipt, saveManagementReceipt } from './management-receipts.js';
 import { catalogSchema } from './schema.js';
+import { migrateFolderPurgeReceipts } from './folder-lifecycle-schema.js';
 import { readCatalogThumbnail } from './thumbnail.js';
 import { readWorkbenchPreferences, updateWorkbenchPreferences } from './workbench-preferences.js';
+
+export { rememberRestoredLiftDestination };
 
 type OrderingValue = bigint | number | string | null;
 
@@ -707,10 +713,47 @@ function changeBoard(
     .run(trashedAtMillis ?? null, boardId);
 }
 
-function deleteBoard(connection: SqliteConnection, boardId: string): void {
+function deleteBoard(
+  connection: SqliteConnection,
+  boardId: string,
+  target?: { readonly actorId: string; readonly entryVersion: bigint },
+): boolean {
+  const condition = target
+    ? ` AND EXISTS (
+      SELECT 1 FROM board_lifecycle l
+      JOIN board_members m ON m.board_id=l.board_id AND m.actor_id=l.owner_actor_id
+      JOIN catalog_entries e ON e.board_id=l.board_id
+      WHERE l.board_id=boards.board_id AND l.owner_actor_id=?
+        AND l.trashed_at_millis IS NOT NULL AND e.entry_version=?
+    )`
+    : '';
+  const parameters = target ? [target.actorId, target.entryVersion] : [];
+  const removed = connection
+    .prepare(`DELETE FROM boards WHERE board_id=?${condition}`)
+    .run(boardId, ...parameters);
+
+  if (Number(removed.changes) !== 1) {
+    return false;
+  }
+
   removeWorkPurposes(connection, 'board', boardId);
-  connection.prepare('DELETE FROM boards WHERE board_id = ?').run(boardId);
+  return true;
 }
+
+function boardFolder(connection: SqliteConnection, actorId: string, boardId: string) {
+  const row = connection
+    .prepare('SELECT folder_id FROM catalog_board_placements WHERE actor_id=? AND board_id=?')
+    .get(actorId, boardId);
+
+  return typeof row?.folder_id === 'string' ? row.folder_id : undefined;
+}
+
+type PurgeHtmlPage = (
+  connection: SqliteConnection,
+  actorId: string,
+  pageId: string,
+  expectedEntryVersion: bigint,
+) => boolean;
 
 function saveBoard(
   connection: SqliteConnection,
@@ -782,11 +825,14 @@ export function createCatalogRepository(
   recordLifecycleVersion: RecordLifecycleVersion,
   recordCreationVersion: RecordCreationVersion,
   changeHtmlPageInFolder: ChangeFolderHtmlPage,
+  purgeHtmlPage: PurgeHtmlPage,
+  readHtmlPages: ReadTrashedFolderHtmlPages,
   onChanged?: () => void,
   onBoardDuplicated?: (boardId: string) => void,
 ): CatalogRepository {
   database.write((connection) => {
     connection.exec(catalogSchema);
+    migrateFolderPurgeReceipts(connection);
     migrateLibraryPlacement(connection);
   });
 
@@ -816,6 +862,14 @@ export function createCatalogRepository(
         );
       },
       changeHtmlPageInFolder,
+      (connection, actorId, { kind, id, entryVersion }) => {
+        if (kind === 'htmlPage') {
+          return purgeHtmlPage(connection, actorId, id, entryVersion);
+        }
+
+        return deleteBoard(connection, id, { actorId, entryVersion });
+      },
+      readHtmlPages,
       onChanged,
     ),
     listProjects: (actor, request) => database.read((db) => listProjects(db, actor, request)),
@@ -860,21 +914,14 @@ export function createCatalogRepository(
           getReceipt: (actorId, commandId) => getReceipt(connection, actorId, commandId),
           preparePlacement: (actor, request, folderId) =>
             preparePlacement(connection, actor, request, folderId),
-          assertMove: (actor, boardId, targetFolder, projectId) => {
-            const current = connection
-              .prepare(
-                'SELECT folder_id FROM catalog_board_placements WHERE actor_id=? AND board_id=?',
-              )
-              .get(actor, boardId);
-
-            return moveTarget(
+          assertMove: (actor, boardId, targetFolder, projectId) =>
+            moveTarget(
               connection,
               actor,
-              typeof current?.folder_id === 'string' ? current.folder_id : undefined,
+              boardFolder(connection, actor, boardId),
               targetFolder,
               projectId,
-            );
-          },
+            ),
           saveCreationPlacement: (actor, receipt, signature) => {
             const placement = assignInitialPurposes(
               connection,
@@ -932,12 +979,15 @@ export function createCatalogRepository(
               return managed;
             }
 
-            const hidden = connection
-              .prepare(`SELECT 1 FROM catalog_board_placements p JOIN catalog_folder_batch_folders f
-              ON f.actor_id=p.actor_id AND f.folder_id=p.folder_id AND f.hidden=1 WHERE p.actor_id=? AND p.board_id=?`)
-              .get(actorId, boardId);
+            const folderId = folderAfterPurge(
+              connection,
+              actorId,
+              boardFolder(connection, actorId, boardId),
+            );
 
-            return hidden ? { ...managed, parentRemoved: true } : managed;
+            return folderId && !readFolder(connection, actorId, folderId)
+              ? { ...managed, parentRemoved: true }
+              : managed;
           },
           getActiveBoard: (actorId, boardId) => getActiveBoard(connection, actorId, boardId),
           readFolder: (actorId, folderId) => readFolder(connection, actorId, folderId),
@@ -955,6 +1005,23 @@ export function createCatalogRepository(
             }
           },
           changeBoard: (board, lifecycle) => {
+            if (lifecycle?.action === 'restore') {
+              const { actorId } = lifecycle;
+              const { boardId } = board.board;
+              const original = boardFolder(connection, actorId, boardId);
+              const folderId = folderAfterPurge(connection, actorId, original);
+              if (original && original !== folderId) {
+                placeBoard(connection, actorId, boardId, folderId);
+                rememberRestoredLiftDestination(
+                  connection,
+                  actorId,
+                  'board',
+                  boardId,
+                  original,
+                  folderId,
+                );
+              }
+            }
             changeBoard(connection, board, recordLifecycleVersion, lifecycle);
             changed = true;
           },

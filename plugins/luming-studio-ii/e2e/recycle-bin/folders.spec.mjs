@@ -1,4 +1,4 @@
-import { expect, screenshot, test } from "../support/studio.mjs";
+import { expect, htmlPageFrame, screenshot, test } from "../support/studio.mjs";
 
 function button(scope, name) {
   return scope.getByRole("button", { name, exact: true });
@@ -130,12 +130,11 @@ test("[TRASH-FOLDER-04] 按原项目和路径只恢复两批同名目录中的�
   const batches = region.getByRole("article");
   await expect(restoreFolder(region, "发布记录")).toHaveCount(2);
   await screenshot(page, testInfo, "same-name-recycle-paths");
-  const merchant = batches.filter({ hasText: "原位置：商户端 / 商户端归档" });
-  const operations = batches.filter({ hasText: "原位置：运营端 / 运营端归档" });
-  await expect(merchant.getByText(/^原项目：商户端/u)).toBeVisible();
-  await expect(operations.getByText(/^原项目：运营端/u)).toBeVisible();
-  await expect(merchant.getByText(/^删除于 \d/u)).toBeVisible();
-  await expect(operations.getByText(/^删除于 \d/u)).toBeVisible();
+  const merchant = batches.filter({ hasText: "商户端 / 商户端归档" });
+  const operations = batches.filter({ hasText: "运营端 / 运营端归档" });
+  for (const batch of [merchant, operations]) {
+    await expect(batch.getByRole("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/u);
+  }
 
   await restoreFolder(merchant, "发布记录").click();
   await expect(merchant).toHaveCount(0);
@@ -169,4 +168,256 @@ test("[TRASH-FOLDER-05] 解散上移的同名子文件夹能随父目录一起�
   await folders.last().click();
   await expect(button(page, "打开白板：同名文件夹的作品")).toBeVisible();
   await screenshot(page, testInfo, "same-name-tree-recovered");
+});
+
+async function openReleaseArchive(page, studio) {
+  await page.goto(studio.url);
+  await enterProject(page, "产品交付");
+  await openFolder(page, "版本归档").click();
+}
+
+async function prepareFolderBatches(page, studio) {
+  await openReleaseArchive(page, studio);
+  await deleteFolder(page, "空文件夹");
+  await deleteFolder(page, "已移交的资料");
+  await deleteFolder(page, "发布材料", true);
+  await openTrash(page);
+  await expect(button(page, "恢复作品：已单独回收的备忘")).toBeEnabled();
+}
+
+function folderBatches(page) {
+  return page.getByRole("region", { name: "已回收的文件夹", exact: true }).getByRole("article");
+}
+
+async function openFolderPurge(page, name) {
+  await button(page, "永久删除文件夹：" + name).click();
+  const dialog = page.getByRole("dialog", { name: `永久删除「${name}」？`, exact: true });
+  await expect(button(dialog, "永久删除")).toBeEnabled();
+  return dialog;
+}
+
+async function confirmFolderPurge(page, dialog, name) {
+  await button(dialog, "永久删除").click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(`已永久删除文件夹「${name}」。`, { exact: true })).toBeVisible();
+  await expect(button(page, "永久删除文件夹：" + name)).toHaveCount(0);
+}
+
+async function expectWorkUnavailable(page, board, errorText) {
+  const direct = await page.context().newPage();
+  try {
+    await direct.goto(board.url);
+    await expect(direct.getByText(errorText)).toBeVisible();
+  } finally {
+    await direct.close();
+  }
+}
+
+test("[TRASH-FOLDER-06] 永久移除空文件夹和解散记录，已上移的内容留在项目中", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await studio.seedFolderPurge();
+  await page.emulateMedia({ colorScheme: "light" });
+  await prepareFolderBatches(page, studio);
+  await expect(folderBatches(page)).toHaveCount(3);
+
+  for (const name of ["空文件夹", "已移交的资料"]) {
+    const dialog = await openFolderPurge(page, name);
+    await expect(
+      dialog.getByText("该文件夹已解散。仅删除恢复记录，已移出的作品会保留。", { exact: true }),
+    ).toBeVisible();
+
+    if (name === "已移交的资料") {
+      await screenshot(page, testInfo, "dissolved-folder-purge-confirmation");
+    }
+    await confirmFolderPurge(page, dialog, name);
+  }
+
+  await studio.restart();
+  await page.reload();
+  await expect(restoreFolder(page, "发布材料")).toBeEnabled();
+  await expect(folderBatches(page)).toHaveCount(1);
+  await openReleaseArchive(page, studio);
+  await expect(openFolder(page, "空文件夹")).toHaveCount(0);
+  await expect(openFolder(page, "已移交的资料")).toHaveCount(0);
+  const boardTitle = "上移保留的白板";
+  await button(page, "打开白板：" + boardTitle).click();
+  await expect(page.getByRole("textbox", { name: /^(?:白板|作品)名称$/u })).toHaveValue(boardTitle);
+
+  await openReleaseArchive(page, studio);
+  await openFolder(page, "保留的目录").click();
+  await expect(button(page, "打开 HTML 页面：持续使用的 HTML")).toBeEnabled();
+  await screenshot(page, testInfo, "dissolved-folder-contents-retained");
+  await button(page, "打开 HTML 页面：持续使用的 HTML").click();
+  await expect(
+    htmlPageFrame(page).getByRole("heading", { name: "持续使用", exact: true }),
+  ).toBeVisible();
+});
+
+test("[TRASH-FOLDER-07] 取消保留递归批次，确认只永久删除批次范围的白板与 HTML", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const { removedRoot, removed, removedHtml } = await studio.seedFolderPurge();
+  await page.emulateMedia({ colorScheme: "light" });
+  await prepareFolderBatches(page, studio);
+  await expect(folderBatches(page)).toHaveCount(3);
+  const name = "发布材料";
+  const scope = "将永久删除此文件夹，以及 2 个子文件夹、2 幅白板和 1 个 HTML 页面。";
+  const dialog = await openFolderPurge(page, name);
+  await expect(dialog.getByText(scope, { exact: true })).toBeVisible();
+  await expect(button(dialog, "取消")).toBeFocused();
+  await screenshot(page, testInfo, "recursive-folder-purge-confirmation");
+  await button(dialog, "取消").click();
+  await expect(dialog).toBeHidden();
+  await expect(button(page, "永久删除文件夹：" + name)).toBeFocused();
+  await expect(restoreFolder(page, name)).toBeEnabled();
+  await expect(folderBatches(page)).toHaveCount(3);
+
+  await studio.restart();
+  await page.reload();
+  const reopened = await openFolderPurge(page, name);
+  await expect(reopened.getByText(scope, { exact: true })).toBeVisible();
+  await confirmFolderPurge(page, reopened, name);
+  await expect(button(page, studio.workbenchBackLabel)).toBeFocused();
+
+  await studio.restart();
+  await page.reload();
+  await expect(folderBatches(page)).toHaveCount(2);
+  await expect(restoreFolder(page, name)).toHaveCount(0);
+  await expect(button(page, "恢复作品：已单独回收的备忘")).toBeEnabled();
+  await expect(button(page, "恢复作品：单独回收的变更清单")).toBeEnabled();
+  await expectWorkUnavailable(page, removedRoot, /^无法打开白板$/u);
+  await expectWorkUnavailable(page, removed, /^无法打开白板$/u);
+  await expectWorkUnavailable(page, removedHtml, /^找不到这个 HTML 页面或修订。/u);
+  await screenshot(page, testInfo, "recursive-folder-purge-after-restart");
+
+  const independentTitle = "已单独回收的备忘";
+  const restoreIndependent = button(page, "恢复作品：" + independentTitle);
+  await restoreIndependent.click();
+  await expect(restoreIndependent).toHaveCount(0);
+  await openReleaseArchive(page, studio);
+  await button(page, "打开白板：" + independentTitle).click();
+  await expect(page.getByRole("textbox", { name: /^(?:白板|作品)名称$/u })).toHaveValue(
+    independentTitle,
+  );
+});
+
+test("[TRASH-FOLDER-08] 另一标签恢复文件夹后拒绝旧确认，保留已恢复作品", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await studio.seedFolderPurge();
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await prepareFolderBatches(page, studio);
+  const name = "发布材料";
+  const dialog = await openFolderPurge(page, name);
+  const second = await page.context().newPage();
+  try {
+    await second.goto(studio.url);
+    await openTrash(second);
+    await restoreFolder(second, name).click();
+    await expect(second.getByText(`已恢复文件夹「${name}」。`, { exact: true })).toBeVisible();
+  } finally {
+    await second.close();
+  }
+  await button(dialog, "永久删除").click();
+  await expect(
+    dialog.getByText("删除范围已变化，请重新读取并确认。", { exact: true }),
+  ).toBeVisible();
+  await expect(button(dialog, "永久删除")).toBeDisabled();
+  await screenshot(page, testInfo, "recursive-folder-stale-confirmation");
+  const retry = button(dialog, "重新读取删除范围");
+  await retry.click();
+  await expect(dialog.getByRole("alert")).toHaveText("该文件夹已恢复。");
+  await expect(retry).toHaveCount(0);
+  await expect(button(dialog, "永久删除")).toBeDisabled();
+  await expect(button(dialog, "取消")).toBeFocused();
+  await screenshot(page, testInfo, "recursive-folder-restored-terminal");
+  await button(dialog, "取消").click();
+  await expect(dialog).toBeHidden();
+  await openReleaseArchive(page, studio);
+  await openFolder(page, name).click();
+  await expect(button(page, "打开白板：发布走查白板")).toBeEnabled();
+  await openFolder(page, "原型文档").click();
+  await openFolder(page, "复核资料").click();
+  await button(page, "打开 HTML 页面：交付说明 HTML").click();
+  await expect(
+    htmlPageFrame(page).getByRole("heading", { name: "交付说明", exact: true }),
+  ).toBeVisible();
+});
+
+test("[TRASH-FOLDER-09] 默认紧凑布局、卡片和窄窗口均能读取回收站并操作文件夹", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await studio.seedFolderPurge();
+  await page.emulateMedia({ colorScheme: "light" });
+  await prepareFolderBatches(page, studio);
+  await expect(folderBatches(page)).toHaveCount(3);
+  const works = page.getByRole("region", { name: "回收站作品", exact: true });
+  const board = works
+    .getByRole("article")
+    .filter({ has: button(page, "打开白板：已单独回收的备忘") });
+  const html = works
+    .getByRole("article")
+    .filter({ has: button(page, "打开 HTML 页面：单独回收的变更清单") });
+  const switchToGrid = button(page, "切换为卡片视图");
+  await expect(switchToGrid).toBeVisible();
+  await expect(works.getByText("名称", { exact: true }).first()).toBeVisible();
+  await expect(works.getByText("原位置", { exact: true }).first()).toBeVisible();
+  await expect(works.getByText("移入时间", { exact: true }).first()).toBeVisible();
+  await expect(works.getByText("操作", { exact: true }).first()).toBeVisible();
+  await expect(board.getByText("产品交付 / …", { exact: true })).toBeVisible();
+  await expect(html.getByRole("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/u);
+  for (const action of [
+    restoreFolder(page, "发布材料"),
+    button(page, "永久删除文件夹：发布材料"),
+    button(board, "恢复作品：已单独回收的备忘"),
+    button(board, "永久删除作品：已单独回收的备忘"),
+  ]) {
+    await expect(action).toBeVisible();
+    await expect(action).toHaveText("", { useInnerText: true });
+  }
+  const listBoard = await board.boundingBox();
+  const listHtml = await html.boundingBox();
+  expect(listBoard.x).toBeCloseTo(listHtml.x);
+  expect(Math.abs(listBoard.y - listHtml.y)).toBeGreaterThanOrEqual(listBoard.height - 1);
+  await screenshot(page, testInfo, "compact-wide-list-light");
+
+  await switchToGrid.click();
+  await expect(button(page, "切换为列表视图")).toBeVisible();
+  const gridBoard = await board.boundingBox();
+  const gridHtml = await html.boundingBox();
+  expect(gridBoard.y).toBeCloseTo(gridHtml.y);
+  expect(Math.abs(gridBoard.x - gridHtml.x)).toBeGreaterThan(200);
+  expect(listBoard.height).toBeLessThan(gridBoard.height / 2);
+  await expect(button(page, "永久删除文件夹：发布材料")).toBeEnabled();
+  await screenshot(page, testInfo, "compact-wide-grid-light");
+
+  await button(page, "切换为列表视图").click();
+  await page.setViewportSize({ width: 390, height: 760 });
+  const more = button(page, "更多操作：发布材料");
+  await expect(more).toBeVisible();
+  await expect(button(page, "永久删除文件夹：发布材料")).toHaveCount(0);
+  const action = await more.boundingBox();
+  expect(action.x).toBeGreaterThanOrEqual(0);
+  expect(action.x + action.width).toBeLessThanOrEqual(390);
+  await screenshot(page, testInfo, "compact-narrow-list-light");
+
+  await button(page, "切换为暗色主题").click();
+  await expect(button(page, "切换为明亮主题")).toBeVisible();
+  await screenshot(page, testInfo, "compact-narrow-list-dark");
+  await more.press("ArrowDown");
+  const menu = page.getByRole("menu", { name: "更多操作：发布材料", exact: true });
+  await expect(menu.getByRole("menuitem", { name: "恢复", exact: true })).toBeVisible();
+  await screenshot(page, testInfo, "compact-narrow-folder-actions");
+  await menu.getByRole("menuitem", { name: "永久删除", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "永久删除「发布材料」？", exact: true });
+  await expect(button(dialog, "永久删除")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(more).toBeFocused();
 });

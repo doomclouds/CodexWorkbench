@@ -1,5 +1,5 @@
 import { FolderDeleteDialog, FolderDeleteNotice } from './FolderDeleteDialog.js';
-import type { DeletedCatalogFolder } from '../../data/catalog/index.js';
+import type { FolderDeleteResult } from '../../data/catalog/index.js';
 import {
   useEffect,
   useEffectEvent,
@@ -529,7 +529,7 @@ export function WorkbenchSurface({
     folder: CatalogFolder;
     trigger: HTMLButtonElement;
   }>();
-  const [deletedFolder, setDeletedFolder] = useState<DeletedCatalogFolder>();
+  const [deletedFolder, setDeletedFolder] = useState<FolderDeleteResult>();
   const [folderNameTarget, setFolderNameTarget] = useState<FolderNameTarget>();
   const [moveTarget, setMoveTarget] = useState<MoveTarget>();
   const folderService = catalog.folders;
@@ -1070,6 +1070,14 @@ export function WorkbenchSurface({
     if (!deletedFolder || !catalog.folderLifecycle) {
       return null;
     }
+    if ('purgedBatchId' in deletedFolder) {
+      return (
+        <div className="studio-workbench-folder-notice">
+          <span role="status">文件夹回收已完成，随后已永久删除。</span>
+          <Button label="关闭提示" variant="ghost" onActivate={() => setDeletedFolder(undefined)} />
+        </div>
+      );
+    }
 
     return (
       <FolderDeleteNotice
@@ -1112,17 +1120,20 @@ export function WorkbenchSurface({
           }}
           restoreFocus={() => restoreActionFocus(deleteTarget.trigger)}
           onClose={() => setDeleteTarget(undefined)}
-          onDeleted={(batch) => {
-            const selected = browser.navigation.selectedFolderId;
-            const path = browser.library?.getPage(selected).page?.path;
-            if (
-              selected === batch.folder.folderId ||
-              (batch.recursive && path?.some((entry) => entry.folderId === batch.folder.folderId))
-            ) {
-              browser.select(batch.parentFolderId, [batch.parentFolderId]);
+          onDeleted={(result) => {
+            if (!('purgedBatchId' in result)) {
+              const selected = browser.navigation.selectedFolderId;
+              const path = browser.library?.getPage(selected).page?.path;
+              if (
+                selected === result.folder.folderId ||
+                (result.recursive &&
+                  path?.some((entry) => entry.folderId === result.folder.folderId))
+              ) {
+                browser.select(result.parentFolderId, [result.parentFolderId]);
+              }
             }
             setDeleteTarget(undefined);
-            setDeletedFolder(batch);
+            setDeletedFolder(result);
             refreshResults();
           }}
         />

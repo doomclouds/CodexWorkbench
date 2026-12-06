@@ -3,7 +3,12 @@ import { createBoardFixtures } from "./board-fixtures.mjs";
 import { seedBoards } from "./boards.mjs";
 import { recordVersionMoves } from "./history-topbar.mjs";
 import { createHtmlPageFixtures } from "./html-page.mjs";
-import { seedFolderRecovery, seedProjectLibrary } from "./project-library.mjs";
+import {
+  seedFolderPurge,
+  seedFolderRecovery,
+  seedProjectLibrary,
+  seedSameNameRecycledWorks,
+} from "./project-library.mjs";
 import { launchStudio } from "./runtime.mjs";
 import { readPreparedSvgPreviews, seedSvgBoard } from "./svg.mjs";
 import { registerTopbarOverlayRuntime } from "./topbar-overlays.mjs";
@@ -69,6 +74,8 @@ export const test = base.extend({
           seedBoards: (descriptors) => seedBoards(edition, runtime, descriptors),
           seedProjectLibrary: (options) => seedProjectLibrary(runtime, options),
           seedFolderRecovery: () => seedFolderRecovery(runtime),
+          seedFolderPurge: () => seedFolderPurge(runtime),
+          seedSameNameRecycledWorks: (title) => seedSameNameRecycledWorks(runtime, title),
           seedSvgBoard: (title, objects) => seedSvgBoard(runtime, title, objects),
           readPreparedSvgPreviews: (board, ids, edge) =>
             readPreparedSvgPreviews(runtime, board, ids, edge),

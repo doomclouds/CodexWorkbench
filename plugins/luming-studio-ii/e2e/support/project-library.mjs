@@ -209,6 +209,45 @@ export async function seedProjectLibrary(runtime, { unassigned = false } = {}) {
   return { pageId: merchantPage.pageId, sketchId: sketch.boardId };
 }
 
+export async function seedSameNameRecycledWorks(runtime, title) {
+  const { board, call, catalog, outcome, BoardLifecycleAction } = libraryFixture(runtime);
+  const { BoardSortOrder } = requireServer(
+    "@codexworkbench/luming-studio-ii-contracts/catalog/service",
+  );
+  const projects = ["商户端", "运营端"];
+  for (const label of projects) {
+    const entry = await board(title, {
+      hostRef: { hostId: "local", projectId: randomUUID(), label },
+    });
+    outcome(
+      await call(catalog.manageBoard, {
+        commandId: randomUUID(),
+        boardId: entry.boardId,
+        expectedEntryVersion: entry.entryVersion,
+        operation: { case: "lifecycle", value: BoardLifecycleAction.TRASH },
+      }),
+      "changed",
+    );
+  }
+
+  const { items } = await call(catalog.listWorks, {
+    query: title,
+    order: BoardSortOrder.RECENT,
+    pageSize: projects.length,
+    trashed: true,
+  });
+  assert.equal(items.length, projects.length);
+  return items.map(({ item, trashedAtMillis }) => {
+    assert.equal(item.case, "board");
+    assert.ok(projects.includes(item.value.projectName));
+    assert.notEqual(trashedAtMillis, undefined);
+    return {
+      project: item.value.projectName,
+      trashedAt: new Date(Number(trashedAtMillis)).toISOString(),
+    };
+  });
+}
+
 export async function seedFolderRecovery(runtime) {
   const { board, call, catalog, folder, html, outcome, BoardLifecycleAction, HtmlPageService } =
     libraryFixture(runtime);
@@ -256,4 +295,61 @@ export async function seedFolderRecovery(runtime) {
   const siblings = await folder("并列同名验证", merchant);
   await folder("同名兄弟目录", { ...merchant, parentFolderId: siblings });
   await folder("同名兄弟目录", { ...merchant, parentFolderId: siblings });
+}
+
+export async function seedFolderPurge(runtime) {
+  const { board, call, catalog, folder, html, outcome, BoardLifecycleAction, HtmlPageService } =
+    libraryFixture(runtime);
+  const { HtmlPageLifecycleAction } = requireServer(
+    "@codexworkbench/luming-studio-ii-contracts/html-pages/service",
+  );
+  const hostRef = { hostId: "local", projectId: randomUUID(), label: "产品交付" };
+  await board("产品交付主页", { hostRef });
+  const { project } = await call(catalog.resolveProject, { hostRef });
+  assert.ok(project?.projectId);
+  const scope = { projectId: project.projectId };
+  const archive = await folder("版本归档", scope);
+  const archived = { ...scope, parentFolderId: archive };
+  const recursive = await folder("发布材料", archived);
+  const design = await folder("原型文档", { ...scope, parentFolderId: recursive });
+  const review = await folder("复核资料", { ...scope, parentFolderId: design });
+  const removedRoot = await board("发布走查白板", { ...scope, folderId: recursive });
+  const removed = await board("设计对照白板", { ...scope, folderId: design });
+  const removedHtml = await html("交付说明 HTML", { ...scope, folderId: review }, "交付说明");
+  const independent = await board("已单独回收的备忘", { ...scope, folderId: review });
+  outcome(
+    await call(catalog.manageBoard, {
+      commandId: randomUUID(),
+      boardId: independent.boardId,
+      expectedEntryVersion: independent.entryVersion,
+      operation: { case: "lifecycle", value: BoardLifecycleAction.TRASH },
+    }),
+    "changed",
+  );
+  const independentHtml = await html("单独回收的变更清单", scope, "变更清单");
+  const { entry } = await call(HtmlPageService.method.manageHtmlPage, {
+    commandId: randomUUID(),
+    pageId: independentHtml.pageId,
+    expectedEntryVersion: independentHtml.entryVersion,
+    operation: { case: "lifecycle", value: HtmlPageLifecycleAction.TRASH },
+  });
+  assert.equal(entry?.pageId, independentHtml.pageId);
+
+  const dissolved = await folder("已移交的资料", archived);
+  const retainedFolder = await folder("保留的目录", { ...scope, parentFolderId: dissolved });
+  await board("上移保留的白板", { ...scope, folderId: dissolved });
+  await html("持续使用的 HTML", { ...scope, folderId: retainedFolder }, "持续使用");
+  await folder("空文件夹", archived);
+
+  const address = (parameter, id) => {
+    const url = new URL(runtime.url);
+    url.searchParams.set(parameter, id);
+    return { url: url.href };
+  };
+
+  return {
+    removedRoot: address("board", removedRoot.boardId),
+    removed: address("board", removed.boardId),
+    removedHtml: address("page", removedHtml.pageId),
+  };
 }

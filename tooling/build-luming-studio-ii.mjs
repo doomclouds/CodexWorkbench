@@ -351,6 +351,44 @@ async function verifyFolderRoundtrip(client, rpc, boardId) {
   assert.equal(read.structuredContent?.ok, true);
 }
 
+async function verifyFolderPurge(client, rpc, folderId) {
+  const { BoardCatalogService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/catalog/service',
+  );
+  const { previewFolderDelete, deleteFolder, previewFolderPurge, listDeletedFolders } =
+    BoardCatalogService.method;
+  const removal = await rpc(BoardCatalogService, previewFolderDelete, { folderId });
+  const trashCommand = {
+    folderId,
+    recursive: true,
+    expectedVersion: removal.preview.version,
+    commandId: 'packaged-folder-trash',
+  };
+  const { batch } = await rpc(BoardCatalogService, deleteFolder, trashCommand);
+  const { preview } = await rpc(BoardCatalogService, previewFolderPurge, {
+    batchId: batch.batchId,
+  });
+  assert.equal(preview.counts.boards, 2);
+  assert.equal(preview.counts.htmlPages, 1);
+  const purge = await client.callTool({
+    name: 'folder_manage',
+    arguments: {
+      action: 'purge',
+      batchId: batch.batchId,
+      expectedVersion: preview.version,
+      commandId: 'packaged-folder-purge',
+    },
+  });
+  assert.equal(purge.structuredContent?.data?.receipt?.batchId, batch.batchId);
+  const replay = await client.callTool({
+    name: 'folder_manage',
+    arguments: { action: 'delete', ...trashCommand },
+  });
+  assert.deepEqual(replay.structuredContent, { ok: true, data: { purgedBatchId: batch.batchId } });
+  const remaining = await rpc(BoardCatalogService, listDeletedFolders, { pageSize: 10 });
+  assert.ok(!remaining.batches.some((entry) => entry.batchId === batch.batchId));
+}
+
 async function verifyArchiveRoundtrip(client, sessionId) {
   const { fromBinary } = requireServer('@bufbuild/protobuf');
   const { ImportBoardArchiveResponseSchema } = requireServer(
@@ -954,6 +992,7 @@ async function protocolSmoke(client, dataRoot, install) {
   const sessionId = await openWorkbench(client);
   const rpc = createAppRpc(client, sessionId);
   await verifyWorkbenchWorks(rpc, closed, pageId, pageSource);
+  await verifyFolderPurge(client, rpc, closed.folderId);
   const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
   await verifyFolderRoundtrip(client, rpc, boardId);
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);

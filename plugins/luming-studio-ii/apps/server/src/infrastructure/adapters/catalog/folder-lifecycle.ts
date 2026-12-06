@@ -12,6 +12,17 @@ import {
   type FolderWorkKind,
 } from './folder-impact.js';
 import { placeBoard, readFolder } from './folder-storage.js';
+import { folderAfterPurge } from '../library-placement/index.js';
+import { rememberRestoredLiftDestination } from './folder-lift-destinations.js';
+import {
+  differentFolderCommand,
+  folderPurgeImpact,
+  purgedFolderCommandUsed,
+  purgeFolderBatch,
+  replayPurgedFolderDelete,
+  type PurgeFolderWork,
+  type ReadTrashedFolderHtmlPages,
+} from './folder-purge.js';
 
 type BoardLifecycle = (
   db: SqliteConnection,
@@ -161,12 +172,26 @@ function changeParent(db: SqliteConnection, actor: string, folder: string, paren
   );
 }
 
-function differentCommand(): never {
-  throw new CatalogLibraryError(409, '操作标识已被另一项请求使用。');
-}
-
 function movedMember(): never {
   throw new CatalogLibraryError(409, '原成员已被移动或删除，无法撤销这次整理。');
+}
+
+function restoreLiftedFolders(db: SqliteConnection, actor: string, batch: DeletedCatalogFolder) {
+  const lifted = db
+    .prepare(`SELECT f.folder_id, CASE WHEN d.batch_id IS NULL THEN $parent ELSE d.folder_id END AS destination
+      FROM catalog_folder_batch_folders f LEFT JOIN catalog_folder_lift_destinations d
+        ON d.actor_id=f.actor_id AND d.batch_id=f.batch_id AND d.kind='folder' AND d.member_id=f.folder_id
+      WHERE f.actor_id=$actor AND f.batch_id=$batch AND f.hidden=0`)
+    .all({ $actor: actor, $batch: batch.batchId, $parent: batch.parentFolderId ?? null });
+
+  for (const item of lifted) {
+    const id = storedString(item.folder_id);
+    const current = readFolder(db, actor, id);
+    if (!current || current.parentFolderId !== optionalString(item.destination)) {
+      movedMember();
+    }
+    changeParent(db, actor, id, batch.folder.folderId);
+  }
 }
 
 export function createFolderLifecycleRepository(
@@ -174,11 +199,28 @@ export function createFolderLifecycleRepository(
   fingerprint: (value: string) => string,
   board: BoardLifecycle,
   htmlPage: ChangeFolderHtmlPage,
+  purgeWork: PurgeFolderWork,
+  readHtmlPages: ReadTrashedFolderHtmlPages,
   onChanged?: () => void,
 ): FolderLifecycleRepository {
   return {
     previewFolderDelete: (actor, folderId) =>
       database.read((db) => folderImpact(db, actor, folderId, fingerprint).preview),
+    previewFolderPurge: (actor, batchId) =>
+      database.read(
+        (db) => folderPurgeImpact(db, actor, batchId, fingerprint, readHtmlPages).preview,
+      ),
+    purgeFolder(actor, command) {
+      validateCommand(command.commandId);
+      const { result, changed } = database.write((db) =>
+        purgeFolderBatch(db, actor, command, fingerprint, purgeWork, readHtmlPages),
+      );
+
+      if (changed) {
+        onChanged?.();
+      }
+      return result;
+    },
     deleteFolder(actor, command, now) {
       validateCommand(command.commandId);
       const { recursive } = command;
@@ -188,16 +230,28 @@ export function createFolderLifecycleRepository(
         const prior = batchById(db, actor, command.commandId);
         if (prior) {
           if (prior.signature !== signature) {
-            differentCommand();
+            differentFolderCommand();
           }
           return readBatch(prior);
         }
+
+        const purged = replayPurgedFolderDelete(
+          db,
+          actor,
+          command.commandId,
+          fingerprint(signature),
+        );
+
+        if (purged) {
+          return purged;
+        }
+
         if (
           db
             .prepare('SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND restore_command=?')
             .get(actor, command.commandId)
         ) {
-          differentCommand();
+          differentFolderCommand();
         }
         const { preview, works, dirs, children, directWorks, path, project } = folderImpact(
           db,
@@ -247,10 +301,14 @@ export function createFolderLifecycleRepository(
         const rememberWork = db.prepare(
           'INSERT INTO catalog_folder_batch_works(actor_id,batch_id,kind,work_id,inherited) VALUES(?,?,?,?,?)',
         );
+        const rememberWorkOrigin = db.prepare(
+          'INSERT INTO catalog_folder_batch_work_origins(actor_id,batch_id,kind,work_id,folder_id) VALUES(?,?,?,?,?)',
+        );
 
         for (const work of recursive ? works : directWorks) {
           rememberWork.run(actor, batchId, work.kind, work.id, Number(recursive));
           if (recursive) {
+            rememberWorkOrigin.run(actor, batchId, work.kind, work.id, work.folderId);
             changeState(db, actor, work.kind, work.id, true, now, board, htmlPage);
           } else {
             moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, htmlPage);
@@ -283,15 +341,16 @@ export function createFolderLifecycleRepository(
         }
 
         if (
+          purgedFolderCommandUsed(db, actor, command.commandId) ||
           db
             .prepare(
               'SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND (batch_id=? OR restore_command=?)',
             )
             .get(actor, command.commandId, command.commandId)
         ) {
-          differentCommand();
+          differentFolderCommand();
         }
-        const parent = batch.parentFolderId;
+        const parent = folderAfterPurge(db, actor, batch.parentFolderId);
         if (parent && !readFolder(db, actor, parent)) {
           throw new CatalogLibraryError(409, '请先恢复原父文件夹。');
         }
@@ -311,7 +370,10 @@ export function createFolderLifecycleRepository(
               $actor: actor,
               $parent: parent ?? null,
               $name: batch.folder.name,
-              $allowed: optionalString(row.same_name_siblings_json) ?? '[]',
+              $allowed:
+                parent === batch.parentFolderId
+                  ? (optionalString(row.same_name_siblings_json) ?? '[]')
+                  : '[]',
               $batch: batch.batchId,
             })
         ) {
@@ -319,10 +381,11 @@ export function createFolderLifecycleRepository(
         }
 
         const works = db
-          .prepare(
-            'SELECT kind,work_id FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?',
-          )
-          .all(actor, batch.batchId);
+          .prepare(`SELECT w.kind,w.work_id,CASE WHEN d.batch_id IS NULL THEN $parent ELSE d.folder_id END AS destination
+            FROM catalog_folder_batch_works w LEFT JOIN catalog_folder_lift_destinations d
+              ON d.actor_id=w.actor_id AND d.batch_id=w.batch_id AND d.kind=w.kind AND d.member_id=w.work_id
+            WHERE w.actor_id=$actor AND w.batch_id=$batch`)
+          .all({ $actor: actor, $batch: batch.batchId, $parent: batch.parentFolderId ?? null });
 
         for (const work of works) {
           const kind = folderWorkKind(work.kind);
@@ -332,27 +395,25 @@ export function createFolderLifecycleRepository(
             changeState(db, actor, kind, id, false, now, board, htmlPage);
           } else {
             const current = currentPlacement(db, actor, kind, id);
-            if (!current || current.folder_id !== (parent ?? null)) {
+            if (!current || current.folder_id !== work.destination) {
               movedMember();
             }
             moveWork(db, actor, kind, id, batch.folder.folderId, now, htmlPage);
           }
         }
         if (!batch.recursive) {
-          const lifted = db
-            .prepare(
-              'SELECT folder_id FROM catalog_folder_batch_folders WHERE actor_id=? AND batch_id=? AND hidden=0',
-            )
-            .all(actor, batch.batchId);
-
-          for (const item of lifted) {
-            const id = storedString(item.folder_id);
-            const current = readFolder(db, actor, id);
-            if (!current || current.parentFolderId !== parent) {
-              movedMember();
-            }
-            changeParent(db, actor, id, batch.folder.folderId);
-          }
+          restoreLiftedFolders(db, actor, batch);
+        }
+        if (batch.parentFolderId && parent !== batch.parentFolderId) {
+          changeParent(db, actor, batch.folder.folderId, parent);
+          rememberRestoredLiftDestination(
+            db,
+            actor,
+            'folder',
+            batch.folder.folderId,
+            batch.parentFolderId,
+            parent,
+          );
         }
         db.prepare('DELETE FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?').run(
           actor,
@@ -362,6 +423,9 @@ export function createFolderLifecycleRepository(
           actor,
           batch.batchId,
         );
+        db.prepare(
+          'DELETE FROM catalog_folder_lift_destinations WHERE actor_id=? AND batch_id=?',
+        ).run(actor, batch.batchId);
         db.prepare(
           'UPDATE catalog_folder_batches SET restore_command=? WHERE actor_id=? AND batch_id=?',
         ).run(command.commandId, actor, batch.batchId);

@@ -52,6 +52,8 @@ const scopedFixtureMethods = new Map(
       ["workbench/project-library", "workbench/project-search", "workbench/project-tags"],
     ],
     ["seedFolderRecovery", ["recycle-bin/folders"]],
+    ["seedFolderPurge", ["recycle-bin/folders"]],
+    ["seedSameNameRecycledWorks", ["recycle-bin/page"]],
     ["readHtmlPageNotes", ["workbench/html-pages"]],
     ["saveHtmlPage", ["workbench/html-pages"]],
     ["moveFixtureChildFolderToRoot", ["workbench/folders"]],
@@ -65,6 +67,7 @@ const whiteboardFixtureMethods = new Set([
 const boardSeedMethods = new Set(["seedBoards", "seedBasicBoard", "seedSvgBoard"]);
 const scopedFixtureImports = new Map(
   [
+    ["recycle-bin/folders", ["htmlPageFrame"]],
     ["recycle-bin/retry", ["failNextRecycleBinRead"]],
     ["workbench/browse", ["failNextWorkbenchRead"]],
     ["workbench/create", ["interceptNextBoardCreation"]],

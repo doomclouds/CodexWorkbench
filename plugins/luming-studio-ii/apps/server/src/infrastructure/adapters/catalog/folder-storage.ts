@@ -70,11 +70,13 @@ export function saveFolder(
   if (
     connection
       .prepare(
-        'SELECT 1 FROM catalog_folder_batch_folders WHERE actor_id=? AND folder_id=? AND hidden=1',
+        `SELECT 1 FROM catalog_folders f WHERE f.actor_id=? AND f.folder_id=? AND NOT EXISTS (
+          SELECT 1 FROM catalog_active_folders a WHERE a.actor_id=f.actor_id AND a.folder_id=f.folder_id
+        )`,
       )
       .get(actorId, folderId)
   ) {
-    throw new CatalogLibraryError(409, '文件夹已移除，请先恢复原文件夹。');
+    throw new CatalogLibraryError(409, '该文件夹标识已被移除的文件夹占用。');
   }
 
   connection

@@ -3,6 +3,16 @@ import { projectPath, serverRoot } from './project-paths.mjs';
 const adapters = 'src/infrastructure/adapters/';
 const boardWriters = new Set(['whiteboard', 'catalog', 'board-registration']);
 const htmlNoteTables = new Set(['html_note_receipts', 'html_deleted_note_receipts']);
+const catalogFolderLifecycleTables = new Set([
+  'catalog_folder_batches',
+  'catalog_folder_batch_origins',
+  'catalog_folder_batch_folders',
+  'catalog_folder_batch_works',
+  'catalog_folder_batch_work_origins',
+  'catalog_folder_purge_receipts',
+  'catalog_folder_lift_destinations',
+  'catalog_purged_folders',
+]);
 const tableOperations = new Set(['alter', 'drop', 'create']);
 const staticTargets = new Set(['catalog', 'html-pages', 'library-placement']);
 const sqlToken =
@@ -11,6 +21,45 @@ const unknown = '\ufffd';
 
 function joinSql(prefixes, suffixes) {
   return prefixes.flatMap((prefix) => suffixes.map((suffix) => prefix + suffix));
+}
+
+function localBinding(node, source) {
+  for (let scope = source.getScope(node); scope; scope = scope.upper) {
+    const binding = scope.set.get(node.name);
+    if (binding) {
+      return binding;
+    }
+  }
+}
+
+function staticReturn(callee, source) {
+  const binding = localBinding(callee, source);
+  const definition = binding?.defs[0];
+  if (definition?.type === 'FunctionName' && binding.references.some((ref) => ref.isWrite())) {
+    return;
+  }
+
+  const fn = definition?.parent?.kind === 'const' ? definition.node.init : definition?.node;
+  const isFunction = [
+    'ArrowFunctionExpression',
+    'FunctionDeclaration',
+    'FunctionExpression',
+  ].includes(fn?.type);
+
+  if (!isFunction || fn.async || fn.generator) {
+    return;
+  }
+  if (fn.params.length !== 0) {
+    return;
+  }
+  if (fn.body.type !== 'BlockStatement') {
+    return fn.body;
+  }
+
+  const [statement] = fn.body.body;
+  if (fn.body.body.length === 1 && statement.type === 'ReturnStatement') {
+    return statement.argument;
+  }
 }
 
 function sqlValues(node, source, depth = 0) {
@@ -39,14 +88,17 @@ function sqlValues(node, source, depth = 0) {
   }
 
   if (node.type === 'Identifier') {
-    for (let scope = source.getScope(node); scope; scope = scope.upper) {
-      const binding = scope.set.get(node.name);
-      if (binding) {
-        const [definition] = binding.defs;
-        return definition?.parent?.kind === 'const' ? values(definition.node.init) : [unknown];
-      }
-    }
+    const definition = localBinding(node, source)?.defs[0];
+    return definition?.parent?.kind === 'const' ? values(definition.node.init) : [unknown];
   }
+  if (
+    node.type === 'CallExpression' &&
+    node.callee.type === 'Identifier' &&
+    !node.arguments.length
+  ) {
+    return values(staticReturn(node.callee, source));
+  }
+
   return [unknown];
 }
 
@@ -92,6 +144,9 @@ function* writeTargets(sql) {
 function ownsTable(adapter, table) {
   if (table === 'html_pages' || table.startsWith('html_page_') || htmlNoteTables.has(table)) {
     return adapter === 'html-pages';
+  }
+  if (catalogFolderLifecycleTables.has(table)) {
+    return adapter === 'catalog';
   }
 
   return table !== 'boards' || boardWriters.has(adapter);

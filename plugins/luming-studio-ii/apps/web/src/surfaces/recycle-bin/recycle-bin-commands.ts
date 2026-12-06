@@ -13,6 +13,8 @@ export interface RecycleTarget {
   readonly key: string;
   readonly expectedEntryVersion: bigint;
   readonly title: string;
+  readonly projectName?: string;
+  readonly trashedAtMillis?: bigint;
   readonly canManage: boolean;
 }
 
@@ -50,6 +52,8 @@ export function toRecycleTarget(work: CatalogWorkItem): RecycleTarget {
     key: kind + ':' + id,
     expectedEntryVersion: entry.entryVersion,
     title: entry.title,
+    projectName: entry.projectName,
+    trashedAtMillis: work.trashedAtMillis,
     canManage: entry.canManage === true,
   };
 }

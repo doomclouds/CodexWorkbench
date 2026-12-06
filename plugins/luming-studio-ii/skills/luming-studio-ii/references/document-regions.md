@@ -6,6 +6,8 @@
 
 ## 读取并局部修改
 
+给调研段落附证据时，在该块的 `content` 数组里放链接片段，例如 `{"type":"link","href":"https://linear.app/docs/filters","content":[{"type":"text","text":"Linear 官方筛选说明","styles":{}}]}`。保存后按该版次读回链接标题和实际地址。
+
 1. `artifact_read mode: "objects", ids: [文档ID]` 读取外框、标题和当前 `payloadVersion`，大正文用 `blocks`、`elementId` 取页，也可带真实 `blockIds` 精读。`blocks` 保留各返回块的 `children`。全树编辑前通过原文页或未筛选的块页收齐根块及嵌套结构，按原顺序还原。
 2. 保留改动之外的块、顺序、子树、属性和样式。在读到的原始 JSON 上按 `blockId` 局部计算新增、修改、移动或删除。新增用唯一的稳定 ID，移动沿用原块和子树身份。部分 `props` 修改也保留该块其余属性。
 3. 用 `artifact_activity` 声明该文档对象。将计算出的完整文档负载交给 `artifact_apply.operations[].content.document`，并提供实际读取的 `expectedPayloadVersion`。II 的该工具接收完整负载，段落局部修改体现在所构造的块树差异中。它使用对象级正文 CAS，与其他成员同编时须比较新旧内容，保留各自改动后再提交。

@@ -12,10 +12,15 @@ import {
   packWhiteboardBackup,
 } from '../infrastructure/adapters/archives/index.js';
 import { readBoardAccess } from '../infrastructure/adapters/authorization/index.js';
-import { createCatalogRepository } from '../infrastructure/adapters/catalog/index.js';
+import {
+  createCatalogRepository,
+  rememberRestoredLiftDestination,
+} from '../infrastructure/adapters/catalog/index.js';
 import { createFeedbackRepository } from '../infrastructure/adapters/feedback/index.js';
 import {
   changeHtmlPageInFolder,
+  purgeHtmlPage,
+  readTrashedFolderHtmlPages,
   createHtmlPageRepository,
   renderHtmlThumbnail,
 } from '../infrastructure/adapters/html-pages/index.js';
@@ -212,6 +217,8 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       recordBoardLifecycleVersion,
       recordAgentBoardCreationVersion,
       changeHtmlPageInFolder,
+      purgeHtmlPage,
+      readTrashedFolderHtmlPages,
       catalogChanges.publish,
       enqueueBoard,
     );
@@ -221,7 +228,19 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       fingerprint: digest,
     });
     const htmlPageApplication = createHtmlPageApplication(
-      createHtmlPageRepository(database, catalogChanges.publish),
+      createHtmlPageRepository(
+        database,
+        (connection, actorId, pageId, original, destination) =>
+          rememberRestoredLiftDestination(
+            connection,
+            actorId,
+            'htmlPage',
+            pageId,
+            original,
+            destination,
+          ),
+        catalogChanges.publish,
+      ),
       {
         now: Date.now,
         newPageId: randomUUID,

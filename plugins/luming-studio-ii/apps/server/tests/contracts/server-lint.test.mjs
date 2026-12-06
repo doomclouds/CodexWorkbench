@@ -2158,3 +2158,47 @@ test('checks each conditional SQL write without treating log text as SQL', async
     deepEqual(await inspect(file, query), [{ ruleId: sqliteWriteOwner, messageId: 'owner' }]);
   }
 });
+
+test('keeps folder lifecycle table changes with the catalog adapter', async () => {
+  const placement = 'src/infrastructure/adapters/library-placement/restorable-folder.ts';
+  const catalogFile = catalogAdapter + 'folder-purge.ts';
+  const htmlFile = htmlPagesAdapter + 'writes.ts';
+  const reads = 'db.prepare("SELECT folder_id FROM catalog_purged_folders").all();';
+  deepEqual(await inspect(placement, reads), []);
+
+  const statements = [
+    'db.exec("CREATE TABLE IF NOT EXISTS catalog_folder_batch_work_origins(id)");',
+    'db.exec("ALTER TABLE catalog_folder_purge_receipts ADD COLUMN scope TEXT");',
+    'db.prepare("WITH member(id) AS (VALUES (?)) DELETE FROM catalog_folder_batch_works");',
+    'db.prepare("DELETE FROM catalog_folder_batch_folders WHERE folder_id = ?");',
+    'db.prepare("DELETE FROM catalog_folder_batch_origins WHERE batch_id = ?");',
+    'db.prepare("DELETE FROM catalog_folder_batches WHERE batch_id = ?");',
+    'db.prepare("INSERT OR IGNORE INTO catalog_purged_folders VALUES (?, ?)");',
+    'db.prepare("UPDATE catalog_folder_lift_destinations SET folder_id = ?");',
+  ];
+
+  for (const sql of statements) {
+    deepEqual(await inspect(catalogFile, sql), []);
+    for (const file of [htmlFile, placement, 'src/bootstrap/index.ts']) {
+      deepEqual(await inspect(file, sql), [{ ruleId: sqliteWriteOwner, messageId: 'owner' }]);
+    }
+  }
+});
+
+test('checks static SQL returned by a local function', async () => {
+  const file = catalogAdapter + 'folder-purge.ts';
+  const positive = `const statement = () => "SELECT folder_id FROM html_pages WHERE page_id=?";
+db.prepare(statement()).all(id);`;
+  const negative = [
+    `const statement = () => "DELETE FROM html_pages WHERE page_id=?";
+db.prepare(statement()).run(id);`,
+    `function statement() { return "DELETE FROM html_pages WHERE page_id=?"; }
+
+db.prepare(statement()).run(id);`,
+  ];
+
+  deepEqual(await inspect(file, positive), []);
+  for (const sql of negative) {
+    deepEqual(await inspect(file, sql), [{ ruleId: sqliteWriteOwner, messageId: 'owner' }]);
+  }
+});

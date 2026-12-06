@@ -1,5 +1,8 @@
 import { act } from 'react';
 import { expect, it } from 'vitest';
+import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
+import { BoardCatalogService as WireCatalog } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import { createBoardCatalogService } from '../../src/data/catalog/index.js';
 import type {
   BoardCatalogService,
   CatalogFolderLifecycle,
@@ -13,6 +16,10 @@ import { createControlFixture } from '../support/render-control.js';
 type DeleteCommand = Parameters<CatalogFolderLifecycle['delete']>[0];
 type ReadBatchesRequest = Parameters<CatalogFolderLifecycle['list']>[0];
 type RestoreCommand = Parameters<CatalogFolderLifecycle['restore']>[0];
+type PurgeCommand = Parameters<CatalogFolderLifecycle['purge']>[0];
+type FolderPurgeMethods = Pick<CatalogFolderLifecycle, 'previewPurge' | 'purge'>;
+type RecycleFixtureLifecycle = Omit<CatalogFolderLifecycle, keyof FolderPurgeMethods> &
+  Partial<FolderPurgeMethods>;
 
 const folder = { folderId: 'folder-1', name: '走查记录' };
 const project = { folderId: 'project-1', projectId: 'project-1', name: '商户端' };
@@ -84,11 +91,11 @@ async function click(root: ParentNode, name: string | RegExp) {
 
 function renderLibrary(
   fixture: ReturnType<typeof createControlFixture>,
-  service: CatalogFolderLifecycle,
+  service: Omit<CatalogFolderLifecycle, 'previewPurge' | 'purge'>,
   layout: 'list' | 'grid' = 'list',
 ) {
   const catalog: BoardCatalogService = {
-    folderLifecycle: service,
+    folderLifecycle: { ...service, previewPurge: unexpected, purge: unexpected },
     listBoards: async () => ({ boards: [] }),
     createBoard: unexpected,
     getReceipt: unexpected,
@@ -229,6 +236,48 @@ it('blocks lifting conflicting folder names and retries the same scoped recursiv
       commandId: 'command-1',
     });
     expect(submitted[1]).toEqual(submitted[0]);
+  } finally {
+    fixture.dispose();
+  }
+});
+
+it('reports an already purged folder after replaying a delete with a lost response', async () => {
+  const fixture = createControlFixture();
+  const method = WireCatalog.method.deleteFolder;
+  const submitted: DeleteCommand[] = [];
+  const { folderLifecycle } = createBoardCatalogService(async (path, bytes) => {
+    expect(path).toBe('/' + method.parent.typeName + '/' + method.name);
+    const { folderId, commandId, expectedVersion, recursive } = fromBinary(method.input, bytes);
+    submitted.push({ folderId, commandId, expectedVersion, recursive: recursive === true });
+    if (submitted.length === 1) {
+      throw new Error('网络已断开');
+    }
+
+    return toBinary(method.output, create(method.output, { purgedBatchId: commandId }));
+  });
+
+  if (!folderLifecycle) {
+    throw new Error('没有文件夹操作');
+  }
+
+  try {
+    await renderLibrary(fixture, {
+      preview: async () => preview,
+      delete: (input, signal) => folderLifecycle.delete(input, signal),
+      restore: unexpected,
+      list: unexpected,
+    });
+    const dialog = await openDeleteDialog(fixture.host);
+    await click(dialog, '删除文件夹');
+    expect(dialog.textContent).toContain('网络已断开');
+
+    await click(dialog, '删除文件夹');
+    expect(submitted).toEqual([submitted[0], submitted[0]]);
+    expect(fixture.host.querySelector('dialog[open]')).toBeNull();
+    expect(fixture.host.textContent).toContain('文件夹回收已完成，随后已永久删除。');
+    expect(fixture.host.textContent).not.toContain('撤销');
+    await click(fixture.host, '关闭提示');
+    expect(fixture.host.textContent).not.toContain('随后已永久删除');
   } finally {
     fixture.dispose();
   }
@@ -453,12 +502,13 @@ it('keeps the selected folder on transient failures and falls back after confirm
 
 function renderRecycleBin(
   fixture: ReturnType<typeof createControlFixture>,
-  folderLifecycle: CatalogFolderLifecycle,
+  folderLifecycle: RecycleFixtureLifecycle,
 ) {
+  let sequence = 0;
   return act(async () =>
     fixture.render(
       <RecycleBinSurface
-        folderLifecycle={folderLifecycle}
+        folderLifecycle={{ previewPurge: unexpected, purge: unexpected, ...folderLifecycle }}
         management={{
           listTrashedBoards: async () => ({ boards: [] }),
           getReceipt: unexpected,
@@ -466,7 +516,7 @@ function renderRecycleBin(
           purgeBoards: unexpected,
         }}
         preferences={preferences}
-        createCommandId={() => 'restore-1'}
+        createCommandId={() => 'restore-' + ++sequence}
         onBack={noop}
       />,
     ),
@@ -478,10 +528,10 @@ it('restores a folder batch from the recycle bin without purging unrelated works
   let restored = false;
   let readCount = 0;
   const submitted: RestoreCommand[] = [];
-  const folderLifecycle: CatalogFolderLifecycle = {
+  const folderLifecycle = {
     preview: unexpected,
     delete: unexpected,
-    async restore(input) {
+    async restore(input: RestoreCommand) {
       submitted.push(input);
       if (submitted.length === 1) {
         throw requestError(409);
@@ -550,6 +600,7 @@ it('distinguishes same-name batches across cursor pages and keeps the other fold
     await renderRecycleBin(fixture, {
       preview: unexpected,
       delete: unexpected,
+      previewPurge: async ({ batchId }) => ({ batchId, counts, version: 'current' }),
       async list(input) {
         requests.push(input);
         if (submitted.length) {
@@ -574,23 +625,193 @@ it('distinguishes same-name batches across cursor pages and keeps the other fold
     const customer = /^恢复文件夹：走查记录.*原项目：用户端.*原位置：用户端.*删除于 /;
     expect(getButton(fixture.host, merchant)).toBeDefined();
     expect(getButton(fixture.host, customer)).toBeDefined();
-    expect(fixture.host.textContent).toContain('原项目：名称不可用');
-    expect(fixture.host.textContent).toContain('原位置：未记录');
+    expect(fixture.host.textContent).toContain('名称不可用 / 未记录');
+    expect(fixture.host.textContent).toContain('商户端 / 归档');
     expect(getButton(fixture.host, /^恢复文件夹：走查记录.*批次 batch-legacy$/)).toBeDefined();
     expect(getButton(fixture.host, /^恢复文件夹：走查记录.*批次 batch-legacy-2$/)).toBeDefined();
     expect(fixture.host.querySelector<HTMLTimeElement>('article time')?.dateTime).toBe(
       new Date(Number(batch.trashedAtMillis)).toISOString(),
     );
 
+    expect(
+      fixture.host.querySelector('.studio-recycle-folder-disambiguation')?.textContent,
+    ).toContain('商户端 / 归档');
+    await click(fixture.host, /^永久删除文件夹：走查记录.*原项目：商户端/);
+    expect(fixture.host.querySelector('dialog')?.textContent).toContain(
+      '原项目：商户端 · 原位置：商户端 / 归档',
+    );
+    await click(fixture.host, '取消');
+
     await click(fixture.host, merchant);
     expect(submitted).toEqual([{ batchId: firstBatch.batchId, commandId: 'restore-1' }]);
-    expect(fixture.host.textContent).not.toContain('原项目：商户端');
+    expect(fixture.host.textContent).not.toContain('商户端 / 归档');
     expect(getButton(fixture.host, customer).disabled).toBe(true);
     expect(fixture.host.textContent).not.toContain('回收站为空');
     await act(async () => resumeRefresh());
     expect(getButton(fixture.host, customer).disabled).toBe(false);
   } finally {
     resumeRefresh();
+    fixture.dispose();
+  }
+});
+
+it('blocks permanent deletion until a fresh preview is read and confirmed', async () => {
+  const fixture = createControlFixture();
+  let previewCalls = 0;
+  let purged = false;
+  const submitted: PurgeCommand[] = [];
+
+  try {
+    await renderRecycleBin(fixture, {
+      preview: unexpected,
+      delete: unexpected,
+      restore: unexpected,
+      list: async () => ({ batches: purged ? [] : [batch] }),
+      async previewPurge({ batchId }) {
+        previewCalls++;
+        if (previewCalls === 1) {
+          throw new Error('连接中断');
+        }
+
+        return {
+          batchId,
+          counts: { ...counts, boards: previewCalls === 2 ? 2 : 1 },
+          version: 'version-' + previewCalls,
+        };
+      },
+      async purge(input) {
+        submitted.push(input);
+        if (input.expectedVersion === 'version-2') {
+          throw requestError(409);
+        }
+
+        purged = true;
+        return { batchId: input.batchId, counts: { ...counts, boards: 1 } };
+      },
+    });
+
+    const { host } = fixture;
+    await click(host, '永久删除文件夹：走查记录');
+    expect(host.querySelector('dialog')?.textContent).toContain('读取删除范围失败。连接中断');
+    expect(getButton(host, '永久删除').disabled).toBe(true);
+    expect(submitted).toEqual([]);
+
+    await click(host, '重新读取删除范围');
+    expect(host.querySelector('dialog')?.textContent).toContain(
+      '1 个子文件夹、2 幅白板和 1 个 HTML 页面',
+    );
+    await click(host, '永久删除');
+    expect(host.querySelector('dialog')?.textContent).toContain(
+      '删除范围已变化，请重新读取并确认。',
+    );
+    expect(getButton(host, '永久删除').disabled).toBe(true);
+    expect(submitted).toHaveLength(1);
+
+    await click(host, '重新读取删除范围');
+    expect(host.querySelector('dialog')?.textContent).toContain(
+      '1 个子文件夹、1 幅白板和 1 个 HTML 页面',
+    );
+    await click(host, '永久删除');
+    expect(submitted).toEqual([
+      { batchId: batch.batchId, commandId: 'restore-1', expectedVersion: 'version-2' },
+      { batchId: batch.batchId, commandId: 'restore-2', expectedVersion: 'version-3' },
+    ]);
+    expect(host.querySelector('dialog')).toBeNull();
+    expect(host.textContent).toContain('已永久删除文件夹「走查记录」');
+    expect(host.querySelector('.studio-recycle-folder')).toBeNull();
+    expect(document.activeElement).toBe(getButton(host, '返回 Luming Studio II'));
+  } finally {
+    fixture.dispose();
+  }
+});
+
+it('explains dissolved-folder deletion and retries a lost reply with the same command', async () => {
+  const fixture = createControlFixture();
+  const dissolved = { ...batch, recursive: false };
+  const submitted: PurgeCommand[] = [];
+
+  try {
+    await renderRecycleBin(fixture, {
+      preview: unexpected,
+      delete: unexpected,
+      restore: unexpected,
+      list: async () => ({ batches: submitted.length > 1 ? [] : [dissolved] }),
+      previewPurge: async ({ batchId }) => ({ batchId, counts: emptyContents, version: 'record' }),
+      async purge(input) {
+        submitted.push(input);
+        if (submitted.length === 1) {
+          throw new Error('连接中断');
+        }
+
+        return { batchId: input.batchId, counts: emptyContents };
+      },
+    });
+
+    const { host } = fixture;
+    const trigger = getButton(host, '永久删除文件夹：走查记录');
+    await click(host, '永久删除文件夹：走查记录');
+    expect(host.querySelector('dialog')?.textContent).toContain(
+      '该文件夹已解散。仅删除恢复记录，已移出的作品会保留。',
+    );
+    await click(host, '取消');
+    expect(document.activeElement).toBe(trigger);
+    expect(submitted).toEqual([]);
+
+    await click(host, '永久删除文件夹：走查记录');
+    await click(host, '永久删除');
+    expect(host.querySelector('dialog')?.textContent).toContain('永久删除结果待确认，请重试。');
+    await click(host, '永久删除');
+    expect(submitted).toEqual([
+      { batchId: batch.batchId, commandId: 'restore-1', expectedVersion: 'record' },
+      { batchId: batch.batchId, commandId: 'restore-1', expectedVersion: 'record' },
+    ]);
+    expect(host.textContent).toContain('已永久删除文件夹「走查记录」');
+  } finally {
+    fixture.dispose();
+  }
+});
+
+it('stops offering another preview after the deletion batch was restored', async () => {
+  const fixture = createControlFixture();
+  let restored = false;
+  let previews = 0;
+  const submitted: PurgeCommand[] = [];
+
+  try {
+    await renderRecycleBin(fixture, {
+      preview: unexpected,
+      delete: unexpected,
+      restore: unexpected,
+      list: async () => ({ batches: restored ? [] : [batch] }),
+      async previewPurge({ batchId }) {
+        previews++;
+        if (restored) {
+          throw requestError(409);
+        }
+
+        return { batchId, counts, version: 'before-restore' };
+      },
+      async purge(input) {
+        submitted.push(input);
+        restored = true;
+        throw requestError(409);
+      },
+    });
+
+    const { host } = fixture;
+    await click(host, '永久删除文件夹：走查记录');
+    await click(host, '永久删除');
+    await click(host, '重新读取删除范围');
+    expect(host.querySelector('dialog [role="alert"]')?.textContent).toBe('该文件夹已恢复。');
+    expect(getButton(host, '永久删除').disabled).toBe(true);
+    expect(document.activeElement).toBe(getButton(host, '取消'));
+    expect(host.querySelector('dialog')?.textContent).not.toContain('重新读取删除范围');
+    expect(previews).toBe(2);
+    expect(submitted).toHaveLength(1);
+    await click(host, '取消');
+    expect(host.querySelector('.studio-recycle-folder')).toBeNull();
+    expect(document.activeElement).toBe(getButton(host, '返回 Luming Studio II'));
+  } finally {
     fixture.dispose();
   }
 });

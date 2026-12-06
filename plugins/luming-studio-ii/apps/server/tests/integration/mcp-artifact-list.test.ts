@@ -1227,6 +1227,136 @@ test('manages folders and board placement over MCP before opening any workbench 
   }
 });
 
+test('folder tools preserve the exact recycle batch selected from the panel', async () => {
+  const studio = await connect();
+  const call = panelCatalogRpc(studio);
+  const methods = BoardCatalogService.method;
+  const plain = 'same-batch';
+  const padded = '  same-batch  ';
+  const longId = 'x'.repeat(256);
+  try {
+    for (const [index, commandId] of [plain, padded, longId].entries()) {
+      const folderId = 'identity-test-' + index;
+      await call(methods.createFolder, { folderId, name: folderId });
+      const { preview } = await call(methods.previewFolderDelete, { folderId });
+      const { batch } = await call(methods.deleteFolder, {
+        folderId,
+        commandId,
+        recursive: false,
+        expectedVersion: preview?.version,
+      });
+      expect(batch?.batchId).toBe(commandId);
+    }
+
+    const { preview } = data<{ preview: { batchId: string; version: string } }>(
+      await studio.call('folder_manage', { action: 'purge_preview', batchId: padded }),
+    );
+    expect(preview.batchId).toBe(padded);
+    const removed = await studio.call('folder_manage', {
+      action: 'purge',
+      batchId: padded,
+      expectedVersion: preview.version,
+      commandId: 'clear-padded',
+    });
+    expect(removed.structuredContent).toMatchObject({
+      ok: true,
+      data: { receipt: { batchId: padded } },
+    });
+
+    const restored = await studio.call('folder_manage', {
+      action: 'restore',
+      batchId: longId,
+      commandId: 'restore-long',
+    });
+    expect(restored.structuredContent).toMatchObject({
+      ok: true,
+      data: { folder: { id: 'identity-test-2' } },
+    });
+    const remaining = await call(methods.listDeletedFolders, { pageSize: 10 });
+    expect(remaining.batches.map((batch) => batch.batchId)).toEqual([plain]);
+  } finally {
+    await studio.close();
+  }
+});
+
+test('previews and purges a recycled folder through both the MCP tool and panel bridge', async () => {
+  const studio = await connect();
+  const guest = await connect('catalog-guest');
+  const call = panelCatalogRpc(studio);
+  const methods = BoardCatalogService.method;
+  const folderId = 'folder-to-purge';
+  try {
+    await call(methods.createFolder, { folderId, name: '待清理' });
+    const childId = 'child-to-purge';
+    await call(methods.createFolder, {
+      folderId: childId,
+      parentFolderId: folderId,
+      name: '子目录',
+    });
+    const { preview: deletePreview } = await call(methods.previewFolderDelete, { folderId });
+    if (!deletePreview) {
+      throw new Error('Expected a folder deletion preview.');
+    }
+
+    const { batch } = await call(methods.deleteFolder, {
+      folderId,
+      recursive: true,
+      expectedVersion: deletePreview.version,
+      commandId: 'mcp-trash-folder',
+    });
+
+    if (!batch) {
+      throw new Error('Expected a folder recycle batch.');
+    }
+
+    const { batchId } = batch;
+    expect(
+      (await guest.call('folder_manage', { action: 'purge_preview', batchId })).structuredContent,
+    ).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+
+    const { preview } = data<{ preview: { batchId: string; version: string } }>(
+      await studio.call('folder_manage', { action: 'purge_preview', batchId }),
+    );
+
+    const counts = { folders: 1, boards: 0, htmlPages: 0 };
+    expect(preview).toEqual({ batchId, counts, version: expect.any(String) });
+    expect((await call(methods.previewFolderPurge, { batchId })).preview).toMatchObject(preview);
+
+    const input = { batchId, expectedVersion: preview.version, commandId: 'mcp-purge-folder' };
+    expect(
+      (await guest.call('folder_manage', { action: 'purge', ...input })).structuredContent,
+    ).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect(
+      (
+        await studio.call('folder_manage', {
+          action: 'purge',
+          batchId,
+          commandId: input.commandId,
+        })
+      ).structuredContent,
+    ).toMatchObject({ ok: false, error: { code: 'INVALID_ARGUMENT' } });
+    expect(
+      (
+        await catalogPanelRequest(studio, methods.purgeFolder, {
+          ...input,
+          expectedVersion: 'stale',
+        })
+      ).status,
+    ).toBe(409);
+
+    const result = await studio.call('folder_manage', { action: 'purge', ...input });
+    const receipt = { batchId, counts };
+    expect(result.structuredContent).toMatchObject({
+      ok: true,
+      data: { receipt },
+    });
+    expect(await call(methods.purgeFolder, input)).toMatchObject({ receipt });
+    expect((await call(methods.listDeletedFolders, { pageSize: 10 })).batches).toEqual([]);
+  } finally {
+    await Promise.all([studio.close(), guest.close()]);
+  }
+});
+
 test('lists active and owned recycled boards with search, pin filters, sort and management versions', async () => {
   const studio = await connect();
   const visitor = await connect('mcp-list-visitor');

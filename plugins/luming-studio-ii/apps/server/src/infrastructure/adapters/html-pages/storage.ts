@@ -70,6 +70,24 @@ export function findStoredPage(
     : undefined;
 }
 
+export function readTrashedFolderHtmlPages(
+  connection: SqliteConnection,
+  actorId: string,
+  pageIds: readonly string[],
+  trashedAtMillis: number,
+) {
+  const query = connection.prepare(`SELECT page_id, folder_id, entry_version FROM html_pages
+    WHERE owner_actor_id=? AND trashed_at_millis=? AND folder_id IS NOT NULL
+      AND page_id IN (SELECT value FROM json_each(?)) ORDER BY page_id`);
+  query.setReadBigInts(true);
+
+  return query.all(actorId, trashedAtMillis, JSON.stringify(pageIds)).map((row) => ({
+    id: requiredText(row.page_id),
+    folderId: requiredText(row.folder_id),
+    entryVersion: unsignedInteger(row.entry_version),
+  }));
+}
+
 export function findPage(
   connection: SqliteConnection,
   actorId: string,

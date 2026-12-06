@@ -5,6 +5,7 @@ import type {
   DeletedCatalogFolder,
   FolderContentCounts,
   FolderDeletePreview,
+  FolderDeleteResult,
 } from '../../data/catalog/index.js';
 import { Button, Checkbox, Dialog } from '../../ui/base/index.js';
 import { MutationError, useFolderMutation } from './WorkbenchFolders.js';
@@ -26,7 +27,7 @@ interface DeleteProps {
   readonly createCommandId: () => string;
   readonly parentName: (parentFolderId?: string) => string;
   readonly onClose: () => void;
-  readonly onDeleted: (batch: DeletedCatalogFolder) => void;
+  readonly onDeleted: (result: FolderDeleteResult) => void;
   readonly restoreFocus: () => void;
 }
 
@@ -87,7 +88,7 @@ export function FolderDeleteDialog({
   const [preview, setPreview] = useState<FolderDeletePreview>();
   const [loadError, setLoadError] = useState<string>();
   const command = useRef<{ id: string; version: string; recursive: boolean }>(undefined);
-  const receipt = useRef<DeletedCatalogFolder>(undefined);
+  const receipt = useRef<FolderDeleteResult>(undefined);
   const mutation = useFolderMutation(() => {
     if (receipt.current) {
       onDeleted(receipt.current);

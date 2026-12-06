@@ -99,6 +99,8 @@ const allowedPanelOperations: readonly PanelOperation[] = [
   protobufOperation(BoardCatalogService.method.previewFolderDelete),
   protobufOperation(BoardCatalogService.method.deleteFolder),
   protobufOperation(BoardCatalogService.method.restoreFolder),
+  protobufOperation(BoardCatalogService.method.previewFolderPurge),
+  protobufOperation(BoardCatalogService.method.purgeFolder),
   protobufOperation(BoardCatalogService.method.listDeletedFolders),
   protobufOperation(BoardCatalogService.method.createFolder),
   protobufOperation(BoardCatalogService.method.renameFolder),

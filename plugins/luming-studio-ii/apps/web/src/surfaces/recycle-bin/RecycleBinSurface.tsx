@@ -1,9 +1,10 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import type {
   CatalogFolderLifecycle,
   CatalogHtmlPageActions,
   CatalogManagementService,
+  DeletedCatalogFolder,
 } from '../../data/catalog/index.js';
 import {
   Button,
@@ -26,7 +27,10 @@ import {
 import { toRecycleTarget, type PurgeScope } from './recycle-bin-commands.js';
 import { useRecycleBinActions } from './useRecycleBinActions.js';
 import { useRecycleBinDirectory } from './useRecycleBinDirectory.js';
-import { RecycleFolders, useRecycleFolders } from './RecycleFolders.js';
+import { RecycleFolders, describeSameNameBatch, useRecycleFolders } from './RecycleFolders.js';
+import { RecycleFolderPurge } from './RecycleFolderPurge.js';
+import { describeRecycleWork, RecycleListHeader, worksWithMatchingDetails } from './RecycleRows.js';
+import { useRecycleFolderActions } from './useRecycleFolderActions.js';
 import './recycle-bin.css';
 
 export interface RecycleBinSurfaceProps {
@@ -49,8 +53,14 @@ interface LiveRecycleBinProps extends RecycleBinSurfaceProps {
 type Directory = ReturnType<typeof useRecycleBinDirectory>;
 type Actions = ReturnType<typeof useRecycleBinActions>;
 
+interface PurgeFocusTarget {
+  readonly trigger: HTMLButtonElement | null;
+  readonly fallback: RefObject<HTMLButtonElement | null>;
+}
+
 interface PurgeDialogProps {
   readonly scope: PurgeScope;
+  readonly matchingDetails: ReadonlySet<string>;
   readonly worksOnly: boolean;
   readonly purging: boolean;
   readonly onCancel: () => void;
@@ -60,6 +70,7 @@ interface PurgeDialogProps {
 
 function PurgeDialog({
   scope,
+  matchingDetails,
   worksOnly,
   purging,
   onCancel,
@@ -68,7 +79,7 @@ function PurgeDialog({
 }: PurgeDialogProps) {
   const returnToTrigger = useRef(true);
   const quantity = scope.targets.length;
-  const single = quantity === 1 ? scope.targets[0]?.title : undefined;
+  const single = quantity === 1 ? scope.targets[0] : undefined;
   const emptyLabel = worksOnly ? '清空单独回收的作品' : '清空回收站';
   const confirmLabel = scope.all ? emptyLabel : '永久删除';
 
@@ -87,7 +98,13 @@ function PurgeDialog({
       dismissPolicy={{ escape: !purging, backdrop: !purging }}
       onRequestClose={handleDismiss}
     >
-      {single && <p className="studio-recycle-purge-target">{single}</p>}
+      {single && (
+        <p className="studio-recycle-purge-target">
+          <strong>{single.title}</strong>
+          <br />
+          {describeRecycleWork(single, matchingDetails.has(single.key))}
+        </p>
+      )}
       <div className="studio-recycle-purge-actions">
         <Button label="取消" disabled={purging} onActivate={onCancel} />
         <Button
@@ -155,15 +172,19 @@ function RecycleFeedback({ actions }: { readonly actions: Actions }) {
 
 function RecycleResults({
   directory,
+  matchingDetails,
   showEmpty,
   actions,
+  busy,
   layout,
   onDelete,
   renderThumbnail,
 }: {
   readonly directory: Directory;
+  readonly matchingDetails: ReadonlySet<string>;
   readonly showEmpty: boolean;
   readonly actions: Actions;
+  readonly busy: boolean;
   readonly layout: RecycleBinPreferences['layout'];
   readonly onDelete: DeleteRecycleTargets;
   readonly renderThumbnail?: RenderRecycleThumbnail;
@@ -200,7 +221,6 @@ function RecycleResults({
     );
   }
 
-  const disabled = Boolean(actions.activity);
   const loading = directory.status === 'loading';
   const failed = directory.status === 'failed';
   const retryLabel = directory.nextCursor ? '重试加载更多' : '重试';
@@ -209,9 +229,10 @@ function RecycleResults({
     <div aria-busy={loading}>
       <RecycleBinCards
         works={directory.works}
+        matchingDetails={matchingDetails}
         selected={actions.selected}
         layout={layout}
-        busy={disabled}
+        busy={busy}
         onSelect={actions.toggleSelection}
         onRestore={actions.restore}
         onDelete={onDelete}
@@ -222,7 +243,7 @@ function RecycleResults({
           {failed && <p role="alert">{directory.error || '无法读取回收站。'}</p>}
           <Button
             label={failed ? retryLabel : '加载更多'}
-            disabled={disabled || loading}
+            disabled={busy || loading}
             onActivate={failed ? directory.retry : directory.loadMore}
           />
         </div>
@@ -252,16 +273,48 @@ function LiveRecycleBin({
     createCommandId,
     refresh: directory.refresh,
   });
+  const folderActions = useRecycleFolderActions({
+    service: folderLifecycle,
+    createCommandId,
+    refreshFolders: folderDirectory.refresh,
+    refreshWorks: directory.refresh,
+  });
   const folderList = folderDirectory.list;
   const worksOnly =
     Boolean(folderLifecycle) && (folderList.kind !== 'ready' || folderList.batches.length > 0);
   const showEmpty =
     !folderLifecycle || (folderList.kind === 'ready' && folderDirectory.matches.length === 0);
-  const busy = Boolean(actions.activity);
+  const busy = Boolean(actions.activity || folderActions.activity || folderActions.confirmation);
+  const compactList =
+    preferences.layout === 'list' &&
+    (folderDirectory.matches.length > 0 || directory.works.length > 0);
   const replacingResults = directory.status === 'loading' && directory.nextCursor === undefined;
-  const visible = directory.works.map(toRecycleTarget).filter(({ canManage }) => canManage);
+  const targets = useMemo(() => directory.works.map(toRecycleTarget), [directory.works]);
+  const visible = targets.filter(({ canManage }) => canManage);
+  const matchingDetails = useMemo(() => worksWithMatchingDetails(targets), [targets]);
+  const backButton = useRef<HTMLButtonElement>(null);
   const emptyButton = useRef<HTMLButtonElement>(null);
   const confirmationTrigger = useRef<HTMLButtonElement>(null);
+  const deferredPurgeFocus = useRef<PurgeFocusTarget>(undefined);
+  const canRestorePurgeFocus = !busy && !actions.confirmation;
+
+  useLayoutEffect(() => {
+    const target = deferredPurgeFocus.current;
+    if (!target || !canRestorePurgeFocus) {
+      return;
+    }
+
+    deferredPurgeFocus.current = undefined;
+    const { trigger, fallback } = target;
+    if (trigger?.isConnected && !trigger.disabled) {
+      trigger.focus();
+      if (trigger.ownerDocument.activeElement === trigger) {
+        return;
+      }
+    }
+
+    fallback.current?.focus();
+  }, [canRestorePurgeFocus]);
 
   function handleChangeQuery(query: string) {
     actions.resetQueryState();
@@ -277,6 +330,11 @@ function LiveRecycleBin({
     actions.confirmSelected(targets);
   }
 
+  function handleConfirmFolderPurge(batch: DeletedCatalogFolder, trigger: HTMLButtonElement) {
+    confirmationTrigger.current = trigger;
+    folderActions.previewPurge(batch);
+  }
+
   function handleConfirmSelected(trigger: HTMLButtonElement) {
     const selection = visible.filter(({ key }) => actions.selected.has(key));
     handleConfirmDeletion(selection, trigger);
@@ -287,7 +345,7 @@ function LiveRecycleBin({
     actions.prepareEmpty();
   }
 
-  function restorePurgeFocus(returnToTrigger: boolean) {
+  function restorePurgeFocus(returnToTrigger: boolean, fallback = emptyButton) {
     const trigger = confirmationTrigger.current;
     confirmationTrigger.current = null;
     if (!returnToTrigger) {
@@ -295,11 +353,7 @@ function LiveRecycleBin({
       return;
     }
 
-    if (trigger?.isConnected && !trigger.disabled) {
-      trigger.focus();
-    } else {
-      emptyButton.current?.focus();
-    }
+    deferredPurgeFocus.current = { trigger, fallback };
   }
 
   return (
@@ -310,6 +364,7 @@ function LiveRecycleBin({
         available
         preferences={preferences}
         onBack={onBack}
+        backButton={backButton}
         emptyButton={emptyButton}
         worksOnly={worksOnly}
         onQueryChange={handleChangeQuery}
@@ -328,25 +383,41 @@ function LiveRecycleBin({
           />
         )}
         <RecycleFeedback actions={actions} />
-        {folderLifecycle && (
-          <RecycleFolders
-            service={folderLifecycle}
-            createCommandId={createCommandId}
-            directory={folderDirectory}
-            onRestored={directory.refresh}
+        <div className={compactList ? 'studio-recycle-list' : undefined}>
+          {compactList && <RecycleListHeader />}
+          {folderLifecycle && (
+            <RecycleFolders
+              directory={folderDirectory}
+              actions={folderActions}
+              busy={busy}
+              onPurge={handleConfirmFolderPurge}
+            />
+          )}
+          <RecycleResults
+            showEmpty={showEmpty}
+            directory={directory}
+            matchingDetails={matchingDetails}
+            actions={actions}
+            busy={busy}
+            layout={preferences.layout}
+            onDelete={handleConfirmDeletion}
+            renderThumbnail={renderThumbnail}
+          />
+        </div>
+        {folderActions.confirmation && (
+          <RecycleFolderPurge
+            actions={folderActions}
+            sourceDetails={describeSameNameBatch(
+              folderActions.confirmation.batch,
+              folderList.batches,
+            )}
+            restoreFocus={(returnToTrigger) => restorePurgeFocus(returnToTrigger, backButton)}
           />
         )}
-        <RecycleResults
-          showEmpty={showEmpty}
-          directory={directory}
-          actions={actions}
-          layout={preferences.layout}
-          onDelete={handleConfirmDeletion}
-          renderThumbnail={renderThumbnail}
-        />
         {actions.confirmation && (
           <PurgeDialog
             scope={actions.confirmation}
+            matchingDetails={matchingDetails}
             worksOnly={worksOnly}
             purging={actions.activity === 'purging'}
             onCancel={actions.cancelConfirmation}

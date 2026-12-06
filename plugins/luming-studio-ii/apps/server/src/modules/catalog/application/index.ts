@@ -27,8 +27,12 @@ export type {
 import type {
   DeleteFolderCommand,
   RestoreFolderCommand,
+  PurgeFolderCommand,
+  FolderPurgePreview,
+  FolderPurgeReceipt,
   DeletedFoldersLookup,
   FolderDeletePreview,
+  FolderDeleteResult,
   DeletedCatalogFolder,
 } from '../ports/index.js';
 import { CatalogLibraryError, catalogTimestamp, normalizeBoardTitle } from '../domain/index.js';
@@ -93,7 +97,13 @@ export type {
   CatalogWork,
 } from '../domain/index.js';
 export type { ManageBoardCommand, PurgeBoardsCommand } from './management.js';
-export type { DeletedCatalogFolder, WorkbenchPreferences } from '../ports/index.js';
+export type {
+  DeletedCatalogFolder,
+  FolderPurgePreview,
+  FolderPurgeReceipt,
+  PurgeFolderCommand,
+  WorkbenchPreferences,
+} from '../ports/index.js';
 
 export interface CatalogActor {
   readonly id: string;
@@ -153,8 +163,13 @@ export interface CatalogApplication {
     actor: CatalogActor,
     request: { readonly folderId: string },
   ): FolderDeletePreview;
-  deleteFolder(actor: CatalogActor, request: DeleteFolderCommand): DeletedCatalogFolder;
+  deleteFolder(actor: CatalogActor, request: DeleteFolderCommand): FolderDeleteResult;
   restoreFolder(actor: CatalogActor, request: RestoreFolderCommand): CatalogFolder;
+  previewFolderPurge(
+    actor: CatalogActor,
+    request: { readonly batchId: string },
+  ): FolderPurgePreview;
+  purgeFolder(actor: CatalogActor, request: PurgeFolderCommand): FolderPurgeReceipt;
   listDeletedFolders(
     actor: CatalogActor,
     request: DeletedFoldersLookup & { readonly cursor?: string },
@@ -470,6 +485,9 @@ export function createCatalogApplication(
       repository.folderLifecycle.deleteFolder(actor.id, request, services.now()),
     restoreFolder: (actor, request) =>
       repository.folderLifecycle.restoreFolder(actor.id, request, services.now()),
+    previewFolderPurge: (actor, request) =>
+      repository.folderLifecycle.previewFolderPurge(actor.id, request.batchId),
+    purgeFolder: (actor, request) => repository.folderLifecycle.purgeFolder(actor.id, request),
     listDeletedFolders: (actor, { cursor, projectId, pageSize, offset }) => {
       validateCatalogPagination(pageSize, offset);
       if (cursor !== undefined && offset !== undefined) {

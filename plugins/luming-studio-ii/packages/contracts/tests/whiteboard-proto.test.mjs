@@ -221,6 +221,8 @@ test('declares the request, response and streaming direction of every Studio RPC
         'PreviewFolderDelete',
         'DeleteFolder',
         'RestoreFolder',
+        'PreviewFolderPurge',
+        'PurgeFolder',
         'ListDeletedFolders',
         'ListFolder',
         'CreateFolder',

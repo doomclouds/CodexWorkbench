@@ -259,6 +259,64 @@ function recycleApp(entries: readonly TrashedBoardSummary[]) {
 }
 
 describe('recycle bin through the Studio app', () => {
+  it('keeps same-name work identity after loading another page and in single-item confirmation', async () => {
+    const title = '同名回收文件';
+    const older = trashBoard('older-board-id', title);
+    const first = { ...older, board: { ...older.board, projectName: '商户端' } };
+    const app = recycleApp([
+      first,
+      ...Array.from({ length: 59 }, (_, index) => trashBoard('other-' + index, '作品 ' + index)),
+      { ...first, board: { ...first.board, boardId: 'newer-board-id' } },
+      {
+        ...first,
+        board: { ...first.board, boardId: 'next-second-board-id' },
+        trashedAtMillis: first.trashedAtMillis + 1_000n,
+      },
+    ]);
+
+    try {
+      await app.mount('list');
+      const { host } = app;
+      const rows = () =>
+        [...host.querySelectorAll<HTMLElement>('article')].filter(
+          (row) => row.querySelector('h3')?.textContent === title,
+        );
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0]?.textContent).toContain('商户端');
+      expect(rows()[0]?.querySelector('time')?.dateTime).toBe(
+        new Date(Number(first.trashedAtMillis)).toISOString(),
+      );
+      expect(rows()[0]?.textContent).not.toContain('作品 ID');
+
+      await click(host, '加载更多');
+      expect(rows()).toHaveLength(3);
+      const [earlier, duplicate, nextSecond] = rows();
+      if (!earlier || !duplicate || !nextSecond) {
+        throw new Error('缺少用于比较的同名作品');
+      }
+
+      expect(earlier.textContent).toContain('作品 ID：older-board-id');
+      expect(duplicate.textContent).toContain('作品 ID：newer-board-id');
+      expect(nextSecond.textContent).not.toContain('作品 ID');
+      expect(nextSecond.querySelector('time')?.textContent).not.toBe(
+        earlier.querySelector('time')?.textContent,
+      );
+
+      await click(duplicate, '永久删除作品：' + title);
+      expect(dialog(host).textContent).toContain('所属项目：商户端');
+      expect(dialog(host).textContent).toContain('作品 ID：newer-board-id');
+      expect(dialog(host).textContent).toContain(
+        '移入时间：' + duplicate.querySelector('time')?.textContent,
+      );
+      await click(dialog(host), '永久删除');
+      expect(app.purgeRequests[0]?.targets.map(({ boardId }) => boardId)).toEqual([
+        'newer-board-id',
+      ]);
+    } finally {
+      app.dispose();
+    }
+  });
+
   it.each(['grid', 'list'] as const)(
     'keeps original %s actions and confirms a single deletion',
     async (layout) => {
@@ -280,6 +338,7 @@ describe('recycle bin through the Studio app', () => {
         expect(button(app.host, '恢复作品：可以恢复的作品').textContent).toBe('');
 
         const deleteTrigger = button(app.host, '永久删除作品：可删除的作品');
+        expect(deleteTrigger.textContent).toBe('');
         expect(deleteTrigger.dataset.tone).toBe('danger');
         expect(button(app.host, '永久删除所选作品').dataset.tone).toBe('danger');
         expect(button(app.host, '清空回收站').dataset.tone).toBe('danger');

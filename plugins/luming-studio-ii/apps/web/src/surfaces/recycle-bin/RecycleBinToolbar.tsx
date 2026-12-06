@@ -22,6 +22,7 @@ interface RecycleBinToolbarProps {
   readonly preferences: RecycleBinPreferences;
   readonly onBack: () => void;
   readonly onQueryChange?: (query: string) => void;
+  readonly backButton?: Ref<HTMLButtonElement>;
   readonly emptyButton?: Ref<HTMLButtonElement>;
   readonly onEmpty?: (trigger: HTMLButtonElement) => void;
 }
@@ -35,6 +36,7 @@ export function RecycleBinToolbar({
   preferences,
   onBack,
   onQueryChange,
+  backButton,
   emptyButton,
   onEmpty,
 }: RecycleBinToolbarProps) {
@@ -95,6 +97,7 @@ export function RecycleBinToolbar({
         <button
           type="button"
           className="studio-recycle-icon"
+          ref={backButton}
           aria-label="返回 Luming Studio II"
           title="返回 Luming Studio II"
           disabled={busy}

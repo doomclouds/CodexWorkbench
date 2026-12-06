@@ -265,6 +265,17 @@ export interface DeletedCatalogFolder {
   readonly originalPath: readonly CatalogFolder[];
 }
 
+export type FolderDeleteResult = DeletedCatalogFolder | { readonly purgedBatchId: string };
+
+export interface FolderPurgeReceipt {
+  readonly batchId: string;
+  readonly counts: FolderContentCounts;
+}
+
+export interface FolderPurgePreview extends FolderPurgeReceipt {
+  readonly version: string;
+}
+
 export interface CatalogFolderLifecycle {
   preview(folderId: string, signal?: AbortSignal): Promise<FolderDeletePreview>;
   delete(
@@ -275,7 +286,7 @@ export interface CatalogFolderLifecycle {
       commandId: string;
     },
     signal?: AbortSignal,
-  ): Promise<DeletedCatalogFolder>;
+  ): Promise<FolderDeleteResult>;
   list(
     input: { pageSize: number; cursor?: string; offset?: number; projectId?: string },
     signal?: AbortSignal,
@@ -288,6 +299,11 @@ export interface CatalogFolderLifecycle {
     input: { batchId: string; commandId: string },
     signal?: AbortSignal,
   ): Promise<CatalogFolder>;
+  previewPurge(input: { batchId: string }, signal?: AbortSignal): Promise<FolderPurgePreview>;
+  purge(
+    input: { batchId: string; expectedVersion: string; commandId: string },
+    signal?: AbortSignal,
+  ): Promise<FolderPurgeReceipt>;
 }
 
 export interface BoardCatalogService {

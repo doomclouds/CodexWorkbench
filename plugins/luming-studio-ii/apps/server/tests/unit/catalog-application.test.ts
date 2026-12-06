@@ -33,6 +33,8 @@ function fixture() {
       previewFolderDelete: vi.fn(),
       deleteFolder: vi.fn(),
       restoreFolder: vi.fn(),
+      previewFolderPurge: vi.fn(),
+      purgeFolder: vi.fn(),
       listDeletedFolders: vi.fn(),
     },
     readThumbnail: () => ({ kind: 'unavailable' }),

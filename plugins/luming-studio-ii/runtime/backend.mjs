@@ -3918,8 +3918,8 @@ function duplicateBoard(repository, actorId2, command, newBoard2) {
   return repository.write((writer2) => {
     const stored = writer2.getReceipt(actorId2, commandId);
     if (stored) {
-      const { receipt: receipt2, duplicateSourceId } = stored;
-      return duplicateSourceId === sourceBoardId && receipt2.kind === "created" ? receipt2 : { kind: "rejected", commandId, reason: "commandIdReuse" };
+      const { receipt: receipt3, duplicateSourceId } = stored;
+      return duplicateSourceId === sourceBoardId && receipt3.kind === "created" ? receipt3 : { kind: "rejected", commandId, reason: "commandIdReuse" };
     }
     const source2 = writer2.getManagedBoard(actorId2, sourceBoardId);
     if (!source2) {
@@ -3932,9 +3932,9 @@ function duplicateBoard(repository, actorId2, command, newBoard2) {
     if (title2 === void 0) {
       return { kind: "rejected", commandId, reason: "invalidTitle" };
     }
-    const receipt = newBoard2(commandId, title2);
-    const rejected8 = writer2.duplicateBoard(actorId2, sourceBoardId, receipt);
-    return rejected8 ? { kind: "rejected", commandId, reason: rejected8 } : receipt;
+    const receipt2 = newBoard2(commandId, title2);
+    const rejected8 = writer2.duplicateBoard(actorId2, sourceBoardId, receipt2);
+    return rejected8 ? { kind: "rejected", commandId, reason: rejected8 } : receipt2;
   });
 }
 
@@ -4070,12 +4070,12 @@ function execute(repository, actorId2, commandId, signature, decide) {
   return repository.write((writer2) => {
     const stored = writer2.getReceipt(actorId2, commandId);
     if (stored) {
-      const { receipt: receipt2 } = stored;
-      return stored.signature === signature && receipt2.kind !== "created" ? receipt2 : rejection(commandId, "commandIdReuse");
+      const { receipt: receipt3 } = stored;
+      return stored.signature === signature && receipt3.kind !== "created" ? receipt3 : rejection(commandId, "commandIdReuse");
     }
-    const receipt = decide(writer2);
-    writer2.saveManagementReceipt(actorId2, signature, receipt);
-    return receipt;
+    const receipt2 = decide(writer2);
+    writer2.saveManagementReceipt(actorId2, signature, receipt2);
+    return receipt2;
   });
 }
 function validTarget(target2) {
@@ -4404,10 +4404,10 @@ function createBoard(repository, services, actor, command) {
   return repository.write((creation) => {
     const stored = creation.getReceipt(actor.id, commandId);
     if (stored) {
-      const { receipt, duplicateSourceId } = stored;
-      const originalCreation = duplicateSourceId === void 0 && receipt.kind === "created";
-      const replay2 = originalCreation && receipt.board.title === title2 && stored.signature === signature && (signature !== void 0 || receipt.folderId === folderId);
-      return replay2 ? receipt : { kind: "rejected", commandId, reason: "commandIdReuse" };
+      const { receipt: receipt2, duplicateSourceId } = stored;
+      const originalCreation = duplicateSourceId === void 0 && receipt2.kind === "created";
+      const replay2 = originalCreation && receipt2.board.title === title2 && stored.signature === signature && (signature !== void 0 || receipt2.folderId === folderId);
+      return replay2 ? receipt2 : { kind: "rejected", commandId, reason: "commandIdReuse" };
     }
     if (title2 === void 0) {
       return { kind: "rejected", commandId, reason: "invalidTitle" };
@@ -4432,6 +4432,8 @@ function createCatalogApplication(repository, services) {
     previewFolderDelete: (actor, request) => repository.folderLifecycle.previewFolderDelete(actor.id, request.folderId),
     deleteFolder: (actor, request) => repository.folderLifecycle.deleteFolder(actor.id, request, services.now()),
     restoreFolder: (actor, request) => repository.folderLifecycle.restoreFolder(actor.id, request, services.now()),
+    previewFolderPurge: (actor, request) => repository.folderLifecycle.previewFolderPurge(actor.id, request.batchId),
+    purgeFolder: (actor, request) => repository.folderLifecycle.purgeFolder(actor.id, request),
     listDeletedFolders: (actor, { cursor, projectId, pageSize, offset: offset2 }) => {
       validateCatalogPagination(pageSize, offset2);
       if (cursor !== void 0 && offset2 !== void 0) {
@@ -5061,7 +5063,7 @@ function executeCommand(context, operation) {
 function applyFeedback(repository, services, actor, command) {
   const { boardId, commandId, operation } = command;
   let changed = false;
-  const receipt = repository.write((writer2) => {
+  const receipt2 = repository.write((writer2) => {
     const access2 = requireWriteAccess(writer2, actor, boardId);
     const signature = services.digest(commandSignature(operation));
     const previous = writer2.getReceipt(boardId, actor.id, commandId);
@@ -5085,15 +5087,15 @@ function applyFeedback(repository, services, actor, command) {
       },
       operation
     );
-    const receipt2 = { boardId, commandId, outcome };
-    writer2.saveReceipt(actor.id, { signature, receipt: receipt2 });
+    const receipt3 = { boardId, commandId, outcome };
+    writer2.saveReceipt(actor.id, { signature, receipt: receipt3 });
     changed = outcome.kind === "applied";
-    return receipt2;
+    return receipt3;
   });
   if (changed) {
     services.onChanged?.(boardId);
   }
-  return receipt;
+  return receipt2;
 }
 
 // src/modules/feedback/application/pagination.ts
@@ -5513,11 +5515,11 @@ function visibleWorkspaces(board, now) {
     if (record8?.kind !== "ended" || !record8.display) {
       continue;
     }
-    const { display, ...receipt } = record8;
+    const { display, ...receipt2 } = record8;
     if ((display.endedAtUnixMs ?? 0) + terminalDisplayMs > now) {
       ended.push(display);
     } else {
-      board.set(key, receipt);
+      board.set(key, receipt2);
     }
   }
   if (!ended.length) {
@@ -5747,8 +5749,8 @@ function createAgentActivity(options) {
         const record8 = currentRecord(board, key, now);
         const ended = disconnectWorkspace(record8, ownerId2, agentId, now);
         if (ended) {
-          const { presence: _presence, ...receipt } = ended;
-          board.set(key, receipt);
+          const { presence: _presence, ...receipt2 } = ended;
+          board.set(key, receipt2);
           affected.add(boardId);
         }
       }
@@ -6168,10 +6170,10 @@ function executeTimerChange(repository, actorId2, command, now) {
       return rejected2(key, "invalidAction");
     }
     const outcome = { kind: "applied", timer: timerView(next, now) };
-    const receipt = { ...key, outcome };
+    const receipt2 = { ...key, outcome };
     writer2.saveTimer(boardId, next);
-    writer2.saveReceipt(actorId2, { signature, receipt });
-    return { changed: true, receipt };
+    writer2.saveReceipt(actorId2, { signature, receipt: receipt2 });
+    return { changed: true, receipt: receipt2 };
   });
 }
 
@@ -6391,18 +6393,18 @@ function createRoomsApplication(repository, clock, instanceId, activityOptions) 
     },
     changeTimer(actorId2, command) {
       const now = clock.nowMillis();
-      const { changed, receipt } = executeTimerChange(repository, actorId2, command, now);
-      if (changed && receipt.outcome.kind === "applied") {
-        rooms.get(command.boardId)?.publish({ kind: "timer", timer: receipt.outcome.timer }, now);
+      const { changed, receipt: receipt2 } = executeTimerChange(repository, actorId2, command, now);
+      if (changed && receipt2.outcome.kind === "applied") {
+        rooms.get(command.boardId)?.publish({ kind: "timer", timer: receipt2.outcome.timer }, now);
       }
-      return { receipt, serverTimeUnixMs: now };
+      return { receipt: receipt2, serverTimeUnixMs: now };
     },
     timerReceipt(actorId2, key) {
-      const receipt = repository.read((reader2) => {
+      const receipt2 = repository.read((reader2) => {
         const current = requireAccess2(reader2.access(key.boardId, actorId2));
         return current.canEdit ? reader2.receipt(actorId2, key)?.receipt : void 0;
       });
-      return { receipt, serverTimeUnixMs: clock.nowMillis() };
+      return { receipt: receipt2, serverTimeUnixMs: clock.nowMillis() };
     },
     changeAgentActivity(principal, operation) {
       const { boardId, ownerId: ownerId2 } = principal;
@@ -10955,10 +10957,10 @@ function normalizeBoardCustomColor(value) {
 }
 
 // src/modules/whiteboard/application/board-content-changes.ts
-function publishBoardContentChange(receipt, publication) {
-  const { boardId, outcome } = receipt;
+function publishBoardContentChange(receipt2, publication) {
+  const { boardId, outcome } = receipt2;
   if (!publication || outcome.kind !== "applied") {
-    return receipt;
+    return receipt2;
   }
   const { boardRevision, objects } = outcome;
   const orderChanged = "order" in outcome && Boolean(outcome.order);
@@ -10978,7 +10980,7 @@ function publishBoardContentChange(receipt, publication) {
   } catch (error) {
     publication.onError(error);
   }
-  return receipt;
+  return receipt2;
 }
 
 // src/modules/whiteboard/application/board-read.ts
@@ -11328,11 +11330,11 @@ function executeMove(writer2, actor, command, now) {
   }
   const stamp = now && { actorId: actor.id, savedAtMillis: now() };
   const outcome = applyMove(writer2, board, command, stamp);
-  const receipt = receiptFor(command, outcome);
+  const receipt2 = receiptFor(command, outcome);
   if (outcome.kind === "applied") {
-    writer2.saveReceipt(actor.id, { signature: commandSignature2(command), receipt });
+    writer2.saveReceipt(actor.id, { signature: commandSignature2(command), receipt: receipt2 });
   }
-  return receipt;
+  return receipt2;
 }
 
 // src/modules/whiteboard/application/svg-previews.ts
@@ -11718,10 +11720,10 @@ function rejected3(identity, reason) {
   return { ...identity, outcome: { kind: "rejected", reason } };
 }
 function runBoardEdit(repository, actor, identity, request, plan, boardChanges) {
-  const receipt = repository.write(
+  const receipt2 = repository.write(
     (writer2) => runBoardEditInTransaction(writer2, actor, identity, request, plan)
   );
-  return publishBoardContentChange(receipt, boardChanges);
+  return publishBoardContentChange(receipt2, boardChanges);
 }
 function runBoardEditInTransaction(writer2, actor, identity, request, plan) {
   const { boardId, commandId } = identity;
@@ -11754,9 +11756,9 @@ function runBoardEditInTransaction(writer2, actor, identity, request, plan) {
   });
   const advancedRevision = applied2.boardRevision > board.revision;
   const outcome = advancedRevision ? applied2 : { ...applied2, order: void 0 };
-  const receipt = { ...identity, outcome };
-  writer2.saveEditReceipt(actor.id, { signature, receipt, advancedRevision });
-  return receipt;
+  const receipt2 = { ...identity, outcome };
+  writer2.saveEditReceipt(actor.id, { signature, receipt: receipt2, advancedRevision });
+  return receipt2;
 }
 function readBoardEditReceipt(repository, actor, identity) {
   const { boardId, commandId } = identity;
@@ -13978,13 +13980,13 @@ function createBoardSuggestionApplication(repository, {
     }
   }
   function choose(actor, request, agent) {
-    const { receipt, changed } = repository.write(
+    const { receipt: receipt2, changed } = repository.write(
       (writer2) => acceptPending(writer2, actor, request, decodeEdit, now(), digest2, agent)
     );
     if (changed) {
       notifySuggestionChange(request.boardId);
     }
-    return publishBoardContentChange(receipt, boardChanges);
+    return publishBoardContentChange(receipt2, boardChanges);
   }
   return {
     createSource(actor, request) {
@@ -15154,8 +15156,8 @@ function createBoardEditorApplication(repository, now, validateUploadedSvg, boar
       );
     },
     async attachImage(actor, command) {
-      const receipt = await editImage(actor, command, planImageEdit);
-      return publishBoardContentChange(receipt, boardChanges);
+      const receipt2 = await editImage(actor, command, planImageEdit);
+      return publishBoardContentChange(receipt2, boardChanges);
     },
     attachVideo(actor, { operation, signature, boardId, commandId }) {
       return runBoardEdit(
@@ -15168,14 +15170,14 @@ function createBoardEditorApplication(repository, now, validateUploadedSvg, boar
       );
     },
     async uploadDocumentImage(actor, command) {
-      const receipt = await editImage(actor, command, planDocumentImageUpload);
+      const receipt2 = await editImage(actor, command, planDocumentImageUpload);
       const {
         boardId,
         operation: { assetId }
       } = command;
-      const available = receipt.outcome.kind === "applied" && repository.read((reader2) => reader2.getExportAsset?.(boardId, assetId, 0) !== void 0);
+      const available = receipt2.outcome.kind === "applied" && repository.read((reader2) => reader2.getExportAsset?.(boardId, assetId, 0) !== void 0);
       return {
-        receipt,
+        receipt: receipt2,
         assetUrl: available ? archiveImageSource(boardId, assetId) : void 0
       };
     },
@@ -15427,8 +15429,8 @@ function createWhiteboardApplication(repository, now, { boardChanges, renderPng,
       });
     },
     moveObjects(actor, command) {
-      const receipt = repository.write((writer2) => executeMove(writer2, actor, command, now));
-      return publishBoardContentChange(receipt, boardChanges);
+      const receipt2 = repository.write((writer2) => executeMove(writer2, actor, command, now));
+      return publishBoardContentChange(receipt2, boardChanges);
     },
     getCommandReceipt(actor, boardId, commandId) {
       return repository.read((reader2) => {
@@ -15702,9 +15704,9 @@ function applySharing(writer2, services, actorId2, command) {
   if (problem) {
     return rejected5(command, problem);
   }
-  const receipt = { boardId, commandId, outcome: { kind: "applied", version: version3 } };
-  writer2.saveReceipt(actorId2, { signature: commandSignature3(command, services), receipt });
-  return receipt;
+  const receipt2 = { boardId, commandId, outcome: { kind: "applied", version: version3 } };
+  writer2.saveReceipt(actorId2, { signature: commandSignature3(command, services), receipt: receipt2 });
+  return receipt2;
 }
 
 // src/modules/sharing/application/index.ts
@@ -22302,16 +22304,16 @@ function readOperation({
   }
   return edit.case === "geometry" ? { kind: "geometry", operation: readGeometryOperation(edit.value) } : { kind: "content", operation: readContentOperation(edit.value) };
 }
-function modelReceipt(receipt) {
-  const { outcome } = receipt;
+function modelReceipt(receipt2) {
+  const { outcome } = receipt2;
   if (outcome.kind === "rejected") {
-    return { receipt, detailsOmitted: false };
+    return { receipt: receipt2, detailsOmitted: false };
   }
   const objects = outcome.objects?.slice(0, maximumReceiptDetails);
   if (outcome.kind === "conflict") {
     const omittedObjects2 = (outcome.objects?.length ?? 0) > maximumReceiptDetails;
     return {
-      receipt: { ...receipt, outcome: { ...outcome, objects, payloads: void 0 } },
+      receipt: { ...receipt2, outcome: { ...outcome, objects, payloads: void 0 } },
       detailsOmitted: omittedObjects2 || Boolean(outcome.payloads?.length)
     };
   }
@@ -22324,7 +22326,7 @@ function modelReceipt(receipt) {
   const omittedGeometry = omittedObjects || omittedRemovals || Boolean(outcome.order);
   return {
     receipt: {
-      ...receipt,
+      ...receipt2,
       outcome: {
         ...outcome,
         objects: objects ?? [],
@@ -22354,30 +22356,30 @@ function createAgentBoardWriteRoutes(application, digest2) {
       signature: "agent-write:" + digest2(toBinary(applyAgentBoardEdit.input, request))
     };
   }
-  function response(receipt) {
-    const bounded2 = modelReceipt(receipt);
+  function response(receipt2) {
+    const bounded2 = modelReceipt(receipt2);
     return { receipt: toBoardEditReceipt(bounded2.receipt), detailsOmitted: bounded2.detailsOmitted };
   }
   return [
     unaryRoute(applyAgentBoardEdit, (actor, request) => {
-      const receipt = application.apply(actor.id, {
+      const receipt2 = application.apply(actor.id, {
         ...command(actor, request),
         operations: request.operations.map(readOperation)
       });
-      return response(receipt);
+      return response(receipt2);
     }),
     unaryRoute(getAgentBoardEditReceipt, (actor, { original }) => {
       if (!original) {
         throw new HttpRequestError(400, "The original Agent edit is required.");
       }
-      const receipt = application.getReceipt(actor.id, command(actor, original));
-      if (receipt?.outcome.kind === "rejected") {
-        if (receipt.outcome.reason === "forbidden") {
+      const receipt2 = application.getReceipt(actor.id, command(actor, original));
+      if (receipt2?.outcome.kind === "rejected") {
+        if (receipt2.outcome.reason === "forbidden") {
           throw new WhiteboardAccessError();
         }
         throw new HttpRequestError(409, "The command does not match the original Agent edit.");
       }
-      return receipt ? response(receipt) : {};
+      return receipt2 ? response(receipt2) : {};
     })
   ];
 }
@@ -22445,9 +22447,9 @@ function receiptMessage({
 }
 function createArchiveReceiptRoute(application) {
   return unaryRoute(BoardArchiveService.method.getArchiveImportReceipt, ({ id }, { commandId }) => {
-    const receipt = application.getReceipt(id, commandId);
+    const receipt2 = application.getReceipt(id, commandId);
     return {
-      result: receipt ? { case: "receipt", value: receiptMessage(receipt) } : { case: "notRecorded", value: { commandId } }
+      result: receipt2 ? { case: "receipt", value: receiptMessage(receipt2) } : { case: "notRecorded", value: { commandId } }
     };
   });
 }
@@ -22491,13 +22493,13 @@ async function importArchive(application, actor, request, response) {
   if (typeof commandId !== "string") {
     throw new HttpRequestError(400, "Archive command identifier is required.");
   }
-  const receipt = await application.importCurrent(actor.id, commandId, archiveChunks(request));
-  if (receipt.outcome.kind === "rejected" && receipt.outcome.reason === "tooLarge") {
+  const receipt2 = await application.importCurrent(actor.id, commandId, archiveChunks(request));
+  if (receipt2.outcome.kind === "rejected" && receipt2.outcome.reason === "tooLarge") {
     sendStatus(response, 413);
     return;
   }
   const schema2 = ImportBoardArchiveResponseSchema;
-  sendProtobuf(response, toBinary(schema2, create(schema2, { receipt: receiptMessage(receipt) })));
+  sendProtobuf(response, toBinary(schema2, create(schema2, { receipt: receiptMessage(receipt2) })));
 }
 function serveArchiveAsset(application, actor, path3, response) {
   const [boardId, assetId, extra] = path3.slice(archiveAssetPrefix.length).split("/");
@@ -22542,7 +22544,7 @@ function archiveRoute(path3, application) {
 }
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJYCg1DYXRhbG9nRm9sZGVyEhEKCWZvbGRlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhcKCnByb2plY3RfaWQYAyABKAlIAIgBAUINCgtfcHJvamVjdF9pZCL0AQoRQ2F0YWxvZ0ZvbGRlckl0ZW0SMQoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySAASLwoFYm9hcmQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgDIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMisAEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBQgwKCl9mb2xkZXJfaWRCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZCKhAQoSTGlzdEZvbGRlclJlc3BvbnNlEi0KBHBhdGgYASADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISMgoFaXRlbXMYAiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJJdGVtEhgKC25leHRfb2Zmc2V0GAMgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IpIBChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCRIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQFCEwoRX3BhcmVudF9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyInoKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAMgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJ7ChlNb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYAyABKAlIAYgBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIvkBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgHIAEoDUgCiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrIoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiyQMKEExpc3RXb3Jrc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIPCgd0cmFzaGVkGAcgASgIEhcKCnByb2plY3RfaWQYCCABKAlIAogBARITCgtwdXJwb3NlX2lkcxgJIAMoCRIwCgVraW5kcxgKIAMoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEhcKD3VuYXNzaWduZWRfb25seRgLIAEoCBI2Cgp0YWdfZmlsdGVyGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnRmlsdGVyEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgNIAEoDUgDiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrImgKEENhdGFsb2dUYWdGaWx0ZXISCwoDaWRzGAEgAygJEjAKBW1hdGNoGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnTWF0Y2gSFQoNdW50YWdnZWRfb25seRgDIAEoCCK/AQoPQ2F0YWxvZ1dvcmtJdGVtEi8KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI9CglodG1sX3BhZ2UYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnlIABIeChF0cmFzaGVkX2F0X21pbGxpcxgDIAEoBEgBiAEBQgYKBGl0ZW1CFAoSX3RyYXNoZWRfYXRfbWlsbGlzIocBChFMaXN0V29ya3NSZXNwb25zZRIwCgVpdGVtcxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtJdGVtEhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESFgoOY2F0YWxvZ19jdXJzb3IYAyABKAlCDgoMX25leHRfY3Vyc29yIqMBChNMaXN0V29ya1RhZ3NSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSNAoJd29ya19raW5kGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSDwoHd29ya19pZBgDIAEoCRIRCglwYWdlX3NpemUYBCABKA0SEwoGb2Zmc2V0GAUgASgNSACIAQFCCQoHX29mZnNldCJwChRMaXN0V29ya1RhZ3NSZXNwb25zZRIuCgR0YWdzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCKAAgoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGAcgASgNSAKIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0QhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsifAoZTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRI1CgZib2FyZHMYASADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlRyYXNoZWRCb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiYQoYR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDwoHdHJhc2hlZBgDIAEoCEILCglfcmV2aXNpb24iUAoZR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRIzCgl0aHVtYm5haWwYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGh1bWJuYWlsIlgKDkJvYXJkVGh1bWJuYWlsEhUKCHJldmlzaW9uGAEgASgESACIAQESEQoJbWltZV90eXBlGAIgASgJEg8KB2NvbnRlbnQYAyABKAxCCwoJX3JldmlzaW9uIugBChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQESOQoIaG9zdF9yZWYYBSABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIVCg1wdXJwb3NlX25hbWVzGAYgAygJEg8KB3RhZ19pZHMYByADKAlCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJPChNDcmVhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJEChVEdXBsaWNhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIXCg9zb3VyY2VfYm9hcmRfaWQYAiABKAkiUgoWRHVwbGljYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQi5wEKEk1hbmFnZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhAKCGJvYXJkX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEjsKCWxpZmVjeWNsZRgGIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iTwoTTWFuYWdlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiZAoQUHVyZ2VCb2FyZFRhcmdldBIQCghib2FyZF9pZBgBIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAIgASgESACIAQFCGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iXQoSUHVyZ2VCb2FyZHNSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSMwoHdGFyZ2V0cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZFRhcmdldCJPChNQdXJnZUJvYXJkc1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCKAAQoWQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdBIQCghib2FyZF9pZBgBIAEoCRIRCgdkZWxldGVkGAIgASgISAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IAEIJCgdvdXRjb21lIk0KEkNhdGFsb2dQdXJnZVJlc3VsdBI3CgVpdGVtcxgBIAMoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdCKyAgoVQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0EhIKCmNvbW1hbmRfaWQYASABKAkSMQoHY3JlYXRlZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IABIxCgdjaGFuZ2VkGAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CgZwdXJnZWQYBSABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZVJlc3VsdEgAEhYKCWZvbGRlcl9pZBgGIAEoCUgBiAEBQgkKB291dGNvbWVCDAoKX2ZvbGRlcl9pZCJMChBDYXRhbG9nUmVqZWN0aW9uEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvblJlYXNvbiI1Ch9HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkiLwoZQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIq0BCiBHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRI6CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiZwoVQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEg8KB2hvc3RfaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRINCgVsYWJlbBgDIAEoCRIRCgRwYXRoGAQgASgJSACIAQFCBwoFX3BhdGgifwoOQ2F0YWxvZ1Byb2plY3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjkKCGhvc3RfcmVmGAMgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYSEAoIYXJjaGl2ZWQYBCABKAgikwEKDkNhdGFsb2dQdXJwb3NlEhIKCnB1cnBvc2VfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdyZXRpcmVkGAMgASgIEg8KB3ZlcnNpb24YBCABKAQSDQoFY29sb3IYBSABKAkSGwoOYWZmZWN0ZWRfd29ya3MYBiABKA1IAIgBAUIRCg9fYWZmZWN0ZWRfd29ya3MiYgoTTGlzdFByb2plY3RzUmVxdWVzdBIYChBpbmNsdWRlX2FyY2hpdmVkGAEgASgIEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAIgBAUIJCgdfb2Zmc2V0InQKFExpc3RQcm9qZWN0c1Jlc3BvbnNlEjIKCHByb2plY3RzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCJ6ChVSZXNvbHZlUHJvamVjdFJlcXVlc3QSFwoKcHJvamVjdF9pZBgBIAEoCUgAiAEBEjkKCGhvc3RfcmVmGAIgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWZCDQoLX3Byb2plY3RfaWQivQEKFlJlc29sdmVQcm9qZWN0UmVzcG9uc2USMQoHcHJvamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1Byb2plY3QSMgoIcHVycG9zZXMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEiIKFWhvc3RfbWV0YWRhdGFfY2hhbmdlZBgDIAEoCEgAiAEBQhgKFl9ob3N0X21ldGFkYXRhX2NoYW5nZWQiTwoSU3luY1Byb2plY3RSZXF1ZXN0EjkKCGhvc3RfcmVmGAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYiSAoTU3luY1Byb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdCL4AgoUTWFuYWdlUHVycG9zZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI2CgZhY3Rpb24YAiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlQWN0aW9uEhcKCnB1cnBvc2VfaWQYAyABKAlIAIgBARIRCgRuYW1lGAQgASgJSAGIAQESFAoHd29ya19pZBgFIAEoCUgCiAEBEjQKCXdvcmtfa2luZBgGIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEh0KEGV4cGVjdGVkX3ZlcnNpb24YByABKARIA4gBARIXCgpjb21tYW5kX2lkGAggASgJSASIAQESEgoFY29sb3IYCSABKAlIBYgBAUINCgtfcHVycG9zZV9pZEIHCgVfbmFtZUIKCghfd29ya19pZEITChFfZXhwZWN0ZWRfdmVyc2lvbkINCgtfY29tbWFuZF9pZEIICgZfY29sb3Ii6AEKFU1hbmFnZVB1cnBvc2VSZXNwb25zZRIyCghwdXJwb3NlcxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USMQoHcHVycG9zZRgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USFgoOYWZmZWN0ZWRfd29ya3MYAyABKA0SFAoHY3JlYXRlZBgEIAEoCEgAiAEBEhsKDmNhdGFsb2dfY3Vyc29yGAUgASgJSAGIAQFCCgoIX2NyZWF0ZWRCEQoPX2NhdGFsb2dfY3Vyc29yIkoKE0ZvbGRlckNvbnRlbnRDb3VudHMSDwoHZm9sZGVycxgBIAEoDRIOCgZib2FyZHMYAiABKA0SEgoKaHRtbF9wYWdlcxgDIAEoDSIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJNChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXIiPAoUUmVzdG9yZUZvbGRlclJlcXVlc3QSEAoIYmF0Y2hfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCSJIChVSZXN0b3JlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIpYBChlMaXN0RGVsZXRlZEZvbGRlcnNSZXF1ZXN0EhcKCnByb2plY3RfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQESEwoGY3Vyc29yGAQgASgJSAKIAQFCDQoLX3Byb2plY3RfaWRCCQoHX29mZnNldEIJCgdfY3Vyc29yIqkBChpMaXN0RGVsZXRlZEZvbGRlcnNSZXNwb25zZRI3CgdiYXRjaGVzGAEgAygLMiYubHVtaW5nLnN0dWRpby52MS5EZWxldGVkQ2F0YWxvZ0ZvbGRlchIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBEhgKC25leHRfY3Vyc29yGAMgASgJSAGIAQFCDgoMX25leHRfb2Zmc2V0Qg4KDF9uZXh0X2N1cnNvciprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqagoPQ2F0YWxvZ1RhZ01hdGNoEiEKHUNBVEFMT0dfVEFHX01BVENIX1VOU1BFQ0lGSUVEEAASGQoVQ0FUQUxPR19UQUdfTUFUQ0hfQUxMEAESGQoVQ0FUQUxPR19UQUdfTUFUQ0hfQU5ZEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQByp3Cg9DYXRhbG9nV29ya0tpbmQSIQodQ0FUQUxPR19XT1JLX0tJTkRfVU5TUEVDSUZJRUQQABIgChxDQVRBTE9HX1dPUktfS0lORF9XSElURUJPQVJEEAESHwobQ0FUQUxPR19XT1JLX0tJTkRfSFRNTF9QQUdFEAIqhAMKFENhdGFsb2dQdXJwb3NlQWN0aW9uEiYKIkNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIfChtDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0xJU1QQARIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0VOQUJMRRACEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQVRUQUNIEAMSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9ERVRBQ0gQBBIpCiVDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1BSRVZJRVdfUkVUSVJFEAUSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9SRVRJUkUQBhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VORE9fUkVUSVJFEAcSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9DUkVBVEUQCBIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VQREFURRAJMroUChNCb2FyZENhdGFsb2dTZXJ2aWNlElcKCkxpc3RCb2FyZHMSIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVzcG9uc2USVAoJTGlzdFdvcmtzEiIubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXF1ZXN0GiMubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXNwb25zZRJdCgxMaXN0V29ya1RhZ3MSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1Jlc3BvbnNlEl0KDExpc3RQcm9qZWN0cxIlLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVzcG9uc2USYwoOUmVzb2x2ZVByb2plY3QSJy5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZVByb2plY3RSZXNwb25zZRJaCgtTeW5jUHJvamVjdBIkLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5TeW5jUHJvamVjdFJlc3BvbnNlEmAKDU1hbmFnZVB1cnBvc2USJi5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVB1cnBvc2VSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVzcG9uc2UScgoTUHJldmlld0ZvbGRlckRlbGV0ZRIsLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlckRlbGV0ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRJdCgxEZWxldGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlEmAKDVJlc3RvcmVGb2xkZXISJi5sdW1pbmcuc3R1ZGlvLnYxLlJlc3RvcmVGb2xkZXJSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVzcG9uc2USbwoSTGlzdERlbGV0ZWRGb2xkZXJzEisubHVtaW5nLnN0dWRpby52MS5MaXN0RGVsZXRlZEZvbGRlcnNSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5MaXN0RGVsZXRlZEZvbGRlcnNSZXNwb25zZRJXCgpMaXN0Rm9sZGVyEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlc3BvbnNlEl0KDENyZWF0ZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRm9sZGVyUmVzcG9uc2USXQoMUmVuYW1lRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5SZW5hbWVGb2xkZXJSZXNwb25zZRJsChFNb3ZlQm9hcmRUb0ZvbGRlchIqLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEoQBChlXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlEjIubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBozLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEmwKEUxpc3RUcmFzaGVkQm9hcmRzEioubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USbAoRR2V0Qm9hcmRUaHVtYm5haWwSKi5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRJaCgtDcmVhdGVCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlc3BvbnNlEmMKDkR1cGxpY2F0ZUJvYXJkEicubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USWgoLTWFuYWdlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXNwb25zZRJaCgtQdXJnZUJvYXJkcxIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1Jlc3BvbnNlEoEBChhHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHQSMS5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QaMi5sdW1pbmcuc3R1ZGlvLnYxLkdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEn4KF0dldFdvcmtiZW5jaFByZWZlcmVuY2VzEjAubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaMS5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2UShwEKGlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzEjMubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QaNC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVzcG9uc2ViBnByb3RvMw");
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJYCg1DYXRhbG9nRm9sZGVyEhEKCWZvbGRlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhcKCnByb2plY3RfaWQYAyABKAlIAIgBAUINCgtfcHJvamVjdF9pZCL0AQoRQ2F0YWxvZ0ZvbGRlckl0ZW0SMQoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySAASLwoFYm9hcmQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgDIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMisAEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBQgwKCl9mb2xkZXJfaWRCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZCKhAQoSTGlzdEZvbGRlclJlc3BvbnNlEi0KBHBhdGgYASADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISMgoFaXRlbXMYAiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJJdGVtEhgKC25leHRfb2Zmc2V0GAMgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IpIBChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCRIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQFCEwoRX3BhcmVudF9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyInoKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAMgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJ7ChlNb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYAyABKAlIAYgBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIvkBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgHIAEoDUgCiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrIoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiyQMKEExpc3RXb3Jrc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIPCgd0cmFzaGVkGAcgASgIEhcKCnByb2plY3RfaWQYCCABKAlIAogBARITCgtwdXJwb3NlX2lkcxgJIAMoCRIwCgVraW5kcxgKIAMoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEhcKD3VuYXNzaWduZWRfb25seRgLIAEoCBI2Cgp0YWdfZmlsdGVyGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnRmlsdGVyEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgNIAEoDUgDiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrImgKEENhdGFsb2dUYWdGaWx0ZXISCwoDaWRzGAEgAygJEjAKBW1hdGNoGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnTWF0Y2gSFQoNdW50YWdnZWRfb25seRgDIAEoCCK/AQoPQ2F0YWxvZ1dvcmtJdGVtEi8KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI9CglodG1sX3BhZ2UYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnlIABIeChF0cmFzaGVkX2F0X21pbGxpcxgDIAEoBEgBiAEBQgYKBGl0ZW1CFAoSX3RyYXNoZWRfYXRfbWlsbGlzIocBChFMaXN0V29ya3NSZXNwb25zZRIwCgVpdGVtcxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtJdGVtEhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESFgoOY2F0YWxvZ19jdXJzb3IYAyABKAlCDgoMX25leHRfY3Vyc29yIqMBChNMaXN0V29ya1RhZ3NSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSNAoJd29ya19raW5kGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSDwoHd29ya19pZBgDIAEoCRIRCglwYWdlX3NpemUYBCABKA0SEwoGb2Zmc2V0GAUgASgNSACIAQFCCQoHX29mZnNldCJwChRMaXN0V29ya1RhZ3NSZXNwb25zZRIuCgR0YWdzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCKAAgoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGAcgASgNSAKIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0QhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsifAoZTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRI1CgZib2FyZHMYASADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlRyYXNoZWRCb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiYQoYR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDwoHdHJhc2hlZBgDIAEoCEILCglfcmV2aXNpb24iUAoZR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRIzCgl0aHVtYm5haWwYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGh1bWJuYWlsIlgKDkJvYXJkVGh1bWJuYWlsEhUKCHJldmlzaW9uGAEgASgESACIAQESEQoJbWltZV90eXBlGAIgASgJEg8KB2NvbnRlbnQYAyABKAxCCwoJX3JldmlzaW9uIugBChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQESOQoIaG9zdF9yZWYYBSABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIVCg1wdXJwb3NlX25hbWVzGAYgAygJEg8KB3RhZ19pZHMYByADKAlCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJPChNDcmVhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJEChVEdXBsaWNhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIXCg9zb3VyY2VfYm9hcmRfaWQYAiABKAkiUgoWRHVwbGljYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQi5wEKEk1hbmFnZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhAKCGJvYXJkX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEjsKCWxpZmVjeWNsZRgGIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iTwoTTWFuYWdlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiZAoQUHVyZ2VCb2FyZFRhcmdldBIQCghib2FyZF9pZBgBIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAIgASgESACIAQFCGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iXQoSUHVyZ2VCb2FyZHNSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSMwoHdGFyZ2V0cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZFRhcmdldCJPChNQdXJnZUJvYXJkc1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCKAAQoWQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdBIQCghib2FyZF9pZBgBIAEoCRIRCgdkZWxldGVkGAIgASgISAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IAEIJCgdvdXRjb21lIk0KEkNhdGFsb2dQdXJnZVJlc3VsdBI3CgVpdGVtcxgBIAMoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdCKyAgoVQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0EhIKCmNvbW1hbmRfaWQYASABKAkSMQoHY3JlYXRlZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IABIxCgdjaGFuZ2VkGAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CgZwdXJnZWQYBSABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZVJlc3VsdEgAEhYKCWZvbGRlcl9pZBgGIAEoCUgBiAEBQgkKB291dGNvbWVCDAoKX2ZvbGRlcl9pZCJMChBDYXRhbG9nUmVqZWN0aW9uEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvblJlYXNvbiI1Ch9HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkiLwoZQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIq0BCiBHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRI6CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiZwoVQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEg8KB2hvc3RfaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRINCgVsYWJlbBgDIAEoCRIRCgRwYXRoGAQgASgJSACIAQFCBwoFX3BhdGgifwoOQ2F0YWxvZ1Byb2plY3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjkKCGhvc3RfcmVmGAMgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYSEAoIYXJjaGl2ZWQYBCABKAgikwEKDkNhdGFsb2dQdXJwb3NlEhIKCnB1cnBvc2VfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdyZXRpcmVkGAMgASgIEg8KB3ZlcnNpb24YBCABKAQSDQoFY29sb3IYBSABKAkSGwoOYWZmZWN0ZWRfd29ya3MYBiABKA1IAIgBAUIRCg9fYWZmZWN0ZWRfd29ya3MiYgoTTGlzdFByb2plY3RzUmVxdWVzdBIYChBpbmNsdWRlX2FyY2hpdmVkGAEgASgIEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAIgBAUIJCgdfb2Zmc2V0InQKFExpc3RQcm9qZWN0c1Jlc3BvbnNlEjIKCHByb2plY3RzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCJ6ChVSZXNvbHZlUHJvamVjdFJlcXVlc3QSFwoKcHJvamVjdF9pZBgBIAEoCUgAiAEBEjkKCGhvc3RfcmVmGAIgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWZCDQoLX3Byb2plY3RfaWQivQEKFlJlc29sdmVQcm9qZWN0UmVzcG9uc2USMQoHcHJvamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1Byb2plY3QSMgoIcHVycG9zZXMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEiIKFWhvc3RfbWV0YWRhdGFfY2hhbmdlZBgDIAEoCEgAiAEBQhgKFl9ob3N0X21ldGFkYXRhX2NoYW5nZWQiTwoSU3luY1Byb2plY3RSZXF1ZXN0EjkKCGhvc3RfcmVmGAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYiSAoTU3luY1Byb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdCL4AgoUTWFuYWdlUHVycG9zZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI2CgZhY3Rpb24YAiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlQWN0aW9uEhcKCnB1cnBvc2VfaWQYAyABKAlIAIgBARIRCgRuYW1lGAQgASgJSAGIAQESFAoHd29ya19pZBgFIAEoCUgCiAEBEjQKCXdvcmtfa2luZBgGIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEh0KEGV4cGVjdGVkX3ZlcnNpb24YByABKARIA4gBARIXCgpjb21tYW5kX2lkGAggASgJSASIAQESEgoFY29sb3IYCSABKAlIBYgBAUINCgtfcHVycG9zZV9pZEIHCgVfbmFtZUIKCghfd29ya19pZEITChFfZXhwZWN0ZWRfdmVyc2lvbkINCgtfY29tbWFuZF9pZEIICgZfY29sb3Ii6AEKFU1hbmFnZVB1cnBvc2VSZXNwb25zZRIyCghwdXJwb3NlcxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USMQoHcHVycG9zZRgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USFgoOYWZmZWN0ZWRfd29ya3MYAyABKA0SFAoHY3JlYXRlZBgEIAEoCEgAiAEBEhsKDmNhdGFsb2dfY3Vyc29yGAUgASgJSAGIAQFCCgoIX2NyZWF0ZWRCEQoPX2NhdGFsb2dfY3Vyc29yIkoKE0ZvbGRlckNvbnRlbnRDb3VudHMSDwoHZm9sZGVycxgBIAEoDRIOCgZib2FyZHMYAiABKA0SEgoKaHRtbF9wYWdlcxgDIAEoDSIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJ/ChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISHAoPcHVyZ2VkX2JhdGNoX2lkGAIgASgJSACIAQFCEgoQX3B1cmdlZF9iYXRjaF9pZCI8ChRSZXN0b3JlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIkgKFVJlc3RvcmVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiLQoZUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCSJuChJGb2xkZXJQdXJnZVByZXZpZXcSEAoIYmF0Y2hfaWQYASABKAkSNQoGY291bnRzGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YAyABKAkiUwoaUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USNQoHcHJldmlldxgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyUHVyZ2VQcmV2aWV3IlQKElB1cmdlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRIYChBleHBlY3RlZF92ZXJzaW9uGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiXQoSRm9sZGVyUHVyZ2VSZWNlaXB0EhAKCGJhdGNoX2lkGAEgASgJEjUKBmNvdW50cxgCIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyQ29udGVudENvdW50cyJMChNQdXJnZUZvbGRlclJlc3BvbnNlEjUKB3JlY2VpcHQYASABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlclB1cmdlUmVjZWlwdCKWAQoZTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhMKBmN1cnNvchgEIAEoCUgCiAEBQg0KC19wcm9qZWN0X2lkQgkKB19vZmZzZXRCCQoHX2N1cnNvciKpAQoaTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USNwoHYmF0Y2hlcxgBIAMoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARIYCgtuZXh0X2N1cnNvchgDIAEoCUgBiAEBQg4KDF9uZXh0X29mZnNldEIOCgxfbmV4dF9jdXJzb3IqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKmoKD0NhdGFsb2dUYWdNYXRjaBIhCh1DQVRBTE9HX1RBR19NQVRDSF9VTlNQRUNJRklFRBAAEhkKFUNBVEFMT0dfVEFHX01BVENIX0FMTBABEhkKFUNBVEFMT0dfVEFHX01BVENIX0FOWRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcqdwoPQ2F0YWxvZ1dvcmtLaW5kEiEKHUNBVEFMT0dfV09SS19LSU5EX1VOU1BFQ0lGSUVEEAASIAocQ0FUQUxPR19XT1JLX0tJTkRfV0hJVEVCT0FSRBABEh8KG0NBVEFMT0dfV09SS19LSU5EX0hUTUxfUEFHRRACKoQDChRDYXRhbG9nUHVycG9zZUFjdGlvbhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VOU1BFQ0lGSUVEEAASHwobQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9MSVNUEAESIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9FTkFCTEUQAhIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0FUVEFDSBADEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fREVUQUNIEAQSKQolQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9QUkVWSUVXX1JFVElSRRAFEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fUkVUSVJFEAYSJgoiQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9VTkRPX1JFVElSRRAHEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQ1JFQVRFEAgSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9VUERBVEUQCTKHFgoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElQKCUxpc3RXb3JrcxIiLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVxdWVzdBojLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVzcG9uc2USXQoMTGlzdFdvcmtUYWdzEiUubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya1RhZ3NSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya1RhZ3NSZXNwb25zZRJdCgxMaXN0UHJvamVjdHMSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RQcm9qZWN0c1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RQcm9qZWN0c1Jlc3BvbnNlEmMKDlJlc29sdmVQcm9qZWN0EicubHVtaW5nLnN0dWRpby52MS5SZXNvbHZlUHJvamVjdFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVzcG9uc2USWgoLU3luY1Byb2plY3QSJC5sdW1pbmcuc3R1ZGlvLnYxLlN5bmNQcm9qZWN0UmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXNwb25zZRJgCg1NYW5hZ2VQdXJwb3NlEiYubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlUHVycG9zZVJlc3BvbnNlEnIKE1ByZXZpZXdGb2xkZXJEZWxldGUSLC5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyRGVsZXRlUmVzcG9uc2USXQoMRGVsZXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5EZWxldGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5EZWxldGVGb2xkZXJSZXNwb25zZRJgCg1SZXN0b3JlRm9sZGVyEiYubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuUmVzdG9yZUZvbGRlclJlc3BvbnNlEm8KElByZXZpZXdGb2xkZXJQdXJnZRIrLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USWgoLUHVyZ2VGb2xkZXISJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlRm9sZGVyUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VGb2xkZXJSZXNwb25zZRJvChJMaXN0RGVsZXRlZEZvbGRlcnMSKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REZWxldGVkRm9sZGVyc1JlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REZWxldGVkRm9sZGVyc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
 var CatalogCommandReceiptSchema = /* @__PURE__ */ messageDesc(file_luming_studio_v1_board_catalog_service, 44);
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
@@ -22744,7 +22746,14 @@ function folderBatch(batch) {
   return { ...batch, originalPath: [...batch.originalPath] };
 }
 function createFolderLifecycleRoutes(application) {
-  const { previewFolderDelete, deleteFolder, restoreFolder, listDeletedFolders } = BoardCatalogService.method;
+  const {
+    previewFolderDelete,
+    deleteFolder,
+    restoreFolder,
+    previewFolderPurge,
+    purgeFolder,
+    listDeletedFolders
+  } = BoardCatalogService.method;
   return [
     unaryRoute(previewFolderDelete, (actor, request) => {
       requireLocalCatalogActor(actor);
@@ -22756,12 +22765,20 @@ function createFolderLifecycleRoutes(application) {
       if (request.recursive === void 0) {
         throw new HttpRequestError(400, "Specify whether to include the folder contents.");
       }
-      const batch = application.deleteFolder(actor, { ...request, recursive: request.recursive });
-      return { batch: folderBatch(batch) };
+      const result = application.deleteFolder(actor, { ...request, recursive: request.recursive });
+      return "purgedBatchId" in result ? result : { batch: folderBatch(result) };
     }),
     unaryRoute(restoreFolder, (actor, request) => {
       requireLocalCatalogActor(actor);
       return { folder: application.restoreFolder(actor, request) };
+    }),
+    unaryRoute(previewFolderPurge, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      return { preview: application.previewFolderPurge(actor, request) };
+    }),
+    unaryRoute(purgeFolder, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      return { receipt: application.purgeFolder(actor, request) };
     }),
     unaryRoute(listDeletedFolders, (actor, request) => {
       requireLocalCatalogActor(actor);
@@ -22843,31 +22860,31 @@ function toSortOrder(order) {
       throw new HttpRequestError(400, "Unsupported board sort order");
   }
 }
-function toReceiptOutcome(receipt) {
-  switch (receipt.kind) {
+function toReceiptOutcome(receipt2) {
+  switch (receipt2.kind) {
     case "created":
-      return { case: "created", value: toBoardSummary(receipt.board) };
+      return { case: "created", value: toBoardSummary(receipt2.board) };
     case "changed":
-      return { case: "changed", value: toBoardSummary(receipt.board) };
+      return { case: "changed", value: toBoardSummary(receipt2.board) };
     case "purged":
       return {
         case: "purged",
         value: {
-          items: receipt.items.map((item) => ({
+          items: receipt2.items.map((item) => ({
             boardId: item.boardId,
             outcome: item.deleted ? { case: "deleted", value: true } : { case: "rejected", value: { reason: catalogRejections[item.reason] } }
           }))
         }
       };
     case "rejected":
-      return { case: "rejected", value: { reason: catalogRejections[receipt.reason] } };
+      return { case: "rejected", value: { reason: catalogRejections[receipt2.reason] } };
   }
 }
-function toCatalogReceipt(receipt) {
+function toCatalogReceipt(receipt2) {
   return create(CatalogCommandReceiptSchema, {
-    commandId: receipt.commandId,
-    outcome: toReceiptOutcome(receipt),
-    folderId: receipt.kind === "created" ? receipt.folderId : void 0
+    commandId: receipt2.commandId,
+    outcome: toReceiptOutcome(receipt2),
+    folderId: receipt2.kind === "created" ? receipt2.folderId : void 0
   });
 }
 function requireEntryVersion(value) {
@@ -23012,7 +23029,7 @@ function createCatalogRoutes(application, changes) {
       if (actor.guestScope !== void 0 || agentWithoutAuthor) {
         throw new WhiteboardAccessError();
       }
-      const receipt = application.createBoard(
+      const receipt2 = application.createBoard(
         {
           id: actor.id,
           creationAuthorId: actor.kind === "agent" ? actor.creationAuthorId : void 0
@@ -23027,39 +23044,39 @@ function createCatalogRoutes(application, changes) {
           tagIds: request.tagIds
         }
       );
-      return { receipt: toCatalogReceipt(receipt) };
+      return { receipt: toCatalogReceipt(receipt2) };
     }),
     unaryRoute(duplicateBoard3, (actor, request) => {
-      const receipt = application.duplicateBoard(actor, {
+      const receipt2 = application.duplicateBoard(actor, {
         commandId: requireId(request.commandId),
         sourceBoardId: requireId(request.sourceBoardId)
       });
-      return { receipt: toCatalogReceipt(receipt) };
+      return { receipt: toCatalogReceipt(receipt2) };
     }),
     unaryRoute(manageBoard2, (actor, request) => {
-      const receipt = application.manageBoard(actor, {
+      const receipt2 = application.manageBoard(actor, {
         commandId: requireId(request.commandId),
         boardId: requireId(request.boardId),
         expectedEntryVersion: requireEntryVersion(request.expectedEntryVersion),
         operation: toManageOperation(request.operation)
       });
-      return { receipt: toCatalogReceipt(receipt) };
+      return { receipt: toCatalogReceipt(receipt2) };
     }),
     unaryRoute(purgeBoards2, (actor, request) => {
-      const receipt = application.purgeBoards(actor, {
+      const receipt2 = application.purgeBoards(actor, {
         commandId: requireId(request.commandId),
         targets: request.targets.map(({ boardId, expectedEntryVersion }) => ({
           boardId: requireId(boardId),
           expectedEntryVersion: requireEntryVersion(expectedEntryVersion)
         }))
       });
-      return { receipt: toCatalogReceipt(receipt) };
+      return { receipt: toCatalogReceipt(receipt2) };
     }),
     unaryRoute(getCatalogCommandReceipt, (actor, request) => {
       const commandId = requireId(request.commandId);
-      const receipt = application.getReceipt(actor, commandId);
+      const receipt2 = application.getReceipt(actor, commandId);
       return {
-        result: receipt ? { case: "receipt", value: toCatalogReceipt(receipt) } : { case: "notRecorded", value: { commandId } }
+        result: receipt2 ? { case: "receipt", value: toCatalogReceipt(receipt2) } : { case: "notRecorded", value: { commandId } }
       };
     })
   ];
@@ -23077,13 +23094,13 @@ function createDocumentImageRoute(application, digest2) {
     const identity = new TextEncoder().encode(JSON.stringify([boardId, actor.id, commandId]));
     const assetId = assetPrefix3 + digest2(identity);
     const signature = assetPrefix3 + digest2(toBinary(upload.input, request));
-    const { receipt, assetUrl } = await application.uploadDocumentImage(actor, {
+    const { receipt: receipt2, assetUrl } = await application.uploadDocumentImage(actor, {
       boardId,
       commandId,
       operation: { objectId, assetId, content: request.content },
       signature
     });
-    return { receipt: toBoardEditReceipt(receipt), assetUrl };
+    return { receipt: toBoardEditReceipt(receipt2), assetUrl };
   });
 }
 
@@ -23164,11 +23181,11 @@ function createBoardEditRoutes(application, digest2) {
       };
     }),
     unaryRoute(getBoardEditReceipt, (actor, request) => {
-      const receipt = application.getEditReceipt(actor, {
+      const receipt2 = application.getEditReceipt(actor, {
         boardId: requireId(request.boardId),
         commandId: requireId(request.commandId)
       });
-      return { receipt: receipt && toBoardEditReceipt(receipt) };
+      return { receipt: receipt2 && toBoardEditReceipt(receipt2) };
     })
   ];
 }
@@ -23413,8 +23430,8 @@ function writeThread(thread) {
     anchor: writeAnchor(thread.anchor)
   };
 }
-function writeReceipt(receipt) {
-  const { boardId, commandId, outcome } = receipt;
+function writeReceipt(receipt2) {
+  const { boardId, commandId, outcome } = receipt2;
   if (outcome.kind === "applied") {
     const { threadId, threadVersion, messageId, messageVersion, deleted } = outcome;
     return {
@@ -23471,26 +23488,26 @@ function createFeedbackRoutes(application) {
       return { ...page, thread: writeThread(page.thread), replies: [...page.replies] };
     }),
     unaryRoute(applyFeedback2, (actor, request) => {
-      const receipt = application.applyFeedback(feedbackActor(actor), {
+      const receipt2 = application.applyFeedback(feedbackActor(actor), {
         boardId: requireId(request.boardId),
         commandId: requireId(request.commandId),
         operation: readOperation2(request.operation)
       });
-      return { receipt: writeReceipt(receipt) };
+      return { receipt: writeReceipt(receipt2) };
     }),
     unaryRoute(
       getFeedbackReceipt,
       (actor, request) => {
         const commandId = requireId(request.commandId);
-        const receipt = application.getReceipt(
+        const receipt2 = application.getReceipt(
           feedbackActor(actor),
           requireId(request.boardId),
           commandId
         );
-        if (!receipt) {
+        if (!receipt2) {
           return { result: { case: "notRecorded", value: { commandId } } };
         }
-        return { result: { case: "receipt", value: writeReceipt(receipt) } };
+        return { result: { case: "receipt", value: writeReceipt(receipt2) } };
       }
     )
   ];
@@ -23714,8 +23731,8 @@ function createBoardHistoryRoutes(application, digest2) {
     unaryRoute(restoreBoardVersion, (actor, request) => {
       const command = toRestoreCommand(request);
       const signature = "restore:" + digest2(toBinary(restoreBoardVersion.input, request));
-      const receipt = application.restoreVersion(actor, command, signature);
-      return { receipt: toBoardEditReceipt(receipt) };
+      const receipt2 = application.restoreVersion(actor, command, signature);
+      return { receipt: toBoardEditReceipt(receipt2) };
     }),
     asyncUnaryRoute(exportBoardVersion, async (actor, request) => {
       const result = await application.exportVersionFile(actor, {
@@ -24565,11 +24582,11 @@ async function update(options, actorId2, command) {
       });
     }
   }
-  const receipt = application.update(actorId2, command);
-  if (receipt.outcome.kind === "applied" && receipt.outcome.version !== command.expectedVersion) {
+  const receipt2 = application.update(actorId2, command);
+  if (receipt2.outcome.kind === "applied" && receipt2.outcome.version !== command.expectedVersion) {
     options.onAccessChanged?.(command.boardId);
   }
-  return writeReceipt2(receipt);
+  return writeReceipt2(receipt2);
 }
 function createSharingRoutes(options) {
   const { application } = options;
@@ -24585,8 +24602,8 @@ function createSharingRoutes(options) {
       receipt: await update(options, actor.id, readCommand(request))
     })),
     unaryRoute(getBoardSharingReceipt, (actor, { boardId, commandId }) => {
-      const receipt = application.getReceipt(requireId(boardId), actor.id, requireId(commandId));
-      return { receipt: receipt && writeReceipt2(receipt) };
+      const receipt2 = application.getReceipt(requireId(boardId), actor.id, requireId(commandId));
+      return { receipt: receipt2 && writeReceipt2(receipt2) };
     })
   ];
 }
@@ -28556,11 +28573,11 @@ function toOutcome(outcome) {
       return { case: "rejected", value: { reason: REJECTION_REASONS[outcome.reason] } };
   }
 }
-function toCommandReceipt(receipt) {
+function toCommandReceipt(receipt2) {
   return create(CommandReceiptSchema, {
-    boardId: receipt.boardId,
-    commandId: receipt.commandId,
-    outcome: toOutcome(receipt.outcome)
+    boardId: receipt2.boardId,
+    commandId: receipt2.commandId,
+    outcome: toOutcome(receipt2.outcome)
   });
 }
 
@@ -28644,15 +28661,15 @@ function createWhiteboardRoutes(application) {
       return { boardId, results: results.map(toPayloadResult) };
     }),
     unaryRoute(moveObjects, (actor, request) => {
-      const receipt = application.moveObjects(actor, toMoveCommand(request));
-      return { receipt: toCommandReceipt(receipt) };
+      const receipt2 = application.moveObjects(actor, toMoveCommand(request));
+      return { receipt: toCommandReceipt(receipt2) };
     }),
     unaryRoute(getCommandReceipt, (actor, request) => {
       const boardId = requireId(request.boardId);
       const commandId = requireId(request.commandId);
-      const receipt = application.getCommandReceipt(actor, boardId, commandId);
+      const receipt2 = application.getCommandReceipt(actor, boardId, commandId);
       return {
-        result: receipt ? { case: "receipt", value: toCommandReceipt(receipt) } : { case: "notRecorded", value: { boardId, commandId } }
+        result: receipt2 ? { case: "receipt", value: toCommandReceipt(receipt2) } : { case: "notRecorded", value: { boardId, commandId } }
       };
     })
   ];
@@ -28672,16 +28689,16 @@ var { editBoardGeometry: editBoardGeometry2, editObjectContent: editObjectConten
 var boardSuggestionSubmitPath = "/" + BoardSuggestionService.typeName + "/" + submitBoardSuggestion.name;
 var agentSuggestionChoosePath = "/" + BoardSuggestionService.typeName + "/" + chooseAgentBoardSuggestion.name;
 var agentChoiceIdentifier = /^[A-Za-z0-9_.:-]{1,160}$/u;
-function toAgentChoiceReceipt(receipt) {
-  const { outcome } = receipt;
+function toAgentChoiceReceipt(receipt2) {
+  const { outcome } = receipt2;
   if (outcome.kind === "rejected") {
-    return toBoardEditReceipt(receipt);
+    return toBoardEditReceipt(receipt2);
   }
   if (outcome.kind === "conflict") {
-    return toBoardEditReceipt({ ...receipt, outcome: { ...outcome, payloads: void 0 } });
+    return toBoardEditReceipt({ ...receipt2, outcome: { ...outcome, payloads: void 0 } });
   }
   return toBoardEditReceipt({
-    ...receipt,
+    ...receipt2,
     outcome: { ...outcome, payloads: [], removedPayloadObjectIds: void 0, order: void 0 }
   });
 }
@@ -28848,7 +28865,7 @@ function createBoardSuggestionRoutes(application, digest2) {
     }),
     unaryRoute(acceptBoardSuggestion, (actor, request) => {
       const { boardId, commandId, proposalId, optionId, expectedProposalVersion } = request;
-      const receipt = application.accept(reviewActor(actor), {
+      const receipt2 = application.accept(reviewActor(actor), {
         boardId: requireId(boardId),
         commandId: requireId(commandId),
         proposalId: requireId(proposalId),
@@ -28856,7 +28873,7 @@ function createBoardSuggestionRoutes(application, digest2) {
         expectedProposalVersion: compareVersion(expectedProposalVersion),
         signature: "suggestion-accept:" + digest2(toBinary(acceptBoardSuggestion.input, request))
       });
-      return { receipt: toBoardEditReceipt(receipt) };
+      return { receipt: toBoardEditReceipt(receipt2) };
     }),
     unaryRoute(chooseAgentBoardSuggestion, (actor, request) => {
       const {
@@ -28875,7 +28892,7 @@ function createBoardSuggestionRoutes(application, digest2) {
       if (!validBinding || !agentId.startsWith("agent-") || agentId === actor.id) {
         throw new HttpRequestError(400, "A current Agent suggestion workspace is required.");
       }
-      const receipt = application.acceptAgent(reviewActor(actor), {
+      const receipt2 = application.acceptAgent(reviewActor(actor), {
         boardId: requireId(boardId),
         commandId: requireId(commandId),
         proposalId: requireId(proposalId),
@@ -28886,7 +28903,7 @@ function createBoardSuggestionRoutes(application, digest2) {
         generation,
         signature: "agent-suggestion-choose:" + digest2(toBinary(chooseAgentBoardSuggestion.input, request))
       });
-      return { receipt: toAgentChoiceReceipt(receipt) };
+      return { receipt: toAgentChoiceReceipt(receipt2) };
     }),
     unaryRoute(rejectBoardSuggestion, (actor, request) => ({
       suggestion: toSuggestion(
@@ -28924,13 +28941,13 @@ function createVideoEditRoute(application, digest2) {
   return unaryRoute(attach, (actor, request) => {
     const { boardId, commandId, content: content2 } = request;
     const metadata2 = toBinary(attach.input, { ...request, content: emptyContent });
-    const receipt = application.attachVideo(actor, {
+    const receipt2 = application.attachVideo(actor, {
       boardId: requireId(boardId),
       commandId: requireId(commandId),
       operation: readOperation5(request),
       signature: "video:" + digest2(metadata2) + ":" + digest2(content2)
     });
-    return { receipt: toBoardEditReceipt(receipt) };
+    return { receipt: toBoardEditReceipt(receipt2) };
   });
 }
 
@@ -32256,8 +32273,8 @@ function readReceipt(connection, actorId2, commandId) {
   }
   return { signature, receipt: rejected6(commandId, reason) };
 }
-function writeReceipt3(connection, actorId2, signature, receipt) {
-  const { commandId, outcome } = receipt;
+function writeReceipt3(connection, actorId2, signature, receipt2) {
+  const { commandId, outcome } = receipt2;
   const imported = outcome.kind === "imported" ? outcome : void 0;
   const reason = outcome.kind === "rejected" ? outcome.reason : null;
   connection.prepare(`
@@ -32265,7 +32282,7 @@ function writeReceipt3(connection, actorId2, signature, receipt) {
       actor_id, command_id, signature, board_id, title, rejection_reason
     ) VALUES (?, ?, ?, ?, ?, ?)
   `).run(actorId2, commandId, signature, imported?.boardId ?? null, imported?.title ?? null, reason);
-  return receipt;
+  return receipt2;
 }
 function replayReceipt(connection, command, signature) {
   const existing = readReceipt(connection, command.actorId, command.commandId);
@@ -32298,12 +32315,12 @@ function publishArchive(connection, command, archive, validate) {
 }
 function recordReadRejection(database, command, error) {
   const { signature } = error;
-  const receipt = rejected6(command.commandId, error.code);
+  const receipt2 = rejected6(command.commandId, error.code);
   if (signature === void 0) {
-    return receipt;
+    return receipt2;
   }
   return database.write(
-    (connection) => replayReceipt(connection, command, signature) ?? writeReceipt3(connection, command.actorId, signature, receipt)
+    (connection) => replayReceipt(connection, command, signature) ?? writeReceipt3(connection, command.actorId, signature, receipt2)
   );
 }
 async function importCurrent(database, command, validate, onChanged, onBoardImported) {
@@ -32317,14 +32334,14 @@ async function importCurrent(database, command, validate, onChanged, onBoardImpo
     return recordReadRejection(database, command, error);
   }
   try {
-    const receipt = database.write(
+    const receipt2 = database.write(
       (connection) => publishArchive(connection, command, archive, validate)
     );
-    if (receipt.outcome.kind === "imported" && receipt.outcome.boardId === command.boardId) {
+    if (receipt2.outcome.kind === "imported" && receipt2.outcome.boardId === command.boardId) {
       onChanged?.();
       onBoardImported?.(command.boardId);
     }
-    return receipt;
+    return receipt2;
   } finally {
     await archive.dispose();
   }
@@ -32991,6 +33008,23 @@ function managePurpose(db, actor, request) {
   return change;
 }
 
+// src/infrastructure/adapters/library-placement/restorable-folder.ts
+function folderAfterPurge(db, actorId2, folderId) {
+  if (folderId === void 0) {
+    return void 0;
+  }
+  const row = db.prepare(`WITH RECURSIVE ancestry(folder_id) AS (
+      VALUES($folder)
+      UNION ALL
+      SELECT f.parent_folder_id FROM ancestry a
+      JOIN catalog_purged_folders p ON p.actor_id=$actor AND p.folder_id=a.folder_id
+      JOIN catalog_folders f ON f.actor_id=p.actor_id AND f.folder_id=p.folder_id
+    ) SELECT a.folder_id FROM ancestry a WHERE NOT EXISTS (
+      SELECT 1 FROM catalog_purged_folders p WHERE p.actor_id=$actor AND p.folder_id=a.folder_id
+    )`).get({ $actor: actorId2, $folder: folderId });
+  return typeof row?.folder_id === "string" ? row.folder_id : void 0;
+}
+
 // src/infrastructure/adapters/catalog/folder-storage.ts
 function readFolderSummary(row) {
   const { folder_id: folderId, name } = row;
@@ -33034,9 +33068,11 @@ function readFolderPath(connection, actorId2, folderId) {
 }
 function saveFolder(connection, actorId2, { folderId, parentFolderId, name }) {
   if (connection.prepare(
-    "SELECT 1 FROM catalog_folder_batch_folders WHERE actor_id=? AND folder_id=? AND hidden=1"
+    `SELECT 1 FROM catalog_folders f WHERE f.actor_id=? AND f.folder_id=? AND NOT EXISTS (
+          SELECT 1 FROM catalog_active_folders a WHERE a.actor_id=f.actor_id AND a.folder_id=f.folder_id
+        )`
   ).get(actorId2, folderId)) {
-    throw new CatalogLibraryError(409, "\u6587\u4EF6\u5939\u5DF2\u79FB\u9664\uFF0C\u8BF7\u5148\u6062\u590D\u539F\u6587\u4EF6\u5939\u3002");
+    throw new CatalogLibraryError(409, "\u8BE5\u6587\u4EF6\u5939\u6807\u8BC6\u5DF2\u88AB\u79FB\u9664\u7684\u6587\u4EF6\u5939\u5360\u7528\u3002");
   }
   connection.prepare(
     "INSERT INTO catalog_folders (actor_id, folder_id, parent_folder_id, name) VALUES (?, ?, ?, ?)"
@@ -33142,6 +33178,252 @@ function folderImpact(connection, actorId2, folderId, fingerprint) {
   return { preview, dirs, works, children, directWorks, path: path3, project: project2 };
 }
 
+// src/infrastructure/adapters/catalog/folder-lift-destinations.ts
+function rememberRestoredLiftDestination(db, actor, kind, memberId, original, destination) {
+  db.prepare(
+    `WITH lifts AS (
+      SELECT batch_id FROM catalog_folder_batch_folders
+      WHERE actor_id=$actor AND $kind='folder' AND folder_id=$member AND hidden=0
+      UNION ALL
+      SELECT batch_id FROM catalog_folder_batch_works
+      WHERE actor_id=$actor AND kind=$kind AND work_id=$member AND inherited=0
+    )
+    INSERT INTO catalog_folder_lift_destinations (actor_id,batch_id,kind,member_id,folder_id)
+    SELECT $actor,l.batch_id,$kind,$member,$destination FROM lifts l
+    JOIN catalog_folder_batches b ON b.actor_id=$actor AND b.batch_id=l.batch_id
+    LEFT JOIN catalog_folder_lift_destinations d
+      ON d.actor_id=$actor AND d.batch_id=l.batch_id AND d.kind=$kind AND d.member_id=$member
+    WHERE (CASE WHEN d.batch_id IS NULL THEN b.parent_folder_id ELSE d.folder_id END)=$original
+    ON CONFLICT (actor_id,batch_id,kind,member_id) DO UPDATE SET folder_id=excluded.folder_id`
+  ).run({
+    $actor: actor,
+    $kind: kind,
+    $member: memberId,
+    $original: original,
+    $destination: destination ?? null
+  });
+}
+
+// src/infrastructure/adapters/catalog/folder-purge.ts
+function differentFolderCommand() {
+  throw new CatalogLibraryError(409, "\u64CD\u4F5C\u6807\u8BC6\u5DF2\u88AB\u53E6\u4E00\u9879\u8BF7\u6C42\u4F7F\u7528\u3002");
+}
+function purgedFolderCommandUsed(db, actor, commandId) {
+  return db.prepare(
+    `SELECT batch_id, delete_signature_hash FROM catalog_folder_purge_receipts
+       WHERE actor_id=? AND (batch_id=? OR command_id=?)`
+  ).get(actor, commandId, commandId);
+}
+function replayPurgedFolderDelete(db, actor, commandId, signatureHash) {
+  const purged = purgedFolderCommandUsed(db, actor, commandId);
+  if (!purged) {
+    return void 0;
+  }
+  if (purged.batch_id === commandId && purged.delete_signature_hash === null) {
+    throw new CatalogLibraryError(409, "\u539F\u56DE\u6536\u8BF7\u6C42\u6CA1\u6709\u53EF\u6821\u9A8C\u7684\u7B7E\u540D\uFF0C\u65E0\u6CD5\u786E\u8BA4\u672C\u6B21\u91CD\u653E\u3002");
+  }
+  if (purged.batch_id !== commandId || purged.delete_signature_hash !== signatureHash) {
+    differentFolderCommand();
+  }
+  return { purgedBatchId: commandId };
+}
+function eligibleBoards(db, actor, batchId, trashedAt) {
+  const select = db.prepare(`
+    SELECT w.work_id, p.folder_id, e.entry_version
+    FROM catalog_folder_batch_works w
+    LEFT JOIN catalog_folder_batch_work_origins o USING (actor_id,batch_id,kind,work_id)
+    JOIN board_lifecycle l ON l.board_id=w.work_id
+    JOIN board_members a ON a.board_id=l.board_id AND a.actor_id=w.actor_id
+    JOIN catalog_board_placements p ON p.board_id=l.board_id AND p.actor_id=w.actor_id
+    JOIN catalog_entries e ON e.board_id=l.board_id
+    JOIN catalog_folder_batch_folders f ON f.actor_id=w.actor_id AND f.batch_id=w.batch_id
+      AND f.folder_id=p.folder_id AND f.hidden=1
+    WHERE w.actor_id=$actor AND w.batch_id=$batch AND w.kind='board' AND w.inherited=1
+      AND l.owner_actor_id=$actor AND l.trashed_at_millis=$at
+      AND (o.folder_id IS NULL OR p.folder_id=o.folder_id)
+    ORDER BY w.work_id
+  `);
+  select.setReadBigInts(true);
+  return select.all({ $actor: actor, $batch: batchId, $at: trashedAt }).map((row) => {
+    const entryVersion = row.entry_version;
+    if (typeof entryVersion !== "bigint") {
+      throw new TypeError("Invalid stored entry version in folder batch.");
+    }
+    return {
+      id: storedString(row.work_id),
+      kind: "board",
+      folderId: storedString(row.folder_id),
+      entryVersion
+    };
+  });
+}
+function eligibleHtmlPages(db, actor, batchId, trashedAt, folders, readHtmlPages) {
+  const members = db.prepare(`SELECT w.work_id, o.folder_id FROM catalog_folder_batch_works w
+      LEFT JOIN catalog_folder_batch_work_origins o USING (actor_id,batch_id,kind,work_id)
+      WHERE w.actor_id=? AND w.batch_id=? AND w.kind='htmlPage' AND w.inherited=1`).all(actor, batchId);
+  if (members.length === 0) {
+    return [];
+  }
+  const origins = new Map(
+    members.map((row) => [storedString(row.work_id), optionalString3(row.folder_id)])
+  );
+  const hidden = new Set(folders);
+  return readHtmlPages(db, actor, [...origins.keys()], trashedAt).filter(({ id, folderId }) => {
+    const origin = origins.get(id);
+    return hidden.has(folderId) && (origin === void 0 || origin === folderId);
+  }).map((page) => ({ ...page, kind: "htmlPage" }));
+}
+function folderPurgeImpact(db, actor, batchId, fingerprint, readHtmlPages) {
+  const batch = db.prepare("SELECT * FROM catalog_folder_batches WHERE actor_id=? AND batch_id=?").get(actor, batchId);
+  if (!batch) {
+    throw new CatalogLibraryError(404, "\u627E\u4E0D\u5230\u8FD9\u6B21\u6587\u4EF6\u5939\u5220\u9664\u8BB0\u5F55\u3002");
+  }
+  if (batch.restore_command !== null) {
+    throw new CatalogLibraryError(409, "\u8BE5\u6587\u4EF6\u5939\u5DF2\u6062\u590D\u3002");
+  }
+  const folders = db.prepare(`SELECT folder_id FROM catalog_folder_batch_folders
+      WHERE actor_id=? AND batch_id=? AND hidden=1 ORDER BY folder_id`).all(actor, batchId).map((row) => storedString(row.folder_id));
+  const at = Number(batch.at_millis);
+  const works = batch.recursive === 1 ? [
+    ...eligibleBoards(db, actor, batchId, at),
+    ...eligibleHtmlPages(db, actor, batchId, at, folders, readHtmlPages)
+  ] : [];
+  const counts2 = {
+    folders: folders.filter((id) => id !== batch.folder_id).length,
+    boards: works.filter((work) => work.kind === "board").length,
+    htmlPages: works.filter((work) => work.kind === "htmlPage").length
+  };
+  const version3 = fingerprint(
+    JSON.stringify([
+      "folder-purge",
+      actor,
+      batchId,
+      batch.signature,
+      batch.at_millis,
+      folders,
+      works.map(({ kind, id, folderId, entryVersion }) => [
+        kind,
+        id,
+        folderId,
+        entryVersion.toString()
+      ])
+    ])
+  );
+  return {
+    preview: { batchId, counts: counts2, version: version3 },
+    works,
+    deleteSignature: storedString(batch.signature)
+  };
+}
+function receipt(row) {
+  return {
+    batchId: storedString(row.batch_id),
+    counts: {
+      folders: Number(row.folder_count),
+      boards: Number(row.board_count),
+      htmlPages: Number(row.html_count)
+    }
+  };
+}
+function retainLiftDestinations(db, actor, batchId) {
+  db.prepare(`WITH lifts AS (
+      SELECT batch_id, kind, work_id AS member_id FROM catalog_folder_batch_works
+      WHERE actor_id=$actor AND inherited=0
+      UNION ALL
+      SELECT batch_id, 'folder', folder_id FROM catalog_folder_batch_folders
+      WHERE actor_id=$actor AND hidden=0
+    )
+    INSERT INTO catalog_folder_lift_destinations (actor_id,batch_id,kind,member_id,folder_id)
+    SELECT $actor, prior.batch_id, prior.kind, prior.member_id,
+      CASE WHEN destination.batch_id IS NULL THEN current_batch.parent_folder_id ELSE destination.folder_id END
+    FROM lifts current
+    JOIN catalog_folder_batches current_batch ON current_batch.actor_id=$actor AND current_batch.batch_id=current.batch_id
+    JOIN lifts prior ON prior.kind=current.kind AND prior.member_id=current.member_id AND prior.batch_id<>current.batch_id
+    JOIN catalog_folder_batches prior_batch ON prior_batch.actor_id=$actor AND prior_batch.batch_id=prior.batch_id
+    LEFT JOIN catalog_folder_lift_destinations destination
+      ON destination.actor_id=$actor AND destination.batch_id=current.batch_id
+        AND destination.kind=current.kind AND destination.member_id=current.member_id
+    LEFT JOIN catalog_folder_lift_destinations previous
+      ON previous.actor_id=$actor AND previous.batch_id=prior.batch_id
+        AND previous.kind=prior.kind AND previous.member_id=prior.member_id
+    WHERE current.batch_id=$batch
+      AND (CASE WHEN previous.batch_id IS NULL THEN prior_batch.parent_folder_id ELSE previous.folder_id END)=current_batch.folder_id
+    ON CONFLICT (actor_id,batch_id,kind,member_id) DO UPDATE SET folder_id=excluded.folder_id`).run(
+    { $actor: actor, $batch: batchId }
+  );
+}
+function purgeFolderBatch(db, actor, command, fingerprint, purgeWork, readHtmlPages) {
+  const { batchId, commandId, expectedVersion } = command;
+  const prior = db.prepare("SELECT * FROM catalog_folder_purge_receipts WHERE actor_id=? AND command_id=?").get(actor, commandId);
+  if (prior) {
+    if (prior.batch_id !== batchId || prior.version !== expectedVersion) {
+      differentFolderCommand();
+    }
+    return { result: receipt(prior), changed: false };
+  }
+  if (purgedFolderCommandUsed(db, actor, commandId) || db.prepare(
+    "SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND (batch_id=? OR restore_command=?)"
+  ).get(actor, commandId, commandId)) {
+    differentFolderCommand();
+  }
+  const { preview, works, deleteSignature } = folderPurgeImpact(
+    db,
+    actor,
+    batchId,
+    fingerprint,
+    readHtmlPages
+  );
+  if (preview.version !== expectedVersion) {
+    throw new CatalogLibraryError(409, "\u56DE\u6536\u7AD9\u5185\u5BB9\u5DF2\u53D8\u66F4\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4\u3002");
+  }
+  for (const work of works) {
+    if (!purgeWork(db, actor, work)) {
+      throw new CatalogLibraryError(409, "\u56DE\u6536\u7AD9\u5185\u5BB9\u5DF2\u53D8\u66F4\uFF0C\u8BF7\u91CD\u65B0\u786E\u8BA4\u3002");
+    }
+  }
+  retainLiftDestinations(db, actor, batchId);
+  const hiddenFolders = `SELECT folder_id FROM catalog_folder_batch_folders
+    WHERE actor_id=? AND batch_id=? AND hidden=1`;
+  db.prepare(`INSERT INTO catalog_purged_folders SELECT ?, folder_id FROM (${hiddenFolders})`).run(
+    actor,
+    actor,
+    batchId
+  );
+  db.prepare(
+    `UPDATE catalog_folders SET name='' WHERE actor_id=? AND folder_id IN (${hiddenFolders})`
+  ).run(actor, actor, batchId);
+  db.prepare("DELETE FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?").run(
+    actor,
+    batchId
+  );
+  db.prepare("DELETE FROM catalog_folder_batch_folders WHERE actor_id=? AND batch_id=?").run(
+    actor,
+    batchId
+  );
+  db.prepare("DELETE FROM catalog_folder_batch_origins WHERE actor_id=? AND batch_id=?").run(
+    actor,
+    batchId
+  );
+  db.prepare("DELETE FROM catalog_folder_batches WHERE actor_id=? AND batch_id=?").run(
+    actor,
+    batchId
+  );
+  const { counts: counts2 } = preview;
+  db.prepare(`INSERT INTO catalog_folder_purge_receipts
+    (actor_id,batch_id,command_id,version,folder_count,board_count,html_count,delete_signature_hash)
+    VALUES(?,?,?,?,?,?,?,?)`).run(
+    actor,
+    batchId,
+    commandId,
+    expectedVersion,
+    counts2.folders,
+    counts2.boards,
+    counts2.htmlPages,
+    fingerprint(deleteSignature)
+  );
+  return { result: { batchId, counts: counts2 }, changed: true };
+}
+
 // src/infrastructure/adapters/catalog/folder-lifecycle.ts
 var batchWithOrigin = `SELECT b.*, o.project_name, o.path_json, o.same_name_siblings_json
   FROM catalog_folder_batches b
@@ -33231,15 +33513,39 @@ function changeParent(db, actor, folder, parent) {
     folder
   );
 }
-function differentCommand() {
-  throw new CatalogLibraryError(409, "\u64CD\u4F5C\u6807\u8BC6\u5DF2\u88AB\u53E6\u4E00\u9879\u8BF7\u6C42\u4F7F\u7528\u3002");
-}
 function movedMember() {
   throw new CatalogLibraryError(409, "\u539F\u6210\u5458\u5DF2\u88AB\u79FB\u52A8\u6216\u5220\u9664\uFF0C\u65E0\u6CD5\u64A4\u9500\u8FD9\u6B21\u6574\u7406\u3002");
 }
-function createFolderLifecycleRepository(database, fingerprint, board, htmlPage, onChanged) {
+function restoreLiftedFolders(db, actor, batch) {
+  const lifted = db.prepare(`SELECT f.folder_id, CASE WHEN d.batch_id IS NULL THEN $parent ELSE d.folder_id END AS destination
+      FROM catalog_folder_batch_folders f LEFT JOIN catalog_folder_lift_destinations d
+        ON d.actor_id=f.actor_id AND d.batch_id=f.batch_id AND d.kind='folder' AND d.member_id=f.folder_id
+      WHERE f.actor_id=$actor AND f.batch_id=$batch AND f.hidden=0`).all({ $actor: actor, $batch: batch.batchId, $parent: batch.parentFolderId ?? null });
+  for (const item of lifted) {
+    const id = storedString(item.folder_id);
+    const current = readFolder(db, actor, id);
+    if (!current || current.parentFolderId !== optionalString3(item.destination)) {
+      movedMember();
+    }
+    changeParent(db, actor, id, batch.folder.folderId);
+  }
+}
+function createFolderLifecycleRepository(database, fingerprint, board, htmlPage, purgeWork, readHtmlPages, onChanged) {
   return {
     previewFolderDelete: (actor, folderId) => database.read((db) => folderImpact(db, actor, folderId, fingerprint).preview),
+    previewFolderPurge: (actor, batchId) => database.read(
+      (db) => folderPurgeImpact(db, actor, batchId, fingerprint, readHtmlPages).preview
+    ),
+    purgeFolder(actor, command) {
+      validateCommand(command.commandId);
+      const { result, changed } = database.write(
+        (db) => purgeFolderBatch(db, actor, command, fingerprint, purgeWork, readHtmlPages)
+      );
+      if (changed) {
+        onChanged?.();
+      }
+      return result;
+    },
     deleteFolder(actor, command, now) {
       validateCommand(command.commandId);
       const { recursive } = command;
@@ -33249,12 +33555,21 @@ function createFolderLifecycleRepository(database, fingerprint, board, htmlPage,
         const prior = batchById(db, actor, command.commandId);
         if (prior) {
           if (prior.signature !== signature) {
-            differentCommand();
+            differentFolderCommand();
           }
           return readBatch(prior);
         }
+        const purged = replayPurgedFolderDelete(
+          db,
+          actor,
+          command.commandId,
+          fingerprint(signature)
+        );
+        if (purged) {
+          return purged;
+        }
         if (db.prepare("SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND restore_command=?").get(actor, command.commandId)) {
-          differentCommand();
+          differentFolderCommand();
         }
         const { preview, works, dirs, children, directWorks, path: path3, project: project2 } = folderImpact(
           db,
@@ -33301,9 +33616,13 @@ function createFolderLifecycleRepository(database, fingerprint, board, htmlPage,
         const rememberWork = db.prepare(
           "INSERT INTO catalog_folder_batch_works(actor_id,batch_id,kind,work_id,inherited) VALUES(?,?,?,?,?)"
         );
+        const rememberWorkOrigin = db.prepare(
+          "INSERT INTO catalog_folder_batch_work_origins(actor_id,batch_id,kind,work_id,folder_id) VALUES(?,?,?,?,?)"
+        );
         for (const work of recursive ? works : directWorks) {
           rememberWork.run(actor, batchId, work.kind, work.id, Number(recursive));
           if (recursive) {
+            rememberWorkOrigin.run(actor, batchId, work.kind, work.id, work.folderId);
             changeState(db, actor, work.kind, work.id, true, now, board, htmlPage);
           } else {
             moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, htmlPage);
@@ -33332,12 +33651,12 @@ function createFolderLifecycleRepository(database, fingerprint, board, htmlPage,
         if (row.restore_command !== null) {
           throw new CatalogLibraryError(409, "\u8BE5\u6587\u4EF6\u5939\u5DF2\u6062\u590D\u3002");
         }
-        if (db.prepare(
+        if (purgedFolderCommandUsed(db, actor, command.commandId) || db.prepare(
           "SELECT 1 FROM catalog_folder_batches WHERE actor_id=? AND (batch_id=? OR restore_command=?)"
         ).get(actor, command.commandId, command.commandId)) {
-          differentCommand();
+          differentFolderCommand();
         }
-        const parent = batch.parentFolderId;
+        const parent = folderAfterPurge(db, actor, batch.parentFolderId);
         if (parent && !readFolder(db, actor, parent)) {
           throw new CatalogLibraryError(409, "\u8BF7\u5148\u6062\u590D\u539F\u7236\u6587\u4EF6\u5939\u3002");
         }
@@ -33354,14 +33673,15 @@ function createFolderLifecycleRepository(database, fingerprint, board, htmlPage,
           $actor: actor,
           $parent: parent ?? null,
           $name: batch.folder.name,
-          $allowed: optionalString3(row.same_name_siblings_json) ?? "[]",
+          $allowed: parent === batch.parentFolderId ? optionalString3(row.same_name_siblings_json) ?? "[]" : "[]",
           $batch: batch.batchId
         })) {
           throw new CatalogLibraryError(409, "\u539F\u4F4D\u7F6E\u5DF2\u6709\u540C\u540D\u6587\u4EF6\u5939\uFF0C\u8BF7\u5148\u91CD\u547D\u540D\u3002");
         }
-        const works = db.prepare(
-          "SELECT kind,work_id FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?"
-        ).all(actor, batch.batchId);
+        const works = db.prepare(`SELECT w.kind,w.work_id,CASE WHEN d.batch_id IS NULL THEN $parent ELSE d.folder_id END AS destination
+            FROM catalog_folder_batch_works w LEFT JOIN catalog_folder_lift_destinations d
+              ON d.actor_id=w.actor_id AND d.batch_id=w.batch_id AND d.kind=w.kind AND d.member_id=w.work_id
+            WHERE w.actor_id=$actor AND w.batch_id=$batch`).all({ $actor: actor, $batch: batch.batchId, $parent: batch.parentFolderId ?? null });
         for (const work of works) {
           const kind = folderWorkKind(work.kind);
           const id = storedString(work.work_id);
@@ -33369,24 +33689,25 @@ function createFolderLifecycleRepository(database, fingerprint, board, htmlPage,
             changeState(db, actor, kind, id, false, now, board, htmlPage);
           } else {
             const current = currentPlacement(db, actor, kind, id);
-            if (!current || current.folder_id !== (parent ?? null)) {
+            if (!current || current.folder_id !== work.destination) {
               movedMember();
             }
             moveWork(db, actor, kind, id, batch.folder.folderId, now, htmlPage);
           }
         }
         if (!batch.recursive) {
-          const lifted = db.prepare(
-            "SELECT folder_id FROM catalog_folder_batch_folders WHERE actor_id=? AND batch_id=? AND hidden=0"
-          ).all(actor, batch.batchId);
-          for (const item of lifted) {
-            const id = storedString(item.folder_id);
-            const current = readFolder(db, actor, id);
-            if (!current || current.parentFolderId !== parent) {
-              movedMember();
-            }
-            changeParent(db, actor, id, batch.folder.folderId);
-          }
+          restoreLiftedFolders(db, actor, batch);
+        }
+        if (batch.parentFolderId && parent !== batch.parentFolderId) {
+          changeParent(db, actor, batch.folder.folderId, parent);
+          rememberRestoredLiftDestination(
+            db,
+            actor,
+            "folder",
+            batch.folder.folderId,
+            batch.parentFolderId,
+            parent
+          );
         }
         db.prepare("DELETE FROM catalog_folder_batch_works WHERE actor_id=? AND batch_id=?").run(
           actor,
@@ -33396,6 +33717,9 @@ function createFolderLifecycleRepository(database, fingerprint, board, htmlPage,
           actor,
           batch.batchId
         );
+        db.prepare(
+          "DELETE FROM catalog_folder_lift_destinations WHERE actor_id=? AND batch_id=?"
+        ).run(actor, batch.batchId);
         db.prepare(
           "UPDATE catalog_folder_batches SET restore_command=? WHERE actor_id=? AND batch_id=?"
         ).run(command.commandId, actor, batch.batchId);
@@ -33721,15 +34045,15 @@ function getManagementReceipt(connection, actorId2, commandId) {
     `).get(actorId2, commandId);
   return row && { signature: text2(row.signature), receipt: readReceipt2(text2(row.receipt_json)) };
 }
-function saveManagementReceipt(connection, actorId2, signature, receipt) {
+function saveManagementReceipt(connection, actorId2, signature, receipt2) {
   const json = JSON.stringify(
-    receipt,
+    receipt2,
     (_, value) => typeof value === "bigint" ? value.toString() : value
   );
   connection.prepare(`
       INSERT INTO catalog_management_receipts (actor_id, command_id, signature, receipt_json)
       VALUES (?, ?, ?, ?)
-    `).run(actorId2, receipt.commandId, signature, json);
+    `).run(actorId2, receipt2.commandId, signature, json);
 }
 
 // src/infrastructure/adapters/catalog/folder-lifecycle-schema.ts
@@ -33760,10 +34084,19 @@ var folderLifecycleSchema = `
   ) STRICT;
   CREATE UNIQUE INDEX IF NOT EXISTS hidden_catalog_folder
     ON catalog_folder_batch_folders(actor_id,folder_id) WHERE hidden=1;
-  CREATE VIEW IF NOT EXISTS catalog_active_folders AS
+  CREATE TABLE IF NOT EXISTS catalog_purged_folders (
+    actor_id TEXT NOT NULL, folder_id TEXT NOT NULL,
+    PRIMARY KEY (actor_id,folder_id),
+    FOREIGN KEY (actor_id,folder_id) REFERENCES catalog_folders(actor_id,folder_id)
+  ) STRICT;
+  DROP VIEW IF EXISTS catalog_active_folders;
+  CREATE VIEW catalog_active_folders AS
     SELECT f.* FROM catalog_folders AS f WHERE NOT EXISTS (
       SELECT 1 FROM catalog_folder_batch_folders AS removed
       WHERE removed.actor_id=f.actor_id AND removed.folder_id=f.folder_id AND removed.hidden=1
+    ) AND NOT EXISTS (
+      SELECT 1 FROM catalog_purged_folders AS purged
+      WHERE purged.actor_id=f.actor_id AND purged.folder_id=f.folder_id
     );
 
   CREATE TABLE IF NOT EXISTS catalog_folder_batch_works (
@@ -33774,7 +34107,35 @@ var folderLifecycleSchema = `
   ) STRICT;
   CREATE UNIQUE INDEX IF NOT EXISTS inherited_catalog_work
     ON catalog_folder_batch_works(actor_id,kind,work_id) WHERE inherited=1;
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_batch_work_origins (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, kind TEXT NOT NULL, work_id TEXT NOT NULL,
+    folder_id TEXT NOT NULL,
+    PRIMARY KEY (actor_id,batch_id,kind,work_id),
+    FOREIGN KEY (actor_id,batch_id,kind,work_id)
+      REFERENCES catalog_folder_batch_works(actor_id,batch_id,kind,work_id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_purge_receipts (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, command_id TEXT NOT NULL,
+    version TEXT NOT NULL, folder_count INTEGER NOT NULL, board_count INTEGER NOT NULL,
+    html_count INTEGER NOT NULL, delete_signature_hash TEXT,
+    PRIMARY KEY (actor_id,batch_id), UNIQUE (actor_id,command_id)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_lift_destinations (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, kind TEXT NOT NULL, member_id TEXT NOT NULL,
+    folder_id TEXT,
+    PRIMARY KEY (actor_id,batch_id,kind,member_id),
+    FOREIGN KEY (actor_id,batch_id) REFERENCES catalog_folder_batches(actor_id,batch_id) ON DELETE CASCADE
+  ) STRICT;
 `;
+function migrateFolderPurgeReceipts(db) {
+  const columns2 = db.prepare("PRAGMA table_info(catalog_folder_purge_receipts)").all();
+  if (!columns2.some((column) => column.name === "delete_signature_hash")) {
+    db.exec("ALTER TABLE catalog_folder_purge_receipts ADD COLUMN delete_signature_hash TEXT");
+  }
+}
 
 // src/infrastructure/adapters/catalog/schema.ts
 var catalogSchema = `
@@ -34601,12 +34962,28 @@ function changeBoard(connection, change, recordLifecycleVersion, lifecycle3) {
     `).run(boardId, updatedAtMillis, Number(pinned), entryVersion);
   connection.prepare("UPDATE board_lifecycle SET trashed_at_millis = ? WHERE board_id = ?").run(trashedAtMillis ?? null, boardId);
 }
-function deleteBoard(connection, boardId) {
+function deleteBoard(connection, boardId, target2) {
+  const condition = target2 ? ` AND EXISTS (
+      SELECT 1 FROM board_lifecycle l
+      JOIN board_members m ON m.board_id=l.board_id AND m.actor_id=l.owner_actor_id
+      JOIN catalog_entries e ON e.board_id=l.board_id
+      WHERE l.board_id=boards.board_id AND l.owner_actor_id=?
+        AND l.trashed_at_millis IS NOT NULL AND e.entry_version=?
+    )` : "";
+  const parameters = target2 ? [target2.actorId, target2.entryVersion] : [];
+  const removed = connection.prepare(`DELETE FROM boards WHERE board_id=?${condition}`).run(boardId, ...parameters);
+  if (Number(removed.changes) !== 1) {
+    return false;
+  }
   removeWorkPurposes(connection, "board", boardId);
-  connection.prepare("DELETE FROM boards WHERE board_id = ?").run(boardId);
+  return true;
 }
-function saveBoard(connection, actorId2, receipt) {
-  const { commandId, board, folderId } = receipt;
+function boardFolder(connection, actorId2, boardId) {
+  const row = connection.prepare("SELECT folder_id FROM catalog_board_placements WHERE actor_id=? AND board_id=?").get(actorId2, boardId);
+  return typeof row?.folder_id === "string" ? row.folder_id : void 0;
+}
+function saveBoard(connection, actorId2, receipt2) {
+  const { commandId, board, folderId } = receipt2;
   const { boardId, title: title2, updatedAtMillis, pinned, entryVersion } = board;
   if (updatedAtMillis === void 0) {
     throw new Error("New catalog entries require an update timestamp.");
@@ -34634,24 +35011,25 @@ function saveBoard(connection, actorId2, receipt) {
   }
   return Number(updatedAtMillis);
 }
-function saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt) {
+function saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt2) {
   const rejected8 = duplicateBoard2(
     connection,
     sourceBoardId,
-    receipt.board.boardId,
-    () => saveBoard(connection, actorId2, receipt)
+    receipt2.board.boardId,
+    () => saveBoard(connection, actorId2, receipt2)
   );
   if (rejected8) {
     return rejected8;
   }
   connection.prepare(
     "INSERT INTO catalog_duplicate_sources (actor_id, command_id, source_board_id) VALUES (?, ?, ?)"
-  ).run(actorId2, receipt.commandId, sourceBoardId);
+  ).run(actorId2, receipt2.commandId, sourceBoardId);
   return void 0;
 }
-function createCatalogRepository(database, fingerprint, recordLifecycleVersion, recordCreationVersion, changeHtmlPageInFolder2, onChanged, onBoardDuplicated) {
+function createCatalogRepository(database, fingerprint, recordLifecycleVersion, recordCreationVersion, changeHtmlPageInFolder2, purgeHtmlPage2, readHtmlPages, onChanged, onBoardDuplicated) {
   database.write((connection) => {
     connection.exec(catalogSchema);
+    migrateFolderPurgeReceipts(connection);
     migrateLibraryPlacement(connection);
   });
   return {
@@ -34679,6 +35057,13 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
         );
       },
       changeHtmlPageInFolder2,
+      (connection, actorId2, { kind, id, entryVersion }) => {
+        if (kind === "htmlPage") {
+          return purgeHtmlPage2(connection, actorId2, id, entryVersion);
+        }
+        return deleteBoard(connection, id, { actorId: actorId2, entryVersion });
+      },
+      readHtmlPages,
       onChanged
     ),
     listProjects: (actor, request) => database.read((db) => listProjects(db, actor, request)),
@@ -34716,38 +35101,33 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
         (connection) => work({
           getReceipt: (actorId2, commandId) => getReceipt(connection, actorId2, commandId),
           preparePlacement: (actor, request, folderId) => preparePlacement(connection, actor, request, folderId),
-          assertMove: (actor, boardId, targetFolder, projectId) => {
-            const current = connection.prepare(
-              "SELECT folder_id FROM catalog_board_placements WHERE actor_id=? AND board_id=?"
-            ).get(actor, boardId);
-            return moveTarget(
-              connection,
-              actor,
-              typeof current?.folder_id === "string" ? current.folder_id : void 0,
-              targetFolder,
-              projectId
-            );
-          },
-          saveCreationPlacement: (actor, receipt, signature) => {
+          assertMove: (actor, boardId, targetFolder, projectId) => moveTarget(
+            connection,
+            actor,
+            boardFolder(connection, actor, boardId),
+            targetFolder,
+            projectId
+          ),
+          saveCreationPlacement: (actor, receipt2, signature) => {
             const placement = assignInitialPurposes(
               connection,
               actor,
               "board",
-              receipt.board.boardId,
+              receipt2.board.boardId,
               {
-                projectId: receipt.board.projectId,
-                projectName: receipt.board.projectName,
-                folderId: receipt.folderId,
-                purposes: receipt.board.purposes
+                projectId: receipt2.board.projectId,
+                projectName: receipt2.board.projectName,
+                folderId: receipt2.folderId,
+                purposes: receipt2.board.purposes
               }
             );
-            connection.prepare("INSERT INTO catalog_create_placements VALUES(?,?,?,?)").run(actor, receipt.commandId, signature, encodePlacement(placement));
+            connection.prepare("INSERT INTO catalog_create_placements VALUES(?,?,?,?)").run(actor, receipt2.commandId, signature, encodePlacement(placement));
             return placement;
           },
-          saveBoard: (actorId2, receipt, creationAuthorId) => {
-            const savedAtMillis = saveBoard(connection, actorId2, receipt);
+          saveBoard: (actorId2, receipt2, creationAuthorId) => {
+            const savedAtMillis = saveBoard(connection, actorId2, receipt2);
             if (creationAuthorId) {
-              const { boardId, title: title2 } = receipt.board;
+              const { boardId, title: title2 } = receipt2.board;
               recordCreationVersion(connection, {
                 boardId,
                 title: title2,
@@ -34757,11 +35137,11 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
             }
             changed = true;
           },
-          duplicateBoard: (actorId2, sourceBoardId, receipt) => {
-            const rejected8 = saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt);
+          duplicateBoard: (actorId2, sourceBoardId, receipt2) => {
+            const rejected8 = saveDuplicatedBoard(connection, actorId2, sourceBoardId, receipt2);
             changed ||= rejected8 === void 0;
             if (rejected8 === void 0) {
-              duplicated.add(receipt.board.boardId);
+              duplicated.add(receipt2.board.boardId);
             }
             return rejected8;
           },
@@ -34776,9 +35156,12 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
             if (!managed2 || managed2.trashedAtMillis === void 0) {
               return managed2;
             }
-            const hidden = connection.prepare(`SELECT 1 FROM catalog_board_placements p JOIN catalog_folder_batch_folders f
-              ON f.actor_id=p.actor_id AND f.folder_id=p.folder_id AND f.hidden=1 WHERE p.actor_id=? AND p.board_id=?`).get(actorId2, boardId);
-            return hidden ? { ...managed2, parentRemoved: true } : managed2;
+            const folderId = folderAfterPurge(
+              connection,
+              actorId2,
+              boardFolder(connection, actorId2, boardId)
+            );
+            return folderId && !readFolder(connection, actorId2, folderId) ? { ...managed2, parentRemoved: true } : managed2;
           },
           getActiveBoard: (actorId2, boardId) => getActiveBoard(connection, actorId2, boardId),
           readFolder: (actorId2, folderId) => readFolder(connection, actorId2, folderId),
@@ -34796,6 +35179,23 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
             }
           },
           changeBoard: (board, lifecycle3) => {
+            if (lifecycle3?.action === "restore") {
+              const { actorId: actorId2 } = lifecycle3;
+              const { boardId } = board.board;
+              const original = boardFolder(connection, actorId2, boardId);
+              const folderId = folderAfterPurge(connection, actorId2, original);
+              if (original && original !== folderId) {
+                placeBoard(connection, actorId2, boardId, folderId);
+                rememberRestoredLiftDestination(
+                  connection,
+                  actorId2,
+                  "board",
+                  boardId,
+                  original,
+                  folderId
+                );
+              }
+            }
             changeBoard(connection, board, recordLifecycleVersion, lifecycle3);
             changed = true;
           },
@@ -34803,7 +35203,7 @@ function createCatalogRepository(database, fingerprint, recordLifecycleVersion, 
             deleteBoard(connection, boardId);
             changed = true;
           },
-          saveManagementReceipt: (actorId2, signature, receipt) => saveManagementReceipt(connection, actorId2, signature, receipt)
+          saveManagementReceipt: (actorId2, signature, receipt2) => saveManagementReceipt(connection, actorId2, signature, receipt2)
         })
       );
       if (changed) {
@@ -35018,8 +35418,8 @@ function getReceipt2(connection, boardId, actorId2, commandId) {
   };
 }
 function saveReceipt(connection, actorId2, stored) {
-  const { signature, receipt } = stored;
-  const { boardId, commandId, outcome } = receipt;
+  const { signature, receipt: receipt2 } = stored;
+  const { boardId, commandId, outcome } = receipt2;
   const fields3 = outcome.kind === "applied" ? [
     outcome.threadId,
     outcome.threadVersion,
@@ -35719,6 +36119,17 @@ function findStoredPage(connection, actorId2, pageId) {
     trashedAtMillis: row.trashed_at_millis === null ? null : unsignedInteger2(row.trashed_at_millis)
   } : void 0;
 }
+function readTrashedFolderHtmlPages(connection, actorId2, pageIds, trashedAtMillis) {
+  const query = connection.prepare(`SELECT page_id, folder_id, entry_version FROM html_pages
+    WHERE owner_actor_id=? AND trashed_at_millis=? AND folder_id IS NOT NULL
+      AND page_id IN (SELECT value FROM json_each(?)) ORDER BY page_id`);
+  query.setReadBigInts(true);
+  return query.all(actorId2, trashedAtMillis, JSON.stringify(pageIds)).map((row) => ({
+    id: requiredText(row.page_id),
+    folderId: requiredText(row.folder_id),
+    entryVersion: unsignedInteger2(row.entry_version)
+  }));
+}
 function findPage(connection, actorId2, pageId) {
   const page = findStoredPage(connection, actorId2, pageId);
   if (!page) {
@@ -35971,22 +36382,19 @@ function changeHtmlPageInFolder(connection, actorId2, pageId, change, atMillis) 
   }
   return updateEntry(connection, actorId2, current, change, atMillis) !== void 0;
 }
-function purgePage(connection, command, entry) {
+function purgeHtmlPage(connection, actorId2, pageId, expectedEntryVersion) {
   const removed = connection.prepare(
     `DELETE FROM html_pages
         WHERE owner_actor_id = ? AND page_id = ? AND entry_version = ? AND trashed_at_millis IS NOT NULL`
-  ).run(command.actorId, command.pageId, command.expectedEntryVersion);
+  ).run(actorId2, pageId, expectedEntryVersion);
   if (Number(removed.changes) !== 1) {
-    return rejected7("versionConflict");
+    return false;
   }
-  removeWorkPurposes(connection, "htmlPage", command.pageId);
-  forgetPurgedSnapshots(connection, command.actorId, command.pageId);
-  return {
-    kind: "committed",
-    entry: { ...entry, title: "", pinned: false, folderId: void 0 }
-  };
+  removeWorkPurposes(connection, "htmlPage", pageId);
+  forgetPurgedSnapshots(connection, actorId2, pageId);
+  return true;
 }
-function managePage(connection, command) {
+function managePage(connection, command, rememberRestoredFolder) {
   const current = findStoredPage(connection, command.actorId, command.pageId);
   if (!current) {
     return rejected7("notFound");
@@ -35995,11 +36403,13 @@ function managePage(connection, command) {
     return rejected7("versionConflict");
   }
   const { change } = command;
+  const originalFolder = current.entry.folderId;
+  const folderId = change.kind === "restore" ? folderAfterPurge(connection, command.actorId, originalFolder) : originalFolder;
   if (current.trashedAtMillis !== null) {
     const inherited = connection.prepare(
       "SELECT 1 FROM catalog_folder_batch_works WHERE actor_id=? AND kind='htmlPage' AND work_id=? AND inherited=1"
     ).get(command.actorId, command.pageId);
-    if (inherited || change.kind === "restore" && !folderExists(connection, command.actorId, current.entry.folderId)) {
+    if (inherited || change.kind === "restore" && !folderExists(connection, command.actorId, folderId)) {
       return rejected7("invalidLifecycle");
     }
   }
@@ -36010,7 +36420,18 @@ function managePage(connection, command) {
     return rejected7("folderNotFound");
   }
   if (change.kind === "purge") {
-    return purgePage(connection, command, changedEntry(current.entry, change, command.atMillis));
+    if (!purgeHtmlPage(connection, command.actorId, command.pageId, command.expectedEntryVersion)) {
+      return rejected7("versionConflict");
+    }
+    return {
+      kind: "committed",
+      entry: {
+        ...changedEntry(current.entry, change, command.atMillis),
+        title: "",
+        pinned: false,
+        folderId: void 0
+      }
+    };
   }
   const resolvedChange = change.kind === "move" ? {
     kind: "move",
@@ -36022,7 +36443,16 @@ function managePage(connection, command) {
       change.projectId
     ).folderId
   } : change;
-  const entry = updateEntry(connection, command.actorId, current, resolvedChange, command.atMillis);
+  const entry = updateEntry(
+    connection,
+    command.actorId,
+    { ...current, entry: { ...current.entry, folderId } },
+    resolvedChange,
+    command.atMillis
+  );
+  if (entry && originalFolder && originalFolder !== folderId) {
+    rememberRestoredFolder(connection, command.actorId, command.pageId, originalFolder, folderId);
+  }
   return entry ? {
     kind: "committed",
     entry: {
@@ -36031,22 +36461,22 @@ function managePage(connection, command) {
     }
   } : rejected7("versionConflict");
 }
-function applyWrite(connection, command) {
+function applyWrite(connection, command, rememberRestoredFolder) {
   switch (command.kind) {
     case "create":
       return insertPage(connection, command);
     case "save":
       return savePage(connection, command);
     case "manage":
-      return managePage(connection, command);
+      return managePage(connection, command, rememberRestoredFolder);
   }
 }
-function writeHtmlPage(connection, command) {
+function writeHtmlPage(connection, command, rememberRestoredFolder) {
   const prior = replay(connection, command);
   if (prior) {
     return prior;
   }
-  const result = applyWrite(connection, command);
+  const result = applyWrite(connection, command, rememberRestoredFolder);
   if (result.kind === "committed") {
     recordReceipt(connection, command, result);
   }
@@ -36155,15 +36585,15 @@ function noteRepository(database) {
         if (retired) {
           return rejected7(retired.fingerprint === fingerprint ? "notFound" : "commandConflict");
         }
-        const receipt = db.prepare(
+        const receipt2 = db.prepare(
           "SELECT fingerprint,note_id FROM html_note_receipts WHERE actor=? AND command_id=?"
         ).get(actorId2, commandId);
-        if (receipt) {
-          if (receipt.fingerprint !== fingerprint) {
+        if (receipt2) {
+          if (receipt2.fingerprint !== fingerprint) {
             return rejected7("commandConflict");
           }
           return {
-            ...metadata(db, pageId, String(receipt.note_id)),
+            ...metadata(db, pageId, String(receipt2.note_id)),
             resolved: command.kind === "resolve"
           };
         }
@@ -36267,7 +36697,7 @@ var htmlPageSchema = `
 `;
 
 // src/infrastructure/adapters/html-pages/index.ts
-function createHtmlPageRepository(database, onCommitted) {
+function createHtmlPageRepository(database, rememberRestoredFolder, onCommitted) {
   database.write((connection) => connection.exec(htmlPageSchema));
   return {
     ...noteRepository(database),
@@ -36276,7 +36706,9 @@ function createHtmlPageRepository(database, onCommitted) {
       (connection) => listPageRevisions(connection, actorId2, pageId, beforeRevision, pageSize)
     ),
     write(command) {
-      const result = database.write((connection) => writeHtmlPage(connection, command));
+      const result = database.write(
+        (connection) => writeHtmlPage(connection, command, rememberRestoredFolder)
+      );
       if (result.kind === "committed") {
         onCommitted?.();
       }
@@ -37521,8 +37953,8 @@ function readEditReceipt(connection, boardId, actorId2, commandId) {
     }
   };
 }
-function saveEditReceipt(connection, actorId2, { signature, receipt, advancedRevision }) {
-  const { boardId, commandId, outcome } = receipt;
+function saveEditReceipt(connection, actorId2, { signature, receipt: receipt2, advancedRevision }) {
+  const { boardId, commandId, outcome } = receipt2;
   if (outcome.kind !== "applied") {
     throw new Error("Only applied board changes have a durable receipt.");
   }
@@ -38134,12 +38566,12 @@ function createSuggestionMutations(connection) {
     createReviewSource: (source2) => insertSource(connection, source2),
     createSuggestion: (proposal) => insertProposal(connection, proposal),
     decideSuggestion: (proposal) => updateProposal(connection, proposal),
-    saveSuggestionReceipt(boardId, actorId2, commandId, receipt) {
+    saveSuggestionReceipt(boardId, actorId2, commandId, receipt2) {
       connection.prepare(`
           INSERT INTO board_suggestion_receipts (
             board_id, actor_id, command_id, signature, kind, target_id
           ) VALUES (?, ?, ?, ?, ?, ?)
-        `).run(boardId, actorId2, commandId, receipt.signature, receipt.kind, receipt.targetId);
+        `).run(boardId, actorId2, commandId, receipt2.signature, receipt2.kind, receipt2.targetId);
     }
   };
 }
@@ -38556,15 +38988,15 @@ function readReceipt5(connection, actorId2, key) {
   };
   return { signature, receipt: { ...key, outcome: { kind: "applied", timer } } };
 }
-function storeReceipt(connection, actorId2, { receipt, signature }) {
-  if (receipt.outcome.kind !== "applied") {
+function storeReceipt(connection, actorId2, { receipt: receipt2, signature }) {
+  if (receipt2.outcome.kind !== "applied") {
     throw new Error("Only applied room timer receipts may be saved");
   }
   const {
     boardId,
     commandId,
     outcome: { timer }
-  } = receipt;
+  } = receipt2;
   connection.prepare(`
     INSERT INTO board_room_timer_receipts
       (board_id, actor_id, command_id, signature, version, duration_ms, phase, deadline_ms, remaining_ms)
@@ -38987,8 +39419,8 @@ function createSharingWriter(connection) {
         INSERT INTO sharing_browser_sessions (token_hash, actor_id, expires_at_millis) VALUES (?, ?, ?)
       `).run(tokenHash, actorId2, expiresAt);
     },
-    saveReceipt(actorId2, { signature, receipt }) {
-      const { boardId, commandId, outcome } = receipt;
+    saveReceipt(actorId2, { signature, receipt: receipt2 }) {
+      const { boardId, commandId, outcome } = receipt2;
       if (outcome.kind !== "applied") {
         throw new Error("Only applied sharing commands have durable receipts.");
       }
@@ -39173,6 +39605,8 @@ function createWhiteboardServer(options) {
       recordBoardLifecycleVersion,
       recordAgentBoardCreationVersion,
       changeHtmlPageInFolder,
+      purgeHtmlPage,
+      readTrashedFolderHtmlPages,
       catalogChanges.publish,
       enqueueBoard
     );
@@ -39182,7 +39616,18 @@ function createWhiteboardServer(options) {
       fingerprint: digest
     });
     const htmlPageApplication = createHtmlPageApplication(
-      createHtmlPageRepository(database, catalogChanges.publish),
+      createHtmlPageRepository(
+        database,
+        (connection, actorId2, pageId, original, destination) => rememberRestoredLiftDestination(
+          connection,
+          actorId2,
+          "htmlPage",
+          pageId,
+          original,
+          destination
+        ),
+        catalogChanges.publish
+      ),
       {
         now: Date.now,
         newPageId: randomUUID2,

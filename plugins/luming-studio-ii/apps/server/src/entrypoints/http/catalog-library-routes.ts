@@ -99,8 +99,14 @@ function folderBatch(batch: DeletedCatalogFolder) {
 export function createFolderLifecycleRoutes(
   application: CatalogApplication,
 ): readonly RouteEntry[] {
-  const { previewFolderDelete, deleteFolder, restoreFolder, listDeletedFolders } =
-    BoardCatalogService.method;
+  const {
+    previewFolderDelete,
+    deleteFolder,
+    restoreFolder,
+    previewFolderPurge,
+    purgeFolder,
+    listDeletedFolders,
+  } = BoardCatalogService.method;
 
   return [
     unaryRoute(previewFolderDelete, (actor, request) => {
@@ -114,12 +120,20 @@ export function createFolderLifecycleRoutes(
         throw new HttpRequestError(400, 'Specify whether to include the folder contents.');
       }
 
-      const batch = application.deleteFolder(actor, { ...request, recursive: request.recursive });
-      return { batch: folderBatch(batch) };
+      const result = application.deleteFolder(actor, { ...request, recursive: request.recursive });
+      return 'purgedBatchId' in result ? result : { batch: folderBatch(result) };
     }),
     unaryRoute(restoreFolder, (actor, request) => {
       requireLocalCatalogActor(actor);
       return { folder: application.restoreFolder(actor, request) };
+    }),
+    unaryRoute(previewFolderPurge, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      return { preview: application.previewFolderPurge(actor, request) };
+    }),
+    unaryRoute(purgeFolder, (actor, request) => {
+      requireLocalCatalogActor(actor);
+      return { receipt: application.purgeFolder(actor, request) };
     }),
     unaryRoute(listDeletedFolders, (actor, request) => {
       requireLocalCatalogActor(actor);

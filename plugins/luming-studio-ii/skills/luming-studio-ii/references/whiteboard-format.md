@@ -125,7 +125,7 @@
 
 `todo` 正文含 `title` 和 `items[]`。任务字段是 `itemId`、`text`、`checked` 和可选 `sourceRef`。来源指向真实 `objectId`，可附 `boardId`、`blockId`、`itemId` 或 `version`。用 `artifact_read mode: "tasks", elementId` 读取，可按 `itemIds` 和 `checked` 筛选。
 
-清单创建后使用 `content.todo.edits` 按行操作。可用 `rename`、`insert`、`update`、`deleteItemId`、`move`。插入和移动的 `placement` 用 `first: true`、`append: true` 或 `afterItemId`。勾选一行用 `{"update":{"itemId":"verify-approval","checked":true}}`。保留清单和行 ID，写入附带当前清单的 `expectedPayloadVersion`。
+先创建空清单。读回正文版本后，用 `content.todo.edits` 的 `insert` 添加带来源的任务行。后续也可用 `rename`、`update`、`deleteItemId`、`move`。插入和移动的 `placement` 用 `first: true`、`append: true` 或 `afterItemId`。勾选一行用 `{"update":{"itemId":"verify-approval","checked":true}}`。保留清单和行 ID，写入附带当前清单的 `expectedPayloadVersion`。
 
 ### SVG 源码图解
 
@@ -137,7 +137,7 @@
 
 ### 文档区域
 
-创建 `kind: "document"` 时可用默认空文档，随后按真实版本保存 `content.document: {title, schemaVersion: 1, blocks}`。块 JSON 是正文的权威数据，局部修改及导出见[文档区域与段落修改](document-regions.md)。
+创建 `kind: "document"` 时先留空正文，读回版本后用 `content.document: {title, schemaVersion: 1, blocks}` 写入段落。块 JSON 是正文的权威数据，局部修改及导出见[文档区域与段落修改](document-regions.md)。
 
 ## 资源和备份
 

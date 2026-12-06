@@ -170,6 +170,55 @@ test.describe("回收站界面", () => {
     await expect(row(page, alpha)).toBeVisible();
   });
 
+  test("[TRASH-UI-11] 同名白板跨布局显示项目和移入时间，窄窗确认重述所选作品", async ({
+    page,
+    studio,
+  }, testInfo) => {
+    const title = "同名回收文件";
+    const works = await studio.seedSameNameRecycledWorks(title);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize(desktop);
+    await openRecycleBin(page, studio);
+
+    const rows = row(page, title);
+    await expect(rows).toHaveCount(2);
+    for (const { project, trashedAt } of works) {
+      const work = rows.filter({ hasText: project });
+      await expect(work.getByText(project + " / …", { exact: true })).toBeVisible();
+      await expect(work.getByRole("time")).toHaveAttribute("datetime", trashedAt);
+    }
+
+    await button(page, "切换为卡片视图").click();
+    for (const { project, trashedAt } of works) {
+      const work = rows.filter({ hasText: project });
+      await expect(work.getByText(project, { exact: true })).toBeVisible();
+      await expect(work.getByRole("time")).toHaveAttribute("datetime", trashedAt);
+    }
+
+    await button(page, "切换为列表视图").click();
+    await page.setViewportSize(narrow);
+    for (const { project, trashedAt } of works) {
+      const work = rows.filter({ hasText: project });
+      await expect(work.getByText(project, { exact: true })).toBeVisible();
+      await expect(work.getByRole("time")).toHaveAttribute("datetime", trashedAt);
+    }
+    await screenshot(page, testInfo, "narrow-same-name-works");
+
+    const selected = rows.filter({ hasText: "商户端" });
+    const date = await selected.getByRole("time").textContent();
+    const more = button(selected, "更多操作：" + title);
+    await more.press("ArrowDown");
+    await page.getByRole("menuitem", { name: "永久删除", exact: true }).click();
+    const confirmation = page.getByRole("dialog", { name: "永久删除作品", exact: true });
+    await expect(confirmation.getByText(title, { exact: true })).toBeVisible();
+    await expect(confirmation.getByText(/所属项目：商户端/u)).toContainText("移入时间：" + date);
+    await screenshot(page, testInfo, "narrow-same-name-work-confirmation");
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeHidden();
+    await expect(more).toBeFocused();
+    await expect(rows).toHaveCount(2);
+  });
+
   test("[TRASH-UI-03] 支持鼠标和空格选择、全选、取消批量确认和清除选择", async ({
     page,
     studio,

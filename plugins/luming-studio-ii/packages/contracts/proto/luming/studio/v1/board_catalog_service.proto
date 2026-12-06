@@ -13,6 +13,8 @@ service BoardCatalogService {
   rpc PreviewFolderDelete(PreviewFolderDeleteRequest) returns (PreviewFolderDeleteResponse);
   rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
   rpc RestoreFolder(RestoreFolderRequest) returns (RestoreFolderResponse);
+  rpc PreviewFolderPurge(PreviewFolderPurgeRequest) returns (PreviewFolderPurgeResponse);
+  rpc PurgeFolder(PurgeFolderRequest) returns (PurgeFolderResponse);
   rpc ListDeletedFolders(ListDeletedFoldersRequest) returns (ListDeletedFoldersResponse);
   rpc ListFolder(ListFolderRequest) returns (ListFolderResponse);
   rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
@@ -508,7 +510,10 @@ message DeletedCatalogFolder {
 }
 
 message DeleteFolderResponse {
+  // The original recycle result when the batch has not been permanently deleted.
   DeletedCatalogFolder batch = 1;
+  // An exact replay of a recycle command whose batch was permanently deleted. Batch is absent.
+  optional string purged_batch_id = 2;
 }
 
 message RestoreFolderRequest {
@@ -518,6 +523,35 @@ message RestoreFolderRequest {
 
 message RestoreFolderResponse {
   CatalogFolder folder = 1;
+}
+
+message PreviewFolderPurgeRequest {
+  string batch_id = 1;
+}
+
+message FolderPurgePreview {
+  string batch_id = 1;
+  FolderContentCounts counts = 2;
+  string version = 3;
+}
+
+message PreviewFolderPurgeResponse {
+  FolderPurgePreview preview = 1;
+}
+
+message PurgeFolderRequest {
+  string batch_id = 1;
+  string expected_version = 2;
+  string command_id = 3;
+}
+
+message FolderPurgeReceipt {
+  string batch_id = 1;
+  FolderContentCounts counts = 2;
+}
+
+message PurgeFolderResponse {
+  FolderPurgeReceipt receipt = 1;
 }
 
 message ListDeletedFoldersRequest {

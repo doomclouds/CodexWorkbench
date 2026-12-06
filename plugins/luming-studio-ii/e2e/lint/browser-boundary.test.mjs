@@ -405,12 +405,12 @@ test("allows project library seeding in the split project scenarios", async () =
   }
 });
 
-test("isolates the folder recovery seed and tag refresh observer", async () => {
-  const seed = scenario("  await studio.seedFolderRecovery();");
+test("isolates the deleted folder seeds and tag refresh observer", async () => {
+  const seed = scenario("  await studio.seedFolderRecovery();\n  await studio.seedFolderPurge();");
   assert.deepEqual(await messages(seed, "recycle-bin/folders.spec.mjs"), []);
   assert.deepEqual(
     (await messages(seed, "workbench/project-library.spec.mjs")).map(({ messageId }) => messageId),
-    ["fixtureMethod"],
+    ["fixtureMethod", "fixtureMethod"],
   );
   const observer = importFixture(["observeTagRefreshRequests"]);
   assert.deepEqual(await messages(observer, "workbench/project-tags.spec.mjs"), []);
@@ -419,6 +419,15 @@ test("isolates the folder recovery seed and tag refresh observer", async () => {
       ({ messageId }) => messageId,
     ),
     ["fixture"],
+  );
+});
+
+test("keeps same-name recycled work seeding in the recycle-bin page scenarios", async () => {
+  const seed = scenario('  await studio.seedSameNameRecycledWorks("同名白板");');
+  assert.deepEqual(await messages(seed, "recycle-bin/page.spec.mjs"), []);
+  assert.deepEqual(
+    (await messages(seed, "recycle-bin/folders.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
   );
 });
 
@@ -503,6 +512,7 @@ test("allows the HTML page helper to expose the frame through semantic browser a
       "  await page.route('**/addon', handler);",
   );
   assert.deepEqual(await messages(allowed, file), []);
+  assert.deepEqual(await messages(allowed, "recycle-bin/folders.spec.mjs"), []);
   assert.deepEqual(
     (await messages(rejected, file)).map(({ messageId }) => messageId),
     ["selector", "selector", "browserInternal"],

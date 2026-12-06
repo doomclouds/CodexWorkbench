@@ -15,7 +15,7 @@ description: "在鹿鸣 · Luming Studio II 按 Codex 项目、需求文件夹�
 
 为同一需求新建白板和 HTML 时，先按[需求文件夹的选择规则](references/project-library.md#选择需求文件夹)确定保存位置，再按用户的任务给作品打标签。用户指定了目标目录就直接使用；继续已有需求时，优先复用已确认的需求目录。
 
-给作品打标签或筛选多件作品，先用 `tag_manage` 读取本项目的标签。明确要求制作原型时可复用「设计原型」；「待评审」「已定稿」等状态按用户说明添加。[打标签与组合检索](references/project-library.md#打标签与组合检索)
+新建或归类作品时，先从任务确定用途，再用 `tag_manage` 读取项目标签，复用合适的名称、ID 和颜色。首次使用的标签按[用途、状态与配色](references/project-library.md#打标签与组合检索)处理。交付前按项目和标签筛选，核对能找回本次作品。
 
 用户附加独立 HTML 原型备注时，按 `pageId` 和 `noteId` 读取备注，再读取对应源码修订。结合节点标识、选择器、可见文字及复现步骤定位。后台读写和回读使用业务工具，只有用户要求操作界面时才切换插件标签。
 
@@ -40,6 +40,8 @@ description: "在鹿鸣 · Luming Studio II 按 Codex 项目、需求文件夹�
 | 形成几个可比较的方案，告知用户预览、应用和撤回方式 | [建议方案与预览](references/ideas.md) |
 | 创建、读取或整理独立 HTML 页面 | [独立 HTML 页面](references/operations.md#独立-html-页面) |
 | 编辑文档区域的指定段落、表格块或标题，保留稳定块 ID | [文档区域与段落修改](references/document-regions.md) |
+
+把调研或评审方案放到白板时，结合用途标签和[读者要回答的问题选择载体](references/whiteboard-craft.md#先决定内容以什么形式存在)，再排分区。例如同为「架构设计」，团队评审可配主图和决策文档，用户只要时序图就交付单图。给已有作品补标签时，只更新目录归类。
 
 新建或重绘专业图解时，先读 [Studio II 的样式选择与验收规则](references/appearance.md#新建专业-svg-图解的默认样式)和 Diagram Design 主技能。用户说「图种你决定」时，按内容选图种和布局。视觉样式依次取用户指定、有效项目配置、已定制的工作样式、Diagram Design 内置浅色。白板主题和报告配色不参与选择。
 

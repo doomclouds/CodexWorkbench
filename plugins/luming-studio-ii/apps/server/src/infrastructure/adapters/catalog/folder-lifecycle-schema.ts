@@ -1,3 +1,5 @@
+import type { SqliteConnection } from '../../platform/index.js';
+
 export const folderLifecycleSchema = `
   CREATE TABLE IF NOT EXISTS catalog_folder_batches (
     actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, signature TEXT NOT NULL,
@@ -25,10 +27,19 @@ export const folderLifecycleSchema = `
   ) STRICT;
   CREATE UNIQUE INDEX IF NOT EXISTS hidden_catalog_folder
     ON catalog_folder_batch_folders(actor_id,folder_id) WHERE hidden=1;
-  CREATE VIEW IF NOT EXISTS catalog_active_folders AS
+  CREATE TABLE IF NOT EXISTS catalog_purged_folders (
+    actor_id TEXT NOT NULL, folder_id TEXT NOT NULL,
+    PRIMARY KEY (actor_id,folder_id),
+    FOREIGN KEY (actor_id,folder_id) REFERENCES catalog_folders(actor_id,folder_id)
+  ) STRICT;
+  DROP VIEW IF EXISTS catalog_active_folders;
+  CREATE VIEW catalog_active_folders AS
     SELECT f.* FROM catalog_folders AS f WHERE NOT EXISTS (
       SELECT 1 FROM catalog_folder_batch_folders AS removed
       WHERE removed.actor_id=f.actor_id AND removed.folder_id=f.folder_id AND removed.hidden=1
+    ) AND NOT EXISTS (
+      SELECT 1 FROM catalog_purged_folders AS purged
+      WHERE purged.actor_id=f.actor_id AND purged.folder_id=f.folder_id
     );
 
   CREATE TABLE IF NOT EXISTS catalog_folder_batch_works (
@@ -39,4 +50,33 @@ export const folderLifecycleSchema = `
   ) STRICT;
   CREATE UNIQUE INDEX IF NOT EXISTS inherited_catalog_work
     ON catalog_folder_batch_works(actor_id,kind,work_id) WHERE inherited=1;
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_batch_work_origins (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, kind TEXT NOT NULL, work_id TEXT NOT NULL,
+    folder_id TEXT NOT NULL,
+    PRIMARY KEY (actor_id,batch_id,kind,work_id),
+    FOREIGN KEY (actor_id,batch_id,kind,work_id)
+      REFERENCES catalog_folder_batch_works(actor_id,batch_id,kind,work_id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_purge_receipts (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, command_id TEXT NOT NULL,
+    version TEXT NOT NULL, folder_count INTEGER NOT NULL, board_count INTEGER NOT NULL,
+    html_count INTEGER NOT NULL, delete_signature_hash TEXT,
+    PRIMARY KEY (actor_id,batch_id), UNIQUE (actor_id,command_id)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS catalog_folder_lift_destinations (
+    actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, kind TEXT NOT NULL, member_id TEXT NOT NULL,
+    folder_id TEXT,
+    PRIMARY KEY (actor_id,batch_id,kind,member_id),
+    FOREIGN KEY (actor_id,batch_id) REFERENCES catalog_folder_batches(actor_id,batch_id) ON DELETE CASCADE
+  ) STRICT;
 `;
+
+export function migrateFolderPurgeReceipts(db: SqliteConnection): void {
+  const columns = db.prepare('PRAGMA table_info(catalog_folder_purge_receipts)').all();
+  if (!columns.some((column) => column.name === 'delete_signature_hash')) {
+    db.exec('ALTER TABLE catalog_folder_purge_receipts ADD COLUMN delete_signature_hash TEXT');
+  }
+}

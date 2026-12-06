@@ -27,6 +27,8 @@ export interface DeletedCatalogFolder {
   readonly originalPath: readonly CatalogFolder[];
 }
 
+export type FolderDeleteResult = DeletedCatalogFolder | { readonly purgedBatchId: string };
+
 export interface DeleteFolderCommand {
   readonly folderId: string;
   readonly commandId: string;
@@ -37,6 +39,19 @@ export interface DeleteFolderCommand {
 export interface RestoreFolderCommand {
   readonly batchId: string;
   readonly commandId: string;
+}
+
+export interface PurgeFolderCommand extends RestoreFolderCommand {
+  readonly expectedVersion: string;
+}
+
+export interface FolderPurgeReceipt {
+  readonly batchId: string;
+  readonly counts: FolderContentCounts;
+}
+
+export interface FolderPurgePreview extends FolderPurgeReceipt {
+  readonly version: string;
 }
 
 export interface DeletedFoldersLookup {
@@ -58,8 +73,10 @@ export interface DeletedFoldersPage {
 
 export interface FolderLifecycleRepository {
   previewFolderDelete(actorId: string, folderId: string): FolderDeletePreview;
-  deleteFolder(actorId: string, command: DeleteFolderCommand, now: number): DeletedCatalogFolder;
+  deleteFolder(actorId: string, command: DeleteFolderCommand, now: number): FolderDeleteResult;
   restoreFolder(actorId: string, command: RestoreFolderCommand, now: number): CatalogFolder;
+  previewFolderPurge(actorId: string, batchId: string): FolderPurgePreview;
+  purgeFolder(actorId: string, command: PurgeFolderCommand): FolderPurgeReceipt;
   listDeletedFolders(
     actorId: string,
     lookup: DeletedFoldersLookup,
