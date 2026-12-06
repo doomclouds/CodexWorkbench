@@ -1,6 +1,7 @@
 import { create, toBinary } from '@bufbuild/protobuf';
 import { WhiteboardService as wireService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import { expect, test } from 'vitest';
+import type { BoardRoomObserver, BoardRoomSession } from '../../src/data/rooms/index.js';
 import {
   createWhiteboardService,
   type SvgPreviewTarget,
@@ -14,6 +15,7 @@ const objectId = 'preview-svg';
 const source =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><title>正文</title></svg>';
 const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+const revisedPng = Uint8Array.of(...png, 1);
 const target: SvgPreviewTarget = { objectId, payloadVersion: 0n, edge: 256 };
 const object: WhiteboardObject = {
   id: objectId,
@@ -25,15 +27,22 @@ const object: WhiteboardObject = {
   geometry: { x: 350, y: 220, width: 90, height: 90, rotation: 0 },
 };
 
-function previewFixture({
-  enabled = true,
-  hit = true,
-  width = object.geometry.width,
-  objects = [object],
-  squarePreviews = false,
-  missedEdge = 0,
-  devicePixelRatio = 1,
-} = {}) {
+function previewFixture(
+  {
+    enabled = true,
+    hit = true,
+    width = object.geometry.width,
+    objects = [object],
+    squarePreviews = false,
+    missedEdge = 0,
+    devicePixelRatio = 1,
+  } = {},
+  refresh?: {
+    room: BoardRoomSession;
+    preview: Promise<void>;
+    source?: Promise<string | undefined>;
+  },
+) {
   const released: string[] = [];
   const payloadReads: { requestedBoard: string; ids: readonly string[] }[] = [];
   const previewReads: { requestedBoard: string; targets: readonly SvgPreviewTarget[] }[] = [];
@@ -51,6 +60,18 @@ function previewFixture({
     async getPayloads(requestedBoard, ids) {
       payloadReads.push({ requestedBoard, ids });
 
+      if (refresh?.source) {
+        const replacement = await refresh.source;
+        if (replacement === undefined) {
+          return ids.map((id) => ({ kind: 'unavailable', id, reason: 'SVG 不可用' }));
+        }
+
+        return ids.map((id) => ({
+          kind: 'loaded',
+          payload: { id, version: 1n, body: { kind: 'svg', value: { source: replacement } } },
+        }));
+      }
+
       return ids.map((id) => ({
         kind: 'loaded',
         payload: { id, version: 0n, body: { kind: 'svg', value: { source } } },
@@ -58,16 +79,25 @@ function previewFixture({
     },
     async getSvgPreviews(requestedBoard, targets) {
       previewReads.push({ requestedBoard, targets });
+      if (targets.some(({ payloadVersion }) => payloadVersion > 0n)) {
+        await refresh?.preview;
+      }
 
       return {
         processedCount: targets.length,
         previews: hit
           ? targets
-              .filter(({ edge }) => edge !== missedEdge)
-              .map((target) => ({
-                ...target,
-                png: squarePreviews ? Uint8Array.of(target.edge / 128) : png,
-              }))
+              .filter(({ edge, payloadVersion }) => {
+                const replaceFromSource = payloadVersion > 0n && refresh?.source;
+                return edge !== missedEdge && !replaceFromSource;
+              })
+              .map((target) => {
+                const versionedPng = target.payloadVersion > 0n ? revisedPng : png;
+                return {
+                  ...target,
+                  png: squarePreviews ? Uint8Array.of(target.edge / 128) : versionedPng,
+                };
+              })
           : [],
       };
     },
@@ -80,9 +110,11 @@ function previewFixture({
   };
   const app = createAppMock(service, {
     devicePixelRatio,
+    room: refresh?.room,
     async prepareSvgPreview(bytes) {
       const size = squarePreviews ? bytes[0]! * 128 : 256;
-      const url = squarePreviews ? 'blob:preview-' + String(size) : 'blob:preview';
+      const overview = squarePreviews ? 'blob:preview-' + String(size) : 'blob:preview';
+      const url = bytes === revisedPng ? 'blob:revised-preview' : overview;
       return {
         url,
         width: size,
@@ -112,6 +144,96 @@ test('opens the whiteboard with a versioned overview PNG and releases it on clos
   }
   expect(released).toEqual(['blob:preview']);
 });
+
+test.each([
+  { replaces: 'preview', expected: 'blob:revised-preview' },
+  { replaces: 'invalid source', nextSource: '\ud800' },
+  { replaces: 'unavailable source' },
+])(
+  'keeps the visible SVG while a room update reads $replaces',
+  async ({ replaces, nextSource, expected }) => {
+    let observer: BoardRoomObserver | undefined;
+    let resolvePreview!: () => void;
+    let resolveSource!: (source: string | undefined) => void;
+    const preview = new Promise<void>((resolve) => {
+      resolvePreview = resolve;
+    });
+    const requestedSource = new Promise<string | undefined>((resolve) => {
+      resolveSource = resolve;
+    });
+    const room: BoardRoomSession = {
+      open(source) {
+        observer = source;
+        return () => {
+          observer = undefined;
+        };
+      },
+      subscribe: () => () => undefined,
+      getSnapshot: () => roomState,
+      publishPresence: () => undefined,
+      changeTimer: async () => {
+        throw new Error('Unexpected timer command.');
+      },
+      getTimerReceipt: async () => undefined,
+      now: () => 0,
+      schedule: () => () => undefined,
+    };
+    const roomState = {
+      status: 'online',
+      actorId: 'author',
+      viewId: 'local',
+      boardRevision: 0n,
+      canEdit: true,
+      participants: [],
+    } as const;
+    const replacement = replaces === 'preview' ? undefined : requestedSource;
+    const { app, previewReads, payloadReads } = previewFixture(
+      {},
+      { room, preview, source: replacement },
+    );
+    const image = () => app.host.querySelector('.studio-ui-svg-object img');
+    const edited = { ...object, label: '新版图解', payloadVersion: 1n };
+    try {
+      await app.open(boardId);
+      const previousImage = image();
+      expect(previousImage?.getAttribute('src')).toBe('blob:preview');
+      await app.update(() => {
+        observer?.onContentChanged?.({
+          revision: 1n,
+          changedObjectIds: [objectId],
+          changedObjects: [edited],
+          removedObjectIds: [],
+          refreshScene: false,
+        });
+      });
+      expect(previewReads.at(-1)?.targets).toEqual([{ ...target, payloadVersion: 1n }]);
+      expect(image()).toBe(previousImage);
+      expect(image()?.getAttribute('src')).toBe('blob:preview');
+      expect(app.host.querySelector('[data-svg-loading]')).toBeNull();
+
+      await app.update(resolvePreview);
+      if (replacement) {
+        expect(payloadReads).toEqual([{ requestedBoard: boardId, ids: [objectId] }]);
+        expect(image()).toBe(previousImage);
+        await app.update(() => resolveSource(nextSource));
+      }
+      if (expected) {
+        expect(image()).toBe(previousImage);
+        expect(image()?.getAttribute('src')).toBe(expected);
+        expect(image()?.getAttribute('alt')).toBe(edited.label);
+      } else {
+        expect(image()).toBeNull();
+      }
+      if (replaces === 'invalid source') {
+        expect(app.host.textContent).toContain('SVG 图解无法显示。');
+      }
+    } finally {
+      resolvePreview();
+      resolveSource(undefined);
+      app.dispose();
+    }
+  },
+);
 
 test('falls back to real SVG after a preview miss and preserves the older service path', async () => {
   for (const enabled of [true, false]) {

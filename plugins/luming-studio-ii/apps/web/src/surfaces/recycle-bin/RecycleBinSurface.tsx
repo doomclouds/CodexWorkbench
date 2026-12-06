@@ -236,7 +236,7 @@ function RecycleResults({
         onSelect={actions.toggleSelection}
         onRestore={actions.restore}
         onDelete={onDelete}
-        renderThumbnail={failed ? undefined : renderThumbnail}
+        renderThumbnail={renderThumbnail}
       />
       {(failed || directory.nextCursor) && (
         <div className="studio-recycle-pagination">

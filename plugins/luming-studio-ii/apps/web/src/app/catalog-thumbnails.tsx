@@ -38,7 +38,7 @@ function HtmlThumbnail({
 
 export function createHtmlThumbnailRenderer(read: ReadHtmlThumbnail) {
   return (request: HtmlThumbnailInput) => (
-    <HtmlThumbnail key={request.pageId + '/' + request.revision} {...request} read={read} />
+    <HtmlThumbnail key={request.pageId} {...request} read={read} />
   );
 }
 
@@ -72,6 +72,7 @@ function VisibleThumbnail({ read, html }: { read: ReadVisibleThumbnail; html?: b
         .then((next) => {
           if (!signal.aborted) {
             setSource(next);
+            setFailure(undefined);
             setPending(false);
           }
         })
@@ -114,7 +115,6 @@ function VisibleThumbnail({ read, html }: { read: ReadVisibleThumbnail; html?: b
       {source && !failure && (
         <img src={source} alt="" draggable={false} onError={() => setFailure('缩略图无法显示。')} />
       )}
-      {html && pending && <small>正在生成预览…</small>}
       {html && !pending && !source && !failure && <small>待生成</small>}
       {failure && <small>预览暂不可用</small>}
     </span>
@@ -154,6 +154,10 @@ export function createCatalogThumbnailRenderer(read: ReadCatalogThumbnail) {
   };
 
   return (request: CatalogThumbnailRequest) => (
-    <BoardThumbnail key={thumbnailKey(request)} request={request} read={readCached} />
+    <BoardThumbnail
+      key={JSON.stringify([request.boardId, request.trashed])}
+      request={request}
+      read={readCached}
+    />
   );
 }

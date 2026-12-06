@@ -561,6 +561,68 @@ describe('legacy Workbench creation through the Studio app', () => {
     }
   });
 
+  it('keeps board and HTML thumbnails visible across a revision refresh', async () => {
+    const { props } = appMock();
+    const fixture = createControlFixture();
+    const first = 'data:image/svg+xml;base64,PHN2Zy8+';
+    const second = 'data:image/svg+xml;base64,PHN2ZyAvPg==';
+    let finish!: (value: string) => void;
+    const next = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    const read = async ({ revision }: { revision?: bigint }) => (revision === 1n ? first : next);
+    let revision = 1n;
+    let notify: ((cursor: string) => void) | undefined;
+    const catalog: BoardCatalogService = {
+      ...props.catalog,
+      getBoardThumbnail: read,
+      async listWorks() {
+        return {
+          catalogCursor: String(revision),
+          items: [
+            { kind: 'board', board: { ...existingBoard, previewRevision: revision } },
+            {
+              kind: 'htmlPage',
+              page: {
+                pageId: 'page',
+                title: '活动',
+                pinned: false,
+                canManage: true,
+                entryVersion: 1n,
+                headRevision: revision,
+              },
+            },
+          ],
+        };
+      },
+      watchChanges(_cursor, listener) {
+        notify = listener;
+      },
+    };
+    const htmlPages = createHtmlPageService(async () => new Uint8Array());
+    htmlPages.getThumbnail = read;
+    try {
+      await act(async () =>
+        fixture.render(<StudioApp {...props} catalog={catalog} htmlPages={htmlPages} />),
+      );
+      const images = () => [...fixture.host.querySelectorAll('.studio-workbench-preview img')];
+      const original = images();
+      expect(original.map((item) => item.getAttribute('src'))).toEqual([first, first]);
+      revision = 2n;
+      await act(async () => notify?.('2'));
+      expect(images()).toHaveLength(2);
+      for (const [index, image] of images().entries()) {
+        expect(image).toBe(original[index]);
+        expect(image.getAttribute('src')).toBe(first);
+      }
+      expect(fixture.host.querySelector('[data-preview-pending]')).toBeNull();
+      await act(async () => finish(second));
+      expect(original.map((item) => item.getAttribute('src'))).toEqual([second, second]);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   it('lazily reads the HTML source revision, retries failures and keeps older entries usable', async () => {
     const { props } = appMock();
     const visibility = observePreviewVisibility();

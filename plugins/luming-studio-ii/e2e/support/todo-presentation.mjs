@@ -47,3 +47,42 @@ export function readTodoPresentation(card) {
     };
   });
 }
+
+export function readTodoSavePaint(card, screenshot) {
+  return card.evaluate(async (region, png) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + png;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+
+    const selectors = {
+      title: ".studio-object-todo__title > *",
+      untouchedTask: '[data-todo-item-id="scope"] .studio-object-todo__task > *',
+      untouchedChecked: '[data-todo-item-id="scope"] input[type="checkbox"]',
+      untouchedUnchecked: '[data-todo-item-id="notes"] input[type="checkbox"]',
+      addTask: ".studio-object-todo__add button",
+    };
+
+    async function paint([part, selector]) {
+      const element = region.querySelector(selector);
+      if (!element) {
+        return [part, null];
+      }
+
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      const x = Math.ceil(left);
+      const y = Math.ceil(top);
+      const width = Math.floor(right) - x;
+      const height = Math.floor(bottom) - y;
+      const pixels = context.getImageData(x, y, width, height).data;
+      const digest = await crypto.subtle.digest("SHA-256", pixels);
+      return [part, { width, height, pixelHash: new Uint8Array(digest).toHex() }];
+    }
+
+    return Object.fromEntries(await Promise.all(Object.entries(selectors).map(paint)));
+  }, screenshot.toString("base64"));
+}

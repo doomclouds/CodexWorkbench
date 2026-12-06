@@ -197,6 +197,7 @@ export function TodoRows(props: TodoRowsProps) {
     [items, renderItemAdornment],
   );
   const { onScroll, boxes } = useTodoAdornments(wrapper, list, adornments);
+  const saving = session.busy && !annotating;
   const canReorder = session.writable && items.length > 1;
   const adding = session.draft?.target.kind === 'new';
   const editingId = session.draft?.target.kind === 'item' ? session.draft.target.id : undefined;
@@ -325,7 +326,8 @@ export function TodoRows(props: TodoRowsProps) {
               type="checkbox"
               aria-label={'完成任务：' + label}
               checked={checked}
-              disabled={!session.writable}
+              disabled={!session.writable && !saving}
+              aria-disabled={saving || undefined}
               onChange={(event) =>
                 session.changeRows([
                   { op: 'update', id, changes: { checked: event.currentTarget.checked } },
@@ -377,7 +379,10 @@ export function TodoRows(props: TodoRowsProps) {
           <TodoTextEditor label="任务文字" session={session} paused={props.editsPaused} />
         )}
         {(adding || showsEditControls) && (
-          <div className="studio-object-todo__add">
+          <div
+            className="studio-object-todo__add"
+            data-at-limit={items.length >= maxTodoItems || undefined}
+          >
             {adding ? (
               <>
                 <TodoControlIcon icon="add" size={18} />

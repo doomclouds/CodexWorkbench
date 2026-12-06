@@ -117,11 +117,7 @@ interface CatalogResultsProps {
   readonly onCreate: () => void;
   readonly showProjectLabels: boolean;
   readonly filterConditions: ReactNode;
-  readonly renderWork: (
-    work: CatalogWork,
-    showThumbnail: boolean,
-    projectLabel?: string,
-  ) => ReactNode;
+  readonly renderWork: (work: CatalogWork, projectLabel?: string) => ReactNode;
 }
 
 interface RenameTarget {
@@ -444,7 +440,7 @@ function CatalogResults({
           className={'studio-workbench-cards studio-workbench-cards-' + layout}
           aria-busy={kind === 'loading' || loadingMore}
         >
-          {works.map((work) => renderWork(work, kind !== 'failed', projectLabel(work)))}
+          {works.map((work) => renderWork(work, projectLabel(work)))}
         </div>
       )}
       {nextCursor && (
@@ -785,7 +781,6 @@ export function WorkbenchSurface({
 
   function renderWork(
     work: CatalogWork,
-    showThumbnail: boolean,
     source?: { readonly folderId?: string },
     projectLabel?: string,
   ) {
@@ -821,8 +816,8 @@ export function WorkbenchSurface({
             : undefined
         }
         onMove={folderService ? (trigger) => handleMove(work, trigger) : undefined}
-        renderHtmlThumbnail={showThumbnail ? renderHtmlThumbnail : undefined}
-        renderThumbnail={showThumbnail ? renderThumbnail : undefined}
+        renderHtmlThumbnail={renderHtmlThumbnail}
+        renderThumbnail={renderThumbnail}
         drag={
           canDrag
             ? {
@@ -883,7 +878,7 @@ export function WorkbenchSurface({
                 : undefined,
               rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
             }}
-            renderWork={(work, folderId) => renderWork(work, true, { folderId })}
+            renderWork={(work, folderId) => renderWork(work, { folderId })}
           />
         </>
       );
@@ -934,9 +929,7 @@ export function WorkbenchSurface({
             restoreFocus={() => filterButton.current?.focus()}
           />
         }
-        renderWork={(work, showThumbnail, label) =>
-          renderWork(work, showThumbnail, projectId ? {} : undefined, label)
-        }
+        renderWork={(work, label) => renderWork(work, projectId ? {} : undefined, label)}
       />
     );
   }

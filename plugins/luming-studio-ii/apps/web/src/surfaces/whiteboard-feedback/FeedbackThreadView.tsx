@@ -512,7 +512,7 @@ export function FeedbackThreadView({
 
   return (
     <article className="whiteboard-feedback__thread">
-      {pending && <StatusText message="正在加载讨论…" announcement="polite" />}
+      {pending && !page && <StatusText message="正在加载讨论…" announcement="polite" />}
       {error && (
         <div className="whiteboard-feedback__actions">
           <StatusText message={error} tone="error" announcement="assertive" />

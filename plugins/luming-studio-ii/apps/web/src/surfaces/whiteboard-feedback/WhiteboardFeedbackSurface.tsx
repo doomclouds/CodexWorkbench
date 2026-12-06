@@ -139,6 +139,7 @@ export function WhiteboardFeedbackSurface(props: WhiteboardFeedbackSurfaceProps)
               onThread={surface.handleOpenThread}
               draftThreadIds={surface.draftThreadIds}
               pending={queries.list.pending}
+              initialLoading={queries.list.pending && !queries.list.page}
               hasMore={Boolean(queries.list.page?.nextCursor)}
               loadMore={queries.list.loadMore}
               error={queries.list.error}

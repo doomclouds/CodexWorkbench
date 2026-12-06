@@ -230,6 +230,12 @@ pnpm --filter @codexworkbench/luming-studio-ii test:e2e workbench
 
 指定分组的截图、失败 trace 和 Playwright JSON 写入 `artifacts/luming-studio-ii/v<版本>/e2e/<分组>/run/`。
 
+### 界面刷新回归
+
+发布 Studio II 前，从仓库根目录依次运行 `pnpm build` 和 `pnpm test:studio-ii-release`。首次运行先按上面的命令安装 Chromium。Git 标签触发的 macOS 和 Windows 检查也会在构建后执行同一组用例。
+
+当前用例在两个窗口打开同一份任务清单，分别勾选和取消勾选，并延迟新版正文返回。等待期间，操作窗口应保留复选框和勾选结果，另一窗口应能继续阅读清单。测试逐帧记录复选框状态，并比较标题、未操作任务等区域的像素。新增同类回归时，让旧实现先在等待期间失败，再用发布运行包验证修复。
+
 ## 性能基准
 
 用合成白板测开板、拖动、平移、缩放、保存及保留历史的服务写入。命令、计时边界和离线 HTML 报告位置见[白板性能基准](benchmarks/README.md)。

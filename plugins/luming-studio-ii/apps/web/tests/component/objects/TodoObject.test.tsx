@@ -207,6 +207,28 @@ describe('TodoObject', () => {
     expect(fixture.host.querySelector('[aria-label="任务预览"]')).toBeNull();
   });
 
+  it('keeps the optimistic check when clicked again before the first save completes', async () => {
+    let finish!: (value: TodoObjectSnapshot | false) => void;
+    const onEdit = vi.fn(
+      () =>
+        new Promise<TodoObjectSnapshot | false>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render({ onEdit });
+    const checkbox = input('完成任务：核对读取上限');
+    await click(checkbox);
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.getAttribute('aria-disabled')).toBe('true');
+    await click(checkbox);
+    expect(checkbox.checked).toBe(true);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    const confirmed = applyTodoObjectEdit(taskList(), requests()[0]!);
+    await act(async () => finish(confirmed));
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.hasAttribute('aria-disabled')).toBe(false);
+  });
+
   it('uses an explicit checked value and only exposes write controls when interactive', async () => {
     render({ interactive: false });
     expect(rowIds()).toEqual(['plan', 'limits']);

@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { svgResource } from './SvgObject.js';
+import { SvgObject, svgResource } from './SvgObject.js';
 
 const maximumSourceLoads = 2;
 const pendingSources = new Set<() => void>();
@@ -91,6 +91,7 @@ interface CachedSvgObjectProps {
   readonly edge: number;
   readonly source?: string;
   readonly preferSource: boolean;
+  readonly replacePreview?: boolean;
   readonly warmSource: boolean;
   readonly deferSource: boolean;
   readonly onError: (id: string, url: string) => void;
@@ -104,25 +105,38 @@ export const CachedSvgObject = memo(
     edge,
     source,
     preferSource,
+    replacePreview,
     warmSource,
     deferSource,
     onError,
   }: CachedSvgObjectProps) => {
     const [loaded, setLoaded] = useState<{ source: string; url?: string }>();
     const prepared = loaded?.source === source ? loaded : undefined;
-    const pending = !deferSource && (preferSource || warmSource) ? source : undefined;
-    const original = preferSource ? prepared?.url : undefined;
+    const useSource = preferSource || replacePreview;
+    const pending = !deferSource && (useSource || warmSource) ? source : undefined;
+    const original = useSource ? prepared?.url : undefined;
 
     useEffect(() => {
       if (pending && !prepared) {
         const raw = svgResource(pending);
-        if (raw) {
-          return prepareSource(raw, (ready) =>
-            setLoaded({ source: pending, url: ready ? raw : undefined }),
-          );
+        if (!raw) {
+          if (replacePreview) {
+            setLoaded({ source: pending });
+          }
+
+          return;
         }
+
+        return prepareSource(raw, (ready) =>
+          setLoaded({ source: pending, url: ready ? raw : undefined }),
+        );
       }
-    }, [pending, prepared]);
+    }, [pending, prepared, replacePreview]);
+
+    const preparationFailed = prepared && !prepared.url;
+    if (replacePreview && (!source || preparationFailed)) {
+      return <SvgObject source={source} label={label} unavailable />;
+    }
 
     return (
       <div

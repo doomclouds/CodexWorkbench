@@ -18,6 +18,7 @@ import type { BoardEditReceipt } from './edits-types.js';
 import {
   mergePayloadCache,
   missingPayloads,
+  prunePayloadCache,
   visiblePayloads,
   type PayloadCache,
   type PayloadRequest,
@@ -43,7 +44,9 @@ interface WhiteboardSession {
   readonly getSnapshot: () => WhiteboardSnapshot;
   readonly open: () => () => void;
   readonly reload: () => void;
+  readonly acceptRename: (previousTitle: string, title: string) => void;
   readonly observeVisible: (ids: readonly string[]) => void;
+  readonly isPayloadReadPending: (id: string, version: bigint) => boolean;
   readonly retryPayloads: () => void;
   readonly acceptEdit: (receipt: AppliedBoardEdit) => void;
   readonly acceptRoomContent: (change: WhiteboardContentChange) => void;
@@ -206,6 +209,8 @@ export function createWhiteboardSession(
       objects.set(object.id, object);
       positions.set(object.id, position);
     }
+
+    cache = prunePayloadCache(cache, objects);
     if (payloads?.length) {
       const requests = payloads.flatMap((result) => {
         if (result.kind !== 'loaded') {
@@ -213,8 +218,9 @@ export function createWhiteboardSession(
         }
 
         const { id, version } = result.payload;
+        const object = objects.get(id);
 
-        return objects.get(id)?.payloadVersion === version ? [{ id, version }] : [];
+        return object?.payloadVersion === version ? [{ id, objectKind: object.kind, version }] : [];
       });
       cache = mergePayloadCache(cache, visible, objects, requests, payloads);
     }
@@ -332,6 +338,14 @@ export function createWhiteboardSession(
     } else {
       reload();
     }
+  }
+
+  function acceptRename(previousTitle: string, title: string) {
+    const active = controller?.signal.aborted === false;
+    if (active && snapshot.kind === 'ready' && snapshot.scene.title === previousTitle) {
+      publish({ ...snapshot, scene: { ...snapshot.scene, title } });
+    }
+    reload();
   }
 
   function open() {
@@ -497,12 +511,24 @@ export function createWhiteboardSession(
     getSnapshot: () => snapshot,
     open,
     reload,
+    acceptRename,
     acceptEdit,
     acceptRoomContent,
     acceptConflict,
     observeVisible(ids) {
       visible = [...new Set(ids)];
       requestVisible();
+    },
+    isPayloadReadPending(id, version) {
+      const object = objects.get(id);
+      const refreshing = snapshot.kind === 'ready' && snapshot.payloadError === undefined;
+      if (!refreshing || object?.payloadVersion !== version) {
+        return false;
+      }
+
+      const cached = cache.get(id);
+
+      return cached?.objectKind !== object.kind || cached.version < version;
     },
     retryPayloads() {
       if (snapshot.kind === 'ready') {

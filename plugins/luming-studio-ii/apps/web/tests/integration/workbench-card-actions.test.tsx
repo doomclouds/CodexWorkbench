@@ -96,10 +96,19 @@ function workbench(loseFirstReply = false) {
   const navigation: string[] = [];
   let board = managedBoard;
   let trashed = false;
+  let rejectList = false;
   let commandNumber = 0;
 
   const catalog: BoardCatalogService = {
-    listBoards: async () => ({ boards: trashed ? [viewOnly] : [board, viewOnly] }),
+    async listBoards() {
+      if (rejectList) {
+        rejectList = false;
+        throw new Error('目录暂时无法读取');
+      }
+
+      const preview = { ...board, previewRevision: 2n };
+      return { boards: trashed ? [viewOnly] : [preview, viewOnly] };
+    },
     createBoard: async ({ commandId }) => ({ kind: 'rejected', commandId, reason: 'unknown' }),
     getReceipt: async () => undefined,
   };
@@ -143,6 +152,7 @@ function workbench(loseFirstReply = false) {
           onOpenBoard={() => undefined}
           onOpenTrash={() => navigation.push('trash')}
           management={management}
+          renderThumbnail={() => <img alt="" src="/thumbnail.svg" />}
           preferences={{
             layout,
             resolvedTheme: 'light',
@@ -154,7 +164,16 @@ function workbench(loseFirstReply = false) {
     });
   }
 
-  return { ...fixture, mount, commands, receipts, navigation };
+  return {
+    ...fixture,
+    mount,
+    commands,
+    receipts,
+    navigation,
+    interruptRead() {
+      rejectList = true;
+    },
+  };
 }
 
 describe('Workbench management through the public Surface', () => {
@@ -282,6 +301,29 @@ describe('Workbench management through the public Surface', () => {
       expect(fixture.commands).toHaveLength(2);
       expect(fixture.commands[1]).toEqual(fixture.commands[0]);
       expect(host.querySelector('[aria-label="已固定"]')).not.toBeNull();
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  it('keeps a rendered thumbnail through a failed catalog refresh and retry', async () => {
+    const fixture = workbench();
+    const { host } = fixture;
+    const thumbnail = () => host.querySelector('.studio-workbench-preview img');
+
+    try {
+      await fixture.mount();
+      const before = thumbnail();
+      expect(before).not.toBeNull();
+
+      fixture.interruptRead();
+      await chooseAction(host, managedBoard.title, '固定');
+      expect(host.textContent).toContain('目录暂时无法读取');
+      expect(thumbnail()).toBe(before);
+
+      await click(host, '重试');
+      expect(host.textContent).not.toContain('目录暂时无法读取');
+      expect(thumbnail()).toBe(before);
     } finally {
       fixture.dispose();
     }

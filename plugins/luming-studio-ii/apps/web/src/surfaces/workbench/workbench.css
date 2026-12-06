@@ -830,7 +830,7 @@
   font-size: 11px;
 }
 
-.studio-workbench-preview .studio-catalog-thumbnail[data-preview-pending] {
+.studio-workbench-blank-preview .studio-catalog-thumbnail[data-preview-pending] {
   background: var(--workbench-soft);
 }
 

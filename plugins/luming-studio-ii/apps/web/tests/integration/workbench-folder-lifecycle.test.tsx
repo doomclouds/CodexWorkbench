@@ -646,6 +646,7 @@ it('distinguishes same-name batches across cursor pages and keeps the other fold
     expect(submitted).toEqual([{ batchId: firstBatch.batchId, commandId: 'restore-1' }]);
     expect(fixture.host.textContent).not.toContain('商户端 / 归档');
     expect(getButton(fixture.host, customer).disabled).toBe(true);
+    expect(fixture.host.textContent).not.toContain('正在读取文件夹');
     expect(fixture.host.textContent).not.toContain('回收站为空');
     await act(async () => resumeRefresh());
     expect(getButton(fixture.host, customer).disabled).toBe(false);

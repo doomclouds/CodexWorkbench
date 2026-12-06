@@ -208,6 +208,10 @@ const whiteboardScopedFixtures = [
     ],
   ],
   ["whiteboard-editing/todo", ["controlNextTodoSave", "workbenchLinkProbe"]],
+  [
+    "whiteboard-editing/todo-refresh",
+    ["holdNextTodoRefresh", "holdObjectPayloads", "observeTodoCheckbox", "readTodoSavePaint"],
+  ],
   ["whiteboard-editing/organization", ["enableCanvasClipboard"]],
   ["whiteboard-editing/inline-editing", ["holdNextInlineTextRefresh", "holdNextInlineTextWrite"]],
   ["whiteboard-editing/reading-controls", ["readViewingInk", "workbenchLinkProbe"]],
@@ -296,6 +300,7 @@ const whiteboardFiles = [
   "whiteboard-editing/svg",
   "whiteboard-editing/document",
   "whiteboard-editing/todo",
+  "whiteboard-editing/todo-refresh",
   "whiteboard-editing/rich-gestures",
   "whiteboard-editing/organization",
   "whiteboard-editing/connector-directions",

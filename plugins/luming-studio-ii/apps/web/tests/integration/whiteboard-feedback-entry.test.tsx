@@ -60,10 +60,12 @@ function click(button: HTMLButtonElement) {
 
 function createFeedbackPost() {
   let reads = 0;
+  let readDelay: Promise<void> | undefined;
   let threads: readonly (typeof noteThread)[] = [noteThread];
   const post: FeedbackPost = async (path, body) => {
     if (path.endsWith('/' + listThreads.name)) {
       expect(fromBinary(listThreads.input, body).boardId).toBe(sampleBoardId);
+      await readDelay;
       return toBinary(
         listThreads.output,
         create(listThreads.output, { threads: [...threads], canWrite: true }),
@@ -75,9 +77,10 @@ function createFeedbackPost() {
         threadId: noteThread.threadId,
       });
       reads += 1;
+      await readDelay;
       return toBinary(
         getThread.output,
-        create(getThread.output, { thread: noteThread, canWrite: true }),
+        create(getThread.output, { thread: threads[0], canWrite: true }),
       );
     }
 
@@ -87,6 +90,9 @@ function createFeedbackPost() {
   return {
     post,
     countThreadReads: () => reads,
+    delayReads: (value: Promise<void>) => {
+      readDelay = value;
+    },
     setThreads: (value: typeof threads) => {
       threads = value;
     },
@@ -195,6 +201,7 @@ test('refreshes an open discussion list after a room feedback event', async () =
     clock: { now: () => 10, schedule: () => () => undefined },
   });
 
+  let allowRefresh = () => {};
   try {
     await act(async () =>
       fixture.render(
@@ -221,7 +228,27 @@ test('refreshes an open discussion list after a room feedback event', async () =
     );
     expect(notes.getAttribute('aria-expanded')).toBe('true');
     expect(fixture.host.textContent).toContain(noteThread.first.text);
+
+    await click(
+      findButton(fixture.host, '[aria-label="展开备注 · ' + noteThread.first.text + '"]'),
+    );
+    feedback.delayReads(
+      new Promise<void>((resolve) => {
+        allowRefresh = resolve;
+      }),
+    );
+    const updated = { ...noteThread, first: { ...noteThread.first, text: '更新后的备注' } };
+    feedback.setThreads([updated]);
+    await act(async () =>
+      observer?.onEvent({ ...snapshot, kind: 'feedbackChanged', sequence: 2n, version: 2n }),
+    );
+    expect(fixture.host.textContent).toContain(noteThread.first.text);
+    expect(fixture.host.textContent).not.toContain('正在加载备注…');
+    expect(fixture.host.textContent).not.toContain('正在加载讨论…');
+    await act(async () => allowRefresh());
+    expect(fixture.host.textContent).toContain(updated.first.text);
   } finally {
+    allowRefresh();
     fixture.dispose();
   }
 });

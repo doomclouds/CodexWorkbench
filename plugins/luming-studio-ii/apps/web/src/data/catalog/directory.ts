@@ -106,7 +106,7 @@ function sameDetails(previous: CatalogWorkItem, next: CatalogWorkItem) {
     return previous.board.previewRevision === next.board.previewRevision;
   }
   if (previous.kind === 'htmlPage' && next.kind === 'htmlPage') {
-    return previous.page.folderId === next.page.folderId;
+    return previous.page.headRevision === next.page.headRevision;
   }
 
   return false;

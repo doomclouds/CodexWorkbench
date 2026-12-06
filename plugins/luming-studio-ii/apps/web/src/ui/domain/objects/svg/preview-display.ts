@@ -19,6 +19,7 @@ export function svgDisplayEdge(width: number, height: number, zoom: number) {
 export interface SvgPreviewImage {
   readonly url: string;
   readonly edge: ReturnType<typeof svgPreviewEdge>;
+  readonly replaceWithSource?: boolean;
 }
 
 export function selectSvgPreview(images: readonly SvgPreviewImage[] | undefined, edge: number) {

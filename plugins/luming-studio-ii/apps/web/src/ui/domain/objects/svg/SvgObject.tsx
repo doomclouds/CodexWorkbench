@@ -5,6 +5,7 @@ import './SvgObject.css';
 interface SvgObjectProps {
   readonly source?: string;
   readonly label: string;
+  readonly unavailable?: boolean;
 }
 
 export function svgResource(source: string | undefined) {
@@ -23,13 +24,17 @@ export function svgResource(source: string | undefined) {
   }
 }
 
-function SvgObjectView({ source, label }: SvgObjectProps) {
-  const resource = useMemo(() => svgResource(source), [source]);
+function SvgObjectView({ source, label, unavailable }: SvgObjectProps) {
+  const resource = useMemo(
+    () => svgResource(unavailable ? undefined : source),
+    [source, unavailable],
+  );
   const [failed, setFailed] = useState<string>();
   if (!resource || failed === resource) {
-    const message = source ? 'SVG 图解无法显示。' : '正在读取 SVG 源码。';
+    const invalid = source || unavailable;
+    const message = invalid ? 'SVG 图解无法显示。' : '正在读取 SVG 源码。';
     return (
-      <div className="studio-ui-svg-object" data-svg-loading={source ? undefined : ''}>
+      <div className="studio-ui-svg-object" data-svg-loading={invalid ? undefined : ''}>
         <StatusText message={message} />
       </div>
     );

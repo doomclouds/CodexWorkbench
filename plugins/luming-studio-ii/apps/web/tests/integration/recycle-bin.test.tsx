@@ -186,6 +186,7 @@ function recycleApp(entries: readonly TrashedBoardSummary[]) {
         listBoards: async () => ({ boards: [...active.values()] }),
         createBoard: async ({ commandId }) => ({ kind: 'rejected', commandId, reason: 'unknown' }),
         getReceipt: async () => undefined,
+        getBoardThumbnail: async () => 'data:image/svg+xml;base64,PHN2Zy8+',
       },
       catalogManagement: management,
       service: {
@@ -463,16 +464,24 @@ describe('recycle bin through the Studio app', () => {
     }
   });
 
-  it('shows a retry after a refresh fails while other rows remain', async () => {
-    const app = recycleApp([trashBoard('restore', '待恢复作品'), trashBoard('keep', '保留作品')]);
+  it('shows a retry after a refresh fails while other rows and previews remain', async () => {
+    const kept = trashBoard('keep', '保留作品');
+    const app = recycleApp([
+      trashBoard('restore', '待恢复作品'),
+      { ...kept, board: { ...kept.board, previewRevision: 2n } },
+    ]);
+    const thumbnail = () => app.host.querySelector('.studio-recycle-preview img');
     try {
       await app.mount();
+      const before = thumbnail();
+      expect(before).not.toBeNull();
       app.interruptRead();
       await click(app.host, '恢复作品：待恢复作品');
       expect(app.host.querySelector('.studio-recycle-pagination [role="alert"]')?.textContent).toBe(
         '回收站读取中断。',
       );
       expect(button(app.host, '恢复作品：保留作品')).toBeDefined();
+      expect(thumbnail()).toBe(before);
       expect(app.trash.has('restore')).toBe(false);
 
       await click(app.host, '重试');
@@ -480,6 +489,7 @@ describe('recycle bin through the Studio app', () => {
       expect(app.listRequests.at(-1)).toEqual(app.listRequests.at(-2));
       expect(app.host.textContent).not.toContain('回收站读取中断。');
       expect(button(app.host, '恢复作品：保留作品')).toBeDefined();
+      expect(thumbnail()).toBe(before);
     } finally {
       app.dispose();
     }

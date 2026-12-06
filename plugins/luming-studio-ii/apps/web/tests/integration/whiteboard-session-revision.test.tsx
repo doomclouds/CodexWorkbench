@@ -3,6 +3,7 @@ import {
   createWhiteboardSession,
   type WhiteboardObject,
   type WhiteboardPayload,
+  type WhiteboardPayloadResult,
   type WhiteboardScene,
   type WhiteboardSnapshot,
 } from '../../src/data/whiteboard/index.js';
@@ -452,12 +453,37 @@ test('keeps authoritative conflict details until a complete scene reaches that r
   }
 });
 
-test.each(['document', 'table', 'shape', 'note'] as const)(
+const roomRefreshContentKinds = [
+  ['document', 'document'],
+  ['table', 'table'],
+  ['todo', 'todo'],
+  ['svg', 'svg'],
+  ['image', 'image'],
+  ['video', 'video'],
+  ['link', 'link'],
+  ['sticker', 'sticker'],
+  ['test:badge', 'extension'],
+  ['ink', 'ink'],
+  ['text', 'text'],
+  ['shape', 'text'],
+  ['note', 'text'],
+  ['section', 'text'],
+  ['connector', 'text'],
+] as const;
+
+test.each(roomRefreshContentKinds)(
   'keeps confirmed %s content during the room refresh',
-  async (kind) => {
-    const bodyKind = kind === 'shape' || kind === 'note' ? 'text' : kind;
+  async (kind, bodyKind) => {
     const unedited = { ...documentObject('原版正文', 0n, 0n), kind };
     const edited = { ...documentObject('远端改动', 0n, 1n), kind };
+    const payload = (object: typeof unedited): WhiteboardPayload => ({
+      id: objectId,
+      version: object.payloadVersion,
+      body:
+        bodyKind === 'ink'
+          ? { kind: 'ink', points: [{ x: Number(object.payloadVersion), y: 0 }] }
+          : { kind: bodyKind, value: { title: object.label } },
+    });
     let latest = unedited;
     let sceneReads = 0;
     const payloadReads: (readonly string[])[] = [];
@@ -469,16 +495,7 @@ test.each(['document', 'table', 'shape', 'note'] as const)(
         },
         async getPayloads(_board, ids) {
           payloadReads.push(ids);
-          return [
-            {
-              kind: 'loaded',
-              payload: {
-                id: objectId,
-                version: latest.payloadVersion,
-                body: { kind: bodyKind, value: { title: latest.label } },
-              },
-            },
-          ];
+          return [{ kind: 'loaded', payload: payload(latest) }];
         },
       },
       boardId,
@@ -502,15 +519,12 @@ test.each(['document', 'table', 'shape', 'note'] as const)(
       expect(session.getSnapshot()).toMatchObject({
         kind: 'ready',
         scene: boardScene(1n, edited),
-        payloads: new Map([
-          [
-            objectId,
-            { id: objectId, version: 0n, body: { kind: bodyKind, value: { title: '原版正文' } } },
-          ],
-        ]),
+        payloads: new Map([[objectId, payload(unedited)]]),
       });
       const reflected = await nextSnapshot(session);
-      expect(reflected.kind === 'ready' && reflected.payloads.get(objectId)?.version).toBe(1n);
+      expect(reflected.kind === 'ready' && reflected.payloads.get(objectId)).toEqual(
+        payload(edited),
+      );
 
       const moved = { ...edited, geometryVersion: 1n, geometry: { ...edited.geometry, x: 36 } };
       session.acceptRoomContent({
@@ -528,6 +542,96 @@ test.each(['document', 'table', 'shape', 'note'] as const)(
     }
   },
 );
+
+test('discards cached and late extension payloads after an object changes kind or is removed', async () => {
+  const badge = { ...documentObject('旧对象', 0n, 0n), kind: 'test:badge' };
+  const changedBadge = { ...badge, payloadVersion: 1n };
+  const counter = { ...changedBadge, kind: 'test:counter' };
+  function result(object: typeof badge): readonly WhiteboardPayloadResult[] {
+    return [
+      {
+        kind: 'loaded',
+        payload: {
+          id: object.id,
+          version: object.payloadVersion,
+          body: { kind: 'extension', value: { schemaId: object.kind, data: new Uint8Array() } },
+        },
+      },
+    ];
+  }
+  let deliverLatePayload: ((results: readonly WhiteboardPayloadResult[]) => void) | undefined;
+  const latePayload = new Promise<readonly WhiteboardPayloadResult[]>((resolve) => {
+    deliverLatePayload = resolve;
+  });
+  const reads = [result(badge), latePayload, result(counter)];
+  const session = createWhiteboardSession(
+    {
+      async getScene() {
+        return boardScene(0n, badge);
+      },
+      async getPayloads() {
+        const next = reads.shift();
+        if (!next) {
+          throw new Error('Unexpected payload read.');
+        }
+
+        return next;
+      },
+    },
+    boardId,
+  );
+  const opened = nextSnapshot(session);
+  const close = session.open();
+  try {
+    await opened;
+    const loaded = nextSnapshot(session);
+    session.observeVisible([objectId]);
+    await loaded;
+
+    const change = { changedObjectIds: [objectId], removedObjectIds: [], refreshScene: false };
+    session.acceptRoomContent({ ...change, revision: 1n, changedObjects: [changedBadge] });
+    expect(reads).toHaveLength(1);
+    session.acceptRoomContent({ ...change, revision: 2n, changedObjects: [counter] });
+    const replaced = session.getSnapshot();
+    expect(replaced).toMatchObject({
+      kind: 'ready',
+      scene: boardScene(2n, counter),
+    });
+    expect(replaced.kind === 'ready' && replaced.payloads.get(objectId)).toBeUndefined();
+
+    const discarded = nextSnapshot(session);
+    deliverLatePayload?.(result(changedBadge));
+    const afterLateRead = await discarded;
+    expect(afterLateRead.kind === 'ready' && afterLateRead.payloads.get(objectId)).toBeUndefined();
+    const snapshot = await nextSnapshot(session);
+    expect(snapshot.kind === 'ready' && snapshot.payloads.get(objectId)?.body).toEqual({
+      kind: 'extension',
+      value: { schemaId: 'test:counter', data: new Uint8Array() },
+    });
+    expect(reads).toHaveLength(0);
+
+    session.acceptRoomContent({
+      revision: 3n,
+      changedObjectIds: [],
+      changedObjects: [],
+      removedObjectIds: [objectId],
+      refreshScene: false,
+    });
+    const restored = { ...counter, payloadVersion: 2n };
+    reads.push(result(restored));
+    session.acceptRoomContent({ ...change, revision: 4n, changedObjects: [restored] });
+    const pendingRestore = session.getSnapshot();
+    expect(
+      pendingRestore.kind === 'ready' && pendingRestore.payloads.get(objectId),
+    ).toBeUndefined();
+    const restoredSnapshot = await nextSnapshot(session);
+    expect(
+      restoredSnapshot.kind === 'ready' && restoredSnapshot.payloads.get(objectId)?.version,
+    ).toBe(2n);
+  } finally {
+    close();
+  }
+});
 
 test('coalesces room revision gaps and ordering invalidations while a scene is already fetching', async () => {
   const initial = documentObject('原版正文', 0n, 0n);

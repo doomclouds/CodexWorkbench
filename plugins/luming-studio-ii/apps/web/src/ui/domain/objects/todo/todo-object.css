@@ -364,6 +364,7 @@
   opacity: 0;
 }
 
+.studio-object-todo[aria-busy='true'] .studio-object-todo__remove,
 .studio-object-todo__remove:not(:disabled) {
   color: var(--studio-ui-danger, light-dark(#a53131, #ff9b9b));
 }
@@ -404,6 +405,15 @@
   color: var(--todo-paper);
   font-size: max(12px, calc(11 * var(--todo-screen-unit)));
   font-weight: 700;
+}
+
+.studio-object-todo[aria-busy='true']
+  :is(
+    .studio-object-todo__title,
+    .studio-object-todo__task,
+    .studio-object-todo__add:not([data-at-limit])
+  ) {
+  --studio-ui-disabled-opacity: 1;
 }
 
 .studio-object-todo__title > button,

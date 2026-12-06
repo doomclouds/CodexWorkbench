@@ -4,6 +4,7 @@ import {
   createWhiteboardService,
   type WhiteboardObject,
   type WhiteboardPayloadResult,
+  type WhiteboardService,
 } from '../../src/data/whiteboard/index.js';
 import {
   WhiteboardEditorSurface,
@@ -21,6 +22,7 @@ type Fixture = ReturnType<typeof createControlFixture>;
 interface ChromeOptions {
   readonly writable?: boolean;
   readonly renameBoard?: WhiteboardEditorSurfaceProps['renameBoard'];
+  readonly readScene?: (read: WhiteboardService['getScene']) => WhiteboardService['getScene'];
   readonly features?: Partial<WhiteboardEditorFeatures>;
 }
 
@@ -58,15 +60,20 @@ function press(input: HTMLInputElement, key: string): void {
 
 async function openChrome(
   fixture: Fixture,
-  { writable = true, renameBoard, features }: ChromeOptions = {},
+  { writable = true, renameBoard, readScene, features }: ChromeOptions = {},
 ) {
   const rpc = createWhiteboardRpcMock({ canEdit: writable });
+  const service = createWhiteboardService(rpc.post);
   let backCount = 0;
   await act(async () => {
     fixture.render(
       <WhiteboardEditorSurface
         boardId={sampleBoardId}
-        service={createWhiteboardService(rpc.post)}
+        service={
+          readScene
+            ? { ...service, getScene: readScene((...args) => service.getScene(...args)) }
+            : service
+        }
         createCommandId={() => 'chrome-command'}
         onBack={() => {
           backCount += 1;
@@ -83,13 +90,20 @@ async function openChrome(
 test('edits the inline name on Enter or blur, and discards the draft on Escape', async () => {
   const fixture = createControlFixture();
   const renames: string[][] = [];
+  let savedTitle = originalTitle;
   function renameBoard(boardId: string, currentTitle: string, title: string) {
     renames.push([boardId, currentTitle, title]);
+    savedTitle = title;
 
     return Promise.resolve();
   }
   try {
-    const { header } = await openChrome(fixture, { renameBoard });
+    const { header } = await openChrome(fixture, {
+      renameBoard,
+      readScene:
+        (read) =>
+        async (...args) => ({ ...(await read(...args)), title: savedTitle }),
+    });
     const first = nameField(header);
     expect(first.value).toBe(originalTitle);
     expect(first.readOnly).toBe(false);
@@ -100,15 +114,55 @@ test('edits the inline name on Enter or blur, and discards the draft on Escape',
     const second = nameField(fixture.host);
     await act(async () => changeName(second, '应撤销的草稿'));
     await act(async () => press(second, 'Escape'));
-    expect(nameField(fixture.host).value).toBe(originalTitle);
+    expect(nameField(fixture.host).value).toBe('已审核白板');
     expect(renames).toHaveLength(1);
 
     const third = nameField(fixture.host);
     await act(async () => changeName(third, '  通过失焦提交  '));
     await act(async () => third.blur());
-    expect(renames.at(-1)).toEqual([sampleBoardId, originalTitle, '通过失焦提交']);
+    expect(renames.at(-1)).toEqual([sampleBoardId, '已审核白板', '通过失焦提交']);
     expect(renames).toHaveLength(2);
   } finally {
+    fixture.dispose();
+  }
+});
+
+test('keeps a confirmed rename visible while refreshing the scene', async () => {
+  const fixture = createControlFixture();
+  const title = '已保存的新名称';
+  let refreshing = false;
+  let allowRefresh = () => {};
+  const refresh = new Promise<void>((resolve) => {
+    allowRefresh = resolve;
+  });
+
+  try {
+    const { header } = await openChrome(fixture, {
+      renameBoard: async () => {
+        refreshing = true;
+      },
+      readScene:
+        (read) =>
+        async (...args) => {
+          const scene = await read(...args);
+          if (!refreshing) {
+            return scene;
+          }
+
+          await refresh;
+
+          return { ...scene, title };
+        },
+    });
+    const field = nameField(header);
+    await act(async () => changeName(field, '  ' + title + '  '));
+    await act(async () => press(field, 'Enter'));
+    expect(field.value).toBe(title);
+    expect(header.querySelector('h1')?.getAttribute('aria-label')).toBe(title);
+    await act(async () => allowRefresh());
+    expect(nameField(fixture.host).value).toBe(title);
+  } finally {
+    allowRefresh();
     fixture.dispose();
   }
 });

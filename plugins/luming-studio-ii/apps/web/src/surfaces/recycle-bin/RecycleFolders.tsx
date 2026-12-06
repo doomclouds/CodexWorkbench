@@ -176,7 +176,7 @@ export function RecycleFolders({
           {error}
         </p>
       )}
-      {list.kind === 'loading' && (
+      {list.kind === 'loading' && !matches.length && (
         <p className="studio-recycle-folder-feedback" role="status">
           正在读取文件夹
         </p>

@@ -37,9 +37,13 @@ export { htmlPageFrame } from "./html-page.mjs";
 export { chooseDocumentImage, readDocumentDownload } from "./document-download.mjs";
 export { failNextDocumentSave, holdNextDocumentSave } from "./document-failure.mjs";
 export { holdDocumentEditorChunk, readDocumentPaper } from "./document-editor.mjs";
-export { controlNextTodoSave } from "./todo-save.mjs";
-export { readTodoPresentation } from "./todo-presentation.mjs";
-export { holdNextInlineTextRefresh, holdNextInlineTextWrite } from "./inline-text-refresh.mjs";
+export { controlNextTodoSave, observeTodoCheckbox } from "./todo-save.mjs";
+export { readTodoPresentation, readTodoSavePaint } from "./todo-presentation.mjs";
+export {
+  holdNextObjectContentRefresh as holdNextInlineTextRefresh,
+  holdNextObjectContentRefresh as holdNextTodoRefresh,
+  holdNextInlineTextWrite,
+} from "./inline-text-refresh.mjs";
 export {
   observeTagFolderRendering,
   observeTagRefreshRequests,
@@ -105,6 +109,7 @@ export async function screenshot(page, testInfo, scene) {
   requireCheckpoint(scene);
   const body = await page.screenshot({ animations: "disabled", caret: "hide", scale: "css" });
   await testInfo.attach("scene-" + scene, { contentType: "image/png", body });
+  return body;
 }
 
 export async function observe(testInfo, checkpoint, value) {

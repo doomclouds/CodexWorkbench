@@ -55,7 +55,7 @@ export async function holdNextInlineTextWrite(page, studio, { boardId, objectId 
   return { received: received.promise, release: release.resolve };
 }
 
-export async function holdNextInlineTextRefresh(page, studio, { boardId, objectId }) {
+export async function holdNextObjectContentRefresh(page, studio, { boardId, objectId }) {
   const origin = new URL(studio.url);
   assert.equal(origin.hostname, "127.0.0.1");
   assert.equal(studio.edition, "ii");

@@ -19,6 +19,7 @@ interface FeedbackListProps {
   readonly expanded?: ReactNode;
   readonly onThread: (thread: FeedbackThread) => void;
   readonly pending: boolean;
+  readonly initialLoading: boolean;
   readonly hasMore: boolean;
   readonly loadMore: () => void;
   readonly error?: string;
@@ -41,6 +42,7 @@ export function FeedbackList({
   expanded,
   onThread,
   pending,
+  initialLoading,
   hasMore,
   loadMore,
   error,
@@ -48,7 +50,7 @@ export function FeedbackList({
   suggestionsOutlet,
   hasVisibleSuggestions,
 }: FeedbackListProps) {
-  const ready = !pending && !error;
+  const ready = !initialLoading && !error;
   const empty = ready && threads.length === 0 && !hasVisibleSuggestions;
   const filtered = scope !== 'all' || Boolean(authorId);
   const emptyMessage = filtered ? '没有符合筛选的备注' : '还没有备注';
@@ -97,7 +99,7 @@ export function FeedbackList({
       above={
         <>
           {suggestionsOutlet && <div ref={suggestionsOutlet} />}
-          {pending && <StatusText message="正在加载备注…" announcement="polite" />}
+          {initialLoading && <StatusText message="正在加载备注…" announcement="polite" />}
           {error && (
             <div className="whiteboard-feedback__actions">
               <StatusText message={error} tone="error" announcement="assertive" />

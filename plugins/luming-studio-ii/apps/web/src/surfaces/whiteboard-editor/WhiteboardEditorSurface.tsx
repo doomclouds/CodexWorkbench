@@ -291,7 +291,7 @@ function BoardWorkspace({
 
   const watching = Boolean(scope);
   const svgPreviews = useSvgPreviews(
-    board,
+    state,
     service,
     features.prepareSvgPreview,
     selection,
@@ -382,7 +382,7 @@ function BoardWorkspace({
     boardId: board.boardId,
     title,
     renameBoard: online ? renameBoard : undefined,
-    onSaved: session.reload,
+    onSaved: session.acceptRename,
   });
 
   function insertClipboardText(text: string) {

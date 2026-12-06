@@ -19,6 +19,7 @@ const whiteboardFixtureSpecs = new Set(
     "whiteboard-editing/document",
     "whiteboard-editing/document-recovery",
     "whiteboard-editing/todo",
+    "whiteboard-editing/todo-refresh",
     "whiteboard-editing/rich-gestures",
     "whiteboard-editing/organization",
     "whiteboard-editing/connector-directions",
@@ -127,6 +128,10 @@ const scopedFixtureImports = new Map(
     [
       "whiteboard-editing/todo",
       ["controlNextTodoSave", "readTodoPresentation", "workbenchLinkProbe"],
+    ],
+    [
+      "whiteboard-editing/todo-refresh",
+      ["holdNextTodoRefresh", "holdObjectPayloads", "observeTodoCheckbox", "readTodoSavePaint"],
     ],
     ["whiteboard-editing/object-loading", ["holdObjectPayloads", "readObjectLoading"]],
     ["whiteboard-editing/organization", ["enableCanvasClipboard"]],

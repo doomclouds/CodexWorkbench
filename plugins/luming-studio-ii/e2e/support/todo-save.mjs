@@ -82,3 +82,39 @@ export async function controlNextTodoSave(page, studio, { boardId, mode }) {
 
   return { observed: observed.promise, finished: finished.promise, release: release.resolve };
 }
+
+export async function observeTodoCheckbox(checkbox) {
+  const handle = await checkbox.evaluateHandle((input) => {
+    const states = [];
+    let frame;
+    function sample() {
+      const completion = input.checked ? "checked" : "unchecked";
+      const state = input.isConnected ? completion : "removed";
+      if (states.at(-1)?.state !== state) {
+        states.push({ state, timestamp: performance.now() });
+      }
+    }
+
+    function update() {
+      sample();
+      frame = requestAnimationFrame(update);
+    }
+
+    update();
+    return {
+      stop() {
+        cancelAnimationFrame(frame);
+        sample();
+        return states;
+      },
+    };
+  });
+
+  return async () => {
+    try {
+      return await handle.evaluate((probe) => probe.stop());
+    } finally {
+      await handle.dispose();
+    }
+  };
+}

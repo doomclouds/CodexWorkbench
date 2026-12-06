@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type {
   SvgPreviewTarget,
   WhiteboardObject,
-  WhiteboardScene,
+  WhiteboardReadyState,
   WhiteboardService,
 } from '../../data/whiteboard/index.js';
 import type { CanvasViewport, CanvasViewportSize } from '../../ui/domain/canvas/index.js';
@@ -163,15 +163,23 @@ function requestedPreviews(
   return { primary, next };
 }
 
+function shouldRetainPreview(previous: SvgPreviewTarget | undefined, candidate: SvgPreviewTarget) {
+  if (!previous || previous.payloadVersion < candidate.payloadVersion) {
+    return true;
+  }
+
+  return previous.payloadVersion === candidate.payloadVersion && previous.edge < candidate.edge;
+}
+
 export function useSvgPreviews(
-  scene: WhiteboardScene,
+  state: WhiteboardReadyState,
   service: WhiteboardService,
   prepare: WhiteboardEditorFeatures['prepareSvgPreview'],
   selection: readonly string[],
   session: WhiteboardSession,
   presenting: boolean,
 ) {
-  const { boardId, svgPreviews, objects } = scene;
+  const { boardId, svgPreviews, objects } = state.scene;
   const load = service.getSvgPreviews;
   const cache = useMemo(
     () =>
@@ -207,10 +215,20 @@ export function useSvgPreviews(
   const byObjectDisplay = useMemo(() => {
     const images = new Map<string, SvgPreviewImage[]>();
     const unavailable = new Map<string, Set<number>>();
+    const previous = new Map<string, SvgPreviewTarget & SvgPreviewImage>();
     for (const { target, asset, speculative } of entries.values()) {
       const { objectId, payloadVersion, edge } = target;
       const current = byId.get(objectId);
-      if (current?.kind !== 'svg' || current.payloadVersion !== payloadVersion) {
+      if (current?.kind !== 'svg' || current.payloadVersion === undefined) {
+        continue;
+      }
+
+      if (current.payloadVersion !== payloadVersion) {
+        const older = asset && payloadVersion < current.payloadVersion;
+        if (older && shouldRetainPreview(previous.get(objectId), target)) {
+          previous.set(objectId, { ...target, url: asset.url });
+        }
+
         continue;
       }
 
@@ -229,8 +247,35 @@ export function useSvgPreviews(
       tiers.sort((first, second) => first.edge - second.edge);
     }
 
-    return { images, unavailable };
+    return { images, unavailable, previous };
   }, [byId, entries]);
+
+  const visibleImages = useMemo(() => {
+    const { images, previous, unavailable } = byObjectDisplay;
+    if (!previous.size) {
+      return images;
+    }
+
+    const visibleImages = new Map(images);
+    for (const [objectId, image] of previous) {
+      const version = byId.get(objectId)?.payloadVersion;
+      if (version === undefined || images.has(objectId)) {
+        continue;
+      }
+
+      if (!unavailable.has(objectId) || session.isPayloadReadPending(objectId, version)) {
+        visibleImages.set(objectId, [image]);
+        continue;
+      }
+
+      const current = state.payloads.get(objectId);
+      if (current && current.version >= version && current.body.kind === 'svg') {
+        visibleImages.set(objectId, [{ ...image, replaceWithSource: true }]);
+      }
+    }
+
+    return visibleImages;
+  }, [byId, byObjectDisplay, session, state]);
 
   const schedule = useCallback(
     (view: VisibleViewport) => {
@@ -310,14 +355,23 @@ export function useSvgPreviews(
   const display = useMemo(
     () =>
       cache && {
-        ...byObjectDisplay,
+        images: visibleImages,
+        unavailable: byObjectDisplay.unavailable,
         selectedId,
         presenting,
         zoom: displayZoom,
         zooming,
         onError: cache.fail,
       },
-    [byObjectDisplay, cache, displayZoom, presenting, selectedId, zooming],
+    [
+      byObjectDisplay.unavailable,
+      cache,
+      displayZoom,
+      presenting,
+      selectedId,
+      visibleImages,
+      zooming,
+    ],
   );
 
   return {

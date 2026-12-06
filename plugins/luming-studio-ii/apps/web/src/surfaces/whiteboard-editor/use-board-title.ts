@@ -7,7 +7,7 @@ interface BoardTitleOptions {
   readonly boardId: string;
   readonly title: string;
   readonly renameBoard?: RenameBoard;
-  readonly onSaved: () => void;
+  readonly onSaved: (previousTitle: string, title: string) => void;
 }
 
 interface TitleDraft {
@@ -41,8 +41,8 @@ export function useBoardTitle({ boardId, title, renameBoard, onSaved }: BoardTit
     Promise.resolve()
       .then(() => renameBoard(boardId, draft.sourceTitle, nextTitle))
       .then(() => {
+        onSaved(draft.sourceTitle, nextTitle);
         setDraft(undefined);
-        onSaved();
       })
       .catch((failure: unknown) => {
         const error =
