@@ -1,0 +1,3111 @@
+{
+  "initialize": {
+    "protocolVersion": "2025-11-25",
+    "capabilities": {
+      "tools": {
+        "listChanged": true
+      },
+      "resources": {
+        "listChanged": true
+      }
+    },
+    "serverInfo": {
+      "name": "luming-studio-ii",
+      "title": "鹿鸣 · Luming Studio II",
+      "version": "1.0.28",
+      "icons": [
+        {
+          "src": "data:image/png;base64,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",
+          "mimeType": "image/png",
+          "sizes": [
+            "64x64"
+          ]
+        }
+      ]
+    }
+  },
+  "tools/list": {
+    "tools": [
+      {
+        "name": "artifact_activity",
+        "title": "登记 Agent 白板工作区",
+        "description": "登记、更新、结束或查询当前 Agent 在指定白板的工作范围。begin 需要对象 ID 或世界坐标矩形。update 和 end 需要当前代次。status 只传 action、boardId 和 taskId。登记仅用于协作跟随。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "boardId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "description": "目标白板 ID"
+            },
+            "taskId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$",
+              "description": "当前 Agent 内稳定的任务 ID"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "begin",
+                "update",
+                "end",
+                "status"
+              ]
+            },
+            "scope": {
+              "description": "begin 必填。对象 ID 与世界坐标矩形二选一",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "objectIds": {
+                      "minItems": 1,
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+                      }
+                    }
+                  },
+                  "required": [
+                    "objectIds"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "bounds": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number",
+                          "minimum": -10000000,
+                          "maximum": 10000000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -10000000,
+                          "maximum": 10000000
+                        },
+                        "width": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 10000000
+                        },
+                        "height": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 10000000
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "bounds"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "label": {
+              "description": "begin 的任务名称",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "previousGeneration": {
+              "description": "同一任务重开时携带上一代",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "generation": {
+              "description": "仅 update 和 end 使用，且必须携带当前工作区代次",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "phase": {
+              "description": "update 必填。准备、处理或验证阶段",
+              "type": "string",
+              "enum": [
+                "preparing",
+                "writing",
+                "verifying"
+              ]
+            },
+            "activeObjectIds": {
+              "description": "update 必填。当前工作区内正在处理的对象，可为空",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+              }
+            }
+          },
+          "required": [
+            "boardId",
+            "taskId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "visibility": [
+              "model"
+            ]
+          }
+        }
+      },
+      {
+        "name": "studio_open",
+        "title": "鹿鸣 · Luming Studio II",
+        "description": "在当前 Codex 对话中打开 Studio 工作台或指定白板。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "boardId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "projectId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "resourceUri": "ui://luming-studio-ii/app",
+            "visibility": [
+              "app"
+            ]
+          },
+          "openai/ui": {
+            "entrypoints": [
+              {
+                "type": "thread"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "studio_app_request",
+        "title": "白板界面传输",
+        "description": "Studio App 专用。通过指定协议和有界内容调用本机服务。",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        },
+        "annotations": {
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "visibility": [
+              "app"
+            ]
+          }
+        }
+      },
+      {
+        "name": "artifact_list",
+        "title": "查找作品",
+        "description": "按标题查找作品。projectId 限定项目内所有子目录，默认包含白板和 HTML。tagFilter 在项目内按标签全部匹配、任一匹配或找无标签作品，不能与旧 purposeIds 同传。kinds 筛选作品形式。未传范围时默认查白板，includeHtmlPages=true 时也查 HTML。trashed:true 查找已回收的作品，pinned:true 查找置顶。默认每页 10 条，最多 20 条。使用 nextCursor 续页并保留查询条件。作品带 nextTagOffset 时，用 artifact_tag_list 继续读标签。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "trashed": {
+              "type": "boolean"
+            },
+            "pinned": {
+              "type": "boolean"
+            },
+            "includeHtmlPages": {
+              "type": "boolean"
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "unassignedOnly": {
+              "type": "boolean"
+            },
+            "purposeIds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "tagFilter": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ids": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      }
+                    },
+                    "match": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "any"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ids",
+                    "match"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "untaggedOnly": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "untaggedOnly"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "项目内标签筛选。传 ids 和 match，或仅传 untaggedOnly:true。须指定 projectId。"
+            },
+            "kinds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "whiteboard",
+                  "html-page"
+                ]
+              }
+            },
+            "sort": {
+              "type": "string",
+              "enum": [
+                "recent",
+                "title"
+              ]
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "artifact_tag_list",
+        "title": "读取作品标签",
+        "description": "按作品读取当前启用的标签。使用 artifact_list 返回的 projectId、type 和 id 作为 projectId、workKind 和 workId。默认从首个标签开始，每页 10 个，最多 20 个。使用 nextOffset 续页，也可从作品摘要的 nextTagOffset 继续读。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "workKind": {
+              "type": "string",
+              "enum": [
+                "whiteboard",
+                "html-page"
+              ]
+            },
+            "workId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          },
+          "required": [
+            "projectId",
+            "workKind",
+            "workId"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "project_catalog",
+        "title": "查找作品库项目",
+        "description": "list 浏览已建档项目，可用 includeArchived 查看归档项。resolve 按 Studio 项目 ID 或当前聊天已确认的宿主引用查项目和用途。未建档时返回 unbound。hostMetadataChanged 为 true 时，可用 project_sync 更新已建档项目的名称和路径。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "resolve"
+              ]
+            },
+            "includeArchived": {
+              "type": "boolean"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "hostRef": {
+              "type": "object",
+              "properties": {
+                "hostId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "pattern": "^[^\\p{Cc}]*$"
+                }
+              },
+              "required": [
+                "hostId",
+                "projectId",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "project_sync",
+        "title": "同步已建档的宿主项目",
+        "description": "使用当前已核对的宿主项目引用，同步已绑定 Studio 项目的名称和路径。保留 Studio 项目 ID 及作品归属。未提供 path 时保留已有路径。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "hostRef": {
+              "type": "object",
+              "properties": {
+                "hostId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "pattern": "^[^\\p{Cc}]*$"
+                }
+              },
+              "required": [
+                "hostId",
+                "projectId",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "hostRef"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "purpose_manage",
+        "title": "管理项目内的作品用途",
+        "description": "list 查看项目用途，enable 按名称启用用途，attach 和 detach 只调整单件作品。撤掉整个项目的某一用途时，先用 preview_retire 核对用途及受影响作品数，再用 retire 和返回的用途版本停用。undo_retire 恢复该次停用的关联。写入重试沿用相同 commandId。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "enable",
+                "attach",
+                "detach",
+                "preview_retire",
+                "retire",
+                "undo_retire"
+              ]
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "purposeId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "commandId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]*$"
+            },
+            "workId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "workKind": {
+              "type": "string",
+              "enum": [
+                "whiteboard",
+                "html-page"
+              ]
+            },
+            "expectedVersion": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            }
+          },
+          "required": [
+            "action",
+            "projectId"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "tag_manage",
+        "title": "管理项目作品标签",
+        "description": "list 查看项目标签。create 按名称新建或复用活跃标签，可同时给一件作品加上标签。update 修改标签名称或颜色。attach 和 detach 调整单件作品。停用前先用 preview_retire 核对影响件数和版本，再用 retire，undo_retire 可撤销这次停用。写入重试使用相同 commandId 和参数。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "create",
+                "update",
+                "attach",
+                "detach",
+                "preview_retire",
+                "retire",
+                "undo_retire"
+              ]
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "tagId": {
+              "description": "本项目的标签 ID。除 list 和 create 外必填。",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "commandId": {
+              "description": "写入必填。重试使用相同 ID 和参数。",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "name": {
+              "description": "create 必填。update 可改名。",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]*$"
+            },
+            "color": {
+              "description": "create 或 update 使用的颜色，格式为 #RRGGBB。",
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "workId": {
+              "description": "作品 ID。attach 和 detach 必填，create 可指定。",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "workKind": {
+              "description": "作品形式。与 workId 同时提供。",
+              "type": "string",
+              "enum": [
+                "whiteboard",
+                "html-page"
+              ]
+            },
+            "expectedVersion": {
+              "description": "update、retire 或 undo_retire 必填，使用标签当前 version。",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            }
+          },
+          "required": [
+            "action",
+            "projectId"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "folder_list",
+        "title": "浏览作品文件夹",
+        "description": "查看一层文件夹。projectId 限定项目，并默认包含两种作品。includeHtmlPages=true 时也返回独立 HTML 页。省略 folderId 从根目录开始，使用 nextOffset 续页。trashed=true 列出文件夹回收批次，返回原项目、原路径和移入回收站的时间，使用 nextCursor 续页，续页时保留 projectId。默认每页 10 条，最多 20 条。白板用 artifact_read 读取，HTML 页用 html_page_read 读取。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "folderId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "includeHtmlPages": {
+              "type": "boolean"
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "trashed": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "folder_manage",
+        "title": "管理普通文件夹",
+        "description": "create 新建目录，rename 改名。删除前用 delete_preview 读取直接子项、全部后代和版本。delete 传 expectedVersion、稳定 commandId 和明确的 recursive：false 保留内容并上移直接子项，true 将全部后代一起移入回收站。restore 按 batchId 恢复。永久删除前按 batchId 用 purge_preview 读取当前范围和版本，取得用户确认后用 purge 提交 batchId、expectedVersion 和稳定 commandId。项目不接受删除。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "create",
+                "rename",
+                "delete_preview",
+                "delete",
+                "restore",
+                "purge_preview",
+                "purge"
+              ]
+            },
+            "folderId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "parentFolderId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "recursive": {
+              "type": "boolean"
+            },
+            "expectedVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "commandId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "batchId": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "\\S",
+              "description": "从回收站原样取得的批次 ID。"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "html_page_read",
+        "title": "读取 HTML 页面",
+        "description": "读取当前账号的独立 HTML 作品。source 按修订返回源码，续页用相同 pageId 和修订并传 nextCursor。versions 按 beforeRevision 分页返回修订。note 按 pageId、noteId 返回原始版次、圈选和页面元素的语义摘录。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "note",
+                "source",
+                "versions"
+              ]
+            },
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "noteId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "revision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "beforeRevision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "action",
+            "pageId"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "html_page_manage",
+        "title": "管理 HTML 页面",
+        "description": "创建、保存和整理当前账号的独立 HTML 作品。create 按 projectId 或已确认的 hostRef 归入项目，可传 folderId 和项目已有的 tagIds，兼容旧 purposeNames。创建和保存接收 HTML 源码。保存校验 expectedRevision，目录操作校验 expectedEntryVersion。每次写入使用稳定 commandId，重试传相同请求。永久删除只用于已移入回收站且用户确认的页面。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "create",
+                "save",
+                "rename",
+                "pin",
+                "move",
+                "trash",
+                "restore",
+                "purge"
+              ]
+            },
+            "commandId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 921600
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "hostRef": {
+              "type": "object",
+              "properties": {
+                "hostId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "pattern": "^[^\\p{Cc}]*$"
+                }
+              },
+              "required": [
+                "hostId",
+                "projectId",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "purposeNames": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]*$"
+              }
+            },
+            "tagIds": {
+              "description": "已有项目内已启用的标签 ID。",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "folderId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "expectedRevision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "expectedEntryVersion": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "pinned": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "action",
+            "commandId"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "artifact_suggest",
+        "title": "提交白板建议",
+        "description": "为用户已冻结的来源提交 2 至 4 个待人工接受的方案。每项用 edit 描述单个 Protobuf JSON 几何或正文操作，或用 operations 描述 1 至 60 个按顺序且原子生效的操作。内层命令只携带目标和已冻结的基线。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "boardId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "sourceId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "commandId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "observation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "options": {
+              "minItems": 2,
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "optionId": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,128}$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "edit": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "geometry": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/definitions/__schema0"
+                                }
+                              }
+                            },
+                            "required": [
+                              "geometry"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "content": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/definitions/__schema0"
+                                }
+                              }
+                            },
+                            "required": [
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "optionId",
+                      "label",
+                      "edit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "optionId": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,128}$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "operations": {
+                        "minItems": 1,
+                        "maxItems": 60,
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "geometry": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/definitions/__schema0"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "geometry"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "content": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/definitions/__schema0"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "optionId",
+                      "label",
+                      "operations"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "boardId",
+            "sourceId",
+            "commandId",
+            "observation",
+            "options"
+          ],
+          "additionalProperties": false,
+          "definitions": {
+            "__schema0": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/__schema0"
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/definitions/__schema0"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "annotations": {
+          "openWorldHint": false,
+          "destructiveHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      },
+      {
+        "name": "artifact_context",
+        "title": "读取白板上下文",
+        "description": "按任务从已保存的白板范围或备注来源读取概要、正文、结构、保存态图、原图或源码。需要浏览器排版的内容会返回 browserRequired。大范围按返回游标续读。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "boardId": {
+              "description": "白板 ID。使用备注 sourceRef 时可以省略。",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "scope": {
+              "description": "范围默认为整板，所选对象只取指定 ID。",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "board"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "objects"
+                    },
+                    "objectIds": {
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,128}$"
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "objectIds"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "section"
+                    },
+                    "sectionId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "sectionId"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "region"
+                    },
+                    "bounds": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "width": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        },
+                        "height": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "bounds"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "sourceRef": {
+              "description": "备注附件提供的来源引用，按备注记录的保存版次和目标读取。",
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "feedback"
+                },
+                "boardId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,128}$"
+                },
+                "feedbackThreadId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,128}$"
+                }
+              },
+              "required": [
+                "kind",
+                "boardId",
+                "feedbackThreadId"
+              ],
+              "additionalProperties": false
+            },
+            "revision": {
+              "description": "指定已保存版次，使用十进制字符串。",
+              "type": "string"
+            },
+            "include": {
+              "description": "首次建议只取 overview，按任务加正文、结构、保存态图、原图或源码。",
+              "minItems": 1,
+              "maxItems": 6,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "overview",
+                  "text",
+                  "structure",
+                  "preview",
+                  "image",
+                  "source"
+                ]
+              }
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "cursor": {
+              "type": "string",
+              "maxLength": 16384,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "visibility": [
+              "model"
+            ]
+          }
+        }
+      },
+      {
+        "name": "artifact_read",
+        "title": "按精确范围读取白板",
+        "description": "按明确的白板、对象、修订或备注读取内容。summary、search 和 region 用于定位。source 读取 SVG 源码或对象内容。history 和 diff 核对修订，operation-receipt 核对写入。源码以 nextCursor 分页。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "generation": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "commandId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "operations": {
+              "minItems": 1,
+              "maxItems": 60,
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "geometry": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "geometry"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "content"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "operationId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "boardId": {
+              "description": "白板 ID",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "artifactId": {
+              "description": "同一白板的作品 ID",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "mode": {
+              "description": "默认 summary",
+              "type": "string",
+              "enum": [
+                "summary",
+                "search",
+                "region",
+                "objects",
+                "units",
+                "blocks",
+                "tasks",
+                "source",
+                "context",
+                "history",
+                "diff",
+                "assets",
+                "resource",
+                "operation-receipt"
+              ]
+            },
+            "ids": {
+              "description": "对象或差异单元的稳定 ID，最多 10 项",
+              "minItems": 1,
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "elementId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "regionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "blockIds": {
+              "minItems": 1,
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "itemIds": {
+              "minItems": 1,
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "checked": {
+              "type": "boolean"
+            },
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "rect": {
+              "description": "白板世界坐标与尺寸，不是屏幕像素",
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000000
+                },
+                "h": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000000
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "w",
+                "h"
+              ],
+              "additionalProperties": false
+            },
+            "type": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "parentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "atRevision": {
+              "description": "保留的白板修订，uint64 十进制字符串或安全整数",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "sourceRevision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "feedbackId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "contextId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "viewId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "fromVersionId": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                    }
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^revision-(0|[1-9]\\d{0,19})$"
+                }
+              ]
+            },
+            "toVersionId": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                    }
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^revision-(0|[1-9]\\d{0,19})$"
+                }
+              ]
+            },
+            "versionId": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                    }
+                  ]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^revision-(0|[1-9]\\d{0,19})$"
+                }
+              ]
+            },
+            "adjacent": {
+              "type": "boolean",
+              "const": true
+            },
+            "assetId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "cursor": {
+              "type": "string",
+              "maxLength": 16384,
+              "pattern": "^[A-Za-z0-9_.-]+$"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "visibility": [
+              "model"
+            ]
+          }
+        }
+      },
+      {
+        "name": "artifact_manage",
+        "title": "管理白板及回收站",
+        "description": "管理白板与回收站，导入用户指定的本机备份 ZIP，或导入、列出、移除白板资源。create 可按 projectId 或已确认的 hostRef 归入项目，按需传 folderId 和项目已有的 tagIds，兼容旧 purposeNames。回执返回实际归属。move 按 boardId 和目标 projectId、folderId 设置归属，省略文件夹表示移至目标根，可用 folder_list 核对后重试。其他目录项修改使用 artifact_list 或回执中的 entryVersion，批量删除需给各目标版本。除 move 外的目录项写入和导入使用稳定 commandId，可查询 receipt，备份导入回执指定 receiptKind=archive。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "create",
+                "move",
+                "duplicate",
+                "rename",
+                "pin",
+                "trash",
+                "restore",
+                "purge",
+                "receipt",
+                "import",
+                "asset-import",
+                "asset-list",
+                "asset-delete"
+              ]
+            },
+            "artifactId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "boardId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "folderId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "projectId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "hostRef": {
+              "type": "object",
+              "properties": {
+                "hostId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}]*$"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "pattern": "^[^\\p{Cc}]*$"
+                }
+              },
+              "required": [
+                "hostId",
+                "projectId",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "purposeNames": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]*$"
+              }
+            },
+            "tagIds": {
+              "description": "已有项目内已启用的标签 ID。",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "artifactIds": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,128}$"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "whiteboard"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "pinned": {
+              "type": "boolean"
+            },
+            "commandId": {
+              "description": "稳定命令 ID。写入和 receipt 查询使用同一个 ID。",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "operationId": {
+              "description": "commandId 的初代别名。",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "expectedEntryVersion": {
+              "description": "目标目录项的 entryVersion。",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9]\\d{0,19})$"
+                }
+              ]
+            },
+            "entryVersion": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9]\\d{0,19})$"
+                }
+              ]
+            },
+            "expectedEntryVersions": {
+              "description": "批量 purge 的各目标目录项版本。",
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,128}$"
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9]\\d{0,19})$"
+                  }
+                ]
+              }
+            },
+            "archivePath": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "receiptKind": {
+              "type": "string",
+              "enum": [
+                "catalog",
+                "archive"
+              ]
+            },
+            "assetPath": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "assetId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "assetCursor": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "assetLimit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "visibility": [
+              "model"
+            ]
+          }
+        }
+      },
+      {
+        "name": "artifact_feedback",
+        "title": "读取与管理白板备注",
+        "description": "按页读取备注与回复，创建、编辑、解决和删除讨论，或通过冻结来源读写建议。正文位置绑定稳定对象及其版本。写入保留同一 operationId，超时后先查询 receipt。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "artifactId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "boardId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "get",
+                "create",
+                "reply",
+                "edit",
+                "delete",
+                "resolve",
+                "reopen",
+                "receipt",
+                "suggest",
+                "preview",
+                "choose",
+                "withdraw",
+                "send",
+                "attached",
+                "processing"
+              ]
+            },
+            "feedbackId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "threadId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "replyId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "messageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "operationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "commandId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "comment",
+                "request"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "expectedText": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "expectedMessageVersion": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "expectedThreadVersion": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "anchor": {
+              "type": "object",
+              "properties": {
+                "coordinateSpace": {
+                  "type": "string",
+                  "enum": [
+                    "board",
+                    "element",
+                    "document",
+                    "todo",
+                    "selection"
+                  ]
+                },
+                "objectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^[^\\p{Cc}]+$"
+                },
+                "elementIds": {
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  }
+                },
+                "regionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^[^\\p{Cc}]+$"
+                },
+                "geometryVersion": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                    }
+                  ]
+                },
+                "payloadVersion": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                    }
+                  ]
+                },
+                "sourceVersion": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                    }
+                  ]
+                },
+                "expectedBoardRevision": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                    }
+                  ]
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "width": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000000
+                },
+                "height": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000000
+                },
+                "u": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "v": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "blockIds": {
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\p{Cc}]+$"
+                  }
+                },
+                "itemId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "^[^\\p{Cc}]+$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "versions": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]+$"
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                  }
+                ]
+              }
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "all",
+                "open",
+                "unresolved",
+                "resolved"
+              ]
+            },
+            "sourceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "proposalId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "optionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "generation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "expectedProposalVersion": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "options": {
+              "minItems": 2,
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "optionId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "edit": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "geometry": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/definitions/__schema0"
+                                }
+                              }
+                            },
+                            "required": [
+                              "geometry"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "content": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "$ref": "#/definitions/__schema0"
+                                }
+                              }
+                            },
+                            "required": [
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "optionId",
+                      "label",
+                      "edit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "optionId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "pattern": "^[^\\p{Cc}]+$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "operations": {
+                        "minItems": 1,
+                        "maxItems": 60,
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "geometry": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/definitions/__schema0"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "geometry"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "content": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/definitions/__schema0"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "optionId",
+                      "label",
+                      "operations"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false,
+          "definitions": {
+            "__schema0": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/__schema0"
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/definitions/__schema0"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "visibility": [
+              "model"
+            ]
+          }
+        }
+      },
+      {
+        "name": "artifact_share",
+        "title": "管理白板分享",
+        "description": "查询状态、开启或停止分享、重置邀请、启用或关闭角色链接、修改或移除成员，以及恢复访问或删除已移除成员记录。status 指定 role 可读取该邀请链接。若返回 listenerFailure，排除故障后用相同 access 执行 start 重试。start 缺省仅本机，只有指定 access=lan 才开启局域网。reset 不指定 role 时重置全部邀请。写操作须由所有者调用。可用 receipt 和原命令 ID 查询回执。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "artifactId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "boardId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "action": {
+              "default": "status",
+              "type": "string",
+              "enum": [
+                "status",
+                "start",
+                "stop",
+                "reset",
+                "link",
+                "role",
+                "remove",
+                "restore",
+                "forget",
+                "receipt"
+              ]
+            },
+            "access": {
+              "description": "开始分享时省略为仅本机。显式选择 lan 才允许局域网。",
+              "type": "string",
+              "enum": [
+                "local",
+                "lan"
+              ]
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "editor",
+                "commenter",
+                "viewer",
+                "all"
+              ]
+            },
+            "on": {
+              "type": "boolean"
+            },
+            "memberId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "commandId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "operationId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            "expectedVersion": {
+              "description": "分享配置版本。调用方提供 commandId 时同时填写，重试沿用原值。",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "visibility": [
+              "model"
+            ]
+          }
+        }
+      },
+      {
+        "name": "artifact_export",
+        "title": "导出白板作品",
+        "description": "按当前或指定历史版次导出整板或对象 ID 选区。PNG 支持按世界坐标矩形裁切和像素倍率。需要浏览器渲染时提示通过已打开的 Studio 白板完成。ZIP 仅限有权限的当前整板。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "artifactId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "boardId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "format": {
+              "type": "string",
+              "enum": [
+                "html",
+                "json",
+                "svg",
+                "png",
+                "zip"
+              ]
+            },
+            "regionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "ids": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "^[^\\p{Cc}]+$"
+              }
+            },
+            "atRevision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "expectedRevision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,19})$"
+                }
+              ]
+            },
+            "rect": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000000
+                },
+                "h": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000000
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "w",
+                "h"
+              ],
+              "additionalProperties": false
+            },
+            "viewId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\p{Cc}]+$"
+            },
+            "includeImage": {
+              "type": "boolean"
+            },
+            "scale": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "format"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        },
+        "_meta": {
+          "ui": {
+            "visibility": [
+              "model"
+            ]
+          }
+        }
+      },
+      {
+        "name": "artifact_apply",
+        "title": "提交工作区内的白板修改",
+        "description": "使用 artifact_activity 的 taskId 与 generation 原子提交工作范围内的修改。operations 每项为 Protobuf JSON geometry 或 content。新建图解用 kind=svg 与 geometry.create.initialPayload.svg.source 直接传静态 SVG 源码，改源用 content.svgSource。创建 kind=section 的分区必填 geometry.create.object.section。独立 HTML 作品用 html_page_manage。以 receipt.applied.boardRevision 核对保存结果，失联先查原 operation-receipt。",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "boardId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "taskId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "generation": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "commandId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+            },
+            "operations": {
+              "minItems": 1,
+              "maxItems": 60,
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "geometry": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "geometry"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "content"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "boardId",
+            "taskId",
+            "generation",
+            "commandId",
+            "operations"
+          ],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "execution": {
+          "taskSupport": "forbidden"
+        }
+      }
+    ]
+  },
+  "resources/list": {
+    "resources": [
+      {
+        "uri": "ui://luming-studio-ii/app",
+        "name": "studio-ui",
+        "title": "鹿鸣 · Luming Studio II",
+        "mimeType": "text/html;profile=mcp-app",
+        "icons": [
+          {
+            "src": "data:image/png;base64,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",
+            "mimeType": "image/png",
+            "sizes": [
+              "64x64"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "resources/read": {
+    "contents": [
+      {
+        "uri": "ui://luming-studio-ii/app",
+        "mimeType": "text/html;profile=mcp-app",
+        "_meta": {
+          "ui": {
+            "permissions": {
+              "clipboardWrite": {}
+            },
+            "csp": {
+              "connectDomains": [],
+              "resourceDomains": [
+                "data:",
+                "blob:"
+              ],
+              "frameDomains": [
+                "'self'",
+                "blob:",
+                "data:"
+              ]
+            },
+            "prefersBorder": false
+          },
+          "openai/ui": {
+            "preferredDisplayMode": "fullscreen",
+            "availableDisplayModes": [
+              "inline",
+              "fullscreen"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   appendFile,
   cp,
@@ -13,13 +14,16 @@ import {
 } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { studioMcpOptions } from './studio-native-manifest.mjs';
+import { prepareNativeRuntime, verifyNativeRuntime } from './studio-native-package.mjs';
 
 const pluginRoot = fileURLToPath(new URL('../plugins/luming-studio-ii/', import.meta.url));
 const serverRoot = join(pluginRoot, 'apps', 'server');
 const webRoot = join(pluginRoot, 'apps', 'web');
+const rustRoot = join(pluginRoot, 'apps', 'rust-mcp');
 const runtime = join(pluginRoot, 'runtime');
 const requireServer = createRequire(join(serverRoot, 'package.json'));
 const requireWeb = createRequire(join(webRoot, 'package.json'));
@@ -43,24 +47,22 @@ async function normalizeWebScripts(webPath) {
   );
 }
 
-async function buildRuntime() {
-  await mkdir(runtime, { recursive: true });
-  const runtimePath = await realpath(runtime);
-  assert.equal(dirname(runtimePath), await realpath(pluginRoot));
-  assert.equal(basename(runtimePath), 'runtime');
-  await mkdir(join(runtimePath, 'web'), { recursive: true });
-  const webPath = await realpath(join(runtimePath, 'web'));
-  assert.equal(dirname(webPath), runtimePath);
-  assert.equal(basename(webPath), 'web');
+function buildNativeExecutable() {
+  const options = { cwd: rustRoot, encoding: 'utf8' };
+  const { target_directory: target } = JSON.parse(
+    execFileSync('cargo', ['metadata', '--format-version', '1', '--no-deps', '--locked'], options),
+  );
+  execFileSync('cargo', ['build', '--release', '--locked'], { cwd: rustRoot, stdio: 'inherit' });
+  const name = 'luming-studio-ii-rust-mcp' + (process.platform === 'win32' ? '.exe' : '');
 
+  return join(target, 'release', name);
+}
+
+async function bundleServer(entryPoints, destination) {
   await bundle({
     absWorkingDir: serverRoot,
-    entryPoints: {
-      server: 'src/bootstrap/mcp-main.ts',
-      backend: 'src/bootstrap/main.ts',
-      'svg-preview-worker': 'src/bootstrap/svg-preview-worker.ts',
-    },
-    outdir: runtimePath,
+    entryPoints,
+    outdir: destination,
     outExtension: { '.js': '.mjs' },
     bundle: true,
     platform: 'node',
@@ -70,6 +72,28 @@ async function buildRuntime() {
       js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
     },
   });
+}
+
+async function buildRuntime() {
+  const platform = process.platform + '-' + process.arch;
+  const reuse = process.env.STUDIO_II_REUSE_NATIVE === '1';
+  const binary = reuse ? undefined : buildNativeExecutable();
+  await mkdir(runtime, { recursive: true });
+  const runtimePath = await realpath(runtime);
+  assert.equal(dirname(runtimePath), await realpath(pluginRoot));
+  assert.equal(basename(runtimePath), 'runtime');
+  await mkdir(join(runtimePath, 'web'), { recursive: true });
+  const webPath = await realpath(join(runtimePath, 'web'));
+  assert.equal(dirname(webPath), runtimePath);
+  assert.equal(basename(webPath), 'web');
+
+  await bundleServer(
+    {
+      backend: 'src/bootstrap/main.ts',
+      'svg-preview-worker': 'src/bootstrap/svg-preview-worker.ts',
+    },
+    runtimePath,
+  );
   await copyFile(
     requireServer.resolve('@resvg/resvg-wasm/index_bg.wasm'),
     join(runtimePath, 'resvg.wasm'),
@@ -83,6 +107,31 @@ async function buildRuntime() {
     build: { outDir: webPath, emptyOutDir: true },
   });
   await normalizeWebScripts(webPath);
+  if (binary) {
+    await prepareNativeRuntime(runtimePath, [[platform, binary]]);
+  } else {
+    const digests = await verifyNativeRuntime(runtimePath, true);
+    assert.ok(digests[platform], 'Missing prebuilt Studio II runtime for ' + platform + '.');
+  }
+}
+
+async function buildLegacyReference(destination) {
+  const runtimePath = join(destination, 'runtime');
+  await mkdir(runtimePath, { recursive: true });
+  await copyInstallManifest(pluginRoot, destination);
+  await cp(join(pluginRoot, 'assets'), join(destination, 'assets'), { recursive: true });
+  await cp(join(pluginRoot, 'skills'), join(destination, 'skills'), { recursive: true });
+  await cp(join(runtime, 'web'), join(runtimePath, 'web'), { recursive: true });
+  for (const file of ['app.html', 'backend.mjs', 'resvg.wasm', 'svg-preview-worker.mjs']) {
+    await copyFile(join(runtime, file), join(runtimePath, file));
+  }
+
+  await bundleServer({ server: 'src/bootstrap/mcp-main.ts' }, runtimePath);
+}
+
+async function copyInstallManifest(source, target) {
+  await copyFile(join(source, 'plugin.json'), join(target, 'plugin.json'));
+  await copyFile(join(source, 'mcp.json'), join(target, 'mcp.json'));
 }
 
 function decodeFrame(result, key) {
@@ -1105,10 +1154,14 @@ async function closeProbeBackend(dataRoot) {
     throw error;
   }
 
+  await waitForProbeExit(record.pid, 'The isolated Studio verification backend has not exited.');
+}
+
+async function waitForProbeExit(pid, failure) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     await delay(50);
     try {
-      process.kill(record.pid, 0);
+      process.kill(pid, 0);
     } catch (error) {
       if (error instanceof Error && error.code === 'ESRCH') {
         return;
@@ -1117,7 +1170,19 @@ async function closeProbeBackend(dataRoot) {
       throw error;
     }
   }
-  throw new Error('The isolated Studio verification process has not exited.');
+
+  throw new Error(failure);
+}
+
+async function stopProbePeer(client, transport) {
+  if (process.platform === 'darwin') {
+    const { pid } = transport;
+    assert.ok(pid, 'The isolated Studio MCP probe has no child process.');
+    process.kill(pid, 'SIGTERM');
+    await waitForProbeExit(pid, 'The Studio MCP probe did not stop after SIGTERM.');
+  } else {
+    await client.close();
+  }
 }
 
 async function verifyRuntimeHandoff(install, scratch, createClient, transport) {
@@ -1126,6 +1191,7 @@ async function verifyRuntimeHandoff(install, scratch, createClient, transport) {
   const servicePath = join(data, 'service.json');
   const incumbent = createClient('luming-ii-handoff-incumbent');
   const peer = createClient('luming-ii-handoff-peer');
+  const peerTransport = transport(install, data);
   const incoming = createClient('luming-ii-handoff-successor');
   const resumed = createClient('luming-ii-handoff-reopened-incumbent');
   const { BoardCatalogService } = requireServer(
@@ -1166,10 +1232,11 @@ async function verifyRuntimeHandoff(install, scratch, createClient, transport) {
     await writeFile(successorWeb, candidateHtml);
     await Promise.all([
       incumbent.connect(transport(install, data)),
-      peer.connect(transport(install, data)),
+      peer.connect(peerTransport),
       incoming.connect(transport(successor, data)),
     ]);
     const [first, second] = await Promise.all([openWorkbench(incumbent), openWorkbench(peer)]);
+    assert.notEqual(first, second);
     const rpc = createAppRpc(incumbent, first);
     const { receipt } = await rpc(BoardCatalogService, BoardCatalogService.method.createBoard, {
       commandId: 'verify-runtime-handoff',
@@ -1203,7 +1270,7 @@ async function verifyRuntimeHandoff(install, scratch, createClient, transport) {
     await assertHandoffBlocked(/打开的 Studio 面板/u);
     assert.ok(!(await closePanel(incumbent, first)).isError);
     await assertHandoffBlocked(/打开的 Studio 面板/u);
-    assert.ok(!(await closePanel(peer, second)).isError);
+    await stopProbePeer(peer, peerTransport);
     assert.equal(JSON.parse(await readFile(servicePath, 'utf8')).pid, record.pid);
 
     const legacyRecord = {
@@ -1261,7 +1328,12 @@ async function verifyRuntimeHandoff(install, scratch, createClient, transport) {
   }
 }
 
-async function verifyRuntime() {
+async function verifyRuntime(source = pluginRoot) {
+  const sourceRuntime = join(source, 'runtime');
+  if ((await readdir(sourceRuntime)).includes('native')) {
+    await verifyNativeRuntime(sourceRuntime);
+  }
+
   const temp = await realpath(tmpdir());
   const scratch = await mkdtemp(join(temp, 'luming-ii-runtime-check-'));
   const install = join(scratch, 'installed');
@@ -1272,21 +1344,15 @@ async function verifyRuntime() {
   const client = createClient('luming-ii-runtime-smoke');
   const companion = createClient('luming-ii-runtime-companion');
   function transport(root, dataRoot) {
-    return new StdioClientTransport({
-      command: process.execPath,
-      args: [join(root, 'runtime', 'server.mjs'), '--data-root', dataRoot],
-      cwd: root,
-      stderr: 'inherit',
-    });
+    return new StdioClientTransport(studioMcpOptions(root, dataRoot));
   }
 
   try {
     await mkdir(install);
-    await cp(runtime, join(install, 'runtime'), { recursive: true });
-    await cp(join(pluginRoot, 'assets'), join(install, 'assets'), { recursive: true });
-    await cp(join(pluginRoot, 'skills'), join(install, 'skills'), { recursive: true });
-    await copyFile(join(pluginRoot, 'plugin.json'), join(install, 'plugin.json'));
-    await copyFile(join(pluginRoot, 'mcp.json'), join(install, 'mcp.json'));
+    await cp(sourceRuntime, join(install, 'runtime'), { recursive: true });
+    await cp(join(source, 'assets'), join(install, 'assets'), { recursive: true });
+    await cp(join(source, 'skills'), join(install, 'skills'), { recursive: true });
+    await copyInstallManifest(source, install);
     await client.connect(transport(install, data));
     assert.equal(client.getServerVersion()?.name, 'luming-studio-ii');
     assert.equal(client.getServerVersion()?.version, version);
@@ -1315,6 +1381,51 @@ async function verifyRuntime() {
   }
 }
 
-await buildRuntime();
-await verifyRuntime();
-console.log('Built and verified the independent Luming Studio II MCP and Web runtime.');
+async function verifyPublishedTools() {
+  const parent = await realpath(tmpdir());
+  const scratch = await mkdtemp(join(parent, 'studio-tool-parity-'));
+  const reference = join(scratch, 'node-reference');
+  const suite = join(rustRoot, 'tests');
+  const target = process.platform + '-' + process.arch;
+  const binary = join(
+    runtime,
+    'native',
+    target,
+    process.platform === 'win32' ? 'studio-mcp.exe' : 'studio-mcp',
+  );
+
+  try {
+    await buildLegacyReference(reference);
+    const scripts = [
+      ['native_tool_coverage.mjs', reference, pluginRoot, join(scratch, 'coverage.json')],
+      ['catalog_parity.mjs', join(reference, 'runtime', 'server.mjs'), binary],
+      ['read_parity.mjs', join(reference, 'runtime', 'server.mjs'), binary],
+      ['native_manage_behavior.mjs', pluginRoot, 'rust'],
+    ];
+
+    for (const [name, ...args] of scripts) {
+      execFileSync(process.execPath, [join(suite, name), ...args], { stdio: 'inherit' });
+    }
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+const [operation, directory, ...extra] = process.argv.slice(2);
+if (operation === undefined) {
+  await buildRuntime();
+  await verifyRuntime();
+  console.log('Built and verified the independent Luming Studio II MCP and Web runtime.');
+} else if (operation === '--verify-tools' && !directory) {
+  await verifyPublishedTools();
+} else if (operation === '--verify-install' && directory && extra.length === 0) {
+  await verifyRuntime(resolve(directory));
+  console.log('Verified the supplied independent Luming Studio II MCP and Web runtime.');
+} else if (operation === '--legacy-reference' && directory && extra.length === 0) {
+  await buildLegacyReference(resolve(directory));
+  console.log('Built the isolated Node MCP reference package.');
+} else {
+  throw new Error(
+    'Expected --verify-tools, --verify-install DIRECTORY or --legacy-reference DIRECTORY.',
+  );
+}

@@ -1,0 +1,1 @@
+include!(concat!(env!("OUT_DIR"), "/luming.studio.v1.rs"));

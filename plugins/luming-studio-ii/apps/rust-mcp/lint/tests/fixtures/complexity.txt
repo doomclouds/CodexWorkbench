@@ -1,0 +1,22 @@
+fn decisions(value: bool) {
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+}

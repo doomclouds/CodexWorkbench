@@ -1,0 +1,3 @@
+fn callbacks() {
+    let nested = || || || || || || true;
+}

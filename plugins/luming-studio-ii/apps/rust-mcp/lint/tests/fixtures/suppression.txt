@@ -1,0 +1,7 @@
+#![allow(dead_code)]
+#[expect(dead_code)]
+#[cfg_attr(unix, cfg_attr(test, rustfmt::skip))]
+fn test_func() {}
+macro_rules! generated {
+    () => { #[allow(dead_code)] fn bypassed() {} };
+}

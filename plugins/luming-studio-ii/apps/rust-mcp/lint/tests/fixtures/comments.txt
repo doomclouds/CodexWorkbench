@@ -1,0 +1,8 @@
+// line
+fn first() {}
+/* outer /* nested */ outer */
+fn second() {}
+/// docs
+fn third() {}
+#[doc = "inline documentation"]
+fn fourth() {}

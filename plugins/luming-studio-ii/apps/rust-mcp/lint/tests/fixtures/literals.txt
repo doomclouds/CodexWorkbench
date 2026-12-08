@@ -1,0 +1,10 @@
+fn literals() {
+    let literal = "https://localhost/a/*?q=%22";
+    let raw = r###"say "hi // not a comment" /* or this */"###;
+    let raw_bytes = br##"b"// /*"##;
+    let c_string = cr##"http://a/"//b"##;
+    let lifetime_sample = 'a';
+    let quote = '\'';
+    let byte_quote = b'\'';
+    let macro_string = format!("{literal} /* {raw}");
+}

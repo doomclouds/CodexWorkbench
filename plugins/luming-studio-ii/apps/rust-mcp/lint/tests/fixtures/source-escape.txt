@@ -1,0 +1,6 @@
+#[cfg_attr(unix, path = "../../../outside.rs")]
+mod outside;
+include!("notes.rs.txt");
+macro_rules! hidden {
+    () => { include!(concat!(env!("OUT_DIR"), "/luming.studio.v1.rs")); };
+}

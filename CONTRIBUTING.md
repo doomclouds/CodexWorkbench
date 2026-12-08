@@ -7,6 +7,7 @@
 - Git。
 - Node.js 24，版本线记录在 `.node-version`。
 - pnpm 11.28.5，精确版本记录在 `package.json` 的 `packageManager`。
+- Studio II 检查和构建使用由 `rust-toolchain.toml` 固定的 Rust 工具链。[安装与复验](plugins/luming-studio-ii/apps/rust-mcp/README.md)
 
 esbuild 会把依赖目录名写进服务端运行包。工作区在 `pnpm-workspace.yaml` 中将 `virtualStoreDirMaxLength` 固定为 60，使 Windows 和 macOS 的全新安装生成相同的目录名。复验旧安装时，可在 `node_modules/.modules.yaml` 核对实际使用的值。
 

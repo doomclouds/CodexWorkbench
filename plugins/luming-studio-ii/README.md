@@ -63,15 +63,16 @@ luming-studio-ii/
 pnpm --filter @codexworkbench/luming-studio-ii build:runtime
 ```
 
-独立打包和仓库构建都会先检查已发布的 Protobuf 协议。前后端 Lint 和类型检查通过后，打包生成 `runtime/server.mjs`、`backend.mjs`、`app.html`、`resvg.wasm` 与独立 Web 文件。打包验证从隔离副本通过 stdio 启动插件，检查资源读取、App 请求、归档分块、冻结来源、Agent 建议和人工接受。房主在白板的「备注列表」处理私人建议，也可在参与者菜单看到 Agent 的实际工作范围。
+独立打包和仓库构建都会先检查已发布的 Protobuf 协议。前后端检查通过后，打包生成平台启动器 `runtime/server.mjs`、共享服务 `backend.mjs`、面板 `app.html`、`resvg.wasm` 与独立 Web 文件。`runtime/native/` 随包提供 macOS 和 Windows 的 x64、arm64 Rust MCP 可执行文件。启动器校验对应文件摘要后将 stdio 交给它。打包验证从隔离副本通过 stdio 启动插件，检查资源读取、App 请求、归档分块、冻结来源、Agent 建议和人工接受。房主在白板的「备注列表」处理私人建议，也可在参与者菜单看到 Agent 的实际工作范围。
 
 本机分享和局域网分享分别保存首次成功监听的地址和端口。重启后沿用原绑定，已分发的邀请链接继续使用原地址。原端口被占用或原网络地址不可用时，房主可在分享面板查看原因，处理后重试。旧版本没有记录的监听地址从升级后的首次成功绑定开始保存。
 
 ## 依赖与状态归属
 
 - Web 采用 React、TypeScript 和 Vite。页面协调跨 Surface 的用户动作，Surface 管理局部流程，数据层持有服务确认的投影。画布运行时处理手势、视口和绘制预览。
-- 后端先用 Node.js 和 TypeScript。HTTP 与 MCP 入口调用同一应用用例。领域维护业务规则，消费方定义出站端口，由基础设施实现，启动层负责装配。跨上下文同步协作走公开应用服务，持久化提交后分发集成事件。
-- 前后端业务协议采用 Protobuf，模式放在 `packages/contracts/proto/luming/studio/v1/`。协议版本独立于插件版本。后续 Rust 服务端沿用这一协议和同一套行为验收，Codex 宿主接入继续使用 MCP JSON-RPC。
+- 共享业务后台使用 Node.js 和 TypeScript。全部 21 个 MCP 工具由 Rust 实现，通过本机协议调用后台。领域维护业务规则，消费方定义出站端口，由基础设施实现，启动层负责装配。跨上下文同步协作走公开应用服务，持久化提交后分发集成事件。
+- 前后端业务协议采用 Protobuf，模式放在 `packages/contracts/proto/luming/studio/v1/`。协议版本独立于插件版本。Rust MCP 从同一份模式生成消息和描述符，Codex 与入口通过 stdio 传递 MCP JSON-RPC。
+- Rust MCP 的[团队 lint 索引](apps/rust-mcp/lint/README.md)列出每条规则的实现文件、正反例和对应的 JS 规则。从仓库根目录运行 `pnpm --filter @codexworkbench/luming-studio-ii-server lint:rust`，或在 `apps/rust-mcp/` 直接运行 `cargo build --release`。
 - 对话面板和 MCP 桥从 `packages/contracts/src/mcp-panel.ts` 读取显式登记的方法。白板限定会话使用实际请求的 Protobuf 描述符确认白板 ID。访客和 Agent 入口按自己的权限开放操作。
 - Web 画布与服务端导出共用 `packages/whiteboard-shared` 的连接线路由、富文本解析和贴纸图元。该包独立检查运行时依赖，用相同的输入与预期输出校验两端依赖的行为。
 - 浏览器和局域网访客使用二进制 gRPC-Web 订阅 `BoardRoomService.StreamBoardRoomEvents`，现有 SSE 入口继续可用。创建、保存和查回执仍是单次调用。房间事件按权限范围分配游标，访客接收已授权的协作更新，房主另可接收私人建议的更新通知。

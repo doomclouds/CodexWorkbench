@@ -49,7 +49,7 @@ codex plugin add agentero-library@codex-workbench
 
 ## 本地检查
 
-准备 Node.js 24 和 `package.json` 声明的 pnpm 版本，然后运行：
+准备 Node.js 24、`package.json` 声明的 pnpm 版本和 Studio II 所用的 Rust 工具链，再运行仓库检查和构建。[Studio II Rust 工具链与复验](plugins/luming-studio-ii/apps/rust-mcp/README.md)
 
 ```sh
 pnpm install --frozen-lockfile
@@ -58,7 +58,7 @@ pnpm check
 pnpm build
 ```
 
-`test` 包括仓库与插件测试，`check` 包括文本检查和 TypeScript 检查，`build` 更新商城所需运行文件。只检查仓库文本时，也可直接执行：
+`test` 包括仓库与插件测试，`check` 包括文本、TypeScript 和 Studio II Rust 检查，`build` 更新商城所需运行文件。只检查仓库文本时，也可直接执行：
 
 ```sh
 node --test tooling/check-repository.test.mjs

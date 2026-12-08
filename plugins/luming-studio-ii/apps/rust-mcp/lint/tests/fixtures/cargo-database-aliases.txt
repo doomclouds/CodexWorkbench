@@ -1,0 +1,9 @@
+[package]
+name = "fixture"
+version = "0.0.0"
+
+[dependencies]
+sqlite_alias = { package = "rusqlite", version = "0.38", optional = true }
+
+[target.'cfg(unix)'.dev-dependencies]
+sql_driver = { package = "libsqlite3-sys", version = "0.36" }

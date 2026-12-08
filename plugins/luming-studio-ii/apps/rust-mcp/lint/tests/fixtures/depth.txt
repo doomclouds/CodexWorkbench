@@ -1,0 +1,11 @@
+fn nested(value: bool) {
+    if value {
+        while value {
+            for item in 0..1 {
+                match item {
+                    _ => (),
+                }
+            }
+        }
+    }
+}

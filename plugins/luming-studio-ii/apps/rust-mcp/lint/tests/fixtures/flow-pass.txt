@@ -1,0 +1,62 @@
+fn decisions(value: bool) {
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+    if value { return; }
+}
+
+type Nested = Option<Vec<Box<u32>>>;
+
+fn nested(a: bool, b: bool, c: bool) {
+    if (a && b) || c {
+        while a {
+            for item in 0..1 {
+                let _ = item;
+            }
+        }
+    } else if b {
+        let three_callbacks = || || || a;
+    }
+}
+
+fn modified_match(value: u32) -> u32 {
+    match value {
+        0 => 0,
+        1 => 1,
+        2 => 2,
+        3 => 3,
+        4 => 4,
+        5 => 5,
+        6 => 6,
+        7 => 7,
+        8 => 8,
+        9 => 9,
+        10 => 10,
+        11 => 11,
+        12 => 12,
+        13 => 13,
+        14 => 14,
+        15 => 15,
+        16 => 16,
+        17 => 17,
+        18 => 18,
+        19 => 19,
+        20 => 20,
+        _ => 0,
+    }
+}

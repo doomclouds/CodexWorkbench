@@ -1,0 +1,10 @@
+example = [{ name = "foreign", path = "notes/catalog.txt" }]
+
+[package]
+name = "fixture"
+version = "0.0.0"
+build = "target/catalog.rs"
+
+[[test]]
+name = "catalog"
+path = "notes/catalog.txt"

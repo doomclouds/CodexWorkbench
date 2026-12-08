@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-studio-ii-server",
-  "version": "1.0.28",
+  "version": "1.0.29",
   "private": true,
   "description": "Luming Studio II backend",
   "license": "MIT",
@@ -9,7 +9,10 @@
     "lint": "eslint --max-warnings 0 src tests lint eslint.config.mjs vitest.config.mts && oxlint --deny-warnings src tests vitest.config.mts && oxfmt --check src tests lint eslint.config.mjs vitest.config.mts",
     "typecheck": "tsc --noEmit",
     "test:lint": "node --test tests/contracts/server-lint.test.mjs",
-    "check": "pnpm --filter @codexworkbench/luming-studio-ii-whiteboard-shared check && pnpm --filter @codexworkbench/luming-studio-ii-contracts generate && pnpm lint && node ../../../../tooling/check-luming-studio-ii-dependencies.mjs && pnpm typecheck && pnpm test:lint",
+    "check": "pnpm check:rust && pnpm --filter @codexworkbench/luming-studio-ii-whiteboard-shared check && pnpm --filter @codexworkbench/luming-studio-ii-contracts generate && pnpm lint && node ../../../../tooling/check-luming-studio-ii-dependencies.mjs && pnpm typecheck && pnpm test:lint",
+    "check:rust": "pnpm lint:rust",
+    "lint:rust": "node ../rust-mcp/scripts/check-rust.mjs",
+    "test:rust": "node ../rust-mcp/scripts/check-rust.mjs test",
     "test": "pnpm --filter @codexworkbench/luming-studio-ii-contracts generate && pnpm test:lint && vitest run",
     "build": "pnpm check && vitest run && tsc -p tsconfig.build.json",
     "start": "node dist/bootstrap/main.js"

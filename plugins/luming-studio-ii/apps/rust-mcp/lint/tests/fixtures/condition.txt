@@ -1,0 +1,13 @@
+fn condition(a: bool, b: bool, c: bool, d: bool) -> bool {
+    if a && (b || (c && d)) {
+        return true;
+    }
+    match a {
+        _ if a && b && c && d => true,
+        _ => false,
+    }
+}
+
+fn macro_condition(value: bool, a: bool, b: bool, c: bool, d: bool) -> bool {
+    matches!(value, true if a && b && c && d)
+}

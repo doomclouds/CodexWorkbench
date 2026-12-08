@@ -1,0 +1,8 @@
+use std::{include as load_rust};
+load_rust!("source.txt");
+macro_rules! disguised {
+    () => {
+        use ::core::r#include as another_alias;
+        another_alias!("source.txt");
+    };
+}
