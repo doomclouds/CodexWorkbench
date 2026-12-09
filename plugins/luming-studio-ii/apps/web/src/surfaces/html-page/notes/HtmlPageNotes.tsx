@@ -27,6 +27,10 @@ export interface HtmlPageNotesProps {
   anchor?: HTMLElement | null;
   pageId: string;
   revision: bigint;
+  onOpenOriginal: (note: HtmlPageNote) => void;
+  openingOriginal: boolean;
+  originalNote?: HtmlPageNote | undefined;
+  onOriginalLocated: (note: HtmlPageNote) => void;
   service: HtmlPageService;
   onClose: () => void;
   onMissingNote: () => void;
@@ -46,7 +50,7 @@ function reason(error: unknown) {
 interface SessionProps extends HtmlPageNotesProps {
   visible: boolean;
   pin?: HtmlPageNote;
-  onLocate: (note: HtmlPageNote) => Promise<string>;
+  onLocate: (note: HtmlPageNote, signal: AbortSignal) => Promise<string>;
   onChanged: () => void;
 }
 
@@ -82,6 +86,10 @@ function NotesSession({
   anchor,
   pageId,
   revision,
+  onOpenOriginal,
+  openingOriginal,
+  originalNote,
+  onOriginalLocated,
   service,
   onClose,
   onAttach,
@@ -209,6 +217,32 @@ function NotesSession({
     setDetail(value);
     setScreen('detail');
   }
+
+  const locateInPreview = useEffectEvent(onLocate);
+  const openLocatedDetail = useEffectEvent((note: HtmlPageNote) => {
+    showDetail(note);
+    onOriginalLocated(note);
+  });
+  useEffect(() => {
+    if (mode === 'list' && originalNote) {
+      const abort = new AbortController();
+      void locateInPreview(originalNote, abort.signal)
+        .then((message) => {
+          if (!abort.signal.aborted) {
+            setNotice(message);
+            openLocatedDetail(originalNote);
+          }
+        })
+        .catch((error: unknown) => {
+          if (!abort.signal.aborted) {
+            setError(reason(error));
+            openLocatedDetail(originalNote);
+          }
+        });
+
+      return () => abort.abort();
+    }
+  }, [mode, originalNote]);
 
   function clearDraft() {
     saveId.current = undefined;
@@ -422,7 +456,8 @@ function NotesSession({
           timestamp: Number(note.createdAtMillis),
           resolved: note.resolved,
           text: note.text,
-          disabled: busy,
+          actions: renderSource(note),
+          disabled: busy || openingOriginal,
           onOpen: () =>
             run(async (signal) => {
               const value = await readCurrentNote(note.noteId, signal);
@@ -433,7 +468,7 @@ function NotesSession({
               deleteId.current = undefined;
               setDeleteTarget(undefined);
               setDetail(value);
-              setNotice(await onLocate(value));
+              setNotice(await onLocate(value, signal));
             }),
         }))}
         expandedId={detail?.noteId}
@@ -496,6 +531,35 @@ function NotesSession({
     setDeleteTarget(undefined);
     setError('');
     menuTrigger.current?.focus();
+  }
+
+  function handleViewOriginal(note: HtmlPageNote) {
+    run(async (signal) => {
+      const original = await readCurrentNote(note.noteId, signal);
+      if (original) {
+        onOpenOriginal(original);
+      }
+    });
+  }
+
+  function renderSource(note: HtmlPageNote) {
+    const current = note.revision === revision;
+    return (
+      <div className="html-note-source">
+        <span>
+          {current ? '当前预览 · r' : '来自 r'}
+          {String(note.revision)}
+        </span>
+        {!current && (
+          <Button
+            label="查看原版"
+            variant="ghost"
+            disabled={busy || openingOriginal}
+            onActivate={() => handleViewOriginal(note)}
+          />
+        )}
+      </div>
+    );
   }
 
   function renderDetail() {
@@ -586,7 +650,11 @@ function NotesSession({
                 anchor={menuAnchor}
                 label="备注操作"
                 items={[
-                  { id: 'locate', label: '定位备注', disabled: busy },
+                  {
+                    id: 'locate',
+                    label: detail.revision === revision ? '定位备注' : '查看原版',
+                    disabled: busy || openingOriginal,
+                  },
                   ...(onAttach ? [{ id: 'attach', label: attachLabel, disabled: busy }] : []),
                   ...(canDelete && service.deleteNote && createCommandId
                     ? [{ id: 'delete', label: '删除', tone: 'danger' as const, disabled: busy }]
@@ -602,7 +670,11 @@ function NotesSession({
                     return;
                   }
                   if (id === 'locate') {
-                    run(async () => setNotice(await onLocate(detail)));
+                    if (detail.revision !== revision) {
+                      handleViewOriginal(detail);
+                      return;
+                    }
+                    run(async (signal) => setNotice(await onLocate(detail, signal)));
                     return;
                   }
                   run((signal) => attachNote(detail.noteId, signal));
@@ -612,6 +684,7 @@ function NotesSession({
           </NoteMessageHeader>
           {detail.resolved && <small>已解决</small>}
           <p className="html-note-detail-text">{detail.text}</p>
+          {renderSource(detail)}
           {deleteTarget === detail.noteId && (
             <div className="html-note-delete" role="group" aria-label="删除备注确认">
               <p>删除这条备注？</p>
@@ -771,12 +844,16 @@ export function HtmlPageNotes(props: HtmlPageNotesProps) {
     setPin(undefined);
     setSelected(undefined);
   };
-  const handleLocate = async (note: HtmlPageNote) => {
+  const handleLocate = async (note: HtmlPageNote, signal: AbortSignal) => {
     if (note.revision !== props.revision) {
       setSelected(undefined);
-      return '这条备注来自第 ' + String(note.revision) + ' 版，请先在版本历史中打开对应版本。';
+      return '';
     }
     const [rect] = await props.resolveTargets([note], true);
+    if (signal.aborted) {
+      return '';
+    }
+
     setSelected(rect ? note.noteId : undefined);
     if (!note.targets.length) {
       if (rect) {
@@ -787,7 +864,13 @@ export function HtmlPageNotes(props: HtmlPageNotesProps) {
         ? '请恢复备注记录的预览尺寸和滚动位置，再定位画面选区。'
         : '这条备注未记录原滚动位置，无法核对画面选区。';
     }
-    return rect ? '' : '当前画面没有匹配的元素，请重现备注中的操作步骤。';
+    if (rect) {
+      return '';
+    }
+
+    return note.steps
+      ? '当前画面没有匹配的元素。请按备注中的步骤重现：' + note.steps
+      : '当前画面没有匹配的元素，请重现创建备注时的页面状态。';
   };
   const [previousMode, setPreviousMode] = useState(props.mode);
   if (previousMode !== props.mode) {

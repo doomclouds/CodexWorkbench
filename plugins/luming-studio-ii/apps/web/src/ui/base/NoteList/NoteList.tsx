@@ -10,6 +10,7 @@ interface Entry {
   resolved: boolean;
   text: string;
   footer?: ReactNode;
+  actions?: ReactNode;
   disabled?: boolean;
   onOpen: () => void;
 }
@@ -82,6 +83,7 @@ function NoteRow({
           {entry.footer}
         </button>
       )}
+      {!expanded && entry.actions}
     </li>
   );
 }

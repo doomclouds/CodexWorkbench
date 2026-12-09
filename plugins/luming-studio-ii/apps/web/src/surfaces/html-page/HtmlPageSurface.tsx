@@ -48,7 +48,10 @@ function Back({ onBack }: Pick<HtmlPageSurfaceProps, 'onBack'>) {
 
 type ReadyState = Extract<ReturnType<typeof useHtmlPage>['state'], { kind: 'ready' }>;
 type ReadyProps = HtmlPageSurfaceProps &
-  Pick<ReturnType<typeof useHtmlPage>, 'select' | 'updateEntry' | 'failed' | 'refresh'> & {
+  Pick<
+    ReturnType<typeof useHtmlPage>,
+    'select' | 'cancelSelection' | 'updateEntry' | 'failed' | 'refresh'
+  > & {
     state: ReadyState;
     service: HtmlPageService;
   };
@@ -63,6 +66,7 @@ function HtmlPageViewer({
   onDraft,
   draftMode,
   select,
+  cancelSelection,
   updateEntry,
   failed,
   refresh,
@@ -76,6 +80,7 @@ function HtmlPageViewer({
   const [width, setWidth] = useState(0);
   const [fit, setFit] = useState(true);
   const [notes, setNotes] = useState<'select' | 'list' | null>(null);
+  const [original, setOriginal] = useState<{ note: HtmlPageNote; loaded: boolean }>();
   const [unresolvedNotes, setUnresolvedNotes] = useState(false);
   const [newerAtSelection, setNewerAtSelection] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -173,13 +178,35 @@ function HtmlPageViewer({
 
     return resolveHtmlTargets(frame, groups, reveal);
   }
-  function switchVersion(target: bigint, historical: boolean) {
+  function handleCloseNotes() {
+    if (original) {
+      cancelSelection();
+      setOriginal(undefined);
+    }
     setNotes(null);
+  }
+
+  function switchVersion(target: bigint, historical: boolean) {
+    handleCloseNotes();
     setMessage('');
     select(target, historical).catch(failed);
   }
 
+  function handleOpenOriginal(note: HtmlPageNote) {
+    const request = { note, loaded: false };
+    setOriginal(request);
+    setMessage('');
+    select(note.revision, note.revision < latest)
+      .then((selected) => {
+        if (!selected) {
+          setOriginal((pending) => (pending === request ? undefined : pending));
+        }
+      })
+      .catch(failed);
+  }
+
   function handleNotes(mode: 'select' | 'list', anchor: HTMLButtonElement) {
+    handleCloseNotes();
     setNoteAnchor(anchor);
     setMenu(undefined);
     setNewerAtSelection(newer);
@@ -194,7 +221,7 @@ function HtmlPageViewer({
         aria-label={label}
         aria-expanded={menu?.kind === kind}
         onClick={(event) => {
-          setNotes(null);
+          handleCloseNotes();
           setMenu(menu?.kind === kind ? undefined : { kind, anchor: event.currentTarget });
         }}
       >
@@ -325,7 +352,17 @@ function HtmlPageViewer({
                 transform: scale === 1 ? undefined : 'scale(' + scale + ')',
               }}
             >
-              <HtmlPagePreview key={String(revision)} source={page.source} />
+              <HtmlPagePreview
+                key={String(revision)}
+                source={page.source}
+                onLoad={() =>
+                  setOriginal((pending) =>
+                    pending?.note.revision === revision && !pending.loaded
+                      ? { ...pending, loaded: true }
+                      : pending,
+                  )
+                }
+              />
             </div>
             <HtmlPageNotes
               canDelete={entry.canManage}
@@ -333,7 +370,15 @@ function HtmlPageViewer({
               mode={notes}
               onUnresolvedChange={setUnresolvedNotes}
               anchor={noteAnchor}
-              onClose={() => setNotes(null)}
+              onClose={handleCloseNotes}
+              onOpenOriginal={handleOpenOriginal}
+              openingOriginal={Boolean(original)}
+              originalNote={
+                original?.loaded && original.note.revision === revision ? original.note : undefined
+              }
+              onOriginalLocated={(note) =>
+                setOriginal((pending) => (pending?.note === note ? undefined : pending))
+              }
               pageId={pageId}
               revision={revision}
               service={service}

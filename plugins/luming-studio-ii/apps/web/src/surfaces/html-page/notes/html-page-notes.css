@@ -204,6 +204,15 @@
   cursor: pointer;
 }
 
+.html-note-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 7px 6px;
+  color: var(--board-chrome-muted);
+  font-size: 12px;
+}
+
 .html-note-pin-layer {
   position: absolute;
   inset: 0;

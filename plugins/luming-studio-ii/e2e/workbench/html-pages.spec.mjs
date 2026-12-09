@@ -572,7 +572,8 @@ test("[WB-HTML-WORK-05] 缩放和滚动后框选成功提示，换版仍可回�
     await expect(button(page, "备注列表")).toBeFocused();
     await button(page, "备注列表").click();
     await button(list, "展开备注 · 改为报名已确认").click();
-    await expect(page.getByText(/这条备注来自第 0 版/)).toBeVisible();
+    await expect(list.getByText("来自 r0", { exact: true })).toBeVisible();
+    await expect(button(list, "查看原版")).toBeVisible();
     await screenshot(page, testInfo, "html-notes-panel");
     await list.getByText("元素上下文", { exact: true }).click();
     await button(list, "备注操作").click();
@@ -688,6 +689,144 @@ test("[WB-HTML-WORK-12] Esc 取消空备注后重进不留草稿气泡，已保�
     await expect(button(list, "展开备注 · " + text)).toBeVisible();
     expect(await studio.readHtmlPageNotes(work)).toMatchObject([{ text }]);
     await screenshot(page, testInfo, "html-submitted-note-survives");
+  });
+});
+
+const accountPageTitle = "账号设置原型";
+const accountSelect =
+  '<select id="account"><option>个人账号</option><option>测试账号</option></select>';
+const originalAccountPage = `<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; background: #eef2f8; color: #22314a; font: 20px system-ui; }
+  header { background: #22314a; color: white; padding: 24px 48px; }
+  main { margin: 115vh 48px 28px; padding: 24px; width: 350px; background: white; border-radius: 12px; }
+  button, select, input { font: inherit; padding: 6px; }
+</style>
+<header><h1>账号设置</h1><button id="help" onclick="document.getElementById('help-content').hidden = false">打开账号帮助</button>
+<p id="help-content" hidden>账号帮助内容</p></header>
+<main><h2>账号资料</h2><label>账号 ${accountSelect}</label></main>`;
+
+test("[WB-HTML-WORK-13] 历史备注按实际预览区分版本并回原版定位", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const work = await studio.seedHtmlPage({ title: accountPageTitle, source: originalAccountPage });
+  const originalNote = "账号列表补充说明";
+  const helpNote = "账号帮助需要链接";
+  const currentNote = "补充账号帮助标题";
+  const steps = "点击「打开账号帮助」，查看帮助内容";
+  const frame = htmlPageFrame(page);
+  const account = frame.getByRole("combobox", { name: "账号" });
+  const help = frame.getByText("账号帮助内容", { exact: true });
+  const list = page.getByRole("dialog", { name: "所有备注" });
+  const row = (text) => button(list, "展开备注 · " + text);
+  const originalVersion = (text) =>
+    button(list.getByRole("listitem").filter({ hasText: text }), "查看原版");
+  const originalPin = button(page, "备注 · " + originalNote);
+  await page.goto(studio.url);
+  await pageCard(page, accountPageTitle).click();
+
+  await test.step("在原版的下拉框和动态帮助内容写下备注", async () => {
+    await button(frame, "打开账号帮助").click();
+    await button(page, "备注").click();
+    const area = await help.boundingBox();
+    await page.mouse.click(area.x + area.width / 4, area.y + area.height / 2);
+    await page.getByText("复现步骤（可选）", { exact: true }).first().click();
+    await page.getByRole("textbox", { name: /复现步骤/ }).fill(steps);
+    await saveReviewNote(page, helpNote);
+    await button(page, "关闭备注").click();
+    await account.scrollIntoViewIfNeeded();
+    await markReviewControl(page, account, originalNote);
+    await button(page, "关闭备注").click();
+    await expect(originalPin).toBeInViewport();
+    const notes = await studio.readHtmlPageNotes(work);
+    expect(notes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          revision: work.revision,
+          text: originalNote,
+          targets: expect.arrayContaining([
+            expect.objectContaining({ selector: "#account", tag: "select" }),
+          ]),
+        }),
+        expect.objectContaining({ revision: work.revision, text: helpNote, steps }),
+      ]),
+    );
+  });
+
+  await test.step("更换同 ID 的元素时旧备注仍在，针点不附到输入框", async () => {
+    await studio.saveHtmlPage(
+      work,
+      originalAccountPage.replace(accountSelect, '<input id="account">'),
+    );
+    await button(page, "查看新版").click();
+    const input = frame.getByRole("textbox", { name: "账号" });
+    await input.scrollIntoViewIfNeeded();
+    await expect(input).toHaveAttribute("id", "account");
+    await expect(originalPin).toHaveCount(0);
+    await button(page, "备注列表").click();
+    await expect(row(originalNote)).toBeVisible();
+    await button(list, "关闭所有备注").click();
+  });
+
+  await test.step("新版已保存时，备注的当前版以实际运行画面为准", async () => {
+    const restored = originalAccountPage.replace("账号资料", "账号资料复核");
+    await studio.saveHtmlPage({ ...work, revision: work.revision + 1n }, restored);
+    await button(page, "查看新版").click();
+    await expect(page.getByLabel("当前版本 r2", { exact: true })).toBeVisible();
+    await markReviewControl(page, button(frame, "打开账号帮助"), currentNote);
+    await button(page, "关闭备注").click();
+    await studio.saveHtmlPage(
+      { ...work, revision: work.revision + 2n },
+      restored.replace(accountSelect, "账号控件已移除"),
+    );
+    await expect(button(page, "查看新版")).toBeVisible();
+    await account.scrollIntoViewIfNeeded();
+    await expect(account).toBeInViewport();
+    await expect(originalPin).toHaveCount(0);
+    await button(page, "备注列表").click();
+    await expect(row(originalNote)).toBeVisible();
+    await expect(row(currentNote)).toBeVisible();
+    await screenshot(page, testInfo, "html-note-history-version-pending");
+    await expect(list.getByText("当前预览 · r2", { exact: true })).toBeVisible({ timeout: 2000 });
+    await expect(list.getByText("来自 r0", { exact: true })).toHaveCount(2);
+  });
+
+  await test.step("在删除控件的最新版点击原版入口，滚到下拉框并高亮", async () => {
+    await button(list, "关闭所有备注").click();
+    await button(page, "查看新版").click();
+    await expect(page.getByLabel("当前版本 r3", { exact: true })).toBeVisible();
+    await expect(account).toHaveCount(0);
+    await expect(originalPin).toHaveCount(0);
+    await button(page, "备注列表").click();
+    await row(originalNote).click();
+    await expect(list).toContainText(originalNote);
+    await expect(page.getByLabel("当前版本 r3", { exact: true })).toBeVisible();
+    await button(list, "收起备注").click();
+    await originalVersion(originalNote).click();
+    await expect(page.getByLabel("当前版本 r0", { exact: true })).toBeVisible();
+    await expect(account).toBeInViewport();
+    await expect(originalPin).toBeInViewport();
+    const pin = await originalPin.boundingBox();
+    const target = await account.boundingBox();
+    expect(Math.abs(pin.x - target.x)).toBeLessThan(4);
+    expect(Math.abs(pin.y + pin.height * 0.45 - target.y)).toBeLessThan(4);
+    await expect(page.getByText(originalNote, { exact: true })).toBeVisible();
+    await screenshot(page, testInfo, "html-note-history-original-location");
+  });
+
+  await test.step("打开原版时动态目标尚未出现，仍可阅读复现步骤", async () => {
+    await button(page, "返回最新版").click();
+    await expect(page.getByLabel("当前版本 r3", { exact: true })).toBeVisible();
+    await button(page, "备注列表").click();
+    await originalVersion(helpNote).click();
+    await expect(page.getByLabel("当前版本 r0", { exact: true })).toBeVisible();
+    await expect(help).toBeHidden();
+    await expect(button(page, "备注 · " + helpNote)).toHaveCount(0);
+    const notice = page.getByRole("status").filter({ hasText: "当前画面没有匹配的元素" });
+    await expect(notice).toContainText(steps);
+    await screenshot(page, testInfo, "html-note-history-original-steps");
   });
 });
 

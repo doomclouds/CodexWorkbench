@@ -105,15 +105,19 @@ export function useHtmlPage(
     };
   }, [attempt, pageId, service, watchChanges]);
 
-  async function select(revision: bigint, historical: boolean) {
+  function cancelSelection() {
     selection.current?.abort();
+  }
+
+  async function select(revision: bigint, historical: boolean): Promise<boolean> {
+    cancelSelection();
     const controller = new AbortController();
     selection.current = controller;
     try {
       const page = await service.get({ pageId, revision }, controller.signal);
       if (!controller.signal.aborted) {
         setState((prev) => {
-          if (prev.kind !== 'ready') {
+          if (prev.kind !== 'ready' || controller.signal.aborted) {
             return prev;
           }
 
@@ -128,12 +132,16 @@ export function useHtmlPage(
             historical,
           };
         });
+
+        return true;
       }
     } catch (error) {
       if (!controller.signal.aborted) {
         failed(error);
       }
     }
+
+    return false;
   }
 
   function updateEntry(entry: HtmlPageEntry) {
@@ -147,5 +155,13 @@ export function useHtmlPage(
     setState({ kind: 'loading' });
     setAttempt((previous) => previous + 1);
   }
-  return { state, retry, refresh: () => checkForUpdates.current(), select, updateEntry, failed };
+  return {
+    state,
+    retry,
+    refresh: () => checkForUpdates.current(),
+    select,
+    cancelSelection,
+    updateEntry,
+    failed,
+  };
 }

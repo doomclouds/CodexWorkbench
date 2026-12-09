@@ -3,7 +3,13 @@ import type { HtmlPageNote, HtmlPageNoteTarget } from '../../data/html-pages/ind
 import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';
 import { useMemo } from 'react';
 
-export function HtmlPagePreview({ source }: { readonly source: string }) {
+export function HtmlPagePreview({
+  source,
+  onLoad,
+}: {
+  readonly source: string;
+  readonly onLoad: () => void;
+}) {
   const preview = useMemo(() => buildPreview(source), [source]);
 
   return (
@@ -13,6 +19,7 @@ export function HtmlPagePreview({ source }: { readonly source: string }) {
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
       srcDoc={preview}
+      onLoad={onLoad}
     />
   );
 }

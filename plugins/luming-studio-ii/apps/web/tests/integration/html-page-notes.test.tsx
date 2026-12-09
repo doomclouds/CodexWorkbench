@@ -147,6 +147,147 @@ test('备注列表按创建时的版次显示目标，标记解决失败可重�
   }
 });
 
+test('查看原版在预览加载后定位，手动切换会取消迟到的原版请求', async () => {
+  const fixture = createControlFixture();
+  const rect = { x: 0, y: 0, width: 1, height: 1 };
+  const note: HtmlPageNote = {
+    ...rect,
+    noteId: 'old-note',
+    pageId: 'p',
+    revision: 0n,
+    text: '修改原版控件',
+    steps: '',
+    viewportWidth: 390,
+    viewportHeight: 720,
+    createdAtMillis: 1n,
+    resolved: false,
+    targets: [{ tag: 'p', excerpt: 'r0', nodeId: 'target', selector: 'p' }],
+  };
+  const otherNote = { ...note, noteId: 'other-note', text: '检查新版控件', revision: 1n };
+  const snapshot = (revision: bigint) => ({
+    entry: {
+      pageId: 'p',
+      title: '页面',
+      pinned: false,
+      canManage: false,
+      updatedAtMillis: 1n,
+      entryVersion: 0n,
+    },
+    revision,
+    source: '<p>preview-r' + revision + '</p>',
+  });
+  const unexpected = async () => {
+    throw new Error('Unexpected call');
+  };
+  let refresh: (() => void) | undefined;
+  const requests: { signal: AbortSignal | undefined; reply: () => void; fail: () => void }[] = [];
+  const service: HtmlPageService = {
+    get: async ({ revision }, signal) =>
+      revision === 0n
+        ? new Promise((resolve, reject) => {
+            requests.push({
+              signal,
+              reply: () => resolve(snapshot(0n)),
+              fail: () => reject(new Error('原版读取失败')),
+            });
+          })
+        : snapshot(revision ?? 1n),
+    listNotes: async () => ({ notes: [note, otherNote] }),
+    getNote: async ({ noteId }) => (noteId === note.noteId ? note : otherNote),
+    listRevisions: async () => ({ revisions: [{ revision: 2n, updatedAtMillis: 2n }] }),
+    create: unexpected,
+    save: unexpected,
+    manage: unexpected,
+  };
+  function findButton(name: string) {
+    return Array.from(document.querySelectorAll('button')).find(
+      (item) => item.getAttribute('aria-label') === name || item.textContent === name,
+    );
+  }
+  async function click(name: string) {
+    const button = findButton(name);
+    expect(button, name).toBeDefined();
+    await act(async () => button?.click());
+  }
+  const preview = () => document.querySelector('iframe');
+  function delayOriginalLoad(event: Event) {
+    if (event.target instanceof HTMLIFrameElement && event.target.srcdoc.includes('preview-r0')) {
+      event.stopPropagation();
+    }
+  }
+
+  document.addEventListener('load', delayOriginalLoad, true);
+  try {
+    await act(async () =>
+      fixture.render(
+        <HtmlPageSurface
+          pageId="p"
+          service={service}
+          onBack={() => {}}
+          watchChanges={(watch) => {
+            refresh = watch;
+          }}
+        />,
+      ),
+    );
+    await act(async () => refresh?.());
+    await click('备注列表');
+    await click('展开备注 · 修改原版控件');
+    await click('备注操作');
+    const actions = document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+    expect(Array.from(actions, (action) => [action.textContent, action.disabled])).toEqual([
+      ['查看原版', false],
+    ]);
+    await act(async () => actions[0]?.click());
+    expect(findButton('展开备注 · 检查新版控件')?.disabled).toBe(true);
+    expect(findButton('查看原版')?.disabled).toBe(true);
+    expect(findButton('查看新版')?.disabled).toBe(false);
+    await act(async () => requests[0]?.fail());
+    expect(document.body.textContent).toContain('HTML 页面加载失败。');
+    expect(document.body.textContent).toContain('来自 r0');
+    expect(preview()?.srcdoc).toContain('preview-r1');
+    expect(findButton('展开备注 · 检查新版控件')?.disabled).toBe(false);
+    expect(findButton('查看原版')?.disabled).toBe(false);
+
+    await click('查看原版');
+    await click('查看新版');
+    expect(requests[1]?.signal?.aborted).toBe(true);
+    await act(async () => requests[1]?.reply());
+    expect(preview()?.srcdoc).toContain('preview-r2');
+
+    await click('备注列表');
+    await click('查看原版');
+    await act(async () => requests[2]?.reply());
+    const frame = preview();
+    expect(frame?.srcdoc).toContain('preview-r0');
+    expect(findButton('展开备注 · 检查新版控件')?.disabled).toBe(true);
+
+    if (!frame?.contentWindow) {
+      throw new Error('Missing preview');
+    }
+
+    const reveal: boolean[] = [];
+    Object.defineProperty(frame.contentWindow, 'postMessage', {
+      value: (
+        message: { groups?: unknown[]; reveal?: boolean },
+        _origin: string,
+        ports: MessagePort[],
+      ) => {
+        if (message.groups) {
+          reveal.push(message.reveal === true);
+          ports[0]?.postMessage(message.groups.map(() => rect));
+        }
+      },
+    });
+    document.removeEventListener('load', delayOriginalLoad, true);
+    await act(async () => frame.dispatchEvent(new Event('load')));
+    await expect.poll(() => reveal.includes(true)).toBe(true);
+  } finally {
+    document.removeEventListener('load', delayOriginalLoad, true);
+    fixture.dispose();
+  }
+});
+
 test('保留输入法与待发送草稿，新建后附加并连续解决两条备注', async () => {
   const fixture = createControlFixture();
   let complete: (() => void) | undefined;
