@@ -297,9 +297,23 @@ test('registers model-only read and pins a bounded outline continuation to its s
   try {
     const { tools } = await fixture.client.listTools();
     expect(tools.find(({ name }) => name === 'artifact_context')).toMatchObject({
+      description: expect.stringContaining('nextCursor 传为 cursor'),
+      inputSchema: {
+        properties: {
+          pageSize: { type: 'integer', minimum: 1, maximum: 12 },
+          cursor: { description: expect.stringContaining('nextCursor') },
+        },
+      },
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     });
+    const invalid = await fixture.call({ boardId, include: ['overview', 'text'], pageSize: 40 });
+    expect(invalid).toMatchObject({
+      isError: true,
+      content: [{ type: 'text', text: expect.stringContaining('请将 pageSize 改为 1–12 的整数') }],
+    });
+    expect(fixture.requests).toEqual([]);
+
     const first = await fixture.call({ boardId, pageSize: 1 });
     expect(first.structuredContent).toMatchObject({
       ok: true,

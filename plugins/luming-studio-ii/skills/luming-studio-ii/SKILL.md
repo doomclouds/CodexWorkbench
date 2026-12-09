@@ -23,8 +23,8 @@ description: "在鹿鸣 · Luming Studio II 按 Codex 项目、需求文件夹�
 
 ## 选对读取入口
 
-- 用户要了解、总结或核对白板时，用 `artifact_context`。先限到白板、分区、对象或区域，按任务选概要、文字、结构、保存态图、原图或源码。收到备注附件时，沿用附件的 `sourceRef` 和冻结版次。[上下文读取指引](references/context-reading.md)
-- 用户要修改白板时，用实际目标 ID 通过 `artifact_read` 读取当前原始结构和版本，再按已经授权的编辑路径写入。冻结摘录和局部图可辅助定位，提交命令使用当前读取的版本和权限。
+- 了解、总结或核对白板时，可从 `artifact_context({ boardId, include: ["overview", "text"], pageSize: 12 })` 开始。按任务限到白板、分区、对象或区域，再选需要的内容。`pageSize` 可省略（默认 8），或传 1–12 的整数。返回 `nextCursor` 时，沿用白板、范围和 `include`，把该值传给 `cursor`。收到备注附件时，沿用附件的 `sourceRef` 和冻结版次。[上下文读取指引](references/context-reading.md)
+- 读取单个 SVG 的原始源码用 `artifact_read({ boardId, mode: "source", elementId: objectId })`，也可用同值别名 `regionId`。读取一批对象的元数据与正文用 `artifact_read({ boardId, mode: "objects", ids: [objectId] })`。修改前读取实际目标和当前版本，再按授权范围提交。[精确读取指引](references/agent-reading.md)
 - 用户要把画布对象附到对话时，从白板的备注入口选定目标并写备注，再将该条备注附加到对话草稿。用户确认后发送。来宾提交的待附加请求由房主处理。
 
 ## 按工作任务查参考

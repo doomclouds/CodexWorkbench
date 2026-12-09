@@ -48,10 +48,19 @@ export const artifactReadSchema = z.strictObject({
   operationId: receiptFields.commandId,
   boardId: boardId.optional().describe('白板 ID'),
   artifactId: boardId.optional().describe('同一白板的作品 ID'),
-  mode: z.enum(modes).optional().describe('默认 summary'),
-  ids: identifiers.optional().describe('对象或差异单元的稳定 ID，最多 10 项'),
-  elementId: identifier.optional(),
-  regionId: identifier.optional(),
+  mode: z
+    .enum(modes)
+    .optional()
+    .describe('默认 summary。source 用 elementId 或 regionId，objects 用 ids。'),
+  ids: identifiers
+    .optional()
+    .describe(
+      '批量读取用 mode: objects，最多 10 个稳定对象 ID。source 使用 elementId 或 regionId。',
+    ),
+  elementId: identifier
+    .optional()
+    .describe('source、blocks 或 tasks 的稳定对象 ID，等同于 regionId。'),
+  regionId: identifier.optional().describe('elementId 的同值别名。source 至少传两者之一。'),
   blockIds: identifiers.optional(),
   itemIds: identifiers.optional(),
   checked: z.boolean().optional(),
@@ -91,7 +100,12 @@ export type ReadArguments = ReadInput & {
   readonly feedbackId?: string;
 };
 
-const elementModes = new Set<ReadMode>(['blocks', 'tasks', 'source']);
+const elementIdHint = '此模式需要稳定对象 ID。';
+const elementModes = new Map<ReadMode, string>([
+  ['blocks', elementIdHint],
+  ['tasks', elementIdHint],
+  ['source', '源码读取请传 elementId 或 regionId。批量读取对象请使用 mode: "objects" 和 ids。'],
+]);
 const explicitModes = new Set<ReadMode>(['objects', 'units', 'diff']);
 const frozenModes = new Set<ReadMode>(['context', 'blocks', 'tasks', 'source']);
 const discoveryModes = new Set<ReadMode>(['summary', 'search', 'region']);
@@ -106,8 +120,9 @@ function agreed(first: string | undefined, alias: string | undefined, label: str
 
 function validateTargets(args: ReadArguments) {
   const { mode, elementId, ids, query, rect: area, feedbackId, viewId, assetId } = args;
-  if (elementModes.has(mode) && !elementId) {
-    throw invalidArgument('此模式需要稳定对象 ID。');
+  const elementHint = elementModes.get(mode);
+  if (elementHint && !elementId) {
+    throw invalidArgument(elementHint);
   }
   if (explicitModes.has(mode) && !ids?.length) {
     throw invalidArgument('此模式需要明确的 ids。');

@@ -642,7 +642,7 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
     {
       title: '读取白板上下文',
       description:
-        '按任务从已保存的白板范围或备注来源读取概要、正文、结构、保存态图、原图或源码。需要浏览器排版的内容会返回 browserRequired。大范围按返回游标续读。',
+        '按任务从已保存的白板范围或备注来源读取概要、正文、结构、保存态图、原图或源码。需要浏览器排版的内容会返回 browserRequired。pageSize 可省略，或传 1–12 的整数，默认 8。续读时把 nextCursor 传为 cursor，沿用白板、范围和 include。',
       inputSchema: contextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },

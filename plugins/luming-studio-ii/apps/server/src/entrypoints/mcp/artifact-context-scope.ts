@@ -10,6 +10,7 @@ import { BridgeError } from './errors.js';
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 const uint64 = /^(?:0|[1-9]\d{0,19})$/u;
 const maximumRevision = 18_446_744_073_709_551_615n;
+const contextPageSizeHint = '请将 pageSize 改为 1–12 的整数，或省略以使用默认值 8。';
 const revision = z
   .string()
   .refine((value) => uint64.test(value) && BigInt(value) <= maximumRevision);
@@ -53,12 +54,19 @@ export const contextSchema = z
       .max(6)
       .optional()
       .describe('首次建议只取 overview，按任务加正文、结构、保存态图、原图或源码。'),
-    pageSize: z.number().int().min(1).max(12).optional(),
+    pageSize: z
+      .number({ error: contextPageSizeHint })
+      .int({ error: contextPageSizeHint })
+      .min(1, { error: contextPageSizeHint })
+      .max(12, { error: contextPageSizeHint })
+      .optional()
+      .describe('每页 1–12 项，省略时默认 8 项。'),
     cursor: z
       .string()
       .max(16_384)
       .regex(/^[A-Za-z0-9_-]+$/u)
-      .optional(),
+      .optional()
+      .describe('续读时传上次返回的 nextCursor，沿用白板、范围和 include。'),
   })
   .strict();
 

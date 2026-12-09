@@ -4,7 +4,7 @@
 
 1. 优先沿用用户明确给出的白板、对象、内容单元或备注 ID。只有板名时，用 `artifact_list` 的 `query` 查找。用返回的 `nextCursor` 继续原查询。出现多个实质不同的候选时先定位正确作品。
 2. 用 `artifact_read` 的 `summary` 看保存态的对象标签、版本和世界坐标。按内容找目标用 `mode: "search"` 和 `query`，已知范围用 `mode: "region"` 和 `rect: {x, y, w, h}`。概要、搜索和区域页都可加 `type`、`parentId` 或 `ids` 缩小范围。搜索摘要只用于定位。
-3. 用 `mode: "objects"` 和 `ids` 读取真正要修改的对象。`items[]` 含 `id`、`object` 元数据和 `payload`。检查 `missingIds`。文档用 `blocks` 和 `elementId`，待办用 `tasks` 和 `elementId`，可用 `blockIds`、`itemIds` 或 `checked` 精读。SVG 原始源码用 `source` 和 `regionId`。已知那一版源码时可加 `sourceRevision` 核对。
+3. 用 `mode: "objects"` 和 `ids` 读取真正要修改的对象。`items[]` 含 `id`、`object` 元数据和 `payload`。检查 `missingIds`。文档用 `blocks` 和 `elementId`，待办用 `tasks` 和 `elementId`，可用 `blockIds`、`itemIds` 或 `checked` 精读。SVG 原始源码用 `source` 和 `elementId`，也可用同值别名 `regionId`。已知那一版源码时可加 `sourceRevision` 核对。
 4. 本次确需直接写入时，按[工作区流程](operations.md#多-agent-身份与活动)声明对象或区域。读取当前对象的 `geometryVersion`、`payloadVersion` 及所需源码修订后提交。保存后按目标 ID 读回实际效果。读取调用本身不接受任务绑定，也不续租。
 
 `artifact_read` 用 `boardId` 定位白板，`artifactId` 是同值别名。`elementId` 和 `regionId`、`feedbackId` 和 `contextId` 也分别为同值别名。每次具体对象、差异单元、段落或任务 ID 至多 10 个。普通页默认 10 项，`limit` 最多 20 项。用 `nextCursor` 继续时保留原范围、模式、版本和页大小，只有 `cursor` 改为上次返回值。遇到 `CURSOR_STALE` 时从明确目标的第一页重定位。需要追溯时填写仍保留的 `atRevision`。若特定保存版次不可用，确认是否允许使用其他版次。

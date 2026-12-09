@@ -242,8 +242,19 @@ export function registerArtifactRead(
     {
       title: '按精确范围读取白板',
       description:
-        '按明确的白板、对象、修订或备注读取内容。summary、search 和 region 用于定位。source 读取 SVG 源码或对象内容。history 和 diff 核对修订，operation-receipt 核对写入。源码以 nextCursor 分页。',
-      inputSchema: artifactReadSchema,
+        '按明确的白板、对象、修订或备注读取内容。summary、search 和 region 用于定位。读取 SVG 源码或对象原文用 mode: source，传 elementId 或 regionId，并把 nextCursor 传为 cursor 续读。批量读取对象结构用 mode: objects 和 ids。history 和 diff 核对修订，operation-receipt 核对写入。',
+      inputSchema: artifactReadSchema.meta({
+        allOf: [
+          {
+            if: { properties: { mode: { const: 'source' } }, required: ['mode'] },
+            then: { anyOf: [{ required: ['elementId'] }, { required: ['regionId'] }] },
+          },
+          {
+            if: { properties: { mode: { const: 'objects' } }, required: ['mode'] },
+            then: { required: ['ids'] },
+          },
+        ],
+      }),
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },

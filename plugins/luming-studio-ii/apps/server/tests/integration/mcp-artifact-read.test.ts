@@ -407,6 +407,48 @@ async function commentOnSvg() {
   return receipt.outcome.value.threadId;
 }
 
+test('advertises exact source and batch inputs and tells callers how to correct source ids', async () => {
+  const svg = svgMarkup('工作台 · SVG 原图');
+  await createSvg(svg);
+  const mcp = await fixture();
+  try {
+    const { tools } = await mcp.client.listTools();
+    const tool = tools.find(({ name }) => name === 'artifact_read');
+    expect(tool?.description).toContain('传 elementId 或 regionId');
+    expect(tool?.inputSchema).toMatchObject({
+      allOf: [
+        {
+          if: { properties: { mode: { const: 'source' } }, required: ['mode'] },
+          then: { anyOf: [{ required: ['elementId'] }, { required: ['regionId'] }] },
+        },
+        {
+          if: { properties: { mode: { const: 'objects' } }, required: ['mode'] },
+          then: { required: ['ids'] },
+        },
+      ],
+    });
+    const rejected = await mcp.result({ boardId, mode: 'source', ids: [svgObjectId] });
+    expect(rejected).toMatchObject({
+      isError: true,
+      structuredContent: {
+        ok: false,
+        error: {
+          code: 'INVALID_ARGUMENT',
+          message: expect.stringContaining('请传 elementId 或 regionId'),
+        },
+      },
+    });
+    const request = { boardId, mode: 'source' };
+    expect(await mcp.read({ ...request, elementId: svgObjectId })).toMatchObject({ svg });
+    expect(await mcp.read({ ...request, regionId: svgObjectId })).toMatchObject({ svg });
+    expect(await mcp.read({ boardId, mode: 'objects', ids: [svgObjectId] })).toMatchObject({
+      items: [{ id: svgObjectId, object: { kind: 'svg' }, payload: { svg: { source: svg } } }],
+    });
+  } finally {
+    await mcp.close();
+  }
+});
+
 test('pages exact SVG without splitting Unicode and refuses latest-content substitution', async () => {
   const svg = svgMarkup('协作🧪\n'.repeat(13_000));
   await createSvg(svg);

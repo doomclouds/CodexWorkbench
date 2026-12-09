@@ -54658,6 +54658,7 @@ import { Buffer as Buffer5 } from "node:buffer";
 var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var uint642 = /^(?:0|[1-9]\d{0,19})$/u;
 var maximumRevision = 18446744073709551615n;
+var contextPageSizeHint = "\u8BF7\u5C06 pageSize \u6539\u4E3A 1\u201312 \u7684\u6574\u6570\uFF0C\u6216\u7701\u7565\u4EE5\u4F7F\u7528\u9ED8\u8BA4\u503C 8\u3002";
 var revision = external_exports.string().refine((value) => uint642.test(value) && BigInt(value) <= maximumRevision);
 var coordinate = external_exports.number().min(-1e6).max(1e6);
 var dimension = external_exports.number().positive().max(1e6);
@@ -54684,8 +54685,8 @@ var contextSchema = external_exports.object({
   sourceRef: sourceRef.optional().describe("\u5907\u6CE8\u9644\u4EF6\u63D0\u4F9B\u7684\u6765\u6E90\u5F15\u7528\uFF0C\u6309\u5907\u6CE8\u8BB0\u5F55\u7684\u4FDD\u5B58\u7248\u6B21\u548C\u76EE\u6807\u8BFB\u53D6\u3002"),
   revision: revision.optional().describe("\u6307\u5B9A\u5DF2\u4FDD\u5B58\u7248\u6B21\uFF0C\u4F7F\u7528\u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u3002"),
   include: external_exports.array(external_exports.enum(contextRepresentations)).min(1).max(6).optional().describe("\u9996\u6B21\u5EFA\u8BAE\u53EA\u53D6 overview\uFF0C\u6309\u4EFB\u52A1\u52A0\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002"),
-  pageSize: external_exports.number().int().min(1).max(12).optional(),
-  cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_-]+$/u).optional()
+  pageSize: external_exports.number({ error: contextPageSizeHint }).int({ error: contextPageSizeHint }).min(1, { error: contextPageSizeHint }).max(12, { error: contextPageSizeHint }).optional().describe("\u6BCF\u9875 1\u201312 \u9879\uFF0C\u7701\u7565\u65F6\u9ED8\u8BA4 8 \u9879\u3002"),
+  cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_-]+$/u).optional().describe("\u7EED\u8BFB\u65F6\u4F20\u4E0A\u6B21\u8FD4\u56DE\u7684 nextCursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002")
 }).strict();
 function contextCursor(input2) {
   if (!input2) {
@@ -55196,7 +55197,7 @@ function registerArtifactContext(server2, options) {
     "artifact_context",
     {
       title: "\u8BFB\u53D6\u767D\u677F\u4E0A\u4E0B\u6587",
-      description: "\u6309\u4EFB\u52A1\u4ECE\u5DF2\u4FDD\u5B58\u7684\u767D\u677F\u8303\u56F4\u6216\u5907\u6CE8\u6765\u6E90\u8BFB\u53D6\u6982\u8981\u3001\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002\u9700\u8981\u6D4F\u89C8\u5668\u6392\u7248\u7684\u5185\u5BB9\u4F1A\u8FD4\u56DE browserRequired\u3002\u5927\u8303\u56F4\u6309\u8FD4\u56DE\u6E38\u6807\u7EED\u8BFB\u3002",
+      description: "\u6309\u4EFB\u52A1\u4ECE\u5DF2\u4FDD\u5B58\u7684\u767D\u677F\u8303\u56F4\u6216\u5907\u6CE8\u6765\u6E90\u8BFB\u53D6\u6982\u8981\u3001\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002\u9700\u8981\u6D4F\u89C8\u5668\u6392\u7248\u7684\u5185\u5BB9\u4F1A\u8FD4\u56DE browserRequired\u3002pageSize \u53EF\u7701\u7565\uFF0C\u6216\u4F20 1\u201312 \u7684\u6574\u6570\uFF0C\u9ED8\u8BA4 8\u3002\u7EED\u8BFB\u65F6\u628A nextCursor \u4F20\u4E3A cursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002",
       inputSchema: contextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
@@ -56186,10 +56187,12 @@ var artifactReadSchema = external_exports.strictObject({
   operationId: receiptFields.commandId,
   boardId: boardId2.optional().describe("\u767D\u677F ID"),
   artifactId: boardId2.optional().describe("\u540C\u4E00\u767D\u677F\u7684\u4F5C\u54C1 ID"),
-  mode: external_exports.enum(modes).optional().describe("\u9ED8\u8BA4 summary"),
-  ids: identifiers.optional().describe("\u5BF9\u8C61\u6216\u5DEE\u5F02\u5355\u5143\u7684\u7A33\u5B9A ID\uFF0C\u6700\u591A 10 \u9879"),
-  elementId: identifier3.optional(),
-  regionId: identifier3.optional(),
+  mode: external_exports.enum(modes).optional().describe("\u9ED8\u8BA4 summary\u3002source \u7528 elementId \u6216 regionId\uFF0Cobjects \u7528 ids\u3002"),
+  ids: identifiers.optional().describe(
+    "\u6279\u91CF\u8BFB\u53D6\u7528 mode: objects\uFF0C\u6700\u591A 10 \u4E2A\u7A33\u5B9A\u5BF9\u8C61 ID\u3002source \u4F7F\u7528 elementId \u6216 regionId\u3002"
+  ),
+  elementId: identifier3.optional().describe("source\u3001blocks \u6216 tasks \u7684\u7A33\u5B9A\u5BF9\u8C61 ID\uFF0C\u7B49\u540C\u4E8E regionId\u3002"),
+  regionId: identifier3.optional().describe("elementId \u7684\u540C\u503C\u522B\u540D\u3002source \u81F3\u5C11\u4F20\u4E24\u8005\u4E4B\u4E00\u3002"),
   blockIds: identifiers.optional(),
   itemIds: identifiers.optional(),
   checked: external_exports.boolean().optional(),
@@ -56210,7 +56213,12 @@ var artifactReadSchema = external_exports.strictObject({
   cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_.-]+$/u).optional(),
   limit: external_exports.number().int().min(1).max(maxRows).optional()
 });
-var elementModes = /* @__PURE__ */ new Set(["blocks", "tasks", "source"]);
+var elementIdHint = "\u6B64\u6A21\u5F0F\u9700\u8981\u7A33\u5B9A\u5BF9\u8C61 ID\u3002";
+var elementModes = /* @__PURE__ */ new Map([
+  ["blocks", elementIdHint],
+  ["tasks", elementIdHint],
+  ["source", '\u6E90\u7801\u8BFB\u53D6\u8BF7\u4F20 elementId \u6216 regionId\u3002\u6279\u91CF\u8BFB\u53D6\u5BF9\u8C61\u8BF7\u4F7F\u7528 mode: "objects" \u548C ids\u3002']
+]);
 var explicitModes = /* @__PURE__ */ new Set(["objects", "units", "diff"]);
 var frozenModes = /* @__PURE__ */ new Set(["context", "blocks", "tasks", "source"]);
 var discoveryModes = /* @__PURE__ */ new Set(["summary", "search", "region"]);
@@ -56222,8 +56230,9 @@ function agreed(first, alias, label) {
 }
 function validateTargets(args) {
   const { mode, elementId, ids, query, rect: area, feedbackId, viewId, assetId } = args;
-  if (elementModes.has(mode) && !elementId) {
-    throw invalidArgument("\u6B64\u6A21\u5F0F\u9700\u8981\u7A33\u5B9A\u5BF9\u8C61 ID\u3002");
+  const elementHint = elementModes.get(mode);
+  if (elementHint && !elementId) {
+    throw invalidArgument(elementHint);
   }
   if (explicitModes.has(mode) && !ids?.length) {
     throw invalidArgument("\u6B64\u6A21\u5F0F\u9700\u8981\u660E\u786E\u7684 ids\u3002");
@@ -57322,8 +57331,19 @@ function registerArtifactRead(server2, options, lookupReceipt) {
     "artifact_read",
     {
       title: "\u6309\u7CBE\u786E\u8303\u56F4\u8BFB\u53D6\u767D\u677F",
-      description: "\u6309\u660E\u786E\u7684\u767D\u677F\u3001\u5BF9\u8C61\u3001\u4FEE\u8BA2\u6216\u5907\u6CE8\u8BFB\u53D6\u5185\u5BB9\u3002summary\u3001search \u548C region \u7528\u4E8E\u5B9A\u4F4D\u3002source \u8BFB\u53D6 SVG \u6E90\u7801\u6216\u5BF9\u8C61\u5185\u5BB9\u3002history \u548C diff \u6838\u5BF9\u4FEE\u8BA2\uFF0Coperation-receipt \u6838\u5BF9\u5199\u5165\u3002\u6E90\u7801\u4EE5 nextCursor \u5206\u9875\u3002",
-      inputSchema: artifactReadSchema,
+      description: "\u6309\u660E\u786E\u7684\u767D\u677F\u3001\u5BF9\u8C61\u3001\u4FEE\u8BA2\u6216\u5907\u6CE8\u8BFB\u53D6\u5185\u5BB9\u3002summary\u3001search \u548C region \u7528\u4E8E\u5B9A\u4F4D\u3002\u8BFB\u53D6 SVG \u6E90\u7801\u6216\u5BF9\u8C61\u539F\u6587\u7528 mode: source\uFF0C\u4F20 elementId \u6216 regionId\uFF0C\u5E76\u628A nextCursor \u4F20\u4E3A cursor \u7EED\u8BFB\u3002\u6279\u91CF\u8BFB\u53D6\u5BF9\u8C61\u7ED3\u6784\u7528 mode: objects \u548C ids\u3002history \u548C diff \u6838\u5BF9\u4FEE\u8BA2\uFF0Coperation-receipt \u6838\u5BF9\u5199\u5165\u3002",
+      inputSchema: artifactReadSchema.meta({
+        allOf: [
+          {
+            if: { properties: { mode: { const: "source" } }, required: ["mode"] },
+            then: { anyOf: [{ required: ["elementId"] }, { required: ["regionId"] }] }
+          },
+          {
+            if: { properties: { mode: { const: "objects" } }, required: ["mode"] },
+            then: { required: ["ids"] }
+          }
+        ]
+      }),
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
