@@ -1,6 +1,6 @@
 # Luming Skills
 
-Luming Skills 为 Codex 提供十五项技能，涵盖需求沟通、协作习惯、文稿和技能说明的写作、代码讲解、工程审查与护栏设计。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
+Luming Skills 为 Codex 提供十六项技能，涵盖需求沟通、任务执行、协作习惯、文稿和技能说明的写作、代码讲解、工程审查与护栏设计。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
 
 ## 安装
 
@@ -17,6 +17,8 @@ codex plugin add luming-skills@codex-workbench
 
 在 Codex 输入框输入 `$` 可以选取技能。标为「可自动」的技能也可以由 Codex 根据任务选用。
 
+用 `$luming-sharpen` 整理任务，读过提示词后，在同一聊天发送 `$luming-run-brief` 即可开始执行。也可以直接指定另一份提示词，例如「用 `$luming-run-brief` 执行上面的只读审查」。
+
 代码写好后，用 `$luming-code-review` 审查过度设计、过度工程化、过重的防御、为假想业务设的护栏和多余的兼容设计。每条发现给出归类、证据、最小改法和验证方法。准备提交时，用 `$luming-pre-commit-review` 对同一份差异先做架构与 Lint 审查，再做代码审查。两者都只给出审查意见。
 
 「设计工程护栏」从一条明确的工程约定出发。用户想设计或检验这条约束，或已授权的实施任务按项目约定需要配套检查时，Codex 可以选用它。「防止同类错误再犯」从独立发生的错例出发，先查共同原因，需要建立检查时再复用护栏方法。
@@ -25,6 +27,7 @@ codex plugin add luming-skills@codex-workbench
 | --- | --- | --- |
 | [把问题说准](skills/luming-reframe/SKILL.md) | 手动 | 改编自 pstack 的 [reframe](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/reframe/SKILL.md)。根据问题复杂度选择术语数量和适用的相邻领域。 |
 | [把任务做深](skills/luming-sharpen/SKILL.md) | 手动 | 译自 pstack 的 [sharpen](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/sharpen/SKILL.md)。 |
+| [执行任务提示词](skills/luming-run-brief/SKILL.md) | 手动 | 本地编写。执行指定的提示词，或接着做本次聊天里已整理好的任务。 |
 | [用自己的话复述](skills/luming-in-your-own-words/SKILL.md) | 手动 | 译自 pstack 的 [in-your-own-words](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/in-your-own-words/SKILL.md)。多轮委托的示例和复述后的交付边界来自 Luming 的本地实践。 |
 | [用大白话重说](skills/luming-simplify-reply/SKILL.md) | 手动 | 译自 pstack 的 [bro](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/bro/SKILL.md)。用日常语言重说上一条助手答复，保留结论和关键条件。 |
 | [整理我的协作习惯](skills/luming-capture-preferences/SKILL.md) | 手动 | 改编自 pstack 的 [automate-me](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/automate-me/SKILL.md)。从用户指定的材料提炼长期约定，按适用范围归入已有规则或专项技能。 |
