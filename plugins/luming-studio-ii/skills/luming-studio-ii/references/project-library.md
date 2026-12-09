@@ -17,6 +17,13 @@
 2. 目标返回 `unbound` 时，用 `artifact_manage({action:"move",boardId,hostRef})` 将原白板迁入项目根。绑定和移动一并提交。目标已绑定时，沿用解析结果里的 Studio `projectId`。若返回 `hostMetadataChanged:true`，先用 `project_sync({hostRef})` 同步刚核实的名称和路径。指定子目录时，先核对该目录属于目标项目，再传 `folderId`。
 3. 回执返回原 `boardId`、实际 Studio `projectId` 和 `folderId`。用 `project_catalog` 回查绑定，按实际 `projectId`、`folderId` 调用 `folder_list`（项目根省略 `folderId`），确认原白板在目标目录，或按项目调用 `artifact_list` 核对。需要追溯时沿用原白板 ID 查看历史。若返回结果未知，先按同一宿主引用和原白板 ID 回查归属，再决定是否重试。
 
+## 整理已有作品
+
+1. 移动前记录本次作品的稳定 ID、作品形式、当前位置，以及要保留的标签或已确认的用途。作品已归入项目时，用 `artifact_tag_list` 读回该作品的标签，按 `nextOffset` 续页。先核对这批作品的范围和移动授权。
+2. 按[迁入已有白板](#迁入已有白板)或相应作品的移动入口操作。用回执里的 Studio `projectId` 和 `folderId` 调用 `folder_list`，逐个核对本次作品的实际位置。项目根省略 `folderId`，按返回的 `nextOffset` 续页。有多个目的地时分别回读。
+3. 任务包含分类时，按作品内容和用户意图确定用途，保留仍有效的标签。从 `tag_manage({action:"list",projectId})` 取得目标项目的标签，优先使用含义相符的活跃标签 ID。补标签按[打标签与组合检索](#打标签与组合检索)操作。缺少依据的用途或状态可以留空。
+4. 交付前，用 `artifact_list({projectId,tagFilter:{ids:[tagId],match:"all"}})` 按每个应有的实际标签 ID 查找，再和应带该标签的本批作品 ID 对照。再用 `artifact_list({projectId,tagFilter:{untaggedOnly:true}})` 查无标签作品。两种查询都沿用原条件，把 `nextCursor` 传给 `cursor` 读到末页。只对照第一步记录的作品 ID。对本批应有标签却没查到的作品，核对并补齐后重查；按任务允许留空的作品说明原因，范围之外的结果无需处理。
+
 ## 选择需求文件夹
 
 需求文件夹以具体功能或交付目标命名，例如「PPT 编辑器」。同一需求的白板和 HTML 可以放在一起。「设计原型」「需求梳理」用作作品的用途标签；只有用户明确要求按用途建目录时，才把它们建成文件夹。
