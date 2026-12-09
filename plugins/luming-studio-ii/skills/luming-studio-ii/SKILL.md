@@ -15,6 +15,8 @@ description: "在鹿鸣 · Luming Studio II 按 Codex 项目、需求文件夹�
 
 为同一需求新建白板和 HTML 时，先按[需求文件夹的选择规则](references/project-library.md#选择需求文件夹)确定保存位置，再按用户的任务给作品打标签。用户指定了目标目录就直接使用；继续已有需求时，优先复用已确认的需求目录。
 
+已有白板要迁入尚未建档的 Codex 项目时，按[迁入已有白板](references/project-library.md#迁入已有白板)核对宿主项目和移动授权，再用 `artifact_manage` 的 `move` 传白板 ID 和已核实的 `hostRef`。保存后按回执里的 Studio 项目和目录回读同一块白板。
+
 新建或归类作品时，先从任务确定用途，再用 `tag_manage` 读取项目标签，复用合适的名称、ID 和颜色。首次使用的标签按[用途、状态与配色](references/project-library.md#打标签与组合检索)处理。交付前按项目和标签筛选，核对能找回本次作品。
 
 用户附加独立 HTML 原型备注时，按 `pageId` 和 `noteId` 读取备注，再读取对应源码修订。结合节点标识、选择器、可见文字及复现步骤定位。后台读写和回读使用业务工具，只有用户要求操作界面时才切换插件标签。

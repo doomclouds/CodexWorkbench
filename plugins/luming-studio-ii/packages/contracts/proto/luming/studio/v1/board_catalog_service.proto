@@ -139,6 +139,7 @@ message MoveBoardToFolderRequest {
   string board_id = 1;
   optional string folder_id = 2;
   optional string project_id = 3;
+  CatalogHostProjectRef host_ref = 4;
 }
 
 message MoveBoardToFolderResponse {

@@ -112,7 +112,7 @@ const permittedFields: Readonly<Record<Action, readonly string[]>> = {
     'purposeNames',
     'tagIds',
   ],
-  move: [...targetFields, 'folderId', 'projectId'],
+  move: [...targetFields, 'folderId', 'projectId', 'hostRef'],
   duplicate: [...commandFields, ...targetFields, 'title', 'type'],
   rename: [...managementFields, 'title'],
   pin: [...managementFields, 'pinned'],
@@ -693,18 +693,27 @@ async function catalogueWrite(
 
 async function moveBoard(options: ModelToolOptions, input: Input, signal: AbortSignal) {
   const boardId = requireAlias(input.boardId, input.artifactId, '目标白板 ID');
+  const { folderId, projectId, hostRef } = input;
+  if (projectId && hostRef) {
+    throw invalidArgument('目标项目请传 projectId 或 hostRef。');
+  }
+
   try {
     const moved = await callModelRpc(
       options,
       routes.moveBoardToFolder,
-      { boardId, folderId: input.folderId, projectId: input.projectId },
+      { boardId, folderId, projectId, hostRef },
       signal,
       maximumCatalogResponse,
     );
 
-    const checkFolder = input.folderId !== undefined || input.projectId === undefined;
-    const wrongFolder = checkFolder && moved.folderId !== input.folderId;
-    const wrongProject = input.projectId !== undefined && moved.projectId !== input.projectId;
+    const expectedFolder = folderId ?? (hostRef ? moved.projectId : undefined);
+    const checkFolder = folderId !== undefined || projectId === undefined;
+    const wrongFolder = checkFolder && moved.folderId !== expectedFolder;
+    const wrongProject =
+      (projectId !== undefined && moved.projectId !== projectId) ||
+      (hostRef !== undefined && moved.projectId === undefined);
+
     if (moved.boardId !== boardId || wrongProject || wrongFolder) {
       throw new BridgeError('UNAVAILABLE', '未确认白板的目标归属。');
     }
@@ -763,7 +772,7 @@ export function registerArtifactManageTool(server: McpServer, options: ModelTool
     {
       title: '管理白板及回收站',
       description:
-        '管理白板与回收站，导入用户指定的本机备份 ZIP，或导入、列出、移除白板资源。create 可按 projectId 或已确认的 hostRef 归入项目，按需传 folderId 和项目已有的 tagIds，兼容旧 purposeNames。回执返回实际归属。move 按 boardId 和目标 projectId、folderId 设置归属，省略文件夹表示移至目标根，可用 folder_list 核对后重试。其他目录项修改使用 artifact_list 或回执中的 entryVersion，批量删除需给各目标版本。除 move 外的目录项写入和导入使用稳定 commandId，可查询 receipt，备份导入回执指定 receiptKind=archive。',
+        '管理白板与回收站，导入用户指定的本机备份 ZIP，或导入、列出、移除白板资源。create 可按 projectId 或已确认的 hostRef 归入项目，按需传 folderId 和项目已有的 tagIds，兼容旧 purposeNames。回执返回实际归属。move 按 boardId 和目标 projectId 或已核实的 hostRef 设置归属，可指定目标项目内的 folderId，省略时移到目标根。首次使用已核实的 hostRef 时，建档和移动一起提交。结果未知时先用 project_catalog 和 folder_list 核对。其他目录项修改使用 artifact_list 或回执中的 entryVersion，批量删除需给各目标版本。除 move 外的目录项写入和导入使用稳定 commandId，可查询 receipt，备份导入回执指定 receiptKind=archive。',
       inputSchema,
       annotations: {
         readOnlyHint: false,

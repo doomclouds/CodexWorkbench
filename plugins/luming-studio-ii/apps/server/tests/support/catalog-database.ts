@@ -2,6 +2,7 @@ import { openSqliteDatabase } from '../../src/infrastructure/platform/index.js';
 
 export const receiptInsertFailure = 'Injected catalog receipt write failure';
 export const folderReceiptInsertFailure = 'Injected catalog folder receipt write failure';
+export const boardPlacementFailure = 'Injected catalog board move failure';
 
 export function rejectCatalogReceiptInserts(path: string) {
   const database = openSqliteDatabase(path);
@@ -27,6 +28,22 @@ export function rejectCatalogFolderReceiptInserts(path: string) {
         `CREATE TRIGGER reject_catalog_folder_receipt_inserts BEFORE INSERT ON catalog_create_folders
          BEGIN
            SELECT RAISE(ABORT, '${folderReceiptInsertFailure}');
+         END`,
+      );
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function rejectCatalogBoardMoves(path: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => {
+      connection.exec(
+        `CREATE TRIGGER reject_catalog_board_moves BEFORE INSERT ON catalog_board_placements
+         BEGIN
+           SELECT RAISE(ABORT, '${boardPlacementFailure}');
          END`,
       );
     });

@@ -10,6 +10,7 @@ import {
   HtmlPageService,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import { expect, test } from 'vitest';
+import { boardPlacementFailure, rejectCatalogBoardMoves } from '../support/catalog-database.js';
 import {
   actorHeader,
   callWhiteboard,
@@ -30,6 +31,131 @@ const server = useWhiteboardTestServer((request) => {
   }
 
   return typeof id === 'string' ? { id } : undefined;
+});
+
+const ordinaryFolder = 'previous-board-folder';
+
+function createOrdinaryFolder() {
+  return callWhiteboard(server.address, owner, service.createFolder, {
+    folderId: ordinaryFolder,
+    name: '已有作品',
+  });
+}
+
+async function createOrdinaryBoard(commandId: string) {
+  const { receipt } = await callWhiteboard(server.address, owner, service.createBoard, {
+    commandId,
+    title: commandId,
+    folderId: ordinaryFolder,
+  });
+  assert.ok(receipt?.outcome.case === 'created');
+
+  return receipt.outcome.value;
+}
+
+function contents(folderId?: string) {
+  return callWhiteboard(server.address, owner, service.listFolder, { folderId, pageSize: 20 });
+}
+
+function resolveHost() {
+  return callWhiteboard(server.address, owner, service.resolveProject, { hostRef });
+}
+
+test('binds an existing ordinary-folder board to the host and keeps same-target retries stable', async () => {
+  await createOrdinaryFolder();
+  const first = await createOrdinaryBoard('first-existing-board');
+  const second = await createOrdinaryBoard('second-existing-board');
+  expect((await resolveHost()).project).toBeUndefined();
+  const move = service.moveBoardToFolder;
+  const request = { boardId: first.boardId, hostRef };
+  const placed = await callWhiteboard(server.address, owner, move, request);
+  const { projectId } = placed;
+  assert.ok(projectId);
+  expect(placed).toMatchObject({ boardId: first.boardId, folderId: projectId });
+  const list = () => callWhiteboard(server.address, owner, service.listBoards, { pageSize: 20 });
+  const oldCursor = (await list()).catalogCursor;
+  expect(await callWhiteboard(server.address, owner, move, request)).toEqual(placed);
+  const changedHost = { ...hostRef, label: '变更后的宿主名称', path: '/moved/merchant' };
+  expect(
+    await callWhiteboard(server.address, owner, move, { ...request, hostRef: changedHost }),
+  ).toEqual(placed);
+  expect((await list()).catalogCursor).toBe(oldCursor);
+
+  const folderId = 'bound-subfolder';
+  await callWhiteboard(server.address, owner, service.createFolder, {
+    projectId,
+    folderId,
+    name: '归档',
+  });
+  expect(
+    await callWhiteboard(server.address, owner, move, {
+      boardId: second.boardId,
+      hostRef,
+      folderId,
+    }),
+  ).toMatchObject({ boardId: second.boardId, folderId, projectId });
+  expect((await resolveHost()).project).toMatchObject({ projectId, hostRef });
+  const { projects } = await callWhiteboard(server.address, owner, service.listProjects, {
+    pageSize: 20,
+  });
+  expect(projects).toHaveLength(1);
+
+  const { items } = await callWhiteboard(server.address, owner, service.listWorks, {
+    projectId,
+    pageSize: 20,
+  });
+  expect(items).toHaveLength(2);
+
+  const boardIds = items.flatMap(({ item }) => (item.case === 'board' ? [item.value.boardId] : []));
+  expect(boardIds.toSorted()).toEqual([first.boardId, second.boardId].toSorted());
+  expect((await contents(ordinaryFolder)).items).toEqual([]);
+});
+
+test('does not bind a host or disturb an existing board when the target is invalid', async () => {
+  await createOrdinaryFolder();
+  const { boardId } = await createOrdinaryBoard('invalid-destination-board');
+  const request = { boardId, hostRef };
+  const attempts = [
+    { input: { ...request, projectId: ordinaryFolder }, status: 400 },
+    { input: { ...request, folderId: 'missing-folder' }, status: 404 },
+    { input: { ...request, folderId: ordinaryFolder }, status: 409 },
+    { input: { ...request, hostRef: { ...hostRef, projectId: ' ' } }, status: 400 },
+  ];
+
+  for (const { input, status } of attempts) {
+    const response = await sendWhiteboardRequest(
+      server.address,
+      owner,
+      service.moveBoardToFolder,
+      input,
+    );
+    expect(response.status).toBe(status);
+    expect((await resolveHost()).project).toBeUndefined();
+  }
+  expect((await contents()).items).toMatchObject([
+    { item: { case: 'folder', value: { folderId: ordinaryFolder } } },
+  ]);
+  expect((await contents(ordinaryFolder)).items).toMatchObject([
+    { item: { case: 'board', value: { boardId } } },
+  ]);
+});
+
+test('rolls back the new project and its folder when SQLite rejects the board placement', async () => {
+  await createOrdinaryFolder();
+  const { boardId } = await createOrdinaryBoard('failed-move-board');
+  const rootBefore = await contents();
+  const previous = await contents(ordinaryFolder);
+  rejectCatalogBoardMoves(server.databasePath);
+
+  const response = await sendWhiteboardRequest(server.address, owner, service.moveBoardToFolder, {
+    boardId,
+    hostRef,
+  });
+  expect(response.status).toBe(500);
+  expect(server.errors).toMatchObject([{ message: boardPlacementFailure }]);
+  expect((await resolveHost()).project).toBeUndefined();
+  expect(await contents()).toEqual(rootBefore);
+  expect(await contents(ordinaryFolder)).toEqual(previous);
 });
 
 test('scopes mixed work searches by the bound project and a shared purpose', async () => {

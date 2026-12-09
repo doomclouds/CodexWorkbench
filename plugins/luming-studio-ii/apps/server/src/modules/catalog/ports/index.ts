@@ -143,6 +143,7 @@ export interface CatalogWriter {
     boardId: string,
     folderId?: string,
     projectId?: string,
+    hostRef?: CatalogHostRef,
   ): WorkPlacement;
 
   getReceipt(actorId: string, commandId: string): StoredCatalogReceipt | undefined;

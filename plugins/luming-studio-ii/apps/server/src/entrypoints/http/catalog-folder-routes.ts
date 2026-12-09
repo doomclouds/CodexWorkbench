@@ -76,12 +76,13 @@ export function createCatalogFolderRoutes(application: CatalogApplication): read
 
       return { folder };
     }),
-    unaryRoute(moveBoardToFolder, (actor, { boardId, folderId, projectId }) => {
+    unaryRoute(moveBoardToFolder, (actor, { boardId, folderId, projectId, hostRef }) => {
       requireLocalCatalogActor(actor);
       const result = application.moveBoardToFolder(actor, {
         boardId: requireId(boardId),
         folderId,
         projectId,
+        hostRef,
       });
 
       if (result.kind === 'forbidden') {

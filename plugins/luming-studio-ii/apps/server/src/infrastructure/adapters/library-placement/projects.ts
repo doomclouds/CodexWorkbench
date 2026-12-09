@@ -181,12 +181,7 @@ export function syncProject(db: SqliteConnection, actor: string, ref: CatalogHos
   return updateProjectBinding(db, actor, prior, ref);
 }
 
-function ensureProject(db: SqliteConnection, actor: string, ref: CatalogHostRef) {
-  const prior = fromHost(db, actor, ref);
-  if (prior) {
-    return updateProjectBinding(db, actor, prior, ref, false).project;
-  }
-
+function createProjectBinding(db: SqliteConnection, actor: string, ref: CatalogHostRef) {
   const id = String(db.prepare('SELECT lower(hex(randomblob(16))) AS id').get()!.id);
   db.prepare('INSERT INTO catalog_folders (actor_id,folder_id,name) VALUES(?,?,?)').run(
     actor,
@@ -198,6 +193,14 @@ function ensureProject(db: SqliteConnection, actor: string, ref: CatalogHostRef)
   ).run(actor, id, ref.hostId, ref.projectId, ref.label, ref.path ?? null);
 
   return { projectId: id, name: ref.label, hostRef: ref, archived: false };
+}
+
+function ensureProject(db: SqliteConnection, actor: string, ref: CatalogHostRef) {
+  const prior = fromHost(db, actor, ref);
+
+  return prior
+    ? updateProjectBinding(db, actor, prior, ref, false).project
+    : createProjectBinding(db, actor, ref);
 }
 
 function placementPurposes(
@@ -299,10 +302,19 @@ export function moveTarget(
   currentFolder: string | undefined,
   targetFolder: string | undefined,
   explicitProjectId?: string,
+  hostRef?: CatalogHostRef,
 ): WorkPlacement {
-  const target = targetFolder ?? explicitProjectId;
+  if (explicitProjectId && hostRef) {
+    throw new CatalogLibraryError(400, 'Supply one project identity.');
+  }
+
+  const requested = hostRef
+    ? (fromHost(db, actor, hostRef) ?? createProjectBinding(db, actor, hostRef))
+    : undefined;
+  const projectId = requested?.projectId ?? explicitProjectId;
+  const target = targetFolder ?? projectId;
   const project = folderProject(db, actor, target);
-  if (explicitProjectId && project?.projectId !== explicitProjectId) {
+  if (projectId && project?.projectId !== projectId) {
     throw new CatalogLibraryError(409, 'Target folder is outside the requested project.');
   }
 

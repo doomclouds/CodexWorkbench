@@ -1,4 +1,9 @@
+import { create as protobuf } from '@bufbuild/protobuf';
+import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import { FeedbackService } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
+import { BoardEditService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
+import { TextPayloadSchema } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/payload';
 import {
   BoardExportFormat,
   WhiteboardService,
@@ -184,6 +189,265 @@ test('records MCP creation authors in revision zero without changing owner recei
     await local.close();
     await retryingAgent.close();
     await creator.close();
+  }
+});
+
+function boardTool(client: ManageFixture, name: string, args: Record<string, unknown>) {
+  return client.client
+    .callTool({ name, arguments: args })
+    .then(({ structuredContent }) => structuredContent);
+}
+
+async function migrationFolder(client: ManageFixture, folderId: string) {
+  const created = await boardTool(client, 'folder_manage', {
+    action: 'create',
+    folderId,
+    name: '原有归档',
+  });
+  expect(created).toMatchObject({ ok: true, data: { folder: { id: folderId } } });
+}
+
+async function addMigrationBoardContent(boardId: string) {
+  const objectId = 'original-text';
+  const { receipt } = await callWhiteboard(
+    http.address,
+    owner,
+    BoardEditService.method.editBoardGeometry,
+    {
+      boardId,
+      commandId: 'write-before-moving',
+      operation: {
+        case: 'create',
+        value: {
+          object: {
+            objectId,
+            kind: 'text',
+            label: '原有内容',
+            geometry: { x: 10, y: 15, width: 200, height: 85 },
+          },
+          initialPayload: {
+            body: { case: 'text', value: protobuf(TextPayloadSchema, { text: '原有内容' }) },
+          },
+        },
+      },
+    },
+  );
+  expect(receipt?.outcome).toMatchObject({ case: 'applied', value: { boardRevision: 1n } });
+  const { receipt: feedback } = await callWhiteboard(
+    http.address,
+    owner,
+    FeedbackService.method.applyFeedback,
+    {
+      boardId,
+      commandId: 'comment-before-moving',
+      operation: {
+        case: 'create',
+        value: {
+          text: '保留这条原有备注。',
+          anchor: { target: { case: 'boardPoint', value: { x: 20, y: 30 } } },
+        },
+      },
+    },
+  );
+  assert.equal(feedback?.outcome.case, 'applied');
+
+  return { objectId, feedbackId: feedback.outcome.value.threadId };
+}
+
+function migrationBoard(client: ManageFixture, folderId: string, commandId: string, title: string) {
+  return client.call({ action: 'create', commandId, title, folderId }).then(board);
+}
+
+test('moves existing boards into one host project and preserves saved content, history and notes', async () => {
+  const client = await fixture();
+  const folderId = 'old-work-archive';
+  const hostRef = { hostId: 'codex-fixture', projectId: 'new-project', label: '准备发布' };
+  const resolve = () => boardTool(client, 'project_catalog', { action: 'resolve', hostRef });
+  try {
+    await migrationFolder(client, folderId);
+    const first = await migrationBoard(client, folderId, 'create-release', '发布白板');
+    const second = await migrationBoard(client, folderId, 'create-review', '验收白板');
+    const { objectId, feedbackId } = await addMigrationBoardContent(first.id);
+    const read = async () =>
+      Promise.all([
+        boardTool(client, 'artifact_read', { mode: 'history', boardId: first.id }),
+        boardTool(client, 'artifact_read', {
+          mode: 'objects',
+          boardId: first.id,
+          ids: [objectId],
+          atRevision: '1',
+        }),
+        callWhiteboard(http.address, owner, FeedbackService.method.getThread, {
+          boardId: first.id,
+          threadId: feedbackId,
+        }),
+      ]);
+    const original = await read();
+    for (const result of [original[0], original[1]]) {
+      expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+    }
+    expect(original[0]).toMatchObject({
+      data: {
+        history: [{ revision: '1', actorId: owner, kind: 'GEOMETRY' }, { revision: '0' }],
+      },
+    });
+    expect(original[1]).toMatchObject({
+      data: { items: [{ id: objectId, payload: { text: { text: '原有内容' } } }] },
+    });
+    expect(original[2]).toMatchObject({ thread: { threadId: feedbackId } });
+    expect(await resolve()).toMatchObject({ ok: true, data: { status: 'unbound' } });
+    const oldFolder = () => boardTool(client, 'folder_list', { folderId });
+    expect(await oldFolder()).toMatchObject({
+      data: {
+        items: expect.arrayContaining([
+          expect.objectContaining({ id: first.id }),
+          expect.objectContaining({ id: second.id }),
+        ]),
+      },
+    });
+
+    const move = { action: 'move', boardId: first.id, hostRef };
+    const migrated = (await client.call(move)).structuredContent;
+    expect(migrated).toMatchObject({
+      ok: true,
+      data: { boardId: first.id, projectId: expect.any(String), folderId: expect.any(String) },
+    });
+    const destination = (migrated as { data?: { projectId: string; folderId: string } } | undefined)
+      ?.data;
+    assert.ok(destination);
+    const { projectId, folderId: destinationId } = destination;
+    expect((await client.call(move)).structuredContent).toEqual(migrated);
+    expect((await client.call({ ...move, boardId: second.id })).structuredContent).toMatchObject({
+      ok: true,
+      data: { boardId: second.id, projectId, folderId: destinationId },
+    });
+    expect(await resolve()).toMatchObject({
+      ok: true,
+      data: { status: 'bound', project: { projectId, hostRef } },
+    });
+    expect(await boardTool(client, 'project_catalog', { action: 'list' })).toMatchObject({
+      data: { projects: [{ projectId, hostRef }] },
+    });
+    expect(await boardTool(client, 'artifact_list', { projectId })).toMatchObject({
+      data: {
+        artifacts: expect.arrayContaining([
+          expect.objectContaining({
+            id: first.id,
+            title: first.title,
+            projectId,
+            folderId: destinationId,
+          }),
+          expect.objectContaining({
+            id: second.id,
+            title: second.title,
+            projectId,
+            folderId: destinationId,
+          }),
+        ]),
+      },
+    });
+    const projectContents = await boardTool(client, 'folder_list', {
+      projectId,
+      folderId: destinationId,
+    });
+    expect(projectContents).toMatchObject({
+      data: {
+        items: expect.arrayContaining([
+          expect.objectContaining({ id: first.id }),
+          expect.objectContaining({ id: second.id }),
+        ]),
+      },
+    });
+    expect(projectContents).toHaveProperty('data.items.length', 2);
+    expect(await oldFolder()).toMatchObject({ data: { items: [] } });
+    expect(await read()).toEqual(original);
+
+    const subfolderId = 'project-review-folder';
+    expect(
+      await boardTool(client, 'folder_manage', {
+        action: 'create',
+        folderId: subfolderId,
+        projectId,
+        name: '评审材料',
+      }),
+    ).toMatchObject({ ok: true, data: { folder: { id: subfolderId } } });
+    const subfolder = (
+      await client.call({ action: 'move', boardId: second.id, hostRef, folderId: subfolderId })
+    ).structuredContent;
+    expect(subfolder, JSON.stringify(subfolder)).toMatchObject({
+      ok: true,
+      data: { boardId: second.id, folderId: subfolderId, projectId },
+    });
+    const intoProject = (await client.call({ action: 'move', boardId: second.id, projectId }))
+      .structuredContent;
+    expect(intoProject, JSON.stringify(intoProject)).toMatchObject({
+      ok: true,
+      data: { boardId: second.id, folderId: destinationId, projectId },
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+test('rejects failing host project moves without binding a destination or moving the original', async () => {
+  const client = await fixture();
+  const folderId = 'ordinary-folder';
+  const hostRef = {
+    hostId: 'codex-fixture',
+    projectId: 'invalid-moves-project',
+    label: '未建档项目',
+  };
+
+  try {
+    await migrationFolder(client, folderId);
+    const original = await migrationBoard(client, folderId, 'create-preserved', '不能丢的白板');
+    const request = { action: 'move', boardId: original.id, hostRef };
+    const rejected = [
+      { ...request, hostRef: { ...hostRef, label: ' ' } },
+      { ...request, projectId: 'wrong-project' },
+      { ...request, folderId: 'missing-destination-folder' },
+      { ...request, folderId },
+      { ...request, boardId: 'missing-source-board' },
+      { ...request, boardId: mainBoardId },
+    ];
+
+    for (const args of rejected) {
+      const move = await client.call(args);
+      expect(move.isError, JSON.stringify(args)).toBe(true);
+      const lookup = await boardTool(client, 'project_catalog', { action: 'resolve', hostRef });
+      expect(lookup).toMatchObject({ ok: true, data: { status: 'unbound' } });
+      expect(await boardTool(client, 'folder_list', { folderId })).toMatchObject({
+        ok: true,
+        data: { items: [{ id: original.id, name: original.title }] },
+      });
+    }
+    expect(await boardTool(client, 'project_catalog', { action: 'list' })).toMatchObject({
+      data: { projects: [] },
+    });
+    const currentHost = { ...hostRef, projectId: 'existing-migration-project', label: '所属项目' };
+    const owned = board(
+      await client.call({
+        action: 'create',
+        commandId: 'create-in-existing-project',
+        title: '已归属白板',
+        hostRef: currentHost,
+      }),
+    );
+    expect((await client.call({ ...request, boardId: owned.id })).structuredContent).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT' },
+    });
+    expect(
+      await boardTool(client, 'project_catalog', { action: 'resolve', hostRef }),
+    ).toMatchObject({
+      ok: true,
+      data: { status: 'unbound' },
+    });
+    expect(await boardTool(client, 'project_catalog', { action: 'list' })).toMatchObject({
+      data: { projects: [{ hostRef: currentHost }] },
+    });
+  } finally {
+    await client.close();
   }
 });
 

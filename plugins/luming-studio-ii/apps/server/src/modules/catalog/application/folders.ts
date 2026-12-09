@@ -1,5 +1,5 @@
 import { normalizeBoardTitle } from '../domain/index.js';
-import type { CatalogFolder, CatalogFolderContents } from '../domain/index.js';
+import type { CatalogFolder, CatalogFolderContents, CatalogHostRef } from '../domain/index.js';
 import type { CatalogRepository, CatalogWriter } from '../ports/index.js';
 import { CatalogQueryError } from './cursor.js';
 import { maxCatalogOffset, validateCatalogPagination } from './pagination.js';
@@ -24,10 +24,16 @@ export interface MoveCatalogBoardRequest {
   readonly projectId?: string;
   readonly boardId: string;
   readonly folderId?: string;
+  readonly hostRef?: CatalogHostRef;
 }
 
 export type MoveCatalogBoardResult =
-  | ({ readonly kind: 'moved' } & MoveCatalogBoardRequest)
+  | {
+      readonly kind: 'moved';
+      readonly boardId: string;
+      readonly folderId?: string;
+      readonly projectId?: string;
+    }
   | { readonly kind: 'notFound' | 'forbidden' };
 
 const folderIdentifier = /^[A-Za-z0-9_-]{1,128}$/u;
@@ -161,7 +167,7 @@ export function renameFolder(
 export function moveBoardToFolder(
   repository: CatalogRepository,
   actorId: string,
-  { boardId, folderId: target, projectId }: MoveCatalogBoardRequest,
+  { boardId, folderId: target, projectId, hostRef }: MoveCatalogBoardRequest,
 ): MoveCatalogBoardResult {
   const folderId = target || projectId || undefined;
 
@@ -177,7 +183,7 @@ export function moveBoardToFolder(
       return { kind: 'notFound' };
     }
 
-    const placement = writer.assertMove(actorId, boardId, folderId, projectId);
+    const placement = writer.assertMove(actorId, boardId, folderId, projectId, hostRef);
     writer.placeBoard(actorId, boardId, placement.folderId);
 
     return { kind: 'moved', boardId, ...placement };

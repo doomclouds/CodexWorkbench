@@ -11,6 +11,12 @@
 
 项目自动归属用于新建白板和 HTML。复制白板或导入备份仍按原入口创建，整理这些作品时按实际目录回读。
 
+## 迁入已有白板
+
+1. 从用户给出的稳定白板 ID 或 `artifact_list` 确认要迁入的白板。从用户指定的目标项目，或按[当前对话的项目身份](#从当前对话创建作品)核对宿主项目，确认用户授权移动这块白板。调用 `project_catalog({action:"resolve",hostRef})`，记录已绑定的项目 ID 或 `unbound`。
+2. 目标返回 `unbound` 时，用 `artifact_manage({action:"move",boardId,hostRef})` 将原白板迁入项目根。绑定和移动一并提交。目标已绑定时，沿用解析结果里的 Studio `projectId`。若返回 `hostMetadataChanged:true`，先用 `project_sync({hostRef})` 同步刚核实的名称和路径。指定子目录时，先核对该目录属于目标项目，再传 `folderId`。
+3. 回执返回原 `boardId`、实际 Studio `projectId` 和 `folderId`。用 `project_catalog` 回查绑定，按实际 `projectId`、`folderId` 调用 `folder_list`（项目根省略 `folderId`），确认原白板在目标目录，或按项目调用 `artifact_list` 核对。需要追溯时沿用原白板 ID 查看历史。若返回结果未知，先按同一宿主引用和原白板 ID 回查归属，再决定是否重试。
+
 ## 选择需求文件夹
 
 需求文件夹以具体功能或交付目标命名，例如「PPT 编辑器」。同一需求的白板和 HTML 可以放在一起。「设计原型」「需求梳理」用作作品的用途标签；只有用户明确要求按用途建目录时，才把它们建成文件夹。

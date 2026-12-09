@@ -914,13 +914,14 @@ export function createCatalogRepository(
           getReceipt: (actorId, commandId) => getReceipt(connection, actorId, commandId),
           preparePlacement: (actor, request, folderId) =>
             preparePlacement(connection, actor, request, folderId),
-          assertMove: (actor, boardId, targetFolder, projectId) =>
+          assertMove: (actor, boardId, targetFolder, projectId, hostRef) =>
             moveTarget(
               connection,
               actor,
               boardFolder(connection, actor, boardId),
               targetFolder,
               projectId,
+              hostRef,
             ),
           saveCreationPlacement: (actor, receipt, signature) => {
             const placement = assignInitialPurposes(
