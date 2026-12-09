@@ -182,6 +182,6 @@ II 的分区类型是 `kind:"section"`。透明分区使用 `section.transparent
 
 ### 分区标题检查
 
-1. 逐个检查本次从选区创建的分区和继续使用的已有分区。分区自己的 `label` 应概括组内内容，即使组内 SVG 或文档已有标题。发现缺失、只有空格或仍是「分区」一类默认占位名时，先按[名称与标题](whiteboard-format.md#名称与标题)补齐。
-2. 取最后一次成功写入的 `receipt.applied.boardRevision`，用 `artifact_read` 的 `mode: "objects"`、分区 `ids` 和该 `atRevision` 回读。逐个核对实际保存的 `object.label`。
-3. 在正常阅读倍率查看该版画布，逐个确认分区左上角显示对应标题。白板已有后续写入时，从历史打开该版查看。只有读回结果时，将画布验收标为待核。
+1. 创建分区前写好概括组内内容的标题。即使组内的 SVG 或文档已有标题，仍要为分区本身命名。逐个检查本次创建或负责的已有分区。发现标题缺失、只有空格或仍是「分区」一类默认占位名时，先按[名称与标题](whiteboard-format.md#名称与标题)补齐。
+2. 取最后一次成功写入的 `receipt.applied.boardRevision`，用 `artifact_read` 的 `mode: "objects"`、分区 `ids` 和该 `atRevision` 回读。逐个核对 `object.label` 与画布标题正文 `payload.text.text`。已有分区的标题正文缺失或为空时，补写有效标题并用新保存版次重查。
+3. 在正常阅读倍率查看同一版画布，确认每个分区左上角显示对应标题。白板已有后续写入时，从历史打开该版查看。只有回读结果时，将画布验收标为待核。

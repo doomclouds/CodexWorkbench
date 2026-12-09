@@ -225,6 +225,7 @@
   outline-offset: 2px;
 }
 
+.whiteboard-editor__section-dialog,
 .whiteboard-editor__source-dialog {
   display: grid;
   gap: 12px;
@@ -250,6 +251,7 @@
   white-space: nowrap;
 }
 
+.whiteboard-editor__section-actions,
 .whiteboard-editor__source-actions {
   display: flex;
   flex-wrap: wrap;

@@ -135,6 +135,7 @@ export function GeometrySelectionActions({
   onAction,
   onFit,
   onSelectAll,
+  onCreateSection,
   onRenameSection,
   clipboard,
   onOpenMore,
@@ -298,6 +299,7 @@ export function GeometrySelectionActions({
           onAction={onAction}
           onFit={onFit}
           onSelectAll={onSelectAll}
+          onCreateSection={onCreateSection}
           onRenameSection={onRenameSection}
           clipboard={clipboard}
           onRequestClose={() => setMenu(undefined)}

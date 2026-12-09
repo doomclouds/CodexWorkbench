@@ -33,6 +33,7 @@ const payloadProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/p
 const protocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 const connectorRoute = '@codexworkbench/luming-studio-ii-whiteboard-shared/connector-route';
 const assetReferences = '@codexworkbench/luming-studio-ii-whiteboard-shared/asset-references';
+const sectionTitle = '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
 const connectorGeometry = whiteboard + 'domain/vector-geometry/export-geometry.ts';
 const connectorVector = whiteboard + 'domain/vector-geometry/export-svg.ts';
 const catalogProtocol = '@codexworkbench/luming-studio-ii-contracts/catalog/service';
@@ -311,6 +312,14 @@ const permitted = [
   [
     whiteboard + 'application/export-backup.ts',
     `import { readBoardAssetSource } from '${assetReferences}';`,
+  ],
+  [
+    whiteboard + 'application/edit-geometry.ts',
+    `import { normalizeSectionTitle } from '${sectionTitle}';`,
+  ],
+  [
+    whiteboard + 'domain/geometry-style.ts',
+    `import { normalizeSectionTitle } from '${sectionTitle}';`,
   ],
   [
     archivesAdapter + 'restore-scene.ts',
@@ -1078,6 +1087,11 @@ const rejected = [
     'room infrastructure cannot import whiteboard archive asset handling',
     roomsAdapter + 'scene-values.ts',
     `import { rewritePayloadAssetReferences } from '${assetReferences}';`,
+  ],
+  [
+    'whiteboard protocol routes do not own section title normalization',
+    'src/entrypoints/http/geometry-edits.ts',
+    `import { normalizeSectionTitle } from '${sectionTitle}';`,
   ],
   [
     'an archive adapter cannot publish its asset-processing dependency',

@@ -87,7 +87,7 @@
 
 对象已有可辨识标题时可省略重复的独立文字。多个对象公用的章节标题、导语或独立说明按实际换行高度安排。占用范围包含框外标题、分区名和留白。读回 `object.label` 与实际正文标题并检查画面。仅改源码或某段正文时保留原名称。
 
-本次创建或继续使用的分区按[分区标题检查](whiteboard-craft.md#分区标题检查)逐个核对自身的 `label`。
+创建分区时，向 `geometry.create.object.label` 或 `geometry.createSection.title` 提交去除首尾空白后仍有内容的名称。更名可用 `geometry.style.patch.label` 或 `content.text`，并带上目标的当前版本。白板会一并保存分区名称与画布标题正文。提交后按[分区标题检查](whiteboard-craft.md#分区标题检查)核对 `object.label`、`payload.text.text` 及同版画布。
 
 ## 各类对象
 

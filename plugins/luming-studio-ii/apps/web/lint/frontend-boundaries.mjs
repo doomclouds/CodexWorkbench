@@ -426,6 +426,29 @@ const stickerArtwork = sharedPackage + '/stickers';
 const stickerCatalog = resolve(sourceRoot, 'ui/domain/objects/sticker/sticker-catalog.ts');
 const richTextFormat = sharedPackage + '/rich-text';
 const richTextBridge = resolve(sourceRoot, 'ui/domain/objects/text/rich-text.ts');
+const sectionTitle = sharedPackage + '/section-title';
+const sectionTitleConsumers = new Set([
+  resolve(editorSurface, 'BoardSectionNameDialog.tsx'),
+  resolve(sourceRoot, 'ui/domain/objects/text/canvas-extension.tsx'),
+]);
+
+function allowsSectionTitle(file, node) {
+  if (
+    !sectionTitleConsumers.has(file) ||
+    !importsRuntimeBinding(node) ||
+    node.specifiers.length !== 1
+  ) {
+    return false;
+  }
+
+  const [member] = node.specifiers;
+  return member.type === 'ImportSpecifier' && member.imported.name === 'normalizeSectionTitle';
+}
+
+const ownedSharedImports = new Map([
+  [connectorRoute, allowsConnectorRoute],
+  [sectionTitle, allowsSectionTitle],
+]);
 
 const contractBoundary = {
   meta: {
@@ -530,12 +553,13 @@ const contractBoundary = {
       }
 
       const [specifier] = written.split(/[?#]/u, 1);
-      if (specifier === connectorRoute) {
+      const allowsSharedImport = ownedSharedImports.get(specifier);
+      if (allowsSharedImport) {
         if (reexport) {
           return 'reexport';
         }
 
-        return written === specifier && allowsConnectorRoute(file, node) ? undefined : 'dependency';
+        return written === specifier && allowsSharedImport(file, node) ? undefined : 'dependency';
       }
       if (file === stickerCatalog && written === stickerArtwork) {
         return;
@@ -577,7 +601,7 @@ const contractBoundary = {
         const privatePackage =
           !typeOnly || mcpSdkLibraries.has(source.value) || source.value.startsWith('@connectrpc/');
 
-        if (source.value === connectorRoute || (governed && privatePackage)) {
+        if (ownedSharedImports.has(source.value) || (governed && privatePackage)) {
           checkReference(node, source, true);
         }
       }

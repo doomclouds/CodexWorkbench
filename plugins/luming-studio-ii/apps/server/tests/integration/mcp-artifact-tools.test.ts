@@ -3,6 +3,8 @@ import { BoardAgentWriteService } from '@codexworkbench/luming-studio-ii-contrac
 import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import { FeedbackService } from '@codexworkbench/luming-studio-ii-contracts/feedback/service';
 import { BoardRoomService } from '@codexworkbench/luming-studio-ii-contracts/rooms/service';
+import { BoardHistoryService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
+import { WhiteboardService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -167,6 +169,24 @@ function createObject(
   return { geometry: { create: { object: section ? { ...object, section } : object } } };
 }
 
+async function startSectionTask(client: Client, boardId: string, taskId: string) {
+  const started = await client.callTool({
+    name: 'artifact_activity',
+    arguments: {
+      boardId,
+      taskId,
+      action: 'begin',
+      scope: { bounds: { x: 420, y: 420, width: 620, height: 420 } },
+    },
+  });
+  const frame = started.structuredContent as
+    | { readonly data?: { readonly generation?: string } }
+    | undefined;
+  assert.ok(frame?.data?.generation);
+
+  return { boardId, taskId, generation: frame.data.generation };
+}
+
 test('reports the incomplete section before writing and preserves valid Agent creates and receipts', async () => {
   const { receipt } = await callWhiteboard(
     http.address,
@@ -186,21 +206,7 @@ test('reports the incomplete section before writing and preserves valid Agent cr
     expect
       .soft(tool?.description)
       .toContain('创建 kind=section 的分区必填 geometry.create.object.section');
-    const started = await client.callTool({
-      name: 'artifact_activity',
-      arguments: {
-        boardId,
-        taskId,
-        action: 'begin',
-        scope: { bounds: { x: 480, y: 480, width: 560, height: 360 } },
-      },
-    });
-    const frame = started.structuredContent as
-      | { readonly data?: { readonly generation?: string } }
-      | undefined;
-    assert.ok(frame?.data?.generation);
-    const { generation } = frame.data;
-    const identity = { boardId, taskId, generation };
+    const identity = await startSectionTask(client, boardId, taskId);
 
     const missing = await client.callTool({
       name: 'artifact_apply',
@@ -259,6 +265,152 @@ test('reports the incomplete section before writing and preserves valid Agent cr
     });
   } finally {
     await agentFixture.close();
+  }
+});
+
+function applySectionWrites(
+  client: Client,
+  identity: Awaited<ReturnType<typeof startSectionTask>>,
+) {
+  return (commandId: string, ...operations: readonly Record<string, unknown>[]) =>
+    client.callTool({ name: 'artifact_apply', arguments: { ...identity, commandId, operations } });
+}
+
+function namedSection(objectId: string, label: string | undefined, blankBody = false) {
+  const { object } = createObject('section', objectId, { transparent: true }).geometry.create;
+
+  return {
+    geometry: {
+      create: {
+        object: { ...object, label },
+        initialPayload: blankBody ? { text: { text: '', bold: true } } : undefined,
+      },
+    },
+  };
+}
+
+function selectionSection(sectionId: string, title: string | undefined) {
+  const targets = ['outline', 'diagram'].map((objectId) => ({
+    objectId,
+    expectedGeometryVersion: '0',
+  }));
+
+  return { geometry: { createSection: { sectionId, title, targets } } };
+}
+
+function sectionRename(objectId: string, text: string) {
+  return { content: { objectId, expectedPayloadVersion: '0', text: { text } } };
+}
+
+async function expectSavedSectionTitles(
+  boardId: string,
+  revision: bigint,
+  titles: readonly { objectId: string; title: string; bold?: boolean }[],
+) {
+  const { getBoardVersionScene, getBoardVersionPayloads } = BoardHistoryService.method;
+  const version = { boardId, revision };
+  const read = await callWhiteboard(http.address, editorId, getBoardVersionScene, version);
+  const payloads = await callWhiteboard(http.address, editorId, getBoardVersionPayloads, {
+    ...version,
+    objectIds: titles.map(({ objectId }) => objectId),
+  });
+  expect(read.scene?.boardRevision).toBe(revision);
+  expect(payloads.revision).toBe(revision);
+  for (const { objectId, title, bold } of titles) {
+    expect(read.scene?.objects.find((object) => object.objectId === objectId)).toMatchObject({
+      kind: 'section',
+      label: title,
+    });
+    const result = payloads.results.find((payload) => payload.objectId === objectId)?.result;
+    expect(result).toMatchObject({
+      case: 'payload',
+      value: {
+        body: { case: 'text', value: { text: title, ...(bold === undefined ? {} : { bold }) } },
+      },
+    });
+  }
+}
+
+function expectRejectedSectionEdit(result: Awaited<ReturnType<Client['callTool']>>) {
+  expect(result.isError).toBe(true);
+  expect(result.structuredContent).toMatchObject({
+    ok: false,
+    data: { receipt: { rejected: { reason: 'BOARD_EDIT_REJECTION_REASON_INVALID_EDIT' } } },
+  });
+}
+
+test('requires MCP section titles and preserves the visible title at the saved revision', async () => {
+  const { receipt } = await callWhiteboard(
+    http.address,
+    editorId,
+    BoardCatalogService.method.createBoard,
+    { commandId: 'section-titles-board', title: 'Section titles' },
+  );
+  assert.ok(receipt?.outcome.case === 'created');
+  const { boardId } = receipt.outcome.value;
+  const agent = await fixture(editorId, boardId, []);
+  try {
+    const identity = await startSectionTask(agent.client, boardId, 'name-sections');
+    const apply = applySectionWrites(agent.client, identity);
+    const seed = await apply(
+      'seed-selection',
+      createObject('text', 'outline'),
+      createObject('text', 'diagram'),
+    );
+    expect(seed.structuredContent).toMatchObject({ ok: true });
+
+    const invalidNames = [undefined, '', ' \t '];
+    for (const [index, name] of invalidNames.entries()) {
+      expectRejectedSectionEdit(
+        await apply('direct-' + index, namedSection('direct-' + index, name)),
+      );
+      expectRejectedSectionEdit(
+        await apply('selection-' + index, selectionSection('selection-' + index, name)),
+      );
+    }
+
+    const created = await apply(
+      'named-sections',
+      namedSection('protocol', '  通讯协议  ', true),
+      namedSection('resources', ' 项目资源 '),
+      selectionSection('selected', '  发布范围  '),
+    );
+    expect(created.structuredContent).toMatchObject({
+      ok: true,
+      data: { receipt: { applied: { boardRevision: '2' } } },
+    });
+    await expectSavedSectionTitles(boardId, 2n, [
+      { objectId: 'protocol', title: '通讯协议', bold: true },
+      { objectId: 'resources', title: '项目资源' },
+      { objectId: 'selected', title: '发布范围' },
+    ]);
+
+    for (const [index, name] of ['', ' \t '].entries()) {
+      expectRejectedSectionEdit(await apply('rename-' + index, sectionRename('protocol', name)));
+    }
+    const { scene } = await callWhiteboard(
+      http.address,
+      editorId,
+      WhiteboardService.method.getBoardScene,
+      { boardId },
+    );
+    expect(scene?.boardRevision).toBe(2n);
+    expect(scene?.objects).toHaveLength(5);
+    expect(scene?.objects.find(({ objectId }) => objectId === 'protocol')).toMatchObject({
+      label: '通讯协议',
+      payloadVersion: 0n,
+    });
+
+    const renamed = await apply('rename-valid', sectionRename('protocol', '  通讯报文  '));
+    expect(renamed.structuredContent).toMatchObject({
+      ok: true,
+      data: { receipt: { applied: { boardRevision: '3' } } },
+    });
+    await expectSavedSectionTitles(boardId, 3n, [
+      { objectId: 'protocol', title: '通讯报文', bold: true },
+    ]);
+  } finally {
+    await agent.close();
   }
 });
 

@@ -62,7 +62,7 @@ function defaultInitialData(
 
   switch (kind) {
     case 'text':
-      return { text: '' };
+      return { text: object.kind === 'section' ? label : '' };
     case 'sticker':
       return { stickerId: 'heart' };
     case 'ink':
@@ -193,5 +193,11 @@ export function initialGeometryPayload(
       : undefined;
   }
 
-  return validInitialData(bodyKind, payload.data) ? payload : undefined;
+  if (!validInitialData(bodyKind, payload.data)) {
+    return undefined;
+  }
+
+  return object.kind === 'section'
+    ? { ...payload, data: { ...payload.data, text: object.label } }
+    : payload;
 }

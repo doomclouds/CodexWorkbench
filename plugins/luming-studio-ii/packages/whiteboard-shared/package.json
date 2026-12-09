@@ -9,6 +9,7 @@
     "./asset-references": "./src/asset-references.ts",
     "./connector-route": "./src/connector-route.ts",
     "./rich-text": "./src/rich-text.ts",
+    "./section-title": "./src/section-title.ts",
     "./stickers": "./src/stickers.ts"
   },
   "scripts": {

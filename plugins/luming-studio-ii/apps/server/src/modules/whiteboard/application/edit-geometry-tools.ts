@@ -1,3 +1,4 @@
+import { normalizeSectionTitle } from '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
 import {
   arrangeSelection,
   canAdvanceVersion,
@@ -109,8 +110,9 @@ export function createSelectionSection(
   const { boardId } = scope.board;
   const parentsValid =
     validNewObjectId(sectionId) && !scope.writer.hasUsedObjectId(boardId, sectionId);
+  const label = normalizeSectionTitle(title);
 
-  if (selected.length < 2 || !parentsValid) {
+  if (selected.length < 2 || !parentsValid || label === undefined) {
     return { kind: 'rejected', reason: 'invalidEdit' };
   }
 
@@ -127,7 +129,6 @@ export function createSelectionSection(
   const ordered = scope.writer.listObjects(boardId);
   const scene = new Map(ordered.map((object) => [object.objectId, object]));
   const geometry = selectionFrame({ scene, selected }, true);
-  const label = title?.trim() || '分区';
   const parentId = commonParent(writable);
   const section: BoardObject = {
     objectId: sectionId,

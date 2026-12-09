@@ -9362,7 +9362,7 @@ function defaultInitialData(kind, object3) {
   const { label: label2 } = object3;
   switch (kind) {
     case "text":
-      return { text: "" };
+      return { text: object3.kind === "section" ? label2 : "" };
     case "sticker":
       return { stickerId: "heart" };
     case "ink":
@@ -9450,7 +9450,10 @@ function initialGeometryPayload(object3, payload) {
     const link = editLinkContent(object3.label, href);
     return link.kind === "updated" && link.label === object3.label ? { ...payload, data: link.data } : void 0;
   }
-  return validInitialData(bodyKind, payload.data) ? payload : void 0;
+  if (!validInitialData(bodyKind, payload.data)) {
+    return void 0;
+  }
+  return object3.kind === "section" ? { ...payload, data: { ...payload.data, text: object3.label } } : payload;
 }
 
 // src/modules/whiteboard/domain/geometry-attachments.ts
@@ -10774,6 +10777,11 @@ function arrangeSelection(selection, movable, preset) {
   return result;
 }
 
+// ../../packages/whiteboard-shared/src/section-title.ts
+function normalizeSectionTitle(title2) {
+  return typeof title2 === "string" ? title2.trim() || void 0 : void 0;
+}
+
 // src/modules/whiteboard/domain/geometry-style.ts
 var colorValue = /^(?:transparent|#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8})$/iu;
 var shapes2 = /* @__PURE__ */ new Set([
@@ -10802,8 +10810,9 @@ function validStylePatch(patch) {
   const fontFamily = patch.fontFamily === void 0 || patch.fontFamily.length <= 128 && !new RegExp("\\p{Cc}", "u").test(patch.fontFamily);
   const shape = patch.shapeForm === void 0 || patch.shapeForm === "text" || shapes2.has(patch.shapeForm);
   const alignment2 = patch.textAlign === void 0 || align.has(patch.textAlign);
-  const label2 = patch.label === void 0 || encoder4.encode(patch.label).byteLength <= maxLabelBytes;
-  return [palette2, stroke, fontSize, fontFamily, shape, alignment2, label2].every(Boolean) && Object.values(patch).some((value) => value !== void 0);
+  const { label: label2 } = patch;
+  const validLabel = label2 === void 0 || normalizeSectionTitle(label2) !== void 0 && encoder4.encode(label2).byteLength <= maxLabelBytes;
+  return [palette2, stroke, fontSize, fontFamily, shape, alignment2, validLabel].every(Boolean) && Object.values(patch).some((value) => value !== void 0);
 }
 function styleTouchesText(patch) {
   return [
@@ -10889,14 +10898,11 @@ function styledObject(object3, patch) {
   return {
     ...object3,
     kind: formOf(object3, patch.shapeForm),
-    label: patch.label === void 0 ? object3.label : sectionTitle(patch.label),
+    label: patch.label?.trim() ?? object3.label,
     geometryVersion: object3.geometryVersion + 1n,
     appearance: appearanceOf(object3, patch),
     detail: styledDetail(object3, patch)
   };
-}
-function sectionTitle(label2) {
-  return label2.trim() || "\u5206\u533A";
 }
 function styledText(current, patch) {
   const { textColor, fontSize, fontFamily, textAlign, label: label2, bold, italic } = patch;
@@ -10906,7 +10912,7 @@ function styledText(current, patch) {
     ...fontSize === void 0 ? {} : { fontSize },
     ...fontFamily === void 0 ? {} : { fontFamily },
     ...textAlign === void 0 ? {} : { align: textAlign },
-    ...label2 === void 0 ? {} : { text: sectionTitle(label2) },
+    ...label2 === void 0 ? {} : { text: label2.trim() },
     ...bold === void 0 ? {} : { bold },
     ...italic === void 0 ? {} : { italic }
   };
@@ -12145,7 +12151,8 @@ function orderWithSection(objects, selected, sectionId) {
 function createSelectionSection(scope2, selected, { sectionId, title: title2 }) {
   const { boardId } = scope2.board;
   const parentsValid = validNewObjectId(sectionId) && !scope2.writer.hasUsedObjectId(boardId, sectionId);
-  if (selected.length < 2 || !parentsValid) {
+  const label2 = normalizeSectionTitle(title2);
+  if (selected.length < 2 || !parentsValid || label2 === void 0) {
     return { kind: "rejected", reason: "invalidEdit" };
   }
   const ids = new Set(selected.map(({ objectId }) => objectId));
@@ -12157,7 +12164,6 @@ function createSelectionSection(scope2, selected, { sectionId, title: title2 }) 
   const ordered = scope2.writer.listObjects(boardId);
   const scene = new Map(ordered.map((object3) => [object3.objectId, object3]));
   const geometry = selectionFrame({ scene, selected }, true);
-  const label2 = title2?.trim() || "\u5206\u533A";
   const parentId = commonParent(writable);
   const section = {
     objectId: sectionId,
@@ -12347,10 +12353,15 @@ function linkedCreation(scope2, target2, targetPayload, attachment) {
     payloads: [targetPayload, connectorPayload]
   };
 }
-function createObject(scope2, { object: object3, payload, attachment }) {
-  if (!supportsGeometryCreation(object3.kind)) {
+function createObject(scope2, { object: draft, payload, attachment }) {
+  if (!supportsGeometryCreation(draft.kind)) {
     return reject("unsupportedKind");
   }
+  const label2 = draft.kind === "section" ? normalizeSectionTitle(draft.label) : draft.label;
+  if (label2 === void 0) {
+    return reject("invalidEdit");
+  }
+  const object3 = label2 === draft.label ? draft : { ...draft, label: label2 };
   if (!validateCreatedObject(object3) || scope2.writer.hasUsedObjectId(scope2.board.boardId, object3.objectId)) {
     return reject("invalidEdit");
   }
@@ -12846,8 +12857,13 @@ function updatedPayload({ writer: writer2, boardId, object: object3, current }, 
         operation.edits,
         (source2) => validTodoSource(writer2, boardId, source2)
       );
-    case "text":
-      return editTextContent(operation.data, current.data);
+    case "text": {
+      if (object3.kind !== "section") {
+        return editTextContent(operation.data, current.data);
+      }
+      const text3 = normalizeSectionTitle(operation.data.text);
+      return text3 === void 0 ? { kind: "rejected", reason: "invalidEdit" } : editTextContent({ ...operation.data, text: text3 }, current.data);
+    }
     case "table":
       return editTableContent(
         object3,

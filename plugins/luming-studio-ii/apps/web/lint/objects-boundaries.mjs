@@ -165,7 +165,9 @@ function allowedLibrary(file, family, specifier) {
     (stem(file) === resolve(objectsRoot, 'text/rich-text') &&
       specifier === '@codexworkbench/luming-studio-ii-whiteboard-shared/rich-text') ||
     (stem(file) === resolve(objectsRoot, 'sticker/sticker-catalog') &&
-      specifier === '@codexworkbench/luming-studio-ii-whiteboard-shared/stickers')
+      specifier === '@codexworkbench/luming-studio-ii-whiteboard-shared/stickers') ||
+    (stem(file) === resolve(objectsRoot, 'text/canvas-extension') &&
+      specifier === '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title')
   );
 }
 

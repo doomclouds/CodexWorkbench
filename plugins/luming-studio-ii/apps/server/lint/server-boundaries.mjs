@@ -399,6 +399,15 @@ const privateLibraries = new Map([
     sharedPrefix + 'stickers',
     new Set([catalog + 'domain/thumbnail-sticker', whiteboard + 'domain/export-svg-content']),
   ],
+  [
+    sharedPrefix + 'section-title',
+    new Set([
+      whiteboard + 'application/edit-content',
+      whiteboard + 'application/edit-geometry',
+      whiteboard + 'application/edit-geometry-tools',
+      whiteboard + 'domain/geometry-style',
+    ]),
+  ],
   ['eslint', new Set(['tests/contracts/server-lint.test'])],
 ]);
 

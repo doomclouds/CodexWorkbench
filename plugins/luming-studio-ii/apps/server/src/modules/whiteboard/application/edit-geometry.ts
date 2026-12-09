@@ -1,3 +1,4 @@
+import { normalizeSectionTitle } from '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
 import {
   adjacentShapeConnector,
   advanceGeometry,
@@ -229,11 +230,19 @@ function linkedCreation(
 
 function createObject(
   scope: GeometryScope,
-  { object, payload, attachment }: Create,
+  { object: draft, payload, attachment }: Create,
 ): BoardEditDecision {
-  if (!supportsGeometryCreation(object.kind)) {
+  if (!supportsGeometryCreation(draft.kind)) {
     return reject('unsupportedKind');
   }
+
+  const label = draft.kind === 'section' ? normalizeSectionTitle(draft.label) : draft.label;
+  if (label === undefined) {
+    return reject('invalidEdit');
+  }
+
+  const object = label === draft.label ? draft : { ...draft, label };
+
   if (
     !validateCreatedObject(object) ||
     scope.writer.hasUsedObjectId(scope.board.boardId, object.objectId)

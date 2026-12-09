@@ -1,3 +1,4 @@
+import { normalizeSectionTitle } from '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
 import {
   createContext,
   useContext,
@@ -209,9 +210,50 @@ function textPaintStyle({
   };
 }
 
+function displayText(kind: TextKind, text: string, label: string) {
+  if (kind === 'section') {
+    return normalizeSectionTitle(text) ?? normalizeSectionTitle(label) ?? '';
+  }
+
+  return text;
+}
+
+function displayedDraft(
+  kind: TextKind,
+  editing: boolean,
+  draft: string | undefined,
+  saved: string,
+) {
+  return editing || kind !== 'section' ? (draft ?? saved) : saved;
+}
+
+function SectionTitleNotice({
+  editing,
+  missingTitle,
+  onCancel,
+}: {
+  readonly editing: boolean;
+  readonly missingTitle: boolean;
+  readonly onCancel: () => void;
+}) {
+  if (!editing || !missingTitle) {
+    return null;
+  }
+
+  return (
+    <div className="studio-ui-canvas-text-failure" data-canvas-native="" data-canvas-controls="">
+      <StatusText message="请输入分区名称。" tone="error" announcement="assertive" />
+      <Button label="取消更名" variant="ghost" onActivate={onCancel} />
+    </div>
+  );
+}
+
 function automaticText(draft: TextDraft | undefined, kind: TextKind, allowed: boolean) {
   if (!allowed || !draft) {
     return undefined;
+  }
+  if (kind === 'section') {
+    return normalizeSectionTitle(draft.text);
   }
 
   return kind === 'text' && !draft.text.trim() ? undefined : draft.text;
@@ -314,6 +356,7 @@ function CanvasTextBody({
   const [closedRequest, setClosedRequest] = useState<number>();
   const [closedFormatRequest, setClosedFormatRequest] = useState<number>();
   const [failure, setFailure] = useState<SaveFailure>();
+  const [missingTitle, setMissingTitle] = useState(false);
   const [saving, setSaving] = useState<SaveMode>();
   const latestDraft = useRef<TextDraft | undefined>(undefined);
   const writeInFlight = useRef<SaveMode | undefined>(undefined);
@@ -322,6 +365,7 @@ function CanvasTextBody({
   const publishNotice = useContext(TextSaveNoticePublisher);
   const source = resolveSource(readTextSource(payload, object.label), receiptSource);
   const body = source?.body ?? { text: object.label };
+  const savedText = displayText(object.kind, body.text, object.label);
   const canMutate = canWriteText(id, readOnly, source);
   const {
     directlyEditable,
@@ -362,6 +406,7 @@ function CanvasTextBody({
     setClosedRequest(editRequest);
     setClosedFormatRequest(formatSequence);
     setFailure(undefined);
+    setMissingTitle(false);
   }
 
   function handleTextChange(text: string) {
@@ -373,8 +418,12 @@ function CanvasTextBody({
     const current = latestDraft.current;
     const base = current?.base ?? source;
     if (base) {
-      const matchesSaved = text === base.body.text && !writing;
+      const baseText = displayText(object.kind, base.body.text, object.label);
+      const matchesSaved = text === baseText && !writing;
       applyDraft(matchesSaved ? undefined : { base, text });
+      if (missingTitle && normalizeSectionTitle(text)) {
+        setMissingTitle(false);
+      }
     }
   }
 
@@ -397,13 +446,17 @@ function CanvasTextBody({
     }
 
     const active = latestDraft.current;
-    const attempt = textCommit(
-      mode,
-      active?.base ?? saved,
-      active?.text ?? saved.body.text,
-      object.kind,
-    );
-    const needsCommand = active || attempt.adjacent || attempt.clearsText;
+    const text = active?.text ?? displayText(object.kind, saved.body.text, object.label);
+    if (object.kind === 'section' && !normalizeSectionTitle(text)) {
+      if (mode !== 'autosave') {
+        setMissingTitle(true);
+      }
+      return undefined;
+    }
+
+    const attempt = textCommit(mode, active?.base ?? saved, text, object.kind);
+    const changed = Boolean(active) || text !== saved.body.text;
+    const needsCommand = changed || attempt.adjacent || attempt.clearsText;
     if (!needsCommand) {
       if (mode === 'close') {
         handleCloseEditor();
@@ -444,7 +497,12 @@ function CanvasTextBody({
       const receipt = await request({
         name: commitName,
         expectedVersion: base.version,
-        value: { text, baseText: base.body.text, adjacent, close },
+        value: {
+          text: object.kind === 'section' ? (normalizeSectionTitle(text) ?? text) : text,
+          baseText: base.body.text,
+          adjacent,
+          close,
+        },
       });
 
       const result = confirmedText(receipt, next);
@@ -547,7 +605,7 @@ function CanvasTextBody({
     >
       <div inert={finishing}>
         <TextObject
-          text={draft?.text ?? body.text}
+          text={displayedDraft(object.kind, editing, draft?.text, savedText)}
           label={editorLabel}
           editing={editing}
           readOnly={!writable}
@@ -564,6 +622,11 @@ function CanvasTextBody({
           onRequestEdit={canRequestDirectly ? () => setLocalEdit(true) : undefined}
         />
       </div>
+      <SectionTitleNotice
+        editing={editing}
+        missingTitle={missingTitle}
+        onCancel={handleCloseEditor}
+      />
       {!publishNotice && (
         <TextSaveNotice
           failure={failure}

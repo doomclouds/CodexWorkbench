@@ -164,6 +164,7 @@ interface WorkspaceSelectionBarProps {
   readonly onOpenMore: BoardAnchorAction;
   readonly onSelectAll: () => void;
   readonly onAnnotate?: () => void;
+  readonly onCreateSection: NonNullable<GeometryActionContext['onCreateSection']>;
   readonly onRenameSection?: GeometryActionContext['onRenameSection'];
   readonly clipboard?: GeometryActionContext['clipboard'];
   readonly textStyleById?: Parameters<typeof GeometrySelectionObjectControls>[0]['textStyleById'];
@@ -186,6 +187,7 @@ export function WorkspaceSelectionBar({
   onOpenMore,
   onSelectAll,
   onAnnotate,
+  onCreateSection,
   onRenameSection,
   clipboard,
   textStyleById,
@@ -220,6 +222,7 @@ export function WorkspaceSelectionBar({
             moreOpen={moreOpen}
             onSelectAll={onSelectAll}
             onAnnotate={onAnnotate}
+            onCreateSection={onCreateSection}
             onRenameSection={onRenameSection}
             clipboard={clipboard}
           />

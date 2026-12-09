@@ -13,6 +13,8 @@ const platform = 'src/platform/transport/index.ts';
 const integration = 'tests/integration/whiteboard-editor.test.tsx';
 const support = 'tests/support/app-mock.tsx';
 const protocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
+const sectionTitle = '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
+const sectionNameDialog = 'src/surfaces/whiteboard-editor/BoardSectionNameDialog.tsx';
 const connectorRoute = '@codexworkbench/luming-studio-ii-whiteboard-shared/connector-route';
 const connectorGeometry = 'src/ui/domain/canvas/connectors/geometry.ts';
 const connectorPath = 'src/ui/domain/canvas/connectors/path.ts';
@@ -87,6 +89,7 @@ const actualPages = [
 ].join('\n');
 
 const accepted = [
+  [sectionNameDialog, "import { normalizeSectionTitle } from '" + sectionTitle + "';"],
   [
     'src/data/whiteboard/protocol/svg-previews.ts',
     `import { WhiteboardService } from '${protocol}';`,
@@ -582,6 +585,16 @@ const rejected = [
     'the workbench preference UI cannot call the generated protocol',
     workbench,
     `import { BoardCatalogService } from '${catalogProtocol}';`,
+  ],
+  [
+    'an unrelated surface imports the section title contract',
+    surface,
+    "import { normalizeSectionTitle } from '" + sectionTitle + "';",
+  ],
+  [
+    'the section name dialog republishes the shared validation',
+    sectionNameDialog,
+    "export { normalizeSectionTitle } from '" + sectionTitle + "';",
   ],
   [
     'a whiteboard surface consumes the shared connector geometry directly',

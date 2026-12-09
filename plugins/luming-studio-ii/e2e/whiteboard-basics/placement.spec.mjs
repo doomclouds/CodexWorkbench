@@ -145,6 +145,7 @@ test("[WB-PLACE-02] 工具按钮与数字键放置文字、便签和反向分区
   const { board, canvas, box } = await openBoard(page, studio, "文字便签分区验收");
   const text = "abc 放置文字验收";
   const note = "放置便签验收";
+  const sectionTitle = "布局与阅读顺序";
   await canvas.press("3");
   await expect(tool(page, "文字")).toHaveAttribute("aria-pressed", "true");
   await clickAt(page, onCanvas(box, 240, 175));
@@ -165,13 +166,31 @@ test("[WB-PLACE-02] 工具按钮与数字键放置文字、便签和反向分区
   await canvas.press("4");
   await expect(tool(page, "分区")).toHaveAttribute("aria-pressed", "true");
   await drag(page, onCanvas(box, 584, 522), onCanvas(box, 282, 359));
+  const dialog = page.getByRole("dialog", { name: "创建分区", exact: true });
+  const name = dialog.getByRole("textbox", { name: "分区名称", exact: true });
+  const create = dialog.getByRole("button", { name: "创建分区", exact: true });
+  await expect(name).toBeFocused();
+  for (const invalid of ["", "   "]) {
+    await name.fill(invalid);
+    await create.click();
+    await expect(dialog.getByText("请输入分区名称。", { exact: true })).toBeVisible();
+    expect((await studio.readBoard(board)).objects).toHaveLength(2);
+  }
+  await screenshot(page, testInfo, "section-placement-requires-title");
+  await name.fill("  " + sectionTitle + "  ");
+  await create.click();
   await expectSelected(page);
   const saved = await expectSavedObjects(studio, board, 3);
   expect(saved.map(({ kind }) => kind).sort()).toEqual(["note", "section", "text"]);
+  expect(saved.find(({ kind }) => kind === "section")).toMatchObject({
+    label: sectionTitle,
+    text: sectionTitle,
+  });
   await screenshot(page, testInfo, "text-note-section-placement");
   await page.reload();
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await expect(page.getByText(note, { exact: true })).toBeVisible();
+  await expect(page.getByText(sectionTitle, { exact: true }).first()).toBeVisible();
   await observe(testInfo, "text-note-section", {
     objects: ["note", "section", "text"],
     textAfterReload: [text, note],

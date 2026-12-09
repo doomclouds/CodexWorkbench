@@ -14,6 +14,7 @@ const testDocument = 'tests/component/objects/DocumentObject.test.tsx';
 const documentSpecifier = '@codexworkbench/luming-studio-ii-web/ui/domain/objects/document';
 const editsProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 const stickerArtwork = '@codexworkbench/luming-studio-ii-whiteboard-shared/stickers';
+const sectionTitle = '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
 const richTextFormat = '@codexworkbench/luming-studio-ii-whiteboard-shared/rich-text';
 const editingFamilies = ['table', 'svg', 'sticker', 'media'];
 
@@ -157,6 +158,11 @@ const rejected = [
     "import { createClient } from '@modelcontextprotocol/sdk';",
   ],
   [
+    'an unrelated object imports section title validation',
+    source + 'todo/canvas-extension.tsx',
+    "import { normalizeSectionTitle } from '" + sectionTitle + "';",
+  ],
+  [
     'object bypasses the rich text format bridge',
     source + 'document/DocumentObject.tsx',
     "import { parseRichText } from '" + richTextFormat + "';",
@@ -193,6 +199,10 @@ for (const [name, filePath, text, rule = boundary] of rejected) {
 }
 
 const accepted = [
+  [
+    source + 'text/canvas-extension.tsx',
+    "import { normalizeSectionTitle } from '" + sectionTitle + "';",
+  ],
   [source + 'index.ts', "import { svgExtension } from './svg/index.js';"],
   [
     source + 'svg/canvas-extension.tsx',

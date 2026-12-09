@@ -21,7 +21,7 @@ export type GeometrySelectionAction =
   | { readonly kind: 'duplicate' }
   | { readonly kind: 'group' }
   | { readonly kind: 'ungroup' }
-  | { readonly kind: 'createSection' }
+  | { readonly kind: 'createSection'; readonly title: string }
   | { readonly kind: 'arrange'; readonly preset: WhiteboardArrangePreset }
   | {
       readonly kind: 'style';
@@ -271,7 +271,7 @@ export function selectionOperation(
     case 'group':
       return { kind: 'group', targets, groupId: commandId };
     case 'createSection':
-      return { kind: 'createSection', targets, sectionId: commandId };
+      return { ...action, targets, sectionId: commandId };
     case 'style':
       return {
         ...action,

@@ -1,3 +1,4 @@
+import { normalizeSectionTitle } from '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
 import type { BoardObjectStylePatch } from './geometry-parity.js';
 import type { Appearance, BoardObject, GeometryDetail, JsonObject } from './model.js';
 
@@ -36,11 +37,14 @@ export function validStylePatch(patch: BoardObjectStylePatch): boolean {
   const shape =
     patch.shapeForm === undefined || patch.shapeForm === 'text' || shapes.has(patch.shapeForm);
   const alignment = patch.textAlign === undefined || align.has(patch.textAlign);
-  const label =
-    patch.label === undefined || encoder.encode(patch.label).byteLength <= maxLabelBytes;
+  const { label } = patch;
+  const validLabel =
+    label === undefined ||
+    (normalizeSectionTitle(label) !== undefined &&
+      encoder.encode(label).byteLength <= maxLabelBytes);
 
   return (
-    [palette, stroke, fontSize, fontFamily, shape, alignment, label].every(Boolean) &&
+    [palette, stroke, fontSize, fontFamily, shape, alignment, validLabel].every(Boolean) &&
     Object.values(patch).some((value) => value !== undefined)
   );
 }
@@ -147,15 +151,11 @@ export function styledObject(object: BoardObject, patch: BoardObjectStylePatch):
   return {
     ...object,
     kind: formOf(object, patch.shapeForm),
-    label: patch.label === undefined ? object.label : sectionTitle(patch.label),
+    label: patch.label?.trim() ?? object.label,
     geometryVersion: object.geometryVersion + 1n,
     appearance: appearanceOf(object, patch),
     detail: styledDetail(object, patch),
   };
-}
-
-function sectionTitle(label: string): string {
-  return label.trim() || '分区';
 }
 
 export function styledText(current: JsonObject, patch: BoardObjectStylePatch): JsonObject {
@@ -167,7 +167,7 @@ export function styledText(current: JsonObject, patch: BoardObjectStylePatch): J
     ...(fontSize === undefined ? {} : { fontSize }),
     ...(fontFamily === undefined ? {} : { fontFamily }),
     ...(textAlign === undefined ? {} : { align: textAlign }),
-    ...(label === undefined ? {} : { text: sectionTitle(label) }),
+    ...(label === undefined ? {} : { text: label.trim() }),
     ...(bold === undefined ? {} : { bold }),
     ...(italic === undefined ? {} : { italic }),
   };

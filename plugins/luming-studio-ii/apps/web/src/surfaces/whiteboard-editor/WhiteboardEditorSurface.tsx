@@ -2,6 +2,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { WhiteboardReadyState, WhiteboardService } from '../../data/whiteboard/index.js';
 import { Button, StatePanel } from '../../ui/base/index.js';
 import {
+  type CanvasCreateIntent,
+  type CanvasEditIntent,
   type CanvasNativeSource,
   type CanvasObjectExtension,
   type CanvasProps,
@@ -19,6 +21,7 @@ import { textExtension, TextSaveNoticePublisher } from '../../ui/domain/objects/
 import type { BoardTool } from './BoardChrome.js';
 import { useSourceLabel } from './use-source-label.js';
 import { BoardDraftRecovery } from './BoardDraftRecovery.js';
+import { BoardSectionNameDialog } from './BoardSectionNameDialog.js';
 import { BoardSvgCreation, useBoardSvgCreation } from './BoardSvgCreation.js';
 import { BoardSvgSourceEditor, useBoardSvgSourceEditor } from './BoardSvgSourceEditor.js';
 import { BoardViewportTools } from './BoardViewportTools.js';
@@ -70,6 +73,10 @@ export interface WhiteboardEditorSurfaceProps {
 }
 
 type SceneProjection = NonNullable<ReturnType<typeof projectScene>>;
+
+type SectionCreation =
+  | { readonly kind: 'placement'; readonly intent: CanvasCreateIntent }
+  | { readonly kind: 'selection'; readonly ids: readonly string[] };
 
 function sourcePending(id: string | undefined, payloadById: ReadonlyMap<string, unknown>) {
   return id !== undefined && !payloadById.has(id);
@@ -200,6 +207,7 @@ function BoardWorkspace({
     useState<CanvasProps['nativeSourceRequest']>();
   const [sourceIssue, setSourceIssue] = useState<string>();
   const [linkCreation, setLinkCreation] = useState(false);
+  const [sectionCreation, setSectionCreation] = useState<SectionCreation>();
   const nextWelcomePlacement = useRef(0);
   const panels = useBoardPanels();
   const creation = useBoardSvgCreation();
@@ -240,6 +248,7 @@ function BoardWorkspace({
 
   function handleRoomAccessLost() {
     panels.closeAll();
+    setSectionCreation(undefined);
     annotation.reset();
     dismissMenu();
     clearFormatRequest();
@@ -492,6 +501,51 @@ function BoardWorkspace({
     setTool(nextTool);
   }
 
+  function handleCanvasEdit(intent: CanvasEditIntent) {
+    if (intent.kind === 'create' && intent.object.kind === 'section') {
+      setSectionCreation({ kind: 'placement', intent });
+    } else {
+      handleEdit(intent);
+    }
+  }
+
+  function handleCreateSection(ids: readonly string[]) {
+    setSectionCreation({ kind: 'selection', ids });
+  }
+
+  function handleSectionNamed(title: string) {
+    if (!sectionCreation || !canInsert) {
+      return;
+    }
+
+    setSectionCreation(undefined);
+    if (sectionCreation.kind === 'selection') {
+      geometry.handleSelectionAction({ kind: 'createSection', title }, sectionCreation.ids);
+      return;
+    }
+
+    const { intent } = sectionCreation;
+    const object = {
+      ...intent.object,
+      label: title,
+      metadata: { ...intent.object.metadata, text: title },
+    };
+    handleEdit({ ...intent, object });
+  }
+
+  function renderSectionNameDialog() {
+    if (sectionCreation) {
+      return (
+        <BoardSectionNameDialog
+          canSubmit={canInsert}
+          onConfirm={handleSectionNamed}
+          onClose={() => setSectionCreation(undefined)}
+          onRestoreFocus={focusCanvas}
+        />
+      );
+    }
+  }
+
   function handleAddDocument() {
     const object = documentExtension.placement;
     if (!object) {
@@ -528,6 +582,7 @@ function BoardWorkspace({
       onOpenMore={handleSelectionMenu}
       onSelectAll={selectAll}
       onAnnotate={annotation.onAnnotate}
+      onCreateSection={handleCreateSection}
       onRenameSection={onRenameSection}
       clipboard={clipboard.menu}
       textStyleById={textStyleById}
@@ -592,7 +647,7 @@ function BoardWorkspace({
             blankDoubleClickPlacement: textExtension.placement,
             editObjectRequest: objectEdit,
             formatObjectRequest,
-            onEditIntent: handleEdit,
+            onEditIntent: handleCanvasEdit,
             canWriteObject: content.canWriteObject,
             onObjectIntent: handleObjectIntent,
             downloadFile: features.downloadObjectFile,
@@ -859,10 +914,12 @@ function BoardWorkspace({
           onFit={handleManualFit}
           onSelectAll={selectAll}
           onRequestClose={dismissMenu}
+          onCreateSection={handleCreateSection}
           onRenameSection={onRenameSection}
           clipboard={clipboard.menu}
           returnFocus={focusCanvas}
         />
+        {renderSectionNameDialog()}
         {linkCreation && (
           <LinkDialog
             initial={newLink}

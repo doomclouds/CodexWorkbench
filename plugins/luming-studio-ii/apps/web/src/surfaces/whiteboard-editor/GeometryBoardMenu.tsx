@@ -15,6 +15,7 @@ export interface GeometryActionContext {
   readonly onAction: (action: GeometrySelectionAction, ids: readonly string[]) => void;
   readonly onFit?: (scope: 'board' | 'selection') => void;
   readonly onSelectAll?: () => void;
+  readonly onCreateSection?: (ids: readonly string[]) => void;
   readonly onRenameSection?: () => void;
   readonly clipboard?: {
     readonly copy?: () => void;
@@ -61,6 +62,7 @@ function boardMenuItems({
   canEdit,
   onFit,
   onSelectAll,
+  onCreateSection,
   onRenameSection,
   clipboard,
 }: GeometryActionContext): readonly ActionMenuItem[] {
@@ -93,7 +95,7 @@ function boardMenuItems({
 
   return [
     ...(renameSection ? [{ id: 'rename-section', label: '重命名分区', shortcut: 'F2' }] : []),
-    ...(canEdit && multiple
+    ...(onCreateSection && canEdit && multiple
       ? [{ id: 'createSection', label: '从选区创建分区', disabled: locked }]
       : []),
     { id: 'cut', label: '剪切', shortcut: 'Ctrl/⌘ X', disabled: blockGeometry || !clipboard?.cut },
@@ -126,7 +128,6 @@ function selectionAction(id: string): GeometrySelectionAction | undefined {
     case 'duplicate':
     case 'group':
     case 'ungroup':
-    case 'createSection':
       return { kind: id };
     case 'tidy':
       return { kind: 'arrange', preset: id };
@@ -144,6 +145,7 @@ export function GeometryBoardMenu(props: BoardMenuProps) {
     onAction,
     onFit,
     onSelectAll,
+    onCreateSection,
     onRenameSection,
     clipboard,
     onRequestClose,
@@ -153,6 +155,10 @@ export function GeometryBoardMenu(props: BoardMenuProps) {
     onRequestClose();
     if (id === 'copy' || id === 'cut' || id === 'paste') {
       clipboard?.[id]?.();
+      return;
+    }
+    if (id === 'createSection') {
+      onCreateSection?.(selection.map(({ id: objectId }) => objectId));
       return;
     }
     if (id === 'rename-section') {

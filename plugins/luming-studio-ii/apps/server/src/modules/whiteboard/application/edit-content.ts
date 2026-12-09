@@ -1,3 +1,4 @@
+import { normalizeSectionTitle } from '@codexworkbench/luming-studio-ii-whiteboard-shared/section-title';
 import {
   canAdvanceVersion,
   editDocumentContent,
@@ -187,8 +188,17 @@ function updatedPayload(
       return editTodoContent(current.data, operation.edits, (source) =>
         validTodoSource(writer, boardId, source),
       );
-    case 'text':
-      return editTextContent(operation.data, current.data);
+    case 'text': {
+      if (object.kind !== 'section') {
+        return editTextContent(operation.data, current.data);
+      }
+
+      const text = normalizeSectionTitle(operation.data.text);
+
+      return text === undefined
+        ? { kind: 'rejected', reason: 'invalidEdit' }
+        : editTextContent({ ...operation.data, text }, current.data);
+    }
     case 'table':
       return editTableContent(
         object,

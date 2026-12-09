@@ -270,11 +270,32 @@ test("[WB-ORG-03] 从选区建立分区，改名并拖动标题保留内部对�
   const board = await studio.seedBasicBoard({ title: "分区与成员", objects: looseShapes });
   await page.goto(board.url);
   await selectObjects(page, studio, ["shape-a", "shape-b"]);
-  await contextAction(page, center(await visibleBox(page, studio, "shape-a")), "从选区创建分区");
+  const selection = (await readCanvas(page, studio)).selection;
+  const before = await studio.readBoard(board);
+  const point = center(await visibleBox(page, studio, "shape-a"));
+  const dialog = page.getByRole("dialog", { name: "创建分区", exact: true });
+  const name = dialog.getByRole("textbox", { name: "分区名称", exact: true });
+  const create = dialog.getByRole("button", { name: "创建分区", exact: true });
+  await contextAction(page, point, "从选区创建分区");
+  await expect(name).toBeFocused();
+  await create.click();
+  await expect(dialog.getByText("请输入分区名称。", { exact: true })).toBeVisible();
+  await name.fill("   ");
+  await create.click();
+  await expect(dialog).toBeVisible();
+  expect(await studio.readBoard(board)).toEqual(before);
+  await screenshot(page, testInfo, "section-selection-requires-title");
+  await name.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect((await readCanvas(page, studio)).selection).toEqual(selection);
+
+  await contextAction(page, point, "从选区创建分区");
+  await name.fill("  项目资源  ");
+  await create.click();
   await expect.poll(async () => Boolean(sectionOf(await studio.readBoard(board)))).toBe(true);
   const created = await studio.readBoard(board);
   const section = sectionOf(created);
-  expect(section.transparent).toBe(true);
+  expect(section).toMatchObject({ transparent: true, label: "项目资源", text: "项目资源" });
   expect(created.objects.findIndex(({ id }) => id === section.id)).toBeLessThan(
     created.objects.findIndex(({ id }) => id === "shape-a"),
   );
@@ -282,13 +303,24 @@ test("[WB-ORG-03] 从选区建立分区，改名并拖动标题保留内部对�
   await page.keyboard.press("Escape");
   await contextAction(page, await titlePoint(), /^重命名分区(?:\s|$)/u);
   const titleEntry = page.getByRole("textbox", { name: "编辑文字", exact: true });
-  await titleEntry.fill("已经确认的分区");
+  for (const invalid of ["", "   "]) {
+    await titleEntry.fill(invalid);
+    await titleEntry.press("Enter");
+    await expect(page.getByText("请输入分区名称。", { exact: true })).toBeVisible();
+    expect(await studio.readBoard(board)).toEqual(created);
+  }
+  await screenshot(page, testInfo, "section-rename-requires-title");
+  await titleEntry.fill("  已经确认的分区  ");
   await titleEntry.press("Enter");
   await expect
     .poll(async () => sectionOf(await studio.readBoard(board)).label)
     .toBe("已经确认的分区");
   await expect(titleEntry).toHaveCount(0);
   const renamed = await studio.readBoard(board);
+  expect(sectionOf(renamed)).toMatchObject({
+    label: "已经确认的分区",
+    text: "已经确认的分区",
+  });
   await page.keyboard.press("Escape");
   await drag(page, await titlePoint(), { x: 62, y: 42 });
   const moved = await settledMove(studio, board, renamed, section.id);
@@ -307,6 +339,55 @@ test("[WB-ORG-03] 从选区建立分区，改名并拖动标题保留内部对�
       .map(({ id }) => id),
   });
   await screenshot(page, testInfo, "section-reopened");
+});
+
+test("[WB-ORG-11] 历史白板中的无标题分区可以补名并在重开后显示", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const oldSection = {
+    id: "legacy-section",
+    kind: "section",
+    label: "",
+    x: 80,
+    y: 90,
+    width: 420,
+    height: 300,
+    transparent: true,
+  };
+  const board = await studio.seedBasicBoard({
+    title: "历史白板的分区补名",
+    objects: [oldSection, { ...looseShapes[0], parentId: oldSection.id }],
+  });
+  const old = await studio.readBoard(board);
+  expect(sectionOf(old)).toMatchObject({ label: "", text: "" });
+  await page.goto(board.url);
+  await contextAction(
+    page,
+    await sectionTitlePoint(page, studio, oldSection.id),
+    /^重命名分区(?:\s|$)/u,
+  );
+  const editor = page.getByRole("textbox", { name: "编辑文字", exact: true });
+  await editor.fill("验收与恢复");
+  await editor.press("Enter");
+  await expect
+    .poll(async () => sectionOf(await studio.readBoard(board)))
+    .toMatchObject({
+      label: "验收与恢复",
+      text: "验收与恢复",
+    });
+  const saved = await studio.readBoard(board);
+  expect(saved.revision).toBe(old.revision + 1);
+  expect(objectFor(saved, "shape-a").parentId).toBe(oldSection.id);
+  await page.reload();
+  await expect(page.getByText("验收与恢复", { exact: true }).first()).toBeVisible();
+  await screenshot(page, testInfo, "repaired-legacy-section");
+  await observe(testInfo, "repaired-section-title", {
+    revision: saved.revision,
+    objectId: oldSection.id,
+    label: sectionOf(saved).label,
+    text: sectionOf(saved).text,
+  });
 });
 
 function lockState(board) {

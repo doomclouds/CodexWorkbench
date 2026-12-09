@@ -77,9 +77,19 @@ test('groups and ungroups the selected objects through geometry CAS', async () =
 });
 
 test('inserts a transparent section behind the selection and persists a bounded rename', async () => {
+  for (const [index, title] of [undefined, '', ' \t '].entries()) {
+    const rejected = await edit('draw-section-invalid-' + index, {
+      case: 'createSection',
+      value: { sectionId, title, targets: targets(0n) },
+    });
+    expect(rejected.receipt?.outcome).toMatchObject({
+      case: 'rejected',
+      value: { reason: BoardEditRejectionReason.INVALID_EDIT },
+    });
+  }
   const created = await edit('draw-section', {
     case: 'createSection',
-    value: { sectionId, title: 'Overview', targets: targets(0n) },
+    value: { sectionId, title: ' Overview ', targets: targets(0n) },
   });
   expect(created.receipt?.outcome).toMatchObject({
     case: 'applied',
@@ -100,18 +110,23 @@ test('inserts a transparent section behind the selection and persists a bounded 
 
   const title = '设计总览';
   const target = { objectId: sectionId, expectedGeometryVersion: 0n };
-  const tooLarge = await edit('section-name-large', {
-    case: 'style',
-    value: { targets: [{ target }], patch: { label: '界'.repeat(1400) } },
-  });
-  expect(tooLarge.receipt?.outcome).toMatchObject({
-    case: 'rejected',
-    value: { reason: BoardEditRejectionReason.INVALID_EDIT },
-  });
+  for (const [index, label] of ['', ' \t ', '界'.repeat(1400)].entries()) {
+    const rejected = await edit('section-name-invalid-' + index, {
+      case: 'style',
+      value: { targets: [{ target, expectedPayloadVersion: 0n }], patch: { label } },
+    });
+    expect(rejected.receipt?.outcome).toMatchObject({
+      case: 'rejected',
+      value: { reason: BoardEditRejectionReason.INVALID_EDIT },
+    });
+  }
 
   const renamed = await edit('section-name', {
     case: 'style',
-    value: { targets: [{ target }], patch: { label: title } },
+    value: {
+      targets: [{ target, expectedPayloadVersion: 0n }],
+      patch: { label: ' ' + title + ' ' },
+    },
   });
   expect(renamed.receipt?.outcome.case).toBe('applied');
 
@@ -170,6 +185,7 @@ test('draws a selection frame around locked content without reparenting that con
     case: 'createSection',
     value: {
       sectionId,
+      title: 'Locked content',
       targets: [shapeId, lockedId].map((objectId) => ({ objectId, expectedGeometryVersion: 0n })),
     },
   });

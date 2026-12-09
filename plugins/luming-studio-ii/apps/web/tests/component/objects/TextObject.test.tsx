@@ -97,6 +97,43 @@ describe('registered canvas text objects', () => {
     expect(props.request).not.toHaveBeenCalled();
   });
 
+  it('shows the saved section name when a legacy payload caption is blank', async () => {
+    const props = textViewProps();
+    const object = { ...props.object, kind: 'section' as const, label: '资源目录' };
+    const payload = { version: 12, value: { text: '  ' } };
+    await act(async () =>
+      root.render(
+        <CanvasText {...props} object={object} payload={payload} editRequest={undefined} />,
+      ),
+    );
+    expect(host.textContent).toBe('资源目录');
+    expect(props.request).not.toHaveBeenCalled();
+  });
+
+  it('keeps the current section title until a valid trimmed name is committed', async () => {
+    const props = textViewProps();
+    const object = { ...props.object, kind: 'section' as const };
+    const request = vi.fn<TextViewProps['request']>().mockResolvedValue({
+      ok: true,
+      payload: { version: 13, value: { text: '协议目录' } },
+    });
+    await act(async () => root.render(<CanvasText {...props} object={object} request={request} />));
+    await replaceText('  ');
+    await key('Enter');
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('请输入分区名称。');
+    expect(request).not.toHaveBeenCalled();
+
+    await replaceText(' 协议目录 ');
+    await key('Enter');
+    expect(request).toHaveBeenCalledExactlyOnceWith({
+      expectedVersion: 12,
+      name: 'text.commit',
+      value: { text: '协议目录', baseText: '已保存内容', adjacent: false, close: true },
+    });
+    expect(host.querySelector('[role="textbox"]')).toBeNull();
+    expect(host.textContent).toBe('协议目录');
+  });
+
   it('submits intentionally cleared text with the actual payload version and closes after receipt', async () => {
     const props = textViewProps();
     const retention = vi.fn<(retain: boolean) => void>();
