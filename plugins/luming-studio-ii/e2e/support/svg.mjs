@@ -141,6 +141,7 @@ export function readSvgBodies(page) {
       }
       return {
         backgroundColor,
+        viewportOverflow: getComputedStyle(body.parentElement).overflow,
         statusColor: status && getComputedStyle(status).color,
         ready: Boolean(image?.complete && image.naturalWidth),
         format,

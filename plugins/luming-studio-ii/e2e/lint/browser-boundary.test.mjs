@@ -427,6 +427,15 @@ test("isolates the deleted folder seeds and tag refresh observer", async () => {
   );
 });
 
+test("keeps two-pane scroll fixture seeding in the scrollbar scenario", async () => {
+  const call = scenario("  await studio.seedWorkbenchScroll(18);");
+  assert.deepEqual(await messages(call, "workbench/scrollbar.spec.mjs"), []);
+  assert.deepEqual(
+    (await messages(call, "workbench/folders.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod"],
+  );
+});
+
 test("keeps same-name recycled work seeding in the recycle-bin page scenarios", async () => {
   const seed = scenario('  await studio.seedSameNameRecycledWorks("同名白板");');
   assert.deepEqual(await messages(seed, "recycle-bin/page.spec.mjs"), []);

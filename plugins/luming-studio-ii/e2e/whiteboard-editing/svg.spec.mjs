@@ -343,3 +343,62 @@ test("[EDIT-SVG-11] 全屏观看远隔的多张图解时显示原 SVG", async ({
   await expect.poll(() => previewFormats(page)).toEqual(["svg", "svg"]);
   await screenshot(page, testInfo, "svg-multiple-originals-in-fullscreen");
 });
+
+test("[EDIT-SVG-12] 暗色白板以 49% 重开时 SVG 纸面边缘没有滚动条", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const figures = [
+    ...diagrams,
+    ...diagrams.map((item) => ({
+      ...item,
+      id: item.id + "-below",
+      label: item.label + " · 下排",
+      y: item.y + 475,
+    })),
+  ];
+  const board = await studio.seedSvgBoard("SVG 重开边缘检查", figures);
+  await page.goto(board.url);
+
+  async function readAt49Percent(checkpoint) {
+    const zoom = button(page, "缩放菜单");
+    await zoom.click();
+    await page.getByRole("menuitem", { name: "50%", exact: true }).click();
+    const { bounds } = await readCanvas(page, studio);
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.keyboard.down("Control");
+    try {
+      await page.mouse.wheel(0, 13);
+    } finally {
+      await page.keyboard.up("Control");
+    }
+    await expect(zoom).toHaveText("49%");
+    await expect.poll(() => svgReadiness(page)).toEqual([true, true, true, true]);
+    const bodies = await readSvgBodies(page);
+    const paint = await Promise.all(
+      figures.map(({ id }) =>
+        inspectCanvasObjectPaint(page, studio, id, {
+          paper: [245, 245, 245],
+          seam: [109, 104, 99],
+        }),
+      ),
+    );
+    await screenshot(page, testInfo, checkpoint);
+    await observe(testInfo, checkpoint, { bodies, paint });
+    return { bodies, paint };
+  }
+
+  const before = await readAt49Percent("svg-edges-before-reopen");
+  await page.reload();
+  const after = await readAt49Percent("svg-edges-after-reopen");
+  for (const { bodies, paint } of [before, after]) {
+    expect(bodies.map(({ fits, viewportOverflow }) => ({ fits, viewportOverflow }))).toEqual(
+      Array(4).fill({ fits: true, viewportOverflow: "clip" }),
+    );
+
+    for (const { counts } of paint) {
+      expect(counts.paper).toBeGreaterThan(1200);
+      expect(counts.seam).toBeLessThan(100);
+    }
+  }
+});

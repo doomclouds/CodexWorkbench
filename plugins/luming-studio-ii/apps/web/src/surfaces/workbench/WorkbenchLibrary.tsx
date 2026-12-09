@@ -22,6 +22,7 @@ import type {
 import { NewWorkCards } from './WorkbenchCards.js';
 import { FolderPageStatus, FolderPath } from './WorkbenchFolders.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
+import { WorkbenchScrollArea } from './WorkbenchScrollArea.js';
 import { useLibraryPage, workbenchLibraryName, type FolderLibrary } from './folder-library.js';
 import type { WorkbenchLayout } from './preferences.js';
 import type { WorkFolderDrag } from './useBoardFolderMove.js';
@@ -584,13 +585,33 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
 }
 
 export function WorkbenchLibrary(tree: FolderTreeProps) {
+  const directory = (
+    <nav className="studio-workbench-directory" aria-label={workbenchLibraryName + '目录'}>
+      <FolderBranch tree={tree} />
+    </nav>
+  );
+
   return (
     <section className="studio-workbench-library" data-layout={tree.layout} aria-label="全部作品">
-      <nav className="studio-workbench-directory" aria-label={workbenchLibraryName + '目录'}>
-        <FolderBranch tree={tree} />
-      </nav>
-      {tree.layout === 'grid' && <FolderCards tree={tree} />}
-      {tree.layout === 'list' && tree.filterActive && tree.projectWorks}
+      {tree.layout === 'grid' ? (
+        <>
+          <WorkbenchScrollArea
+            className="studio-workbench-directory-pane"
+            label="目录区域"
+            scrollbarLabel="目录滚动条"
+          >
+            {directory}
+          </WorkbenchScrollArea>
+          <WorkbenchScrollArea label="当前文件夹作品" scrollbarLabel="当前文件夹滚动条">
+            <FolderCards tree={tree} />
+          </WorkbenchScrollArea>
+        </>
+      ) : (
+        <>
+          {directory}
+          {tree.filterActive && tree.projectWorks}
+        </>
+      )}
     </section>
   );
 }

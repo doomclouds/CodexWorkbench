@@ -28,6 +28,7 @@ interface ScrollbarDrag {
 }
 
 interface WorkbenchScrollbarProps {
+  label: string;
   viewportId: string;
   viewportRef: RefObject<HTMLDivElement | null>;
   contentRef: RefObject<HTMLDivElement | null>;
@@ -39,7 +40,12 @@ function releasePointer(thumb: HTMLDivElement, pointerId: number) {
   }
 }
 
-function WorkbenchScrollbar({ viewportId, viewportRef, contentRef }: WorkbenchScrollbarProps) {
+function WorkbenchScrollbar({
+  label,
+  viewportId,
+  viewportRef,
+  contentRef,
+}: WorkbenchScrollbarProps) {
   const thumbRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<ScrollbarDrag>(undefined);
   const [metrics, setMetrics] = useState<ScrollMetrics>();
@@ -250,7 +256,7 @@ function WorkbenchScrollbar({ viewportId, viewportRef, contentRef }: WorkbenchSc
           className="studio-workbench-scroll-thumb"
           role="scrollbar"
           tabIndex={0}
-          aria-label="作品滚动条"
+          aria-label={label}
           aria-controls={viewportId}
           aria-orientation="vertical"
           aria-valuemin={0}
@@ -272,9 +278,13 @@ function WorkbenchScrollbar({ viewportId, viewportRef, contentRef }: WorkbenchSc
 export function WorkbenchScrollArea({
   children,
   className,
+  label = '作品区域',
+  scrollbarLabel = '作品滚动条',
 }: {
   children: ReactNode;
   className?: string;
+  label?: string;
+  scrollbarLabel?: string;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -291,10 +301,11 @@ export function WorkbenchScrollArea({
         id={viewportId}
         className="studio-workbench-scroll-viewport"
         role="region"
-        aria-label="作品区域"
+        aria-label={label}
         tabIndex={0}
       >
         <WorkbenchScrollbar
+          label={scrollbarLabel}
           viewportId={viewportId}
           viewportRef={viewportRef}
           contentRef={contentRef}

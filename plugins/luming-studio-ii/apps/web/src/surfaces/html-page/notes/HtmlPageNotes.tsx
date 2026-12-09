@@ -221,12 +221,16 @@ function NotesSession({
     setNotice('');
   }
 
-  function handleHideDraft() {
+  function handleDismissDraft() {
     if (busy) {
       return;
     }
 
-    setDraftHidden(true);
+    if (text.trim() || steps.trim()) {
+      setDraftHidden(true);
+    } else {
+      clearDraft();
+    }
   }
 
   function handleCancelDraft() {
@@ -238,6 +242,7 @@ function NotesSession({
   }
 
   function renderEdit() {
+    const selectionLayer = pointAnchor?.parentElement;
     function save() {
       run(async (signal) => {
         if (!selection || !createCommandId || !service.createNote) {
@@ -308,7 +313,7 @@ function NotesSession({
             portalRoot={pointAnchor.closest<HTMLElement>('.studio-html-page')}
             placement={selection.side}
             restoreFocus={() =>
-              pointAnchor.parentElement
+              selectionLayer
                 ?.querySelector<HTMLElement>('.html-note-overlay')
                 ?.focus({ preventScroll: true })
             }
@@ -317,7 +322,7 @@ function NotesSession({
                 return;
               }
 
-              handleHideDraft();
+              handleDismissDraft();
             }}
           >
             <div
@@ -341,7 +346,7 @@ function NotesSession({
                     .filter(Boolean)
                     .join(' · '),
                   closeIcon: <X size={15} />,
-                  onClose: handleHideDraft,
+                  onClose: handleDismissDraft,
                 }}
                 disabled={busy}
                 submitDisabled={!createCommandId || !service.createNote}

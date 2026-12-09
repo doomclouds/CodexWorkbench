@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 提交前审查"
-  short_description: "提交前先查架构与 Lint，再查具体代码，两次审查的问题一起报告"
-  default_prompt: "请用 $luming-pre-commit-review 审查我准备提交的改动，先查架构与 Lint，再查代码，按影响列出发现的问题。"
+  short_description: "提交前先查架构与 Lint，再查具体代码，分别给出两轮结论"
+  default_prompt: "请用 $luming-pre-commit-review 审查我准备提交的改动，先查架构与 Lint，再查代码。请分别给出两轮结论，按影响列出发现的问题。"
 policy:
   allow_implicit_invocation: false

@@ -209,6 +209,26 @@ export async function seedProjectLibrary(runtime, { unassigned = false } = {}) {
   return { pageId: merchantPage.pageId, sketchId: sketch.boardId };
 }
 
+export async function seedWorkbenchScroll(runtime, directoryCount) {
+  const { board, call, catalog, folder } = libraryFixture(runtime);
+  const projectName = "滚动验收项目";
+  const hostRef = { hostId: "local", projectId: randomUUID(), label: projectName };
+  await board("滚动验收白板 01", { hostRef });
+  const { project } = await call(catalog.resolveProject, { hostRef });
+  assert.ok(project?.projectId);
+
+  for (let index = 2; index <= 24; index += 1) {
+    const title = "滚动验收白板 " + String(index).padStart(2, "0");
+    await board(title, { projectId: project.projectId });
+  }
+
+  for (let index = 1; index <= directoryCount; index += 1) {
+    await folder("资料目录 " + String(index).padStart(2, "0"), {});
+  }
+
+  return projectName;
+}
+
 export async function seedSameNameRecycledWorks(runtime, title) {
   const { board, call, catalog, outcome, BoardLifecycleAction } = libraryFixture(runtime);
   const { BoardSortOrder } = requireServer(

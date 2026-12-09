@@ -8,6 +8,7 @@ import {
   seedFolderRecovery,
   seedProjectLibrary,
   seedSameNameRecycledWorks,
+  seedWorkbenchScroll,
 } from "./project-library.mjs";
 import { launchStudio } from "./runtime.mjs";
 import { readPreparedSvgPreviews, seedSvgBoard } from "./svg.mjs";
@@ -77,6 +78,7 @@ export const test = base.extend({
           ...createHtmlPageFixtures(runtime),
           seedBoards: (descriptors) => seedBoards(edition, runtime, descriptors),
           seedProjectLibrary: (options) => seedProjectLibrary(runtime, options),
+          seedWorkbenchScroll: (directoryCount) => seedWorkbenchScroll(runtime, directoryCount),
           seedFolderRecovery: () => seedFolderRecovery(runtime),
           seedFolderPurge: () => seedFolderPurge(runtime),
           seedSameNameRecycledWorks: (title) => seedSameNameRecycledWorks(runtime, title),

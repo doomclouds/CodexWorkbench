@@ -187,6 +187,10 @@
   user-select: text;
 }
 
+.studio-ui-canvas-object--svg > .studio-ui-canvas-native-content {
+  overflow: clip;
+}
+
 .studio-ui-canvas-native-content[inert] {
   pointer-events: none;
 }

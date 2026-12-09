@@ -644,6 +644,53 @@ async function markReviewControl(page, target, text) {
   await saveReviewNote(page, text);
 }
 
+test("[WB-HTML-WORK-12] Esc 取消空备注后重进不留草稿气泡，已保存备注仍可见", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const work = await openReviewPage(page, studio);
+  const save = button(htmlPageFrame(page), "保存申请");
+  const annotation = button(page, "备注");
+  const overlay = page.getByRole("button", { name: /框选备注位置/ });
+  const draft = page.getByRole("textbox", { name: "备注内容" });
+  const marker = page.getByText("我", { exact: true });
+  const list = page.getByRole("dialog", { name: "所有备注" });
+
+  await test.step("取消空备注，重新进入并对照空列表", async () => {
+    await annotation.click();
+    const area = await save.boundingBox();
+    await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2);
+    await expect(draft).toHaveValue("");
+    await expect(marker).toBeVisible();
+    await draft.press("Escape");
+    await expect(draft).toBeHidden();
+    await expect(overlay).toBeFocused();
+    await annotation.click();
+    await expect(overlay).toBeHidden();
+    await annotation.click();
+    await expect(overlay).toBeVisible();
+    const leftoverMarker = await marker.isVisible();
+    await screenshot(page, testInfo, "html-empty-note-reentered");
+    await button(page, "备注列表").click();
+    await expect(list.getByText("还没有备注", { exact: true })).toBeVisible();
+    expect(await studio.readHtmlPageNotes(work)).toHaveLength(0);
+    await screenshot(page, testInfo, "html-empty-note-list");
+    expect(leftoverMarker).toBe(false);
+    await button(list, "关闭所有备注").click();
+  });
+
+  await test.step("保存正常备注并对照页面针点和备注列表", async () => {
+    const text = "核对保存按钮";
+    await markReviewControl(page, save, text);
+    await button(page, "关闭备注").click();
+    await expect(button(page, "备注 · " + text)).toBeInViewport();
+    await button(page, "备注列表").click();
+    await expect(button(list, "展开备注 · " + text)).toBeVisible();
+    expect(await studio.readHtmlPageNotes(work)).toMatchObject([{ text }]);
+    await screenshot(page, testInfo, "html-submitted-note-survives");
+  });
+});
+
 test("[WB-HTML-WORK-06] 同一页面连续新建并解决两条备注", async ({ page, studio }, testInfo) => {
   const work = await openReviewPage(page, studio);
   const save = button(htmlPageFrame(page), "保存申请");

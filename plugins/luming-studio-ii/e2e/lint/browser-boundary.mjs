@@ -54,6 +54,7 @@ const scopedFixtureMethods = new Map(
     ],
     ["seedFolderRecovery", ["recycle-bin/folders"]],
     ["seedFolderPurge", ["recycle-bin/folders"]],
+    ["seedWorkbenchScroll", ["workbench/scrollbar"]],
     ["seedSameNameRecycledWorks", ["recycle-bin/page"]],
     ["readHtmlPageNotes", ["workbench/html-pages"]],
     ["saveHtmlPage", ["workbench/html-pages"]],
