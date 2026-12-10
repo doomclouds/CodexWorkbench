@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import type { HtmlPageNote, HtmlPageNoteTarget } from '../../../data/html-pages/index.js';
-import type { LocatedHtmlTarget } from '../HtmlPagePreview.js';
+import type { LocatedHtmlTarget } from './HtmlPagePreview.js';
 
-type Area = Pick<HtmlPageNote, 'x' | 'y' | 'width' | 'height'>;
+export interface HtmlPageContextArea {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+type Area = HtmlPageContextArea;
 interface LocatedSelection {
   targets: readonly LocatedHtmlTarget[];
   viewportWidth: number;
@@ -13,7 +19,6 @@ export type LocateTargets = (area: Area) => Promise<LocatedSelection>;
 export interface Selection extends LocatedSelection {
   area: Area;
   side: 'left' | 'right';
-  vertical: 'top' | 'bottom';
 }
 
 function point(e: PointerEvent<HTMLDivElement>): Area {
@@ -38,7 +43,7 @@ function between(a: Area, b: Area): Area {
 function Highlight({ area }: { area: Area }) {
   return (
     <span
-      className="html-note-target"
+      className="html-context-target"
       style={{
         left: area.x * 100 + '%',
         top: area.y * 100 + '%',
@@ -46,25 +51,6 @@ function Highlight({ area }: { area: Area }) {
         height: area.height * 100 + '%',
       }}
     />
-  );
-}
-
-export function NoteContext({ targets }: { targets: readonly HtmlPageNoteTarget[] }) {
-  return (
-    <div className="html-note-context">
-      {targets.length === 0 && <span>仅记录画面位置，请补充复现步骤。</span>}
-      {targets.map((t, i) => (
-        <div key={i}>
-          <strong>{t.tag}</strong> {t.excerpt}
-          <br />
-          <code>
-            {t.nodeId && !t.selector.includes(t.nodeId)
-              ? t.nodeId + ' · ' + t.selector
-              : t.selector}
-          </code>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -79,7 +65,7 @@ function focusOverlay(node: HTMLDivElement | null) {
   node?.focus({ preventScroll: true });
 }
 
-export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
+export function HtmlTargetSelection({ selection, locate, onSelect, onClose }: Props) {
   const start = useRef<Area | null>(null);
   const request = useRef(0);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -130,7 +116,7 @@ export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
     }, 65);
   }
 
-  function choose(area: Area, x: number, y: number) {
+  function choose(area: Area, x: number) {
     clearHover();
     const id = request.current;
     setMessage('正在定位…');
@@ -146,7 +132,6 @@ export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
           area: chosen,
           ...located,
           side: x < 0 ? 'right' : 'left',
-          vertical: y < 0 ? 'bottom' : 'top',
         });
         setMessage('点击或拖动框选 · Esc 取消');
         setDrag(undefined);
@@ -172,15 +157,14 @@ export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
     choose(
       area.width * rect.width >= 4 && area.height * rect.height >= 4 ? area : here,
       event.clientX - stage.left - stage.width / 2,
-      event.clientY - stage.top - stage.height / 2,
     );
   }
 
   return (
     <div
-      className="html-note-overlay"
+      className="html-context-overlay"
       role="button"
-      aria-label="点击或拖动框选备注位置，按 Enter 选择整个画面"
+      aria-label="点击或拖动框选内容，按 Enter 选择整个画面"
       tabIndex={0}
       ref={focusOverlay}
       onPointerDown={(event) => {
@@ -207,11 +191,12 @@ export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
         }
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !selection) {
           onClose();
         }
-        if (event.key === 'Enter') {
-          choose({ x: 0, y: 0, width: 1, height: 1 }, 0, 0);
+        if (event.key === 'Enter' && !selection) {
+          event.preventDefault();
+          choose({ x: 0, y: 0, width: 1, height: 1 }, 0);
         }
       }}
     >
@@ -221,7 +206,7 @@ export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
         <>
           <Highlight area={hover.target.rect} />
           <span
-            className="html-note-hint"
+            className="html-context-hint"
             role="tooltip"
             style={{
               left: 'clamp(8px, ' + (hover.x + 12) + 'px, 100vw - 248px)',
@@ -234,7 +219,7 @@ export function NoteSelection({ selection, locate, onSelect, onClose }: Props) {
         </>
       )}
       {!selection && !hover && (
-        <span className="html-note-help" role="status">
+        <span className="html-context-help" role="status">
           {message}
         </span>
       )}

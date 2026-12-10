@@ -19,7 +19,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, test } from 'vitest';
 import { createStudioMcpServer } from '../../src/entrypoints/mcp/index.js';
-import { actorHeader } from '../support/whiteboard-client.js';
+import { actorHeader, callWhiteboard } from '../support/whiteboard-client.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const http = useWhiteboardTestServer((request) => {
@@ -962,10 +962,10 @@ test('creates and reads an independent HTML page through MCP while the workbench
 
     const noteMethod = HtmlPageService.method.createHtmlPageNote;
     const targets = [{ nodeId: 'ok', selector: '#submit', tag: 'button', excerpt: '提交' }];
-    const annotated = await catalogPanelRequest(studio, noteMethod, {
+    const { note } = await callWhiteboard(http.address, owner, noteMethod, {
       pageId,
       revision: 0n,
-      commandId: 'annotate',
+      commandId: 'legacy-html-attachment',
       text: 'review',
       viewportWidth: 390,
       viewportHeight: 640,
@@ -973,8 +973,6 @@ test('creates and reads an independent HTML page through MCP while the workbench
       height: 1,
       targets,
     });
-    expect(annotated.status).toBe(200);
-    const { note } = fromBinary(noteMethod.output, Buffer.from(annotated.body, 'base64'));
     const readNote = { action: 'note', pageId, noteId: note?.noteId };
     const response = await studio.call('html_page_read', readNote);
     expect(response.structuredContent).toMatchObject({

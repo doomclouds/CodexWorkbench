@@ -543,7 +543,7 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
     {
       title: '读取表格工作簿',
       description:
-        'info 列出工作表、列 ID 和行数。find 按 query 查找值、公式或两者（matchIn），可指定 sheetId，限制 A1 地址时须指定工作表。只返回命中地址和稳定行列 ID，按 nextCursor 在相同查找条件和保存版上续读。长文本按标记截取。range 精确读取 A1 范围或从 0 开始的偏移，A1 的第 1 行是表头。每行 values 与 columns 对齐，公式格也返回 formulas 原文。A1 与 includePresentation:true 可检查范围格式、验证与工作表图表。note 按 workbookId 和 noteId 读取备注、原保存版本、工作表 ID 和所有 A1 选区。仅在用户明确要求修改后写入。',
+        'info 列出工作表、列 ID 和行数。find 按 query 查找值、公式或两者（matchIn），可指定 sheetId，限制 A1 地址时须指定工作表。只返回命中地址和稳定行列 ID，按 nextCursor 在相同查找条件和保存版上续读。长文本按标记截取。range 精确读取 A1 范围或从 0 开始的偏移，A1 的第 1 行是表头。每行 values 与 columns 对齐，公式格也返回 formulas 原文。A1 与 includePresentation:true 可检查范围格式、验证与工作表图表。旧附件带有 noteId 时，用 note 按 workbookId 和 noteId 读取原保存版本、工作表和选区。仅在用户明确要求修改后写入。',
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

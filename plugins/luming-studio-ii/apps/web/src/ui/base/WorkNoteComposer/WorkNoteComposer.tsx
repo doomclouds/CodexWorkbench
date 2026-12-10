@@ -9,6 +9,7 @@ export interface WorkNoteComposerProps {
     label: string;
     excerpt?: string | undefined;
     closeIcon: ReactNode;
+    closeLabel?: string | undefined;
     onClose: () => void;
   };
   readonly notice?: ReactNode;
@@ -17,6 +18,7 @@ export interface WorkNoteComposerProps {
   readonly maximumLength: number;
   readonly submitDisabled?: boolean;
   readonly label: string;
+  readonly placeholder?: string;
   readonly submitLabel: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
@@ -46,6 +48,7 @@ export function WorkNoteComposer({
   maximumLength,
   submitDisabled,
   label,
+  placeholder,
   submitLabel,
   value,
   onChange,
@@ -64,7 +67,6 @@ export function WorkNoteComposer({
   const tooLong = length > maximumLength;
   const ready = length > 0 && !tooLong && !disabled && !submitDisabled;
   const editing = variant === 'edit';
-  const placeholder = composerPlaceholder(variant, resolved);
   const Container = formless ? 'div' : 'form';
   const submitType = formless ? 'button' : 'submit';
   const activateSubmit = formless ? submit : undefined;
@@ -118,7 +120,7 @@ export function WorkNoteComposer({
             <span title={target.label}>{target.label}</span>
             <button
               type="button"
-              aria-label="关闭备注"
+              aria-label={target.closeLabel ?? '关闭备注'}
               disabled={disabled}
               onClick={target.onClose}
             >
@@ -139,7 +141,7 @@ export function WorkNoteComposer({
         <textarea
           ref={input}
           aria-label={label}
-          placeholder={placeholder}
+          placeholder={composerPlaceholder(variant, resolved, placeholder)}
           value={value}
           rows={composerRows[variant]}
           disabled={disabled}
@@ -199,6 +201,14 @@ export function WorkNoteComposer({
 const placeholders = { create: '添加备注…', reply: '回复…', edit: '' };
 const composerRows = { create: 2, reply: 1, edit: 3 };
 
-function composerPlaceholder(variant: keyof typeof placeholders, resolved: boolean) {
+function composerPlaceholder(
+  variant: keyof typeof placeholders,
+  resolved: boolean,
+  override: string | undefined,
+) {
+  if (override !== undefined) {
+    return override;
+  }
+
   return variant === 'reply' && resolved ? '回复以重新打开…' : placeholders[variant];
 }

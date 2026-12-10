@@ -11,7 +11,6 @@ import {
   WorkbookValueSchema,
   type Workbook as WireWorkbook,
   type WorkbookChart as WireWorkbookChart,
-  type WorkbookNote as WireWorkbookNote,
   type WorkbookValue as WireWorkbookValue,
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import type {
@@ -22,7 +21,6 @@ import type {
   WorkbookCell,
   WorkbookChart,
   WorkbookChartType,
-  WorkbookNote,
   WorkbookPost,
   WorkbookScalar,
   WorkbookService,
@@ -71,33 +69,6 @@ function readChart({ id, title, type, source, position }: WireWorkbookChart): Wo
       offsetX: position.offsetX ?? 0,
       offsetY: position.offsetY ?? 0,
     },
-  };
-}
-
-function readNote(note: WireWorkbookNote | undefined, workbookId: string): WorkbookNote {
-  if (!note?.noteId || note.workbookId !== workbookId || !note.sheetId) {
-    throw new Error('工作簿响应缺少对应备注。');
-  }
-
-  const { noteId, sheetId, revision, text, createdAtMillis } = note;
-  const ranges = note.ranges.length || !note.range ? note.ranges : [note.range];
-  if (!ranges.length) {
-    throw new Error('工作簿备注缺少选区。');
-  }
-
-  return {
-    noteId,
-    workbookId,
-    sheetId,
-    revision,
-    text,
-    createdAtMillis,
-    ranges: ranges.map(({ startRow, endRow, startColumn, endColumn }) => ({
-      startRow,
-      endRow,
-      startColumn,
-      endColumn,
-    })),
   };
 }
 
@@ -223,21 +194,6 @@ export function createWorkbookService(post: WorkbookPost): WorkbookService {
   }
 
   return {
-    notes: {
-      async create({ ranges, ...input }, signal) {
-        const { note } = await request(
-          method.createWorkbookNote,
-          { ...input, range: ranges[0], ranges: [...ranges] },
-          signal,
-        );
-
-        return readNote(note, input.workbookId);
-      },
-      async list(input, signal) {
-        const { notes, nextOffset } = await request(method.listWorkbookNotes, input, signal);
-        return { notes: notes.map((note) => readNote(note, input.workbookId)), nextOffset };
-      },
-    },
     async create({ sheets, tagIds, ...input }, signal) {
       const { workbook } = await request(
         method.createWorkbook,

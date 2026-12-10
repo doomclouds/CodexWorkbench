@@ -1,0 +1,194 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUp, X } from 'lucide-react';
+import type { HtmlPageContextTarget } from '../../data/html-pages/index.js';
+import { AnchoredPopover, StatusText, WorkNoteComposer } from '../../ui/base/index.js';
+import {
+  HtmlTargetSelection,
+  type HtmlPageContextArea,
+  type LocateTargets,
+  type Selection,
+} from './HtmlTargetSelection.js';
+import './html-context.css';
+
+type Point = { readonly x: number; readonly y: number };
+type Viewport = { readonly width: number; readonly height: number };
+
+export interface HtmlPageContextDraft {
+  readonly text: string;
+  readonly area: HtmlPageContextArea;
+  readonly viewport: Viewport;
+  readonly scroll: Point;
+  readonly targets: readonly HtmlPageContextTarget[];
+}
+
+interface Props {
+  readonly locate: LocateTargets;
+  readonly onAttach?: ((draft: HtmlPageContextDraft) => Promise<void>) | undefined;
+  readonly onCancel: () => void;
+  readonly onAttached: () => void;
+  readonly onDraftingChange: (drafting: boolean) => void;
+}
+
+const maxLength = 4000;
+const unavailable = '当前窗口不支持附加到 Codex，请在 Codex 中打开此作品。';
+
+function toDraft(
+  { area, viewportWidth, viewportHeight, scroll, targets }: Selection,
+  text: string,
+) {
+  return {
+    text,
+    area,
+    viewport: { width: viewportWidth, height: viewportHeight },
+    scroll,
+    targets: targets.map(({ tag, selector, nodeId, excerpt }) => ({
+      tag,
+      selector,
+      nodeId,
+      excerpt,
+    })),
+  };
+}
+
+function targetDetails({ targets }: Selection) {
+  return {
+    label:
+      targets.map(({ tag, nodeId }) => [tag, nodeId].filter(Boolean).join(' · ')).join('、') ||
+      '页面选区',
+    excerpt: targets
+      .map(({ excerpt }) => excerpt)
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+
+function notice(available: boolean, busy: boolean, error: string) {
+  if (!available) {
+    return <StatusText message={unavailable} />;
+  }
+  if (busy) {
+    return <StatusText message="正在附加到 Codex…" busy announcement="polite" />;
+  }
+
+  return error ? <StatusText message={error} tone="error" announcement="assertive" /> : null;
+}
+
+export function HtmlContextRequest({
+  locate,
+  onAttach,
+  onCancel,
+  onAttached,
+  onDraftingChange,
+}: Props) {
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [pointAnchor, setPointAnchor] = useState<HTMLSpanElement | null>(null);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const pending = useRef(false);
+  const active = useRef(false);
+  const request = text.trim();
+
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
+  async function handleAttach() {
+    if (pending.current || !selection || !onAttach) {
+      return;
+    }
+
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await onAttach(toDraft(selection, request));
+      if (active.current) {
+        onAttached();
+      }
+    } catch (cause) {
+      if (active.current) {
+        setError(cause instanceof Error ? cause.message : '未能附加到 Codex，请重试。');
+      }
+    } finally {
+      pending.current = false;
+      if (active.current) {
+        setBusy(false);
+      }
+    }
+  }
+
+  function handleChange(value: string) {
+    setText(value);
+    onDraftingChange(Boolean(value.trim()));
+  }
+
+  return (
+    <>
+      <HtmlTargetSelection
+        selection={selection}
+        locate={locate}
+        onSelect={setSelection}
+        onClose={onCancel}
+      />
+      {selection && (
+        <span
+          ref={setPointAnchor}
+          className="html-context-point"
+          aria-hidden="true"
+          style={{
+            left:
+              (selection.area.x + (selection.side === 'right' ? selection.area.width : 0)) * 100 +
+              '%',
+            top: selection.area.y * 100 + '%',
+          }}
+        />
+      )}
+      {selection && pointAnchor && (
+        <AnchoredPopover
+          open
+          label="附加页面内容"
+          anchor={pointAnchor}
+          portalRoot={pointAnchor.closest<HTMLElement>('.studio-html-page')}
+          placement={selection.side}
+          initialFocus={() =>
+            panel.current?.querySelector('textarea')?.focus({ preventScroll: true })
+          }
+          onRequestClose={(reason) => {
+            if (reason === 'escape' && !request && !busy) {
+              onCancel();
+            }
+          }}
+        >
+          <div ref={panel} className="html-context-request work-note-composer-popover">
+            <WorkNoteComposer
+              formless
+              target={{
+                ...targetDetails(selection),
+                closeIcon: <X size={15} />,
+                closeLabel: '关闭上下文',
+                onClose: onCancel,
+              }}
+              notice={notice(Boolean(onAttach), busy, error)}
+              submitIcon={<ArrowUp size={20} />}
+              maximumLength={maxLength}
+              label="修改要求"
+              placeholder="输入修改要求"
+              submitLabel="附加到 Codex"
+              value={text}
+              onChange={handleChange}
+              onCancel={onCancel}
+              onSubmit={() => void handleAttach()}
+              disabled={busy}
+              submitDisabled={!onAttach}
+            />
+          </div>
+        </AnchoredPopover>
+      )}
+    </>
+  );
+}

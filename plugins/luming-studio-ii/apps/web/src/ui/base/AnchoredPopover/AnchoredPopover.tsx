@@ -16,6 +16,7 @@ export type AnchoredPopoverPlacement = OverlayPlacement;
 export interface AnchoredPopoverProps {
   open: boolean;
   anchor: Element | null;
+  dismissAnchor?: Element | null | undefined;
   children: ReactNode;
   label?: string;
   placement?: AnchoredPopoverPlacement;
@@ -46,6 +47,7 @@ type AnchoredPopoverLayerProps = Omit<
 function AnchoredPopoverLayer({
   open,
   anchor,
+  dismissAnchor,
   children,
   label,
   placement,
@@ -58,6 +60,7 @@ function AnchoredPopoverLayer({
   const layer = useAnchoredLayer({
     open,
     anchor,
+    dismissAnchor,
     placement,
     align,
     persistent,

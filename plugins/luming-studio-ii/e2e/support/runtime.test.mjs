@@ -11,11 +11,6 @@ test("the Studio II browser proxy only adds the published HTML page POST operati
     "SaveHtmlPage",
     "ManageHtmlPage",
     "ListHtmlPageRevisions",
-    "CreateHtmlPageNote",
-    "ResolveHtmlPageNote",
-    "DeleteHtmlPageNote",
-    "GetHtmlPageNote",
-    "ListHtmlPageNotes",
     "GetHtmlPageThumbnail",
   ]) {
     const url = new URL(base + method);
@@ -23,6 +18,7 @@ test("the Studio II browser proxy only adds the published HTML page POST operati
     assert.equal(allowedRoute(url, "GET"), false);
   }
 
+  assert.equal(allowedRoute(new URL(base + "CreateHtmlPageNote"), "POST"), false);
   assert.equal(allowedRoute(new URL(base + "PrivateRead"), "POST"), false);
 });
 
@@ -41,5 +37,6 @@ test("the workbook proxy only forwards declared POST operations", () => {
     assert.equal(allowedRoute(url, "POST"), true);
     assert.equal(allowedRoute(url, "GET"), false);
   }
+  assert.equal(allowedRoute(new URL(workbook + "CreateWorkbookNote"), "POST"), false);
   assert.equal(allowedRoute(new URL(workbook + "PrivateRead"), "POST"), false);
 });

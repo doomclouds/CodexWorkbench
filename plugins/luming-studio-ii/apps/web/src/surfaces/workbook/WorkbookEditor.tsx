@@ -10,16 +10,22 @@ import {
   useState,
   type ChangeEvent,
   type KeyboardEvent,
+  type PointerEvent,
   type Ref,
+  type RefObject,
   type WheelEvent,
 } from 'react';
 import { JapaneseYen, Plus, SquarePen } from 'lucide-react';
 import { readNativeCellValue, renameFormulaSheetReferences } from '../../data/workbooks/editor.js';
-import type { WorkbookChart, WorkbookNoteTarget } from '../../data/workbooks/index.js';
+import type { WorkbookChart, WorkbookSelectionTarget } from '../../data/workbooks/index.js';
 import { Button, Dialog, Tabs, TextField } from '../../ui/base/index.js';
 import { WorkbookChartLayer, WorkbookChartToolbar } from './WorkbookCharts.js';
 import { useWorksheetCharts } from './use-worksheet-viewport.js';
-import { worksheetGrid, type WorksheetRowLayout } from './worksheet-geometry.js';
+import {
+  worksheetGrid,
+  type WorksheetPoint,
+  type WorksheetRowLayout,
+} from './worksheet-geometry.js';
 import { buildDecimalEdits, type DecimalShift } from './workbook-decimal.js';
 import '@fortune-sheet/react/dist/index.css';
 
@@ -27,9 +33,7 @@ type Charts = Readonly<Record<string, readonly WorkbookChart[]>>;
 type Area = WorkbookChart['source'];
 type NamedSheet = { readonly type: 'add' | 'rename'; readonly name: string };
 
-export interface WorkbookNoteSelection {
-  read(): WorkbookNoteTarget | undefined;
-  show(target: WorkbookNoteTarget): boolean;
+export interface WorkbookContextHandle {
   focus(): void;
 }
 
@@ -41,9 +45,12 @@ interface EditorProps {
   readonly createId: () => string;
   readonly onChange: (sheets: Sheet[], charts: Charts) => void;
   readonly onDraftChange: (dirty: boolean) => void;
-  readonly noteSelection?: Ref<WorkbookNoteSelection>;
-  readonly noteDestination?: WorkbookNoteTarget | undefined;
-  readonly onAddNote?: ((target: WorkbookNoteTarget) => void) | undefined;
+  readonly contextSelection?: Ref<WorkbookContextHandle>;
+  readonly contextTarget?: WorkbookSelectionTarget | undefined;
+  readonly contextAnchor?: Ref<HTMLSpanElement>;
+  readonly selectingContext?: boolean;
+  readonly onContextSelected?: ((target: WorkbookSelectionTarget) => void) | undefined;
+  readonly onDismissContext?: (() => void) | undefined;
 }
 
 const toolbarItems = [
@@ -85,7 +92,7 @@ const cellMenu = [
 ];
 const headingMenu = ['copy', 'paste', '|', 'clear', 'set-row-height', 'set-column-width'];
 const filters = ['filter-by-value', 'filter-by-color'];
-const addNoteKey = 'studio-add-note';
+const contextMenuKey = 'studio-attach-context';
 const sheetNameLimit = 31;
 
 function columnNumber(letters: string) {
@@ -152,12 +159,52 @@ function selectionArea(selection: Selection): Area | undefined {
   };
 }
 
-function noteTarget(
+function contextTargetFromSelection(
   sheetId: string | undefined,
   selection: readonly Selection[],
-): WorkbookNoteTarget | undefined {
+): WorkbookSelectionTarget | undefined {
   const ranges = selection.map(selectionArea).filter((range) => range !== undefined);
   return sheetId && ranges.length ? { sheetId, ranges } : undefined;
+}
+
+function contextMenu(select: EditorProps['onContextSelected'], disabled: boolean) {
+  if (!select) {
+    return { cellContextMenu: cellMenu };
+  }
+
+  return {
+    cellContextMenu: [...cellMenu, contextMenuKey],
+    customCellContextMenuItems: [
+      {
+        key: contextMenuKey,
+        label: '附加选区到 Codex',
+        disabled,
+        onClick(sheetId: string, selection: readonly Selection[]) {
+          const target = contextTargetFromSelection(sheetId, selection);
+          if (target && !disabled) {
+            select(target);
+          }
+        },
+      },
+    ],
+  };
+}
+
+function visibleContextPoint(
+  target: WorkbookSelectionTarget | undefined,
+  sheetId: string,
+  locate: ((range: Area) => WorksheetPoint | undefined) | undefined,
+) {
+  if (target?.sheetId !== sheetId || !locate) {
+    return;
+  }
+
+  for (const range of target.ranges.toReversed()) {
+    const point = locate(range);
+    if (point) {
+      return point;
+    }
+  }
 }
 
 function editorInput(target: EventTarget) {
@@ -182,6 +229,54 @@ function handleCellWheel(event: WheelEvent<HTMLDivElement>) {
 
 function resolveCell(sheet: Sheet | undefined, row: number, column: number) {
   return readNativeCellValue(sheet?.data?.[row]?.[column]);
+}
+
+function useContextCellGesture(
+  engine: RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+  pick: () => void,
+) {
+  const pointer = useRef<number | undefined>(undefined);
+  const pickSelection = useEffectEvent(pick);
+
+  useEffect(() => {
+    const view = engine.current?.ownerDocument.defaultView;
+    if (!view || !enabled) {
+      return;
+    }
+
+    let frame = 0;
+    function finish(event: globalThis.PointerEvent) {
+      if (event.pointerId === pointer.current && view) {
+        pointer.current = undefined;
+        view.cancelAnimationFrame(frame);
+        frame = view.requestAnimationFrame(() => pickSelection());
+      }
+    }
+
+    function cancel() {
+      pointer.current = undefined;
+    }
+
+    view.addEventListener('pointerup', finish);
+    view.addEventListener('pointercancel', cancel);
+    return () => {
+      view.removeEventListener('pointerup', finish);
+      view.removeEventListener('pointercancel', cancel);
+      view.cancelAnimationFrame(frame);
+      cancel();
+    };
+  }, [enabled, engine]);
+
+  return (event: PointerEvent<HTMLDivElement>) => {
+    if (!enabled || event.button !== 0 || !(event.target instanceof Element)) {
+      return;
+    }
+
+    if (event.target.closest('.fortune-cell-area')) {
+      pointer.current = event.pointerId;
+    }
+  };
 }
 
 function renameSheets(sheets: Sheet[], active: Sheet, name: string) {
@@ -211,9 +306,12 @@ export function WorkbookEditor({
   createId,
   onChange,
   onDraftChange,
-  noteSelection,
-  noteDestination,
-  onAddNote,
+  contextSelection,
+  contextTarget,
+  contextAnchor,
+  selectingContext = false,
+  onContextSelected,
+  onDismissContext,
 }: EditorProps) {
   const workbook = useRef<WorkbookInstance>(null);
   const engine = useRef<HTMLDivElement>(null);
@@ -221,7 +319,7 @@ export function WorkbookEditor({
   const [sheets, setSheets] = useState(initial);
   const [charts, setCharts] = useState(initialCharts);
   const [selectedId, setSelectedId] = useState(
-    initial.find((sheet) => sheet.status === 1)?.id ?? initial[0]?.id ?? '',
+    () => initial.find((sheet) => sheet.status === 1)?.id ?? initial[0]?.id ?? '',
   );
   const [selection, setSelection] = useState<Area>();
   const [addressDraft, setAddressDraft] = useState<string>();
@@ -237,56 +335,31 @@ export function WorkbookEditor({
     (row: number, column: number) => resolveCell(active, row, column),
     [active],
   );
-  const { viewport, minimumPosition, getCellPosition, getPositionAt, handleScroll } =
-    useWorksheetCharts(engine, selectedId, active, rowLayout);
+  const {
+    viewport,
+    minimumPosition,
+    getCellPosition,
+    getPositionAt,
+    getContextPoint,
+    handleScroll,
+  } = useWorksheetCharts(engine, selectedId, active, rowLayout);
+  const contextPoint = visibleContextPoint(contextTarget, selectedId, getContextPoint);
   const [deferredSheet, setDeferredSheet] = useState<string>();
-  const pendingNote = useRef(noteDestination);
 
-  function revealNote(target: WorkbookNoteTarget) {
-    const instance = workbook.current;
-    const first = target.ranges[0];
-    if (!instance || !first || draft.current) {
-      return false;
+  useImperativeHandle(contextSelection, () => ({ focus: focusWorksheet }));
+
+  function pickSelectedContext() {
+    const target = contextTargetFromSelection(selectedId, workbook.current?.getSelection() ?? []);
+    if (target) {
+      onContextSelected?.(target);
     }
-    if (!instance.getAllSheets().some(({ id }) => id === target.sheetId)) {
-      return false;
-    }
-
-    activate(target.sheetId);
-    const selection = target.ranges.map((range) => ({
-      row: [range.startRow, range.endRow],
-      column: [range.startColumn, range.endColumn],
-    }));
-    instance.setSelection(selection, { id: target.sheetId });
-    requestAnimationFrame(() => {
-      workbook.current?.scroll({ targetRow: first.startRow, targetColumn: first.startColumn });
-      focusWorksheet();
-    });
-
-    return true;
   }
 
-  useImperativeHandle(noteSelection, () => ({
-    read() {
-      return noteTarget(selectedId, workbook.current?.getSelection() ?? []);
-    },
-    show: revealNote,
-    focus: focusWorksheet,
-  }));
-
-  const revealPendingNote = useEffectEvent(() => {
-    const target = pendingNote.current;
-    if (target && revealNote(target)) {
-      pendingNote.current = undefined;
-    }
-  });
-
-  useEffect(() => {
-    if (pendingNote.current) {
-      const frame = requestAnimationFrame(() => revealPendingNote());
-      return () => cancelAnimationFrame(frame);
-    }
-  }, [sheets]);
+  const handleContextPointerDown = useContextCellGesture(
+    engine,
+    selectingContext,
+    pickSelectedContext,
+  );
 
   const setDraft = useCallback(
     (dirty: boolean) => {
@@ -404,6 +477,12 @@ export function WorkbookEditor({
       ],
       { id: selectedId },
     );
+
+    if (selectingContext) {
+      onContextSelected?.({ sheetId: selectedId, ranges: [range] });
+      return;
+    }
+
     requestAnimationFrame(() => {
       const viewport = engine.current?.querySelector('.fortune-cell-area');
       const marker = viewport?.querySelector('.luckysheet-cell-selected');
@@ -543,6 +622,10 @@ export function WorkbookEditor({
   }
 
   function handleEditorKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (selectingContext && handleContextKey(event)) {
+      return;
+    }
+
     const endingEdit = event.key === 'Escape' && !event.nativeEvent.isComposing;
     if (endingEdit && editorInput(event.target)) {
       setDraft(false);
@@ -566,8 +649,32 @@ export function WorkbookEditor({
     handleFormatKey(event);
   }
 
+  function handleContextKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing) {
+      return false;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onDismissContext?.();
+      return true;
+    }
+    if (
+      event.key === 'Enter' &&
+      event.target instanceof HTMLElement &&
+      event.target.matches('.fortune-sheet-overlay')
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      pickSelectedContext();
+      return true;
+    }
+    return false;
+  }
+
   return (
-    <div className="workbook-editor">
+    <div className="workbook-editor" data-context-selecting={selectingContext || undefined}>
       <div
         ref={engine}
         className="workbook-editor__engine"
@@ -578,6 +685,7 @@ export function WorkbookEditor({
           }
         }}
         onKeyDownCapture={handleEditorKey}
+        onPointerDownCapture={handleContextPointerDown}
         onScrollCapture={handleScroll}
         onWheelCapture={handleCellWheel}
       >
@@ -593,7 +701,7 @@ export function WorkbookEditor({
           defaultRowHeight={worksheetGrid.rowHeight}
           defaultColWidth={worksheetGrid.columnWidth}
           defaultFontSize={11}
-          allowEdit={!disabled}
+          allowEdit={!disabled && !selectingContext}
           toolbarItems={toolbarItems}
           customToolbarItems={[
             {
@@ -619,24 +727,7 @@ export function WorkbookEditor({
             },
           ]}
           headerContextMenu={headingMenu}
-          cellContextMenu={onAddNote ? [...cellMenu, addNoteKey] : cellMenu}
-          customCellContextMenuItems={
-            onAddNote
-              ? [
-                  {
-                    key: addNoteKey,
-                    label: '添加备注',
-                    disabled: cellDraft,
-                    onClick: (sheetId, selection) => {
-                      const target = noteTarget(sheetId, selection);
-                      if (target && !draft.current) {
-                        onAddNote(target);
-                      }
-                    },
-                  },
-                ]
-              : undefined
-          }
+          {...contextMenu(onContextSelected, cellDraft)}
           filterContextMenu={filters}
           hooks={hooks}
           onChange={handleChange}
@@ -674,6 +765,15 @@ export function WorkbookEditor({
           onChange={handleChartChange}
         />
       </div>
+      {contextPoint && (
+        <span
+          ref={contextAnchor}
+          key={String(contextPoint.x) + ':' + String(contextPoint.y)}
+          className="workbook-context-anchor"
+          style={{ left: contextPoint.x, top: contextPoint.y }}
+          aria-hidden="true"
+        />
+      )}
       <WorkbookChartLayer
         charts={activeCharts}
         disabled={disabled}

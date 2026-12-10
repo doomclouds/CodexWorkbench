@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { expect, test } from 'vitest';
 import type { Workbook, WorkbookRow, WorkbookService } from '../../src/data/workbooks/index.js';
-import { WorkbookSurface } from '../../src/surfaces/workbook/index.js';
+import { WorkbookSurface, type WorkbookContextDraft } from '../../src/surfaces/workbook/index.js';
 import { createControlFixture } from '../support/render-control.js';
 
 function showModal(this: HTMLDialogElement) {
@@ -245,4 +245,83 @@ test('版本冲突保留当前输入，用户主动读取最新版本后才能�
   } finally {
     fixture.dispose();
   }
+});
+
+async function attachPreview(rows: WorkbookRow[], address: string, columns: number) {
+  const fixture = createControlFixture();
+  const { service } = testService({ initial: workbook(rows.length, columns), rows });
+  const attached: WorkbookContextDraft[] = [];
+  try {
+    await act(async () => {
+      fixture.render(
+        <WorkbookSurface
+          workbookId={workbookId}
+          service={service}
+          onBack={() => {}}
+          createCommandId={() => 'workbook-command'}
+          onAttachContext={(draft) => {
+            attached.push(draft);
+            return Promise.resolve();
+          }}
+        />,
+      );
+    });
+    await click(fixture.host, '选取上下文');
+    await select(fixture.host, address);
+    const instruction = fixture.host.querySelector<HTMLTextAreaElement>('[aria-label="修改指令"]');
+    expect(instruction).not.toBeNull();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+        instruction,
+        '请核对所选字段。',
+      );
+      instruction?.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    });
+    await click(fixture.host, '附加到 Codex 对话');
+    expect(attached).toHaveLength(1);
+    return attached[0];
+  } finally {
+    fixture.dispose();
+  }
+}
+
+test('附加上下文在原保存版引用中转义引号和控制字符，并保留公式缓存类型', async () => {
+  const special = '值 "A"\t复核\r\n第二行';
+  const attached = await attachPreview(
+    [
+      { rowId: 'first', values: [special, { formula: '=1-1', value: 0 }, '范围外'] },
+      { rowId: 'second', values: [false, null, '不可泄漏'] },
+    ],
+    'A2:B3',
+    3,
+  );
+  expect(attached).toMatchObject({
+    workbookTitle: '通讯协议手册',
+    sheetName: '用例字段',
+    revision: 0n,
+    addresses: ['A2:B3'],
+    preview: 'A2:B3\n' + JSON.stringify([special, 0]) + '\n[false,null]',
+    previewTruncated: false,
+  });
+});
+
+test('长选区预览按字素和行截断，附件仍保留完整区域', async () => {
+  const family = '👨‍👩‍👧‍👦';
+  const rows = Array.from({ length: 16 }, (_, row) => ({
+    rowId: String(row),
+    values: [family.repeat(100)],
+  }));
+  const attached = await attachPreview(rows, 'A2:A17', 1);
+  const preview = attached?.preview ?? '';
+  const values = preview
+    .split('\n')
+    .slice(1)
+    .map((line) => JSON.parse(line) as string[]);
+
+  expect(attached?.addresses).toEqual(['A2:A17']);
+  expect(attached?.previewTruncated).toBe(true);
+  expect(new TextEncoder().encode(preview).byteLength).toBeLessThanOrEqual(2048);
+  expect(values.length).toBeGreaterThan(0);
+  expect(values.length).toBeLessThan(16);
+  expect(values.every(([value]) => value?.replaceAll(family, '') === '…')).toBe(true);
 });

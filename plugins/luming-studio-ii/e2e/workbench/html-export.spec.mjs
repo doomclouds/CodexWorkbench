@@ -119,7 +119,7 @@ test("[WB-HTML-EXPORT-03] 分享弹窗在焦点移出时关闭并保留正文的
   await screenshot(page, testInfo, "html-share-download-focused");
   await page.keyboard.press("Tab");
   await expect(popover).toBeHidden();
-  await expect(button(page, "备注")).toBeFocused();
+  await expect(button(page, "选择内容")).toBeFocused();
   await share.click();
   await page.keyboard.press("Escape");
   await expect(share).toBeFocused();

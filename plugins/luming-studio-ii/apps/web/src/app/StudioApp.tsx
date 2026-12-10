@@ -12,7 +12,7 @@ import type { ArchiveImportService } from '../data/archive-import/index.js';
 import type { BoardCatalogService, CatalogManagementService } from '../data/catalog/index.js';
 import { createCatalogBoardRename, createCatalogDirectory } from '../data/catalog/index.js';
 import type { HtmlPageService } from '../data/html-pages/index.js';
-import type { WorkbookNote, WorkbookService } from '../data/workbooks/index.js';
+import type { WorkbookService } from '../data/workbooks/index.js';
 import type { RequestWorkDownload } from '../data/work-download/index.js';
 import type { BoardRoomSession } from '../data/rooms/index.js';
 import type { BoardSharingService } from '../data/sharing/index.js';
@@ -75,7 +75,7 @@ export interface StudioAppProps {
   readonly htmlPages?: HtmlPageService;
   readonly workbooks?: WorkbookService;
   readonly attachHtmlDraft?: (pageId: string, title: string, text: string) => Promise<void>;
-  readonly attachWorkbookNote?:
+  readonly attachWorkbookContext?:
     | ((workbookId: string, title: string, text: string) => Promise<void>)
     | undefined;
   readonly service: WhiteboardService;
@@ -205,7 +205,7 @@ export function StudioApp({
   htmlPages,
   workbooks,
   attachHtmlDraft,
-  attachWorkbookNote,
+  attachWorkbookContext,
   service,
   navigation,
   preferences,
@@ -386,36 +386,25 @@ export function StudioApp({
   const prepareHtmlDraft: NonNullable<ComponentProps<typeof HtmlPage>['onDraft']> = async (
     page,
     viewport,
-    note,
   ) => {
     const pageId = page.entry.pageId;
     const current = navigation.read();
-    const samePage = current.kind === 'html-page' && current.pageId === pageId;
-    if (!samePage || (note && note.pageId !== pageId)) {
+    if (current.kind !== 'html-page' || current.pageId !== pageId) {
       throw new Error('请从当前 HTML 页面发起修改。');
     }
 
-    const revision = String(note?.revision ?? page.revision);
-    const target = note?.targets[0];
-    const noteLabel = target?.excerpt || target?.nodeId || page.entry.title;
-    const title = note
-      ? 'HTML 备注 · ' + noteLabel.slice(0, 48)
-      : 'HTML 原型 · ' + page.entry.title;
+    const revision = String(page.revision);
+    const title = 'HTML 原型 · ' + page.entry.title;
     const text = [
       '鹿鸣 HTML 原型',
       JSON.stringify({
         pageId,
         title: page.entry.title,
         revision,
-        viewport: note ? { width: note.viewportWidth, height: note.viewportHeight } : viewport,
-        comment: note?.text,
-        steps: note?.steps,
-        targets: note?.targets,
-        read: note
-          ? { action: 'note', pageId, noteId: note.noteId }
-          : { action: 'source', pageId, revision },
+        viewport,
+        read: { action: 'source', pageId, revision },
       }),
-      '请用 html_page_read 读取上述来源和对应版次的源码。按用户发送的要求修改本作品，保存前核对基线修订。',
+      '请用 html_page_read 读取这个版本的源码，按用户要求生成页面。',
     ].join('\n');
 
     if (attachHtmlDraft) {
@@ -425,33 +414,60 @@ export function StudioApp({
     }
   };
 
-  async function prepareWorkbookNote(note: WorkbookNote, addresses: readonly string[]) {
-    const location = navigation.read();
-    if (location.kind !== 'workbook' || location.workbookId !== note.workbookId) {
-      throw new Error('请从当前工作簿附加备注。');
-    }
+  const prepareHtmlContext: ComponentProps<typeof HtmlPage>['onAttachContext'] =
+    attachHtmlDraft &&
+    ((page, selection) => {
+      const pageId = page.entry.pageId;
+      const title = page.entry.title;
+      const revision = String(page.revision);
+      const text = [
+        '鹿鸣 HTML 页面选区',
+        JSON.stringify({
+          pageId,
+          title,
+          revision,
+          ...selection,
+          read: { action: 'source', pageId, revision },
+        }),
+        'targets 为选中元素的现场摘录。需要源码时用 html_page_read 读取对应保存版本。',
+      ].join('\n');
 
-    const read = { action: 'note', workbookId: note.workbookId, noteId: note.noteId };
-    const text = [
-      '鹿鸣工作簿备注',
-      JSON.stringify({
-        ...read,
-        sheetId: note.sheetId,
-        revision: String(note.revision),
-        ranges: note.ranges,
+      return attachHtmlDraft(pageId, 'HTML 选区 · ' + title, text);
+    });
+
+  const prepareWorkbookContext: ComponentProps<typeof WorkbookPage>['onAttachContext'] =
+    attachWorkbookContext &&
+    ((draft) => {
+      const {
+        workbookId,
+        workbookTitle,
+        sheetId,
+        sheetName,
         addresses,
-        text: note.text,
-        read,
-      }),
-      '请先用 workbook_read 读取这条备注及关联选区。用户要求修改时，先核对备注版本与最新版本，确认目标单元格后再写入。',
-    ].join('\n');
+        preview,
+        previewTruncated,
+        text,
+      } = draft;
+      const revision = String(draft.revision);
+      const content = [
+        '鹿鸣工作簿选区',
+        JSON.stringify({
+          workbookId,
+          title: workbookTitle,
+          sheetId,
+          sheetName,
+          revision,
+          addresses,
+          preview,
+          previewTruncated,
+          text,
+          read: { action: 'range', workbookId, sheetId, revision, address: addresses[0] },
+        }),
+        '如需精读，按 addresses 逐段调用 workbook_read。修改前核对最新保存版本和目标单元格。',
+      ].join('\n');
 
-    if (attachWorkbookNote) {
-      await attachWorkbookNote(note.workbookId, '工作簿备注 · ' + note.text.slice(0, 48), text);
-    } else if (copyShareLink) {
-      await copyShareLink(text);
-    }
-  }
+      return attachWorkbookContext(workbookId, '工作簿选区 · ' + sheetName, content);
+    });
 
   function handleOpenBoardSharing(boardId: string) {
     navigate({ kind: 'whiteboard', boardId }, boardId);
@@ -541,8 +557,7 @@ export function StudioApp({
           createCommandId={createCommandId}
           onBack={handleReturnFromBoard}
           download={downloadExport}
-          onNoteDraft={attachWorkbookNote || copyShareLink ? prepareWorkbookNote : undefined}
-          noteDraftMode={attachWorkbookNote ? 'attach' : 'copy'}
+          onAttachContext={prepareWorkbookContext}
         />
       );
     }
@@ -557,6 +572,7 @@ export function StudioApp({
           createCommandId={createCommandId}
           draftMode={attachHtmlDraft ? 'attach' : 'copy'}
           onDraft={attachHtmlDraft || copyShareLink ? prepareHtmlDraft : undefined}
+          onAttachContext={prepareHtmlContext}
           onBack={handleReturnFromBoard}
         />
       );

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import './WorkNoteTools.css';
 
 export interface WorkNoteToolsProps {
@@ -13,6 +13,9 @@ export interface WorkNoteToolsProps {
   hideAnnotation?: boolean;
   hideList?: boolean;
   unavailable?: string;
+  annotationRef?: Ref<HTMLButtonElement> | undefined;
+  annotationHint?: string;
+  annotationLabel?: string;
 }
 
 export function WorkNoteTools({
@@ -27,6 +30,9 @@ export function WorkNoteTools({
   hideAnnotation,
   hideList,
   unavailable = '当前作品暂未提供此操作',
+  annotationRef,
+  annotationHint,
+  annotationLabel = '备注',
 }: WorkNoteToolsProps) {
   const hint = shortcut ? '备注（' + shortcut + '）：点击目标添加备注' : '备注：点击目标添加备注';
 
@@ -34,10 +40,11 @@ export function WorkNoteTools({
     <div className="work-note-tools">
       {!hideAnnotation && (
         <button
+          ref={annotationRef}
           type="button"
           className="work-note-tools__annotation"
-          aria-label="备注"
-          title={onAnnotate ? hint : unavailable}
+          aria-label={annotationLabel}
+          title={onAnnotate ? (annotationHint ?? hint) : unavailable}
           aria-keyshortcuts={shortcut}
           aria-pressed={active}
           disabled={!onAnnotate}

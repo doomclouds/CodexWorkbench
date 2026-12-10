@@ -1,4 +1,4 @@
-import type { WorkbookChart } from '../../data/workbooks/index.js';
+import type { WorkbookChart, WorkbookSelectionRange } from '../../data/workbooks/index.js';
 
 type ChartPosition = WorkbookChart['position'];
 type DimensionMap = Readonly<Record<string, number>>;
@@ -194,6 +194,46 @@ function axisPosition(axis: WorksheetAxis, point: number, scroll: number, scale:
   }
 }
 
+function visibleAxisSpan(
+  axis: WorksheetAxis,
+  start: number,
+  end: number,
+  offset: number,
+  lower: number,
+  upper: number,
+) {
+  const first = axis.offsets[start];
+  const last = axis.offsets[Math.min(end + 1, axis.offsets.length - 1)];
+  if (start > end || first === undefined || last === undefined) {
+    return;
+  }
+
+  const clippedStart = Math.max(lower, first - offset);
+  const clippedEnd = Math.min(upper, last - offset);
+  return clippedStart < clippedEnd ? { start: clippedStart, end: clippedEnd } : undefined;
+}
+
+function visibleAxisEdges(
+  axis: WorksheetAxis,
+  start: number,
+  end: number,
+  offset: number,
+  size: number,
+) {
+  const seam = Math.min(size, axis.frozenSize);
+  const frozen = visibleAxisSpan(axis, start, Math.min(end, axis.frozenCount - 1), 0, 0, seam);
+  const scrolling = visibleAxisSpan(
+    axis,
+    Math.max(start, axis.frozenCount),
+    end,
+    offset,
+    seam,
+    size,
+  );
+
+  return { start: frozen?.start ?? scrolling?.start, end: scrolling?.end ?? frozen?.end };
+}
+
 export function worksheetChartGeometry(
   { columns, rows, scale }: WorksheetAxes,
   bounds: WorksheetViewport,
@@ -210,6 +250,16 @@ export function worksheetChartGeometry(
   return {
     viewport,
     minimumPosition: { row: rows.frozenCount, column: columns.frozenCount },
+    getContextPoint(
+      this: void,
+      { startRow, endRow, startColumn, endColumn }: WorkbookSelectionRange,
+    ) {
+      const { end } = visibleAxisEdges(columns, startColumn, endColumn, scroll.x, bounds.width);
+      const { start } = visibleAxisEdges(rows, startRow, endRow, scroll.y, bounds.height);
+      if (end !== undefined && start !== undefined) {
+        return { x: bounds.left + Math.max(0, end - 1), y: bounds.top + start };
+      }
+    },
     getCellPosition(this: void, { row, column, offsetX = 0, offsetY = 0 }: ChartPosition) {
       const x = axisPoint(columns, column, offsetX, scroll.x, scale);
       const y = axisPoint(rows, row, offsetY, scroll.y, scale);

@@ -16,19 +16,11 @@ export interface WorkbookChartRange {
   readonly endColumn: number;
 }
 
-export type WorkbookNoteRange = WorkbookChartRange;
+export type WorkbookSelectionRange = WorkbookChartRange;
 
-export interface WorkbookNoteTarget {
+export interface WorkbookSelectionTarget {
   readonly sheetId: string;
-  readonly ranges: readonly WorkbookNoteRange[];
-}
-
-export interface WorkbookNote extends WorkbookNoteTarget {
-  readonly noteId: string;
-  readonly workbookId: string;
-  readonly revision: bigint;
-  readonly text: string;
-  readonly createdAtMillis: bigint;
+  readonly ranges: readonly WorkbookSelectionRange[];
 }
 
 export interface WorkbookChartPosition {
@@ -117,21 +109,6 @@ interface VersionedWorkbook extends WorkbookIdentity {
   readonly revision: bigint;
 }
 
-export interface WorkbookNoteService {
-  create(
-    input: VersionedWorkbook &
-      WorkbookNoteTarget & {
-        readonly text: string;
-        readonly commandId: string;
-      },
-    signal?: AbortSignal,
-  ): Promise<WorkbookNote>;
-  list(
-    input: WorkbookIdentity & { readonly offset?: number },
-    signal?: AbortSignal,
-  ): Promise<{ readonly notes: readonly WorkbookNote[]; readonly nextOffset?: number | undefined }>;
-}
-
 interface WorkbookRangeInput extends VersionedWorkbook {
   readonly sheetId: string;
   readonly rowOffset: number;
@@ -206,7 +183,6 @@ export interface WorkbookRevisions {
 }
 
 export interface WorkbookService {
-  readonly notes?: WorkbookNoteService;
   create(input: CreateWorkbookInput, signal?: AbortSignal): Promise<Workbook>;
   get(
     input: WorkbookIdentity & { readonly revision?: bigint },

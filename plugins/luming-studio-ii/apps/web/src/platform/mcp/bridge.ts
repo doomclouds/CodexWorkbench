@@ -311,7 +311,7 @@ export async function connectMcpApp(onClosed: () => void) {
 
         await sendDraft(title.slice(0, 64), text, signal);
       }),
-    attachWorkbookNote:
+    attachWorkbookContext:
       sendDraft &&
       (async (workbookId: string, title: string, text: string) => {
         const location = navigation.read();
@@ -320,7 +320,7 @@ export async function connectMcpApp(onClosed: () => void) {
           location.workbookId !== workbookId ||
           !isIdentifier(workbookId)
         ) {
-          throw new Error('请从当前工作簿附加备注。');
+          throw new Error('请从当前工作簿附加选区上下文。');
         }
 
         await sendDraft(title.slice(0, 64), text, signal);

@@ -92,6 +92,7 @@ const workbenchFixtures = [
   ["create", ["interceptNextBoardCreation"]],
   ["display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
   ["folders", ["failNextFolderMove"]],
+  ["html-context", ["htmlPageFrame", "openWorkbenchMcpHost"]],
   ["html-export", ["handbookHtml", "openOfflineHtml"]],
   ["html-pages", ["htmlPageFrame"]],
   ["import", ["chooseArchive", "failNextArchiveImport", "holdNextArchiveImport", "imageLoaded"]],
@@ -102,6 +103,7 @@ const workbenchFixtures = [
     ["deferTagFolderReads", "failNextTagWrite", "observeTagFolderRendering", "readTagChipColor"],
   ],
   ["workbook", ["protocolHandbook", "readWorkbookDownload"]],
+  ["workbook-context", ["openWorkbenchMcpHost", "readWorkbookContextPlacement"]],
   ["workbook-wrap", ["readWorkbookWrapPaint"]],
 ];
 

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { readNativeWorkbook } from '../../data/workbooks/editor.js';
-import type { Workbook, WorkbookNote, WorkbookService } from '../../data/workbooks/index.js';
+import type { Workbook, WorkbookService } from '../../data/workbooks/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
 import { Button, Dialog, StatePanel, WorkHeader } from '../../ui/base/index.js';
 import { WorkbookEditor } from './WorkbookEditor.js';
 import { WorkbookHistory } from './WorkbookHistory.js';
-import { type AttachWorkbookNote, useWorkbookNotes } from './WorkbookNotes.js';
+import { useWorkbookContext } from './WorkbookContext.js';
+import type { WorkbookContextDraft } from './workbook-context.js';
 import { WorkbookShare } from './WorkbookShare.js';
 import { useWorkbookSave } from './use-workbook-save.js';
 import { useWorkbookTitle } from './use-workbook-title.js';
@@ -19,8 +20,7 @@ export interface WorkbookSurfaceProps {
   readonly onBack: () => void;
   readonly createCommandId: () => string;
   readonly download?: RequestWorkDownload | undefined;
-  readonly onNoteDraft?: AttachWorkbookNote | undefined;
-  readonly noteDraftMode?: 'copy' | 'attach' | undefined;
+  readonly onAttachContext?: ((draft: WorkbookContextDraft) => Promise<void>) | undefined;
 }
 
 type Loaded = Awaited<ReturnType<typeof readNativeWorkbook>> & { readonly book: Workbook };
@@ -95,27 +95,23 @@ function WorkbookSession({
   onReopen,
   historical,
   onSelect,
-  onNoteDraft,
-  noteDraftMode,
-  noteDestination,
-  onNoteHistory,
+  onAttachContext,
 }: WorkbookSurfaceProps & {
   readonly loaded: Loaded;
   readonly onReopen: () => void;
   readonly historical: boolean;
   readonly onSelect: (revision?: bigint) => void;
-  readonly noteDestination: WorkbookNote | undefined;
-  readonly onNoteHistory: (note: WorkbookNote) => void;
 }) {
   const [draft, setDraft] = useState(false);
   const [leave, setLeave] = useState(false);
   const [reload, setReload] = useState(false);
-  const { saved, saving, error, queueSheets, retrySave, updateEntry } = useWorkbookSave({
-    initial: loaded.book,
-    source: loaded.source,
-    service,
-    createId: createCommandId,
-  });
+  const { saved, savedSource, saving, error, queueSheets, retrySave, updateEntry } =
+    useWorkbookSave({
+      initial: loaded.book,
+      source: loaded.source,
+      service,
+      createId: createCommandId,
+    });
   const title = useWorkbookTitle({
     workbook: saved,
     service,
@@ -125,15 +121,11 @@ function WorkbookSession({
   const busy = saving || title.editor.saving;
   const dirty = draft || title.dirty || busy || Boolean(error);
   const status = savedStatus(historical, busy, dirty);
-  const notes = useWorkbookNotes({
+  const context = useWorkbookContext({
     workbook: saved,
-    service: service.notes,
-    createId: createCommandId,
-    historical,
+    source: savedSource,
     dirty,
-    onAttach: onNoteDraft,
-    attachMode: noteDraftMode,
-    onHistory: onNoteHistory,
+    onAttach: onAttachContext,
   });
 
   useEffect(() => {
@@ -196,7 +188,7 @@ function WorkbookSession({
               historical={historical}
               onDownload={download ? handleDownload : undefined}
             />
-            {notes.tools}
+            {context.tools}
           </>
         }
       />
@@ -223,11 +215,14 @@ function WorkbookSession({
         createId={createCommandId}
         onChange={historical ? () => undefined : queueSheets}
         onDraftChange={historical ? () => undefined : setDraft}
-        noteSelection={notes.selection}
-        noteDestination={noteDestination}
-        onAddNote={notes.startNote}
+        contextSelection={context.editor}
+        contextTarget={context.target}
+        contextAnchor={context.setCellAnchor}
+        selectingContext={context.selecting}
+        onContextSelected={context.select}
+        onDismissContext={context.dismiss}
       />
-      {notes.overlay}
+      {context.overlay}
       <Dialog
         title="读取最新版本？"
         open={reload}
@@ -259,7 +254,6 @@ function LoadWorkbook(props: WorkbookSurfaceProps) {
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [revision, setRevision] = useState<bigint>();
-  const [noteDestination, setNoteDestination] = useState<WorkbookNote>();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -288,11 +282,10 @@ function LoadWorkbook(props: WorkbookSurfaceProps) {
     return () => controller.abort();
   }, [attempt, revision, service, workbookId]);
 
-  function handleSelect(next?: bigint, note?: WorkbookNote) {
+  function handleSelect(next?: bigint) {
     setLoaded(undefined);
     setFailure('');
     setRevision(next);
-    setNoteDestination(note);
     setAttempt((current) => current + 1);
   }
 
@@ -303,8 +296,6 @@ function LoadWorkbook(props: WorkbookSurfaceProps) {
         loaded={loaded}
         historical={revision !== undefined}
         onSelect={handleSelect}
-        noteDestination={noteDestination}
-        onNoteHistory={(note) => handleSelect(note.revision, note)}
         onReopen={handleSelect}
       />
     );
@@ -320,7 +311,7 @@ function LoadWorkbook(props: WorkbookSurfaceProps) {
           detail={failure}
           action={
             <>
-              <Button label="重试" onActivate={() => handleSelect(revision, noteDestination)} />
+              <Button label="重试" onActivate={() => handleSelect(revision)} />
               {revision !== undefined && (
                 <Button label="返回最新版" onActivate={() => handleSelect()} />
               )}

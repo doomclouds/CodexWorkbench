@@ -71490,11 +71490,6 @@ var allowedPanelOperations = [
   protobufOperation(BoardCatalogService.method.getCatalogCommandReceipt),
   protobufOperation(BoardCatalogService.method.getWorkbenchPreferences),
   protobufOperation(BoardCatalogService.method.updateWorkbenchPreferences),
-  protobufOperation(HtmlPageService.method.createHtmlPageNote),
-  protobufOperation(HtmlPageService.method.getHtmlPageNote),
-  protobufOperation(HtmlPageService.method.resolveHtmlPageNote),
-  protobufOperation(HtmlPageService.method.deleteHtmlPageNote),
-  protobufOperation(HtmlPageService.method.listHtmlPageNotes),
   protobufOperation(HtmlPageService.method.getHtmlPageThumbnail),
   protobufOperation(HtmlPageService.method.createHtmlPage),
   protobufOperation(HtmlPageService.method.getHtmlPage),
@@ -71503,10 +71498,6 @@ var allowedPanelOperations = [
   protobufOperation(HtmlPageService.method.listHtmlPageRevisions),
   protobufOperation(WorkbookService.method.createWorkbook, workbookWriteRequestBytes),
   protobufOperation(WorkbookService.method.getWorkbook),
-  protobufOperation(WorkbookService.method.createWorkbookNote),
-  protobufOperation(WorkbookService.method.getWorkbookNote),
-  protobufOperation(WorkbookService.method.listWorkbookNotes),
-  protobufOperation(WorkbookService.method.deleteWorkbookNote),
   protobufOperation(WorkbookService.method.listWorkbookRevisions),
   protobufOperation(WorkbookService.method.readWorkbookRange),
   protobufOperation(WorkbookService.method.updateWorkbook, workbookWriteRequestBytes),
@@ -73520,7 +73511,7 @@ function registerHtmlPageTools(server2, options) {
     "html_page_read",
     {
       title: "\u8BFB\u53D6 HTML \u9875\u9762",
-      description: "\u8BFB\u53D6\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002source \u6309\u4FEE\u8BA2\u8FD4\u56DE\u6E90\u7801\uFF0C\u7EED\u9875\u7528\u76F8\u540C pageId \u548C\u4FEE\u8BA2\u5E76\u4F20 nextCursor\u3002versions \u6309 beforeRevision \u5206\u9875\u8FD4\u56DE\u4FEE\u8BA2\u3002note \u6309 pageId\u3001noteId \u8FD4\u56DE\u539F\u59CB\u7248\u6B21\u3001\u5708\u9009\u548C\u9875\u9762\u5143\u7D20\u7684\u8BED\u4E49\u6458\u5F55\u3002",
+      description: "\u8BFB\u53D6\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002source \u6309\u4FEE\u8BA2\u8FD4\u56DE\u6E90\u7801\uFF0C\u7EED\u9875\u7528\u76F8\u540C pageId \u548C\u4FEE\u8BA2\u5E76\u4F20 nextCursor\u3002versions \u6309 beforeRevision \u5206\u9875\u8FD4\u56DE\u4FEE\u8BA2\u3002\u65E7\u9644\u4EF6\u5E26\u6709 noteId \u65F6\uFF0C\u7528 note \u6309 pageId\u3001noteId \u8BFB\u53D6\u539F\u7248\u6B21\u3001\u9009\u533A\u548C\u9875\u9762\u5143\u7D20\u6458\u5F55\u3002",
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
@@ -74516,7 +74507,7 @@ function registerWorkbookTools(server2, options) {
     "workbook_read",
     {
       title: "\u8BFB\u53D6\u8868\u683C\u5DE5\u4F5C\u7C3F",
-      description: "info \u5217\u51FA\u5DE5\u4F5C\u8868\u3001\u5217 ID \u548C\u884C\u6570\u3002find \u6309 query \u67E5\u627E\u503C\u3001\u516C\u5F0F\u6216\u4E24\u8005\uFF08matchIn\uFF09\uFF0C\u53EF\u6307\u5B9A sheetId\uFF0C\u9650\u5236 A1 \u5730\u5740\u65F6\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u3002\u53EA\u8FD4\u56DE\u547D\u4E2D\u5730\u5740\u548C\u7A33\u5B9A\u884C\u5217 ID\uFF0C\u6309 nextCursor \u5728\u76F8\u540C\u67E5\u627E\u6761\u4EF6\u548C\u4FDD\u5B58\u7248\u4E0A\u7EED\u8BFB\u3002\u957F\u6587\u672C\u6309\u6807\u8BB0\u622A\u53D6\u3002range \u7CBE\u786E\u8BFB\u53D6 A1 \u8303\u56F4\u6216\u4ECE 0 \u5F00\u59CB\u7684\u504F\u79FB\uFF0CA1 \u7684\u7B2C 1 \u884C\u662F\u8868\u5934\u3002\u6BCF\u884C values \u4E0E columns \u5BF9\u9F50\uFF0C\u516C\u5F0F\u683C\u4E5F\u8FD4\u56DE formulas \u539F\u6587\u3002A1 \u4E0E includePresentation:true \u53EF\u68C0\u67E5\u8303\u56F4\u683C\u5F0F\u3001\u9A8C\u8BC1\u4E0E\u5DE5\u4F5C\u8868\u56FE\u8868\u3002note \u6309 workbookId \u548C noteId \u8BFB\u53D6\u5907\u6CE8\u3001\u539F\u4FDD\u5B58\u7248\u672C\u3001\u5DE5\u4F5C\u8868 ID \u548C\u6240\u6709 A1 \u9009\u533A\u3002\u4EC5\u5728\u7528\u6237\u660E\u786E\u8981\u6C42\u4FEE\u6539\u540E\u5199\u5165\u3002",
+      description: "info \u5217\u51FA\u5DE5\u4F5C\u8868\u3001\u5217 ID \u548C\u884C\u6570\u3002find \u6309 query \u67E5\u627E\u503C\u3001\u516C\u5F0F\u6216\u4E24\u8005\uFF08matchIn\uFF09\uFF0C\u53EF\u6307\u5B9A sheetId\uFF0C\u9650\u5236 A1 \u5730\u5740\u65F6\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u3002\u53EA\u8FD4\u56DE\u547D\u4E2D\u5730\u5740\u548C\u7A33\u5B9A\u884C\u5217 ID\uFF0C\u6309 nextCursor \u5728\u76F8\u540C\u67E5\u627E\u6761\u4EF6\u548C\u4FDD\u5B58\u7248\u4E0A\u7EED\u8BFB\u3002\u957F\u6587\u672C\u6309\u6807\u8BB0\u622A\u53D6\u3002range \u7CBE\u786E\u8BFB\u53D6 A1 \u8303\u56F4\u6216\u4ECE 0 \u5F00\u59CB\u7684\u504F\u79FB\uFF0CA1 \u7684\u7B2C 1 \u884C\u662F\u8868\u5934\u3002\u6BCF\u884C values \u4E0E columns \u5BF9\u9F50\uFF0C\u516C\u5F0F\u683C\u4E5F\u8FD4\u56DE formulas \u539F\u6587\u3002A1 \u4E0E includePresentation:true \u53EF\u68C0\u67E5\u8303\u56F4\u683C\u5F0F\u3001\u9A8C\u8BC1\u4E0E\u5DE5\u4F5C\u8868\u56FE\u8868\u3002\u65E7\u9644\u4EF6\u5E26\u6709 noteId \u65F6\uFF0C\u7528 note \u6309 workbookId \u548C noteId \u8BFB\u53D6\u539F\u4FDD\u5B58\u7248\u672C\u3001\u5DE5\u4F5C\u8868\u548C\u9009\u533A\u3002\u4EC5\u5728\u7528\u6237\u660E\u786E\u8981\u6C42\u4FEE\u6539\u540E\u5199\u5165\u3002",
       inputSchema: readSchema2,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },

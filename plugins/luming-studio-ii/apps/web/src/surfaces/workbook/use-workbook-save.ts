@@ -52,7 +52,7 @@ interface SaveOptions {
 }
 
 export function useWorkbookSave({ initial, source, service, createId }: SaveOptions) {
-  const [saved, setSaved] = useState(initial);
+  const [{ book: saved, source: savedSource }, setSaved] = useState({ book: initial, source });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<SaveError>();
   const revision = useRef(initial.revision);
@@ -116,7 +116,11 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
 
       revision.current = result.revision;
       pending.current = undefined;
-      setSaved((current) => mergeSnapshot(current, result, result));
+      const persisted = next.operation.sheets;
+      setSaved((current) => ({
+        book: mergeSnapshot(current.book, result, result),
+        source: persisted,
+      }));
       next = takeLatest();
     }
   }
@@ -153,8 +157,11 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
   }
 
   function updateEntry(response: Workbook) {
-    setSaved((current) => mergeSnapshot(current, response, current));
+    setSaved((current) => ({
+      ...current,
+      book: mergeSnapshot(current.book, response, current.book),
+    }));
   }
 
-  return { saved, saving, error, queueSheets, retrySave: flush, updateEntry };
+  return { saved, savedSource, saving, error, queueSheets, retrySave: flush, updateEntry };
 }

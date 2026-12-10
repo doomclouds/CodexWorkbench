@@ -1,0 +1,65 @@
+.html-stage[data-selecting='true'],
+.html-context-overlay,
+.html-context-overlay * {
+  cursor: var(--studio-comment-cursor) !important;
+}
+.html-context-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+  user-select: none;
+}
+.html-context-target {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 4px;
+  min-height: 4px;
+  border: 2px solid #39785e;
+  background: rgb(61 163 124 / 12%);
+  box-shadow:
+    0 0 0 1px white,
+    inset 0 0 0 1px white;
+  pointer-events: none;
+}
+.html-context-hint,
+.html-context-help {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 0.5rem;
+  color: #fff;
+  background: #26352e;
+  padding: 0.4rem 0.65rem;
+  max-width: min(240px, 90vw);
+  box-sizing: border-box;
+  font-size: 13px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.html-context-help {
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+}
+
+.html-context-point {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  pointer-events: none;
+}
+
+.studio-ui-anchored-popover:has(> .html-context-request) {
+  z-index: 65;
+  padding: 0;
+  border-color: var(--studio-ui-accent);
+  border-radius: 14px;
+  background: var(--board-float, Canvas);
+  color: var(--board-chrome-text, CanvasText);
+  box-shadow: 0 10px 32px light-dark(#3c281b24, #10080580);
+}

@@ -4,15 +4,19 @@ import {
   BoardCatalogService,
   type WorkbenchPreferences,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import { HtmlPageService } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import { WhiteboardService as wireService } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/service';
+import { WorkbookService } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { expect, test } from 'vitest';
 import { StudioApp, withMcpPayloadAssets } from '../../src/app/index.js';
 import { createWorkbenchPreferencesService } from '../../src/data/catalog/index.js';
+import { createHtmlPageService } from '../../src/data/html-pages/index.js';
 import {
   createWhiteboardService,
   type WhiteboardObject,
   type WhiteboardService,
 } from '../../src/data/whiteboard/index.js';
+import { createWorkbookService } from '../../src/data/workbooks/index.js';
 import { connectMcpApp, type McpViewContext } from '../../src/platform/mcp/index.js';
 import { WhiteboardExportSurface } from '../../src/surfaces/whiteboard-export/index.js';
 import { createControlFixture } from '../support/render-control.js';
@@ -86,7 +90,7 @@ interface HostOptions {
   readonly availableDisplayModes?: readonly string[];
   readonly responseStatus?: number;
   readonly downloadError?: boolean | (() => boolean);
-  readonly messageError?: boolean;
+  readonly messageError?: boolean | (() => boolean);
   readonly postWorkbenchPreferences?: (input: Message) => Uint8Array | undefined;
   readonly respondToTool?: (input: Message) => Message | undefined;
 }
@@ -159,7 +163,8 @@ function withHost({
     }
     if (request.method === 'ui/message') {
       recorder.push(request);
-      respond(request, { isError: messageError });
+      const isError = typeof messageError === 'function' ? messageError() : messageError;
+      respond(request, { isError });
 
       return;
     }
@@ -638,47 +643,441 @@ test('HTML drafts require the active page and never send a message or publish vi
   );
 });
 
-test('attaches a workbook note to the active draft only after the user chooses it', async () => {
+test('workbook context requires the active workbook ID even when titles match', async () => {
   await withBridge(async (bridge) => {
-    expect(bridge.attachWorkbookNote).toBeUndefined();
+    expect(bridge.attachWorkbookContext).toBeUndefined();
+    expect(bridge.attachHtmlDraft).toBeUndefined();
   });
 
   await withBridge(
     async (bridge, host) => {
-      const attach = bridge.attachWorkbookNote;
+      const attach = bridge.attachWorkbookContext;
       if (!attach) {
         throw new Error('Expected the draft capability.');
       }
 
-      const contextUpdates = host.modelContextUpdates.length;
-      const workbookId = 'workbook-a';
-      const title = '工作簿备注 · 验收尾款';
-      const text = JSON.stringify({
-        workbookId,
-        sheetId: 'ledger',
-        revision: '4',
-        addresses: ['D8:E9'],
-        text: '把验收尾款改成 2,500 元，并核对期末余额。',
-        read: { action: 'note', workbookId, noteId: 'note-a' },
-      });
-      bridge.navigation.write({ kind: 'workbook', workbookId });
-      await expect(attach('workbook-b', title, text)).rejects.toThrow('当前工作簿');
+      const title = '项目收支明细';
+      const text = JSON.stringify({ workbookId: ledgerId, title, addresses: ['D3'] });
+      bridge.navigation.write({ kind: 'workbook', workbookId: ledgerId });
+      await expect(attach('same-title-other-workbook', title, text)).rejects.toThrow('当前工作簿');
       expect(host.recorder).toHaveLength(0);
 
-      await attach(workbookId, title, text);
-      expect(host.modelContextUpdates).toHaveLength(contextUpdates);
-      expect(host.recorder).toMatchObject([
-        {
-          method: 'ui/message',
-          params: {
-            role: 'user',
-            _meta: { 'openai/message': { target: 'active', send: false } },
-            content: [{ type: 'text', text, _meta: { 'openai/title': title } }],
-          },
-        },
-      ]);
+      await attach(ledgerId, title, text);
+      expect(host.modelContextUpdates).toHaveLength(0);
+      expect(readDraftContext(host.recorder[0])).toEqual(JSON.parse(text) as unknown);
     },
-    { hostCapabilities: draftCapabilities },
+    { hostCapabilities: draftCapabilities, modelContext: {} },
+  );
+});
+
+const ledgerId = 'workbook-ledger';
+const sheetId = 'ledger-detail';
+const ledgerRevision = 4n;
+const workbookRequest = '把验收尾款改成 2,500 元，并核对期末余额。';
+
+function workbookSelectionReply(input: Message) {
+  const { getWorkbook, readWorkbookRange } = WorkbookService.method;
+  const columns = ['摘要', '类别', '支出', '收入', '余额'].map((name, index) => ({
+    name,
+    columnId: 'column-' + String(index),
+  }));
+  const rows = [8000, 2000].map((number, index) => ({
+    rowId: 'receipt-' + String(index),
+    values: [
+      ...columns.slice(0, 3).map(() => ({})),
+      { value: { case: 'number' as const, value: number } },
+      {},
+    ],
+  }));
+
+  if (input.method === getWorkbook.name) {
+    const response = create(getWorkbook.output, {
+      workbook: {
+        workbookId: ledgerId,
+        revision: ledgerRevision,
+        title: '项目收支明细',
+        sheets: [{ sheetId, name: '明细', columns, rowCount: rows.length }],
+      },
+    });
+
+    return callMetadata('request', 200, toBinary(getWorkbook.output, response));
+  }
+  if (input.method === readWorkbookRange.name) {
+    const response = create(readWorkbookRange.output, {
+      sheetId,
+      revision: ledgerRevision,
+      totalRows: rows.length,
+      columns,
+      rows,
+    });
+
+    return callMetadata('request', 200, toBinary(readWorkbookRange.output, response));
+  }
+}
+
+function setFieldValue(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const prototype =
+    field instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+
+  return act(async () => {
+    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(field, value);
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
+  });
+}
+
+async function selectWorkbookAddress(host: HTMLElement, address: string) {
+  const name = host.querySelector<HTMLInputElement>('[aria-label="名称框"]');
+  if (!name) {
+    throw new Error('Expected the workbook address field.');
+  }
+
+  await setFieldValue(name, address);
+  await act(async () => {
+    name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+}
+
+function findDialog(name: string) {
+  return Array.from(document.querySelectorAll<HTMLElement>('dialog,[role="dialog"]')).find(
+    (element) => {
+      const label = element.getAttribute('aria-labelledby');
+      return (
+        element.getAttribute('aria-label') === name ||
+        (label && document.getElementById(label)?.textContent === name)
+      );
+    },
+  );
+}
+
+function dialog(name: string) {
+  const result = findDialog(name);
+  if (!result) {
+    throw new Error('Expected dialog: ' + name);
+  }
+
+  return result;
+}
+
+function exactButton(scope: HTMLElement, label: string) {
+  const button = Array.from(scope.querySelectorAll('button')).find(
+    (item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === label,
+  );
+
+  if (!button) {
+    throw new Error('Expected control: ' + label);
+  }
+
+  return button;
+}
+
+function clickControl(scope: HTMLElement, label: string) {
+  return act(async () => exactButton(scope, label).click());
+}
+
+function exactTextarea(scope: HTMLElement, label: string) {
+  const field = Array.from(scope.querySelectorAll('textarea')).find(
+    (item) =>
+      item.getAttribute('aria-label') === label ||
+      Array.from(item.labels ?? []).some((itemLabel) => itemLabel.textContent?.trim() === label),
+  );
+
+  if (!field) {
+    throw new Error('Expected input: ' + label);
+  }
+
+  return field;
+}
+
+function readDraftContext(request: Message | undefined): unknown {
+  if (!request) {
+    throw new Error('Expected a Codex draft request.');
+  }
+
+  expect(request).toMatchObject({
+    method: 'ui/message',
+    params: {
+      role: 'user',
+      _meta: { 'openai/message': { target: 'active', send: false } },
+      content: [{ type: 'text', text: expect.any(String) }],
+    },
+  });
+  const { content } = request.params as { content: { text: string }[] };
+  const json = content[0]?.text.split('\n').find((line) => line.startsWith('{'));
+  expect(json).toBeDefined();
+
+  return JSON.parse(json ?? 'null') as unknown;
+}
+
+function noDocumentWrites(host: ReturnType<typeof withHost>, service: string, reads: string[]) {
+  const methods = host.tools
+    .filter((input) => input.service === service && input.action === 'request')
+    .map((input) => input.method);
+  expect(methods.length).toBeGreaterThan(0);
+  expect(methods.every((method) => typeof method === 'string' && reads.includes(method))).toBe(
+    true,
+  );
+}
+
+test.each([
+  { label: '单格直接附加', address: 'D3', supported: true, rejectFirst: false },
+  {
+    label: '框选直接附加，拒绝后保留指令重试',
+    address: 'D2:E3',
+    supported: true,
+    rejectFirst: true,
+  },
+  { label: '宿主没有草稿能力时保留指令', address: 'D3', supported: false, rejectFirst: false },
+])('表格选区 · $label', async ({ address, supported, rejectFirst }) => {
+  let rejectAttachment = rejectFirst;
+  await withBridge(
+    async (bridge, host) => {
+      const fixture = createControlFixture();
+      try {
+        bridge.navigation.write({ kind: 'workbook', workbookId: ledgerId });
+        const preferences = bridge.preferences;
+        const workbooks = createWorkbookService(bridge.postProtobuf);
+        await import('../../src/pages/workbook/index.js');
+        await act(async () => {
+          fixture.render(
+            <StudioApp
+              catalog={catalog}
+              service={service}
+              workbooks={workbooks}
+              navigation={bridge.navigation}
+              preferences={{ ...preferences.read(), ...preferences }}
+              createCommandId={() => 'workbook-context'}
+              attachWorkbookContext={bridge.attachWorkbookContext}
+            />,
+          );
+        });
+        await expect.poll(() => fixture.host.textContent).toContain('项目收支明细');
+        await clickControl(fixture.host, '选取上下文');
+        await selectWorkbookAddress(fixture.host, address);
+        const bubble = dialog('附加表格上下文');
+        expect(bubble.textContent).toContain(address);
+        const field = exactTextarea(bubble, '修改指令');
+        const submit = '附加到 Codex 对话';
+        expect(exactButton(bubble, submit).disabled).toBe(true);
+
+        if (!supported) {
+          expect(bubble.querySelector('[role="status"]')?.textContent).toBe(
+            '请在 Codex 中打开这个工作簿，再附加所选上下文。',
+          );
+          expect(field.disabled).toBe(false);
+          await setFieldValue(field, workbookRequest);
+          expect(exactButton(bubble, submit).disabled).toBe(true);
+          await clickControl(bubble, submit);
+          expect(host.recorder).toHaveLength(0);
+          expect(dialog('附加表格上下文')).toBe(bubble);
+          expect(field.value).toBe(workbookRequest);
+          await clickControl(bubble, '取消');
+          expect(findDialog('附加表格上下文')).toBeUndefined();
+          noDocumentWrites(host, 'luming.studio.v1.WorkbookService', [
+            'GetWorkbook',
+            'ReadWorkbookRange',
+          ]);
+          expect(host.modelContextUpdates).toHaveLength(0);
+          return;
+        }
+
+        await setFieldValue(field, '   ');
+        expect(exactButton(bubble, submit).disabled).toBe(true);
+        expect(host.recorder).toHaveLength(0);
+        await setFieldValue(field, workbookRequest);
+        await clickControl(bubble, submit);
+        expect(host.recorder).toHaveLength(1);
+        const source = readDraftContext(host.recorder[0]);
+        expect(source).toMatchObject({
+          workbookId: ledgerId,
+          title: '项目收支明细',
+          sheetId,
+          sheetName: '明细',
+          revision: String(ledgerRevision),
+          addresses: [address],
+          text: workbookRequest,
+          read: {
+            action: 'range',
+            workbookId: ledgerId,
+            sheetId,
+            revision: String(ledgerRevision),
+            address,
+          },
+        });
+        expect(source).not.toHaveProperty('noteId');
+        expect(source).not.toHaveProperty('ranges');
+        expect(JSON.stringify((source as Message).preview)).toContain('2000');
+
+        if (rejectFirst) {
+          expect(dialog('附加表格上下文')).toBe(bubble);
+          expect(field.value).toBe(workbookRequest);
+          expect(bubble.querySelector('[role="alert"]')?.textContent).toContain('尚未确认');
+          rejectAttachment = false;
+          await clickControl(bubble, submit);
+          expect(host.recorder).toHaveLength(2);
+          expect(readDraftContext(host.recorder[1])).toEqual(source);
+        }
+
+        expect(findDialog('附加表格上下文')).toBeUndefined();
+        expect(host.modelContextUpdates).toHaveLength(0);
+        noDocumentWrites(host, 'luming.studio.v1.WorkbookService', [
+          'GetWorkbook',
+          'ReadWorkbookRange',
+        ]);
+      } finally {
+        fixture.dispose();
+      }
+    },
+    {
+      modelContext: {},
+      hostCapabilities: supported ? draftCapabilities : capabilities,
+      respondToTool: workbookSelectionReply,
+      messageError: () => rejectAttachment,
+    },
+  );
+});
+
+const prototypeId = 'checkout-prototype';
+const prototypeTitle = '结算页原型';
+const prototypeRevision = 7n;
+const htmlRequest = '把结算按钮改成「确认付款」，保留提示文字。';
+
+function htmlSelectionReply(input: Message) {
+  const { getHtmlPage } = HtmlPageService.method;
+  if (input.method !== getHtmlPage.name) {
+    return undefined;
+  }
+
+  const response = create(getHtmlPage.output, {
+    page: {
+      entry: {
+        pageId: prototypeId,
+        title: prototypeTitle,
+        entryVersion: 1n,
+        updatedAtMillis: 27n,
+        headRevision: prototypeRevision,
+        canManage: true,
+      },
+      revision: prototypeRevision,
+      source: '<main><button data-studio-id="checkout">完成结算</button></main>',
+    },
+  });
+
+  return callMetadata('request', 200, toBinary(getHtmlPage.output, response));
+}
+
+const checkoutTarget = {
+  tag: 'button',
+  nodeId: 'checkout',
+  selector: '[data-studio-id="checkout"]',
+  excerpt: '完成结算',
+};
+
+function emulatePreviewLocation(scope: HTMLElement) {
+  const preview = scope.querySelector<HTMLIFrameElement>(
+    'iframe[title="HTML 页面预览"]',
+  )?.contentWindow;
+
+  if (!preview) {
+    throw new Error('Expected HTML preview window.');
+  }
+
+  preview.postMessage = (
+    message: Message,
+    _origin?: string | WindowPostMessageOptions,
+    transfer?: Transferable[],
+  ) => {
+    if (message.type === 'studio-locate') {
+      const reply = transfer?.[0] as MessagePort | undefined;
+      reply?.postMessage({
+        targets: [{ ...checkoutTarget, rect: { x: 0.1, y: 0.2, width: 0.2, height: 0.1 } }],
+        viewportWidth: 960,
+        viewportHeight: 600,
+        scroll: { x: 0, y: 80 },
+      });
+    }
+  };
+}
+
+test('HTML 选区直接附加指定保存版，宿主拒绝后可重试', async () => {
+  let rejectAttachment = true;
+  await withBridge(
+    async (bridge, host) => {
+      const fixture = createControlFixture();
+      try {
+        bridge.navigation.write({ kind: 'html-page', pageId: prototypeId });
+        const preferences = bridge.preferences;
+        const htmlPages = createHtmlPageService(bridge.postProtobuf);
+        await import('../../src/pages/html-page/index.js');
+        await act(async () => {
+          fixture.render(
+            <StudioApp
+              catalog={catalog}
+              service={service}
+              htmlPages={htmlPages}
+              navigation={bridge.navigation}
+              preferences={{ ...preferences.read(), ...preferences }}
+              createCommandId={() => 'html-context'}
+              attachHtmlDraft={bridge.attachHtmlDraft}
+            />,
+          );
+        });
+        await expect.poll(() => fixture.host.textContent).toContain(prototypeTitle);
+        emulatePreviewLocation(fixture.host);
+        await clickControl(fixture.host, '选择内容');
+        const choose = fixture.host.querySelector(
+          '[aria-label="点击或拖动框选内容，按 Enter 选择整个画面"]',
+        );
+        expect(choose).not.toBeNull();
+        await act(async () =>
+          choose?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
+        );
+        await expect.poll(() => findDialog('附加页面内容')).toBeDefined();
+        const bubble = dialog('附加页面内容');
+        expect(bubble.textContent).toContain(checkoutTarget.excerpt);
+        const field = exactTextarea(bubble, '修改要求');
+        const submit = '附加到 Codex';
+        expect(exactButton(bubble, submit).disabled).toBe(true);
+        await setFieldValue(field, '   ');
+        expect(exactButton(bubble, submit).disabled).toBe(true);
+        expect(host.recorder).toHaveLength(0);
+
+        await setFieldValue(field, htmlRequest);
+        await clickControl(bubble, submit);
+        expect(host.recorder).toHaveLength(1);
+        const source = readDraftContext(host.recorder[0]);
+        expect(source).toMatchObject({
+          pageId: prototypeId,
+          title: prototypeTitle,
+          revision: String(prototypeRevision),
+          text: htmlRequest,
+          area: { x: 0, y: 0, width: 1, height: 1 },
+          viewport: { width: 960, height: 600 },
+          scroll: { x: 0, y: 80 },
+          targets: [checkoutTarget],
+          read: { action: 'source', pageId: prototypeId, revision: String(prototypeRevision) },
+        });
+        expect(source).not.toHaveProperty('noteId');
+        expect(dialog('附加页面内容')).toBe(bubble);
+        expect(field.value).toBe(htmlRequest);
+        expect(bubble.textContent).toContain('尚未确认');
+
+        rejectAttachment = false;
+        await clickControl(bubble, submit);
+        expect(host.recorder).toHaveLength(2);
+        expect(readDraftContext(host.recorder[1])).toEqual(source);
+        expect(findDialog('附加页面内容')).toBeUndefined();
+        expect(host.modelContextUpdates).toHaveLength(0);
+        noDocumentWrites(host, 'luming.studio.v1.HtmlPageService', ['GetHtmlPage']);
+      } finally {
+        fixture.dispose();
+      }
+    },
+    {
+      modelContext: {},
+      hostCapabilities: draftCapabilities,
+      respondToTool: htmlSelectionReply,
+      messageError: () => rejectAttachment,
+    },
   );
 });
 

@@ -218,6 +218,22 @@ it('renders a named non-modal layer inline and leaves open state controlled', ()
   expect(findPopover()).toBeNull();
 });
 
+it('keeps the layer positioned at the visual anchor while the trigger handles its own press', () => {
+  mockPlacement(new DOMRect(420, 12, 36, 32));
+  const trigger = document.createElement('button');
+  anchors.append(trigger);
+  const onRequestClose = renderPopover({ dismissAnchor: trigger });
+
+  act(() => {
+    trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  });
+  expect(onRequestClose).not.toHaveBeenCalled();
+  expect(findPopover()?.style.left).toBe('198px');
+
+  pressOutside();
+  expect(onRequestClose).toHaveBeenCalledExactlyOnceWith('outside-press');
+});
+
 it('ignores outside presses and passes outside Escape through when persistent', () => {
   const onRequestClose = renderPopover({ persistent: true });
   pressOutside();

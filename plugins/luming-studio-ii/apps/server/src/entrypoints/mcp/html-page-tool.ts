@@ -232,7 +232,7 @@ export function registerHtmlPageTools(server: McpServer, options: ModelToolOptio
     {
       title: '读取 HTML 页面',
       description:
-        '读取当前账号的独立 HTML 作品。source 按修订返回源码，续页用相同 pageId 和修订并传 nextCursor。versions 按 beforeRevision 分页返回修订。note 按 pageId、noteId 返回原始版次、圈选和页面元素的语义摘录。',
+        '读取当前账号的独立 HTML 作品。source 按修订返回源码，续页用相同 pageId 和修订并传 nextCursor。versions 按 beforeRevision 分页返回修订。旧附件带有 noteId 时，用 note 按 pageId、noteId 读取原版次、选区和页面元素摘录。',
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

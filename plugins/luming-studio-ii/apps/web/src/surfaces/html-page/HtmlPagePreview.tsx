@@ -1,15 +1,9 @@
-import type { HtmlPageNote, HtmlPageNoteTarget } from '../../data/html-pages/index.js';
+import type { HtmlPageContextTarget } from '../../data/html-pages/index.js';
 
 import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';
 import { useMemo } from 'react';
 
-export function HtmlPagePreview({
-  source,
-  onLoad,
-}: {
-  readonly source: string;
-  readonly onLoad: () => void;
-}) {
+export function HtmlPagePreview({ source }: { readonly source: string }) {
   const preview = useMemo(() => buildPreview(source), [source]);
 
   return (
@@ -19,7 +13,6 @@ export function HtmlPagePreview({
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
       srcDoc={preview}
-      onLoad={onLoad}
     />
   );
 }
@@ -31,7 +24,7 @@ interface PreviewArea {
   readonly height: number;
 }
 
-export interface LocatedHtmlTarget extends HtmlPageNoteTarget {
+export interface LocatedHtmlTarget extends HtmlPageContextTarget {
   readonly rect: PreviewArea;
 }
 
@@ -103,13 +96,20 @@ function viewportDimension(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
+interface LocateReply {
+  readonly targets?: unknown;
+  readonly viewportWidth?: unknown;
+  readonly viewportHeight?: unknown;
+  readonly scroll?: { readonly x: number; readonly y: number };
+}
+
 export async function locateHtmlTargets(frame: HTMLIFrameElement, area: PreviewArea) {
   if (!validArea(area)) {
     throw new Error('预览选区无效。');
   }
 
   const reply = await queryFrame(frame, { area });
-  const { targets, viewportWidth, viewportHeight, scroll } = (reply ?? {}) as Partial<HtmlPageNote>;
+  const { targets, viewportWidth, viewportHeight, scroll } = (reply ?? {}) as LocateReply;
   const validScroll = scroll && Number.isFinite(scroll.x) && Number.isFinite(scroll.y);
   if (!validScroll || !viewportDimension(viewportWidth) || !viewportDimension(viewportHeight)) {
     throw new Error('页面返回的视口信息无效。');
@@ -120,55 +120,5 @@ export async function locateHtmlTargets(frame: HTMLIFrameElement, area: PreviewA
     viewportWidth,
     viewportHeight,
     scroll: { x: scroll.x, y: scroll.y },
-  };
-}
-
-export async function resolveHtmlTargets(
-  frame: HTMLIFrameElement,
-  notes: readonly HtmlPageNote[],
-  reveal: boolean,
-) {
-  const groups = notes.map(
-    ({ targets, viewportWidth, viewportHeight, scroll, x, y, width, height }) =>
-      targets.length
-        ? targets
-        : { viewportWidth, viewportHeight, scroll, area: { x, y, width, height } },
-  );
-  const result = await queryFrame(frame, { groups, reveal });
-  if (!Array.isArray(result) || result.length !== groups.length) {
-    throw new Error('页面定位信息无效。');
-  }
-
-  return Array.from(result, (rect: unknown) => {
-    if (rect === undefined || validArea(rect)) {
-      return rect;
-    }
-
-    throw new Error('页面定位信息无效。');
-  });
-}
-
-export function watchHtmlLayout(frame: HTMLIFrameElement, onLayout: () => void) {
-  let port: MessagePort | undefined;
-  function close() {
-    port?.postMessage('stop');
-    port?.close();
-  }
-  function connect() {
-    close();
-    const channel = new MessageChannel();
-    port = channel.port1;
-    port.onmessage = (e) => {
-      if (e.data === 'layout') {
-        onLayout();
-      }
-    };
-    frame.contentWindow?.postMessage({ type: 'studio-watch-layout' }, '*', [channel.port2]);
-  }
-  connect();
-  frame.addEventListener('load', connect);
-  return () => {
-    frame.removeEventListener('load', connect);
-    close();
   };
 }

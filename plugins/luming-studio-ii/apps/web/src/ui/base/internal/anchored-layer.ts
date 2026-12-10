@@ -16,6 +16,7 @@ export type OverlayCloseReason = LayerDismissReason | 'anchor-hidden';
 interface AnchoredLayerOptions {
   open: boolean;
   anchor: OverlayAnchor | null;
+  dismissAnchor?: Element | null | undefined;
   placement?: OverlayPlacement;
   align?: OverlayAlignment;
   persistent?: boolean;
@@ -100,6 +101,7 @@ function trackAnchor(
 export function useAnchoredLayer({
   open,
   anchor,
+  dismissAnchor,
   placement = 'bottom',
   align,
   persistent = false,
@@ -144,7 +146,7 @@ export function useAnchoredLayer({
     );
     const disposeDismiss = registerDismissableLayer({
       root: element,
-      anchor: anchorElement(anchor),
+      anchor: dismissAnchor ?? anchorElement(anchor),
       priority,
       openingOrder,
       persistent,
@@ -160,6 +162,7 @@ export function useAnchoredLayer({
   }, [
     open,
     anchor,
+    dismissAnchor,
     placement,
     align,
     persistent,

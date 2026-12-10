@@ -27,9 +27,9 @@ const emptyBodyStatuses = new Set([204, 205, 304]);
 const studioRpc =
   /^\/luming\.studio\.v1\.(?:Whiteboard|BoardCatalog|BoardRoom|BoardEdit|BoardHistory|BoardSharing|BoardSuggestion|BoardArchive|Feedback)Service\/[A-Za-z][A-Za-z0-9]*$/u;
 const htmlPageRpc =
-  /^\/luming\.studio\.v1\.HtmlPageService\/(?:CreateHtmlPage|GetHtmlPage|SaveHtmlPage|ManageHtmlPage|ListHtmlPageRevisions|CreateHtmlPageNote|ResolveHtmlPageNote|DeleteHtmlPageNote|GetHtmlPageNote|ListHtmlPageNotes|GetHtmlPageThumbnail)$/u;
+  /^\/luming\.studio\.v1\.HtmlPageService\/(?:CreateHtmlPage|GetHtmlPage|SaveHtmlPage|ManageHtmlPage|ListHtmlPageRevisions|GetHtmlPageThumbnail)$/u;
 const workbookRpc =
-  /^\/luming\.studio\.v1\.WorkbookService\/(?:CreateWorkbook|GetWorkbook|ListWorkbookRevisions|ReadWorkbookRange|UpdateWorkbook|ManageWorkbook|ExportWorkbook|CreateWorkbookNote|GetWorkbookNote|ListWorkbookNotes|DeleteWorkbookNote)$/u;
+  /^\/luming\.studio\.v1\.WorkbookService\/(?:CreateWorkbook|GetWorkbook|ListWorkbookRevisions|ReadWorkbookRange|UpdateWorkbook|ManageWorkbook|ExportWorkbook)$/u;
 const hopHeaders = [
   "connection",
   "keep-alive",
@@ -569,6 +569,13 @@ export async function launchStudio(edition, { agentSuggestions = false, managed 
       }
 
       return service.callTool(name, input);
+    },
+    mcpPanel() {
+      if (!service?.panel || closing || restarting) {
+        throw new Error("The isolated Studio MCP panel fixture is unavailable.");
+      }
+
+      return service.panel;
     },
     submitAgentSuggestion(body) {
       return postAgent("/luming.studio.v1.BoardSuggestionService/SubmitBoardSuggestion", body);

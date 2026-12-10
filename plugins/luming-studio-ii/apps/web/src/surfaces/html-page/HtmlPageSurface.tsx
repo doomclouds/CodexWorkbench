@@ -1,27 +1,12 @@
 import { usePreviewDismiss } from './use-preview-dismiss.js';
-import { ChevronDown, Clock3, MessageSquare, Monitor, Share, Smartphone } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type {
-  HtmlPageNote,
-  HtmlPageService,
-  HtmlPageSnapshot,
-} from '../../data/html-pages/index.js';
+import { Clock3, MessageSquare, Monitor, Share, Smartphone } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import type { HtmlPageService, HtmlPageSnapshot } from '../../data/html-pages/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
-import {
-  AnchoredPopover,
-  Button,
-  WorkExport,
-  WorkHeader,
-  WorkNoteTools,
-} from '../../ui/base/index.js';
-import {
-  HtmlPagePreview,
-  locateHtmlTargets,
-  resolveHtmlTargets,
-  watchHtmlLayout,
-} from './HtmlPagePreview.js';
+import { AnchoredPopover, Button, WorkExport, WorkHeader } from '../../ui/base/index.js';
+import { HtmlContextRequest, type HtmlPageContextDraft } from './HtmlContextRequest.js';
+import { HtmlPagePreview, locateHtmlTargets } from './HtmlPagePreview.js';
 import { HtmlHistoryPanel } from './HtmlHistoryPanel.js';
-import { HtmlPageNotes } from './notes/HtmlPageNotes.js';
 import { describePageProblem } from './page-problem.js';
 import { useHtmlPage, type WatchHtmlPageChanges } from './use-html-page.js';
 import './html-page.css';
@@ -33,21 +18,17 @@ export interface HtmlPageSurfaceProps {
   readonly watchChanges?: WatchHtmlPageChanges;
   readonly onBack: () => void;
   readonly createCommandId?: () => string;
-  readonly onDraft?: (
-    page: HtmlPageSnapshot,
-    viewport: Viewport,
-    note?: HtmlPageNote,
-  ) => Promise<void>;
+  readonly onDraft?: (page: HtmlPageSnapshot, viewport: Viewport) => Promise<void>;
+  readonly onAttachContext?:
+    | ((page: HtmlPageSnapshot, context: HtmlPageContextDraft) => Promise<void>)
+    | undefined;
   readonly draftMode?: 'copy' | 'attach';
   readonly download?: RequestWorkDownload | undefined;
 }
 
 type ReadyState = Extract<ReturnType<typeof useHtmlPage>['state'], { kind: 'ready' }>;
 type ReadyProps = HtmlPageSurfaceProps &
-  Pick<
-    ReturnType<typeof useHtmlPage>,
-    'select' | 'cancelSelection' | 'updateEntry' | 'failed' | 'refresh'
-  > & {
+  Pick<ReturnType<typeof useHtmlPage>, 'select' | 'updateEntry' | 'failed' | 'refresh'> & {
     state: ReadyState;
     service: HtmlPageService;
   };
@@ -60,10 +41,10 @@ function HtmlPageViewer({
   onBack,
   createCommandId,
   onDraft,
+  onAttachContext,
   draftMode,
   download,
   select,
-  cancelSelection,
   updateEntry,
   failed,
   refresh,
@@ -76,12 +57,9 @@ function HtmlPageViewer({
   const [menu, setMenu] = useState<{ kind: Menu; anchor: HTMLButtonElement }>();
   const [width, setWidth] = useState(0);
   const [fit, setFit] = useState(true);
-  const [notes, setNotes] = useState<'select' | 'list' | null>(null);
-  const [original, setOriginal] = useState<{ note: HtmlPageNote; loaded: boolean }>();
-  const [unresolvedNotes, setUnresolvedNotes] = useState(false);
-  const [newerAtSelection, setNewerAtSelection] = useState(false);
+  const [context, setContext] = useState<{ anchor: HTMLButtonElement; showNewer: boolean }>();
+  const contextDrafting = useRef(false);
   const stage = useRef<HTMLDivElement>(null);
-  const [noteAnchor, setNoteAnchor] = useState<HTMLButtonElement | null>(null);
 
   const [size, setSize] = useState<Viewport>({ width: 0, height: 0 });
   const scale = fit && width && size.width ? Math.min(1, size.width / width) : 1;
@@ -165,7 +143,6 @@ function HtmlPageViewer({
   }
 
   function handleOpenExport() {
-    handleCloseNotes();
     setMenu(undefined);
   }
 
@@ -177,51 +154,40 @@ function HtmlPageViewer({
 
     return locateHtmlTargets(frame, selection);
   }
-  function watchLayout(onLayout: () => void) {
-    const frame = stage.current?.querySelector('iframe');
-    return frame ? watchHtmlLayout(frame, onLayout) : undefined;
+  function handleCloseContext() {
+    contextDrafting.current = false;
+    setContext(undefined);
+    context?.anchor.focus({ preventScroll: true });
   }
-  function resolveTargets(groups: Parameters<typeof resolveHtmlTargets>[1], reveal: boolean) {
-    const frame = stage.current?.querySelector('iframe');
-    if (!frame) {
-      return Promise.reject(new Error('无法定位预览中的元素。'));
+
+  function handleContextTrigger(event: MouseEvent<HTMLButtonElement>) {
+    if (context) {
+      if (!contextDrafting.current) {
+        handleCloseContext();
+      }
+
+      return;
     }
 
-    return resolveHtmlTargets(frame, groups, reveal);
+    setMenu(undefined);
+    setContext({ anchor: event.currentTarget, showNewer: newer });
   }
-  function handleCloseNotes() {
-    if (original) {
-      cancelSelection();
-      setOriginal(undefined);
-    }
-    setNotes(null);
+
+  function handleContextAttached() {
+    handleCloseContext();
+    setMessage('已附加到 Codex 草稿。');
   }
 
   function switchVersion(target: bigint, historical: boolean) {
-    handleCloseNotes();
     setMessage('');
-    select(target, historical).catch(failed);
-  }
-
-  function handleOpenOriginal(note: HtmlPageNote) {
-    const request = { note, loaded: false };
-    setOriginal(request);
-    setMessage('');
-    select(note.revision, note.revision < latest)
+    select(target, historical)
       .then((selected) => {
-        if (!selected) {
-          setOriginal((pending) => (pending === request ? undefined : pending));
+        if (selected) {
+          contextDrafting.current = false;
+          setContext(undefined);
         }
       })
       .catch(failed);
-  }
-
-  function handleNotes(mode: 'select' | 'list', anchor: HTMLButtonElement) {
-    handleCloseNotes();
-    setNoteAnchor(anchor);
-    setMenu(undefined);
-    setNewerAtSelection(newer);
-    setNotes(notes === mode ? null : mode);
   }
 
   function trigger(kind: Menu, label: string, content: ReactNode) {
@@ -233,7 +199,6 @@ function HtmlPageViewer({
         aria-label={label}
         aria-expanded={menu?.kind === kind}
         onClick={(event) => {
-          handleCloseNotes();
           setMenu(menu?.kind === kind ? undefined : { kind, anchor: event.currentTarget });
         }}
       >
@@ -289,17 +254,16 @@ function HtmlPageViewer({
           />
         )}
         {!page.starter && (
-          <WorkNoteTools
-            annotationIcon={<MessageSquare fill={notes === 'select' ? 'currentColor' : 'none'} />}
-            listIcon={<ChevronDown />}
-            active={notes === 'select'}
-            open={notes === 'list'}
-            unresolved={unresolvedNotes}
-            hideAnnotation={!entry.canManage || !service.createNote || historical}
-            hideList={!service.listNotes}
-            onAnnotate={(anchor) => handleNotes('select', anchor)}
-            onList={(anchor) => handleNotes('list', anchor)}
-          />
+          <button
+            className="html-control html-context-trigger"
+            type="button"
+            title="选择内容"
+            aria-label="选择内容"
+            aria-pressed={Boolean(context)}
+            onClick={handleContextTrigger}
+          >
+            <MessageSquare aria-hidden="true" fill={context ? 'currentColor' : 'none'} />
+          </button>
         )}
       </>
     );
@@ -334,7 +298,7 @@ function HtmlPageViewer({
     );
   }
   function renderFeedback() {
-    const showUpdate = notes === 'select' ? newerAtSelection : newer;
+    const showUpdate = context?.showNewer ?? newer;
     return (
       <>
         {(historical || showUpdate) && (
@@ -358,7 +322,7 @@ function HtmlPageViewer({
   }
   function renderPreview() {
     return (
-      <div ref={stage} className="html-stage" data-selecting={notes === 'select'}>
+      <div ref={stage} className="html-stage" data-selecting={Boolean(context)}>
         {page.starter ? (
           <div className="studio-html-page__status">
             <p>在 Codex 对话里描述你想要的页面，Agent 会更新这里。</p>
@@ -380,46 +344,20 @@ function HtmlPageViewer({
                 transform: scale === 1 ? undefined : 'scale(' + scale + ')',
               }}
             >
-              <HtmlPagePreview
-                key={String(revision)}
-                source={page.source}
-                onLoad={() =>
-                  setOriginal((pending) =>
-                    pending?.note.revision === revision && !pending.loaded
-                      ? { ...pending, loaded: true }
-                      : pending,
-                  )
-                }
-              />
+              <HtmlPagePreview key={String(revision)} source={page.source} />
             </div>
-            <HtmlPageNotes
-              canDelete={entry.canManage}
-              key={String(revision)}
-              mode={notes}
-              onUnresolvedChange={setUnresolvedNotes}
-              anchor={noteAnchor}
-              onClose={handleCloseNotes}
-              onOpenOriginal={handleOpenOriginal}
-              openingOriginal={Boolean(original)}
-              originalNote={
-                original?.loaded && original.note.revision === revision ? original.note : undefined
-              }
-              onOriginalLocated={(note) =>
-                setOriginal((pending) => (pending?.note === note ? undefined : pending))
-              }
-              pageId={pageId}
-              revision={revision}
-              service={service}
-              draftMode={draftMode}
-              locateTargets={locateTargets}
-              resolveTargets={resolveTargets}
-              watchLayout={watchLayout}
-              createCommandId={createCommandId}
-              onMissingNote={() => setMessage('这条备注已删除。')}
-              onAttach={
-                onDraft && service.getNote ? (note) => onDraft(page, viewport, note) : undefined
-              }
-            />
+            {context && (
+              <HtmlContextRequest
+                key={String(revision)}
+                locate={locateTargets}
+                onAttach={onAttachContext && ((draft) => onAttachContext(page, draft))}
+                onCancel={handleCloseContext}
+                onAttached={handleContextAttached}
+                onDraftingChange={(drafting) => {
+                  contextDrafting.current = drafting;
+                }}
+              />
+            )}
           </div>
         )}
       </div>

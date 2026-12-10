@@ -82,13 +82,29 @@ export async function startManagedWorkbook(runtimeDirectory, directory) {
   const diagnostics = [];
   transport.stderr?.on("data", (chunk) => diagnostics.push(chunk));
 
-  async function callTool(name, input) {
-    const result = await client.callTool({ name, arguments: input }, undefined, {
+  function rawTool(name, input) {
+    return client.callTool({ name, arguments: input }, undefined, {
       timeout: 15_000,
     });
+  }
+
+  async function callTool(name, input) {
+    const result = await rawTool(name, input);
     assert.ok(!result.isError, JSON.stringify(result.structuredContent ?? result.content));
     return result.structuredContent.data;
   }
+
+  const panel = {
+    open: () => rawTool("studio_open", {}),
+    request: (input) => rawTool("studio_app_request", input),
+    async resource() {
+      const { contents } = await client.readResource({ uri: "ui://luming-studio-ii/app" });
+      const [resource] = contents;
+      assert.equal(resource.mimeType, "text/html;profile=mcp-app");
+      assert.equal(typeof resource.text, "string");
+      return resource.text;
+    },
+  };
 
   async function close() {
     try {
@@ -103,7 +119,7 @@ export async function startManagedWorkbook(runtimeDirectory, directory) {
     await callTool("artifact_list", { query: "workbook-fixture-probe" });
     const service = await managedService(directory);
     assert.ok(service, "The MCP server must start the fixture's isolated backend.");
-    return { ...service, callTool, close };
+    return { ...service, callTool, panel, close };
   } catch (error) {
     await close();
     const detail = Buffer.concat(diagnostics).toString("utf8").slice(-3000);
@@ -166,12 +182,6 @@ export function createWorkbookFixtures(runtime) {
         sheetId,
         ...range,
       });
-    },
-    async readWorkbookNote(workbookId, noteId) {
-      return runtime.callTool("workbook_read", { action: "note", workbookId, noteId });
-    },
-    async readWorkbookContext(workbookId, sheetId, address, revision) {
-      return runtime.callTool("artifact_context", { workbookId, sheetId, address, revision });
     },
     async updateWorkbookCell(workbookId, sheetId, expectedRevision, cell) {
       return runtime.callTool("workbook_manage", {

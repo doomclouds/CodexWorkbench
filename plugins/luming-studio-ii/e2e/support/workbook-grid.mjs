@@ -187,14 +187,14 @@ async function ledgerPointerPoint(page, row, column) {
   return { x: grid.x + columns[column - 1] + 35, y: grid.y + (row - 0.5) * rowHeight };
 }
 
-export async function clickLedgerCell(page, row, column) {
-  const point = await ledgerPointerPoint(page, row, column);
+export async function clickLedgerCell(page, row, column, surface = page) {
+  const point = await ledgerPointerPoint(surface, row, column);
   await page.mouse.click(point.x, point.y);
 }
 
-export async function dragLedgerCells(page, from, to) {
-  const start = await ledgerPointerPoint(page, from.row, from.column);
-  const end = await ledgerPointerPoint(page, to.row, to.column);
+export async function dragLedgerCells(page, from, to, surface = page) {
+  const start = await ledgerPointerPoint(surface, from.row, from.column);
+  const end = await ledgerPointerPoint(surface, to.row, to.column);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   try {
@@ -217,11 +217,57 @@ export async function copyWorkbookSelection(page, studio) {
   return page.evaluate(() => navigator.clipboard.readText());
 }
 
-export async function copyWorkbookNoteForAgent(page, studio, copyButton) {
+export async function readWorkbookContextPlacement(page, dialog, surface = page) {
+  const target = await surface
+    .locator("#luckysheet-cell-selected-boxs .luckysheet-cell-selected")
+    .boundingBox();
+  const popover = await dialog.boundingBox();
+  const viewport = page.viewportSize();
+  assert.ok(target && popover && viewport, "The selected cells and note must be visible.");
+  const dx = Math.max(0, target.x - popover.x - popover.width, popover.x - target.x - target.width);
+  const dy = Math.max(
+    0,
+    target.y - popover.y - popover.height,
+    popover.y - target.y - target.height,
+  );
+  const overlaps = dx === 0 && dy === 0;
+  const inside =
+    popover.x >= 0 &&
+    popover.y >= 0 &&
+    popover.x + popover.width <= viewport.width + 1 &&
+    popover.y + popover.height <= viewport.height + 1;
+  const modal = await dialog.evaluate((element) =>
+    element.matches("dialog:modal,[aria-modal=true]"),
+  );
+
+  return { target, popover, viewport, gap: Math.hypot(dx, dy), overlaps, inside, modal };
+}
+
+export async function prepareWorkbookContextClipboard(page, studio) {
   await grantWorkbookClipboard(page, studio);
-  await copyButton.click();
-  await page.getByText("已复制给 Agent", { exact: true }).waitFor({ state: "visible" });
-  return page.evaluate(() => navigator.clipboard.readText());
+  await page.evaluate(() =>
+    navigator.clipboard.writeText("Studio E2E clipboard before attachment"),
+  );
+
+  return () => page.evaluate(() => navigator.clipboard.readText());
+}
+
+export function readWorkbookContextFocus(page) {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    const sheet = document.querySelector(".fortune-sheet-overlay");
+    const marker = document.querySelector(
+      "#luckysheet-cell-selected-boxs .luckysheet-cell-selected",
+    );
+    const area = marker?.getBoundingClientRect();
+    return {
+      active: active?.tagName,
+      className: active?.getAttribute("class"),
+      label: active?.getAttribute("aria-label"),
+      sheet: Boolean(sheet && active && sheet.contains(active)),
+      selection: area ? { x: area.x, y: area.y, width: area.width, height: area.height } : null,
+    };
+  });
 }
 
 export async function readSelectedCellWidth(page) {
@@ -271,8 +317,18 @@ export async function openWorkbookContextMenu(page, target) {
     point.x = header.x + header.width / 2;
   }
   await page.mouse.click(point.x, point.y, { button: "right" });
-  return page.locator(".fortune-context-menu").filter({
-    has: page.getByText("复制", { exact: true }),
+  return workbookContextMenu(page);
+}
+
+export async function openLedgerContextMenu(page, surface, row, column) {
+  const point = await ledgerPointerPoint(surface, row, column);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  return workbookContextMenu(surface);
+}
+
+function workbookContextMenu(surface) {
+  return surface.locator(".fortune-context-menu").filter({
+    has: surface.getByText("复制", { exact: true }),
   });
 }
 

@@ -162,7 +162,7 @@ test("[WB-WORKBOOK-01] 在文件夹中创建工作簿并从原处重新打开", 
     const back = button(page, "返回工作台");
     await expect(back).toHaveAttribute("data-icon-only", "true");
     await expect(page.getByText("Studio II", { exact: true })).toHaveCount(0);
-    const actions = ["版本历史", "分享", "备注", "备注列表"];
+    const actions = ["版本历史", "分享", "选取上下文"];
     const bounds = await Promise.all(actions.map((label) => button(page, label).boundingBox()));
     for (const [index, box] of bounds.entries()) {
       expect(box).not.toBeNull();

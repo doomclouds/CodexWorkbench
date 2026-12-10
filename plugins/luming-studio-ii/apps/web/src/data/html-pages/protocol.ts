@@ -2,14 +2,12 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
 import {
   HtmlPageLifecycleAction,
-  type HtmlPageNote as WireNote,
   HtmlPageService as wireService,
   type HtmlPageSnapshot as WireSnapshot,
   ManageHtmlPageRequestSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import type {
   HtmlPageEntry,
-  HtmlPageNote,
   HtmlPageOperation,
   HtmlPagePost,
   HtmlPageService,
@@ -45,53 +43,6 @@ function readSnapshot(snapshot: WireSnapshot | undefined): HtmlPageSnapshot {
     revision: snapshot.revision,
     source: snapshot.source,
     starter: snapshot.starter,
-  };
-}
-
-function readNote(note: WireNote | undefined, pageId: string, noteId?: string): HtmlPageNote {
-  if (!note?.noteId || note.pageId !== pageId || note.revision === undefined) {
-    throw new Error('HTML 备注响应缺少有效来源。');
-  }
-  if (noteId !== undefined && noteId !== note.noteId) {
-    throw new Error('HTML 备注响应与请求不符。');
-  }
-
-  const {
-    revision,
-    text,
-    steps,
-    viewportWidth,
-    viewportHeight,
-    x,
-    y,
-    width,
-    height,
-    createdAtMillis,
-    resolved,
-    targets,
-  } = note;
-
-  return {
-    pageId,
-    noteId: note.noteId,
-    revision,
-    text,
-    steps,
-    viewportWidth,
-    viewportHeight,
-    x,
-    y,
-    width,
-    height,
-    createdAtMillis,
-    resolved,
-    ...(note.scroll && { scroll: { x: note.scroll.x, y: note.scroll.y } }),
-    targets: targets.map(({ nodeId, selector, tag, excerpt }) => ({
-      nodeId,
-      selector,
-      tag,
-      excerpt,
-    })),
   };
 }
 
@@ -160,44 +111,6 @@ export function createHtmlPageService(
       }
 
       return 'data:image/png;base64,' + btoa(binary);
-    },
-    async createNote(input, signal) {
-      const response = await request(
-        method.createHtmlPageNote,
-        { ...input, targets: [...input.targets] },
-        signal,
-      );
-
-      return readNote(response.note, input.pageId);
-    },
-    async listNotes({ pageId, position }, signal) {
-      const response = await request(
-        method.listHtmlPageNotes,
-        { pageId, ...(position ?? { cursor: {} }) },
-        signal,
-      );
-      const notes = response.notes.map((note) => readNote(note, pageId));
-      const { nextCursor, nextOffset } = response;
-      if (nextCursor) {
-        const { createdAtMillis, noteId } = nextCursor;
-        return { notes, next: { cursor: { createdAtMillis, noteId } } };
-      }
-
-      return { notes, next: nextOffset === undefined ? undefined : { offset: nextOffset } };
-    },
-    async getNote(input, signal) {
-      const response = await request(method.getHtmlPageNote, input, signal);
-      return readNote(response.note, input.pageId, input.noteId);
-    },
-    async resolveNote(input, signal) {
-      const response = await request(method.resolveHtmlPageNote, input, signal);
-      return readNote(response.note, input.pageId, input.noteId);
-    },
-    async deleteNote(input, signal) {
-      const response = await request(method.deleteHtmlPageNote, input, signal);
-      if (response.noteId !== input.noteId) {
-        throw new Error('删除回执中的备注与所选备注不一致。');
-      }
     },
     async create({ tagIds, ...input }, signal) {
       const { page } = await request(

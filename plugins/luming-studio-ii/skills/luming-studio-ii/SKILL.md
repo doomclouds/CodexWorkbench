@@ -1,6 +1,6 @@
 ---
 name: luming-studio-ii
-description: "在鹿鸣 · Luming Studio II 按 Codex 项目、文件夹和标签查找、创建或整理白板、HTML 页面与表格工作簿，编辑白板对象、处理协作备注和版本、读写工作簿单元格。使用 Diagram Design 绘制图解并传入 SVG 源码。"
+description: "在鹿鸣 · Luming Studio II 按 Codex 项目、文件夹和标签查找、创建或整理白板、HTML 页面与表格工作簿。编辑白板对象、处理白板协作备注、读写工作簿单元格，或按用户附加的 HTML 页面和表格选区完成任务。使用 Diagram Design 绘制图解并传入 SVG 源码。"
 ---
 
 # Luming Studio II
@@ -19,11 +19,9 @@ description: "在鹿鸣 · Luming Studio II 按 Codex 项目、文件夹和标�
 
 新建或归类作品时，先从任务确定用途，再用 `tag_manage` 读取项目标签，复用合适的名称、ID 和颜色。首次使用的标签按[用途、状态与配色](references/project-library.md#打标签与组合检索)处理。交付前按项目和标签筛选，核对能找回本次作品。 批量迁移或整理后，按[整理已有作品](references/project-library.md#整理已有作品)复核同一批作品的归属、目录和标签，区分漏标与有依据的留空。
 
-用户附加独立 HTML 原型备注时，按 `pageId` 和 `noteId` 读取备注，再读取对应源码修订。结合节点标识、选择器、可见文字及复现步骤定位。后台读写和回读使用业务工具，只有用户要求操作界面时才切换插件标签。
+收到用户发送的 HTML 页面选区时，按附件中的 `pageId` 和 `revision` 读取源码，结合目标元素的信息定位。收到工作簿选区时，按 `workbookId`、`sheetId`、`revision` 和 A1 地址读取保存时的值。旧附件带有 `noteId` 时，可用对应作品的 `note` 读取工具找回原始目标和说明。写入前核对当前保存版本，再按用户发送的任务处理。[HTML 页面和工作簿操作](references/operations.md#独立-html-页面)
 
-用户附加工作簿备注时，用 `workbook_read({action: "note", workbookId, noteId})` 取得建议、原保存版和选区。用返回的 `sheetId`、`revision` 和各 A1 地址读原值。收到修改要求后，在当前保存版核对目标再写入。只附加备注时，先读取和回应。[工作簿操作](references/operations.md#表格工作簿)
-
-用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台打开作品。`studio_open` 和 `studio_app_request` 是界面入口。用户可以在面板中主动把具体备注附加到当前聊天草稿。
+用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台打开作品。`studio_open` 和 `studio_app_request` 是界面入口。从 HTML 页面或工作簿选中目标、写下说明并附加后，内容进入当前对话草稿，由用户自行发送。
 
 ## 选对读取入口
 

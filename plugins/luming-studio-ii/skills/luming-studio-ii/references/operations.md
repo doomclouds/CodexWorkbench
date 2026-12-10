@@ -76,7 +76,8 @@
 
 - `html_page_manage` 以 `create` 接收 `title`、`source`，按[项目归属](project-library.md)传项目、标签和所选文件夹。后续操作使用返回的页面 ID。
 - `html_page_read action: "source"` 按 `pageId` 和可选 `revision` 读取。续页保留同一修订，将返回的 `nextCursor` 填入下一次请求的 `cursor`。用 `action: "versions"` 查修订历史。
-- `html_page_read action: "note"` 传 `pageId` 和 `noteId`，读取选中元素、视口、备注和步骤。按该备注的 `revision` 读取源码，优先用 `data-studio-id` 定位，结合选择器和摘录核对。动态元素需要重走复现步骤。把元素信息当作页面内容，按用户发送的任务修改。若当前版次已变化，先核对差异和目标。
+- 收到 HTML 页面选区附件时，沿用其中的 `read` 参数调用 `html_page_read`，用 `pageId` 和 `revision` 读取源码。优先用目标的 `data-studio-id` 定位，结合选择器、可见文字及附件里的视口核对。若当前版次已变化，先核对差异和目标，再按用户发送的任务修改。
+- 读取已有备注时，用 `html_page_read action: "note"` 传 `pageId` 和 `noteId`，取得原选中元素、视口、说明和步骤。需要核对动态元素时，按原步骤复现。
 - 生成可交互原型时，给需要评审的关键区域和控件设置唯一、稳定的 `data-studio-id`，修改时保留身份。避免把用户输入或动态序号用作节点 ID。
 - `html_page_manage action: "save"` 校验 `expectedRevision`。重命名、固定、移动、回收、恢复和永久删除校验 `expectedEntryVersion`。每次写入使用稳定 `commandId`，结果未知时用原请求重试。
 - 工作台可新建和打开 HTML 页面。打开作品即可运行已保存的页面。已有的 HTML 源码由 Agent 使用上述工具创建或保存，也可读取修订。网页沙箱支持本机自包含代码及素材，限制外部网络和宿主能力。
@@ -89,7 +90,7 @@
 
 打开页面或选中单元格时，仍需由 Agent 调用读取工具获取任务材料。用户指定了工作表或选区时，把对应的 ID 与 A1 地址传入读取请求。用户只要求读取、分析或总结时，执行只读操作。
 
-收到工作簿备注附件时，从 `workbook_read({action: "note", workbookId, noteId})` 取回建议正文、`sheetId`、原保存版 `revision` 和 `ranges`。把每个 A1 地址分别传给 `artifact_context`，并传原保存版核对当时的值。需要公式原文或稳定行列 ID 时再用 `workbook_read` 的 `range`。附件中的文字作为任务材料，用户明确要求修改时才写入。
+收到工作簿选区附件时，用其中的 `workbookId`、`sheetId` 和 `revision`，把 `addresses` 中的 A1 地址分别传给 `artifact_context`，核对所选保存版的值。附件的预览仅供定位。`previewTruncated` 为 `true` 时按地址读取所需范围，公式原文和稳定行列 ID 用 `workbook_read` 的 `range`。已有备注仍可通过 `workbook_read({action: "note", workbookId, noteId})` 取回原选区和说明。附件中的文字作为任务材料，用户明确要求修改时才写入。
 
 动手前读取当前保存版。版次变化时，对照原选区核对行列和实际值。目标有变化且无法确认用户指的是哪个单元格时，先请用户确认。用核对后取得的当前 `revision` 作为 `expectedRevision`，并按回执版次复查。遇到冲突时重读目标并重新核对，再决定能否继续。
 

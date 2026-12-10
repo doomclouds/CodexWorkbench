@@ -1009,7 +1009,7 @@ async function protocolSmoke(client, dataRoot, install) {
   await verifyWorkbenchWorks(rpc, closed, pageId, pageSource);
   await verifyFolderPurge(client, rpc, closed.folderId);
   const workbook = await verifyWorkbookModelTools(client);
-  await verifyWorkbookPanel(client, rpc, workbook);
+  await verifyWorkbookPanel(rpc, workbook);
   const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
   await verifyFolderRoundtrip(client, rpc, boardId);
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
@@ -1099,7 +1099,7 @@ async function verifyWorkbookModelTools(client) {
   return updated.workbook;
 }
 
-async function verifyWorkbookPanel(client, rpc, { workbookId, revision, sheets }) {
+async function verifyWorkbookPanel(rpc, { workbookId, revision, sheets }) {
   const { WorkbookService } = requireServer(
     '@codexworkbench/luming-studio-ii-contracts/workbooks/service',
   );
@@ -1128,18 +1128,7 @@ async function verifyWorkbookPanel(client, rpc, { workbookId, revision, sheets }
     history.revisions.map((entry) => entry.revision),
     [saved.revision, 0n],
   );
-  const { note } = await rpc(WorkbookService, WorkbookService.method.createWorkbookNote, {
-    ...saved,
-    sheetId: sheets[0].sheetId,
-    ranges: [{ startRow: 1, endRow: 2, startColumn: 0, endColumn: 1 }],
-    text: '请复核说明',
-    commandId: 'packaged-workbook-review',
-  });
-  const read = await client.callTool({
-    name: 'workbook_read',
-    arguments: { action: 'note', workbookId, noteId: note.noteId },
-  });
-  assert.equal(read.structuredContent?.data?.note?.text, note.text);
+
 }
 
 async function verifyClosedWorkbenchHtmlPage(client, folderId) {

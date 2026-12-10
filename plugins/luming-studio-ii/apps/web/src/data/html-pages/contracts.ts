@@ -67,44 +67,12 @@ export interface ListHtmlPageRevisionsInput {
   readonly pageSize: number;
 }
 
-export interface HtmlPageNoteTarget {
+export interface HtmlPageContextTarget {
   readonly nodeId: string;
   readonly selector: string;
   readonly tag: string;
   readonly excerpt: string;
 }
-
-interface HtmlNoteContent {
-  readonly scroll?: { x: number; y: number };
-  readonly targets: readonly HtmlPageNoteTarget[];
-  readonly pageId: string;
-  readonly revision: bigint;
-  readonly text: string;
-  readonly steps: string;
-  readonly viewportWidth: number;
-  readonly viewportHeight: number;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-export interface CreateHtmlPageNoteInput extends HtmlNoteContent {
-  readonly commandId: string;
-}
-
-interface NoteIdentity {
-  readonly pageId: string;
-  readonly noteId: string;
-}
-
-export interface HtmlPageNote extends HtmlNoteContent, NoteIdentity {
-  readonly createdAtMillis: bigint;
-  readonly resolved: boolean;
-}
-
-type HtmlNoteCursor = Pick<HtmlPageNote, 'createdAtMillis' | 'noteId'>;
-export type HtmlNotePagePosition = { cursor: HtmlNoteCursor } | { offset: number };
 
 export interface HtmlPageService {
   exportHtml?(
@@ -116,17 +84,6 @@ export interface HtmlPageService {
     readonly content: Uint8Array;
   }>;
   getThumbnail?(input: GetHtmlPageInput, signal?: AbortSignal): Promise<string | undefined>;
-  createNote?(input: CreateHtmlPageNoteInput, signal?: AbortSignal): Promise<HtmlPageNote>;
-  getNote?(input: NoteIdentity, signal?: AbortSignal): Promise<HtmlPageNote>;
-  deleteNote?(input: NoteIdentity & { commandId: string }, signal?: AbortSignal): Promise<void>;
-  resolveNote?(
-    input: NoteIdentity & { commandId: string },
-    signal?: AbortSignal,
-  ): Promise<HtmlPageNote>;
-  listNotes?(
-    input: { pageId: string; position?: HtmlNotePagePosition },
-    signal?: AbortSignal,
-  ): Promise<{ notes: readonly HtmlPageNote[]; next?: HtmlNotePagePosition }>;
   create(input: CreateHtmlPageInput, signal?: AbortSignal): Promise<HtmlPageSnapshot>;
   get(input: GetHtmlPageInput, signal?: AbortSignal): Promise<HtmlPageSnapshot>;
   save(input: SaveHtmlPageInput, signal?: AbortSignal): Promise<HtmlPageSnapshot>;

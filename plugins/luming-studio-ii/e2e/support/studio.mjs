@@ -15,8 +15,10 @@ import { launchStudio } from "./runtime.mjs";
 import { readPreparedSvgPreviews, seedSvgBoard } from "./svg.mjs";
 import { registerTopbarOverlayRuntime } from "./topbar-overlays.mjs";
 import { registerWorkbenchLinkRuntime } from "./workbench-link.mjs";
+import { registerWorkbenchMcpHost } from "./workbench-mcp-host.mjs";
 
 export { workbenchLinkProbe } from "./workbench-link.mjs";
+export { openWorkbenchMcpHost } from "./workbench-mcp-host.mjs";
 export { observeWorkbenchCatalog, trackWorkbenchCard } from "./workbench-live.mjs";
 export { observeGuestAccessReads, setRoomConnectionOffline } from "./room-connection.mjs";
 export { holdBoardTimerRequest, observeBoardTimerFrames } from "./board-timer-frames.mjs";
@@ -54,21 +56,24 @@ export {
   clickLedgerCell,
   clickWorkbookOptionTrailingEdge,
   copyWorkbookSelection,
-  copyWorkbookNoteForAgent,
   dragLedgerCells,
   dragWorkbookChart,
   filterWorkbookColumn,
   findWorkbookCell,
   frozenWorkbookRule,
+  openLedgerContextMenu,
   openWorkbookContextMenu,
   openWorkbookFirstColumnEditor,
   openWorkbookCellEditor,
   openWorkbookDropdown,
   openWorkbookDropdownByKey,
   pasteWorkbookMatrix,
+  prepareWorkbookContextClipboard,
   readChartPickerOverlap,
   readWorkbookControlPaint,
   readWorkbookInlineEditor,
+  readWorkbookContextFocus,
+  readWorkbookContextPlacement,
   readWorkbookChartLayout,
   readSelectedCellWidth,
   readWorkbookChartPaths,
@@ -113,7 +118,7 @@ export const test = base.extend({
     const runtime = await launchStudio(edition, {
       agentSuggestions: spec.endsWith("/whiteboard-topbar/overlays.spec.mjs"),
       managed:
-        /\/workbench\/workbook(?:-title|-wrap|-cell-scroll|-note|-history|-html-export)?\.spec\.mjs$/u.test(
+        /\/workbench\/(?:workbook(?:-title|-wrap|-cell-scroll|-context|-history|-html-export)?|html-context)\.spec\.mjs$/u.test(
           spec,
         ),
     });
@@ -144,7 +149,7 @@ export const test = base.extend({
         },
         runtime,
       );
-      await use(registerTopbarOverlayRuntime(studio, runtime));
+      await use(registerTopbarOverlayRuntime(registerWorkbenchMcpHost(studio, runtime), runtime));
     } finally {
       await runtime.close();
     }

@@ -105,12 +105,8 @@ export function useHtmlPage(
     };
   }, [attempt, pageId, service, watchChanges]);
 
-  function cancelSelection() {
-    selection.current?.abort();
-  }
-
   async function select(revision: bigint, historical: boolean): Promise<boolean> {
-    cancelSelection();
+    selection.current?.abort();
     const controller = new AbortController();
     selection.current = controller;
     try {
@@ -160,7 +156,6 @@ export function useHtmlPage(
     retry,
     refresh: () => checkForUpdates.current(),
     select,
-    cancelSelection,
     updateEntry,
     failed,
   };
