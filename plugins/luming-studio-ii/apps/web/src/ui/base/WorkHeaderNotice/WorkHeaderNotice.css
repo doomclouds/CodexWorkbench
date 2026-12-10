@@ -1,0 +1,10 @@
+.work-header-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px;
+  color: var(--board-chrome-text, CanvasText);
+  font-size: 13px;
+  background: var(--board-chrome, Canvas);
+}

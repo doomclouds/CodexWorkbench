@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import { readNativeWorkbook } from '../../data/workbooks/editor.js';
 import type { Workbook, WorkbookService } from '../../data/workbooks/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
-import { Button, Dialog, StatePanel, WorkHeader } from '../../ui/base/index.js';
+import { Button, Dialog, StatePanel, WorkHeader, WorkHeaderNotice } from '../../ui/base/index.js';
 import { WorkbookEditor } from './WorkbookEditor.js';
 import { WorkbookHistory } from './WorkbookHistory.js';
 import { useWorkbookContext } from './WorkbookContext.js';
@@ -25,10 +25,7 @@ export interface WorkbookSurfaceProps {
 
 type Loaded = Awaited<ReturnType<typeof readNativeWorkbook>> & { readonly book: Workbook };
 
-function savedStatus(historical: boolean, busy: boolean, dirty: boolean) {
-  if (historical) {
-    return '历史版 · 只读';
-  }
+function savedStatus(busy: boolean, dirty: boolean) {
   if (busy) {
     return '保存中…';
   }
@@ -120,7 +117,7 @@ function WorkbookSession({
   });
   const busy = saving || title.editor.saving;
   const dirty = draft || title.dirty || busy || Boolean(error);
-  const status = savedStatus(historical, busy, dirty);
+  const status = savedStatus(busy, dirty);
   const context = useWorkbookContext({
     workbook: saved,
     source: savedSource,
@@ -164,6 +161,7 @@ function WorkbookSession({
         title={saved.title}
         titleEditor={historical ? undefined : title.editor}
         onBack={handleBack}
+        revision={historical ? saved.revision : undefined}
         status={
           <span className="workbook-surface__status" role="status">
             {status === '已保存' && <Check size={15} aria-hidden="true" />}
@@ -193,10 +191,10 @@ function WorkbookSession({
         }
       />
       {historical && (
-        <div className="workbook-surface__notice workbook-surface__history" role="status">
-          <span>正在预览历史版 r{String(saved.revision)}</span>
+        <WorkHeaderNotice>
+          历史版 · 只读
           <Button label="返回最新版" onActivate={() => onSelect()} />
-        </div>
+        </WorkHeaderNotice>
       )}
       <WorkbookAlerts
         renameIssue={title.failure}

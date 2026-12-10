@@ -2,6 +2,7 @@ import {
   expect,
   holdWorkbookWriteReply,
   ledgerSheets,
+  observe,
   openOfflineHtml,
   readWorkbookDownload,
   screenshot,
@@ -64,7 +65,10 @@ test("[WB-WORKBOOK-24] 打开历史工作簿，以只读方式查看并导出当
     await panel.getByRole("button", { name: "展开版本 0" }).click();
     await screenshot(page, testInfo, "workbook-history-versions");
     await panel.getByRole("button", { name: "预览版本", exact: true }).click();
-    await expect(page.getByText("正在预览历史版 r0")).toBeVisible();
+    await expect(page.getByLabel("当前版本 r0", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ has: button(page, "返回最新版") }),
+    ).toContainText("历史版 · 只读");
     await selectCell(page, "D8");
     await expect(button(page, "新建工作表")).toBeDisabled();
     await expect(page.getByRole("textbox", { name: "作品名称", exact: true })).not.toBeEditable();
@@ -122,4 +126,81 @@ test("[WB-WORKBOOK-24] 打开历史工作簿，以只读方式查看并导出当
     await expect(formula).toHaveText("3250");
     await expect(button(page, "新建工作表")).toBeEnabled();
   });
+});
+
+async function openOriginalVersion(page) {
+  await button(page, "版本历史").click();
+  const panel = page.getByRole("dialog", { name: "版本历史面板", exact: true });
+  await button(panel, "展开版本 0").click();
+  await button(panel, "预览版本").click();
+  await page.mouse.move(1, 1);
+}
+
+async function measureHistory(page, testInfo, scene) {
+  const latest = button(page, "返回最新版");
+  const status = page.getByRole("status").filter({ has: latest });
+  await expect(status).toBeVisible();
+  await expect(latest).toBeInViewport({ ratio: 1 });
+  const [main, banner, action] = await Promise.all([
+    page.getByRole("main").first().boundingBox(),
+    status.boundingBox(),
+    latest.boundingBox(),
+  ]);
+  await screenshot(page, testInfo, scene);
+  const dimensions = {
+    topbar: banner.y - main.y,
+    banner: banner.height,
+    button: action.height,
+  };
+  await observe(testInfo, scene, dimensions);
+  return dimensions;
+}
+
+test("[WB-WORKBOOK-28] 表格历史预览与 HTML 页的提示条及按钮高度一致", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const wbTitle = "历史预览对照台账";
+  const htmlTitle = "历史预览对照页面";
+  const workbook = await studio.seedWorkbook({ title: wbTitle, sheets: ledgerSheets() });
+  const sheet = workbook.sheets[0];
+  const initial = await studio.readWorkbookRange(workbook.workbookId, sheet.sheetId, {
+    rowOffset: 0,
+    rowLimit: 1,
+  });
+  await studio.updateWorkbookCell(workbook.workbookId, sheet.sheetId, initial.revision, {
+    rowId: initial.rows[0].rowId,
+    columnId: initial.columns[0].columnId,
+    value: "最新台账",
+  });
+  const html = await studio.seedHtmlPage({ title: htmlTitle, source: "<h1>初版页面</h1>" });
+  await studio.saveHtmlPage(html, "<h1>新版页面</h1>");
+
+  const comparisons = [];
+  for (const sample of [
+    { name: "desktop", colorScheme: "dark", width: 1366, height: 820 },
+    { name: "narrow", colorScheme: "light", width: 390, height: 650 },
+  ]) {
+    await test.step("核对 " + sample.name + " 历史预览", async () => {
+      await page.setViewportSize({ width: sample.width, height: sample.height });
+      await page.emulateMedia({ colorScheme: sample.colorScheme });
+      await page.goto(studio.url);
+      await button(page, "打开 HTML 页面：" + htmlTitle).click();
+      await openOriginalVersion(page);
+      await button(page, "关闭版本历史").click();
+      const htmlSize = await measureHistory(page, testInfo, "html-" + sample.name);
+      await button(page, "返回最新版").click();
+      await expect(page.getByLabel("当前版本 r1", { exact: true })).toBeVisible();
+      await button(page, "返回工作台").click();
+      await button(page, "打开表格工作簿：" + wbTitle).click();
+      await openOriginalVersion(page);
+      const workbookSize = await measureHistory(page, testInfo, "workbook-" + sample.name);
+      await button(page, "返回最新版").click();
+      await expect(page.getByRole("status").getByText("已保存", { exact: true })).toBeVisible();
+      comparisons.push({ name: sample.name, htmlSize, workbookSize });
+    });
+  }
+  for (const { name, htmlSize, workbookSize } of comparisons) {
+    expect(workbookSize, name).toEqual(htmlSize);
+  }
 });

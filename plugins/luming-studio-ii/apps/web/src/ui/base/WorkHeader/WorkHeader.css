@@ -122,3 +122,12 @@
     padding: 3px;
   }
 }
+
+.work-header__revision {
+  font-size: 13px;
+  white-space: nowrap;
+  display: block;
+  max-width: max(48px, 12vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

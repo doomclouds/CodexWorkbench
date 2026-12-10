@@ -16,6 +16,7 @@ export interface WorkHeaderProps {
   readonly title: string;
   readonly titleEditor?: TitleEditor;
   readonly titleLabel?: string;
+  readonly revision?: bigint | undefined;
   readonly status?: ReactNode;
   readonly actions?: ReactNode;
 }
@@ -107,6 +108,7 @@ export function WorkHeader({
   title,
   titleEditor,
   titleLabel,
+  revision,
   status,
   actions,
 }: WorkHeaderProps) {
@@ -118,7 +120,13 @@ export function WorkHeader({
           <span className="work-header__text">{title}</span>
           <WorkTitle title={title} titleEditor={titleEditor} titleLabel={titleLabel} />
         </h1>
-        {status}
+        {revision === undefined ? (
+          status
+        ) : (
+          <span className="work-header__revision" aria-label={'当前版本 r' + revision}>
+            r{String(revision)}
+          </span>
+        )}
       </div>
       {actions && <div className="work-header__actions">{actions}</div>}
     </header>

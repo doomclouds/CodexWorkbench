@@ -3,7 +3,13 @@ import { Clock3, MessageSquare, Monitor, Share, Smartphone } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { HtmlPageService, HtmlPageSnapshot } from '../../data/html-pages/index.js';
 import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
-import { AnchoredPopover, Button, WorkExport, WorkHeader } from '../../ui/base/index.js';
+import {
+  AnchoredPopover,
+  Button,
+  WorkExport,
+  WorkHeader,
+  WorkHeaderNotice,
+} from '../../ui/base/index.js';
 import { HtmlContextRequest, type HtmlPageContextDraft } from './HtmlContextRequest.js';
 import { HtmlPagePreview, locateHtmlTargets } from './HtmlPagePreview.js';
 import { HtmlHistoryPanel } from './HtmlHistoryPanel.js';
@@ -286,11 +292,7 @@ function HtmlPageViewer({
                   }
                 : undefined
             }
-            status={
-              <span className="html-revision" aria-label={'当前版本 r' + revision}>
-                r{String(revision)}
-              </span>
-            }
+            revision={revision}
             actions={commands}
           />
         </div>
@@ -302,20 +304,20 @@ function HtmlPageViewer({
     return (
       <>
         {(historical || showUpdate) && (
-          <div className="html-banner" role="status">
+          <WorkHeaderNotice>
             {historical ? '历史版 · 只读' : 'r' + latest + ' 已保存'} · 切换将重新运行
             <Button
               label={historical ? '返回最新版' : '查看新版'}
               onActivate={() => switchVersion(latest, false)}
             />
-          </div>
+          </WorkHeaderNotice>
         )}
         {(message || warning) && (
-          <div className="html-banner" role="status">
+          <WorkHeaderNotice>
             {warning || message}
             {warning && <Button label="检查更新" onActivate={refresh} />}
             {!warning && <Button label="关闭提示" onActivate={() => setMessage('')} />}
-          </div>
+          </WorkHeaderNotice>
         )}
       </>
     );

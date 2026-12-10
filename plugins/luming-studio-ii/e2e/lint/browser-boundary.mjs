@@ -47,7 +47,15 @@ const scopedFixtureMethods = new Map(
     ["seedSvgBoard", ["whiteboard-editing/svg"]],
     ["readPreparedSvgPreviews", ["whiteboard-editing/svg"]],
     ["seedVersionMoves", ["whiteboard-topbar/history"]],
-    ["seedHtmlPage", ["workbench/html-pages", "workbench/html-export", "workbench/html-context"]],
+    [
+      "seedHtmlPage",
+      [
+        "workbench/html-pages",
+        "workbench/html-export",
+        "workbench/html-context",
+        "workbench/workbook-history",
+      ],
+    ],
     ["uploadHtmlFixtureImage", ["workbench/html-export"]],
     [
       "seedWorkbook",
@@ -86,7 +94,10 @@ const scopedFixtureMethods = new Map(
     ["seedWorkbenchScroll", ["workbench/scrollbar"]],
     ["seedSameNameRecycledWorks", ["recycle-bin/page"]],
     ["readHtmlPageNotes", ["workbench/html-pages", "workbench/html-context"]],
-    ["saveHtmlPage", ["workbench/html-pages", "workbench/html-export"]],
+    [
+      "saveHtmlPage",
+      ["workbench/html-pages", "workbench/html-export", "workbench/workbook-history"],
+    ],
     ["moveFixtureChildFolderToRoot", ["workbench/folders"]],
   ].map(([method, specs]) => [method, new Set(specs.map(pathOfSpec))]),
 );

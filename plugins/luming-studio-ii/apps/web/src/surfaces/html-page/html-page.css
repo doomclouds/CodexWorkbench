@@ -106,15 +106,6 @@
   padding: 8px;
   font-size: 13px;
 }
-.html-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 4px;
-  font-size: 13px;
-  background: var(--board-chrome, Canvas);
-}
 @media (max-width: 850px) {
   .html-controls .html-wide {
     display: none;
@@ -124,13 +115,4 @@
     padding: 0 4px;
     height: 34px;
   }
-}
-
-.html-revision {
-  font-size: 13px;
-  white-space: nowrap;
-  display: block;
-  max-width: max(48px, 12vw);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

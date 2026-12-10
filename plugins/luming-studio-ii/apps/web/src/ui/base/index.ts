@@ -90,6 +90,8 @@ export type {
 export { Tooltip } from './Tooltip/Tooltip.js';
 export type { TooltipPlacement, TooltipProps } from './Tooltip/Tooltip.js';
 export { WorkHeader } from './WorkHeader/WorkHeader.js';
+export { WorkHeaderNotice } from './WorkHeaderNotice/WorkHeaderNotice.js';
+export type { WorkHeaderNoticeProps } from './WorkHeaderNotice/WorkHeaderNotice.js';
 export { WorkExport } from './WorkExport/WorkExport.js';
 export type { WorkExportProps } from './WorkExport/WorkExport.js';
 export { WorkHistory } from './WorkHistory/WorkHistory.js';
