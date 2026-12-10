@@ -329,7 +329,20 @@ test('declares the request, response and streaming direction of every Studio RPC
     ],
     [
       'WorkbookService',
-      ['CreateWorkbook', 'GetWorkbook', 'ReadWorkbookRange', 'FindWorkbookCells', 'UpdateWorkbook', 'ManageWorkbook', 'ExportWorkbook'],
+      [
+        'CreateWorkbook',
+        'GetWorkbook',
+        'CreateWorkbookNote',
+        'ListWorkbookNotes',
+        'GetWorkbookNote',
+        'DeleteWorkbookNote',
+        'ReadWorkbookRange',
+        'FindWorkbookCells',
+        'UpdateWorkbook',
+        'ManageWorkbook',
+        'ExportWorkbook',
+        'ListWorkbookRevisions',
+      ],
     ],
   ]);
   assert.deepEqual(services.map(({ name }) => name).sort(), [...methodsByService.keys()]);

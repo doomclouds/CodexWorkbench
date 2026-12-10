@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Button } from '../Button/Button.js';
 import './WorkHeader.css';
 
 interface TitleEditor {
@@ -11,6 +12,7 @@ interface TitleEditor {
 
 export interface WorkHeaderProps {
   readonly leading?: ReactNode;
+  readonly onBack?: () => void;
   readonly title: string;
   readonly titleEditor?: TitleEditor;
   readonly titleLabel?: string;
@@ -72,8 +74,36 @@ function WorkTitle({
   );
 }
 
+function WorkHeaderBack({ onBack }: { readonly onBack: () => void }) {
+  return (
+    <span className="work-header__back">
+      <Button
+        label="返回工作台"
+        icon={
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m12 19-7-7 7-7" />
+            <path d="M19 12H5" />
+          </svg>
+        }
+        iconOnly
+        variant="ghost"
+        onActivate={onBack}
+      />
+    </span>
+  );
+}
+
 export function WorkHeader({
   leading,
+  onBack,
   title,
   titleEditor,
   titleLabel,
@@ -83,7 +113,7 @@ export function WorkHeader({
   return (
     <header className="work-header">
       <div className="work-header__identity">
-        {leading}
+        {onBack ? <WorkHeaderBack onBack={onBack} /> : leading}
         <h1 className="work-header__heading" aria-label={title}>
           <span className="work-header__text">{title}</span>
           <WorkTitle title={title} titleEditor={titleEditor} titleLabel={titleLabel} />

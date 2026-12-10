@@ -11,6 +11,7 @@ import type {
   WriteWorkbook,
 } from '../../../modules/workbooks/ports/index.js';
 import type { SqliteConnection } from '../../platform/index.js';
+import { saveWorkbookCardPreview } from './card-preview.js';
 import {
   assignInitialPurposes,
   folderAfterPurge,
@@ -44,10 +45,12 @@ function saveRevision(
   workbookId: string,
   revision: bigint,
   sheets: readonly WorkbookSheet[],
+  atMillis: bigint,
 ) {
   db.prepare(
-    'INSERT INTO workbook_revisions (workbook_id, revision, content) VALUES (?, ?, ?)',
-  ).run(workbookId, revision, encodeWorkbook(sheets));
+    'INSERT INTO workbook_revisions (workbook_id, revision, content, updated_at_millis) VALUES (?, ?, ?, ?)',
+  ).run(workbookId, revision, encodeWorkbook(sheets), atMillis);
+  saveWorkbookCardPreview(db, workbookId, revision, sheets[0]);
 }
 
 function requireFolder(db: SqliteConnection, actorId: string, folderId?: string) {
@@ -70,7 +73,7 @@ export function createWorkbook(db: SqliteConnection, command: CreateWorkbook): W
     placement.folderId ?? null,
   );
   const saved = assignInitialPurposes(db, actorId, 'workbook', workbookId, placement);
-  saveRevision(db, workbookId, 0n, sheets);
+  saveRevision(db, workbookId, 0n, sheets, atMillis);
   return {
     workbookId,
     title,
@@ -94,7 +97,7 @@ export function updateWorkbook(db: SqliteConnection, command: WriteWorkbook): Wo
 
   const sheets = command.update(current.sheets);
   const revision = current.revision + 1n;
-  saveRevision(db, workbookId, revision, sheets);
+  saveRevision(db, workbookId, revision, sheets, atMillis);
   db.prepare('UPDATE workbooks SET head_revision=?, updated_at_millis=? WHERE workbook_id=?').run(
     revision,
     atMillis,

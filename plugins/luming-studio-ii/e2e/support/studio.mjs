@@ -19,6 +19,7 @@ import { registerWorkbenchLinkRuntime } from "./workbench-link.mjs";
 export { workbenchLinkProbe } from "./workbench-link.mjs";
 export { observeWorkbenchCatalog, trackWorkbenchCard } from "./workbench-live.mjs";
 export { observeGuestAccessReads, setRoomConnectionOffline } from "./room-connection.mjs";
+export { holdBoardTimerRequest, observeBoardTimerFrames } from "./board-timer-frames.mjs";
 export { failNextOlderVersions, readHistoryAuthorPresentation } from "./history-topbar.mjs";
 export { downloadBoardExport, failNextBoardExport, readBoardDownload } from "./board-download.mjs";
 export { seedTopbarAgentWorkspace, seedTopbarSuggestion } from "./topbar-overlays.mjs";
@@ -39,13 +40,21 @@ export { inspectCanvasObjectPaint } from "./canvas-object-paint.mjs";
 export { htmlPageFrame } from "./html-page.mjs";
 export { handbookHtml, protocolHandbook } from "./protocol-handbook.mjs";
 export { openOfflineHtml, readWorkbookDownload } from "./work-download.mjs";
+export {
+  dragWorkbookCellScrollbar,
+  readWorkbookCellScroll,
+  wheelWorkbookCell,
+} from "./workbook-cell-scroll.mjs";
 export { ledgerSheet, ledgerSheetPresentation, ledgerSheets } from "./ledger-workbook.mjs";
+export { holdWorkbookWriteReply } from "./workbook-title.mjs";
+export { readWorkbookWrapPaint } from "./workbook-wrap.mjs";
 export {
   captureChartPickerInterior,
   chooseWorkbookDropdownValue,
   clickLedgerCell,
   clickWorkbookOptionTrailingEdge,
   copyWorkbookSelection,
+  copyWorkbookNoteForAgent,
   dragLedgerCells,
   dragWorkbookChart,
   filterWorkbookColumn,
@@ -103,7 +112,10 @@ export const test = base.extend({
     const spec = testInfo.file.replaceAll("\\", "/");
     const runtime = await launchStudio(edition, {
       agentSuggestions: spec.endsWith("/whiteboard-topbar/overlays.spec.mjs"),
-      managed: spec.endsWith("/workbench/workbook.spec.mjs"),
+      managed:
+        /\/workbench\/workbook(?:-title|-wrap|-cell-scroll|-note|-history|-html-export)?\.spec\.mjs$/u.test(
+          spec,
+        ),
     });
 
     try {

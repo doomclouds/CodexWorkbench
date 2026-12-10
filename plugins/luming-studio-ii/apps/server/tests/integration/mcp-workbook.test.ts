@@ -1,10 +1,11 @@
 import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
+import { WorkbookService } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, test } from 'vitest';
 import { createStudioMcpServer } from '../../src/entrypoints/mcp/index.js';
-import { actorHeader } from '../support/whiteboard-client.js';
+import { actorHeader, callWhiteboard } from '../support/whiteboard-client.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const http = useWhiteboardTestServer();
@@ -12,8 +13,9 @@ const owner = 'mcp-workbook-owner';
 
 type ServerOptions = Parameters<typeof createStudioMcpServer>[0];
 type ExportWriter = NonNullable<ServerOptions['writeExportFile']>;
+type AfterRequest = (route: string) => Promise<void>;
 
-async function connect(actor = owner, writeExportFile?: ExportWriter) {
+async function connect(actor = owner, writeExportFile?: ExportWriter, afterRequest?: AfterRequest) {
   const server = createStudioMcpServer({
     html: '<html></html>',
     ...(writeExportFile && { writeExportFile }),
@@ -21,13 +23,15 @@ async function connect(actor = owner, writeExportFile?: ExportWriter) {
     now: () => 0,
     allocateId: () => '11111111-1111-4111-8111-111111111111',
     createFile: () => Promise.reject(new Error('Unexpected file spool.')),
-    dispatch(request, signal) {
-      return fetch(new URL(request.route, http.address), {
+    async dispatch(request, signal) {
+      const reply = await fetch(new URL(request.route, http.address), {
         method: request.method,
         headers: { [actorHeader]: actor, 'content-type': request.mediaType ?? '' },
         body: request.body instanceof Uint8Array ? Buffer.from(request.body) : request.body,
         signal,
       });
+      await afterRequest?.(request.route);
+      return reply;
     },
     onError() {},
   });
@@ -124,6 +128,228 @@ async function fixture(studio: Studio) {
 
   return { workbook, folderId: created.folderId };
 }
+
+interface WorkbookContextSheet {
+  readonly sheetId: string;
+  readonly address?: string;
+  readonly csv?: string;
+  readonly empty?: boolean;
+  readonly truncated?: boolean;
+}
+
+interface WorkbookContext {
+  readonly revision: string;
+  readonly sheets: readonly WorkbookContextSheet[];
+  readonly truncated?: boolean;
+}
+
+async function readWorkbookContext(studio: Studio, input: Record<string, unknown>) {
+  const reply = await studio.call('artifact_context', input);
+  expect(reply.content).toEqual([]);
+  return data<WorkbookContext>(reply);
+}
+
+function csvLines(sheet: WorkbookContextSheet | undefined) {
+  return sheet?.csv?.replace(/\r\n/gu, '\n').replace(/\n$/u, '');
+}
+
+async function contextFixture(studio: Studio) {
+  const { workbook } = data<{ workbook: WorkbookHead }>(
+    await studio.call('workbook_manage', {
+      action: 'create',
+      commandId: 'workbook-agent-context-setup',
+      title: '项目收支明细',
+      sheets: [
+        {
+          name: '明细',
+          columnNames: ['事项', '款项', '已核', '余额'],
+          rows: [
+            { values: ['验收尾款', 2000, false, { formula: '=B2+8400' }] },
+            { values: ['交通', 0, true, null] },
+          ],
+        },
+        {
+          name: '联调说明',
+          columnNames: ['字段号', '说明'],
+          rows: [{ values: ['07,12', '应答说"已收到"\n再核对状态'] }],
+        },
+      ],
+    }),
+  );
+
+  return workbook;
+}
+
+test('provides the saved workbook facts for a task in compact CSV', async () => {
+  const studio = await connect();
+  try {
+    const { workbookId, revision, sheets } = await contextFixture(studio);
+    const [ledger, notes] = sheets;
+    assert.ok(ledger && notes);
+    const result = await readWorkbookContext(studio, { workbookId });
+    expect(result).toMatchObject({
+      kind: 'workbook',
+      workbookId,
+      title: '项目收支明细',
+      revision,
+      sheets: [
+        { sheetId: ledger.sheetId, name: ledger.name, address: 'A1:D3' },
+        { sheetId: notes.sheetId, name: notes.name, address: 'A1:B2' },
+      ],
+    });
+    expect(result.truncated).toBeFalsy();
+    expect(csvLines(result.sheets[0])).toBe(
+      '事项,款项,已核,余额\n验收尾款,2000,false,10400\n交通,0,true,',
+    );
+    expect(csvLines(result.sheets[1])).toBe('字段号,说明\n"07,12","应答说""已收到""\n再核对状态"');
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain('=B2+8400');
+    expect(serialized).not.toContain('rowId');
+    expect(serialized).not.toContain('columnId');
+    expect(serialized).not.toContain('presentation');
+
+    const empty = await readWorkbookContext(studio, {
+      workbookId,
+      sheetId: notes.sheetId,
+      address: 'A3:B3',
+    });
+    expect(empty.sheets).toMatchObject([{ sheetId: notes.sheetId, empty: true }]);
+    expect(empty.sheets[0]?.address).toBeUndefined();
+    expect(empty.sheets[0]?.csv).toBeUndefined();
+    expect(empty.truncated).toBeFalsy();
+  } finally {
+    await studio.close();
+  }
+});
+
+test('keeps an A1 selection at one saved revision when another request edits the workbook', async () => {
+  const studio = await connect();
+  try {
+    const { workbookId, revision, sheets } = await contextFixture(studio);
+    const sheetId = sheets[0]?.sheetId;
+    assert.ok(sheetId);
+    const selection = { workbookId, sheetId, address: 'B2:D3' };
+    let updatedRevision: string | undefined;
+    const reader = await connect(owner, undefined, async (route) => {
+      if (route.endsWith('/GetWorkbook') && updatedRevision === undefined) {
+        const { workbook: updated } = data<{ workbook: WorkbookHead }>(
+          await studio.call('workbook_manage', {
+            action: 'apply_batch',
+            workbookId,
+            expectedRevision: revision,
+            commandId: 'workbook-agent-context-update',
+            edits: [{ kind: 'write_range', sheetId, address: 'B2', rows: [{ values: [2500] }] }],
+          }),
+        );
+        updatedRevision = updated.revision;
+      }
+    });
+
+    try {
+      const inProgress = await readWorkbookContext(reader, selection);
+      assert.ok(updatedRevision);
+      const [old, head] = await Promise.all([
+        readWorkbookContext(studio, { ...selection, revision }),
+        readWorkbookContext(studio, selection),
+      ]);
+      expect(inProgress).toEqual(old);
+      expect(old.revision).toBe(revision);
+      expect(head.revision).toBe(updatedRevision);
+      expect(old.sheets).toMatchObject([{ sheetId, address: selection.address }]);
+      expect(head.sheets).toMatchObject([{ sheetId, address: selection.address }]);
+      expect(csvLines(old.sheets[0])).toBe('2000,false,10400\n0,true,');
+      expect(csvLines(head.sheets[0])).toBe('2500,false,10900\n0,true,');
+    } finally {
+      await reader.close();
+    }
+  } finally {
+    await studio.close();
+  }
+});
+
+test('marks the context budget boundary and keeps omitted rows available for exact reads', async () => {
+  const studio = await connect();
+  try {
+    const note = '预算'.repeat(900);
+    const oversized = '补充记录'.repeat(1_000);
+    const { workbook } = data<{ workbook: WorkbookHead }>(
+      await studio.call('workbook_manage', {
+        action: 'create',
+        commandId: 'workbook-agent-context-budget',
+        title: '详细记录',
+        sheets: [
+          {
+            name: '记录',
+            columnNames: ['事项', '内容'],
+            rows: [
+              { values: ['初稿', note] },
+              { values: ['复核', note] },
+              { values: ['附录', oversized] },
+            ],
+          },
+        ],
+      }),
+    );
+    const { workbookId, sheets } = workbook;
+    const sheetId = sheets[0]?.sheetId;
+    assert.ok(sheetId);
+    const result = await readWorkbookContext(studio, { workbookId, sheetId, address: 'A1:B3' });
+    expect(result).toMatchObject({
+      revision: workbook.revision,
+      truncated: true,
+      read: expect.stringContaining('workbook_read'),
+      sheets: [{ sheetId, address: 'A1:B2', truncated: true }],
+    });
+    expect(csvLines(result.sheets[0])).toBe('事项,内容\n初稿,' + note);
+    expect(Buffer.byteLength(JSON.stringify(result), 'utf8')).toBeLessThan(8 * 1024);
+    const remaining = data(
+      await studio.call('workbook_read', {
+        action: 'range',
+        workbookId,
+        sheetId,
+        revision: result.revision,
+        address: 'A3:B3',
+      }),
+    );
+    expect(remaining).toMatchObject({ rows: [{ values: ['复核', note] }] });
+
+    const tooLong = await readWorkbookContext(studio, { workbookId, sheetId, address: 'B4' });
+    expect(tooLong).toMatchObject({ truncated: true, sheets: [{ sheetId, truncated: true }] });
+    expect(tooLong.sheets[0]?.address).toBeUndefined();
+    expect(tooLong.sheets[0]?.csv).toBeUndefined();
+    expect(tooLong.sheets[0]?.empty).toBeUndefined();
+  } finally {
+    await studio.close();
+  }
+});
+
+test('validates workbook context selections and protects workbook contents from other actors', async () => {
+  const studio = await connect();
+  const other = await connect('other-workbook-context-reader');
+  try {
+    const { workbookId, sheets } = await contextFixture(studio);
+    const sheetId = sheets[0]?.sheetId;
+    assert.ok(sheetId);
+    const denied = await other.call('artifact_context', { workbookId, sheetId, address: 'A2:D2' });
+    expect(denied.isError).toBe(true);
+    expect(denied.structuredContent).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    expect(JSON.stringify(denied)).not.toContain('验收尾款');
+
+    for (const selection of [
+      { address: 'A2:D2' },
+      { sheetId, address: 'A0:D2' },
+      { sheetId, scope: { kind: 'board' } },
+      { sheetId, boardId: 'another-source' },
+    ]) {
+      const result = await studio.call('artifact_context', { workbookId, ...selection });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result)).not.toContain('验收尾款');
+    }
+  } finally {
+    await studio.close();
+    await other.close();
+  }
+});
 
 test('discovers workbooks in the directory and reads bounded typed values at a saved revision', async () => {
   const studio = await connect();
@@ -284,6 +510,123 @@ async function ledgerFixture(studio: Studio) {
 
   return workbook;
 }
+
+interface WorkbookTaskNote {
+  readonly workbookId: string;
+  readonly noteId: string;
+  readonly sheetId: string;
+  readonly revision: string;
+  readonly ranges: readonly string[];
+  readonly text: string;
+}
+
+test('uses an attached workbook note to read selections before an explicitly requested ledger edit', async () => {
+  const studio = await connect();
+  const stranger = await connect('mcp-workbook-stranger');
+  try {
+    const { workbookId, revision, sheets } = await ledgerFixture(studio);
+    const sheet = sheets[0];
+    assert.ok(sheet);
+    const { sheetId } = sheet;
+    const request = '把验收尾款改成 2,500 元，并核对期末余额。';
+    const { note: saved } = await callWhiteboard(
+      http.address,
+      owner,
+      WorkbookService.method.createWorkbookNote,
+      {
+        workbookId,
+        sheetId,
+        revision: BigInt(revision),
+        text: request,
+        commandId: 'mcp-ledger-note',
+        ranges: [
+          { startRow: 7, endRow: 7, startColumn: 3, endColumn: 3 },
+          { startRow: 8, endRow: 8, startColumn: 4, endColumn: 4 },
+        ],
+      },
+    );
+    assert.ok(saved);
+    const input = { action: 'note', workbookId, noteId: saved.noteId };
+    const reply = await studio.call('workbook_read', input);
+    expect(reply.content).toEqual([]);
+    const { note } = data<{ note: WorkbookTaskNote }>(reply);
+    expect(note).toEqual({
+      workbookId,
+      noteId: saved.noteId,
+      sheetId,
+      revision,
+      ranges: ['D8', 'E9'],
+      text: request,
+    });
+    expect((await stranger.call('workbook_read', input)).isError).toBe(true);
+    expect((await studio.call('workbook_read', { action: 'note', workbookId })).isError).toBe(true);
+    expect((await studio.call('workbook_read', { ...input, noteId: 'missing-note' })).isError).toBe(
+      true,
+    );
+
+    const targets = { workbookId: note.workbookId, sheetId: note.sheetId };
+    const readSelections = (version?: string) =>
+      Promise.all(
+        note.ranges.map(async (address) => {
+          const result = await readWorkbookContext(studio, {
+            ...targets,
+            address,
+            revision: version,
+          });
+          expect(result.sheets[0]?.address).toBe(address);
+          return { revision: result.revision, value: csvLines(result.sheets[0]) };
+        }),
+      );
+    expect(await readSelections(note.revision)).toEqual([
+      { revision, value: '2000' },
+      { revision, value: '10400' },
+    ]);
+    expect(await readSelections()).toEqual(await readSelections(note.revision));
+
+    const footer = { action: 'range', ...targets, address: 'D8:E9' };
+    const old = data<Range>(await studio.call('workbook_read', { ...footer, revision }));
+    const row = old.rows[0];
+    const column = sheet.columns[3];
+    assert.ok(row && column);
+    const concurrent = data<{ workbook: WorkbookHead }>(
+      await studio.call('workbook_manage', {
+        action: 'rename_sheet',
+        ...targets,
+        expectedRevision: revision,
+        commandId: 'mcp-ledger-note-concurrent-rename',
+        name: '收支明细（复核）',
+      }),
+    ).workbook;
+    const edit = {
+      action: 'set_cells',
+      ...targets,
+      commandId: 'mcp-ledger-note-apply',
+      cells: [{ rowId: row.rowId, columnId: column.columnId, value: 2500 }],
+    };
+    const stale = await studio.call('workbook_manage', { ...edit, expectedRevision: revision });
+    expect(stale.structuredContent).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(await readSelections()).toEqual([
+      { revision: concurrent.revision, value: '2000' },
+      { revision: concurrent.revision, value: '10400' },
+    ]);
+    expect(data(await studio.call('workbook_read', footer))).toMatchObject({ rows: old.rows });
+
+    const result = data<{ workbook: WorkbookHead }>(
+      await studio.call('workbook_manage', { ...edit, expectedRevision: concurrent.revision }),
+    );
+    expect(await readSelections(result.workbook.revision)).toEqual([
+      { revision: result.workbook.revision, value: '2500' },
+      { revision: result.workbook.revision, value: '10900' },
+    ]);
+    expect(data(await studio.call('workbook_read', input))).toEqual({ note });
+    expect(data(await studio.call('workbook_read', { ...footer, revision }))).toMatchObject({
+      rows: old.rows,
+    });
+  } finally {
+    await stranger.close();
+    await studio.close();
+  }
+});
 
 test('recalculates explicit ledger formulas on MCP edits and keeps legacy formula-looking text', async () => {
   const studio = await connect();
@@ -813,6 +1156,14 @@ test('exports only the requested saved workbook revision to the host-owned desti
     });
     expect(files).toHaveLength(1);
     expect(Array.from(files[0]!.subarray(0, 2))).toEqual([80, 75]);
+    expect(
+      data(await studio.call('workbook_export', { ...request, format: 'html' })),
+    ).toMatchObject({
+      filename: '收支核对.html',
+      mimeType: 'text/html',
+      revision: workbook.revision,
+    });
+    expect(new TextDecoder().decode(files[1])).toContain('2000');
   } finally {
     await studio.close();
     await other.close();

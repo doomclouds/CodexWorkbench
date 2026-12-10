@@ -167,6 +167,12 @@ export function createWorkbookFixtures(runtime) {
         ...range,
       });
     },
+    async readWorkbookNote(workbookId, noteId) {
+      return runtime.callTool("workbook_read", { action: "note", workbookId, noteId });
+    },
+    async readWorkbookContext(workbookId, sheetId, address, revision) {
+      return runtime.callTool("artifact_context", { workbookId, sheetId, address, revision });
+    },
     async updateWorkbookCell(workbookId, sheetId, expectedRevision, cell) {
       return runtime.callTool("workbook_manage", {
         action: "set_cells",

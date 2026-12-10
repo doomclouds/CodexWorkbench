@@ -559,7 +559,7 @@ test('reads Markdown, original SVG, and plain text by object ID in one request',
   const fixture = await contextFixture();
   try {
     const { tools } = await fixture.client.listTools();
-    expect(tools.find(({ name }) => name === 'artifact_context')?.title).toBe('读取白板上下文');
+    expect(tools.find(({ name }) => name === 'artifact_context')?.title).toBe('读取作品任务上下文');
     const result = await fixture.call({
       boardId,
       scope: { kind: 'objects', objectIds: ['document-a', 'svg-a', 'card-a'] },

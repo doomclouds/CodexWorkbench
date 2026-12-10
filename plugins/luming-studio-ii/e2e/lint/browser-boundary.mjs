@@ -49,10 +49,41 @@ const scopedFixtureMethods = new Map(
     ["seedVersionMoves", ["whiteboard-topbar/history"]],
     ["seedHtmlPage", ["workbench/html-pages", "workbench/html-export"]],
     ["uploadHtmlFixtureImage", ["workbench/html-export"]],
-    ["seedWorkbook", ["workbench/workbook"]],
-    ["readWorkbookRange", ["workbench/workbook"]],
+    [
+      "seedWorkbook",
+      [
+        "workbench/workbook",
+        "workbench/workbook-title",
+        "workbench/workbook-wrap",
+        "workbench/workbook-cell-scroll",
+        "workbench/workbook-note",
+        "workbench/workbook-history",
+        "workbench/workbook-html-export",
+      ],
+    ],
+    [
+      "readWorkbookRange",
+      [
+        "workbench/workbook",
+        "workbench/workbook-title",
+        "workbench/workbook-wrap",
+        "workbench/workbook-cell-scroll",
+        "workbench/workbook-note",
+        "workbench/workbook-history",
+      ],
+    ],
     ["readWorkbookCellStyle", ["workbench/workbook"]],
-    ["updateWorkbookCell", ["workbench/workbook"]],
+    ["readWorkbookNote", ["workbench/workbook-note"]],
+    ["readWorkbookContext", ["workbench/workbook-note"]],
+    [
+      "updateWorkbookCell",
+      [
+        "workbench/workbook",
+        "workbench/workbook-cell-scroll",
+        "workbench/workbook-note",
+        "workbench/workbook-history",
+      ],
+    ],
     [
       "seedProjectLibrary",
       ["workbench/project-library", "workbench/project-search", "workbench/project-tags"],
@@ -82,6 +113,42 @@ const scopedFixtureImports = new Map(
     ["workbench/folders", ["failNextFolderMove"]],
     ["workbench/html-pages", ["enableCanvasClipboard", "htmlPageFrame", "readCardCover"]],
     ["workbench/html-export", ["handbookHtml", "htmlPageFrame", "imageLoaded", "openOfflineHtml"]],
+    [
+      "workbench/workbook-html-export",
+      ["ledgerSheetPresentation", "ledgerSheets", "openOfflineHtml"],
+    ],
+    ["workbench/workbook-title", ["holdWorkbookWriteReply", "ledgerSheets"]],
+    [
+      "workbench/workbook-history",
+      ["holdWorkbookWriteReply", "ledgerSheets", "openOfflineHtml", "readWorkbookDownload"],
+    ],
+    [
+      "workbench/workbook-note",
+      [
+        "clickLedgerCell",
+        "copyWorkbookNoteForAgent",
+        "copyWorkbookSelection",
+        "dragLedgerCells",
+        "ledgerSheetPresentation",
+        "ledgerSheets",
+        "openWorkbookContextMenu",
+      ],
+    ],
+    [
+      "workbench/workbook-wrap",
+      ["ledgerSheet", "readWorkbookWrapPaint", "widenSelectedCellColumn"],
+    ],
+    [
+      "workbench/workbook-cell-scroll",
+      [
+        "dragWorkbookCellScrollbar",
+        "ledgerSheetPresentation",
+        "ledgerSheets",
+        "openWorkbookFirstColumnEditor",
+        "readWorkbookCellScroll",
+        "wheelWorkbookCell",
+      ],
+    ],
     [
       "workbench/workbook",
       [
@@ -185,6 +252,7 @@ const scopedFixtureImports = new Map(
     ["whiteboard-editing/organization", ["enableCanvasClipboard"]],
     ["whiteboard-editing/inline-editing", ["holdNextInlineTextRefresh", "holdNextInlineTextWrite"]],
     ["whiteboard-editing/reading-controls", ["readViewingInk", "workbenchLinkProbe"]],
+    ["whiteboard-editing/timer-appearance", ["holdBoardTimerRequest", "observeBoardTimerFrames"]],
     ["whiteboard-editing/zoom-visibility", ["readZoomDetails", "holdNextCanvasMove"]],
     [
       "whiteboard-editing/canvas-extras",

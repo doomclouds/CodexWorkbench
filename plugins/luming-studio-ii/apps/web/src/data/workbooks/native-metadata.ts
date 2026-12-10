@@ -40,6 +40,9 @@ const cellSettings = [
   'bg',
 ] as const;
 
+const runSettings = ['bl', 'it', 'ff', 'fs', 'fc', 'cl', 'un'] as const;
+const graphemes = new Intl.Segmenter();
+
 type NativeMetadata = Pick<Sheet, (typeof sheetSettings)[number] | 'config' | 'celldata'>;
 
 function pick(source: Record<string, unknown>, keys: readonly string[]) {
@@ -56,8 +59,60 @@ function coordinate(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function inlineRuns(format: Cell['ct']): Record<string, unknown>[] {
+  const runs: unknown = format?.s;
+  return format?.t === 'inlineStr' && Array.isArray(runs) ? runs.filter(record) : [];
+}
+
+function nativeLineBreaks(text: string) {
+  return text.replace(/\r\n?/gu, '\n');
+}
+
+export function inlineCellText(cell: Cell): string | undefined {
+  const parts = inlineRuns(cell.ct).flatMap(({ v }) => (typeof v === 'string' ? [v] : []));
+  return parts.length ? nativeLineBreaks(parts.join('')) : undefined;
+}
+
+function characters(text: string) {
+  return Array.from(graphemes.segment(text), ({ segment }) => segment);
+}
+
+function inlineStyle(format: Cell['ct']) {
+  return inlineRuns(format).flatMap((run) => {
+    const length =
+      typeof run.v === 'string' ? characters(nativeLineBreaks(run.v)).length : run.length;
+
+    return coordinate(length) && length > 0 ? [{ ...pick(run, runSettings), length }] : [];
+  });
+}
+
+export function restoreInlineCellFormat(format: Cell['ct'], text: string): Cell['ct'] {
+  const parts = characters(text);
+  let offset = 0;
+  const runs = inlineStyle(format).flatMap(({ length, ...style }) => {
+    const end = Math.min(parts.length, offset + length);
+    const v = parts.slice(offset, end).join('');
+    offset = end;
+    return v ? [{ ...style, v }] : [];
+  });
+
+  if (!runs.length) {
+    return { fa: '@', t: 's' };
+  }
+
+  if (offset < parts.length) {
+    runs.push({ v: parts.slice(offset).join('') });
+  }
+
+  return { ...format, s: runs };
+}
+
 export function styleCell(cell: Cell): Cell {
-  const format = cell.ct ? { ct: pick(cell.ct, ['fa', 't']) } : {};
+  const runs = inlineStyle(cell.ct);
+  const ct = cell.ct
+    ? { ...pick(cell.ct, ['fa', 't']), ...(runs.length ? { s: runs } : {}) }
+    : undefined;
+  const format = ct ? { ct } : {};
   return { ...pick(cell, cellSettings), ...format };
 }
 

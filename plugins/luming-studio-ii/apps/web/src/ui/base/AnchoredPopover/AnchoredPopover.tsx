@@ -22,6 +22,7 @@ export interface AnchoredPopoverProps {
   align?: OverlayAlignment;
   arrow?: boolean;
   persistent?: boolean;
+  dismissOnFocusOutside?: boolean;
   portalRoot?: HTMLElement | null;
   initialFocus?: () => void;
   restoreFocus?: () => void;
@@ -51,9 +52,18 @@ function AnchoredPopoverLayer({
   align,
   arrow,
   persistent,
+  dismissOnFocusOutside = false,
   onRequestClose,
 }: AnchoredPopoverLayerProps) {
-  const layer = useAnchoredLayer({ open, anchor, placement, align, persistent, onRequestClose });
+  const layer = useAnchoredLayer({
+    open,
+    anchor,
+    placement,
+    align,
+    persistent,
+    dismissOnFocusOutside,
+    onRequestClose,
+  });
 
   if (!open || !anchor) {
     return null;

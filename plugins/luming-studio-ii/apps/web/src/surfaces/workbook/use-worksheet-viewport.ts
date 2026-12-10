@@ -3,6 +3,7 @@ import {
   measureWorksheetAxes,
   worksheetChartGeometry,
   type WorksheetPoint,
+  type WorksheetRowLayout,
   type WorksheetSheet,
   type WorksheetViewport,
 } from './worksheet-geometry.js';
@@ -151,9 +152,14 @@ export function useWorksheetCharts(
   engine: RefObject<HTMLDivElement | null>,
   sheetId: string,
   sheet: WorksheetSheet | undefined,
+  rowLayout?: WorksheetRowLayout,
 ) {
   const { bounds, scroll, handleScroll } = useWorksheetViewport(engine, sheetId);
-  const axes = useMemo(() => sheet && measureWorksheetAxes(sheet), [sheet]);
+  const axes = useMemo(
+    () =>
+      sheet && measureWorksheetAxes(sheet, rowLayout?.sheetId === sheetId ? rowLayout : undefined),
+    [sheet, sheetId, rowLayout],
+  );
   const geometry = bounds && axes ? worksheetChartGeometry(axes, bounds, scroll) : undefined;
   return {
     viewport: geometry?.viewport,

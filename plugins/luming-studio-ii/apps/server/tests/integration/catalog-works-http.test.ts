@@ -18,7 +18,10 @@ import {
   WorkbookService,
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { expect, test } from 'vitest';
-import { installLegacyWorkTagConstraints } from '../support/catalog-lifecycle-database.js';
+import {
+  installLegacyWorkTagConstraints,
+  removeWorkbookCardPreviewTable,
+} from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
   callWhiteboard,
@@ -588,10 +591,16 @@ test('projects list, tag and restore workbook entries while legacy requests reta
   const scope = {
     ...read,
     includeWorkbooks: true,
+    includeWorkbookPreviews: true,
     tagFilter: { ids: [tagId], match: CatalogTagMatch.ALL },
   };
   expect((await callWhiteboard(server.address, owner, listWorks, scope)).items).toMatchObject([
-    { item: { case: 'workbook', value: { workbookId, projectId, folderId } } },
+    {
+      item: {
+        case: 'workbook',
+        value: { workbookId, projectId, folderId, preview: { sheetName: '工作表 1' } },
+      },
+    },
   ]);
   expect(
     (
@@ -676,4 +685,106 @@ test('paginates workbooks, HTML pages and whiteboards through the same sorted ca
     includeWorkbooks: false,
   });
   expect(legacy.items.map(({ item }) => item.case)).toEqual(['htmlPage']);
+});
+
+test('lists compact saved workbook card content in folders and search, including older databases', async () => {
+  const { createWorkbook, updateWorkbook } = WorkbookService.method;
+  await callWhiteboard(server.address, owner, createFolder, { folderId, name: '账本' });
+  const { workbook } = await callWhiteboard(server.address, owner, createWorkbook, {
+    commandId: commandId('preview-create'),
+    title: '采购账本',
+    folderId,
+    sheets: [
+      {
+        name: '第一张表',
+        columnNames: ['摘要', '数量', '备注', '计算', '第五列'],
+        rows: [
+          {
+            values: [
+              { value: { case: 'text', value: '项目、设备' } },
+              { value: { case: 'number', value: 0 } },
+              { value: { case: 'boolean', value: false } },
+              { formula: '=2+3' },
+            ],
+          },
+          {
+            values: [{ value: { case: 'text', value: '长'.repeat(100) } }, { formula: '=1>2' }],
+          },
+          { values: [] },
+          { values: [{ value: { case: 'text', value: '第四行不进入预览' } }] },
+        ],
+      },
+      { name: '第二张表', columnNames: ['隐藏数据'] },
+    ],
+  });
+  assert.ok(workbook);
+  const { workbookId, revision } = workbook;
+  const [sheet] = workbook.sheets;
+  assert.ok(sheet);
+  const folder = { folderId, pageSize: 10, includeWorkbooks: true, includeWorkbookPreviews: true };
+  const search = {
+    pageSize: 10,
+    query: '采购',
+    includeWorkbooks: true,
+    includeWorkbookPreviews: true,
+  };
+  const initial = {
+    sheetName: '第一张表',
+    columns: ['摘要', '数量', '备注', '计算'],
+    rows: [
+      { values: ['项目、设备', '0', 'false', '5'] },
+      { values: ['长'.repeat(32) + '…', 'false', '', ''] },
+      { values: ['', '', '', ''] },
+    ],
+  };
+  const row = (preview: typeof initial) => ({
+    item: { case: 'workbook', value: { workbookId, preview } },
+  });
+  expect((await callWhiteboard(server.address, owner, listFolder, folder)).items).toMatchObject([
+    row(initial),
+  ]);
+  expect((await callWhiteboard(server.address, owner, listWorks, search)).items).toMatchObject([
+    row(initial),
+  ]);
+  expect((await callWhiteboard(server.address, outsider, listWorks, search)).items).toEqual([]);
+  const without = await callWhiteboard(server.address, owner, listWorks, {
+    ...search,
+    includeWorkbookPreviews: false,
+  });
+  expect(without.items[0]?.item.value).not.toHaveProperty('preview');
+
+  removeWorkbookCardPreviewTable(server.databasePath);
+  await server.restart();
+  expect((await callWhiteboard(server.address, owner, listFolder, folder)).items).toMatchObject([
+    row(initial),
+  ]);
+  await callWhiteboard(server.address, owner, updateWorkbook, {
+    workbookId,
+    expectedRevision: revision,
+    commandId: commandId('preview-update'),
+    operation: {
+      case: 'applyBatch',
+      value: {
+        edits: [
+          {
+            sheetId: sheet.sheetId,
+            operation: {
+              case: 'writeRange',
+              value: {
+                address: 'A2',
+                rows: [{ values: [{ value: { case: 'text', value: '更新后的摘要' } }] }],
+              },
+            },
+          },
+        ],
+      },
+    },
+  });
+  const latest = {
+    ...initial,
+    rows: [{ values: ['更新后的摘要', '0', 'false', '5'] }, ...initial.rows.slice(1)],
+  };
+  expect((await callWhiteboard(server.address, owner, listWorks, search)).items).toMatchObject([
+    row(latest),
+  ]);
 });

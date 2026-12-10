@@ -102,6 +102,7 @@ const workbenchFixtures = [
     ["deferTagFolderReads", "failNextTagWrite", "observeTagFolderRendering", "readTagChipColor"],
   ],
   ["workbook", ["protocolHandbook", "readWorkbookDownload"]],
+  ["workbook-wrap", ["readWorkbookWrapPaint"]],
 ];
 
 test("limits shared MCP calls to the workbook user-flow scenario", async () => {
@@ -110,6 +111,7 @@ test("limits shared MCP calls to the workbook user-flow scenario", async () => {
       "  await studio.readWorkbookRange(workbook.workbookId, 'data');",
   );
   assert.deepEqual(await messages(text, "workbench/workbook.spec.mjs"), []);
+  assert.deepEqual(await messages(text, "workbench/workbook-wrap.spec.mjs"), []);
   assert.deepEqual(
     (await messages(text, "workbench/other.spec.mjs")).map(({ messageId }) => messageId),
     ["fixtureMethod", "fixtureMethod"],

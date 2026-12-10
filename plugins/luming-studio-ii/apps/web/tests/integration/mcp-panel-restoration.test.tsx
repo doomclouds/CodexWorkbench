@@ -638,6 +638,50 @@ test('HTML drafts require the active page and never send a message or publish vi
   );
 });
 
+test('attaches a workbook note to the active draft only after the user chooses it', async () => {
+  await withBridge(async (bridge) => {
+    expect(bridge.attachWorkbookNote).toBeUndefined();
+  });
+
+  await withBridge(
+    async (bridge, host) => {
+      const attach = bridge.attachWorkbookNote;
+      if (!attach) {
+        throw new Error('Expected the draft capability.');
+      }
+
+      const contextUpdates = host.modelContextUpdates.length;
+      const workbookId = 'workbook-a';
+      const title = '工作簿备注 · 验收尾款';
+      const text = JSON.stringify({
+        workbookId,
+        sheetId: 'ledger',
+        revision: '4',
+        addresses: ['D8:E9'],
+        text: '把验收尾款改成 2,500 元，并核对期末余额。',
+        read: { action: 'note', workbookId, noteId: 'note-a' },
+      });
+      bridge.navigation.write({ kind: 'workbook', workbookId });
+      await expect(attach('workbook-b', title, text)).rejects.toThrow('当前工作簿');
+      expect(host.recorder).toHaveLength(0);
+
+      await attach(workbookId, title, text);
+      expect(host.modelContextUpdates).toHaveLength(contextUpdates);
+      expect(host.recorder).toMatchObject([
+        {
+          method: 'ui/message',
+          params: {
+            role: 'user',
+            _meta: { 'openai/message': { target: 'active', send: false } },
+            content: [{ type: 'text', text, _meta: { 'openai/title': title } }],
+          },
+        },
+      ]);
+    },
+    { hostCapabilities: draftCapabilities },
+  );
+});
+
 test('requires the draft capability and rejects a stale board, aborted action or failed host acknowledgement', async () => {
   await withBridge(async (bridge, host) => {
     expect(bridge.attachReviewSource).toBeUndefined();

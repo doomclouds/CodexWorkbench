@@ -54,6 +54,7 @@ import {
 } from './archive-routes.js';
 import { catalogChangeWaitPath, serveCatalogChangeWait } from './catalog-change-wait.js';
 import { boardCreateRoutePath, createCatalogRoutes } from './catalog-routes.js';
+import type { CatalogWorkbookPreviewReader } from './catalog-folder-routes.js';
 import { boardDocumentImageRoutePath, createDocumentImageRoute } from './document-image-route.js';
 import {
   boardImageRequestLimit,
@@ -117,6 +118,7 @@ export interface WhiteboardHttpOptions {
   readonly catalogChanges?: CatalogChangeEvents;
   readonly htmlPageApplication?: HtmlPageApplication;
   readonly workbookApplication?: WorkbookApplication;
+  readonly readWorkbookCardPreviews?: CatalogWorkbookPreviewReader;
   readonly archiveApplication: ArchiveImportApplication;
   readonly features?: BoardHttpFeatures;
   readonly sharing?: SharingRoutesOptions;
@@ -397,7 +399,11 @@ export function createWhiteboardRequestHandler(
       ...createWhiteboardRoutes(application),
       ...createMcpPanelViewRoutes(application, Date.now),
       ...studioRoutes,
-      ...createCatalogRoutes(catalogApplication, options.catalogChanges),
+      ...createCatalogRoutes(
+        catalogApplication,
+        options.catalogChanges,
+        options.readWorkbookCardPreviews,
+      ),
       ...(!guest && htmlPageApplication ? createHtmlPageRoutes(htmlPageApplication) : []),
       ...(!guest && workbookApplication ? createWorkbookRoutes(workbookApplication) : []),
       createArchiveReceiptRoute(archiveApplication),

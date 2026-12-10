@@ -179,3 +179,12 @@ export function installLegacyWorkTagConstraints(path: string): void {
     database.close();
   }
 }
+
+export function removeWorkbookCardPreviewTable(path: string): void {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) => connection.exec('DROP TABLE workbook_card_previews'));
+  } finally {
+    database.close();
+  }
+}

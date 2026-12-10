@@ -34,7 +34,7 @@ function mockTimer(initial: Partial<BoardRoomState> = {}) {
     viewId: 'view-a',
     canEdit: true,
     participants: [],
-    timer: idleTimer,
+    ...(initial.status !== 'connecting' && { timer: idleTimer }),
     ...initial,
   };
   let now = serverTime;
@@ -143,6 +143,23 @@ async function pressKey(key: string, type = 'keydown', repeat = false) {
     );
   });
 }
+
+test('opens directly on the clock when an early click precedes the first room snapshot', async () => {
+  const room = mockTimer({ status: 'connecting' });
+  await press('共享计时器');
+  expect(fixture.host.querySelector('[role="dialog"]')).toBeNull();
+  expect(findButton('共享计时器')?.getAttribute('aria-busy')).toBe('true');
+  act(() => room.update({ status: 'online', timer: idleTimer }));
+  expect(durationField('计时分钟').value).toBe('05');
+});
+
+test('an early second click cancels opening the timer after connection', async () => {
+  const room = mockTimer({ status: 'connecting' });
+  await press('共享计时器');
+  await press('共享计时器');
+  act(() => room.update({ status: 'online', timer: idleTimer }));
+  expect(fixture.host.querySelector('[role="dialog"]')).toBeNull();
+});
 
 test('aligns the popup to the end of the timer button and places its arrow at the button center', async () => {
   mockTimer();

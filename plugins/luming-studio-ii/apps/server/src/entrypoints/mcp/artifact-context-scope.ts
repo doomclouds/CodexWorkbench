@@ -4,6 +4,7 @@ import type {
   ObjectMetadata,
 } from '@codexworkbench/luming-studio-ii-contracts/whiteboard/scene';
 import { z } from 'zod';
+import { workbookAddress } from './workbook-tool-address.js';
 import { contextRepresentations } from './artifact-context-content.js';
 import { BridgeError } from './errors.js';
 
@@ -71,6 +72,21 @@ export const contextSchema = z
   .strict();
 
 export type ContextInput = z.infer<typeof contextSchema>;
+
+export const workbookContextSchema = z.strictObject({
+  workbookId: id.describe('独立工作簿 ID。可通过 artifact_list 查找。'),
+  sheetId: id.optional().describe('指定工作表，不传时读取全簿的紧凑预览。'),
+  address: workbookAddress
+    .optional()
+    .describe('工作表的 A1 范围，如 A1:E9。指定范围时传 sheetId。'),
+  revision: revision.optional(),
+});
+export const artifactContextSchema = contextSchema.extend({
+  workbookId: workbookContextSchema.shape.workbookId.optional(),
+  sheetId: workbookContextSchema.shape.sheetId,
+  address: workbookContextSchema.shape.address,
+});
+
 export type ContextScope = z.infer<typeof scope>;
 export type ContextRegion = z.infer<typeof region>;
 

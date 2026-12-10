@@ -18,7 +18,7 @@ type Pending = {
 };
 type SaveError = { readonly message: string; readonly conflict: boolean };
 
-function isConflict(error: unknown) {
+export function isWorkbookConflict(error: unknown) {
   return (
     error instanceof Error &&
     (('status' in error && error.status === 409) || ('code' in error && error.code === 'CONFLICT'))
@@ -26,12 +26,22 @@ function isConflict(error: unknown) {
 }
 
 function saveError(error: unknown): SaveError {
-  const conflict = isConflict(error);
+  const conflict = isWorkbookConflict(error);
   const message = error instanceof Error ? error.message : '无法保存工作簿。';
   return {
     message: conflict ? '工作簿已有更新。请先读取最新版本，避免覆盖其他修改。' : message,
     conflict,
   };
+}
+
+function mergeSnapshot(current: Workbook, response: Workbook, content: Workbook): Workbook {
+  const entry = response.entryVersion >= current.entryVersion ? response : current;
+  const updatedAtMillis =
+    response.updatedAtMillis >= current.updatedAtMillis
+      ? response.updatedAtMillis
+      : current.updatedAtMillis;
+
+  return { ...entry, revision: content.revision, sheets: content.sheets, updatedAtMillis };
 }
 
 interface SaveOptions {
@@ -106,7 +116,7 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
 
       revision.current = result.revision;
       pending.current = undefined;
-      setSaved(result);
+      setSaved((current) => mergeSnapshot(current, result, result));
       next = takeLatest();
     }
   }
@@ -142,5 +152,9 @@ export function useWorkbookSave({ initial, source, service, createId }: SaveOpti
     }
   }
 
-  return { saved, saving, error, queueSheets, retrySave: flush };
+  function updateEntry(response: Workbook) {
+    setSaved((current) => mergeSnapshot(current, response, current));
+  }
+
+  return { saved, saving, error, queueSheets, retrySave: flush, updateEntry };
 }

@@ -13,17 +13,21 @@ test('opens at the share button, reports failures and retries the download', asy
     fixture.render(
       <WorkExport
         title="通讯协议"
-        format="HTML 页面 (.html)"
-        description="下载 r1 的保存内容"
-        downloadLabel="下载 HTML"
-        onDownload={async () => {
-          downloads += 1;
-          if (downloads === 1) {
-            throw new Error('测试下载失败');
-          }
+        formats={[
+          {
+            format: 'HTML 页面 (.html)',
+            description: '下载 r1 的保存内容',
+            downloadLabel: '下载 HTML',
+            onDownload: async () => {
+              downloads += 1;
+              if (downloads === 1) {
+                throw new Error('测试下载失败');
+              }
 
-          return '已发起下载';
-        }}
+              return '已发起下载';
+            },
+          },
+        ]}
       />,
     );
     expect(host.querySelector('[role="dialog"]')).toBeNull();
@@ -37,7 +41,8 @@ test('opens at the share button, reports failures and retries the download', asy
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.querySelector('[role="status"]')?.textContent).toBe('已发起下载');
 
-    await act(async () => button('关闭分享')?.click());
+    expect(button('关闭分享')).toBeUndefined();
+    await act(async () => button('分享')?.click());
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     expect(button('分享')?.getAttribute('aria-expanded')).toBe('false');
   } finally {
@@ -56,15 +61,19 @@ test('closing the popover aborts the active download and discards its late notic
     fixture.render(
       <WorkExport
         title="通讯协议"
-        format="HTML 页面 (.html)"
-        description="下载 r1 的保存内容"
-        downloadLabel="下载 HTML"
-        onDownload={(signal) => {
-          receivedSignal = signal;
-          return new Promise((resolve) => {
-            respond = resolve;
-          });
-        }}
+        formats={[
+          {
+            format: 'HTML 页面 (.html)',
+            description: '下载 r1 的保存内容',
+            downloadLabel: '下载 HTML',
+            onDownload: (signal) => {
+              receivedSignal = signal;
+              return new Promise((resolve) => {
+                respond = resolve;
+              });
+            },
+          },
+        ]}
       />,
     );
     await act(async () => button('分享')?.click());
@@ -72,7 +81,9 @@ test('closing the popover aborts the active download and discards its late notic
     expect(receivedSignal?.aborted).toBe(false);
     expect(button('下载 HTML')?.getAttribute('aria-busy')).toBe('true');
 
-    await act(async () => button('关闭分享')?.click());
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
     expect(receivedSignal?.aborted).toBe(true);
     expect(document.activeElement).toBe(button('分享'));
     await act(async () => {

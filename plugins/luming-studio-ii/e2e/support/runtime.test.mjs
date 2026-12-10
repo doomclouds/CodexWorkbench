@@ -31,6 +31,7 @@ test("the workbook proxy only forwards declared POST operations", () => {
   for (const method of [
     "CreateWorkbook",
     "GetWorkbook",
+    "ListWorkbookRevisions",
     "ReadWorkbookRange",
     "UpdateWorkbook",
     "ManageWorkbook",

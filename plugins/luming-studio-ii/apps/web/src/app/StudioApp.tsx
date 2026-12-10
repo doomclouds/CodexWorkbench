@@ -12,7 +12,7 @@ import type { ArchiveImportService } from '../data/archive-import/index.js';
 import type { BoardCatalogService, CatalogManagementService } from '../data/catalog/index.js';
 import { createCatalogBoardRename, createCatalogDirectory } from '../data/catalog/index.js';
 import type { HtmlPageService } from '../data/html-pages/index.js';
-import type { WorkbookService } from '../data/workbooks/index.js';
+import type { WorkbookNote, WorkbookService } from '../data/workbooks/index.js';
 import type { RequestWorkDownload } from '../data/work-download/index.js';
 import type { BoardRoomSession } from '../data/rooms/index.js';
 import type { BoardSharingService } from '../data/sharing/index.js';
@@ -75,6 +75,9 @@ export interface StudioAppProps {
   readonly htmlPages?: HtmlPageService;
   readonly workbooks?: WorkbookService;
   readonly attachHtmlDraft?: (pageId: string, title: string, text: string) => Promise<void>;
+  readonly attachWorkbookNote?:
+    | ((workbookId: string, title: string, text: string) => Promise<void>)
+    | undefined;
   readonly service: WhiteboardService;
   readonly navigation: StudioNavigation;
   readonly preferences: StudioPreferences;
@@ -202,6 +205,7 @@ export function StudioApp({
   htmlPages,
   workbooks,
   attachHtmlDraft,
+  attachWorkbookNote,
   service,
   navigation,
   preferences,
@@ -421,6 +425,34 @@ export function StudioApp({
     }
   };
 
+  async function prepareWorkbookNote(note: WorkbookNote, addresses: readonly string[]) {
+    const location = navigation.read();
+    if (location.kind !== 'workbook' || location.workbookId !== note.workbookId) {
+      throw new Error('请从当前工作簿附加备注。');
+    }
+
+    const read = { action: 'note', workbookId: note.workbookId, noteId: note.noteId };
+    const text = [
+      '鹿鸣工作簿备注',
+      JSON.stringify({
+        ...read,
+        sheetId: note.sheetId,
+        revision: String(note.revision),
+        ranges: note.ranges,
+        addresses,
+        text: note.text,
+        read,
+      }),
+      '请先用 workbook_read 读取这条备注及关联选区。用户要求修改时，先核对备注版本与最新版本，确认目标单元格后再写入。',
+    ].join('\n');
+
+    if (attachWorkbookNote) {
+      await attachWorkbookNote(note.workbookId, '工作簿备注 · ' + note.text.slice(0, 48), text);
+    } else if (copyShareLink) {
+      await copyShareLink(text);
+    }
+  }
+
   function handleOpenBoardSharing(boardId: string) {
     navigate({ kind: 'whiteboard', boardId }, boardId);
   }
@@ -509,6 +541,8 @@ export function StudioApp({
           createCommandId={createCommandId}
           onBack={handleReturnFromBoard}
           download={downloadExport}
+          onNoteDraft={attachWorkbookNote || copyShareLink ? prepareWorkbookNote : undefined}
+          noteDraftMode={attachWorkbookNote ? 'attach' : 'copy'}
         />
       );
     }

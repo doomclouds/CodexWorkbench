@@ -69,6 +69,7 @@ function testService(options: {
     manage: unavailable,
     export: unavailable,
     get: async () => current,
+    listRevisions: unavailable,
     readRange: async (input) => {
       ranges.push(input);
       const { rowOffset, rowLimit, columnOffset, columnLimit, revision } = input;

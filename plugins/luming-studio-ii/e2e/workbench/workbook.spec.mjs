@@ -159,7 +159,25 @@ test("[WB-WORKBOOK-01] 在文件夹中创建工作簿并从原处重新打开", 
     await form.getByRole("textbox", { name: "工作表名称", exact: true }).fill("联调事项");
     await button(form, "保存").click();
     await expect(tab(page, "联调事项")).toBeVisible();
-    await button(page, "返回工作台").click();
+    const back = button(page, "返回工作台");
+    await expect(back).toHaveAttribute("data-icon-only", "true");
+    await expect(page.getByText("Studio II", { exact: true })).toHaveCount(0);
+    const actions = ["版本历史", "分享", "备注", "备注列表"];
+    const bounds = await Promise.all(actions.map((label) => button(page, label).boundingBox()));
+    for (const [index, box] of bounds.entries()) {
+      expect(box).not.toBeNull();
+      if (index > 0) {
+        expect(box.x).toBeGreaterThanOrEqual(bounds[index - 1].x + bounds[index - 1].width);
+      }
+    }
+    await screenshot(page, testInfo, "workbook-visible-back");
+    await button(page, "分享").click();
+    const share = page.getByRole("dialog", { name: "分享与导出", exact: true });
+    await expect(button(share, "下载工作簿")).toBeVisible();
+    await screenshot(page, testInfo, "workbook-header-share");
+    await page.keyboard.press("Escape");
+    await expect(share).toBeHidden();
+    await back.press("Enter");
     const card = workbookCard(page, title);
     await expect(card).toHaveCount(1);
     await page.reload();
@@ -168,6 +186,29 @@ test("[WB-WORKBOOK-01] 在文件夹中创建工作簿并从原处重新打开", 
     await card.click();
     await expect(tab(page, "联调事项")).toBeVisible();
     await observe(testInfo, "workbook-stays-in-folder", { title, sheet: "联调事项" });
+  });
+
+  await test.step("窄窗仍显示返回入口，留在编辑器时保留未提交内容", async () => {
+    await page.setViewportSize({ width: 400, height: 740 });
+    const back = button(page, "返回工作台");
+    await expect(back).toBeInViewport();
+    expect((await readWorkbookViewport(page)).documentWidth).toBe(400);
+    await selectCells(page, "A2");
+    const editing = formulaBar(page);
+    await editing.fill("未提交的草稿");
+    await expect(page.getByRole("status").getByText("未保存", { exact: true })).toBeVisible();
+    await back.click();
+    const confirmation = page.getByRole("dialog", {
+      name: "存在未保存的工作簿修改",
+      exact: true,
+    });
+    await expect(confirmation).toBeVisible();
+    await screenshot(page, testInfo, "workbook-leave-with-draft");
+    await button(confirmation, "继续编辑").click();
+    await expect(editing).toHaveText("未提交的草稿");
+    await back.click();
+    await button(confirmation, "离开并放弃未保存内容").click();
+    await expect(workbookCard(page, title)).toBeVisible();
   });
 });
 
@@ -528,15 +569,97 @@ test("[WB-WORKBOOK-06] 切表保护工作草稿，冲突后可读回最新版本
   await expect(readLatest).toHaveCount(0);
 });
 
-test("[WB-WORKBOOK-07] 重命名工作表保留跨表引用，人民币工具生成可编辑数值", async ({
+async function expectCurrencyPrecision(studio, workbook, digits) {
+  const format = new RegExp("¥.*#,##0\\." + "0".repeat(digits) + "$", "u");
+  await expect
+    .poll(async () => {
+      const range = await studio.readWorkbookRange(
+        workbook.workbookId,
+        workbook.sheets[0].sheetId,
+        {
+          address: "D8",
+          includePresentation: true,
+        },
+      );
+
+      return range.presentation.styles[0]?.numberFormat;
+    })
+    .toMatch(format);
+}
+
+async function checkNumberToolbar(page, testInfo, theme) {
+  await page.emulateMedia({ colorScheme: theme });
+  const toolbar = page.getByRole("toolbar", { name: "工具栏", exact: true });
+  const undo = button(toolbar, "撤销");
+  const redo = button(toolbar, "重做");
+  const format = toolbar.getByRole("button", { name: /^格式: (?!下拉菜单)/u });
+  const dropdown = button(toolbar, "格式: 下拉菜单");
+  const currency = button(toolbar, "人民币");
+  const decrease = button(toolbar, "减少小数位数");
+  const increase = button(toolbar, "增加小数位数");
+  const font = toolbar.getByRole("button", { name: /^字体: (?!下拉菜单)/u });
+  const controls = [undo, redo, format, dropdown, currency, decrease, increase, font];
+  const bounds = await Promise.all(controls.map((control) => control.boundingBox()));
+  const positions = bounds.map((bound) => bound?.x ?? -1);
+  expect(positions).toEqual(positions.toSorted((left, right) => left - right));
+  expect(new Set(positions).size).toBe(controls.length);
+  expect(positions[0]).toBeGreaterThanOrEqual(0);
+  await undo.focus();
+  for (const control of controls.slice(1)) {
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+  }
+  const accessibility = await toolbar.ariaSnapshot();
+  expect(accessibility).toMatch(
+    /撤销[\s\S]*重做[\s\S]*格式: [\s\S]*人民币[\s\S]*减少小数位数[\s\S]*增加小数位数[\s\S]*字体:/u,
+  );
+  const glyphs = await Promise.all(
+    [decrease, increase].map((control) => sampleWorkbookToolbarGlyph(page, control)),
+  );
+
+  for (const glyph of glyphs) {
+    expect(glyph.contrast).toBeGreaterThanOrEqual(4.5);
+  }
+  await observe(testInfo, "number-toolbar-" + theme, { positions, accessibility, glyphs });
+  await screenshot(page, testInfo, "number-toolbar-" + theme);
+}
+
+test("[WB-WORKBOOK-07] 数字工具按顺序操作，重命名工作表保留跨表引用", async ({
   page,
   studio,
 }, testInfo) => {
-  await studio.seedWorkbook({ title: ledgerTitle, sheets: ledgerSheets() });
+  const workbook = await studio.seedWorkbook({ title: ledgerTitle, sheets: ledgerSheets() });
   await openWorkbook(page, studio, ledgerTitle);
+
+  await test.step("明暗主题下数字组紧跟数字格式，鼠标和 Tab 顺序一致", async () => {
+    for (const theme of ["light", "dark"]) {
+      await checkNumberToolbar(page, testInfo, theme);
+    }
+  });
 
   await selectCells(page, "D8");
   await button(page, "人民币").click();
+  await expectCurrencyPrecision(studio, workbook, 2);
+  await button(page, "减少小数位数").press("Enter");
+  await expectCurrencyPrecision(studio, workbook, 1);
+  await button(page, "增加小数位数").press("Space");
+  await expectCurrencyPrecision(studio, workbook, 2);
+
+  await test.step("窄窗内通过更多菜单访问数字组", async () => {
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 340, height: 650 });
+    await button(page, "更多").press("Enter");
+    for (const label of ["人民币", "减少小数位数", "增加小数位数"]) {
+      await expect(button(page, label)).toBeInViewport();
+    }
+    await screenshot(page, testInfo, "number-toolbar-narrow-overflow");
+    await button(page, "减少小数位数").click();
+    await expectCurrencyPrecision(studio, workbook, 1);
+    await page.setViewportSize(wide);
+    await button(page, "增加小数位数").click();
+    await expectCurrencyPrecision(studio, workbook, 2);
+  });
+
   await expect(page.getByRole("status").getByText("已保存", { exact: true })).toBeVisible();
 
   await button(page, "重命名工作表").click();
@@ -1329,4 +1452,46 @@ test("[WB-WORKBOOK-17] 加粗斜体下划线和展开控件的真实图标在明
     await screenshot(page, testInfo, "toolbar-bold-active-" + theme);
     await observe(testInfo, "toolbar-real-pixels-" + theme, { measurements, expanded });
   }
+});
+
+test("[WB-WORKBOOK-20] 工作台卡片随保存版更新并显示空工作表", async ({ page, studio }, info) => {
+  const title = "运维账本";
+  const emptyTitle = "空白工作簿";
+  const seeded = await studio.seedWorkbook({
+    title,
+    sheets: [ledgerSheet("本月款项", ["摘要", "人民币"], [["设备预付款", 300]])],
+  });
+  await studio.seedWorkbook({ title: emptyTitle, sheets: [] });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(studio.url);
+  await button(page, "切换为卡片视图").click();
+
+  const card = workbookCard(page, title);
+  await expect(card).toBeVisible();
+  await screenshot(page, info, "workbook-preview-light");
+  await expect(card.getByText("本月款项", { exact: true })).toBeVisible();
+  await expect(card.getByText("人民币", { exact: true })).toBeVisible();
+  await expect(card.getByText("设备预付款", { exact: true })).toBeVisible();
+  await expect(workbookCard(page, emptyTitle).getByText("暂无数据", { exact: true })).toBeVisible();
+
+  await card.click();
+  await enterCell(page, "A2", "设备货款已核对");
+  await expect
+    .poll(async () => {
+      const { rows } = await studio.readWorkbookRange(seeded.workbookId, seeded.sheets[0].sheetId, {
+        address: "A2",
+      });
+
+      return rows[0]?.values[0];
+    })
+    .toBe("设备货款已核对");
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "返回工作台", exact: true }).click();
+  await expect(card.getByText("设备货款已核对", { exact: true })).toBeVisible();
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect(card.getByText("设备货款已核对", { exact: true })).toBeVisible();
+  await expect(card.getByText("设备预付款", { exact: true })).toHaveCount(0);
+  await screenshot(page, info, "workbook-preview-dark");
 });

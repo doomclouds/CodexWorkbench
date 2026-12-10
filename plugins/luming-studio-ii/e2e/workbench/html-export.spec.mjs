@@ -96,6 +96,39 @@ test("[WB-HTML-EXPORT-02] 自包含页面只需下载一个文件也能离线使
   }
 });
 
+test("[WB-HTML-EXPORT-03] 分享弹窗在焦点移出时关闭并保留正文的第一次点击", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await studio.seedHtmlPage({ title, source: handbookHtml(title) });
+  await page.goto(studio.url);
+  await button(page, "打开 HTML 页面：" + title).click();
+  const frame = htmlPageFrame(page);
+  const share = button(page, "分享");
+  const popover = page.getByRole("dialog", { name: "分享与导出" });
+  await button(page, "版本历史").focus();
+  await page.keyboard.press("Tab");
+  await expect(share).toBeFocused();
+  await share.click();
+  await button(frame, "指令应用").click();
+  await expect(frame.getByRole("heading", { name: "指令应用", exact: true })).toBeVisible();
+  await expect(popover).toBeHidden();
+  await share.click();
+  await expect(button(popover, "下载 HTML")).toBeFocused();
+  await expect(button(popover, "关闭分享")).toHaveCount(0);
+  await screenshot(page, testInfo, "html-share-download-focused");
+  await page.keyboard.press("Tab");
+  await expect(popover).toBeHidden();
+  await expect(button(page, "备注")).toBeFocused();
+  await share.click();
+  await page.keyboard.press("Escape");
+  await expect(share).toBeFocused();
+  await expect(popover).toBeHidden();
+  await share.click();
+  await share.click();
+  await expect(popover).toBeHidden();
+});
+
 async function expectOfflineWorkbook(frame) {
   const image = frame.getByRole("img", { name: "本地协议示例图", exact: true });
   await expect(image).toBeVisible();

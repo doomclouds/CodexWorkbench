@@ -211,6 +211,7 @@ async function mount(bridge: Bridge) {
       onViewContext={bridge.updateViewContext}
       onAttachReviewSource={bridge.attachReviewSource}
       attachHtmlDraft={bridge.attachHtmlDraft}
+      attachWorkbookNote={bridge.attachWorkbookNote}
     />,
   );
 }

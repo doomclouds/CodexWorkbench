@@ -1,4 +1,4 @@
-export type LayerDismissReason = 'escape' | 'outside-press';
+export type LayerDismissReason = 'escape' | 'outside-press' | 'outside-focus';
 
 export interface DismissableLayer {
   root: HTMLDivElement;
@@ -6,6 +6,7 @@ export interface DismissableLayer {
   priority: number;
   openingOrder: number;
   persistent: boolean;
+  dismissOnFocusOutside: boolean;
   escapeWithinLayer: boolean;
   dismiss: (reason: LayerDismissReason) => void;
 }
@@ -79,6 +80,8 @@ function topLayer(
 
 function createScope(document: Document): DismissScope {
   const layers = new Set<DismissableLayer>();
+  const view = document.defaultView;
+  let focusCheck: number | undefined;
 
   function handleEscape(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) {
@@ -97,25 +100,52 @@ function createScope(document: Document): DismissScope {
     }
   }
 
-  function handlePointerDown(event: PointerEvent) {
-    const target = eventElement(document, event.target);
-    const layer = topLayer(layers, target, 'outside-press');
-    if (!layer || layer.persistent || event.defaultPrevented) {
+  function dismissOutside(target: Element | null, reason: 'outside-press' | 'outside-focus') {
+    const layer = topLayer(layers, target, reason);
+    if (!layer || layer.persistent) {
+      return;
+    }
+    if (reason === 'outside-focus' && !layer.dismissOnFocusOutside) {
       return;
     }
 
     if (!layer.root.contains(target) && !layer.anchor?.contains(target)) {
-      layer.dismiss('outside-press');
+      layer.dismiss(reason);
     }
+  }
+
+  function handlePointerDown(event: PointerEvent) {
+    if (!event.defaultPrevented) {
+      dismissOutside(eventElement(document, event.target), 'outside-press');
+    }
+  }
+
+  function handleFocus(event: FocusEvent) {
+    dismissOutside(eventElement(document, event.target), 'outside-focus');
+  }
+
+  function handleWindowBlur() {
+    view?.clearTimeout(focusCheck);
+    focusCheck = view?.setTimeout(() => {
+      const active = document.activeElement;
+      if (active?.localName === 'iframe') {
+        dismissOutside(active, 'outside-focus');
+      }
+    }, 0);
   }
 
   function dispose() {
     document.removeEventListener('keydown', handleEscape, true);
     document.removeEventListener('pointerdown', handlePointerDown, true);
+    document.removeEventListener('focusin', handleFocus, true);
+    view?.removeEventListener('blur', handleWindowBlur);
+    view?.clearTimeout(focusCheck);
   }
 
   document.addEventListener('keydown', handleEscape, true);
   document.addEventListener('pointerdown', handlePointerDown, true);
+  document.addEventListener('focusin', handleFocus, true);
+  view?.addEventListener('blur', handleWindowBlur);
 
   return { layers, dispose };
 }

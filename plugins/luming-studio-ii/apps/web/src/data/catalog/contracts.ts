@@ -92,8 +92,19 @@ export interface CatalogHtmlPageSummary extends CatalogWorkLocation {
   readonly folderId?: string;
 }
 
+interface CatalogWorkbookPreviewRow {
+  readonly values: readonly string[];
+}
+
+interface CatalogWorkbookPreview {
+  readonly sheetName: string;
+  readonly columns: readonly string[];
+  readonly rows: readonly CatalogWorkbookPreviewRow[];
+}
+
 export interface CatalogWorkbookSummary extends Omit<CatalogHtmlPageSummary, 'pageId'> {
   readonly workbookId: string;
+  readonly preview?: CatalogWorkbookPreview;
 }
 
 export type CatalogWork =

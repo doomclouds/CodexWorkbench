@@ -1251,6 +1251,60 @@
   object-position: top center;
 }
 
+.studio-workbench-workbook-sample {
+  inline-size: calc(100% - 28px);
+  overflow: hidden;
+  border: 1px solid var(--workbench-border);
+  border-radius: 6px;
+  color: var(--workbench-text);
+  background: var(--workbench-surface);
+  font-size: 11px;
+  text-align: start;
+}
+
+.studio-workbench-workbook-sheet,
+.studio-workbench-workbook-empty {
+  padding: 4px 7px;
+}
+
+.studio-workbench-workbook-sheet {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-workbench-workbook-row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.studio-workbench-workbook-row > span {
+  min-block-size: 17px;
+  overflow: hidden;
+  padding-inline: 4px;
+  border-block-start: 1px solid var(--workbench-border);
+  border-inline-end: 1px solid var(--workbench-border);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-workbench-workbook-row > span:last-child {
+  border-inline-end: 0;
+}
+
+.studio-workbench-workbook-row[data-sheet-header] {
+  color: var(--workbench-html);
+  background: var(--workbench-html-soft);
+  font-weight: 600;
+}
+
+.studio-workbench-workbook-empty {
+  border-block-start: 1px solid var(--workbench-border);
+  color: var(--workbench-muted);
+}
+
 .studio-workbench-html-preview .studio-catalog-thumbnail:has(small) {
   position: static;
   padding: 0;

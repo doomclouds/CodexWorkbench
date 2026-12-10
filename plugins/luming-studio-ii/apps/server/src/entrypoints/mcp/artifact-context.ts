@@ -27,12 +27,14 @@ import {
 import { readContextImage, savedPreview } from './artifact-context-media.js';
 import {
   contextCursor,
-  contextSchema,
+  artifactContextSchema,
+  workbookContextSchema,
   nextContextCursor,
   selectContextObjects,
   type ContextInput,
   type ContextScope,
 } from './artifact-context-scope.js';
+import { readWorkbookContext } from './workbook-tool-context.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import {
   callModelRpc,
@@ -640,15 +642,31 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
   server.registerTool(
     'artifact_context',
     {
-      title: '读取白板上下文',
+      title: '读取作品任务上下文',
       description:
-        '按任务从已保存的白板范围或备注来源读取概要、正文、结构、保存态图、原图或源码。需要浏览器排版的内容会返回 browserRequired。pageSize 可省略，或传 1–12 的整数，默认 8。续读时把 nextCursor 传为 cursor，沿用白板、范围和 include。',
-      inputSchema: contextSchema,
+        '获取任务所需的保存内容。传 workbookId 可读取工作簿的精简元信息和 CSV 数据；可用 sheetId、address、revision 缩小范围。精读或查找单元格用 workbook_read。白板传 boardId 或备注 sourceRef，按需加 scope、include。需要浏览器排版时返回 browserRequired。白板 pageSize 默认 8，可传 1–12；续读时把 nextCursor 传为 cursor，沿用白板、范围和 include。',
+      inputSchema: artifactContextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
     async (input, { signal }) => {
       try {
+        if (input.workbookId !== undefined) {
+          const request = workbookContextSchema.safeParse(input);
+          if (!request.success) {
+            throw invalidArgument('工作簿上下文只接受 workbookId、sheetId、address 和 revision。');
+          }
+          if (request.data.address && !request.data.sheetId) {
+            throw invalidArgument('指定工作簿地址时请提供对应的 sheetId。');
+          }
+
+          const data = await readWorkbookContext(request.data, options, signal);
+          return { content: [], structuredContent: { ok: true, data } };
+        }
+        if (input.sheetId || input.address) {
+          throw invalidArgument('读取工作表或单元格范围时请提供 workbookId。');
+        }
+
         const boardId = input.sourceRef?.boardId ?? input.boardId;
 
         return await withAgentRead(

@@ -59,7 +59,7 @@
 .html-document {
   transform-origin: top left;
 }
-.html-controls button:not(:where(.work-note-tools button, .work-export button)),
+.html-control,
 .html-menu button {
   display: inline-flex;
   align-items: center;
@@ -77,20 +77,18 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.html-controls button:not(:where(.work-note-tools button, .work-export button)):hover,
-.html-controls
-  button:not(:where(.work-note-tools button, .work-export button))[aria-expanded='true'],
-.html-controls
-  button:not(:where(.work-note-tools button, .work-export button))[aria-pressed='true'],
+.html-control:hover,
+.html-control[aria-expanded='true'],
+.html-control[aria-pressed='true'],
 .html-menu button:hover,
 .html-menu button[aria-pressed='true'] {
   background: var(--board-chrome-hover, #f1f3f4);
 }
-.html-controls button:not(:where(.work-note-tools button, .work-export button)):focus-visible,
+.html-control:focus-visible,
 .html-menu button:focus-visible {
   outline: 2px solid var(--studio-ui-focus, Highlight);
 }
-.html-controls svg:not(:where(.work-note-tools svg)) {
+.html-control svg {
   width: 19px;
   height: 19px;
 }
@@ -121,7 +119,7 @@
   .html-controls .html-wide {
     display: none;
   }
-  .html-controls button:not(:where(.work-note-tools button, .work-export button)) {
+  .html-control {
     min-width: 32px;
     padding: 0 4px;
     height: 34px;

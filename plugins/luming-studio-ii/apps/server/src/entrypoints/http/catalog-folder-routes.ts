@@ -1,4 +1,8 @@
-import { BoardCatalogService } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
+import type { MessageInitShape } from '@bufbuild/protobuf';
+import {
+  BoardCatalogService,
+  type CatalogWorkbookPreviewSchema,
+} from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import type {
   CatalogApplication,
   CatalogBoardSummary,
@@ -18,14 +22,38 @@ export function toBoardSummary(board: CatalogBoardSummary) {
   return { ...board, purposes: [...(board.purposes ?? [])] };
 }
 
-export function toCatalogWorkCase(work: CatalogWork) {
+type WorkbookPreview = MessageInitShape<typeof CatalogWorkbookPreviewSchema>;
+type WorkbookTarget = Extract<CatalogWork, { kind: 'workbook' }>['workbook'];
+
+export type CatalogWorkbookPreviewReader = (
+  actorId: string,
+  targets: readonly WorkbookTarget[],
+) => ReadonlyMap<string, WorkbookPreview>;
+
+export function catalogWorkbookPreviews(
+  reader: CatalogWorkbookPreviewReader | undefined,
+  actorId: string,
+  works: readonly (CatalogWork | { readonly kind: 'folder' })[],
+) {
+  const targets = works.flatMap((work) => (work.kind === 'workbook' ? [work.workbook] : []));
+  return reader?.(actorId, targets);
+}
+
+export function toCatalogWorkCase(
+  work: CatalogWork,
+  previews?: ReadonlyMap<string, WorkbookPreview>,
+) {
   if (work.kind === 'board') {
     return { case: 'board' as const, value: toBoardSummary(work.board) };
   }
   if (work.kind === 'workbook') {
     return {
       case: 'workbook' as const,
-      value: { ...work.workbook, purposes: [...(work.workbook.purposes ?? [])] },
+      value: {
+        ...work.workbook,
+        purposes: [...(work.workbook.purposes ?? [])],
+        preview: previews?.get(work.workbook.workbookId),
+      },
     };
   }
 
@@ -51,13 +79,19 @@ function requireExistingFolder<T>(value: T | undefined): T {
   return value;
 }
 
-export function createCatalogFolderRoutes(application: CatalogApplication): readonly RouteEntry[] {
+export function createCatalogFolderRoutes(
+  application: CatalogApplication,
+  readPreviews?: CatalogWorkbookPreviewReader,
+): readonly RouteEntry[] {
   const { listFolder, createFolder, renameFolder, moveBoardToFolder } = BoardCatalogService.method;
 
   return [
     unaryRoute(listFolder, (actor, request) => {
       requireLocalCatalogActor(actor);
       const result = requireAvailableFolder(application.listFolder(actor, request));
+      const previews = request.includeWorkbookPreviews
+        ? catalogWorkbookPreviews(readPreviews, actor.id, result.items)
+        : undefined;
 
       return {
         path: [...result.path],
@@ -67,7 +101,7 @@ export function createCatalogFolderRoutes(application: CatalogApplication): read
                 item: { case: 'folder' as const, value: item.folder },
                 hasChildFolders: item.hasChildFolders,
               }
-            : { item: toCatalogWorkCase(item) },
+            : { item: toCatalogWorkCase(item, previews) },
         ),
         nextOffset: result.nextOffset,
       };

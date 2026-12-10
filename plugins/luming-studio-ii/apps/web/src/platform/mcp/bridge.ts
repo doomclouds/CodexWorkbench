@@ -311,6 +311,20 @@ export async function connectMcpApp(onClosed: () => void) {
 
         await sendDraft(title.slice(0, 64), text, signal);
       }),
+    attachWorkbookNote:
+      sendDraft &&
+      (async (workbookId: string, title: string, text: string) => {
+        const location = navigation.read();
+        if (
+          location.kind !== 'workbook' ||
+          location.workbookId !== workbookId ||
+          !isIdentifier(workbookId)
+        ) {
+          throw new Error('请从当前工作簿附加备注。');
+        }
+
+        await sendDraft(title.slice(0, 64), text, signal);
+      }),
     handleBoardLoadFailure(boardId: string, error: unknown) {
       const unavailable =
         error instanceof StudioMcpRequestError && (error.status === 403 || error.status === 404);

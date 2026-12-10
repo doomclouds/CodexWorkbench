@@ -64,7 +64,7 @@ const storedEntry = z.object({
   trashedAtMillis: versionText.optional(),
 });
 
-function storedText(value: unknown): string {
+export function storedText(value: unknown): string {
   if (typeof value !== 'string') {
     throw new TypeError('Invalid stored workbook text.');
   }
@@ -72,7 +72,7 @@ function storedText(value: unknown): string {
   return value;
 }
 
-function storedVersion(value: unknown): bigint {
+export function storedVersion(value: unknown): bigint {
   if (typeof value !== 'bigint' || value < 0n) {
     throw new TypeError('Invalid stored workbook version.');
   }
@@ -138,16 +138,50 @@ export function activeWorkbook(
   workbookId: string,
   revision?: bigint,
 ): WorkbookSnapshot {
-  const current = requireWorkbook(db, actorId, workbookId);
-  if (current.trashedAtMillis !== undefined) {
-    throw new WorkbookError('notFound', '找不到指定的工作簿。');
-  }
-
+  const current = requireActiveWorkbook(db, actorId, workbookId);
   const selectedRevision = revision ?? current.revision;
   return {
     ...current,
     revision: selectedRevision,
     sheets: readSheets(db, workbookId, selectedRevision),
+  };
+}
+
+export function requireActiveWorkbook(db: SqliteConnection, actorId: string, workbookId: string) {
+  const current = requireWorkbook(db, actorId, workbookId);
+  if (current.trashedAtMillis !== undefined) {
+    throw new WorkbookError('notFound', '找不到指定的工作簿。');
+  }
+
+  return current;
+}
+
+export function listWorkbookRevisions(
+  db: SqliteConnection,
+  actorId: string,
+  workbookId: string,
+  before: bigint | undefined,
+  pageSize: number,
+) {
+  const { revision: latestRevision } = requireActiveWorkbook(db, actorId, workbookId);
+  const query = db.prepare(`SELECT revision, updated_at_millis FROM workbook_revisions
+    WHERE workbook_id=? AND revision <= ? ORDER BY revision DESC LIMIT ?`);
+  query.setReadBigInts(true);
+  const entries = query.all(
+    workbookId,
+    before === undefined ? latestRevision : before - 1n,
+    pageSize + 1,
+  );
+  const revisions = entries.slice(0, pageSize).map((row) => ({
+    revision: storedVersion(row.revision),
+    updatedAtMillis:
+      row.updated_at_millis === null ? undefined : storedVersion(row.updated_at_millis),
+  }));
+
+  return {
+    latestRevision,
+    revisions,
+    nextBeforeRevision: entries.length > pageSize ? revisions.at(-1)?.revision : undefined,
   };
 }
 

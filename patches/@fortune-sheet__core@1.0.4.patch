@@ -1,8 +1,85 @@
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417216fcf76 100644
+index 5c9820b1a261305d500e69eeaf350821872beaf4..c4e9209fd8071045e39d3dfd61605fc7a3b8241e 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
-@@ -56140,12 +56140,12 @@ var operatorjson = {};
+@@ -52812,7 +52812,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+     isModeSplit = "_";
+   }
+   var textInfo = measureTextCellInfoCache["".concat(option.r, "_").concat(option.c).concat(isModeSplit).concat(isMode)];
+-  if (textInfo) {
++  if (textInfo && !option.measureOnly) {
+     return textInfo;
+   }
+   var space_width = option.space_width;
+@@ -53050,7 +53050,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+     textContent.type = "verticalWrap";
+     textContent.textWidthAll = textW_all;
+     textContent.textHeightAll = textH_all;
+-    if (isMode === "onlyWidth") {
++    if (isMode === "onlyWidth" || option.measureOnly) {
+       return textContent;
+     }
+     var cumColumnWidth = 0;
+@@ -53320,15 +53320,37 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+           }
+         }
+       } else {
+-        value = value.toString();
++        value = value.toString().replace(/\r\n?/g, "\n");
++        if (value.endsWith("\n")) value += " ";
+         var parsedTextHeight = 0;
+         while (_i5 <= value.length) {
+-          var str = value.substring(anchor, _i5);
+-          var _measureText3 = getMeasureText(str, renderCtx, sheetCtx);
++          const hardBreak = value[_i5 - 1] === "\n";
++          var str = value.substring(anchor, hardBreak ? _i5 - 1 : _i5);
++          var _measureText3 = getMeasureText(hardBreak && !str ? "M" : str, renderCtx, sheetCtx);
+           var _textWidth = _measureText3.width;
+           var _textHeight2 = _measureText3.actualBoundingBoxAscent + _measureText3.actualBoundingBoxDescent;
+           var _width = _textWidth * Math.cos(rt * Math.PI / 180) + _textHeight2 * Math.sin(rt * Math.PI / 180);
+           var _height = _textWidth * Math.sin(rt * Math.PI / 180) + _textHeight2 * Math.cos(rt * Math.PI / 180);
++          if (hardBreak) {
++            text_all_split[splitIndex] ??= [];
++            text_all_split[splitIndex].push({
++              content: str,
++              style: fontset,
++              left: 0,
++              top: 0,
++              splitIndex: splitIndex,
++              height: _textHeight2,
++              width: str ? _textWidth : 0,
++              asc: _measureText3.actualBoundingBoxAscent,
++              desc: _measureText3.actualBoundingBoxDescent,
++              fs: fontSize
++            });
++            splitIndex += 1;
++            anchor = _i5;
++            _i5 += 1;
++            spaceOrTwoByte = null;
++            continue;
++          }
+           var _lastWord = str.substr(str.length - 1, 1);
+           if (_lastWord === " " || checkWordByteLength(_lastWord) === 2) {
+             spaceOrTwoByte = {
+@@ -53536,7 +53558,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+         textContent.textWidthAll = _textW_all;
+         textContent.textHeightAll = _textH_all;
+       }
+-      if (isMode === "onlyWidth") {
++      if (isMode === "onlyWidth" || option.measureOnly) {
+         return textContent;
+       }
+       if (rt !== 0 && Number(isRotateUp) === 1) {
+@@ -53745,7 +53767,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+         textContent.textHeightAll = textHeightAll + _textHeight3 / 2 - _measureText4.actualBoundingBoxDescent - space_height;
+       }
+       textContent.textWidthAll = textWidthAll;
+-      if (isMode === "onlyWidth") {
++      if (isMode === "onlyWidth" || option.measureOnly) {
+         return textContent;
+       }
+       var _width2 = textWidthAll;
+@@ -56140,12 +56162,12 @@ var operatorjson = {};
  for (var i = 0; i < operatorArr.length; i += 1) {
    operatorjson[operatorArr[i].toString()] = 1;
  }
@@ -17,7 +94,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
  function isFormula(value) {
    return _.isString(value) && value.slice(0, 1) === "=" && value.length > 1;
  }
-@@ -56367,7 +56367,7 @@ function getcellrange(ctx, txt, formulaId, data) {
+@@ -56367,7 +56389,7 @@ function getcellrange(ctx, txt, formulaId, data) {
      rangetxt = starttxt2 ? "".concat(starttxt1, ":").concat(starttxt2) : starttxt1;
      sheettxt = sheettxt1.replace(/^'|'$/g, "").replace(/\\'/g, "'").replace(/''/g, "'");
      _.forEach(luckysheetfile, function (f) {
@@ -26,7 +103,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
          sheetId = f.id;
          sheetdata = f.data;
          return false;
-@@ -57308,7 +57308,7 @@ function functionHTML(txt) {
+@@ -57308,7 +57330,7 @@ function functionHTML(txt) {
      if (s === "(" && matchConfig.squote === 0 && matchConfig.dquote === 0 && matchConfig.braces === 0) {
        matchConfig.bracket += 1;
        if (str.length > 0) {
@@ -35,7 +112,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
        } else {
          function_str += '<span dir="auto" class="luckysheet-formula-text-lpar">(</span>';
        }
-@@ -57326,7 +57326,7 @@ function functionHTML(txt) {
+@@ -57326,7 +57348,7 @@ function functionHTML(txt) {
      } else if (s === '"' && matchConfig.squote === 0) {
        if (matchConfig.dquote > 0) {
          if (str.length > 0) {
@@ -44,7 +121,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
          } else {
            function_str += '"</span>';
          }
-@@ -57369,20 +57369,20 @@ function functionHTML(txt) {
+@@ -57369,20 +57391,20 @@ function functionHTML(txt) {
        }
        if (s + s_next in operatorjson) {
          if (str.length > 0) {
@@ -69,7 +146,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
          }
        }
      } else {
-@@ -57391,26 +57391,26 @@ function functionHTML(txt) {
+@@ -57391,26 +57413,26 @@ function functionHTML(txt) {
      if (i === funcstack.length - 1) {
        if (iscelldata(_.trim(str))) {
          var rangeIndex = rangeIndexes.length > functionHTMLIndex ? rangeIndexes[functionHTMLIndex] : functionHTMLIndex;
@@ -103,7 +180,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
          }
        }
      }
-@@ -57420,7 +57420,7 @@ function functionHTML(txt) {
+@@ -57420,7 +57442,7 @@ function functionHTML(txt) {
  }
  function functionHTMLGenerate(txt) {
    if (txt.length === 0 || txt.substring(0, 1) !== "=") {
@@ -112,7 +189,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    }
    functionHTMLIndex = 0;
    return "<span dir=\"auto\" class=\"luckysheet-formula-text-color\">=</span>".concat(functionHTML(txt));
-@@ -57441,7 +57441,6 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
+@@ -57441,7 +57463,6 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
    var value1;
    var value1txt = preText !== null && preText !== void 0 ? preText : $editor.innerText;
    var value = $editor.innerText;
@@ -120,7 +197,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    if (value.length > 0 && value.substring(0, 1) === "=" && (kcode !== 229 || value.length === 1)) {
      if (!refreshRangeSelect) rangeIndexes = getRangeIndexes($editor);
      value = functionHTMLGenerate(value);
-@@ -57478,8 +57477,8 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
+@@ -57478,8 +57499,8 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
        rangeHightlightselected(ctx, $editor);
      }
    } else if (_.startsWith(value1txt, "=") && !_.startsWith(value, "=")) {
@@ -131,7 +208,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    } else if (!_.startsWith(value1txt, "=")) {
      if (!$copyTo) return;
      if ($copyTo.id === "luckysheet-rich-text-editor") {
-@@ -59692,6 +59691,7 @@ function validateCellData(ctx, item, cellValue) {
+@@ -59692,6 +59713,7 @@ function validateCellData(ctx, item, cellValue) {
    var type = item.type,
      type2 = item.type2;
    if (type === "dropdown") {
@@ -139,7 +216,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
      var list = getDropdownList(ctx, value1);
      if (type2 && cellValue) {
        return cellValue.toString().split(",").every(function (i) {
-@@ -60144,11 +60144,9 @@ function cellFocus(ctx, r, c, clickMode) {
+@@ -60144,11 +60166,9 @@ function cellFocus(ctx, r, c, clickMode) {
    var allowEdit = isAllowEdit(ctx);
    if (!allowEdit) return;
    var showHintBox = document.getElementById("luckysheet-dataVerification-showHintBox");
@@ -152,7 +229,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    var index = getSheetIndex(ctx, ctx.currentSheetId);
    var dataVerification = ctx.luckysheetfile[index].dataVerification;
    ctx.dataVerificationDropDownList = false;
-@@ -60173,13 +60171,6 @@ function cellFocus(ctx, r, c, clickMode) {
+@@ -60173,13 +60193,6 @@ function cellFocus(ctx, r, c, clickMode) {
    if (clickMode && item.type === "checkbox") {
      checkboxChange(ctx, r, c);
    }
@@ -166,15 +243,59 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    if (item.hintShow) {
      var hintText = "";
      var lang = ctx.lang;
-@@ -60822,6 +60813,7 @@ function updateCell(ctx, r, c, $input, value, canvas) {
-   var _inputText, _curv, _ctx$hooks$beforeUpda, _ctx$hooks, _curv2;
+@@ -60382,7 +60395,9 @@ function normalizedCellAttr(cell, attr) {
+     }
+   } else if (attr === "fs") {
+     value || (value = defaultFontSize.toString());
+-  } else if (attr === "tb" || attr === "tr") {
++  } else if (attr === "tb") {
++    value = String(value ?? "0");
++  } else if (attr === "tr") {
+     value || (value = "0");
+   }
+   return value;
+@@ -60819,9 +60834,10 @@ function cancelNormalSelected(ctx) {
+   ctx.formulaCache.rangedrag_row_start = false;
+ }
+ function updateCell(ctx, r, c, $input, value, canvas) {
+-  var _inputText, _curv, _ctx$hooks$beforeUpda, _ctx$hooks, _curv2;
++  var _inputText, _curv, _ctx$hooks$beforeUpda, _ctx$hooks;
    var inputText = $input === null || $input === void 0 ? void 0 : $input.innerText;
    var inputHtml = $input === null || $input === void 0 ? void 0 : $input.innerHTML;
 +  if (inputHtml === "<br>" && inputText === "\n") inputText = "";
    var flowdata = getFlowdata(ctx);
    if (!flowdata) return;
    var index = getSheetIndex(ctx, ctx.currentSheetId);
-@@ -61264,17 +61256,9 @@ function getStyleByCell(ctx, d, r, c) {
+@@ -61024,28 +61040,6 @@ function updateCell(ctx, r, c, $input, value, canvas) {
+   }
+   setCellValue(ctx, r, c, d, value);
+   cancelNormalSelected(ctx);
+-  if (((_curv2 = curv) === null || _curv2 === void 0 ? void 0 : _curv2.tb) === "2" && curv.v || isInlineStringCell(d[r][c])) {
+-    var _cfg$columnlen, _cfg$rowlen;
+-    var defaultrowlen = ctx.defaultrowlen;
+-    var cfg = ctx.luckysheetfile[getSheetIndex(ctx, ctx.currentSheetId)].config || {};
+-    if (!(((_cfg$columnlen = cfg.columnlen) === null || _cfg$columnlen === void 0 ? void 0 : _cfg$columnlen[c]) && ((_cfg$rowlen = cfg.rowlen) === null || _cfg$rowlen === void 0 ? void 0 : _cfg$rowlen[r]))) {
+-      var _cfg$columnlen2, _cfg$customHeight;
+-      var cellWidth = ((_cfg$columnlen2 = cfg.columnlen) === null || _cfg$columnlen2 === void 0 ? void 0 : _cfg$columnlen2[c]) || ctx.defaultcollen;
+-      var textInfo = canvas ? getCellTextInfo(d[r][c], canvas, ctx, {
+-        r: r,
+-        c: c,
+-        cellWidth: cellWidth
+-      }) : null;
+-      var currentRowLen = defaultrowlen;
+-      if (textInfo) {
+-        currentRowLen = textInfo.textHeightAll + 2;
+-      }
+-      if (currentRowLen > defaultrowlen && !((_cfg$customHeight = cfg.customHeight) === null || _cfg$customHeight === void 0 ? void 0 : _cfg$customHeight[r])) {
+-        if (_.isNil(cfg.rowlen)) cfg.rowlen = {};
+-        cfg.rowlen[r] = currentRowLen;
+-      }
+-    }
+-  }
+   if (ctx.hooks.afterUpdateCell) {
+     var newValue = _.cloneDeep(flowdata[r][c]);
+     var afterUpdateCell = ctx.hooks.afterUpdateCell;
+@@ -61264,17 +61258,9 @@ function getStyleByCell(ctx, d, r, c) {
    var cell = d === null || d === void 0 ? void 0 : (_d$r4 = d[r]) === null || _d$r4 === void 0 ? void 0 : _d$r4[c];
    if (!cell) return {};
    var isInline = isInlineStringCell(cell);
@@ -195,7 +316,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    }
    if ("ht" in cell) {
      var _value2 = normalizedCellAttr(cell, "ht");
-@@ -61309,7 +61293,7 @@ function getInlineStringHTML(r, c, data) {
+@@ -61309,7 +61295,7 @@ function getInlineStringHTML(r, c, data) {
          var styleStr = _.map(style, function (v, key) {
            return "".concat(_.kebabCase(key), ":").concat(_.isNumber(v) ? "".concat(v, "px") : v, ";");
          }).join("");
@@ -204,7 +325,127 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
        }
      }
      return value;
-@@ -65770,7 +65754,7 @@ function insertRowCol(ctx, op) {
+@@ -63466,24 +63452,45 @@ function getFlowdata(ctx, id) {
+   }
+   return (_ctx$luckysheetfile = ctx.luckysheetfile) === null || _ctx$luckysheetfile === void 0 ? void 0 : (_ctx$luckysheetfile$i = _ctx$luckysheetfile[i]) === null || _ctx$luckysheetfile$i === void 0 ? void 0 : _ctx$luckysheetfile$i.data;
+ }
+-function calcRowColSize(ctx, rowCount, colCount) {
+-  ctx.visibledatarow = [];
+-  ctx.rh_height = 0;
+-  for (var r = 0; r < rowCount; r += 1) {
+-    var _ctx$config$rowlen, _ctx$config2, _ctx$config2$rowhidde;
+-    var rowlen = ctx.defaultrowlen;
+-    if ((_ctx$config$rowlen = ctx.config.rowlen) === null || _ctx$config$rowlen === void 0 ? void 0 : _ctx$config$rowlen[r]) {
+-      var _ctx$config, _ctx$config$rowlen2;
+-      rowlen = (_ctx$config = ctx.config) === null || _ctx$config === void 0 ? void 0 : (_ctx$config$rowlen2 = _ctx$config.rowlen) === null || _ctx$config$rowlen2 === void 0 ? void 0 : _ctx$config$rowlen2[r];
+-    }
+-    if (((_ctx$config2 = ctx.config) === null || _ctx$config2 === void 0 ? void 0 : (_ctx$config2$rowhidde = _ctx$config2.rowhidden) === null || _ctx$config2$rowhidde === void 0 ? void 0 : _ctx$config2$rowhidde[r]) != null) {
+-      ctx.visibledatarow.push(ctx.rh_height);
++var wrappedCellHeights = new WeakMap();
++function measureWrappedRow(ctx, canvas, row, rowIndex, dataVerification) {
++  let height = 0;
++  if (!row) return height;
++  for (let column = 0; column < row.length; column += 1) {
++    const cell = row[column];
++    if (!cell || (normalizedCellAttr(cell, "tb") !== "2" && !isInlineStringCell(cell))) continue;
++    if (cell.mc && (cell.mc.r !== rowIndex || cell.mc.c !== column || cell.mc.rs > 1)) continue;
++    const rotation = normalizedCellAttr(cell, "tr");
++    if (cell.rt ? Number(cell.rt) !== 0 : rotation !== "0") continue;
++
++    const start = ctx.visibledatacolumn[column - 1] ?? 0;
++    const end = ctx.visibledatacolumn[column + (cell.mc?.cs || 1) - 1] ?? start;
++    const columnWidth = end - start;
++    if (columnWidth <= 2) continue;
++    const cellWidth = columnWidth - 2;
++    const dropdown = dataVerification?.[rowIndex + "_" + column]?.type === "dropdown";
++    const textWidth = dropdown ? cellWidth - Math.min(18, cellWidth / 2) : cellWidth;
++    const cached = wrappedCellHeights.get(cell);
++    const key = [textWidth, ctx.zoomRatio, ctx.defaultFontSize, ctx.lang].join(":");
++    if (cached?.key === key) {
++      height = Math.max(height, cached.height);
+       continue;
+     }
+-    ctx.rh_height += Math.round((rowlen + 1) * ctx.zoomRatio);
+-    ctx.visibledatarow.push(ctx.rh_height);
+-  }
+-  ctx.rh_height += 80;
++
++    const metrics = getCellTextInfo(cell, canvas, ctx, {
++      r: rowIndex,
++      c: column,
++      cellWidth: textWidth,
++      cellHeight: Infinity,
++      measureOnly: true
++    }, ctx);
++    const fittedHeight = Math.ceil((metrics?.textHeightAll || 0) + 6);
++    wrappedCellHeights.set(cell, { key, height: fittedHeight });
++    height = Math.max(height, fittedHeight);
++  }
++  return height;
++}
++function calcRowColSize(ctx, data, rowCount, colCount) {
+   ctx.visibledatacolumn = [];
+   ctx.ch_width = 0;
+   var maxColumnlen = 120;
+@@ -63518,6 +63525,40 @@ function calcRowColSize(ctx, rowCount, colCount) {
+     ctx.visibledatacolumn.push(ctx.ch_width);
+   }
+   ctx.ch_width += maxColumnlen;
++  const canvas = ctx.getRefs()?.canvas.current?.getContext("2d");
++  const sheetIndex = getSheetIndex(ctx, ctx.currentSheetId);
++  const dataVerification = ctx.luckysheetfile[sheetIndex]?.dataVerification;
++  const renderMeasureCache = measureTextCache;
++  if (canvas) {
++    canvas.save();
++    measureTextCache = {};
++  }
++  try {
++    ctx.visibledatarow = [];
++    ctx.rh_height = 0;
++    for (var r = 0; r < rowCount; r += 1) {
++      var _ctx$config$rowlen, _ctx$config2, _ctx$config2$rowhidde;
++      var rowlen = ctx.defaultrowlen;
++      if ((_ctx$config$rowlen = ctx.config.rowlen) === null || _ctx$config$rowlen === void 0 ? void 0 : _ctx$config$rowlen[r]) {
++        var _ctx$config, _ctx$config$rowlen2;
++        rowlen = (_ctx$config = ctx.config) === null || _ctx$config === void 0 ? void 0 : (_ctx$config$rowlen2 = _ctx$config.rowlen) === null || _ctx$config$rowlen2 === void 0 ? void 0 : _ctx$config$rowlen2[r];
++      }
++      if (((_ctx$config2 = ctx.config) === null || _ctx$config2 === void 0 ? void 0 : (_ctx$config2$rowhidde = _ctx$config2.rowhidden) === null || _ctx$config2$rowhidde === void 0 ? void 0 : _ctx$config2$rowhidde[r]) != null) {
++        ctx.visibledatarow.push(ctx.rh_height);
++        continue;
++      }
++      const fittedHeight = canvas ? measureWrappedRow(ctx, canvas, data[r], r, dataVerification) : 0;
++      const authoredHeight = Math.round((rowlen + 1) * ctx.zoomRatio);
++      ctx.rh_height += Math.max(authoredHeight, fittedHeight);
++      ctx.visibledatarow.push(ctx.rh_height);
++    }
++    ctx.rh_height += 80;
++  } finally {
++    if (canvas) {
++      canvas.restore();
++      measureTextCache = renderMeasureCache;
++    }
++  }
+ }
+ function ensureSheetIndex(data, generateSheetId) {
+   if ((data === null || data === void 0 ? void 0 : data.length) > 0) {
+@@ -63565,8 +63606,15 @@ function initSheetIndex(ctx) {
+ function updateContextWithSheetData(ctx, data) {
+   var rowCount = data.length;
+   var colCount = rowCount === 0 ? 0 : data[0].length;
+-  calcRowColSize(ctx, rowCount, colCount);
++  calcRowColSize(ctx, data, rowCount, colCount);
+   normalizeSelection(ctx, ctx.luckysheet_select_save);
++  const onRowLayout = ctx.hooks.afterRowLayout;
++  if (onRowLayout) {
++    const id = ctx.currentSheetId;
++    const zoom = ctx.zoomRatio;
++    const rowEdges = ctx.visibledatarow.slice();
++    queueMicrotask(() => onRowLayout(id, zoom, rowEdges));
++  }
+ }
+ function updateContextWithCanvas(ctx, canvas, placeholder) {
+   ctx.luckysheetTableContentHW = [placeholder.clientWidth, placeholder.clientHeight];
+@@ -65770,7 +65818,7 @@ function insertRowCol(ctx, op) {
      }
      var arr = [];
      var _loop = function _loop(r) {
@@ -213,7 +454,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
        if (cellBorderConfig.length) {
          var _cfg$borderInfo;
          var cellBorderConfigCopy = _.cloneDeep(cellBorderConfig);
-@@ -65787,15 +65771,8 @@ function insertRowCol(ctx, op) {
+@@ -65787,15 +65835,8 @@ function insertRowCol(ctx, op) {
      for (var r = 0; r < count; r += 1) {
        _loop(r);
      }
@@ -231,7 +472,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    } else {
      if (cfg.columnlen != null) {
        var columnlen_new = {};
-@@ -72602,6 +72579,46 @@ function setLineDash(canvasborder, type, hv, moveX, moveY, toX, toY) {
+@@ -72602,6 +72643,46 @@ function setLineDash(canvasborder, type, hv, moveX, moveY, toX, toY) {
      canvasborder.lineWidth = 1;
    }
  }
@@ -278,7 +519,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
  var Canvas = /*#__PURE__*/function () {
    function Canvas(canvasElement, ctx) {
      _classCallCheck(this, Canvas);
-@@ -73318,6 +73335,9 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73318,6 +73399,9 @@ var Canvas = /*#__PURE__*/function () {
          renderCtx.closePath();
        }
        var cellOverflow_colInObj = this.cellOverflow_colIn(cellOverflowMap, r, c, colStart, colEnd);
@@ -288,7 +529,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
        if (cellOverflow_colInObj.colLast && !_.isNil(cellOverflow_colInObj.rowIndex) && !_.isNil(cellOverflow_colInObj.colIndex) && !_.isNil(cellOverflow_colInObj.stc) && !_.isNil(cellOverflow_colInObj.edc)) {
          this.cellOverflowRender(cellOverflow_colInObj.rowIndex, cellOverflow_colInObj.colIndex, cellOverflow_colInObj.stc, cellOverflow_colInObj.edc, renderCtx, scrollHeight, scrollWidth, offsetLeft, offsetTop, afCompute, cfCompute);
        }
-@@ -73392,6 +73412,10 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73392,6 +73476,10 @@ var Canvas = /*#__PURE__*/function () {
        renderCtx.fillRect(cellsize[0], cellsize[1], cellsize[2], cellsize[3]);
        var index = getSheetIndex(this.sheetCtx, this.sheetCtx.currentSheetId);
        var dataVerification = this.sheetCtx.luckysheetfile[index].dataVerification;
@@ -299,7 +540,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
        if ((dataVerification === null || dataVerification === void 0 ? void 0 : dataVerification["".concat(r, "_").concat(c)]) && !validateCellData(this.sheetCtx, dataVerification["".concat(r, "_").concat(c)], value)) {
          var dv_w = 5 * this.sheetCtx.zoomRatio;
          var dv_h = 5 * this.sheetCtx.zoomRatio;
-@@ -73427,7 +73451,7 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73427,7 +73515,7 @@ var Canvas = /*#__PURE__*/function () {
        }
        var cellOverflow_bd_r_render = true;
        var cellOverflow_colInObj = this.cellOverflow_colIn(cellOverflowMap, r, c, colStart, colEnd);
@@ -308,7 +549,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
          if (cellOverflow_colInObj.colLast && !_.isNil(cellOverflow_colInObj.rowIndex) && !_.isNil(cellOverflow_colInObj.colIndex) && !_.isNil(cellOverflow_colInObj.stc) && !_.isNil(cellOverflow_colInObj.edc)) {
            this.cellOverflowRender(cellOverflow_colInObj.rowIndex, cellOverflow_colInObj.colIndex, cellOverflow_colInObj.stc, cellOverflow_colInObj.edc, renderCtx, scrollHeight, scrollWidth, offsetLeft, offsetTop, afCompute, cfCompute);
          } else {
-@@ -73565,11 +73589,11 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73565,11 +73653,11 @@ var Canvas = /*#__PURE__*/function () {
          var _pos_y = startY + offsetTop + 1;
          renderCtx.save();
          renderCtx.beginPath();
@@ -322,7 +563,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
            cellHeight: cellHeight,
            space_width: space_width,
            space_height: space_height,
-@@ -73608,6 +73632,9 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73608,6 +73696,9 @@ var Canvas = /*#__PURE__*/function () {
          });
          renderCtx.restore();
        }
@@ -332,7 +573,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
        if (cellOverflow_bd_r_render) {
          if (!this.sheetCtx.luckysheetcurrentisPivotTable && this.sheetCtx.showGridLines) {
            renderCtx.beginPath();
-@@ -73717,7 +73744,7 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73717,7 +73808,7 @@ var Canvas = /*#__PURE__*/function () {
          };
        }
        var cell = data[r][traceC];
@@ -341,7 +582,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
          return {
            success: false,
            r: r,
-@@ -75954,10 +75981,7 @@ function escapeScriptTag(str) {
+@@ -75954,10 +76045,7 @@ function escapeScriptTag(str) {
  }
  function escapeHTMLTag(str) {
    if (typeof str !== "string") return str;
@@ -353,7 +594,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
  }
  function getSheetIndex(ctx, id) {
    for (var i = 0; i < ctx.luckysheetfile.length; i += 1) {
-@@ -75970,7 +75994,7 @@ function getSheetIndex(ctx, id) {
+@@ -75970,7 +76058,7 @@ function getSheetIndex(ctx, id) {
  }
  function getSheetIdByName(ctx, name) {
    for (var i = 0; i < ctx.luckysheetfile.length; i += 1) {
@@ -362,7 +603,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
        return ctx.luckysheetfile[i].id;
      }
    }
-@@ -76833,6 +76857,9 @@ function handleCopy(ctx) {
+@@ -76833,6 +76921,9 @@ function handleCopy(ctx) {
  }
  
  function handleGlobalEnter(ctx, cellInput, e, canvas) {
@@ -372,7 +613,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    if ((e.altKey || e.metaKey) && ctx.luckysheetCellUpdate.length > 0) {
      var _ctx$luckysheet_selec;
      var last = (_ctx$luckysheet_selec = ctx.luckysheet_select_save) === null || _ctx$luckysheet_selec === void 0 ? void 0 : _ctx$luckysheet_selec[ctx.luckysheet_select_save.length - 1];
-@@ -76841,23 +76868,21 @@ function handleGlobalEnter(ctx, cellInput, e, canvas) {
+@@ -76841,23 +76932,21 @@ function handleGlobalEnter(ctx, cellInput, e, canvas) {
    } else if (ctx.luckysheetCellUpdate.length > 0) {
      var lastCellUpdate = _.clone(ctx.luckysheetCellUpdate);
      updateCell(ctx, ctx.luckysheetCellUpdate[0], ctx.luckysheetCellUpdate[1], cellInput, undefined, canvas);
@@ -403,7 +644,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    }
  }
  function moveToEdge(sheetData, key, curr, rowDelta, colDelta, startR, endR, startC, endC, maxRow, maxCol) {
-@@ -77139,6 +77164,13 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77139,6 +77228,13 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
    var kcode = e.keyCode;
    var kstr = e.key;
    if (!_.isEmpty(ctx.contextMenu) || ctx.filterContextMenu) {
@@ -417,7 +658,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
      return;
    }
    if (kstr === "Escape" && !!ctx.luckysheet_selection_range) {
-@@ -77173,7 +77205,9 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77173,7 +77269,9 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
      if (!allowEdit) return;
      handleGlobalEnter(ctx, cellInput, e, canvas);
    } else if (kstr === "Tab") {
@@ -427,7 +668,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
        return;
      }
      if (e.shiftKey) {
-@@ -77192,6 +77226,7 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77192,6 +77290,7 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
      if (!last) return;
      var row_index = last.row_focus;
      var col_index = last.column_focus;
@@ -435,7 +676,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
      ctx.luckysheetCellUpdate = [row_index, col_index];
      e.preventDefault();
    } else if (kstr === "F4" && ctx.luckysheetCellUpdate.length > 0) {
-@@ -77385,6 +77420,7 @@ function handleCellAreaMouseDown(ctx, globalCache, e, cellInput, container, fxIn
+@@ -77385,6 +77484,7 @@ function handleCellAreaMouseDown(ctx, globalCache, e, cellInput, container, fxIn
    })) === false) {
      return;
    }
@@ -443,7 +684,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
    cellFocus(ctx, row_index, col_index, true);
    if (!inHorizontalFreeze && !inVerticalFreeze) {
      if (col_pre < ctx.scrollLeft) {
-@@ -80085,11 +80121,12 @@ function handlePaste(ctx, e) {
+@@ -80085,11 +80185,12 @@ function handlePaste(ctx, e) {
          pasteHandlerOfCopyPaste(ctx, ctx.luckysheet_copy_save);
        }
      } else if (txtdata.indexOf("fortune-copy-action-image") > -1) ; else {
@@ -459,7 +700,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
          if (trList.length === 0) {
            ele.remove();
            return;
-@@ -80108,7 +80145,7 @@ function handlePaste(ctx, e) {
+@@ -80108,7 +80209,7 @@ function handlePaste(ctx, e) {
          }
          var _r2 = 0;
          var borderInfo = {};
@@ -468,7 +709,7 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
          var patternReg = /{([^}]*)}/g;
          var patternStyle = styleInner.match(patternReg);
          var nameReg = /^[^\t].*/gm;
-@@ -80133,7 +80170,7 @@ function handlePaste(ctx, e) {
+@@ -80133,7 +80234,7 @@ function handlePaste(ctx, e) {
              _.forEach(tr.querySelectorAll("td"), function (td) {
                var className = td.className;
                var cell = {};
@@ -478,10 +719,87 @@ index 5c9820b1a261305d500e69eeaf350821872beaf4..f84b1986691726d6161f8c20deaf8417
                  cell.v = undefined;
                  cell.m = "";
 diff --git a/dist/index.js b/dist/index.js
-index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40741cb337 100644
+index 04113a18dee9feee28e9434ee3023626c800e7d3..8aa60530d4ba2f60d9cf5a1f2ad96fa100fdd2c9 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -56150,12 +56150,12 @@ var operatorjson = {};
+@@ -52822,7 +52822,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+     isModeSplit = "_";
+   }
+   var textInfo = measureTextCellInfoCache["".concat(option.r, "_").concat(option.c).concat(isModeSplit).concat(isMode)];
+-  if (textInfo) {
++  if (textInfo && !option.measureOnly) {
+     return textInfo;
+   }
+   var space_width = option.space_width;
+@@ -53060,7 +53060,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+     textContent.type = "verticalWrap";
+     textContent.textWidthAll = textW_all;
+     textContent.textHeightAll = textH_all;
+-    if (isMode === "onlyWidth") {
++    if (isMode === "onlyWidth" || option.measureOnly) {
+       return textContent;
+     }
+     var cumColumnWidth = 0;
+@@ -53330,15 +53330,37 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+           }
+         }
+       } else {
+-        value = value.toString();
++        value = value.toString().replace(/\r\n?/g, "\n");
++        if (value.endsWith("\n")) value += " ";
+         var parsedTextHeight = 0;
+         while (_i5 <= value.length) {
+-          var str = value.substring(anchor, _i5);
+-          var _measureText3 = getMeasureText(str, renderCtx, sheetCtx);
++          const hardBreak = value[_i5 - 1] === "\n";
++          var str = value.substring(anchor, hardBreak ? _i5 - 1 : _i5);
++          var _measureText3 = getMeasureText(hardBreak && !str ? "M" : str, renderCtx, sheetCtx);
+           var _textWidth = _measureText3.width;
+           var _textHeight2 = _measureText3.actualBoundingBoxAscent + _measureText3.actualBoundingBoxDescent;
+           var _width = _textWidth * Math.cos(rt * Math.PI / 180) + _textHeight2 * Math.sin(rt * Math.PI / 180);
+           var _height = _textWidth * Math.sin(rt * Math.PI / 180) + _textHeight2 * Math.cos(rt * Math.PI / 180);
++          if (hardBreak) {
++            text_all_split[splitIndex] ??= [];
++            text_all_split[splitIndex].push({
++              content: str,
++              style: fontset,
++              left: 0,
++              top: 0,
++              splitIndex: splitIndex,
++              height: _textHeight2,
++              width: str ? _textWidth : 0,
++              asc: _measureText3.actualBoundingBoxAscent,
++              desc: _measureText3.actualBoundingBoxDescent,
++              fs: fontSize
++            });
++            splitIndex += 1;
++            anchor = _i5;
++            _i5 += 1;
++            spaceOrTwoByte = null;
++            continue;
++          }
+           var _lastWord = str.substr(str.length - 1, 1);
+           if (_lastWord === " " || checkWordByteLength(_lastWord) === 2) {
+             spaceOrTwoByte = {
+@@ -53546,7 +53568,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+         textContent.textWidthAll = _textW_all;
+         textContent.textHeightAll = _textH_all;
+       }
+-      if (isMode === "onlyWidth") {
++      if (isMode === "onlyWidth" || option.measureOnly) {
+         return textContent;
+       }
+       if (rt !== 0 && Number(isRotateUp) === 1) {
+@@ -53755,7 +53777,7 @@ function getCellTextInfo(cell, renderCtx, sheetCtx, option, ctx) {
+         textContent.textHeightAll = textHeightAll + _textHeight3 / 2 - _measureText4.actualBoundingBoxDescent - space_height;
+       }
+       textContent.textWidthAll = textWidthAll;
+-      if (isMode === "onlyWidth") {
++      if (isMode === "onlyWidth" || option.measureOnly) {
+         return textContent;
+       }
+       var _width2 = textWidthAll;
+@@ -56150,12 +56172,12 @@ var operatorjson = {};
  for (var i = 0; i < operatorArr.length; i += 1) {
    operatorjson[operatorArr[i].toString()] = 1;
  }
@@ -496,7 +814,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
  function isFormula(value) {
    return ___default['default'].isString(value) && value.slice(0, 1) === "=" && value.length > 1;
  }
-@@ -56377,7 +56377,7 @@ function getcellrange(ctx, txt, formulaId, data) {
+@@ -56377,7 +56399,7 @@ function getcellrange(ctx, txt, formulaId, data) {
      rangetxt = starttxt2 ? "".concat(starttxt1, ":").concat(starttxt2) : starttxt1;
      sheettxt = sheettxt1.replace(/^'|'$/g, "").replace(/\\'/g, "'").replace(/''/g, "'");
      ___default['default'].forEach(luckysheetfile, function (f) {
@@ -505,7 +823,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
          sheetId = f.id;
          sheetdata = f.data;
          return false;
-@@ -57318,7 +57318,7 @@ function functionHTML(txt) {
+@@ -57318,7 +57340,7 @@ function functionHTML(txt) {
      if (s === "(" && matchConfig.squote === 0 && matchConfig.dquote === 0 && matchConfig.braces === 0) {
        matchConfig.bracket += 1;
        if (str.length > 0) {
@@ -514,7 +832,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
        } else {
          function_str += '<span dir="auto" class="luckysheet-formula-text-lpar">(</span>';
        }
-@@ -57336,7 +57336,7 @@ function functionHTML(txt) {
+@@ -57336,7 +57358,7 @@ function functionHTML(txt) {
      } else if (s === '"' && matchConfig.squote === 0) {
        if (matchConfig.dquote > 0) {
          if (str.length > 0) {
@@ -523,7 +841,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
          } else {
            function_str += '"</span>';
          }
-@@ -57379,20 +57379,20 @@ function functionHTML(txt) {
+@@ -57379,20 +57401,20 @@ function functionHTML(txt) {
        }
        if (s + s_next in operatorjson) {
          if (str.length > 0) {
@@ -548,7 +866,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
          }
        }
      } else {
-@@ -57401,26 +57401,26 @@ function functionHTML(txt) {
+@@ -57401,26 +57423,26 @@ function functionHTML(txt) {
      if (i === funcstack.length - 1) {
        if (iscelldata(___default['default'].trim(str))) {
          var rangeIndex = rangeIndexes.length > functionHTMLIndex ? rangeIndexes[functionHTMLIndex] : functionHTMLIndex;
@@ -582,7 +900,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
          }
        }
      }
-@@ -57430,7 +57430,7 @@ function functionHTML(txt) {
+@@ -57430,7 +57452,7 @@ function functionHTML(txt) {
  }
  function functionHTMLGenerate(txt) {
    if (txt.length === 0 || txt.substring(0, 1) !== "=") {
@@ -591,7 +909,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    }
    functionHTMLIndex = 0;
    return "<span dir=\"auto\" class=\"luckysheet-formula-text-color\">=</span>".concat(functionHTML(txt));
-@@ -57451,7 +57451,6 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
+@@ -57451,7 +57473,6 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
    var value1;
    var value1txt = preText !== null && preText !== void 0 ? preText : $editor.innerText;
    var value = $editor.innerText;
@@ -599,7 +917,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    if (value.length > 0 && value.substring(0, 1) === "=" && (kcode !== 229 || value.length === 1)) {
      if (!refreshRangeSelect) rangeIndexes = getRangeIndexes($editor);
      value = functionHTMLGenerate(value);
-@@ -57488,8 +57487,8 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
+@@ -57488,8 +57509,8 @@ function handleFormulaInput(ctx, $copyTo, $editor, kcode, preText) {
        rangeHightlightselected(ctx, $editor);
      }
    } else if (___default['default'].startsWith(value1txt, "=") && !___default['default'].startsWith(value, "=")) {
@@ -610,7 +928,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    } else if (!___default['default'].startsWith(value1txt, "=")) {
      if (!$copyTo) return;
      if ($copyTo.id === "luckysheet-rich-text-editor") {
-@@ -59702,6 +59701,7 @@ function validateCellData(ctx, item, cellValue) {
+@@ -59702,6 +59723,7 @@ function validateCellData(ctx, item, cellValue) {
    var type = item.type,
      type2 = item.type2;
    if (type === "dropdown") {
@@ -618,7 +936,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
      var list = getDropdownList(ctx, value1);
      if (type2 && cellValue) {
        return cellValue.toString().split(",").every(function (i) {
-@@ -60154,11 +60154,9 @@ function cellFocus(ctx, r, c, clickMode) {
+@@ -60154,11 +60176,9 @@ function cellFocus(ctx, r, c, clickMode) {
    var allowEdit = isAllowEdit(ctx);
    if (!allowEdit) return;
    var showHintBox = document.getElementById("luckysheet-dataVerification-showHintBox");
@@ -631,7 +949,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    var index = getSheetIndex(ctx, ctx.currentSheetId);
    var dataVerification = ctx.luckysheetfile[index].dataVerification;
    ctx.dataVerificationDropDownList = false;
-@@ -60183,13 +60181,6 @@ function cellFocus(ctx, r, c, clickMode) {
+@@ -60183,13 +60203,6 @@ function cellFocus(ctx, r, c, clickMode) {
    if (clickMode && item.type === "checkbox") {
      checkboxChange(ctx, r, c);
    }
@@ -645,15 +963,59 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    if (item.hintShow) {
      var hintText = "";
      var lang = ctx.lang;
-@@ -60832,6 +60823,7 @@ function updateCell(ctx, r, c, $input, value, canvas) {
-   var _inputText, _curv, _ctx$hooks$beforeUpda, _ctx$hooks, _curv2;
+@@ -60392,7 +60405,9 @@ function normalizedCellAttr(cell, attr) {
+     }
+   } else if (attr === "fs") {
+     value || (value = defaultFontSize.toString());
+-  } else if (attr === "tb" || attr === "tr") {
++  } else if (attr === "tb") {
++    value = String(value ?? "0");
++  } else if (attr === "tr") {
+     value || (value = "0");
+   }
+   return value;
+@@ -60829,9 +60844,10 @@ function cancelNormalSelected(ctx) {
+   ctx.formulaCache.rangedrag_row_start = false;
+ }
+ function updateCell(ctx, r, c, $input, value, canvas) {
+-  var _inputText, _curv, _ctx$hooks$beforeUpda, _ctx$hooks, _curv2;
++  var _inputText, _curv, _ctx$hooks$beforeUpda, _ctx$hooks;
    var inputText = $input === null || $input === void 0 ? void 0 : $input.innerText;
    var inputHtml = $input === null || $input === void 0 ? void 0 : $input.innerHTML;
 +  if (inputHtml === "<br>" && inputText === "\n") inputText = "";
    var flowdata = getFlowdata(ctx);
    if (!flowdata) return;
    var index = getSheetIndex(ctx, ctx.currentSheetId);
-@@ -61274,17 +61266,9 @@ function getStyleByCell(ctx, d, r, c) {
+@@ -61034,28 +61050,6 @@ function updateCell(ctx, r, c, $input, value, canvas) {
+   }
+   setCellValue(ctx, r, c, d, value);
+   cancelNormalSelected(ctx);
+-  if (((_curv2 = curv) === null || _curv2 === void 0 ? void 0 : _curv2.tb) === "2" && curv.v || isInlineStringCell(d[r][c])) {
+-    var _cfg$columnlen, _cfg$rowlen;
+-    var defaultrowlen = ctx.defaultrowlen;
+-    var cfg = ctx.luckysheetfile[getSheetIndex(ctx, ctx.currentSheetId)].config || {};
+-    if (!(((_cfg$columnlen = cfg.columnlen) === null || _cfg$columnlen === void 0 ? void 0 : _cfg$columnlen[c]) && ((_cfg$rowlen = cfg.rowlen) === null || _cfg$rowlen === void 0 ? void 0 : _cfg$rowlen[r]))) {
+-      var _cfg$columnlen2, _cfg$customHeight;
+-      var cellWidth = ((_cfg$columnlen2 = cfg.columnlen) === null || _cfg$columnlen2 === void 0 ? void 0 : _cfg$columnlen2[c]) || ctx.defaultcollen;
+-      var textInfo = canvas ? getCellTextInfo(d[r][c], canvas, ctx, {
+-        r: r,
+-        c: c,
+-        cellWidth: cellWidth
+-      }) : null;
+-      var currentRowLen = defaultrowlen;
+-      if (textInfo) {
+-        currentRowLen = textInfo.textHeightAll + 2;
+-      }
+-      if (currentRowLen > defaultrowlen && !((_cfg$customHeight = cfg.customHeight) === null || _cfg$customHeight === void 0 ? void 0 : _cfg$customHeight[r])) {
+-        if (___default['default'].isNil(cfg.rowlen)) cfg.rowlen = {};
+-        cfg.rowlen[r] = currentRowLen;
+-      }
+-    }
+-  }
+   if (ctx.hooks.afterUpdateCell) {
+     var newValue = ___default['default'].cloneDeep(flowdata[r][c]);
+     var afterUpdateCell = ctx.hooks.afterUpdateCell;
+@@ -61274,17 +61268,9 @@ function getStyleByCell(ctx, d, r, c) {
    var cell = d === null || d === void 0 ? void 0 : (_d$r4 = d[r]) === null || _d$r4 === void 0 ? void 0 : _d$r4[c];
    if (!cell) return {};
    var isInline = isInlineStringCell(cell);
@@ -674,7 +1036,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    }
    if ("ht" in cell) {
      var _value2 = normalizedCellAttr(cell, "ht");
-@@ -61319,7 +61303,7 @@ function getInlineStringHTML(r, c, data) {
+@@ -61319,7 +61305,7 @@ function getInlineStringHTML(r, c, data) {
          var styleStr = ___default['default'].map(style, function (v, key) {
            return "".concat(___default['default'].kebabCase(key), ":").concat(___default['default'].isNumber(v) ? "".concat(v, "px") : v, ";");
          }).join("");
@@ -683,7 +1045,127 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
        }
      }
      return value;
-@@ -65780,7 +65764,7 @@ function insertRowCol(ctx, op) {
+@@ -63476,24 +63462,45 @@ function getFlowdata(ctx, id) {
+   }
+   return (_ctx$luckysheetfile = ctx.luckysheetfile) === null || _ctx$luckysheetfile === void 0 ? void 0 : (_ctx$luckysheetfile$i = _ctx$luckysheetfile[i]) === null || _ctx$luckysheetfile$i === void 0 ? void 0 : _ctx$luckysheetfile$i.data;
+ }
+-function calcRowColSize(ctx, rowCount, colCount) {
+-  ctx.visibledatarow = [];
+-  ctx.rh_height = 0;
+-  for (var r = 0; r < rowCount; r += 1) {
+-    var _ctx$config$rowlen, _ctx$config2, _ctx$config2$rowhidde;
+-    var rowlen = ctx.defaultrowlen;
+-    if ((_ctx$config$rowlen = ctx.config.rowlen) === null || _ctx$config$rowlen === void 0 ? void 0 : _ctx$config$rowlen[r]) {
+-      var _ctx$config, _ctx$config$rowlen2;
+-      rowlen = (_ctx$config = ctx.config) === null || _ctx$config === void 0 ? void 0 : (_ctx$config$rowlen2 = _ctx$config.rowlen) === null || _ctx$config$rowlen2 === void 0 ? void 0 : _ctx$config$rowlen2[r];
+-    }
+-    if (((_ctx$config2 = ctx.config) === null || _ctx$config2 === void 0 ? void 0 : (_ctx$config2$rowhidde = _ctx$config2.rowhidden) === null || _ctx$config2$rowhidde === void 0 ? void 0 : _ctx$config2$rowhidde[r]) != null) {
+-      ctx.visibledatarow.push(ctx.rh_height);
++var wrappedCellHeights = new WeakMap();
++function measureWrappedRow(ctx, canvas, row, rowIndex, dataVerification) {
++  let height = 0;
++  if (!row) return height;
++  for (let column = 0; column < row.length; column += 1) {
++    const cell = row[column];
++    if (!cell || (normalizedCellAttr(cell, "tb") !== "2" && !isInlineStringCell(cell))) continue;
++    if (cell.mc && (cell.mc.r !== rowIndex || cell.mc.c !== column || cell.mc.rs > 1)) continue;
++    const rotation = normalizedCellAttr(cell, "tr");
++    if (cell.rt ? Number(cell.rt) !== 0 : rotation !== "0") continue;
++
++    const start = ctx.visibledatacolumn[column - 1] ?? 0;
++    const end = ctx.visibledatacolumn[column + (cell.mc?.cs || 1) - 1] ?? start;
++    const columnWidth = end - start;
++    if (columnWidth <= 2) continue;
++    const cellWidth = columnWidth - 2;
++    const dropdown = dataVerification?.[rowIndex + "_" + column]?.type === "dropdown";
++    const textWidth = dropdown ? cellWidth - Math.min(18, cellWidth / 2) : cellWidth;
++    const cached = wrappedCellHeights.get(cell);
++    const key = [textWidth, ctx.zoomRatio, ctx.defaultFontSize, ctx.lang].join(":");
++    if (cached?.key === key) {
++      height = Math.max(height, cached.height);
+       continue;
+     }
+-    ctx.rh_height += Math.round((rowlen + 1) * ctx.zoomRatio);
+-    ctx.visibledatarow.push(ctx.rh_height);
+-  }
+-  ctx.rh_height += 80;
++
++    const metrics = getCellTextInfo(cell, canvas, ctx, {
++      r: rowIndex,
++      c: column,
++      cellWidth: textWidth,
++      cellHeight: Infinity,
++      measureOnly: true
++    }, ctx);
++    const fittedHeight = Math.ceil((metrics?.textHeightAll || 0) + 6);
++    wrappedCellHeights.set(cell, { key, height: fittedHeight });
++    height = Math.max(height, fittedHeight);
++  }
++  return height;
++}
++function calcRowColSize(ctx, data, rowCount, colCount) {
+   ctx.visibledatacolumn = [];
+   ctx.ch_width = 0;
+   var maxColumnlen = 120;
+@@ -63528,6 +63535,40 @@ function calcRowColSize(ctx, rowCount, colCount) {
+     ctx.visibledatacolumn.push(ctx.ch_width);
+   }
+   ctx.ch_width += maxColumnlen;
++  const canvas = ctx.getRefs()?.canvas.current?.getContext("2d");
++  const sheetIndex = getSheetIndex(ctx, ctx.currentSheetId);
++  const dataVerification = ctx.luckysheetfile[sheetIndex]?.dataVerification;
++  const renderMeasureCache = measureTextCache;
++  if (canvas) {
++    canvas.save();
++    measureTextCache = {};
++  }
++  try {
++    ctx.visibledatarow = [];
++    ctx.rh_height = 0;
++    for (var r = 0; r < rowCount; r += 1) {
++      var _ctx$config$rowlen, _ctx$config2, _ctx$config2$rowhidde;
++      var rowlen = ctx.defaultrowlen;
++      if ((_ctx$config$rowlen = ctx.config.rowlen) === null || _ctx$config$rowlen === void 0 ? void 0 : _ctx$config$rowlen[r]) {
++        var _ctx$config, _ctx$config$rowlen2;
++        rowlen = (_ctx$config = ctx.config) === null || _ctx$config === void 0 ? void 0 : (_ctx$config$rowlen2 = _ctx$config.rowlen) === null || _ctx$config$rowlen2 === void 0 ? void 0 : _ctx$config$rowlen2[r];
++      }
++      if (((_ctx$config2 = ctx.config) === null || _ctx$config2 === void 0 ? void 0 : (_ctx$config2$rowhidde = _ctx$config2.rowhidden) === null || _ctx$config2$rowhidde === void 0 ? void 0 : _ctx$config2$rowhidde[r]) != null) {
++        ctx.visibledatarow.push(ctx.rh_height);
++        continue;
++      }
++      const fittedHeight = canvas ? measureWrappedRow(ctx, canvas, data[r], r, dataVerification) : 0;
++      const authoredHeight = Math.round((rowlen + 1) * ctx.zoomRatio);
++      ctx.rh_height += Math.max(authoredHeight, fittedHeight);
++      ctx.visibledatarow.push(ctx.rh_height);
++    }
++    ctx.rh_height += 80;
++  } finally {
++    if (canvas) {
++      canvas.restore();
++      measureTextCache = renderMeasureCache;
++    }
++  }
+ }
+ function ensureSheetIndex(data, generateSheetId) {
+   if ((data === null || data === void 0 ? void 0 : data.length) > 0) {
+@@ -63575,8 +63616,15 @@ function initSheetIndex(ctx) {
+ function updateContextWithSheetData(ctx, data) {
+   var rowCount = data.length;
+   var colCount = rowCount === 0 ? 0 : data[0].length;
+-  calcRowColSize(ctx, rowCount, colCount);
++  calcRowColSize(ctx, data, rowCount, colCount);
+   normalizeSelection(ctx, ctx.luckysheet_select_save);
++  const onRowLayout = ctx.hooks.afterRowLayout;
++  if (onRowLayout) {
++    const id = ctx.currentSheetId;
++    const zoom = ctx.zoomRatio;
++    const rowEdges = ctx.visibledatarow.slice();
++    queueMicrotask(() => onRowLayout(id, zoom, rowEdges));
++  }
+ }
+ function updateContextWithCanvas(ctx, canvas, placeholder) {
+   ctx.luckysheetTableContentHW = [placeholder.clientWidth, placeholder.clientHeight];
+@@ -65780,7 +65828,7 @@ function insertRowCol(ctx, op) {
      }
      var arr = [];
      var _loop = function _loop(r) {
@@ -692,7 +1174,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
        if (cellBorderConfig.length) {
          var _cfg$borderInfo;
          var cellBorderConfigCopy = ___default['default'].cloneDeep(cellBorderConfig);
-@@ -65797,15 +65781,8 @@ function insertRowCol(ctx, op) {
+@@ -65797,15 +65845,8 @@ function insertRowCol(ctx, op) {
      for (var r = 0; r < count; r += 1) {
        _loop(r);
      }
@@ -710,7 +1192,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    } else {
      if (cfg.columnlen != null) {
        var columnlen_new = {};
-@@ -72612,6 +72589,46 @@ function setLineDash(canvasborder, type, hv, moveX, moveY, toX, toY) {
+@@ -72612,6 +72653,46 @@ function setLineDash(canvasborder, type, hv, moveX, moveY, toX, toY) {
      canvasborder.lineWidth = 1;
    }
  }
@@ -757,7 +1239,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
  var Canvas = /*#__PURE__*/function () {
    function Canvas(canvasElement, ctx) {
      _classCallCheck(this, Canvas);
-@@ -73328,6 +73345,9 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73328,6 +73409,9 @@ var Canvas = /*#__PURE__*/function () {
          renderCtx.closePath();
        }
        var cellOverflow_colInObj = this.cellOverflow_colIn(cellOverflowMap, r, c, colStart, colEnd);
@@ -767,7 +1249,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
        if (cellOverflow_colInObj.colLast && !___default['default'].isNil(cellOverflow_colInObj.rowIndex) && !___default['default'].isNil(cellOverflow_colInObj.colIndex) && !___default['default'].isNil(cellOverflow_colInObj.stc) && !___default['default'].isNil(cellOverflow_colInObj.edc)) {
          this.cellOverflowRender(cellOverflow_colInObj.rowIndex, cellOverflow_colInObj.colIndex, cellOverflow_colInObj.stc, cellOverflow_colInObj.edc, renderCtx, scrollHeight, scrollWidth, offsetLeft, offsetTop, afCompute, cfCompute);
        }
-@@ -73402,6 +73422,10 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73402,6 +73486,10 @@ var Canvas = /*#__PURE__*/function () {
        renderCtx.fillRect(cellsize[0], cellsize[1], cellsize[2], cellsize[3]);
        var index = getSheetIndex(this.sheetCtx, this.sheetCtx.currentSheetId);
        var dataVerification = this.sheetCtx.luckysheetfile[index].dataVerification;
@@ -778,7 +1260,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
        if ((dataVerification === null || dataVerification === void 0 ? void 0 : dataVerification["".concat(r, "_").concat(c)]) && !validateCellData(this.sheetCtx, dataVerification["".concat(r, "_").concat(c)], value)) {
          var dv_w = 5 * this.sheetCtx.zoomRatio;
          var dv_h = 5 * this.sheetCtx.zoomRatio;
-@@ -73437,7 +73461,7 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73437,7 +73525,7 @@ var Canvas = /*#__PURE__*/function () {
        }
        var cellOverflow_bd_r_render = true;
        var cellOverflow_colInObj = this.cellOverflow_colIn(cellOverflowMap, r, c, colStart, colEnd);
@@ -787,7 +1269,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
          if (cellOverflow_colInObj.colLast && !___default['default'].isNil(cellOverflow_colInObj.rowIndex) && !___default['default'].isNil(cellOverflow_colInObj.colIndex) && !___default['default'].isNil(cellOverflow_colInObj.stc) && !___default['default'].isNil(cellOverflow_colInObj.edc)) {
            this.cellOverflowRender(cellOverflow_colInObj.rowIndex, cellOverflow_colInObj.colIndex, cellOverflow_colInObj.stc, cellOverflow_colInObj.edc, renderCtx, scrollHeight, scrollWidth, offsetLeft, offsetTop, afCompute, cfCompute);
          } else {
-@@ -73575,11 +73599,11 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73575,11 +73663,11 @@ var Canvas = /*#__PURE__*/function () {
          var _pos_y = startY + offsetTop + 1;
          renderCtx.save();
          renderCtx.beginPath();
@@ -801,7 +1283,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
            cellHeight: cellHeight,
            space_width: space_width,
            space_height: space_height,
-@@ -73618,6 +73642,9 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73618,6 +73706,9 @@ var Canvas = /*#__PURE__*/function () {
          });
          renderCtx.restore();
        }
@@ -811,7 +1293,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
        if (cellOverflow_bd_r_render) {
          if (!this.sheetCtx.luckysheetcurrentisPivotTable && this.sheetCtx.showGridLines) {
            renderCtx.beginPath();
-@@ -73727,7 +73754,7 @@ var Canvas = /*#__PURE__*/function () {
+@@ -73727,7 +73818,7 @@ var Canvas = /*#__PURE__*/function () {
          };
        }
        var cell = data[r][traceC];
@@ -820,7 +1302,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
          return {
            success: false,
            r: r,
-@@ -75964,10 +75991,7 @@ function escapeScriptTag(str) {
+@@ -75964,10 +76055,7 @@ function escapeScriptTag(str) {
  }
  function escapeHTMLTag(str) {
    if (typeof str !== "string") return str;
@@ -832,7 +1314,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
  }
  function getSheetIndex(ctx, id) {
    for (var i = 0; i < ctx.luckysheetfile.length; i += 1) {
-@@ -75980,7 +76004,7 @@ function getSheetIndex(ctx, id) {
+@@ -75980,7 +76068,7 @@ function getSheetIndex(ctx, id) {
  }
  function getSheetIdByName(ctx, name) {
    for (var i = 0; i < ctx.luckysheetfile.length; i += 1) {
@@ -841,7 +1323,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
        return ctx.luckysheetfile[i].id;
      }
    }
-@@ -76843,6 +76867,9 @@ function handleCopy(ctx) {
+@@ -76843,6 +76931,9 @@ function handleCopy(ctx) {
  }
  
  function handleGlobalEnter(ctx, cellInput, e, canvas) {
@@ -851,7 +1333,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    if ((e.altKey || e.metaKey) && ctx.luckysheetCellUpdate.length > 0) {
      var _ctx$luckysheet_selec;
      var last = (_ctx$luckysheet_selec = ctx.luckysheet_select_save) === null || _ctx$luckysheet_selec === void 0 ? void 0 : _ctx$luckysheet_selec[ctx.luckysheet_select_save.length - 1];
-@@ -76851,23 +76878,21 @@ function handleGlobalEnter(ctx, cellInput, e, canvas) {
+@@ -76851,23 +76942,21 @@ function handleGlobalEnter(ctx, cellInput, e, canvas) {
    } else if (ctx.luckysheetCellUpdate.length > 0) {
      var lastCellUpdate = ___default['default'].clone(ctx.luckysheetCellUpdate);
      updateCell(ctx, ctx.luckysheetCellUpdate[0], ctx.luckysheetCellUpdate[1], cellInput, undefined, canvas);
@@ -882,7 +1364,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    }
  }
  function moveToEdge(sheetData, key, curr, rowDelta, colDelta, startR, endR, startC, endC, maxRow, maxCol) {
-@@ -77149,6 +77174,13 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77149,6 +77238,13 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
    var kcode = e.keyCode;
    var kstr = e.key;
    if (!___default['default'].isEmpty(ctx.contextMenu) || ctx.filterContextMenu) {
@@ -896,7 +1378,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
      return;
    }
    if (kstr === "Escape" && !!ctx.luckysheet_selection_range) {
-@@ -77183,7 +77215,9 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77183,7 +77279,9 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
      if (!allowEdit) return;
      handleGlobalEnter(ctx, cellInput, e, canvas);
    } else if (kstr === "Tab") {
@@ -906,7 +1388,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
        return;
      }
      if (e.shiftKey) {
-@@ -77202,6 +77236,7 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
+@@ -77202,6 +77300,7 @@ function handleGlobalKeyDown(ctx, cellInput, fxInput, e, cache, handleUndo, hand
      if (!last) return;
      var row_index = last.row_focus;
      var col_index = last.column_focus;
@@ -914,7 +1396,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
      ctx.luckysheetCellUpdate = [row_index, col_index];
      e.preventDefault();
    } else if (kstr === "F4" && ctx.luckysheetCellUpdate.length > 0) {
-@@ -77395,6 +77430,7 @@ function handleCellAreaMouseDown(ctx, globalCache, e, cellInput, container, fxIn
+@@ -77395,6 +77494,7 @@ function handleCellAreaMouseDown(ctx, globalCache, e, cellInput, container, fxIn
    })) === false) {
      return;
    }
@@ -922,7 +1404,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
    cellFocus(ctx, row_index, col_index, true);
    if (!inHorizontalFreeze && !inVerticalFreeze) {
      if (col_pre < ctx.scrollLeft) {
-@@ -80095,11 +80131,12 @@ function handlePaste(ctx, e) {
+@@ -80095,11 +80195,12 @@ function handlePaste(ctx, e) {
          pasteHandlerOfCopyPaste(ctx, ctx.luckysheet_copy_save);
        }
      } else if (txtdata.indexOf("fortune-copy-action-image") > -1) ; else {
@@ -938,7 +1420,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
          if (trList.length === 0) {
            ele.remove();
            return;
-@@ -80118,7 +80155,7 @@ function handlePaste(ctx, e) {
+@@ -80118,7 +80219,7 @@ function handlePaste(ctx, e) {
          }
          var _r2 = 0;
          var borderInfo = {};
@@ -947,7 +1429,7 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
          var patternReg = /{([^}]*)}/g;
          var patternStyle = styleInner.match(patternReg);
          var nameReg = /^[^\t].*/gm;
-@@ -80143,7 +80180,7 @@ function handlePaste(ctx, e) {
+@@ -80143,7 +80244,7 @@ function handlePaste(ctx, e) {
              ___default['default'].forEach(tr.querySelectorAll("td"), function (td) {
                var className = td.className;
                var cell = {};
@@ -956,3 +1438,15 @@ index 04113a18dee9feee28e9434ee3023626c800e7d3..5861c1b437f70a36fa6c0433f5956a40
                if (___default['default'].trim(txt).length === 0) {
                  cell.v = undefined;
                  cell.m = "";
+diff --git a/dist/settings.d.ts b/dist/settings.d.ts
+index a96db891ada4d177d5f40fa600d03d54082e2761..56e3398d887a063a01d4e7916f62760f86a17613 100644
+--- a/dist/settings.d.ts
++++ b/dist/settings.d.ts
+@@ -4,6 +4,7 @@ export type Hooks = {
+     beforeUpdateCell?: (r: number, c: number, value: any) => boolean;
+     afterUpdateCell?: (row: number, column: number, oldValue: any, newValue: any) => void;
+     afterSelectionChange?: (sheetId: string, selection: Selection) => void;
++    afterRowLayout?: (sheetId: string, zoom: number, rowEdges: readonly number[]) => void;
+     beforeRenderRowHeaderCell?: (rowNumber: string, rowIndex: number, top: number, width: number, height: number, ctx: CanvasRenderingContext2D) => boolean;
+     afterRenderRowHeaderCell?: (rowNumber: string, rowIndex: number, top: number, width: number, height: number, ctx: CanvasRenderingContext2D) => void;
+     beforeRenderColumnHeaderCell?: (columnChar: string, columnIndex: number, left: number, width: number, height: number, ctx: CanvasRenderingContext2D) => boolean;

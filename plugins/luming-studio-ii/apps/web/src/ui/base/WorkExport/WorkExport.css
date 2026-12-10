@@ -1,3 +1,39 @@
+.work-export__trigger.studio-ui-button {
+  gap: 5px;
+  min-inline-size: 36px;
+  min-block-size: 0;
+  block-size: 38px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  color: inherit;
+  background: transparent;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.work-export__trigger.studio-ui-button:hover,
+.work-export__trigger.studio-ui-button[aria-expanded='true'] {
+  background: var(--board-chrome-hover, #f1f3f4);
+}
+
+.work-export__trigger.studio-ui-button:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+}
+
+.work-export__trigger svg {
+  inline-size: 19px;
+  block-size: 19px;
+}
+
+@media (max-width: 850px) {
+  .work-export__trigger.studio-ui-button {
+    min-inline-size: 32px;
+    block-size: 34px;
+    padding-inline: 4px;
+  }
+}
+
 .studio-ui-anchored-popover:has(> .work-export) {
   z-index: 65;
   padding: 0;
@@ -18,10 +54,6 @@
 }
 
 .work-export header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
   padding-block-end: 8px;
   border-block-end: 1px solid var(--studio-ui-border, ButtonBorder);
 }
@@ -31,6 +63,16 @@
   font-size: 17px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.work-export__option {
+  display: grid;
+  gap: 14px;
+}
+
+.work-export__option + .work-export__option {
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--studio-ui-border, ButtonBorder);
 }
 
 .work-export__format p {

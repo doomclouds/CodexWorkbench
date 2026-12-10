@@ -328,6 +328,7 @@ const mcpOperationProtocols = new Map([
   ['src/entrypoints/mcp/artifact-export-tool', new Set([historyProtocol])],
   ['src/entrypoints/mcp/html-page-tool', new Set([htmlPagesProtocol])],
   ['src/entrypoints/mcp/workbook-tool', new Set([workbookProtocol])],
+  ['src/entrypoints/mcp/workbook-tool-context', new Set([workbookProtocol])],
   ['src/entrypoints/mcp/workbook-tool-batch', new Set([workbookProtocol])],
   ['src/entrypoints/mcp/workbook-tool-values', new Set([workbookProtocol])],
   ['src/entrypoints/mcp/workbook-tool-presentation', new Set([workbookProtocol])],

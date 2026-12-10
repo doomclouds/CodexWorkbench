@@ -119,8 +119,6 @@ function TimerPopover({
   const paused = phase === 'paused';
   const blocked = commands.busy || commands.recovering;
   const editable = writable && !running && phase !== 'ended';
-  const connectionNotice =
-    status === 'reconnecting' ? '共享计时已断开，正在重新连接。' : '正在连接共享计时器…';
 
   return (
     <AnchoredPopover
@@ -185,7 +183,9 @@ function TimerPopover({
             )}
           </div>
         ) : null}
-        {status !== 'online' && <StatusText message={connectionNotice} announcement="polite" />}
+        {status === 'reconnecting' && (
+          <StatusText message="共享计时已断开，正在重新连接。" announcement="polite" />
+        )}
         <span className="whiteboard-shared-timer__status" role="status">
           {commands.busy ? '正在核对计时命令…' : ''}
         </span>
@@ -220,6 +220,8 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
   const digits = timerDigits(seconds);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(active !== undefined);
+  const waitingForSnapshot = status === 'connecting' && open;
+  const showPanel = open && !waitingForSnapshot;
   const commands = useTimerCommands(session, createCommandId);
   const writable = status === 'online' && canEdit;
   const blocked = commands.busy || commands.recovering;
@@ -338,7 +340,8 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
         className="whiteboard-shared-timer__trigger"
         aria-label="共享计时器"
         aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-expanded={showPanel}
+        aria-busy={waitingForSnapshot || undefined}
         title={phase === 'idle' ? '共享计时器' : '共享计时器 ' + digits.join(':')}
         onClick={handleToggle}
       >
@@ -346,7 +349,7 @@ function TimerControls({ session, state, createCommandId }: TimerControlsProps) 
       </button>
       <TimerPopover
         anchor={anchor}
-        open={open && anchor !== null}
+        open={showPanel && anchor !== null}
         timer={timer}
         status={status}
         phase={phase}

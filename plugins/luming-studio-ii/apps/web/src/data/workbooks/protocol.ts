@@ -4,12 +4,14 @@ import {
   ManageWorkbookRequestSchema,
   UpdateWorkbookRequestSchema,
   WorkbookLifecycleAction,
+  WorkbookExportFormat,
   WorkbookChartType as WireChartType,
   WorkbookService as wireService,
   WorkbookChartSchema,
   WorkbookValueSchema,
   type Workbook as WireWorkbook,
   type WorkbookChart as WireWorkbookChart,
+  type WorkbookNote as WireWorkbookNote,
   type WorkbookValue as WireWorkbookValue,
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import type {
@@ -20,6 +22,7 @@ import type {
   WorkbookCell,
   WorkbookChart,
   WorkbookChartType,
+  WorkbookNote,
   WorkbookPost,
   WorkbookScalar,
   WorkbookService,
@@ -68,6 +71,33 @@ function readChart({ id, title, type, source, position }: WireWorkbookChart): Wo
       offsetX: position.offsetX ?? 0,
       offsetY: position.offsetY ?? 0,
     },
+  };
+}
+
+function readNote(note: WireWorkbookNote | undefined, workbookId: string): WorkbookNote {
+  if (!note?.noteId || note.workbookId !== workbookId || !note.sheetId) {
+    throw new Error('工作簿响应缺少对应备注。');
+  }
+
+  const { noteId, sheetId, revision, text, createdAtMillis } = note;
+  const ranges = note.ranges.length || !note.range ? note.ranges : [note.range];
+  if (!ranges.length) {
+    throw new Error('工作簿备注缺少选区。');
+  }
+
+  return {
+    noteId,
+    workbookId,
+    sheetId,
+    revision,
+    text,
+    createdAtMillis,
+    ranges: ranges.map(({ startRow, endRow, startColumn, endColumn }) => ({
+      startRow,
+      endRow,
+      startColumn,
+      endColumn,
+    })),
   };
 }
 
@@ -193,6 +223,21 @@ export function createWorkbookService(post: WorkbookPost): WorkbookService {
   }
 
   return {
+    notes: {
+      async create({ ranges, ...input }, signal) {
+        const { note } = await request(
+          method.createWorkbookNote,
+          { ...input, range: ranges[0], ranges: [...ranges] },
+          signal,
+        );
+
+        return readNote(note, input.workbookId);
+      },
+      async list(input, signal) {
+        const { notes, nextOffset } = await request(method.listWorkbookNotes, input, signal);
+        return { notes: notes.map((note) => readNote(note, input.workbookId)), nextOffset };
+      },
+    },
     async create({ sheets, tagIds, ...input }, signal) {
       const { workbook } = await request(
         method.createWorkbook,
@@ -210,6 +255,9 @@ export function createWorkbookService(post: WorkbookPost): WorkbookService {
       );
 
       return readWorkbook(workbook, input.workbookId);
+    },
+    listRevisions(input, signal) {
+      return request(method.listWorkbookRevisions, input, signal);
     },
     async readRange(input, signal) {
       const range = await request(method.readWorkbookRange, input, signal);
@@ -243,15 +291,35 @@ export function createWorkbookService(post: WorkbookPost): WorkbookService {
 
       return operation.kind === 'purge' ? undefined : readWorkbook(workbook, input.workbookId);
     },
-    async export(input, signal) {
-      const { fileName, content } = await request(method.exportWorkbook, input, signal);
+    async export({ format, ...input }, signal) {
+      const { fileName, content } = await request(
+        method.exportWorkbook,
+        {
+          ...input,
+          format: format === 'html' ? WorkbookExportFormat.HTML : WorkbookExportFormat.XLSX,
+        },
+        signal,
+      ).catch((error: unknown) => {
+        const status = error instanceof Error && 'status' in error ? error.status : undefined;
+        if (format === 'html' && status === 413) {
+          throw new Error('离线 HTML 超过下载大小上限。请改用 Excel 下载或缩小工作簿。', {
+            cause: error,
+          });
+        }
+
+        throw error;
+      });
+
       if (!fileName || !content.length) {
         throw new Error('服务未返回工作簿文件。');
       }
 
       return {
         filename: fileName,
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        mimeType:
+          format === 'html'
+            ? 'text/html;charset=utf-8'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         content,
       };
     },

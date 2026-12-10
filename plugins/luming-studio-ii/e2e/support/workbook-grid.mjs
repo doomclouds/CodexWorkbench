@@ -204,12 +204,23 @@ export async function dragLedgerCells(page, from, to) {
   }
 }
 
-export async function copyWorkbookSelection(page, studio) {
+async function grantWorkbookClipboard(page, studio) {
   const { origin, hostname } = new URL(studio.url);
   assert.equal(hostname, "127.0.0.1");
   assert.equal(new URL(page.url()).origin, origin);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+}
+
+export async function copyWorkbookSelection(page, studio) {
+  await grantWorkbookClipboard(page, studio);
   await page.keyboard.press("ControlOrMeta+c");
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+export async function copyWorkbookNoteForAgent(page, studio, copyButton) {
+  await grantWorkbookClipboard(page, studio);
+  await copyButton.click();
+  await page.getByText("已复制给 Agent", { exact: true }).waitFor({ state: "visible" });
   return page.evaluate(() => navigator.clipboard.readText());
 }
 

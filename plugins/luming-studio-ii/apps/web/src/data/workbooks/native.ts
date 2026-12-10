@@ -13,7 +13,13 @@ import type {
   WorkbookService,
   WorkbookSheetSnapshot,
 } from './contracts.js';
-import { readNativeMetadata, saveNativeMetadata, styleCell } from './native-metadata.js';
+import {
+  inlineCellText,
+  readNativeMetadata,
+  restoreInlineCellFormat,
+  saveNativeMetadata,
+  styleCell,
+} from './native-metadata.js';
 import { readSheetRows } from './read-sheet.js';
 
 const minimumGridRows = 40;
@@ -44,6 +50,13 @@ function cellValue(value: WorkbookCell, style?: Cell | null): Cell | null {
   const formula = value !== null && typeof value === 'object' ? value : undefined;
   const scalar = formula ? formula.value : (value as WorkbookScalar);
   const cell = { ...style };
+  if (cell.ct?.t === 'inlineStr') {
+    if (typeof scalar === 'string' && !formula) {
+      cell.ct = restoreInlineCellFormat(cell.ct, scalar);
+    } else {
+      delete cell.ct;
+    }
+  }
   if (scalar !== null) {
     if (typeof scalar === 'string' && !formula) {
       cell.ct ??= { fa: '@', t: 's' };
@@ -162,7 +175,11 @@ function fromCell(cell: Cell | null): WorkbookCell {
 const decimal = /^[+-]?(?:0|[1-9]\d*)(?:\.\d*)?(?:e[+-]?\d+)?$/iu;
 
 export function readNativeCellValue(cell: Cell | null | undefined): WorkbookScalar {
-  const value = cell?.v ?? null;
+  if (!cell) {
+    return null;
+  }
+
+  const value = inlineCellText(cell) ?? cell.v ?? null;
   if (typeof value !== 'string' || cell?.ct?.t !== 'n' || cell.ct.fa === '@') {
     return value;
   }

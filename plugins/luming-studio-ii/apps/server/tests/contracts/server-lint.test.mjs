@@ -2110,6 +2110,10 @@ test('composes workbooks through public ports and confines formula and Excel lib
       `import { WorkbookService } from '${workbookProtocol}';`,
     ],
     [
+      'src/entrypoints/mcp/workbook-tool-context.ts',
+      `import { WorkbookService } from '${workbookProtocol}';`,
+    ],
+    [
       workbooks + 'application/index.ts',
       "import type { WorkbookRepository } from '../ports/index.js';",
     ],
@@ -2150,11 +2154,12 @@ test('composes workbooks through public ports and confines formula and Excel lib
   }
 });
 
-test('protects durable workbook rows, revisions and receipts from cross-owner writes', async () => {
+test('protects durable workbook rows, revisions, notes and receipts from cross-owner access', async () => {
   const revision = 'db.prepare("INSERT INTO workbook_revisions VALUES (?, ?)").run(id, revision);';
   const receipts = 'db.prepare("DELETE FROM workbook_commands WHERE workbook_id = ?").run(id);';
   const head = 'db.prepare("UPDATE workbooks SET folder_id = ?").run(id);';
-  for (const source of [revision, receipts, head]) {
+  const note = 'db.prepare("UPDATE workbook_notes SET details = NULL WHERE note_id=?").run(id);';
+  for (const source of [revision, receipts, head, note]) {
     deepEqual(await inspect(workbooksAdapter + 'index.ts', source), []);
     deepEqual(await inspect(catalogAdapter + 'index.ts', source), [
       { ruleId: sqliteWriteOwner, messageId: 'owner' },
@@ -2168,12 +2173,17 @@ test('protects durable workbook rows, revisions and receipts from cross-owner wr
     await inspect(whiteboardAdapter + 'index.ts', 'db.prepare("SELECT folder_id FROM workbooks");'),
     [{ ruleId: sqliteWriteOwner, messageId: 'workbookRead' }],
   );
-  const privateRead =
-    'db.prepare("SELECT head.title FROM workbooks head JOIN main.workbook_revisions rev USING (workbook_id)");';
-  deepEqual(await inspect(workbooksAdapter + 'index.ts', privateRead), []);
-  deepEqual(await inspect(catalogAdapter + 'index.ts', privateRead), [
-    { ruleId: sqliteWriteOwner, messageId: 'workbookRead' },
-  ]);
+  const privateReads = [
+    'db.prepare("SELECT head.title FROM workbooks head JOIN main.workbook_revisions rev USING (workbook_id)");',
+    'db.prepare("SELECT details FROM workbook_notes WHERE workbook_id=?").all(id);',
+  ];
+
+  for (const source of privateReads) {
+    deepEqual(await inspect(workbooksAdapter + 'index.ts', source), []);
+    deepEqual(await inspect(catalogAdapter + 'index.ts', source), [
+      { ruleId: sqliteWriteOwner, messageId: 'workbookRead' },
+    ]);
+  }
 });
 
 test('composes the HTML lifecycle writer through bootstrap', async () => {

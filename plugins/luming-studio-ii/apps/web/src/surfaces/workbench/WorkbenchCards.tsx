@@ -16,6 +16,7 @@ import type {
   CatalogPurpose,
   CatalogThumbnailRequest,
   CatalogWork,
+  CatalogWorkbookSummary,
 } from '../../data/catalog/index.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import { TagDot } from './WorkbenchTags.js';
@@ -353,6 +354,36 @@ function WorkCardMenu({
   );
 }
 
+function WorkbookPreview({ preview }: { readonly preview: CatalogWorkbookSummary['preview'] }) {
+  return (
+    <div className="studio-workbench-preview studio-workbench-workbook-preview" aria-hidden="true">
+      {preview ? (
+        <div className="studio-workbench-workbook-sample">
+          <div className="studio-workbench-workbook-sheet">{preview.sheetName}</div>
+          <div className="studio-workbench-workbook-row" data-sheet-header="">
+            {preview.columns.map((name, index) => (
+              <span key={index}>{name}</span>
+            ))}
+          </div>
+          {preview.rows.some(({ values }) => values.some(Boolean)) ? (
+            preview.rows.map(({ values }, row) => (
+              <div className="studio-workbench-workbook-row" key={row}>
+                {values.map((value, column) => (
+                  <span key={column}>{value}</span>
+                ))}
+              </div>
+            ))
+          ) : (
+            <div className="studio-workbench-workbook-empty">暂无数据</div>
+          )}
+        </div>
+      ) : (
+        <Table2 size={36} strokeWidth={1.4} />
+      )}
+    </div>
+  );
+}
+
 function WorkPreview({
   work,
   renderThumbnail,
@@ -361,16 +392,14 @@ function WorkPreview({
   if (work.kind === 'board') {
     return <BoardPreview board={work.board} renderThumbnail={renderThumbnail} />;
   }
+  if (work.kind === 'workbook') {
+    return <WorkbookPreview preview={work.workbook.preview} />;
+  }
 
   return (
     <div className="studio-workbench-preview studio-workbench-html-preview" aria-hidden="true">
-      {work.kind === 'workbook' ? (
-        <Table2 size={36} strokeWidth={1.4} />
-      ) : (
-        <FileCode2 size={36} strokeWidth={1.4} />
-      )}
-      {work.kind === 'htmlPage' &&
-        work.page.canManage &&
+      <FileCode2 size={36} strokeWidth={1.4} />
+      {work.page.canManage &&
         work.page.headRevision !== undefined &&
         renderHtmlThumbnail?.({ pageId: work.page.pageId, revision: work.page.headRevision })}
     </div>

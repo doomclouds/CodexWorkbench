@@ -16,6 +16,21 @@ export interface WorkbookChartRange {
   readonly endColumn: number;
 }
 
+export type WorkbookNoteRange = WorkbookChartRange;
+
+export interface WorkbookNoteTarget {
+  readonly sheetId: string;
+  readonly ranges: readonly WorkbookNoteRange[];
+}
+
+export interface WorkbookNote extends WorkbookNoteTarget {
+  readonly noteId: string;
+  readonly workbookId: string;
+  readonly revision: bigint;
+  readonly text: string;
+  readonly createdAtMillis: bigint;
+}
+
 export interface WorkbookChartPosition {
   readonly row: number;
   readonly column: number;
@@ -102,6 +117,21 @@ interface VersionedWorkbook extends WorkbookIdentity {
   readonly revision: bigint;
 }
 
+export interface WorkbookNoteService {
+  create(
+    input: VersionedWorkbook &
+      WorkbookNoteTarget & {
+        readonly text: string;
+        readonly commandId: string;
+      },
+    signal?: AbortSignal,
+  ): Promise<WorkbookNote>;
+  list(
+    input: WorkbookIdentity & { readonly offset?: number },
+    signal?: AbortSignal,
+  ): Promise<{ readonly notes: readonly WorkbookNote[]; readonly nextOffset?: number | undefined }>;
+}
+
 interface WorkbookRangeInput extends VersionedWorkbook {
   readonly sheetId: string;
   readonly rowOffset: number;
@@ -166,16 +196,33 @@ export interface WorkbookDownload {
   readonly content: Uint8Array;
 }
 
+export interface WorkbookRevisions {
+  readonly latestRevision: bigint;
+  readonly revisions: readonly {
+    readonly revision: bigint;
+    readonly updatedAtMillis?: bigint | undefined;
+  }[];
+  readonly nextBeforeRevision?: bigint | undefined;
+}
+
 export interface WorkbookService {
+  readonly notes?: WorkbookNoteService;
   create(input: CreateWorkbookInput, signal?: AbortSignal): Promise<Workbook>;
   get(
     input: WorkbookIdentity & { readonly revision?: bigint },
     signal?: AbortSignal,
   ): Promise<Workbook>;
+  listRevisions(
+    input: WorkbookIdentity & { readonly beforeRevision?: bigint; readonly pageSize: number },
+    signal?: AbortSignal,
+  ): Promise<WorkbookRevisions>;
   readRange(input: WorkbookRangeInput, signal?: AbortSignal): Promise<WorkbookRange>;
   update(input: UpdateWorkbookInput, signal?: AbortSignal): Promise<Workbook>;
   manage(input: ManageWorkbookInput, signal?: AbortSignal): Promise<Workbook | undefined>;
-  export(input: VersionedWorkbook, signal?: AbortSignal): Promise<WorkbookDownload>;
+  export(
+    input: VersionedWorkbook & { readonly format?: 'xlsx' | 'html' },
+    signal?: AbortSignal,
+  ): Promise<WorkbookDownload>;
 }
 
 export type WorkbookPost = (

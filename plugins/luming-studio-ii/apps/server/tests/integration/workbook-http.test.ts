@@ -6,6 +6,7 @@ import {
   WorkbookBorderPreset,
   WorkbookChartType,
   WorkbookDimensionAxis,
+  WorkbookExportFormat,
   WorkbookHorizontalAlign,
   WorkbookNumberFormatKind,
   WorkbookService,
@@ -14,6 +15,7 @@ import {
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { expect, test } from 'vitest';
 import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
+import { emulateWorkbookRevisionsWithoutTimestamps } from '../support/whiteboard-database.js';
 import { useWhiteboardTestServer } from './whiteboard-test-server.js';
 
 const server = useWhiteboardTestServer();
@@ -143,6 +145,137 @@ test('keeps canonical row identities across partial reads, retries, and restart'
   expect(unspecifiedExport.status).toBe(400);
 });
 
+test('exports the requested workbook snapshot as standalone HTML for its owner', async () => {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { workbookId } = workbook;
+  await callWhiteboard(server.address, owner, methods.updateWorkbook, {
+    workbookId,
+    commandId: 'rename-for-html-export',
+    expectedRevision: 0n,
+    operation: { case: 'renameSheet', value: { sheetId: range.sheetId, name: '新版工作表' } },
+  });
+
+  const input = { workbookId, revision: 0n, format: WorkbookExportFormat.HTML };
+  const file = await callWhiteboard(server.address, owner, methods.exportWorkbook, input);
+  const html = new TextDecoder('utf-8', { fatal: true }).decode(file.content);
+  expect(file.fileName).toBe('通讯协议手册.html');
+  expect(html).toContain('<h2>用例字段</h2>');
+  expect(html).toContain('<h2>指令应用</h2>');
+  expect(html).toContain('0007');
+  expect(html).toContain('保存版本 r0');
+  expect(html).not.toContain('新版工作表');
+
+  const wrongOwner = await sendWhiteboardRequest(
+    server.address,
+    'another-owner',
+    methods.exportWorkbook,
+    input,
+  );
+  expect(wrongOwner.status).toBe(404);
+
+  const invalidFormat = await sendWhiteboardRequest(server.address, owner, methods.exportWorkbook, {
+    ...input,
+    format: 93 as WorkbookExportFormat,
+  });
+  expect(invalidFormat.status).toBe(400);
+});
+
+test('keeps the wide sparse workbook layout compact without dropping data rows', async () => {
+  const columnNames = Array.from({ length: 128 }, (_, index) => '列 ' + (index + 1));
+  const rows = Array.from({ length: 10_000 }, () => ({ values: [] }));
+  const { workbook } = await callWhiteboard(server.address, owner, methods.createWorkbook, {
+    title: '稀疏工作簿',
+    commandId: 'create-sparse-html-workbook',
+    sheets: [{ name: '稀疏表', columnNames, rows }],
+  });
+  assert.ok(workbook);
+
+  const file = await callWhiteboard(server.address, owner, methods.exportWorkbook, {
+    workbookId: workbook.workbookId,
+    revision: workbook.revision,
+    format: WorkbookExportFormat.HTML,
+  });
+  const html = new TextDecoder().decode(file.content);
+  expect(file.content.byteLength).toBeLessThan(1024 * 1024);
+  expect(html.match(/<col style=/gu)?.length).toBe(128);
+  expect(html.match(/colspan="128"/gu)?.length).toBe(10_000);
+});
+
+test('returns 413 when an HTML export would exceed 32 MiB', async () => {
+  const value = text("'".repeat(32_760));
+  const rows = Array.from({ length: 180 }, () => ({ values: [value] }));
+  const { workbook } = await callWhiteboard(server.address, owner, methods.createWorkbook, {
+    title: '转义后超限',
+    commandId: 'create-large-html-workbook',
+    sheets: [{ name: '大文本', columnNames: ['字段'], rows }],
+  });
+  assert.ok(workbook);
+
+  const download = await sendWhiteboardRequest(server.address, owner, methods.exportWorkbook, {
+    workbookId: workbook.workbookId,
+    revision: workbook.revision,
+    format: WorkbookExportFormat.HTML,
+  });
+  expect(download.status).toBe(413);
+});
+
+test('pages stored revisions in descending order after upgrading a pre-history workbook', async () => {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { workbookId } = workbook;
+  emulateWorkbookRevisionsWithoutTimestamps(server.databasePath);
+  await server.restart();
+
+  const operation = {
+    case: 'renameSheet' as const,
+    value: { sheetId: range.sheetId, name: '更新后的工作表' },
+  };
+  await callWhiteboard(server.address, owner, methods.updateWorkbook, {
+    workbookId,
+    commandId: 'save-after-history-upgrade',
+    expectedRevision: 0n,
+    operation,
+  });
+  const latest = await callWhiteboard(server.address, owner, methods.listWorkbookRevisions, {
+    workbookId,
+    pageSize: 1,
+  });
+  expect(latest.latestRevision).toBe(1n);
+  expect(latest.revisions.map(({ revision }) => revision)).toEqual([1n]);
+  expect(latest.revisions[0]?.updatedAtMillis).toBeGreaterThan(0n);
+  expect(latest.nextBeforeRevision).toBe(1n);
+
+  const earlier = await callWhiteboard(server.address, owner, methods.listWorkbookRevisions, {
+    workbookId,
+    beforeRevision: latest.nextBeforeRevision,
+    pageSize: 1,
+  });
+  expect(earlier.latestRevision).toBe(1n);
+  expect(earlier.revisions.map(({ revision }) => revision)).toEqual([0n]);
+  expect(earlier.revisions[0]?.updatedAtMillis).toBeUndefined();
+  expect(earlier.nextBeforeRevision).toBeUndefined();
+  const original = await callWhiteboard(server.address, owner, methods.getWorkbook, {
+    workbookId,
+    revision: 0n,
+  });
+  expect(original.workbook?.sheets[0]?.name).toBe('用例字段');
+
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, 'outsider', methods.listWorkbookRevisions, {
+        workbookId,
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await sendWhiteboardRequest(server.address, owner, methods.listWorkbookRevisions, {
+        workbookId,
+        pageSize: 101,
+      })
+    ).status,
+  ).toBe(400);
+});
+
 test('rejects an invalid edit atomically and stale or cross-owner reads fail', async () => {
   const { workbook, range } = await createProtocolWorkbook();
   const { workbookId, revision } = workbook;
@@ -253,7 +386,10 @@ async function spreadsheetInput() {
     ],
   }));
   const nativeJson = JSON.stringify({
-    celldata: [{ r: 1, c: 0, v: { ct: { fa: '¥#,##0.00', t: 'n' } } }],
+    celldata: [
+      { r: 1, c: 0, v: { ct: { fa: '¥#,##0.00', t: 'n' } } },
+      { r: 1, c: 1, v: { ct: { fa: '@', t: 'inlineStr', s: [{ length: 5, it: 1 }] } } },
+    ],
     frozen: { type: 'row' },
   });
   const chart = {
@@ -333,6 +469,12 @@ test('keeps formula results and presentation in the saved revision after an ordi
 
 test('rejects duplicate stable identities, formula ambiguity and unsupported presentation atomically', async () => {
   const { update, sheet } = await spreadsheetInput();
+  const invalidInlineFormats = [
+    { t: 'inlineStr', s: [{ length: 4, v: 'stale text' }] },
+    { t: 'inlineStr', s: [{ length: 0 }] },
+    { t: 'inlineStr', s: [{ length: 2.5 }] },
+    { t: 's', s: [{ length: 4 }] },
+  ];
   const mutations = [
     { ...sheet, rows: [sheet.rows[0]!, sheet.rows[0]!] },
     {
@@ -344,6 +486,10 @@ test('rejects duplicate stable identities, formula ambiguity and unsupported pre
       nativeJson: JSON.stringify({ images: [{ src: 'https://example.org/image.png' }] }),
     },
     { ...sheet, nativeJson: '{"config":{"rowlen":{"__proto__":{}}}}' },
+    ...invalidInlineFormats.map((ct) => ({
+      ...sheet,
+      nativeJson: JSON.stringify({ celldata: [{ r: 1, c: 0, v: { ct } }] }),
+    })),
     { ...sheet, rows: [{ rowId: sheet.rows[0]!.rowId, values: [{ formula: 'SUM(A2:A3)' }] }] },
   ];
 

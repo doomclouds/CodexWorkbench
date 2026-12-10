@@ -30,6 +30,12 @@
   gap: 0.75rem;
 }
 
+.workbook-surface__history {
+  justify-content: center;
+  color: var(--studio-ui-text, CanvasText);
+  background: var(--board-selected, var(--studio-ui-soft-surface));
+}
+
 .workbook-editor {
   --workbook-toolbar-size: 40px;
   --workbook-formula-size: 34px;
@@ -292,67 +298,10 @@
   border-color: #c77b17;
 }
 
-.workbook-surface__brand {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  padding-inline-end: 13px;
-  border-inline-end: 1px solid var(--board-chrome-border, ButtonBorder);
-  white-space: nowrap;
-}
-
-.workbook-surface__brand .studio-ui-button {
-  color: #b77720;
-}
-
-.workbook-surface__brand strong {
-  padding-inline: 3px 4px;
-  font-size: 1.06rem;
-  font-weight: 650;
-}
-
-.workbook-surface .work-header__heading {
-  inline-size: auto;
-  max-inline-size: clamp(116px, 28vw, 370px);
-  flex: 0 1 auto;
-}
-
-.workbook-surface .work-header__name {
-  field-sizing: content;
-  max-inline-size: 100%;
-  font-size: 1.12rem;
-}
-
 .workbook-surface__status {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.workbook-surface .work-export__trigger {
-  gap: 7px;
-  border-color: transparent;
-  color: #fff;
-  background: #a66412;
-}
-
-.workbook-surface .work-export__trigger:hover {
-  border-color: #8c540f;
-  background: #8c540f;
-}
-
-@media (max-width: 530px) {
-  .workbook-surface__brand {
-    padding-inline-end: 3px;
-  }
-
-  .workbook-surface__brand strong {
-    display: none;
-  }
-
-  .workbook-surface .work-header__name {
-    font-size: 0.86rem;
-  }
 }
 
 @media (max-width: 530px) {

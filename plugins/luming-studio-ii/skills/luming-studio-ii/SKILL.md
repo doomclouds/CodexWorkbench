@@ -21,13 +21,16 @@ description: "在鹿鸣 · Luming Studio II 按 Codex 项目、文件夹和标�
 
 用户附加独立 HTML 原型备注时，按 `pageId` 和 `noteId` 读取备注，再读取对应源码修订。结合节点标识、选择器、可见文字及复现步骤定位。后台读写和回读使用业务工具，只有用户要求操作界面时才切换插件标签。
 
+用户附加工作簿备注时，用 `workbook_read({action: "note", workbookId, noteId})` 取得建议、原保存版和选区。用返回的 `sheetId`、`revision` 和各 A1 地址读原值。收到修改要求后，在当前保存版核对目标再写入。只附加备注时，先读取和回应。[工作簿操作](references/operations.md#表格工作簿)
+
 用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台打开作品。`studio_open` 和 `studio_app_request` 是界面入口。用户可以在面板中主动把具体备注附加到当前聊天草稿。
 
 ## 选对读取入口
 
 - 了解、总结或核对白板时，可从 `artifact_context({ boardId, include: ["overview", "text"], pageSize: 12 })` 开始。按任务限到白板、分区、对象或区域，再选需要的内容。`pageSize` 可省略（默认 8），或传 1–12 的整数。返回 `nextCursor` 时，沿用白板、范围和 `include`，把该值传给 `cursor`。收到备注附件时，沿用附件的 `sourceRef` 和冻结版次。[上下文读取指引](references/context-reading.md)
 - 读取单个 SVG 的原始源码用 `artifact_read({ boardId, mode: "source", elementId: objectId })`，也可用同值别名 `regionId`。读取一批对象的元数据与正文用 `artifact_read({ boardId, mode: "objects", ids: [objectId] })`。修改前读取实际目标和当前版本，再按授权范围提交。[精确读取指引](references/agent-reading.md)
-- 读取 HTML 原型用 `html_page_read`。用 `workbook_read` 的 `find` 找到账目所在格，再按 A1 范围核对值、公式、格式和图表。修改时沿用回执的工作表和保存版本，批量写值或设置格式、下拉、图表用 `apply_batch`，保存后读回核对。[工作簿操作](references/operations.md#表格工作簿)
+- 用工作簿回答问题、核对数据或整理任务材料时，先用 `artifact_context({workbookId, sheetId, address})` 读取相关保存版的单元格值。只知道关键词时，用 `workbook_read` 的 `find` 定位。需要逐格核对公式、格式或图表时，用 `workbook_read` 的 `range`。用户只要求获取信息时，按只读任务处理。[工作簿操作](references/operations.md#表格工作簿)
+- 读取 HTML 原型用 `html_page_read`。
 - 用户要把画布对象附到对话时，从白板的备注入口选定目标并写备注，再将该条备注附加到对话草稿。用户确认后发送。来宾提交的待附加请求由房主处理。
 
 ## 按工作任务查参考

@@ -332,6 +332,7 @@
 }
 
 .workbook-editor__engine .fortune-tooltip {
+  pointer-events: none;
   color: var(--workbook-chrome-text);
   background: var(--workbook-control-surface);
   border: 1px solid var(--workbook-control-border);

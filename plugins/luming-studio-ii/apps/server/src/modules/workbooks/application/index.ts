@@ -16,6 +16,7 @@ import {
   type WorkbookChange as ContentChange,
   type WorkbookEntryChange as EntryChange,
   type WorkbookFindInput,
+  type WorkbookFindRange,
   type WorkbookInputSheet,
   type WorkbookRow,
   type WorkbookSnapshot,
@@ -30,6 +31,8 @@ export type WorkbookRangeFormat = RangeFormat;
 export type WorkbookScalar = Scalar;
 export type WorkbookChange = ContentChange;
 export type WorkbookEntryChange = EntryChange;
+
+export type { WorkbookNote } from '../domain/index.js';
 
 export function isWorkbookError(error: unknown): error is WorkbookError {
   return error instanceof WorkbookError;
@@ -78,6 +81,28 @@ interface WorkbookServices {
   readonly newId: () => string;
   readonly fingerprint: (value: string) => string;
   readonly exportXlsx: (workbook: WorkbookSnapshot) => Promise<Uint8Array>;
+  readonly exportHtml: (workbook: WorkbookSnapshot) => Uint8Array;
+}
+
+interface NoteInput {
+  readonly workbookId: string;
+  readonly sheetId: string;
+  readonly revision?: bigint | undefined;
+  readonly range?: WorkbookFindRange | undefined;
+  readonly ranges: readonly WorkbookFindRange[];
+  readonly text: string;
+  readonly commandId: string;
+}
+
+interface NoteIdentity {
+  readonly workbookId: string;
+  readonly noteId: string;
+}
+
+interface NoteListInput {
+  readonly workbookId: string;
+  readonly sheetId?: string | undefined;
+  readonly offset: number;
 }
 
 const maximumVersion = 9_223_372_036_854_775_807n;
@@ -261,9 +286,33 @@ function findQuery(input: WorkbookFindInput, fingerprint: WorkbookServices['fing
   };
 }
 
-function exportFileName(title: string) {
+function exportFileName(title: string, format: 'xlsx' | 'html') {
   const safeName = title.replace(/[<>:"/\\|?*\t\n\r]/gu, '_').replace(/[. ]+$/u, '');
-  return (safeName.slice(0, 60).replace(/\p{Cs}/gu, '') || '工作簿') + '.xlsx';
+  return (safeName.slice(0, 60).replace(/\p{Cs}/gu, '') || '工作簿') + '.' + format;
+}
+
+function normalizeNoteRange(range: WorkbookFindRange | undefined): WorkbookFindRange {
+  if (!range || !validWorkbookFindRange(range)) {
+    throw new WorkbookError('invalid', '请选择工作表内的有效单元格区域。');
+  }
+
+  const { startRow, endRow, startColumn, endColumn } = range;
+  return { startRow, endRow, startColumn, endColumn };
+}
+
+function normalizeNote(input: NoteInput) {
+  const addresses = input.ranges.length ? input.ranges : [input.range];
+  if (addresses.length > 64) {
+    throw new WorkbookError('tooLarge', '一条备注最多可关联 64 个选区。');
+  }
+
+  return {
+    workbookId: identifier(input.workbookId),
+    sheetId: identifier(input.sheetId),
+    revision: version(input.revision),
+    ranges: addresses.map(normalizeNoteRange),
+    text: workbookText(input.text, 4000),
+  };
 }
 
 export function createWorkbookApplication(
@@ -306,6 +355,44 @@ export function createWorkbookApplication(
     },
     get(actor: WorkbookActor, workbookId: string, revision?: bigint) {
       return repository.get(owner(actor), identifier(workbookId), optionalVersion(revision));
+    },
+    listRevisions(
+      actor: WorkbookActor,
+      input: { workbookId: string; beforeRevision?: bigint | undefined; pageSize: number },
+    ) {
+      const { workbookId, beforeRevision, pageSize } = input;
+      if (!Number.isInteger(pageSize) || pageSize < 0 || pageSize > 100) {
+        throw new WorkbookError('invalid', '每页最多可读取 100 个工作簿版本。');
+      }
+
+      return repository.listRevisions(
+        owner(actor),
+        identifier(workbookId),
+        optionalVersion(beforeRevision),
+        pageSize || 30,
+      );
+    },
+    createNote(actor: WorkbookActor, input: NoteInput) {
+      const note = normalizeNote(input);
+      return repository.createNote({
+        ...context(actor, input.commandId, ['note', { ...note, revision: String(note.revision) }]),
+        note: { ...note, noteId: services.newId() },
+      });
+    },
+    getNote(actor: WorkbookActor, { workbookId, noteId }: NoteIdentity) {
+      return repository.getNote(owner(actor), identifier(workbookId), identifier(noteId));
+    },
+    listNotes(actor: WorkbookActor, { workbookId, sheetId, offset }: NoteListInput) {
+      return repository.listNotes(
+        owner(actor),
+        identifier(workbookId),
+        optionalIdentifier(sheetId),
+        rangeLimit(offset, 0, 4_294_967_195),
+      );
+    },
+    deleteNote(actor: WorkbookActor, { workbookId, noteId }: NoteIdentity) {
+      repository.deleteNote(owner(actor), identifier(workbookId), identifier(noteId));
+      return { noteId };
     },
     readRange(actor: WorkbookActor, input: ReadRange) {
       const workbook = repository.get(
@@ -359,11 +446,17 @@ export function createWorkbookApplication(
         change,
       });
     },
-    async export(actor: WorkbookActor, workbookId: string, revision?: bigint) {
+    async export(
+      actor: WorkbookActor,
+      workbookId: string,
+      revision: bigint | undefined,
+      format: 'xlsx' | 'html',
+    ) {
       const workbook = repository.get(owner(actor), identifier(workbookId), version(revision));
       return {
-        fileName: exportFileName(workbook.title),
-        content: await services.exportXlsx(workbook),
+        fileName: exportFileName(workbook.title, format),
+        content:
+          format === 'html' ? services.exportHtml(workbook) : await services.exportXlsx(workbook),
       };
     },
   };

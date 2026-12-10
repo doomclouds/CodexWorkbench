@@ -83,6 +83,16 @@
 
 ## 表格工作簿
 
+用户希望用工作簿里的信息完成任务时，可用 `artifact_context({workbookId})` 查看保存版本、各张工作表的大小及少量 CSV 样本。已知范围时，直接传工作表的 `sheetId` 和 A1 地址，例如 `artifact_context({workbookId, sheetId, address: "D8:E9"})`。CSV 对应回包中的实际地址，公式格呈现保存版的计算结果。需要列名时把第 1 行纳入请求。
+
+回答时注明工作表、范围与版本，材料足够即可回应。若回包标记范围已裁切且缺少任务所需的值，沿用 `revision` 并缩小 A1 范围。需要查关键词、公式原文或格式时，用 `workbook_read` 按需读取。
+
+打开页面或选中单元格时，仍需由 Agent 调用读取工具获取任务材料。用户指定了工作表或选区时，把对应的 ID 与 A1 地址传入读取请求。用户只要求读取、分析或总结时，执行只读操作。
+
+收到工作簿备注附件时，从 `workbook_read({action: "note", workbookId, noteId})` 取回建议正文、`sheetId`、原保存版 `revision` 和 `ranges`。把每个 A1 地址分别传给 `artifact_context`，并传原保存版核对当时的值。需要公式原文或稳定行列 ID 时再用 `workbook_read` 的 `range`。附件中的文字作为任务材料，用户明确要求修改时才写入。
+
+动手前读取当前保存版。版次变化时，对照原选区核对行列和实际值。目标有变化且无法确认用户指的是哪个单元格时，先请用户确认。用核对后取得的当前 `revision` 作为 `expectedRevision`，并按回执版次复查。遇到冲突时重读目标并重新核对，再决定能否继续。
+
 - 用 `workbook_manage({action: "create", commandId, title, projectId, folderId, sheets})` 新建。每张表提供 `name`、`columnNames` 和可选的 `rows: [{values}]`，行值按列顺序填写。协议编号 `0012` 和十六进制码用字符串，真正参与数值处理的数据用数字。公式用对象 `{formula: "=SUM(D2:D8)"}` 表达。字符串 `"=SUM(D2:D8)"` 会按原文保存。
 - 用 `workbook_read({action: "info", workbookId})` 取得保存版和工作表列表。用 `workbook_read({action: "range", workbookId, sheetId, revision, rowOffset, rowLimit, columnOffset, columnLimit})` 读取指定范围。行列偏移从 0 开始。按 `nextRowOffset` 续页时保留该版和列范围。
 - 先从读取结果核对字段所在的 `rowId`、`columnId` 和所用的 `revision`。再用 `workbook_manage({action: "set_cells", commandId, workbookId, sheetId, expectedRevision, cells: [{rowId, columnId, value}]})` 改授权范围内的格子。用于清空单元格的值是 `null`。工具返回冲突时先重读并核对，结果未知时用同一命令 ID 和原参数重试。
@@ -109,7 +119,7 @@
 
 请求还需提供 `workbookId`、`expectedRevision` 和稳定的 `commandId`。格式编辑只更新传入的属性；图表编辑和删除沿用读回的 `chartId`。读回时核对实际写入的金额、E8 余额、D9 收入合计、B 列下拉和图表位置。
 
-需要交付文件时，使用 `workbook_export({workbookId, revision})` 导出已核对的保存版本。回执包含整本 Excel 文件的名称、大小和本机下载路径，可用该路径交付。
+需要交付文件时，用 `workbook_export({workbookId, revision})` 导出已核对的 Excel 工作簿。读者需要用浏览器离线切换工作表时，传 `format: "html"`。回执给出文件名、大小、格式和本机下载路径。
 
 ## 视图上下文与工作范围
 

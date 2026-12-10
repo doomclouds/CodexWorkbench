@@ -18,7 +18,9 @@ import {
 } from '../infrastructure/adapters/catalog/index.js';
 import {
   changeFolderWorkbook,
+  createWorkbookCardPreviewReader,
   createWorkbookRepository,
+  exportWorkbookHtml,
   exportWorkbookXlsx,
   purgeWorkbook,
   readTrashedFolderWorkbooks,
@@ -273,7 +275,13 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
           ),
         catalogChanges.publish,
       ),
-      { now: Date.now, newId: randomUUID, fingerprint: digest, exportXlsx: exportWorkbookXlsx },
+      {
+        now: Date.now,
+        newId: randomUUID,
+        fingerprint: digest,
+        exportXlsx: exportWorkbookXlsx,
+        exportHtml: exportWorkbookHtml,
+      },
     );
     const archiveApplication = createArchiveImportApplication(archives, {
       newBoardId: randomUUID,
@@ -351,6 +359,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       catalogChanges,
       htmlPageApplication,
       workbookApplication,
+      readWorkbookCardPreviews: createWorkbookCardPreviewReader(database),
       archiveApplication,
       features: {
         editor: createBoardEditorApplication(repository, Date.now, validateSvgUpload, boardChanges),

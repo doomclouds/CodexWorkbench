@@ -1,4 +1,9 @@
-import type { WorkbookEntryChange, WorkbookSheet, WorkbookSnapshot } from '../domain/index.js';
+import type {
+  WorkbookEntryChange,
+  WorkbookNote,
+  WorkbookSheet,
+  WorkbookSnapshot,
+} from '../domain/index.js';
 
 interface WriteContext {
   readonly actorId: string;
@@ -30,9 +35,44 @@ export interface ManageWorkbook extends WriteContext {
   readonly change: WorkbookEntryChange;
 }
 
+export interface CreateWorkbookNote extends WriteContext {
+  readonly note: Omit<WorkbookNote, 'createdAtMillis'>;
+}
+
+export interface WorkbookNotePage {
+  readonly notes: readonly WorkbookNote[];
+  readonly nextOffset?: number;
+}
+
+interface WorkbookRevision {
+  readonly revision: bigint;
+  readonly updatedAtMillis?: bigint | undefined;
+}
+
+interface WorkbookRevisionPage {
+  readonly latestRevision: bigint;
+  readonly revisions: readonly WorkbookRevision[];
+  readonly nextBeforeRevision?: bigint | undefined;
+}
+
 export interface WorkbookRepository {
   create(command: CreateWorkbook): WorkbookSnapshot;
   get(actorId: string, workbookId: string, revision?: bigint): WorkbookSnapshot;
+  listRevisions(
+    actorId: string,
+    workbookId: string,
+    before: bigint | undefined,
+    pageSize: number,
+  ): WorkbookRevisionPage;
   update(command: WriteWorkbook): WorkbookSnapshot;
   manage(command: ManageWorkbook): WorkbookSnapshot;
+  createNote(command: CreateWorkbookNote): WorkbookNote;
+  getNote(actorId: string, workbookId: string, noteId: string): WorkbookNote;
+  listNotes(
+    actorId: string,
+    workbookId: string,
+    sheetId: string | undefined,
+    offset: number,
+  ): WorkbookNotePage;
+  deleteNote(actorId: string, workbookId: string, noteId: string): void;
 }

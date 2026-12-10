@@ -33,7 +33,8 @@ const cellFields = new Set([
   'bg',
 ]);
 const cellEntryFields = new Set(['r', 'c', 'v']);
-const cellFormatFields = new Set(['fa', 't']);
+const cellFormatFields = new Set(['fa', 't', 's']);
+const inlineRunFields = new Set(['length', 'bl', 'it', 'ff', 'fs', 'fc', 'cl', 'un']);
 const dangerousKeys = new Set(['__proto__', 'constructor', 'prototype']);
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -64,6 +65,25 @@ function coordinate(value: unknown, limit: number) {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < limit;
 }
 
+function validInlineRun(value: unknown) {
+  return (
+    record(value) &&
+    hasOnly(value, inlineRunFields) &&
+    typeof value.length === 'number' &&
+    Number.isSafeInteger(value.length) &&
+    value.length > 0
+  );
+}
+
+function validCellFormat(value: unknown) {
+  if (!record(value) || !hasOnly(value, cellFormatFields)) {
+    return false;
+  }
+
+  const { t, s } = value;
+  return s === undefined || (t === 'inlineStr' && Array.isArray(s) && s.every(validInlineRun));
+}
+
 function validCellStyle(value: unknown, rowLimit: number, columnLimit: number) {
   if (!record(value) || !hasOnly(value, cellEntryFields)) {
     return false;
@@ -75,7 +95,7 @@ function validCellStyle(value: unknown, rowLimit: number, columnLimit: number) {
     return false;
   }
 
-  return v.ct === undefined || (record(v.ct) && hasOnly(v.ct, cellFormatFields));
+  return v.ct === undefined || validCellFormat(v.ct);
 }
 
 function validLayout(data: unknown, rowLimit: number, columnLimit: number) {

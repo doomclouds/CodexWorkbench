@@ -29,7 +29,7 @@ const studioRpc =
 const htmlPageRpc =
   /^\/luming\.studio\.v1\.HtmlPageService\/(?:CreateHtmlPage|GetHtmlPage|SaveHtmlPage|ManageHtmlPage|ListHtmlPageRevisions|CreateHtmlPageNote|ResolveHtmlPageNote|DeleteHtmlPageNote|GetHtmlPageNote|ListHtmlPageNotes|GetHtmlPageThumbnail)$/u;
 const workbookRpc =
-  /^\/luming\.studio\.v1\.WorkbookService\/(?:CreateWorkbook|GetWorkbook|ReadWorkbookRange|UpdateWorkbook|ManageWorkbook|ExportWorkbook)$/u;
+  /^\/luming\.studio\.v1\.WorkbookService\/(?:CreateWorkbook|GetWorkbook|ListWorkbookRevisions|ReadWorkbookRange|UpdateWorkbook|ManageWorkbook|ExportWorkbook|CreateWorkbookNote|GetWorkbookNote|ListWorkbookNotes|DeleteWorkbookNote)$/u;
 const hopHeaders = [
   "connection",
   "keep-alive",

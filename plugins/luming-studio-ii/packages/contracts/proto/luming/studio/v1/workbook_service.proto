@@ -5,11 +5,77 @@ package luming.studio.v1;
 service WorkbookService {
   rpc CreateWorkbook(CreateWorkbookRequest) returns (CreateWorkbookResponse);
   rpc GetWorkbook(GetWorkbookRequest) returns (GetWorkbookResponse);
+  rpc CreateWorkbookNote(CreateWorkbookNoteRequest) returns (CreateWorkbookNoteResponse);
+  rpc ListWorkbookNotes(ListWorkbookNotesRequest) returns (ListWorkbookNotesResponse);
+  rpc GetWorkbookNote(GetWorkbookNoteRequest) returns (GetWorkbookNoteResponse);
+  rpc DeleteWorkbookNote(DeleteWorkbookNoteRequest) returns (DeleteWorkbookNoteResponse);
   rpc ReadWorkbookRange(ReadWorkbookRangeRequest) returns (ReadWorkbookRangeResponse);
   rpc FindWorkbookCells(FindWorkbookCellsRequest) returns (FindWorkbookCellsResponse);
   rpc UpdateWorkbook(UpdateWorkbookRequest) returns (UpdateWorkbookResponse);
   rpc ManageWorkbook(ManageWorkbookRequest) returns (ManageWorkbookResponse);
   rpc ExportWorkbook(ExportWorkbookRequest) returns (ExportWorkbookResponse);
+  rpc ListWorkbookRevisions(ListWorkbookRevisionsRequest) returns (ListWorkbookRevisionsResponse);
+}
+
+message WorkbookNoteRange {
+  uint32 start_row = 1;
+  uint32 end_row = 2;
+  uint32 start_column = 3;
+  uint32 end_column = 4;
+}
+
+message WorkbookNote {
+  string note_id = 1;
+  string workbook_id = 2;
+  string sheet_id = 3;
+  uint64 revision = 4;
+  WorkbookNoteRange range = 5;
+  string text = 6;
+  uint64 created_at_millis = 7;
+  repeated WorkbookNoteRange ranges = 8;
+}
+
+message CreateWorkbookNoteRequest {
+  string workbook_id = 1;
+  string sheet_id = 2;
+  optional uint64 revision = 3;
+  WorkbookNoteRange range = 4;
+  string text = 5;
+  string command_id = 6;
+  repeated WorkbookNoteRange ranges = 7;
+}
+
+message CreateWorkbookNoteResponse {
+  WorkbookNote note = 1;
+}
+
+message ListWorkbookNotesRequest {
+  string workbook_id = 1;
+  optional string sheet_id = 2;
+  uint32 offset = 3;
+}
+
+message ListWorkbookNotesResponse {
+  repeated WorkbookNote notes = 1;
+  optional uint32 next_offset = 2;
+}
+
+message GetWorkbookNoteRequest {
+  string workbook_id = 1;
+  string note_id = 2;
+}
+
+message GetWorkbookNoteResponse {
+  WorkbookNote note = 1;
+}
+
+message DeleteWorkbookNoteRequest {
+  string workbook_id = 1;
+  string note_id = 2;
+}
+
+message DeleteWorkbookNoteResponse {
+  string note_id = 1;
 }
 
 message WorkbookValue {
@@ -426,9 +492,33 @@ message ManageWorkbookResponse {
   Workbook workbook = 1;
 }
 
+message WorkbookRevision {
+  uint64 revision = 1;
+  optional uint64 updated_at_millis = 2;
+}
+
+message ListWorkbookRevisionsRequest {
+  string workbook_id = 1;
+  optional uint64 before_revision = 2;
+  uint32 page_size = 3;
+}
+
+message ListWorkbookRevisionsResponse {
+  uint64 latest_revision = 1;
+  repeated WorkbookRevision revisions = 2;
+  optional uint64 next_before_revision = 3;
+}
+
+enum WorkbookExportFormat {
+  WORKBOOK_EXPORT_FORMAT_UNSPECIFIED = 0;
+  WORKBOOK_EXPORT_FORMAT_XLSX = 1;
+  WORKBOOK_EXPORT_FORMAT_HTML = 2;
+}
+
 message ExportWorkbookRequest {
   string workbook_id = 1;
   optional uint64 revision = 2;
+  WorkbookExportFormat format = 3;
 }
 
 message ExportWorkbookResponse {

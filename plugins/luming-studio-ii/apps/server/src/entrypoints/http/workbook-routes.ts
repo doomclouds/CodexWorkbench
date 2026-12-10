@@ -1,5 +1,6 @@
 import {
   WorkbookChartType,
+  WorkbookExportFormat,
   WorkbookFindMatch,
   WorkbookLifecycleAction,
   WorkbookService,
@@ -17,6 +18,7 @@ import {
   type WorkbookChart,
   type WorkbookChange,
   type WorkbookEntryChange,
+  type WorkbookNote,
   type WorkbookScalar,
 } from '../../modules/workbooks/application/index.js';
 import { HttpRequestError } from './request.js';
@@ -55,6 +57,10 @@ function reply<T>(work: () => T): T {
   } catch (error) {
     return handleError(error);
   }
+}
+
+function encodeNote({ ranges, ...note }: WorkbookNote) {
+  return { ...note, range: ranges[0], ranges: [...ranges] };
 }
 
 function decodeCell(input: WorkbookValue | undefined): WorkbookCell {
@@ -246,6 +252,19 @@ function decodeEntryChange(operation: ManageWorkbookRequest['operation']): Workb
 
 export function createWorkbookRoutes(application: WorkbookApplication): RouteEntry[] {
   return [
+    unaryRoute(methods.createWorkbookNote, (actor, input) => ({
+      note: encodeNote(reply(() => application.createNote(actor, input))),
+    })),
+    unaryRoute(methods.getWorkbookNote, (actor, input) => ({
+      note: encodeNote(reply(() => application.getNote(actor, input))),
+    })),
+    unaryRoute(methods.listWorkbookNotes, (actor, input) => {
+      const { notes, nextOffset } = reply(() => application.listNotes(actor, input));
+      return { notes: notes.map(encodeNote), nextOffset };
+    }),
+    unaryRoute(methods.deleteWorkbookNote, (actor, input) =>
+      reply(() => application.deleteNote(actor, input)),
+    ),
     unaryRoute(methods.createWorkbook, (actor, input) => ({
       workbook: toMetadata(
         reply(() => application.create(actor, { ...input, sheets: input.sheets.map(decodeSheet) })),
@@ -257,6 +276,10 @@ export function createWorkbookRoutes(application: WorkbookApplication): RouteEnt
         input.includePresentation,
       ),
     })),
+    unaryRoute(methods.listWorkbookRevisions, (actor, input) => {
+      const page = reply(() => application.listRevisions(actor, input));
+      return { ...page, revisions: [...page.revisions] };
+    }),
     unaryRoute(methods.readWorkbookRange, (actor, input) => {
       const range = reply(() => application.readRange(actor, input));
       return {
@@ -290,8 +313,20 @@ export function createWorkbookRoutes(application: WorkbookApplication): RouteEnt
         ),
       ),
     })),
-    asyncUnaryRoute(methods.exportWorkbook, (actor, { workbookId, revision }) =>
-      application.export(actor, workbookId, revision).catch(handleError),
-    ),
+    asyncUnaryRoute(methods.exportWorkbook, (actor, { workbookId, revision, format }) => {
+      if (
+        ![
+          WorkbookExportFormat.UNSPECIFIED,
+          WorkbookExportFormat.XLSX,
+          WorkbookExportFormat.HTML,
+        ].includes(format)
+      ) {
+        throw new HttpRequestError(400, '工作簿导出格式无效。');
+      }
+
+      return application
+        .export(actor, workbookId, revision, format === WorkbookExportFormat.HTML ? 'html' : 'xlsx')
+        .catch(handleError);
+    }),
   ];
 }

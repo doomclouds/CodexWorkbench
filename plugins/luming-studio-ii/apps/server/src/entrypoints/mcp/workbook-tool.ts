@@ -1,5 +1,6 @@
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
+  WorkbookExportFormat,
   WorkbookFindMatch,
   WorkbookService,
   type UpdateWorkbookRequestSchema,
@@ -47,8 +48,9 @@ const findFields = {
   cursor: z.string().max(120).optional(),
 };
 const readSchema = z.strictObject({
-  action: z.enum(['info', 'range', 'find']),
+  action: z.enum(['info', 'range', 'find', 'note']),
   ...workbookIdentity,
+  noteId: artifactIdentifier.optional(),
   revision,
   ...rangeFields,
   ...addressRead,
@@ -57,6 +59,7 @@ const readSchema = z.strictObject({
 });
 const readOperations = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('info'), ...workbookIdentity, revision }),
+  z.strictObject({ action: z.literal('note'), ...workbookIdentity, noteId: artifactIdentifier }),
   z.strictObject({
     action: z.literal('find'),
     ...workbookIdentity,
@@ -314,7 +317,39 @@ function checkAddressInput(input: RangeInput) {
   }
 }
 
+async function readWorkbookNote(
+  { workbookId, noteId }: Extract<ReadInput, { action: 'note' }>,
+  options: ModelToolOptions,
+  signal: AbortSignal,
+) {
+  const { note } = await callModelRpc(
+    options,
+    WorkbookService.method.getWorkbookNote,
+    { workbookId, noteId },
+    signal,
+  );
+
+  if (!note) {
+    throw new BridgeError('UNAVAILABLE', '本机目录未返回工作簿备注。');
+  }
+
+  return {
+    note: {
+      noteId: note.noteId,
+      workbookId: note.workbookId,
+      sheetId: note.sheetId,
+      revision: note.revision.toString(),
+      ranges: note.ranges.map(rangeAddress),
+      text: note.text,
+    },
+  };
+}
+
 async function readWorkbook(input: ReadInput, options: ModelToolOptions, signal: AbortSignal) {
+  if (input.action === 'note') {
+    return readWorkbookNote(input, options, signal);
+  }
+
   const { getWorkbook, readWorkbookRange } = WorkbookService.method;
   const { workbookId, revision } = input;
   if (input.action === 'info') {
@@ -439,13 +474,17 @@ function registerWorkbookExport(server: McpServer, options: ModelToolOptions) {
   server.registerTool(
     'workbook_export',
     {
-      title: '导出指定保存版本的 Excel 工作簿',
+      title: '导出工作簿保存版本',
       description:
-        '传 workbookId 和已读取的 revision。本机生成包含全部工作表、公式、格式、下拉和图表的 .xlsx，返回文件名、版次、大小与下载路径。',
-      inputSchema: z.strictObject({ ...workbookIdentity, revision: artifactVersion }),
+        '传 workbookId 和已读取的 revision。默认导出可编辑的 Excel 工作簿，format 传 html 则生成可离线切换工作表的阅读页。返回文件名、版次、大小与下载路径。',
+      inputSchema: z.strictObject({
+        ...workbookIdentity,
+        revision: artifactVersion,
+        format: z.enum(['xlsx', 'html']).optional(),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    async ({ workbookId, revision }, { signal }) => {
+    async ({ workbookId, revision, format = 'xlsx' }, { signal }) => {
       try {
         if (!options.writeExportFile) {
           throw new BridgeError(
@@ -458,13 +497,17 @@ function registerWorkbookExport(server: McpServer, options: ModelToolOptions) {
         const file = await callModelRpc(
           options,
           WorkbookService.method.exportWorkbook,
-          { workbookId, revision: savedRevision },
+          {
+            workbookId,
+            revision: savedRevision,
+            format: format === 'html' ? WorkbookExportFormat.HTML : WorkbookExportFormat.XLSX,
+          },
           signal,
           panelMaximumResponseBytes,
         );
 
-        if (!file.content.length || !file.fileName.endsWith('.xlsx')) {
-          throw new BridgeError('UNAVAILABLE', '导出服务没有返回 Excel 工作簿。');
+        if (!file.content.length || !file.fileName.endsWith('.' + format)) {
+          throw new BridgeError('UNAVAILABLE', '导出服务没有返回所选格式的工作簿文件。');
         }
 
         const downloadPath = await options.writeExportFile(file.fileName, file.content, signal);
@@ -477,7 +520,10 @@ function registerWorkbookExport(server: McpServer, options: ModelToolOptions) {
               workbookId,
               revision: String(savedRevision),
               filename: file.fileName,
-              mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              mimeType:
+                format === 'html'
+                  ? 'text/html'
+                  : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
               size: file.content.byteLength,
               downloadPath,
             },
@@ -497,7 +543,7 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
     {
       title: '读取表格工作簿',
       description:
-        'info 列出工作表、列 ID 和行数。find 按 query 查找值、公式或两者（matchIn），可指定 sheetId，限制 A1 地址时须指定工作表。只返回命中地址和稳定行列 ID，按 nextCursor 在相同查找条件和保存版上续读。长文本按标记截取。range 精确读取 A1 范围或从 0 开始的偏移，A1 的第 1 行是表头。每行 values 与 columns 对齐，公式格也返回 formulas 原文。A1 与 includePresentation:true 可检查范围格式、验证与工作表图表。',
+        'info 列出工作表、列 ID 和行数。find 按 query 查找值、公式或两者（matchIn），可指定 sheetId，限制 A1 地址时须指定工作表。只返回命中地址和稳定行列 ID，按 nextCursor 在相同查找条件和保存版上续读。长文本按标记截取。range 精确读取 A1 范围或从 0 开始的偏移，A1 的第 1 行是表头。每行 values 与 columns 对齐，公式格也返回 formulas 原文。A1 与 includePresentation:true 可检查范围格式、验证与工作表图表。note 按 workbookId 和 noteId 读取备注、原保存版本、工作表 ID 和所有 A1 选区。仅在用户明确要求修改后写入。',
       inputSchema: readSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -505,7 +551,9 @@ export function registerWorkbookTools(server: McpServer, options: ModelToolOptio
       try {
         const parsed = readOperations.safeParse(args);
         if (!parsed.success) {
-          throw invalidArgument('请指定工作簿。读取范围时还须指定工作表及有效的行列范围。');
+          throw invalidArgument(
+            '请指定工作簿。读取范围时还须指定工作表及有效的行列范围。读取备注时请提供 noteId。',
+          );
         }
 
         return {

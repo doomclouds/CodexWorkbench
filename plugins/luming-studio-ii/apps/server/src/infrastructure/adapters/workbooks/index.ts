@@ -6,8 +6,14 @@ import type {
 } from '../../../modules/workbooks/ports/index.js';
 import type { WorkbookSnapshot } from '../../../modules/workbooks/domain/index.js';
 import type { SqliteConnection, SqliteDatabase } from '../../platform/index.js';
-import { workbookSchema } from './schema.js';
-import { activeWorkbook, recordWorkbookCommand, replayWorkbook } from './storage.js';
+import { workbookNoteStore } from './notes.js';
+import { ensureWorkbookRevisionTimestamp, workbookSchema } from './schema.js';
+import {
+  activeWorkbook,
+  listWorkbookRevisions,
+  recordWorkbookCommand,
+  replayWorkbook,
+} from './storage.js';
 import {
   createWorkbook,
   manageWorkbook,
@@ -16,15 +22,20 @@ import {
 } from './writes.js';
 
 export { readTrashedFolderWorkbooks } from './storage.js';
+export { createWorkbookCardPreviewReader } from './card-preview.js';
 export { changeFolderWorkbook, purgeWorkbook } from './writes.js';
 export { exportWorkbookXlsx } from './xlsx.js';
+export { exportWorkbookHtml } from './html.js';
 
 export function createWorkbookRepository(
   database: SqliteDatabase,
   rememberRestoredFolder: RememberRestoredWorkbookFolder,
   onCommitted?: () => void,
 ): WorkbookRepository {
-  database.write((connection) => connection.exec(workbookSchema));
+  database.write((connection) => {
+    connection.exec(workbookSchema);
+    ensureWorkbookRevisionTimestamp(connection);
+  });
 
   function write(
     command: CreateWorkbook | WriteWorkbook | ManageWorkbook,
@@ -50,9 +61,14 @@ export function createWorkbookRepository(
   }
 
   return {
+    ...workbookNoteStore(database),
     create: (command) => write(command, (connection) => createWorkbook(connection, command)),
     get: (actorId, workbookId, revision) =>
       database.read((connection) => activeWorkbook(connection, actorId, workbookId, revision)),
+    listRevisions: (actorId, workbookId, before, pageSize) =>
+      database.read((connection) =>
+        listWorkbookRevisions(connection, actorId, workbookId, before, pageSize),
+      ),
     update: (command) => write(command, (connection) => updateWorkbook(connection, command)),
     manage: (command) =>
       write(command, (connection) => manageWorkbook(connection, command, rememberRestoredFolder)),

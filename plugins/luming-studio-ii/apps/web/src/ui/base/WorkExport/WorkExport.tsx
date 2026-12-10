@@ -4,29 +4,25 @@ import { Button, type ButtonHandle } from '../Button/Button.js';
 import { StatusText } from '../StatusText/StatusText.js';
 import './WorkExport.css';
 
-export interface WorkExportProps {
-  readonly title: string;
+interface WorkExportFormat {
   readonly format: string;
   readonly description: string;
-  readonly icon?: ReactNode;
-  readonly onOpen?: () => void;
   readonly downloadLabel: string;
   readonly onDownload: (signal: AbortSignal) => Promise<string | void>;
 }
 
-export function WorkExport({
-  title,
-  format,
-  description,
-  icon,
-  onOpen,
-  downloadLabel,
-  onDownload,
-}: WorkExportProps) {
+export interface WorkExportProps {
+  readonly title: string;
+  readonly formats: readonly WorkExportFormat[];
+  readonly icon?: ReactNode;
+  readonly onOpen?: () => void;
+}
+
+export function WorkExport({ title, formats, icon, onOpen }: WorkExportProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busyFormat, setBusyFormat] = useState<string>();
   const [feedback, setFeedback] = useState<{ readonly message: string; readonly error: boolean }>();
-  const closeButton = useRef<ButtonHandle>(null);
+  const firstDownload = useRef<ButtonHandle>(null);
   const triggerButton = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | undefined>(undefined);
 
@@ -36,7 +32,7 @@ export function WorkExport({
     request.current?.abort();
     request.current = undefined;
     setAnchor(null);
-    setBusy(false);
+    setBusyFormat(undefined);
     setFeedback(undefined);
   }
 
@@ -50,14 +46,14 @@ export function WorkExport({
     setAnchor(button);
   }
 
-  async function handleDownload() {
+  async function handleDownload({ format, onDownload }: WorkExportFormat) {
     if (request.current) {
       return;
     }
 
     const controller = new AbortController();
     request.current = controller;
-    setBusy(true);
+    setBusyFormat(format);
     setFeedback(undefined);
     try {
       const message = await onDownload(controller.signal);
@@ -72,7 +68,7 @@ export function WorkExport({
     } finally {
       if (request.current === controller) {
         request.current = undefined;
-        setBusy(false);
+        setBusyFormat(undefined);
       }
     }
   }
@@ -97,31 +93,35 @@ export function WorkExport({
         align="end"
         arrow
         label="分享与导出"
-        onRequestClose={handleClose}
-        initialFocus={() => closeButton.current?.focus()}
-        restoreFocus={() => {
-          const trigger = triggerButton.current;
-          const document = trigger?.ownerDocument;
-          if (document?.activeElement === document?.body) {
-            trigger?.focus({ preventScroll: true });
+        dismissOnFocusOutside
+        onRequestClose={(reason) => {
+          handleClose();
+          if (reason === 'escape') {
+            triggerButton.current?.focus({ preventScroll: true });
           }
         }}
+        initialFocus={() => firstDownload.current?.focus()}
       >
         <section className="work-export">
           <header>
             <h2>{title}</h2>
-            <Button ref={closeButton} label="关闭分享" variant="ghost" onActivate={handleClose} />
           </header>
-          <div className="work-export__format">
-            <strong>{format}</strong>
-            <p>{description}</p>
-          </div>
-          <Button
-            label={downloadLabel}
-            variant="primary"
-            busy={busy}
-            onActivate={() => void handleDownload()}
-          />
+          {formats.map((item, index) => (
+            <div className="work-export__option" key={item.format}>
+              <div className="work-export__format">
+                <strong>{item.format}</strong>
+                <p>{item.description}</p>
+              </div>
+              <Button
+                ref={index === 0 ? firstDownload : null}
+                label={item.downloadLabel}
+                variant="primary"
+                busy={busyFormat === item.format}
+                disabled={busyFormat !== undefined && busyFormat !== item.format}
+                onActivate={() => void handleDownload(item)}
+              />
+            </div>
+          ))}
           {feedback && (
             <StatusText
               message={feedback.message}

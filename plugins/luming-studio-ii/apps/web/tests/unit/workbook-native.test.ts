@@ -153,3 +153,76 @@ test('restores native numeric strings as numbers without changing explicit text 
     '1e-999',
   ]);
 });
+
+test('saves multiline native text and reapplies inline formatting to the current scalar', () => {
+  const prior = source[0]!;
+  const [sheet] = replaceFromNativeWorkbook(
+    source,
+    [
+      {
+        id: prior.sheetId,
+        name: prior.name,
+        celldata: [
+          {
+            r: 1,
+            c: 0,
+            v: {
+              bl: 1,
+              ct: {
+                fa: '@',
+                t: 'inlineStr',
+                s: [
+                  { v: '第一行\r\n', fc: '#165442' },
+                  { v: '第二行 😊', it: 1 },
+                ],
+              },
+            },
+          },
+          { r: 2, c: 0, v: { v: '导入原值\r\n保持行尾', ct: { fa: '@', t: 'inlineStr' } } },
+        ],
+      },
+    ],
+    () => 'new',
+  ).sheets;
+
+  if (!sheet) {
+    throw new Error('Fixture has no sheet.');
+  }
+
+  expect(sheet.rows[0]?.values[0]).toBe('第一行\n第二行 😊');
+  expect(sheet.rows[1]?.values[0]).toBe('导入原值\r\n保持行尾');
+  expect(sheet.nativeJson).not.toContain('第一行');
+  expect(sheet.nativeJson).not.toContain('第二行');
+  const [native] = buildNativeWorkbook([sheet]);
+  expect(native?.celldata?.find(({ r, c }) => r === 1 && c === 0)?.v).toMatchObject({
+    bl: 1,
+    ct: {
+      s: [
+        { v: '第一行\n', fc: '#165442' },
+        { v: '第二行 😊', it: 1 },
+      ],
+    },
+  });
+  expect(native?.celldata?.find(({ r, c }) => r === 2 && c === 0)?.v).toMatchObject({
+    v: '导入原值\r\n保持行尾',
+    ct: { fa: '@', t: 's' },
+  });
+
+  const [updated] = buildNativeWorkbook([
+    {
+      ...sheet,
+      rows: [
+        { rowId: 'opening', values: ['换成 👩🏽‍💻\n新文字又加长了一点'] },
+        { rowId: 'settlement', values: [52] },
+      ],
+    },
+  ]);
+  expect(updated?.celldata?.find(({ r, c }) => r === 1 && c === 0)?.v).toMatchObject({
+    ct: {
+      s: [{ v: '换成 👩🏽‍💻', fc: '#165442' }, { v: '\n新文字又', it: 1 }, { v: '加长了一点' }],
+    },
+  });
+  const number = updated?.celldata?.find(({ r, c }) => r === 2 && c === 0)?.v;
+  expect(number?.v).toBe(52);
+  expect(number?.ct).toBeUndefined();
+});

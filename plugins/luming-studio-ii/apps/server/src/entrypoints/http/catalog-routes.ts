@@ -21,10 +21,12 @@ import type {
 } from '../../modules/catalog/application/index.js';
 import { WhiteboardAccessError } from '../../modules/whiteboard/application/index.js';
 import {
+  catalogWorkbookPreviews,
   createCatalogFolderRoutes,
   requireLocalCatalogActor,
   toBoardSummary,
   toCatalogWorkCase,
+  type CatalogWorkbookPreviewReader,
 } from './catalog-folder-routes.js';
 import {
   catalogWorkKind,
@@ -152,6 +154,7 @@ export const boardCreateRoutePath =
 export function createCatalogRoutes(
   application: CatalogApplication,
   changes?: CatalogChangeEvents,
+  readPreviews?: CatalogWorkbookPreviewReader,
 ): readonly RouteEntry[] {
   const {
     listBoards,
@@ -167,7 +170,7 @@ export function createCatalogRoutes(
   } = BoardCatalogService.method;
 
   return [
-    ...createCatalogFolderRoutes(application),
+    ...createCatalogFolderRoutes(application, readPreviews),
     ...createProjectCatalogRoutes(application, changes),
     ...createFolderLifecycleRoutes(application),
     ...createCatalogPreferenceRoutes(application),
@@ -229,10 +232,13 @@ export function createCatalogRoutes(
         purposeIds: request.purposeIds.length ? request.purposeIds : undefined,
         tagFilter: readTagFilter(request.tagFilter),
       });
+      const previews = request.includeWorkbookPreviews
+        ? catalogWorkbookPreviews(readPreviews, actor.id, result.items)
+        : undefined;
 
       return {
         items: result.items.map((work) => ({
-          item: toCatalogWorkCase(work),
+          item: toCatalogWorkCase(work, previews),
           trashedAtMillis: work.trashedAtMillis,
         })),
         nextCursor: result.nextCursor,

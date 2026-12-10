@@ -186,9 +186,16 @@ export async function openOfflineHtml(page, download, testInfo, filename) {
 
   try {
     const offline = await context.newPage();
+    const requests = [];
+    offline.on("request", (request) => {
+      if (/^https?:/u.test(request.url())) {
+        requests.push(request.url());
+      }
+    });
     await offline.goto(pathToFileURL(path).href);
     return {
       offline,
+      requests,
       close: () => context.close(),
       frame: offline.frameLocator('iframe[title="HTML 页面内容"]'),
     };

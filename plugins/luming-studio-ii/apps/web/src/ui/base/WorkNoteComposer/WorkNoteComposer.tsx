@@ -25,6 +25,7 @@ export interface WorkNoteComposerProps {
   readonly disabled: boolean;
   readonly cancelDisabled?: boolean;
   readonly focusOnMount?: boolean;
+  readonly formless?: boolean;
   readonly variant?: 'create' | 'reply' | 'edit';
   readonly resolved?: boolean;
   readonly attachment?:
@@ -53,6 +54,7 @@ export function WorkNoteComposer({
   disabled,
   cancelDisabled = disabled,
   focusOnMount,
+  formless = false,
   variant = 'create',
   resolved = false,
   attachment,
@@ -62,7 +64,10 @@ export function WorkNoteComposer({
   const tooLong = length > maximumLength;
   const ready = length > 0 && !tooLong && !disabled && !submitDisabled;
   const editing = variant === 'edit';
-  const placeholder = variant === 'reply' && resolved ? '回复以重新打开…' : placeholders[variant];
+  const placeholder = composerPlaceholder(variant, resolved);
+  const Container = formless ? 'div' : 'form';
+  const submitType = formless ? 'button' : 'submit';
+  const activateSubmit = formless ? submit : undefined;
 
   useLayoutEffect(() => {
     if (focusOnMount) {
@@ -70,11 +75,15 @@ export function WorkNoteComposer({
     }
   }, [focusOnMount]);
 
-  function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function submit() {
     if (ready) {
       onSubmit();
     }
+  }
+
+  function handleSubmit(event: SyntheticEvent) {
+    event.preventDefault();
+    submit();
   }
 
   function handleSubmitKey(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -93,7 +102,11 @@ export function WorkNoteComposer({
     }
     if (event.key === 'Enter' && !event.shiftKey && !editing) {
       event.preventDefault();
-      event.currentTarget.form?.requestSubmit();
+      if (formless) {
+        submit();
+      } else {
+        event.currentTarget.form?.requestSubmit();
+      }
     }
   }
 
@@ -118,7 +131,11 @@ export function WorkNoteComposer({
         </>
       )}
       {notice}
-      <form className="work-note-composer" data-variant={variant} onSubmit={handleSubmit}>
+      <Container
+        className="work-note-composer"
+        data-variant={variant}
+        onSubmit={formless ? undefined : handleSubmit}
+      >
         <textarea
           ref={input}
           aria-label={label}
@@ -154,23 +171,34 @@ export function WorkNoteComposer({
             <Button label="取消" variant="ghost" onActivate={onCancel} disabled={cancelDisabled} />
           )}
           {editing ? (
-            <Button label={submitLabel} variant="primary" type="submit" disabled={!ready} />
+            <Button
+              label={submitLabel}
+              variant="primary"
+              type={submitType}
+              onActivate={activateSubmit}
+              disabled={!ready}
+            />
           ) : (
             <button
-              type="submit"
+              type={submitType}
               className="work-note-composer-submit"
               aria-label={submitLabel}
               title={submitLabel}
               disabled={!ready}
+              onClick={activateSubmit}
             >
               {submitIcon}
             </button>
           )}
         </div>
-      </form>
+      </Container>
     </>
   );
 }
 
 const placeholders = { create: '添加备注…', reply: '回复…', edit: '' };
 const composerRows = { create: 2, reply: 1, edit: 3 };
+
+function composerPlaceholder(variant: keyof typeof placeholders, resolved: boolean) {
+  return variant === 'reply' && resolved ? '回复以重新打开…' : placeholders[variant];
+}

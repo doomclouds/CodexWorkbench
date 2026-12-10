@@ -147,6 +147,7 @@ async function verifyAppTools(client) {
   ];
   assert.deepEqual(tools.map(({ name }) => name).sort(), expectedTools);
   const projectInputs = {
+    artifact_context: ['boardId', 'workbookId', 'sheetId', 'address', 'revision'],
     artifact_list: ['projectId', 'purposeIds', 'tagFilter', 'kinds'],
     artifact_tag_list: ['projectId', 'workKind', 'workId', 'pageSize', 'offset'],
     artifact_manage: ['projectId', 'hostRef', 'purposeNames', 'tagIds'],
@@ -154,7 +155,7 @@ async function verifyAppTools(client) {
     folder_manage: ['action', 'projectId', 'recursive', 'expectedVersion', 'batchId'],
     html_page_manage: ['action', 'projectId', 'hostRef', 'purposeNames', 'tagIds'],
     html_page_read: ['action', 'pageId', 'revision'],
-    workbook_export: ['workbookId', 'revision'],
+    workbook_export: ['workbookId', 'revision', 'format'],
     workbook_manage: [
       'action',
       'projectId',
@@ -1008,7 +1009,7 @@ async function protocolSmoke(client, dataRoot, install) {
   await verifyWorkbenchWorks(rpc, closed, pageId, pageSource);
   await verifyFolderPurge(client, rpc, closed.folderId);
   const workbook = await verifyWorkbookModelTools(client);
-  await verifyWorkbookPanel(rpc, workbook);
+  await verifyWorkbookPanel(client, rpc, workbook);
   const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
   await verifyFolderRoundtrip(client, rpc, boardId);
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
@@ -1071,6 +1072,14 @@ async function verifyWorkbookModelTools(client) {
   );
   const { artifacts } = await call('artifact_list', { kinds: ['workbook'], query: workbook.title });
   assert.equal(artifacts[0]?.id, workbookId);
+  const context = await call('artifact_context', {
+    workbookId,
+    sheetId,
+    address: 'A1:B3',
+    revision: updated.workbook.revision,
+  });
+  assert.equal(context.revision, updated.workbook.revision);
+  assert.equal(context.sheets[0]?.csv, '字段号,说明\r\n07,新说明\r\n12,保留说明');
   const receipt = await call('workbook_export', {
     workbookId,
     revision: updated.workbook.revision,
@@ -1080,10 +1089,17 @@ async function verifyWorkbookModelTools(client) {
   const downloaded = await readFile(receipt.downloadPath);
   assert.equal(downloaded.length, receipt.size);
   assert.equal(downloaded.subarray(0, 2).toString(), 'PK');
+  const html = await call('workbook_export', {
+    workbookId,
+    revision: updated.workbook.revision,
+    format: 'html',
+  });
+  assert.equal(html.mimeType, 'text/html');
+  assert.match(await readFile(html.downloadPath, 'utf8'), /新说明/);
   return updated.workbook;
 }
 
-async function verifyWorkbookPanel(rpc, { workbookId, revision, sheets }) {
+async function verifyWorkbookPanel(client, rpc, { workbookId, revision, sheets }) {
   const { WorkbookService } = requireServer(
     '@codexworkbench/luming-studio-ii-contracts/workbooks/service',
   );
@@ -1104,6 +1120,26 @@ async function verifyWorkbookPanel(rpc, { workbookId, revision, sheets }) {
   const file = await rpc(WorkbookService, exportWorkbook, saved);
   assert.match(file.fileName, /\.xlsx$/u);
   assert.equal(Buffer.from(file.content.subarray(0, 2)).toString(), 'PK');
+  const history = await rpc(WorkbookService, WorkbookService.method.listWorkbookRevisions, {
+    workbookId,
+    pageSize: 2,
+  });
+  assert.deepEqual(
+    history.revisions.map((entry) => entry.revision),
+    [saved.revision, 0n],
+  );
+  const { note } = await rpc(WorkbookService, WorkbookService.method.createWorkbookNote, {
+    ...saved,
+    sheetId: sheets[0].sheetId,
+    ranges: [{ startRow: 1, endRow: 2, startColumn: 0, endColumn: 1 }],
+    text: '请复核说明',
+    commandId: 'packaged-workbook-review',
+  });
+  const read = await client.callTool({
+    name: 'workbook_read',
+    arguments: { action: 'note', workbookId, noteId: note.noteId },
+  });
+  assert.equal(read.structuredContent?.data?.note?.text, note.text);
 }
 
 async function verifyClosedWorkbenchHtmlPage(client, folderId) {

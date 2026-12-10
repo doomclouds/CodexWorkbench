@@ -159,9 +159,9 @@ function readHtmlPage({
   };
 }
 
-function readWorkbook({ workbookId, ...value }: WireWorkbookSummary) {
+function readWorkbook({ workbookId, preview, ...value }: WireWorkbookSummary) {
   const { pageId, ...summary } = readHtmlPage({ ...value, pageId: workbookId });
-  return { ...summary, workbookId: pageId };
+  return { ...summary, workbookId: pageId, ...(preview && { preview }) };
 }
 
 function readWorkItem({ item, trashedAtMillis }: WireWorkItem): CatalogWorkItem {
@@ -198,6 +198,7 @@ export async function listCatalogWorks(
     {
       ...listInput(scope),
       trashed,
+      includeWorkbookPreviews: !trashed && input.includeWorkbooks,
       kinds: input.workKind ? [workKinds[input.workKind]] : [],
       tagFilter: tagFilter && writeTagFilter(tagFilter),
     },
@@ -447,7 +448,12 @@ function createCatalogFolderService(post: CatalogPost): CatalogFolderService {
 
   return {
     async listFolder(input, signal) {
-      const { path, items, nextOffset } = await request(post, listFolder, input, signal);
+      const { path, items, nextOffset } = await request(
+        post,
+        listFolder,
+        { ...input, includeWorkbookPreviews: input.includeWorkbooks },
+        signal,
+      );
 
       return {
         path: path.map((folder) => readFolder(folder)),

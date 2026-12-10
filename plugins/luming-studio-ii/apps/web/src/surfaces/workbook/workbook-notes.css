@@ -1,0 +1,60 @@
+.workbook-notes {
+  display: grid;
+  gap: 0.65rem;
+  min-inline-size: 0;
+}
+
+.workbook-notes p {
+  margin: 0;
+}
+
+.workbook-note-meta {
+  color: var(--studio-ui-muted, GrayText);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.workbook-note-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.workbook-note-list {
+  display: grid;
+  gap: 0.4rem;
+  max-block-size: 55vh;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workbook-note-list button {
+  display: grid;
+  gap: 0.3rem;
+  inline-size: 100%;
+  border: 1px solid var(--studio-ui-border, ButtonBorder);
+  border-radius: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.workbook-note-list span {
+  color: var(--studio-ui-muted, GrayText);
+  font-size: 0.8rem;
+}
+
+.workbook-note-list button:hover {
+  background: var(--studio-ui-hover, ButtonFace);
+}
+
+.workbook-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 0.5rem;
+}

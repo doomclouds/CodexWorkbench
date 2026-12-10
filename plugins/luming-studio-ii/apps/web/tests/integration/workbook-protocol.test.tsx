@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import {
+  ExportWorkbookRequestSchema,
   UpdateWorkbookRequestSchema,
   WorkbookChartType,
+  WorkbookExportFormat,
   WorkbookService,
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import {
@@ -106,4 +108,22 @@ test('encodes editor formulas separately from old text and restores chart defini
     chart,
     { ...chart, id: 'legacy', position: { row: 4, column: 2, offsetX: 0, offsetY: 0 } },
   ]);
+});
+
+test('gives an actionable error when the downloaded HTML would be too large', async () => {
+  const requestError = Object.assign(new Error('HTTP 413'), { status: 413 });
+  const service = createWorkbookService(async (path, request) => {
+    expect(path).toBe('/luming.studio.v1.WorkbookService/ExportWorkbook');
+    expect(fromBinary(ExportWorkbookRequestSchema, request)).toMatchObject({
+      workbookId: 'workbook',
+      revision: 0n,
+      format: WorkbookExportFormat.HTML,
+    });
+
+    throw requestError;
+  });
+
+  await expect(
+    service.export({ workbookId: 'workbook', revision: 0n, format: 'html' }),
+  ).rejects.toThrow('请改用 Excel 下载或缩小工作簿。');
 });

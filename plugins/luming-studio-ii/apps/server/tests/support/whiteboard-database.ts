@@ -91,6 +91,17 @@ export function emulateFolderPurgeReceiptsWithoutDeleteSignature(path: string) {
   }
 }
 
+export function emulateWorkbookRevisionsWithoutTimestamps(path: string) {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) =>
+      connection.exec('ALTER TABLE workbook_revisions DROP COLUMN updated_at_millis'),
+    );
+  } finally {
+    database.close();
+  }
+}
+
 export function setFolderPurgeReceiptFailure(path: string, enabled: boolean) {
   const database = openSqliteDatabase(path);
   try {

@@ -1,13 +1,5 @@
 import { usePreviewDismiss } from './use-preview-dismiss.js';
-import {
-  ArrowLeft,
-  ChevronDown,
-  Clock3,
-  MessageSquare,
-  Monitor,
-  Share,
-  Smartphone,
-} from 'lucide-react';
+import { ChevronDown, Clock3, MessageSquare, Monitor, Share, Smartphone } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   HtmlPageNote,
@@ -48,18 +40,6 @@ export interface HtmlPageSurfaceProps {
   ) => Promise<void>;
   readonly draftMode?: 'copy' | 'attach';
   readonly download?: RequestWorkDownload | undefined;
-}
-
-function Back({ onBack }: Pick<HtmlPageSurfaceProps, 'onBack'>) {
-  return (
-    <Button
-      label="返回工作台"
-      icon={<ArrowLeft size={20} />}
-      iconOnly
-      variant="ghost"
-      onActivate={onBack}
-    />
-  );
 }
 
 type ReadyState = Extract<ReturnType<typeof useHtmlPage>['state'], { kind: 'ready' }>;
@@ -247,6 +227,7 @@ function HtmlPageViewer({
   function trigger(kind: Menu, label: string, content: ReactNode) {
     return (
       <button
+        className={kind === 'history' ? 'work-history-trigger' : 'html-control'}
         type="button"
         title={label}
         aria-label={label}
@@ -291,6 +272,22 @@ function HtmlPageViewer({
           )}
         {trigger('history', '版本历史', <Clock3 />)}
 
+        {!page.starter && download && service.exportHtml && (
+          <WorkExport
+            key={String(revision)}
+            title={entry.title}
+            formats={[
+              {
+                format: 'HTML 页面 (.html)',
+                description: '下载 r' + String(revision) + ' 的保存内容，可离线打开。',
+                downloadLabel: '下载 HTML',
+                onDownload: handleDownload,
+              },
+            ]}
+            icon={<Share size={16} aria-hidden="true" />}
+            onOpen={handleOpenExport}
+          />
+        )}
         {!page.starter && (
           <WorkNoteTools
             annotationIcon={<MessageSquare fill={notes === 'select' ? 'currentColor' : 'none'} />}
@@ -304,18 +301,6 @@ function HtmlPageViewer({
             onList={(anchor) => handleNotes('list', anchor)}
           />
         )}
-        {!page.starter && download && service.exportHtml && (
-          <WorkExport
-            key={String(revision)}
-            title={entry.title}
-            format="HTML 页面 (.html)"
-            description={'下载 r' + String(revision) + ' 的保存内容，可离线打开。'}
-            downloadLabel="下载 HTML"
-            icon={<Share size={16} aria-hidden="true" />}
-            onOpen={handleOpenExport}
-            onDownload={handleDownload}
-          />
-        )}
       </>
     );
 
@@ -323,7 +308,7 @@ function HtmlPageViewer({
       <>
         <div className="html-controls">
           <WorkHeader
-            leading={<Back onBack={onBack} />}
+            onBack={onBack}
             title={entry.title}
             titleLabel="HTML 页面名称"
             titleEditor={
@@ -504,7 +489,7 @@ function Loader(props: HtmlPageSurfaceProps & { service: HtmlPageService }) {
 
   return (
     <>
-      <WorkHeader leading={<Back onBack={props.onBack} />} title="HTML 页面" />
+      <WorkHeader onBack={props.onBack} title="HTML 页面" />
       {state.kind === 'error' ? (
         <div className="studio-html-page__status" role="alert">
           {state.message}
@@ -524,7 +509,7 @@ export function HtmlPageSurface(props: HtmlPageSurfaceProps) {
         <Loader key={props.pageId} {...props} service={props.service} />
       ) : (
         <>
-          <WorkHeader title="HTML 页面" leading={<Back onBack={props.onBack} />} />
+          <WorkHeader title="HTML 页面" onBack={props.onBack} />
           <p role="alert">当前无法打开 HTML 页面。</p>
         </>
       )}

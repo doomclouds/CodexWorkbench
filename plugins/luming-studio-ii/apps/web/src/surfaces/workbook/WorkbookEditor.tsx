@@ -2,25 +2,36 @@ import { Workbook, type WorkbookInstance } from '@fortune-sheet/react';
 import type { Hooks, Op, Selection, Sheet } from '@fortune-sheet/core';
 import {
   useCallback,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type KeyboardEvent,
+  type Ref,
+  type WheelEvent,
 } from 'react';
 import { JapaneseYen, Plus, SquarePen } from 'lucide-react';
 import { readNativeCellValue, renameFormulaSheetReferences } from '../../data/workbooks/editor.js';
-import type { WorkbookChart } from '../../data/workbooks/index.js';
+import type { WorkbookChart, WorkbookNoteTarget } from '../../data/workbooks/index.js';
 import { Button, Dialog, Tabs, TextField } from '../../ui/base/index.js';
 import { WorkbookChartLayer, WorkbookChartToolbar } from './WorkbookCharts.js';
 import { useWorksheetCharts } from './use-worksheet-viewport.js';
-import { worksheetGrid } from './worksheet-geometry.js';
+import { worksheetGrid, type WorksheetRowLayout } from './worksheet-geometry.js';
 import { buildDecimalEdits, type DecimalShift } from './workbook-decimal.js';
 import '@fortune-sheet/react/dist/index.css';
 
 type Charts = Readonly<Record<string, readonly WorkbookChart[]>>;
 type Area = WorkbookChart['source'];
 type NamedSheet = { readonly type: 'add' | 'rename'; readonly name: string };
+
+export interface WorkbookNoteSelection {
+  read(): WorkbookNoteTarget | undefined;
+  show(target: WorkbookNoteTarget): boolean;
+  focus(): void;
+}
 
 interface EditorProps {
   readonly initial: Sheet[];
@@ -30,6 +41,9 @@ interface EditorProps {
   readonly createId: () => string;
   readonly onChange: (sheets: Sheet[], charts: Charts) => void;
   readonly onDraftChange: (dirty: boolean) => void;
+  readonly noteSelection?: Ref<WorkbookNoteSelection>;
+  readonly noteDestination?: WorkbookNoteTarget | undefined;
+  readonly onAddNote?: ((target: WorkbookNoteTarget) => void) | undefined;
 }
 
 const toolbarItems = [
@@ -37,6 +51,9 @@ const toolbarItems = [
   'redo',
   '|',
   'format',
+  'studio-renminbi',
+  'studio-decimal-decrease',
+  'studio-decimal-increase',
   '|',
   'font',
   'font-size',
@@ -68,6 +85,7 @@ const cellMenu = [
 ];
 const headingMenu = ['copy', 'paste', '|', 'clear', 'set-row-height', 'set-column-width'];
 const filters = ['filter-by-value', 'filter-by-color'];
+const addNoteKey = 'studio-add-note';
 const sheetNameLimit = 31;
 
 function columnNumber(letters: string) {
@@ -134,6 +152,14 @@ function selectionArea(selection: Selection): Area | undefined {
   };
 }
 
+function noteTarget(
+  sheetId: string | undefined,
+  selection: readonly Selection[],
+): WorkbookNoteTarget | undefined {
+  const ranges = selection.map(selectionArea).filter((range) => range !== undefined);
+  return sheetId && ranges.length ? { sheetId, ranges } : undefined;
+}
+
 function editorInput(target: EventTarget) {
   return (
     target instanceof HTMLElement &&
@@ -141,6 +167,17 @@ function editorInput(target: EventTarget) {
       '.fortune-fx-input, .luckysheet-rich-text-editor, .fortune-sheet-overlay [contenteditable="true"]',
     )
   );
+}
+
+function handleCellWheel(event: WheelEvent<HTMLDivElement>) {
+  if (event.ctrlKey || event.metaKey || !(event.target instanceof Element)) {
+    return;
+  }
+
+  const input = event.target.closest<HTMLElement>('.luckysheet-cell-input');
+  if (input && (input.scrollHeight > input.clientHeight || input.scrollWidth > input.clientWidth)) {
+    event.stopPropagation();
+  }
 }
 
 function resolveCell(sheet: Sheet | undefined, row: number, column: number) {
@@ -174,6 +211,9 @@ export function WorkbookEditor({
   createId,
   onChange,
   onDraftChange,
+  noteSelection,
+  noteDestination,
+  onAddNote,
 }: EditorProps) {
   const workbook = useRef<WorkbookInstance>(null);
   const engine = useRef<HTMLDivElement>(null);
@@ -187,6 +227,7 @@ export function WorkbookEditor({
   const [addressDraft, setAddressDraft] = useState<string>();
   const [problem, setProblem] = useState('');
   const [naming, setNaming] = useState<NamedSheet>();
+  const [rowLayout, setRowLayout] = useState<WorksheetRowLayout>();
   const nativeMutation = useRef(false);
   const draft = useRef(false);
   const nextSheet = useRef<{ readonly id: string; readonly name: string } | undefined>(undefined);
@@ -197,8 +238,55 @@ export function WorkbookEditor({
     [active],
   );
   const { viewport, minimumPosition, getCellPosition, getPositionAt, handleScroll } =
-    useWorksheetCharts(engine, selectedId, active);
+    useWorksheetCharts(engine, selectedId, active, rowLayout);
   const [deferredSheet, setDeferredSheet] = useState<string>();
+  const pendingNote = useRef(noteDestination);
+
+  function revealNote(target: WorkbookNoteTarget) {
+    const instance = workbook.current;
+    const first = target.ranges[0];
+    if (!instance || !first || draft.current) {
+      return false;
+    }
+    if (!instance.getAllSheets().some(({ id }) => id === target.sheetId)) {
+      return false;
+    }
+
+    activate(target.sheetId);
+    const selection = target.ranges.map((range) => ({
+      row: [range.startRow, range.endRow],
+      column: [range.startColumn, range.endColumn],
+    }));
+    instance.setSelection(selection, { id: target.sheetId });
+    requestAnimationFrame(() => {
+      workbook.current?.scroll({ targetRow: first.startRow, targetColumn: first.startColumn });
+      focusWorksheet();
+    });
+
+    return true;
+  }
+
+  useImperativeHandle(noteSelection, () => ({
+    read() {
+      return noteTarget(selectedId, workbook.current?.getSelection() ?? []);
+    },
+    show: revealNote,
+    focus: focusWorksheet,
+  }));
+
+  const revealPendingNote = useEffectEvent(() => {
+    const target = pendingNote.current;
+    if (target && revealNote(target)) {
+      pendingNote.current = undefined;
+    }
+  });
+
+  useEffect(() => {
+    if (pendingNote.current) {
+      const frame = requestAnimationFrame(() => revealPendingNote());
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [sheets]);
 
   const setDraft = useCallback(
     (dirty: boolean) => {
@@ -217,7 +305,13 @@ export function WorkbookEditor({
     setSelectedId(id);
     setSelection(native ? selectionArea(native) : undefined);
   }, []);
-  const hooks = useMemo<Hooks>(() => ({ afterSelectionChange: handleSelect }), [handleSelect]);
+  const handleRowLayout = useCallback((sheetId: string, zoom: number, edges: readonly number[]) => {
+    setRowLayout({ sheetId, zoom, edges });
+  }, []);
+  const hooks = useMemo<Hooks>(
+    () => ({ afterSelectionChange: handleSelect, afterRowLayout: handleRowLayout }),
+    [handleSelect, handleRowLayout],
+  );
 
   const handleOperation = useCallback((operations: Op[]) => {
     if (operations.length > 0) {
@@ -485,6 +579,7 @@ export function WorkbookEditor({
         }}
         onKeyDownCapture={handleEditorKey}
         onScrollCapture={handleScroll}
+        onWheelCapture={handleCellWheel}
       >
         <Workbook
           ref={workbook}
@@ -524,7 +619,24 @@ export function WorkbookEditor({
             },
           ]}
           headerContextMenu={headingMenu}
-          cellContextMenu={cellMenu}
+          cellContextMenu={onAddNote ? [...cellMenu, addNoteKey] : cellMenu}
+          customCellContextMenuItems={
+            onAddNote
+              ? [
+                  {
+                    key: addNoteKey,
+                    label: '添加备注',
+                    disabled: cellDraft,
+                    onClick: (sheetId, selection) => {
+                      const target = noteTarget(sheetId, selection);
+                      if (target && !draft.current) {
+                        onAddNote(target);
+                      }
+                    },
+                  },
+                ]
+              : undefined
+          }
           filterContextMenu={filters}
           hooks={hooks}
           onChange={handleChange}

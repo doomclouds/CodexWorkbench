@@ -23,6 +23,12 @@ interface AxisSettings {
   readonly hidden?: DimensionMap | undefined;
 }
 
+export interface WorksheetRowLayout {
+  readonly sheetId: string;
+  readonly zoom: number;
+  readonly edges: readonly number[];
+}
+
 interface WorksheetAxis {
   readonly offsets: readonly number[];
   readonly frozenCount: number;
@@ -72,11 +78,18 @@ export const worksheetGrid = {
   columnWidth: 112,
 };
 
-function measureAxis(settings: AxisSettings, scale: number): WorksheetAxis {
+function measureAxis(
+  settings: AxisSettings,
+  scale: number,
+  renderedEdges?: readonly number[],
+): WorksheetAxis {
   const offsets = [0];
   let size = 0;
   for (let index = 0; index < settings.count; index += 1) {
-    if (settings.hidden?.[index] == null) {
+    const rendered = renderedEdges?.[index];
+    if (rendered !== undefined) {
+      size = rendered;
+    } else if (settings.hidden?.[index] == null) {
       const length = settings.sizes?.[index] || settings.length;
       size += Math.round((length + 1) * scale);
     }
@@ -102,7 +115,10 @@ function frozenCount(frozen: WorksheetSheet['frozen'], axis: 'row' | 'column') {
   return (lastFrozen ?? 0) + 1;
 }
 
-export function measureWorksheetAxes(sheet: WorksheetSheet): WorksheetAxes {
+export function measureWorksheetAxes(
+  sheet: WorksheetSheet,
+  rowLayout?: WorksheetRowLayout,
+): WorksheetAxes {
   const { config, data } = sheet;
   const scale = sheet.zoomRatio || 1;
   return {
@@ -125,6 +141,7 @@ export function measureWorksheetAxes(sheet: WorksheetSheet): WorksheetAxes {
         hidden: config?.rowhidden,
       },
       scale,
+      scale === rowLayout?.zoom ? rowLayout.edges : undefined,
     ),
     scale,
   };

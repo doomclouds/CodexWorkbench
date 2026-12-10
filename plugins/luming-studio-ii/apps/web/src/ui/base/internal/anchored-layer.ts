@@ -19,6 +19,7 @@ interface AnchoredLayerOptions {
   placement?: OverlayPlacement;
   align?: OverlayAlignment;
   persistent?: boolean;
+  dismissOnFocusOutside?: boolean;
   escapeWithinLayer?: boolean;
   priority?: number;
   onRequestClose: (reason: OverlayCloseReason) => void;
@@ -102,6 +103,7 @@ export function useAnchoredLayer({
   placement = 'bottom',
   align,
   persistent = false,
+  dismissOnFocusOutside = false,
   escapeWithinLayer = persistent,
   priority = 0,
   onRequestClose,
@@ -146,6 +148,7 @@ export function useAnchoredLayer({
       priority,
       openingOrder,
       persistent,
+      dismissOnFocusOutside,
       escapeWithinLayer,
       dismiss: (reason) => requestClose(reason),
     });
@@ -154,7 +157,16 @@ export function useAnchoredLayer({
       disposeDismiss();
       disposePosition();
     };
-  }, [open, anchor, placement, align, persistent, escapeWithinLayer, priority]);
+  }, [
+    open,
+    anchor,
+    placement,
+    align,
+    persistent,
+    dismissOnFocusOutside,
+    escapeWithinLayer,
+    priority,
+  ]);
 
   return root;
 }
