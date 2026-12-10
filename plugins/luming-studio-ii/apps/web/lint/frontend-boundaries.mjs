@@ -48,6 +48,17 @@ const whiteboardData = resolve(sourceRoot, 'data/whiteboard');
 const whiteboardSceneReader = resolve(whiteboardData, 'scene-reader/index');
 const catalogData = resolve(sourceRoot, 'data/catalog');
 const htmlPageData = resolve(sourceRoot, 'data/html-pages');
+const workbookData = resolve(sourceRoot, 'data/workbooks');
+const workbookEditorData = resolve(workbookData, 'editor');
+const workDownloadData = resolve(sourceRoot, 'data/work-download');
+const htmlSurfaceFile = resolve(sourceRoot, 'surfaces/html-page/HtmlPageSurface.tsx');
+const workbookSurfaceFile = resolve(sourceRoot, 'surfaces/workbook/WorkbookSurface.tsx');
+const downloadImports = {
+  types: new Set(['RequestWorkDownload']),
+  values: new Set(['downloadWork']),
+};
+const htmlDownloadBuilder = { values: new Set(['buildHtmlDownload']) };
+const workbookFormulaReferences = { values: new Set(['renameFormulaSheetReferences']) };
 const archiveImportData = resolve(sourceRoot, 'data/archive-import');
 const feedbackData = resolve(sourceRoot, 'data/feedback');
 const sharingData = resolve(sourceRoot, 'data/sharing');
@@ -74,6 +85,23 @@ const suggestionsData = resolve(sourceRoot, 'data/suggestions');
 const whiteboardPage = resolve(sourceRoot, 'pages/whiteboard');
 const htmlPage = resolve(sourceRoot, 'pages/html-page');
 const htmlPageSurface = resolve(sourceRoot, 'surfaces/html-page');
+const workbookPage = resolve(sourceRoot, 'pages/workbook');
+const workbookSurface = resolve(sourceRoot, 'surfaces/workbook');
+const workbookEditor = resolve(workbookSurface, 'WorkbookEditor.tsx');
+const workbookSave = resolve(workbookSurface, 'use-workbook-save.ts');
+const workbookChartPlot = resolve(workbookSurface, 'WorkbookChartPlot.tsx');
+const workbookNative = resolve(workbookData, 'native.ts');
+const workbookNativeMetadata = resolve(workbookData, 'native-metadata.ts');
+const workbookNativeImports = {
+  types: new Set(['Cell', 'CellWithRowAndCol', 'Sheet']),
+  values: new Set(['update']),
+};
+const workbookCharts = new Set([
+  'echarts/core',
+  'echarts/charts',
+  'echarts/components',
+  'echarts/renderers',
+]);
 const guestShell = resolve(shellRoot, 'AppShell.tsx');
 const workbenchSurface = resolve(sourceRoot, 'surfaces/workbench');
 const recycleBinSurface = resolve(sourceRoot, 'surfaces/recycle-bin');
@@ -107,10 +135,20 @@ const iconSurfaces = new Set([
   guestJoinSurface,
   recycleBinSurface,
   htmlPageSurface,
+  workbookSurface,
 ]);
 const surfaceDataValues = new Map([
-  [resolve(editorSurface, 'suggestion-preview.tsx'), 'projectBoardChanges'],
-  [resolve(workbenchSurface, 'WorkbenchSurface.tsx'), 'createCatalogDirectory'],
+  [resolve(editorSurface, 'suggestion-preview.tsx'), ['projectBoardChanges']],
+  [resolve(workbenchSurface, 'WorkbenchSurface.tsx'), ['createCatalogDirectory']],
+  [workbookSurfaceFile, ['readNativeWorkbook']],
+  [workbookSave, ['replaceFromNativeWorkbook']],
+  [workbookEditor, ['readNativeCellValue', 'renameFormulaSheetReferences']],
+]);
+const catalogIdentityValues = new Set([
+  'catalogWorkId',
+  'catalogWorkKey',
+  'catalogWorkLabels',
+  'catalogWorkSummary',
 ]);
 const whiteboardDecoderImports = new Map([
   [
@@ -127,6 +165,7 @@ const roomDecoderImports = { ...sceneReaderImports, values: new Set(['readObject
 const injectedSurfacePorts = new Map([
   [workbenchSurface, catalogData],
   [htmlPageSurface, htmlPageData],
+  [workbookSurface, workbookData],
   [recycleBinSurface, catalogData],
   [editorSurface, whiteboardData],
   [exportSurface, whiteboardData],
@@ -199,12 +238,24 @@ function isProtocol(specifier) {
   return family === contractPackage || family === '@bufbuild/protobuf';
 }
 
-function allowedProtocol(specifier, owner, suite, file) {
+function allowedProtocol(specifier, owner, suite, file, node) {
   if (specifier === contractPackage + '/html-pages/preview') {
-    return file === resolve(htmlPageSurface, 'HtmlPagePreview.tsx');
+    return (
+      file === resolve(htmlPageSurface, 'HtmlPagePreview.tsx') ||
+      (file === resolve(htmlPageData, 'download.ts') &&
+        isNamedImportAllowed(node, htmlDownloadBuilder))
+    );
   }
 
   const test = protocolTestSuites.has(suite);
+  if (specifier === contractPackage + '/workbooks/service') {
+    return file === resolve(workbookData, 'protocol.ts') || test;
+  }
+  if (specifier === contractPackage + '/workbooks/formula-references') {
+    return (
+      stem(file) === workbookEditorData && isNamedImportAllowed(node, workbookFormulaReferences)
+    );
+  }
   if (protocolRuntimes.has(specifier)) {
     return owner?.layer === 'data' || test;
   }
@@ -215,14 +266,18 @@ function allowedProtocol(specifier, owner, suite, file) {
 }
 
 function publicEntry(file, owner) {
+  if (owner.root === workbookData && stem(file) === workbookEditorData) {
+    return true;
+  }
+
   return owner.layer === 'objects'
     ? isObjectEntry(file)
     : stem(file) === resolve(owner.root, 'index');
 }
 
 function isSurfaceDataValueImport(owner, file, node) {
-  const value = contains(editorSession, file)
-    ? 'createWhiteboardSession'
+  const values = contains(editorSession, file)
+    ? ['createWhiteboardSession']
     : surfaceDataValues.get(file);
 
   if (!importsRuntimeBinding(node)) {
@@ -233,9 +288,17 @@ function isSurfaceDataValueImport(owner, file, node) {
     (member) =>
       member.type === 'ImportSpecifier' &&
       (member.importKind === 'type' ||
-        member.imported.name === value ||
-        (owner.root === workbenchSurface && member.imported.name === 'defaultCatalogTagColor')),
+        values?.includes(member.imported.name) ||
+        allowsCatalogSurfaceValue(owner, member.imported.name)),
   );
+}
+
+function allowsCatalogSurfaceValue(owner, name) {
+  if (owner.root === workbenchSurface) {
+    return name === 'defaultCatalogTagColor' || catalogIdentityValues.has(name);
+  }
+
+  return owner.root === recycleBinSurface && catalogIdentityValues.has(name);
 }
 
 function guestShellImport(file, target, targetOwner, typeOnly) {
@@ -312,12 +375,60 @@ function allowsHtmlPageDependency(owner, targetOwner) {
   return targetOwner.root !== htmlPageData || owner.layer === applicationLayer;
 }
 
+function allowsWorkbookDependency(owner, targetOwner) {
+  if (targetOwner.root === workbookSurface) {
+    return owner.root === workbookPage;
+  }
+  if (owner.root === workbookPage || owner.root === workbookSurface) {
+    return targetOwner.layer === 'base' || targetOwner.root === workbookData;
+  }
+
+  return targetOwner.root !== workbookData || owner.layer === applicationLayer;
+}
+
+function allowsLayerDependency(owner, target, targetOwner, file, node) {
+  if (!dependencies.get(owner.layer)?.includes(targetOwner.layer)) {
+    return false;
+  }
+  if (targetOwner.root === workDownloadData && owner.layer === 'surfaces') {
+    return (
+      (file === htmlSurfaceFile || file === workbookSurfaceFile) &&
+      publicEntry(target, targetOwner) &&
+      isNamedImportAllowed(node, downloadImports)
+    );
+  }
+  if (extraWhiteboardSurfaces.has(targetOwner.root) && owner.root !== whiteboardPage) {
+    return false;
+  }
+
+  return (
+    allowsHtmlPageDependency(owner, targetOwner) && allowsWorkbookDependency(owner, targetOwner)
+  );
+}
+
+function allowsSurfaceData(owner, target, targetOwner, file, node, typeOnly) {
+  if (targetOwner.root === workDownloadData) {
+    return true;
+  }
+
+  const publicPort =
+    targetOwner.root === injectedSurfacePorts.get(owner.root) && publicEntry(target, targetOwner);
+
+  return (
+    publicPort &&
+    (typeOnly || (targetOwner.root !== workbookData && isSurfaceDataValueImport(owner, file, node)))
+  );
+}
+
 function allowedLocal(owner, target, targetOwner, file, node) {
   if (!targetOwner) {
     return false;
   }
   if (targetOwner.root === owner.root) {
     return true;
+  }
+  if (targetOwner.root === workbookData && stem(target) === workbookEditorData) {
+    return owner.root === workbookSurface && isSurfaceDataValueImport(owner, file, node);
   }
 
   const whiteboardAccess = whiteboardDataDependency(owner, target, targetOwner, file, node);
@@ -334,24 +445,14 @@ function allowedLocal(owner, target, targetOwner, file, node) {
   if (guestImport !== undefined) {
     return guestImport;
   }
-  if (!dependencies.get(owner.layer)?.includes(targetOwner.layer)) {
-    return false;
-  }
-  if (extraWhiteboardSurfaces.has(targetOwner.root) && owner.root !== whiteboardPage) {
-    return false;
-  }
-  if (!allowsHtmlPageDependency(owner, targetOwner)) {
+  if (!allowsLayerDependency(owner, target, targetOwner, file, node)) {
     return false;
   }
   if (owner.layer === 'pages' && targetOwner.layer === 'data') {
     return typeOnly && publicEntry(target, targetOwner);
   }
-
   if (owner.layer === 'surfaces' && targetOwner.layer === 'data') {
-    const publicPort =
-      targetOwner.root === injectedSurfacePorts.get(owner.root) && publicEntry(target, targetOwner);
-
-    return publicPort && (typeOnly || isSurfaceDataValueImport(owner, file, node));
+    return allowsSurfaceData(owner, target, targetOwner, file, node, typeOnly);
   }
 
   return publicEntry(target, targetOwner);
@@ -383,6 +484,23 @@ function allowedLibrary(owner, specifier, node, file) {
   }
   if (specifier === 'lucide-react') {
     return iconSurfaces.has(owner.root);
+  }
+  if (specifier === '@fortune-sheet/react' || specifier === '@fortune-sheet/react/dist/index.css') {
+    return file === workbookEditor;
+  }
+
+  if (specifier === '@fortune-sheet/core') {
+    if (file === workbookNative) {
+      return isNamedImportAllowed(node, workbookNativeImports);
+    }
+
+    const usesWorkbookTypes =
+      file === workbookEditor || file === workbookSave || file === workbookNativeMetadata;
+
+    return usesWorkbookTypes && isErasedModuleReference(node);
+  }
+  if (workbookCharts.has(specifier)) {
+    return file === workbookChartPlot;
   }
 
   if (specifier === 'react-dom' && owner.layer !== 'app') {
@@ -570,7 +688,7 @@ const contractBoundary = {
 
       const targets = referenceTargets(file, specifier);
       if (targets.length === 0 && isProtocol(specifier)) {
-        return allowedProtocol(written, owner, suite, context.physicalFilename) && !reexport
+        return allowedProtocol(written, owner, suite, context.physicalFilename, node) && !reexport
           ? undefined
           : 'protocol';
       }

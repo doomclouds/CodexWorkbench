@@ -1,13 +1,13 @@
 # 项目归属、标签和文件夹
 
-每件作品归入一个 Studio 项目，或留在「未归入项目」。普通文件夹记录作品的位置。一个项目里的白板和 HTML 共用标签，一件作品可以同时带有「设计原型」和「待评审」。
+每件作品归入一个 Studio 项目，或留在「未归入项目」。普通文件夹记录作品的位置。同一项目里的白板、HTML 页面和工作簿共用标签。一件作品可以同时带有「设计原型」和「待评审」。
 
 ## 从当前对话创建作品
 
 1. 已有用户指定的 Studio 项目 ID 时直接使用。用户说「当前项目」时，从宿主给出的当前聊天 ID 查对应的项目，再在项目清单中核对同一宿主的项目 ID 和名称。Codex 桌面的 `list_threads` 和 `list_projects` 可用于这次匹配。不要取最近的聊天、同名文件夹或 Git 根目录当作项目身份。
 2. 用 `project_catalog({action:"resolve",hostRef})` 解析已确认的宿主项目。`hostRef` 包含宿主提供的 `hostId`、`projectId`、`label`，有路径时可加 `path`。宿主的 `projectId` 位于 `hostRef` 中；其他鹿鸣工具顶层的 `projectId` 使用服务返回的 Studio ID。查询不会创建项目。已绑定且返回 `hostMetadataChanged:true` 时，先用 `project_sync({hostRef})` 同步刚核实的宿主名称和路径，再沿用原 Studio 项目 ID。宿主没有提供路径时保留原记录。身份不明且用户要求归入当前项目时，请用户从可辨认的候选项中选择。已确认在无项目聊天中创建时，可留在未归属目录。
-3. 创建白板用 `artifact_manage`，创建 HTML 用 `html_page_manage`。两者的 `create` 都使用稳定的 `commandId`。已绑定的项目可传 Studio 的 `projectId`，也可传已核对的 `hostRef`。返回 `unbound` 时用同一份宿主引用创建首件作品，作品和项目一起建档。无需先创建同名文件夹。读回创建回执中的项目和作品 ID。
-4. 已建档项目用 `tag_manage({action:"list",projectId})` 读取标签。创建白板或 HTML 时，用 `tagIds` 传已确认、仍启用的标签 ID。任务没有明确依据时可留空。首件作品建档后，用返回的项目 ID 读取标签，并按下文规则补齐归类。创建、查询和整理走后台工具，用户要求看界面时才打开工作台。
+3. 白板用 `artifact_manage` 创建，HTML 页面用 `html_page_manage`，工作簿用 `workbook_manage`。每次 `create` 使用稳定的 `commandId`，读回回执里的项目和作品 ID。工作簿归档时传已绑定的 Studio `projectId`。白板和 HTML 创建还可以传已核对的 `hostRef`，该引用返回 `unbound` 时会随首件作品建档。
+4. 已建档项目用 `tag_manage({action:"list",projectId})` 读取标签。创建时用 `tagIds` 传已确认、仍启用的标签 ID。任务没有明确依据时可留空。首件作品建档后，用返回的项目 ID 读取标签，并按下文规则补齐归类。创建、查询和整理走后台工具，用户要求看界面时才打开工作台。
 
 项目自动归属用于新建白板和 HTML。复制白板或导入备份仍按原入口创建，整理这些作品时按实际目录回读。
 
@@ -26,16 +26,16 @@
 
 ## 选择需求文件夹
 
-需求文件夹以具体功能或交付目标命名，例如「PPT 编辑器」。同一需求的白板和 HTML 可以放在一起。「设计原型」「需求梳理」用作作品的用途标签；只有用户明确要求按用途建目录时，才把它们建成文件夹。
+需求文件夹以具体功能或交付目标命名，例如「PPT 编辑器」。同一需求的作品可以放在一起。「设计原型」「需求梳理」用作作品的用途标签。只有用户明确要求按用途建目录时，才把它们建成文件夹。
 
 | 创建前已知的信息 | 保存位置 |
 | --- | --- |
 | 用户说「直接放在 Studio 2」或给了具体目录 | 在当前项目核对该目录，直接使用它的 `folderId`。 |
-| 用户在继续一个已有需求 | 从指定的父目录或项目根开始，用 `folder_list({projectId,folderId})` 查相关层级。查项目根时省略 `folderId`，下钻和按 `nextOffset` 翻页均保留项目 ID，以便同时找齐白板和 HTML。需求名称和路径能唯一定位，或用户已确认的同需求作品能指向唯一目录时，直接复用。仅有相似标题或相同用途不足以确定归属。 |
+| 用户在继续一个已有需求 | 从指定的父目录或项目根开始，用 `folder_list({projectId,folderId})` 查相关层级。查项目根时省略 `folderId`，下钻和按 `nextOffset` 翻页均保留项目 ID。需求名称和路径能唯一定位，或用户已确认的同需求作品能指向唯一目录时，直接复用。仅有相似标题或相同用途不足以确定归属。 |
 | 有多个合理的目标 | 列出能区分它们的项目内路径，一次问清放在哪里，再创建作品。目录读取失败时先解决读取问题。 |
 | 需要为明确的新需求归集一组作品，已查过目标父目录且没有对应目录 | 用需求名创建一个普通文件夹。一次性的单件作品，或只有「做个 PPT」这样宽泛的描述，沿用已选目录；没有选定目录时放在项目根。 |
 
-建文件夹用 `folder_manage` 的 `create`，传 Studio 的 `projectId`、`name` 和稳定的 `folderId`；建在子目录下再传 `parentFolderId`。白板和 HTML 各用自己的创建命令 ID，传同一目标 `folderId`。若项目尚未建档，先用已确认的 `hostRef` 创建首件作品，从回执取得 Studio 项目 ID，再建需求目录，把首件移入，后续作品直接在该目录创建。最后读回目标文件夹，核对各件作品的 ID；中途失败从已成功的步骤接续。
+建文件夹用 `folder_manage` 的 `create`，传 Studio 的 `projectId`、`name` 和稳定的 `folderId`；建在子目录下再传 `parentFolderId`。各件作品用自己的创建命令 ID，传同一目标 `folderId`。若项目尚未建档，先用已确认的 `hostRef` 创建首件作品，从回执取得 Studio 项目 ID，再建需求目录，把首件移入，后续作品直接在该目录创建。最后读回目标文件夹，核对各件作品的 ID；中途失败从已成功的步骤接续。
 
 例如，「继续 Studio 2 的 PPT 编辑器需求，做设计白板和翻页原型」对应已有的 `Studio 2 / PPT 编辑器` 时，两件作品都归入这个文件夹，均可标「设计原型」。如果只是「在 Studio 2 下面帮我做一份 PPT 的白板和原型」，两件直接放在 `Studio 2`；这句话本身没有提出「PPT 编辑器」这个产品需求。
 
@@ -60,7 +60,7 @@
 
 例如，用户说「给 Studio 2 的 PPT 翻页原型加上待评审」。找到对应的 HTML 页面后，已有「待评审」就用 `tag_manage` 的 `attach`，传 `projectId`、`tagId`、`workId`、`workKind:"html-page"` 和稳定的 `commandId`。如果用户点名的标签尚未建立，用 `create` 传名称、同一作品的 ID 和形式，一次创建并关联。遇到同名停用项，说明其状态，确认用户要恢复后再处理。读回该作品的标签，原有「设计原型」应仍在。用户说「把它的待评审去掉」时对这件作品做 `detach`。
 
-**查找作品。** 先解析当前项目和标签 ID，再调 `artifact_list`。「既是设计原型又待评审的 PPT」传 `projectId`、`query:"PPT"` 和 `tagFilter:{ids:[…],match:"all"}`；「有其中一个就行」传 `match:"any"`。找尚未整理的作品用 `tagFilter:{untaggedOnly:true}`。默认查项目及其子目录内的白板和 HTML，只查一种形式时再传 `kinds`。续页保留查询条件，读完后说明范围和件数。作品摘要的 `nextTagOffset` 表示还有标签。要核对完整集合，用 `artifact_tag_list` 传该行的 `projectId`、`id` 作为 `workId`、`type` 作为 `workKind`，从 `nextTagOffset` 对应的 `offset` 开始，按返回的 `nextOffset` 读完。作品列表用自己的 `nextCursor` 续页。空结果不自动扩大范围；改为全库搜索时移除项目标签条件。旧的 `purposeIds` 使用任一匹配，同次查询只用一套筛选字段。
+**查找作品。** 先解析当前项目和标签 ID，再调 `artifact_list`。「既是设计原型又待评审的 PPT」传 `projectId`、`query:"PPT"` 和 `tagFilter:{ids:[…],match:"all"}`；「有其中一个就行」传 `match:"any"`。找尚未整理的作品用 `tagFilter:{untaggedOnly:true}`。默认查项目及其子目录内的全部作品，只查指定形式时传 `kinds`。续页保留查询条件，读完后说明范围和件数。作品摘要的 `nextTagOffset` 表示还有标签。要核对完整集合，用 `artifact_tag_list` 传该行的 `projectId`、`id` 作为 `workId`、`type` 作为 `workKind`，从 `nextTagOffset` 对应的 `offset` 开始，按返回的 `nextOffset` 读完。作品列表用自己的 `nextCursor` 续页。空结果不自动扩大范围；改为全库搜索时移除项目标签条件。旧的 `purposeIds` 使用任一匹配，同次查询只用一套筛选字段。
 
 **设置项目标签。** 用户要改名称或颜色时，用 `tag_manage.update`（即 `action:"update"`）传原标签 ID、读到的 `expectedVersion` 和新值；颜色使用六位十六进制色值。用户要在整个项目停用某个标签时，先用 `preview_retire` 查看影响件数，再按已授权范围用 `retire` 提交。撤销停用用 `undo_retire`。旧操作回执若未记录关联件数，保留为未知；用户要看现在的件数时，重新列出本项目的标签。所有标签写入使用稳定的命令 ID；结果未知先重试同一次操作，出现版本冲突先重读。普通整理应尊重已移除的关联和已停用的标签。
 
@@ -70,5 +70,5 @@
 
 - 用户要删除文件夹并保留内容时，用 `folder_manage({action:"delete_preview",folderId})` 取得目录、直接子项、递归数量和版本。核对目的地后用 `action:"delete"`、`recursive:false`、`expectedVersion` 和稳定的 `commandId` 提交。直接作品和直接子文件夹上移一层，子文件夹内部层级保留。
 - 用户明确要求连同全部内容回收时，以递归统计核对范围，将 `recursive` 设为 `true`。预览过期时重新取得数量和版本。原请求结果未知时，在原入口用同一命令 ID 和参数重试。返回 `batch.batchId` 表示回收已执行；返回 `purgedBatchId` 表示原回收已执行，随后该批次也已永久删除。遇到后一种回执即可向用户报告结果。
-- 用户要求恢复时，用 `folder_list({trashed:true,projectId})` 浏览项目的回收批次（查全库时省略项目）。同名记录用原项目、原路径和回收时间区分；续页保留条件并传上次的 `nextCursor` 作为 `cursor`，尤其是在同时恢复多个批次时。批次 ID 直接使用列表返回的完整字符串，保留首尾空格。定位目标后用 `folder_manage({action:"restore",batchId,commandId})` 提交，读回原目录和需要核对的后代。单件作品的恢复仍使用各自的作品管理工具。
-- 用户要求永久删除回收站的文件夹时，先按上述方式定位批次，调用 `folder_manage({action:"purge_preview",batchId})` 核对当前范围。已解散的目录只移除恢复记录。递归回收的目录要核对子文件夹、白板和 HTML 页的实际数量。确认用户授权覆盖本批次及其内容后，使用 `action:"purge"`、同一 `batchId`、`expectedVersion: preview.version` 和稳定的 `commandId` 提交。范围变更时重新预览并核对授权，回执未知时用原参数重试。最后按批次 ID 回查回收站，并报告实际处理数量。
+- 用户要求恢复时，用 `folder_list({trashed:true,projectId})` 浏览项目的回收批次（查全库时省略项目）。同名记录用原项目、原路径和回收时间区分；续页保留条件并传上次的 `nextCursor` 作为 `cursor`，尤其是在同时恢复多个批次时。批次 ID 直接使用列表返回的完整字符串，保留首尾空格。定位目标后用 `folder_manage({action:"restore",batchId,commandId})` 提交，读回原目录和需要核对的后代。单件作品可以从工作台回收站恢复。白板和 HTML 页面也可用各自的工具恢复。
+- 用户要求永久删除回收站的文件夹时，先按上述方式定位批次，调用 `folder_manage({action:"purge_preview",batchId})` 核对当前范围。已解散的目录只移除恢复记录。递归回收的目录要核对子文件夹和各类作品的实际数量。确认用户授权覆盖本批次及其内容后，使用 `action:"purge"`、同一 `batchId`、`expectedVersion: preview.version` 和稳定的 `commandId` 提交。范围变更时重新预览并核对授权，回执未知时用原参数重试。最后按批次 ID 回查回收站，并报告实际处理数量。

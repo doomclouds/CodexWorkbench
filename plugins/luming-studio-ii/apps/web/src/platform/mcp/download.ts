@@ -33,7 +33,7 @@ export function createMcpDownload(app: App, lifetime: AbortSignal) {
     if (!app.getHostCapabilities()?.downloadFile) {
       return {
         kind: 'unavailable' as const,
-        message: '当前宿主不提供文件下载。请在浏览器中打开白板后导出。',
+        message: '当前宿主不提供文件下载。请在浏览器中打开作品后导出。',
       };
     }
     if (content.byteLength > maximumBytes) {

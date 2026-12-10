@@ -13,8 +13,9 @@ const catalogFolderLifecycleTables = new Set([
   'catalog_folder_lift_destinations',
   'catalog_purged_folders',
 ]);
+const workbookMetadataReaders = new Set(['catalog', 'library-placement']);
 const tableOperations = new Set(['alter', 'drop', 'create']);
-const staticTargets = new Set(['catalog', 'html-pages', 'library-placement']);
+const staticTargets = new Set(['catalog', 'html-pages', 'library-placement', 'workbooks']);
 const sqlToken =
   /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[\w$\ufffd]+|[^\s]/gu;
 const unknown = '\ufffd';
@@ -123,20 +124,45 @@ function targetOffset(tokens, index) {
   }
 }
 
-function* writeTargets(sql) {
-  const tokens = [...sql.matchAll(sqlToken)]
+function statementTokens(sql) {
+  return [...sql.matchAll(sqlToken)]
     .map(([token]) => token)
     .filter((token) => !token.startsWith('--') && !token.startsWith('/*'));
+}
 
+function tableName(tokens, offset) {
+  return tokens[tokens[offset + 1] === '.' ? offset + 2 : offset]
+    ?.replace(/^["'`\[]|["'`\]]$/gu, '')
+    .toLowerCase();
+}
+
+function* writeTargets(tokens) {
   for (const [index] of tokens.entries()) {
     const offset = targetOffset(tokens, index);
     if (offset === undefined) {
       continue;
     }
 
-    const target = tokens[tokens[offset + 1] === '.' ? offset + 2 : offset];
+    const target = tableName(tokens, offset);
     if (target) {
-      yield target.replace(/^["'`\[]|["'`\]]$/gu, '').toLowerCase();
+      yield target;
+    }
+  }
+}
+
+function* workbookReads(tokens) {
+  for (const [index, token] of tokens.entries()) {
+    const keyword = token.toLowerCase();
+    if (keyword !== 'from' && keyword !== 'join') {
+      continue;
+    }
+    if (tokens[index - 1]?.toLowerCase() === 'delete') {
+      continue;
+    }
+
+    const target = tableName(tokens, index + 1);
+    if (target === 'workbooks' || target?.startsWith('workbook_')) {
+      yield target;
     }
   }
 }
@@ -144,6 +170,9 @@ function* writeTargets(sql) {
 function ownsTable(adapter, table) {
   if (table === 'html_pages' || table.startsWith('html_page_') || htmlNoteTables.has(table)) {
     return adapter === 'html-pages';
+  }
+  if (table === 'workbooks' || table.startsWith('workbook_')) {
+    return adapter === 'workbooks';
   }
   if (catalogFolderLifecycleTables.has(table)) {
     return adapter === 'catalog';
@@ -159,6 +188,7 @@ export default {
     messages: {
       owner: 'Write to {{table}} through its owning SQLite adapter.',
       target: 'Keep the SQLite write target statically identifiable.',
+      workbookRead: 'Read {{table}} through the owning workbook SQLite adapter.',
     },
   },
   create(context) {
@@ -182,7 +212,7 @@ export default {
           return;
         }
 
-        const statements = sqlValues(node.arguments[0], context.sourceCode);
+        const statements = sqlValues(node.arguments[0], context.sourceCode).map(statementTokens);
         const writeTables = new Set(
           statements.flatMap((statement) => [...writeTargets(statement)]),
         );
@@ -192,6 +222,21 @@ export default {
             context.report({ node: node.arguments[0], messageId: 'target' });
           } else if (!ownsTable(adapter, table)) {
             context.report({ node: node.arguments[0], messageId: 'owner', data: { table } });
+          }
+        }
+        if (adapter !== 'workbooks') {
+          const privateReads = new Set(
+            statements.flatMap((statement) => [...workbookReads(statement)]),
+          );
+
+          for (const table of privateReads) {
+            if (table !== 'workbooks' || !workbookMetadataReaders.has(adapter)) {
+              context.report({
+                node: node.arguments[0],
+                messageId: 'workbookRead',
+                data: { table },
+              });
+            }
           }
         }
       },

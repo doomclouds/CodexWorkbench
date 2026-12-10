@@ -4,6 +4,7 @@ import { maximumImageBytes } from './board-image.js';
 export type { StudioLocation } from '../navigation/index.js';
 
 const boardParameter = 'board';
+const workbookParameter = 'workbook';
 const htmlPageParameter = 'page';
 const invitationParameter = 'invite';
 const viewParameter = 'view';
@@ -57,6 +58,7 @@ export function replaceStudioGuestLocation(boardId?: string): void {
   const url = new URL(window.location.href);
   url.searchParams.delete(boardParameter);
   url.searchParams.delete(htmlPageParameter);
+  url.searchParams.delete(workbookParameter);
   url.searchParams.delete(viewParameter);
   url.hash = '';
   if (boardId) {
@@ -77,7 +79,12 @@ export function readStudioLocation(): StudioLocation {
   }
 
   const pageId = query.get(htmlPageParameter)?.trim();
-  return pageId ? { kind: 'html-page', pageId } : { kind: 'workbench' };
+  if (pageId) {
+    return { kind: 'html-page', pageId };
+  }
+
+  const workbookId = query.get(workbookParameter)?.trim();
+  return workbookId ? { kind: 'workbook', workbookId } : { kind: 'workbench' };
 }
 
 export function createCommandId(): string {
@@ -131,13 +138,26 @@ export function readArchivedDocumentAsset(boardId: string, source: string, signa
   return readArchivedAsset(boardId, source, (mimeType) => mimeType.startsWith('image/'), signal);
 }
 
+export function readArchivedHtmlAsset(boardId: string, source: string, signal?: AbortSignal) {
+  return readArchivedAsset(
+    boardId,
+    source,
+    (mimeType) => /^(?:image|video|audio)\//iu.test(mimeType),
+    signal,
+  );
+}
+
 export function writeStudioLocation(location: StudioLocation) {
   const url = new URL(window.location.href);
   url.searchParams.delete(boardParameter);
   url.searchParams.delete(htmlPageParameter);
+  url.searchParams.delete(workbookParameter);
   url.searchParams.delete(viewParameter);
   if (location.kind === 'whiteboard') {
     url.searchParams.set(boardParameter, location.boardId);
+  }
+  if (location.kind === 'workbook') {
+    url.searchParams.set(workbookParameter, location.workbookId);
   }
   if (location.kind === 'html-page') {
     url.searchParams.set(htmlPageParameter, location.pageId);

@@ -1,0 +1,841 @@
+import assert from 'node:assert/strict';
+import type { MessageInitShape } from '@bufbuild/protobuf';
+import {
+  WorkbookBatchEditSchema,
+  WorkbookBorderLine,
+  WorkbookBorderPreset,
+  WorkbookChartType,
+  WorkbookDimensionAxis,
+  WorkbookHorizontalAlign,
+  WorkbookNumberFormatKind,
+  WorkbookService,
+  WorkbookVerticalAlign,
+  WorkbookWrap,
+} from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
+import { expect, test } from 'vitest';
+import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
+import { useWhiteboardTestServer } from './whiteboard-test-server.js';
+
+const server = useWhiteboardTestServer();
+const methods = WorkbookService.method;
+const owner = 'protocol-editor';
+
+function text(value: string) {
+  return { value: { case: 'text' as const, value } };
+}
+
+const protocolInput = {
+  commandId: 'create-protocol-book',
+  title: '通讯协议手册',
+  sheets: [
+    {
+      name: '用例字段',
+      columnNames: ['编号', '说明', '必填'],
+      rows: [
+        {
+          values: [
+            text('0007'),
+            text('旧说明'),
+            { value: { case: 'boolean' as const, value: false } },
+          ],
+        },
+        {
+          values: [
+            text('0025'),
+            text('其他字段'),
+            { value: { case: 'boolean' as const, value: true } },
+          ],
+        },
+      ],
+    },
+    { name: '指令应用', columnNames: ['命令'], rows: [{ values: [text('结束联调')] }] },
+  ],
+};
+
+async function createProtocolWorkbook() {
+  const { workbook } = await callWhiteboard(
+    server.address,
+    owner,
+    methods.createWorkbook,
+    protocolInput,
+  );
+  assert.ok(workbook);
+  const first = workbook.sheets[0];
+  assert.ok(first);
+  const range = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId: workbook.workbookId,
+    sheetId: first.sheetId,
+  });
+
+  return { workbook, range };
+}
+
+test('keeps canonical row identities across partial reads, retries, and restart', async () => {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { workbookId } = workbook;
+  expect(workbook.sheets.map(({ name }) => name)).toEqual(['用例字段', '指令应用']);
+  expect(range.rows.map(({ values }) => values.map(({ value }) => value.value))).toEqual([
+    ['0007', '旧说明', false],
+    ['0025', '其他字段', true],
+  ]);
+  const firstRow = range.rows[0];
+  const description = range.columns[1];
+  assert.ok(firstRow && description);
+  const update = {
+    workbookId,
+    commandId: 'edit-one-cell',
+    expectedRevision: workbook.revision,
+    operation: {
+      case: 'setCells' as const,
+      value: {
+        sheetId: range.sheetId,
+        cells: [{ rowId: firstRow.rowId, columnId: description.columnId, value: text('新说明') }],
+      },
+    },
+  };
+  const saved = await callWhiteboard(server.address, owner, methods.updateWorkbook, update);
+  expect(saved.workbook?.revision).toBe(1n);
+  await server.restart();
+  const replay = await callWhiteboard(server.address, owner, methods.updateWorkbook, update);
+  expect(replay).toEqual(saved);
+  const repeatedCreate = await callWhiteboard(
+    server.address,
+    owner,
+    methods.createWorkbook,
+    protocolInput,
+  );
+  expect(repeatedCreate.workbook).toEqual(workbook);
+  const latest = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId,
+    sheetId: range.sheetId,
+    rowLimit: 1,
+    columnOffset: 1,
+    columnLimit: 1,
+  });
+  expect(latest.revision).toBe(1n);
+  expect(latest.nextRowOffset).toBe(1);
+  expect(latest.rows).toMatchObject([{ rowId: firstRow.rowId, values: [text('新说明')] }]);
+  const previous = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId,
+    sheetId: range.sheetId,
+    revision: 0n,
+  });
+  expect(previous).toEqual(range);
+  const exported = await callWhiteboard(server.address, owner, methods.exportWorkbook, {
+    workbookId,
+    revision: 1n,
+  });
+  expect(exported.fileName).toBe('通讯协议手册.xlsx');
+  expect([...exported.content.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+  const historicalExport = await callWhiteboard(server.address, owner, methods.exportWorkbook, {
+    workbookId,
+    revision: 0n,
+  });
+  expect(historicalExport.content).not.toEqual(exported.content);
+  const unspecifiedExport = await sendWhiteboardRequest(
+    server.address,
+    owner,
+    methods.exportWorkbook,
+    {
+      workbookId,
+    },
+  );
+  expect(unspecifiedExport.status).toBe(400);
+});
+
+test('rejects an invalid edit atomically and stale or cross-owner reads fail', async () => {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { workbookId, revision } = workbook;
+  const firstRow = range.rows[0];
+  const description = range.columns[1];
+  assert.ok(firstRow && description);
+  const validCell = {
+    rowId: firstRow.rowId,
+    columnId: description.columnId,
+    value: text('这次不该保存'),
+  };
+  const update = {
+    workbookId,
+    commandId: 'atomic-edit',
+    expectedRevision: revision,
+    operation: {
+      case: 'setCells' as const,
+      value: { sheetId: range.sheetId, cells: [validCell, { ...validCell, rowId: 'missing-row' }] },
+    },
+  };
+  const invalid = await sendWhiteboardRequest(
+    server.address,
+    owner,
+    methods.updateWorkbook,
+    update,
+  );
+  expect(invalid.status).toBe(404);
+  const afterFailure = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId,
+    sheetId: range.sheetId,
+  });
+  expect(afterFailure).toEqual(range);
+
+  const clear = {
+    ...update,
+    operation: {
+      case: 'setCells' as const,
+      value: {
+        sheetId: range.sheetId,
+        cells: [{ rowId: firstRow.rowId, columnId: description.columnId }],
+      },
+    },
+  };
+  const saved = await callWhiteboard(server.address, owner, methods.updateWorkbook, clear);
+  expect(saved.workbook?.revision).toBe(1n);
+  const cleared = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId,
+    sheetId: range.sheetId,
+    columnOffset: 1,
+    columnLimit: 1,
+  });
+  expect(cleared.rows[0]?.values[0]?.value.case).toBeUndefined();
+  const stale = await sendWhiteboardRequest(server.address, owner, methods.updateWorkbook, {
+    ...clear,
+    commandId: 'stale-edit',
+  });
+  expect(stale.status).toBe(409);
+  const reused = await sendWhiteboardRequest(server.address, owner, methods.updateWorkbook, {
+    ...clear,
+    expectedRevision: 1n,
+  });
+  expect(reused.status).toBe(409);
+  const other = await sendWhiteboardRequest(server.address, 'visitor', methods.getWorkbook, {
+    workbookId,
+  });
+  expect(other.status).toBe(404);
+});
+
+test('requires Excel-compatible unique sheet names on create and rename', async () => {
+  const invalid = await sendWhiteboardRequest(server.address, owner, methods.createWorkbook, {
+    ...protocolInput,
+    sheets: [{ name: 'Protocol/1', columnNames: ['字段'] }],
+  });
+  expect(invalid.status).toBe(400);
+  const created = await callWhiteboard(server.address, owner, methods.createWorkbook, {
+    ...protocolInput,
+    sheets: [
+      { name: 'Protocol', columnNames: ['字段'] },
+      { name: 'Metadata', columnNames: ['字段'] },
+    ],
+  });
+  const { workbook } = created;
+  assert.ok(workbook);
+  const last = workbook.sheets[1];
+  assert.ok(last);
+  const duplicate = await sendWhiteboardRequest(server.address, owner, methods.updateWorkbook, {
+    workbookId: workbook.workbookId,
+    commandId: 'rename-duplicate-sheet',
+    expectedRevision: 0n,
+    operation: { case: 'renameSheet', value: { sheetId: last.sheetId, name: 'protocol' } },
+  });
+  expect(duplicate.status).toBe(400);
+});
+
+function number(value: number) {
+  return { value: { case: 'number' as const, value } };
+}
+
+async function spreadsheetInput() {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { sheetId } = range;
+  const rows = range.rows.map(({ rowId }, index) => ({
+    rowId,
+    values: [
+      number(index === 0 ? 2000 : 50),
+      text('=B2+1'),
+      { formula: '=SUM(A2:A3)', ...number(9999) },
+    ],
+  }));
+  const nativeJson = JSON.stringify({
+    celldata: [{ r: 1, c: 0, v: { ct: { fa: '¥#,##0.00', t: 'n' } } }],
+    frozen: { type: 'row' },
+  });
+  const chart = {
+    id: 'line-ledger',
+    title: '收支变化',
+    type: WorkbookChartType.LINE,
+    source: { startRow: 0, endRow: 2, startColumn: 0, endColumn: 2 },
+    position: { row: 0, column: 4 },
+  };
+  const sheet = {
+    sheetId,
+    name: '收支明细',
+    columns: range.columns,
+    rows,
+    nativeJson,
+    charts: [chart],
+  };
+  const update = {
+    workbookId: workbook.workbookId,
+    commandId: 'set-sheet-formulas',
+    expectedRevision: workbook.revision,
+    includePresentation: true,
+    operation: { case: 'replaceSheets' as const, value: { sheets: [sheet] } },
+  };
+
+  return { update, sheet, range };
+}
+
+test('keeps formula results and presentation in the saved revision after an ordinary cell write', async () => {
+  const { update, sheet, range } = await spreadsheetInput();
+  const { workbookId } = update;
+  const save = () => callWhiteboard(server.address, owner, methods.updateWorkbook, update);
+  const first = await save();
+  const read = (revision?: bigint) =>
+    callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+      workbookId,
+      sheetId: sheet.sheetId,
+      revision,
+    });
+  expect(first.workbook?.revision).toBe(1n);
+  expect(first.workbook?.sheets[0]).toMatchObject({
+    nativeJson: sheet.nativeJson,
+    charts: sheet.charts,
+  });
+  const before = await read();
+  expect(before.rows[0]).toMatchObject({
+    rowId: range.rows[0]?.rowId,
+    values: [number(2000), text('=B2+1'), { formula: '=SUM(A2:A3)', ...number(2050) }],
+  });
+  const { rowId } = sheet.rows[0]!;
+  const { columnId } = sheet.columns[0]!;
+  const later = await callWhiteboard(server.address, owner, methods.updateWorkbook, {
+    workbookId,
+    commandId: 'change-tail-payment',
+    expectedRevision: 1n,
+    includePresentation: true,
+    operation: {
+      case: 'setCells',
+      value: { sheetId: sheet.sheetId, cells: [{ rowId, columnId, value: number(2500) }] },
+    },
+  });
+  expect(later.workbook?.revision).toBe(2n);
+  expect(later.workbook?.sheets[0]).toMatchObject({
+    nativeJson: sheet.nativeJson,
+    charts: sheet.charts,
+  });
+  const summary = await callWhiteboard(server.address, owner, methods.getWorkbook, { workbookId });
+  expect(summary.workbook?.sheets[0]?.nativeJson).toBeUndefined();
+  expect(summary.workbook?.sheets[0]?.charts).toEqual([]);
+  await server.restart();
+  expect(await save()).toEqual(first);
+  const latest = await read();
+  expect(latest.revision).toBe(2n);
+  expect(latest.rows[0]?.values[2]).toMatchObject({ formula: '=SUM(A2:A3)', ...number(2550) });
+  expect(await read(1n)).toEqual(before);
+});
+
+test('rejects duplicate stable identities, formula ambiguity and unsupported presentation atomically', async () => {
+  const { update, sheet } = await spreadsheetInput();
+  const mutations = [
+    { ...sheet, rows: [sheet.rows[0]!, sheet.rows[0]!] },
+    {
+      ...sheet,
+      charts: [{ ...sheet.charts[0]!, source: { ...sheet.charts[0]!.source, endRow: 99 } }],
+    },
+    {
+      ...sheet,
+      nativeJson: JSON.stringify({ images: [{ src: 'https://example.org/image.png' }] }),
+    },
+    { ...sheet, nativeJson: '{"config":{"rowlen":{"__proto__":{}}}}' },
+    { ...sheet, rows: [{ rowId: sheet.rows[0]!.rowId, values: [{ formula: 'SUM(A2:A3)' }] }] },
+  ];
+
+  for (const candidate of mutations) {
+    const result = await sendWhiteboardRequest(server.address, owner, methods.updateWorkbook, {
+      ...update,
+      operation: { case: 'replaceSheets', value: { sheets: [candidate] } },
+    });
+    expect(result.status).toBe(400);
+  }
+
+  const head = await callWhiteboard(server.address, owner, methods.getWorkbook, {
+    workbookId: update.workbookId,
+  });
+  expect(head.workbook?.revision).toBe(0n);
+  const saved = await callWhiteboard(server.address, owner, methods.updateWorkbook, update);
+  expect(saved.workbook?.revision).toBe(1n);
+});
+
+test('persists fractional chart anchors across revisions and restart without moving other charts', async () => {
+  const { update, sheet } = await spreadsheetInput();
+  const sourceChart = sheet.charts[0]!;
+  const otherChart = {
+    ...sourceChart,
+    id: 'other-chart',
+    position: { row: 3, column: 5 },
+  };
+  const initialCharts = [sourceChart, otherChart];
+  const legacy = await callWhiteboard(server.address, owner, methods.updateWorkbook, {
+    ...update,
+    operation: { case: 'replaceSheets', value: { sheets: [{ ...sheet, charts: initialCharts }] } },
+  });
+  expect(legacy.workbook?.revision).toBe(1n);
+  expect(legacy.workbook?.sheets[0]?.charts[0]?.position?.offsetX).toBeUndefined();
+  expect(legacy.workbook?.sheets[0]?.charts[0]?.position?.offsetY).toBeUndefined();
+  const moved = { ...sourceChart, position: { row: 4, column: 7, offsetX: 27.5, offsetY: 18.25 } };
+  const anchors = [moved, otherChart];
+  const move = {
+    ...update,
+    commandId: 'move-chart-anchor',
+    expectedRevision: 1n,
+    operation: {
+      case: 'replaceSheets' as const,
+      value: { sheets: [{ ...sheet, charts: anchors }] },
+    },
+  };
+
+  for (const offsetX of [-1, Number.NaN, Number.POSITIVE_INFINITY, 8192.01]) {
+    const invalid = [{ ...moved, position: { ...moved.position, offsetX } }, otherChart];
+    const result = await sendWhiteboardRequest(server.address, owner, methods.updateWorkbook, {
+      ...move,
+      operation: { case: 'replaceSheets', value: { sheets: [{ ...sheet, charts: invalid }] } },
+    });
+    expect(result.status).toBe(400);
+  }
+
+  const current = await callWhiteboard(server.address, owner, methods.updateWorkbook, move);
+  expect(current.workbook?.revision).toBe(2n);
+  expect(current.workbook?.sheets[0]?.charts).toMatchObject(anchors);
+  await server.restart();
+  const read = async (revision?: bigint) => {
+    const { workbook } = await callWhiteboard(server.address, owner, methods.getWorkbook, {
+      workbookId: update.workbookId,
+      includePresentation: true,
+      revision,
+    });
+
+    return workbook;
+  };
+  const previous = await read(1n);
+  expect(previous?.revision).toBe(1n);
+  expect(previous?.sheets).toEqual(legacy.workbook?.sheets);
+  expect(await read()).toEqual(current.workbook);
+  expect(await callWhiteboard(server.address, owner, methods.updateWorkbook, move)).toEqual(
+    current,
+  );
+  const stale = await sendWhiteboardRequest(server.address, owner, methods.updateWorkbook, {
+    ...move,
+    commandId: 'stale-chart-anchor',
+  });
+  expect(stale.status).toBe(409);
+  expect(await read()).toEqual(current.workbook);
+});
+
+test('applies typed workbook commands together, preserving unrelated identities and all-or-nothing revisions', async () => {
+  const { workbook, range } = await createProtocolWorkbook();
+  const { workbookId } = workbook;
+  const { sheetId } = range;
+  const summary = workbook.sheets[1]!;
+  const chart = {
+    id: 'account-trend',
+    title: '余额变化',
+    type: WorkbookChartType.LINE,
+    source: { startRow: 6, endRow: 7, startColumn: 0, endColumn: 4 },
+    position: { row: 2, column: 6, offsetX: 5.25, offsetY: 8.5 },
+  };
+  const edits: MessageInitShape<typeof WorkbookBatchEditSchema>[] = [
+    {
+      sheetId,
+      operation: {
+        case: 'validation',
+        value: {
+          address: 'B7:B8',
+          operation: { case: 'list', value: { values: ['收入', '支出'] } },
+        },
+      },
+    },
+    {
+      sheetId,
+      operation: {
+        case: 'writeRange',
+        value: {
+          address: 'A7:E9',
+          rows: [
+            { values: [text('前期余额'), text('收入'), {}, number(0), number(8400)] },
+            {
+              values: [text('验收尾款'), text('收入'), {}, number(2500), { formula: '=E7+D8-C8' }],
+            },
+            {
+              values: [
+                text('合计'),
+                {},
+                number(3100),
+                { formula: '=SUM(D7:D8)+11500' },
+                { formula: '=E8' },
+              ],
+            },
+          ],
+        },
+      },
+    },
+    {
+      sheetId,
+      operation: {
+        case: 'formatRange',
+        value: {
+          address: 'D8:E9',
+          style: {
+            numberFormat: { kind: WorkbookNumberFormatKind.CURRENCY, decimalPlaces: 2 },
+            fontFamily: 'Arial',
+            fontSize: 14,
+            bold: true,
+            italic: true,
+            underline: false,
+            textColor: '#214365',
+            fillColor: '#d2e3f0',
+            horizontalAlign: WorkbookHorizontalAlign.RIGHT,
+            verticalAlign: WorkbookVerticalAlign.BOTTOM,
+            wrap: WorkbookWrap.WRAP,
+            border: {
+              preset: WorkbookBorderPreset.ALL,
+              lineStyle: WorkbookBorderLine.DASHED,
+              color: '#b45f06',
+            },
+          },
+        },
+      },
+    },
+    {
+      sheetId: summary.sheetId,
+      operation: {
+        case: 'writeRange',
+        value: { address: 'A2', rows: [{ values: [{ formula: "='用例字段'!E9" }] }] },
+      },
+    },
+    { sheetId, operation: { case: 'freeze', value: { rows: 1, columns: 1 } } },
+    {
+      sheetId,
+      operation: {
+        case: 'dimension',
+        value: { axis: WorkbookDimensionAxis.ROW, start: 8, pixels: 38 },
+      },
+    },
+    {
+      sheetId,
+      operation: {
+        case: 'dimension',
+        value: { axis: WorkbookDimensionAxis.COLUMN, start: 4, end: 5, pixels: 165 },
+      },
+    },
+    {
+      sheetId,
+      operation: { case: 'chart', value: { operation: { case: 'create', value: chart } } },
+    },
+  ];
+  const batch = {
+    workbookId,
+    commandId: 'apply-ledger-commands',
+    expectedRevision: workbook.revision,
+    includePresentation: true,
+    operation: { case: 'applyBatch' as const, value: { edits } },
+  };
+  const invalid = await sendWhiteboardRequest(server.address, owner, methods.updateWorkbook, {
+    ...batch,
+    operation: {
+      case: 'applyBatch',
+      value: {
+        edits: [
+          ...edits,
+          {
+            sheetId,
+            operation: {
+              case: 'writeRange',
+              value: { address: 'B8', rows: [{ values: [text('未知类别')] }] },
+            },
+          },
+        ],
+      },
+    },
+  });
+  expect(invalid.status).toBe(400);
+  const unchanged = await callWhiteboard(server.address, owner, methods.getWorkbook, {
+    workbookId,
+    includePresentation: true,
+  });
+  expect(unchanged.workbook).toEqual(workbook);
+  const saved = await callWhiteboard(server.address, owner, methods.updateWorkbook, batch);
+  expect(saved.workbook?.revision).toBe(1n);
+  const sheet = saved.workbook?.sheets[0];
+  assert.ok(sheet);
+  expect(sheet.columns.slice(0, range.columns.length)).toEqual(range.columns);
+  expect(sheet.charts).toMatchObject([chart]);
+  expect(JSON.parse(sheet.nativeJson!)).toMatchObject({
+    frozen: { type: 'rangeBoth', range: { row_focus: 0, column_focus: 0 } },
+    dataVerification: { '7_1': { type: 'dropdown', value1: '收入,支出', prohibitInput: true } },
+    celldata: expect.arrayContaining([
+      {
+        r: 7,
+        c: 3,
+        v: {
+          ct: { fa: '¥#,##0.00', t: 'n' },
+          ff: 'Arial',
+          fs: 14,
+          bl: 1,
+          it: 1,
+          un: 0,
+          fc: '#214365',
+          bg: '#d2e3f0',
+          ht: '2',
+          vt: '2',
+          tb: '2',
+        },
+      },
+    ]),
+    config: {
+      rowlen: { '7': 38 },
+      columnlen: { '3': 165, '4': 165 },
+      borderInfo: [
+        {
+          borderType: 'border-all',
+          color: '#b45f06',
+          style: '4',
+          range: [{ row: [7, 8], column: [3, 4] }],
+        },
+      ],
+    },
+  });
+  const updated = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId,
+    sheetId,
+  });
+  expect(updated.rows.slice(0, range.rows.length)).toEqual(
+    range.rows.map(({ rowId, values }) => ({
+      $typeName: 'luming.studio.v1.WorkbookRow',
+      rowId,
+      values: [
+        ...values,
+        ...Array.from({ length: 2 }, () => expect.objectContaining({ value: { case: undefined } })),
+      ],
+    })),
+  );
+  expect(updated.rows[6]?.values[4]?.value.value).toBe(10900);
+  expect(updated.rows[7]?.values[3]?.value.value).toBe(14000);
+  const summaryRange = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId,
+    sheetId: summary.sheetId,
+  });
+  expect(summaryRange.rows[0]?.values[0]?.value.value).toBe(10900);
+  await server.restart();
+  expect(await callWhiteboard(server.address, owner, methods.updateWorkbook, batch)).toEqual(saved);
+
+  const movedPosition = { row: 5, column: 8, offsetX: 22.5, offsetY: 12.25 };
+  const next = await callWhiteboard(server.address, owner, methods.updateWorkbook, {
+    ...batch,
+    commandId: 'move-chart-and-adjust-validation',
+    expectedRevision: 1n,
+    operation: {
+      case: 'applyBatch',
+      value: {
+        edits: [
+          {
+            sheetId,
+            operation: {
+              case: 'chart',
+              value: {
+                operation: { case: 'update', value: { id: chart.id, position: movedPosition } },
+              },
+            },
+          },
+          {
+            sheetId,
+            operation: {
+              case: 'validation',
+              value: { address: 'B8', operation: { case: 'clear', value: true } },
+            },
+          },
+          {
+            sheetId,
+            operation: {
+              case: 'validation',
+              value: { address: 'B7', operation: { case: 'list', value: { values: ['A1'] } } },
+            },
+          },
+          {
+            sheetId,
+            operation: {
+              case: 'writeRange',
+              value: {
+                address: 'B7',
+                rows: [{ values: [text('A1')] }, { values: [text('人工复核')] }],
+              },
+            },
+          },
+        ],
+      },
+    },
+  });
+  expect(next.workbook?.revision).toBe(2n);
+  expect(next.workbook?.sheets[0]?.charts).toMatchObject([{ ...chart, position: movedPosition }]);
+  const movedLayout: unknown = JSON.parse(next.workbook?.sheets[0]?.nativeJson ?? '{}');
+  expect(movedLayout).toMatchObject({ dataVerification: { '6_1': { value1: 'A1,' } } });
+  expect(movedLayout).not.toHaveProperty(['dataVerification', '7_1']);
+  const afterMove = await callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+    workbookId,
+    sheetId,
+    rowOffset: 5,
+    rowLimit: 2,
+    columnOffset: 1,
+    columnLimit: 1,
+  });
+  expect(afterMove.rows.map(({ values }) => values[0]?.value.value)).toEqual(['A1', '人工复核']);
+  const removed = await callWhiteboard(server.address, owner, methods.updateWorkbook, {
+    ...batch,
+    commandId: 'remove-chart',
+    expectedRevision: 2n,
+    operation: {
+      case: 'applyBatch',
+      value: {
+        edits: [
+          {
+            sheetId,
+            operation: {
+              case: 'chart',
+              value: { operation: { case: 'deleteChartId', value: chart.id } },
+            },
+          },
+        ],
+      },
+    },
+  });
+  expect(removed.workbook?.sheets[0]?.charts).toEqual([]);
+  expect(removed.workbook!.sheets[0]!.nativeJson).toBe(next.workbook!.sheets[0]!.nativeJson);
+});
+
+test('retargets qualified formulas by sheet identity across rename and replacement', async () => {
+  const { workbook } = await callWhiteboard(server.address, owner, methods.createWorkbook, {
+    commandId: 'create-sheet-reference-example',
+    title: '项目收支明细',
+    sheets: [
+      {
+        name: '收支明细',
+        columnNames: ['摘要', '分类', '支出', '收入', '余额'],
+        rows: [
+          ...Array.from({ length: 7 }, () => ({ values: [] })),
+          { values: [text('合计'), number(0), number(3100), number(14000), number(10900)] },
+        ],
+      },
+      {
+        name: '月度汇总',
+        columnNames: [
+          '净收入',
+          '文字说明',
+          '直接引用',
+          '公式文本',
+          '包含引号',
+          '中文直接引用',
+          '点号表名',
+        ],
+        rows: [
+          {
+            values: [
+              { formula: "='收支明细'!E9" },
+              text("='收支明细'!E9"),
+              { formula: '=budget!$A$2' },
+              { formula: '="Budget!A2"' },
+              { formula: '="Budget!A2: ""原文"""' },
+              { formula: '=收支明细!$E$9' },
+              { formula: '=华东.组!A2' },
+            ],
+          },
+        ],
+      },
+      { name: 'Budget', columnNames: ['说明'], rows: [{ values: [number(300)] }] },
+      { name: '华东.组', columnNames: ['说明'], rows: [{ values: [number(600)] }] },
+    ],
+  });
+  assert.ok(workbook);
+  const [ledger, summary, budget, region] = workbook.sheets;
+  assert.ok(ledger && summary && budget && region);
+  const { workbookId } = workbook;
+  const read = (sheetId: string, revision?: bigint) =>
+    callWhiteboard(server.address, owner, methods.readWorkbookRange, {
+      workbookId,
+      sheetId,
+      revision,
+    });
+  const original = await read(summary.sheetId);
+  expect(original.rows[0]?.values[0]?.value.value).toBe(10900);
+  const renamed = await callWhiteboard(server.address, owner, methods.updateWorkbook, {
+    workbookId,
+    commandId: 'rename-source-direct',
+    expectedRevision: 0n,
+    operation: {
+      case: 'renameSheet',
+      value: { sheetId: ledger.sheetId, name: '本月明细' },
+    },
+  });
+  expect(renamed.workbook?.revision).toBe(1n);
+  const afterRename = await read(summary.sheetId);
+  expect(afterRename.rows[0]?.values[0]).toMatchObject({
+    formula: "='本月明细'!E9",
+    ...number(10900),
+  });
+  expect(afterRename.rows[0]?.values[1]).toMatchObject(text("='收支明细'!E9"));
+  expect(afterRename.rows[0]?.values[5]).toMatchObject({
+    formula: "='本月明细'!$E$9",
+    ...number(10900),
+  });
+  const snapshots = await Promise.all(
+    [ledger, summary, budget, region].map(async ({ sheetId, name, columns }) => ({
+      sheetId,
+      name,
+      columns,
+      rows: (await read(sheetId)).rows,
+    })),
+  );
+  const [ledgerSnapshot, summarySnapshot, budgetSnapshot, regionSnapshot] = snapshots;
+  assert.ok(ledgerSnapshot && summarySnapshot && budgetSnapshot && regionSnapshot);
+  const replacement = {
+    workbookId,
+    commandId: 'rename-by-snapshot',
+    expectedRevision: 1n,
+    operation: {
+      case: 'replaceSheets' as const,
+      value: {
+        sheets: [
+          { ...ledgerSnapshot, name: '三月明细' },
+          summarySnapshot,
+          { ...budgetSnapshot, name: "Owner's Budget" },
+          { ...regionSnapshot, name: '华西.组' },
+        ],
+      },
+    },
+  };
+  const applied = await callWhiteboard(server.address, owner, methods.updateWorkbook, replacement);
+  await server.restart();
+  const afterReplacement = await read(summary.sheetId);
+  expect(afterReplacement.revision).toBe(2n);
+  const [restoredRow] = afterReplacement.rows;
+  assert.ok(restoredRow);
+  expect(restoredRow.values[0]).toMatchObject({
+    formula: "='三月明细'!E9",
+    ...number(10900),
+  });
+  expect(restoredRow.values[1]).toMatchObject(text("='收支明细'!E9"));
+  expect(restoredRow.values[2]).toMatchObject({
+    formula: "='Owner''s Budget'!$A$2",
+    ...number(300),
+  });
+  expect(restoredRow.values[3]).toMatchObject(text('Budget!A2'));
+  expect(restoredRow.values[4]).toEqual(original.rows[0]?.values[4]);
+  expect(restoredRow.values[5]).toMatchObject({
+    formula: "='三月明细'!$E$9",
+    ...number(10900),
+  });
+  expect(restoredRow.values[6]).toMatchObject({
+    formula: "='华西.组'!A2",
+    ...number(600),
+  });
+  expect(await read(summary.sheetId, 1n)).toEqual(afterRename);
+  expect(await read(summary.sheetId, 0n)).toEqual(original);
+  expect(await callWhiteboard(server.address, owner, methods.updateWorkbook, replacement)).toEqual(
+    applied,
+  );
+});

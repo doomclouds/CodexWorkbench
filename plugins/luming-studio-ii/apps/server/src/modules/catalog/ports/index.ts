@@ -66,6 +66,7 @@ export type {
   CatalogFolderContents,
   CatalogFolderItem,
   CatalogHtmlPageSummary,
+  CatalogWorkbookSummary,
   CatalogManagedBoard,
   CatalogManagementReceipt,
   CatalogOrder,
@@ -91,7 +92,7 @@ export interface CatalogLookup extends CatalogScope {
 export interface CatalogWorkTagsLookup {
   readonly actorId: string;
   readonly projectId: string;
-  readonly workKind: 'board' | 'htmlPage';
+  readonly workKind: 'board' | 'htmlPage' | 'workbook';
   readonly workId: string;
   readonly limit: number;
   readonly offset: number;
@@ -102,6 +103,7 @@ export interface CatalogFolderLookup {
   readonly actorId: string;
   readonly folderId?: string;
   readonly includeHtmlPages?: boolean;
+  readonly includeWorkbooks?: boolean;
   readonly limit: number;
   readonly offset: number;
 }

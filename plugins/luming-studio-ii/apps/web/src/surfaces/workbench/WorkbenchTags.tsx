@@ -1,3 +1,4 @@
+import { catalogWorkSummary, catalogWorkId } from '../../data/catalog/index.js';
 import { useEffect, useId, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { MoreHorizontal, Plus, Search } from 'lucide-react';
 import {
@@ -288,8 +289,8 @@ function TagCheckbox({
 export function EditWorkTags({ work, ...props }: TagPanelProps & { readonly work: CatalogWork }) {
   const tags = useProjectTags(props);
   const { trigger, onClose, restoreFocus } = props;
-  const entry = work.kind === 'board' ? work.board : work.page;
-  const workId = work.kind === 'board' ? work.board.boardId : work.page.pageId;
+  const entry = catalogWorkSummary(work);
+  const workId = catalogWorkId(work);
   const [receipt, setReceipt] = useState<{ entry: typeof entry; ids: ReadonlySet<string> }>();
   const assigned =
     receipt?.entry === entry ? receipt.ids : new Set(entry.purposes?.map((tag) => tag.purposeId));

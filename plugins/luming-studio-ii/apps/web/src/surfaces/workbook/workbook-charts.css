@@ -1,0 +1,299 @@
+.workbook-chart-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--studio-ui-text, CanvasText);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.workbook-chart-trigger:hover,
+.workbook-chart-trigger[aria-expanded='true'] {
+  background: light-dark(#faead3, #4e3a26);
+}
+
+.workbook-chart-trigger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.workbook-editor > .studio-ui-anchored-popover:has(> .workbook-chart-picker) {
+  z-index: 20;
+}
+
+.workbook-chart-picker {
+  min-inline-size: 0;
+  inline-size: min(20rem, calc(100vw - 2.5rem));
+}
+
+.workbook-chart-picker h2 {
+  margin: 0.35rem 0.45rem 0.65rem;
+  font-size: 1rem;
+}
+
+.workbook-chart-picker__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  padding: 0 0.35rem 0.35rem;
+}
+
+.workbook-chart-picker__options button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 0.35rem;
+  min-block-size: 5.8rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--studio-ui-border, ButtonBorder);
+  border-radius: 0.35rem;
+  background: var(--studio-ui-surface, Canvas);
+  color: var(--studio-ui-text, CanvasText);
+  font: inherit;
+  cursor: pointer;
+}
+
+.workbook-chart-picker__options button:hover {
+  background: var(--studio-ui-hover, ButtonFace);
+}
+
+.workbook-chart-picker__preview {
+  --chart-preview-gold: #c7841a;
+  --chart-preview-teal: #287675;
+  --chart-preview-blue: #6f8eaf;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 0.25rem;
+  inline-size: 100%;
+  max-inline-size: 6.8rem;
+  block-size: 3.15rem;
+  border-block-end: 1px solid var(--studio-ui-border, ButtonBorder);
+}
+
+.workbook-chart-picker__preview i {
+  inline-size: 14%;
+  block-size: 43%;
+  background: var(--chart-preview-gold);
+}
+
+.workbook-chart-picker__preview i:nth-child(2) {
+  block-size: 68%;
+  background: var(--chart-preview-teal);
+}
+
+.workbook-chart-picker__preview i:nth-child(3) {
+  block-size: 54%;
+  background: var(--chart-preview-blue);
+}
+
+.workbook-chart-picker__preview i:nth-child(4) {
+  block-size: 90%;
+  background: var(--chart-preview-gold);
+}
+
+.workbook-chart-picker__preview[data-chart-type='bar'] {
+  flex-direction: column;
+  align-items: start;
+  border-block-end: 0;
+  border-inline-start: 1px solid var(--studio-ui-border, ButtonBorder);
+}
+
+.workbook-chart-picker__preview[data-chart-type='bar'] i {
+  block-size: 15%;
+  inline-size: 43%;
+}
+
+.workbook-chart-picker__preview[data-chart-type='bar'] i:nth-child(2) {
+  inline-size: 90%;
+}
+
+.workbook-chart-picker__preview[data-chart-type='bar'] i:nth-child(3) {
+  inline-size: 65%;
+}
+
+.workbook-chart-picker__preview[data-chart-type='bar'] i:nth-child(4) {
+  inline-size: 75%;
+}
+
+.workbook-chart-picker__preview[data-chart-type='line'] i,
+.workbook-chart-picker__preview[data-chart-type='pie'] i {
+  display: none;
+}
+
+.workbook-chart-picker__preview[data-chart-type='line']::before {
+  content: '';
+  display: block;
+  inline-size: 93%;
+  block-size: 88%;
+  background: var(--chart-preview-teal);
+  clip-path: polygon(
+    0 92%,
+    31% 50%,
+    48% 62%,
+    67% 27%,
+    81% 34%,
+    100% 0,
+    100% 9%,
+    82% 44%,
+    69% 38%,
+    49% 73%,
+    32% 60%,
+    0 100%
+  );
+}
+
+.workbook-chart-picker__preview[data-chart-type='pie'] {
+  border: 0;
+}
+
+.workbook-chart-picker__preview[data-chart-type='pie']::before {
+  content: '';
+  display: block;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--chart-preview-gold) 0 25%,
+    var(--chart-preview-blue) 25% 41%,
+    var(--chart-preview-teal) 41% 100%
+  );
+}
+
+.workbook-chart-layer {
+  position: absolute;
+  z-index: 5;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.workbook-chart {
+  position: absolute;
+  left: var(--workbook-chart-x);
+  top: var(--workbook-chart-y);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  box-sizing: border-box;
+  inline-size: min(22.5rem, 100%);
+  block-size: min(15rem, 100%);
+  overflow: hidden;
+  border: 1px solid var(--studio-ui-border, ButtonBorder);
+  border-radius: 0.35rem;
+  background: var(--studio-ui-surface, Canvas);
+  color: var(--studio-ui-text, CanvasText);
+  box-shadow: var(--board-shadow);
+  pointer-events: auto;
+  transform: scale(var(--workbook-chart-scale, 1));
+  transform-origin: top left;
+}
+
+.workbook-chart:focus-within,
+.workbook-chart[data-moving] {
+  z-index: 1;
+}
+
+.workbook-chart__header {
+  display: flex;
+  justify-content: end;
+  align-items: start;
+  gap: 0.2rem;
+  padding: 0.45rem 0.65rem 0.2rem;
+}
+
+.workbook-chart__header h2 {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.workbook-chart__move {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
+  inline-size: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.workbook-chart[data-moving] .workbook-chart__move {
+  cursor: grabbing;
+}
+
+.workbook-chart__move:disabled {
+  cursor: default;
+}
+
+.workbook-chart__move span {
+  max-inline-size: 100%;
+  overflow: hidden;
+  color: var(--studio-ui-muted, GrayText);
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workbook-chart__move .workbook-chart__title {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.workbook-chart__header button:not(.workbook-chart__move) {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-inline-size: 1.85rem;
+  min-block-size: 1.85rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--studio-ui-muted, GrayText);
+  cursor: pointer;
+}
+
+.workbook-chart__header button:not(.workbook-chart__move):hover {
+  background: var(--studio-ui-hover, ButtonFace);
+}
+
+.workbook-chart__plot {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.workbook-chart > p {
+  margin: 2rem 0.5rem 0;
+  color: var(--studio-ui-muted, GrayText);
+  text-align: center;
+}
+
+.workbook-chart-form {
+  display: grid;
+  gap: 0.65rem;
+  min-inline-size: min(20rem, 65vw);
+}
+
+.workbook-chart-form p[role='alert'] {
+  margin: 0;
+  color: var(--studio-ui-danger, currentColor);
+}
+
+.workbook-chart-form__actions {
+  display: flex;
+  justify-content: end;
+  gap: 0.5rem;
+}

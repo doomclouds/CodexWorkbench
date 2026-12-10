@@ -1,0 +1,437 @@
+syntax = "proto3";
+
+package luming.studio.v1;
+
+service WorkbookService {
+  rpc CreateWorkbook(CreateWorkbookRequest) returns (CreateWorkbookResponse);
+  rpc GetWorkbook(GetWorkbookRequest) returns (GetWorkbookResponse);
+  rpc ReadWorkbookRange(ReadWorkbookRangeRequest) returns (ReadWorkbookRangeResponse);
+  rpc FindWorkbookCells(FindWorkbookCellsRequest) returns (FindWorkbookCellsResponse);
+  rpc UpdateWorkbook(UpdateWorkbookRequest) returns (UpdateWorkbookResponse);
+  rpc ManageWorkbook(ManageWorkbookRequest) returns (ManageWorkbookResponse);
+  rpc ExportWorkbook(ExportWorkbookRequest) returns (ExportWorkbookResponse);
+}
+
+message WorkbookValue {
+  oneof value {
+    string text = 1;
+    double number = 2;
+    bool boolean = 3;
+  }
+  optional string formula = 4;
+}
+
+message WorkbookColumn {
+  string column_id = 1;
+  string name = 2;
+}
+
+message WorkbookRow {
+  string row_id = 1;
+  repeated WorkbookValue values = 2;
+}
+
+message WorkbookSheetSummary {
+  string sheet_id = 1;
+  string name = 2;
+  repeated WorkbookColumn columns = 3;
+  uint32 row_count = 4;
+  optional string native_json = 5;
+  repeated WorkbookChart charts = 6;
+}
+
+enum WorkbookChartType {
+  WORKBOOK_CHART_TYPE_UNSPECIFIED = 0;
+  WORKBOOK_CHART_TYPE_COLUMN = 1;
+  WORKBOOK_CHART_TYPE_BAR = 2;
+  WORKBOOK_CHART_TYPE_LINE = 3;
+  WORKBOOK_CHART_TYPE_PIE = 4;
+}
+
+message WorkbookChartRange {
+  uint32 start_row = 1;
+  uint32 end_row = 2;
+  uint32 start_column = 3;
+  uint32 end_column = 4;
+}
+
+message WorkbookChartPosition {
+  uint32 row = 1;
+  uint32 column = 2;
+  optional double offset_x = 3;
+  optional double offset_y = 4;
+}
+
+message WorkbookChart {
+  string id = 1;
+  string title = 2;
+  WorkbookChartType type = 3;
+  WorkbookChartRange source = 4;
+  WorkbookChartPosition position = 5;
+}
+
+message WorkbookSheetSnapshot {
+  string sheet_id = 1;
+  string name = 2;
+  repeated WorkbookColumn columns = 3;
+  repeated WorkbookRow rows = 4;
+  optional string native_json = 5;
+  repeated WorkbookChart charts = 6;
+}
+
+message Workbook {
+  string workbook_id = 1;
+  string title = 2;
+  uint64 revision = 3;
+  repeated WorkbookSheetSummary sheets = 4;
+  bool pinned = 5;
+  uint64 entry_version = 6;
+  uint64 updated_at_millis = 7;
+  optional string folder_id = 8;
+  optional string project_id = 9;
+  repeated string tag_ids = 10;
+  optional uint64 trashed_at_millis = 11;
+}
+
+message WorkbookInputRow {
+  repeated WorkbookValue values = 1;
+}
+
+message WorkbookInputSheet {
+  string name = 1;
+  repeated string column_names = 2;
+  repeated WorkbookInputRow rows = 3;
+}
+
+message CreateWorkbookRequest {
+  string command_id = 1;
+  string title = 2;
+  optional string project_id = 3;
+  optional string folder_id = 4;
+  repeated string tag_ids = 5;
+  repeated WorkbookInputSheet sheets = 6;
+}
+
+message CreateWorkbookResponse {
+  Workbook workbook = 1;
+}
+
+message GetWorkbookRequest {
+  string workbook_id = 1;
+  optional uint64 revision = 2;
+  bool include_presentation = 3;
+}
+
+message GetWorkbookResponse {
+  Workbook workbook = 1;
+}
+
+message ReadWorkbookRangeRequest {
+  string workbook_id = 1;
+  string sheet_id = 2;
+  optional uint64 revision = 3;
+  uint32 row_offset = 4;
+  uint32 row_limit = 5;
+  uint32 column_offset = 6;
+  uint32 column_limit = 7;
+}
+
+message ReadWorkbookRangeResponse {
+  uint64 revision = 1;
+  string sheet_id = 2;
+  uint32 row_offset = 3;
+  uint32 column_offset = 4;
+  uint32 total_rows = 5;
+  repeated WorkbookColumn columns = 6;
+  repeated WorkbookRow rows = 7;
+  optional uint32 next_row_offset = 8;
+}
+
+enum WorkbookFindMatch {
+  WORKBOOK_FIND_MATCH_UNSPECIFIED = 0;
+  WORKBOOK_FIND_MATCH_VALUE = 1;
+  WORKBOOK_FIND_MATCH_FORMULA = 2;
+  WORKBOOK_FIND_MATCH_BOTH = 3;
+}
+
+message FindWorkbookCellsRequest {
+  string workbook_id = 1;
+  optional string sheet_id = 2;
+  optional uint64 revision = 3;
+  optional WorkbookChartRange range = 4;
+  string query = 5;
+  WorkbookFindMatch match_in = 6;
+  bool match_case = 7;
+  uint32 page_size = 8;
+  string cursor = 9;
+}
+
+message WorkbookCellMatch {
+  string sheet_id = 1;
+  string sheet_name = 2;
+  uint32 row = 3;
+  uint32 column = 4;
+  optional string row_id = 5;
+  string column_id = 6;
+  WorkbookValue cell = 7;
+  bool matched_value = 8;
+  bool matched_formula = 9;
+  bool value_truncated = 10;
+  bool formula_truncated = 11;
+}
+
+message FindWorkbookCellsResponse {
+  uint64 revision = 1;
+  repeated WorkbookCellMatch matches = 2;
+  optional string next_cursor = 3;
+}
+
+message WorkbookCellEdit {
+  string row_id = 1;
+  string column_id = 2;
+  WorkbookValue value = 3;
+}
+
+message WorkbookSetCells {
+  string sheet_id = 1;
+  repeated WorkbookCellEdit cells = 2;
+}
+
+message WorkbookAppendRows {
+  string sheet_id = 1;
+  repeated WorkbookInputRow rows = 2;
+}
+
+message WorkbookAppendColumns {
+  string sheet_id = 1;
+  repeated string column_names = 2;
+}
+
+message WorkbookRenameColumn {
+  string sheet_id = 1;
+  string column_id = 2;
+  string name = 3;
+}
+
+message WorkbookRenameSheet {
+  string sheet_id = 1;
+  string name = 2;
+}
+
+message WorkbookReplaceSheets {
+  repeated WorkbookSheetSnapshot sheets = 1;
+}
+
+message WorkbookApplyBatch {
+  repeated WorkbookBatchEdit edits = 1;
+}
+
+message WorkbookBatchEdit {
+  string sheet_id = 1;
+  oneof operation {
+    WorkbookWriteRange write_range = 2;
+    WorkbookFormatRange format_range = 3;
+    WorkbookValidationRange validation = 4;
+    WorkbookFreeze freeze = 5;
+    WorkbookDimensionSize dimension = 6;
+    WorkbookChartEdit chart = 7;
+  }
+}
+
+message WorkbookWriteRange {
+  string address = 1;
+  repeated WorkbookInputRow rows = 2;
+}
+
+message WorkbookFormatRange {
+  string address = 1;
+  WorkbookRangeStyle style = 2;
+}
+
+enum WorkbookNumberFormatKind {
+  WORKBOOK_NUMBER_FORMAT_KIND_UNSPECIFIED = 0;
+  WORKBOOK_NUMBER_FORMAT_KIND_GENERAL = 1;
+  WORKBOOK_NUMBER_FORMAT_KIND_TEXT = 2;
+  WORKBOOK_NUMBER_FORMAT_KIND_NUMBER = 3;
+  WORKBOOK_NUMBER_FORMAT_KIND_CURRENCY = 4;
+  WORKBOOK_NUMBER_FORMAT_KIND_PERCENT = 5;
+  WORKBOOK_NUMBER_FORMAT_KIND_DATE = 6;
+}
+
+message WorkbookNumberFormat {
+  WorkbookNumberFormatKind kind = 1;
+  optional uint32 decimal_places = 2;
+  optional string currency_symbol = 3;
+}
+
+enum WorkbookHorizontalAlign {
+  WORKBOOK_HORIZONTAL_ALIGN_UNSPECIFIED = 0;
+  WORKBOOK_HORIZONTAL_ALIGN_LEFT = 1;
+  WORKBOOK_HORIZONTAL_ALIGN_CENTER = 2;
+  WORKBOOK_HORIZONTAL_ALIGN_RIGHT = 3;
+}
+
+enum WorkbookVerticalAlign {
+  WORKBOOK_VERTICAL_ALIGN_UNSPECIFIED = 0;
+  WORKBOOK_VERTICAL_ALIGN_TOP = 1;
+  WORKBOOK_VERTICAL_ALIGN_CENTER = 2;
+  WORKBOOK_VERTICAL_ALIGN_BOTTOM = 3;
+}
+
+enum WorkbookWrap {
+  WORKBOOK_WRAP_UNSPECIFIED = 0;
+  WORKBOOK_WRAP_CLIP = 1;
+  WORKBOOK_WRAP_OVERFLOW = 2;
+  WORKBOOK_WRAP_WRAP = 3;
+}
+
+enum WorkbookBorderPreset {
+  WORKBOOK_BORDER_PRESET_UNSPECIFIED = 0;
+  WORKBOOK_BORDER_PRESET_NONE = 1;
+  WORKBOOK_BORDER_PRESET_ALL = 2;
+  WORKBOOK_BORDER_PRESET_OUTSIDE = 3;
+  WORKBOOK_BORDER_PRESET_INSIDE = 4;
+  WORKBOOK_BORDER_PRESET_TOP = 5;
+  WORKBOOK_BORDER_PRESET_BOTTOM = 6;
+  WORKBOOK_BORDER_PRESET_LEFT = 7;
+  WORKBOOK_BORDER_PRESET_RIGHT = 8;
+  WORKBOOK_BORDER_PRESET_HORIZONTAL = 9;
+  WORKBOOK_BORDER_PRESET_VERTICAL = 10;
+  WORKBOOK_BORDER_PRESET_DIAGONAL = 11;
+}
+
+enum WorkbookBorderLine {
+  WORKBOOK_BORDER_LINE_UNSPECIFIED = 0;
+  WORKBOOK_BORDER_LINE_THIN = 1;
+  WORKBOOK_BORDER_LINE_DOTTED = 2;
+  WORKBOOK_BORDER_LINE_DASHED = 3;
+  WORKBOOK_BORDER_LINE_MEDIUM = 4;
+  WORKBOOK_BORDER_LINE_THICK = 5;
+}
+
+message WorkbookBorder {
+  WorkbookBorderPreset preset = 1;
+  optional string color = 2;
+  optional WorkbookBorderLine line_style = 3;
+}
+
+message WorkbookRangeStyle {
+  WorkbookNumberFormat number_format = 1;
+  optional string font_family = 2;
+  optional uint32 font_size = 3;
+  optional bool bold = 4;
+  optional bool italic = 5;
+  optional bool underline = 6;
+  optional string text_color = 7;
+  optional string fill_color = 8;
+  optional WorkbookHorizontalAlign horizontal_align = 9;
+  optional WorkbookVerticalAlign vertical_align = 10;
+  optional WorkbookWrap wrap = 11;
+  WorkbookBorder border = 12;
+}
+
+message WorkbookValidationRange {
+  string address = 1;
+  oneof operation {
+    WorkbookValidationList list = 2;
+    bool clear = 3;
+  }
+}
+
+message WorkbookValidationList {
+  repeated string values = 1;
+  optional bool reject_invalid = 2;
+}
+
+message WorkbookFreeze {
+  uint32 rows = 1;
+  uint32 columns = 2;
+}
+
+enum WorkbookDimensionAxis {
+  WORKBOOK_DIMENSION_AXIS_UNSPECIFIED = 0;
+  WORKBOOK_DIMENSION_AXIS_ROW = 1;
+  WORKBOOK_DIMENSION_AXIS_COLUMN = 2;
+}
+
+message WorkbookDimensionSize {
+  WorkbookDimensionAxis axis = 1;
+  uint32 start = 2;
+  optional uint32 end = 3;
+  double pixels = 4;
+}
+
+message WorkbookChartPatch {
+  string id = 1;
+  optional string title = 2;
+  optional WorkbookChartType type = 3;
+  WorkbookChartRange source = 4;
+  WorkbookChartPosition position = 5;
+}
+
+message WorkbookChartEdit {
+  oneof operation {
+    WorkbookChart create = 1;
+    WorkbookChartPatch update = 2;
+    string delete_chart_id = 3;
+  }
+}
+
+message UpdateWorkbookRequest {
+  string command_id = 1;
+  string workbook_id = 2;
+  optional uint64 expected_revision = 3;
+  oneof operation {
+    WorkbookInputSheet add_sheet = 4;
+    WorkbookSetCells set_cells = 5;
+    WorkbookAppendRows append_rows = 6;
+    WorkbookAppendColumns append_columns = 7;
+    WorkbookRenameColumn rename_column = 8;
+    WorkbookRenameSheet rename_sheet = 9;
+    WorkbookReplaceSheets replace_sheets = 10;
+    WorkbookApplyBatch apply_batch = 12;
+  }
+  bool include_presentation = 11;
+}
+
+message UpdateWorkbookResponse {
+  Workbook workbook = 1;
+}
+
+message MoveWorkbook {
+  optional string project_id = 1;
+  optional string folder_id = 2;
+}
+
+enum WorkbookLifecycleAction {
+  WORKBOOK_LIFECYCLE_ACTION_UNSPECIFIED = 0;
+  WORKBOOK_LIFECYCLE_ACTION_TRASH = 1;
+  WORKBOOK_LIFECYCLE_ACTION_RESTORE = 2;
+  WORKBOOK_LIFECYCLE_ACTION_PURGE = 3;
+}
+
+message ManageWorkbookRequest {
+  string command_id = 1;
+  string workbook_id = 2;
+  optional uint64 expected_entry_version = 3;
+  oneof operation {
+    string title = 4;
+    bool pinned = 5;
+    MoveWorkbook move = 6;
+    WorkbookLifecycleAction lifecycle = 7;
+  }
+}
+
+message ManageWorkbookResponse {
+  Workbook workbook = 1;
+}
+
+message ExportWorkbookRequest {
+  string workbook_id = 1;
+  optional uint64 revision = 2;
+}
+
+message ExportWorkbookResponse {
+  string file_name = 1;
+  bytes content = 2;
+}

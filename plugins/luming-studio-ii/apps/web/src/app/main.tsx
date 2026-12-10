@@ -6,6 +6,7 @@ import {
 } from '../data/catalog/index.js';
 import { createBoardFeedbackService } from '../data/feedback/index.js';
 import { createHtmlPageService } from '../data/html-pages/index.js';
+import { createWorkbookService } from '../data/workbooks/index.js';
 import {
   createBoardRoomService,
   createBoardRoomSession,
@@ -36,6 +37,7 @@ import {
   prepareBoardVideo,
   readCanvasClipboard,
   readArchivedDocumentAsset,
+  readArchivedHtmlAsset,
   prepareSvgPreview,
   readDocumentImageFile,
   readPreferences,
@@ -113,7 +115,8 @@ createRoot(container).render(
   <StudioApp
     catalog={catalog}
     catalogManagement={catalogManagement}
-    htmlPages={createHtmlPageService(postProtobuf)}
+    htmlPages={createHtmlPageService(postProtobuf, readArchivedHtmlAsset)}
+    workbooks={createWorkbookService(postProtobuf)}
     service={service}
     exportBoard={exportBoard}
     downloadExport={downloadBoardFile}

@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { startManagedWorkbook } from "./managed-workbook.mjs";
 
 const loopback = "127.0.0.1";
 const iiRoot =
@@ -27,6 +28,8 @@ const studioRpc =
   /^\/luming\.studio\.v1\.(?:Whiteboard|BoardCatalog|BoardRoom|BoardEdit|BoardHistory|BoardSharing|BoardSuggestion|BoardArchive|Feedback)Service\/[A-Za-z][A-Za-z0-9]*$/u;
 const htmlPageRpc =
   /^\/luming\.studio\.v1\.HtmlPageService\/(?:CreateHtmlPage|GetHtmlPage|SaveHtmlPage|ManageHtmlPage|ListHtmlPageRevisions|CreateHtmlPageNote|ResolveHtmlPageNote|DeleteHtmlPageNote|GetHtmlPageNote|ListHtmlPageNotes|GetHtmlPageThumbnail)$/u;
+const workbookRpc =
+  /^\/luming\.studio\.v1\.WorkbookService\/(?:CreateWorkbook|GetWorkbook|ReadWorkbookRange|UpdateWorkbook|ManageWorkbook|ExportWorkbook)$/u;
 const hopHeaders = [
   "connection",
   "keep-alive",
@@ -77,6 +80,10 @@ function iiRecord(output, token) {
 }
 
 async function stopChild(service) {
+  if (service?.close) {
+    await service.close();
+    return;
+  }
   if (!service?.child.pid) {
     return;
   }
@@ -186,6 +193,9 @@ function relay(incoming, response, path, service, front) {
   delete headers["x-studio-actor"];
   headers.host = service.origin.host;
   headers.authorization = "Bearer " + service.token;
+  if (service.instanceId) {
+    headers["x-studio-runtime-instance"] = service.instanceId;
+  }
   headers["accept-encoding"] = "identity";
   if (headers.origin) {
     headers.origin = service.origin.origin;
@@ -266,7 +276,9 @@ export function allowedRoute({ pathname }, method) {
     return pathname === "/studio-room-events" || pathname.startsWith("/studio-archive-assets/");
   }
 
-  return method === "POST" && (studioRpc.test(pathname) || htmlPageRpc.test(pathname));
+  return (
+    method === "POST" && [studioRpc, htmlPageRpc, workbookRpc].some((route) => route.test(pathname))
+  );
 }
 
 function listenProxy(server, port) {
@@ -416,6 +428,9 @@ function seedResponse(reply, method) {
 function privateRequest(service, path, init) {
   const headers = new Headers(init.headers);
   headers.set("authorization", "Bearer " + service.token);
+  if (service.instanceId) {
+    headers.set("x-studio-runtime-instance", service.instanceId);
+  }
   const timeout = AbortSignal.timeout(startupMs);
   const input = new Request(relativeUrl(path, service.origin), {
     ...init,
@@ -469,7 +484,7 @@ function moveFixtureChildFolderToRoot(directory, parentName, childName) {
   }
 }
 
-export async function launchStudio(edition, { agentSuggestions = false } = {}) {
+export async function launchStudio(edition, { agentSuggestions = false, managed = false } = {}) {
   if (edition !== "ii") {
     throw new Error("Unknown Studio test edition: " + edition);
   }
@@ -480,8 +495,14 @@ export async function launchStudio(edition, { agentSuggestions = false } = {}) {
   let proxy;
   let restarting;
   let closing;
+  function start() {
+    return managed
+      ? startManagedWorkbook(iiRoot, directory)
+      : startChild(directory, agentSuggestions);
+  }
+
   try {
-    service = await startChild(directory, agentSuggestions);
+    service = await start();
     proxy = await openProxy(() => service);
   } catch (error) {
     await stopChild(service);
@@ -493,7 +514,7 @@ export async function launchStudio(edition, { agentSuggestions = false } = {}) {
     await stopChild(service);
     service = undefined;
     await whileStopped?.();
-    service = await startChild(directory, agentSuggestions);
+    service = await start();
   }
 
   async function shutdown() {
@@ -541,6 +562,13 @@ export async function launchStudio(edition, { agentSuggestions = false } = {}) {
       }
 
       return privateRequest(service, path, init);
+    },
+    callTool(name, input) {
+      if (!service?.callTool || closing || restarting) {
+        throw new Error("The isolated workbook MCP fixture is unavailable.");
+      }
+
+      return service.callTool(name, input);
     },
     submitAgentSuggestion(body) {
       return postAgent("/luming.studio.v1.BoardSuggestionService/SubmitBoardSuggestion", body);

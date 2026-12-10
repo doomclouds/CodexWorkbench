@@ -18,7 +18,7 @@ export type PurgeFolderWork = (
   target: PurgeWorkTarget,
 ) => boolean;
 
-export type ReadTrashedFolderHtmlPages = (
+export type ReadTrashedFolderDocuments = (
   db: SqliteConnection,
   actor: string,
   pageIds: readonly string[],
@@ -91,19 +91,20 @@ function eligibleBoards(db: SqliteConnection, actor: string, batchId: string, tr
   });
 }
 
-function eligibleHtmlPages(
+function eligibleDocuments(
   db: SqliteConnection,
   actor: string,
   batchId: string,
   trashedAt: number,
   folders: readonly string[],
-  readHtmlPages: ReadTrashedFolderHtmlPages,
+  kind: Exclude<FolderWorkKind, 'board'>,
+  readDocuments: ReadTrashedFolderDocuments,
 ) {
   const members = db
     .prepare(`SELECT w.work_id, o.folder_id FROM catalog_folder_batch_works w
       LEFT JOIN catalog_folder_batch_work_origins o USING (actor_id,batch_id,kind,work_id)
-      WHERE w.actor_id=? AND w.batch_id=? AND w.kind='htmlPage' AND w.inherited=1`)
-    .all(actor, batchId);
+      WHERE w.actor_id=? AND w.batch_id=? AND w.kind=? AND w.inherited=1`)
+    .all(actor, batchId, kind);
 
   if (members.length === 0) {
     return [];
@@ -113,12 +114,12 @@ function eligibleHtmlPages(
     members.map((row) => [storedString(row.work_id), optionalString(row.folder_id)]),
   );
   const hidden = new Set(folders);
-  return readHtmlPages(db, actor, [...origins.keys()], trashedAt)
+  return readDocuments(db, actor, [...origins.keys()], trashedAt)
     .filter(({ id, folderId }) => {
       const origin = origins.get(id);
       return hidden.has(folderId) && (origin === undefined || origin === folderId);
     })
-    .map((page) => ({ ...page, kind: 'htmlPage' as const }));
+    .map((work) => ({ ...work, kind }));
 }
 
 export function folderPurgeImpact(
@@ -126,7 +127,7 @@ export function folderPurgeImpact(
   actor: string,
   batchId: string,
   fingerprint: (value: string) => string,
-  readHtmlPages: ReadTrashedFolderHtmlPages,
+  readers: Record<Exclude<FolderWorkKind, 'board'>, ReadTrashedFolderDocuments>,
 ) {
   const batch = db
     .prepare('SELECT * FROM catalog_folder_batches WHERE actor_id=? AND batch_id=?')
@@ -149,13 +150,15 @@ export function folderPurgeImpact(
     batch.recursive === 1
       ? [
           ...eligibleBoards(db, actor, batchId, at),
-          ...eligibleHtmlPages(db, actor, batchId, at, folders, readHtmlPages),
+          ...eligibleDocuments(db, actor, batchId, at, folders, 'htmlPage', readers.htmlPage),
+          ...eligibleDocuments(db, actor, batchId, at, folders, 'workbook', readers.workbook),
         ]
       : [];
   const counts = {
     folders: folders.filter((id) => id !== batch.folder_id).length,
     boards: works.filter((work) => work.kind === 'board').length,
     htmlPages: works.filter((work) => work.kind === 'htmlPage').length,
+    workbooks: works.filter((work) => work.kind === 'workbook').length,
   };
   const version = fingerprint(
     JSON.stringify([
@@ -188,6 +191,7 @@ function receipt(row: SqliteRow): FolderPurgeReceipt {
       folders: Number(row.folder_count),
       boards: Number(row.board_count),
       htmlPages: Number(row.html_count),
+      workbooks: Number(row.workbook_count),
     },
   };
 }
@@ -226,7 +230,7 @@ export function purgeFolderBatch(
   command: PurgeFolderCommand,
   fingerprint: (value: string) => string,
   purgeWork: PurgeFolderWork,
-  readHtmlPages: ReadTrashedFolderHtmlPages,
+  readers: Record<Exclude<FolderWorkKind, 'board'>, ReadTrashedFolderDocuments>,
 ) {
   const { batchId, commandId, expectedVersion } = command;
   const prior = db
@@ -255,7 +259,7 @@ export function purgeFolderBatch(
     actor,
     batchId,
     fingerprint,
-    readHtmlPages,
+    readers,
   );
 
   if (preview.version !== expectedVersion) {
@@ -298,8 +302,8 @@ export function purgeFolderBatch(
 
   const { counts } = preview;
   db.prepare(`INSERT INTO catalog_folder_purge_receipts
-    (actor_id,batch_id,command_id,version,folder_count,board_count,html_count,delete_signature_hash)
-    VALUES(?,?,?,?,?,?,?,?)`).run(
+    (actor_id,batch_id,command_id,version,folder_count,board_count,html_count,workbook_count,delete_signature_hash)
+    VALUES(?,?,?,?,?,?,?,?,?)`).run(
     actor,
     batchId,
     commandId,
@@ -307,6 +311,7 @@ export function purgeFolderBatch(
     counts.folders,
     counts.boards,
     counts.htmlPages,
+    counts.workbooks,
     fingerprint(deleteSignature),
   );
 

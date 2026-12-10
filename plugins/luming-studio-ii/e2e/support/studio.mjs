@@ -3,6 +3,7 @@ import { createBoardFixtures } from "./board-fixtures.mjs";
 import { seedBoards } from "./boards.mjs";
 import { recordVersionMoves } from "./history-topbar.mjs";
 import { createHtmlPageFixtures } from "./html-page.mjs";
+import { createWorkbookFixtures } from "./managed-workbook.mjs";
 import {
   seedFolderPurge,
   seedFolderRecovery,
@@ -24,6 +25,7 @@ export { seedTopbarAgentWorkspace, seedTopbarSuggestion } from "./topbar-overlay
 export { inspectBoardExport } from "./board-export-fidelity.mjs";
 export { readPeerCursors, readPlacementPreview } from "./canvas-peer-observation.mjs";
 export {
+  inspectSvgRightEdge,
   missingSvgPreviews,
   observeSvgPayloadReads,
   readSvgBodies,
@@ -35,6 +37,41 @@ export { holdObjectPayloads, readObjectLoading } from "./object-payloads.mjs";
 export { chooseBoardMedia, mediaDisplaySize, mediaPlaying } from "./media.mjs";
 export { inspectCanvasObjectPaint } from "./canvas-object-paint.mjs";
 export { htmlPageFrame } from "./html-page.mjs";
+export { handbookHtml, protocolHandbook } from "./protocol-handbook.mjs";
+export { openOfflineHtml, readWorkbookDownload } from "./work-download.mjs";
+export { ledgerSheet, ledgerSheetPresentation, ledgerSheets } from "./ledger-workbook.mjs";
+export {
+  captureChartPickerInterior,
+  chooseWorkbookDropdownValue,
+  clickLedgerCell,
+  clickWorkbookOptionTrailingEdge,
+  copyWorkbookSelection,
+  dragLedgerCells,
+  dragWorkbookChart,
+  filterWorkbookColumn,
+  findWorkbookCell,
+  frozenWorkbookRule,
+  openWorkbookContextMenu,
+  openWorkbookFirstColumnEditor,
+  openWorkbookCellEditor,
+  openWorkbookDropdown,
+  openWorkbookDropdownByKey,
+  pasteWorkbookMatrix,
+  readChartPickerOverlap,
+  readWorkbookControlPaint,
+  readWorkbookInlineEditor,
+  readWorkbookChartLayout,
+  readSelectedCellWidth,
+  readWorkbookChartPaths,
+  readWorkbookViewport,
+  restWorkbookPointer,
+  sampleWorkbookDropdownGlyph,
+  sampleWorkbookToolbarGlyph,
+  wheelWorkbookGrid,
+  workbookBorderControls,
+  workbookValidationDialog,
+  widenSelectedCellColumn,
+} from "./workbook-grid.mjs";
 export { chooseDocumentImage, readDocumentDownload } from "./document-download.mjs";
 export { failNextDocumentSave, holdNextDocumentSave } from "./document-failure.mjs";
 export { holdDocumentEditorChunk, readDocumentPaper } from "./document-editor.mjs";
@@ -63,10 +100,12 @@ export const test = base.extend({
   async studio({}, use, testInfo) {
     const edition = testInfo.project.name;
     const workbenchTitle = "Luming Studio II";
-    const overlays = testInfo.file
-      .replaceAll("\\", "/")
-      .endsWith("/whiteboard-topbar/overlays.spec.mjs");
-    const runtime = await launchStudio(edition, { agentSuggestions: overlays });
+    const spec = testInfo.file.replaceAll("\\", "/");
+    const runtime = await launchStudio(edition, {
+      agentSuggestions: spec.endsWith("/whiteboard-topbar/overlays.spec.mjs"),
+      managed: spec.endsWith("/workbench/workbook.spec.mjs"),
+    });
+
     try {
       const studio = registerWorkbenchLinkRuntime(
         {
@@ -76,6 +115,7 @@ export const test = base.extend({
           workbenchBackLabel: "返回 " + workbenchTitle,
           ...createBoardFixtures(edition, runtime),
           ...createHtmlPageFixtures(runtime),
+          ...createWorkbookFixtures(runtime),
           seedBoards: (descriptors) => seedBoards(edition, runtime, descriptors),
           seedProjectLibrary: (options) => seedProjectLibrary(runtime, options),
           seedWorkbenchScroll: (directoryCount) => seedWorkbenchScroll(runtime, directoryCount),

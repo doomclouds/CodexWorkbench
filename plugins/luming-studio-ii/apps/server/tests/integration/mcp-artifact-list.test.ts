@@ -1318,7 +1318,7 @@ test('previews and purges a recycled folder through both the MCP tool and panel 
       await studio.call('folder_manage', { action: 'purge_preview', batchId }),
     );
 
-    const counts = { folders: 1, boards: 0, htmlPages: 0 };
+    const counts = { folders: 1, boards: 0, htmlPages: 0, workbooks: 0 };
     expect(preview).toEqual({ batchId, counts, version: expect.any(String) });
     expect((await call(methods.previewFolderPurge, { batchId })).preview).toMatchObject(preview);
 

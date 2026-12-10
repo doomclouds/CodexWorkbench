@@ -24,7 +24,7 @@ type PurposeChange = { readonly result: PurposeResult; readonly changed: boolean
 
 export function removeWorkPurposes(
   db: SqliteConnection,
-  kind: 'board' | 'htmlPage',
+  kind: 'board' | 'htmlPage' | 'workbook',
   workId: string,
 ) {
   db.prepare(`UPDATE catalog_purposes AS purpose SET version=version+1 WHERE EXISTS (
@@ -37,7 +37,8 @@ export function removeWorkPurposes(
 
 function requireWork(db: SqliteConnection, actor: string, request: PurposeRequest) {
   const { workKind, workId, projectId } = request;
-  if (!workId || (workKind !== 'board' && workKind !== 'htmlPage')) {
+  const missingKind = workKind === undefined;
+  if (!workId || missingKind) {
     throw new CatalogLibraryError(400, 'Supply a work kind and work ID.');
   }
 
@@ -50,7 +51,9 @@ function requireWork(db: SqliteConnection, actor: string, request: PurposeReques
           .get(actor, workId)
       : db
           .prepare(
-            'SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=? AND trashed_at_millis IS NULL',
+            workKind === 'workbook'
+              ? 'SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=? AND trashed_at_millis IS NULL'
+              : 'SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=? AND trashed_at_millis IS NULL',
           )
           .get(actor, workId);
 

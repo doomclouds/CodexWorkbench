@@ -3,6 +3,7 @@ import { Loader2, Trash2 } from 'lucide-react';
 import type {
   CatalogFolderLifecycle,
   CatalogHtmlPageActions,
+  CatalogWorkbookActions,
   CatalogManagementService,
   DeletedCatalogFolder,
 } from '../../data/catalog/index.js';
@@ -37,6 +38,7 @@ export interface RecycleBinSurfaceProps {
   readonly management?: CatalogManagementService;
   readonly folderLifecycle?: CatalogFolderLifecycle;
   readonly htmlPages?: CatalogHtmlPageActions;
+  readonly workbooks?: CatalogWorkbookActions;
   readonly createCommandId: () => string;
   readonly onBack: () => void;
   readonly preferences: RecycleBinPreferences;
@@ -256,6 +258,7 @@ function LiveRecycleBin({
   management,
   folderLifecycle,
   htmlPages,
+  workbooks,
   createCommandId,
   onBack,
   preferences,
@@ -264,12 +267,18 @@ function LiveRecycleBin({
   onQueryChange,
   searchExpansion,
 }: LiveRecycleBinProps) {
-  const directory = useRecycleBinDirectory(management, initialQuery, Boolean(htmlPages));
+  const directory = useRecycleBinDirectory(
+    management,
+    initialQuery,
+    Boolean(htmlPages),
+    Boolean(workbooks),
+  );
   const folderDirectory = useRecycleFolders(directory.query, folderLifecycle);
   const actions = useRecycleBinActions({
     works: directory.works,
     management,
     htmlPages,
+    workbooks,
     createCommandId,
     refresh: directory.refresh,
   });
@@ -434,6 +443,7 @@ export function RecycleBinSurface({
   management,
   folderLifecycle,
   htmlPages,
+  workbooks,
   createCommandId,
   onBack,
   preferences,
@@ -448,6 +458,7 @@ export function RecycleBinSurface({
             management={management}
             folderLifecycle={folderLifecycle}
             htmlPages={htmlPages}
+            workbooks={workbooks}
             createCommandId={createCommandId}
             onBack={onBack}
             preferences={preferences}

@@ -141,16 +141,30 @@ async function verifyAppTools(client) {
     'studio_app_request',
     'studio_open',
     'tag_manage',
+    'workbook_export',
+    'workbook_manage',
+    'workbook_read',
   ];
   assert.deepEqual(tools.map(({ name }) => name).sort(), expectedTools);
   const projectInputs = {
     artifact_list: ['projectId', 'purposeIds', 'tagFilter', 'kinds'],
     artifact_tag_list: ['projectId', 'workKind', 'workId', 'pageSize', 'offset'],
     artifact_manage: ['projectId', 'hostRef', 'purposeNames', 'tagIds'],
-    folder_list: ['projectId', 'trashed', 'cursor'],
+    folder_list: ['projectId', 'trashed', 'cursor', 'includeWorkbooks'],
     folder_manage: ['action', 'projectId', 'recursive', 'expectedVersion', 'batchId'],
     html_page_manage: ['action', 'projectId', 'hostRef', 'purposeNames', 'tagIds'],
     html_page_read: ['action', 'pageId', 'revision'],
+    workbook_export: ['workbookId', 'revision'],
+    workbook_manage: [
+      'action',
+      'projectId',
+      'folderId',
+      'workbookId',
+      'sheets',
+      'expectedRevision',
+      'cells',
+    ],
+    workbook_read: ['action', 'workbookId', 'sheetId', 'revision', 'rowOffset', 'columnOffset'],
     project_catalog: ['action', 'projectId', 'hostRef'],
     project_sync: ['hostRef'],
     purpose_manage: ['action', 'projectId', 'purposeId', 'expectedVersion'],
@@ -993,6 +1007,8 @@ async function protocolSmoke(client, dataRoot, install) {
   const rpc = createAppRpc(client, sessionId);
   await verifyWorkbenchWorks(rpc, closed, pageId, pageSource);
   await verifyFolderPurge(client, rpc, closed.folderId);
+  const workbook = await verifyWorkbookModelTools(client);
+  await verifyWorkbookPanel(rpc, workbook);
   const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
   await verifyFolderRoundtrip(client, rpc, boardId);
   const reviewBoard = await verifyArchiveRoundtrip(client, sessionId);
@@ -1006,6 +1022,88 @@ async function protocolSmoke(client, dataRoot, install) {
   });
 
   return boardId;
+}
+
+async function verifyWorkbookModelTools(client) {
+  async function call(name, arguments_) {
+    const reply = await client.callTool({ name, arguments: arguments_ });
+    assert.equal(reply.structuredContent?.ok, true);
+    return reply.structuredContent.data;
+  }
+
+  const { workbook } = await call('workbook_manage', {
+    action: 'create',
+    commandId: 'packaged-workbook-create',
+    title: '通讯协议验收',
+    sheets: [
+      {
+        name: '用例字段',
+        columnNames: ['字段号', '说明'],
+        rows: [{ values: ['07', '旧说明'] }, { values: ['12', '保留说明'] }],
+      },
+      { name: '指令字段', columnNames: ['编号'] },
+    ],
+  });
+  const { workbookId, revision, sheets } = workbook;
+  assert.deepEqual(
+    sheets.map(({ name }) => name),
+    ['用例字段', '指令字段'],
+  );
+  const [{ sheetId, columns }] = sheets;
+  const range = { action: 'range', workbookId, sheetId, rowLimit: 2, columnLimit: 2 };
+  const before = await call('workbook_read', { ...range, revision });
+  const updated = await call('workbook_manage', {
+    action: 'set_cells',
+    commandId: 'packaged-workbook-edit',
+    workbookId,
+    sheetId,
+    expectedRevision: revision,
+    cells: [{ rowId: before.rows[0].rowId, columnId: columns[1].columnId, value: '新说明' }],
+  });
+  assert.notEqual(updated.workbook.revision, revision);
+  const after = await call('workbook_read', { ...range, revision: updated.workbook.revision });
+  assert.deepEqual(
+    after.rows.map(({ values }) => values),
+    [
+      ['07', '新说明'],
+      ['12', '保留说明'],
+    ],
+  );
+  const { artifacts } = await call('artifact_list', { kinds: ['workbook'], query: workbook.title });
+  assert.equal(artifacts[0]?.id, workbookId);
+  const receipt = await call('workbook_export', {
+    workbookId,
+    revision: updated.workbook.revision,
+  });
+  assert.equal(receipt.revision, updated.workbook.revision);
+  assert.equal(receipt.workbookId, workbookId);
+  const downloaded = await readFile(receipt.downloadPath);
+  assert.equal(downloaded.length, receipt.size);
+  assert.equal(downloaded.subarray(0, 2).toString(), 'PK');
+  return updated.workbook;
+}
+
+async function verifyWorkbookPanel(rpc, { workbookId, revision, sheets }) {
+  const { WorkbookService } = requireServer(
+    '@codexworkbench/luming-studio-ii-contracts/workbooks/service',
+  );
+  const saved = { workbookId, revision: BigInt(revision) };
+  const { getWorkbook, readWorkbookRange, exportWorkbook } = WorkbookService.method;
+  const { workbook } = await rpc(WorkbookService, getWorkbook, saved);
+  assert.equal(workbook.workbookId, workbookId);
+  const { rows } = await rpc(WorkbookService, readWorkbookRange, {
+    ...saved,
+    sheetId: sheets[0].sheetId,
+    rowLimit: 1,
+    columnLimit: 2,
+  });
+  assert.deepEqual(
+    rows[0].values.map((cell) => cell.value.value),
+    ['07', '新说明'],
+  );
+  const file = await rpc(WorkbookService, exportWorkbook, saved);
+  assert.match(file.fileName, /\.xlsx$/u);
+  assert.equal(Buffer.from(file.content.subarray(0, 2)).toString(), 'PK');
 }
 
 async function verifyClosedWorkbenchHtmlPage(client, folderId) {

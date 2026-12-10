@@ -7,6 +7,7 @@ import {
 } from '../data/catalog/index.js';
 import { createBoardFeedbackService } from '../data/feedback/index.js';
 import { createHtmlPageService } from '../data/html-pages/index.js';
+import { createWorkbookService } from '../data/workbooks/index.js';
 import { createBoardRoomService, createBoardRoomSession } from '../data/rooms/index.js';
 import { createBoardSharingService } from '../data/sharing/index.js';
 import { createSuggestionService, type SuggestionService } from '../data/suggestions/index.js';
@@ -186,7 +187,8 @@ async function mount(bridge: Bridge) {
       {...services(bridge)}
       catalog={createBoardCatalogService(postProtobuf, observeBoardRoomVisibility)}
       catalogManagement={createCatalogManagementService(postProtobuf)}
-      htmlPages={createHtmlPageService(postProtobuf)}
+      htmlPages={createHtmlPageService(postProtobuf, bridge.assets.readBoardAsset)}
+      workbooks={createWorkbookService(postProtobuf)}
       feedbackService={createBoardFeedbackService(postProtobuf)}
       createRoomSession={createRoomSession}
       archiveImport={createArchiveImportService(bridge.postArchive, postProtobuf)}

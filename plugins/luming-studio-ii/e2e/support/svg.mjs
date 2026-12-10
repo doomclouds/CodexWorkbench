@@ -1,5 +1,7 @@
+import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
+import { inspectImage } from "./board-export-fidelity.mjs";
 import { createIiFixtureProtocol, seedBoards } from "./boards.mjs";
 
 const requireServer = createRequire(new URL("../../apps/server/package.json", import.meta.url));
@@ -157,4 +159,31 @@ export function readSvgBodies(page) {
       };
     }),
   );
+}
+
+export async function inspectSvgRightEdge(page, id, color) {
+  const clip = await page.locator("[data-canvas-root]").evaluate((canvas, id) => {
+    const object = [...canvas.querySelectorAll("[data-canvas-object]")].find(
+      (element) => element.getAttribute("data-canvas-object") === id,
+    );
+    const body = object?.querySelector(".studio-ui-svg-object");
+    const viewport = body?.parentElement;
+    if (!body || !viewport) {
+      return;
+    }
+
+    const paper = body.getBoundingClientRect();
+    const frame = viewport.getBoundingClientRect();
+    const visible = canvas.getBoundingClientRect();
+    const x = Math.max(0, Math.ceil(paper.right), Math.ceil(visible.left));
+    const y = Math.max(0, Math.ceil(paper.top), Math.ceil(frame.top), Math.ceil(visible.top));
+    const width = Math.floor(Math.min(frame.right, visible.right, innerWidth)) - x;
+    const height =
+      Math.floor(Math.min(paper.bottom, frame.bottom, visible.bottom, innerHeight)) - y;
+
+    return { x, y, width, height };
+  }, id);
+  assert.ok(clip && clip.width > 0 && clip.height > 0, "Expected a visible SVG right edge.");
+  const pixels = await page.screenshot({ clip, scale: "css" });
+  return { clip, ...(await inspectImage(page, pixels, "image/png", { seam: color })) };
 }

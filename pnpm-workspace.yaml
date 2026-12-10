@@ -7,3 +7,9 @@ virtualStoreDirMaxLength: 60
 allowBuilds:
   '@bufbuild/buf': false
   esbuild: true
+overrides:
+  '@fortune-sheet/core@1.0.4>uuid': 11.1.1
+patchedDependencies:
+  '@fortune-sheet/core@1.0.4': patches/@fortune-sheet__core@1.0.4.patch
+  '@fortune-sheet/formula-parser@0.2.13': patches/@fortune-sheet__formula-parser@0.2.13.patch
+  '@fortune-sheet/react@1.0.4': patches/@fortune-sheet__react@1.0.4.patch

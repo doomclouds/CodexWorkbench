@@ -23,6 +23,7 @@ import {
   FeedbackThreadNotFoundError,
   type FeedbackApplication,
 } from '../../modules/feedback/application/index.js';
+import type { WorkbookApplication } from '../../modules/workbooks/application/index.js';
 import type { HtmlPageApplication } from '../../modules/html-pages/application/index.js';
 import {
   RoomAccessError,
@@ -69,6 +70,12 @@ import {
   resolveGuestActor,
   type GuestHttpOptions,
 } from './guest-sharing.js';
+import {
+  createWorkbookRoutes,
+  workbookCreatePath,
+  workbookUpdatePath,
+  workbookWriteRequestLimit,
+} from './workbook-routes.js';
 import { createHtmlPageRoutes } from './html-page-routes.js';
 import { createMcpPanelViewRoutes } from './mcp-panel-view.js';
 import { HttpRequestError, mediaType, readBody } from './request.js';
@@ -109,6 +116,7 @@ export interface WhiteboardHttpOptions {
   readonly catalogApplication: CatalogApplication;
   readonly catalogChanges?: CatalogChangeEvents;
   readonly htmlPageApplication?: HtmlPageApplication;
+  readonly workbookApplication?: WorkbookApplication;
   readonly archiveApplication: ArchiveImportApplication;
   readonly features?: BoardHttpFeatures;
   readonly sharing?: SharingRoutesOptions;
@@ -129,6 +137,8 @@ interface Routes {
 }
 
 const requestLimits = new Map([
+  [workbookCreatePath, workbookWriteRequestLimit],
+  [workbookUpdatePath, workbookWriteRequestLimit],
   [boardImageRoutePath, boardImageRequestLimit],
   [boardDocumentImageRoutePath, boardImageRequestLimit],
   [boardVideoRoutePath, boardVideoRequestLimit],
@@ -359,6 +369,7 @@ export function createWhiteboardRequestHandler(
     application,
     catalogApplication,
     htmlPageApplication,
+    workbookApplication,
     archiveApplication,
     features,
     sharing,
@@ -388,6 +399,7 @@ export function createWhiteboardRequestHandler(
       ...studioRoutes,
       ...createCatalogRoutes(catalogApplication, options.catalogChanges),
       ...(!guest && htmlPageApplication ? createHtmlPageRoutes(htmlPageApplication) : []),
+      ...(!guest && workbookApplication ? createWorkbookRoutes(workbookApplication) : []),
       createArchiveReceiptRoute(archiveApplication),
       ...createBoardAssetRoutes(archiveApplication),
       ...(sharing ? createSharingRoutes(sharing) : []),

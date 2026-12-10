@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-studio-ii-contracts",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "private": true,
   "type": "module",
   "description": "Luming Studio II cross-language protocol contracts",
@@ -55,6 +55,11 @@
     "./html-pages/service": {
       "types": "./dist/proto/luming/studio/v1/html_page_service_pb.d.ts",
       "default": "./dist/proto/luming/studio/v1/html_page_service_pb.js"
+    },
+    "./workbooks/formula-references": "./src/workbook-formula-references.ts",
+    "./workbooks/service": {
+      "types": "./dist/proto/luming/studio/v1/workbook_service_pb.d.ts",
+      "default": "./dist/proto/luming/studio/v1/workbook_service_pb.js"
     },
     "./archives/service": {
       "types": "./dist/proto/luming/studio/v1/board_archive_service_pb.d.ts",

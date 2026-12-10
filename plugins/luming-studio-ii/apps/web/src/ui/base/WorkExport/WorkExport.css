@@ -1,0 +1,39 @@
+.studio-ui-anchored-popover:has(> .work-export) {
+  z-index: 65;
+  padding: 0;
+  border-radius: 14px;
+}
+
+.work-export {
+  display: grid;
+  inline-size: min(400px, calc(100vw - 26px));
+  max-block-size: min(72dvh, 720px);
+  gap: 14px;
+  padding: 16px 18px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+
+.work-export header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--studio-ui-border, ButtonBorder);
+}
+
+.work-export h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.work-export__format p {
+  margin: 2px 0 0;
+  color: var(--studio-ui-muted, GrayText);
+}

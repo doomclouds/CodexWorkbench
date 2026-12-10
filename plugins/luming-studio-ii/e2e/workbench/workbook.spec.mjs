@@ -1,0 +1,1332 @@
+import {
+  captureChartPickerInterior,
+  chooseWorkbookDropdownValue,
+  clickLedgerCell,
+  clickWorkbookOptionTrailingEdge,
+  copyWorkbookSelection,
+  dragLedgerCells,
+  dragWorkbookChart,
+  expect,
+  filterWorkbookColumn,
+  findWorkbookCell,
+  frozenWorkbookRule,
+  ledgerSheet,
+  ledgerSheetPresentation,
+  ledgerSheets,
+  observe,
+  openWorkbookContextMenu,
+  openWorkbookFirstColumnEditor,
+  openWorkbookCellEditor,
+  openWorkbookDropdown,
+  openWorkbookDropdownByKey,
+  pasteWorkbookMatrix,
+  protocolHandbook,
+  readChartPickerOverlap,
+  readWorkbookControlPaint,
+  readWorkbookInlineEditor,
+  readWorkbookChartLayout,
+  readSelectedCellWidth,
+  readWorkbookChartPaths,
+  readWorkbookDownload,
+  readWorkbookViewport,
+  restWorkbookPointer,
+  sampleWorkbookDropdownGlyph,
+  sampleWorkbookToolbarGlyph,
+  screenshot,
+  test,
+  wheelWorkbookGrid,
+  workbookBorderControls,
+  workbookValidationDialog,
+  widenSelectedCellColumn,
+} from "../support/studio.mjs";
+
+const handbook = "通讯协议手册";
+const revisedDescription = "返回设备当前运行状态";
+const agentDescription = "指令已由联调确认";
+const ledgerTitle = "项目收支明细";
+
+function button(scope, name) {
+  return scope.getByRole("button", { name, exact: true });
+}
+
+function tab(page, name) {
+  return page.getByRole("tab", { name, exact: true });
+}
+
+function workbookCard(page, title) {
+  return button(page, "打开表格工作簿：" + title);
+}
+
+function formulaBar(page) {
+  return page.getByRole("textbox", { name: /^(公式栏|当前单元格输入)$/u });
+}
+
+async function selectCells(page, address) {
+  const nameBox = page.getByRole("textbox", { name: "名称框", exact: true });
+  await nameBox.click();
+  await nameBox.press("ControlOrMeta+a");
+  await page.keyboard.insertText(address);
+  await nameBox.press("Enter");
+  await expect(nameBox).toHaveValue(address);
+}
+
+async function openWorkbook(page, studio, title) {
+  await page.goto(studio.url);
+  const card = workbookCard(page, title);
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+}
+
+async function enterCell(page, address, value) {
+  await selectCells(page, address);
+  const formula = formulaBar(page);
+  await formula.fill(value);
+  await formula.press("Enter");
+}
+
+async function downloadFile(page, testInfo, title) {
+  await button(page, "分享").click();
+  const download = button(page, "下载工作簿");
+  const [file] = await Promise.all([
+    page.waitForEvent("download", { timeout: 15_000 }),
+    download.click(),
+  ]);
+
+  return readWorkbookDownload(page, file, testInfo, title + ".xlsx");
+}
+
+async function expectLedgerValues(studio, workbook, expected) {
+  const [detail, summary] = workbook.sheets;
+  await expect
+    .poll(async () => {
+      const range = await studio.readWorkbookRange(workbook.workbookId, detail.sheetId, {
+        rowOffset: 6,
+        rowLimit: 2,
+      });
+
+      return range.rows.map(({ values }) => values.slice(2));
+    })
+    .toEqual([
+      [null, expected.income, expected.balance],
+      [3100, expected.total, expected.balance],
+    ]);
+  await expect
+    .poll(async () => {
+      const range = await studio.readWorkbookRange(workbook.workbookId, summary.sheetId, {
+        rowLimit: 1,
+      });
+
+      return range.rows[0]?.values;
+    })
+    .toEqual(["本期", 3100, expected.total, expected.balance]);
+}
+
+async function newFolder(page, name) {
+  await button(page, "管理文件夹：作品库").click();
+  await page.getByRole("menuitem", { name: "新建子文件夹", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "新建文件夹", exact: true });
+  await dialog.getByRole("textbox", { name: "文件夹名称", exact: true }).fill(name);
+  await button(dialog, "创建").click();
+  await expect(dialog).toBeHidden();
+  await button(page, "打开文件夹：" + name).click();
+}
+
+test("[WB-WORKBOOK-01] 在文件夹中创建工作簿并从原处重新打开", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "设备联调数据";
+  await page.goto(studio.url);
+  await newFolder(page, "通讯协议");
+
+  await test.step("在文件夹新建作品，输入标题", async () => {
+    await button(page, "新建作品").click();
+    await screenshot(page, testInfo, "new-workbook-menu");
+    const item = page.getByRole("menuitem", { name: "表格工作簿", exact: true });
+    await expect(item).toBeVisible();
+    await item.click();
+    const dialog = page.getByRole("dialog", { name: "新建表格工作簿", exact: true });
+    await dialog.getByRole("textbox", { name: "作品名称", exact: true }).fill(title);
+    await screenshot(page, testInfo, "new-workbook-in-folder");
+    await button(dialog, "创建").click();
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  });
+
+  await test.step("新增工作表，返回文件夹并刷新重开", async () => {
+    await button(page, "新建工作表").click();
+    const form = page.getByRole("dialog", { name: "新建工作表", exact: true });
+    await form.getByRole("textbox", { name: "工作表名称", exact: true }).fill("联调事项");
+    await button(form, "保存").click();
+    await expect(tab(page, "联调事项")).toBeVisible();
+    await button(page, "返回工作台").click();
+    const card = workbookCard(page, title);
+    await expect(card).toHaveCount(1);
+    await page.reload();
+    await button(page, "打开文件夹：通讯协议").click();
+    await expect(card).toBeVisible();
+    await card.click();
+    await expect(tab(page, "联调事项")).toBeVisible();
+    await observe(testInfo, "workbook-stays-in-folder", { title, sheet: "联调事项" });
+  });
+});
+
+async function checkFrozenHeader(page) {
+  await page.setViewportSize({ width: 1366, height: 620 });
+  await selectCells(page, "A1");
+  const start = await frozenWorkbookRule(page);
+  await selectCells(page, "A26");
+  await expect(formulaBar(page)).toHaveText("25");
+  const scrolled = await frozenWorkbookRule(page);
+  expect(Math.abs(scrolled.y - start.y)).toBeLessThan(2);
+  await selectCells(page, "A1");
+  await expect(formulaBar(page)).toHaveText("字段号");
+  await page.setViewportSize({ width: 1366, height: 820 });
+}
+
+async function editStatusDescription(page, testInfo) {
+  await filterByOwner(page);
+  await findWorkbookCell(page, "状态码");
+  await expect(formulaBar(page)).toHaveText("状态码");
+  await selectCells(page, "E8");
+  const editing = formulaBar(page);
+  await expect(editing).toHaveText("返回当前运行状态");
+  await editing.fill(revisedDescription);
+  await screenshot(page, testInfo, "editing-filtered-field");
+  await editing.press("Enter");
+  await selectCells(page, "E8");
+  await expect(formulaBar(page)).toHaveText(revisedDescription);
+}
+
+async function filterByOwner(page) {
+  await selectCells(page, "A1:E26");
+  await filterWorkbookColumn(page, 3, ["主机端"]);
+}
+
+async function updateCommandExample(studio, workbook) {
+  const { workbookId, sheets } = workbook;
+  const [useCases, commands] = [sheets[1], sheets[3]];
+  const range = await studio.readWorkbookRange(workbookId, useCases.sheetId, {
+    rowOffset: 6,
+    rowLimit: 1,
+  });
+  expect(range.rows).toHaveLength(1);
+  expect(range.rows[0].values).toEqual(["07", "状态码", "uint8", "设备端", revisedDescription]);
+
+  const before = await studio.readWorkbookRange(workbookId, commands.sheetId, { rowLimit: 5 });
+  expect(before.rows).toHaveLength(5);
+  const target = before.rows[4];
+  const column = before.columns.find(({ name }) => name === "待确认项");
+  await studio.updateWorkbookCell(workbookId, commands.sheetId, before.revision, {
+    rowId: target.rowId,
+    columnId: column.columnId,
+    value: agentDescription,
+  });
+  const after = await studio.readWorkbookRange(workbookId, commands.sheetId, { rowLimit: 5 });
+  expect(after.rows.slice(0, 4)).toEqual(before.rows.slice(0, 4));
+  expect(after.rows[4].values).toEqual(["查询设备信息", "0005", "0x05", agentDescription]);
+}
+
+async function expectWorkbookExport(page, testInfo) {
+  await button(page, "分享").click();
+  const trigger = button(page, "下载工作簿");
+  await expect(trigger).toBeEnabled();
+  await screenshot(page, testInfo, "export-all-sheets");
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 15_000 }),
+    trigger.click(),
+  ]);
+  const file = await readWorkbookDownload(page, download, testInfo, handbook + ".xlsx");
+  expect(file.map(({ name }) => name)).toEqual(protocolHandbook.map(({ name }) => name));
+  expect(file.map(({ rowCount }) => rowCount)).toEqual([9, 26, 11, 6]);
+  expect(file.map(({ formulas }) => formulas)).toEqual([0, 0, 0, 0]);
+  expect(file.map(({ frozenRows }) => frozenRows)).toEqual([1, 1, 1, 1]);
+  expect(file[1].cells).toMatchObject({
+    A1: "字段号",
+    A8: "07",
+    E8: revisedDescription,
+    A26: "25",
+  });
+  expect(file[2].cells.A11).toBe("10");
+  expect(file[3].cells).toMatchObject({ B6: "0005", D6: agentDescription });
+  await observe(testInfo, "exported-workbook", {
+    sheets: file.map(({ name, rowCount }) => ({ name, rowsIncludingHeader: rowCount })),
+    hasFilteredOutRows: true,
+    revisedDescription,
+    agentDescription,
+  });
+}
+
+test("[WB-WORKBOOK-02] 协议手册可筛选定位，浏览器与 MCP 写入同一保存结果", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const workbook = await studio.seedWorkbook({
+    title: handbook,
+    sheets: protocolHandbook,
+    projectName: "设备端",
+  });
+  const other = await studio.seedWorkbook({
+    title: handbook,
+    sheets: protocolHandbook,
+    projectName: "另一项目",
+  });
+  await page.goto(studio.url);
+  await button(page, "打开项目：设备端").click();
+  const card = workbookCard(page, handbook);
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(tab(page, "协议框架")).toBeVisible();
+
+  await test.step("固定表头，筛选和搜索后仍按原协议字段号编辑", async () => {
+    await tab(page, "用例字段").click();
+    await checkFrozenHeader(page);
+    await editStatusDescription(page, testInfo);
+    await screenshot(page, testInfo, "filtered-workbook-saved");
+  });
+
+  await test.step("通过实际 MCP 读取并仅改第五种指令的指定单元格", async () => {
+    await updateCommandExample(studio, workbook);
+    const sameName = await studio.readWorkbookRange(other.workbookId, other.sheets[1].sheetId, {
+      rowOffset: 6,
+      rowLimit: 1,
+    });
+    expect(sameName.rows[0].values[4]).toBe("返回当前运行状态");
+    const otherCommand = await studio.readWorkbookRange(other.workbookId, other.sheets[3].sheetId, {
+      rowOffset: 4,
+      rowLimit: 1,
+    });
+    expect(otherCommand.rows[0].values[3]).toBe("待联调");
+    await button(page, "返回工作台").click();
+    await workbookCard(page, handbook).click();
+    await tab(page, "指令应用").click();
+    await selectCells(page, "D6");
+    await expect(formulaBar(page)).toHaveText(agentDescription);
+    await tab(page, "用例字段").click();
+    await selectCells(page, "E8");
+    await expect(formulaBar(page)).toHaveText(revisedDescription);
+  });
+
+  await test.step("筛选仍在生效时导出整本文件并从下载的文件读回", async () => {
+    await filterByOwner(page);
+    await expectWorkbookExport(page, testInfo);
+  });
+});
+
+test("[WB-WORKBOOK-03] 收支明细重算、撤销与重做保存到两张工作表", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const workbook = await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1586, height: 992 });
+  await openWorkbook(page, studio, ledgerTitle);
+  const initial = { income: 2000, total: 13500, balance: 10400 };
+  const amended = { income: 2500, total: 14000, balance: 10900 };
+
+  await test.step("核对 E8 公式与实际七笔收支", async () => {
+    await selectCells(page, "E8");
+    await expect(formulaBar(page)).toHaveText("=E7+D8-C8");
+    await expectLedgerValues(studio, workbook, initial);
+    await screenshot(page, testInfo, "ledger-e8-formula");
+  });
+
+  await test.step("在 B8 的下拉中切换并恢复类别", async () => {
+    await selectCells(page, "B8");
+    await expect(formulaBar(page)).toHaveText("收入");
+    await chooseWorkbookDropdownValue(page, "支出");
+    const detail = workbook.sheets[0];
+    async function readCategory() {
+      const range = await studio.readWorkbookRange(workbook.workbookId, detail.sheetId, {
+        rowOffset: 6,
+        rowLimit: 1,
+      });
+
+      return range.rows[0]?.values[1];
+    }
+
+    await expect.poll(readCategory).toBe("支出");
+    await expect(formulaBar(page)).toHaveText("支出");
+    await chooseWorkbookDropdownValue(page, "收入");
+    await expect.poll(readCategory).toBe("收入");
+  });
+
+  await test.step("修改 D8 后读回更新的余额、合计和跨表汇总", async () => {
+    await enterCell(page, "D8", "2500");
+    await expectLedgerValues(studio, workbook, amended);
+    await screenshot(page, testInfo, "ledger-recalculated");
+  });
+
+  await test.step("撤销仍保存为原余额，重做后刷新保留公式", async () => {
+    await button(page, "撤销").click();
+    await expectLedgerValues(studio, workbook, initial);
+    await button(page, "重做").click();
+    await expectLedgerValues(studio, workbook, amended);
+    await page.reload();
+    await expect(tab(page, "收支明细")).toBeVisible();
+    await selectCells(page, "E8");
+    await expect(formulaBar(page)).toHaveText("=E7+D8-C8");
+    await tab(page, "月度汇总").click();
+    await selectCells(page, "D2");
+    await expect(formulaBar(page)).toHaveText("='收支明细'!E9");
+    await expectLedgerValues(studio, workbook, amended);
+  });
+});
+
+test("[WB-WORKBOOK-04] 图表面板展示四种图表，保存重开和 Excel 下载保留可编辑图表", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const chartName = "收支与余额走势";
+  const workbook = await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1586, height: 992 });
+  await openWorkbook(page, studio, ledgerTitle);
+
+  await test.step("在网格选区中添加折线图", async () => {
+    await selectCells(page, "A1:E8");
+    await button(page, "插入图表").click();
+    for (const name of ["柱状图", "条形图", "折线图", "饼图"]) {
+      await expect(button(page, name)).toBeVisible();
+    }
+    await screenshot(page, testInfo, "ledger-chart-picker");
+    await button(page, "折线图").click();
+    await expect(page.getByRole("img", { name: "折线图 · 数据图", exact: true })).toBeVisible();
+    await button(page, "编辑图表").click();
+    const chartEditor = page.getByRole("dialog", { name: "编辑图表", exact: true });
+    await chartEditor.getByRole("textbox", { name: "图表标题", exact: true }).fill(chartName);
+    await button(chartEditor, "应用").click();
+    const chart = page.getByRole("img", { name: chartName + " · 数据图", exact: true });
+    await expect(chart).toBeVisible();
+    await expect
+      .poll(async () => (await readWorkbookChartPaths(page, chartName)).length)
+      .toBeGreaterThan(0);
+    const baseline = await readWorkbookChartPaths(page, chartName);
+    await enterCell(page, "D8", "2500");
+    await expectLedgerValues(studio, workbook, { income: 2500, total: 14000, balance: 10900 });
+    await expect.poll(() => readWorkbookChartPaths(page, chartName)).not.toEqual(baseline);
+    await screenshot(page, testInfo, "ledger-saved-chart");
+  });
+
+  await test.step("重开后下载并读回可编辑表格与图表部件", async () => {
+    await page.reload();
+    await expect(
+      page.getByRole("img", { name: chartName + " · 数据图", exact: true }),
+    ).toBeVisible();
+    const [detail, summary] = await downloadFile(page, testInfo, ledgerTitle);
+    expect([detail.name, summary.name]).toEqual(["收支明细", "月度汇总"]);
+    expect(detail.cells).toMatchObject({ D8: 2500, E8: 10900, C9: 3100, D9: 14000, E9: 10900 });
+    expect(detail.formulaCells).toMatchObject({ E8: "E7+D8-C8", D9: "SUM(D2:D8)", E9: "D9-C9" });
+    expect(detail.numberFormats.D8).toMatch(/¥.*#,##0\.00/u);
+    expect(detail.frozenRows).toBe(1);
+    expect(detail.validations).toContainEqual(
+      expect.objectContaining({ range: expect.stringContaining("B8"), type: "list" }),
+    );
+    expect(detail.drawing).toBe(true);
+    const chart = detail.chartParts.find(({ line }) => line);
+    expect(chart?.ranges.join(" ")).toMatch(/收支明细.*\$E\$2:\$E\$8/u);
+    expect(summary.cells).toMatchObject({ C2: 14000, D2: 10900 });
+  });
+});
+
+test("[WB-WORKBOOK-05] 在空白网格粘贴十行五列，在窄窗切换工作表", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const workbook = await studio.seedWorkbook({
+    title: "批量粘贴练习",
+    sheets: [
+      ledgerSheet("批量录入", ["标题一", "标题二", "标题三", "标题四", "标题五"], []),
+      ledgerSheet("汇总", ["标题"], []),
+    ],
+  });
+  await openWorkbook(page, studio, "批量粘贴练习");
+  const values = Array.from({ length: 10 }, (_, row) =>
+    Array.from({ length: 5 }, (_, column) => "值" + (row + 1) + "·" + (column + 1)),
+  );
+  await selectCells(page, "A2");
+  await pasteWorkbookMatrix(page, studio, values);
+  const sheetId = workbook.sheets[0].sheetId;
+  async function readCells() {
+    const range = await studio.readWorkbookRange(workbook.workbookId, sheetId, { rowLimit: 10 });
+    return range.rows.map(({ values: rowValues }) => rowValues);
+  }
+
+  await expect.poll(readCells).toEqual(values);
+  await button(page, "撤销").click();
+  await expect
+    .poll(async () => (await readCells()).flat().filter((value) => value !== null))
+    .toEqual([]);
+  await button(page, "重做").click();
+  await expect.poll(readCells).toEqual(values);
+  await screenshot(page, testInfo, "workbook-paste-ten-by-five");
+  const literal = "<b>预算</b> & <span>编注</span>";
+  await enterCell(page, "A2", literal);
+  await expect.poll(async () => (await readCells())[0]?.[0]).toBe(literal);
+  await selectCells(page, "A2");
+  await expect(formulaBar(page)).toHaveText(literal);
+
+  await page.setViewportSize({ width: 400, height: 740 });
+  await expect(tab(page, "汇总")).toBeVisible();
+  await tab(page, "汇总").click();
+  await expect(tab(page, "汇总")).toHaveAttribute("aria-selected", "true");
+  const geometry = await readWorkbookViewport(page);
+  expect(geometry.documentWidth).toBe(geometry.viewportWidth);
+  expect(geometry.canvasHeight).toBeGreaterThan(0);
+  await screenshot(page, testInfo, "workbook-narrow-dark");
+});
+
+test("[WB-WORKBOOK-06] 切表保护工作草稿，冲突后可读回最新版本", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const title = "工作簿冲突恢复";
+  const workbook = await studio.seedWorkbook({
+    title,
+    sheets: [ledgerSheet("明细", ["内容"], [["起始值"]]), ledgerSheet("复核", ["内容"], [])],
+  });
+  await openWorkbook(page, studio, title);
+  await selectCells(page, "A2");
+  const editing = formulaBar(page);
+  await editing.fill("本地草稿");
+  await expect(page.getByRole("status").getByText("未保存", { exact: true })).toBeVisible();
+  await tab(page, "复核").click();
+  const warning = page.getByRole("dialog", { name: "放弃未提交的单元格？", exact: true });
+  await expect(warning).toBeVisible();
+  await screenshot(page, testInfo, "ledger-draft-guard");
+  await button(warning, "继续编辑").click();
+  await expect(editing).toHaveText("本地草稿");
+
+  const sheetId = workbook.sheets[0].sheetId;
+  const original = await studio.readWorkbookRange(workbook.workbookId, sheetId, { rowLimit: 1 });
+  await studio.updateWorkbookCell(workbook.workbookId, sheetId, original.revision, {
+    rowId: original.rows[0].rowId,
+    columnId: original.columns[0].columnId,
+    value: "后台新版本",
+  });
+  await editing.press("Enter");
+  const readLatest = button(page, "读取最新版本");
+  await expect(readLatest).toBeVisible();
+  await screenshot(page, testInfo, "ledger-save-conflict");
+  await readLatest.click();
+  const confirmation = page.getByRole("dialog", { name: "读取最新版本？", exact: true });
+  await expect(confirmation).toBeVisible();
+  await button(confirmation, "继续查看").click();
+  await expect(readLatest).toBeVisible();
+  await readLatest.click();
+  await button(confirmation, "放弃修改并读取").click();
+  await selectCells(page, "A2");
+  await expect(editing).toHaveText("后台新版本");
+  await expect(readLatest).toHaveCount(0);
+});
+
+test("[WB-WORKBOOK-07] 重命名工作表保留跨表引用，人民币工具生成可编辑数值", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await studio.seedWorkbook({ title: ledgerTitle, sheets: ledgerSheets() });
+  await openWorkbook(page, studio, ledgerTitle);
+
+  await selectCells(page, "D8");
+  await button(page, "人民币").click();
+  await expect(page.getByRole("status").getByText("已保存", { exact: true })).toBeVisible();
+
+  await button(page, "重命名工作表").click();
+  const rename = page.getByRole("dialog", { name: "重命名工作表", exact: true });
+  await rename.getByRole("textbox", { name: "工作表名称", exact: true }).fill("收支台账");
+  await button(rename, "保存").click();
+  await expect(tab(page, "收支台账")).toBeVisible();
+  await expect(page.getByRole("status").getByText("已保存", { exact: true })).toBeVisible();
+
+  await tab(page, "月度汇总").click();
+  await selectCells(page, "D2");
+  await expect(formulaBar(page)).toHaveText(/收支台账'?!E9/u);
+  await enterCell(page, "D3", "=收支台账!E9");
+  await expect(page.getByRole("status").getByText("已保存", { exact: true })).toBeVisible();
+  const [detail, summary] = await downloadFile(page, testInfo, ledgerTitle);
+  expect(detail.name).toBe("收支台账");
+  expect(detail.cells.D8).toBe(2000);
+  expect(detail.numberFormats.D8).toMatch(/¥.*#,##0\.00/u);
+  expect(summary.formulaCells.D2).toMatch(/收支台账'?!E9/u);
+  expect(summary.formulaCells.D3).toMatch(/收支台账'?!E9/u);
+  expect(summary.cells.D2).toBe(10400);
+  expect(summary.cells.D3).toBe(10400);
+});
+
+test("[WB-WORKBOOK-08] 系统明暗模式下进入单元格编辑后仍有清晰文本", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+
+  for (const colorScheme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme });
+    await openWorkbook(page, studio, ledgerTitle);
+    for (const [address, text] of [
+      ["A2", "项目预付款"],
+      ["A1", "摘要"],
+    ]) {
+      await expect(formulaBar(page)).toBeVisible();
+      const editor = await openWorkbookFirstColumnEditor(page, Number(address.slice(1)));
+      await expect(editor).toBeFocused();
+      await expect(editor).toHaveText(text);
+      const paint = await readWorkbookControlPaint(editor, false, text);
+      const view = colorScheme + "-" + address.toLowerCase();
+      await screenshot(page, testInfo, "workbook-edit-" + view);
+      await observe(testInfo, "workbook-editor-paint-" + view, paint);
+      expect(paint.focused).toBe(true);
+      expect(paint.contrast).toBeGreaterThanOrEqual(4.5);
+      await editor.press("Escape");
+    }
+  }
+});
+
+async function addPositionedChart(page, title, position) {
+  await selectCells(page, "A1:E8");
+  await button(page, "插入图表").click();
+  await button(page, title).click();
+  const chart = page.getByRole("region", { name: title, exact: true });
+  await button(chart, "编辑图表").click();
+  const form = page.getByRole("dialog", { name: "编辑图表", exact: true });
+  await form.getByRole("textbox", { name: "图表位置", exact: true }).fill(position);
+  await button(form, "应用").click();
+  await expect(form).toHaveCount(0);
+}
+
+async function readChartPosition(page, title) {
+  const chart = page.getByRole("region", { name: title, exact: true });
+  await button(chart, "编辑图表").click();
+  const form = page.getByRole("dialog", { name: "编辑图表", exact: true });
+  const position = await form.getByRole("textbox", { name: "图表位置", exact: true }).inputValue();
+  await button(form, "取消").click();
+  return position;
+}
+
+function chartAnchor(address) {
+  const [, letters, row] = /^([A-Z]+)(\d+)$/u.exec(address);
+  const column = [...letters].reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64, 0);
+  return { row: Number(row) - 1, column: column - 1 };
+}
+
+test("[WB-WORKBOOK-09] 拖动图表后保留独立位置，横纵滚动和缩放不会遮挡工具栏", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const sheets = ledgerSheets();
+  const ledger = sheets[0];
+  ledger.rows.push(
+    ...Array.from({ length: 58 }, () => ({ values: [null, null, null, null, null] })),
+  );
+  await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets,
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  await page.setViewportSize({ width: 1420, height: 932 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await openWorkbook(page, studio, ledgerTitle);
+  let movedPosition;
+
+  await test.step("实际拖动第一张图，保存并重开后两张图各有不同的位置", async () => {
+    await addPositionedChart(page, "折线图", "F4");
+    await addPositionedChart(page, "柱状图", "F18");
+    expect(await readChartPosition(page, "折线图")).toBe("F4");
+    expect(await readChartPosition(page, "柱状图")).toBe("F18");
+    await dragWorkbookChart(page, "折线图", { x: 120, y: 58 });
+    movedPosition = await readChartPosition(page, "折线图");
+    expect(movedPosition).not.toBe("F4");
+    expect(await readChartPosition(page, "柱状图")).toBe("F18");
+    await expect(page.getByRole("status").getByText("已保存", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("tab", { name: "收支明细", exact: true })).toBeVisible();
+    expect(await readChartPosition(page, "折线图")).toBe(movedPosition);
+    expect(await readChartPosition(page, "柱状图")).toBe("F18");
+    await screenshot(page, testInfo, "ledger-dragged-charts-restored");
+  });
+
+  await test.step("将图表滚过冻结表头，工具栏和缩放仍可操作", async () => {
+    await page.setViewportSize({ width: 1280, height: 700 });
+    const start = await readWorkbookChartLayout(page);
+    expect(start.charts).toHaveLength(2);
+    const firstChart = (view) => view.charts.find(({ title }) => title === "折线图").bounds;
+    const secondChart = (view) => view.charts.find(({ title }) => title === "柱状图").bounds;
+    expect(firstChart(start).bottom).toBeLessThan(secondChart(start).top);
+    await wheelWorkbookGrid(page, { x: 0, y: 90 }, 13);
+    await expect
+      .poll(async () => (await readWorkbookChartLayout(page)).scrollY)
+      .toBeGreaterThan(300);
+    await expect
+      .poll(async () => {
+        const { scrollX } = await readWorkbookChartLayout(page);
+        if (scrollX === 0) {
+          await wheelWorkbookGrid(page, { x: 230, y: 0 });
+        }
+        return scrollX;
+      })
+      .toBeGreaterThan(0);
+    const scrolled = await readWorkbookChartLayout(page);
+    expect(firstChart(scrolled).top).toBeLessThan(scrolled.grid.top);
+    expect(firstChart(scrolled).left).toBeLessThan(firstChart(start).left);
+    expect(firstChart(scrolled).bottom).toBeLessThan(secondChart(scrolled).top);
+    expect(scrolled.toolbarObstruction).toBe(false);
+    await button(page, "插入图表").click();
+    await expect(button(page, "折线图")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await button(page, "放大").click();
+    const enlarged = await readWorkbookChartLayout(page);
+    expect(enlarged.toolbarObstruction).toBe(false);
+    await screenshot(page, testInfo, "ledger-charts-scrolled-and-zoomed");
+    await button(page, "缩小").click();
+    await expect
+      .poll(async () => {
+        const { scrollX } = await readWorkbookChartLayout(page);
+        if (scrollX > 0) {
+          await wheelWorkbookGrid(page, { x: -90, y: 0 }, 4);
+        }
+        return scrollX;
+      })
+      .toBe(0);
+    await expect
+      .poll(async () => {
+        const { scrollY } = await readWorkbookChartLayout(page);
+        if (scrollY > 0) {
+          await wheelWorkbookGrid(page, { x: 0, y: -90 }, 16);
+        }
+        return scrollY;
+      })
+      .toBe(0);
+    const restored = await readWorkbookChartLayout(page);
+    expect(firstChart(restored).top).toBeCloseTo(firstChart(start).top, 0);
+    expect(secondChart(restored).left).toBeCloseTo(secondChart(start).left, 0);
+    await observe(testInfo, "ledger-chart-viewport", { start, scrolled, enlarged, restored });
+  });
+
+  await test.step("Excel 图表锚点对应拖动后的位置，另一张保持", async () => {
+    const [detail] = await downloadFile(page, testInfo, ledgerTitle);
+    const line = detail.chartParts.find(({ line: lineChart }) => lineChart);
+    const column = detail.chartParts.find(({ columnOrBar }) => columnOrBar === "col");
+    expect(line.anchor).toEqual(chartAnchor(movedPosition));
+    expect(column.anchor).toEqual(chartAnchor("F18"));
+  });
+});
+
+async function openValidation(page) {
+  await selectCells(page, "H6");
+  await button(page, "数据验证").click();
+  const dialog = workbookValidationDialog(page);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test("[WB-WORKBOOK-10] 数据验证面板在明暗主题中有清晰标签并可保存和取消", async ({
+  page,
+  studio,
+}, testInfo) => {
+  for (const theme of ["dark", "light"]) {
+    const title = ledgerTitle + (theme === "dark" ? " · 暗色" : " · 明色");
+    await studio.seedWorkbook({ title, sheets: ledgerSheets() });
+    await page.emulateMedia({ colorScheme: theme });
+    await openWorkbook(page, studio, title);
+    const dialog = await openValidation(page);
+    const condition = dialog.getByRole("combobox").first();
+    const listInput = dialog.getByRole("textbox").nth(1);
+    const cancel = dialog.getByText(/取\s*消/u, { exact: true });
+    const confirm = dialog.getByText(/确\s*定/u, { exact: true });
+    const selectable = dialog.getByRole("checkbox", { name: "输入数据无效时禁止输入" });
+    await expect(dialog.getByRole("textbox").first()).toHaveValue("H6");
+    await expect(condition).toHaveValue("dropdown");
+    await expect(listInput).toBeVisible();
+    await expect(listInput).toHaveValue("");
+    const captions = {
+      title: dialog.getByText("数据验证", { exact: true }),
+      conditionLabel: dialog.getByText("验证条件", { exact: true }),
+      condition,
+      checkboxLabel: dialog.getByText("输入数据无效时禁止输入", { exact: true }),
+      placeholder: listInput,
+      confirm,
+      cancel,
+    };
+    const paint = Object.fromEntries(
+      await Promise.all(
+        Object.entries(captions).map(async ([name, locator]) => {
+          await expect(locator).toBeVisible();
+          return [name, await readWorkbookControlPaint(locator, name === "placeholder")];
+        }),
+      ),
+    );
+    await screenshot(page, testInfo, "ledger-validation-panel-" + theme);
+    await observe(testInfo, "ledger-validation-paint-" + theme, paint);
+    for (const [caption, colors] of Object.entries(paint)) {
+      expect(
+        colors.contrast,
+        caption + " displays legible text in " + theme,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+
+    await condition.selectOption("number_integer");
+    await expect(condition).toHaveValue("number_integer");
+    await cancel.click();
+    await expect(dialog).toHaveCount(0);
+    await openValidation(page);
+    await expect(condition).toHaveValue("dropdown");
+    await listInput.fill("允许,待确认");
+    const entered = await readWorkbookControlPaint(listInput);
+    expect(entered.contrast, "the typed options are readable in " + theme).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    await selectable.check();
+    await expect(selectable).toBeChecked();
+    await confirm.click();
+    await expect(dialog).toHaveCount(0);
+    await openValidation(page);
+    await expect(listInput).toHaveValue("允许,待确认");
+    await expect(selectable).toBeChecked();
+    await cancel.click();
+  }
+});
+
+test("[WB-WORKBOOK-11] 图表选择器遮住底层选框，关闭后仍保留选区", async ({
+  page,
+  studio,
+}, testInfo) => {
+  await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  await page.setViewportSize({ width: 1586, height: 992 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await openWorkbook(page, studio, ledgerTitle);
+  const trigger = button(page, "插入图表");
+  const picker = page.getByRole("dialog", { name: "插入图表", exact: true });
+  const nameBox = page.getByRole("textbox", { name: "名称框", exact: true });
+  await selectCells(page, "A1:E8");
+  await trigger.click();
+  await expect(picker).toBeVisible();
+  const ordinary = await captureChartPickerInterior(page);
+  await screenshot(page, testInfo, "chart-picker-with-selection-away");
+  await page.keyboard.press("Escape");
+
+  await selectCells(page, "I2:K5");
+  await trigger.click();
+  await expect(picker).toBeVisible();
+  const overlap = await readChartPickerOverlap(page);
+  const crossed = overlap.filter((tile) => tile.crossed);
+  await observe(testInfo, "chart-picker-masks-selection-edges", overlap);
+  const overSelection = await captureChartPickerInterior(page);
+  await screenshot(page, testInfo, "chart-picker-with-selection-behind");
+  expect(crossed.length).toBeGreaterThanOrEqual(2);
+  expect(crossed.every((tile) => tile.covered)).toBe(true);
+  expect(overSelection.equals(ordinary)).toBe(true);
+
+  const modes = ["柱状图", "条形图", "折线图", "饼图"];
+  for (const [index, mode] of modes.entries()) {
+    const choice = button(picker, mode);
+    await expect(choice).toBeFocused();
+    await choice.hover();
+    await expect(choice).toBeEnabled();
+    if (index + 1 < modes.length) {
+      await page.keyboard.press("Tab");
+    }
+  }
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(nameBox).toHaveValue("I2:K5");
+  await expect(trigger).toBeFocused();
+});
+
+test("[WB-WORKBOOK-12] 收入支出下拉足够宽，加宽列和缩放后仍可在边缘选择", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const workbook = await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openWorkbook(page, studio, ledgerTitle);
+  async function readCategory() {
+    const range = await studio.readWorkbookRange(workbook.workbookId, workbook.sheets[0].sheetId, {
+      rowOffset: 6,
+      rowLimit: 1,
+    });
+
+    return range.rows[0]?.values[1];
+  }
+
+  await selectCells(page, "B8");
+  const inactiveGlyph = await sampleWorkbookDropdownGlyph(page, -1);
+  const activeGlyph = await sampleWorkbookDropdownGlyph(page);
+  await screenshot(page, testInfo, "ledger-category-glyphs-before-opening");
+  await selectCells(page, "C8");
+  const unvalidatedGlyph = await sampleWorkbookDropdownGlyph(page);
+  await observe(testInfo, "ledger-category-visible-glyphs", {
+    inactiveGlyph,
+    activeGlyph,
+    unvalidatedGlyph,
+  });
+  expect(inactiveGlyph.darkInk).toBeGreaterThan(unvalidatedGlyph.darkInk + 4);
+  expect(activeGlyph.darkInk).toBeGreaterThan(unvalidatedGlyph.darkInk + 4);
+  await enterCell(page, "B8", "支出");
+  await expect.poll(readCategory).toBe("支出");
+  await selectCells(page, "B8");
+  const keyboardList = await openWorkbookDropdownByKey(page);
+  const keyboardChoice = keyboardList.getByText("收入", { exact: true });
+  await expect(keyboardChoice).toBeVisible();
+  await screenshot(page, testInfo, "ledger-category-keyboard-opening");
+  await keyboardChoice.press("Enter");
+  await expect.poll(readCategory).toBe("收入");
+
+  await selectCells(page, "B8");
+  const before = await readSelectedCellWidth(page);
+  await widenSelectedCellColumn(page, 92);
+  await expect.poll(() => readSelectedCellWidth(page)).toBeGreaterThan(before + 75);
+  for (const scaled of [false, true]) {
+    if (scaled) {
+      await button(page, "放大").click();
+      await button(page, "放大").click();
+    }
+    await selectCells(page, "B8");
+    const cellWidth = await readSelectedCellWidth(page);
+    const dropdown = await openWorkbookDropdown(page);
+    const value = scaled ? "收入" : "支出";
+    const item = dropdown.getByText(value, { exact: true });
+    await expect(item).toBeVisible();
+    const menuWidth = (await dropdown.boundingBox()).width;
+    const colors = await readWorkbookControlPaint(item, false, value);
+    const stage = scaled ? "zoomed" : "widened";
+    await screenshot(page, testInfo, "ledger-category-dropdown-" + stage);
+    await observe(testInfo, "ledger-category-width-" + stage, {
+      before,
+      cellWidth,
+      menuWidth,
+      colors,
+    });
+    expect(menuWidth + 1).toBeGreaterThanOrEqual(cellWidth);
+    expect(colors.contrast).toBeGreaterThanOrEqual(4.5);
+    await clickWorkbookOptionTrailingEdge(page, item);
+    await expect.poll(readCategory).toBe(value);
+  }
+  await enterCell(page, "B8", "支出");
+  await expect.poll(readCategory).toBe("支出");
+  await enterCell(page, "B8", "退款");
+  await expect(page.getByText("你选择的不是下拉列表中的选项", { exact: true })).toBeVisible();
+  await screenshot(page, testInfo, "ledger-category-rejects-other-text");
+  await page.getByText("确定", { exact: true }).click();
+  await selectCells(page, "B8");
+  await expect(formulaBar(page)).toHaveText("支出");
+  expect(await readCategory()).toBe("支出");
+});
+
+async function measureMenuLeaf(locator, text, menu, state) {
+  await expect(locator).toBeVisible();
+  return { menu, state, ...(await readWorkbookControlPaint(locator, false, text)) };
+}
+
+async function auditCategoryChoices(page, testInfo, theme) {
+  await selectCells(page, "B6");
+  await expect(formulaBar(page)).toHaveText("支出");
+  const dropdown = await openWorkbookDropdown(page);
+  const values = ["收入", "支出"];
+  const choices = values.map((value) => dropdown.getByText(value, { exact: true }));
+  const measures = [];
+  for (const [index, value] of values.entries()) {
+    const leaf = choices[index];
+    await restWorkbookPointer(page);
+    measures.push(await measureMenuLeaf(leaf, value, "类别下拉", index === 1 ? "当前值" : "普通"));
+    await leaf.hover();
+    measures.push(await measureMenuLeaf(leaf, value, "类别下拉", "悬停自身"));
+    if (index === 0) {
+      await screenshot(page, testInfo, "ledger-menu-category-hover-" + theme);
+    }
+    await choices[1 - index].hover();
+    measures.push(await measureMenuLeaf(leaf, value, "类别下拉", "悬停另一项"));
+  }
+
+  await restWorkbookPointer(page);
+  await dropdown.press("Tab");
+  for (const [index, value] of values.entries()) {
+    const leaf = choices[index];
+    await expect(leaf).toBeFocused();
+    measures.push(await measureMenuLeaf(leaf, value, "类别下拉", "Tab 焦点"));
+    if (index + 1 < values.length) {
+      await page.keyboard.press("Tab");
+    }
+  }
+  await screenshot(page, testInfo, "ledger-menu-category-" + theme);
+  await choices[0].click();
+  await expect(dropdown).toHaveCount(0);
+  await expect(formulaBar(page)).toHaveText("收入");
+  return measures;
+}
+
+async function auditContextLeaves(page, testInfo, theme, scope) {
+  await selectCells(page, "B6");
+  const menu = await openWorkbookContextMenu(page, scope);
+  await expect(menu).toBeVisible();
+  const values = ["复制", "粘贴", "清除内容"];
+  if (scope === "cell") {
+    values.push("筛选选区");
+  }
+  const measures = [];
+  for (const value of values) {
+    const leaf = menu.getByText(value, { exact: true });
+    await restWorkbookPointer(page);
+    measures.push(await measureMenuLeaf(leaf, value, scope, "普通"));
+    await leaf.hover();
+    measures.push(await measureMenuLeaf(leaf, value, scope, "悬停"));
+  }
+  await screenshot(page, testInfo, "ledger-menu-context-" + scope + "-" + theme);
+  await menu.getByText("复制", { exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  return measures;
+}
+
+test("[WB-WORKBOOK-13] 类别和右键菜单的实际文字在明暗和交互状态下都可读", async ({
+  page,
+  studio,
+}, testInfo) => {
+  for (const theme of ["dark", "light"]) {
+    const title = ledgerTitle + (theme === "dark" ? " · 暗色菜单" : " · 明色菜单");
+    const workbook = await studio.seedWorkbook({
+      title,
+      sheets: ledgerSheets(),
+      nativeSheets: ledgerSheetPresentation(),
+    });
+    await page.emulateMedia({ colorScheme: theme });
+    await openWorkbook(page, studio, title);
+    const measures = await auditCategoryChoices(page, testInfo, theme);
+    for (const scope of ["cell", "column", "row"]) {
+      measures.push(...(await auditContextLeaves(page, testInfo, theme, scope)));
+    }
+    await observe(testInfo, "ledger-menu-text-contrast-" + theme, measures);
+    for (const measure of measures) {
+      const name = [theme, measure.menu, measure.text, measure.state].join(" · ");
+      const minimum = measure.disabled ? 3 : 4.5;
+      expect.soft(measure.contrast, name).toBeGreaterThanOrEqual(minimum);
+    }
+    const { rows } = await studio.readWorkbookRange(
+      workbook.workbookId,
+      workbook.sheets[0].sheetId,
+      {
+        rowOffset: 4,
+        rowLimit: 1,
+      },
+    );
+    expect(rows[0].values[1]).toBe("收入");
+  }
+});
+
+test("[WB-WORKBOOK-16] 真鼠标框选复制九格，关闭浮层后首击与键盘仍可用", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const workbook = await studio.seedWorkbook({
+    title: ledgerTitle,
+    sheets: ledgerSheets(),
+    nativeSheets: ledgerSheetPresentation(),
+  });
+  await page.setViewportSize({ width: 1586, height: 992 });
+  await openWorkbook(page, studio, ledgerTitle);
+  const nameBox = page.getByRole("textbox", { name: "名称框", exact: true });
+
+  await test.step("点格后用真实鼠标从 A2 拖到 C4，剪贴板包含九格", async () => {
+    await addPositionedChart(page, "折线图", "F4");
+    await clickLedgerCell(page, 2, 1);
+    await expect(nameBox).toHaveValue("A2");
+    await dragLedgerCells(page, { row: 2, column: 1 }, { row: 4, column: 3 });
+    await expect(nameBox).toHaveValue("A2:C4");
+    const tsv = await copyWorkbookSelection(page, studio);
+    const rows = tsv
+      .replace(/\r\n/gu, "\n")
+      .trimEnd()
+      .split("\n")
+      .map((row) => row.split("\t"));
+    expect(rows.map((row) => row.length)).toEqual([3, 3, 3]);
+    expect(rows.map((row) => row.slice(0, 2))).toEqual([
+      ["项目预付款", "收入"],
+      ["设备租赁", "支出"],
+      ["现场交通", "支出"],
+    ]);
+    await screenshot(page, testInfo, "ledger-mouse-selection-over-chart-layer");
+  });
+
+  await test.step("普通选格后方向键移动，直接输入更新目标格", async () => {
+    await clickLedgerCell(page, 2, 1);
+    await page.keyboard.press("Control+Shift+f");
+    await clickLedgerCell(page, 2, 1);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(nameBox).toHaveValue("C2");
+    await page.keyboard.type("17");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(async () => {
+        const range = await studio.readWorkbookRange(
+          workbook.workbookId,
+          workbook.sheets[0].sheetId,
+          {
+            rowLimit: 1,
+          },
+        );
+
+        return range.rows[0]?.values[2];
+      })
+      .toBe(17);
+  });
+
+  await test.step("工具和弹窗关后第一次指针点击就选对格子", async () => {
+    await button(page, "人民币").click();
+    await clickLedgerCell(page, 3, 1);
+    await expect(nameBox).toHaveValue("A3");
+    await button(page, "插入图表").click();
+    await expect(page.getByRole("dialog", { name: "插入图表" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await clickLedgerCell(page, 4, 1);
+    await expect(nameBox).toHaveValue("A4");
+
+    const validation = await openValidation(page);
+    await validation.getByText(/取\s*消/u, { exact: true }).click();
+    await clickLedgerCell(page, 3, 3);
+    await expect(nameBox).toHaveValue("C3");
+    await selectCells(page, "B8");
+    const dropdown = await openWorkbookDropdown(page);
+    await expect(dropdown).toBeVisible();
+    await expect(dropdown.getByRole("option", { name: "收入", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dropdown).toHaveCount(0);
+    await clickLedgerCell(page, 4, 2);
+    await expect(nameBox).toHaveValue("B4");
+    const menu = await openWorkbookContextMenu(page, "cell");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await clickLedgerCell(page, 5, 2);
+    await expect(nameBox).toHaveValue("B5");
+  });
+});
+
+async function readBorderSample(controls, item, dasharray, state) {
+  await expect(item).toBeVisible();
+  const paint = await controls.stroke(item);
+  expect.soft(paint.strokeDasharray, state).toEqual(dasharray);
+  expect.soft(paint.strokeWidth, state).toBeGreaterThan(0);
+  expect.soft(paint.contrast, state).toBeGreaterThanOrEqual(4.5);
+  return { ...paint, state };
+}
+
+test("[WB-WORKBOOK-14] 双击金额或公式后格内编辑与单元格对齐且只有一个焦点框", async ({
+  page,
+  studio,
+}, testInfo) => {
+  const sheets = ledgerSheets();
+  const longText = "第一行测试单元格换行与指定字体\n第二行测试内容仍可编辑";
+  sheets[0].rows[6].values[0] = longText;
+  const nativeSheets = ledgerSheetPresentation();
+  const note = nativeSheets[0].celldata.find(({ r, c }) => r === 7 && c === 0);
+  Object.assign(note.v, { ff: "Courier New", fs: 14, tb: 2 });
+  nativeSheets[0].config.rowlen = { 7: 58 };
+  const workbook = await studio.seedWorkbook({ title: ledgerTitle, sheets, nativeSheets });
+  const { sheetId } = workbook.sheets[0];
+
+  function cellPoint(row, column, zoom) {
+    const { columnlen, rowlen } = nativeSheets[0].config;
+    const columns = Array.from({ length: column }, (_, index) =>
+      Math.round((columnlen[index] + 1) * zoom),
+    );
+    const rows = Array.from({ length: row }, (_, index) =>
+      Math.round(((rowlen[index] ?? 27) + 1) * zoom),
+    );
+
+    return {
+      x: columns.reduce((total, width) => total + width, 0) + (columnlen[column] * zoom) / 2,
+      y: rows.reduce((total, height) => total + height, 0) + ((rowlen[row] ?? 27) * zoom) / 2,
+    };
+  }
+
+  async function assertAmountEditor(view, zoom) {
+    const editor = await openWorkbookCellEditor(page, cellPoint(2, 2, zoom));
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveText("1200");
+    const geometry = await readWorkbookInlineEditor(editor);
+    expect(geometry.frameOutline).toBe("solid");
+    expect(geometry.fieldOutline).toBe("none");
+    expect(geometry.markerVisibility).toBe("hidden");
+    expect(geometry.alignment).toBe("right");
+    expect(geometry.centerOffset).toBeLessThan(1.5);
+    expect(Math.abs(geometry.frameHeight - geometry.selectedHeight)).toBeLessThanOrEqual(3);
+    expect(Math.abs(geometry.frameWidth - geometry.selectedWidth)).toBeLessThanOrEqual(3);
+    expect(Math.abs(geometry.fieldHeight - geometry.frameHeight)).toBeLessThanOrEqual(3);
+    await screenshot(page, testInfo, "inline-amount-" + view);
+    await observe(testInfo, "inline-editor-" + view, geometry);
+    await editor.press("Escape");
+    await expect(editor).not.toBeFocused();
+    await expect(formulaBar(page)).toHaveText("1200");
+  }
+
+  for (const colorScheme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme });
+    await openWorkbook(page, studio, ledgerTitle);
+    await assertAmountEditor(colorScheme + "-100", 1);
+
+    const formula = await openWorkbookCellEditor(page, cellPoint(2, 4, 1));
+    await expect(formula).toHaveText("=E2+D3-C3");
+    await formula.press("Escape");
+
+    const description = await openWorkbookCellEditor(page, cellPoint(7, 0, 1));
+    const styled = await readWorkbookInlineEditor(description);
+    expect(styled.font).toContain("Courier New");
+    expect(styled.scrollHeight).toBeGreaterThanOrEqual(styled.clientHeight);
+    await expect(description).toHaveText(longText);
+    await description.press("Escape");
+
+    await button(page, "放大").click();
+    await expect(page.getByText("110%", { exact: true })).toBeVisible();
+    await assertAmountEditor(colorScheme + "-110", 1.1);
+  }
+
+  const amount = await studio.readWorkbookRange(workbook.workbookId, sheetId, {
+    rowOffset: 1,
+    rowLimit: 1,
+  });
+  expect(amount.rows[0].values[2]).toBe(1200);
+});
+
+test("[WB-WORKBOOK-15] 边框点线与虚线的 SVG 画线在明暗主题下清晰可辨", async ({
+  page,
+  studio,
+}, testInfo) => {
+  for (const theme of ["dark", "light"]) {
+    const title = ledgerTitle + " · 边框 " + theme;
+    await studio.seedWorkbook({ title, sheets: ledgerSheets() });
+    await page.emulateMedia({ colorScheme: theme });
+    await openWorkbook(page, studio, title);
+    await selectCells(page, "B6");
+    await button(page, "边框: 下拉菜单").click();
+    const controls = workbookBorderControls(page);
+    await controls.style.hover({ position: { x: 1, y: 1 } });
+    const dotted = controls.sample("2,5");
+    const dashed = controls.sample("5,5");
+    const measurements = [
+      await readBorderSample(controls, dotted, [2, 5], theme + " · 点线普通"),
+      await readBorderSample(controls, dashed, [5, 5], theme + " · 虚线普通"),
+    ];
+    await screenshot(page, testInfo, "border-samples-" + theme);
+
+    for (const [sample, dasharray] of [
+      [dotted, [2, 5]],
+      [dashed, [5, 5]],
+    ]) {
+      await sample.hover();
+      const paint = await readBorderSample(controls, sample, dasharray, theme + " · 悬停");
+      expect(paint.hovered).toBe(true);
+      measurements.push(paint);
+    }
+    await controls.style.hover({ position: { x: 1, y: 1 } });
+    await page.keyboard.press("Tab");
+    await dashed.focus();
+    const focused = await readBorderSample(controls, dashed, [5, 5], theme + " · 键盘焦点");
+    expect(focused).toMatchObject({ focused: true, focusVisible: true, hovered: false });
+    measurements.push(focused);
+    await screenshot(page, testInfo, "border-focused-" + theme);
+
+    await dashed.click();
+    measurements.push(
+      await readBorderSample(controls, controls.preview, [5, 5], theme + " · 线型预览"),
+    );
+    await controls.color.hover({ position: { x: 1, y: 1 } });
+    await controls.colorChoice.click();
+    const swatch = await readWorkbookControlPaint(controls.swatch);
+    expect(swatch.background).toEqual([180, 95, 6]);
+    await observe(testInfo, "border-actual-svg-" + theme, {
+      measurements,
+      swatch: swatch.background,
+    });
+  }
+});
+
+async function verifyToolbarGlyph(page, control, state) {
+  const paint = await sampleWorkbookToolbarGlyph(page, control);
+  expect(paint).toMatchObject(state);
+  expect(paint.contrast).toBeGreaterThanOrEqual(4.5);
+  expect(paint.contrastingPixels).toBeGreaterThanOrEqual(5);
+  return paint;
+}
+
+async function verifyFormatToggle(page, label) {
+  const control = button(page, label);
+  const plain = await verifyToolbarGlyph(page, control, { pressed: "false", hovered: false });
+  await control.click();
+  await expect(control).toHaveAttribute("aria-pressed", "true");
+  const hovered = await verifyToolbarGlyph(page, control, { pressed: "true", hovered: true });
+  await restWorkbookPointer(page);
+  const selected = await verifyToolbarGlyph(page, control, { pressed: "true", hovered: false });
+  expect(selected.background).not.toBe(plain.background);
+  await button(page, "分享").focus();
+  await page.keyboard.press("Tab");
+  await control.focus();
+  const focused = await verifyToolbarGlyph(page, control, { pressed: "true", focused: true });
+  await control.press("Enter");
+  await expect(control).toHaveAttribute("aria-pressed", "false");
+  return { label, plain, selected, hovered, focused };
+}
+
+async function verifyHeaderColors(page, studio, workbook) {
+  const { workbookId, sheets } = workbook;
+  const readStyle = () => studio.readWorkbookCellStyle(workbookId, sheets[0].sheetId, 0, 0);
+  await selectCells(page, "A1");
+  const initial = await readStyle();
+  expect(initial).toMatchObject({ bg: "#2b5352", fc: "#ffffff", bl: 1 });
+  await button(page, "粗体 (Ctrl+B)").click();
+  await expect.poll(readStyle).toMatchObject({ bg: initial.bg, fc: initial.fc, bl: 0 });
+  await button(page, "斜体 (Ctrl+I)").click();
+  await expect.poll(readStyle).toMatchObject({ bg: initial.bg, fc: initial.fc, bl: 0, it: 1 });
+}
+
+test("[WB-WORKBOOK-17] 加粗斜体下划线和展开控件的真实图标在明暗主题都清晰", async ({
+  page,
+  studio,
+}, testInfo) => {
+  for (const theme of ["dark", "light"]) {
+    const title = ledgerTitle + " · 工具状态 " + theme;
+    const workbook = await studio.seedWorkbook({
+      title,
+      sheets: ledgerSheets(),
+      nativeSheets: ledgerSheetPresentation(),
+    });
+    await page.emulateMedia({ colorScheme: theme });
+    await openWorkbook(page, studio, title);
+    await selectCells(page, "D8");
+    const measurements = [];
+    for (const label of ["粗体 (Ctrl+B)", "斜体 (Ctrl+I)", "下划线"]) {
+      await restWorkbookPointer(page);
+      measurements.push(await verifyFormatToggle(page, label));
+    }
+    await verifyHeaderColors(page, studio, workbook);
+    const arrow = button(page, "边框: 下拉菜单");
+    await expect(arrow).toHaveAttribute("aria-expanded", "false");
+    await arrow.click();
+    await expect(arrow).toHaveAttribute("aria-expanded", "true");
+    const expanded = await verifyToolbarGlyph(page, arrow, { hovered: true });
+    await screenshot(page, testInfo, "toolbar-expanded-" + theme);
+    await clickLedgerCell(page, 1, 1);
+    await expect(arrow).toHaveAttribute("aria-expanded", "false");
+    await button(page, "粗体 (Ctrl+B)").click();
+    await restWorkbookPointer(page);
+    await screenshot(page, testInfo, "toolbar-bold-active-" + theme);
+    await observe(testInfo, "toolbar-real-pixels-" + theme, { measurements, expanded });
+  }
+});

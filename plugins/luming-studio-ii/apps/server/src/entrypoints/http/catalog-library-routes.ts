@@ -24,12 +24,14 @@ const actions = {
   [CatalogPurposeAction.UPDATE]: 'update',
 } as const;
 
-export function catalogWorkKind(kind: CatalogWorkKind): 'board' | 'htmlPage' {
+export function catalogWorkKind(kind: CatalogWorkKind): 'board' | 'htmlPage' | 'workbook' {
   switch (kind) {
     case CatalogWorkKind.WHITEBOARD:
       return 'board';
     case CatalogWorkKind.HTML_PAGE:
       return 'htmlPage';
+    case CatalogWorkKind.WORKBOOK:
+      return 'workbook';
     case CatalogWorkKind.UNSPECIFIED:
     default:
       throw new HttpRequestError(400, 'Unsupported catalog work kind.');

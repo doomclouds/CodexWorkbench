@@ -4,6 +4,7 @@ import {
   CatalogTagMatch,
   type BoardSummary,
   type CatalogHtmlPageSummary,
+  type CatalogWorkbookSummary,
   type CatalogWorkItem,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -80,18 +81,19 @@ function describeArtifact(board: BoardSummary | undefined, trashedAtMillis?: big
   };
 }
 
-export function describeHtmlPage(page: CatalogHtmlPageSummary, trashedAtMillis?: bigint) {
-  const { pageId, title, pinned, canManage, entryVersion, updatedAtMillis, folderId } = page;
+function describeStandalone(
+  work: CatalogHtmlPageSummary | CatalogWorkbookSummary,
+  trashedAtMillis?: bigint,
+) {
+  const { title, pinned, canManage, entryVersion, updatedAtMillis, folderId } = work;
   return {
-    id: pageId,
-    projectId: page.projectId,
-    projectName: page.projectName,
-    ...(page.projectId && {
-      purposes: page.purposes.map(describePurpose),
-      tags: page.purposes.map(describeTag),
-      nextTagOffset: page.nextTagOffset,
+    projectId: work.projectId,
+    projectName: work.projectName,
+    ...(work.projectId && {
+      purposes: work.purposes.map(describePurpose),
+      tags: work.purposes.map(describeTag),
+      nextTagOffset: work.nextTagOffset,
     }),
-    type: 'html-page',
     title,
     pinned,
     canManage,
@@ -104,12 +106,27 @@ export function describeHtmlPage(page: CatalogHtmlPageSummary, trashedAtMillis?:
   };
 }
 
+export function describeHtmlPage(page: CatalogHtmlPageSummary, trashedAtMillis?: bigint) {
+  return { id: page.pageId, type: 'html-page', ...describeStandalone(page, trashedAtMillis) };
+}
+
+function describeWorkbook(workbook: CatalogWorkbookSummary, trashedAtMillis?: bigint) {
+  return {
+    id: workbook.workbookId,
+    type: 'workbook',
+    revision: workbook.headRevision?.toString(),
+    ...describeStandalone(workbook, trashedAtMillis),
+  };
+}
+
 function describeWork({ item, trashedAtMillis }: CatalogWorkItem) {
   switch (item.case) {
     case 'board':
       return describeArtifact(item.value, trashedAtMillis);
     case 'htmlPage':
       return describeHtmlPage(item.value, trashedAtMillis);
+    case 'workbook':
+      return describeWorkbook(item.value, trashedAtMillis);
     case undefined:
       throw new BridgeError('UNAVAILABLE', '本机目录未返回作品摘要。');
   }
@@ -143,6 +160,7 @@ async function fetchArtifacts(
         trashed: input.trashed ?? false,
         projectId: input.projectId,
         unassignedOnly: input.unassignedOnly,
+        includeWorkbooks: Boolean(scoped),
         purposeIds: input.purposeIds,
         tagFilter:
           tagFilter && 'ids' in tagFilter
@@ -151,9 +169,7 @@ async function fetchArtifacts(
                 match: tagFilter.match === 'all' ? CatalogTagMatch.ALL : CatalogTagMatch.ANY,
               }
             : tagFilter,
-        kinds:
-          input.kinds?.map((kind) => workKinds[kind]) ??
-          (input.includeHtmlPages === false ? [workKinds.whiteboard] : []),
+        kinds: catalogKinds(input, Boolean(scoped)),
       },
       signal,
       maxResponseBytes,
@@ -187,6 +203,17 @@ async function fetchArtifacts(
   );
 
   return { artifacts: boards.map((board) => describeArtifact(board)), nextCursor };
+}
+
+function catalogKinds({ kinds, includeHtmlPages }: ArtifactListInput, scoped: boolean) {
+  if (kinds) {
+    return kinds.map((kind) => workKinds[kind]);
+  }
+  if (includeHtmlPages === false) {
+    return [workKinds.whiteboard];
+  }
+
+  return scoped ? [] : [workKinds.whiteboard, workKinds['html-page']];
 }
 
 async function fetchFittingPage(

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   CatalogHtmlPageActions,
   CatalogHtmlPageOperation,
-  CatalogHtmlPageSummary,
+  CatalogWork,
+  CatalogWorkbookActions,
 } from '../../data/catalog/index.js';
 
 export type CreateWorkbenchHtmlPage = (
@@ -11,19 +12,30 @@ export type CreateWorkbenchHtmlPage = (
   signal: AbortSignal,
 ) => Promise<string>;
 
-interface HtmlPageActionsOptions {
+export type CreateWorkbenchWorkbook = (
+  commandId: string,
+  folderId: string | undefined,
+  title: string,
+  signal: AbortSignal,
+) => Promise<string>;
+
+interface WorkActionsOptions {
   readonly service?: CatalogHtmlPageActions;
   readonly createPage?: CreateWorkbenchHtmlPage;
+  readonly createWorkbook?: CreateWorkbenchWorkbook;
+  readonly workbooks?: CatalogWorkbookActions;
   readonly createCommandId: () => string;
   readonly onChanged: () => void;
 }
 
-export function useHtmlPageActions({
+export function useWorkbenchWorkActions({
   service,
   createPage,
+  createWorkbook,
+  workbooks,
   createCommandId,
   onChanged,
-}: HtmlPageActionsOptions) {
+}: WorkActionsOptions) {
   const pending = useRef<AbortController>(undefined);
   const attempted = useRef(new Map<string, string>());
   const [busy, setBusy] = useState(false);
@@ -36,7 +48,7 @@ export function useHtmlPageActions({
       pending.current = undefined;
       commands.clear();
     };
-  }, [service]);
+  }, [service, workbooks]);
 
   function commandFor(key: string) {
     const existing = attempted.current.get(key);
@@ -90,7 +102,7 @@ export function useHtmlPageActions({
       });
   }
 
-  function create(folderId: string | undefined, onSaved: (pageId: string) => void) {
+  function createHtml(folderId: string | undefined, onSaved: (pageId: string) => void) {
     if (createPage) {
       run(
         JSON.stringify(['create', folderId]),
@@ -101,13 +113,42 @@ export function useHtmlPageActions({
     }
   }
 
+  function createBook(folderId: string | undefined, title: string, onSaved: (id: string) => void) {
+    if (createWorkbook) {
+      run(
+        JSON.stringify(['createWorkbook', folderId, title]),
+        (commandId, signal) => createWorkbook(commandId, folderId, title, signal),
+        onSaved,
+        '新建表格工作簿失败。',
+      );
+    }
+  }
+
   function manage(
-    page: CatalogHtmlPageSummary,
+    work: Exclude<CatalogWork, { kind: 'board' }>,
     operation: CatalogHtmlPageOperation,
     onSaved?: () => void,
   ) {
-    if (service && page.canManage) {
-      const { pageId, entryVersion } = page;
+    if (work.kind === 'workbook') {
+      const { workbookId, entryVersion, canManage } = work.workbook;
+      if (workbooks && canManage) {
+        run(
+          JSON.stringify(['manageWorkbook', workbookId, entryVersion.toString(), operation]),
+          (commandId, signal) =>
+            workbooks.manage(
+              { workbookId, commandId, expectedEntryVersion: entryVersion, operation },
+              signal,
+            ),
+          () => onSaved?.(),
+          '表格工作簿操作失败。',
+        );
+      }
+
+      return;
+    }
+
+    if (service && work.page.canManage) {
+      const { pageId, entryVersion } = work.page;
       run(
         JSON.stringify(['manage', pageId, entryVersion.toString(), operation]),
         (commandId, signal) =>
@@ -121,5 +162,5 @@ export function useHtmlPageActions({
     }
   }
 
-  return { busy, error, create, manage, dismiss: () => setError(undefined) };
+  return { busy, error, createHtml, createBook, manage, dismiss: () => setError(undefined) };
 }

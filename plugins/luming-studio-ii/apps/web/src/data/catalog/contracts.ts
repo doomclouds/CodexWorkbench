@@ -40,7 +40,7 @@ export interface CatalogPurposeInput {
   readonly commandId?: string;
   readonly expectedVersion?: bigint;
   readonly workId?: string;
-  readonly workKind?: 'board' | 'htmlPage';
+  readonly workKind?: CatalogWork['kind'];
 }
 
 export interface CatalogProjectService {
@@ -92,9 +92,14 @@ export interface CatalogHtmlPageSummary extends CatalogWorkLocation {
   readonly folderId?: string;
 }
 
+export interface CatalogWorkbookSummary extends Omit<CatalogHtmlPageSummary, 'pageId'> {
+  readonly workbookId: string;
+}
+
 export type CatalogWork =
   | { readonly kind: 'board'; readonly board: CatalogBoardSummary }
-  | { readonly kind: 'htmlPage'; readonly page: CatalogHtmlPageSummary };
+  | { readonly kind: 'htmlPage'; readonly page: CatalogHtmlPageSummary }
+  | { readonly kind: 'workbook'; readonly workbook: CatalogWorkbookSummary };
 
 export type CatalogWorkItem = CatalogWork & { readonly trashedAtMillis?: bigint };
 
@@ -121,11 +126,19 @@ export interface CatalogHtmlPageActions {
   readonly manage: (input: CatalogManageHtmlPage, signal?: AbortSignal) => Promise<unknown>;
 }
 
+export interface CatalogWorkbookActions {
+  readonly manage: (
+    input: Omit<CatalogManageHtmlPage, 'pageId'> & { readonly workbookId: string },
+    signal?: AbortSignal,
+  ) => Promise<unknown>;
+}
+
 export type CatalogTagFilter =
   | { readonly ids: readonly string[]; readonly match: 'all' | 'any' }
   | { readonly untaggedOnly: true };
 
 export interface CatalogListRequest {
+  readonly includeWorkbooks?: boolean;
   readonly projectId?: string;
   readonly tagFilter?: CatalogTagFilter;
   readonly workKind?: CatalogWork['kind'];
@@ -221,6 +234,7 @@ export interface CatalogFolderService {
       readonly pageSize: number;
       readonly offset?: number;
       readonly includeHtmlPages?: boolean;
+      readonly includeWorkbooks?: boolean;
     },
     signal?: AbortSignal,
   ): Promise<CatalogFolderPage>;
@@ -242,6 +256,7 @@ export interface FolderContentCounts {
   readonly folders: number;
   readonly boards: number;
   readonly htmlPages: number;
+  readonly workbooks: number;
 }
 
 export interface FolderDeletePreview {

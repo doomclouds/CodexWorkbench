@@ -83,6 +83,8 @@ export function ManagementStatus({ management }: { readonly management: BoardMan
 }
 
 interface RenameWorkDialogProps {
+  readonly dialogTitle?: string;
+  readonly submitLabel?: string;
   readonly initialTitle: string;
   readonly blocked: boolean;
   readonly busy: boolean;
@@ -95,6 +97,8 @@ interface RenameWorkDialogProps {
 
 export function RenameWorkDialog({
   initialTitle,
+  dialogTitle = '重命名作品',
+  submitLabel = '保存',
   blocked,
   busy,
   status,
@@ -119,7 +123,7 @@ export function RenameWorkDialog({
     <div className="studio-workbench-rename-dialog">
       <Dialog
         open
-        title="重命名作品"
+        title={dialogTitle}
         closeLabel="关闭弹窗"
         initialFocus={() => input.current?.focus()}
         restoreFocus={restoreFocus}
@@ -145,7 +149,7 @@ export function RenameWorkDialog({
           />
           <div className="studio-workbench-rename-actions">
             <Button label="取消" onActivate={onClose} />
-            <Button label="保存" type="submit" variant="primary" disabled={!canSave} />
+            <Button label={submitLabel} type="submit" variant="primary" disabled={!canSave} />
           </div>
         </form>
       </Dialog>

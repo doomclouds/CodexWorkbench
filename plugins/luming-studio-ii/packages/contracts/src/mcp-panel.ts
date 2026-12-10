@@ -6,6 +6,7 @@ import { BoardRoomService } from '../dist/proto/luming/studio/v1/board_room_serv
 import { BoardSharingService } from '../dist/proto/luming/studio/v1/board_sharing_service_pb.js';
 import { BoardSuggestionService } from '../dist/proto/luming/studio/v1/board_suggestion_service_pb.js';
 import { HtmlPageService } from '../dist/proto/luming/studio/v1/html_page_service_pb.js';
+import { WorkbookService } from '../dist/proto/luming/studio/v1/workbook_service_pb.js';
 import { FeedbackService } from '../dist/proto/luming/studio/v1/feedback_service_pb.js';
 import { BoardEditService } from '../dist/proto/luming/studio/v1/whiteboard_edits_pb.js';
 import { BoardHistoryService } from '../dist/proto/luming/studio/v1/whiteboard_history_pb.js';
@@ -30,6 +31,7 @@ export const panelProtocolVersion = 1;
 const normalRequestBytes = 1024 * 1024;
 const activityRequestBytes = 32 * 1024;
 const mediaRequestBytes = 20 * 1024 * 1024 + 32 * 1024;
+const workbookWriteRequestBytes = 8 * 1024 * 1024 + 64 * 1024;
 
 function protobufOperation(descriptor: DescMethodUnary, maximumBytes = normalRequestBytes) {
   const service = descriptor.parent.typeName;
@@ -126,6 +128,12 @@ const allowedPanelOperations: readonly PanelOperation[] = [
   protobufOperation(HtmlPageService.method.saveHtmlPage),
   protobufOperation(HtmlPageService.method.manageHtmlPage),
   protobufOperation(HtmlPageService.method.listHtmlPageRevisions),
+  protobufOperation(WorkbookService.method.createWorkbook, workbookWriteRequestBytes),
+  protobufOperation(WorkbookService.method.getWorkbook),
+  protobufOperation(WorkbookService.method.readWorkbookRange),
+  protobufOperation(WorkbookService.method.updateWorkbook, workbookWriteRequestBytes),
+  protobufOperation(WorkbookService.method.manageWorkbook),
+  protobufOperation(WorkbookService.method.exportWorkbook),
   protobufOperation(BoardArchiveService.method.getArchiveImportReceipt),
   {
     service: archiveService,

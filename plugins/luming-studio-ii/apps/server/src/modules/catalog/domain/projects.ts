@@ -39,7 +39,8 @@ export interface ProjectScope {
   readonly projectId?: string;
   readonly unassignedOnly?: boolean;
   readonly tagFilter?: CatalogTagFilter;
-  readonly kinds?: readonly ('board' | 'htmlPage')[];
+  readonly includeWorkbooks?: boolean;
+  readonly kinds?: readonly ('board' | 'htmlPage' | 'workbook')[];
 }
 export interface ProjectPageRequest {
   readonly includeArchived?: boolean;
@@ -76,7 +77,7 @@ export interface PurposeRequest {
   readonly name?: string;
   readonly color?: string;
   readonly workId?: string;
-  readonly workKind?: 'board' | 'htmlPage';
+  readonly workKind?: 'board' | 'htmlPage' | 'workbook';
   readonly expectedVersion?: bigint;
   readonly commandId?: string;
 }

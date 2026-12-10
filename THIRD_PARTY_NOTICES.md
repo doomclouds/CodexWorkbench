@@ -25,3 +25,11 @@
 ## Studio II 的 CSS 资源校验
 
 Studio II 使用 `@csstools/css-tokenizer@4.0.2` 解析 HTML 内的 CSS 资源引用。MIT 许可随插件分发。[许可原文](plugins/luming-studio-ii/assets/licenses/css-tokenizer.txt)
+
+## Studio II 的工作簿导出
+
+Studio II 使用 `write-excel-file@4.1.8` 生成 XLSX，以及 `fflate@0.8.3` 写入压缩部件。两项 MIT 许可随插件分发。写入 Excel 字符串时，Studio II 复用上游 v4.1.10 的转义方式，保留类似 `_x0041_` 的字面文本。[write-excel-file 许可](plugins/luming-studio-ii/assets/licenses/write-excel-file.txt) · [fflate 许可](plugins/luming-studio-ii/assets/licenses/fflate.txt) · [上游修复](https://github.com/catamphetamine/write-excel-file/pull/26)
+
+## Studio II 的工作簿编辑器
+
+工作簿使用 FortuneSheet React/Core 1.0.4 和 Formula Parser 0.2.13（MIT），图表使用 Apache ECharts 6.1.0（Apache 2.0）。本仓库补丁让 FortuneSheet 在禁止动态代码生成的宿主内插入行，保留单元格文本并解析剪贴板表格，让公式中的空白引用参与数值运算。固定版本及传递依赖的许可和公告随插件分发。[第三方许可证](plugins/luming-studio-ii/assets/licenses/workbook-editor/README.md)

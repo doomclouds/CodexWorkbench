@@ -13,7 +13,12 @@ import {
   HtmlPageLifecycleAction,
   HtmlPageService,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
+import {
+  WorkbookLifecycleAction,
+  WorkbookService,
+} from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { expect, test } from 'vitest';
+import { installLegacyWorkTagConstraints } from '../support/catalog-lifecycle-database.js';
 import {
   actorHeader,
   callWhiteboard,
@@ -31,6 +36,7 @@ const {
   listBoards,
   listFolder,
   listTrashedBoards,
+  listWorkTags,
   listWorks,
   manageBoard,
   managePurpose,
@@ -525,4 +531,149 @@ test('finds scoped works in nested folders and binds pagination to the selected 
     pageSize: 10,
   });
   expect(wrongRoot.status).toBe(403);
+});
+
+test('projects list, tag and restore workbook entries while legacy requests retain their work types', async () => {
+  const hostRef = { hostId: 'local', projectId: 'protocol-workbooks', label: '协议项目' };
+  const { page } = await callWhiteboard(server.address, owner, createHtmlPage, {
+    commandId: commandId('protocol-home'),
+    title: '协议说明',
+    source: '<p>协议说明</p>',
+    hostRef,
+    purposeNames: ['联调'],
+  });
+  const { project, purposes } = await callWhiteboard(server.address, owner, resolveProject, {
+    hostRef,
+  });
+  const projectId = project?.projectId;
+  const tagId = purposes[0]?.purposeId;
+  const pageId = page?.entry?.pageId;
+  assert.ok(projectId && tagId && pageId);
+  installLegacyWorkTagConstraints(server.databasePath);
+  await server.restart();
+  expect(
+    (
+      await callWhiteboard(server.address, owner, listWorkTags, {
+        projectId,
+        workKind: CatalogWorkKind.HTML_PAGE,
+        workId: pageId,
+        pageSize: 20,
+      })
+    ).tags,
+  ).toMatchObject([{ purposeId: tagId }]);
+  await callWhiteboard(server.address, owner, createFolder, {
+    projectId,
+    folderId,
+    name: '工作簿',
+  });
+  const { createWorkbook, manageWorkbook } = WorkbookService.method;
+  const { workbook } = await callWhiteboard(server.address, owner, createWorkbook, {
+    commandId: commandId('protocol-workbook'),
+    title: '通讯协议手册',
+    projectId,
+    folderId,
+  });
+  assert.ok(workbook);
+  const { workbookId } = workbook;
+  await callWhiteboard(server.address, owner, managePurpose, {
+    action: CatalogPurposeAction.ATTACH,
+    commandId: commandId('tag-workbook'),
+    projectId,
+    purposeId: tagId,
+    workId: workbookId,
+    workKind: CatalogWorkKind.WORKBOOK,
+  });
+  const read = { projectId, pageSize: 20, query: '通讯协议' };
+  expect((await callWhiteboard(server.address, owner, listWorks, read)).items).toEqual([]);
+  const scope = {
+    ...read,
+    includeWorkbooks: true,
+    tagFilter: { ids: [tagId], match: CatalogTagMatch.ALL },
+  };
+  expect((await callWhiteboard(server.address, owner, listWorks, scope)).items).toMatchObject([
+    { item: { case: 'workbook', value: { workbookId, projectId, folderId } } },
+  ]);
+  expect(
+    (
+      await callWhiteboard(server.address, owner, listFolder, {
+        folderId,
+        pageSize: 20,
+        includeWorkbooks: true,
+      })
+    ).items,
+  ).toMatchObject([
+    { item: { case: 'workbook', value: { workbookId, purposes: [{ purposeId: tagId }] } } },
+  ]);
+  expect(
+    (
+      await callWhiteboard(server.address, owner, listWorkTags, {
+        projectId,
+        workId: workbookId,
+        workKind: CatalogWorkKind.WORKBOOK,
+        pageSize: 20,
+      })
+    ).tags,
+  ).toMatchObject([{ purposeId: tagId }]);
+  expect(
+    (
+      await callWhiteboard(server.address, outsider, listWorks, {
+        ...read,
+        projectId: undefined,
+        includeWorkbooks: true,
+      })
+    ).items,
+  ).toEqual([]);
+  const trashed = await callWhiteboard(server.address, owner, manageWorkbook, {
+    commandId: commandId('trash-workbook'),
+    workbookId,
+    expectedEntryVersion: workbook.entryVersion,
+    operation: { case: 'lifecycle', value: WorkbookLifecycleAction.TRASH },
+  });
+  assert.ok(trashed.workbook);
+  expect((await callWhiteboard(server.address, owner, listWorks, scope)).items).toEqual([]);
+  expect(
+    (await callWhiteboard(server.address, owner, listWorks, { ...scope, trashed: true })).items,
+  ).toMatchObject([
+    { item: { case: 'workbook', value: { workbookId } }, trashedAtMillis: expect.any(BigInt) },
+  ]);
+  await callWhiteboard(server.address, owner, manageWorkbook, {
+    commandId: commandId('restore-workbook'),
+    workbookId,
+    expectedEntryVersion: trashed.workbook.entryVersion,
+    operation: { case: 'lifecycle', value: WorkbookLifecycleAction.RESTORE },
+  });
+  expect((await callWhiteboard(server.address, owner, listWorks, scope)).items).toMatchObject([
+    { item: { case: 'workbook', value: { workbookId, projectId, folderId } } },
+  ]);
+});
+
+test('paginates workbooks, HTML pages and whiteboards through the same sorted catalogue', async () => {
+  await callWhiteboard(server.address, owner, WorkbookService.method.createWorkbook, {
+    commandId: commandId('sorted-workbook'),
+    title: '文档 A',
+  });
+  await addPage('文档 B');
+  await addBoard('文档 C');
+
+  const query = { pageSize: 1, query: '文档', order: BoardSortOrder.TITLE, includeWorkbooks: true };
+  const first = await callWhiteboard(server.address, owner, listWorks, query);
+  expect(first.items.map(({ item }) => item.case)).toEqual(['workbook']);
+  expect(first.nextCursor).toBeDefined();
+  const second = await callWhiteboard(server.address, owner, listWorks, {
+    ...query,
+    cursor: first.nextCursor,
+  });
+  expect(second.items.map(({ item }) => item.case)).toEqual(['htmlPage']);
+  expect(second.nextCursor).toBeDefined();
+  const third = await callWhiteboard(server.address, owner, listWorks, {
+    ...query,
+    cursor: second.nextCursor,
+  });
+  expect(third.items.map(({ item }) => item.case)).toEqual(['board']);
+  expect(third.nextCursor).toBeUndefined();
+  const legacy = await callWhiteboard(server.address, owner, listWorks, {
+    ...query,
+    includeWorkbooks: false,
+  });
+  expect(legacy.items.map(({ item }) => item.case)).toEqual(['htmlPage']);
 });

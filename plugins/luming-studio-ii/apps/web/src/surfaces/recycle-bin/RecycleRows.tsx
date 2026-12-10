@@ -1,3 +1,4 @@
+import { catalogWorkLabels } from '../../data/catalog/index.js';
 import { useState, type KeyboardEvent } from 'react';
 import { MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { ActionMenu, type ActionMenuItem } from '../../ui/base/index.js';
@@ -50,7 +51,7 @@ export function recycleWorkTime(date: Date) {
 export function describeRecycleWork(target: RecycleTarget, includeId: boolean) {
   const date = recycleDate(target.trashedAtMillis);
   return [
-    target.kind === 'board' ? '白板' : 'HTML 页面',
+    catalogWorkLabels[target.kind],
     target.projectName && '所属项目：' + target.projectName,
     date ? '移入时间：' + recycleWorkTime(date) : '移入时间未记录',
     includeId && '作品 ID：' + target.id,

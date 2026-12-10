@@ -17,3 +17,4 @@ export type {
   SaveHtmlPageInput,
 } from './contracts.js';
 export { createHtmlPageService } from './protocol.js';
+export type { ReadHtmlPageAsset } from './download.js';

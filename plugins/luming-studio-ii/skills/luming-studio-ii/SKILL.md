@@ -1,19 +1,19 @@
 ---
 name: luming-studio-ii
-description: "在鹿鸣 · Luming Studio II 按 Codex 项目、需求文件夹和标签查找、创建或整理白板与独立 HTML 页面，编辑白板对象、协作与版本。使用 Diagram Design 绘制图解并传入 SVG 源码。"
+description: "在鹿鸣 · Luming Studio II 按 Codex 项目、文件夹和标签查找、创建或整理白板、HTML 页面与表格工作簿，编辑白板对象、处理协作备注和版本、读写工作簿单元格。使用 Diagram Design 绘制图解并传入 SVG 源码。"
 ---
 
 # Luming Studio II
 
-白板和独立 HTML 页面共用作品目录。理解、解释和讨论建议时先读取和回应。用户已授权创建、修改或恢复时，定位实际范围后执行并读回核对。
+白板、独立 HTML 页面和表格工作簿共用作品目录。理解、解释和讨论建议时先读取和回应。用户已授权创建、修改或恢复时，定位实际范围后执行并读回核对。
 
 ## 定位项目和作品
 
 已有作品 ID 或备注引用时，直接读取指定作品。按名称找作品时，先确定用户要查的项目。若用户说「当前项目」，用宿主提供的当前对话与项目的对应关系核对身份，再用 `project_catalog` 的 `resolve` 解析宿主项目。首次创建时可以传入已确认的宿主引用。已有项目返回 `hostMetadataChanged:true` 时，用同一引用执行 `project_sync`，继续使用原 Studio 项目 ID。工作目录、磁盘路径和项目名只用于辨认。身份不明确且会影响归属时，先请用户选项目。[项目归属、标签和文件夹](references/project-library.md)
 
-在已知项目内，用 `artifact_list` 传 Studio 的 `projectId`、标题关键词和需要的 `tagFilter`。结果包括 HTML 和白板，续页保留查询条件。用户按文件夹定位时，从 `folder_list({projectId})` 开始，每深入一层都同时传原 `projectId` 和子目录的 `folderId`；翻页保留两者。全库或未归属目录需显式传 `includeHtmlPages: true` 才能同时列出 HTML 和白板。白板 ID 用于 `artifact_read`，独立 HTML 的 ID 用于 `html_page_read` 或 `html_page_manage`。
+在已知项目内，用 `artifact_list` 传 Studio 的 `projectId`、标题关键词和需要的 `tagFilter`。只找工作簿时传 `kinds: ["workbook"]`。全库查找三类作品用 `kinds: ["whiteboard", "html-page", "workbook"]`。按文件夹定位时，从 `folder_list({projectId})` 开始，每深入一层都同时传原 `projectId` 和子目录的 `folderId`。没有项目 ID 时，用 `includeHtmlPages` 和 `includeWorkbooks` 加入对应作品。续页保留原查询条件。
 
-为同一需求新建白板和 HTML 时，先按[需求文件夹的选择规则](references/project-library.md#选择需求文件夹)确定保存位置，再按用户的任务给作品打标签。用户指定了目标目录就直接使用；继续已有需求时，优先复用已确认的需求目录。
+为同一需求新建多件作品时，先按[需求文件夹的选择规则](references/project-library.md#选择需求文件夹)确定保存位置，再按用户的任务给作品打标签。用户指定了目标目录就直接使用。继续已有需求时，优先复用已确认的需求目录。
 
 已有白板要迁入尚未建档的 Codex 项目时，按[迁入已有白板](references/project-library.md#迁入已有白板)核对宿主项目和移动授权，再用 `artifact_manage` 的 `move` 传白板 ID 和已核实的 `hostRef`。保存后按回执里的 Studio 项目和目录回读同一块白板。
 
@@ -21,12 +21,13 @@ description: "在鹿鸣 · Luming Studio II 按 Codex 项目、需求文件夹�
 
 用户附加独立 HTML 原型备注时，按 `pageId` 和 `noteId` 读取备注，再读取对应源码修订。结合节点标识、选择器、可见文字及复现步骤定位。后台读写和回读使用业务工具，只有用户要求操作界面时才切换插件标签。
 
-用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台打开白板或独立 HTML 页面。`studio_open` 和 `studio_app_request` 是界面入口。用户可以在面板中主动把具体备注附加到当前聊天草稿。
+用户可从当前 Codex 对话顶部「＋」打开「鹿鸣 · Luming Studio II」，在工作台打开作品。`studio_open` 和 `studio_app_request` 是界面入口。用户可以在面板中主动把具体备注附加到当前聊天草稿。
 
 ## 选对读取入口
 
 - 了解、总结或核对白板时，可从 `artifact_context({ boardId, include: ["overview", "text"], pageSize: 12 })` 开始。按任务限到白板、分区、对象或区域，再选需要的内容。`pageSize` 可省略（默认 8），或传 1–12 的整数。返回 `nextCursor` 时，沿用白板、范围和 `include`，把该值传给 `cursor`。收到备注附件时，沿用附件的 `sourceRef` 和冻结版次。[上下文读取指引](references/context-reading.md)
 - 读取单个 SVG 的原始源码用 `artifact_read({ boardId, mode: "source", elementId: objectId })`，也可用同值别名 `regionId`。读取一批对象的元数据与正文用 `artifact_read({ boardId, mode: "objects", ids: [objectId] })`。修改前读取实际目标和当前版本，再按授权范围提交。[精确读取指引](references/agent-reading.md)
+- 读取 HTML 原型用 `html_page_read`。用 `workbook_read` 的 `find` 找到账目所在格，再按 A1 范围核对值、公式、格式和图表。修改时沿用回执的工作表和保存版本，批量写值或设置格式、下拉、图表用 `apply_batch`，保存后读回核对。[工作簿操作](references/operations.md#表格工作簿)
 - 用户要把画布对象附到对话时，从白板的备注入口选定目标并写备注，再将该条备注附加到对话草稿。用户确认后发送。来宾提交的待附加请求由房主处理。
 
 ## 按工作任务查参考

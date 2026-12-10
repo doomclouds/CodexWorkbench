@@ -1,7 +1,7 @@
-import type { CatalogWork } from '../../data/catalog/index.js';
+import { catalogWorkKey, type CatalogWork } from '../../data/catalog/index.js';
 
 export function workKey(work: CatalogWork) {
-  return work.kind === 'board' ? 'board:' + work.board.boardId : 'htmlPage:' + work.page.pageId;
+  return catalogWorkKey(work);
 }
 
 export function ambiguousProjectNames(

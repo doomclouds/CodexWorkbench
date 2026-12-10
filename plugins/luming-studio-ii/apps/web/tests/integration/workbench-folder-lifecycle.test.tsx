@@ -23,7 +23,7 @@ type RecycleFixtureLifecycle = Omit<CatalogFolderLifecycle, keyof FolderPurgeMet
 
 const folder = { folderId: 'folder-1', name: '走查记录' };
 const project = { folderId: 'project-1', projectId: 'project-1', name: '商户端' };
-const counts = { folders: 1, boards: 2, htmlPages: 1 };
+const counts = { folders: 1, boards: 2, htmlPages: 1, workbooks: 0 };
 const preview: FolderDeletePreview = {
   folder,
   direct: counts,
@@ -39,7 +39,7 @@ const batch: DeletedCatalogFolder = {
   trashedAtMillis: 1_794_657_600_000n,
   originalPath: [folder],
 };
-const emptyContents = { folders: 0, boards: 0, htmlPages: 0 };
+const emptyContents = { folders: 0, boards: 0, htmlPages: 0, workbooks: 0 };
 const noop = () => undefined;
 const preferences = {
   layout: 'list' as const,

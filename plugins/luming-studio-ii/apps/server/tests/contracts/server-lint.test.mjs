@@ -11,6 +11,7 @@ const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'luming-server-boundary
 const whiteboard = 'src/modules/whiteboard/';
 const catalog = 'src/modules/catalog/';
 const htmlPages = 'src/modules/html-pages/';
+const workbooks = 'src/modules/workbooks/';
 const archives = 'src/modules/archives/';
 const feedback = 'src/modules/feedback/';
 const sharing = 'src/modules/sharing/';
@@ -18,6 +19,7 @@ const rooms = 'src/modules/rooms/';
 const whiteboardAdapter = 'src/infrastructure/adapters/whiteboard/';
 const catalogAdapter = 'src/infrastructure/adapters/catalog/';
 const htmlPagesAdapter = 'src/infrastructure/adapters/html-pages/';
+const workbooksAdapter = 'src/infrastructure/adapters/workbooks/';
 const archivesAdapter = 'src/infrastructure/adapters/archives/';
 const feedbackAdapter = 'src/infrastructure/adapters/feedback/';
 const sharingAdapter = 'src/infrastructure/adapters/sharing/';
@@ -38,6 +40,7 @@ const connectorGeometry = whiteboard + 'domain/vector-geometry/export-geometry.t
 const connectorVector = whiteboard + 'domain/vector-geometry/export-svg.ts';
 const catalogProtocol = '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 const htmlPagesProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
+const workbookProtocol = '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 const archivesProtocol = '@codexworkbench/luming-studio-ii-contracts/archives/service';
 const editingProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/edits';
 const historyProtocol = '@codexworkbench/luming-studio-ii-contracts/whiteboard/history';
@@ -84,6 +87,12 @@ const fixtureFiles = [
   htmlPages + 'ports/index.ts',
   htmlPagesAdapter + 'index.ts',
   htmlPagesAdapter + 'private.ts',
+  workbooks + 'application/index.ts',
+  workbooks + 'application/private.ts',
+  workbooks + 'domain/index.ts',
+  workbooks + 'ports/index.ts',
+  workbooksAdapter + 'index.ts',
+  workbooksAdapter + 'xlsx.ts',
   archives + 'application/index.ts',
   archives + 'application/private.ts',
   archives + 'domain/index.ts',
@@ -2081,6 +2090,91 @@ for (const [name, file, code, rule = boundaryRule, message] of rejected) {
 }
 
 const sqliteWriteOwner = 'server/sqlite-write-owner';
+
+test('composes workbooks through public ports and confines formula and Excel libraries to their owners', async () => {
+  const xlsx = "import writeXlsx from 'write-excel-file/universal-single-thread';";
+  const formulaParser = "import { Parser } from '@fortune-sheet/formula-parser';";
+  const zipReader = "import { unzipSync } from 'fflate';";
+  const decoder = "import { z } from 'zod';";
+  const permitted = [
+    [
+      'src/bootstrap/index.ts',
+      "import { createWorkbookApplication } from '../modules/workbooks/application/index.js';\nimport { createWorkbookRepository } from '../infrastructure/adapters/workbooks/index.js';",
+    ],
+    [
+      'src/entrypoints/http/workbook-routes.ts',
+      `import type { WorkbookApplication } from '../../modules/workbooks/application/index.js';\nimport { WorkbookService } from '${workbookProtocol}';`,
+    ],
+    [
+      'src/entrypoints/mcp/workbook-tool.ts',
+      `import { WorkbookService } from '${workbookProtocol}';`,
+    ],
+    [
+      workbooks + 'application/index.ts',
+      "import type { WorkbookRepository } from '../ports/index.js';",
+    ],
+    [workbooksAdapter + 'xlsx.ts', xlsx],
+    [workbooks + 'domain/formula.ts', formulaParser],
+    [workbooksAdapter + 'storage.ts', decoder],
+    ['tests/integration/workbook-xlsx.test.ts', zipReader],
+  ];
+  const forbidden = [
+    [
+      'src/entrypoints/http/workbook-routes.ts',
+      "import type { WorkbookRepository } from '../../modules/workbooks/ports/index.js';",
+    ],
+    [
+      'src/entrypoints/mcp/workbook-tool.ts',
+      "import { createWorkbookRepository } from '../../infrastructure/adapters/workbooks/index.js';",
+    ],
+    [
+      'src/entrypoints/http/workbook-routes.ts',
+      "import type { WorkbookApplication } from '../../modules/workbooks/application/private.js';",
+    ],
+    [workbooks + 'application/index.ts', `import { WorkbookService } from '${workbookProtocol}';`],
+    ['src/entrypoints/mcp/private.ts', `import { WorkbookService } from '${workbookProtocol}';`],
+    [workbooks + 'application/index.ts', xlsx],
+    [workbooks + 'application/index.ts', formulaParser],
+    [workbooksAdapter + 'xlsx.ts', formulaParser],
+    ['src/entrypoints/mcp/workbook-tool.ts', formulaParser],
+    [workbooks + 'domain/index.ts', decoder],
+    [workbooksAdapter + 'index.ts', xlsx],
+    [workbooksAdapter + 'xlsx.ts', zipReader],
+  ];
+
+  for (const [file, source] of permitted) {
+    deepEqual(await inspect(file, source), []);
+  }
+  for (const [file, source] of forbidden) {
+    deepEqual(await inspect(file, source), [{ ruleId: boundaryRule, messageId: 'dependency' }]);
+  }
+});
+
+test('protects durable workbook rows, revisions and receipts from cross-owner writes', async () => {
+  const revision = 'db.prepare("INSERT INTO workbook_revisions VALUES (?, ?)").run(id, revision);';
+  const receipts = 'db.prepare("DELETE FROM workbook_commands WHERE workbook_id = ?").run(id);';
+  const head = 'db.prepare("UPDATE workbooks SET folder_id = ?").run(id);';
+  for (const source of [revision, receipts, head]) {
+    deepEqual(await inspect(workbooksAdapter + 'index.ts', source), []);
+    deepEqual(await inspect(catalogAdapter + 'index.ts', source), [
+      { ruleId: sqliteWriteOwner, messageId: 'owner' },
+    ]);
+  }
+  deepEqual(
+    await inspect(catalogAdapter + 'index.ts', 'db.prepare("SELECT folder_id FROM workbooks");'),
+    [],
+  );
+  deepEqual(
+    await inspect(whiteboardAdapter + 'index.ts', 'db.prepare("SELECT folder_id FROM workbooks");'),
+    [{ ruleId: sqliteWriteOwner, messageId: 'workbookRead' }],
+  );
+  const privateRead =
+    'db.prepare("SELECT head.title FROM workbooks head JOIN main.workbook_revisions rev USING (workbook_id)");';
+  deepEqual(await inspect(workbooksAdapter + 'index.ts', privateRead), []);
+  deepEqual(await inspect(catalogAdapter + 'index.ts', privateRead), [
+    { ruleId: sqliteWriteOwner, messageId: 'workbookRead' },
+  ]);
+});
 
 test('composes the HTML lifecycle writer through bootstrap', async () => {
   const name = 'changeHtmlPageInFolder';

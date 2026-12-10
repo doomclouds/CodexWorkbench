@@ -1,4 +1,5 @@
-import { FileCode2, Share2, Trash2, X } from 'lucide-react';
+import { catalogWorkLabels } from '../../data/catalog/index.js';
+import { FileCode2, Share2, Table2, Trash2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CatalogThumbnailRequest, CatalogWorkItem } from '../../data/catalog/index.js';
 import { Checkbox } from '../../ui/base/index.js';
@@ -98,14 +99,22 @@ export function RecycleSelection({
   );
 }
 
+const workOpenLabels = {
+  board: '打开白板：',
+  htmlPage: '打开 HTML 页面：',
+  workbook: '打开表格工作簿：',
+};
+const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2 };
+
 function RecyclePreview({
   item,
   renderThumbnail,
 }: Pick<RecycleCardProps, 'item' | 'renderThumbnail'>) {
-  if (item.kind === 'htmlPage') {
+  if (item.kind !== 'board') {
+    const Icon = workIcons[item.kind];
     return (
       <div className="studio-recycle-preview" aria-hidden="true">
-        <FileCode2 size={28} />
+        <Icon size={28} />
       </div>
     );
   }
@@ -139,8 +148,8 @@ function RecycleCard({
   renderThumbnail,
 }: RecycleCardProps) {
   const { title, projectName, canManage } = target;
-  const openLabel = item.kind === 'board' ? '打开白板：' : '打开 HTML 页面：';
-  const Icon = item.kind === 'board' ? Share2 : FileCode2;
+  const openLabel = workOpenLabels[item.kind];
+  const Icon = workIcons[item.kind];
   const date = recycleDate(target.trashedAtMillis);
   const when = date && recycleWorkTime(date);
   const locationSummary = projectName ? '所属项目：' + projectName + ' · 原路径未记录' : undefined;
@@ -180,7 +189,9 @@ function RecycleCard({
           <div className="studio-recycle-card-copy">
             <h3 title={title}>{title}</h3>
             <p className="studio-recycle-card-context">
-              {layout === 'grid' && item.kind === 'htmlPage' && <span>HTML 页面</span>}
+              {layout === 'grid' && item.kind !== 'board' && (
+                <span>{catalogWorkLabels[item.kind]}</span>
+              )}
               {projectName && <span title={projectName}>{projectName}</span>}
               {date && (
                 <span>

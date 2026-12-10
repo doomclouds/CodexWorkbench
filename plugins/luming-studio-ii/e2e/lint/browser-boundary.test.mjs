@@ -92,6 +92,7 @@ const workbenchFixtures = [
   ["create", ["interceptNextBoardCreation"]],
   ["display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
   ["folders", ["failNextFolderMove"]],
+  ["html-export", ["handbookHtml", "openOfflineHtml"]],
   ["html-pages", ["htmlPageFrame"]],
   ["import", ["chooseArchive", "failNextArchiveImport", "holdNextArchiveImport", "imageLoaded"]],
   ["link", ["workbenchLinkProbe"]],
@@ -100,7 +101,20 @@ const workbenchFixtures = [
     "project-library",
     ["deferTagFolderReads", "failNextTagWrite", "observeTagFolderRendering", "readTagChipColor"],
   ],
+  ["workbook", ["protocolHandbook", "readWorkbookDownload"]],
 ];
+
+test("limits shared MCP calls to the workbook user-flow scenario", async () => {
+  const text = scenario(
+    "  const workbook = await studio.seedWorkbook({ title: 'Protocol', sheets: [] });\n" +
+      "  await studio.readWorkbookRange(workbook.workbookId, 'data');",
+  );
+  assert.deepEqual(await messages(text, "workbench/workbook.spec.mjs"), []);
+  assert.deepEqual(
+    (await messages(text, "workbench/other.spec.mjs")).map(({ messageId }) => messageId),
+    ["fixtureMethod", "fixtureMethod"],
+  );
+});
 
 function importFixture(names, source = "../support/studio.mjs") {
   return "import { " + names.join(", ") + " } from '" + source + "';";

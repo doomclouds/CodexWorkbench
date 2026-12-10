@@ -19,12 +19,20 @@ export function toBoardSummary(board: CatalogBoardSummary) {
 }
 
 export function toCatalogWorkCase(work: CatalogWork) {
-  return work.kind === 'board'
-    ? { case: 'board' as const, value: toBoardSummary(work.board) }
-    : {
-        case: 'htmlPage' as const,
-        value: { ...work.htmlPage, purposes: [...(work.htmlPage.purposes ?? [])] },
-      };
+  if (work.kind === 'board') {
+    return { case: 'board' as const, value: toBoardSummary(work.board) };
+  }
+  if (work.kind === 'workbook') {
+    return {
+      case: 'workbook' as const,
+      value: { ...work.workbook, purposes: [...(work.workbook.purposes ?? [])] },
+    };
+  }
+
+  return {
+    case: 'htmlPage' as const,
+    value: { ...work.htmlPage, purposes: [...(work.htmlPage.purposes ?? [])] },
+  };
 }
 
 function requireAvailableFolder<T>(value: T | undefined): T {

@@ -21,7 +21,7 @@ import {
   purgeFolderBatch,
   replayPurgedFolderDelete,
   type PurgeFolderWork,
-  type ReadTrashedFolderHtmlPages,
+  type ReadTrashedFolderDocuments,
 } from './folder-purge.js';
 
 type BoardLifecycle = (
@@ -32,15 +32,15 @@ type BoardLifecycle = (
   now: number,
 ) => void;
 
-type HtmlPageFolderChange =
+type DocumentFolderChange =
   | { readonly kind: 'move'; readonly folderId?: string }
   | { readonly kind: 'trash' | 'restore' };
 
-export type ChangeFolderHtmlPage = (
+export type ChangeFolderDocument = (
   db: SqliteConnection,
   actor: string,
   id: string,
-  change: HtmlPageFolderChange,
+  change: DocumentFolderChange,
   now: bigint,
 ) => boolean;
 
@@ -58,6 +58,7 @@ function readBatch(row: SqliteRow): DeletedCatalogFolder {
       folders: Number(row.folder_count),
       boards: Number(row.board_count),
       htmlPages: Number(row.html_count),
+      workbooks: Number(row.workbook_count),
     },
     trashedAtMillis: BigInt(Number(row.at_millis)),
     originalProjectId: optionalString(row.project_id),
@@ -79,8 +80,8 @@ function recordBatch(
   db.prepare(
     `INSERT INTO catalog_folder_batches(
       actor_id,batch_id,signature,folder_id,project_id,parent_folder_id,name,
-      recursive,folder_count,board_count,html_count,at_millis
-    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+      recursive,folder_count,board_count,html_count,workbook_count,at_millis
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).run(
     actor,
     batch.batchId,
@@ -93,6 +94,7 @@ function recordBatch(
     batch.counts.folders,
     batch.counts.boards,
     batch.counts.htmlPages,
+    batch.counts.workbooks,
     batch.trashedAtMillis,
   );
   const sameNameSiblings = db
@@ -125,11 +127,13 @@ function moveWork(
   id: string,
   parent: string | undefined,
   now: number,
-  htmlPage: ChangeFolderHtmlPage,
+  changeDocument: Record<Exclude<FolderWorkKind, 'board'>, ChangeFolderDocument>,
 ) {
   if (kind === 'board') {
     placeBoard(db, actor, id, parent);
-  } else if (!htmlPage(db, actor, id, { kind: 'move', folderId: parent }, BigInt(now))) {
+  } else if (
+    !changeDocument[kind](db, actor, id, { kind: 'move', folderId: parent }, BigInt(now))
+  ) {
     movedMember();
   }
 }
@@ -142,17 +146,23 @@ function changeState(
   trash: boolean,
   now: number,
   board: BoardLifecycle,
-  htmlPage: ChangeFolderHtmlPage,
+  changeDocument: Record<Exclude<FolderWorkKind, 'board'>, ChangeFolderDocument>,
 ) {
   const action = trash ? 'trash' : 'restore';
   if (kind === 'board') {
     board(db, actor, id, action, now);
-  } else if (!htmlPage(db, actor, id, { kind: action }, BigInt(now))) {
+  } else if (!changeDocument[kind](db, actor, id, { kind: action }, BigInt(now))) {
     movedMember();
   }
 }
 
 function currentPlacement(db: SqliteConnection, actor: string, kind: FolderWorkKind, id: string) {
+  if (kind === 'workbook') {
+    return db
+      .prepare('SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=?')
+      .get(actor, id);
+  }
+
   return kind === 'board'
     ? db
         .prepare(
@@ -198,22 +208,20 @@ export function createFolderLifecycleRepository(
   database: SqliteDatabase,
   fingerprint: (value: string) => string,
   board: BoardLifecycle,
-  htmlPage: ChangeFolderHtmlPage,
+  changeDocument: Record<Exclude<FolderWorkKind, 'board'>, ChangeFolderDocument>,
   purgeWork: PurgeFolderWork,
-  readHtmlPages: ReadTrashedFolderHtmlPages,
+  readers: Record<Exclude<FolderWorkKind, 'board'>, ReadTrashedFolderDocuments>,
   onChanged?: () => void,
 ): FolderLifecycleRepository {
   return {
     previewFolderDelete: (actor, folderId) =>
       database.read((db) => folderImpact(db, actor, folderId, fingerprint).preview),
     previewFolderPurge: (actor, batchId) =>
-      database.read(
-        (db) => folderPurgeImpact(db, actor, batchId, fingerprint, readHtmlPages).preview,
-      ),
+      database.read((db) => folderPurgeImpact(db, actor, batchId, fingerprint, readers).preview),
     purgeFolder(actor, command) {
       validateCommand(command.commandId);
       const { result, changed } = database.write((db) =>
-        purgeFolderBatch(db, actor, command, fingerprint, purgeWork, readHtmlPages),
+        purgeFolderBatch(db, actor, command, fingerprint, purgeWork, readers),
       );
 
       if (changed) {
@@ -309,9 +317,9 @@ export function createFolderLifecycleRepository(
           rememberWork.run(actor, batchId, work.kind, work.id, Number(recursive));
           if (recursive) {
             rememberWorkOrigin.run(actor, batchId, work.kind, work.id, work.folderId);
-            changeState(db, actor, work.kind, work.id, true, now, board, htmlPage);
+            changeState(db, actor, work.kind, work.id, true, now, board, changeDocument);
           } else {
-            moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, htmlPage);
+            moveWork(db, actor, work.kind, work.id, preview.parentFolderId, now, changeDocument);
           }
         }
         changed = true;
@@ -392,13 +400,13 @@ export function createFolderLifecycleRepository(
           const id = storedString(work.work_id);
 
           if (batch.recursive) {
-            changeState(db, actor, kind, id, false, now, board, htmlPage);
+            changeState(db, actor, kind, id, false, now, board, changeDocument);
           } else {
             const current = currentPlacement(db, actor, kind, id);
             if (!current || current.folder_id !== work.destination) {
               movedMember();
             }
-            moveWork(db, actor, kind, id, batch.folder.folderId, now, htmlPage);
+            moveWork(db, actor, kind, id, batch.folder.folderId, now, changeDocument);
           }
         }
         if (!batch.recursive) {

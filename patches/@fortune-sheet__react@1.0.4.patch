@@ -1,0 +1,1238 @@
+diff --git a/dist/index.esm.js b/dist/index.esm.js
+index c4486a2b38bec4eff10cdfda4d3748d40bfb71ba..f9ab852a0186bddb47fb4bad7af2b71f01ec9e8f 100644
+--- a/dist/index.esm.js
++++ b/dist/index.esm.js
+@@ -1,4 +1,4 @@
+-import { defaultContext, defaultSettings, getSheetIndex, colLocationByIndex, fixPositionOnFrozenCells, colLocation, getFlowdata, isAllowEdit, handleColumnHeaderMouseDown, handleColSizeHandleMouseDown, handleColFreezeHandleMouseDown, handleContextMenu, selectTitlesMap, selectTitlesRange, fixColumnStyleOverflowInFreeze, rowLocationByIndex, rowLocation, handleRowHeaderMouseDown, handleRowSizeHandleMouseDown, handleRowFreezeHandleMouseDown, fixRowStyleOverflowInFreeze, locale, getStyleByCell, getCellValue, createRangeHightlight, isInlineStringCell, getInlineStringHTML, valueShowEs, escapeHTMLTag, escapeScriptTag, moveToEnd, isShowHidenCR, getrangeseleciton, cancelNormalSelected, moveHighlightCell, israngeseleciton, handleFormulaInput, onSearchDialogMoveStart, replaceAll, replace, searchAll, searchNext, normalizeSelection, scrollToHighlightCell, isLinkValid, getRangetxt, goToLink, replaceHtml, removeHyperlink, onRangeSelectionModalMoveStart, saveHyperlink, createFilterOptions, onImageMoveStart, onImageResizeStart, showComments, setEditingComment, onCommentBoxMoveStart, onCommentBoxResizeStart, confirmMessage, getRangeByTxt, getDropdownList, setCellValue, setConditionRules, mergeBorder, setDropcownValue, handleCellAreaMouseDown, handleCellAreaDoubleClick, selectAll, showLinkCard, getCellRowColumn, getCellHyperlink, handleOverlayMouseMove, handleOverlayMouseUp, handleKeydownForZoom, handleOverlayTouchStart, handleOverlayTouchMove, handleOverlayTouchEnd, insertRowCol, api, drawArrow, onCellsMoveStart, createDropCellRange, updateContextWithSheetData, updateContextWithCanvas, initFreeze, Canvas, handleGlobalWheel, setCaretPosition, getDataArr, updateMoreCell, getRegStr, getOptionValue, getSelectRange, applyLocation, updateItem, update, normalizedCellAttr, updateFormat, handleTextSize, handleHorizontalAlign, handleVerticalAlign, handleScreenShot, showImgChooser, insertImage, editComment, deleteComment, showHideComment, showHideAllComments, newComment, handleSum, autoSelectionFormula, handleMerge, handleBorder, handleFreeze, handleSort, createFilter, clearFilter, toolbarItemSelectedFunc, toolbarItemClickHandler, handleTextColor, handleTextBackground, getInlineStringNoStyle, rangeHightlightselected, updateCell, editSheetName, cancelActiveImgItem, MAX_ZOOM_RATIO, MIN_ZOOM_RATIO, addSheet, indexToColumnChar, sortSelection, handleCopy, deleteRowCol, hideSelected, showSelected, removeActiveImage, deleteSelectedCellText, jfrefreshgrid, handleLink, handlePasteByClick, deleteSheet, opToPatch, orderbydatafiler, getFilterColumnValues, getFilterColumnColors, saveFilter, calcSelectionInfo, patchToOp, filterPatch, inverseRowColOptions, ensureSheetIndex, setFormulaCellInfoMap, initSheetIndex, handleGlobalKeyDown, handlePaste, groupValuesRefresh } from '@fortune-sheet/core';
++import { defaultContext, defaultSettings, getSheetIndex, colLocationByIndex, fixPositionOnFrozenCells, colLocation, getFlowdata, isAllowEdit, handleColumnHeaderMouseDown, handleColSizeHandleMouseDown, handleColFreezeHandleMouseDown, handleContextMenu, selectTitlesMap, selectTitlesRange, fixColumnStyleOverflowInFreeze, rowLocationByIndex, rowLocation, handleRowHeaderMouseDown, handleRowSizeHandleMouseDown, handleRowFreezeHandleMouseDown, fixRowStyleOverflowInFreeze, locale, getStyleByCell, getCellValue, createRangeHightlight, isInlineStringCell, getInlineStringHTML, valueShowEs, escapeHTMLTag, escapeScriptTag, moveToEnd, isShowHidenCR, getrangeseleciton, cancelNormalSelected, moveHighlightCell, israngeseleciton, handleFormulaInput, onSearchDialogMoveStart, replaceAll, replace, searchAll, searchNext, normalizeSelection, scrollToHighlightCell, isLinkValid, getRangetxt, goToLink, replaceHtml, removeHyperlink, onRangeSelectionModalMoveStart, saveHyperlink, createFilterOptions, onImageMoveStart, onImageResizeStart, showComments, setEditingComment, onCommentBoxMoveStart, onCommentBoxResizeStart, confirmMessage, getRangeByTxt, getDropdownList, setCellValue, setConditionRules, mergeBorder, setDropcownValue, handleCellAreaMouseDown, handleCellAreaDoubleClick, selectAll, showLinkCard, getCellRowColumn, getCellHyperlink, handleOverlayMouseMove, handleOverlayMouseUp, handleKeydownForZoom, handleOverlayTouchStart, handleOverlayTouchMove, handleOverlayTouchEnd, insertRowCol, api, drawArrow, onCellsMoveStart, createDropCellRange, updateContextWithSheetData, updateContextWithCanvas, initFreeze, Canvas, handleGlobalWheel, setCaretPosition, getDataArr, updateMoreCell, getRegStr, getOptionValue, getSelectRange, applyLocation, updateItem, update, normalizedCellAttr, updateFormat, handleTextSize, handleHorizontalAlign, handleVerticalAlign, handleScreenShot, showImgChooser, insertImage, editComment, deleteComment, showHideComment, showHideAllComments, newComment, handleSum, autoSelectionFormula, handleMerge, handleBorder, getBorderInfoCompute, handleFreeze, handleSort, createFilter, clearFilter, toolbarItemSelectedFunc, toolbarItemClickHandler, handleTextColor, handleTextBackground, getInlineStringNoStyle, rangeHightlightselected, updateCell, editSheetName, cancelActiveImgItem, MAX_ZOOM_RATIO, MIN_ZOOM_RATIO, addSheet, indexToColumnChar, sortSelection, handleCopy, deleteRowCol, hideSelected, showSelected, removeActiveImage, deleteSelectedCellText, jfrefreshgrid, handleLink, handlePasteByClick, deleteSheet, opToPatch, orderbydatafiler, getFilterColumnValues, getFilterColumnColors, saveFilter, calcSelectionInfo, patchToOp, filterPatch, inverseRowColOptions, ensureSheetIndex, setFormulaCellInfoMap, initSheetIndex, handleGlobalKeyDown, handlePaste, groupValuesRefresh } from '@fortune-sheet/core';
+ import React, { useContext, useRef, useState, useMemo, useCallback, useEffect, useLayoutEffect, useImperativeHandle } from 'react';
+ import produce, { applyPatches, enablePatches, produceWithPatches } from 'immer';
+ import _ from 'lodash';
+@@ -916,7 +916,18 @@ var InputBox = function InputBox() {
+     if (firstSelection && context.luckysheetCellUpdate.length > 0) {
+       var flowdata = getFlowdata(context);
+       if (!flowdata) return {};
+-      return getStyleByCell(context, flowdata, firstSelection.row_focus, firstSelection.column_focus);
++      var style = getStyleByCell(context, flowdata, firstSelection.row_focus, firstSelection.column_focus);
++      var row = flowdata[firstSelection.row_focus];
++      var cell = row && row[firstSelection.column_focus];
++      var font = cell && cell.ff;
++      var fonts = locale(context).fontarray;
++      var size = cell && cell.fs;
++      style.fontFamily = (typeof font === "number" ? fonts[font] : font) || fonts[0];
++      style.fontSize = "".concat(typeof size === "number" && size > 0 ? size : context.defaultFontSize, "pt");
++      if (cell && cell.vt === 1) {
++        style.alignItems = "flex-start";
++      }
++      return style;
+     }
+     return {};
+   }, [context.luckysheetfile, context.currentSheetId, context.luckysheetCellUpdate, firstSelection]);
+@@ -958,13 +969,24 @@ var InputBox = function InputBox() {
+         }
+       }
+       refs.globalCache.overwriteCell = false;
+-      if (!refs.globalCache.ignoreWriteCell) inputRef.current.innerHTML = escapeHTMLTag(escapeScriptTag(value));
++      if (!refs.globalCache.ignoreWriteCell) {
++        if (cell && (isInlineStringCell(cell) || cell.f)) {
++          inputRef.current.innerHTML = value;
++        } else {
++          inputRef.current.textContent = value == null ? "" : String(value);
++        }
++      }
+       refs.globalCache.ignoreWriteCell = false;
+       if (!refs.globalCache.doNotFocus) {
+-        setTimeout(function () {
++        if (refs.globalCache.moveCaretToEnd) {
+           moveToEnd(inputRef.current);
+-        });
++        } else {
++          setTimeout(function () {
++            moveToEnd(inputRef.current);
++          });
++        }
+       }
++      delete refs.globalCache.moveCaretToEnd;
+       delete refs.globalCache.doNotFocus;
+     }
+   }, [context.luckysheetCellUpdate, context.luckysheetfile, context.currentSheetId, firstSelection]);
+@@ -3253,6 +3275,7 @@ var DropDownList = function DropDownList() {
+     if (rowIndex == null || colIndex == null) return;
+     var row = context.visibledatarow[rowIndex];
+     var col_pre = colIndex === 0 ? 0 : context.visibledatacolumn[colIndex - 1];
++    var col = context.visibledatacolumn[colIndex];
+     var d = getFlowdata(context);
+     if (!d) return;
+     var margeSet = mergeBorder(context, d, rowIndex, colIndex);
+@@ -3261,6 +3284,7 @@ var DropDownList = function DropDownList() {
+       row = _margeSet$row[1];
+       var _margeSet$column = _slicedToArray(margeSet.column, 2);
+       col_pre = _margeSet$column[0];
++      col = _margeSet$column[1];
+     }
+     var index = getSheetIndex(context, context.currentSheetId);
+     var dataVerification = context.luckysheetfile[index].dataVerification;
+@@ -3273,7 +3297,9 @@ var DropDownList = function DropDownList() {
+     setList(dropdownList);
+     setPosition({
+       left: col_pre,
+-      top: row
++      top: row,
++      minWidth: col - col_pre,
++      width: "max-content"
+     });
+     setIsMul(item.type2 === "true");
+   }, []);
+@@ -3294,8 +3320,51 @@ var DropDownList = function DropDownList() {
+       setSelected(cellValue.toString().split(","));
+     }
+   }, [context.luckysheetfile]);
++  useLayoutEffect(function () {
++    var menu = containerRef.current;
++    var viewport = menu && menu.closest(".fortune-cell-area");
++    var parent = menu && menu.offsetParent;
++    if (!position || !viewport || !parent) return;
++    function placeMenu() {
++      var bounds = viewport.getBoundingClientRect();
++      var visibleLeft = Math.max(0, bounds.left);
++      var visibleRight = Math.min(menu.ownerDocument.documentElement.clientWidth, bounds.right);
++      var available = Math.max(0, visibleRight - visibleLeft);
++      menu.style.maxWidth = "".concat(available, "px");
++      var minWidth = position.minWidth;
++      var parentLeft = parent.getBoundingClientRect().left + parent.clientLeft;
++      var anchorLeft = parentLeft + position.left;
++      var selected = viewport.querySelector("#luckysheet-cell-selected-boxs .luckysheet-cell-selected");
++      var selectedBox = selected && selected.getBoundingClientRect();
++      // A single active cell's overlay includes the scroll and frozen-pane offsets.
++      if (selectedBox && Math.abs(selectedBox.width - position.minWidth) <= 2) {
++        anchorLeft = selectedBox.left;
++        minWidth = Math.max(minWidth, selectedBox.width);
++      }
++      menu.style.minWidth = "".concat(Math.min(minWidth, available), "px");
++      var menuWidth = menu.getBoundingClientRect().width;
++      var left = Math.max(visibleLeft, Math.min(anchorLeft, visibleRight - menuWidth));
++      menu.style.left = "".concat(left - parentLeft, "px");
++    }
++    placeMenu();
++    var observer = new ResizeObserver(placeMenu);
++    observer.observe(viewport);
++    observer.observe(menu);
++    return function () {
++      observer.disconnect();
++    };
++  }, [position, list, context.scrollLeft]);
++  useLayoutEffect(function () {
++    var menu = containerRef.current;
++    if (!menu || !list.length || menu.contains(menu.ownerDocument.activeElement)) return;
++    var selectedOption = menu.querySelector("[aria-selected='true']") || menu.querySelector("[role='option']");
++    if (selectedOption) selectedOption.focus({preventScroll: true});
++  }, [list]);
+   return /*#__PURE__*/React.createElement("div", {
+     id: "luckysheet-dataVerification-dropdown-List",
++    role: "listbox",
++    "aria-label": locale(context).dataVerification.dropdown,
++    "aria-multiselectable": isMul || undefined,
+     style: position,
+     ref: containerRef,
+     onClick: function onClick(e) {
+@@ -3305,7 +3374,23 @@ var DropDownList = function DropDownList() {
+       return e.stopPropagation();
+     },
+     onKeyDown: function onKeyDown(e) {
+-      return e.stopPropagation();
++      e.stopPropagation();
++      var options = Array.from(e.currentTarget.querySelectorAll("[role='option']"));
++      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
++        var current = options.indexOf(e.target);
++        var next = Math.max(0, Math.min(options.length - 1, current + (e.key === "ArrowDown" ? 1 : -1)));
++        if (options[next]) options[next].focus();
++        e.preventDefault();
++      } else if ((e.key === "Enter" || e.key === " ") && options.indexOf(e.target) >= 0) {
++        e.target.click();
++        e.preventDefault();
++      } else if (e.key === "Escape") {
++        var sheet = e.currentTarget.closest(".fortune-cell-area");
++        var trigger = sheet && sheet.querySelector("#luckysheet-dataVerification-dropdown-btn");
++        close();
++        if (trigger) trigger.focus();
++        e.preventDefault();
++      }
+     },
+     onMouseDown: function onMouseDown(e) {
+       return e.stopPropagation();
+@@ -3317,6 +3402,8 @@ var DropDownList = function DropDownList() {
+   }, list.map(function (v, i) {
+     return /*#__PURE__*/React.createElement("div", {
+       className: "dropdown-List-item",
++      role: "option",
++      "aria-selected": selected.indexOf(v) >= 0,
+       key: i,
+       onClick: function onClick() {
+         setContext(function (ctx) {
+@@ -3436,6 +3523,33 @@ var SheetOverlay = function SheetOverlay() {
+       }
+     });
+   }, [refs.cellInput, refs.fxInput, refs.globalCache, refs.scrollbarX, refs.scrollbarY, setContext, settings, showAlert]);
++  var lastSelection = context.luckysheet_select_save?.at(-1);
++  var row = lastSelection?.row_focus;
++  var column = lastSelection?.column_focus;
++  var sheet = context.luckysheetfile[getSheetIndex(context, context.currentSheetId)];
++  var hasValidationDropdown = row != null && column != null &&
++    sheet?.dataVerification?.[row + "_" + column]?.type === "dropdown" &&
++    isAllowEdit(context) && !context.luckysheetCellUpdate.length;
++  var triggerStyle = {display: "none"};
++  if (hasValidationDropdown) {
++    var data = getFlowdata(context);
++    var merge = data && mergeBorder(context, data, row, column);
++    var left = merge?.column[0] ?? (context.visibledatacolumn[column - 1] ?? 0);
++    var right = merge?.column[1] ?? context.visibledatacolumn[column];
++    var top = merge?.row[0] ?? (context.visibledatarow[row - 1] ?? 0);
++    var bottom = merge?.row[1] ?? context.visibledatarow[row];
++    if (right > left && bottom > top) {
++      var targetWidth = Math.min(20, right - left);
++      triggerStyle = {display: "block", left: right - targetWidth, top: top, width: targetWidth, height: bottom - top};
++    }
++  }
++  var openValidationDropdown = function () {
++    if (!hasValidationDropdown) return;
++    setContext(function (ctx) {
++      ctx.dataVerificationDropDownList = true;
++      if (dataVerificationHintBoxRef.current) dataVerificationHintBoxRef.current.style.display = "none";
++    }, {noHistory: true});
++  };
+   var onKeyDownForZoom = useCallback(function (ev) {
+     var newZoom = handleKeydownForZoom(ev, context.zoomRatio);
+     if (newZoom !== context.zoomRatio) {
+@@ -3583,6 +3697,16 @@ var SheetOverlay = function SheetOverlay() {
+   return /*#__PURE__*/React.createElement("main", {
+     className: "fortune-sheet-overlay",
+     ref: containerRef,
++    onKeyDown: function onKeyDown(event) {
++      if (event.target !== containerRef.current) return;
++      if (event.key === "Alt") {
++        event.stopPropagation();
++      } else if (event.altKey && event.key === "ArrowDown" && hasValidationDropdown) {
++        event.preventDefault();
++        event.stopPropagation();
++        openValidationDropdown();
++      }
++    },
+     onTouchStart: onTouchStart,
+     onTouchMove: onTouchMove,
+     onTouchEnd: onTouchEnd,
+@@ -3843,22 +3967,22 @@ var SheetOverlay = function SheetOverlay() {
+     id: "luckysheet-multipleRange-show"
+   }), /*#__PURE__*/React.createElement("div", {
+     id: "luckysheet-dynamicArray-hightShow"
+-  }), /*#__PURE__*/React.createElement(ImgBoxs, null), /*#__PURE__*/React.createElement("div", {
++  }), /*#__PURE__*/React.createElement(ImgBoxs, null), /*#__PURE__*/React.createElement("button", {
++    type: "button",
+     id: "luckysheet-dataVerification-dropdown-btn",
+-    onClick: function onClick() {
+-      setContext(function (ctx) {
+-        ctx.dataVerificationDropDownList = true;
+-        dataVerificationHintBoxRef.current.style.display = "none";
+-      });
++    "aria-label": locale(context).dataVerification.dropdown,
++    "aria-haspopup": "listbox",
++    "aria-expanded": context.dataVerificationDropDownList,
++    onClick: function onClick(e) {
++      e.stopPropagation();
++      openValidationDropdown();
++    },
++    onMouseDown: function onMouseDown(e) {
++      e.stopPropagation();
+     },
+     tabIndex: 0,
+-    style: {
+-      display: "none"
+-    }
+-  }, /*#__PURE__*/React.createElement(SVGIcon, {
+-    name: "combo-arrow",
+-    width: 16
+-  })), context.dataVerificationDropDownList && /*#__PURE__*/React.createElement(DropDownList, null), /*#__PURE__*/React.createElement("div", {
++    style: triggerStyle
++  }), hasValidationDropdown && context.dataVerificationDropDownList && /*#__PURE__*/React.createElement(DropDownList, null), /*#__PURE__*/React.createElement("div", {
+     id: "luckysheet-dataVerification-showHintBox",
+     className: "luckysheet-mousedown-cancel",
+     ref: dataVerificationHintBoxRef
+@@ -4138,8 +4262,17 @@ var Button = function Button(_ref) {
+     "data-tips": tooltip,
+     role: "button",
+     "aria-label": tooltip,
++    "aria-pressed": selected == null ? undefined : Boolean(selected),
++    "data-selected": selected ? "true" : undefined,
++    onKeyDown: selected == null ? undefined : function onKeyDown(e) {
++      if ((e.key === "Enter" || e.key === " ") && onClick) {
++        e.preventDefault();
++        e.stopPropagation();
++        onClick(e);
++      }
++    },
+     style: selected ? {
+-      backgroundColor: "#E7E5EB"
++      backgroundColor: "var(--fortune-toolbar-selected-background, #E7E5EB)"
+     } : {}
+   }, /*#__PURE__*/React.createElement(SVGIcon, {
+     name: iconId,
+@@ -4213,7 +4346,8 @@ var Combo = function Combo(_ref) {
+     className: "fortune-toobar-combo-container fortune-toolbar-item"
+   }, /*#__PURE__*/React.createElement("div", {
+     ref: buttonRef,
+-    className: "fortune-toolbar-combo"
++    className: "fortune-toolbar-combo",
++    "data-selected": open ? "true" : undefined
+   }, /*#__PURE__*/React.createElement("div", {
+     className: "fortune-toolbar-combo-button",
+     onClick: function onClick(e) {
+@@ -4223,6 +4357,7 @@ var Combo = function Combo(_ref) {
+     "data-tips": tooltip,
+     role: "button",
+     "aria-label": "".concat(tooltip, ": ").concat(text !== undefined ? text : ""),
++    "aria-expanded": _onClick ? undefined : open,
+     style: style
+   }, iconId ? (/*#__PURE__*/React.createElement(SVGIcon, {
+     name: iconId
+@@ -4237,6 +4372,7 @@ var Combo = function Combo(_ref) {
+     "data-tips": tooltip,
+     role: "button",
+     "aria-label": "".concat(tooltip, ": ").concat(info.Dropdown),
++    "aria-expanded": open,
+     style: style
+   }, /*#__PURE__*/React.createElement(SVGIcon, {
+     name: "combo-arrow",
+@@ -5109,8 +5245,17 @@ var CustomButton = function CustomButton(_ref) {
+     tabIndex: 0,
+     "data-tips": tooltip,
+     role: "button",
++    "aria-pressed": selected == null ? undefined : Boolean(selected),
++    "data-selected": selected ? "true" : undefined,
++    onKeyDown: selected == null ? undefined : function onKeyDown(e) {
++      if ((e.key === "Enter" || e.key === " ") && onClick) {
++        e.preventDefault();
++        e.stopPropagation();
++        onClick(e);
++      }
++    },
+     style: selected ? {
+-      backgroundColor: "#E7E5EB"
++      backgroundColor: "var(--fortune-toolbar-selected-background, #E7E5EB)"
+     } : {}
+   }, /*#__PURE__*/React.createElement(CustomIcon, {
+     iconName: iconName,
+@@ -5243,6 +5388,64 @@ var size = [{
+   strokeDasharray: "2,0",
+   strokeWidth: "3"
+ }];
++
++function selectedBorderCells(ctx) {
++  var ranges = ctx.luckysheet_select_save || [];
++  if (!ranges.length || !ctx.config.borderInfo || !ctx.config.borderInfo.length || !getFlowdata(ctx)?.length) return [];
++  return Object.entries(getBorderInfoCompute(ctx)).flatMap(function ([key, borders]) {
++    var [row, column] = key.split("_").map(Number);
++    var selected = ranges.some(function (range) {
++      return row >= range.row[0] && row <= range.row[1] &&
++        column >= range.column[0] && column <= range.column[1];
++    });
++    return selected ? [{row: row, column: column, borders: borders}] : [];
++  });
++}
++function selectedBorderPreset(ctx, defaultColor, defaultStyle) {
++  var colors = new Set();
++  var styles = new Set();
++  for (var cell of selectedBorderCells(ctx)) {
++    for (var line of Object.values(cell.borders)) {
++      if (!line || !Number(line.style)) continue;
++      colors.add(line.color || "#000000");
++      styles.add(String(line.style));
++    }
++  }
++  return {
++    color: colors.size === 0 ? defaultColor : colors.size === 1 ? colors.values().next().value : undefined,
++    style: styles.size === 0 ? defaultStyle : styles.size === 1 ? styles.values().next().value : undefined
++  };
++}
++function changeSelectedBorderProperty(ctx, property, chosen) {
++  if (!isAllowEdit(ctx)) return;
++  var entries = [];
++  for (var cell of selectedBorderCells(ctx)) {
++    var value = {row_index: cell.row, col_index: cell.column};
++    var changed = false;
++    for (var side of ["l", "r", "t", "b"]) {
++      var line = cell.borders[side];
++      if (!line || !Number(line.style)) continue;
++      value[side] = {...line, [property]: chosen};
++      changed ||= String(line[property]) !== String(chosen);
++    }
++    if (changed) entries.push({rangeType: "cell", value: value});
++    var diagonal = cell.borders.s;
++    if (diagonal && Number(diagonal.style) && String(diagonal[property]) !== String(chosen)) {
++      entries.push({
++        rangeType: "range",
++        borderType: "border-slash",
++        color: property === "color" ? chosen : diagonal.color,
++        style: property === "style" ? chosen : diagonal.style,
++        range: [{row: [cell.row, cell.row], column: [cell.column, cell.column], row_focus: cell.row, column_focus: cell.column}]
++      });
++    }
++  }
++  if (!entries.length) return;
++  for (var entry of entries) ctx.config.borderInfo.push(entry);
++  var index = getSheetIndex(ctx, ctx.currentSheetId);
++  if (index != null) ctx.luckysheetfile[index].config = ctx.config;
++}
++
+ var CustomBorder = function CustomBorder(_ref) {
+   var onPick = _ref.onPick;
+   var _useContext = useContext(WorkbookContext),
+@@ -5250,25 +5453,10 @@ var CustomBorder = function CustomBorder(_ref) {
+     refs = _useContext.refs;
+   var _locale = locale(context),
+     border = _locale.border;
+-  var _useState = useState("#000000"),
+-    _useState2 = _slicedToArray(_useState, 2),
+-    changeColor = _useState2[0],
+-    setchangeColor = _useState2[1];
+-  var _useState3 = useState("1"),
+-    _useState4 = _slicedToArray(_useState3, 2),
+-    changeStyle = _useState4[0],
+-    setchangeStyle = _useState4[1];
++  var preset = selectedBorderPreset(context, _ref.defaultColor, _ref.defaultStyle);
++  var preview = size.find(function (item) { return item.Text === preset.style; });
+   var colorRef = useRef(null);
+   var styleRef = useRef(null);
+-  var colorPreviewRef = useRef(null);
+-  var _useState5 = useState(""),
+-    _useState6 = _slicedToArray(_useState5, 2),
+-    previewWith = _useState6[0],
+-    setPreviewWith = _useState6[1];
+-  var _useState7 = useState(""),
+-    _useState8 = _slicedToArray(_useState7, 2),
+-    previewdasharry = _useState8[0],
+-    setPreviewdasharray = _useState8[1];
+   var showBorderSubMenu = useCallback(function (e) {
+     var target = e.target;
+     var menuItemRect = target.getBoundingClientRect();
+@@ -5286,10 +5474,6 @@ var CustomBorder = function CustomBorder(_ref) {
+     styleRef.current.style.display = "none";
+     colorRef.current.style.display = "none";
+   }, []);
+-  var changePreviewStyle = useCallback(function (width, dasharray) {
+-    setPreviewWith(width);
+-    setPreviewdasharray(dasharray);
+-  }, []);
+   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+     className: "fortune-border-select-option",
+     key: "borderColor",
+@@ -5307,10 +5491,9 @@ var CustomBorder = function CustomBorder(_ref) {
+       width: "14px"
+     }
+   })), /*#__PURE__*/React.createElement("div", {
+-    ref: colorPreviewRef,
+     className: "fortune-border-color-preview",
+     style: {
+-      backgroundColor: changeColor
++      backgroundColor: preset.color
+     }
+   }), /*#__PURE__*/React.createElement("div", {
+     ref: colorRef,
+@@ -5321,13 +5504,10 @@ var CustomBorder = function CustomBorder(_ref) {
+     }
+   }, /*#__PURE__*/React.createElement(CustomColor, {
+     onCustomPick: function onCustomPick(color) {
+-      onPick(color, changeStyle);
+-      colorPreviewRef.current.style.backgroundColor = changeColor;
+-      setchangeColor(color);
++      onPick("color", color || "#000000");
+     },
+     onColorPick: function onColorPick(color) {
+-      onPick(color, changeStyle);
+-      setchangeColor(color);
++      onPick("color", color);
+     }
+   }))), /*#__PURE__*/React.createElement("div", {
+     className: "fortune-border-select-option",
+@@ -5348,14 +5528,15 @@ var CustomBorder = function CustomBorder(_ref) {
+   })), /*#__PURE__*/React.createElement("div", {
+     className: "fortune-border-style-preview"
+   }, /*#__PURE__*/React.createElement("svg", {
+-    width: "90"
++    width: "90",
++    height: "10"
+   }, /*#__PURE__*/React.createElement("g", {
+     fill: "none",
+-    stroke: "black",
+-    strokeWidth: previewWith
++    stroke: preset.color || "currentColor",
++    strokeWidth: preview?.strokeWidth || 0
+   }, /*#__PURE__*/React.createElement("path", {
+-    strokeDasharray: previewdasharry,
+-    d: "M0 0 l90 0"
++    strokeDasharray: preview?.strokeDasharray,
++    d: "M0 5 l85 0"
+   })))), /*#__PURE__*/React.createElement("div", {
+     ref: styleRef,
+     className: "fortune-border-select-menu fortune-toolbar-select",
+@@ -5366,8 +5547,7 @@ var CustomBorder = function CustomBorder(_ref) {
+   }, /*#__PURE__*/React.createElement("div", {
+     className: "fortune-border-style-picker-menu fortune-border-style-reset",
+     onClick: function onClick() {
+-      onPick(changeColor, "1");
+-      changePreviewStyle("1", "1,0");
++      onPick("style", "1");
+     },
+     tabIndex: 0
+   }, border.borderDefault), /*#__PURE__*/React.createElement("div", {
+@@ -5377,9 +5557,7 @@ var CustomBorder = function CustomBorder(_ref) {
+       key: i,
+       className: "fortune-border-style-picker-menu",
+       onClick: function onClick() {
+-        onPick(changeColor, items.Text);
+-        setchangeStyle(items.Text);
+-        changePreviewStyle(items.strokeWidth, items.strokeDasharray);
++        onPick("style", items.Text);
+       },
+       tabIndex: 0
+     }, /*#__PURE__*/React.createElement("svg", {
+@@ -6382,7 +6560,8 @@ var Toolbar = function Toolbar(_ref) {
+         text: "\u8FB9\u6846\u8BBE\u7F6E",
+         onClick: function onClick() {
+           return setContext(function (ctx) {
+-            handleBorder(ctx, "border-all", customColor, customStyle);
++            var preset = selectedBorderPreset(ctx, customColor, customStyle);
++            handleBorder(ctx, "border-all", preset.color || customColor, preset.style || customStyle);
+           });
+         }
+       }, function (setOpen) {
+@@ -6393,7 +6572,8 @@ var Toolbar = function Toolbar(_ref) {
+             key: value,
+             onClick: function onClick() {
+               setContext(function (ctx) {
+-                handleBorder(ctx, value, customColor, customStyle);
++                var preset = selectedBorderPreset(ctx, customColor, customStyle);
++            handleBorder(ctx, value, preset.color || customColor, preset.style || customStyle);
+               });
+               setOpen(false);
+             }
+@@ -6405,9 +6585,14 @@ var Toolbar = function Toolbar(_ref) {
+             key: ii
+           }));
+         }), /*#__PURE__*/React.createElement(CustomBorder, {
+-          onPick: function onPick(color, style) {
+-            setcustomColor(color);
+-            setcustomStyle(style);
++          defaultColor: customColor,
++          defaultStyle: customStyle,
++          onPick: function onPick(property, value) {
++            if (property === "color") setcustomColor(value);
++            else setcustomStyle(value);
++            setContext(function (ctx) {
++              changeSelectedBorderProperty(ctx, property, value);
++            });
+           }
+         }));
+       });
+@@ -6711,14 +6896,15 @@ var FxEditor = function FxEditor() {
+     isHidenRC = _useState4[0],
+     setIsHidenRC = _useState4[1];
+   var firstSelection = (_context$luckysheet_s = context.luckysheet_select_save) === null || _context$luckysheet_s === void 0 ? void 0 : _context$luckysheet_s[0];
+-  var prevFirstSelection = usePrevious(firstSelection);
+-  var prevSheetId = usePrevious(context.currentSheetId);
+   var recentText = useRef("");
+   var _locale = locale(context),
+     info = _locale.info;
+   useEffect(function () {
+     setIsHidenRC(isShowHidenCR(context));
+-    if (_.isEqual(prevFirstSelection, firstSelection) && context.currentSheetId === prevSheetId) {
++    var formulaInput = refs.fxInput.current;
++    // Show the latest value when the selected cell changes without moving the selection.
++    // The active editor owns in-progress input until its edit has been committed or cancelled.
++    if (!formulaInput || document.activeElement === formulaInput || context.luckysheetCellUpdate.length) {
+       return;
+     }
+     var d = getFlowdata(context);
+@@ -6733,16 +6919,17 @@ var FxEditor = function FxEditor() {
+         if (isInlineStringCell(cell)) {
+           value = getInlineStringNoStyle(r, c, d);
+         } else if (cell.f) {
+-          value = getCellValue(r, c, d, "f");
++          value = cell.f;
+         } else {
+           value = valueShowEs(r, c, d);
+         }
+       }
+-      refs.fxInput.current.innerHTML = escapeHTMLTag(escapeScriptTag(value));
+-    } else {
+-      refs.fxInput.current.innerHTML = "";
+     }
+-  }, [context.luckysheetfile, context.currentSheetId, context.luckysheet_select_save]);
++    var text = value == null ? "" : String(value);
++    if (formulaInput.textContent !== text) {
++      formulaInput.textContent = text;
++    }
++  }, [context.luckysheetfile, context.currentSheetId, context.luckysheet_select_save, context.luckysheetCellUpdate]);
+   var onFocus = useCallback(function () {
+     var _context$luckysheet_s2, _context$luckysheet_s3;
+     if (context.allowEdit === false) {
+@@ -6772,19 +6959,30 @@ var FxEditor = function FxEditor() {
+     setContext(function (draftCtx) {
+       if (context.luckysheetCellUpdate.length > 0) {
+         switch (key) {
++          case "Tab":
+           case "Enter":
+             {
++              if (e.nativeEvent.isComposing || (key === "Tab" && (e.altKey || e.ctrlKey || e.metaKey))) break;
+               var lastCellUpdate = _.clone(draftCtx.luckysheetCellUpdate);
+               updateCell(draftCtx, draftCtx.luckysheetCellUpdate[0], draftCtx.luckysheetCellUpdate[1], refs.fxInput.current);
++              if (draftCtx.warnDialog != null) {
++                e.preventDefault();
++                e.stopPropagation();
++                break;
++              }
+               draftCtx.luckysheet_select_save = [{
+                 row: [lastCellUpdate[0], lastCellUpdate[0]],
+                 column: [lastCellUpdate[1], lastCellUpdate[1]],
+                 row_focus: lastCellUpdate[0],
+                 column_focus: lastCellUpdate[1]
+               }];
+-              moveHighlightCell(draftCtx, "down", 1, "rangeOfSelect");
++              moveHighlightCell(draftCtx, key === "Tab" ? "right" : "down", e.shiftKey ? -1 : 1, "rangeOfSelect");
+               e.preventDefault();
+               e.stopPropagation();
++              queueMicrotask(function () {
++                var grid = refs.cellInput.current && refs.cellInput.current.closest(".fortune-sheet-overlay");
++                if (grid) grid.focus({ preventScroll: true });
++              });
+               break;
+             }
+           case "Escape":
+@@ -11208,10 +11406,9 @@ var Workbook = /*#__PURE__*/React.forwardRef(function (_ref, ref) {
+       if (!clipboardData) {
+         clipboardData = window.clipboardData;
+       }
+-      var txtdata = clipboardData.getData("text/html") || clipboardData.getData("text/plain");
+-      var ele = document.createElement("div");
+-      ele.innerHTML = txtdata;
+-      var trList = ele.querySelectorAll("table tr");
++      var ele = document.createElement("template");
++      ele.innerHTML = clipboardData.getData("text/html");
++      var trList = ele.content.querySelectorAll("table tr");
+       var maxRow = trList.length + context.luckysheet_select_save[0].row[0];
+       var rowToBeAdded = maxRow - context.luckysheetfile[getSheetIndex(context, context.currentSheetId)].data.length;
+       var range = context.luckysheet_select_save;
+diff --git a/dist/index.js b/dist/index.js
+index e4045518773578e3faaa3a58985a5585f9683088..93c42fc3a78e4116bd9271cbfbc0051f53c34dab 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -927,7 +927,18 @@ var InputBox = function InputBox() {
+     if (firstSelection && context.luckysheetCellUpdate.length > 0) {
+       var flowdata = core.getFlowdata(context);
+       if (!flowdata) return {};
+-      return core.getStyleByCell(context, flowdata, firstSelection.row_focus, firstSelection.column_focus);
++      var style = core.getStyleByCell(context, flowdata, firstSelection.row_focus, firstSelection.column_focus);
++      var row = flowdata[firstSelection.row_focus];
++      var cell = row && row[firstSelection.column_focus];
++      var font = cell && cell.ff;
++      var fonts = core.locale(context).fontarray;
++      var size = cell && cell.fs;
++      style.fontFamily = (typeof font === "number" ? fonts[font] : font) || fonts[0];
++      style.fontSize = "".concat(typeof size === "number" && size > 0 ? size : context.defaultFontSize, "pt");
++      if (cell && cell.vt === 1) {
++        style.alignItems = "flex-start";
++      }
++      return style;
+     }
+     return {};
+   }, [context.luckysheetfile, context.currentSheetId, context.luckysheetCellUpdate, firstSelection]);
+@@ -969,13 +980,24 @@ var InputBox = function InputBox() {
+         }
+       }
+       refs.globalCache.overwriteCell = false;
+-      if (!refs.globalCache.ignoreWriteCell) inputRef.current.innerHTML = core.escapeHTMLTag(core.escapeScriptTag(value));
++      if (!refs.globalCache.ignoreWriteCell) {
++        if (cell && (core.isInlineStringCell(cell) || cell.f)) {
++          inputRef.current.innerHTML = value;
++        } else {
++          inputRef.current.textContent = value == null ? "" : String(value);
++        }
++      }
+       refs.globalCache.ignoreWriteCell = false;
+       if (!refs.globalCache.doNotFocus) {
+-        setTimeout(function () {
++        if (refs.globalCache.moveCaretToEnd) {
+           core.moveToEnd(inputRef.current);
+-        });
++        } else {
++          setTimeout(function () {
++            core.moveToEnd(inputRef.current);
++          });
++        }
+       }
++      delete refs.globalCache.moveCaretToEnd;
+       delete refs.globalCache.doNotFocus;
+     }
+   }, [context.luckysheetCellUpdate, context.luckysheetfile, context.currentSheetId, firstSelection]);
+@@ -3264,6 +3286,7 @@ var DropDownList = function DropDownList() {
+     if (rowIndex == null || colIndex == null) return;
+     var row = context.visibledatarow[rowIndex];
+     var col_pre = colIndex === 0 ? 0 : context.visibledatacolumn[colIndex - 1];
++    var col = context.visibledatacolumn[colIndex];
+     var d = core.getFlowdata(context);
+     if (!d) return;
+     var margeSet = core.mergeBorder(context, d, rowIndex, colIndex);
+@@ -3272,6 +3295,7 @@ var DropDownList = function DropDownList() {
+       row = _margeSet$row[1];
+       var _margeSet$column = _slicedToArray(margeSet.column, 2);
+       col_pre = _margeSet$column[0];
++      col = _margeSet$column[1];
+     }
+     var index = core.getSheetIndex(context, context.currentSheetId);
+     var dataVerification = context.luckysheetfile[index].dataVerification;
+@@ -3284,7 +3308,9 @@ var DropDownList = function DropDownList() {
+     setList(dropdownList);
+     setPosition({
+       left: col_pre,
+-      top: row
++      top: row,
++      minWidth: col - col_pre,
++      width: "max-content"
+     });
+     setIsMul(item.type2 === "true");
+   }, []);
+@@ -3305,8 +3331,51 @@ var DropDownList = function DropDownList() {
+       setSelected(cellValue.toString().split(","));
+     }
+   }, [context.luckysheetfile]);
++  React.useLayoutEffect(function () {
++    var menu = containerRef.current;
++    var viewport = menu && menu.closest(".fortune-cell-area");
++    var parent = menu && menu.offsetParent;
++    if (!position || !viewport || !parent) return;
++    function placeMenu() {
++      var bounds = viewport.getBoundingClientRect();
++      var visibleLeft = Math.max(0, bounds.left);
++      var visibleRight = Math.min(menu.ownerDocument.documentElement.clientWidth, bounds.right);
++      var available = Math.max(0, visibleRight - visibleLeft);
++      menu.style.maxWidth = "".concat(available, "px");
++      var minWidth = position.minWidth;
++      var parentLeft = parent.getBoundingClientRect().left + parent.clientLeft;
++      var anchorLeft = parentLeft + position.left;
++      var selected = viewport.querySelector("#luckysheet-cell-selected-boxs .luckysheet-cell-selected");
++      var selectedBox = selected && selected.getBoundingClientRect();
++      // A single active cell's overlay includes the scroll and frozen-pane offsets.
++      if (selectedBox && Math.abs(selectedBox.width - position.minWidth) <= 2) {
++        anchorLeft = selectedBox.left;
++        minWidth = Math.max(minWidth, selectedBox.width);
++      }
++      menu.style.minWidth = "".concat(Math.min(minWidth, available), "px");
++      var menuWidth = menu.getBoundingClientRect().width;
++      var left = Math.max(visibleLeft, Math.min(anchorLeft, visibleRight - menuWidth));
++      menu.style.left = "".concat(left - parentLeft, "px");
++    }
++    placeMenu();
++    var observer = new ResizeObserver(placeMenu);
++    observer.observe(viewport);
++    observer.observe(menu);
++    return function () {
++      observer.disconnect();
++    };
++  }, [position, list, context.scrollLeft]);
++  React.useLayoutEffect(function () {
++    var menu = containerRef.current;
++    if (!menu || !list.length || menu.contains(menu.ownerDocument.activeElement)) return;
++    var selectedOption = menu.querySelector("[aria-selected='true']") || menu.querySelector("[role='option']");
++    if (selectedOption) selectedOption.focus({preventScroll: true});
++  }, [list]);
+   return /*#__PURE__*/React__default['default'].createElement("div", {
+     id: "luckysheet-dataVerification-dropdown-List",
++    role: "listbox",
++    "aria-label": core.locale(context).dataVerification.dropdown,
++    "aria-multiselectable": isMul || undefined,
+     style: position,
+     ref: containerRef,
+     onClick: function onClick(e) {
+@@ -3316,7 +3385,23 @@ var DropDownList = function DropDownList() {
+       return e.stopPropagation();
+     },
+     onKeyDown: function onKeyDown(e) {
+-      return e.stopPropagation();
++      e.stopPropagation();
++      var options = Array.from(e.currentTarget.querySelectorAll("[role='option']"));
++      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
++        var current = options.indexOf(e.target);
++        var next = Math.max(0, Math.min(options.length - 1, current + (e.key === "ArrowDown" ? 1 : -1)));
++        if (options[next]) options[next].focus();
++        e.preventDefault();
++      } else if ((e.key === "Enter" || e.key === " ") && options.indexOf(e.target) >= 0) {
++        e.target.click();
++        e.preventDefault();
++      } else if (e.key === "Escape") {
++        var sheet = e.currentTarget.closest(".fortune-cell-area");
++        var trigger = sheet && sheet.querySelector("#luckysheet-dataVerification-dropdown-btn");
++        close();
++        if (trigger) trigger.focus();
++        e.preventDefault();
++      }
+     },
+     onMouseDown: function onMouseDown(e) {
+       return e.stopPropagation();
+@@ -3328,6 +3413,8 @@ var DropDownList = function DropDownList() {
+   }, list.map(function (v, i) {
+     return /*#__PURE__*/React__default['default'].createElement("div", {
+       className: "dropdown-List-item",
++      role: "option",
++      "aria-selected": selected.indexOf(v) >= 0,
+       key: i,
+       onClick: function onClick() {
+         setContext(function (ctx) {
+@@ -3447,6 +3534,33 @@ var SheetOverlay = function SheetOverlay() {
+       }
+     });
+   }, [refs.cellInput, refs.fxInput, refs.globalCache, refs.scrollbarX, refs.scrollbarY, setContext, settings, showAlert]);
++  var lastSelection = context.luckysheet_select_save?.at(-1);
++  var row = lastSelection?.row_focus;
++  var column = lastSelection?.column_focus;
++  var sheet = context.luckysheetfile[core.getSheetIndex(context, context.currentSheetId)];
++  var hasValidationDropdown = row != null && column != null &&
++    sheet?.dataVerification?.[row + "_" + column]?.type === "dropdown" &&
++    core.isAllowEdit(context) && !context.luckysheetCellUpdate.length;
++  var triggerStyle = {display: "none"};
++  if (hasValidationDropdown) {
++    var data = core.getFlowdata(context);
++    var merge = data && core.mergeBorder(context, data, row, column);
++    var left = merge?.column[0] ?? (context.visibledatacolumn[column - 1] ?? 0);
++    var right = merge?.column[1] ?? context.visibledatacolumn[column];
++    var top = merge?.row[0] ?? (context.visibledatarow[row - 1] ?? 0);
++    var bottom = merge?.row[1] ?? context.visibledatarow[row];
++    if (right > left && bottom > top) {
++      var targetWidth = Math.min(20, right - left);
++      triggerStyle = {display: "block", left: right - targetWidth, top: top, width: targetWidth, height: bottom - top};
++    }
++  }
++  var openValidationDropdown = function () {
++    if (!hasValidationDropdown) return;
++    setContext(function (ctx) {
++      ctx.dataVerificationDropDownList = true;
++      if (dataVerificationHintBoxRef.current) dataVerificationHintBoxRef.current.style.display = "none";
++    }, {noHistory: true});
++  };
+   var onKeyDownForZoom = React.useCallback(function (ev) {
+     var newZoom = core.handleKeydownForZoom(ev, context.zoomRatio);
+     if (newZoom !== context.zoomRatio) {
+@@ -3594,6 +3708,16 @@ var SheetOverlay = function SheetOverlay() {
+   return /*#__PURE__*/React__default['default'].createElement("main", {
+     className: "fortune-sheet-overlay",
+     ref: containerRef,
++    onKeyDown: function onKeyDown(event) {
++      if (event.target !== containerRef.current) return;
++      if (event.key === "Alt") {
++        event.stopPropagation();
++      } else if (event.altKey && event.key === "ArrowDown" && hasValidationDropdown) {
++        event.preventDefault();
++        event.stopPropagation();
++        openValidationDropdown();
++      }
++    },
+     onTouchStart: onTouchStart,
+     onTouchMove: onTouchMove,
+     onTouchEnd: onTouchEnd,
+@@ -3854,22 +3978,22 @@ var SheetOverlay = function SheetOverlay() {
+     id: "luckysheet-multipleRange-show"
+   }), /*#__PURE__*/React__default['default'].createElement("div", {
+     id: "luckysheet-dynamicArray-hightShow"
+-  }), /*#__PURE__*/React__default['default'].createElement(ImgBoxs, null), /*#__PURE__*/React__default['default'].createElement("div", {
++  }), /*#__PURE__*/React__default['default'].createElement(ImgBoxs, null), /*#__PURE__*/React__default['default'].createElement("button", {
++    type: "button",
+     id: "luckysheet-dataVerification-dropdown-btn",
+-    onClick: function onClick() {
+-      setContext(function (ctx) {
+-        ctx.dataVerificationDropDownList = true;
+-        dataVerificationHintBoxRef.current.style.display = "none";
+-      });
++    "aria-label": core.locale(context).dataVerification.dropdown,
++    "aria-haspopup": "listbox",
++    "aria-expanded": context.dataVerificationDropDownList,
++    onClick: function onClick(e) {
++      e.stopPropagation();
++      openValidationDropdown();
++    },
++    onMouseDown: function onMouseDown(e) {
++      e.stopPropagation();
+     },
+     tabIndex: 0,
+-    style: {
+-      display: "none"
+-    }
+-  }, /*#__PURE__*/React__default['default'].createElement(SVGIcon, {
+-    name: "combo-arrow",
+-    width: 16
+-  })), context.dataVerificationDropDownList && /*#__PURE__*/React__default['default'].createElement(DropDownList, null), /*#__PURE__*/React__default['default'].createElement("div", {
++    style: triggerStyle
++  }), hasValidationDropdown && context.dataVerificationDropDownList && /*#__PURE__*/React__default['default'].createElement(DropDownList, null), /*#__PURE__*/React__default['default'].createElement("div", {
+     id: "luckysheet-dataVerification-showHintBox",
+     className: "luckysheet-mousedown-cancel",
+     ref: dataVerificationHintBoxRef
+@@ -4149,8 +4273,17 @@ var Button = function Button(_ref) {
+     "data-tips": tooltip,
+     role: "button",
+     "aria-label": tooltip,
++    "aria-pressed": selected == null ? undefined : Boolean(selected),
++    "data-selected": selected ? "true" : undefined,
++    onKeyDown: selected == null ? undefined : function onKeyDown(e) {
++      if ((e.key === "Enter" || e.key === " ") && onClick) {
++        e.preventDefault();
++        e.stopPropagation();
++        onClick(e);
++      }
++    },
+     style: selected ? {
+-      backgroundColor: "#E7E5EB"
++      backgroundColor: "var(--fortune-toolbar-selected-background, #E7E5EB)"
+     } : {}
+   }, /*#__PURE__*/React__default['default'].createElement(SVGIcon, {
+     name: iconId,
+@@ -4224,7 +4357,8 @@ var Combo = function Combo(_ref) {
+     className: "fortune-toobar-combo-container fortune-toolbar-item"
+   }, /*#__PURE__*/React__default['default'].createElement("div", {
+     ref: buttonRef,
+-    className: "fortune-toolbar-combo"
++    className: "fortune-toolbar-combo",
++    "data-selected": open ? "true" : undefined
+   }, /*#__PURE__*/React__default['default'].createElement("div", {
+     className: "fortune-toolbar-combo-button",
+     onClick: function onClick(e) {
+@@ -4234,6 +4368,7 @@ var Combo = function Combo(_ref) {
+     "data-tips": tooltip,
+     role: "button",
+     "aria-label": "".concat(tooltip, ": ").concat(text !== undefined ? text : ""),
++    "aria-expanded": _onClick ? undefined : open,
+     style: style
+   }, iconId ? (/*#__PURE__*/React__default['default'].createElement(SVGIcon, {
+     name: iconId
+@@ -4248,6 +4383,7 @@ var Combo = function Combo(_ref) {
+     "data-tips": tooltip,
+     role: "button",
+     "aria-label": "".concat(tooltip, ": ").concat(info.Dropdown),
++    "aria-expanded": open,
+     style: style
+   }, /*#__PURE__*/React__default['default'].createElement(SVGIcon, {
+     name: "combo-arrow",
+@@ -5120,8 +5256,17 @@ var CustomButton = function CustomButton(_ref) {
+     tabIndex: 0,
+     "data-tips": tooltip,
+     role: "button",
++    "aria-pressed": selected == null ? undefined : Boolean(selected),
++    "data-selected": selected ? "true" : undefined,
++    onKeyDown: selected == null ? undefined : function onKeyDown(e) {
++      if ((e.key === "Enter" || e.key === " ") && onClick) {
++        e.preventDefault();
++        e.stopPropagation();
++        onClick(e);
++      }
++    },
+     style: selected ? {
+-      backgroundColor: "#E7E5EB"
++      backgroundColor: "var(--fortune-toolbar-selected-background, #E7E5EB)"
+     } : {}
+   }, /*#__PURE__*/React__default['default'].createElement(CustomIcon, {
+     iconName: iconName,
+@@ -5254,6 +5399,64 @@ var size = [{
+   strokeDasharray: "2,0",
+   strokeWidth: "3"
+ }];
++
++function selectedBorderCells(ctx) {
++  var ranges = ctx.luckysheet_select_save || [];
++  if (!ranges.length || !ctx.config.borderInfo || !ctx.config.borderInfo.length || !core.getFlowdata(ctx)?.length) return [];
++  return Object.entries(core.getBorderInfoCompute(ctx)).flatMap(function ([key, borders]) {
++    var [row, column] = key.split("_").map(Number);
++    var selected = ranges.some(function (range) {
++      return row >= range.row[0] && row <= range.row[1] &&
++        column >= range.column[0] && column <= range.column[1];
++    });
++    return selected ? [{row: row, column: column, borders: borders}] : [];
++  });
++}
++function selectedBorderPreset(ctx, defaultColor, defaultStyle) {
++  var colors = new Set();
++  var styles = new Set();
++  for (var cell of selectedBorderCells(ctx)) {
++    for (var line of Object.values(cell.borders)) {
++      if (!line || !Number(line.style)) continue;
++      colors.add(line.color || "#000000");
++      styles.add(String(line.style));
++    }
++  }
++  return {
++    color: colors.size === 0 ? defaultColor : colors.size === 1 ? colors.values().next().value : undefined,
++    style: styles.size === 0 ? defaultStyle : styles.size === 1 ? styles.values().next().value : undefined
++  };
++}
++function changeSelectedBorderProperty(ctx, property, chosen) {
++  if (!core.isAllowEdit(ctx)) return;
++  var entries = [];
++  for (var cell of selectedBorderCells(ctx)) {
++    var value = {row_index: cell.row, col_index: cell.column};
++    var changed = false;
++    for (var side of ["l", "r", "t", "b"]) {
++      var line = cell.borders[side];
++      if (!line || !Number(line.style)) continue;
++      value[side] = {...line, [property]: chosen};
++      changed ||= String(line[property]) !== String(chosen);
++    }
++    if (changed) entries.push({rangeType: "cell", value: value});
++    var diagonal = cell.borders.s;
++    if (diagonal && Number(diagonal.style) && String(diagonal[property]) !== String(chosen)) {
++      entries.push({
++        rangeType: "range",
++        borderType: "border-slash",
++        color: property === "color" ? chosen : diagonal.color,
++        style: property === "style" ? chosen : diagonal.style,
++        range: [{row: [cell.row, cell.row], column: [cell.column, cell.column], row_focus: cell.row, column_focus: cell.column}]
++      });
++    }
++  }
++  if (!entries.length) return;
++  for (var entry of entries) ctx.config.borderInfo.push(entry);
++  var index = core.getSheetIndex(ctx, ctx.currentSheetId);
++  if (index != null) ctx.luckysheetfile[index].config = ctx.config;
++}
++
+ var CustomBorder = function CustomBorder(_ref) {
+   var onPick = _ref.onPick;
+   var _useContext = React.useContext(WorkbookContext),
+@@ -5261,25 +5464,10 @@ var CustomBorder = function CustomBorder(_ref) {
+     refs = _useContext.refs;
+   var _locale = core.locale(context),
+     border = _locale.border;
+-  var _useState = React.useState("#000000"),
+-    _useState2 = _slicedToArray(_useState, 2),
+-    changeColor = _useState2[0],
+-    setchangeColor = _useState2[1];
+-  var _useState3 = React.useState("1"),
+-    _useState4 = _slicedToArray(_useState3, 2),
+-    changeStyle = _useState4[0],
+-    setchangeStyle = _useState4[1];
++  var preset = selectedBorderPreset(context, _ref.defaultColor, _ref.defaultStyle);
++  var preview = size.find(function (item) { return item.Text === preset.style; });
+   var colorRef = React.useRef(null);
+   var styleRef = React.useRef(null);
+-  var colorPreviewRef = React.useRef(null);
+-  var _useState5 = React.useState(""),
+-    _useState6 = _slicedToArray(_useState5, 2),
+-    previewWith = _useState6[0],
+-    setPreviewWith = _useState6[1];
+-  var _useState7 = React.useState(""),
+-    _useState8 = _slicedToArray(_useState7, 2),
+-    previewdasharry = _useState8[0],
+-    setPreviewdasharray = _useState8[1];
+   var showBorderSubMenu = React.useCallback(function (e) {
+     var target = e.target;
+     var menuItemRect = target.getBoundingClientRect();
+@@ -5297,10 +5485,6 @@ var CustomBorder = function CustomBorder(_ref) {
+     styleRef.current.style.display = "none";
+     colorRef.current.style.display = "none";
+   }, []);
+-  var changePreviewStyle = React.useCallback(function (width, dasharray) {
+-    setPreviewWith(width);
+-    setPreviewdasharray(dasharray);
+-  }, []);
+   return /*#__PURE__*/React__default['default'].createElement("div", null, /*#__PURE__*/React__default['default'].createElement("div", {
+     className: "fortune-border-select-option",
+     key: "borderColor",
+@@ -5318,10 +5502,9 @@ var CustomBorder = function CustomBorder(_ref) {
+       width: "14px"
+     }
+   })), /*#__PURE__*/React__default['default'].createElement("div", {
+-    ref: colorPreviewRef,
+     className: "fortune-border-color-preview",
+     style: {
+-      backgroundColor: changeColor
++      backgroundColor: preset.color
+     }
+   }), /*#__PURE__*/React__default['default'].createElement("div", {
+     ref: colorRef,
+@@ -5332,13 +5515,10 @@ var CustomBorder = function CustomBorder(_ref) {
+     }
+   }, /*#__PURE__*/React__default['default'].createElement(CustomColor, {
+     onCustomPick: function onCustomPick(color) {
+-      onPick(color, changeStyle);
+-      colorPreviewRef.current.style.backgroundColor = changeColor;
+-      setchangeColor(color);
++      onPick("color", color || "#000000");
+     },
+     onColorPick: function onColorPick(color) {
+-      onPick(color, changeStyle);
+-      setchangeColor(color);
++      onPick("color", color);
+     }
+   }))), /*#__PURE__*/React__default['default'].createElement("div", {
+     className: "fortune-border-select-option",
+@@ -5359,14 +5539,15 @@ var CustomBorder = function CustomBorder(_ref) {
+   })), /*#__PURE__*/React__default['default'].createElement("div", {
+     className: "fortune-border-style-preview"
+   }, /*#__PURE__*/React__default['default'].createElement("svg", {
+-    width: "90"
++    width: "90",
++    height: "10"
+   }, /*#__PURE__*/React__default['default'].createElement("g", {
+     fill: "none",
+-    stroke: "black",
+-    strokeWidth: previewWith
++    stroke: preset.color || "currentColor",
++    strokeWidth: preview?.strokeWidth || 0
+   }, /*#__PURE__*/React__default['default'].createElement("path", {
+-    strokeDasharray: previewdasharry,
+-    d: "M0 0 l90 0"
++    strokeDasharray: preview?.strokeDasharray,
++    d: "M0 5 l85 0"
+   })))), /*#__PURE__*/React__default['default'].createElement("div", {
+     ref: styleRef,
+     className: "fortune-border-select-menu fortune-toolbar-select",
+@@ -5377,8 +5558,7 @@ var CustomBorder = function CustomBorder(_ref) {
+   }, /*#__PURE__*/React__default['default'].createElement("div", {
+     className: "fortune-border-style-picker-menu fortune-border-style-reset",
+     onClick: function onClick() {
+-      onPick(changeColor, "1");
+-      changePreviewStyle("1", "1,0");
++      onPick("style", "1");
+     },
+     tabIndex: 0
+   }, border.borderDefault), /*#__PURE__*/React__default['default'].createElement("div", {
+@@ -5388,9 +5568,7 @@ var CustomBorder = function CustomBorder(_ref) {
+       key: i,
+       className: "fortune-border-style-picker-menu",
+       onClick: function onClick() {
+-        onPick(changeColor, items.Text);
+-        setchangeStyle(items.Text);
+-        changePreviewStyle(items.strokeWidth, items.strokeDasharray);
++        onPick("style", items.Text);
+       },
+       tabIndex: 0
+     }, /*#__PURE__*/React__default['default'].createElement("svg", {
+@@ -6393,7 +6571,8 @@ var Toolbar = function Toolbar(_ref) {
+         text: "\u8FB9\u6846\u8BBE\u7F6E",
+         onClick: function onClick() {
+           return setContext(function (ctx) {
+-            core.handleBorder(ctx, "border-all", customColor, customStyle);
++            var preset = selectedBorderPreset(ctx, customColor, customStyle);
++            core.handleBorder(ctx, "border-all", preset.color || customColor, preset.style || customStyle);
+           });
+         }
+       }, function (setOpen) {
+@@ -6404,7 +6583,8 @@ var Toolbar = function Toolbar(_ref) {
+             key: value,
+             onClick: function onClick() {
+               setContext(function (ctx) {
+-                core.handleBorder(ctx, value, customColor, customStyle);
++                var preset = selectedBorderPreset(ctx, customColor, customStyle);
++            core.handleBorder(ctx, value, preset.color || customColor, preset.style || customStyle);
+               });
+               setOpen(false);
+             }
+@@ -6416,9 +6596,14 @@ var Toolbar = function Toolbar(_ref) {
+             key: ii
+           }));
+         }), /*#__PURE__*/React__default['default'].createElement(CustomBorder, {
+-          onPick: function onPick(color, style) {
+-            setcustomColor(color);
+-            setcustomStyle(style);
++          defaultColor: customColor,
++          defaultStyle: customStyle,
++          onPick: function onPick(property, value) {
++            if (property === "color") setcustomColor(value);
++            else setcustomStyle(value);
++            setContext(function (ctx) {
++              changeSelectedBorderProperty(ctx, property, value);
++            });
+           }
+         }));
+       });
+@@ -6722,14 +6907,15 @@ var FxEditor = function FxEditor() {
+     isHidenRC = _useState4[0],
+     setIsHidenRC = _useState4[1];
+   var firstSelection = (_context$luckysheet_s = context.luckysheet_select_save) === null || _context$luckysheet_s === void 0 ? void 0 : _context$luckysheet_s[0];
+-  var prevFirstSelection = usePrevious(firstSelection);
+-  var prevSheetId = usePrevious(context.currentSheetId);
+   var recentText = React.useRef("");
+   var _locale = core.locale(context),
+     info = _locale.info;
+   React.useEffect(function () {
+     setIsHidenRC(core.isShowHidenCR(context));
+-    if (___default['default'].isEqual(prevFirstSelection, firstSelection) && context.currentSheetId === prevSheetId) {
++    var formulaInput = refs.fxInput.current;
++    // Show the latest value when the selected cell changes without moving the selection.
++    // The active editor owns in-progress input until its edit has been committed or cancelled.
++    if (!formulaInput || document.activeElement === formulaInput || context.luckysheetCellUpdate.length) {
+       return;
+     }
+     var d = core.getFlowdata(context);
+@@ -6744,16 +6930,17 @@ var FxEditor = function FxEditor() {
+         if (core.isInlineStringCell(cell)) {
+           value = core.getInlineStringNoStyle(r, c, d);
+         } else if (cell.f) {
+-          value = core.getCellValue(r, c, d, "f");
++          value = cell.f;
+         } else {
+           value = core.valueShowEs(r, c, d);
+         }
+       }
+-      refs.fxInput.current.innerHTML = core.escapeHTMLTag(core.escapeScriptTag(value));
+-    } else {
+-      refs.fxInput.current.innerHTML = "";
+     }
+-  }, [context.luckysheetfile, context.currentSheetId, context.luckysheet_select_save]);
++    var text = value == null ? "" : String(value);
++    if (formulaInput.textContent !== text) {
++      formulaInput.textContent = text;
++    }
++  }, [context.luckysheetfile, context.currentSheetId, context.luckysheet_select_save, context.luckysheetCellUpdate]);
+   var onFocus = React.useCallback(function () {
+     var _context$luckysheet_s2, _context$luckysheet_s3;
+     if (context.allowEdit === false) {
+@@ -6783,19 +6970,30 @@ var FxEditor = function FxEditor() {
+     setContext(function (draftCtx) {
+       if (context.luckysheetCellUpdate.length > 0) {
+         switch (key) {
++          case "Tab":
+           case "Enter":
+             {
++              if (e.nativeEvent.isComposing || (key === "Tab" && (e.altKey || e.ctrlKey || e.metaKey))) break;
+               var lastCellUpdate = ___default['default'].clone(draftCtx.luckysheetCellUpdate);
+               core.updateCell(draftCtx, draftCtx.luckysheetCellUpdate[0], draftCtx.luckysheetCellUpdate[1], refs.fxInput.current);
++              if (draftCtx.warnDialog != null) {
++                e.preventDefault();
++                e.stopPropagation();
++                break;
++              }
+               draftCtx.luckysheet_select_save = [{
+                 row: [lastCellUpdate[0], lastCellUpdate[0]],
+                 column: [lastCellUpdate[1], lastCellUpdate[1]],
+                 row_focus: lastCellUpdate[0],
+                 column_focus: lastCellUpdate[1]
+               }];
+-              core.moveHighlightCell(draftCtx, "down", 1, "rangeOfSelect");
++              core.moveHighlightCell(draftCtx, key === "Tab" ? "right" : "down", e.shiftKey ? -1 : 1, "rangeOfSelect");
+               e.preventDefault();
+               e.stopPropagation();
++              queueMicrotask(function () {
++                var grid = refs.cellInput.current && refs.cellInput.current.closest(".fortune-sheet-overlay");
++                if (grid) grid.focus({ preventScroll: true });
++              });
+               break;
+             }
+           case "Escape":
+@@ -11219,10 +11417,9 @@ var Workbook = /*#__PURE__*/React__default['default'].forwardRef(function (_ref,
+       if (!clipboardData) {
+         clipboardData = window.clipboardData;
+       }
+-      var txtdata = clipboardData.getData("text/html") || clipboardData.getData("text/plain");
+-      var ele = document.createElement("div");
+-      ele.innerHTML = txtdata;
+-      var trList = ele.querySelectorAll("table tr");
++      var ele = document.createElement("template");
++      ele.innerHTML = clipboardData.getData("text/html");
++      var trList = ele.content.querySelectorAll("table tr");
+       var maxRow = trList.length + context.luckysheet_select_save[0].row[0];
+       var rowToBeAdded = maxRow - context.luckysheetfile[core.getSheetIndex(context, context.currentSheetId)].data.length;
+       var range = context.luckysheet_select_save;

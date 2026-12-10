@@ -1,0 +1,385 @@
+.workbook-editor {
+  --workbook-menu-surface: var(--studio-ui-surface, Canvas);
+  --workbook-menu-muted: var(--studio-ui-muted, GrayText);
+  --workbook-menu-hover: var(--studio-ui-hover, ButtonFace);
+  --workbook-control-surface: color-mix(
+    in srgb,
+    var(--workbook-menu-surface) 94%,
+    var(--workbook-chrome-text)
+  );
+  --workbook-control-border: color-mix(
+    in srgb,
+    var(--workbook-menu-surface) 50%,
+    var(--workbook-chrome-text)
+  );
+  --workbook-primary: light-dark(#8a500e, #efb775);
+  --workbook-primary-text: light-dark(#fffdf9, #312216);
+  --workbook-primary-hover: light-dark(#713e06, #ffd39d);
+  --fortune-toolbar-selected-background: light-dark(#efdeca, #503b29);
+  --workbook-tool-selected-hover: light-dark(#e8ccaa, #654931);
+  --workbook-tool-selected-mark: light-dark(#985a19, #f0b576);
+}
+
+.studio-whiteboard-app[data-theme='dark'] .workbook-editor {
+  --workbook-icon-filter: brightness(0) invert(0.94);
+}
+
+@media (prefers-color-scheme: dark) {
+  .studio-whiteboard-app:not([data-theme='light']) .workbook-editor {
+    --workbook-icon-filter: brightness(0) invert(0.94);
+  }
+}
+
+.workbook-editor__engine .luckysheet-input-box-inner {
+  color: #2d2b27;
+  color-scheme: light;
+}
+
+.workbook-editor__engine
+  :is(.fortune-fx-editor, .luckysheet-sheet-area, .fortune-stat-area, .fortune-workarea > header) {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-chrome-surface);
+  border-color: var(--studio-ui-border, ButtonBorder);
+}
+
+.workbook-editor__engine
+  :is(
+    .fortune-toolbar-select,
+    .fortune-toolbar-color-picker,
+    .fortune-toolbar-combo-popup,
+    .fortune-toolbar-more-container,
+    .fortune-border-select-menu,
+    .fortune-context-menu,
+    .fortune-zoom-ratio-menu,
+    .fortune-sheet-list,
+    .fortune-dialog,
+    .fortune-link-modify-modal,
+    .luckysheet-filter-bycolor-submenu,
+    .luckysheet-formula-search-c,
+    #fortune-change-color,
+    #fortune-custom-color,
+    #formulaTypeList,
+    #range-dialog,
+    #luckysheet-dataVerification-dropdown-List,
+    #luckysheet-dataVerification-showHintBox
+  ) {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-menu-surface);
+  border-color: var(--workbook-control-border);
+  box-shadow: var(--board-shadow);
+}
+
+.workbook-editor__engine .fortune-modal-container {
+  background: var(--studio-ui-backdrop);
+}
+
+.workbook-editor__engine
+  :is(
+    .fortune-toolbar-button,
+    .fortune-toolbar-combo,
+    .fortune-zoom-ratio,
+    .fortune-zoom-button,
+    .fortune-modal-dialog-icon-close
+  ) {
+  color: var(--workbook-chrome-text);
+}
+
+.workbook-editor__engine .fortune-modal-dialog-icon-close {
+  opacity: 1;
+}
+
+.workbook-editor__engine .fortune-toolbar-subtext {
+  color: var(--workbook-menu-muted);
+  opacity: 1;
+}
+
+.workbook-editor__engine
+  :is(#fortune-custom-color, #fortune-change-color)
+  :is(.color-reset, .custom-color) {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-menu-surface);
+}
+
+.workbook-editor__engine :is(#fortune-custom-color, #fortune-change-color) .color-reset:hover {
+  background: var(--workbook-menu-hover);
+}
+
+.workbook-editor__engine #luckysheet-dataVerification-dropdown-List .dropdown-List-item {
+  color: var(--workbook-chrome-text);
+  overflow-wrap: anywhere;
+}
+
+.workbook-editor__engine #luckysheet-dataVerification-dropdown-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workbook-editor__engine #luckysheet-dataVerification-dropdown-btn:hover {
+  box-shadow: inset 0 0 0 1px #a96713;
+}
+
+.workbook-editor__engine
+  #luckysheet-dataVerification-dropdown-List
+  .dropdown-List-item[aria-selected='true'] {
+  background: var(--board-selected, var(--workbook-menu-hover));
+}
+
+.workbook-editor__engine
+  #luckysheet-dataVerification-dropdown-List
+  .dropdown-List-item:is(:hover, :focus-visible),
+.workbook-editor__engine
+  .fortune-context-menu
+  .luckysheet-cols-menuitem:is(:hover, :focus-visible, .luckysheet-cols-menuitem-hover) {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-menu-hover);
+}
+
+.workbook-editor__engine .fortune-context-menu .luckysheet-cols-menuitem {
+  color: var(--workbook-chrome-text);
+}
+
+.workbook-editor__engine
+  .fortune-context-menu
+  .luckysheet-cols-menuitem
+  .luckysheet-cols-menuitem-content {
+  color: inherit;
+}
+
+.workbook-editor__engine
+  :is(
+    .fortune-toolbar-select-option,
+    .fortune-border-select-option,
+    .fortune-toolbar-button,
+    .fortune-toolbar-combo,
+    .fortune-toolbar-combo-arrow,
+    .fortune-modal-dialog-icon-close,
+    .fortune-zoom-button,
+    .fortune-zoom-ratio-item,
+    .select-item
+  ):hover,
+.workbook-editor__engine .fortune-sheet-list-item:hover {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-menu-hover);
+}
+
+.workbook-editor__engine
+  :is(.fortune-toolbar-button, .fortune-toolbar-combo)[data-selected='true'] {
+  background: var(--fortune-toolbar-selected-background);
+  box-shadow: inset 0 -2px var(--workbook-tool-selected-mark);
+}
+
+.workbook-editor__engine
+  :is(.fortune-toolbar-button, .fortune-toolbar-combo)[data-selected='true']:hover {
+  --fortune-toolbar-selected-background: var(--workbook-tool-selected-hover);
+}
+
+.workbook-editor__engine
+  :is(
+    .fortune-toolbar-button,
+    .fortune-toolbar-combo-button,
+    .fortune-toolbar-combo-arrow
+  ):focus-visible {
+  outline: 2px solid var(--workbook-tool-selected-mark);
+  outline-offset: -2px;
+}
+
+.workbook-editor__engine
+  :is(.fortune-toolbar-divider, .fortune-toolbar-menu-divider, .fortune-context-menu-divider) {
+  background: var(--studio-ui-border, ButtonBorder);
+}
+
+.workbook-editor__engine
+  :is(.fortune-fx-input, input:not([type='checkbox'], [type='radio']), textarea, select, option) {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-control-surface);
+  border-color: var(--workbook-control-border);
+  caret-color: currentcolor;
+}
+
+.workbook-editor__engine .fortune-fx-input-container {
+  min-inline-size: 0;
+}
+
+.workbook-editor__engine .fortune-fx-input {
+  min-inline-size: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-color: var(--workbook-menu-muted) var(--workbook-control-surface);
+}
+
+.workbook-editor__engine :is(input, textarea)::placeholder {
+  color: var(--workbook-menu-muted);
+  opacity: 1;
+}
+
+.workbook-editor__engine :is(input[type='checkbox'], input[type='radio'], input[type='range']) {
+  accent-color: var(--workbook-primary);
+}
+
+.workbook-editor__engine
+  :is(
+    button,
+    [role='button'],
+    [tabindex='0'],
+    input,
+    select,
+    textarea,
+    .fortune-fx-input
+  ):focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: -2px;
+}
+
+.workbook-editor__engine :is(button, input, textarea, select):disabled,
+.workbook-editor__engine [aria-disabled='true'] {
+  color: var(--workbook-menu-muted);
+  cursor: default;
+}
+
+.workbook-editor__engine
+  :is(
+    .fortune-dialog,
+    .fortune-context-menu,
+    .fortune-link-modify-modal,
+    #fortune-custom-color,
+    #range-dialog
+  )
+  :is(.button-basic, .button-default, .button-close, .fortune-message-box-button):not(
+    .button-primary
+  ) {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-control-surface);
+  border-color: var(--workbook-control-border);
+}
+
+.workbook-editor__engine
+  :is(
+    .fortune-dialog,
+    .fortune-context-menu,
+    .fortune-link-modify-modal,
+    #fortune-custom-color,
+    #range-dialog
+  )
+  :is(.button-basic, .button-default, .button-close, .fortune-message-box-button):not(
+    .button-primary
+  ):hover {
+  background: var(--workbook-menu-hover);
+}
+
+.workbook-editor__engine
+  :is(
+    .fortune-dialog,
+    .fortune-context-menu,
+    .fortune-link-modify-modal,
+    #fortune-custom-color,
+    #range-dialog
+  )
+  .button-primary {
+  color: var(--workbook-primary-text);
+  background: var(--workbook-primary);
+  border-color: var(--workbook-primary);
+}
+
+.workbook-editor__engine
+  :is(
+    .fortune-dialog,
+    .fortune-context-menu,
+    .fortune-link-modify-modal,
+    #fortune-custom-color,
+    #range-dialog
+  )
+  .button-primary:hover {
+  background: var(--workbook-primary-hover);
+  border-color: var(--workbook-primary-hover);
+}
+
+.workbook-editor__engine :is(#fortune-data-verification, #fortune-search-replace) {
+  color: var(--workbook-chrome-text);
+  max-inline-size: 100%;
+}
+
+.workbook-editor__engine
+  :is(
+    #fortune-data-verification .box-item-title,
+    #fortune-search-replace .boxTitle,
+    #range-dialog .dialog-title
+  ) {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-menu-surface);
+}
+
+.workbook-editor__engine
+  :is(
+    #fortune-data-verification .data-verification-range,
+    #fortune-search-replace .ctBox,
+    #fortune-search-replace #searchAllbox
+  ) {
+  border-color: var(--workbook-control-border);
+}
+
+.workbook-editor__engine
+  :is(#fortune-search-replace .tabBox span, #fortune-search-replace .boxItem) {
+  border-color: var(--workbook-control-border);
+}
+
+.workbook-editor__engine
+  :is(#fortune-search-replace .tabBox span.on, #fortune-search-replace #searchAllbox .boxItem.on) {
+  color: var(--workbook-primary-text);
+  background: var(--workbook-primary);
+  border-color: var(--workbook-primary);
+}
+
+.workbook-editor__engine .fortune-tooltip {
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-control-surface);
+  border: 1px solid var(--workbook-control-border);
+  box-shadow: var(--board-shadow);
+}
+
+.workbook-editor__engine svg:has(> use) {
+  filter: var(--workbook-icon-filter, none);
+}
+
+.workbook-editor__engine .fortune-toolbar-combo-arrow svg:has(> use) {
+  filter: var(--workbook-icon-filter, brightness(0) opacity(0.8));
+}
+
+@media (max-width: 560px) {
+  .workbook-editor__engine :is(#fortune-data-verification, #fortune-search-replace .ctBox) {
+    min-inline-size: 0;
+  }
+
+  .workbook-editor__engine #fortune-search-replace {
+    padding: 16px;
+  }
+}
+
+.workbook-editor__engine :is(.fortune-border-style-picker-menu, .fortune-border-style-preview) {
+  color: var(--workbook-chrome-text);
+}
+
+.workbook-editor__engine
+  :is(.fortune-border-style-picker-menu, .fortune-border-style-preview)
+  > svg
+  > g {
+  stroke: currentColor;
+}
+
+.workbook-editor__engine .fortune-border-style-preview {
+  block-size: 10px;
+}
+
+.workbook-editor__engine .fortune-border-select-option:has(> .fortune-border-style-preview) {
+  block-size: auto;
+}
+
+.workbook-editor__engine .fortune-border-style-picker-menu:is(:hover, :focus-visible) {
+  background: var(--workbook-menu-hover);
+}
+
+.workbook-editor__engine .fortune-border-style-picker-menu:focus-visible {
+  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline-offset: -2px;
+}

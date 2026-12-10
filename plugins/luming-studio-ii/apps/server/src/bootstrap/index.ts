@@ -16,6 +16,13 @@ import {
   createCatalogRepository,
   rememberRestoredLiftDestination,
 } from '../infrastructure/adapters/catalog/index.js';
+import {
+  changeFolderWorkbook,
+  createWorkbookRepository,
+  exportWorkbookXlsx,
+  purgeWorkbook,
+  readTrashedFolderWorkbooks,
+} from '../infrastructure/adapters/workbooks/index.js';
 import { createFeedbackRepository } from '../infrastructure/adapters/feedback/index.js';
 import {
   changeHtmlPageInFolder,
@@ -51,6 +58,7 @@ import {
   createFeedbackApplication,
   FeedbackThreadNotFoundError,
 } from '../modules/feedback/application/index.js';
+import { createWorkbookApplication } from '../modules/workbooks/application/index.js';
 import { createHtmlPageApplication } from '../modules/html-pages/application/index.js';
 import {
   createRoomsApplication,
@@ -219,6 +227,9 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       changeHtmlPageInFolder,
       purgeHtmlPage,
       readTrashedFolderHtmlPages,
+      changeFolderWorkbook,
+      purgeWorkbook,
+      readTrashedFolderWorkbooks,
       catalogChanges.publish,
       enqueueBoard,
     );
@@ -247,6 +258,22 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
         fingerprint: digest,
         renderThumbnail: renderHtmlThumbnail,
       },
+    );
+    const workbookApplication = createWorkbookApplication(
+      createWorkbookRepository(
+        database,
+        (connection, actorId, workbookId, original, destination) =>
+          rememberRestoredLiftDestination(
+            connection,
+            actorId,
+            'workbook',
+            workbookId,
+            original,
+            destination,
+          ),
+        catalogChanges.publish,
+      ),
+      { now: Date.now, newId: randomUUID, fingerprint: digest, exportXlsx: exportWorkbookXlsx },
     );
     const archiveApplication = createArchiveImportApplication(archives, {
       newBoardId: randomUUID,
@@ -323,6 +350,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       catalogApplication,
       catalogChanges,
       htmlPageApplication,
+      workbookApplication,
       archiveApplication,
       features: {
         editor: createBoardEditorApplication(repository, Date.now, validateSvgUpload, boardChanges),

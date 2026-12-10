@@ -18,6 +18,7 @@ import { registerTagManage } from './catalog/tag-manage.js';
 import { registerArtifactRead } from './artifact-read.js';
 import { registerArtifactTools } from './artifact-tools.js';
 import { registerHtmlPageTools } from './html-page-tool.js';
+import { registerWorkbookTools } from './workbook-tool.js';
 import { studioMcpIcon } from './branding.js';
 import { createAppBridge, type AppBridgeOptions } from './bridge.js';
 import type { LocalRequest } from './local-request.js';
@@ -229,7 +230,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
     {
       title: '查找作品',
       description:
-        '按标题查找作品。projectId 限定项目内所有子目录，默认包含白板和 HTML。tagFilter 在项目内按标签全部匹配、任一匹配或找无标签作品，不能与旧 purposeIds 同传。kinds 筛选作品形式。未传范围时默认查白板，includeHtmlPages=true 时也查 HTML。trashed:true 查找已回收的作品，pinned:true 查找置顶。默认每页 10 条，最多 20 条。使用 nextCursor 续页并保留查询条件。作品带 nextTagOffset 时，用 artifact_tag_list 继续读标签。',
+        '按标题查找作品。projectId 限定项目内所有子目录，默认查询白板、HTML 页面和表格工作簿。tagFilter 可在项目内匹配标签或查询无标签作品。kinds 可指定 whiteboard、html-page 或 workbook。未指定目录范围或作品形式时默认查白板，兼容 includeHtmlPages=true 一并查询 HTML。trashed:true 查回收站，pinned:true 查置顶。默认每页 10 条，最多 20 条。使用 nextCursor 续页并保留查询条件。',
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -251,6 +252,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
   registerFolderList(server, options);
   registerFolderManage(server, options);
   registerHtmlPageTools(server, options);
+  registerWorkbookTools(server, options);
   registerSuggestions(server, options);
   const readOptions = { ...options, observeRead: agentActivity?.startRead };
   registerArtifactContext(server, readOptions);

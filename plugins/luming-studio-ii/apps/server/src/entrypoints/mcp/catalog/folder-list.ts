@@ -19,6 +19,7 @@ const folderListSchema = z.strictObject({
   offset: z.number().int().min(0).max(0xff_ff_ff_ff).optional(),
   cursor: z.string().min(1).max(4096).optional(),
   includeHtmlPages: z.boolean().optional(),
+  includeWorkbooks: z.boolean().optional(),
   projectId: artifactIdentifier.optional(),
   trashed: z.boolean().optional(),
 });
@@ -27,8 +28,8 @@ export function describeFolder({ folderId, name, projectId }: CatalogFolder) {
   return { type: 'folder', id: folderId, name, projectId } as const;
 }
 
-export function describeCounts({ folders, boards, htmlPages }: FolderContentCounts) {
-  return { folders, boards, htmlPages };
+export function describeCounts({ folders, boards, htmlPages, workbooks }: FolderContentCounts) {
+  return { folders, boards, htmlPages, workbooks };
 }
 
 export function describeBatch({
@@ -63,6 +64,8 @@ function describeItem({ item }: CatalogFolderItem) {
       return { type: 'whiteboard', id: item.value.boardId, name: item.value.title } as const;
     case 'htmlPage':
       return { type: 'html-page', id: item.value.pageId, name: item.value.title } as const;
+    case 'workbook':
+      return { type: 'workbook', id: item.value.workbookId, name: item.value.title } as const;
     case undefined:
       throw new Error('本机目录未返回目录项。');
   }
@@ -74,20 +77,27 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
     {
       title: '浏览作品文件夹',
       description:
-        '查看一层文件夹。projectId 限定项目，并默认包含两种作品。includeHtmlPages=true 时也返回独立 HTML 页。省略 folderId 从根目录开始，使用 nextOffset 续页。trashed=true 列出文件夹回收批次，返回原项目、原路径和移入回收站的时间，使用 nextCursor 续页，续页时保留 projectId。默认每页 10 条，最多 20 条。白板用 artifact_read 读取，HTML 页用 html_page_read 读取。',
+        '查看一层文件夹。指定 projectId 会列出项目内的白板、HTML 页面和工作簿。浏览未归属项目的目录时，可用 includeHtmlPages 或 includeWorkbooks 加入对应作品。省略 folderId 从根目录开始，使用 nextOffset 续页。trashed=true 时按项目列出文件夹回收批次，使用 nextCursor 续页。默认每页 10 条，最多 20 条。',
       inputSchema: folderListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async (
-      { folderId, pageSize = 10, offset, cursor, includeHtmlPages, projectId, trashed },
+      {
+        folderId,
+        pageSize = 10,
+        offset,
+        cursor,
+        includeHtmlPages,
+        includeWorkbooks,
+        projectId,
+        trashed,
+      },
       { signal },
     ) => {
       try {
         if (trashed) {
-          if (folderId || includeHtmlPages !== undefined) {
-            throw invalidArgument(
-              '文件夹回收批次按项目列出，请省略 folderId 和 includeHtmlPages。',
-            );
+          if (folderId || includeHtmlPages !== undefined || includeWorkbooks !== undefined) {
+            throw invalidArgument('文件夹回收批次按项目列出，请省略目录 ID 和单项作品筛选参数。');
           }
           if (cursor !== undefined && offset !== undefined) {
             throw invalidArgument('游标 cursor 和偏移 offset 只能使用其中一个。');
@@ -121,6 +131,7 @@ export function registerFolderList(server: McpServer, options: ModelToolOptions)
             pageSize,
             offset,
             includeHtmlPages: includeHtmlPages ?? Boolean(projectId),
+            includeWorkbooks: includeWorkbooks ?? Boolean(projectId),
           },
           signal,
         );

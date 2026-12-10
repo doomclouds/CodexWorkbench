@@ -1,0 +1,109 @@
+import { expect, test } from 'vitest';
+import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
+import {
+  UpdateWorkbookRequestSchema,
+  WorkbookChartType,
+  WorkbookService,
+} from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
+import {
+  createWorkbookService,
+  type WorkbookChart,
+  type WorkbookSheetSnapshot,
+} from '../../src/data/workbooks/index.js';
+
+const chart: WorkbookChart = {
+  id: 'balances',
+  title: '余额',
+  type: 'line',
+  source: { startRow: 0, endRow: 2, startColumn: 0, endColumn: 1 },
+  position: { row: 1, column: 3, offsetX: 18.5, offsetY: 7.25 },
+};
+
+const source: WorkbookSheetSnapshot[] = [
+  {
+    sheetId: 'ledger',
+    name: '收支明细',
+    columns: [
+      { columnId: 'kind', name: '类别' },
+      { columnId: 'balance', name: '余额' },
+    ],
+    rows: [
+      { rowId: 'opening', values: ['0005', 8_400] },
+      { rowId: 'settlement', values: ['=B2', { formula: '=B2+2500', value: 10_900 }] },
+    ],
+    nativeJson: JSON.stringify({
+      dataVerification: { '1_0': { type: 'dropdown', value1: '收入,支出' } },
+      frozen: { type: 'row' },
+      config: { columnlen: { '1': 140 } },
+      celldata: [{ r: 2, c: 1, v: { ct: { fa: '"¥"#,##0.00', t: 'n' }, bl: 1, ht: 2 } }],
+    }),
+    charts: [chart],
+  },
+];
+
+test('encodes editor formulas separately from old text and restores chart definitions over protobuf', async () => {
+  const editorService = createWorkbookService(async (path, request) => {
+    expect(path).toBe('/luming.studio.v1.WorkbookService/UpdateWorkbook');
+    const decoded = fromBinary(UpdateWorkbookRequestSchema, request);
+    expect(decoded.expectedRevision).toBe(10n);
+    expect(decoded.operation).toMatchObject({
+      case: 'replaceSheets',
+      value: {
+        sheets: [
+          {
+            sheetId: 'ledger',
+            charts: [{ id: chart.id, position: chart.position }],
+            rows: [
+              { values: [{ value: { case: 'text', value: '0005' } }, expect.anything()] },
+              {
+                values: [
+                  { value: { case: 'text', value: '=B2' } },
+                  { formula: '=B2+2500', value: { case: 'number', value: 10_900 } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    if (decoded.operation.case === 'replaceSheets') {
+      expect(decoded.operation.value.sheets[0]?.rows[1]?.values[0]?.formula).toBeUndefined();
+    }
+    const schema = WorkbookService.method.updateWorkbook.output;
+    return toBinary(
+      schema,
+      create(schema, {
+        workbook: {
+          workbookId: 'workbook',
+          revision: 11n,
+          sheets: [
+            {
+              sheetId: 'ledger',
+              charts: [
+                { ...chart, type: WorkbookChartType.LINE },
+                {
+                  ...chart,
+                  id: 'legacy',
+                  type: WorkbookChartType.LINE,
+                  position: { row: 4, column: 2 },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+  });
+  const saved = await editorService.update({
+    workbookId: 'workbook',
+    expectedRevision: 10n,
+    commandId: 'save',
+    operation: { kind: 'replaceSheets', sheets: source },
+  });
+  expect(saved.revision).toBe(11n);
+  expect(saved.sheets[0]?.charts).toEqual([
+    chart,
+    { ...chart, id: 'legacy', position: { row: 4, column: 2, offsetX: 0, offsetY: 0 } },
+  ]);
+});

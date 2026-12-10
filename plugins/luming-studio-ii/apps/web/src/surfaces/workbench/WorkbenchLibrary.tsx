@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   FileCode2,
+  Table2,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -58,6 +59,7 @@ interface FolderActions {
   readonly toggle: (folderId?: string) => void;
   readonly createBoard: (folderId?: string) => void;
   readonly createHtmlPage?: (folderId?: string) => void;
+  readonly createWorkbook?: (folderId?: string) => void;
   readonly createFolder: (folderId: string | undefined, trigger: HTMLButtonElement) => void;
   readonly manageTags?: (projectId: string, trigger: HTMLButtonElement) => void;
   readonly deleteFolder?: (folder: CatalogFolder, trigger: HTMLButtonElement) => void;
@@ -149,6 +151,17 @@ function FolderMenu({
             >
               <FileCode2 size={16} />
               新建 HTML 页面
+            </button>
+          )}
+          {actions.createWorkbook && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={blocked}
+              onClick={() => activate(() => actions.createWorkbook?.(folder?.folderId))}
+            >
+              <Table2 size={16} />
+              新建表格工作簿
             </button>
           )}
           <button
@@ -489,6 +502,28 @@ function FolderBranchContents({
   );
 }
 
+function FolderCreateCards({
+  actions,
+  blocked,
+  folderId,
+}: {
+  readonly actions: FolderTreeProps['actions'];
+  readonly blocked: boolean;
+  readonly folderId?: string;
+}) {
+  const { createBoard, createHtmlPage, createWorkbook } = actions;
+
+  return (
+    <NewWorkCards
+      disabled={blocked}
+      inFolder={folderId !== undefined}
+      onCreateBoard={() => createBoard(folderId)}
+      onCreateHtml={createHtmlPage && (() => createHtmlPage(folderId))}
+      onCreateBook={createWorkbook && (() => createWorkbook(folderId))}
+    />
+  );
+}
+
 function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
   const { library, navigation, actions, blocked, drag, renderWork } = tree;
   const { selectedFolderId } = navigation;
@@ -529,13 +564,10 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
           folderId={selectedFolderId}
           onOpen={handleOpenFolder}
         />
-        <NewWorkCards
-          disabled={blocked || (inFolder && !page)}
-          inFolder={inFolder}
-          onCreateBoard={() => actions.createBoard(selectedFolderId)}
-          onCreateHtml={
-            actions.createHtmlPage && (() => actions.createHtmlPage?.(selectedFolderId))
-          }
+        <FolderCreateCards
+          actions={actions}
+          blocked={blocked || (inFolder && !page)}
+          folderId={selectedFolderId}
         />
       </div>
       {folders.length > 0 && !tree.filterActive && (

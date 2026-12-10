@@ -2,6 +2,7 @@ import {
   expect,
   holdObjectPayloads,
   inspectCanvasObjectPaint,
+  inspectSvgRightEdge,
   missingSvgPreviews,
   observe,
   observeSvgPayloadReads,
@@ -379,25 +380,29 @@ test("[EDIT-SVG-12] 暗色白板以 49% 重开时 SVG 纸面边缘没有滚动�
       figures.map(({ id }) =>
         inspectCanvasObjectPaint(page, studio, id, {
           paper: [245, 245, 245],
-          seam: [109, 104, 99],
         }),
       ),
     );
+    const rightEdges = await Promise.all(
+      figures.map(({ id }) => inspectSvgRightEdge(page, id, [109, 104, 99])),
+    );
     await screenshot(page, testInfo, checkpoint);
-    await observe(testInfo, checkpoint, { bodies, paint });
-    return { bodies, paint };
+    await observe(testInfo, checkpoint, { bodies, paint, rightEdges });
+    return { bodies, paint, rightEdges };
   }
 
   const before = await readAt49Percent("svg-edges-before-reopen");
   await page.reload();
   const after = await readAt49Percent("svg-edges-after-reopen");
-  for (const { bodies, paint } of [before, after]) {
+  for (const { bodies, paint, rightEdges } of [before, after]) {
     expect(bodies.map(({ fits, viewportOverflow }) => ({ fits, viewportOverflow }))).toEqual(
       Array(4).fill({ fits: true, viewportOverflow: "clip" }),
     );
 
     for (const { counts } of paint) {
       expect(counts.paper).toBeGreaterThan(1200);
+    }
+    for (const { counts } of rightEdges) {
       expect(counts.seam).toBeLessThan(100);
     }
   }

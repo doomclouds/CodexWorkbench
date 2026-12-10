@@ -1,6 +1,6 @@
 # 鹿鸣 · Luming Studio II
 
-面向共享白板、架构图解和 Agent 协作的 CodexWorkbench 插件。插件 ID 为 `luming-studio-ii`。白板和独立 HTML 页面共用 Web 与 Codex 对话面板的工作台。白板支持访客、视口跟随、共享计时和私人建议。
+面向共享白板、架构图解和 Agent 协作的 CodexWorkbench 插件。插件 ID 为 `luming-studio-ii`。白板、独立 HTML 页面和表格工作簿共用 Web 与 Codex 对话面板的工作台。白板支持访客、视口跟随、共享计时和私人建议。
 
 ## 项目结构
 
@@ -17,7 +17,7 @@ luming-studio-ii/
 │   │   ├── src/
 │   │   │   ├── app/
 │   │   │   ├── pages/{workbench,whiteboard,html-page,recycle-bin}/
-│   │   │   ├── surfaces/{workbench,whiteboard-editor,html-page,recycle-bin}/
+│   │   │   ├── surfaces/{workbench,whiteboard-editor,html-page,workbook,recycle-bin}/
 │   │   │   ├── ui/
 │   │   │   │   ├── base/
 │   │   │   │   └── domain/canvas/
@@ -28,13 +28,13 @@ luming-studio-ii/
 │   │   │   │       ├── rendering/
 │   │   │   │       ├── adapters/
 │   │   │   │       └── overlays/
-│   │   │   ├── data/{catalog,whiteboard,html-pages,...}/
+│   │   │   ├── data/{catalog,whiteboard,html-pages,workbooks,...}/
 │   │   │   └── platform/
 │   │   └── tests/{unit,component,contracts,integration,fixtures,support}/
 │   └── server/
 │       ├── src/
 │       │   ├── entrypoints/{http,mcp}/
-│       │   ├── modules/{archives,catalog,feedback,html-pages,rooms,sharing,whiteboard}/
+│       │   ├── modules/{archives,catalog,feedback,html-pages,rooms,sharing,whiteboard,workbooks}/
 │       │   ├── infrastructure/{platform,adapters}/
 │       │   └── bootstrap/
 │       └── tests/{unit,contracts,integration,fixtures,support}/
@@ -43,15 +43,27 @@ luming-studio-ii/
     └── whiteboard-shared/
 ```
 
-## 两类作品和目录边界
+## 作品和目录边界
 
-工作台负责文件夹、搜索、置顶和回收站。白板和 HTML 页面各有页面与 Surface。HTML 页的源码修订走 `data/html-pages` 和后端 `modules/html-pages`，私有 SQLite 记录由 `infrastructure/adapters/html-pages` 持有。白板继续在 `modules/whiteboard` 保存对象，Web 的 SVG 渲染放在 `ui/domain/objects/svg`。Lint 检查两类作品的公开入口、依赖方向和 I/O 归属，HTML 预览的沙箱集中在页面预览组件。
+工作台负责文件夹、搜索、置顶和回收站。每种作品有独立的编辑界面。HTML 页的源码修订走 `data/html-pages` 和后端 `modules/html-pages`，私有 SQLite 记录由 `infrastructure/adapters/html-pages` 持有。白板继续在 `modules/whiteboard` 保存对象，Web 的 SVG 渲染放在 `ui/domain/objects/svg`。Lint 检查各类作品的公开入口、依赖方向和 I/O 归属，HTML 预览的沙箱集中在页面预览组件。
 
 在白板粘贴 SVG 源码创建图解，Agent 可用 `artifact_apply` 创建 `kind: "svg"`。后台按保存版本生成预览缓存，浏览和缩放时可先用缓存，编辑源码时读取保存的 SVG。从 1.0.19 起，画布及版本预览跳过旧 HTML、图解和图表对象，旧数据库记录留在原位。包含这些对象的归档会被拒绝导入。
 
 在工作台「新建」选择「HTML 页面」。独立页面用于运行和评审交互原型。顶栏可调整预览尺寸和缩放，点时钟查看版本历史。主动切换版本会重置页面内部状态。网格首屏由本机 Chrome 或 Edge 在隔离的临时环境渲染，按源码版次缓存。浏览器不可用时仍可打开作品。
 
-点「备注」后悬停查看元素提示，点选或框选目标。确认备注时保存源码版次、视口、位置、元素信息和可选复现步骤。顶栏气泡旁的下拉按钮打开「所有备注」。折叠行显示作者、时间和备注正文，点开查看目标和操作。当前修订中可以定位的备注在画面上显示针点，点针可重开讨论。聚合针点菜单、单条备注详情和「所有备注」都可点击外部收起；点原型控件时，本次点击同时交给原型。房主可在详情的「备注操作」里选择「删除」，确认后同时移除该条备注和针点。目标属于旧版或已随页面状态消失时，列表仍保留原来的元素依据。用户可主动附加到 Codex 草稿，独立 Web 提供复制指令。Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源码、修订和备注。项目内搜索同时返回两类作品。全库旧入口使用 `includeHtmlPages: true`。
+点「备注」后悬停查看元素提示，点选或框选目标。确认备注时保存源码版次、视口、位置、元素信息和可选复现步骤。顶栏气泡旁的下拉按钮打开「所有备注」。折叠行显示作者、时间和备注正文，点开查看目标和操作。当前修订中可以定位的备注在画面上显示针点，点针可重开讨论。聚合针点菜单、单条备注详情和「所有备注」都可点击外部收起；点原型控件时，本次点击同时交给原型。房主可在详情的「备注操作」里选择「删除」，确认后同时移除该条备注和针点。目标属于旧版或已随页面状态消失时，列表仍保留原来的元素依据。用户可主动附加到 Codex 草稿，独立 Web 提供复制指令。Agent 用 `html_page_manage` 创建和保存源码，用 `html_page_read` 查源码、修订和备注。项目内搜索可以找到白板、HTML 页面和工作簿。全库查询可通过 `kinds` 指定作品类型。
+
+### 表格工作簿和文件导出
+
+在工作台进入目标文件夹，通过「新建」创建表格工作簿。工作表使用 FortuneSheet 编辑。单击选择单元格，双击编辑，在地址框可定位到 `E8` 等位置。选区支持粘贴矩形数据、撤销和重做。底部标签切换工作表，首行作为文本列名。搜索和筛选后，保存的字段编号仍为原值；已有文本编号如 `07` 保留前导零。
+
+在数据区输入 `=E7+D8-C8` 可计算余额。修改引用的收入或支出时，余额会重算；跨工作表引用可写为 `='收支明细'!E9`。保存状态显示为「已保存」后再导出。金额格式、下拉验证和图表跟随工作表保存。「插入图表」可为范围选择柱状图、条形图、折线图或饼图。范围首行为系列名称，首列为类别。
+
+Codex 通过 `workbook_read` 读取工作表和指定范围，按回执中的版本、行 ID 和列 ID 用 `workbook_manage` 更新单元格。界面和工具共享同一本工作簿。收到版本冲突时，重新读取目标范围，再根据当前值决定改动。
+
+Agent 还可用 `apply_batch` 在一个保存版本内批量写入矩形区域、设置单元格格式、类别验证、冻结、行列尺寸和图表。用 `workbook_read` 核对值、公式、格式及图表范围，完成后用 `workbook_export` 导出核对过的版本。
+
+在作品右上角点「分享」即可下载文件。工作簿会导出当前保存版本的整本 `.xlsx`，含所有工作表及被筛选隐藏的行。HTML 作品下载可独立打开的 `.html`，导出时把支持的 Studio 托管素材嵌入文件。下载的副本可以交给没有 Studio 的同事，后续对副本的编辑只保存在该文件中。
 
 ## 对话面板与打包
 
@@ -233,6 +245,8 @@ pnpm --filter @codexworkbench/luming-studio-ii test:e2e workbench
 ### 界面刷新回归
 
 发布 Studio II 前，从仓库根目录依次运行 `pnpm build` 和 `pnpm test:studio-ii-release`。首次运行先按上面的命令安装 Chromium。Git 标签触发的 macOS 和 Windows 检查也会在构建后执行同一组用例。
+
+工作簿的发布回归使用真实浏览器打开编辑器、数据验证、右键菜单和图表选择器。文字对比度在实际显示文字的节点上测量，并核对它在当前状态下的有效背景色。下拉项分别检查普通、选中、悬停和焦点状态；边框样式测量绘制线型的 SVG 描边。检查时保留工作表作者指定的字体色和底色。金额格应在编辑时显示原数值，退出后恢复工作表设置的货币和小数位格式。
 
 当前用例在两个窗口打开同一份任务清单，分别勾选和取消勾选，并延迟新版正文返回。等待期间，操作窗口应保留复选框和勾选结果，另一窗口应能继续阅读清单。测试逐帧记录复选框状态，并比较标题、未操作任务等区域的像素。新增同类回归时，让旧实现先在等待期间失败，再用发布运行包验证修复。
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type {
   CatalogHtmlPageActions,
+  CatalogWorkbookActions,
   CatalogManagementService,
   CatalogWorkItem,
 } from '../../data/catalog/index.js';
@@ -8,7 +9,7 @@ import {
   collectPurgeScope,
   describePurgeRejection,
   describeRecycleError,
-  manageRecycledHtmlPage,
+  manageRecycledDocument,
   purgeRecycleTargets,
   recoverRecycleReceipt,
   toRecycleTarget,
@@ -28,6 +29,7 @@ interface RecycleActionsOptions {
   readonly works: readonly CatalogWorkItem[];
   readonly management: CatalogManagementService;
   readonly htmlPages?: CatalogHtmlPageActions;
+  readonly workbooks?: CatalogWorkbookActions;
   readonly createCommandId: () => string;
   readonly refresh: (removedIds?: readonly string[]) => void;
 }
@@ -47,6 +49,7 @@ export function useRecycleBinActions({
   works,
   management,
   htmlPages,
+  workbooks,
   createCommandId,
   refresh,
 }: RecycleActionsOptions) {
@@ -68,7 +71,7 @@ export function useRecycleBinActions({
       pending.current?.abort();
       pending.current = undefined;
     },
-    [management, htmlPages],
+    [management, htmlPages, workbooks],
   );
 
   function run(nextActivity: RecycleActivity, execute: (signal: AbortSignal) => Promise<void>) {
@@ -132,7 +135,12 @@ export function useRecycleBinActions({
 
   function prepareEmpty() {
     run('preparing', async (signal) => {
-      const targets = await collectPurgeScope(management, Boolean(htmlPages), signal);
+      const targets = await collectPurgeScope(
+        management,
+        Boolean(htmlPages),
+        signal,
+        Boolean(workbooks),
+      );
       signal.throwIfAborted();
 
       if (targets.length) {
@@ -156,6 +164,7 @@ export function useRecycleBinActions({
         targets,
         createCommandId,
         signal,
+        workbooks,
       );
       signal.throwIfAborted();
 
@@ -181,8 +190,8 @@ export function useRecycleBinActions({
   }
 
   async function restoreWork(target: RecycleTarget, commandId: string, signal: AbortSignal) {
-    if (target.kind === 'htmlPage') {
-      await manageRecycledHtmlPage(htmlPages, target, commandId, 'restore', signal);
+    if (target.kind !== 'board') {
+      await manageRecycledDocument(htmlPages, target, commandId, 'restore', signal, workbooks);
       return;
     }
 

@@ -107,6 +107,14 @@ type HtmlNoteCursor = Pick<HtmlPageNote, 'createdAtMillis' | 'noteId'>;
 export type HtmlNotePagePosition = { cursor: HtmlNoteCursor } | { offset: number };
 
 export interface HtmlPageService {
+  exportHtml?(
+    input: GetHtmlPageInput & { readonly revision: bigint },
+    signal?: AbortSignal,
+  ): Promise<{
+    readonly filename: string;
+    readonly mimeType: string;
+    readonly content: Uint8Array;
+  }>;
   getThumbnail?(input: GetHtmlPageInput, signal?: AbortSignal): Promise<string | undefined>;
   createNote?(input: CreateHtmlPageNoteInput, signal?: AbortSignal): Promise<HtmlPageNote>;
   getNote?(input: NoteIdentity, signal?: AbortSignal): Promise<HtmlPageNote>;

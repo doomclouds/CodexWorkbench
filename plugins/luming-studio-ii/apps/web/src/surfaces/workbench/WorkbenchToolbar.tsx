@@ -22,6 +22,7 @@ import {
   Search,
   Share2,
   SlidersHorizontal,
+  Table2,
   Sun,
   Trash2,
   X,
@@ -58,6 +59,7 @@ interface WorkbenchToolbarProps {
   readonly onScopeChange: (scope: WorkbenchScope) => void;
   readonly onCreate: () => void;
   readonly onCreateHtml?: () => void;
+  readonly onCreateBook?: () => void;
   readonly onImport?: () => void;
   readonly onUnassigned?: () => void;
   readonly onGlobal?: () => void;
@@ -80,6 +82,7 @@ const formatOptions = [
   { kind: undefined, label: '全部形式', icon: Folder },
   { kind: 'board', label: '仅白板', icon: Share2 },
   { kind: 'htmlPage', label: '仅 HTML 页面', icon: FileCode2 },
+  { kind: 'workbook', label: '仅表格工作簿', icon: Table2 },
 ] as const;
 const unsupported = '当前阶段暂不支持';
 
@@ -117,6 +120,7 @@ export function WorkbenchToolbar({
   onScopeChange,
   onCreate,
   onCreateHtml,
+  onCreateBook,
   onImport,
   onOpenTrash,
   onUnassigned,
@@ -214,6 +218,11 @@ export function WorkbenchToolbar({
     onCreateHtml?.();
   }
 
+  function handleCreateWorkbook() {
+    finishMenuAction();
+    onCreateBook?.();
+  }
+
   function handleImport() {
     onImport?.();
     finishMenuAction();
@@ -268,23 +277,25 @@ export function WorkbenchToolbar({
     return (
       <div role="group" aria-label="作品形式">
         <div className="studio-workbench-menu-rule" role="separator" />
-        {formatOptions.map(({ kind, label, icon: Icon }) => {
-          const checked = format.kind === kind;
+        {formatOptions
+          .filter((option) => option.kind !== 'workbook' || onCreateBook)
+          .map(({ kind, label, icon: Icon }) => {
+            const checked = format.kind === kind;
 
-          return (
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={checked}
-              key={label}
-              onClick={() => chooseFormat(kind)}
-            >
-              <Icon size={16} />
-              <span>{label}</span>
-              {checked && <Check size={14} />}
-            </button>
-          );
-        })}
+            return (
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={checked}
+                key={label}
+                onClick={() => chooseFormat(kind)}
+              >
+                <Icon size={16} />
+                <span>{label}</span>
+                {checked && <Check size={14} />}
+              </button>
+            );
+          })}
       </div>
     );
   }
@@ -451,6 +462,17 @@ export function WorkbenchToolbar({
             >
               <FileCode2 size={16} />
               <span>HTML 页面</span>
+            </button>
+          )}
+          {onCreateBook && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={createBlocked}
+              onClick={handleCreateWorkbook}
+            >
+              <Table2 size={16} />
+              <span>表格工作簿</span>
             </button>
           )}
           <div className="studio-workbench-menu-rule" role="separator" />

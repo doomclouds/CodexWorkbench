@@ -1,7 +1,9 @@
+import { catalogWorkLabels, catalogWorkSummary } from '../../data/catalog/index.js';
 import { useId, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   Copy,
   FileCode2,
+  Table2,
   FolderInput,
   MoreHorizontal,
   Pin,
@@ -119,11 +121,13 @@ export function NewWorkCards({
   inFolder = false,
   onCreateBoard,
   onCreateHtml,
+  onCreateBook,
 }: {
   readonly disabled: boolean;
   readonly inFolder?: boolean;
   readonly onCreateBoard: () => void;
   readonly onCreateHtml?: () => void;
+  readonly onCreateBook?: () => void;
 }) {
   const location = inFolder ? '在当前文件夹' : '';
 
@@ -147,6 +151,16 @@ export function NewWorkCards({
             kind="htmlPage"
             icon={<FileCode2 size={31} strokeWidth={1.55} />}
             onCreate={onCreateHtml}
+          />
+        )}
+        {onCreateBook && (
+          <NewWorkCard
+            disabled={disabled}
+            label={location + '新建表格工作簿'}
+            title="表格工作簿"
+            kind="workbook"
+            icon={<Table2 size={31} strokeWidth={1.55} />}
+            onCreate={onCreateBook}
           />
         )}
       </div>
@@ -197,7 +211,7 @@ function WorkCardMenu({
 }: WorkCardMenuProps) {
   const [anchor, setAnchor] = useState<CardMenuAnchor>();
   const menuId = useId();
-  const { title, pinned, canManage } = work.kind === 'board' ? work.board : work.page;
+  const { title, pinned, canManage } = catalogWorkSummary(work);
   const label = '管理作品：' + title;
   const actionsAvailable = canManage === true && onAction !== undefined;
   const options = [
@@ -301,7 +315,7 @@ function WorkCardMenu({
             if (hideMove || hideTags) {
               return null;
             }
-            if (work.kind === 'htmlPage' && (action === 'copyLink' || action === 'duplicate')) {
+            if (work.kind !== 'board' && (action === 'copyLink' || action === 'duplicate')) {
               return null;
             }
 
@@ -350,8 +364,13 @@ function WorkPreview({
 
   return (
     <div className="studio-workbench-preview studio-workbench-html-preview" aria-hidden="true">
-      <FileCode2 size={36} strokeWidth={1.4} />
-      {work.page.canManage &&
+      {work.kind === 'workbook' ? (
+        <Table2 size={36} strokeWidth={1.4} />
+      ) : (
+        <FileCode2 size={36} strokeWidth={1.4} />
+      )}
+      {work.kind === 'htmlPage' &&
+        work.page.canManage &&
         work.page.headRevision !== undefined &&
         renderHtmlThumbnail?.({ pageId: work.page.pageId, revision: work.page.headRevision })}
     </div>
@@ -420,6 +439,13 @@ function TagPills({
   );
 }
 
+const workOpenLabels = {
+  board: '打开白板：',
+  htmlPage: '打开 HTML 页面：',
+  workbook: '打开表格工作簿：',
+};
+const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2 };
+
 function WorkCardOpen({
   work,
   layout,
@@ -439,9 +465,8 @@ function WorkCardOpen({
   readonly details?: string;
   readonly previewAttempt: number;
 }) {
-  const isBoard = work.kind === 'board';
-  const label = (isBoard ? '打开白板：' : '打开 HTML 页面：') + title;
-  const Icon = isBoard ? Share2 : FileCode2;
+  const label = workOpenLabels[work.kind] + title;
+  const Icon = workIcons[work.kind];
 
   return (
     <button
@@ -493,11 +518,11 @@ export function WorkCard({
 }: WorkCardProps) {
   const [attempt, setAttempt] = useState(0);
   const [tagAnchor, setTagAnchor] = useState<HTMLButtonElement>();
-  const { title, updatedAtMillis, purposes } = work.kind === 'board' ? work.board : work.page;
+  const { title, updatedAtMillis, purposes } = catalogWorkSummary(work);
   const time = relativeTime(updatedAtMillis);
   const tags = purposes?.filter((tag) => !tag.retired) ?? [];
   const hasTags = tags.length > 0;
-  const details = [projectLabel, work.kind === 'htmlPage' && 'HTML 页面', time]
+  const details = [projectLabel, work.kind !== 'board' && catalogWorkLabels[work.kind], time]
     .filter(Boolean)
     .join(' · ');
 

@@ -55,9 +55,16 @@ export interface CatalogHtmlPageSummary extends WorkPlacement {
   readonly folderId?: string;
 }
 
+export interface CatalogWorkbookSummary extends Omit<CatalogHtmlPageSummary, 'pageId'> {
+  readonly workbookId: string;
+}
+
+export type CatalogWorkKind = 'board' | 'htmlPage' | 'workbook';
+
 export type CatalogWork =
   | { readonly kind: 'board'; readonly board: CatalogBoardSummary }
-  | { readonly kind: 'htmlPage'; readonly htmlPage: CatalogHtmlPageSummary };
+  | { readonly kind: 'htmlPage'; readonly htmlPage: CatalogHtmlPageSummary }
+  | { readonly kind: 'workbook'; readonly workbook: CatalogWorkbookSummary };
 
 export type CatalogWorkItem = CatalogWork & { readonly trashedAtMillis?: bigint };
 

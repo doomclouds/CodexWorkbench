@@ -287,9 +287,21 @@ function listTrashedBoards(
   return { boards, nextCursor };
 }
 
+function workSummary(work: CatalogWorkItem) {
+  if (work.kind === 'board') {
+    return work.board;
+  }
+
+  return work.kind === 'htmlPage' ? work.htmlPage : work.workbook;
+}
+
+function contentWorkId(work: Exclude<ReturnType<typeof workSummary>, CatalogBoardSummary>) {
+  return 'pageId' in work ? work.pageId : work.workbookId;
+}
+
 function workPosition(item: CatalogWorkItem): CatalogPosition {
-  const work = item.kind === 'board' ? item.board : item.htmlPage;
-  const id = item.kind === 'board' ? item.board.boardId : item.htmlPage.pageId;
+  const work = workSummary(item);
+  const id = 'boardId' in work ? work.boardId : contentWorkId(work);
 
   return {
     boardId: item.kind + ':' + id,
@@ -338,7 +350,8 @@ function catalogWorkFilters(request: CatalogWorksRequest): ProjectScope | undefi
 
   const tags = catalogTagFilter(request);
   const kinds = [...new Set(request.kinds)].sort();
-  const hasWorkFilters = tags || kinds.length;
+  const includeWorkbooks = request.includeWorkbooks || kinds.includes('workbook');
+  const hasWorkFilters = tags || kinds.length || includeWorkbooks;
   if (!projectId && !unassignedOnly && !hasWorkFilters) {
     return undefined;
   }
@@ -348,6 +361,7 @@ function catalogWorkFilters(request: CatalogWorksRequest): ProjectScope | undefi
     ...(unassignedOnly && { unassignedOnly: true }),
     ...(tags && { tagFilter: tags }),
     ...(kinds.length && { kinds }),
+    ...(includeWorkbooks && { includeWorkbooks }),
   };
 }
 
@@ -356,13 +370,14 @@ function compatibleWorkFilterKey({
   unassignedOnly,
   tagFilter,
   kinds,
+  includeWorkbooks,
 }: ProjectScope): string {
   const filter =
     tagFilter && 'match' in tagFilter && tagFilter.match === 'any'
       ? { purposeIds: tagFilter.ids }
       : { tagFilter };
 
-  return JSON.stringify({ projectId, unassignedOnly, ...filter, kinds });
+  return JSON.stringify({ projectId, unassignedOnly, ...filter, kinds, includeWorkbooks });
 }
 
 function listWorks(

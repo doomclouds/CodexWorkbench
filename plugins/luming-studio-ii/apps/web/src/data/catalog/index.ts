@@ -23,6 +23,8 @@ export type {
   CatalogHtmlPageActions,
   CatalogHtmlPageOperation,
   CatalogHtmlPageSummary,
+  CatalogWorkbookSummary,
+  CatalogWorkbookActions,
   CatalogListRequest,
   CatalogManagementReceipt,
   CatalogManagementRejectionReason,
@@ -50,3 +52,10 @@ export { createCatalogManagementService } from './management-protocol.js';
 export { createWorkbenchPreferencesService } from './preferences.js';
 export { createBoardCatalogService } from './protocol.js';
 export { createCatalogBoardRename } from './rename-board.js';
+
+export {
+  catalogWorkId,
+  catalogWorkKey,
+  catalogWorkLabels,
+  catalogWorkSummary,
+} from './work-identities.js';

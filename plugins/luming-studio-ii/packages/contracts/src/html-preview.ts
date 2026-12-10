@@ -251,3 +251,7 @@ export function buildThumbnailDocument(source: string, width: number, height: nu
   const size = `width:${width}px;height:${height}px`;
   return sandbox(sandbox(content(source), size), size);
 }
+
+export function buildHtmlDownload(source: string) {
+  return sandbox(content(source));
+}

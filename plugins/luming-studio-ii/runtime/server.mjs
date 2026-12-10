@@ -39,6 +39,13671 @@ var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__
   mod
 ));
 
+// ../../../../node_modules/.pnpm/tiny-emitter@2.1.0/node_modules/tiny-emitter/index.js
+var require_tiny_emitter = __commonJS({
+  "../../../../node_modules/.pnpm/tiny-emitter@2.1.0/node_modules/tiny-emitter/index.js"(exports, module) {
+    function E() {
+    }
+    E.prototype = {
+      on: function(name3, callback, ctx) {
+        var e = this.e || (this.e = {});
+        (e[name3] || (e[name3] = [])).push({
+          fn: callback,
+          ctx
+        });
+        return this;
+      },
+      once: function(name3, callback, ctx) {
+        var self = this;
+        function listener() {
+          self.off(name3, listener);
+          callback.apply(ctx, arguments);
+        }
+        ;
+        listener._ = callback;
+        return this.on(name3, listener, ctx);
+      },
+      emit: function(name3) {
+        var data = [].slice.call(arguments, 1);
+        var evtArr = ((this.e || (this.e = {}))[name3] || []).slice();
+        var i = 0;
+        var len = evtArr.length;
+        for (i; i < len; i++) {
+          evtArr[i].fn.apply(evtArr[i].ctx, data);
+        }
+        return this;
+      },
+      off: function(name3, callback) {
+        var e = this.e || (this.e = {});
+        var evts = e[name3];
+        var liveEvents = [];
+        if (evts && callback) {
+          for (var i = 0, len = evts.length; i < len; i++) {
+            if (evts[i].fn !== callback && evts[i].fn._ !== callback)
+              liveEvents.push(evts[i]);
+          }
+        }
+        liveEvents.length ? e[name3] = liveEvents : delete e[name3];
+        return this;
+      }
+    };
+    module.exports = E;
+    module.exports.TinyEmitter = E;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/helper/number.js
+var require_number = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/helper/number.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.invertNumber = invertNumber;
+    exports.toNumber = toNumber;
+    function toNumber(number4) {
+      if (number4 === void 0 || number4 === null) {
+        return 0;
+      }
+      var result;
+      if (typeof number4 === "number") {
+        result = number4;
+      } else if (typeof number4 === "string") {
+        result = number4.indexOf(".") > -1 ? parseFloat(number4) : parseInt(number4, 10);
+      }
+      return result;
+    }
+    function invertNumber(number4) {
+      return -1 * toNumber(number4);
+    }
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/error.js
+var require_error = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/error.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.ERROR_VALUE = exports.ERROR_REF = exports.ERROR_NUM = exports.ERROR_NULL = exports.ERROR_NOT_AVAILABLE = exports.ERROR_NAME = exports.ERROR_DIV_ZERO = exports.ERROR = void 0;
+    exports["default"] = error62;
+    exports.isValidStrict = isValidStrict;
+    var _errors;
+    function _defineProperty(obj, key, value) {
+      if (key in obj) {
+        Object.defineProperty(obj, key, { value, enumerable: true, configurable: true, writable: true });
+      } else {
+        obj[key] = value;
+      }
+      return obj;
+    }
+    var ERROR = "ERROR";
+    exports.ERROR = ERROR;
+    var ERROR_DIV_ZERO = "DIV/0";
+    exports.ERROR_DIV_ZERO = ERROR_DIV_ZERO;
+    var ERROR_NAME = "NAME";
+    exports.ERROR_NAME = ERROR_NAME;
+    var ERROR_NOT_AVAILABLE = "N/A";
+    exports.ERROR_NOT_AVAILABLE = ERROR_NOT_AVAILABLE;
+    var ERROR_NULL = "NULL";
+    exports.ERROR_NULL = ERROR_NULL;
+    var ERROR_NUM = "NUM";
+    exports.ERROR_NUM = ERROR_NUM;
+    var ERROR_REF = "REF";
+    exports.ERROR_REF = ERROR_REF;
+    var ERROR_VALUE = "VALUE";
+    exports.ERROR_VALUE = ERROR_VALUE;
+    var errors = (_errors = {}, _defineProperty(_errors, ERROR, "#ERROR!"), _defineProperty(_errors, ERROR_DIV_ZERO, "#DIV/0!"), _defineProperty(_errors, ERROR_NAME, "#NAME?"), _defineProperty(_errors, ERROR_NOT_AVAILABLE, "#N/A"), _defineProperty(_errors, ERROR_NULL, "#NULL!"), _defineProperty(_errors, ERROR_NUM, "#NUM!"), _defineProperty(_errors, ERROR_REF, "#REF!"), _defineProperty(_errors, ERROR_VALUE, "#VALUE!"), _errors);
+    function error62(type) {
+      var result;
+      type = (type + "").replace(/#|!|\?/g, "");
+      if (errors[type]) {
+        result = errors[type];
+      }
+      return result ? result : null;
+    }
+    function isValidStrict(type) {
+      var valid = false;
+      for (var i in errors) {
+        if (Object.prototype.hasOwnProperty.call(errors, i) && errors[i] === type) {
+          valid = true;
+          break;
+        }
+      }
+      return valid;
+    }
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/add.js
+var require_add = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/add.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var _number2 = require_number();
+    var _error = require_error();
+    var SYMBOL = "+";
+    exports.SYMBOL = SYMBOL;
+    function func(first) {
+      for (var _len = arguments.length, rest = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
+        rest[_key - 1] = arguments[_key];
+      }
+      var result = rest.reduce(function(acc, value) {
+        return acc + (0, _number2.toNumber)(value || 0);
+      }, (0, _number2.toNumber)(first || 0));
+      if (isNaN(result)) {
+        throw Error(_error.ERROR_VALUE);
+      }
+      return result;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/ampersand.js
+var require_ampersand = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/ampersand.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var SYMBOL = "&";
+    exports.SYMBOL = SYMBOL;
+    function func() {
+      for (var _len = arguments.length, params = new Array(_len), _key = 0; _key < _len; _key++) {
+        params[_key] = arguments[_key];
+      }
+      return params.reduce(function(acc, value) {
+        return acc + value.toString();
+      }, "");
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/divide.js
+var require_divide = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/divide.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var _number2 = require_number();
+    var _error = require_error();
+    var SYMBOL = "/";
+    exports.SYMBOL = SYMBOL;
+    function func(first) {
+      for (var _len = arguments.length, rest = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
+        rest[_key - 1] = arguments[_key];
+      }
+      var result = rest.reduce(function(acc, value) {
+        return acc / (0, _number2.toNumber)(value);
+      }, (0, _number2.toNumber)(first));
+      if (result === Infinity) {
+        return _error.ERROR_DIV_ZERO;
+      }
+      if (isNaN(result)) {
+        return _error.ERROR_VALUE;
+      }
+      return result;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/equal.js
+var require_equal = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/equal.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var SYMBOL = "=";
+    exports.SYMBOL = SYMBOL;
+    function func(exp1, exp2) {
+      return exp1 === exp2;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/utils/error.js
+var require_error2 = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/utils/error.js"(exports) {
+    exports.nil = new Error("#NULL!");
+    exports.div0 = new Error("#DIV/0!");
+    exports.value = new Error("#VALUE!");
+    exports.ref = new Error("#REF!");
+    exports.name = new Error("#NAME?");
+    exports.num = new Error("#NUM!");
+    exports.na = new Error("#N/A");
+    exports.error = new Error("#ERROR!");
+    exports.data = new Error("#GETTING_DATA");
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/utils/common.js
+var require_common = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/utils/common.js"(exports) {
+    var error62 = require_error2();
+    exports.flattenShallow = function(array2) {
+      if (!array2 || !array2.reduce) {
+        return array2;
+      }
+      return array2.reduce(function(a, b) {
+        var aIsArray = Array.isArray(a);
+        var bIsArray = Array.isArray(b);
+        if (aIsArray && bIsArray) {
+          return a.concat(b);
+        }
+        if (aIsArray) {
+          a.push(b);
+          return a;
+        }
+        if (bIsArray) {
+          return [a].concat(b);
+        }
+        return [a, b];
+      });
+    };
+    exports.isFlat = function(array2) {
+      if (!array2) {
+        return false;
+      }
+      for (var i = 0; i < array2.length; ++i) {
+        if (Array.isArray(array2[i])) {
+          return false;
+        }
+      }
+      return true;
+    };
+    exports.flatten = function() {
+      var result = exports.argsToArray.apply(null, arguments);
+      while (!exports.isFlat(result)) {
+        result = exports.flattenShallow(result);
+      }
+      return result;
+    };
+    exports.argsToArray = function(args) {
+      var result = [];
+      exports.arrayEach(args, function(value) {
+        result.push(value);
+      });
+      return result;
+    };
+    exports.numbers = function() {
+      var possibleNumbers = this.flatten.apply(null, arguments);
+      return possibleNumbers.filter(function(el) {
+        return typeof el === "number";
+      });
+    };
+    exports.cleanFloat = function(number4) {
+      var power = 1e14;
+      return Math.round(number4 * power) / power;
+    };
+    exports.parseBool = function(bool) {
+      if (typeof bool === "boolean") {
+        return bool;
+      }
+      if (bool instanceof Error) {
+        return bool;
+      }
+      if (typeof bool === "number") {
+        return bool !== 0;
+      }
+      if (typeof bool === "string") {
+        var up = bool.toUpperCase();
+        if (up === "TRUE") {
+          return true;
+        }
+        if (up === "FALSE") {
+          return false;
+        }
+      }
+      if (bool instanceof Date && !isNaN(bool)) {
+        return true;
+      }
+      return error62.value;
+    };
+    exports.parseNumber = function(string4) {
+      if (string4 instanceof Error) {
+        return string4;
+      }
+      if (string4 === void 0 || string4 === null || string4 === "") {
+        return 0;
+      }
+      if (typeof string4 === "boolean") {
+        string4 = +string4;
+      }
+      if (!isNaN(string4)) {
+        return parseFloat(string4);
+      }
+      return error62.value;
+    };
+    exports.parseString = function(string4) {
+      if (string4 instanceof Error) {
+        return string4;
+      }
+      if (string4 === void 0 || string4 === null) {
+        return "";
+      }
+      return string4.toString();
+    };
+    exports.parseNumberArray = function(arr) {
+      var len;
+      if (!arr || (len = arr.length) === 0) {
+        return error62.value;
+      }
+      var parsed;
+      while (len--) {
+        if (arr[len] instanceof Error) {
+          return arr[len];
+        }
+        parsed = exports.parseNumber(arr[len]);
+        if (parsed instanceof Error) {
+          return parsed;
+        }
+        arr[len] = parsed;
+      }
+      return arr;
+    };
+    exports.parseMatrix = function(matrix) {
+      var n;
+      if (!matrix || (n = matrix.length) === 0) {
+        return error62.value;
+      }
+      var pnarr;
+      for (var i = 0; i < matrix.length; i++) {
+        pnarr = exports.parseNumberArray(matrix[i]);
+        matrix[i] = pnarr;
+        if (pnarr instanceof Error) {
+          return pnarr;
+        }
+      }
+      return matrix;
+    };
+    function serialNumberToDate(serial) {
+      if (serial < 60) {
+        serial += 1;
+      }
+      var utc_days = Math.floor(serial - 25569);
+      var utc_value = utc_days * 86400;
+      var date_info = new Date(utc_value * 1e3);
+      var fractional_day = serial - Math.floor(serial) + 1e-7;
+      var total_seconds = Math.floor(86400 * fractional_day);
+      var seconds = total_seconds % 60;
+      total_seconds -= seconds;
+      var hours = Math.floor(total_seconds / (60 * 60));
+      var minutes = Math.floor(total_seconds / 60) % 60;
+      var days = date_info.getDate();
+      var month = date_info.getMonth();
+      if (serial >= 60 && serial < 61) {
+        var days = 29;
+        var month = 1;
+      }
+      return new Date(date_info.getFullYear(), month, days, hours, minutes, seconds);
+    }
+    exports.parseDate = function(date5) {
+      if (!isNaN(date5)) {
+        if (date5 instanceof Date) {
+          return new Date(date5);
+        }
+        var d = parseFloat(date5);
+        if (d < 0 || d >= 2958466) {
+          return error62.num;
+        }
+        return serialNumberToDate(d);
+      }
+      if (typeof date5 === "string") {
+        date5 = new Date(date5);
+        if (!isNaN(date5)) {
+          return date5;
+        }
+      }
+      return error62.value;
+    };
+    exports.parseDateArray = function(arr) {
+      var len = arr.length;
+      var parsed;
+      while (len--) {
+        parsed = this.parseDate(arr[len]);
+        if (parsed === error62.value) {
+          return parsed;
+        }
+        arr[len] = parsed;
+      }
+      return arr;
+    };
+    exports.anyError = function() {
+      for (var n = 0; n < arguments.length; n++) {
+        if (arguments[n] instanceof Error) {
+          return arguments[n];
+        }
+      }
+      return void 0;
+    };
+    exports.isDefined = function(arg) {
+      return arg !== void 0 && arg !== null;
+    };
+    exports.anyIsError = function() {
+      var n = arguments.length;
+      while (n--) {
+        if (arguments[n] instanceof Error) {
+          return true;
+        }
+      }
+      return false;
+    };
+    exports.anyIsString = function() {
+      var n = arguments.length;
+      while (n--) {
+        if (typeof arguments[n] === "string") {
+          return true;
+        }
+      }
+      return false;
+    };
+    exports.arrayValuesToNumbers = function(arr) {
+      var n = arr.length;
+      var el;
+      while (n--) {
+        el = arr[n];
+        if (typeof el === "number") {
+          continue;
+        }
+        if (el === true) {
+          arr[n] = 1;
+          continue;
+        }
+        if (el === false) {
+          arr[n] = 0;
+          continue;
+        }
+        if (typeof el === "string") {
+          var number4 = this.parseNumber(el);
+          if (number4 instanceof Error) {
+            arr[n] = 0;
+          } else {
+            arr[n] = number4;
+          }
+        }
+      }
+      return arr;
+    };
+    exports.rest = function(array2, idx) {
+      idx = idx || 1;
+      if (!array2 || typeof array2.slice !== "function") {
+        return array2;
+      }
+      return array2.slice(idx);
+    };
+    exports.initial = function(array2, idx) {
+      idx = idx || 1;
+      if (!array2 || typeof array2.slice !== "function") {
+        return array2;
+      }
+      return array2.slice(0, array2.length - idx);
+    };
+    exports.arrayEach = function(array2, iteratee) {
+      var index = -1, length2 = array2.length;
+      while (++index < length2) {
+        if (iteratee(array2[index], index, array2) === false) {
+          break;
+        }
+      }
+      return array2;
+    };
+    exports.transpose = function(matrix) {
+      if (!matrix) {
+        return error62.value;
+      }
+      return matrix[0].map(function(col, i) {
+        return matrix.map(function(row) {
+          return row[i];
+        });
+      });
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/text.js
+var require_text = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/text.js"(exports) {
+    var utils = require_common();
+    var error62 = require_error2();
+    exports.ASC = function() {
+      throw new Error("ASC is not implemented");
+    };
+    exports.BAHTTEXT = function() {
+      throw new Error("BAHTTEXT is not implemented");
+    };
+    exports.CHAR = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 === 0) {
+        return error62.value;
+      }
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return String.fromCharCode(number4);
+    };
+    exports.CLEAN = function(text) {
+      if (utils.anyIsError(text)) {
+        return text;
+      }
+      text = text || "";
+      var re = /[\0-\x1F]/g;
+      return text.replace(re, "");
+    };
+    exports.CODE = function(text) {
+      if (utils.anyIsError(text)) {
+        return text;
+      }
+      text = text || "";
+      var result = text.charCodeAt(0);
+      if (isNaN(result)) {
+        result = error62.value;
+      }
+      return result;
+    };
+    exports.CONCATENATE = function() {
+      var args = utils.flatten(arguments);
+      var someError = utils.anyError.apply(void 0, args);
+      if (someError) {
+        return someError;
+      }
+      var trueFound = 0;
+      while ((trueFound = args.indexOf(true)) > -1) {
+        args[trueFound] = "TRUE";
+      }
+      var falseFound = 0;
+      while ((falseFound = args.indexOf(false)) > -1) {
+        args[falseFound] = "FALSE";
+      }
+      return args.join("");
+    };
+    exports.CONCAT = exports.CONCATENATE;
+    exports.DBCS = function() {
+      throw new Error("DBCS is not implemented");
+    };
+    exports.DOLLAR = function() {
+      throw new Error("DOLLAR is not implemented");
+    };
+    exports.EXACT = function(text1, text2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      var someError = utils.anyError(text1, text2);
+      if (someError) {
+        return someError;
+      }
+      text1 = utils.parseString(text1);
+      text2 = utils.parseString(text2);
+      return text1 === text2;
+    };
+    exports.FIND = function(find_text, within_text, position3) {
+      if (arguments.length < 2) {
+        return error62.na;
+      }
+      find_text = utils.parseString(find_text);
+      within_text = utils.parseString(within_text);
+      position3 = position3 === void 0 ? 0 : position3;
+      var found_index = within_text.indexOf(find_text, position3 - 1);
+      if (found_index === -1) {
+        return error62.value;
+      }
+      return found_index + 1;
+    };
+    exports.FIXED = function() {
+      throw new Error("FIXED is not implemented");
+    };
+    exports.HTML2TEXT = function(value) {
+      if (utils.anyIsError(value)) {
+        return value;
+      }
+      var result = "";
+      if (value) {
+        if (value instanceof Array) {
+          value.forEach(function(line) {
+            if (result !== "") {
+              result += "\n";
+            }
+            result += line.replace(/<(?:.|\n)*?>/gm, "");
+          });
+        } else {
+          result = value.replace(/<(?:.|\n)*?>/gm, "");
+        }
+      }
+      return result;
+    };
+    exports.LEFT = function(text, number4) {
+      var someError = utils.anyError(text, number4);
+      if (someError) {
+        return someError;
+      }
+      text = utils.parseString(text);
+      number4 = number4 === void 0 ? 1 : number4;
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error || typeof text !== "string") {
+        return error62.value;
+      }
+      return text.substring(0, number4);
+    };
+    exports.LEN = function(text) {
+      if (arguments.length === 0) {
+        return error62.error;
+      }
+      if (text instanceof Error) {
+        return text;
+      }
+      if (Array.isArray(text)) {
+        return error62.value;
+      }
+      var textAsString = utils.parseString(text);
+      return textAsString.length;
+    };
+    exports.LOWER = function(text) {
+      if (arguments.length !== 1) {
+        return error62.value;
+      }
+      text = utils.parseString(text);
+      if (utils.anyIsError(text)) {
+        return text;
+      }
+      return text.toLowerCase();
+    };
+    exports.MID = function(text, start, number4) {
+      if (start === void 0 || start === null) {
+        return error62.value;
+      }
+      start = utils.parseNumber(start);
+      number4 = utils.parseNumber(number4);
+      if (utils.anyIsError(start, number4) || typeof text !== "string") {
+        return number4;
+      }
+      var begin2 = start - 1;
+      var end = begin2 + number4;
+      return text.substring(begin2, end);
+    };
+    exports.NUMBERVALUE = function(text, decimal_separator, group_separator) {
+      decimal_separator = typeof decimal_separator === "undefined" ? "." : decimal_separator;
+      group_separator = typeof group_separator === "undefined" ? "," : group_separator;
+      return Number(text.replace(decimal_separator, ".").replace(group_separator, ""));
+    };
+    exports.PRONETIC = function() {
+      throw new Error("PRONETIC is not implemented");
+    };
+    exports.PROPER = function(text) {
+      if (utils.anyIsError(text)) {
+        return text;
+      }
+      if (isNaN(text) && typeof text === "number") {
+        return error62.value;
+      }
+      text = utils.parseString(text);
+      return text.replace(/\w\S*/g, function(txt) {
+        return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
+      });
+    };
+    exports.REGEXEXTRACT = function(text, regular_expression) {
+      if (arguments.length < 2) {
+        return error62.na;
+      }
+      var match = text.match(new RegExp(regular_expression));
+      return match ? match[match.length > 1 ? match.length - 1 : 0] : null;
+    };
+    exports.REGEXMATCH = function(text, regular_expression, full) {
+      if (arguments.length < 2) {
+        return error62.na;
+      }
+      var match = text.match(new RegExp(regular_expression));
+      return full ? match : !!match;
+    };
+    exports.REGEXREPLACE = function(text, regular_expression, replacement) {
+      if (arguments.length < 3) {
+        return error62.na;
+      }
+      return text.replace(new RegExp(regular_expression), replacement);
+    };
+    exports.REPLACE = function(text, position3, length2, new_text) {
+      position3 = utils.parseNumber(position3);
+      length2 = utils.parseNumber(length2);
+      if (utils.anyIsError(position3, length2) || typeof text !== "string" || typeof new_text !== "string") {
+        return error62.value;
+      }
+      return text.substr(0, position3 - 1) + new_text + text.substr(position3 - 1 + length2);
+    };
+    exports.REPT = function(text, number4) {
+      var someError = utils.anyError(text, number4);
+      if (someError) {
+        return someError;
+      }
+      text = utils.parseString(text);
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return new Array(number4 + 1).join(text);
+    };
+    exports.RIGHT = function(text, number4) {
+      var someError = utils.anyError(text, number4);
+      if (someError) {
+        return someError;
+      }
+      text = utils.parseString(text);
+      number4 = number4 === void 0 ? 1 : number4;
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return text.substring(text.length - number4);
+    };
+    exports.SEARCH = function(find_text, within_text, position3) {
+      var foundAt;
+      if (typeof find_text !== "string" || typeof within_text !== "string") {
+        return error62.value;
+      }
+      position3 = position3 === void 0 ? 0 : position3;
+      foundAt = within_text.toLowerCase().indexOf(find_text.toLowerCase(), position3 - 1) + 1;
+      return foundAt === 0 ? error62.value : foundAt;
+    };
+    exports.SPLIT = function(text, separator) {
+      return text.split(separator);
+    };
+    exports.SUBSTITUTE = function(text, old_text, new_text, occurrence) {
+      if (arguments.length < 3) {
+        return error62.na;
+      }
+      if (!text || !old_text) {
+        return text;
+      } else if (occurrence === void 0) {
+        return text.split(old_text).join(new_text);
+      } else {
+        occurrence = Math.floor(Number(occurrence));
+        if (Number.isNaN(occurrence) || occurrence <= 0) {
+          return error62.value;
+        }
+        var index = 0;
+        var i = 0;
+        while (index > -1 && text.indexOf(old_text, index) > -1) {
+          index = text.indexOf(old_text, index + 1);
+          i++;
+          if (index > -1 && i === occurrence) {
+            return text.substring(0, index) + new_text + text.substring(index + old_text.length);
+          }
+        }
+        return text;
+      }
+    };
+    exports.T = function(value) {
+      if (value instanceof Error) {
+        return value;
+      }
+      return typeof value === "string" ? value : "";
+    };
+    exports.TEXT = function() {
+      throw new Error("TEXT is not implemented");
+    };
+    exports.TRIM = function(text) {
+      text = utils.parseString(text);
+      if (text instanceof Error) {
+        return text;
+      }
+      return text.replace(/\s+/g, " ").trim();
+    };
+    exports.UNICHAR = exports.CHAR;
+    exports.UNICODE = exports.CODE;
+    exports.UPPER = function(text) {
+      text = utils.parseString(text);
+      if (text instanceof Error) {
+        return text;
+      }
+      return text.toUpperCase();
+    };
+    exports.VALUE = function(num) {
+      var anyError = utils.anyError(num);
+      if (anyError) {
+        return anyError;
+      }
+      if (typeof num !== "string") {
+        return error62.value;
+      }
+      var isPercent = /(%)$/.test(num) || /^(%)/.test(num);
+      num = num.replace(/^[^0-9-]{0,3}/, "");
+      num = num.replace(/[^0-9]{0,3}$/, "");
+      num = num.replace(/[\ ,]/g, "");
+      if (num === "") {
+        return error62.value;
+      }
+      var output2 = Number(num);
+      if (isNaN(output2)) {
+        return error62.value;
+      }
+      output2 = output2 || 0;
+      if (isPercent) {
+        output2 = output2 * 0.01;
+      }
+      return output2;
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/jstat@1.9.6/node_modules/jstat/dist/jstat.js
+var require_jstat = __commonJS({
+  "../../../../node_modules/.pnpm/jstat@1.9.6/node_modules/jstat/dist/jstat.js"(exports, module) {
+    (function(window, factory) {
+      if (typeof exports === "object") {
+        module.exports = factory();
+      } else if (typeof define === "function" && define.amd) {
+        define(factory);
+      } else {
+        window.jStat = factory();
+      }
+    })(exports, function() {
+      var jStat = (function(Math2, undefined2) {
+        var concat = Array.prototype.concat;
+        var slice = Array.prototype.slice;
+        var toString = Object.prototype.toString;
+        function calcRdx(n, m) {
+          var val = n > m ? n : m;
+          return Math2.pow(
+            10,
+            17 - ~~(Math2.log(val > 0 ? val : -val) * Math2.LOG10E)
+          );
+        }
+        var isArray = Array.isArray || function isArray2(arg) {
+          return toString.call(arg) === "[object Array]";
+        };
+        function isFunction(arg) {
+          return toString.call(arg) === "[object Function]";
+        }
+        function isNumber2(num) {
+          return typeof num === "number" ? num - num === 0 : false;
+        }
+        function toVector(arr) {
+          return concat.apply([], arr);
+        }
+        function jStat2() {
+          return new jStat2._init(arguments);
+        }
+        jStat2.fn = jStat2.prototype;
+        jStat2._init = function _init(args) {
+          if (isArray(args[0])) {
+            if (isArray(args[0][0])) {
+              if (isFunction(args[1]))
+                args[0] = jStat2.map(args[0], args[1]);
+              for (var i = 0; i < args[0].length; i++)
+                this[i] = args[0][i];
+              this.length = args[0].length;
+            } else {
+              this[0] = isFunction(args[1]) ? jStat2.map(args[0], args[1]) : args[0];
+              this.length = 1;
+            }
+          } else if (isNumber2(args[0])) {
+            this[0] = jStat2.seq.apply(null, args);
+            this.length = 1;
+          } else if (args[0] instanceof jStat2) {
+            return jStat2(args[0].toArray());
+          } else {
+            this[0] = [];
+            this.length = 1;
+          }
+          return this;
+        };
+        jStat2._init.prototype = jStat2.prototype;
+        jStat2._init.constructor = jStat2;
+        jStat2.utils = {
+          calcRdx,
+          isArray,
+          isFunction,
+          isNumber: isNumber2,
+          toVector
+        };
+        jStat2._random_fn = Math2.random;
+        jStat2.setRandom = function setRandom(fn) {
+          if (typeof fn !== "function")
+            throw new TypeError("fn is not a function");
+          jStat2._random_fn = fn;
+        };
+        jStat2.extend = function extend2(obj) {
+          var i, j;
+          if (arguments.length === 1) {
+            for (j in obj)
+              jStat2[j] = obj[j];
+            return this;
+          }
+          for (i = 1; i < arguments.length; i++) {
+            for (j in arguments[i])
+              obj[j] = arguments[i][j];
+          }
+          return obj;
+        };
+        jStat2.rows = function rows(arr) {
+          return arr.length || 1;
+        };
+        jStat2.cols = function cols(arr) {
+          return arr[0].length || 1;
+        };
+        jStat2.dimensions = function dimensions(arr) {
+          return {
+            rows: jStat2.rows(arr),
+            cols: jStat2.cols(arr)
+          };
+        };
+        jStat2.row = function row(arr, index) {
+          if (isArray(index)) {
+            return index.map(function(i) {
+              return jStat2.row(arr, i);
+            });
+          }
+          return arr[index];
+        };
+        jStat2.rowa = function rowa(arr, i) {
+          return jStat2.row(arr, i);
+        };
+        jStat2.col = function col(arr, index) {
+          if (isArray(index)) {
+            var submat = jStat2.arange(arr.length).map(function() {
+              return new Array(index.length);
+            });
+            index.forEach(function(ind, i2) {
+              jStat2.arange(arr.length).forEach(function(j) {
+                submat[j][i2] = arr[j][ind];
+              });
+            });
+            return submat;
+          }
+          var column = new Array(arr.length);
+          for (var i = 0; i < arr.length; i++)
+            column[i] = [arr[i][index]];
+          return column;
+        };
+        jStat2.cola = function cola(arr, i) {
+          return jStat2.col(arr, i).map(function(a) {
+            return a[0];
+          });
+        };
+        jStat2.diag = function diag(arr) {
+          var nrow = jStat2.rows(arr);
+          var res = new Array(nrow);
+          for (var row = 0; row < nrow; row++)
+            res[row] = [arr[row][row]];
+          return res;
+        };
+        jStat2.antidiag = function antidiag(arr) {
+          var nrow = jStat2.rows(arr) - 1;
+          var res = new Array(nrow);
+          for (var i = 0; nrow >= 0; nrow--, i++)
+            res[i] = [arr[i][nrow]];
+          return res;
+        };
+        jStat2.transpose = function transpose(arr) {
+          var obj = [];
+          var objArr, rows, cols, j, i;
+          if (!isArray(arr[0]))
+            arr = [arr];
+          rows = arr.length;
+          cols = arr[0].length;
+          for (i = 0; i < cols; i++) {
+            objArr = new Array(rows);
+            for (j = 0; j < rows; j++)
+              objArr[j] = arr[j][i];
+            obj.push(objArr);
+          }
+          return obj.length === 1 ? obj[0] : obj;
+        };
+        jStat2.map = function map2(arr, func, toAlter) {
+          var row, nrow, ncol, res, col;
+          if (!isArray(arr[0]))
+            arr = [arr];
+          nrow = arr.length;
+          ncol = arr[0].length;
+          res = toAlter ? arr : new Array(nrow);
+          for (row = 0; row < nrow; row++) {
+            if (!res[row])
+              res[row] = new Array(ncol);
+            for (col = 0; col < ncol; col++)
+              res[row][col] = func(arr[row][col], row, col);
+          }
+          return res.length === 1 ? res[0] : res;
+        };
+        jStat2.cumreduce = function cumreduce(arr, func, toAlter) {
+          var row, nrow, ncol, res, col;
+          if (!isArray(arr[0]))
+            arr = [arr];
+          nrow = arr.length;
+          ncol = arr[0].length;
+          res = toAlter ? arr : new Array(nrow);
+          for (row = 0; row < nrow; row++) {
+            if (!res[row])
+              res[row] = new Array(ncol);
+            if (ncol > 0)
+              res[row][0] = arr[row][0];
+            for (col = 1; col < ncol; col++)
+              res[row][col] = func(res[row][col - 1], arr[row][col]);
+          }
+          return res.length === 1 ? res[0] : res;
+        };
+        jStat2.alter = function alter(arr, func) {
+          return jStat2.map(arr, func, true);
+        };
+        jStat2.create = function create2(rows, cols, func) {
+          var res = new Array(rows);
+          var i, j;
+          if (isFunction(cols)) {
+            func = cols;
+            cols = rows;
+          }
+          for (i = 0; i < rows; i++) {
+            res[i] = new Array(cols);
+            for (j = 0; j < cols; j++)
+              res[i][j] = func(i, j);
+          }
+          return res;
+        };
+        function retZero() {
+          return 0;
+        }
+        jStat2.zeros = function zeros(rows, cols) {
+          if (!isNumber2(cols))
+            cols = rows;
+          return jStat2.create(rows, cols, retZero);
+        };
+        function retOne() {
+          return 1;
+        }
+        jStat2.ones = function ones(rows, cols) {
+          if (!isNumber2(cols))
+            cols = rows;
+          return jStat2.create(rows, cols, retOne);
+        };
+        jStat2.rand = function rand(rows, cols) {
+          if (!isNumber2(cols))
+            cols = rows;
+          return jStat2.create(rows, cols, jStat2._random_fn);
+        };
+        function retIdent(i, j) {
+          return i === j ? 1 : 0;
+        }
+        jStat2.identity = function identity(rows, cols) {
+          if (!isNumber2(cols))
+            cols = rows;
+          return jStat2.create(rows, cols, retIdent);
+        };
+        jStat2.symmetric = function symmetric(arr) {
+          var size2 = arr.length;
+          var row, col;
+          if (arr.length !== arr[0].length)
+            return false;
+          for (row = 0; row < size2; row++) {
+            for (col = 0; col < size2; col++)
+              if (arr[col][row] !== arr[row][col])
+                return false;
+          }
+          return true;
+        };
+        jStat2.clear = function clear(arr) {
+          return jStat2.alter(arr, retZero);
+        };
+        jStat2.seq = function seq(min, max, length2, func) {
+          if (!isFunction(func))
+            func = false;
+          var arr = [];
+          var hival = calcRdx(min, max);
+          var step = (max * hival - min * hival) / ((length2 - 1) * hival);
+          var current = min;
+          var cnt;
+          for (cnt = 0; current <= max && cnt < length2; cnt++, current = (min * hival + step * hival * cnt) / hival) {
+            arr.push(func ? func(current, cnt) : current);
+          }
+          return arr;
+        };
+        jStat2.arange = function arange(start, end, step) {
+          var rl = [];
+          var i;
+          step = step || 1;
+          if (end === undefined2) {
+            end = start;
+            start = 0;
+          }
+          if (start === end || step === 0) {
+            return [];
+          }
+          if (start < end && step < 0) {
+            return [];
+          }
+          if (start > end && step > 0) {
+            return [];
+          }
+          if (step > 0) {
+            for (i = start; i < end; i += step) {
+              rl.push(i);
+            }
+          } else {
+            for (i = start; i > end; i += step) {
+              rl.push(i);
+            }
+          }
+          return rl;
+        };
+        jStat2.slice = /* @__PURE__ */ (function() {
+          function _slice(list, start, end, step) {
+            var i;
+            var rl = [];
+            var length2 = list.length;
+            if (start === undefined2 && end === undefined2 && step === undefined2) {
+              return jStat2.copy(list);
+            }
+            start = start || 0;
+            end = end || list.length;
+            start = start >= 0 ? start : length2 + start;
+            end = end >= 0 ? end : length2 + end;
+            step = step || 1;
+            if (start === end || step === 0) {
+              return [];
+            }
+            if (start < end && step < 0) {
+              return [];
+            }
+            if (start > end && step > 0) {
+              return [];
+            }
+            if (step > 0) {
+              for (i = start; i < end; i += step) {
+                rl.push(list[i]);
+              }
+            } else {
+              for (i = start; i > end; i += step) {
+                rl.push(list[i]);
+              }
+            }
+            return rl;
+          }
+          function slice2(list, rcSlice) {
+            var colSlice, rowSlice;
+            rcSlice = rcSlice || {};
+            if (isNumber2(rcSlice.row)) {
+              if (isNumber2(rcSlice.col))
+                return list[rcSlice.row][rcSlice.col];
+              var row = jStat2.rowa(list, rcSlice.row);
+              colSlice = rcSlice.col || {};
+              return _slice(row, colSlice.start, colSlice.end, colSlice.step);
+            }
+            if (isNumber2(rcSlice.col)) {
+              var col = jStat2.cola(list, rcSlice.col);
+              rowSlice = rcSlice.row || {};
+              return _slice(col, rowSlice.start, rowSlice.end, rowSlice.step);
+            }
+            rowSlice = rcSlice.row || {};
+            colSlice = rcSlice.col || {};
+            var rows = _slice(list, rowSlice.start, rowSlice.end, rowSlice.step);
+            return rows.map(function(row2) {
+              return _slice(row2, colSlice.start, colSlice.end, colSlice.step);
+            });
+          }
+          return slice2;
+        })();
+        jStat2.sliceAssign = function sliceAssign(A, rcSlice, B) {
+          var nl, ml;
+          if (isNumber2(rcSlice.row)) {
+            if (isNumber2(rcSlice.col))
+              return A[rcSlice.row][rcSlice.col] = B;
+            rcSlice.col = rcSlice.col || {};
+            rcSlice.col.start = rcSlice.col.start || 0;
+            rcSlice.col.end = rcSlice.col.end || A[0].length;
+            rcSlice.col.step = rcSlice.col.step || 1;
+            nl = jStat2.arange(
+              rcSlice.col.start,
+              Math2.min(A.length, rcSlice.col.end),
+              rcSlice.col.step
+            );
+            var m = rcSlice.row;
+            nl.forEach(function(n2, i) {
+              A[m][n2] = B[i];
+            });
+            return A;
+          }
+          if (isNumber2(rcSlice.col)) {
+            rcSlice.row = rcSlice.row || {};
+            rcSlice.row.start = rcSlice.row.start || 0;
+            rcSlice.row.end = rcSlice.row.end || A.length;
+            rcSlice.row.step = rcSlice.row.step || 1;
+            ml = jStat2.arange(
+              rcSlice.row.start,
+              Math2.min(A[0].length, rcSlice.row.end),
+              rcSlice.row.step
+            );
+            var n = rcSlice.col;
+            ml.forEach(function(m2, j) {
+              A[m2][n] = B[j];
+            });
+            return A;
+          }
+          if (B[0].length === undefined2) {
+            B = [B];
+          }
+          rcSlice.row.start = rcSlice.row.start || 0;
+          rcSlice.row.end = rcSlice.row.end || A.length;
+          rcSlice.row.step = rcSlice.row.step || 1;
+          rcSlice.col.start = rcSlice.col.start || 0;
+          rcSlice.col.end = rcSlice.col.end || A[0].length;
+          rcSlice.col.step = rcSlice.col.step || 1;
+          ml = jStat2.arange(
+            rcSlice.row.start,
+            Math2.min(A.length, rcSlice.row.end),
+            rcSlice.row.step
+          );
+          nl = jStat2.arange(
+            rcSlice.col.start,
+            Math2.min(A[0].length, rcSlice.col.end),
+            rcSlice.col.step
+          );
+          ml.forEach(function(m2, i) {
+            nl.forEach(function(n2, j) {
+              A[m2][n2] = B[i][j];
+            });
+          });
+          return A;
+        };
+        jStat2.diagonal = function diagonal(diagArray) {
+          var mat = jStat2.zeros(diagArray.length, diagArray.length);
+          diagArray.forEach(function(t, i) {
+            mat[i][i] = t;
+          });
+          return mat;
+        };
+        jStat2.copy = function copy(A) {
+          return A.map(function(row) {
+            if (isNumber2(row))
+              return row;
+            return row.map(function(t) {
+              return t;
+            });
+          });
+        };
+        var jProto = jStat2.prototype;
+        jProto.length = 0;
+        jProto.push = Array.prototype.push;
+        jProto.sort = Array.prototype.sort;
+        jProto.splice = Array.prototype.splice;
+        jProto.slice = Array.prototype.slice;
+        jProto.toArray = function toArray() {
+          return this.length > 1 ? slice.call(this) : slice.call(this)[0];
+        };
+        jProto.map = function map2(func, toAlter) {
+          return jStat2(jStat2.map(this, func, toAlter));
+        };
+        jProto.cumreduce = function cumreduce(func, toAlter) {
+          return jStat2(jStat2.cumreduce(this, func, toAlter));
+        };
+        jProto.alter = function alter(func) {
+          jStat2.alter(this, func);
+          return this;
+        };
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jProto[passfunc] = function(func) {
+              var self = this, results;
+              if (func) {
+                setTimeout(function() {
+                  func.call(self, jProto[passfunc].call(self));
+                });
+                return this;
+              }
+              results = jStat2[passfunc](this);
+              return isArray(results) ? jStat2(results) : results;
+            };
+          })(funcs[i]);
+        })("transpose clear symmetric rows cols dimensions diag antidiag".split(" "));
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jProto[passfunc] = function(index, func) {
+              var self = this;
+              if (func) {
+                setTimeout(function() {
+                  func.call(self, jProto[passfunc].call(self, index));
+                });
+                return this;
+              }
+              return jStat2(jStat2[passfunc](this, index));
+            };
+          })(funcs[i]);
+        })("row col".split(" "));
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jProto[passfunc] = function() {
+              return jStat2(jStat2[passfunc].apply(null, arguments));
+            };
+          })(funcs[i]);
+        })("create zeros ones rand identity".split(" "));
+        return jStat2;
+      })(Math);
+      (function(jStat2, Math2) {
+        var isFunction = jStat2.utils.isFunction;
+        function ascNum(a, b) {
+          return a - b;
+        }
+        function clip2(arg, min, max) {
+          return Math2.max(min, Math2.min(arg, max));
+        }
+        jStat2.sum = function sum(arr) {
+          var sum2 = 0;
+          var i = arr.length;
+          while (--i >= 0)
+            sum2 += arr[i];
+          return sum2;
+        };
+        jStat2.sumsqrd = function sumsqrd(arr) {
+          var sum = 0;
+          var i = arr.length;
+          while (--i >= 0)
+            sum += arr[i] * arr[i];
+          return sum;
+        };
+        jStat2.sumsqerr = function sumsqerr(arr) {
+          var mean = jStat2.mean(arr);
+          var sum = 0;
+          var i = arr.length;
+          var tmp;
+          while (--i >= 0) {
+            tmp = arr[i] - mean;
+            sum += tmp * tmp;
+          }
+          return sum;
+        };
+        jStat2.sumrow = function sumrow(arr) {
+          var sum = 0;
+          var i = arr.length;
+          while (--i >= 0)
+            sum += arr[i];
+          return sum;
+        };
+        jStat2.product = function product(arr) {
+          var prod = 1;
+          var i = arr.length;
+          while (--i >= 0)
+            prod *= arr[i];
+          return prod;
+        };
+        jStat2.min = function min(arr) {
+          var low = arr[0];
+          var i = 0;
+          while (++i < arr.length)
+            if (arr[i] < low)
+              low = arr[i];
+          return low;
+        };
+        jStat2.max = function max(arr) {
+          var high = arr[0];
+          var i = 0;
+          while (++i < arr.length)
+            if (arr[i] > high)
+              high = arr[i];
+          return high;
+        };
+        jStat2.unique = function unique(arr) {
+          var hash2 = {}, _arr = [];
+          for (var i = 0; i < arr.length; i++) {
+            if (!hash2[arr[i]]) {
+              hash2[arr[i]] = true;
+              _arr.push(arr[i]);
+            }
+          }
+          return _arr;
+        };
+        jStat2.mean = function mean(arr) {
+          return jStat2.sum(arr) / arr.length;
+        };
+        jStat2.meansqerr = function meansqerr(arr) {
+          return jStat2.sumsqerr(arr) / arr.length;
+        };
+        jStat2.geomean = function geomean(arr) {
+          var logs = arr.map(Math2.log);
+          var meanOfLogs = jStat2.mean(logs);
+          return Math2.exp(meanOfLogs);
+        };
+        jStat2.median = function median(arr) {
+          var arrlen = arr.length;
+          var _arr = arr.slice().sort(ascNum);
+          return !(arrlen & 1) ? (_arr[arrlen / 2 - 1] + _arr[arrlen / 2]) / 2 : _arr[arrlen / 2 | 0];
+        };
+        jStat2.cumsum = function cumsum(arr) {
+          return jStat2.cumreduce(arr, function(a, b) {
+            return a + b;
+          });
+        };
+        jStat2.cumprod = function cumprod(arr) {
+          return jStat2.cumreduce(arr, function(a, b) {
+            return a * b;
+          });
+        };
+        jStat2.diff = function diff(arr) {
+          var diffs = [];
+          var arrLen = arr.length;
+          var i;
+          for (i = 1; i < arrLen; i++)
+            diffs.push(arr[i] - arr[i - 1]);
+          return diffs;
+        };
+        jStat2.rank = function(arr) {
+          var i;
+          var distinctNumbers = [];
+          var numberCounts = {};
+          for (i = 0; i < arr.length; i++) {
+            var number4 = arr[i];
+            if (numberCounts[number4]) {
+              numberCounts[number4]++;
+            } else {
+              numberCounts[number4] = 1;
+              distinctNumbers.push(number4);
+            }
+          }
+          var sortedDistinctNumbers = distinctNumbers.sort(ascNum);
+          var numberRanks = {};
+          var currentRank = 1;
+          for (i = 0; i < sortedDistinctNumbers.length; i++) {
+            var number4 = sortedDistinctNumbers[i];
+            var count = numberCounts[number4];
+            var first = currentRank;
+            var last = currentRank + count - 1;
+            var rank = (first + last) / 2;
+            numberRanks[number4] = rank;
+            currentRank += count;
+          }
+          return arr.map(function(number5) {
+            return numberRanks[number5];
+          });
+        };
+        jStat2.mode = function mode(arr) {
+          var arrLen = arr.length;
+          var _arr = arr.slice().sort(ascNum);
+          var count = 1;
+          var maxCount = 0;
+          var numMaxCount = 0;
+          var mode_arr = [];
+          var i;
+          for (i = 0; i < arrLen; i++) {
+            if (_arr[i] === _arr[i + 1]) {
+              count++;
+            } else {
+              if (count > maxCount) {
+                mode_arr = [_arr[i]];
+                maxCount = count;
+                numMaxCount = 0;
+              } else if (count === maxCount) {
+                mode_arr.push(_arr[i]);
+                numMaxCount++;
+              }
+              count = 1;
+            }
+          }
+          return numMaxCount === 0 ? mode_arr[0] : mode_arr;
+        };
+        jStat2.range = function range2(arr) {
+          return jStat2.max(arr) - jStat2.min(arr);
+        };
+        jStat2.variance = function variance(arr, flag) {
+          return jStat2.sumsqerr(arr) / (arr.length - (flag ? 1 : 0));
+        };
+        jStat2.pooledvariance = function pooledvariance(arr) {
+          var sumsqerr = arr.reduce(function(a, samples) {
+            return a + jStat2.sumsqerr(samples);
+          }, 0);
+          var count = arr.reduce(function(a, samples) {
+            return a + samples.length;
+          }, 0);
+          return sumsqerr / (count - arr.length);
+        };
+        jStat2.deviation = function(arr) {
+          var mean = jStat2.mean(arr);
+          var arrlen = arr.length;
+          var dev = new Array(arrlen);
+          for (var i = 0; i < arrlen; i++) {
+            dev[i] = arr[i] - mean;
+          }
+          return dev;
+        };
+        jStat2.stdev = function stdev(arr, flag) {
+          return Math2.sqrt(jStat2.variance(arr, flag));
+        };
+        jStat2.pooledstdev = function pooledstdev(arr) {
+          return Math2.sqrt(jStat2.pooledvariance(arr));
+        };
+        jStat2.meandev = function meandev(arr) {
+          var mean = jStat2.mean(arr);
+          var a = [];
+          for (var i = arr.length - 1; i >= 0; i--) {
+            a.push(Math2.abs(arr[i] - mean));
+          }
+          return jStat2.mean(a);
+        };
+        jStat2.meddev = function meddev(arr) {
+          var median = jStat2.median(arr);
+          var a = [];
+          for (var i = arr.length - 1; i >= 0; i--) {
+            a.push(Math2.abs(arr[i] - median));
+          }
+          return jStat2.median(a);
+        };
+        jStat2.coeffvar = function coeffvar(arr) {
+          return jStat2.stdev(arr) / jStat2.mean(arr);
+        };
+        jStat2.quartiles = function quartiles(arr) {
+          var arrlen = arr.length;
+          var _arr = arr.slice().sort(ascNum);
+          return [
+            _arr[Math2.round(arrlen / 4) - 1],
+            _arr[Math2.round(arrlen / 2) - 1],
+            _arr[Math2.round(arrlen * 3 / 4) - 1]
+          ];
+        };
+        jStat2.quantiles = function quantiles(arr, quantilesArray, alphap, betap) {
+          var sortedArray = arr.slice().sort(ascNum);
+          var quantileVals = [quantilesArray.length];
+          var n = arr.length;
+          var i, p, m, aleph, k, gamma;
+          if (typeof alphap === "undefined")
+            alphap = 3 / 8;
+          if (typeof betap === "undefined")
+            betap = 3 / 8;
+          for (i = 0; i < quantilesArray.length; i++) {
+            p = quantilesArray[i];
+            m = alphap + p * (1 - alphap - betap);
+            aleph = n * p + m;
+            k = Math2.floor(clip2(aleph, 1, n - 1));
+            gamma = clip2(aleph - k, 0, 1);
+            quantileVals[i] = (1 - gamma) * sortedArray[k - 1] + gamma * sortedArray[k];
+          }
+          return quantileVals;
+        };
+        jStat2.percentile = function percentile(arr, k, exclusive) {
+          var _arr = arr.slice().sort(ascNum);
+          var realIndex = k * (_arr.length + (exclusive ? 1 : -1)) + (exclusive ? 0 : 1);
+          var index = parseInt(realIndex);
+          var frac = realIndex - index;
+          if (index + 1 < _arr.length) {
+            return _arr[index - 1] + frac * (_arr[index] - _arr[index - 1]);
+          } else {
+            return _arr[index - 1];
+          }
+        };
+        jStat2.percentileOfScore = function percentileOfScore(arr, score, kind) {
+          var counter = 0;
+          var len = arr.length;
+          var strict = false;
+          var value, i;
+          if (kind === "strict")
+            strict = true;
+          for (i = 0; i < len; i++) {
+            value = arr[i];
+            if (strict && value < score || !strict && value <= score) {
+              counter++;
+            }
+          }
+          return counter / len;
+        };
+        jStat2.histogram = function histogram(arr, binCnt) {
+          binCnt = binCnt || 4;
+          var first = jStat2.min(arr);
+          var binWidth = (jStat2.max(arr) - first) / binCnt;
+          var len = arr.length;
+          var bins = [];
+          var i;
+          for (i = 0; i < binCnt; i++)
+            bins[i] = 0;
+          for (i = 0; i < len; i++)
+            bins[Math2.min(Math2.floor((arr[i] - first) / binWidth), binCnt - 1)] += 1;
+          return bins;
+        };
+        jStat2.covariance = function covariance(arr1, arr2) {
+          var u = jStat2.mean(arr1);
+          var v = jStat2.mean(arr2);
+          var arr1Len = arr1.length;
+          var sq_dev = new Array(arr1Len);
+          var i;
+          for (i = 0; i < arr1Len; i++)
+            sq_dev[i] = (arr1[i] - u) * (arr2[i] - v);
+          return jStat2.sum(sq_dev) / (arr1Len - 1);
+        };
+        jStat2.corrcoeff = function corrcoeff(arr1, arr2) {
+          return jStat2.covariance(arr1, arr2) / jStat2.stdev(arr1, 1) / jStat2.stdev(arr2, 1);
+        };
+        jStat2.spearmancoeff = function(arr1, arr2) {
+          arr1 = jStat2.rank(arr1);
+          arr2 = jStat2.rank(arr2);
+          return jStat2.corrcoeff(arr1, arr2);
+        };
+        jStat2.stanMoment = function stanMoment(arr, n) {
+          var mu = jStat2.mean(arr);
+          var sigma = jStat2.stdev(arr);
+          var len = arr.length;
+          var skewSum = 0;
+          for (var i = 0; i < len; i++)
+            skewSum += Math2.pow((arr[i] - mu) / sigma, n);
+          return skewSum / arr.length;
+        };
+        jStat2.skewness = function skewness(arr) {
+          return jStat2.stanMoment(arr, 3);
+        };
+        jStat2.kurtosis = function kurtosis(arr) {
+          return jStat2.stanMoment(arr, 4) - 3;
+        };
+        var jProto = jStat2.prototype;
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jProto[passfunc] = function(fullbool, func) {
+              var arr = [];
+              var i2 = 0;
+              var tmpthis = this;
+              if (isFunction(fullbool)) {
+                func = fullbool;
+                fullbool = false;
+              }
+              if (func) {
+                setTimeout(function() {
+                  func.call(tmpthis, jProto[passfunc].call(tmpthis, fullbool));
+                });
+                return this;
+              }
+              if (this.length > 1) {
+                tmpthis = fullbool === true ? this : this.transpose();
+                for (; i2 < tmpthis.length; i2++)
+                  arr[i2] = jStat2[passfunc](tmpthis[i2]);
+                return arr;
+              }
+              return jStat2[passfunc](this[0], fullbool);
+            };
+          })(funcs[i]);
+        })("cumsum cumprod".split(" "));
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jProto[passfunc] = function(fullbool, func) {
+              var arr = [];
+              var i2 = 0;
+              var tmpthis = this;
+              if (isFunction(fullbool)) {
+                func = fullbool;
+                fullbool = false;
+              }
+              if (func) {
+                setTimeout(function() {
+                  func.call(tmpthis, jProto[passfunc].call(tmpthis, fullbool));
+                });
+                return this;
+              }
+              if (this.length > 1) {
+                if (passfunc !== "sumrow")
+                  tmpthis = fullbool === true ? this : this.transpose();
+                for (; i2 < tmpthis.length; i2++)
+                  arr[i2] = jStat2[passfunc](tmpthis[i2]);
+                return fullbool === true ? jStat2[passfunc](jStat2.utils.toVector(arr)) : arr;
+              }
+              return jStat2[passfunc](this[0], fullbool);
+            };
+          })(funcs[i]);
+        })("sum sumsqrd sumsqerr sumrow product min max unique mean meansqerr geomean median diff rank mode range variance deviation stdev meandev meddev coeffvar quartiles histogram skewness kurtosis".split(" "));
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jProto[passfunc] = function() {
+              var arr = [];
+              var i2 = 0;
+              var tmpthis = this;
+              var args = Array.prototype.slice.call(arguments);
+              var callbackFunction;
+              if (isFunction(args[args.length - 1])) {
+                callbackFunction = args[args.length - 1];
+                var argsToPass = args.slice(0, args.length - 1);
+                setTimeout(function() {
+                  callbackFunction.call(
+                    tmpthis,
+                    jProto[passfunc].apply(tmpthis, argsToPass)
+                  );
+                });
+                return this;
+              } else {
+                callbackFunction = void 0;
+                var curriedFunction = function curriedFunction2(vector) {
+                  return jStat2[passfunc].apply(tmpthis, [vector].concat(args));
+                };
+              }
+              if (this.length > 1) {
+                tmpthis = tmpthis.transpose();
+                for (; i2 < tmpthis.length; i2++)
+                  arr[i2] = curriedFunction(tmpthis[i2]);
+                return arr;
+              }
+              return curriedFunction(this[0]);
+            };
+          })(funcs[i]);
+        })("quantiles percentileOfScore".split(" "));
+      })(jStat, Math);
+      (function(jStat2, Math2) {
+        jStat2.gammaln = function gammaln(x) {
+          var j = 0;
+          var cof = [
+            76.18009172947146,
+            -86.50532032941678,
+            24.01409824083091,
+            -1.231739572450155,
+            0.001208650973866179,
+            -5395239384953e-18
+          ];
+          var ser = 1.000000000190015;
+          var xx, y, tmp;
+          tmp = (y = xx = x) + 5.5;
+          tmp -= (xx + 0.5) * Math2.log(tmp);
+          for (; j < 6; j++)
+            ser += cof[j] / ++y;
+          return Math2.log(2.5066282746310007 * ser / xx) - tmp;
+        };
+        jStat2.loggam = function loggam(x) {
+          var x0, x2, xp, gl, gl0;
+          var k, n;
+          var a = [
+            0.08333333333333333,
+            -0.002777777777777778,
+            7936507936507937e-19,
+            -5952380952380952e-19,
+            8417508417508418e-19,
+            -0.001917526917526918,
+            0.00641025641025641,
+            -0.02955065359477124,
+            0.1796443723688307,
+            -1.3924322169059
+          ];
+          x0 = x;
+          n = 0;
+          if (x == 1 || x == 2) {
+            return 0;
+          }
+          if (x <= 7) {
+            n = Math2.floor(7 - x);
+            x0 = x + n;
+          }
+          x2 = 1 / (x0 * x0);
+          xp = 2 * Math2.PI;
+          gl0 = a[9];
+          for (k = 8; k >= 0; k--) {
+            gl0 *= x2;
+            gl0 += a[k];
+          }
+          gl = gl0 / x0 + 0.5 * Math2.log(xp) + (x0 - 0.5) * Math2.log(x0) - x0;
+          if (x <= 7) {
+            for (k = 1; k <= n; k++) {
+              gl -= Math2.log(x0 - 1);
+              x0 -= 1;
+            }
+          }
+          return gl;
+        };
+        jStat2.gammafn = function gammafn(x) {
+          var p = [
+            -1.716185138865495,
+            24.76565080557592,
+            -379.80425647094563,
+            629.3311553128184,
+            866.9662027904133,
+            -31451.272968848367,
+            -36144.413418691176,
+            66456.14382024054
+          ];
+          var q = [
+            -30.8402300119739,
+            315.35062697960416,
+            -1015.1563674902192,
+            -3107.771671572311,
+            22538.11842098015,
+            4755.846277527881,
+            -134659.9598649693,
+            -115132.2596755535
+          ];
+          var fact = false;
+          var n = 0;
+          var xden = 0;
+          var xnum = 0;
+          var y = x;
+          var i, z2, yi, res;
+          if (x > 171.6243769536076) {
+            return Infinity;
+          }
+          if (y <= 0) {
+            res = y % 1 + 36e-17;
+            if (res) {
+              fact = (!(y & 1) ? 1 : -1) * Math2.PI / Math2.sin(Math2.PI * res);
+              y = 1 - y;
+            } else {
+              return Infinity;
+            }
+          }
+          yi = y;
+          if (y < 1) {
+            z2 = y++;
+          } else {
+            z2 = (y -= n = (y | 0) - 1) - 1;
+          }
+          for (i = 0; i < 8; ++i) {
+            xnum = (xnum + p[i]) * z2;
+            xden = xden * z2 + q[i];
+          }
+          res = xnum / xden + 1;
+          if (yi < y) {
+            res /= yi;
+          } else if (yi > y) {
+            for (i = 0; i < n; ++i) {
+              res *= y;
+              y++;
+            }
+          }
+          if (fact) {
+            res = fact / res;
+          }
+          return res;
+        };
+        jStat2.gammap = function gammap(a, x) {
+          return jStat2.lowRegGamma(a, x) * jStat2.gammafn(a);
+        };
+        jStat2.lowRegGamma = function lowRegGamma(a, x) {
+          var aln = jStat2.gammaln(a);
+          var ap = a;
+          var sum = 1 / a;
+          var del = sum;
+          var b = x + 1 - a;
+          var c = 1 / 1e-30;
+          var d = 1 / b;
+          var h = d;
+          var i = 1;
+          var ITMAX = -~(Math2.log(a >= 1 ? a : 1 / a) * 8.5 + a * 0.4 + 17);
+          var an;
+          if (x < 0 || a <= 0) {
+            return NaN;
+          } else if (x < a + 1) {
+            for (; i <= ITMAX; i++) {
+              sum += del *= x / ++ap;
+            }
+            return sum * Math2.exp(-x + a * Math2.log(x) - aln);
+          }
+          for (; i <= ITMAX; i++) {
+            an = -i * (i - a);
+            b += 2;
+            d = an * d + b;
+            c = b + an / c;
+            d = 1 / d;
+            h *= d * c;
+          }
+          return 1 - h * Math2.exp(-x + a * Math2.log(x) - aln);
+        };
+        jStat2.factorialln = function factorialln(n) {
+          return n < 0 ? NaN : jStat2.gammaln(n + 1);
+        };
+        jStat2.factorial = function factorial(n) {
+          return n < 0 ? NaN : jStat2.gammafn(n + 1);
+        };
+        jStat2.combination = function combination(n, m) {
+          return n > 170 || m > 170 ? Math2.exp(jStat2.combinationln(n, m)) : jStat2.factorial(n) / jStat2.factorial(m) / jStat2.factorial(n - m);
+        };
+        jStat2.combinationln = function combinationln(n, m) {
+          return jStat2.factorialln(n) - jStat2.factorialln(m) - jStat2.factorialln(n - m);
+        };
+        jStat2.permutation = function permutation(n, m) {
+          return jStat2.factorial(n) / jStat2.factorial(n - m);
+        };
+        jStat2.betafn = function betafn(x, y) {
+          if (x <= 0 || y <= 0)
+            return void 0;
+          return x + y > 170 ? Math2.exp(jStat2.betaln(x, y)) : jStat2.gammafn(x) * jStat2.gammafn(y) / jStat2.gammafn(x + y);
+        };
+        jStat2.betaln = function betaln(x, y) {
+          return jStat2.gammaln(x) + jStat2.gammaln(y) - jStat2.gammaln(x + y);
+        };
+        jStat2.betacf = function betacf(x, a, b) {
+          var fpmin = 1e-30;
+          var m = 1;
+          var qab = a + b;
+          var qap = a + 1;
+          var qam = a - 1;
+          var c = 1;
+          var d = 1 - qab * x / qap;
+          var m2, aa, del, h;
+          if (Math2.abs(d) < fpmin)
+            d = fpmin;
+          d = 1 / d;
+          h = d;
+          for (; m <= 100; m++) {
+            m2 = 2 * m;
+            aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+            d = 1 + aa * d;
+            if (Math2.abs(d) < fpmin)
+              d = fpmin;
+            c = 1 + aa / c;
+            if (Math2.abs(c) < fpmin)
+              c = fpmin;
+            d = 1 / d;
+            h *= d * c;
+            aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+            d = 1 + aa * d;
+            if (Math2.abs(d) < fpmin)
+              d = fpmin;
+            c = 1 + aa / c;
+            if (Math2.abs(c) < fpmin)
+              c = fpmin;
+            d = 1 / d;
+            del = d * c;
+            h *= del;
+            if (Math2.abs(del - 1) < 3e-7)
+              break;
+          }
+          return h;
+        };
+        jStat2.gammapinv = function gammapinv(p, a) {
+          var j = 0;
+          var a1 = a - 1;
+          var EPS = 1e-8;
+          var gln = jStat2.gammaln(a);
+          var x, err, t, u, pp, lna1, afac;
+          if (p >= 1)
+            return Math2.max(100, a + 100 * Math2.sqrt(a));
+          if (p <= 0)
+            return 0;
+          if (a > 1) {
+            lna1 = Math2.log(a1);
+            afac = Math2.exp(a1 * (lna1 - 1) - gln);
+            pp = p < 0.5 ? p : 1 - p;
+            t = Math2.sqrt(-2 * Math2.log(pp));
+            x = (2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t;
+            if (p < 0.5)
+              x = -x;
+            x = Math2.max(
+              1e-3,
+              a * Math2.pow(1 - 1 / (9 * a) - x / (3 * Math2.sqrt(a)), 3)
+            );
+          } else {
+            t = 1 - a * (0.253 + a * 0.12);
+            if (p < t)
+              x = Math2.pow(p / t, 1 / a);
+            else
+              x = 1 - Math2.log(1 - (p - t) / (1 - t));
+          }
+          for (; j < 12; j++) {
+            if (x <= 0)
+              return 0;
+            err = jStat2.lowRegGamma(a, x) - p;
+            if (a > 1)
+              t = afac * Math2.exp(-(x - a1) + a1 * (Math2.log(x) - lna1));
+            else
+              t = Math2.exp(-x + a1 * Math2.log(x) - gln);
+            u = err / t;
+            x -= t = u / (1 - 0.5 * Math2.min(1, u * ((a - 1) / x - 1)));
+            if (x <= 0)
+              x = 0.5 * (x + t);
+            if (Math2.abs(t) < EPS * x)
+              break;
+          }
+          return x;
+        };
+        jStat2.erf = function erf(x) {
+          var cof = [
+            -1.3026537197817094,
+            0.6419697923564902,
+            0.019476473204185836,
+            -0.00956151478680863,
+            -946595344482036e-18,
+            366839497852761e-18,
+            42523324806907e-18,
+            -20278578112534e-18,
+            -1624290004647e-18,
+            130365583558e-17,
+            15626441722e-18,
+            -85238095915e-18,
+            6529054439e-18,
+            5059343495e-18,
+            -991364156e-18,
+            -227365122e-18,
+            96467911e-18,
+            2394038e-18,
+            -6886027e-18,
+            894487e-18,
+            313092e-18,
+            -112708e-18,
+            381e-18,
+            7106e-18,
+            -1523e-18,
+            -94e-18,
+            121e-18,
+            -28e-18
+          ];
+          var j = cof.length - 1;
+          var isneg = false;
+          var d = 0;
+          var dd = 0;
+          var t, ty, tmp, res;
+          if (x < 0) {
+            x = -x;
+            isneg = true;
+          }
+          t = 2 / (2 + x);
+          ty = 4 * t - 2;
+          for (; j > 0; j--) {
+            tmp = d;
+            d = ty * d - dd + cof[j];
+            dd = tmp;
+          }
+          res = t * Math2.exp(-x * x + 0.5 * (cof[0] + ty * d) - dd);
+          return isneg ? res - 1 : 1 - res;
+        };
+        jStat2.erfc = function erfc(x) {
+          return 1 - jStat2.erf(x);
+        };
+        jStat2.erfcinv = function erfcinv(p) {
+          var j = 0;
+          var x, err, t, pp;
+          if (p >= 2)
+            return -100;
+          if (p <= 0)
+            return 100;
+          pp = p < 1 ? p : 2 - p;
+          t = Math2.sqrt(-2 * Math2.log(pp / 2));
+          x = -0.70711 * ((2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t);
+          for (; j < 2; j++) {
+            err = jStat2.erfc(x) - pp;
+            x += err / (1.1283791670955126 * Math2.exp(-x * x) - x * err);
+          }
+          return p < 1 ? x : -x;
+        };
+        jStat2.ibetainv = function ibetainv(p, a, b) {
+          var EPS = 1e-8;
+          var a1 = a - 1;
+          var b1 = b - 1;
+          var j = 0;
+          var lna, lnb, pp, t, u, err, x, al, h, w, afac;
+          if (p <= 0)
+            return 0;
+          if (p >= 1)
+            return 1;
+          if (a >= 1 && b >= 1) {
+            pp = p < 0.5 ? p : 1 - p;
+            t = Math2.sqrt(-2 * Math2.log(pp));
+            x = (2.30753 + t * 0.27061) / (1 + t * (0.99229 + t * 0.04481)) - t;
+            if (p < 0.5)
+              x = -x;
+            al = (x * x - 3) / 6;
+            h = 2 / (1 / (2 * a - 1) + 1 / (2 * b - 1));
+            w = x * Math2.sqrt(al + h) / h - (1 / (2 * b - 1) - 1 / (2 * a - 1)) * (al + 5 / 6 - 2 / (3 * h));
+            x = a / (a + b * Math2.exp(2 * w));
+          } else {
+            lna = Math2.log(a / (a + b));
+            lnb = Math2.log(b / (a + b));
+            t = Math2.exp(a * lna) / a;
+            u = Math2.exp(b * lnb) / b;
+            w = t + u;
+            if (p < t / w)
+              x = Math2.pow(a * w * p, 1 / a);
+            else
+              x = 1 - Math2.pow(b * w * (1 - p), 1 / b);
+          }
+          afac = -jStat2.gammaln(a) - jStat2.gammaln(b) + jStat2.gammaln(a + b);
+          for (; j < 10; j++) {
+            if (x === 0 || x === 1)
+              return x;
+            err = jStat2.ibeta(x, a, b) - p;
+            t = Math2.exp(a1 * Math2.log(x) + b1 * Math2.log(1 - x) + afac);
+            u = err / t;
+            x -= t = u / (1 - 0.5 * Math2.min(1, u * (a1 / x - b1 / (1 - x))));
+            if (x <= 0)
+              x = 0.5 * (x + t);
+            if (x >= 1)
+              x = 0.5 * (x + t + 1);
+            if (Math2.abs(t) < EPS * x && j > 0)
+              break;
+          }
+          return x;
+        };
+        jStat2.ibeta = function ibeta(x, a, b) {
+          var bt = x === 0 || x === 1 ? 0 : Math2.exp(jStat2.gammaln(a + b) - jStat2.gammaln(a) - jStat2.gammaln(b) + a * Math2.log(x) + b * Math2.log(1 - x));
+          if (x < 0 || x > 1)
+            return false;
+          if (x < (a + 1) / (a + b + 2))
+            return bt * jStat2.betacf(x, a, b) / a;
+          return 1 - bt * jStat2.betacf(1 - x, b, a) / b;
+        };
+        jStat2.randn = function randn(n, m) {
+          var u, v, x, y, q;
+          if (!m)
+            m = n;
+          if (n)
+            return jStat2.create(n, m, function() {
+              return jStat2.randn();
+            });
+          do {
+            u = jStat2._random_fn();
+            v = 1.7156 * (jStat2._random_fn() - 0.5);
+            x = u - 0.449871;
+            y = Math2.abs(v) + 0.386595;
+            q = x * x + y * (0.196 * y - 0.25472 * x);
+          } while (q > 0.27597 && (q > 0.27846 || v * v > -4 * Math2.log(u) * u * u));
+          return v / u;
+        };
+        jStat2.randg = function randg(shape, n, m) {
+          var oalph = shape;
+          var a1, a2, u, v, x, mat;
+          if (!m)
+            m = n;
+          if (!shape)
+            shape = 1;
+          if (n) {
+            mat = jStat2.zeros(n, m);
+            mat.alter(function() {
+              return jStat2.randg(shape);
+            });
+            return mat;
+          }
+          if (shape < 1)
+            shape += 1;
+          a1 = shape - 1 / 3;
+          a2 = 1 / Math2.sqrt(9 * a1);
+          do {
+            do {
+              x = jStat2.randn();
+              v = 1 + a2 * x;
+            } while (v <= 0);
+            v = v * v * v;
+            u = jStat2._random_fn();
+          } while (u > 1 - 0.331 * Math2.pow(x, 4) && Math2.log(u) > 0.5 * x * x + a1 * (1 - v + Math2.log(v)));
+          if (shape == oalph)
+            return a1 * v;
+          do {
+            u = jStat2._random_fn();
+          } while (u === 0);
+          return Math2.pow(u, 1 / oalph) * a1 * v;
+        };
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jStat2.fn[passfunc] = function() {
+              return jStat2(
+                jStat2.map(this, function(value) {
+                  return jStat2[passfunc](value);
+                })
+              );
+            };
+          })(funcs[i]);
+        })("gammaln gammafn factorial factorialln".split(" "));
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jStat2.fn[passfunc] = function() {
+              return jStat2(jStat2[passfunc].apply(null, arguments));
+            };
+          })(funcs[i]);
+        })("randn".split(" "));
+      })(jStat, Math);
+      (function(jStat2, Math2) {
+        (function(list) {
+          for (var i = 0; i < list.length; i++) (function(func) {
+            jStat2[func] = function f(a, b, c) {
+              if (!(this instanceof f))
+                return new f(a, b, c);
+              this._a = a;
+              this._b = b;
+              this._c = c;
+              return this;
+            };
+            jStat2.fn[func] = function(a, b, c) {
+              var newthis = jStat2[func](a, b, c);
+              newthis.data = this;
+              return newthis;
+            };
+            jStat2[func].prototype.sample = function(arr) {
+              var a = this._a;
+              var b = this._b;
+              var c = this._c;
+              if (arr)
+                return jStat2.alter(arr, function() {
+                  return jStat2[func].sample(a, b, c);
+                });
+              else
+                return jStat2[func].sample(a, b, c);
+            };
+            (function(vals) {
+              for (var i2 = 0; i2 < vals.length; i2++) (function(fnfunc) {
+                jStat2[func].prototype[fnfunc] = function(x) {
+                  var a = this._a;
+                  var b = this._b;
+                  var c = this._c;
+                  if (!x && x !== 0)
+                    x = this.data;
+                  if (typeof x !== "number") {
+                    return jStat2.fn.map.call(x, function(x2) {
+                      return jStat2[func][fnfunc](x2, a, b, c);
+                    });
+                  }
+                  return jStat2[func][fnfunc](x, a, b, c);
+                };
+              })(vals[i2]);
+            })("pdf cdf inv".split(" "));
+            (function(vals) {
+              for (var i2 = 0; i2 < vals.length; i2++) (function(fnfunc) {
+                jStat2[func].prototype[fnfunc] = function() {
+                  return jStat2[func][fnfunc](this._a, this._b, this._c);
+                };
+              })(vals[i2]);
+            })("mean median mode variance".split(" "));
+          })(list[i]);
+        })("beta centralF cauchy chisquare exponential gamma invgamma kumaraswamy laplace lognormal noncentralt normal pareto studentt weibull uniform binomial negbin hypgeom poisson triangular tukey arcsine".split(" "));
+        jStat2.extend(jStat2.beta, {
+          pdf: function pdf(x, alpha, beta) {
+            if (x > 1 || x < 0)
+              return 0;
+            if (alpha == 1 && beta == 1)
+              return 1;
+            if (alpha < 512 && beta < 512) {
+              return Math2.pow(x, alpha - 1) * Math2.pow(1 - x, beta - 1) / jStat2.betafn(alpha, beta);
+            } else {
+              return Math2.exp((alpha - 1) * Math2.log(x) + (beta - 1) * Math2.log(1 - x) - jStat2.betaln(alpha, beta));
+            }
+          },
+          cdf: function cdf(x, alpha, beta) {
+            return x > 1 || x < 0 ? (x > 1) * 1 : jStat2.ibeta(x, alpha, beta);
+          },
+          inv: function inv(x, alpha, beta) {
+            return jStat2.ibetainv(x, alpha, beta);
+          },
+          mean: function mean(alpha, beta) {
+            return alpha / (alpha + beta);
+          },
+          median: function median(alpha, beta) {
+            return jStat2.ibetainv(0.5, alpha, beta);
+          },
+          mode: function mode(alpha, beta) {
+            return (alpha - 1) / (alpha + beta - 2);
+          },
+          // return a random sample
+          sample: function sample(alpha, beta) {
+            var u = jStat2.randg(alpha);
+            return u / (u + jStat2.randg(beta));
+          },
+          variance: function variance(alpha, beta) {
+            return alpha * beta / (Math2.pow(alpha + beta, 2) * (alpha + beta + 1));
+          }
+        });
+        jStat2.extend(jStat2.centralF, {
+          // This implementation of the pdf function avoids float overflow
+          // See the way that R calculates this value:
+          // https://svn.r-project.org/R/trunk/src/nmath/df.c
+          pdf: function pdf(x, df1, df2) {
+            var p, q, f;
+            if (x < 0)
+              return 0;
+            if (df1 <= 2) {
+              if (x === 0 && df1 < 2) {
+                return Infinity;
+              }
+              if (x === 0 && df1 === 2) {
+                return 1;
+              }
+              return 1 / jStat2.betafn(df1 / 2, df2 / 2) * Math2.pow(df1 / df2, df1 / 2) * Math2.pow(x, df1 / 2 - 1) * Math2.pow(1 + df1 / df2 * x, -(df1 + df2) / 2);
+            }
+            p = df1 * x / (df2 + x * df1);
+            q = df2 / (df2 + x * df1);
+            f = df1 * q / 2;
+            return f * jStat2.binomial.pdf((df1 - 2) / 2, (df1 + df2 - 2) / 2, p);
+          },
+          cdf: function cdf(x, df1, df2) {
+            if (x < 0)
+              return 0;
+            return jStat2.ibeta(df1 * x / (df1 * x + df2), df1 / 2, df2 / 2);
+          },
+          inv: function inv(x, df1, df2) {
+            return df2 / (df1 * (1 / jStat2.ibetainv(x, df1 / 2, df2 / 2) - 1));
+          },
+          mean: function mean(df1, df2) {
+            return df2 > 2 ? df2 / (df2 - 2) : void 0;
+          },
+          mode: function mode(df1, df2) {
+            return df1 > 2 ? df2 * (df1 - 2) / (df1 * (df2 + 2)) : void 0;
+          },
+          // return a random sample
+          sample: function sample(df1, df2) {
+            var x1 = jStat2.randg(df1 / 2) * 2;
+            var x2 = jStat2.randg(df2 / 2) * 2;
+            return x1 / df1 / (x2 / df2);
+          },
+          variance: function variance(df1, df2) {
+            if (df2 <= 4)
+              return void 0;
+            return 2 * df2 * df2 * (df1 + df2 - 2) / (df1 * (df2 - 2) * (df2 - 2) * (df2 - 4));
+          }
+        });
+        jStat2.extend(jStat2.cauchy, {
+          pdf: function pdf(x, local, scale) {
+            if (scale < 0) {
+              return 0;
+            }
+            return scale / (Math2.pow(x - local, 2) + Math2.pow(scale, 2)) / Math2.PI;
+          },
+          cdf: function cdf(x, local, scale) {
+            return Math2.atan((x - local) / scale) / Math2.PI + 0.5;
+          },
+          inv: function(p, local, scale) {
+            return local + scale * Math2.tan(Math2.PI * (p - 0.5));
+          },
+          median: function median(local) {
+            return local;
+          },
+          mode: function mode(local) {
+            return local;
+          },
+          sample: function sample(local, scale) {
+            return jStat2.randn() * Math2.sqrt(1 / (2 * jStat2.randg(0.5))) * scale + local;
+          }
+        });
+        jStat2.extend(jStat2.chisquare, {
+          pdf: function pdf(x, dof) {
+            if (x < 0)
+              return 0;
+            return x === 0 && dof === 2 ? 0.5 : Math2.exp((dof / 2 - 1) * Math2.log(x) - x / 2 - dof / 2 * Math2.log(2) - jStat2.gammaln(dof / 2));
+          },
+          cdf: function cdf(x, dof) {
+            if (x < 0)
+              return 0;
+            return jStat2.lowRegGamma(dof / 2, x / 2);
+          },
+          inv: function(p, dof) {
+            return 2 * jStat2.gammapinv(p, 0.5 * dof);
+          },
+          mean: function(dof) {
+            return dof;
+          },
+          // TODO: this is an approximation (is there a better way?)
+          median: function median(dof) {
+            return dof * Math2.pow(1 - 2 / (9 * dof), 3);
+          },
+          mode: function mode(dof) {
+            return dof - 2 > 0 ? dof - 2 : 0;
+          },
+          sample: function sample(dof) {
+            return jStat2.randg(dof / 2) * 2;
+          },
+          variance: function variance(dof) {
+            return 2 * dof;
+          }
+        });
+        jStat2.extend(jStat2.exponential, {
+          pdf: function pdf(x, rate) {
+            return x < 0 ? 0 : rate * Math2.exp(-rate * x);
+          },
+          cdf: function cdf(x, rate) {
+            return x < 0 ? 0 : 1 - Math2.exp(-rate * x);
+          },
+          inv: function(p, rate) {
+            return -Math2.log(1 - p) / rate;
+          },
+          mean: function(rate) {
+            return 1 / rate;
+          },
+          median: function(rate) {
+            return 1 / rate * Math2.log(2);
+          },
+          mode: function mode() {
+            return 0;
+          },
+          sample: function sample(rate) {
+            return -1 / rate * Math2.log(jStat2._random_fn());
+          },
+          variance: function(rate) {
+            return Math2.pow(rate, -2);
+          }
+        });
+        jStat2.extend(jStat2.gamma, {
+          pdf: function pdf(x, shape, scale) {
+            if (x < 0)
+              return 0;
+            return x === 0 && shape === 1 ? 1 / scale : Math2.exp((shape - 1) * Math2.log(x) - x / scale - jStat2.gammaln(shape) - shape * Math2.log(scale));
+          },
+          cdf: function cdf(x, shape, scale) {
+            if (x < 0)
+              return 0;
+            return jStat2.lowRegGamma(shape, x / scale);
+          },
+          inv: function(p, shape, scale) {
+            return jStat2.gammapinv(p, shape) * scale;
+          },
+          mean: function(shape, scale) {
+            return shape * scale;
+          },
+          mode: function mode(shape, scale) {
+            if (shape > 1) return (shape - 1) * scale;
+            return void 0;
+          },
+          sample: function sample(shape, scale) {
+            return jStat2.randg(shape) * scale;
+          },
+          variance: function variance(shape, scale) {
+            return shape * scale * scale;
+          }
+        });
+        jStat2.extend(jStat2.invgamma, {
+          pdf: function pdf(x, shape, scale) {
+            if (x <= 0)
+              return 0;
+            return Math2.exp(-(shape + 1) * Math2.log(x) - scale / x - jStat2.gammaln(shape) + shape * Math2.log(scale));
+          },
+          cdf: function cdf(x, shape, scale) {
+            if (x <= 0)
+              return 0;
+            return 1 - jStat2.lowRegGamma(shape, scale / x);
+          },
+          inv: function(p, shape, scale) {
+            return scale / jStat2.gammapinv(1 - p, shape);
+          },
+          mean: function(shape, scale) {
+            return shape > 1 ? scale / (shape - 1) : void 0;
+          },
+          mode: function mode(shape, scale) {
+            return scale / (shape + 1);
+          },
+          sample: function sample(shape, scale) {
+            return scale / jStat2.randg(shape);
+          },
+          variance: function variance(shape, scale) {
+            if (shape <= 2)
+              return void 0;
+            return scale * scale / ((shape - 1) * (shape - 1) * (shape - 2));
+          }
+        });
+        jStat2.extend(jStat2.kumaraswamy, {
+          pdf: function pdf(x, alpha, beta) {
+            if (x === 0 && alpha === 1)
+              return beta;
+            else if (x === 1 && beta === 1)
+              return alpha;
+            return Math2.exp(Math2.log(alpha) + Math2.log(beta) + (alpha - 1) * Math2.log(x) + (beta - 1) * Math2.log(1 - Math2.pow(x, alpha)));
+          },
+          cdf: function cdf(x, alpha, beta) {
+            if (x < 0)
+              return 0;
+            else if (x > 1)
+              return 1;
+            return 1 - Math2.pow(1 - Math2.pow(x, alpha), beta);
+          },
+          inv: function inv(p, alpha, beta) {
+            return Math2.pow(1 - Math2.pow(1 - p, 1 / beta), 1 / alpha);
+          },
+          mean: function(alpha, beta) {
+            return beta * jStat2.gammafn(1 + 1 / alpha) * jStat2.gammafn(beta) / jStat2.gammafn(1 + 1 / alpha + beta);
+          },
+          median: function median(alpha, beta) {
+            return Math2.pow(1 - Math2.pow(2, -1 / beta), 1 / alpha);
+          },
+          mode: function mode(alpha, beta) {
+            if (!(alpha >= 1 && beta >= 1 && (alpha !== 1 && beta !== 1)))
+              return void 0;
+            return Math2.pow((alpha - 1) / (alpha * beta - 1), 1 / alpha);
+          },
+          variance: function variance() {
+            throw new Error("variance not yet implemented");
+          }
+        });
+        jStat2.extend(jStat2.lognormal, {
+          pdf: function pdf(x, mu, sigma) {
+            if (x <= 0)
+              return 0;
+            return Math2.exp(-Math2.log(x) - 0.5 * Math2.log(2 * Math2.PI) - Math2.log(sigma) - Math2.pow(Math2.log(x) - mu, 2) / (2 * sigma * sigma));
+          },
+          cdf: function cdf(x, mu, sigma) {
+            if (x < 0)
+              return 0;
+            return 0.5 + 0.5 * jStat2.erf((Math2.log(x) - mu) / Math2.sqrt(2 * sigma * sigma));
+          },
+          inv: function(p, mu, sigma) {
+            return Math2.exp(-1.4142135623730951 * sigma * jStat2.erfcinv(2 * p) + mu);
+          },
+          mean: function mean(mu, sigma) {
+            return Math2.exp(mu + sigma * sigma / 2);
+          },
+          median: function median(mu) {
+            return Math2.exp(mu);
+          },
+          mode: function mode(mu, sigma) {
+            return Math2.exp(mu - sigma * sigma);
+          },
+          sample: function sample(mu, sigma) {
+            return Math2.exp(jStat2.randn() * sigma + mu);
+          },
+          variance: function variance(mu, sigma) {
+            return (Math2.exp(sigma * sigma) - 1) * Math2.exp(2 * mu + sigma * sigma);
+          }
+        });
+        jStat2.extend(jStat2.noncentralt, {
+          pdf: function pdf(x, dof, ncp) {
+            var tol = 1e-14;
+            if (Math2.abs(ncp) < tol)
+              return jStat2.studentt.pdf(x, dof);
+            if (Math2.abs(x) < tol) {
+              return Math2.exp(jStat2.gammaln((dof + 1) / 2) - ncp * ncp / 2 - 0.5 * Math2.log(Math2.PI * dof) - jStat2.gammaln(dof / 2));
+            }
+            return dof / x * (jStat2.noncentralt.cdf(x * Math2.sqrt(1 + 2 / dof), dof + 2, ncp) - jStat2.noncentralt.cdf(x, dof, ncp));
+          },
+          cdf: function cdf(x, dof, ncp) {
+            var tol = 1e-14;
+            var min_iterations = 200;
+            if (Math2.abs(ncp) < tol)
+              return jStat2.studentt.cdf(x, dof);
+            var flip = false;
+            if (x < 0) {
+              flip = true;
+              ncp = -ncp;
+            }
+            var prob = jStat2.normal.cdf(-ncp, 0, 1);
+            var value = tol + 1;
+            var lastvalue = value;
+            var y = x * x / (x * x + dof);
+            var j = 0;
+            var p = Math2.exp(-ncp * ncp / 2);
+            var q = Math2.exp(-ncp * ncp / 2 - 0.5 * Math2.log(2) - jStat2.gammaln(3 / 2)) * ncp;
+            while (j < min_iterations || lastvalue > tol || value > tol) {
+              lastvalue = value;
+              if (j > 0) {
+                p *= ncp * ncp / (2 * j);
+                q *= ncp * ncp / (2 * (j + 1 / 2));
+              }
+              value = p * jStat2.beta.cdf(y, j + 0.5, dof / 2) + q * jStat2.beta.cdf(y, j + 1, dof / 2);
+              prob += 0.5 * value;
+              j++;
+            }
+            return flip ? 1 - prob : prob;
+          }
+        });
+        jStat2.extend(jStat2.normal, {
+          pdf: function pdf(x, mean, std) {
+            return Math2.exp(-0.5 * Math2.log(2 * Math2.PI) - Math2.log(std) - Math2.pow(x - mean, 2) / (2 * std * std));
+          },
+          cdf: function cdf(x, mean, std) {
+            return 0.5 * (1 + jStat2.erf((x - mean) / Math2.sqrt(2 * std * std)));
+          },
+          inv: function(p, mean, std) {
+            return -1.4142135623730951 * std * jStat2.erfcinv(2 * p) + mean;
+          },
+          mean: function(mean) {
+            return mean;
+          },
+          median: function median(mean) {
+            return mean;
+          },
+          mode: function(mean) {
+            return mean;
+          },
+          sample: function sample(mean, std) {
+            return jStat2.randn() * std + mean;
+          },
+          variance: function(mean, std) {
+            return std * std;
+          }
+        });
+        jStat2.extend(jStat2.pareto, {
+          pdf: function pdf(x, scale, shape) {
+            if (x < scale)
+              return 0;
+            return shape * Math2.pow(scale, shape) / Math2.pow(x, shape + 1);
+          },
+          cdf: function cdf(x, scale, shape) {
+            if (x < scale)
+              return 0;
+            return 1 - Math2.pow(scale / x, shape);
+          },
+          inv: function inv(p, scale, shape) {
+            return scale / Math2.pow(1 - p, 1 / shape);
+          },
+          mean: function mean(scale, shape) {
+            if (shape <= 1)
+              return void 0;
+            return shape * Math2.pow(scale, shape) / (shape - 1);
+          },
+          median: function median(scale, shape) {
+            return scale * (shape * Math2.SQRT2);
+          },
+          mode: function mode(scale) {
+            return scale;
+          },
+          variance: function(scale, shape) {
+            if (shape <= 2)
+              return void 0;
+            return scale * scale * shape / (Math2.pow(shape - 1, 2) * (shape - 2));
+          }
+        });
+        jStat2.extend(jStat2.studentt, {
+          pdf: function pdf(x, dof) {
+            dof = dof > 1e100 ? 1e100 : dof;
+            return 1 / (Math2.sqrt(dof) * jStat2.betafn(0.5, dof / 2)) * Math2.pow(1 + x * x / dof, -((dof + 1) / 2));
+          },
+          cdf: function cdf(x, dof) {
+            var dof2 = dof / 2;
+            return jStat2.ibeta((x + Math2.sqrt(x * x + dof)) / (2 * Math2.sqrt(x * x + dof)), dof2, dof2);
+          },
+          inv: function(p, dof) {
+            var x = jStat2.ibetainv(2 * Math2.min(p, 1 - p), 0.5 * dof, 0.5);
+            x = Math2.sqrt(dof * (1 - x) / x);
+            return p > 0.5 ? x : -x;
+          },
+          mean: function mean(dof) {
+            return dof > 1 ? 0 : void 0;
+          },
+          median: function median() {
+            return 0;
+          },
+          mode: function mode() {
+            return 0;
+          },
+          sample: function sample(dof) {
+            return jStat2.randn() * Math2.sqrt(dof / (2 * jStat2.randg(dof / 2)));
+          },
+          variance: function variance(dof) {
+            return dof > 2 ? dof / (dof - 2) : dof > 1 ? Infinity : void 0;
+          }
+        });
+        jStat2.extend(jStat2.weibull, {
+          pdf: function pdf(x, scale, shape) {
+            if (x < 0 || scale < 0 || shape < 0)
+              return 0;
+            return shape / scale * Math2.pow(x / scale, shape - 1) * Math2.exp(-Math2.pow(x / scale, shape));
+          },
+          cdf: function cdf(x, scale, shape) {
+            return x < 0 ? 0 : 1 - Math2.exp(-Math2.pow(x / scale, shape));
+          },
+          inv: function(p, scale, shape) {
+            return scale * Math2.pow(-Math2.log(1 - p), 1 / shape);
+          },
+          mean: function(scale, shape) {
+            return scale * jStat2.gammafn(1 + 1 / shape);
+          },
+          median: function median(scale, shape) {
+            return scale * Math2.pow(Math2.log(2), 1 / shape);
+          },
+          mode: function mode(scale, shape) {
+            if (shape <= 1)
+              return 0;
+            return scale * Math2.pow((shape - 1) / shape, 1 / shape);
+          },
+          sample: function sample(scale, shape) {
+            return scale * Math2.pow(-Math2.log(jStat2._random_fn()), 1 / shape);
+          },
+          variance: function variance(scale, shape) {
+            return scale * scale * jStat2.gammafn(1 + 2 / shape) - Math2.pow(jStat2.weibull.mean(scale, shape), 2);
+          }
+        });
+        jStat2.extend(jStat2.uniform, {
+          pdf: function pdf(x, a, b) {
+            return x < a || x > b ? 0 : 1 / (b - a);
+          },
+          cdf: function cdf(x, a, b) {
+            if (x < a)
+              return 0;
+            else if (x < b)
+              return (x - a) / (b - a);
+            return 1;
+          },
+          inv: function(p, a, b) {
+            return a + p * (b - a);
+          },
+          mean: function mean(a, b) {
+            return 0.5 * (a + b);
+          },
+          median: function median(a, b) {
+            return jStat2.mean(a, b);
+          },
+          mode: function mode() {
+            throw new Error("mode is not yet implemented");
+          },
+          sample: function sample(a, b) {
+            return a / 2 + b / 2 + (b / 2 - a / 2) * (2 * jStat2._random_fn() - 1);
+          },
+          variance: function variance(a, b) {
+            return Math2.pow(b - a, 2) / 12;
+          }
+        });
+        function betinc(x, a, b, eps) {
+          var a0 = 0;
+          var b0 = 1;
+          var a1 = 1;
+          var b1 = 1;
+          var m9 = 0;
+          var a2 = 0;
+          var c9;
+          while (Math2.abs((a1 - a2) / a1) > eps) {
+            a2 = a1;
+            c9 = -(a + m9) * (a + b + m9) * x / (a + 2 * m9) / (a + 2 * m9 + 1);
+            a0 = a1 + c9 * a0;
+            b0 = b1 + c9 * b0;
+            m9 = m9 + 1;
+            c9 = m9 * (b - m9) * x / (a + 2 * m9 - 1) / (a + 2 * m9);
+            a1 = a0 + c9 * a1;
+            b1 = b0 + c9 * b1;
+            a0 = a0 / b1;
+            b0 = b0 / b1;
+            a1 = a1 / b1;
+            b1 = 1;
+          }
+          return a1 / a;
+        }
+        jStat2.extend(jStat2.binomial, {
+          pdf: function pdf(k, n, p) {
+            return p === 0 || p === 1 ? n * p === k ? 1 : 0 : jStat2.combination(n, k) * Math2.pow(p, k) * Math2.pow(1 - p, n - k);
+          },
+          cdf: function cdf(x, n, p) {
+            var betacdf;
+            var eps = 1e-10;
+            if (x < 0)
+              return 0;
+            if (x >= n)
+              return 1;
+            if (p < 0 || p > 1 || n <= 0)
+              return NaN;
+            x = Math2.floor(x);
+            var z2 = p;
+            var a = x + 1;
+            var b = n - x;
+            var s = a + b;
+            var bt = Math2.exp(jStat2.gammaln(s) - jStat2.gammaln(b) - jStat2.gammaln(a) + a * Math2.log(z2) + b * Math2.log(1 - z2));
+            if (z2 < (a + 1) / (s + 2))
+              betacdf = bt * betinc(z2, a, b, eps);
+            else
+              betacdf = 1 - bt * betinc(1 - z2, b, a, eps);
+            return Math2.round((1 - betacdf) * (1 / eps)) / (1 / eps);
+          }
+        });
+        jStat2.extend(jStat2.negbin, {
+          pdf: function pdf(k, r, p) {
+            if (k !== k >>> 0)
+              return false;
+            if (k < 0)
+              return 0;
+            return jStat2.combination(k + r - 1, r - 1) * Math2.pow(1 - p, k) * Math2.pow(p, r);
+          },
+          cdf: function cdf(x, r, p) {
+            var sum = 0, k = 0;
+            if (x < 0) return 0;
+            for (; k <= x; k++) {
+              sum += jStat2.negbin.pdf(k, r, p);
+            }
+            return sum;
+          }
+        });
+        jStat2.extend(jStat2.hypgeom, {
+          pdf: function pdf(k, N, m, n) {
+            if (k !== k | 0) {
+              return false;
+            } else if (k < 0 || k < m - (N - n)) {
+              return 0;
+            } else if (k > n || k > m) {
+              return 0;
+            } else if (m * 2 > N) {
+              if (n * 2 > N) {
+                return jStat2.hypgeom.pdf(N - m - n + k, N, N - m, N - n);
+              } else {
+                return jStat2.hypgeom.pdf(n - k, N, N - m, n);
+              }
+            } else if (n * 2 > N) {
+              return jStat2.hypgeom.pdf(m - k, N, m, N - n);
+            } else if (m < n) {
+              return jStat2.hypgeom.pdf(k, N, n, m);
+            } else {
+              var scaledPDF = 1;
+              var samplesDone = 0;
+              for (var i = 0; i < k; i++) {
+                while (scaledPDF > 1 && samplesDone < n) {
+                  scaledPDF *= 1 - m / (N - samplesDone);
+                  samplesDone++;
+                }
+                scaledPDF *= (n - i) * (m - i) / ((i + 1) * (N - m - n + i + 1));
+              }
+              for (; samplesDone < n; samplesDone++) {
+                scaledPDF *= 1 - m / (N - samplesDone);
+              }
+              return Math2.min(1, Math2.max(0, scaledPDF));
+            }
+          },
+          cdf: function cdf(x, N, m, n) {
+            if (x < 0 || x < m - (N - n)) {
+              return 0;
+            } else if (x >= n || x >= m) {
+              return 1;
+            } else if (m * 2 > N) {
+              if (n * 2 > N) {
+                return jStat2.hypgeom.cdf(N - m - n + x, N, N - m, N - n);
+              } else {
+                return 1 - jStat2.hypgeom.cdf(n - x - 1, N, N - m, n);
+              }
+            } else if (n * 2 > N) {
+              return 1 - jStat2.hypgeom.cdf(m - x - 1, N, m, N - n);
+            } else if (m < n) {
+              return jStat2.hypgeom.cdf(x, N, n, m);
+            } else {
+              var scaledCDF = 1;
+              var scaledPDF = 1;
+              var samplesDone = 0;
+              for (var i = 0; i < x; i++) {
+                while (scaledCDF > 1 && samplesDone < n) {
+                  var factor = 1 - m / (N - samplesDone);
+                  scaledPDF *= factor;
+                  scaledCDF *= factor;
+                  samplesDone++;
+                }
+                scaledPDF *= (n - i) * (m - i) / ((i + 1) * (N - m - n + i + 1));
+                scaledCDF += scaledPDF;
+              }
+              for (; samplesDone < n; samplesDone++) {
+                scaledCDF *= 1 - m / (N - samplesDone);
+              }
+              return Math2.min(1, Math2.max(0, scaledCDF));
+            }
+          }
+        });
+        jStat2.extend(jStat2.poisson, {
+          pdf: function pdf(k, l) {
+            if (l < 0 || k % 1 !== 0 || k < 0) {
+              return 0;
+            }
+            return Math2.pow(l, k) * Math2.exp(-l) / jStat2.factorial(k);
+          },
+          cdf: function cdf(x, l) {
+            var sumarr = [], k = 0;
+            if (x < 0) return 0;
+            for (; k <= x; k++) {
+              sumarr.push(jStat2.poisson.pdf(k, l));
+            }
+            return jStat2.sum(sumarr);
+          },
+          mean: function(l) {
+            return l;
+          },
+          variance: function(l) {
+            return l;
+          },
+          sampleSmall: function sampleSmall(l) {
+            var p = 1, k = 0, L = Math2.exp(-l);
+            do {
+              k++;
+              p *= jStat2._random_fn();
+            } while (p > L);
+            return k - 1;
+          },
+          sampleLarge: function sampleLarge(l) {
+            var lam = l;
+            var k;
+            var U, V, slam, loglam, a, b, invalpha, vr, us;
+            slam = Math2.sqrt(lam);
+            loglam = Math2.log(lam);
+            b = 0.931 + 2.53 * slam;
+            a = -0.059 + 0.02483 * b;
+            invalpha = 1.1239 + 1.1328 / (b - 3.4);
+            vr = 0.9277 - 3.6224 / (b - 2);
+            while (1) {
+              U = Math2.random() - 0.5;
+              V = Math2.random();
+              us = 0.5 - Math2.abs(U);
+              k = Math2.floor((2 * a / us + b) * U + lam + 0.43);
+              if (us >= 0.07 && V <= vr) {
+                return k;
+              }
+              if (k < 0 || us < 0.013 && V > us) {
+                continue;
+              }
+              if (Math2.log(V) + Math2.log(invalpha) - Math2.log(a / (us * us) + b) <= -lam + k * loglam - jStat2.loggam(k + 1)) {
+                return k;
+              }
+            }
+          },
+          sample: function sample(l) {
+            if (l < 10)
+              return this.sampleSmall(l);
+            else
+              return this.sampleLarge(l);
+          }
+        });
+        jStat2.extend(jStat2.triangular, {
+          pdf: function pdf(x, a, b, c) {
+            if (b <= a || c < a || c > b) {
+              return NaN;
+            } else {
+              if (x < a || x > b) {
+                return 0;
+              } else if (x < c) {
+                return 2 * (x - a) / ((b - a) * (c - a));
+              } else if (x === c) {
+                return 2 / (b - a);
+              } else {
+                return 2 * (b - x) / ((b - a) * (b - c));
+              }
+            }
+          },
+          cdf: function cdf(x, a, b, c) {
+            if (b <= a || c < a || c > b)
+              return NaN;
+            if (x <= a)
+              return 0;
+            else if (x >= b)
+              return 1;
+            if (x <= c)
+              return Math2.pow(x - a, 2) / ((b - a) * (c - a));
+            else
+              return 1 - Math2.pow(b - x, 2) / ((b - a) * (b - c));
+          },
+          inv: function inv(p, a, b, c) {
+            if (b <= a || c < a || c > b) {
+              return NaN;
+            } else {
+              if (p <= (c - a) / (b - a)) {
+                return a + (b - a) * Math2.sqrt(p * ((c - a) / (b - a)));
+              } else {
+                return a + (b - a) * (1 - Math2.sqrt((1 - p) * (1 - (c - a) / (b - a))));
+              }
+            }
+          },
+          mean: function mean(a, b, c) {
+            return (a + b + c) / 3;
+          },
+          median: function median(a, b, c) {
+            if (c <= (a + b) / 2) {
+              return b - Math2.sqrt((b - a) * (b - c)) / Math2.sqrt(2);
+            } else if (c > (a + b) / 2) {
+              return a + Math2.sqrt((b - a) * (c - a)) / Math2.sqrt(2);
+            }
+          },
+          mode: function mode(a, b, c) {
+            return c;
+          },
+          sample: function sample(a, b, c) {
+            var u = jStat2._random_fn();
+            if (u < (c - a) / (b - a))
+              return a + Math2.sqrt(u * (b - a) * (c - a));
+            return b - Math2.sqrt((1 - u) * (b - a) * (b - c));
+          },
+          variance: function variance(a, b, c) {
+            return (a * a + b * b + c * c - a * b - a * c - b * c) / 18;
+          }
+        });
+        jStat2.extend(jStat2.arcsine, {
+          pdf: function pdf(x, a, b) {
+            if (b <= a) return NaN;
+            return x <= a || x >= b ? 0 : 2 / Math2.PI * Math2.pow(Math2.pow(b - a, 2) - Math2.pow(2 * x - a - b, 2), -0.5);
+          },
+          cdf: function cdf(x, a, b) {
+            if (x < a)
+              return 0;
+            else if (x < b)
+              return 2 / Math2.PI * Math2.asin(Math2.sqrt((x - a) / (b - a)));
+            return 1;
+          },
+          inv: function(p, a, b) {
+            return a + (0.5 - 0.5 * Math2.cos(Math2.PI * p)) * (b - a);
+          },
+          mean: function mean(a, b) {
+            if (b <= a) return NaN;
+            return (a + b) / 2;
+          },
+          median: function median(a, b) {
+            if (b <= a) return NaN;
+            return (a + b) / 2;
+          },
+          mode: function mode() {
+            throw new Error("mode is not yet implemented");
+          },
+          sample: function sample(a, b) {
+            return (a + b) / 2 + (b - a) / 2 * Math2.sin(2 * Math2.PI * jStat2.uniform.sample(0, 1));
+          },
+          variance: function variance(a, b) {
+            if (b <= a) return NaN;
+            return Math2.pow(b - a, 2) / 8;
+          }
+        });
+        function laplaceSign(x) {
+          return x / Math2.abs(x);
+        }
+        jStat2.extend(jStat2.laplace, {
+          pdf: function pdf(x, mu, b) {
+            return b <= 0 ? 0 : Math2.exp(-Math2.abs(x - mu) / b) / (2 * b);
+          },
+          cdf: function cdf(x, mu, b) {
+            if (b <= 0) {
+              return 0;
+            }
+            if (x < mu) {
+              return 0.5 * Math2.exp((x - mu) / b);
+            } else {
+              return 1 - 0.5 * Math2.exp(-(x - mu) / b);
+            }
+          },
+          mean: function(mu) {
+            return mu;
+          },
+          median: function(mu) {
+            return mu;
+          },
+          mode: function(mu) {
+            return mu;
+          },
+          variance: function(mu, b) {
+            return 2 * b * b;
+          },
+          sample: function sample(mu, b) {
+            var u = jStat2._random_fn() - 0.5;
+            return mu - b * laplaceSign(u) * Math2.log(1 - 2 * Math2.abs(u));
+          }
+        });
+        function tukeyWprob(w, rr, cc) {
+          var nleg = 12;
+          var ihalf = 6;
+          var C1 = -30;
+          var C2 = -50;
+          var C3 = 60;
+          var bb = 8;
+          var wlar = 3;
+          var wincr1 = 2;
+          var wincr2 = 3;
+          var xleg = [
+            0.9815606342467192,
+            0.9041172563704749,
+            0.7699026741943047,
+            0.5873179542866175,
+            0.3678314989981802,
+            0.1252334085114689
+          ];
+          var aleg = [
+            0.04717533638651183,
+            0.10693932599531843,
+            0.16007832854334622,
+            0.20316742672306592,
+            0.2334925365383548,
+            0.24914704581340277
+          ];
+          var qsqz = w * 0.5;
+          if (qsqz >= bb)
+            return 1;
+          var pr_w = 2 * jStat2.normal.cdf(qsqz, 0, 1, 1, 0) - 1;
+          if (pr_w >= Math2.exp(C2 / cc))
+            pr_w = Math2.pow(pr_w, cc);
+          else
+            pr_w = 0;
+          var wincr;
+          if (w > wlar)
+            wincr = wincr1;
+          else
+            wincr = wincr2;
+          var blb = qsqz;
+          var binc = (bb - qsqz) / wincr;
+          var bub = blb + binc;
+          var einsum = 0;
+          var cc1 = cc - 1;
+          for (var wi = 1; wi <= wincr; wi++) {
+            var elsum = 0;
+            var a = 0.5 * (bub + blb);
+            var b = 0.5 * (bub - blb);
+            for (var jj = 1; jj <= nleg; jj++) {
+              var j, xx;
+              if (ihalf < jj) {
+                j = nleg - jj + 1;
+                xx = xleg[j - 1];
+              } else {
+                j = jj;
+                xx = -xleg[j - 1];
+              }
+              var c = b * xx;
+              var ac = a + c;
+              var qexpo = ac * ac;
+              if (qexpo > C3)
+                break;
+              var pplus = 2 * jStat2.normal.cdf(ac, 0, 1, 1, 0);
+              var pminus = 2 * jStat2.normal.cdf(ac, w, 1, 1, 0);
+              var rinsum = pplus * 0.5 - pminus * 0.5;
+              if (rinsum >= Math2.exp(C1 / cc1)) {
+                rinsum = aleg[j - 1] * Math2.exp(-(0.5 * qexpo)) * Math2.pow(rinsum, cc1);
+                elsum += rinsum;
+              }
+            }
+            elsum *= 2 * b * cc / Math2.sqrt(2 * Math2.PI);
+            einsum += elsum;
+            blb = bub;
+            bub += binc;
+          }
+          pr_w += einsum;
+          if (pr_w <= Math2.exp(C1 / rr))
+            return 0;
+          pr_w = Math2.pow(pr_w, rr);
+          if (pr_w >= 1)
+            return 1;
+          return pr_w;
+        }
+        function tukeyQinv(p, c, v) {
+          var p0 = 0.322232421088;
+          var q0 = 0.099348462606;
+          var p1 = -1;
+          var q1 = 0.588581570495;
+          var p2 = -0.342242088547;
+          var q2 = 0.531103462366;
+          var p3 = -0.204231210125;
+          var q3 = 0.10353775285;
+          var p4 = -453642210148e-16;
+          var q4 = 0.0038560700634;
+          var c12 = 0.8832;
+          var c2 = 0.2368;
+          var c3 = 1.214;
+          var c4 = 1.208;
+          var c5 = 1.4142;
+          var vmax = 120;
+          var ps = 0.5 - 0.5 * p;
+          var yi = Math2.sqrt(Math2.log(1 / (ps * ps)));
+          var t = yi + ((((yi * p4 + p3) * yi + p2) * yi + p1) * yi + p0) / ((((yi * q4 + q3) * yi + q2) * yi + q1) * yi + q0);
+          if (v < vmax) t += (t * t * t + t) / v / 4;
+          var q = c12 - c2 * t;
+          if (v < vmax) q += -c3 / v + c4 * t / v;
+          return t * (q * Math2.log(c - 1) + c5);
+        }
+        jStat2.extend(jStat2.tukey, {
+          cdf: function cdf(q, nmeans, df) {
+            var rr = 1;
+            var cc = nmeans;
+            var nlegq = 16;
+            var ihalfq = 8;
+            var eps1 = -30;
+            var eps2 = 1e-14;
+            var dhaf = 100;
+            var dquar = 800;
+            var deigh = 5e3;
+            var dlarg = 25e3;
+            var ulen1 = 1;
+            var ulen2 = 0.5;
+            var ulen3 = 0.25;
+            var ulen4 = 0.125;
+            var xlegq = [
+              0.9894009349916499,
+              0.9445750230732326,
+              0.8656312023878318,
+              0.755404408355003,
+              0.6178762444026438,
+              0.45801677765722737,
+              0.2816035507792589,
+              0.09501250983763744
+            ];
+            var alegq = [
+              0.027152459411754096,
+              0.062253523938647894,
+              0.09515851168249279,
+              0.12462897125553388,
+              0.14959598881657674,
+              0.16915651939500254,
+              0.18260341504492358,
+              0.1894506104550685
+            ];
+            if (q <= 0)
+              return 0;
+            if (df < 2 || rr < 1 || cc < 2) return NaN;
+            if (!Number.isFinite(q))
+              return 1;
+            if (df > dlarg)
+              return tukeyWprob(q, rr, cc);
+            var f2 = df * 0.5;
+            var f2lf = f2 * Math2.log(df) - df * Math2.log(2) - jStat2.gammaln(f2);
+            var f21 = f2 - 1;
+            var ff4 = df * 0.25;
+            var ulen;
+            if (df <= dhaf) ulen = ulen1;
+            else if (df <= dquar) ulen = ulen2;
+            else if (df <= deigh) ulen = ulen3;
+            else ulen = ulen4;
+            f2lf += Math2.log(ulen);
+            var ans = 0;
+            for (var i = 1; i <= 50; i++) {
+              var otsum = 0;
+              var twa1 = (2 * i - 1) * ulen;
+              for (var jj = 1; jj <= nlegq; jj++) {
+                var j, t1;
+                if (ihalfq < jj) {
+                  j = jj - ihalfq - 1;
+                  t1 = f2lf + f21 * Math2.log(twa1 + xlegq[j] * ulen) - (xlegq[j] * ulen + twa1) * ff4;
+                } else {
+                  j = jj - 1;
+                  t1 = f2lf + f21 * Math2.log(twa1 - xlegq[j] * ulen) + (xlegq[j] * ulen - twa1) * ff4;
+                }
+                var qsqz;
+                if (t1 >= eps1) {
+                  if (ihalfq < jj) {
+                    qsqz = q * Math2.sqrt((xlegq[j] * ulen + twa1) * 0.5);
+                  } else {
+                    qsqz = q * Math2.sqrt((-(xlegq[j] * ulen) + twa1) * 0.5);
+                  }
+                  var wprb = tukeyWprob(qsqz, rr, cc);
+                  var rotsum = wprb * alegq[j] * Math2.exp(t1);
+                  otsum += rotsum;
+                }
+              }
+              if (i * ulen >= 1 && otsum <= eps2)
+                break;
+              ans += otsum;
+            }
+            if (otsum > eps2) {
+              throw new Error("tukey.cdf failed to converge");
+            }
+            if (ans > 1)
+              ans = 1;
+            return ans;
+          },
+          inv: function(p, nmeans, df) {
+            var rr = 1;
+            var cc = nmeans;
+            var eps = 1e-4;
+            var maxiter = 50;
+            if (df < 2 || rr < 1 || cc < 2) return NaN;
+            if (p < 0 || p > 1) return NaN;
+            if (p === 0) return 0;
+            if (p === 1) return Infinity;
+            var x0 = tukeyQinv(p, cc, df);
+            var valx0 = jStat2.tukey.cdf(x0, nmeans, df) - p;
+            var x1;
+            if (valx0 > 0)
+              x1 = Math2.max(0, x0 - 1);
+            else
+              x1 = x0 + 1;
+            var valx1 = jStat2.tukey.cdf(x1, nmeans, df) - p;
+            var ans;
+            for (var iter = 1; iter < maxiter; iter++) {
+              ans = x1 - valx1 * (x1 - x0) / (valx1 - valx0);
+              valx0 = valx1;
+              x0 = x1;
+              if (ans < 0) {
+                ans = 0;
+                valx1 = -p;
+              }
+              valx1 = jStat2.tukey.cdf(ans, nmeans, df) - p;
+              x1 = ans;
+              var xabs = Math2.abs(x1 - x0);
+              if (xabs < eps)
+                return ans;
+            }
+            throw new Error("tukey.inv failed to converge");
+          }
+        });
+      })(jStat, Math);
+      (function(jStat2, Math2) {
+        var push = Array.prototype.push;
+        var isArray = jStat2.utils.isArray;
+        function isUsable(arg) {
+          return isArray(arg) || arg instanceof jStat2;
+        }
+        jStat2.extend({
+          // add a vector/matrix to a vector/matrix or scalar
+          add: function add(arr, arg) {
+            if (isUsable(arg)) {
+              if (!isUsable(arg[0])) arg = [arg];
+              return jStat2.map(arr, function(value, row, col) {
+                return value + arg[row][col];
+              });
+            }
+            return jStat2.map(arr, function(value) {
+              return value + arg;
+            });
+          },
+          // subtract a vector or scalar from the vector
+          subtract: function subtract(arr, arg) {
+            if (isUsable(arg)) {
+              if (!isUsable(arg[0])) arg = [arg];
+              return jStat2.map(arr, function(value, row, col) {
+                return value - arg[row][col] || 0;
+              });
+            }
+            return jStat2.map(arr, function(value) {
+              return value - arg;
+            });
+          },
+          // matrix division
+          divide: function divide(arr, arg) {
+            if (isUsable(arg)) {
+              if (!isUsable(arg[0])) arg = [arg];
+              return jStat2.multiply(arr, jStat2.inv(arg));
+            }
+            return jStat2.map(arr, function(value) {
+              return value / arg;
+            });
+          },
+          // matrix multiplication
+          multiply: function multiply(arr, arg) {
+            var row, col, nrescols, sum, nrow, ncol, res, rescols;
+            if (arr.length === void 0 && arg.length === void 0) {
+              return arr * arg;
+            }
+            nrow = arr.length, ncol = arr[0].length, res = jStat2.zeros(nrow, nrescols = isUsable(arg) ? arg[0].length : ncol), rescols = 0;
+            if (isUsable(arg)) {
+              for (; rescols < nrescols; rescols++) {
+                for (row = 0; row < nrow; row++) {
+                  sum = 0;
+                  for (col = 0; col < ncol; col++)
+                    sum += arr[row][col] * arg[col][rescols];
+                  res[row][rescols] = sum;
+                }
+              }
+              return nrow === 1 && rescols === 1 ? res[0][0] : res;
+            }
+            return jStat2.map(arr, function(value) {
+              return value * arg;
+            });
+          },
+          // outer([1,2,3],[4,5,6])
+          // ===
+          // [[1],[2],[3]] times [[4,5,6]]
+          // ->
+          // [[4,5,6],[8,10,12],[12,15,18]]
+          outer: function outer(A, B) {
+            return jStat2.multiply(A.map(function(t) {
+              return [t];
+            }), [B]);
+          },
+          // Returns the dot product of two matricies
+          dot: function dot(arr, arg) {
+            if (!isUsable(arr[0])) arr = [arr];
+            if (!isUsable(arg[0])) arg = [arg];
+            var left = arr[0].length === 1 && arr.length !== 1 ? jStat2.transpose(arr) : arr, right = arg[0].length === 1 && arg.length !== 1 ? jStat2.transpose(arg) : arg, res = [], row = 0, nrow = left.length, ncol = left[0].length, sum, col;
+            for (; row < nrow; row++) {
+              res[row] = [];
+              sum = 0;
+              for (col = 0; col < ncol; col++)
+                sum += left[row][col] * right[row][col];
+              res[row] = sum;
+            }
+            return res.length === 1 ? res[0] : res;
+          },
+          // raise every element by a scalar
+          pow: function pow(arr, arg) {
+            return jStat2.map(arr, function(value) {
+              return Math2.pow(value, arg);
+            });
+          },
+          // exponentiate every element
+          exp: function exp(arr) {
+            return jStat2.map(arr, function(value) {
+              return Math2.exp(value);
+            });
+          },
+          // generate the natural log of every element
+          log: function exp(arr) {
+            return jStat2.map(arr, function(value) {
+              return Math2.log(value);
+            });
+          },
+          // generate the absolute values of the vector
+          abs: function abs(arr) {
+            return jStat2.map(arr, function(value) {
+              return Math2.abs(value);
+            });
+          },
+          // computes the p-norm of the vector
+          // In the case that a matrix is passed, uses the first row as the vector
+          norm: function norm(arr, p) {
+            var nnorm = 0, i = 0;
+            if (isNaN(p)) p = 2;
+            if (isUsable(arr[0])) arr = arr[0];
+            for (; i < arr.length; i++) {
+              nnorm += Math2.pow(Math2.abs(arr[i]), p);
+            }
+            return Math2.pow(nnorm, 1 / p);
+          },
+          // computes the angle between two vectors in rads
+          // In case a matrix is passed, this uses the first row as the vector
+          angle: function angle(arr, arg) {
+            return Math2.acos(jStat2.dot(arr, arg) / (jStat2.norm(arr) * jStat2.norm(arg)));
+          },
+          // augment one matrix by another
+          // Note: this function returns a matrix, not a jStat object
+          aug: function aug(a, b) {
+            var newarr = [];
+            var i;
+            for (i = 0; i < a.length; i++) {
+              newarr.push(a[i].slice());
+            }
+            for (i = 0; i < newarr.length; i++) {
+              push.apply(newarr[i], b[i]);
+            }
+            return newarr;
+          },
+          // The inv() function calculates the inverse of a matrix
+          // Create the inverse by augmenting the matrix by the identity matrix of the
+          // appropriate size, and then use G-J elimination on the augmented matrix.
+          inv: function inv(a) {
+            var rows = a.length;
+            var cols = a[0].length;
+            var b = jStat2.identity(rows, cols);
+            var c = jStat2.gauss_jordan(a, b);
+            var result = [];
+            var i = 0;
+            var j;
+            for (; i < rows; i++) {
+              result[i] = [];
+              for (j = cols; j < c[0].length; j++)
+                result[i][j - cols] = c[i][j];
+            }
+            return result;
+          },
+          // calculate the determinant of a matrix
+          det: function det(a) {
+            if (a.length === 2) {
+              return a[0][0] * a[1][1] - a[0][1] * a[1][0];
+            }
+            var determinant = 0;
+            for (var i = 0; i < a.length; i++) {
+              var submatrix = [];
+              for (var row = 1; row < a.length; row++) {
+                submatrix[row - 1] = [];
+                for (var col = 0; col < a.length; col++) {
+                  if (col < i) {
+                    submatrix[row - 1][col] = a[row][col];
+                  } else if (col > i) {
+                    submatrix[row - 1][col - 1] = a[row][col];
+                  }
+                }
+              }
+              var sign = i % 2 ? -1 : 1;
+              determinant += det(submatrix) * a[0][i] * sign;
+            }
+            return determinant;
+          },
+          gauss_elimination: function gauss_elimination(a, b) {
+            var i = 0, j = 0, n = a.length, m = a[0].length, factor = 1, sum = 0, x = [], maug, pivot, temp, k;
+            a = jStat2.aug(a, b);
+            maug = a[0].length;
+            for (i = 0; i < n; i++) {
+              pivot = a[i][i];
+              j = i;
+              for (k = i + 1; k < m; k++) {
+                if (pivot < Math2.abs(a[k][i])) {
+                  pivot = a[k][i];
+                  j = k;
+                }
+              }
+              if (j != i) {
+                for (k = 0; k < maug; k++) {
+                  temp = a[i][k];
+                  a[i][k] = a[j][k];
+                  a[j][k] = temp;
+                }
+              }
+              for (j = i + 1; j < n; j++) {
+                factor = a[j][i] / a[i][i];
+                for (k = i; k < maug; k++) {
+                  a[j][k] = a[j][k] - factor * a[i][k];
+                }
+              }
+            }
+            for (i = n - 1; i >= 0; i--) {
+              sum = 0;
+              for (j = i + 1; j <= n - 1; j++) {
+                sum = sum + x[j] * a[i][j];
+              }
+              x[i] = (a[i][maug - 1] - sum) / a[i][i];
+            }
+            return x;
+          },
+          gauss_jordan: function gauss_jordan(a, b) {
+            var m = jStat2.aug(a, b);
+            var h = m.length;
+            var w = m[0].length;
+            var c = 0;
+            var x, y, y2;
+            for (y = 0; y < h; y++) {
+              var maxrow = y;
+              for (y2 = y + 1; y2 < h; y2++) {
+                if (Math2.abs(m[y2][y]) > Math2.abs(m[maxrow][y]))
+                  maxrow = y2;
+              }
+              var tmp = m[y];
+              m[y] = m[maxrow];
+              m[maxrow] = tmp;
+              for (y2 = y + 1; y2 < h; y2++) {
+                c = m[y2][y] / m[y][y];
+                for (x = y; x < w; x++) {
+                  m[y2][x] -= m[y][x] * c;
+                }
+              }
+            }
+            for (y = h - 1; y >= 0; y--) {
+              c = m[y][y];
+              for (y2 = 0; y2 < y; y2++) {
+                for (x = w - 1; x > y - 1; x--) {
+                  m[y2][x] -= m[y][x] * m[y2][y] / c;
+                }
+              }
+              m[y][y] /= c;
+              for (x = h; x < w; x++) {
+                m[y][x] /= c;
+              }
+            }
+            return m;
+          },
+          // solve equation
+          // Ax=b
+          // A is upper triangular matrix
+          // A=[[1,2,3],[0,4,5],[0,6,7]]
+          // b=[1,2,3]
+          // triaUpSolve(A,b) // -> [2.666,0.1666,1.666]
+          // if you use matrix style
+          // A=[[1,2,3],[0,4,5],[0,6,7]]
+          // b=[[1],[2],[3]]
+          // will return [[2.666],[0.1666],[1.666]]
+          triaUpSolve: function triaUpSolve(A, b) {
+            var size2 = A[0].length;
+            var x = jStat2.zeros(1, size2)[0];
+            var parts;
+            var matrix_mode = false;
+            if (b[0].length != void 0) {
+              b = b.map(function(i) {
+                return i[0];
+              });
+              matrix_mode = true;
+            }
+            jStat2.arange(size2 - 1, -1, -1).forEach(function(i) {
+              parts = jStat2.arange(i + 1, size2).map(function(j) {
+                return x[j] * A[i][j];
+              });
+              x[i] = (b[i] - jStat2.sum(parts)) / A[i][i];
+            });
+            if (matrix_mode)
+              return x.map(function(i) {
+                return [i];
+              });
+            return x;
+          },
+          triaLowSolve: function triaLowSolve(A, b) {
+            var size2 = A[0].length;
+            var x = jStat2.zeros(1, size2)[0];
+            var parts;
+            var matrix_mode = false;
+            if (b[0].length != void 0) {
+              b = b.map(function(i) {
+                return i[0];
+              });
+              matrix_mode = true;
+            }
+            jStat2.arange(size2).forEach(function(i) {
+              parts = jStat2.arange(i).map(function(j) {
+                return A[i][j] * x[j];
+              });
+              x[i] = (b[i] - jStat2.sum(parts)) / A[i][i];
+            });
+            if (matrix_mode)
+              return x.map(function(i) {
+                return [i];
+              });
+            return x;
+          },
+          // A -> [L,U]
+          // A=LU
+          // L is lower triangular matrix
+          // U is upper triangular matrix
+          lu: function lu(A) {
+            var size2 = A.length;
+            var L = jStat2.identity(size2);
+            var R = jStat2.zeros(A.length, A[0].length);
+            var parts;
+            jStat2.arange(size2).forEach(function(t) {
+              R[0][t] = A[0][t];
+            });
+            jStat2.arange(1, size2).forEach(function(l) {
+              jStat2.arange(l).forEach(function(i) {
+                parts = jStat2.arange(i).map(function(jj) {
+                  return L[l][jj] * R[jj][i];
+                });
+                L[l][i] = (A[l][i] - jStat2.sum(parts)) / R[i][i];
+              });
+              jStat2.arange(l, size2).forEach(function(j) {
+                parts = jStat2.arange(l).map(function(jj) {
+                  return L[l][jj] * R[jj][j];
+                });
+                R[l][j] = A[parts.length][j] - jStat2.sum(parts);
+              });
+            });
+            return [L, R];
+          },
+          // A -> T
+          // A=TT'
+          // T is lower triangular matrix
+          cholesky: function cholesky(A) {
+            var size2 = A.length;
+            var T = jStat2.zeros(A.length, A[0].length);
+            var parts;
+            jStat2.arange(size2).forEach(function(i) {
+              parts = jStat2.arange(i).map(function(t) {
+                return Math2.pow(T[i][t], 2);
+              });
+              T[i][i] = Math2.sqrt(A[i][i] - jStat2.sum(parts));
+              jStat2.arange(i + 1, size2).forEach(function(j) {
+                parts = jStat2.arange(i).map(function(t) {
+                  return T[i][t] * T[j][t];
+                });
+                T[j][i] = (A[i][j] - jStat2.sum(parts)) / T[i][i];
+              });
+            });
+            return T;
+          },
+          gauss_jacobi: function gauss_jacobi(a, b, x, r) {
+            var i = 0;
+            var j = 0;
+            var n = a.length;
+            var l = [];
+            var u = [];
+            var d = [];
+            var xv, c, h, xk;
+            for (; i < n; i++) {
+              l[i] = [];
+              u[i] = [];
+              d[i] = [];
+              for (j = 0; j < n; j++) {
+                if (i > j) {
+                  l[i][j] = a[i][j];
+                  u[i][j] = d[i][j] = 0;
+                } else if (i < j) {
+                  u[i][j] = a[i][j];
+                  l[i][j] = d[i][j] = 0;
+                } else {
+                  d[i][j] = a[i][j];
+                  l[i][j] = u[i][j] = 0;
+                }
+              }
+            }
+            h = jStat2.multiply(jStat2.multiply(jStat2.inv(d), jStat2.add(l, u)), -1);
+            c = jStat2.multiply(jStat2.inv(d), b);
+            xv = x;
+            xk = jStat2.add(jStat2.multiply(h, x), c);
+            i = 2;
+            while (Math2.abs(jStat2.norm(jStat2.subtract(xk, xv))) > r) {
+              xv = xk;
+              xk = jStat2.add(jStat2.multiply(h, xv), c);
+              i++;
+            }
+            return xk;
+          },
+          gauss_seidel: function gauss_seidel(a, b, x, r) {
+            var i = 0;
+            var n = a.length;
+            var l = [];
+            var u = [];
+            var d = [];
+            var j, xv, c, h, xk;
+            for (; i < n; i++) {
+              l[i] = [];
+              u[i] = [];
+              d[i] = [];
+              for (j = 0; j < n; j++) {
+                if (i > j) {
+                  l[i][j] = a[i][j];
+                  u[i][j] = d[i][j] = 0;
+                } else if (i < j) {
+                  u[i][j] = a[i][j];
+                  l[i][j] = d[i][j] = 0;
+                } else {
+                  d[i][j] = a[i][j];
+                  l[i][j] = u[i][j] = 0;
+                }
+              }
+            }
+            h = jStat2.multiply(jStat2.multiply(jStat2.inv(jStat2.add(d, l)), u), -1);
+            c = jStat2.multiply(jStat2.inv(jStat2.add(d, l)), b);
+            xv = x;
+            xk = jStat2.add(jStat2.multiply(h, x), c);
+            i = 2;
+            while (Math2.abs(jStat2.norm(jStat2.subtract(xk, xv))) > r) {
+              xv = xk;
+              xk = jStat2.add(jStat2.multiply(h, xv), c);
+              i = i + 1;
+            }
+            return xk;
+          },
+          SOR: function SOR(a, b, x, r, w) {
+            var i = 0;
+            var n = a.length;
+            var l = [];
+            var u = [];
+            var d = [];
+            var j, xv, c, h, xk;
+            for (; i < n; i++) {
+              l[i] = [];
+              u[i] = [];
+              d[i] = [];
+              for (j = 0; j < n; j++) {
+                if (i > j) {
+                  l[i][j] = a[i][j];
+                  u[i][j] = d[i][j] = 0;
+                } else if (i < j) {
+                  u[i][j] = a[i][j];
+                  l[i][j] = d[i][j] = 0;
+                } else {
+                  d[i][j] = a[i][j];
+                  l[i][j] = u[i][j] = 0;
+                }
+              }
+            }
+            h = jStat2.multiply(
+              jStat2.inv(jStat2.add(d, jStat2.multiply(l, w))),
+              jStat2.subtract(
+                jStat2.multiply(d, 1 - w),
+                jStat2.multiply(u, w)
+              )
+            );
+            c = jStat2.multiply(jStat2.multiply(jStat2.inv(jStat2.add(
+              d,
+              jStat2.multiply(l, w)
+            )), b), w);
+            xv = x;
+            xk = jStat2.add(jStat2.multiply(h, x), c);
+            i = 2;
+            while (Math2.abs(jStat2.norm(jStat2.subtract(xk, xv))) > r) {
+              xv = xk;
+              xk = jStat2.add(jStat2.multiply(h, xv), c);
+              i++;
+            }
+            return xk;
+          },
+          householder: function householder(a) {
+            var m = a.length;
+            var n = a[0].length;
+            var i = 0;
+            var w = [];
+            var p = [];
+            var alpha, r, k, j, factor;
+            for (; i < m - 1; i++) {
+              alpha = 0;
+              for (j = i + 1; j < n; j++)
+                alpha += a[j][i] * a[j][i];
+              factor = a[i + 1][i] > 0 ? -1 : 1;
+              alpha = factor * Math2.sqrt(alpha);
+              r = Math2.sqrt((alpha * alpha - a[i + 1][i] * alpha) / 2);
+              w = jStat2.zeros(m, 1);
+              w[i + 1][0] = (a[i + 1][i] - alpha) / (2 * r);
+              for (k = i + 2; k < m; k++) w[k][0] = a[k][i] / (2 * r);
+              p = jStat2.subtract(
+                jStat2.identity(m, n),
+                jStat2.multiply(jStat2.multiply(w, jStat2.transpose(w)), 2)
+              );
+              a = jStat2.multiply(p, jStat2.multiply(a, p));
+            }
+            return a;
+          },
+          // A -> [Q,R]
+          // Q is orthogonal matrix
+          // R is upper triangular
+          QR: (function() {
+            var sum = jStat2.sum;
+            var range2 = jStat2.arange;
+            function qr2(x) {
+              var n = x.length;
+              var p = x[0].length;
+              var r = jStat2.zeros(p, p);
+              x = jStat2.copy(x);
+              var i, j, k;
+              for (j = 0; j < p; j++) {
+                r[j][j] = Math2.sqrt(sum(range2(n).map(function(i2) {
+                  return x[i2][j] * x[i2][j];
+                })));
+                for (i = 0; i < n; i++) {
+                  x[i][j] = x[i][j] / r[j][j];
+                }
+                for (k = j + 1; k < p; k++) {
+                  r[j][k] = sum(range2(n).map(function(i2) {
+                    return x[i2][j] * x[i2][k];
+                  }));
+                  for (i = 0; i < n; i++) {
+                    x[i][k] = x[i][k] - x[i][j] * r[j][k];
+                  }
+                }
+              }
+              return [x, r];
+            }
+            return qr2;
+          })(),
+          lstsq: /* @__PURE__ */ (function() {
+            function R_I(A) {
+              A = jStat2.copy(A);
+              var size2 = A.length;
+              var I = jStat2.identity(size2);
+              jStat2.arange(size2 - 1, -1, -1).forEach(function(i) {
+                jStat2.sliceAssign(
+                  I,
+                  { row: i },
+                  jStat2.divide(jStat2.slice(I, { row: i }), A[i][i])
+                );
+                jStat2.sliceAssign(
+                  A,
+                  { row: i },
+                  jStat2.divide(jStat2.slice(A, { row: i }), A[i][i])
+                );
+                jStat2.arange(i).forEach(function(j) {
+                  var c = jStat2.multiply(A[j][i], -1);
+                  var Aj = jStat2.slice(A, { row: j });
+                  var cAi = jStat2.multiply(jStat2.slice(A, { row: i }), c);
+                  jStat2.sliceAssign(A, { row: j }, jStat2.add(Aj, cAi));
+                  var Ij = jStat2.slice(I, { row: j });
+                  var cIi = jStat2.multiply(jStat2.slice(I, { row: i }), c);
+                  jStat2.sliceAssign(I, { row: j }, jStat2.add(Ij, cIi));
+                });
+              });
+              return I;
+            }
+            function qr_solve(A, b) {
+              var array_mode = false;
+              if (b[0].length === void 0) {
+                b = b.map(function(x2) {
+                  return [x2];
+                });
+                array_mode = true;
+              }
+              var QR = jStat2.QR(A);
+              var Q = QR[0];
+              var R = QR[1];
+              var attrs = A[0].length;
+              var Q1 = jStat2.slice(Q, { col: { end: attrs } });
+              var R1 = jStat2.slice(R, { row: { end: attrs } });
+              var RI = R_I(R1);
+              var Q2 = jStat2.transpose(Q1);
+              if (Q2[0].length === void 0) {
+                Q2 = [Q2];
+              }
+              var x = jStat2.multiply(jStat2.multiply(RI, Q2), b);
+              if (x.length === void 0) {
+                x = [[x]];
+              }
+              if (array_mode)
+                return x.map(function(i) {
+                  return i[0];
+                });
+              return x;
+            }
+            return qr_solve;
+          })(),
+          jacobi: function jacobi(a) {
+            var condition = 1;
+            var n = a.length;
+            var e = jStat2.identity(n, n);
+            var ev = [];
+            var b, i, j, p, q, maxim, theta, s;
+            while (condition === 1) {
+              maxim = a[0][1];
+              p = 0;
+              q = 1;
+              for (i = 0; i < n; i++) {
+                for (j = 0; j < n; j++) {
+                  if (i != j) {
+                    if (maxim < Math2.abs(a[i][j])) {
+                      maxim = Math2.abs(a[i][j]);
+                      p = i;
+                      q = j;
+                    }
+                  }
+                }
+              }
+              if (a[p][p] === a[q][q])
+                theta = a[p][q] > 0 ? Math2.PI / 4 : -Math2.PI / 4;
+              else
+                theta = Math2.atan(2 * a[p][q] / (a[p][p] - a[q][q])) / 2;
+              s = jStat2.identity(n, n);
+              s[p][p] = Math2.cos(theta);
+              s[p][q] = -Math2.sin(theta);
+              s[q][p] = Math2.sin(theta);
+              s[q][q] = Math2.cos(theta);
+              e = jStat2.multiply(e, s);
+              b = jStat2.multiply(jStat2.multiply(jStat2.inv(s), a), s);
+              a = b;
+              condition = 0;
+              for (i = 1; i < n; i++) {
+                for (j = 1; j < n; j++) {
+                  if (i != j && Math2.abs(a[i][j]) > 1e-3) {
+                    condition = 1;
+                  }
+                }
+              }
+            }
+            for (i = 0; i < n; i++) ev.push(a[i][i]);
+            return [e, ev];
+          },
+          rungekutta: function rungekutta(f, h, p, t_j, u_j, order) {
+            var k1, k2, u_j1, k3, k4;
+            if (order === 2) {
+              while (t_j <= p) {
+                k1 = h * f(t_j, u_j);
+                k2 = h * f(t_j + h, u_j + k1);
+                u_j1 = u_j + (k1 + k2) / 2;
+                u_j = u_j1;
+                t_j = t_j + h;
+              }
+            }
+            if (order === 4) {
+              while (t_j <= p) {
+                k1 = h * f(t_j, u_j);
+                k2 = h * f(t_j + h / 2, u_j + k1 / 2);
+                k3 = h * f(t_j + h / 2, u_j + k2 / 2);
+                k4 = h * f(t_j + h, u_j + k3);
+                u_j1 = u_j + (k1 + 2 * k2 + 2 * k3 + k4) / 6;
+                u_j = u_j1;
+                t_j = t_j + h;
+              }
+            }
+            return u_j;
+          },
+          romberg: function romberg(f, a, b, order) {
+            var i = 0;
+            var h = (b - a) / 2;
+            var x = [];
+            var h1 = [];
+            var g = [];
+            var m, a1, j, k, I;
+            while (i < order / 2) {
+              I = f(a);
+              for (j = a, k = 0; j <= b; j = j + h, k++) x[k] = j;
+              m = x.length;
+              for (j = 1; j < m - 1; j++) {
+                I += (j % 2 !== 0 ? 4 : 2) * f(x[j]);
+              }
+              I = h / 3 * (I + f(b));
+              g[i] = I;
+              h /= 2;
+              i++;
+            }
+            a1 = g.length;
+            m = 1;
+            while (a1 !== 1) {
+              for (j = 0; j < a1 - 1; j++)
+                h1[j] = (Math2.pow(4, m) * g[j + 1] - g[j]) / (Math2.pow(4, m) - 1);
+              a1 = h1.length;
+              g = h1;
+              h1 = [];
+              m++;
+            }
+            return g;
+          },
+          richardson: function richardson(X, f, x, h) {
+            function pos(X2, x2) {
+              var i2 = 0;
+              var n = X2.length;
+              var p;
+              for (; i2 < n; i2++)
+                if (X2[i2] === x2) p = i2;
+              return p;
+            }
+            var h_min = Math2.abs(x - X[pos(X, x) + 1]);
+            var i = 0;
+            var g = [];
+            var h1 = [];
+            var y1, y2, m, a, j;
+            while (h >= h_min) {
+              y1 = pos(X, x + h);
+              y2 = pos(X, x);
+              g[i] = (f[y1] - 2 * f[y2] + f[2 * y2 - y1]) / (h * h);
+              h /= 2;
+              i++;
+            }
+            a = g.length;
+            m = 1;
+            while (a != 1) {
+              for (j = 0; j < a - 1; j++)
+                h1[j] = (Math2.pow(4, m) * g[j + 1] - g[j]) / (Math2.pow(4, m) - 1);
+              a = h1.length;
+              g = h1;
+              h1 = [];
+              m++;
+            }
+            return g;
+          },
+          simpson: function simpson(f, a, b, n) {
+            var h = (b - a) / n;
+            var I = f(a);
+            var x = [];
+            var j = a;
+            var k = 0;
+            var i = 1;
+            var m;
+            for (; j <= b; j = j + h, k++)
+              x[k] = j;
+            m = x.length;
+            for (; i < m - 1; i++) {
+              I += (i % 2 !== 0 ? 4 : 2) * f(x[i]);
+            }
+            return h / 3 * (I + f(b));
+          },
+          hermite: function hermite(X, F, dF, value) {
+            var n = X.length;
+            var p = 0;
+            var i = 0;
+            var l = [];
+            var dl = [];
+            var A = [];
+            var B = [];
+            var j;
+            for (; i < n; i++) {
+              l[i] = 1;
+              for (j = 0; j < n; j++) {
+                if (i != j) l[i] *= (value - X[j]) / (X[i] - X[j]);
+              }
+              dl[i] = 0;
+              for (j = 0; j < n; j++) {
+                if (i != j) dl[i] += 1 / (X[i] - X[j]);
+              }
+              A[i] = (1 - 2 * (value - X[i]) * dl[i]) * (l[i] * l[i]);
+              B[i] = (value - X[i]) * (l[i] * l[i]);
+              p += A[i] * F[i] + B[i] * dF[i];
+            }
+            return p;
+          },
+          lagrange: function lagrange(X, F, value) {
+            var p = 0;
+            var i = 0;
+            var j, l;
+            var n = X.length;
+            for (; i < n; i++) {
+              l = F[i];
+              for (j = 0; j < n; j++) {
+                if (i != j) l *= (value - X[j]) / (X[i] - X[j]);
+              }
+              p += l;
+            }
+            return p;
+          },
+          cubic_spline: function cubic_spline(X, F, value) {
+            var n = X.length;
+            var i = 0, j;
+            var A = [];
+            var B = [];
+            var alpha = [];
+            var c = [];
+            var h = [];
+            var b = [];
+            var d = [];
+            for (; i < n - 1; i++)
+              h[i] = X[i + 1] - X[i];
+            alpha[0] = 0;
+            for (i = 1; i < n - 1; i++) {
+              alpha[i] = 3 / h[i] * (F[i + 1] - F[i]) - 3 / h[i - 1] * (F[i] - F[i - 1]);
+            }
+            for (i = 1; i < n - 1; i++) {
+              A[i] = [];
+              B[i] = [];
+              A[i][i - 1] = h[i - 1];
+              A[i][i] = 2 * (h[i - 1] + h[i]);
+              A[i][i + 1] = h[i];
+              B[i][0] = alpha[i];
+            }
+            c = jStat2.multiply(jStat2.inv(A), B);
+            for (j = 0; j < n - 1; j++) {
+              b[j] = (F[j + 1] - F[j]) / h[j] - h[j] * (c[j + 1][0] + 2 * c[j][0]) / 3;
+              d[j] = (c[j + 1][0] - c[j][0]) / (3 * h[j]);
+            }
+            for (j = 0; j < n; j++) {
+              if (X[j] > value) break;
+            }
+            j -= 1;
+            return F[j] + (value - X[j]) * b[j] + jStat2.sq(value - X[j]) * c[j] + (value - X[j]) * jStat2.sq(value - X[j]) * d[j];
+          },
+          gauss_quadrature: function gauss_quadrature() {
+            throw new Error("gauss_quadrature not yet implemented");
+          },
+          PCA: function PCA(X) {
+            var m = X.length;
+            var n = X[0].length;
+            var i = 0;
+            var j, temp1;
+            var u = [];
+            var D = [];
+            var result = [];
+            var temp2 = [];
+            var Y = [];
+            var Bt = [];
+            var B = [];
+            var C = [];
+            var V = [];
+            var Vt = [];
+            for (i = 0; i < m; i++) {
+              u[i] = jStat2.sum(X[i]) / n;
+            }
+            for (i = 0; i < n; i++) {
+              B[i] = [];
+              for (j = 0; j < m; j++) {
+                B[i][j] = X[j][i] - u[j];
+              }
+            }
+            B = jStat2.transpose(B);
+            for (i = 0; i < m; i++) {
+              C[i] = [];
+              for (j = 0; j < m; j++) {
+                C[i][j] = jStat2.dot([B[i]], [B[j]]) / (n - 1);
+              }
+            }
+            result = jStat2.jacobi(C);
+            V = result[0];
+            D = result[1];
+            Vt = jStat2.transpose(V);
+            for (i = 0; i < D.length; i++) {
+              for (j = i; j < D.length; j++) {
+                if (D[i] < D[j]) {
+                  temp1 = D[i];
+                  D[i] = D[j];
+                  D[j] = temp1;
+                  temp2 = Vt[i];
+                  Vt[i] = Vt[j];
+                  Vt[j] = temp2;
+                }
+              }
+            }
+            Bt = jStat2.transpose(B);
+            for (i = 0; i < m; i++) {
+              Y[i] = [];
+              for (j = 0; j < Bt.length; j++) {
+                Y[i][j] = jStat2.dot([Vt[i]], [Bt[j]]);
+              }
+            }
+            return [X, D, Vt, Y];
+          }
+        });
+        (function(funcs) {
+          for (var i = 0; i < funcs.length; i++) (function(passfunc) {
+            jStat2.fn[passfunc] = function(arg, func) {
+              var tmpthis = this;
+              if (func) {
+                setTimeout(function() {
+                  func.call(tmpthis, jStat2.fn[passfunc].call(tmpthis, arg));
+                }, 15);
+                return this;
+              }
+              if (typeof jStat2[passfunc](this, arg) === "number")
+                return jStat2[passfunc](this, arg);
+              else
+                return jStat2(jStat2[passfunc](this, arg));
+            };
+          })(funcs[i]);
+        })("add divide multiply subtract dot pow exp log abs norm angle".split(" "));
+      })(jStat, Math);
+      (function(jStat2, Math2) {
+        var slice = [].slice;
+        var isNumber2 = jStat2.utils.isNumber;
+        var isArray = jStat2.utils.isArray;
+        jStat2.extend({
+          // 2 different parameter lists:
+          // (value, mean, sd)
+          // (value, array, flag)
+          zscore: function zscore() {
+            var args = slice.call(arguments);
+            if (isNumber2(args[1])) {
+              return (args[0] - args[1]) / args[2];
+            }
+            return (args[0] - jStat2.mean(args[1])) / jStat2.stdev(args[1], args[2]);
+          },
+          // 3 different paramter lists:
+          // (value, mean, sd, sides)
+          // (zscore, sides)
+          // (value, array, sides, flag)
+          ztest: function ztest() {
+            var args = slice.call(arguments);
+            var z2;
+            if (isArray(args[1])) {
+              z2 = jStat2.zscore(args[0], args[1], args[3]);
+              return args[2] === 1 ? jStat2.normal.cdf(-Math2.abs(z2), 0, 1) : jStat2.normal.cdf(-Math2.abs(z2), 0, 1) * 2;
+            } else {
+              if (args.length > 2) {
+                z2 = jStat2.zscore(args[0], args[1], args[2]);
+                return args[3] === 1 ? jStat2.normal.cdf(-Math2.abs(z2), 0, 1) : jStat2.normal.cdf(-Math2.abs(z2), 0, 1) * 2;
+              } else {
+                z2 = args[0];
+                return args[1] === 1 ? jStat2.normal.cdf(-Math2.abs(z2), 0, 1) : jStat2.normal.cdf(-Math2.abs(z2), 0, 1) * 2;
+              }
+            }
+          }
+        });
+        jStat2.extend(jStat2.fn, {
+          zscore: function zscore(value, flag) {
+            return (value - this.mean()) / this.stdev(flag);
+          },
+          ztest: function ztest(value, sides, flag) {
+            var zscore = Math2.abs(this.zscore(value, flag));
+            return sides === 1 ? jStat2.normal.cdf(-zscore, 0, 1) : jStat2.normal.cdf(-zscore, 0, 1) * 2;
+          }
+        });
+        jStat2.extend({
+          // 2 parameter lists
+          // (value, mean, sd, n)
+          // (value, array)
+          tscore: function tscore() {
+            var args = slice.call(arguments);
+            return args.length === 4 ? (args[0] - args[1]) / (args[2] / Math2.sqrt(args[3])) : (args[0] - jStat2.mean(args[1])) / (jStat2.stdev(args[1], true) / Math2.sqrt(args[1].length));
+          },
+          // 3 different paramter lists:
+          // (value, mean, sd, n, sides)
+          // (tscore, n, sides)
+          // (value, array, sides)
+          ttest: function ttest() {
+            var args = slice.call(arguments);
+            var tscore;
+            if (args.length === 5) {
+              tscore = Math2.abs(jStat2.tscore(args[0], args[1], args[2], args[3]));
+              return args[4] === 1 ? jStat2.studentt.cdf(-tscore, args[3] - 1) : jStat2.studentt.cdf(-tscore, args[3] - 1) * 2;
+            }
+            if (isNumber2(args[1])) {
+              tscore = Math2.abs(args[0]);
+              return args[2] == 1 ? jStat2.studentt.cdf(-tscore, args[1] - 1) : jStat2.studentt.cdf(-tscore, args[1] - 1) * 2;
+            }
+            tscore = Math2.abs(jStat2.tscore(args[0], args[1]));
+            return args[2] == 1 ? jStat2.studentt.cdf(-tscore, args[1].length - 1) : jStat2.studentt.cdf(-tscore, args[1].length - 1) * 2;
+          }
+        });
+        jStat2.extend(jStat2.fn, {
+          tscore: function tscore(value) {
+            return (value - this.mean()) / (this.stdev(true) / Math2.sqrt(this.cols()));
+          },
+          ttest: function ttest(value, sides) {
+            return sides === 1 ? 1 - jStat2.studentt.cdf(Math2.abs(this.tscore(value)), this.cols() - 1) : jStat2.studentt.cdf(-Math2.abs(this.tscore(value)), this.cols() - 1) * 2;
+          }
+        });
+        jStat2.extend({
+          // Paramter list is as follows:
+          // (array1, array2, array3, ...)
+          // or it is an array of arrays
+          // array of arrays conversion
+          anovafscore: function anovafscore() {
+            var args = slice.call(arguments), expVar, sample, sampMean, sampSampMean, tmpargs, unexpVar, i, j;
+            if (args.length === 1) {
+              tmpargs = new Array(args[0].length);
+              for (i = 0; i < args[0].length; i++) {
+                tmpargs[i] = args[0][i];
+              }
+              args = tmpargs;
+            }
+            sample = new Array();
+            for (i = 0; i < args.length; i++) {
+              sample = sample.concat(args[i]);
+            }
+            sampMean = jStat2.mean(sample);
+            expVar = 0;
+            for (i = 0; i < args.length; i++) {
+              expVar = expVar + args[i].length * Math2.pow(jStat2.mean(args[i]) - sampMean, 2);
+            }
+            expVar /= args.length - 1;
+            unexpVar = 0;
+            for (i = 0; i < args.length; i++) {
+              sampSampMean = jStat2.mean(args[i]);
+              for (j = 0; j < args[i].length; j++) {
+                unexpVar += Math2.pow(args[i][j] - sampSampMean, 2);
+              }
+            }
+            unexpVar /= sample.length - args.length;
+            return expVar / unexpVar;
+          },
+          // 2 different paramter setups
+          // (array1, array2, array3, ...)
+          // (anovafscore, df1, df2)
+          anovaftest: function anovaftest() {
+            var args = slice.call(arguments), df1, df2, n, i;
+            if (isNumber2(args[0])) {
+              return 1 - jStat2.centralF.cdf(args[0], args[1], args[2]);
+            }
+            var anovafscore = jStat2.anovafscore(args);
+            df1 = args.length - 1;
+            n = 0;
+            for (i = 0; i < args.length; i++) {
+              n = n + args[i].length;
+            }
+            df2 = n - df1 - 1;
+            return 1 - jStat2.centralF.cdf(anovafscore, df1, df2);
+          },
+          ftest: function ftest(fscore, df1, df2) {
+            return 1 - jStat2.centralF.cdf(fscore, df1, df2);
+          }
+        });
+        jStat2.extend(jStat2.fn, {
+          anovafscore: function anovafscore() {
+            return jStat2.anovafscore(this.toArray());
+          },
+          anovaftes: function anovaftes() {
+            var n = 0;
+            var i;
+            for (i = 0; i < this.length; i++) {
+              n = n + this[i].length;
+            }
+            return jStat2.ftest(this.anovafscore(), this.length - 1, n - this.length);
+          }
+        });
+        jStat2.extend({
+          // 2 parameter lists
+          // (mean1, mean2, n1, n2, sd)
+          // (array1, array2, sd)
+          qscore: function qscore() {
+            var args = slice.call(arguments);
+            var mean1, mean2, n1, n2, sd;
+            if (isNumber2(args[0])) {
+              mean1 = args[0];
+              mean2 = args[1];
+              n1 = args[2];
+              n2 = args[3];
+              sd = args[4];
+            } else {
+              mean1 = jStat2.mean(args[0]);
+              mean2 = jStat2.mean(args[1]);
+              n1 = args[0].length;
+              n2 = args[1].length;
+              sd = args[2];
+            }
+            return Math2.abs(mean1 - mean2) / (sd * Math2.sqrt((1 / n1 + 1 / n2) / 2));
+          },
+          // 3 different parameter lists:
+          // (qscore, n, k)
+          // (mean1, mean2, n1, n2, sd, n, k)
+          // (array1, array2, sd, n, k)
+          qtest: function qtest() {
+            var args = slice.call(arguments);
+            var qscore;
+            if (args.length === 3) {
+              qscore = args[0];
+              args = args.slice(1);
+            } else if (args.length === 7) {
+              qscore = jStat2.qscore(args[0], args[1], args[2], args[3], args[4]);
+              args = args.slice(5);
+            } else {
+              qscore = jStat2.qscore(args[0], args[1], args[2]);
+              args = args.slice(3);
+            }
+            var n = args[0];
+            var k = args[1];
+            return 1 - jStat2.tukey.cdf(qscore, k, n - k);
+          },
+          tukeyhsd: function tukeyhsd(arrays) {
+            var sd = jStat2.pooledstdev(arrays);
+            var means = arrays.map(function(arr) {
+              return jStat2.mean(arr);
+            });
+            var n = arrays.reduce(function(n2, arr) {
+              return n2 + arr.length;
+            }, 0);
+            var results = [];
+            for (var i = 0; i < arrays.length; ++i) {
+              for (var j = i + 1; j < arrays.length; ++j) {
+                var p = jStat2.qtest(means[i], means[j], arrays[i].length, arrays[j].length, sd, n, arrays.length);
+                results.push([[i, j], p]);
+              }
+            }
+            return results;
+          }
+        });
+        jStat2.extend({
+          // 2 different parameter setups
+          // (value, alpha, sd, n)
+          // (value, alpha, array)
+          normalci: function normalci() {
+            var args = slice.call(arguments), ans = new Array(2), change2;
+            if (args.length === 4) {
+              change2 = Math2.abs(jStat2.normal.inv(args[1] / 2, 0, 1) * args[2] / Math2.sqrt(args[3]));
+            } else {
+              change2 = Math2.abs(jStat2.normal.inv(args[1] / 2, 0, 1) * jStat2.stdev(args[2]) / Math2.sqrt(args[2].length));
+            }
+            ans[0] = args[0] - change2;
+            ans[1] = args[0] + change2;
+            return ans;
+          },
+          // 2 different parameter setups
+          // (value, alpha, sd, n)
+          // (value, alpha, array)
+          tci: function tci() {
+            var args = slice.call(arguments), ans = new Array(2), change2;
+            if (args.length === 4) {
+              change2 = Math2.abs(jStat2.studentt.inv(args[1] / 2, args[3] - 1) * args[2] / Math2.sqrt(args[3]));
+            } else {
+              change2 = Math2.abs(jStat2.studentt.inv(args[1] / 2, args[2].length - 1) * jStat2.stdev(args[2], true) / Math2.sqrt(args[2].length));
+            }
+            ans[0] = args[0] - change2;
+            ans[1] = args[0] + change2;
+            return ans;
+          },
+          significant: function significant(pvalue, alpha) {
+            return pvalue < alpha;
+          }
+        });
+        jStat2.extend(jStat2.fn, {
+          normalci: function normalci(value, alpha) {
+            return jStat2.normalci(value, alpha, this.toArray());
+          },
+          tci: function tci(value, alpha) {
+            return jStat2.tci(value, alpha, this.toArray());
+          }
+        });
+        function differenceOfProportions(p1, n1, p2, n2) {
+          if (p1 > 1 || p2 > 1 || p1 <= 0 || p2 <= 0) {
+            throw new Error("Proportions should be greater than 0 and less than 1");
+          }
+          var pooled = (p1 * n1 + p2 * n2) / (n1 + n2);
+          var se = Math2.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2));
+          return (p1 - p2) / se;
+        }
+        jStat2.extend(jStat2.fn, {
+          oneSidedDifferenceOfProportions: function oneSidedDifferenceOfProportions(p1, n1, p2, n2) {
+            var z2 = differenceOfProportions(p1, n1, p2, n2);
+            return jStat2.ztest(z2, 1);
+          },
+          twoSidedDifferenceOfProportions: function twoSidedDifferenceOfProportions(p1, n1, p2, n2) {
+            var z2 = differenceOfProportions(p1, n1, p2, n2);
+            return jStat2.ztest(z2, 2);
+          }
+        });
+      })(jStat, Math);
+      jStat.models = /* @__PURE__ */ (function() {
+        function sub_regress(exog) {
+          var var_count = exog[0].length;
+          var modelList = jStat.arange(var_count).map(function(endog_index) {
+            var exog_index = jStat.arange(var_count).filter(function(i) {
+              return i !== endog_index;
+            });
+            return ols(
+              jStat.col(exog, endog_index).map(function(x) {
+                return x[0];
+              }),
+              jStat.col(exog, exog_index)
+            );
+          });
+          return modelList;
+        }
+        function ols(endog, exog) {
+          var nobs = endog.length;
+          var df_model = exog[0].length - 1;
+          var df_resid = nobs - df_model - 1;
+          var coef = jStat.lstsq(exog, endog);
+          var predict = jStat.multiply(exog, coef.map(function(x) {
+            return [x];
+          })).map(function(p) {
+            return p[0];
+          });
+          var resid = jStat.subtract(endog, predict);
+          var ybar = jStat.mean(endog);
+          var SSE = jStat.sum(predict.map(function(f) {
+            return Math.pow(f - ybar, 2);
+          }));
+          var SSR = jStat.sum(endog.map(function(y, i) {
+            return Math.pow(y - predict[i], 2);
+          }));
+          var SST = SSE + SSR;
+          var R2 = SSE / SST;
+          return {
+            exog,
+            endog,
+            nobs,
+            df_model,
+            df_resid,
+            coef,
+            predict,
+            resid,
+            ybar,
+            SST,
+            SSE,
+            SSR,
+            R2
+          };
+        }
+        function t_test(model) {
+          var subModelList = sub_regress(model.exog);
+          var sigmaHat = Math.sqrt(model.SSR / model.df_resid);
+          var seBetaHat = subModelList.map(function(mod) {
+            var SST = mod.SST;
+            var R2 = mod.R2;
+            return sigmaHat / Math.sqrt(SST * (1 - R2));
+          });
+          var tStatistic = model.coef.map(function(coef, i) {
+            return (coef - 0) / seBetaHat[i];
+          });
+          var pValue = tStatistic.map(function(t) {
+            var leftppf = jStat.studentt.cdf(t, model.df_resid);
+            return (leftppf > 0.5 ? 1 - leftppf : leftppf) * 2;
+          });
+          var c = jStat.studentt.inv(0.975, model.df_resid);
+          var interval95 = model.coef.map(function(coef, i) {
+            var d = c * seBetaHat[i];
+            return [coef - d, coef + d];
+          });
+          return {
+            se: seBetaHat,
+            t: tStatistic,
+            p: pValue,
+            sigmaHat,
+            interval95
+          };
+        }
+        function F_test(model) {
+          var F_statistic = model.R2 / model.df_model / ((1 - model.R2) / model.df_resid);
+          var fcdf = function(x, n1, n2) {
+            return jStat.beta.cdf(x / (n2 / n1 + x), n1 / 2, n2 / 2);
+          };
+          var pvalue = 1 - fcdf(F_statistic, model.df_model, model.df_resid);
+          return { F_statistic, pvalue };
+        }
+        function ols_wrap(endog, exog) {
+          var model = ols(endog, exog);
+          var ttest = t_test(model);
+          var ftest = F_test(model);
+          var adjust_R2 = 1 - (1 - model.R2) * ((model.nobs - 1) / model.df_resid);
+          model.t = ttest;
+          model.f = ftest;
+          model.adjust_R2 = adjust_R2;
+          return model;
+        }
+        return { ols: ols_wrap };
+      })();
+      jStat.extend({
+        buildxmatrix: function buildxmatrix() {
+          var matrixRows = new Array(arguments.length);
+          for (var i = 0; i < arguments.length; i++) {
+            var array2 = [1];
+            matrixRows[i] = array2.concat(arguments[i]);
+          }
+          return jStat(matrixRows);
+        },
+        builddxmatrix: function builddxmatrix() {
+          var matrixRows = new Array(arguments[0].length);
+          for (var i = 0; i < arguments[0].length; i++) {
+            var array2 = [1];
+            matrixRows[i] = array2.concat(arguments[0][i]);
+          }
+          return jStat(matrixRows);
+        },
+        buildjxmatrix: function buildjxmatrix(jMat) {
+          var pass = new Array(jMat.length);
+          for (var i = 0; i < jMat.length; i++) {
+            pass[i] = jMat[i];
+          }
+          return jStat.builddxmatrix(pass);
+        },
+        buildymatrix: function buildymatrix(array2) {
+          return jStat(array2).transpose();
+        },
+        buildjymatrix: function buildjymatrix(jMat) {
+          return jMat.transpose();
+        },
+        matrixmult: function matrixmult(A, B) {
+          var i, j, k, result, sum;
+          if (A.cols() == B.rows()) {
+            if (B.rows() > 1) {
+              result = [];
+              for (i = 0; i < A.rows(); i++) {
+                result[i] = [];
+                for (j = 0; j < B.cols(); j++) {
+                  sum = 0;
+                  for (k = 0; k < A.cols(); k++) {
+                    sum += A.toArray()[i][k] * B.toArray()[k][j];
+                  }
+                  result[i][j] = sum;
+                }
+              }
+              return jStat(result);
+            }
+            result = [];
+            for (i = 0; i < A.rows(); i++) {
+              result[i] = [];
+              for (j = 0; j < B.cols(); j++) {
+                sum = 0;
+                for (k = 0; k < A.cols(); k++) {
+                  sum += A.toArray()[i][k] * B.toArray()[j];
+                }
+                result[i][j] = sum;
+              }
+            }
+            return jStat(result);
+          }
+        },
+        //regress and regresst to be fixed
+        regress: function regress(jMatX, jMatY) {
+          var innerinv = jStat.xtranspxinv(jMatX);
+          var xtransp = jMatX.transpose();
+          var next = jStat.matrixmult(jStat(innerinv), xtransp);
+          return jStat.matrixmult(next, jMatY);
+        },
+        regresst: function regresst(jMatX, jMatY, sides) {
+          var beta = jStat.regress(jMatX, jMatY);
+          var compile2 = {};
+          compile2.anova = {};
+          var jMatYBar = jStat.jMatYBar(jMatX, beta);
+          compile2.yBar = jMatYBar;
+          var yAverage = jMatY.mean();
+          compile2.anova.residuals = jStat.residuals(jMatY, jMatYBar);
+          compile2.anova.ssr = jStat.ssr(jMatYBar, yAverage);
+          compile2.anova.msr = compile2.anova.ssr / (jMatX[0].length - 1);
+          compile2.anova.sse = jStat.sse(jMatY, jMatYBar);
+          compile2.anova.mse = compile2.anova.sse / (jMatY.length - (jMatX[0].length - 1) - 1);
+          compile2.anova.sst = jStat.sst(jMatY, yAverage);
+          compile2.anova.mst = compile2.anova.sst / (jMatY.length - 1);
+          compile2.anova.r2 = 1 - compile2.anova.sse / compile2.anova.sst;
+          if (compile2.anova.r2 < 0) compile2.anova.r2 = 0;
+          compile2.anova.fratio = compile2.anova.msr / compile2.anova.mse;
+          compile2.anova.pvalue = jStat.anovaftest(
+            compile2.anova.fratio,
+            jMatX[0].length - 1,
+            jMatY.length - (jMatX[0].length - 1) - 1
+          );
+          compile2.anova.rmse = Math.sqrt(compile2.anova.mse);
+          compile2.anova.r2adj = 1 - compile2.anova.mse / compile2.anova.mst;
+          if (compile2.anova.r2adj < 0) compile2.anova.r2adj = 0;
+          compile2.stats = new Array(jMatX[0].length);
+          var covar = jStat.xtranspxinv(jMatX);
+          var sds, ts, ps;
+          for (var i = 0; i < beta.length; i++) {
+            sds = Math.sqrt(compile2.anova.mse * Math.abs(covar[i][i]));
+            ts = Math.abs(beta[i] / sds);
+            ps = jStat.ttest(ts, jMatY.length - jMatX[0].length - 1, sides);
+            compile2.stats[i] = [beta[i], sds, ts, ps];
+          }
+          compile2.regress = beta;
+          return compile2;
+        },
+        xtranspx: function xtranspx(jMatX) {
+          return jStat.matrixmult(jMatX.transpose(), jMatX);
+        },
+        xtranspxinv: function xtranspxinv(jMatX) {
+          var inner = jStat.matrixmult(jMatX.transpose(), jMatX);
+          var innerinv = jStat.inv(inner);
+          return innerinv;
+        },
+        jMatYBar: function jMatYBar(jMatX, beta) {
+          var yBar = jStat.matrixmult(jMatX, beta);
+          return new jStat(yBar);
+        },
+        residuals: function residuals(jMatY, jMatYBar) {
+          return jStat.matrixsubtract(jMatY, jMatYBar);
+        },
+        ssr: function ssr(jMatYBar, yAverage) {
+          var ssr2 = 0;
+          for (var i = 0; i < jMatYBar.length; i++) {
+            ssr2 += Math.pow(jMatYBar[i] - yAverage, 2);
+          }
+          return ssr2;
+        },
+        sse: function sse(jMatY, jMatYBar) {
+          var sse2 = 0;
+          for (var i = 0; i < jMatY.length; i++) {
+            sse2 += Math.pow(jMatY[i] - jMatYBar[i], 2);
+          }
+          return sse2;
+        },
+        sst: function sst(jMatY, yAverage) {
+          var sst2 = 0;
+          for (var i = 0; i < jMatY.length; i++) {
+            sst2 += Math.pow(jMatY[i] - yAverage, 2);
+          }
+          return sst2;
+        },
+        matrixsubtract: function matrixsubtract(A, B) {
+          var ans = new Array(A.length);
+          for (var i = 0; i < A.length; i++) {
+            ans[i] = new Array(A[i].length);
+            for (var j = 0; j < A[i].length; j++) {
+              ans[i][j] = A[i][j] - B[i][j];
+            }
+          }
+          return jStat(ans);
+        }
+      });
+      jStat.jStat = jStat;
+      return jStat;
+    });
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/utils/criteria-eval.js
+var require_criteria_eval = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/utils/criteria-eval.js"(exports) {
+    var defaultOperator = "=";
+    var validSymbols = [">", ">=", "<", "<=", "=", "<>"];
+    var TOKEN_TYPE_OPERATOR = "operator";
+    var TOKEN_TYPE_LITERAL = "literal";
+    var SUPPORTED_TOKENS = [TOKEN_TYPE_OPERATOR, TOKEN_TYPE_LITERAL];
+    exports.TOKEN_TYPE_OPERATOR = TOKEN_TYPE_OPERATOR;
+    exports.TOKEN_TYPE_LITERAL = TOKEN_TYPE_LITERAL;
+    function createToken(value, type) {
+      if (SUPPORTED_TOKENS.indexOf(type) === -1) {
+        throw new Error("Unsupported token type: " + type);
+      }
+      return {
+        value,
+        type
+      };
+    }
+    function castValueToCorrectType(value) {
+      if (typeof value !== "string") {
+        return value;
+      }
+      if (/^\d+(\.\d+)?$/.test(value)) {
+        value = value.indexOf(".") === -1 ? parseInt(value, 10) : parseFloat(value);
+      }
+      return value;
+    }
+    function tokenizeExpression(expression) {
+      var expressionLength = expression.length;
+      var tokens = [];
+      var cursorIndex = 0;
+      var processedValue = "";
+      var processedSymbol = "";
+      while (cursorIndex < expressionLength) {
+        var char = expression.charAt(cursorIndex);
+        switch (char) {
+          case ">":
+          case "<":
+          case "=":
+            processedSymbol = processedSymbol + char;
+            if (processedValue.length > 0) {
+              tokens.push(processedValue);
+              processedValue = "";
+            }
+            break;
+          default:
+            if (processedSymbol.length > 0) {
+              tokens.push(processedSymbol);
+              processedSymbol = "";
+            }
+            processedValue = processedValue + char;
+            break;
+        }
+        cursorIndex++;
+      }
+      if (processedValue.length > 0) {
+        tokens.push(processedValue);
+      }
+      if (processedSymbol.length > 0) {
+        tokens.push(processedSymbol);
+      }
+      return tokens;
+    }
+    function analyzeTokens(tokens) {
+      var literalValue = "";
+      var analyzedTokens = [];
+      for (var i = 0; i < tokens.length; i++) {
+        var token = tokens[i];
+        if (i === 0 && validSymbols.indexOf(token) >= 0) {
+          analyzedTokens.push(createToken(token, TOKEN_TYPE_OPERATOR));
+        } else {
+          literalValue += token;
+        }
+      }
+      if (literalValue.length > 0) {
+        analyzedTokens.push(createToken(castValueToCorrectType(literalValue), TOKEN_TYPE_LITERAL));
+      }
+      if (analyzedTokens.length > 0 && analyzedTokens[0].type !== TOKEN_TYPE_OPERATOR) {
+        analyzedTokens.unshift(createToken(defaultOperator, TOKEN_TYPE_OPERATOR));
+      }
+      return analyzedTokens;
+    }
+    function computeExpression(tokens) {
+      var values = [];
+      var operator;
+      for (var i = 0; i < tokens.length; i++) {
+        var token = tokens[i];
+        switch (token.type) {
+          case TOKEN_TYPE_OPERATOR:
+            operator = token.value;
+            break;
+          case TOKEN_TYPE_LITERAL:
+            values.push(token.value);
+            break;
+        }
+      }
+      return evaluate(values, operator);
+    }
+    function evaluate(values, operator) {
+      var result = false;
+      switch (operator) {
+        case ">":
+          result = values[0] > values[1];
+          break;
+        case ">=":
+          result = values[0] >= values[1];
+          break;
+        case "<":
+          result = values[0] < values[1];
+          break;
+        case "<=":
+          result = values[0] <= values[1];
+          break;
+        case "=":
+          result = values[0] == values[1];
+          break;
+        case "<>":
+          result = values[0] != values[1];
+          break;
+      }
+      return result;
+    }
+    exports.parse = function(expression) {
+      return analyzeTokens(tokenizeExpression(expression));
+    };
+    exports.createToken = createToken;
+    exports.compute = computeExpression;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/miscellaneous.js
+var require_miscellaneous = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/miscellaneous.js"(exports) {
+    var utils = require_common();
+    var error62 = require_error2();
+    exports.UNIQUE = function() {
+      var result = [];
+      for (var i = 0; i < arguments.length; ++i) {
+        var hasElement = false;
+        var element = arguments[i];
+        for (var j = 0; j < result.length; ++j) {
+          hasElement = result[j] === element;
+          if (hasElement) {
+            break;
+          }
+        }
+        if (!hasElement) {
+          result.push(element);
+        }
+      }
+      return result;
+    };
+    exports.FLATTEN = utils.flatten;
+    exports.ARGS2ARRAY = function() {
+      return Array.prototype.slice.call(arguments, 0);
+    };
+    exports.REFERENCE = function(context, reference2) {
+      if (!arguments.length) {
+        return error62.error;
+      }
+      try {
+        var path3 = reference2.split(".");
+        var result = context;
+        for (var i = 0; i < path3.length; ++i) {
+          var step = path3[i];
+          if (step[step.length - 1] === "]") {
+            var opening = step.indexOf("[");
+            var index = step.substring(opening + 1, step.length - 1);
+            result = result[step.substring(0, opening)][index];
+          } else {
+            result = result[step];
+          }
+        }
+        return result;
+      } catch (error63) {
+      }
+    };
+    exports.JOIN = function(array2, separator) {
+      return array2.join(separator);
+    };
+    exports.NUMBERS = function() {
+      var possibleNumbers = utils.flatten(arguments);
+      return possibleNumbers.filter(function(el) {
+        return typeof el === "number";
+      });
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/statistical.js
+var require_statistical = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/statistical.js"(exports) {
+    var mathTrig = require_math_trig();
+    var text = require_text();
+    var jStat = require_jstat();
+    var utils = require_common();
+    var evalExpression = require_criteria_eval();
+    var error62 = require_error2();
+    var misc = require_miscellaneous();
+    var SQRT2PI = 2.5066282746310002;
+    exports.AVEDEV = function() {
+      var flatArguments = utils.flatten(arguments);
+      var flatArgumentsDefined = flatArguments.filter(utils.isDefined);
+      if (flatArgumentsDefined.length === 0) {
+        return error62.num;
+      }
+      var range2 = utils.parseNumberArray(flatArgumentsDefined);
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      return jStat.sum(jStat(range2).subtract(jStat.mean(range2)).abs()[0]) / range2.length;
+    };
+    exports.AVERAGE = function() {
+      var flatArguments = utils.flatten(arguments);
+      var flatArgumentsDefined = flatArguments.filter(utils.isDefined);
+      if (flatArgumentsDefined.length === 0) {
+        return error62.div0;
+      }
+      var someError = utils.anyError.apply(void 0, flatArgumentsDefined);
+      if (someError) {
+        return someError;
+      }
+      var range2 = utils.numbers(flatArgumentsDefined);
+      var n = range2.length;
+      var sum = 0;
+      var count = 0;
+      var result;
+      for (var i = 0; i < n; i++) {
+        sum += range2[i];
+        count += 1;
+      }
+      result = sum / count;
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.AVERAGEA = function() {
+      var flatArguments = utils.flatten(arguments);
+      var flatArgumentsDefined = flatArguments.filter(utils.isDefined);
+      if (flatArgumentsDefined.length === 0) {
+        return error62.div0;
+      }
+      var someError = utils.anyError.apply(void 0, flatArgumentsDefined);
+      if (someError) {
+        return someError;
+      }
+      var range2 = flatArgumentsDefined;
+      var n = range2.length;
+      var sum = 0;
+      var count = 0;
+      var result;
+      for (var i = 0; i < n; i++) {
+        var el = range2[i];
+        if (typeof el === "number") {
+          sum += el;
+        }
+        if (el === true) {
+          sum++;
+        }
+        if (el !== null) {
+          count++;
+        }
+      }
+      result = sum / count;
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.AVERAGEIF = function(range2, criteria, average_range) {
+      if (arguments.length <= 1) {
+        return error62.na;
+      }
+      average_range = average_range || range2;
+      var flatAverageRange = utils.flatten(average_range);
+      var flatAverageRangeDefined = flatAverageRange.filter(utils.isDefined);
+      average_range = utils.parseNumberArray(flatAverageRangeDefined);
+      range2 = utils.flatten(range2);
+      if (average_range instanceof Error) {
+        return average_range;
+      }
+      var average_count = 0;
+      var result = 0;
+      var isWildcard = criteria === void 0 || criteria === "*";
+      var tokenizedCriteria = isWildcard ? null : evalExpression.parse(criteria + "");
+      for (var i = 0; i < range2.length; i++) {
+        var value = range2[i];
+        if (isWildcard) {
+          result += average_range[i];
+          average_count++;
+        } else {
+          var tokens = [evalExpression.createToken(value, evalExpression.TOKEN_TYPE_LITERAL)].concat(tokenizedCriteria);
+          if (evalExpression.compute(tokens)) {
+            result += average_range[i];
+            average_count++;
+          }
+        }
+      }
+      return result / average_count;
+    };
+    exports.AVERAGEIFS = function() {
+      var args = utils.argsToArray(arguments);
+      var criteriaLength = (args.length - 1) / 2;
+      var range2 = utils.flatten(args[0]);
+      var count = 0;
+      var result = 0;
+      for (var i = 0; i < range2.length; i++) {
+        var isMeetCondition = false;
+        for (var j = 0; j < criteriaLength; j++) {
+          var value = args[2 * j + 1][i];
+          var criteria = args[2 * j + 2];
+          var isWildcard = criteria === void 0 || criteria === "*";
+          var computedResult = false;
+          if (isWildcard) {
+            computedResult = true;
+          } else {
+            var tokenizedCriteria = evalExpression.parse(criteria + "");
+            var tokens = [evalExpression.createToken(value, evalExpression.TOKEN_TYPE_LITERAL)].concat(tokenizedCriteria);
+            computedResult = evalExpression.compute(tokens);
+          }
+          if (!computedResult) {
+            isMeetCondition = false;
+            break;
+          }
+          isMeetCondition = true;
+        }
+        if (isMeetCondition) {
+          result += range2[i];
+          count++;
+        }
+      }
+      var average = result / count;
+      if (isNaN(average)) {
+        return 0;
+      } else {
+        return average;
+      }
+    };
+    exports.BETA = {};
+    exports.BETA.DIST = function(x, alpha, beta, cumulative, A, B) {
+      if (arguments.length < 4) {
+        return error62.value;
+      }
+      A = A === void 0 ? 0 : A;
+      B = B === void 0 ? 1 : B;
+      x = utils.parseNumber(x);
+      alpha = utils.parseNumber(alpha);
+      beta = utils.parseNumber(beta);
+      A = utils.parseNumber(A);
+      B = utils.parseNumber(B);
+      if (utils.anyIsError(x, alpha, beta, A, B)) {
+        return error62.value;
+      }
+      x = (x - A) / (B - A);
+      return cumulative ? jStat.beta.cdf(x, alpha, beta) : jStat.beta.pdf(x, alpha, beta);
+    };
+    exports.BETA.INV = function(probability, alpha, beta, A, B) {
+      A = A === void 0 ? 0 : A;
+      B = B === void 0 ? 1 : B;
+      probability = utils.parseNumber(probability);
+      alpha = utils.parseNumber(alpha);
+      beta = utils.parseNumber(beta);
+      A = utils.parseNumber(A);
+      B = utils.parseNumber(B);
+      if (utils.anyIsError(probability, alpha, beta, A, B)) {
+        return error62.value;
+      }
+      return jStat.beta.inv(probability, alpha, beta) * (B - A) + A;
+    };
+    exports.BINOM = {};
+    exports.BINOM.DIST = function(successes, trials, probability, cumulative) {
+      successes = utils.parseNumber(successes);
+      trials = utils.parseNumber(trials);
+      probability = utils.parseNumber(probability);
+      cumulative = utils.parseNumber(cumulative);
+      if (utils.anyIsError(successes, trials, probability, cumulative)) {
+        return error62.value;
+      }
+      return cumulative ? jStat.binomial.cdf(successes, trials, probability) : jStat.binomial.pdf(successes, trials, probability);
+    };
+    exports.BINOM.DIST.RANGE = function(trials, probability, successes, successes2) {
+      successes2 = successes2 === void 0 ? successes : successes2;
+      trials = utils.parseNumber(trials);
+      probability = utils.parseNumber(probability);
+      successes = utils.parseNumber(successes);
+      successes2 = utils.parseNumber(successes2);
+      if (utils.anyIsError(trials, probability, successes, successes2)) {
+        return error62.value;
+      }
+      var result = 0;
+      for (var i = successes; i <= successes2; i++) {
+        result += mathTrig.COMBIN(trials, i) * Math.pow(probability, i) * Math.pow(1 - probability, trials - i);
+      }
+      return result;
+    };
+    exports.BINOM.INV = function(trials, probability, alpha) {
+      trials = utils.parseNumber(trials);
+      probability = utils.parseNumber(probability);
+      alpha = utils.parseNumber(alpha);
+      if (utils.anyIsError(trials, probability, alpha)) {
+        return error62.value;
+      }
+      var x = 0;
+      while (x <= trials) {
+        if (jStat.binomial.cdf(x, trials, probability) >= alpha) {
+          return x;
+        }
+        x++;
+      }
+    };
+    exports.CHISQ = {};
+    exports.CHISQ.DIST = function(x, k, cumulative) {
+      x = utils.parseNumber(x);
+      k = utils.parseNumber(k);
+      if (utils.anyIsError(x, k)) {
+        return error62.value;
+      }
+      return cumulative ? jStat.chisquare.cdf(x, k) : jStat.chisquare.pdf(x, k);
+    };
+    exports.CHISQ.DIST.RT = function(x, k) {
+      if (!x | !k) {
+        return error62.na;
+      }
+      if (x < 1 || k > Math.pow(10, 10)) {
+        return error62.num;
+      }
+      if (typeof x !== "number" || typeof k !== "number") {
+        return error62.value;
+      }
+      return 1 - jStat.chisquare.cdf(x, k);
+    };
+    exports.CHISQ.INV = function(probability, k) {
+      probability = utils.parseNumber(probability);
+      k = utils.parseNumber(k);
+      if (utils.anyIsError(probability, k)) {
+        return error62.value;
+      }
+      return jStat.chisquare.inv(probability, k);
+    };
+    exports.CHISQ.INV.RT = function(p, k) {
+      if (!p | !k) {
+        return error62.na;
+      }
+      if (p < 0 || p > 1 || k < 1 || k > Math.pow(10, 10)) {
+        return error62.num;
+      }
+      if (typeof p !== "number" || typeof k !== "number") {
+        return error62.value;
+      }
+      return jStat.chisquare.inv(1 - p, k);
+    };
+    exports.CHISQ.TEST = function(observed, expected) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (!(observed instanceof Array) || !(expected instanceof Array)) {
+        return error62.value;
+      }
+      if (observed.length !== expected.length) {
+        return error62.value;
+      }
+      if (observed[0] && expected[0] && observed[0].length !== expected[0].length) {
+        return error62.value;
+      }
+      var row = observed.length;
+      var tmp, i, j;
+      for (i = 0; i < row; i++) {
+        if (!(observed[i] instanceof Array)) {
+          tmp = observed[i];
+          observed[i] = [];
+          observed[i].push(tmp);
+        }
+        if (!(expected[i] instanceof Array)) {
+          tmp = expected[i];
+          expected[i] = [];
+          expected[i].push(tmp);
+        }
+      }
+      var col = observed[0].length;
+      var dof = col === 1 ? row - 1 : (row - 1) * (col - 1);
+      var xsqr = 0;
+      var Pi = Math.PI;
+      for (i = 0; i < row; i++) {
+        for (j = 0; j < col; j++) {
+          xsqr += Math.pow(observed[i][j] - expected[i][j], 2) / expected[i][j];
+        }
+      }
+      function ChiSq(xsqr2, dof2) {
+        var p = Math.exp(-0.5 * xsqr2);
+        if (dof2 % 2 === 1) {
+          p = p * Math.sqrt(2 * xsqr2 / Pi);
+        }
+        var k = dof2;
+        while (k >= 2) {
+          p = p * xsqr2 / k;
+          k = k - 2;
+        }
+        var t = p;
+        var a = dof2;
+        while (t > 1e-10 * p) {
+          a = a + 2;
+          t = t * xsqr2 / a;
+          p = p + t;
+        }
+        return 1 - p;
+      }
+      return Math.round(ChiSq(xsqr, dof) * 1e6) / 1e6;
+    };
+    exports.COLUMN = function(matrix, index) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (index < 0) {
+        return error62.num;
+      }
+      if (!(matrix instanceof Array) || typeof index !== "number") {
+        return error62.value;
+      }
+      if (matrix.length === 0) {
+        return void 0;
+      }
+      return jStat.col(matrix, index);
+    };
+    exports.COLUMNS = function(matrix) {
+      if (arguments.length !== 1) {
+        return error62.na;
+      }
+      if (!(matrix instanceof Array)) {
+        return error62.value;
+      }
+      if (matrix.length === 0) {
+        return 0;
+      }
+      return jStat.cols(matrix);
+    };
+    exports.CONFIDENCE = {};
+    exports.CONFIDENCE.NORM = function(alpha, sd, n) {
+      alpha = utils.parseNumber(alpha);
+      sd = utils.parseNumber(sd);
+      n = utils.parseNumber(n);
+      if (utils.anyIsError(alpha, sd, n)) {
+        return error62.value;
+      }
+      return jStat.normalci(1, alpha, sd, n)[1] - 1;
+    };
+    exports.CONFIDENCE.T = function(alpha, sd, n) {
+      alpha = utils.parseNumber(alpha);
+      sd = utils.parseNumber(sd);
+      n = utils.parseNumber(n);
+      if (utils.anyIsError(alpha, sd, n)) {
+        return error62.value;
+      }
+      return jStat.tci(1, alpha, sd, n)[1] - 1;
+    };
+    exports.CORREL = function(array1, array2) {
+      array1 = utils.parseNumberArray(utils.flatten(array1));
+      array2 = utils.parseNumberArray(utils.flatten(array2));
+      if (utils.anyIsError(array1, array2)) {
+        return error62.value;
+      }
+      return jStat.corrcoeff(array1, array2);
+    };
+    exports.COUNT = function() {
+      var flatArguments = utils.flatten(arguments);
+      return utils.numbers(flatArguments).length;
+    };
+    exports.COUNTA = function() {
+      var flatArguments = utils.flatten(arguments);
+      return flatArguments.length - exports.COUNTBLANK(flatArguments);
+    };
+    exports.COUNTIN = function(range2, value) {
+      var result = 0;
+      range2 = utils.flatten(range2);
+      for (var i = 0; i < range2.length; i++) {
+        if (range2[i] === value) {
+          result++;
+        }
+      }
+      return result;
+    };
+    exports.COUNTBLANK = function() {
+      var range2 = utils.flatten(arguments);
+      var blanks = 0;
+      var element;
+      for (var i = 0; i < range2.length; i++) {
+        element = range2[i];
+        if (element === void 0 || element === null || element === "") {
+          blanks++;
+        }
+      }
+      return blanks;
+    };
+    exports.COUNTIF = function(range2, criteria) {
+      range2 = utils.flatten(range2);
+      var isWildcard = criteria === void 0 || criteria === "*";
+      if (isWildcard) {
+        return range2.length;
+      }
+      var matches2 = 0;
+      var tokenizedCriteria = evalExpression.parse(criteria + "");
+      for (var i = 0; i < range2.length; i++) {
+        var value = range2[i];
+        var tokens = [evalExpression.createToken(value, evalExpression.TOKEN_TYPE_LITERAL)].concat(tokenizedCriteria);
+        if (evalExpression.compute(tokens)) {
+          matches2++;
+        }
+      }
+      return matches2;
+    };
+    exports.COUNTIFS = function() {
+      var args = utils.argsToArray(arguments);
+      var results = new Array(utils.flatten(args[0]).length);
+      for (var i = 0; i < results.length; i++) {
+        results[i] = true;
+      }
+      for (i = 0; i < args.length; i += 2) {
+        var range2 = utils.flatten(args[i]);
+        var criteria = args[i + 1];
+        var isWildcard = criteria === void 0 || criteria === "*";
+        if (!isWildcard) {
+          var tokenizedCriteria = evalExpression.parse(criteria + "");
+          for (var j = 0; j < range2.length; j++) {
+            var value = range2[j];
+            var tokens = [evalExpression.createToken(value, evalExpression.TOKEN_TYPE_LITERAL)].concat(tokenizedCriteria);
+            results[j] = results[j] && evalExpression.compute(tokens);
+          }
+        }
+      }
+      var result = 0;
+      for (i = 0; i < results.length; i++) {
+        if (results[i]) {
+          result++;
+        }
+      }
+      return result;
+    };
+    exports.COUNTUNIQUE = function() {
+      return misc.UNIQUE.apply(null, utils.flatten(arguments)).length;
+    };
+    exports.COVARIANCE = {};
+    exports.COVARIANCE.P = function(array1, array2) {
+      array1 = utils.parseNumberArray(utils.flatten(array1));
+      array2 = utils.parseNumberArray(utils.flatten(array2));
+      if (utils.anyIsError(array1, array2)) {
+        return error62.value;
+      }
+      var mean1 = jStat.mean(array1);
+      var mean2 = jStat.mean(array2);
+      var result = 0;
+      var n = array1.length;
+      for (var i = 0; i < n; i++) {
+        result += (array1[i] - mean1) * (array2[i] - mean2);
+      }
+      return result / n;
+    };
+    exports.COVARIANCE.S = function(array1, array2) {
+      array1 = utils.parseNumberArray(utils.flatten(array1));
+      array2 = utils.parseNumberArray(utils.flatten(array2));
+      if (utils.anyIsError(array1, array2)) {
+        return error62.value;
+      }
+      return jStat.covariance(array1, array2);
+    };
+    exports.DEVSQ = function() {
+      var range2 = utils.parseNumberArray(utils.flatten(arguments));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      var mean = jStat.mean(range2);
+      var result = 0;
+      for (var i = 0; i < range2.length; i++) {
+        result += Math.pow(range2[i] - mean, 2);
+      }
+      return result;
+    };
+    exports.EXPON = {};
+    exports.EXPON.DIST = function(x, lambda, cumulative) {
+      x = utils.parseNumber(x);
+      lambda = utils.parseNumber(lambda);
+      if (utils.anyIsError(x, lambda)) {
+        return error62.value;
+      }
+      return cumulative ? jStat.exponential.cdf(x, lambda) : jStat.exponential.pdf(x, lambda);
+    };
+    exports.F = {};
+    exports.F.DIST = function(x, d1, d2, cumulative) {
+      x = utils.parseNumber(x);
+      d1 = utils.parseNumber(d1);
+      d2 = utils.parseNumber(d2);
+      if (utils.anyIsError(x, d1, d2)) {
+        return error62.value;
+      }
+      return cumulative ? jStat.centralF.cdf(x, d1, d2) : jStat.centralF.pdf(x, d1, d2);
+    };
+    exports.F.DIST.RT = function(x, d1, d2) {
+      if (arguments.length !== 3) {
+        return error62.na;
+      }
+      if (x < 0 || d1 < 1 || d2 < 1) {
+        return error62.num;
+      }
+      if (typeof x !== "number" || typeof d1 !== "number" || typeof d2 !== "number") {
+        return error62.value;
+      }
+      return 1 - jStat.centralF.cdf(x, d1, d2);
+    };
+    exports.F.INV = function(probability, d1, d2) {
+      probability = utils.parseNumber(probability);
+      d1 = utils.parseNumber(d1);
+      d2 = utils.parseNumber(d2);
+      if (utils.anyIsError(probability, d1, d2)) {
+        return error62.value;
+      }
+      if (probability <= 0 || probability > 1) {
+        return error62.num;
+      }
+      return jStat.centralF.inv(probability, d1, d2);
+    };
+    exports.F.INV.RT = function(p, d1, d2) {
+      if (arguments.length !== 3) {
+        return error62.na;
+      }
+      if (p < 0 || p > 1 || d1 < 1 || d1 > Math.pow(10, 10) || d2 < 1 || d2 > Math.pow(10, 10)) {
+        return error62.num;
+      }
+      if (typeof p !== "number" || typeof d1 !== "number" || typeof d2 !== "number") {
+        return error62.value;
+      }
+      return jStat.centralF.inv(1 - p, d1, d2);
+    };
+    exports.F.TEST = function(array1, array2) {
+      if (!array1 || !array2) {
+        return error62.na;
+      }
+      if (!(array1 instanceof Array) || !(array2 instanceof Array)) {
+        return error62.na;
+      }
+      if (array1.length < 2 || array2.length < 2) {
+        return error62.div0;
+      }
+      var sumOfSquares = function(values, x12) {
+        var sum = 0;
+        for (var i = 0; i < values.length; i++) {
+          sum += Math.pow(values[i] - x12, 2);
+        }
+        return sum;
+      };
+      var x1 = mathTrig.SUM(array1) / array1.length;
+      var x2 = mathTrig.SUM(array2) / array2.length;
+      var sum1 = sumOfSquares(array1, x1) / (array1.length - 1);
+      var sum2 = sumOfSquares(array2, x2) / (array2.length - 1);
+      return sum1 / sum2;
+    };
+    exports.FISHER = function(x) {
+      x = utils.parseNumber(x);
+      if (x instanceof Error) {
+        return x;
+      }
+      return Math.log((1 + x) / (1 - x)) / 2;
+    };
+    exports.FISHERINV = function(y) {
+      y = utils.parseNumber(y);
+      if (y instanceof Error) {
+        return y;
+      }
+      var e2y = Math.exp(2 * y);
+      return (e2y - 1) / (e2y + 1);
+    };
+    exports.FORECAST = function(x, data_y, data_x) {
+      x = utils.parseNumber(x);
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      if (utils.anyIsError(x, data_y, data_x)) {
+        return error62.value;
+      }
+      var xmean = jStat.mean(data_x);
+      var ymean = jStat.mean(data_y);
+      var n = data_x.length;
+      var num = 0;
+      var den = 0;
+      for (var i = 0; i < n; i++) {
+        num += (data_x[i] - xmean) * (data_y[i] - ymean);
+        den += Math.pow(data_x[i] - xmean, 2);
+      }
+      var b = num / den;
+      var a = ymean - b * xmean;
+      return a + b * x;
+    };
+    exports.FREQUENCY = function(data, bins) {
+      data = utils.parseNumberArray(utils.flatten(data));
+      bins = utils.parseNumberArray(utils.flatten(bins));
+      if (utils.anyIsError(data, bins)) {
+        return error62.value;
+      }
+      var n = data.length;
+      var b = bins.length;
+      var r = [];
+      for (var i = 0; i <= b; i++) {
+        r[i] = 0;
+        for (var j = 0; j < n; j++) {
+          if (i === 0) {
+            if (data[j] <= bins[0]) {
+              r[0] += 1;
+            }
+          } else if (i < b) {
+            if (data[j] > bins[i - 1] && data[j] <= bins[i]) {
+              r[i] += 1;
+            }
+          } else if (i === b) {
+            if (data[j] > bins[b - 1]) {
+              r[b] += 1;
+            }
+          }
+        }
+      }
+      return r;
+    };
+    exports.GAMMA = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 === 0) {
+        return error62.num;
+      }
+      if (parseInt(number4, 10) === number4 && number4 < 0) {
+        return error62.num;
+      }
+      return jStat.gammafn(number4);
+    };
+    exports.GAMMA.DIST = function(value, alpha, beta, cumulative) {
+      if (arguments.length !== 4) {
+        return error62.na;
+      }
+      if (value < 0 || alpha <= 0 || beta <= 0) {
+        return error62.value;
+      }
+      if (typeof value !== "number" || typeof alpha !== "number" || typeof beta !== "number") {
+        return error62.value;
+      }
+      return cumulative ? jStat.gamma.cdf(value, alpha, beta, true) : jStat.gamma.pdf(value, alpha, beta, false);
+    };
+    exports.GAMMA.INV = function(probability, alpha, beta) {
+      if (arguments.length !== 3) {
+        return error62.na;
+      }
+      if (probability < 0 || probability > 1 || alpha <= 0 || beta <= 0) {
+        return error62.num;
+      }
+      if (typeof probability !== "number" || typeof alpha !== "number" || typeof beta !== "number") {
+        return error62.value;
+      }
+      return jStat.gamma.inv(probability, alpha, beta);
+    };
+    exports.GAMMALN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return jStat.gammaln(number4);
+    };
+    exports.GAMMALN.PRECISE = function(x) {
+      if (arguments.length !== 1) {
+        return error62.na;
+      }
+      if (x <= 0) {
+        return error62.num;
+      }
+      if (typeof x !== "number") {
+        return error62.value;
+      }
+      return jStat.gammaln(x);
+    };
+    exports.GAUSS = function(z2) {
+      z2 = utils.parseNumber(z2);
+      if (z2 instanceof Error) {
+        return z2;
+      }
+      return jStat.normal.cdf(z2, 0, 1) - 0.5;
+    };
+    exports.GEOMEAN = function() {
+      var args = utils.parseNumberArray(utils.flatten(arguments));
+      if (args instanceof Error) {
+        return args;
+      }
+      return jStat.geomean(args);
+    };
+    exports.GROWTH = function(known_y, known_x, new_x, use_const) {
+      known_y = utils.parseNumberArray(known_y);
+      if (known_y instanceof Error) {
+        return known_y;
+      }
+      var i;
+      if (known_x === void 0) {
+        known_x = [];
+        for (i = 1; i <= known_y.length; i++) {
+          known_x.push(i);
+        }
+      }
+      if (new_x === void 0) {
+        new_x = [];
+        for (i = 1; i <= known_y.length; i++) {
+          new_x.push(i);
+        }
+      }
+      known_x = utils.parseNumberArray(known_x);
+      new_x = utils.parseNumberArray(new_x);
+      if (utils.anyIsError(known_x, new_x)) {
+        return error62.value;
+      }
+      if (use_const === void 0) {
+        use_const = true;
+      }
+      var n = known_y.length;
+      var avg_x = 0;
+      var avg_y = 0;
+      var avg_xy = 0;
+      var avg_xx = 0;
+      for (i = 0; i < n; i++) {
+        var x = known_x[i];
+        var y = Math.log(known_y[i]);
+        avg_x += x;
+        avg_y += y;
+        avg_xy += x * y;
+        avg_xx += x * x;
+      }
+      avg_x /= n;
+      avg_y /= n;
+      avg_xy /= n;
+      avg_xx /= n;
+      var beta;
+      var alpha;
+      if (use_const) {
+        beta = (avg_xy - avg_x * avg_y) / (avg_xx - avg_x * avg_x);
+        alpha = avg_y - beta * avg_x;
+      } else {
+        beta = avg_xy / avg_xx;
+        alpha = 0;
+      }
+      var new_y = [];
+      for (i = 0; i < new_x.length; i++) {
+        new_y.push(Math.exp(alpha + beta * new_x[i]));
+      }
+      return new_y;
+    };
+    exports.HARMEAN = function() {
+      var range2 = utils.parseNumberArray(utils.flatten(arguments));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      var n = range2.length;
+      var den = 0;
+      for (var i = 0; i < n; i++) {
+        den += 1 / range2[i];
+      }
+      return n / den;
+    };
+    exports.HYPGEOM = {};
+    exports.HYPGEOM.DIST = function(x, n, M, N, cumulative) {
+      x = utils.parseNumber(x);
+      n = utils.parseNumber(n);
+      M = utils.parseNumber(M);
+      N = utils.parseNumber(N);
+      if (utils.anyIsError(x, n, M, N)) {
+        return error62.value;
+      }
+      function pdf(x2, n2, M2, N2) {
+        return mathTrig.COMBIN(M2, x2) * mathTrig.COMBIN(N2 - M2, n2 - x2) / mathTrig.COMBIN(N2, n2);
+      }
+      function cdf(x2, n2, M2, N2) {
+        var result = 0;
+        for (var i = 0; i <= x2; i++) {
+          result += pdf(i, n2, M2, N2);
+        }
+        return result;
+      }
+      return cumulative ? cdf(x, n, M, N) : pdf(x, n, M, N);
+    };
+    exports.INTERCEPT = function(known_y, known_x) {
+      known_y = utils.parseNumberArray(known_y);
+      known_x = utils.parseNumberArray(known_x);
+      if (utils.anyIsError(known_y, known_x)) {
+        return error62.value;
+      }
+      if (known_y.length !== known_x.length) {
+        return error62.na;
+      }
+      return exports.FORECAST(0, known_y, known_x);
+    };
+    exports.KURT = function() {
+      var range2 = utils.parseNumberArray(utils.flatten(arguments));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      var mean = jStat.mean(range2);
+      var n = range2.length;
+      var sigma = 0;
+      for (var i = 0; i < n; i++) {
+        sigma += Math.pow(range2[i] - mean, 4);
+      }
+      sigma = sigma / Math.pow(jStat.stdev(range2, true), 4);
+      return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * sigma - 3 * (n - 1) * (n - 1) / ((n - 2) * (n - 3));
+    };
+    exports.LARGE = function(range2, k) {
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      k = utils.parseNumber(k);
+      if (utils.anyIsError(range2, k)) {
+        return range2;
+      }
+      if (k < 0 || range2.length < k) {
+        return error62.value;
+      }
+      return range2.sort(function(a, b) {
+        return b - a;
+      })[k - 1];
+    };
+    exports.LINEST = function(data_y, data_x) {
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      if (utils.anyIsError(data_y, data_x)) {
+        return error62.value;
+      }
+      var ymean = jStat.mean(data_y);
+      var xmean = jStat.mean(data_x);
+      var n = data_x.length;
+      var num = 0;
+      var den = 0;
+      for (var i = 0; i < n; i++) {
+        num += (data_x[i] - xmean) * (data_y[i] - ymean);
+        den += Math.pow(data_x[i] - xmean, 2);
+      }
+      var m = num / den;
+      var b = ymean - m * xmean;
+      return [m, b];
+    };
+    exports.LOGEST = function(data_y, data_x) {
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      if (utils.anyIsError(data_y, data_x)) {
+        return error62.value;
+      }
+      for (var i = 0; i < data_y.length; i++) {
+        data_y[i] = Math.log(data_y[i]);
+      }
+      var result = exports.LINEST(data_y, data_x);
+      result[0] = Math.round(Math.exp(result[0]) * 1e6) / 1e6;
+      result[1] = Math.round(Math.exp(result[1]) * 1e6) / 1e6;
+      return result;
+    };
+    exports.LOGNORM = {};
+    exports.LOGNORM.DIST = function(x, mean, sd, cumulative) {
+      x = utils.parseNumber(x);
+      mean = utils.parseNumber(mean);
+      sd = utils.parseNumber(sd);
+      if (utils.anyIsError(x, mean, sd)) {
+        return error62.value;
+      }
+      return cumulative ? jStat.lognormal.cdf(x, mean, sd) : jStat.lognormal.pdf(x, mean, sd);
+    };
+    exports.LOGNORM.INV = function(probability, mean, sd) {
+      probability = utils.parseNumber(probability);
+      mean = utils.parseNumber(mean);
+      sd = utils.parseNumber(sd);
+      if (utils.anyIsError(probability, mean, sd)) {
+        return error62.value;
+      }
+      return jStat.lognormal.inv(probability, mean, sd);
+    };
+    exports.MAX = function() {
+      var flatArguments = utils.flatten(arguments);
+      var someError = utils.anyError.apply(void 0, flatArguments);
+      if (someError) {
+        return someError;
+      }
+      var range2 = utils.numbers(flatArguments);
+      return range2.length === 0 ? 0 : Math.max.apply(Math, range2);
+    };
+    exports.MAXA = function() {
+      var flatArguments = utils.flatten(arguments);
+      var someError = utils.anyError.apply(void 0, flatArguments);
+      if (someError) {
+        return someError;
+      }
+      var range2 = utils.arrayValuesToNumbers(flatArguments);
+      range2 = range2.map(function(value) {
+        return value === void 0 || value === null ? 0 : value;
+      });
+      return range2.length === 0 ? 0 : Math.max.apply(Math, range2);
+    };
+    exports.MEDIAN = function() {
+      var flatArguments = utils.flatten(arguments);
+      var someError = utils.anyError.apply(void 0, flatArguments);
+      if (someError) {
+        return someError;
+      }
+      var range2 = utils.arrayValuesToNumbers(flatArguments);
+      var result = jStat.median(range2);
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.MIN = function() {
+      var flatArguments = utils.flatten(arguments);
+      var someError = utils.anyError.apply(void 0, flatArguments);
+      if (someError) {
+        return someError;
+      }
+      var range2 = utils.numbers(flatArguments);
+      return range2.length === 0 ? 0 : Math.min.apply(Math, range2);
+    };
+    exports.MINA = function() {
+      var flatArguments = utils.flatten(arguments);
+      var someError = utils.anyError.apply(void 0, flatArguments);
+      if (someError) {
+        return someError;
+      }
+      var range2 = utils.arrayValuesToNumbers(flatArguments);
+      range2 = range2.map(function(value) {
+        return value === void 0 || value === null ? 0 : value;
+      });
+      return range2.length === 0 ? 0 : Math.min.apply(Math, range2);
+    };
+    exports.MODE = {};
+    exports.MODE.MULT = function() {
+      var range2 = utils.parseNumberArray(utils.flatten(arguments));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      var n = range2.length;
+      var count = {};
+      var maxItems = [];
+      var max = 0;
+      var currentItem;
+      for (var i = 0; i < n; i++) {
+        currentItem = range2[i];
+        count[currentItem] = count[currentItem] ? count[currentItem] + 1 : 1;
+        if (count[currentItem] > max) {
+          max = count[currentItem];
+          maxItems = [];
+        }
+        if (count[currentItem] === max) {
+          maxItems[maxItems.length] = currentItem;
+        }
+      }
+      return maxItems;
+    };
+    exports.MODE.SNGL = function() {
+      var range2 = utils.parseNumberArray(utils.flatten(arguments));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      return exports.MODE.MULT(range2).sort(function(a, b) {
+        return a - b;
+      })[0];
+    };
+    exports.NEGBINOM = {};
+    exports.NEGBINOM.DIST = function(k, r, p, cumulative) {
+      k = utils.parseNumber(k);
+      r = utils.parseNumber(r);
+      p = utils.parseNumber(p);
+      if (utils.anyIsError(k, r, p)) {
+        return error62.value;
+      }
+      return cumulative ? jStat.negbin.cdf(k, r, p) : jStat.negbin.pdf(k, r, p);
+    };
+    exports.NORM = {};
+    exports.NORM.DIST = function(x, mean, sd, cumulative) {
+      x = utils.parseNumber(x);
+      mean = utils.parseNumber(mean);
+      sd = utils.parseNumber(sd);
+      if (utils.anyIsError(x, mean, sd)) {
+        return error62.value;
+      }
+      if (sd <= 0) {
+        return error62.num;
+      }
+      return cumulative ? jStat.normal.cdf(x, mean, sd) : jStat.normal.pdf(x, mean, sd);
+    };
+    exports.NORM.INV = function(probability, mean, sd) {
+      probability = utils.parseNumber(probability);
+      mean = utils.parseNumber(mean);
+      sd = utils.parseNumber(sd);
+      if (utils.anyIsError(probability, mean, sd)) {
+        return error62.value;
+      }
+      return jStat.normal.inv(probability, mean, sd);
+    };
+    exports.NORM.S = {};
+    exports.NORM.S.DIST = function(z2, cumulative) {
+      z2 = utils.parseNumber(z2);
+      if (z2 instanceof Error) {
+        return error62.value;
+      }
+      return cumulative ? jStat.normal.cdf(z2, 0, 1) : jStat.normal.pdf(z2, 0, 1);
+    };
+    exports.NORM.S.INV = function(probability) {
+      probability = utils.parseNumber(probability);
+      if (probability instanceof Error) {
+        return error62.value;
+      }
+      return jStat.normal.inv(probability, 0, 1);
+    };
+    exports.PEARSON = function(data_x, data_y) {
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      if (utils.anyIsError(data_y, data_x)) {
+        return error62.value;
+      }
+      var xmean = jStat.mean(data_x);
+      var ymean = jStat.mean(data_y);
+      var n = data_x.length;
+      var num = 0;
+      var den1 = 0;
+      var den2 = 0;
+      for (var i = 0; i < n; i++) {
+        num += (data_x[i] - xmean) * (data_y[i] - ymean);
+        den1 += Math.pow(data_x[i] - xmean, 2);
+        den2 += Math.pow(data_y[i] - ymean, 2);
+      }
+      return num / Math.sqrt(den1 * den2);
+    };
+    exports.PERCENTILE = {};
+    exports.PERCENTILE.EXC = function(array2, k) {
+      array2 = utils.parseNumberArray(utils.flatten(array2));
+      k = utils.parseNumber(k);
+      if (utils.anyIsError(array2, k)) {
+        return error62.value;
+      }
+      array2 = array2.sort(function(a, b) {
+        {
+          return a - b;
+        }
+      });
+      var n = array2.length;
+      if (k < 1 / (n + 1) || k > 1 - 1 / (n + 1)) {
+        return error62.num;
+      }
+      var l = k * (n + 1) - 1;
+      var fl = Math.floor(l);
+      return utils.cleanFloat(l === fl ? array2[l] : array2[fl] + (l - fl) * (array2[fl + 1] - array2[fl]));
+    };
+    exports.PERCENTILE.INC = function(array2, k) {
+      array2 = utils.parseNumberArray(utils.flatten(array2));
+      k = utils.parseNumber(k);
+      if (utils.anyIsError(array2, k)) {
+        return error62.value;
+      }
+      array2 = array2.sort(function(a, b) {
+        return a - b;
+      });
+      var n = array2.length;
+      var l = k * (n - 1);
+      var fl = Math.floor(l);
+      return utils.cleanFloat(l === fl ? array2[l] : array2[fl] + (l - fl) * (array2[fl + 1] - array2[fl]));
+    };
+    exports.PERCENTRANK = {};
+    exports.PERCENTRANK.EXC = function(array2, x, significance) {
+      significance = significance === void 0 ? 3 : significance;
+      array2 = utils.parseNumberArray(utils.flatten(array2));
+      x = utils.parseNumber(x);
+      significance = utils.parseNumber(significance);
+      if (utils.anyIsError(array2, x, significance)) {
+        return error62.value;
+      }
+      array2 = array2.sort(function(a, b) {
+        return a - b;
+      });
+      var uniques = misc.UNIQUE.apply(null, array2);
+      var n = array2.length;
+      var m = uniques.length;
+      var power = Math.pow(10, significance);
+      var result = 0;
+      var match = false;
+      var i = 0;
+      while (!match && i < m) {
+        if (x === uniques[i]) {
+          result = (array2.indexOf(uniques[i]) + 1) / (n + 1);
+          match = true;
+        } else if (x >= uniques[i] && (x < uniques[i + 1] || i === m - 1)) {
+          result = (array2.indexOf(uniques[i]) + 1 + (x - uniques[i]) / (uniques[i + 1] - uniques[i])) / (n + 1);
+          match = true;
+        }
+        i++;
+      }
+      return Math.floor(result * power) / power;
+    };
+    exports.PERCENTRANK.INC = function(array2, x, significance) {
+      significance = significance === void 0 ? 3 : significance;
+      array2 = utils.parseNumberArray(utils.flatten(array2));
+      x = utils.parseNumber(x);
+      significance = utils.parseNumber(significance);
+      if (utils.anyIsError(array2, x, significance)) {
+        return error62.value;
+      }
+      array2 = array2.sort(function(a, b) {
+        return a - b;
+      });
+      var uniques = misc.UNIQUE.apply(null, array2);
+      var n = array2.length;
+      var m = uniques.length;
+      var power = Math.pow(10, significance);
+      var result = 0;
+      var match = false;
+      var i = 0;
+      while (!match && i < m) {
+        if (x === uniques[i]) {
+          result = array2.indexOf(uniques[i]) / (n - 1);
+          match = true;
+        } else if (x >= uniques[i] && (x < uniques[i + 1] || i === m - 1)) {
+          result = (array2.indexOf(uniques[i]) + (x - uniques[i]) / (uniques[i + 1] - uniques[i])) / (n - 1);
+          match = true;
+        }
+        i++;
+      }
+      return Math.floor(result * power) / power;
+    };
+    exports.PERMUT = function(number4, number_chosen) {
+      number4 = utils.parseNumber(number4);
+      number_chosen = utils.parseNumber(number_chosen);
+      if (utils.anyIsError(number4, number_chosen)) {
+        return error62.value;
+      }
+      return mathTrig.FACT(number4) / mathTrig.FACT(number4 - number_chosen);
+    };
+    exports.PERMUTATIONA = function(number4, number_chosen) {
+      number4 = utils.parseNumber(number4);
+      number_chosen = utils.parseNumber(number_chosen);
+      if (utils.anyIsError(number4, number_chosen)) {
+        return error62.value;
+      }
+      return Math.pow(number4, number_chosen);
+    };
+    exports.PHI = function(x) {
+      x = utils.parseNumber(x);
+      if (x instanceof Error) {
+        return error62.value;
+      }
+      return Math.exp(-0.5 * x * x) / SQRT2PI;
+    };
+    exports.POISSON = {};
+    exports.POISSON.DIST = function(x, mean, cumulative) {
+      x = utils.parseNumber(x);
+      mean = utils.parseNumber(mean);
+      if (utils.anyIsError(x, mean)) {
+        return error62.value;
+      }
+      return cumulative ? jStat.poisson.cdf(x, mean) : jStat.poisson.pdf(x, mean);
+    };
+    exports.PROB = function(range2, probability, lower, upper) {
+      if (lower === void 0) {
+        return 0;
+      }
+      upper = upper === void 0 ? lower : upper;
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      probability = utils.parseNumberArray(utils.flatten(probability));
+      lower = utils.parseNumber(lower);
+      upper = utils.parseNumber(upper);
+      if (utils.anyIsError(range2, probability, lower, upper)) {
+        return error62.value;
+      }
+      if (lower === upper) {
+        return range2.indexOf(lower) >= 0 ? probability[range2.indexOf(lower)] : 0;
+      }
+      var sorted = range2.sort(function(a, b) {
+        return a - b;
+      });
+      var n = sorted.length;
+      var result = 0;
+      for (var i = 0; i < n; i++) {
+        if (sorted[i] >= lower && sorted[i] <= upper) {
+          result += probability[range2.indexOf(sorted[i])];
+        }
+      }
+      return result;
+    };
+    exports.QUARTILE = {};
+    exports.QUARTILE.EXC = function(range2, quart) {
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      quart = utils.parseNumber(quart);
+      if (utils.anyIsError(range2, quart)) {
+        return error62.value;
+      }
+      switch (quart) {
+        case 1:
+          return exports.PERCENTILE.EXC(range2, 0.25);
+        case 2:
+          return exports.PERCENTILE.EXC(range2, 0.5);
+        case 3:
+          return exports.PERCENTILE.EXC(range2, 0.75);
+        default:
+          return error62.num;
+      }
+    };
+    exports.QUARTILE.INC = function(range2, quart) {
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      quart = utils.parseNumber(quart);
+      if (utils.anyIsError(range2, quart)) {
+        return error62.value;
+      }
+      switch (quart) {
+        case 1:
+          return exports.PERCENTILE.INC(range2, 0.25);
+        case 2:
+          return exports.PERCENTILE.INC(range2, 0.5);
+        case 3:
+          return exports.PERCENTILE.INC(range2, 0.75);
+        default:
+          return error62.num;
+      }
+    };
+    exports.RANK = {};
+    exports.RANK.AVG = function(number4, range2, order) {
+      number4 = utils.parseNumber(number4);
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      if (utils.anyIsError(number4, range2)) {
+        return error62.value;
+      }
+      range2 = utils.flatten(range2);
+      order = order || false;
+      var sort = order ? function(a, b) {
+        return a - b;
+      } : function(a, b) {
+        return b - a;
+      };
+      range2 = range2.sort(sort);
+      var length2 = range2.length;
+      var count = 0;
+      for (var i = 0; i < length2; i++) {
+        if (range2[i] === number4) {
+          count++;
+        }
+      }
+      return count > 1 ? (2 * range2.indexOf(number4) + count + 1) / 2 : range2.indexOf(number4) + 1;
+    };
+    exports.RANK.EQ = function(number4, range2, order) {
+      number4 = utils.parseNumber(number4);
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      if (utils.anyIsError(number4, range2)) {
+        return error62.value;
+      }
+      order = order || false;
+      var sort = order ? function(a, b) {
+        return a - b;
+      } : function(a, b) {
+        return b - a;
+      };
+      range2 = range2.sort(sort);
+      return range2.indexOf(number4) + 1;
+    };
+    exports.ROW = function(matrix, index) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (index < 0) {
+        return error62.num;
+      }
+      if (!(matrix instanceof Array) || typeof index !== "number") {
+        return error62.value;
+      }
+      if (matrix.length === 0) {
+        return void 0;
+      }
+      return jStat.row(matrix, index);
+    };
+    exports.ROWS = function(matrix) {
+      if (arguments.length !== 1) {
+        return error62.na;
+      }
+      if (!(matrix instanceof Array)) {
+        return error62.value;
+      }
+      if (matrix.length === 0) {
+        return 0;
+      }
+      return jStat.rows(matrix);
+    };
+    exports.RSQ = function(data_x, data_y) {
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      if (utils.anyIsError(data_x, data_y)) {
+        return error62.value;
+      }
+      return Math.pow(exports.PEARSON(data_x, data_y), 2);
+    };
+    exports.SKEW = function() {
+      var range2 = utils.parseNumberArray(utils.flatten(arguments));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      var mean = jStat.mean(range2);
+      var n = range2.length;
+      var sigma = 0;
+      for (var i = 0; i < n; i++) {
+        sigma += Math.pow(range2[i] - mean, 3);
+      }
+      return n * sigma / ((n - 1) * (n - 2) * Math.pow(jStat.stdev(range2, true), 3));
+    };
+    exports.SKEW.P = function() {
+      var range2 = utils.parseNumberArray(utils.flatten(arguments));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      var mean = jStat.mean(range2);
+      var n = range2.length;
+      var m2 = 0;
+      var m3 = 0;
+      for (var i = 0; i < n; i++) {
+        m3 += Math.pow(range2[i] - mean, 3);
+        m2 += Math.pow(range2[i] - mean, 2);
+      }
+      m3 = m3 / n;
+      m2 = m2 / n;
+      return m3 / Math.pow(m2, 3 / 2);
+    };
+    exports.SLOPE = function(data_y, data_x) {
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      if (utils.anyIsError(data_y, data_x)) {
+        return error62.value;
+      }
+      var xmean = jStat.mean(data_x);
+      var ymean = jStat.mean(data_y);
+      var n = data_x.length;
+      var num = 0;
+      var den = 0;
+      for (var i = 0; i < n; i++) {
+        num += (data_x[i] - xmean) * (data_y[i] - ymean);
+        den += Math.pow(data_x[i] - xmean, 2);
+      }
+      return num / den;
+    };
+    exports.SMALL = function(range2, k) {
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      k = utils.parseNumber(k);
+      if (utils.anyIsError(range2, k)) {
+        return range2;
+      }
+      return range2.sort(function(a, b) {
+        return a - b;
+      })[k - 1];
+    };
+    exports.STANDARDIZE = function(x, mean, sd) {
+      x = utils.parseNumber(x);
+      mean = utils.parseNumber(mean);
+      sd = utils.parseNumber(sd);
+      if (utils.anyIsError(x, mean, sd)) {
+        return error62.value;
+      }
+      return (x - mean) / sd;
+    };
+    exports.STDEV = {};
+    exports.STDEV.P = function() {
+      var v = exports.VAR.P.apply(this, arguments);
+      var result = Math.sqrt(v);
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.STDEV.S = function() {
+      var v = exports.VAR.S.apply(this, arguments);
+      var result = Math.sqrt(v);
+      return result;
+    };
+    exports.STDEVA = function() {
+      var v = exports.VARA.apply(this, arguments);
+      var result = Math.sqrt(v);
+      return result;
+    };
+    exports.STDEVPA = function() {
+      var v = exports.VARPA.apply(this, arguments);
+      var result = Math.sqrt(v);
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.STEYX = function(data_y, data_x) {
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      if (utils.anyIsError(data_y, data_x)) {
+        return error62.value;
+      }
+      var xmean = jStat.mean(data_x);
+      var ymean = jStat.mean(data_y);
+      var n = data_x.length;
+      var lft = 0;
+      var num = 0;
+      var den = 0;
+      for (var i = 0; i < n; i++) {
+        lft += Math.pow(data_y[i] - ymean, 2);
+        num += (data_x[i] - xmean) * (data_y[i] - ymean);
+        den += Math.pow(data_x[i] - xmean, 2);
+      }
+      return Math.sqrt((lft - num * num / den) / (n - 2));
+    };
+    exports.TRANSPOSE = function(matrix) {
+      if (!matrix) {
+        return error62.na;
+      }
+      return jStat.transpose(matrix);
+    };
+    exports.T = text.T;
+    exports.T.DIST = function(x, df, tails) {
+      if (tails !== 1 && tails !== 2) {
+        return error62.num;
+      }
+      return tails === 1 ? exports.T.DIST.RT(x, df) : exports.T.DIST["2T"](x, df);
+    };
+    exports.T.DIST["2T"] = function(x, df) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (x < 0 || df < 1) {
+        return error62.num;
+      }
+      if (typeof x !== "number" || typeof df !== "number") {
+        return error62.value;
+      }
+      return (1 - jStat.studentt.cdf(x, df)) * 2;
+    };
+    exports.T.DIST.RT = function(x, df) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (x < 0 || df < 1) {
+        return error62.num;
+      }
+      if (typeof x !== "number" || typeof df !== "number") {
+        return error62.value;
+      }
+      return 1 - jStat.studentt.cdf(x, df);
+    };
+    exports.T.INV = function(probability, df) {
+      probability = utils.parseNumber(probability);
+      df = utils.parseNumber(df);
+      if (utils.anyIsError(probability, df)) {
+        return error62.value;
+      }
+      return jStat.studentt.inv(probability, df);
+    };
+    exports.T.INV["2T"] = function(probability, df) {
+      probability = utils.parseNumber(probability);
+      df = utils.parseNumber(df);
+      if (probability <= 0 || probability > 1 || df < 1) {
+        return error62.num;
+      }
+      if (utils.anyIsError(probability, df)) {
+        return error62.value;
+      }
+      return Math.abs(jStat.studentt.inv(probability / 2, df));
+    };
+    exports.T.TEST = function(data_x, data_y) {
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      if (utils.anyIsError(data_x, data_y)) {
+        return error62.value;
+      }
+      var mean_x = jStat.mean(data_x);
+      var mean_y = jStat.mean(data_y);
+      var s_x = 0;
+      var s_y = 0;
+      var i;
+      for (i = 0; i < data_x.length; i++) {
+        s_x += Math.pow(data_x[i] - mean_x, 2);
+      }
+      for (i = 0; i < data_y.length; i++) {
+        s_y += Math.pow(data_y[i] - mean_y, 2);
+      }
+      s_x = s_x / (data_x.length - 1);
+      s_y = s_y / (data_y.length - 1);
+      var t = Math.abs(mean_x - mean_y) / Math.sqrt(s_x / data_x.length + s_y / data_y.length);
+      return exports.T.DIST["2T"](t, data_x.length + data_y.length - 2);
+    };
+    exports.TREND = function(data_y, data_x, new_data_x) {
+      data_y = utils.parseNumberArray(utils.flatten(data_y));
+      data_x = utils.parseNumberArray(utils.flatten(data_x));
+      new_data_x = utils.parseNumberArray(utils.flatten(new_data_x));
+      if (utils.anyIsError(data_y, data_x, new_data_x)) {
+        return error62.value;
+      }
+      var linest = exports.LINEST(data_y, data_x);
+      var m = linest[0];
+      var b = linest[1];
+      var result = [];
+      new_data_x.forEach(function(x) {
+        result.push(m * x + b);
+      });
+      return result;
+    };
+    exports.TRIMMEAN = function(range2, percent) {
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      percent = utils.parseNumber(percent);
+      if (utils.anyIsError(range2, percent)) {
+        return error62.value;
+      }
+      var trim = mathTrig.FLOOR(range2.length * percent, 2) / 2;
+      return jStat.mean(utils.initial(utils.rest(range2.sort(function(a, b) {
+        return a - b;
+      }), trim), trim));
+    };
+    exports.VAR = {};
+    exports.VAR.P = function() {
+      var range2 = utils.numbers(utils.flatten(arguments));
+      var n = range2.length;
+      var sigma = 0;
+      var mean = exports.AVERAGE(range2);
+      var result;
+      for (var i = 0; i < n; i++) {
+        sigma += Math.pow(range2[i] - mean, 2);
+      }
+      result = sigma / n;
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.VAR.S = function() {
+      var range2 = utils.numbers(utils.flatten(arguments));
+      var n = range2.length;
+      var sigma = 0;
+      var mean = exports.AVERAGE(range2);
+      for (var i = 0; i < n; i++) {
+        sigma += Math.pow(range2[i] - mean, 2);
+      }
+      return sigma / (n - 1);
+    };
+    exports.VARA = function() {
+      var range2 = utils.flatten(arguments);
+      var n = range2.length;
+      var sigma = 0;
+      var count = 0;
+      var mean = exports.AVERAGEA(range2);
+      for (var i = 0; i < n; i++) {
+        var el = range2[i];
+        if (typeof el === "number") {
+          sigma += Math.pow(el - mean, 2);
+        } else if (el === true) {
+          sigma += Math.pow(1 - mean, 2);
+        } else {
+          sigma += Math.pow(0 - mean, 2);
+        }
+        if (el !== null) {
+          count++;
+        }
+      }
+      return sigma / (count - 1);
+    };
+    exports.VARPA = function() {
+      var range2 = utils.flatten(arguments);
+      var n = range2.length;
+      var sigma = 0;
+      var count = 0;
+      var mean = exports.AVERAGEA(range2);
+      var result;
+      for (var i = 0; i < n; i++) {
+        var el = range2[i];
+        if (typeof el === "number") {
+          sigma += Math.pow(el - mean, 2);
+        } else if (el === true) {
+          sigma += Math.pow(1 - mean, 2);
+        } else {
+          sigma += Math.pow(0 - mean, 2);
+        }
+        if (el !== null) {
+          count++;
+        }
+      }
+      result = sigma / count;
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.WEIBULL = {};
+    exports.WEIBULL.DIST = function(x, alpha, beta, cumulative) {
+      x = utils.parseNumber(x);
+      alpha = utils.parseNumber(alpha);
+      beta = utils.parseNumber(beta);
+      if (utils.anyIsError(x, alpha, beta)) {
+        return error62.value;
+      }
+      return cumulative ? 1 - Math.exp(-Math.pow(x / beta, alpha)) : Math.pow(x, alpha - 1) * Math.exp(-Math.pow(x / beta, alpha)) * alpha / Math.pow(beta, alpha);
+    };
+    exports.Z = {};
+    exports.Z.TEST = function(range2, x, sd) {
+      range2 = utils.parseNumberArray(utils.flatten(range2));
+      x = utils.parseNumber(x);
+      if (utils.anyIsError(range2, x)) {
+        return error62.value;
+      }
+      sd = sd || exports.STDEV.S(range2);
+      var n = range2.length;
+      return 1 - exports.NORM.S.DIST((exports.AVERAGE(range2) - x) / (sd / Math.sqrt(n)), true);
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/information.js
+var require_information = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/information.js"(exports) {
+    var error62 = require_error2();
+    exports.CELL = function() {
+      throw new Error("CELL is not implemented");
+    };
+    exports.ERROR = {};
+    exports.ERROR.TYPE = function(error_val) {
+      switch (error_val) {
+        case error62.nil:
+          return 1;
+        case error62.div0:
+          return 2;
+        case error62.value:
+          return 3;
+        case error62.ref:
+          return 4;
+        case error62.name:
+          return 5;
+        case error62.num:
+          return 6;
+        case error62.na:
+          return 7;
+        case error62.data:
+          return 8;
+      }
+      return error62.na;
+    };
+    exports.INFO = function() {
+      throw new Error("INFO is not implemented");
+    };
+    exports.ISBLANK = function(value) {
+      return value === null;
+    };
+    exports.ISBINARY = function(number4) {
+      return /^[01]{1,10}$/.test(number4);
+    };
+    exports.ISERR = function(value) {
+      return [error62.value, error62.ref, error62.div0, error62.num, error62.name, error62.nil].indexOf(value) >= 0 || typeof value === "number" && (isNaN(value) || !isFinite(value));
+    };
+    exports.ISERROR = function(value) {
+      return exports.ISERR(value) || value === error62.na;
+    };
+    exports.ISEVEN = function(number4) {
+      return Math.floor(Math.abs(number4)) & 1 ? false : true;
+    };
+    exports.ISFORMULA = function() {
+      throw new Error("ISFORMULA is not implemented");
+    };
+    exports.ISLOGICAL = function(value) {
+      return value === true || value === false;
+    };
+    exports.ISNA = function(value) {
+      return value === error62.na;
+    };
+    exports.ISNONTEXT = function(value) {
+      return typeof value !== "string";
+    };
+    exports.ISNUMBER = function(value) {
+      return typeof value === "number" && !isNaN(value) && isFinite(value);
+    };
+    exports.ISODD = function(number4) {
+      return Math.floor(Math.abs(number4)) & 1 ? true : false;
+    };
+    exports.ISREF = function() {
+      throw new Error("ISREF is not implemented");
+    };
+    exports.ISTEXT = function(value) {
+      return typeof value === "string";
+    };
+    exports.N = function(value) {
+      if (this.ISNUMBER(value)) {
+        return value;
+      }
+      if (value instanceof Date) {
+        return value.getTime();
+      }
+      if (value === true) {
+        return 1;
+      }
+      if (value === false) {
+        return 0;
+      }
+      if (this.ISERROR(value)) {
+        return value;
+      }
+      return 0;
+    };
+    exports.NA = function() {
+      return error62.na;
+    };
+    exports.SHEET = function() {
+      throw new Error("SHEET is not implemented");
+    };
+    exports.SHEETS = function() {
+      throw new Error("SHEETS is not implemented");
+    };
+    exports.TYPE = function(value) {
+      if (this.ISNUMBER(value)) {
+        return 1;
+      }
+      if (this.ISTEXT(value)) {
+        return 2;
+      }
+      if (this.ISLOGICAL(value)) {
+        return 4;
+      }
+      if (this.ISERROR(value)) {
+        return 16;
+      }
+      if (Array.isArray(value)) {
+        return 64;
+      }
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/math-trig.js
+var require_math_trig = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/math-trig.js"(exports) {
+    var utils = require_common();
+    var error62 = require_error2();
+    var statistical = require_statistical();
+    var information = require_information();
+    var evalExpression = require_criteria_eval();
+    exports.ABS = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var result = Math.abs(number4);
+      return result;
+    };
+    exports.ACOS = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var result = Math.acos(number4);
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.ACOSH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var result = Math.log(number4 + Math.sqrt(number4 * number4 - 1));
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.ACOT = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var result = Math.atan(1 / number4);
+      return result;
+    };
+    exports.ACOTH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var result = 0.5 * Math.log((number4 + 1) / (number4 - 1));
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.AGGREGATE = function(function_num, options, ref1, ref2) {
+      function_num = utils.parseNumber(function_num);
+      options = utils.parseNumber(function_num);
+      if (utils.anyIsError(function_num, options)) {
+        return error62.value;
+      }
+      switch (function_num) {
+        case 1:
+          return statistical.AVERAGE(ref1);
+        case 2:
+          return statistical.COUNT(ref1);
+        case 3:
+          return statistical.COUNTA(ref1);
+        case 4:
+          return statistical.MAX(ref1);
+        case 5:
+          return statistical.MIN(ref1);
+        case 6:
+          return exports.PRODUCT(ref1);
+        case 7:
+          return statistical.STDEV.S(ref1);
+        case 8:
+          return statistical.STDEV.P(ref1);
+        case 9:
+          return exports.SUM(ref1);
+        case 10:
+          return statistical.VAR.S(ref1);
+        case 11:
+          return statistical.VAR.P(ref1);
+        case 12:
+          return statistical.MEDIAN(ref1);
+        case 13:
+          return statistical.MODE.SNGL(ref1);
+        case 14:
+          return statistical.LARGE(ref1, ref2);
+        case 15:
+          return statistical.SMALL(ref1, ref2);
+        case 16:
+          return statistical.PERCENTILE.INC(ref1, ref2);
+        case 17:
+          return statistical.QUARTILE.INC(ref1, ref2);
+        case 18:
+          return statistical.PERCENTILE.EXC(ref1, ref2);
+        case 19:
+          return statistical.QUARTILE.EXC(ref1, ref2);
+      }
+    };
+    exports.ARABIC = function(text) {
+      if (text === void 0 || text === null) {
+        return 0;
+      }
+      if (text instanceof Error) {
+        return text;
+      }
+      if (!/^M*(?:D?C{0,3}|C[MD])(?:L?X{0,3}|X[CL])(?:V?I{0,3}|I[XV])$/.test(text)) {
+        return error62.value;
+      }
+      var r = 0;
+      text.replace(/[MDLV]|C[MD]?|X[CL]?|I[XV]?/g, function(i) {
+        r += {
+          M: 1e3,
+          CM: 900,
+          D: 500,
+          CD: 400,
+          C: 100,
+          XC: 90,
+          L: 50,
+          XL: 40,
+          X: 10,
+          IX: 9,
+          V: 5,
+          IV: 4,
+          I: 1
+        }[i];
+      });
+      return r;
+    };
+    exports.ASIN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var result = Math.asin(number4);
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.ASINH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return Math.log(number4 + Math.sqrt(number4 * number4 + 1));
+    };
+    exports.ATAN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return Math.atan(number4);
+    };
+    exports.ATAN2 = function(number_x, number_y) {
+      number_x = utils.parseNumber(number_x);
+      number_y = utils.parseNumber(number_y);
+      var anyError = utils.anyError(number_x, number_y);
+      if (anyError) {
+        return anyError;
+      }
+      return Math.atan2(number_x, number_y);
+    };
+    exports.ATANH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var result = Math.log((1 + number4) / (1 - number4)) / 2;
+      if (isNaN(result)) {
+        result = error62.num;
+      }
+      return result;
+    };
+    exports.BASE = function(number4, radix, min_length) {
+      number4 = utils.parseNumber(number4);
+      radix = utils.parseNumber(radix);
+      min_length = utils.parseNumber(min_length);
+      var anyError = utils.anyError(number4, radix, min_length);
+      if (anyError) {
+        return anyError;
+      }
+      if (radix === 0) {
+        return error62.num;
+      }
+      var result = number4.toString(radix);
+      return new Array(Math.max(min_length + 1 - result.length, 0)).join("0") + result;
+    };
+    exports.CEILING = function(number4, significance, mode) {
+      number4 = utils.parseNumber(number4);
+      significance = utils.parseNumber(significance);
+      mode = utils.parseNumber(mode);
+      var anyError = utils.anyError(number4, significance, mode);
+      if (anyError) {
+        return anyError;
+      }
+      if (significance === 0) {
+        return 0;
+      }
+      significance = Math.abs(significance);
+      var precision = -Math.floor(Math.log(significance) / Math.log(10));
+      if (number4 >= 0) {
+        return exports.ROUND(Math.ceil(number4 / significance) * significance, precision);
+      } else {
+        if (mode === 0) {
+          return -exports.ROUND(Math.floor(Math.abs(number4) / significance) * significance, precision);
+        } else {
+          return -exports.ROUND(Math.ceil(Math.abs(number4) / significance) * significance, precision);
+        }
+      }
+    };
+    exports.CEILING.MATH = exports.CEILING;
+    exports.CEILING.PRECISE = exports.CEILING;
+    exports.COMBIN = function(number4, number_chosen) {
+      number4 = utils.parseNumber(number4);
+      number_chosen = utils.parseNumber(number_chosen);
+      var anyError = utils.anyError(number4, number_chosen);
+      if (anyError) {
+        return anyError;
+      }
+      if (number4 < number_chosen) {
+        return error62.num;
+      }
+      return exports.FACT(number4) / (exports.FACT(number_chosen) * exports.FACT(number4 - number_chosen));
+    };
+    exports.COMBINA = function(number4, number_chosen) {
+      number4 = utils.parseNumber(number4);
+      number_chosen = utils.parseNumber(number_chosen);
+      var anyError = utils.anyError(number4, number_chosen);
+      if (anyError) {
+        return anyError;
+      }
+      if (number4 < number_chosen) {
+        return error62.num;
+      }
+      return number4 === 0 && number_chosen === 0 ? 1 : exports.COMBIN(number4 + number_chosen - 1, number4 - 1);
+    };
+    exports.COS = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return Math.cos(number4);
+    };
+    exports.COSH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return (Math.exp(number4) + Math.exp(-number4)) / 2;
+    };
+    exports.COT = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 === 0) {
+        return error62.div0;
+      }
+      return 1 / Math.tan(number4);
+    };
+    exports.COTH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 === 0) {
+        return error62.div0;
+      }
+      var e2 = Math.exp(2 * number4);
+      return (e2 + 1) / (e2 - 1);
+    };
+    exports.CSC = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 === 0) {
+        return error62.div0;
+      }
+      return 1 / Math.sin(number4);
+    };
+    exports.CSCH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 === 0) {
+        return error62.div0;
+      }
+      return 2 / (Math.exp(number4) - Math.exp(-number4));
+    };
+    exports.DECIMAL = function(number4, radix) {
+      if (arguments.length < 1) {
+        return error62.value;
+      }
+      number4 = utils.parseNumber(number4);
+      radix = utils.parseNumber(radix);
+      var anyError = utils.anyError(number4, radix);
+      if (anyError) {
+        return anyError;
+      }
+      if (radix === 0) {
+        return error62.num;
+      }
+      return parseInt(number4, radix);
+    };
+    exports.DEGREES = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return number4 * 180 / Math.PI;
+    };
+    exports.EVEN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return exports.CEILING(number4, -2, -1);
+    };
+    exports.EXP = function(number4) {
+      if (arguments.length < 1) {
+        return error62.na;
+      }
+      if (arguments.length > 1) {
+        return error62.error;
+      }
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      number4 = Math.exp(number4);
+      return number4;
+    };
+    var MEMOIZED_FACT = [];
+    exports.FACT = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var n = Math.floor(number4);
+      if (n === 0 || n === 1) {
+        return 1;
+      } else if (MEMOIZED_FACT[n] > 0) {
+        return MEMOIZED_FACT[n];
+      } else {
+        MEMOIZED_FACT[n] = exports.FACT(n - 1) * n;
+        return MEMOIZED_FACT[n];
+      }
+    };
+    exports.FACTDOUBLE = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var n = Math.floor(number4);
+      if (n <= 0) {
+        return 1;
+      } else {
+        return n * exports.FACTDOUBLE(n - 2);
+      }
+    };
+    exports.FLOOR = function(number4, significance) {
+      number4 = utils.parseNumber(number4);
+      significance = utils.parseNumber(significance);
+      var anyError = utils.anyError(number4, significance);
+      if (anyError) {
+        return anyError;
+      }
+      if (significance === 0) {
+        return 0;
+      }
+      if (!(number4 >= 0 && significance > 0) && !(number4 <= 0 && significance < 0)) {
+        return error62.num;
+      }
+      significance = Math.abs(significance);
+      var precision = -Math.floor(Math.log(significance) / Math.log(10));
+      if (number4 >= 0) {
+        return exports.ROUND(Math.floor(number4 / significance) * significance, precision);
+      } else {
+        return -exports.ROUND(Math.ceil(Math.abs(number4) / significance), precision);
+      }
+    };
+    exports.FLOOR.MATH = function(number4, significance, mode) {
+      if (significance instanceof Error) {
+        return significance;
+      }
+      significance = significance === void 0 ? 0 : significance;
+      number4 = utils.parseNumber(number4);
+      significance = utils.parseNumber(significance);
+      mode = utils.parseNumber(mode);
+      var anyError = utils.anyError(number4, significance, mode);
+      if (anyError) {
+        return anyError;
+      }
+      if (significance === 0) {
+        return 0;
+      }
+      significance = significance ? Math.abs(significance) : 1;
+      var precision = -Math.floor(Math.log(significance) / Math.log(10));
+      if (number4 >= 0) {
+        return exports.ROUND(Math.floor(number4 / significance) * significance, precision);
+      } else if (mode === 0 || mode === void 0) {
+        return -exports.ROUND(Math.ceil(Math.abs(number4) / significance) * significance, precision);
+      }
+      return -exports.ROUND(Math.floor(Math.abs(number4) / significance) * significance, precision);
+    };
+    exports.FLOOR.PRECISE = exports.FLOOR.MATH;
+    exports.GCD = function() {
+      var range2 = utils.parseNumberArray(utils.flatten(arguments));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      var n = range2.length;
+      var r0 = range2[0];
+      var x = r0 < 0 ? -r0 : r0;
+      for (var i = 1; i < n; i++) {
+        var ri = range2[i];
+        var y = ri < 0 ? -ri : ri;
+        while (x && y) {
+          if (x > y) {
+            x %= y;
+          } else {
+            y %= x;
+          }
+        }
+        x += y;
+      }
+      return x;
+    };
+    exports.INT = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return Math.floor(number4);
+    };
+    exports.ISO = {
+      CEILING: exports.CEILING
+    };
+    exports.LCM = function() {
+      var o = utils.parseNumberArray(utils.flatten(arguments));
+      if (o instanceof Error) {
+        return o;
+      }
+      for (var i, j, n, d, r = 1; (n = o.pop()) !== void 0; ) {
+        if (n === 0) {
+          return 0;
+        }
+        while (n > 1) {
+          if (n % 2) {
+            for (i = 3, j = Math.floor(Math.sqrt(n)); i <= j && n % i; i += 2) {
+            }
+            d = i <= j ? i : n;
+          } else {
+            d = 2;
+          }
+          for (n /= d, r *= d, i = o.length; i; o[--i] % d === 0 && (o[i] /= d) === 1 && o.splice(i, 1)) {
+          }
+        }
+      }
+      return r;
+    };
+    exports.LN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 === 0) {
+        return error62.num;
+      }
+      return Math.log(number4);
+    };
+    exports.LN10 = function() {
+      return Math.log(10);
+    };
+    exports.LN2 = function() {
+      return Math.log(2);
+    };
+    exports.LOG10E = function() {
+      return Math.LOG10E;
+    };
+    exports.LOG2E = function() {
+      return Math.LOG2E;
+    };
+    exports.LOG = function(number4, base) {
+      number4 = utils.parseNumber(number4);
+      base = utils.parseNumber(base);
+      var anyError = utils.anyError(number4, base);
+      if (anyError) {
+        return anyError;
+      }
+      if (number4 === 0 || base === 0) {
+        return error62.num;
+      }
+      return Math.log(number4) / Math.log(base);
+    };
+    exports.LOG10 = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 === 0) {
+        return error62.num;
+      }
+      return Math.log(number4) / Math.log(10);
+    };
+    exports.MOD = function(dividend, divisor) {
+      dividend = utils.parseNumber(dividend);
+      divisor = utils.parseNumber(divisor);
+      var anyError = utils.anyError(dividend, divisor);
+      if (anyError) {
+        return anyError;
+      }
+      if (divisor === 0) {
+        return error62.div0;
+      }
+      var modulus = Math.abs(dividend % divisor);
+      modulus = dividend < 0 ? divisor - modulus : modulus;
+      return divisor > 0 ? modulus : -modulus;
+    };
+    exports.MROUND = function(number4, multiple) {
+      number4 = utils.parseNumber(number4);
+      multiple = utils.parseNumber(multiple);
+      var anyError = utils.anyError(number4, multiple);
+      if (anyError) {
+        return anyError;
+      }
+      if (number4 * multiple === 0) {
+        return 0;
+      }
+      if (number4 * multiple < 0) {
+        return error62.num;
+      }
+      return Math.round(number4 / multiple) * multiple;
+    };
+    exports.MULTINOMIAL = function() {
+      var args = utils.parseNumberArray(utils.flatten(arguments));
+      if (args instanceof Error) {
+        return args;
+      }
+      var sum = 0;
+      var divisor = 1;
+      for (var i = 0; i < args.length; i++) {
+        sum += args[i];
+        divisor *= exports.FACT(args[i]);
+      }
+      return exports.FACT(sum) / divisor;
+    };
+    exports.ODD = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var temp = Math.ceil(Math.abs(number4));
+      temp = temp & 1 ? temp : temp + 1;
+      return number4 >= 0 ? temp : -temp;
+    };
+    exports.PI = function() {
+      return Math.PI;
+    };
+    exports.E = function() {
+      return Math.E;
+    };
+    exports.POWER = function(number4, power) {
+      number4 = utils.parseNumber(number4);
+      power = utils.parseNumber(power);
+      var anyError = utils.anyError(number4, power);
+      if (anyError) {
+        return anyError;
+      }
+      if (number4 === 0 && power === 0) {
+        return error62.num;
+      }
+      var result = Math.pow(number4, power);
+      if (isNaN(result)) {
+        return error62.num;
+      }
+      return result;
+    };
+    exports.PRODUCT = function() {
+      var flatArguments = utils.flatten(arguments);
+      var flatArgumentsDefined = flatArguments.filter(function(arg) {
+        return arg !== void 0 && arg !== null;
+      });
+      if (flatArgumentsDefined.length === 0) {
+        return 0;
+      }
+      var args = utils.parseNumberArray(flatArgumentsDefined);
+      if (args instanceof Error) {
+        return args;
+      }
+      var result = 1;
+      for (var i = 0; i < args.length; i++) {
+        result *= args[i];
+      }
+      return result;
+    };
+    exports.QUOTIENT = function(numerator, denominator) {
+      numerator = utils.parseNumber(numerator);
+      denominator = utils.parseNumber(denominator);
+      var anyError = utils.anyError(numerator, denominator);
+      if (anyError) {
+        return anyError;
+      }
+      return parseInt(numerator / denominator, 10);
+    };
+    exports.RADIANS = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return number4 * Math.PI / 180;
+    };
+    exports.RAND = function() {
+      return Math.random();
+    };
+    exports.RANDBETWEEN = function(bottom, top) {
+      bottom = utils.parseNumber(bottom);
+      top = utils.parseNumber(top);
+      var anyError = utils.anyError(bottom, top);
+      if (anyError) {
+        return anyError;
+      }
+      return bottom + Math.ceil((top - bottom + 1) * Math.random()) - 1;
+    };
+    exports.ROMAN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var digits = String(number4).split("");
+      var key = ["", "C", "CC", "CCC", "CD", "D", "DC", "DCC", "DCCC", "CM", "", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC", "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+      var roman = "";
+      var i = 3;
+      while (i--) {
+        roman = (key[+digits.pop() + i * 10] || "") + roman;
+      }
+      return new Array(+digits.join("") + 1).join("M") + roman;
+    };
+    exports.ROUND = function(number4, digits) {
+      number4 = utils.parseNumber(number4);
+      digits = utils.parseNumber(digits);
+      var anyError = utils.anyError(number4, digits);
+      if (anyError) {
+        return anyError;
+      }
+      return Math.round(number4 * Math.pow(10, digits)) / Math.pow(10, digits);
+    };
+    exports.ROUNDDOWN = function(number4, digits) {
+      number4 = utils.parseNumber(number4);
+      digits = utils.parseNumber(digits);
+      var anyError = utils.anyError(number4, digits);
+      if (anyError) {
+        return anyError;
+      }
+      var sign = number4 > 0 ? 1 : -1;
+      return sign * Math.floor(Math.abs(number4) * Math.pow(10, digits)) / Math.pow(10, digits);
+    };
+    exports.ROUNDUP = function(number4, digits) {
+      number4 = utils.parseNumber(number4);
+      digits = utils.parseNumber(digits);
+      var anyError = utils.anyError(number4, digits);
+      if (anyError) {
+        return anyError;
+      }
+      var sign = number4 > 0 ? 1 : -1;
+      return sign * Math.ceil(Math.abs(number4) * Math.pow(10, digits)) / Math.pow(10, digits);
+    };
+    exports.SEC = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return 1 / Math.cos(number4);
+    };
+    exports.SECH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return 2 / (Math.exp(number4) + Math.exp(-number4));
+    };
+    exports.SERIESSUM = function(x, n, m, coefficients) {
+      x = utils.parseNumber(x);
+      n = utils.parseNumber(n);
+      m = utils.parseNumber(m);
+      coefficients = utils.parseNumberArray(coefficients);
+      if (utils.anyIsError(x, n, m, coefficients)) {
+        return error62.value;
+      }
+      var result = coefficients[0] * Math.pow(x, n);
+      for (var i = 1; i < coefficients.length; i++) {
+        result += coefficients[i] * Math.pow(x, n + i * m);
+      }
+      return result;
+    };
+    exports.SIGN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 < 0) {
+        return -1;
+      } else if (number4 === 0) {
+        return 0;
+      } else {
+        return 1;
+      }
+    };
+    exports.SIN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return Math.sin(number4);
+    };
+    exports.SINH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return (Math.exp(number4) - Math.exp(-number4)) / 2;
+    };
+    exports.SQRT = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (number4 < 0) {
+        return error62.num;
+      }
+      return Math.sqrt(number4);
+    };
+    exports.SQRTPI = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return Math.sqrt(number4 * Math.PI);
+    };
+    exports.SQRT1_2 = function() {
+      return 1 / Math.sqrt(2);
+    };
+    exports.SQRT2 = function() {
+      return Math.sqrt(2);
+    };
+    exports.SUBTOTAL = function(function_code, ref1) {
+      function_code = utils.parseNumber(function_code);
+      if (function_code instanceof Error) {
+        return function_code;
+      }
+      switch (function_code) {
+        case 1:
+          return statistical.AVERAGE(ref1);
+        case 2:
+          return statistical.COUNT(ref1);
+        case 3:
+          return statistical.COUNTA(ref1);
+        case 4:
+          return statistical.MAX(ref1);
+        case 5:
+          return statistical.MIN(ref1);
+        case 6:
+          return exports.PRODUCT(ref1);
+        case 7:
+          return statistical.STDEV.S(ref1);
+        case 8:
+          return statistical.STDEV.P(ref1);
+        case 9:
+          return exports.SUM(ref1);
+        case 10:
+          return statistical.VAR.S(ref1);
+        case 11:
+          return statistical.VAR.P(ref1);
+        // no hidden values for us
+        case 101:
+          return statistical.AVERAGE(ref1);
+        case 102:
+          return statistical.COUNT(ref1);
+        case 103:
+          return statistical.COUNTA(ref1);
+        case 104:
+          return statistical.MAX(ref1);
+        case 105:
+          return statistical.MIN(ref1);
+        case 106:
+          return exports.PRODUCT(ref1);
+        case 107:
+          return statistical.STDEV.S(ref1);
+        case 108:
+          return statistical.STDEV.P(ref1);
+        case 109:
+          return exports.SUM(ref1);
+        case 110:
+          return statistical.VAR.S(ref1);
+        case 111:
+          return statistical.VAR.P(ref1);
+      }
+    };
+    exports.ADD = function(num1, num2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      num1 = utils.parseNumber(num1);
+      num2 = utils.parseNumber(num2);
+      var anyError = utils.anyError(num1, num2);
+      if (anyError) {
+        return anyError;
+      }
+      return num1 + num2;
+    };
+    exports.MINUS = function(num1, num2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      num1 = utils.parseNumber(num1);
+      num2 = utils.parseNumber(num2);
+      var anyError = utils.anyError(num1, num2);
+      if (anyError) {
+        return anyError;
+      }
+      return num1 - num2;
+    };
+    exports.DIVIDE = function(dividend, divisor) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      dividend = utils.parseNumber(dividend);
+      divisor = utils.parseNumber(divisor);
+      var anyError = utils.anyError(dividend, divisor);
+      if (anyError) {
+        return anyError;
+      }
+      if (divisor === 0) {
+        return error62.div0;
+      }
+      return dividend / divisor;
+    };
+    exports.MULTIPLY = function(factor1, factor2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      factor1 = utils.parseNumber(factor1);
+      factor2 = utils.parseNumber(factor2);
+      var anyError = utils.anyError(factor1, factor2);
+      if (anyError) {
+        return anyError;
+      }
+      return factor1 * factor2;
+    };
+    exports.GT = function(num1, num2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (num1 instanceof Error) {
+        return num1;
+      }
+      if (num2 instanceof Error) {
+        return num2;
+      }
+      if (utils.anyIsString(num1, num2)) {
+        num1 = utils.parseString(num1);
+        num2 = utils.parseString(num2);
+      } else {
+        num1 = utils.parseNumber(num1);
+        num2 = utils.parseNumber(num2);
+      }
+      var anyError = utils.anyError(num1, num2);
+      if (anyError) {
+        return anyError;
+      }
+      return num1 > num2;
+    };
+    exports.GTE = function(num1, num2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (utils.anyIsString(num1, num2)) {
+        num1 = utils.parseString(num1);
+        num2 = utils.parseString(num2);
+      } else {
+        num1 = utils.parseNumber(num1);
+        num2 = utils.parseNumber(num2);
+      }
+      var anyError = utils.anyError(num1, num2);
+      if (anyError) {
+        return anyError;
+      }
+      return num1 >= num2;
+    };
+    exports.LT = function(num1, num2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (utils.anyIsString(num1, num2)) {
+        num1 = utils.parseString(num1);
+        num2 = utils.parseString(num2);
+      } else {
+        num1 = utils.parseNumber(num1);
+        num2 = utils.parseNumber(num2);
+      }
+      var anyError = utils.anyError(num1, num2);
+      if (anyError) {
+        return anyError;
+      }
+      return num1 < num2;
+    };
+    exports.LTE = function(num1, num2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (utils.anyIsString(num1, num2)) {
+        num1 = utils.parseString(num1);
+        num2 = utils.parseString(num2);
+      } else {
+        num1 = utils.parseNumber(num1);
+        num2 = utils.parseNumber(num2);
+      }
+      var anyError = utils.anyError(num1, num2);
+      if (anyError) {
+        return anyError;
+      }
+      return num1 <= num2;
+    };
+    exports.EQ = function(value1, value2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (value1 instanceof Error) {
+        return value1;
+      }
+      if (value2 instanceof Error) {
+        return value2;
+      }
+      if (value1 === null) {
+        value1 = void 0;
+      }
+      if (value2 === null) {
+        value2 = void 0;
+      }
+      return value1 === value2;
+    };
+    exports.NE = function(value1, value2) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      if (value1 instanceof Error) {
+        return value1;
+      }
+      if (value2 instanceof Error) {
+        return value2;
+      }
+      if (value1 === null) {
+        value1 = void 0;
+      }
+      if (value2 === null) {
+        value2 = void 0;
+      }
+      return value1 !== value2;
+    };
+    exports.POW = function(base, exponent) {
+      if (arguments.length !== 2) {
+        return error62.na;
+      }
+      return exports.POWER(base, exponent);
+    };
+    exports.SUM = function() {
+      var result = 0;
+      utils.arrayEach(utils.argsToArray(arguments), function(value) {
+        if (result instanceof Error) {
+          return false;
+        } else if (value instanceof Error) {
+          result = value;
+        } else if (typeof value === "number") {
+          result += value;
+        } else if (typeof value === "string") {
+          var parsed = parseFloat(value);
+          !isNaN(parsed) && (result += parsed);
+        } else if (Array.isArray(value)) {
+          var inner_result = exports.SUM.apply(null, value);
+          if (inner_result instanceof Error) {
+            result = inner_result;
+          } else {
+            result += inner_result;
+          }
+        }
+      });
+      return result;
+    };
+    exports.SUMIF = function(range2, criteria, sumRange) {
+      range2 = utils.flatten(range2);
+      if (sumRange) {
+        sumRange = utils.flatten(sumRange);
+      } else {
+        sumRange = range2;
+      }
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      if (criteria === void 0 || criteria === null || criteria instanceof Error) {
+        return 0;
+      }
+      var result = 0;
+      var isWildcard = criteria === "*";
+      var tokenizedCriteria = isWildcard ? null : evalExpression.parse(criteria + "");
+      for (var i = 0; i < range2.length; i++) {
+        var value = range2[i];
+        var sumValue = sumRange[i];
+        if (isWildcard) {
+          result += value;
+        } else {
+          var tokens = [evalExpression.createToken(value, evalExpression.TOKEN_TYPE_LITERAL)].concat(tokenizedCriteria);
+          result += evalExpression.compute(tokens) ? sumValue : 0;
+        }
+      }
+      return result;
+    };
+    exports.SUMIFS = function() {
+      var args = utils.argsToArray(arguments);
+      var range2 = utils.parseNumberArray(utils.flatten(args.shift()));
+      if (range2 instanceof Error) {
+        return range2;
+      }
+      var criterias = args;
+      var criteriaLength = criterias.length / 2;
+      for (var i = 0; i < criteriaLength; i++) {
+        criterias[i * 2] = utils.flatten(criterias[i * 2]);
+      }
+      var result = 0;
+      for (var i = 0; i < range2.length; i++) {
+        var isMeetCondition = false;
+        for (var j = 0; j < criteriaLength; j++) {
+          var valueToTest = criterias[j * 2][i];
+          var criteria = criterias[j * 2 + 1];
+          var isWildcard = criteria === void 0 || criteria === "*";
+          var computedResult = false;
+          if (isWildcard) {
+            computedResult = true;
+          } else {
+            var tokenizedCriteria = evalExpression.parse(criteria + "");
+            var tokens = [evalExpression.createToken(valueToTest, evalExpression.TOKEN_TYPE_LITERAL)].concat(tokenizedCriteria);
+            computedResult = evalExpression.compute(tokens);
+          }
+          if (!computedResult) {
+            isMeetCondition = false;
+            break;
+          }
+          isMeetCondition = true;
+        }
+        if (isMeetCondition) {
+          result += range2[i];
+        }
+      }
+      return result;
+    };
+    exports.SUMPRODUCT = function() {
+      if (!arguments || arguments.length === 0) {
+        return error62.value;
+      }
+      var arrays = arguments.length + 1;
+      var result = 0;
+      var product;
+      var k;
+      var _i;
+      var _ij;
+      for (var i = 0; i < arguments[0].length; i++) {
+        if (!(arguments[0][i] instanceof Array)) {
+          product = 1;
+          for (k = 1; k < arrays; k++) {
+            var _i_arg = arguments[k - 1][i];
+            if (_i_arg instanceof Error) {
+              return _i_arg;
+            }
+            _i = utils.parseNumber(_i_arg);
+            if (_i instanceof Error) {
+              return _i;
+            }
+            product *= _i;
+          }
+          result += product;
+        } else {
+          for (var j = 0; j < arguments[0][i].length; j++) {
+            product = 1;
+            for (k = 1; k < arrays; k++) {
+              var _ij_arg = arguments[k - 1][i][j];
+              if (_ij_arg instanceof Error) {
+                return _ij_arg;
+              }
+              _ij = utils.parseNumber(_ij_arg);
+              if (_ij instanceof Error) {
+                return _ij;
+              }
+              product *= _ij;
+            }
+            result += product;
+          }
+        }
+      }
+      return result;
+    };
+    exports.SUMSQ = function() {
+      var numbers = utils.parseNumberArray(utils.flatten(arguments));
+      if (numbers instanceof Error) {
+        return numbers;
+      }
+      var result = 0;
+      var length2 = numbers.length;
+      for (var i = 0; i < length2; i++) {
+        result += information.ISNUMBER(numbers[i]) ? numbers[i] * numbers[i] : 0;
+      }
+      return result;
+    };
+    exports.SUMX2MY2 = function(array_x, array_y) {
+      array_x = utils.parseNumberArray(utils.flatten(array_x));
+      array_y = utils.parseNumberArray(utils.flatten(array_y));
+      if (utils.anyIsError(array_x, array_y)) {
+        return error62.value;
+      }
+      var result = 0;
+      for (var i = 0; i < array_x.length; i++) {
+        result += array_x[i] * array_x[i] - array_y[i] * array_y[i];
+      }
+      return result;
+    };
+    exports.SUMX2PY2 = function(array_x, array_y) {
+      array_x = utils.parseNumberArray(utils.flatten(array_x));
+      array_y = utils.parseNumberArray(utils.flatten(array_y));
+      if (utils.anyIsError(array_x, array_y)) {
+        return error62.value;
+      }
+      var result = 0;
+      array_x = utils.parseNumberArray(utils.flatten(array_x));
+      array_y = utils.parseNumberArray(utils.flatten(array_y));
+      for (var i = 0; i < array_x.length; i++) {
+        result += array_x[i] * array_x[i] + array_y[i] * array_y[i];
+      }
+      return result;
+    };
+    exports.SUMXMY2 = function(array_x, array_y) {
+      array_x = utils.parseNumberArray(utils.flatten(array_x));
+      array_y = utils.parseNumberArray(utils.flatten(array_y));
+      if (utils.anyIsError(array_x, array_y)) {
+        return error62.value;
+      }
+      var result = 0;
+      array_x = utils.flatten(array_x);
+      array_y = utils.flatten(array_y);
+      for (var i = 0; i < array_x.length; i++) {
+        result += Math.pow(array_x[i] - array_y[i], 2);
+      }
+      return result;
+    };
+    exports.TAN = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      return Math.tan(number4);
+    };
+    exports.TANH = function(number4) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var e2 = Math.exp(2 * number4);
+      return (e2 - 1) / (e2 + 1);
+    };
+    exports.TRUNC = function(number4, digits) {
+      number4 = utils.parseNumber(number4);
+      digits = utils.parseNumber(digits);
+      var anyError = utils.anyError(number4, digits);
+      if (anyError) {
+        return anyError;
+      }
+      var sign = number4 > 0 ? 1 : -1;
+      return sign * Math.floor(Math.abs(number4) * Math.pow(10, digits)) / Math.pow(10, digits);
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/bessel@1.0.2/node_modules/bessel/bessel.js
+var require_bessel = __commonJS({
+  "../../../../node_modules/.pnpm/bessel@1.0.2/node_modules/bessel/bessel.js"(exports) {
+    var BESSEL;
+    (function(factory) {
+      if (typeof DO_NOT_EXPORT_BESSEL === "undefined") {
+        if ("object" === typeof exports) {
+          factory(exports);
+        } else if ("function" === typeof define && define.amd) {
+          define(function() {
+            var module2 = {};
+            factory(module2);
+            return module2;
+          });
+        } else {
+          factory(BESSEL = {});
+        }
+      } else {
+        factory(BESSEL = {});
+      }
+    })(function(BESSEL2) {
+      BESSEL2.version = "1.0.2";
+      var M = Math;
+      function _horner(arr, v) {
+        for (var i = 0, z2 = 0; i < arr.length; ++i) z2 = v * z2 + arr[i];
+        return z2;
+      }
+      function _bessel_iter(x, n, f0, f1, sign) {
+        if (n === 0) return f0;
+        if (n === 1) return f1;
+        var tdx = 2 / x, f2 = f1;
+        for (var o = 1; o < n; ++o) {
+          f2 = f1 * o * tdx + sign * f0;
+          f0 = f1;
+          f1 = f2;
+        }
+        return f2;
+      }
+      function _bessel_wrap(bessel0, bessel1, name3, nonzero, sign) {
+        return function bessel(x, n) {
+          if (nonzero) {
+            if (x === 0) return nonzero == 1 ? -Infinity : Infinity;
+            else if (x < 0) return NaN;
+          }
+          if (n === 0) return bessel0(x);
+          if (n === 1) return bessel1(x);
+          if (n < 0) return NaN;
+          n |= 0;
+          var b0 = bessel0(x), b1 = bessel1(x);
+          return _bessel_iter(x, n, b0, b1, sign);
+        };
+      }
+      var besselj = (function() {
+        var W = 0.636619772;
+        var b0_a1a = [57568490574, -13362590354, 6516196407e-1, -1121442418e-2, 77392.33017, -184.9052456].reverse();
+        var b0_a2a = [57568490411, 1029532985, 9494680718e-3, 59272.64853, 267.8532712, 1].reverse();
+        var b0_a1b = [1, -0.001098628627, 2734510407e-14, -2073370639e-15, 2093887211e-16].reverse();
+        var b0_a2b = [-0.01562499995, 1430488765e-13, -6911147651e-15, 7621095161e-16, -934935152e-16].reverse();
+        function bessel0(x) {
+          var a = 0, a1 = 0, a2 = 0, y = x * x;
+          if (x < 8) {
+            a1 = _horner(b0_a1a, y);
+            a2 = _horner(b0_a2a, y);
+            a = a1 / a2;
+          } else {
+            var xx = x - 0.785398164;
+            y = 64 / y;
+            a1 = _horner(b0_a1b, y);
+            a2 = _horner(b0_a2b, y);
+            a = M.sqrt(W / x) * (M.cos(xx) * a1 - M.sin(xx) * a2 * 8 / x);
+          }
+          return a;
+        }
+        var b1_a1a = [72362614232, -7895059235, 2423968531e-1, -2972611439e-3, 15704.4826, -30.16036606].reverse();
+        var b1_a2a = [144725228442, 2300535178, 1858330474e-2, 99447.43394, 376.9991397, 1].reverse();
+        var b1_a1b = [1, 183105e-8, -3516396496e-14, 2457520174e-15, -240337019e-15].reverse();
+        var b1_a2b = [0.04687499995, -2002690873e-13, 8449199096e-15, -88228987e-14, 105787412e-15].reverse();
+        function bessel1(x) {
+          var a = 0, a1 = 0, a2 = 0, y = x * x, xx = M.abs(x) - 2.356194491;
+          if (Math.abs(x) < 8) {
+            a1 = x * _horner(b1_a1a, y);
+            a2 = _horner(b1_a2a, y);
+            a = a1 / a2;
+          } else {
+            y = 64 / y;
+            a1 = _horner(b1_a1b, y);
+            a2 = _horner(b1_a2b, y);
+            a = M.sqrt(W / M.abs(x)) * (M.cos(xx) * a1 - M.sin(xx) * a2 * 8 / M.abs(x));
+            if (x < 0) a = -a;
+          }
+          return a;
+        }
+        return function besselj2(x, n) {
+          n = Math.round(n);
+          if (!isFinite(x)) return isNaN(x) ? x : 0;
+          if (n < 0) return (n % 2 ? -1 : 1) * besselj2(x, -n);
+          if (x < 0) return (n % 2 ? -1 : 1) * besselj2(-x, n);
+          if (n === 0) return bessel0(x);
+          if (n === 1) return bessel1(x);
+          if (x === 0) return 0;
+          var ret = 0;
+          if (x > n) {
+            ret = _bessel_iter(x, n, bessel0(x), bessel1(x), -1);
+          } else {
+            var m = 2 * M.floor((n + M.floor(M.sqrt(40 * n))) / 2);
+            var jsum = false;
+            var bjp = 0, sum = 0;
+            var bj = 1, bjm = 0;
+            var tox = 2 / x;
+            for (var j = m; j > 0; j--) {
+              bjm = j * tox * bj - bjp;
+              bjp = bj;
+              bj = bjm;
+              if (M.abs(bj) > 1e10) {
+                bj *= 1e-10;
+                bjp *= 1e-10;
+                ret *= 1e-10;
+                sum *= 1e-10;
+              }
+              if (jsum) sum += bj;
+              jsum = !jsum;
+              if (j == n) ret = bjp;
+            }
+            sum = 2 * sum - bj;
+            ret /= sum;
+          }
+          return ret;
+        };
+      })();
+      var bessely = (function() {
+        var W = 0.636619772;
+        var b0_a1a = [-2957821389, 7062834065, -5123598036e-1, 1087988129e-2, -86327.92757, 228.4622733].reverse();
+        var b0_a2a = [40076544269, 7452499648e-1, 7189466438e-3, 47447.2647, 226.1030244, 1].reverse();
+        var b0_a1b = [1, -0.001098628627, 2734510407e-14, -2073370639e-15, 2093887211e-16].reverse();
+        var b0_a2b = [-0.01562499995, 1430488765e-13, -6911147651e-15, 7621095161e-16, -934945152e-16].reverse();
+        function bessel0(x) {
+          var a = 0, a1 = 0, a2 = 0, y = x * x, xx = x - 0.785398164;
+          if (x < 8) {
+            a1 = _horner(b0_a1a, y);
+            a2 = _horner(b0_a2a, y);
+            a = a1 / a2 + W * besselj(x, 0) * M.log(x);
+          } else {
+            y = 64 / y;
+            a1 = _horner(b0_a1b, y);
+            a2 = _horner(b0_a2b, y);
+            a = M.sqrt(W / x) * (M.sin(xx) * a1 + M.cos(xx) * a2 * 8 / x);
+          }
+          return a;
+        }
+        var b1_a1a = [-4900604943e3, 127527439e4, -51534381390, 7349264551e-1, -4237922726e-3, 8511.937935].reverse();
+        var b1_a2a = [249958057e5, 424441966400, 3733650367, 2245904002e-2, 102042.605, 354.9632885, 1].reverse();
+        var b1_a1b = [1, 183105e-8, -3516396496e-14, 2457520174e-15, -240337019e-15].reverse();
+        var b1_a2b = [0.04687499995, -2002690873e-13, 8449199096e-15, -88228987e-14, 105787412e-15].reverse();
+        function bessel1(x) {
+          var a = 0, a1 = 0, a2 = 0, y = x * x, xx = x - 2.356194491;
+          if (x < 8) {
+            a1 = x * _horner(b1_a1a, y);
+            a2 = _horner(b1_a2a, y);
+            a = a1 / a2 + W * (besselj(x, 1) * M.log(x) - 1 / x);
+          } else {
+            y = 64 / y;
+            a1 = _horner(b1_a1b, y);
+            a2 = _horner(b1_a2b, y);
+            a = M.sqrt(W / x) * (M.sin(xx) * a1 + M.cos(xx) * a2 * 8 / x);
+          }
+          return a;
+        }
+        return _bessel_wrap(bessel0, bessel1, "BESSELY", 1, -1);
+      })();
+      var besseli = (function() {
+        var b0_a = [1, 3.5156229, 3.0899424, 1.2067492, 0.2659732, 0.0360768, 45813e-7].reverse();
+        var b0_b = [0.39894228, 0.01328592, 225319e-8, -157565e-8, 916281e-8, -0.02057706, 0.02635537, -0.01647633, 392377e-8].reverse();
+        function bessel0(x) {
+          if (x <= 3.75) return _horner(b0_a, x * x / (3.75 * 3.75));
+          return M.exp(M.abs(x)) / M.sqrt(M.abs(x)) * _horner(b0_b, 3.75 / M.abs(x));
+        }
+        var b1_a = [0.5, 0.87890594, 0.51498869, 0.15084934, 0.02658733, 301532e-8, 32411e-8].reverse();
+        var b1_b = [0.39894228, -0.03988024, -362018e-8, 163801e-8, -0.01031555, 0.02282967, -0.02895312, 0.01787654, -420059e-8].reverse();
+        function bessel1(x) {
+          if (x < 3.75) return x * _horner(b1_a, x * x / (3.75 * 3.75));
+          return (x < 0 ? -1 : 1) * M.exp(M.abs(x)) / M.sqrt(M.abs(x)) * _horner(b1_b, 3.75 / M.abs(x));
+        }
+        return function besseli2(x, n) {
+          n = Math.round(n);
+          if (n === 0) return bessel0(x);
+          if (n === 1) return bessel1(x);
+          if (n < 0) return NaN;
+          if (M.abs(x) === 0) return 0;
+          if (x == Infinity) return Infinity;
+          var ret = 0, j, tox = 2 / M.abs(x), bip = 0, bi = 1, bim = 0;
+          var m = 2 * M.round((n + M.round(M.sqrt(40 * n))) / 2);
+          for (j = m; j > 0; j--) {
+            bim = j * tox * bi + bip;
+            bip = bi;
+            bi = bim;
+            if (M.abs(bi) > 1e10) {
+              bi *= 1e-10;
+              bip *= 1e-10;
+              ret *= 1e-10;
+            }
+            if (j == n) ret = bip;
+          }
+          ret *= besseli2(x, 0) / bi;
+          return x < 0 && n % 2 ? -ret : ret;
+        };
+      })();
+      var besselk = (function() {
+        var b0_a = [-0.57721566, 0.4227842, 0.23069756, 0.0348859, 262698e-8, 1075e-7, 74e-7].reverse();
+        var b0_b = [1.25331414, -0.07832358, 0.02189568, -0.01062446, 587872e-8, -25154e-7, 53208e-8].reverse();
+        function bessel0(x) {
+          if (x <= 2) return -M.log(x / 2) * besseli(x, 0) + _horner(b0_a, x * x / 4);
+          return M.exp(-x) / M.sqrt(x) * _horner(b0_b, 2 / x);
+        }
+        var b1_a = [1, 0.15443144, -0.67278579, -0.18156897, -0.01919402, -110404e-8, -4686e-8].reverse();
+        var b1_b = [1.25331414, 0.23498619, -0.0365562, 0.01504268, -780353e-8, 325614e-8, -68245e-8].reverse();
+        function bessel1(x) {
+          if (x <= 2) return M.log(x / 2) * besseli(x, 1) + 1 / x * _horner(b1_a, x * x / 4);
+          return M.exp(-x) / M.sqrt(x) * _horner(b1_b, 2 / x);
+        }
+        return _bessel_wrap(bessel0, bessel1, "BESSELK", 2, 1);
+      })();
+      BESSEL2.besselj = besselj;
+      BESSEL2.bessely = bessely;
+      BESSEL2.besseli = besseli;
+      BESSEL2.besselk = besselk;
+    });
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/engineering.js
+var require_engineering = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/engineering.js"(exports) {
+    var error62 = require_error2();
+    var jStat = require_jstat();
+    var text = require_text();
+    var utils = require_common();
+    var bessel = require_bessel();
+    function isValidBinaryNumber(number4) {
+      return /^[01]{1,10}$/.test(number4);
+    }
+    exports.BESSELI = function(x, n) {
+      x = utils.parseNumber(x);
+      n = utils.parseNumber(n);
+      if (utils.anyIsError(x, n)) {
+        return error62.value;
+      }
+      return bessel.besseli(x, n);
+    };
+    exports.BESSELJ = function(x, n) {
+      x = utils.parseNumber(x);
+      n = utils.parseNumber(n);
+      if (utils.anyIsError(x, n)) {
+        return error62.value;
+      }
+      return bessel.besselj(x, n);
+    };
+    exports.BESSELK = function(x, n) {
+      x = utils.parseNumber(x);
+      n = utils.parseNumber(n);
+      if (utils.anyIsError(x, n)) {
+        return error62.value;
+      }
+      return bessel.besselk(x, n);
+    };
+    exports.BESSELY = function(x, n) {
+      x = utils.parseNumber(x);
+      n = utils.parseNumber(n);
+      if (utils.anyIsError(x, n)) {
+        return error62.value;
+      }
+      return bessel.bessely(x, n);
+    };
+    exports.BIN2DEC = function(number4) {
+      if (!isValidBinaryNumber(number4)) {
+        return error62.num;
+      }
+      var result = parseInt(number4, 2);
+      var stringified = number4.toString();
+      if (stringified.length === 10 && stringified.substring(0, 1) === "1") {
+        return parseInt(stringified.substring(1), 2) - 512;
+      } else {
+        return result;
+      }
+    };
+    exports.BIN2HEX = function(number4, places) {
+      if (!isValidBinaryNumber(number4)) {
+        return error62.num;
+      }
+      var stringified = number4.toString();
+      if (stringified.length === 10 && stringified.substring(0, 1) === "1") {
+        return (1099511627264 + parseInt(stringified.substring(1), 2)).toString(16);
+      }
+      var result = parseInt(number4, 2).toString(16);
+      if (places === void 0) {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+    exports.BIN2OCT = function(number4, places) {
+      if (!isValidBinaryNumber(number4)) {
+        return error62.num;
+      }
+      var stringified = number4.toString();
+      if (stringified.length === 10 && stringified.substring(0, 1) === "1") {
+        return (1073741312 + parseInt(stringified.substring(1), 2)).toString(8);
+      }
+      var result = parseInt(number4, 2).toString(8);
+      if (places === void 0) {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+    exports.BITAND = function(number1, number22) {
+      number1 = utils.parseNumber(number1);
+      number22 = utils.parseNumber(number22);
+      if (utils.anyIsError(number1, number22)) {
+        return error62.value;
+      }
+      if (number1 < 0 || number22 < 0) {
+        return error62.num;
+      }
+      if (Math.floor(number1) !== number1 || Math.floor(number22) !== number22) {
+        return error62.num;
+      }
+      if (number1 > 281474976710655 || number22 > 281474976710655) {
+        return error62.num;
+      }
+      return number1 & number22;
+    };
+    exports.BITLSHIFT = function(number4, shift) {
+      number4 = utils.parseNumber(number4);
+      shift = utils.parseNumber(shift);
+      if (utils.anyIsError(number4, shift)) {
+        return error62.value;
+      }
+      if (number4 < 0) {
+        return error62.num;
+      }
+      if (Math.floor(number4) !== number4) {
+        return error62.num;
+      }
+      if (number4 > 281474976710655) {
+        return error62.num;
+      }
+      if (Math.abs(shift) > 53) {
+        return error62.num;
+      }
+      return shift >= 0 ? number4 << shift : number4 >> -shift;
+    };
+    exports.BITOR = function(number1, number22) {
+      number1 = utils.parseNumber(number1);
+      number22 = utils.parseNumber(number22);
+      if (utils.anyIsError(number1, number22)) {
+        return error62.value;
+      }
+      if (number1 < 0 || number22 < 0) {
+        return error62.num;
+      }
+      if (Math.floor(number1) !== number1 || Math.floor(number22) !== number22) {
+        return error62.num;
+      }
+      if (number1 > 281474976710655 || number22 > 281474976710655) {
+        return error62.num;
+      }
+      return number1 | number22;
+    };
+    exports.BITRSHIFT = function(number4, shift) {
+      number4 = utils.parseNumber(number4);
+      shift = utils.parseNumber(shift);
+      if (utils.anyIsError(number4, shift)) {
+        return error62.value;
+      }
+      if (number4 < 0) {
+        return error62.num;
+      }
+      if (Math.floor(number4) !== number4) {
+        return error62.num;
+      }
+      if (number4 > 281474976710655) {
+        return error62.num;
+      }
+      if (Math.abs(shift) > 53) {
+        return error62.num;
+      }
+      return shift >= 0 ? number4 >> shift : number4 << -shift;
+    };
+    exports.BITXOR = function(number1, number22) {
+      number1 = utils.parseNumber(number1);
+      number22 = utils.parseNumber(number22);
+      if (utils.anyIsError(number1, number22)) {
+        return error62.value;
+      }
+      if (number1 < 0 || number22 < 0) {
+        return error62.num;
+      }
+      if (Math.floor(number1) !== number1 || Math.floor(number22) !== number22) {
+        return error62.num;
+      }
+      if (number1 > 281474976710655 || number22 > 281474976710655) {
+        return error62.num;
+      }
+      return number1 ^ number22;
+    };
+    exports.COMPLEX = function(real, imaginary, suffix) {
+      real = utils.parseNumber(real);
+      imaginary = utils.parseNumber(imaginary);
+      if (utils.anyIsError(real, imaginary)) {
+        return real;
+      }
+      suffix = suffix === void 0 ? "i" : suffix;
+      if (suffix !== "i" && suffix !== "j") {
+        return error62.value;
+      }
+      if (real === 0 && imaginary === 0) {
+        return 0;
+      } else if (real === 0) {
+        return imaginary === 1 ? suffix : imaginary.toString() + suffix;
+      } else if (imaginary === 0) {
+        return real.toString();
+      } else {
+        var sign = imaginary > 0 ? "+" : "";
+        return real.toString() + sign + (imaginary === 1 ? suffix : imaginary.toString() + suffix);
+      }
+    };
+    exports.CONVERT = function(number4, from_unit, to_unit) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      var units = [
+        ["a.u. of action", "?", null, "action", false, false, 105457168181818e-48],
+        ["a.u. of charge", "e", null, "electric_charge", false, false, 160217653141414e-33],
+        ["a.u. of energy", "Eh", null, "energy", false, false, 435974417757576e-32],
+        ["a.u. of length", "a?", null, "length", false, false, 529177210818182e-25],
+        ["a.u. of mass", "m?", null, "mass", false, false, 910938261616162e-45],
+        ["a.u. of time", "?/Eh", null, "time", false, false, 241888432650516e-31],
+        ["admiralty knot", "admkn", null, "speed", false, true, 0.514773333],
+        ["ampere", "A", null, "electric_current", true, false, 1],
+        ["ampere per meter", "A/m", null, "magnetic_field_intensity", true, false, 1],
+        ["\xE5ngstr\xF6m", "\xC5", ["ang"], "length", false, true, 1e-10],
+        ["are", "ar", null, "area", false, true, 100],
+        ["astronomical unit", "ua", null, "length", false, false, 149597870691667e-25],
+        ["bar", "bar", null, "pressure", false, false, 1e5],
+        ["barn", "b", null, "area", false, false, 1e-28],
+        ["becquerel", "Bq", null, "radioactivity", true, false, 1],
+        ["bit", "bit", ["b"], "information", false, true, 1],
+        ["btu", "BTU", ["btu"], "energy", false, true, 1055.05585262],
+        ["byte", "byte", null, "information", false, true, 8],
+        ["candela", "cd", null, "luminous_intensity", true, false, 1],
+        ["candela per square metre", "cd/m?", null, "luminance", true, false, 1],
+        ["coulomb", "C", null, "electric_charge", true, false, 1],
+        ["cubic \xE5ngstr\xF6m", "ang3", ["ang^3"], "volume", false, true, 1e-30],
+        ["cubic foot", "ft3", ["ft^3"], "volume", false, true, 0.028316846592],
+        ["cubic inch", "in3", ["in^3"], "volume", false, true, 16387064e-12],
+        ["cubic light-year", "ly3", ["ly^3"], "volume", false, true, 846786664623715e-61],
+        ["cubic metre", "m?", null, "volume", true, true, 1],
+        ["cubic mile", "mi3", ["mi^3"], "volume", false, true, 416818182544058e-5],
+        ["cubic nautical mile", "Nmi3", ["Nmi^3"], "volume", false, true, 6352182208],
+        ["cubic Pica", "Pica3", ["Picapt3", "Pica^3", "Picapt^3"], "volume", false, true, 758660370370369e-22],
+        ["cubic yard", "yd3", ["yd^3"], "volume", false, true, 0.764554857984],
+        ["cup", "cup", null, "volume", false, true, 2365882365e-13],
+        ["dalton", "Da", ["u"], "mass", false, false, 166053886282828e-41],
+        ["day", "d", ["day"], "time", false, true, 86400],
+        ["degree", "\xB0", null, "angle", false, false, 0.0174532925199433],
+        ["degrees Rankine", "Rank", null, "temperature", false, true, 0.555555555555556],
+        ["dyne", "dyn", ["dy"], "force", false, true, 1e-5],
+        ["electronvolt", "eV", ["ev"], "energy", false, true, 1.60217656514141],
+        ["ell", "ell", null, "length", false, true, 1.143],
+        ["erg", "erg", ["e"], "energy", false, true, 1e-7],
+        ["farad", "F", null, "electric_capacitance", true, false, 1],
+        ["fluid ounce", "oz", null, "volume", false, true, 295735295625e-16],
+        ["foot", "ft", null, "length", false, true, 0.3048],
+        ["foot-pound", "flb", null, "energy", false, true, 1.3558179483314],
+        ["gal", "Gal", null, "acceleration", false, false, 0.01],
+        ["gallon", "gal", null, "volume", false, true, 0.003785411784],
+        ["gauss", "G", ["ga"], "magnetic_flux_density", false, true, 1],
+        ["grain", "grain", null, "mass", false, true, 647989e-10],
+        ["gram", "g", null, "mass", false, true, 1e-3],
+        ["gray", "Gy", null, "absorbed_dose", true, false, 1],
+        ["gross registered ton", "GRT", ["regton"], "volume", false, true, 2.8316846592],
+        ["hectare", "ha", null, "area", false, true, 1e4],
+        ["henry", "H", null, "inductance", true, false, 1],
+        ["hertz", "Hz", null, "frequency", true, false, 1],
+        ["horsepower", "HP", ["h"], "power", false, true, 745.69987158227],
+        ["horsepower-hour", "HPh", ["hh", "hph"], "energy", false, true, 2684519538e-3],
+        ["hour", "h", ["hr"], "time", false, true, 3600],
+        ["imperial gallon (U.K.)", "uk_gal", null, "volume", false, true, 454609e-8],
+        ["imperial hundredweight", "lcwt", ["uk_cwt", "hweight"], "mass", false, true, 50.802345],
+        ["imperial quart (U.K)", "uk_qt", null, "volume", false, true, 0.0011365225],
+        ["imperial ton", "brton", ["uk_ton", "LTON"], "mass", false, true, 1016.046909],
+        ["inch", "in", null, "length", false, true, 0.0254],
+        ["international acre", "uk_acre", null, "area", false, true, 4046.8564224],
+        ["IT calorie", "cal", null, "energy", false, true, 4.1868],
+        ["joule", "J", null, "energy", true, true, 1],
+        ["katal", "kat", null, "catalytic_activity", true, false, 1],
+        ["kelvin", "K", ["kel"], "temperature", true, true, 1],
+        ["kilogram", "kg", null, "mass", true, true, 1],
+        ["knot", "kn", null, "speed", false, true, 0.514444444444444],
+        ["light-year", "ly", null, "length", false, true, 9460730472580800],
+        ["litre", "L", ["l", "lt"], "volume", false, true, 1e-3],
+        ["lumen", "lm", null, "luminous_flux", true, false, 1],
+        ["lux", "lx", null, "illuminance", true, false, 1],
+        ["maxwell", "Mx", null, "magnetic_flux", false, false, 1e-18],
+        ["measurement ton", "MTON", null, "volume", false, true, 1.13267386368],
+        ["meter per hour", "m/h", ["m/hr"], "speed", false, true, 27777777777778e-17],
+        ["meter per second", "m/s", ["m/sec"], "speed", true, true, 1],
+        ["meter per second squared", "m?s??", null, "acceleration", true, false, 1],
+        ["parsec", "pc", ["parsec"], "length", false, true, 30856775814671900],
+        ["meter squared per second", "m?/s", null, "kinematic_viscosity", true, false, 1],
+        ["metre", "m", null, "length", true, true, 1],
+        ["miles per hour", "mph", null, "speed", false, true, 0.44704],
+        ["millimetre of mercury", "mmHg", null, "pressure", false, false, 133.322],
+        ["minute", "?", null, "angle", false, false, 290888208665722e-18],
+        ["minute", "min", ["mn"], "time", false, true, 60],
+        ["modern teaspoon", "tspm", null, "volume", false, true, 5e-6],
+        ["mole", "mol", null, "amount_of_substance", true, false, 1],
+        ["morgen", "Morgen", null, "area", false, true, 2500],
+        ["n.u. of action", "?", null, "action", false, false, 105457168181818e-48],
+        ["n.u. of mass", "m?", null, "mass", false, false, 910938261616162e-45],
+        ["n.u. of speed", "c?", null, "speed", false, false, 299792458],
+        ["n.u. of time", "?/(me?c??)", null, "time", false, false, 128808866778687e-35],
+        ["nautical mile", "M", ["Nmi"], "length", false, true, 1852],
+        ["newton", "N", null, "force", true, true, 1],
+        ["\u0153rsted", "Oe ", null, "magnetic_field_intensity", false, false, 79.5774715459477],
+        ["ohm", "\u03A9", null, "electric_resistance", true, false, 1],
+        ["ounce mass", "ozm", null, "mass", false, true, 0.028349523125],
+        ["pascal", "Pa", null, "pressure", true, false, 1],
+        ["pascal second", "Pa?s", null, "dynamic_viscosity", true, false, 1],
+        ["pferdest\xE4rke", "PS", null, "power", false, true, 735.49875],
+        ["phot", "ph", null, "illuminance", false, false, 1e-4],
+        ["pica (1/6 inch)", "pica", null, "length", false, true, 35277777777778e-17],
+        ["pica (1/72 inch)", "Pica", ["Picapt"], "length", false, true, 0.00423333333333333],
+        ["poise", "P", null, "dynamic_viscosity", false, false, 0.1],
+        ["pond", "pond", null, "force", false, true, 980665e-8],
+        ["pound force", "lbf", null, "force", false, true, 4.4482216152605],
+        ["pound mass", "lbm", null, "mass", false, true, 0.45359237],
+        ["quart", "qt", null, "volume", false, true, 946352946e-12],
+        ["radian", "rad", null, "angle", true, false, 1],
+        ["second", "?", null, "angle", false, false, 484813681109536e-20],
+        ["second", "s", ["sec"], "time", true, true, 1],
+        ["short hundredweight", "cwt", ["shweight"], "mass", false, true, 45.359237],
+        ["siemens", "S", null, "electrical_conductance", true, false, 1],
+        ["sievert", "Sv", null, "equivalent_dose", true, false, 1],
+        ["slug", "sg", null, "mass", false, true, 14.59390294],
+        ["square \xE5ngstr\xF6m", "ang2", ["ang^2"], "area", false, true, 1e-20],
+        ["square foot", "ft2", ["ft^2"], "area", false, true, 0.09290304],
+        ["square inch", "in2", ["in^2"], "area", false, true, 64516e-8],
+        ["square light-year", "ly2", ["ly^2"], "area", false, true, 895054210748189e17],
+        ["square meter", "m?", null, "area", true, true, 1],
+        ["square mile", "mi2", ["mi^2"], "area", false, true, 2589988110336e-6],
+        ["square nautical mile", "Nmi2", ["Nmi^2"], "area", false, true, 3429904],
+        ["square Pica", "Pica2", ["Picapt2", "Pica^2", "Picapt^2"], "area", false, true, 1792111111111e-17],
+        ["square yard", "yd2", ["yd^2"], "area", false, true, 0.83612736],
+        ["statute mile", "mi", null, "length", false, true, 1609.344],
+        ["steradian", "sr", null, "solid_angle", true, false, 1],
+        ["stilb", "sb", null, "luminance", false, false, 1e-4],
+        ["stokes", "St", null, "kinematic_viscosity", false, false, 1e-4],
+        ["stone", "stone", null, "mass", false, true, 6.35029318],
+        ["tablespoon", "tbs", null, "volume", false, true, 147868e-10],
+        ["teaspoon", "tsp", null, "volume", false, true, 492892e-11],
+        ["tesla", "T", null, "magnetic_flux_density", true, true, 1],
+        ["thermodynamic calorie", "c", null, "energy", false, true, 4.184],
+        ["ton", "ton", null, "mass", false, true, 907.18474],
+        ["tonne", "t", null, "mass", false, false, 1e3],
+        ["U.K. pint", "uk_pt", null, "volume", false, true, 56826125e-11],
+        ["U.S. bushel", "bushel", null, "volume", false, true, 0.03523907],
+        ["U.S. oil barrel", "barrel", null, "volume", false, true, 0.158987295],
+        ["U.S. pint", "pt", ["us_pt"], "volume", false, true, 473176473e-12],
+        ["U.S. survey mile", "survey_mi", null, "length", false, true, 1609.347219],
+        ["U.S. survey/statute acre", "us_acre", null, "area", false, true, 4046.87261],
+        ["volt", "V", null, "voltage", true, false, 1],
+        ["watt", "W", null, "power", true, true, 1],
+        ["watt-hour", "Wh", ["wh"], "energy", false, true, 3600],
+        ["weber", "Wb", null, "magnetic_flux", true, false, 1],
+        ["yard", "yd", null, "length", false, true, 0.9144],
+        ["year", "yr", null, "time", false, true, 31557600]
+      ];
+      var binary_prefixes = {
+        Yi: ["yobi", 80, 12089258196146292e8, "Yi", "yotta"],
+        Zi: ["zebi", 70, 11805916207174113e5, "Zi", "zetta"],
+        Ei: ["exbi", 60, 1152921504606847e3, "Ei", "exa"],
+        Pi: ["pebi", 50, 1125899906842624, "Pi", "peta"],
+        Ti: ["tebi", 40, 1099511627776, "Ti", "tera"],
+        Gi: ["gibi", 30, 1073741824, "Gi", "giga"],
+        Mi: ["mebi", 20, 1048576, "Mi", "mega"],
+        ki: ["kibi", 10, 1024, "ki", "kilo"]
+      };
+      var unit_prefixes = {
+        Y: ["yotta", 1e24, "Y"],
+        Z: ["zetta", 1e21, "Z"],
+        E: ["exa", 1e18, "E"],
+        P: ["peta", 1e15, "P"],
+        T: ["tera", 1e12, "T"],
+        G: ["giga", 1e9, "G"],
+        M: ["mega", 1e6, "M"],
+        k: ["kilo", 1e3, "k"],
+        h: ["hecto", 100, "h"],
+        e: ["dekao", 10, "e"],
+        d: ["deci", 0.1, "d"],
+        c: ["centi", 0.01, "c"],
+        m: ["milli", 1e-3, "m"],
+        u: ["micro", 1e-6, "u"],
+        n: ["nano", 1e-9, "n"],
+        p: ["pico", 1e-12, "p"],
+        f: ["femto", 1e-15, "f"],
+        a: ["atto", 1e-18, "a"],
+        z: ["zepto", 1e-21, "z"],
+        y: ["yocto", 1e-24, "y"]
+      };
+      var from = null;
+      var to = null;
+      var base_from_unit = from_unit;
+      var base_to_unit = to_unit;
+      var from_multiplier = 1;
+      var to_multiplier = 1;
+      var alt;
+      for (var i = 0; i < units.length; i++) {
+        alt = units[i][2] === null ? [] : units[i][2];
+        if (units[i][1] === base_from_unit || alt.indexOf(base_from_unit) >= 0) {
+          from = units[i];
+        }
+        if (units[i][1] === base_to_unit || alt.indexOf(base_to_unit) >= 0) {
+          to = units[i];
+        }
+      }
+      if (from === null) {
+        var from_binary_prefix = binary_prefixes[from_unit.substring(0, 2)];
+        var from_unit_prefix = unit_prefixes[from_unit.substring(0, 1)];
+        if (from_unit.substring(0, 2) === "da") {
+          from_unit_prefix = ["dekao", 10, "da"];
+        }
+        if (from_binary_prefix) {
+          from_multiplier = from_binary_prefix[2];
+          base_from_unit = from_unit.substring(2);
+        } else if (from_unit_prefix) {
+          from_multiplier = from_unit_prefix[1];
+          base_from_unit = from_unit.substring(from_unit_prefix[2].length);
+        }
+        for (var j = 0; j < units.length; j++) {
+          alt = units[j][2] === null ? [] : units[j][2];
+          if (units[j][1] === base_from_unit || alt.indexOf(base_from_unit) >= 0) {
+            from = units[j];
+          }
+        }
+      }
+      if (to === null) {
+        var to_binary_prefix = binary_prefixes[to_unit.substring(0, 2)];
+        var to_unit_prefix = unit_prefixes[to_unit.substring(0, 1)];
+        if (to_unit.substring(0, 2) === "da") {
+          to_unit_prefix = ["dekao", 10, "da"];
+        }
+        if (to_binary_prefix) {
+          to_multiplier = to_binary_prefix[2];
+          base_to_unit = to_unit.substring(2);
+        } else if (to_unit_prefix) {
+          to_multiplier = to_unit_prefix[1];
+          base_to_unit = to_unit.substring(to_unit_prefix[2].length);
+        }
+        for (var k = 0; k < units.length; k++) {
+          alt = units[k][2] === null ? [] : units[k][2];
+          if (units[k][1] === base_to_unit || alt.indexOf(base_to_unit) >= 0) {
+            to = units[k];
+          }
+        }
+      }
+      if (from === null || to === null) {
+        return error62.na;
+      }
+      if (from[3] !== to[3]) {
+        return error62.na;
+      }
+      return number4 * from[6] * from_multiplier / (to[6] * to_multiplier);
+    };
+    exports.DEC2BIN = function(number4, places) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (!/^-?[0-9]{1,3}$/.test(number4) || number4 < -512 || number4 > 511) {
+        return error62.num;
+      }
+      if (number4 < 0) {
+        return "1" + text.REPT("0", 9 - (512 + number4).toString(2).length) + (512 + number4).toString(2);
+      }
+      var result = parseInt(number4, 10).toString(2);
+      if (typeof places === "undefined") {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+    exports.DEC2HEX = function(number4, places) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (!/^-?[0-9]{1,12}$/.test(number4) || number4 < -549755813888 || number4 > 549755813887) {
+        return error62.num;
+      }
+      if (number4 < 0) {
+        return (1099511627776 + number4).toString(16);
+      }
+      var result = parseInt(number4, 10).toString(16);
+      if (typeof places === "undefined") {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+    exports.DEC2OCT = function(number4, places) {
+      number4 = utils.parseNumber(number4);
+      if (number4 instanceof Error) {
+        return number4;
+      }
+      if (!/^-?[0-9]{1,9}$/.test(number4) || number4 < -536870912 || number4 > 536870911) {
+        return error62.num;
+      }
+      if (number4 < 0) {
+        return (1073741824 + number4).toString(8);
+      }
+      var result = parseInt(number4, 10).toString(8);
+      if (typeof places === "undefined") {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+    exports.DELTA = function(number1, number22) {
+      number22 = number22 === void 0 ? 0 : number22;
+      number1 = utils.parseNumber(number1);
+      number22 = utils.parseNumber(number22);
+      if (utils.anyIsError(number1, number22)) {
+        return error62.value;
+      }
+      return number1 === number22 ? 1 : 0;
+    };
+    exports.ERF = function(lower_bound, upper_bound) {
+      upper_bound = upper_bound === void 0 ? 0 : upper_bound;
+      lower_bound = utils.parseNumber(lower_bound);
+      upper_bound = utils.parseNumber(upper_bound);
+      if (utils.anyIsError(lower_bound, upper_bound)) {
+        return error62.value;
+      }
+      return jStat.erf(lower_bound);
+    };
+    exports.ERF.PRECISE = function() {
+      throw new Error("ERF.PRECISE is not implemented");
+    };
+    exports.ERFC = function(x) {
+      if (isNaN(x)) {
+        return error62.value;
+      }
+      return jStat.erfc(x);
+    };
+    exports.ERFC.PRECISE = function() {
+      throw new Error("ERFC.PRECISE is not implemented");
+    };
+    exports.GESTEP = function(number4, step) {
+      step = step || 0;
+      number4 = utils.parseNumber(number4);
+      if (utils.anyIsError(step, number4)) {
+        return number4;
+      }
+      return number4 >= step ? 1 : 0;
+    };
+    exports.HEX2BIN = function(number4, places) {
+      if (!/^[0-9A-Fa-f]{1,10}$/.test(number4)) {
+        return error62.num;
+      }
+      var negative = number4.length === 10 && number4.substring(0, 1).toLowerCase() === "f" ? true : false;
+      var decimal = negative ? parseInt(number4, 16) - 1099511627776 : parseInt(number4, 16);
+      if (decimal < -512 || decimal > 511) {
+        return error62.num;
+      }
+      if (negative) {
+        return "1" + text.REPT("0", 9 - (512 + decimal).toString(2).length) + (512 + decimal).toString(2);
+      }
+      var result = decimal.toString(2);
+      if (places === void 0) {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+    exports.HEX2DEC = function(number4) {
+      if (!/^[0-9A-Fa-f]{1,10}$/.test(number4)) {
+        return error62.num;
+      }
+      var decimal = parseInt(number4, 16);
+      return decimal >= 549755813888 ? decimal - 1099511627776 : decimal;
+    };
+    exports.HEX2OCT = function(number4, places) {
+      if (!/^[0-9A-Fa-f]{1,10}$/.test(number4)) {
+        return error62.num;
+      }
+      var decimal = parseInt(number4, 16);
+      if (decimal > 536870911 && decimal < 1098974756864) {
+        return error62.num;
+      }
+      if (decimal >= 1098974756864) {
+        return (decimal - 1098437885952).toString(8);
+      }
+      var result = decimal.toString(8);
+      if (places === void 0) {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+    exports.IMABS = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      return Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2));
+    };
+    exports.IMAGINARY = function(inumber) {
+      if (inumber === void 0 || inumber === true || inumber === false) {
+        return error62.value;
+      }
+      if (inumber === 0 || inumber === "0") {
+        return 0;
+      }
+      if (["i", "j"].indexOf(inumber) >= 0) {
+        return 1;
+      }
+      inumber = inumber + "";
+      inumber = inumber.replace("+i", "+1i").replace("-i", "-1i").replace("+j", "+1j").replace("-j", "-1j");
+      var plus = inumber.indexOf("+");
+      var minus = inumber.indexOf("-");
+      if (plus === 0) {
+        plus = inumber.indexOf("+", 1);
+      }
+      if (minus === 0) {
+        minus = inumber.indexOf("-", 1);
+      }
+      var last = inumber.substring(inumber.length - 1, inumber.length);
+      var unit = last === "i" || last === "j";
+      if (plus >= 0 || minus >= 0) {
+        if (!unit) {
+          return error62.num;
+        }
+        if (plus >= 0) {
+          return isNaN(inumber.substring(0, plus)) || isNaN(inumber.substring(plus + 1, inumber.length - 1)) ? error62.num : Number(inumber.substring(plus + 1, inumber.length - 1));
+        } else {
+          return isNaN(inumber.substring(0, minus)) || isNaN(inumber.substring(minus + 1, inumber.length - 1)) ? error62.num : -Number(inumber.substring(minus + 1, inumber.length - 1));
+        }
+      } else {
+        if (unit) {
+          return isNaN(inumber.substring(0, inumber.length - 1)) ? error62.num : inumber.substring(0, inumber.length - 1);
+        } else {
+          return isNaN(inumber) ? error62.num : 0;
+        }
+      }
+    };
+    exports.IMARGUMENT = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      if (x === 0 && y === 0) {
+        return error62.div0;
+      }
+      if (x === 0 && y > 0) {
+        return Math.PI / 2;
+      }
+      if (x === 0 && y < 0) {
+        return -Math.PI / 2;
+      }
+      if (y === 0 && x > 0) {
+        return 0;
+      }
+      if (y === 0 && x < 0) {
+        return -Math.PI;
+      }
+      if (x > 0) {
+        return Math.atan(y / x);
+      } else if (x < 0 && y >= 0) {
+        return Math.atan(y / x) + Math.PI;
+      } else {
+        return Math.atan(y / x) - Math.PI;
+      }
+    };
+    exports.IMCONJUGATE = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      return y !== 0 ? exports.COMPLEX(x, -y, unit) : inumber;
+    };
+    exports.IMCOS = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      return exports.COMPLEX(Math.cos(x) * (Math.exp(y) + Math.exp(-y)) / 2, -Math.sin(x) * (Math.exp(y) - Math.exp(-y)) / 2, unit);
+    };
+    exports.IMCOSH = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      return exports.COMPLEX(Math.cos(y) * (Math.exp(x) + Math.exp(-x)) / 2, Math.sin(y) * (Math.exp(x) - Math.exp(-x)) / 2, unit);
+    };
+    exports.IMCOT = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      return exports.IMDIV(exports.IMCOS(inumber), exports.IMSIN(inumber));
+    };
+    exports.IMDIV = function(inumber1, inumber2) {
+      var a = exports.IMREAL(inumber1);
+      var b = exports.IMAGINARY(inumber1);
+      var c = exports.IMREAL(inumber2);
+      var d = exports.IMAGINARY(inumber2);
+      if (utils.anyIsError(a, b, c, d)) {
+        return error62.value;
+      }
+      var unit1 = inumber1.substring(inumber1.length - 1);
+      var unit2 = inumber2.substring(inumber2.length - 1);
+      var unit = "i";
+      if (unit1 === "j") {
+        unit = "j";
+      } else if (unit2 === "j") {
+        unit = "j";
+      }
+      if (c === 0 && d === 0) {
+        return error62.num;
+      }
+      var den = c * c + d * d;
+      return exports.COMPLEX((a * c + b * d) / den, (b * c - a * d) / den, unit);
+    };
+    exports.IMEXP = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      var e = Math.exp(x);
+      return exports.COMPLEX(e * Math.cos(y), e * Math.sin(y), unit);
+    };
+    exports.IMLN = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      return exports.COMPLEX(Math.log(Math.sqrt(x * x + y * y)), Math.atan(y / x), unit);
+    };
+    exports.IMLOG10 = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      return exports.COMPLEX(Math.log(Math.sqrt(x * x + y * y)) / Math.log(10), Math.atan(y / x) / Math.log(10), unit);
+    };
+    exports.IMLOG2 = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      return exports.COMPLEX(Math.log(Math.sqrt(x * x + y * y)) / Math.log(2), Math.atan(y / x) / Math.log(2), unit);
+    };
+    exports.IMPOWER = function(inumber, number4) {
+      number4 = utils.parseNumber(number4);
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(number4, x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      var p = Math.pow(exports.IMABS(inumber), number4);
+      var t = exports.IMARGUMENT(inumber);
+      return exports.COMPLEX(p * Math.cos(number4 * t), p * Math.sin(number4 * t), unit);
+    };
+    exports.IMPRODUCT = function() {
+      var result = arguments[0];
+      if (!arguments.length) {
+        return error62.value;
+      }
+      for (var i = 1; i < arguments.length; i++) {
+        var a = exports.IMREAL(result);
+        var b = exports.IMAGINARY(result);
+        var c = exports.IMREAL(arguments[i]);
+        var d = exports.IMAGINARY(arguments[i]);
+        if (utils.anyIsError(a, b, c, d)) {
+          return error62.value;
+        }
+        result = exports.COMPLEX(a * c - b * d, a * d + b * c);
+      }
+      return result;
+    };
+    exports.IMREAL = function(inumber) {
+      if (inumber === void 0 || inumber === true || inumber === false) {
+        return error62.value;
+      }
+      if (inumber === 0 || inumber === "0") {
+        return 0;
+      }
+      if (["i", "+i", "1i", "+1i", "-i", "-1i", "j", "+j", "1j", "+1j", "-j", "-1j"].indexOf(inumber) >= 0) {
+        return 0;
+      }
+      inumber = inumber + "";
+      var plus = inumber.indexOf("+");
+      var minus = inumber.indexOf("-");
+      if (plus === 0) {
+        plus = inumber.indexOf("+", 1);
+      }
+      if (minus === 0) {
+        minus = inumber.indexOf("-", 1);
+      }
+      var last = inumber.substring(inumber.length - 1, inumber.length);
+      var unit = last === "i" || last === "j";
+      if (plus >= 0 || minus >= 0) {
+        if (!unit) {
+          return error62.num;
+        }
+        if (plus >= 0) {
+          return isNaN(inumber.substring(0, plus)) || isNaN(inumber.substring(plus + 1, inumber.length - 1)) ? error62.num : Number(inumber.substring(0, plus));
+        } else {
+          return isNaN(inumber.substring(0, minus)) || isNaN(inumber.substring(minus + 1, inumber.length - 1)) ? error62.num : Number(inumber.substring(0, minus));
+        }
+      } else {
+        if (unit) {
+          return isNaN(inumber.substring(0, inumber.length - 1)) ? error62.num : 0;
+        } else {
+          return isNaN(inumber) ? error62.num : inumber;
+        }
+      }
+    };
+    exports.IMSEC = function(inumber) {
+      if (inumber === true || inumber === false) {
+        return error62.value;
+      }
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      return exports.IMDIV("1", exports.IMCOS(inumber));
+    };
+    exports.IMSECH = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      return exports.IMDIV("1", exports.IMCOSH(inumber));
+    };
+    exports.IMSIN = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      return exports.COMPLEX(Math.sin(x) * (Math.exp(y) + Math.exp(-y)) / 2, Math.cos(x) * (Math.exp(y) - Math.exp(-y)) / 2, unit);
+    };
+    exports.IMSINH = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      return exports.COMPLEX(Math.cos(y) * (Math.exp(x) - Math.exp(-x)) / 2, Math.sin(y) * (Math.exp(x) + Math.exp(-x)) / 2, unit);
+    };
+    exports.IMSQRT = function(inumber) {
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      var unit = inumber.substring(inumber.length - 1);
+      unit = unit === "i" || unit === "j" ? unit : "i";
+      var s = Math.sqrt(exports.IMABS(inumber));
+      var t = exports.IMARGUMENT(inumber);
+      return exports.COMPLEX(s * Math.cos(t / 2), s * Math.sin(t / 2), unit);
+    };
+    exports.IMCSC = function(inumber) {
+      if (inumber === true || inumber === false) {
+        return error62.value;
+      }
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.num;
+      }
+      return exports.IMDIV("1", exports.IMSIN(inumber));
+    };
+    exports.IMCSCH = function(inumber) {
+      if (inumber === true || inumber === false) {
+        return error62.value;
+      }
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.num;
+      }
+      return exports.IMDIV("1", exports.IMSINH(inumber));
+    };
+    exports.IMSUB = function(inumber1, inumber2) {
+      var a = this.IMREAL(inumber1);
+      var b = this.IMAGINARY(inumber1);
+      var c = this.IMREAL(inumber2);
+      var d = this.IMAGINARY(inumber2);
+      if (utils.anyIsError(a, b, c, d)) {
+        return error62.value;
+      }
+      var unit1 = inumber1.substring(inumber1.length - 1);
+      var unit2 = inumber2.substring(inumber2.length - 1);
+      var unit = "i";
+      if (unit1 === "j") {
+        unit = "j";
+      } else if (unit2 === "j") {
+        unit = "j";
+      }
+      return this.COMPLEX(a - c, b - d, unit);
+    };
+    exports.IMSUM = function() {
+      if (!arguments.length) {
+        return error62.value;
+      }
+      var args = utils.flatten(arguments);
+      var result = args[0];
+      for (var i = 1; i < args.length; i++) {
+        var a = this.IMREAL(result);
+        var b = this.IMAGINARY(result);
+        var c = this.IMREAL(args[i]);
+        var d = this.IMAGINARY(args[i]);
+        if (utils.anyIsError(a, b, c, d)) {
+          return error62.value;
+        }
+        result = this.COMPLEX(a + c, b + d);
+      }
+      return result;
+    };
+    exports.IMTAN = function(inumber) {
+      if (inumber === true || inumber === false) {
+        return error62.value;
+      }
+      var x = exports.IMREAL(inumber);
+      var y = exports.IMAGINARY(inumber);
+      if (utils.anyIsError(x, y)) {
+        return error62.value;
+      }
+      return this.IMDIV(this.IMSIN(inumber), this.IMCOS(inumber));
+    };
+    exports.OCT2BIN = function(number4, places) {
+      if (!/^[0-7]{1,10}$/.test(number4)) {
+        return error62.num;
+      }
+      var negative = number4.length === 10 && number4.substring(0, 1) === "7" ? true : false;
+      var decimal = negative ? parseInt(number4, 8) - 1073741824 : parseInt(number4, 8);
+      if (decimal < -512 || decimal > 511) {
+        return error62.num;
+      }
+      if (negative) {
+        return "1" + text.REPT("0", 9 - (512 + decimal).toString(2).length) + (512 + decimal).toString(2);
+      }
+      var result = decimal.toString(2);
+      if (typeof places === "undefined") {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+    exports.OCT2DEC = function(number4) {
+      if (!/^[0-7]{1,10}$/.test(number4)) {
+        return error62.num;
+      }
+      var decimal = parseInt(number4, 8);
+      return decimal >= 536870912 ? decimal - 1073741824 : decimal;
+    };
+    exports.OCT2HEX = function(number4, places) {
+      if (!/^[0-7]{1,10}$/.test(number4)) {
+        return error62.num;
+      }
+      var decimal = parseInt(number4, 8);
+      if (decimal >= 536870912) {
+        return "ff" + (decimal + 3221225472).toString(16);
+      }
+      var result = decimal.toString(16);
+      if (places === void 0) {
+        return result;
+      } else {
+        if (isNaN(places)) {
+          return error62.value;
+        }
+        if (places < 0) {
+          return error62.num;
+        }
+        places = Math.floor(places);
+        return places >= result.length ? text.REPT("0", places - result.length) + result : error62.num;
+      }
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/date-time.js
+var require_date_time = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/date-time.js"(exports) {
+    var error62 = require_error2();
+    var utils = require_common();
+    var d1900 = new Date(Date.UTC(1900, 0, 1));
+    var WEEK_STARTS = [
+      void 0,
+      0,
+      1,
+      void 0,
+      void 0,
+      void 0,
+      void 0,
+      void 0,
+      void 0,
+      void 0,
+      void 0,
+      void 0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      0
+    ];
+    var WEEK_TYPES = [
+      [],
+      [1, 2, 3, 4, 5, 6, 7],
+      [7, 1, 2, 3, 4, 5, 6],
+      [6, 0, 1, 2, 3, 4, 5],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [7, 1, 2, 3, 4, 5, 6],
+      [6, 7, 1, 2, 3, 4, 5],
+      [5, 6, 7, 1, 2, 3, 4],
+      [4, 5, 6, 7, 1, 2, 3],
+      [3, 4, 5, 6, 7, 1, 2],
+      [2, 3, 4, 5, 6, 7, 1],
+      [1, 2, 3, 4, 5, 6, 7]
+    ];
+    var WEEKEND_TYPES = [
+      [],
+      [6, 0],
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      void 0,
+      void 0,
+      void 0,
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [3, 3],
+      [4, 4],
+      [5, 5],
+      [6, 6]
+    ];
+    exports.DATE = function(year, month, day) {
+      var result;
+      year = utils.parseNumber(year);
+      month = utils.parseNumber(month);
+      day = utils.parseNumber(day);
+      if (utils.anyIsError(year, month, day)) {
+        result = error62.value;
+      } else {
+        result = new Date(year, month - 1, day);
+        if (result.getFullYear() < 0) {
+          result = error62.num;
+        }
+      }
+      return result;
+    };
+    exports.DATEDIF = function(start_date, end_date, unit) {
+      unit = unit.toUpperCase();
+      start_date = utils.parseDate(start_date);
+      end_date = utils.parseDate(end_date);
+      var start_date_year = start_date.getFullYear();
+      var start_date_month = start_date.getMonth();
+      var start_date_day = start_date.getDate();
+      var end_date_year = end_date.getFullYear();
+      var end_date_month = end_date.getMonth();
+      var end_date_day = end_date.getDate();
+      var result;
+      switch (unit) {
+        case "Y":
+          result = Math.floor(exports.YEARFRAC(start_date, end_date));
+          break;
+        case "D":
+          result = exports.DAYS(end_date, start_date);
+          break;
+        case "M":
+          result = end_date_month - start_date_month + 12 * (end_date_year - start_date_year);
+          if (end_date_day < start_date_day) {
+            result--;
+          }
+          break;
+        case "MD":
+          if (start_date_day <= end_date_day) {
+            result = end_date_day - start_date_day;
+          } else {
+            if (end_date_month === 0) {
+              start_date.setFullYear(end_date_year - 1);
+              start_date.setMonth(12);
+            } else {
+              start_date.setFullYear(end_date_year);
+              start_date.setMonth(end_date_month - 1);
+            }
+            result = exports.DAYS(end_date, start_date);
+          }
+          break;
+        case "YM":
+          result = end_date_month - start_date_month + 12 * (end_date_year - start_date_year);
+          if (end_date_day < start_date_day) {
+            result--;
+          }
+          result = result % 12;
+          break;
+        case "YD":
+          if (end_date_month > start_date_month || end_date_month === start_date_month && end_date_day < start_date_day) {
+            start_date.setFullYear(end_date_year);
+          } else {
+            start_date.setFullYear(end_date_year - 1);
+          }
+          result = exports.DAYS(end_date, start_date);
+          break;
+      }
+      return result;
+    };
+    exports.DATEVALUE = function(date_text) {
+      if (typeof date_text !== "string") {
+        return error62.value;
+      }
+      var date5 = Date.parse(date_text);
+      if (isNaN(date5)) {
+        return error62.value;
+      }
+      return new Date(date_text);
+    };
+    exports.DAY = function(serial_number) {
+      var date5 = utils.parseDate(serial_number);
+      if (date5 instanceof Error) {
+        return date5;
+      }
+      return date5.getDate();
+    };
+    function startOfDay(date5) {
+      var newDate = new Date(date5);
+      newDate.setHours(0, 0, 0, 0);
+      return newDate;
+    }
+    exports.DAYS = function(end_date, start_date) {
+      end_date = utils.parseDate(end_date);
+      start_date = utils.parseDate(start_date);
+      if (end_date instanceof Error) {
+        return end_date;
+      }
+      if (start_date instanceof Error) {
+        return start_date;
+      }
+      return serial(startOfDay(end_date)) - serial(startOfDay(start_date));
+    };
+    exports.DAYS360 = function(start_date, end_date, method5) {
+      method5 = utils.parseBool(method5 || "false");
+      start_date = utils.parseDate(start_date);
+      end_date = utils.parseDate(end_date);
+      if (start_date instanceof Error) {
+        return start_date;
+      }
+      if (end_date instanceof Error) {
+        return end_date;
+      }
+      if (method5 instanceof Error) {
+        return method5;
+      }
+      var sm = start_date.getMonth();
+      var em = end_date.getMonth();
+      var sd, ed;
+      if (method5) {
+        sd = start_date.getDate() === 31 ? 30 : start_date.getDate();
+        ed = end_date.getDate() === 31 ? 30 : end_date.getDate();
+      } else {
+        var smd = new Date(start_date.getFullYear(), sm + 1, 0).getDate();
+        var emd = new Date(end_date.getFullYear(), em + 1, 0).getDate();
+        sd = start_date.getDate() === smd ? 30 : start_date.getDate();
+        if (end_date.getDate() === emd) {
+          if (sd < 30) {
+            em++;
+            ed = 1;
+          } else {
+            ed = 30;
+          }
+        } else {
+          ed = end_date.getDate();
+        }
+      }
+      return 360 * (end_date.getFullYear() - start_date.getFullYear()) + 30 * (em - sm) + (ed - sd);
+    };
+    exports.EDATE = function(start_date, months) {
+      start_date = utils.parseDate(start_date);
+      if (start_date instanceof Error) {
+        return start_date;
+      }
+      if (isNaN(months)) {
+        return error62.value;
+      }
+      months = parseInt(months, 10);
+      start_date.setMonth(start_date.getMonth() + months);
+      return start_date;
+    };
+    exports.EOMONTH = function(start_date, months) {
+      start_date = utils.parseDate(start_date);
+      if (start_date instanceof Error) {
+        return start_date;
+      }
+      if (isNaN(months)) {
+        return error62.value;
+      }
+      months = parseInt(months, 10);
+      return new Date(start_date.getFullYear(), start_date.getMonth() + months + 1, 0);
+    };
+    exports.HOUR = function(serial_number) {
+      serial_number = utils.parseDate(serial_number);
+      if (serial_number instanceof Error) {
+        return serial_number;
+      }
+      return serial_number.getHours();
+    };
+    exports.INTERVAL = function(second) {
+      if (typeof second !== "number" && typeof second !== "string") {
+        return error62.value;
+      } else {
+        second = parseInt(second, 10);
+      }
+      var year = Math.floor(second / 94608e4);
+      second = second % 94608e4;
+      var month = Math.floor(second / 2592e3);
+      second = second % 2592e3;
+      var day = Math.floor(second / 86400);
+      second = second % 86400;
+      var hour = Math.floor(second / 3600);
+      second = second % 3600;
+      var min = Math.floor(second / 60);
+      second = second % 60;
+      var sec = second;
+      year = year > 0 ? year + "Y" : "";
+      month = month > 0 ? month + "M" : "";
+      day = day > 0 ? day + "D" : "";
+      hour = hour > 0 ? hour + "H" : "";
+      min = min > 0 ? min + "M" : "";
+      sec = sec > 0 ? sec + "S" : "";
+      return "P" + year + month + day + "T" + hour + min + sec;
+    };
+    exports.ISOWEEKNUM = function(date5) {
+      date5 = utils.parseDate(date5);
+      if (date5 instanceof Error) {
+        return date5;
+      }
+      date5 = startOfDay(date5);
+      date5.setDate(date5.getDate() + 4 - (date5.getDay() || 7));
+      var yearStart = new Date(date5.getFullYear(), 0, 1);
+      return Math.ceil(((date5 - yearStart) / 864e5 + 1) / 7);
+    };
+    exports.MINUTE = function(serial_number) {
+      serial_number = utils.parseDate(serial_number);
+      if (serial_number instanceof Error) {
+        return serial_number;
+      }
+      return serial_number.getMinutes();
+    };
+    exports.MONTH = function(serial_number) {
+      serial_number = utils.parseDate(serial_number);
+      if (serial_number instanceof Error) {
+        return serial_number;
+      }
+      return serial_number.getMonth() + 1;
+    };
+    exports.NETWORKDAYS = function(start_date, end_date, holidays) {
+      return this.NETWORKDAYS.INTL(start_date, end_date, 1, holidays);
+    };
+    exports.NETWORKDAYS.INTL = function(start_date, end_date, weekend, holidays) {
+      start_date = utils.parseDate(start_date);
+      if (start_date instanceof Error) {
+        return start_date;
+      }
+      end_date = utils.parseDate(end_date);
+      if (end_date instanceof Error) {
+        return end_date;
+      }
+      var isMask = false;
+      var maskDays = [];
+      var maskIndex = [1, 2, 3, 4, 5, 6, 0];
+      var maskRegex = new RegExp("^[0|1]{7}$");
+      if (weekend === void 0) {
+        weekend = WEEKEND_TYPES[1];
+      } else if (typeof weekend === "string" && maskRegex.test(weekend)) {
+        isMask = true;
+        weekend = weekend.split("");
+        for (i = 0; i < weekend.length; i++) {
+          if (weekend[i] === "1") {
+            maskDays.push(maskIndex[i]);
+          }
+        }
+      } else {
+        weekend = WEEKEND_TYPES[weekend];
+      }
+      if (!(weekend instanceof Array)) {
+        return error62.value;
+      }
+      if (holidays === void 0) {
+        holidays = [];
+      } else if (!(holidays instanceof Array)) {
+        holidays = [holidays];
+      }
+      for (var i = 0; i < holidays.length; i++) {
+        var h = utils.parseDate(holidays[i]);
+        if (h instanceof Error) {
+          return h;
+        }
+        holidays[i] = h;
+      }
+      var days = Math.round((end_date - start_date) / (1e3 * 60 * 60 * 24)) + 1;
+      var total = days;
+      var day = start_date;
+      for (i = 0; i < days; i++) {
+        var d = (/* @__PURE__ */ new Date()).getTimezoneOffset() > 0 ? day.getUTCDay() : day.getDay();
+        var dec = isMask ? maskDays.includes(d) : d === weekend[0] || d === weekend[1];
+        for (var j = 0; j < holidays.length; j++) {
+          var holiday = holidays[j];
+          if (holiday.getDate() === day.getDate() && holiday.getMonth() === day.getMonth() && holiday.getFullYear() === day.getFullYear()) {
+            dec = true;
+            break;
+          }
+        }
+        if (dec) {
+          total--;
+        }
+        day.setDate(day.getDate() + 1);
+      }
+      return total;
+    };
+    exports.NOW = function() {
+      return /* @__PURE__ */ new Date();
+    };
+    exports.SECOND = function(serial_number) {
+      serial_number = utils.parseDate(serial_number);
+      if (serial_number instanceof Error) {
+        return serial_number;
+      }
+      return serial_number.getSeconds();
+    };
+    exports.TIME = function(hour, minute, second) {
+      hour = utils.parseNumber(hour);
+      minute = utils.parseNumber(minute);
+      second = utils.parseNumber(second);
+      if (utils.anyIsError(hour, minute, second)) {
+        return error62.value;
+      }
+      if (hour < 0 || minute < 0 || second < 0) {
+        return error62.num;
+      }
+      return (3600 * hour + 60 * minute + second) / 86400;
+    };
+    exports.TIMEVALUE = function(time_text) {
+      time_text = utils.parseDate(time_text);
+      if (time_text instanceof Error) {
+        return time_text;
+      }
+      return (3600 * time_text.getHours() + 60 * time_text.getMinutes() + time_text.getSeconds()) / 86400;
+    };
+    exports.TODAY = function() {
+      return startOfDay(/* @__PURE__ */ new Date());
+    };
+    exports.WEEKDAY = function(serial_number, return_type) {
+      serial_number = utils.parseDate(serial_number);
+      if (serial_number instanceof Error) {
+        return serial_number;
+      }
+      if (return_type === void 0) {
+        return_type = 1;
+      }
+      var day = serial_number.getDay();
+      return WEEK_TYPES[return_type][day];
+    };
+    exports.WEEKNUM = function(serial_number, return_type) {
+      serial_number = utils.parseDate(serial_number);
+      if (serial_number instanceof Error) {
+        return serial_number;
+      }
+      if (return_type === void 0) {
+        return_type = 1;
+      }
+      if (return_type === 21) {
+        return this.ISOWEEKNUM(serial_number);
+      }
+      var week_start = WEEK_STARTS[return_type];
+      var jan = new Date(serial_number.getFullYear(), 0, 1);
+      var inc = jan.getDay() < week_start ? 1 : 0;
+      jan -= Math.abs(jan.getDay() - week_start) * 24 * 60 * 60 * 1e3;
+      return Math.floor((serial_number - jan) / (1e3 * 60 * 60 * 24) / 7 + 1) + inc;
+    };
+    exports.WORKDAY = function(start_date, days, holidays) {
+      return this.WORKDAY.INTL(start_date, days, 1, holidays);
+    };
+    exports.WORKDAY.INTL = function(start_date, days, weekend, holidays) {
+      start_date = utils.parseDate(start_date);
+      if (start_date instanceof Error) {
+        return start_date;
+      }
+      days = utils.parseNumber(days);
+      if (days instanceof Error) {
+        return days;
+      }
+      if (days < 0) {
+        return error62.num;
+      }
+      if (weekend === void 0) {
+        weekend = WEEKEND_TYPES[1];
+      } else {
+        weekend = WEEKEND_TYPES[weekend];
+      }
+      if (!(weekend instanceof Array)) {
+        return error62.value;
+      }
+      if (holidays === void 0) {
+        holidays = [];
+      } else if (!(holidays instanceof Array)) {
+        holidays = [holidays];
+      }
+      for (var i = 0; i < holidays.length; i++) {
+        var h = utils.parseDate(holidays[i]);
+        if (h instanceof Error) {
+          return h;
+        }
+        holidays[i] = h;
+      }
+      var d = 0;
+      while (d < days) {
+        start_date.setDate(start_date.getDate() + 1);
+        var day = start_date.getDay();
+        if (day === weekend[0] || day === weekend[1]) {
+          continue;
+        }
+        for (var j = 0; j < holidays.length; j++) {
+          var holiday = holidays[j];
+          if (holiday.getDate() === start_date.getDate() && holiday.getMonth() === start_date.getMonth() && holiday.getFullYear() === start_date.getFullYear()) {
+            d--;
+            break;
+          }
+        }
+        d++;
+      }
+      return start_date;
+    };
+    exports.YEAR = function(serial_number) {
+      serial_number = utils.parseDate(serial_number);
+      if (serial_number instanceof Error) {
+        return serial_number;
+      }
+      return serial_number.getFullYear();
+    };
+    function isLeapYear(year) {
+      return new Date(year, 1, 29).getMonth() === 1;
+    }
+    function daysBetween(start_date, end_date) {
+      return Math.ceil((end_date - start_date) / 1e3 / 60 / 60 / 24);
+    }
+    exports.YEARFRAC = function(start_date, end_date, basis) {
+      start_date = utils.parseDate(start_date);
+      if (start_date instanceof Error) {
+        return start_date;
+      }
+      end_date = utils.parseDate(end_date);
+      if (end_date instanceof Error) {
+        return end_date;
+      }
+      basis = basis || 0;
+      var sd = start_date.getDate();
+      var sm = start_date.getMonth() + 1;
+      var sy = start_date.getFullYear();
+      var ed = end_date.getDate();
+      var em = end_date.getMonth() + 1;
+      var ey = end_date.getFullYear();
+      switch (basis) {
+        case 0:
+          if (sd === 31 && ed === 31) {
+            sd = 30;
+            ed = 30;
+          } else if (sd === 31) {
+            sd = 30;
+          } else if (sd === 30 && ed === 31) {
+            ed = 30;
+          }
+          return (ed + em * 30 + ey * 360 - (sd + sm * 30 + sy * 360)) / 360;
+        case 1:
+          var feb29Between = function(date1, date22) {
+            var year1 = date1.getFullYear();
+            var mar1year1 = new Date(year1, 2, 1);
+            if (isLeapYear(year1) && date1 < mar1year1 && date22 >= mar1year1) {
+              return true;
+            }
+            var year2 = date22.getFullYear();
+            var mar1year2 = new Date(year2, 2, 1);
+            return isLeapYear(year2) && date22 >= mar1year2 && date1 < mar1year2;
+          };
+          var ylength = 365;
+          if (sy === ey || sy + 1 === ey && (sm > em || sm === em && sd >= ed)) {
+            if (sy === ey && isLeapYear(sy) || feb29Between(start_date, end_date) || em === 1 && ed === 29) {
+              ylength = 366;
+            }
+            return daysBetween(start_date, end_date) / ylength;
+          }
+          var years = ey - sy + 1;
+          var days = (new Date(ey + 1, 0, 1) - new Date(sy, 0, 1)) / 1e3 / 60 / 60 / 24;
+          var average = days / years;
+          return daysBetween(start_date, end_date) / average;
+        case 2:
+          return daysBetween(start_date, end_date) / 360;
+        case 3:
+          return daysBetween(start_date, end_date) / 365;
+        case 4:
+          return (ed + em * 30 + ey * 360 - (sd + sm * 30 + sy * 360)) / 360;
+      }
+    };
+    function serial(date5) {
+      var addOn = date5 > -22038912e5 ? 2 : 1;
+      return Math.ceil((date5 - d1900) / 864e5) + addOn;
+    }
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/compatibility.js
+var require_compatibility = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/compatibility.js"(exports) {
+    var mathTrig = require_math_trig();
+    var statistical = require_statistical();
+    var engineering = require_engineering();
+    var dateTime = require_date_time();
+    function set2(fn, root2) {
+      if (root2) {
+        for (var i in root2) {
+          fn[i] = root2[i];
+        }
+      }
+      return fn;
+    }
+    exports.BETADIST = statistical.BETA.DIST;
+    exports.BETAINV = statistical.BETA.INV;
+    exports.BINOMDIST = statistical.BINOM.DIST;
+    exports.CEILING = exports.ISOCEILING = set2(mathTrig.CEILING.MATH, mathTrig.CEILING);
+    exports.CEILINGMATH = mathTrig.CEILING.MATH;
+    exports.CEILINGPRECISE = mathTrig.CEILING.PRECISE;
+    exports.CHIDIST = statistical.CHISQ.DIST;
+    exports.CHIDISTRT = statistical.CHISQ.DIST.RT;
+    exports.CHIINV = statistical.CHISQ.INV;
+    exports.CHIINVRT = statistical.CHISQ.INV.RT;
+    exports.CHITEST = statistical.CHISQ.TEST;
+    exports.CONFIDENCE = set2(statistical.CONFIDENCE.NORM, statistical.CONFIDENCE);
+    exports.COVAR = statistical.COVARIANCE.P;
+    exports.COVARIANCEP = statistical.COVARIANCE.P;
+    exports.COVARIANCES = statistical.COVARIANCE.S;
+    exports.CRITBINOM = statistical.BINOM.INV;
+    exports.EXPONDIST = statistical.EXPON.DIST;
+    exports.ERFCPRECISE = engineering.ERFC.PRECISE;
+    exports.ERFPRECISE = engineering.ERF.PRECISE;
+    exports.FDIST = statistical.F.DIST;
+    exports.FDISTRT = statistical.F.DIST.RT;
+    exports.FINVRT = statistical.F.INV.RT;
+    exports.FINV = statistical.F.INV;
+    exports.FLOOR = set2(mathTrig.FLOOR.MATH, mathTrig.FLOOR);
+    exports.FLOORMATH = mathTrig.FLOOR.MATH;
+    exports.FLOORPRECISE = mathTrig.FLOOR.PRECISE;
+    exports.FTEST = statistical.F.TEST;
+    exports.GAMMADIST = statistical.GAMMA.DIST;
+    exports.GAMMAINV = statistical.GAMMA.INV;
+    exports.GAMMALNPRECISE = statistical.GAMMALN.PRECISE;
+    exports.HYPGEOMDIST = statistical.HYPGEOM.DIST;
+    exports.LOGINV = statistical.LOGNORM.INV;
+    exports.LOGNORMINV = statistical.LOGNORM.INV;
+    exports.LOGNORMDIST = statistical.LOGNORM.DIST;
+    exports.MODE = set2(statistical.MODE.SNGL, statistical.MODE);
+    exports.MODEMULT = statistical.MODE.MULT;
+    exports.MODESNGL = statistical.MODE.SNGL;
+    exports.NEGBINOMDIST = statistical.NEGBINOM.DIST;
+    exports.NETWORKDAYSINTL = dateTime.NETWORKDAYS.INTL;
+    exports.NORMDIST = statistical.NORM.DIST;
+    exports.NORMINV = statistical.NORM.INV;
+    exports.NORMSDIST = statistical.NORM.S.DIST;
+    exports.NORMSINV = statistical.NORM.S.INV;
+    exports.PERCENTILE = set2(statistical.PERCENTILE.EXC, statistical.PERCENTILE);
+    exports.PERCENTILEEXC = statistical.PERCENTILE.EXC;
+    exports.PERCENTILEINC = statistical.PERCENTILE.INC;
+    exports.PERCENTRANK = set2(statistical.PERCENTRANK.INC, statistical.PERCENTRANK);
+    exports.PERCENTRANKEXC = statistical.PERCENTRANK.EXC;
+    exports.PERCENTRANKINC = statistical.PERCENTRANK.INC;
+    exports.POISSON = set2(statistical.POISSON.DIST, statistical.POISSON);
+    exports.POISSONDIST = statistical.POISSON.DIST;
+    exports.QUARTILE = set2(statistical.QUARTILE.INC, statistical.QUARTILE);
+    exports.QUARTILEEXC = statistical.QUARTILE.EXC;
+    exports.QUARTILEINC = statistical.QUARTILE.INC;
+    exports.RANK = set2(statistical.RANK.EQ, statistical.RANK);
+    exports.RANKAVG = statistical.RANK.AVG;
+    exports.RANKEQ = statistical.RANK.EQ;
+    exports.SKEWP = statistical.SKEW.P;
+    exports.STDEV = set2(statistical.STDEV.S, statistical.STDEV);
+    exports.STDEVP = statistical.STDEV.P;
+    exports.STDEVS = statistical.STDEV.S;
+    exports.TDIST = statistical.T.DIST;
+    exports.TDISTRT = statistical.T.DIST.RT;
+    exports.TINV = statistical.T.INV;
+    exports.TTEST = statistical.T.TEST;
+    exports.VAR = set2(statistical.VAR.S, statistical.VAR);
+    exports.VARP = statistical.VAR.P;
+    exports.VARS = statistical.VAR.S;
+    exports.WEIBULL = set2(statistical.WEIBULL.DIST, statistical.WEIBULL);
+    exports.WEIBULLDIST = statistical.WEIBULL.DIST;
+    exports.WORKDAYINTL = dateTime.WORKDAY.INTL;
+    exports.ZTEST = statistical.Z.TEST;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/database.js
+var require_database = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/database.js"(exports) {
+    var error62 = require_error2();
+    var stats = require_statistical();
+    var maths = require_math_trig();
+    var utils = require_common();
+    var evalExpression = require_criteria_eval();
+    function compact(array2) {
+      var result = [];
+      utils.arrayEach(array2, function(value) {
+        if (value) {
+          result.push(value);
+        }
+      });
+      return result;
+    }
+    exports.FINDFIELD = function(database, title4) {
+      var index = null;
+      utils.arrayEach(database, function(value, i) {
+        if (value[0] === title4) {
+          index = i;
+          return false;
+        }
+      });
+      if (index == null) {
+        return error62.value;
+      }
+      return index;
+    };
+    function findResultIndex(database, criterias) {
+      var matches2 = {};
+      for (var i = 1; i < database[0].length; ++i) {
+        matches2[i] = true;
+      }
+      var maxCriteriaLength = criterias[0].length;
+      for (i = 1; i < criterias.length; ++i) {
+        if (criterias[i].length > maxCriteriaLength) {
+          maxCriteriaLength = criterias[i].length;
+        }
+      }
+      for (var k = 1; k < database.length; ++k) {
+        for (var l = 1; l < database[k].length; ++l) {
+          var currentCriteriaResult = false;
+          var hasMatchingCriteria = false;
+          for (var j = 0; j < criterias.length; ++j) {
+            var criteria = criterias[j];
+            if (criteria.length < maxCriteriaLength) {
+              continue;
+            }
+            var criteriaField = criteria[0];
+            if (database[k][0] !== criteriaField) {
+              continue;
+            }
+            hasMatchingCriteria = true;
+            for (var p = 1; p < criteria.length; ++p) {
+              if (!currentCriteriaResult) {
+                var isWildcard = criteria[p] === void 0 || criteria[p] === "*";
+                if (isWildcard) {
+                  currentCriteriaResult = true;
+                } else {
+                  var tokenizedCriteria = evalExpression.parse(criteria[p] + "");
+                  var tokens = [evalExpression.createToken(database[k][l], evalExpression.TOKEN_TYPE_LITERAL)].concat(tokenizedCriteria);
+                  currentCriteriaResult = evalExpression.compute(tokens);
+                }
+              }
+            }
+          }
+          if (hasMatchingCriteria) {
+            matches2[l] = matches2[l] && currentCriteriaResult;
+          }
+        }
+      }
+      var result = [];
+      for (var n = 0; n < database[0].length; ++n) {
+        if (matches2[n]) {
+          result.push(n - 1);
+        }
+      }
+      return result;
+    }
+    exports.DAVERAGE = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var sum = 0;
+      utils.arrayEach(resultIndexes, function(value) {
+        sum += targetFields2[value];
+      });
+      return resultIndexes.length === 0 ? error62.div0 : sum / resultIndexes.length;
+    };
+    exports.DCOUNT = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var targetValues = [];
+      utils.arrayEach(resultIndexes, function(value) {
+        targetValues.push(targetFields2[value]);
+      });
+      return stats.COUNT(targetValues);
+    };
+    exports.DCOUNTA = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var targetValues = [];
+      utils.arrayEach(resultIndexes, function(value) {
+        targetValues.push(targetFields2[value]);
+      });
+      return stats.COUNTA(targetValues);
+    };
+    exports.DGET = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      if (resultIndexes.length === 0) {
+        return error62.value;
+      }
+      if (resultIndexes.length > 1) {
+        return error62.num;
+      }
+      return targetFields2[resultIndexes[0]];
+    };
+    exports.DMAX = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var maxValue = targetFields2[resultIndexes[0]];
+      utils.arrayEach(resultIndexes, function(value) {
+        if (maxValue < targetFields2[value]) {
+          maxValue = targetFields2[value];
+        }
+      });
+      return maxValue;
+    };
+    exports.DMIN = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var minValue = targetFields2[resultIndexes[0]];
+      utils.arrayEach(resultIndexes, function(value) {
+        if (minValue > targetFields2[value]) {
+          minValue = targetFields2[value];
+        }
+      });
+      return minValue;
+    };
+    exports.DPRODUCT = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var targetValues = [];
+      utils.arrayEach(resultIndexes, function(value) {
+        targetValues.push(targetFields2[value]);
+      });
+      targetValues = compact(targetValues);
+      var result = 1;
+      utils.arrayEach(targetValues, function(value) {
+        result *= value;
+      });
+      return result;
+    };
+    exports.DSTDEV = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var targetValues = [];
+      utils.arrayEach(resultIndexes, function(value) {
+        targetValues.push(targetFields2[value]);
+      });
+      targetValues = compact(targetValues);
+      return stats.STDEV.S(targetValues);
+    };
+    exports.DSTDEVP = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var targetValues = [];
+      utils.arrayEach(resultIndexes, function(value) {
+        targetValues.push(targetFields2[value]);
+      });
+      targetValues = compact(targetValues);
+      return stats.STDEV.P(targetValues);
+    };
+    exports.DSUM = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var targetValues = [];
+      utils.arrayEach(resultIndexes, function(value) {
+        targetValues.push(targetFields2[value]);
+      });
+      return maths.SUM(targetValues);
+    };
+    exports.DVAR = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var targetValues = [];
+      utils.arrayEach(resultIndexes, function(value) {
+        targetValues.push(targetFields2[value]);
+      });
+      return stats.VAR.S(targetValues);
+    };
+    exports.DVARP = function(database, field, criteria) {
+      if (isNaN(field) && typeof field !== "string") {
+        return error62.value;
+      }
+      var resultIndexes = findResultIndex(database, criteria);
+      var targetFields2 = [];
+      if (typeof field === "string") {
+        var index = exports.FINDFIELD(database, field);
+        targetFields2 = utils.rest(database[index]);
+      } else {
+        targetFields2 = utils.rest(database[field]);
+      }
+      var targetValues = [];
+      utils.arrayEach(resultIndexes, function(value) {
+        targetValues.push(targetFields2[value]);
+      });
+      return stats.VAR.P(targetValues);
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/logical.js
+var require_logical = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/logical.js"(exports) {
+    var error62 = require_error2();
+    var utils = require_common();
+    var information = require_information();
+    exports.AND = function() {
+      var args = utils.flatten(arguments);
+      var result = error62.value;
+      for (var i = 0; i < args.length; i++) {
+        if (args[i] instanceof Error) {
+          return args[i];
+        }
+        if (args[i] === void 0 || args[i] === null || typeof args[i] === "string") {
+          continue;
+        }
+        if (result === error62.value) {
+          result = true;
+        }
+        if (!args[i]) {
+          result = false;
+        }
+      }
+      return result;
+    };
+    exports.CHOOSE = function() {
+      if (arguments.length < 2) {
+        return error62.na;
+      }
+      var index = arguments[0];
+      if (index < 1 || index > 254) {
+        return error62.value;
+      }
+      if (arguments.length < index + 1) {
+        return error62.value;
+      }
+      return arguments[index];
+    };
+    exports.FALSE = function() {
+      return false;
+    };
+    exports.IF = function(test, then_value, otherwise_value) {
+      if (test instanceof Error) {
+        return test;
+      }
+      then_value = arguments.length >= 2 ? then_value : true;
+      if (then_value === void 0 || then_value === null) {
+        then_value = 0;
+      }
+      otherwise_value = arguments.length === 3 ? otherwise_value : false;
+      if (otherwise_value === void 0 || otherwise_value === null) {
+        otherwise_value = 0;
+      }
+      return test ? then_value : otherwise_value;
+    };
+    exports.IFS = function() {
+      for (var i = 0; i < arguments.length / 2; i++) {
+        if (arguments[i * 2]) {
+          return arguments[i * 2 + 1];
+        }
+      }
+      return error62.na;
+    };
+    exports.IFERROR = function(value, valueIfError) {
+      if (information.ISERROR(value)) {
+        return valueIfError;
+      }
+      return value;
+    };
+    exports.IFNA = function(value, value_if_na) {
+      return value === error62.na ? value_if_na : value;
+    };
+    exports.NOT = function(logical) {
+      if (typeof logical === "string") {
+        return error62.value;
+      }
+      if (logical instanceof Error) {
+        return logical;
+      }
+      return !logical;
+    };
+    exports.OR = function() {
+      var args = utils.flatten(arguments);
+      var result = error62.value;
+      for (var i = 0; i < args.length; i++) {
+        if (args[i] instanceof Error) {
+          return args[i];
+        }
+        if (args[i] === void 0 || args[i] === null || typeof args[i] === "string") {
+          continue;
+        }
+        if (result === error62.value) {
+          result = false;
+        }
+        if (args[i]) {
+          result = true;
+        }
+      }
+      return result;
+    };
+    exports.TRUE = function() {
+      return true;
+    };
+    exports.XOR = function() {
+      var args = utils.flatten(arguments);
+      var result = error62.value;
+      for (var i = 0; i < args.length; i++) {
+        if (args[i] instanceof Error) {
+          return args[i];
+        }
+        if (args[i] === void 0 || args[i] === null || typeof args[i] === "string") {
+          continue;
+        }
+        if (result === error62.value) {
+          result = 0;
+        }
+        if (args[i]) {
+          result++;
+        }
+      }
+      if (result === error62.value) {
+        return result;
+      }
+      return Math.floor(Math.abs(result)) & 1 ? true : false;
+    };
+    exports.SWITCH = function() {
+      var result;
+      if (arguments.length > 0) {
+        var targetValue = arguments[0];
+        var argc = arguments.length - 1;
+        var switchCount = Math.floor(argc / 2);
+        var switchSatisfied = false;
+        var hasDefaultClause = argc % 2 !== 0;
+        var defaultClause = argc % 2 === 0 ? null : arguments[arguments.length - 1];
+        if (switchCount) {
+          for (var index = 0; index < switchCount; index++) {
+            if (targetValue === arguments[index * 2 + 1]) {
+              result = arguments[index * 2 + 2];
+              switchSatisfied = true;
+              break;
+            }
+          }
+        }
+        if (!switchSatisfied) {
+          result = hasDefaultClause ? defaultClause : error62.na;
+        }
+      } else {
+        result = error62.value;
+      }
+      return result;
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/financial.js
+var require_financial = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/financial.js"(exports) {
+    var error62 = require_error2();
+    var dateTime = require_date_time();
+    var utils = require_common();
+    function validDate(d) {
+      return d && d.getTime && !isNaN(d.getTime());
+    }
+    function ensureDate(d) {
+      return d instanceof Date ? d : new Date(d);
+    }
+    exports.ACCRINT = function(issue3, first, settlement, rate, par, frequency, basis) {
+      issue3 = ensureDate(issue3);
+      first = ensureDate(first);
+      settlement = ensureDate(settlement);
+      if (!validDate(issue3) || !validDate(first) || !validDate(settlement)) {
+        return error62.value;
+      }
+      if (rate <= 0 || par <= 0) {
+        return error62.num;
+      }
+      if ([1, 2, 4].indexOf(frequency) === -1) {
+        return error62.num;
+      }
+      if ([0, 1, 2, 3, 4].indexOf(basis) === -1) {
+        return error62.num;
+      }
+      if (settlement <= issue3) {
+        return error62.num;
+      }
+      par = par || 0;
+      basis = basis || 0;
+      return par * rate * dateTime.YEARFRAC(issue3, settlement, basis);
+    };
+    exports.ACCRINTM = function() {
+      throw new Error("ACCRINTM is not implemented");
+    };
+    exports.AMORDEGRC = function() {
+      throw new Error("AMORDEGRC is not implemented");
+    };
+    exports.AMORLINC = function() {
+      throw new Error("AMORLINC is not implemented");
+    };
+    exports.COUPDAYBS = function() {
+      throw new Error("COUPDAYBS is not implemented");
+    };
+    exports.COUPDAYS = function() {
+      throw new Error("COUPDAYS is not implemented");
+    };
+    exports.COUPDAYSNC = function() {
+      throw new Error("COUPDAYSNC is not implemented");
+    };
+    exports.COUPNCD = function() {
+      throw new Error("COUPNCD is not implemented");
+    };
+    exports.COUPNUM = function() {
+      throw new Error("COUPNUM is not implemented");
+    };
+    exports.COUPPCD = function() {
+      throw new Error("COUPPCD is not implemented");
+    };
+    exports.CUMIPMT = function(rate, periods, value, start, end, type) {
+      rate = utils.parseNumber(rate);
+      periods = utils.parseNumber(periods);
+      value = utils.parseNumber(value);
+      if (utils.anyIsError(rate, periods, value)) {
+        return error62.value;
+      }
+      if (rate <= 0 || periods <= 0 || value <= 0) {
+        return error62.num;
+      }
+      if (start < 1 || end < 1 || start > end) {
+        return error62.num;
+      }
+      if (type !== 0 && type !== 1) {
+        return error62.num;
+      }
+      var payment = exports.PMT(rate, periods, value, 0, type);
+      var interest = 0;
+      if (start === 1) {
+        if (type === 0) {
+          interest = -value;
+        }
+        start++;
+      }
+      for (var i = start; i <= end; i++) {
+        if (type === 1) {
+          interest += exports.FV(rate, i - 2, payment, value, 1) - payment;
+        } else {
+          interest += exports.FV(rate, i - 1, payment, value, 0);
+        }
+      }
+      interest *= rate;
+      return interest;
+    };
+    exports.CUMPRINC = function(rate, periods, value, start, end, type) {
+      rate = utils.parseNumber(rate);
+      periods = utils.parseNumber(periods);
+      value = utils.parseNumber(value);
+      if (utils.anyIsError(rate, periods, value)) {
+        return error62.value;
+      }
+      if (rate <= 0 || periods <= 0 || value <= 0) {
+        return error62.num;
+      }
+      if (start < 1 || end < 1 || start > end) {
+        return error62.num;
+      }
+      if (type !== 0 && type !== 1) {
+        return error62.num;
+      }
+      var payment = exports.PMT(rate, periods, value, 0, type);
+      var principal = 0;
+      if (start === 1) {
+        if (type === 0) {
+          principal = payment + value * rate;
+        } else {
+          principal = payment;
+        }
+        start++;
+      }
+      for (var i = start; i <= end; i++) {
+        if (type > 0) {
+          principal += payment - (exports.FV(rate, i - 2, payment, value, 1) - payment) * rate;
+        } else {
+          principal += payment - exports.FV(rate, i - 1, payment, value, 0) * rate;
+        }
+      }
+      return principal;
+    };
+    exports.DB = function(cost, salvage, life, period, month) {
+      month = month === void 0 ? 12 : month;
+      cost = utils.parseNumber(cost);
+      salvage = utils.parseNumber(salvage);
+      life = utils.parseNumber(life);
+      period = utils.parseNumber(period);
+      month = utils.parseNumber(month);
+      if (utils.anyIsError(cost, salvage, life, period, month)) {
+        return error62.value;
+      }
+      if (cost < 0 || salvage < 0 || life < 0 || period < 0) {
+        return error62.num;
+      }
+      if ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].indexOf(month) === -1) {
+        return error62.num;
+      }
+      if (period > life) {
+        return error62.num;
+      }
+      if (salvage >= cost) {
+        return 0;
+      }
+      var rate = (1 - Math.pow(salvage / cost, 1 / life)).toFixed(3);
+      var initial = cost * rate * month / 12;
+      var total = initial;
+      var current = 0;
+      var ceiling = period === life ? life - 1 : period;
+      for (var i = 2; i <= ceiling; i++) {
+        current = (cost - total) * rate;
+        total += current;
+      }
+      if (period === 1) {
+        return initial;
+      } else if (period === life) {
+        return (cost - total) * rate;
+      } else {
+        return current;
+      }
+    };
+    exports.DDB = function(cost, salvage, life, period, factor) {
+      factor = factor === void 0 ? 2 : factor;
+      cost = utils.parseNumber(cost);
+      salvage = utils.parseNumber(salvage);
+      life = utils.parseNumber(life);
+      period = utils.parseNumber(period);
+      factor = utils.parseNumber(factor);
+      if (utils.anyIsError(cost, salvage, life, period, factor)) {
+        return error62.value;
+      }
+      if (cost < 0 || salvage < 0 || life < 0 || period < 0 || factor <= 0) {
+        return error62.num;
+      }
+      if (period > life) {
+        return error62.num;
+      }
+      if (salvage >= cost) {
+        return 0;
+      }
+      var total = 0;
+      var current = 0;
+      for (var i = 1; i <= period; i++) {
+        current = Math.min((cost - total) * (factor / life), cost - salvage - total);
+        total += current;
+      }
+      return current;
+    };
+    exports.DISC = function() {
+      throw new Error("DISC is not implemented");
+    };
+    exports.DOLLARDE = function(dollar, fraction) {
+      dollar = utils.parseNumber(dollar);
+      fraction = utils.parseNumber(fraction);
+      if (utils.anyIsError(dollar, fraction)) {
+        return error62.value;
+      }
+      if (fraction < 0) {
+        return error62.num;
+      }
+      if (fraction >= 0 && fraction < 1) {
+        return error62.div0;
+      }
+      fraction = parseInt(fraction, 10);
+      var result = parseInt(dollar, 10);
+      result += dollar % 1 * Math.pow(10, Math.ceil(Math.log(fraction) / Math.LN10)) / fraction;
+      var power = Math.pow(10, Math.ceil(Math.log(fraction) / Math.LN2) + 1);
+      result = Math.round(result * power) / power;
+      return result;
+    };
+    exports.DOLLARFR = function(dollar, fraction) {
+      dollar = utils.parseNumber(dollar);
+      fraction = utils.parseNumber(fraction);
+      if (utils.anyIsError(dollar, fraction)) {
+        return error62.value;
+      }
+      if (fraction < 0) {
+        return error62.num;
+      }
+      if (fraction >= 0 && fraction < 1) {
+        return error62.div0;
+      }
+      fraction = parseInt(fraction, 10);
+      var result = parseInt(dollar, 10);
+      result += dollar % 1 * Math.pow(10, -Math.ceil(Math.log(fraction) / Math.LN10)) * fraction;
+      return result;
+    };
+    exports.DURATION = function() {
+      throw new Error("DURATION is not implemented");
+    };
+    exports.EFFECT = function(rate, periods) {
+      rate = utils.parseNumber(rate);
+      periods = utils.parseNumber(periods);
+      if (utils.anyIsError(rate, periods)) {
+        return error62.value;
+      }
+      if (rate <= 0 || periods < 1) {
+        return error62.num;
+      }
+      periods = parseInt(periods, 10);
+      return Math.pow(1 + rate / periods, periods) - 1;
+    };
+    exports.FV = function(rate, periods, payment, value, type) {
+      value = value || 0;
+      type = type || 0;
+      rate = utils.parseNumber(rate);
+      periods = utils.parseNumber(periods);
+      payment = utils.parseNumber(payment);
+      value = utils.parseNumber(value);
+      type = utils.parseNumber(type);
+      if (utils.anyIsError(rate, periods, payment, value, type)) {
+        return error62.value;
+      }
+      var result;
+      if (rate === 0) {
+        result = value + payment * periods;
+      } else {
+        var term = Math.pow(1 + rate, periods);
+        if (type === 1) {
+          result = value * term + payment * (1 + rate) * (term - 1) / rate;
+        } else {
+          result = value * term + payment * (term - 1) / rate;
+        }
+      }
+      return -result;
+    };
+    exports.FVSCHEDULE = function(principal, schedule) {
+      principal = utils.parseNumber(principal);
+      schedule = utils.parseNumberArray(utils.flatten(schedule));
+      if (utils.anyIsError(principal, schedule)) {
+        return error62.value;
+      }
+      var n = schedule.length;
+      var future = principal;
+      for (var i = 0; i < n; i++) {
+        future *= 1 + schedule[i];
+      }
+      return future;
+    };
+    exports.INTRATE = function() {
+      throw new Error("INTRATE is not implemented");
+    };
+    exports.IPMT = function(rate, period, periods, present, future, type) {
+      future = future || 0;
+      type = type || 0;
+      rate = utils.parseNumber(rate);
+      period = utils.parseNumber(period);
+      periods = utils.parseNumber(periods);
+      present = utils.parseNumber(present);
+      future = utils.parseNumber(future);
+      type = utils.parseNumber(type);
+      if (utils.anyIsError(rate, period, periods, present, future, type)) {
+        return error62.value;
+      }
+      var payment = exports.PMT(rate, periods, present, future, type);
+      var interest;
+      if (period === 1) {
+        if (type === 1) {
+          interest = 0;
+        } else {
+          interest = -present;
+        }
+      } else {
+        if (type === 1) {
+          interest = exports.FV(rate, period - 2, payment, present, 1) - payment;
+        } else {
+          interest = exports.FV(rate, period - 1, payment, present, 0);
+        }
+      }
+      return interest * rate;
+    };
+    exports.IRR = function(values, guess) {
+      guess = guess || 0;
+      values = utils.parseNumberArray(utils.flatten(values));
+      guess = utils.parseNumber(guess);
+      if (utils.anyIsError(values, guess)) {
+        return error62.value;
+      }
+      var irrResult = function(values2, dates2, rate) {
+        var r = rate + 1;
+        var result = values2[0];
+        for (var i2 = 1; i2 < values2.length; i2++) {
+          result += values2[i2] / Math.pow(r, (dates2[i2] - dates2[0]) / 365);
+        }
+        return result;
+      };
+      var irrResultDeriv = function(values2, dates2, rate) {
+        var r = rate + 1;
+        var result = 0;
+        for (var i2 = 1; i2 < values2.length; i2++) {
+          var frac = (dates2[i2] - dates2[0]) / 365;
+          result -= frac * values2[i2] / Math.pow(r, frac + 1);
+        }
+        return result;
+      };
+      var dates = [];
+      var positive = false;
+      var negative = false;
+      for (var i = 0; i < values.length; i++) {
+        dates[i] = i === 0 ? 0 : dates[i - 1] + 365;
+        if (values[i] > 0) {
+          positive = true;
+        }
+        if (values[i] < 0) {
+          negative = true;
+        }
+      }
+      if (!positive || !negative) {
+        return error62.num;
+      }
+      guess = guess === void 0 ? 0.1 : guess;
+      var resultRate = guess;
+      var epsMax = 1e-10;
+      var newRate, epsRate, resultValue;
+      var contLoop = true;
+      do {
+        resultValue = irrResult(values, dates, resultRate);
+        newRate = resultRate - resultValue / irrResultDeriv(values, dates, resultRate);
+        epsRate = Math.abs(newRate - resultRate);
+        resultRate = newRate;
+        contLoop = epsRate > epsMax && Math.abs(resultValue) > epsMax;
+      } while (contLoop);
+      return resultRate;
+    };
+    exports.ISPMT = function(rate, period, periods, value) {
+      rate = utils.parseNumber(rate);
+      period = utils.parseNumber(period);
+      periods = utils.parseNumber(periods);
+      value = utils.parseNumber(value);
+      if (utils.anyIsError(rate, period, periods, value)) {
+        return error62.value;
+      }
+      return value * rate * (period / periods - 1);
+    };
+    exports.MDURATION = function() {
+      throw new Error("MDURATION is not implemented");
+    };
+    exports.MIRR = function(values, finance_rate, reinvest_rate) {
+      values = utils.parseNumberArray(utils.flatten(values));
+      finance_rate = utils.parseNumber(finance_rate);
+      reinvest_rate = utils.parseNumber(reinvest_rate);
+      if (utils.anyIsError(values, finance_rate, reinvest_rate)) {
+        return error62.value;
+      }
+      var n = values.length;
+      var payments = [];
+      var incomes = [];
+      for (var i = 0; i < n; i++) {
+        if (values[i] < 0) {
+          payments.push(values[i]);
+        } else {
+          incomes.push(values[i]);
+        }
+      }
+      var num = -exports.NPV(reinvest_rate, incomes) * Math.pow(1 + reinvest_rate, n - 1);
+      var den = exports.NPV(finance_rate, payments) * (1 + finance_rate);
+      return Math.pow(num / den, 1 / (n - 1)) - 1;
+    };
+    exports.NOMINAL = function(rate, periods) {
+      rate = utils.parseNumber(rate);
+      periods = utils.parseNumber(periods);
+      if (utils.anyIsError(rate, periods)) {
+        return error62.value;
+      }
+      if (rate <= 0 || periods < 1) {
+        return error62.num;
+      }
+      periods = parseInt(periods, 10);
+      return (Math.pow(rate + 1, 1 / periods) - 1) * periods;
+    };
+    exports.NPER = function(rate, payment, present, future, type) {
+      type = type === void 0 ? 0 : type;
+      future = future === void 0 ? 0 : future;
+      rate = utils.parseNumber(rate);
+      payment = utils.parseNumber(payment);
+      present = utils.parseNumber(present);
+      future = utils.parseNumber(future);
+      type = utils.parseNumber(type);
+      if (utils.anyIsError(rate, payment, present, future, type)) {
+        return error62.value;
+      }
+      if (rate === 0) {
+        return -(present + future) / payment;
+      } else {
+        var num = payment * (1 + rate * type) - future * rate;
+        var den = present * rate + payment * (1 + rate * type);
+        return Math.log(num / den) / Math.log(1 + rate);
+      }
+    };
+    exports.NPV = function() {
+      var args = utils.parseNumberArray(utils.flatten(arguments));
+      if (args instanceof Error) {
+        return args;
+      }
+      var rate = args[0];
+      var value = 0;
+      for (var j = 1; j < args.length; j++) {
+        value += args[j] / Math.pow(1 + rate, j);
+      }
+      return value;
+    };
+    exports.ODDFPRICE = function() {
+      throw new Error("ODDFPRICE is not implemented");
+    };
+    exports.ODDFYIELD = function() {
+      throw new Error("ODDFYIELD is not implemented");
+    };
+    exports.ODDLPRICE = function() {
+      throw new Error("ODDLPRICE is not implemented");
+    };
+    exports.ODDLYIELD = function() {
+      throw new Error("ODDLYIELD is not implemented");
+    };
+    exports.PDURATION = function(rate, present, future) {
+      rate = utils.parseNumber(rate);
+      present = utils.parseNumber(present);
+      future = utils.parseNumber(future);
+      if (utils.anyIsError(rate, present, future)) {
+        return error62.value;
+      }
+      if (rate <= 0) {
+        return error62.num;
+      }
+      return (Math.log(future) - Math.log(present)) / Math.log(1 + rate);
+    };
+    exports.PMT = function(rate, periods, present, future, type) {
+      future = future || 0;
+      type = type || 0;
+      rate = utils.parseNumber(rate);
+      periods = utils.parseNumber(periods);
+      present = utils.parseNumber(present);
+      future = utils.parseNumber(future);
+      type = utils.parseNumber(type);
+      if (utils.anyIsError(rate, periods, present, future, type)) {
+        return error62.value;
+      }
+      var result;
+      if (rate === 0) {
+        result = (present + future) / periods;
+      } else {
+        var term = Math.pow(1 + rate, periods);
+        if (type === 1) {
+          result = (future * rate / (term - 1) + present * rate / (1 - 1 / term)) / (1 + rate);
+        } else {
+          result = future * rate / (term - 1) + present * rate / (1 - 1 / term);
+        }
+      }
+      return -result;
+    };
+    exports.PPMT = function(rate, period, periods, present, future, type) {
+      future = future || 0;
+      type = type || 0;
+      rate = utils.parseNumber(rate);
+      periods = utils.parseNumber(periods);
+      present = utils.parseNumber(present);
+      future = utils.parseNumber(future);
+      type = utils.parseNumber(type);
+      if (utils.anyIsError(rate, periods, present, future, type)) {
+        return error62.value;
+      }
+      return exports.PMT(rate, periods, present, future, type) - exports.IPMT(rate, period, periods, present, future, type);
+    };
+    exports.PRICE = function() {
+      throw new Error("PRICE is not implemented");
+    };
+    exports.PRICEDISC = function() {
+      throw new Error("PRICEDISC is not implemented");
+    };
+    exports.PRICEMAT = function() {
+      throw new Error("PRICEMAT is not implemented");
+    };
+    exports.PV = function(rate, periods, payment, future, type) {
+      future = future || 0;
+      type = type || 0;
+      rate = utils.parseNumber(rate);
+      periods = utils.parseNumber(periods);
+      payment = utils.parseNumber(payment);
+      future = utils.parseNumber(future);
+      type = utils.parseNumber(type);
+      if (utils.anyIsError(rate, periods, payment, future, type)) {
+        return error62.value;
+      }
+      if (rate === 0) {
+        return -payment * periods - future;
+      } else {
+        return ((1 - Math.pow(1 + rate, periods)) / rate * payment * (1 + rate * type) - future) / Math.pow(1 + rate, periods);
+      }
+    };
+    exports.RATE = function(periods, payment, present, future, type, guess) {
+      guess = guess === void 0 ? 0.01 : guess;
+      future = future === void 0 ? 0 : future;
+      type = type === void 0 ? 0 : type;
+      periods = utils.parseNumber(periods);
+      payment = utils.parseNumber(payment);
+      present = utils.parseNumber(present);
+      future = utils.parseNumber(future);
+      type = utils.parseNumber(type);
+      guess = utils.parseNumber(guess);
+      if (utils.anyIsError(periods, payment, present, future, type, guess)) {
+        return error62.value;
+      }
+      var epsMax = 1e-10;
+      var iterMax = 20;
+      var rate = guess;
+      type = type ? 1 : 0;
+      for (var i = 0; i < iterMax; i++) {
+        if (rate <= -1) {
+          return error62.num;
+        }
+        var y, f;
+        if (Math.abs(rate) < epsMax) {
+          y = present * (1 + periods * rate) + payment * (1 + rate * type) * periods + future;
+        } else {
+          f = Math.pow(1 + rate, periods);
+          y = present * f + payment * (1 / rate + type) * (f - 1) + future;
+        }
+        if (Math.abs(y) < epsMax) {
+          return rate;
+        }
+        var dy;
+        if (Math.abs(rate) < epsMax) {
+          dy = present * periods + payment * type * periods;
+        } else {
+          f = Math.pow(1 + rate, periods);
+          var df = periods * Math.pow(1 + rate, periods - 1);
+          dy = present * df + payment * (1 / rate + type) * df + payment * (-1 / (rate * rate)) * (f - 1);
+        }
+        rate -= y / dy;
+      }
+      return rate;
+    };
+    exports.RECEIVED = function() {
+      throw new Error("RECEIVED is not implemented");
+    };
+    exports.RRI = function(periods, present, future) {
+      periods = utils.parseNumber(periods);
+      present = utils.parseNumber(present);
+      future = utils.parseNumber(future);
+      if (utils.anyIsError(periods, present, future)) {
+        return error62.value;
+      }
+      if (periods === 0 || present === 0) {
+        return error62.num;
+      }
+      return Math.pow(future / present, 1 / periods) - 1;
+    };
+    exports.SLN = function(cost, salvage, life) {
+      cost = utils.parseNumber(cost);
+      salvage = utils.parseNumber(salvage);
+      life = utils.parseNumber(life);
+      if (utils.anyIsError(cost, salvage, life)) {
+        return error62.value;
+      }
+      if (life === 0) {
+        return error62.num;
+      }
+      return (cost - salvage) / life;
+    };
+    exports.SYD = function(cost, salvage, life, period) {
+      cost = utils.parseNumber(cost);
+      salvage = utils.parseNumber(salvage);
+      life = utils.parseNumber(life);
+      period = utils.parseNumber(period);
+      if (utils.anyIsError(cost, salvage, life, period)) {
+        return error62.value;
+      }
+      if (life === 0) {
+        return error62.num;
+      }
+      if (period < 1 || period > life) {
+        return error62.num;
+      }
+      period = parseInt(period, 10);
+      return (cost - salvage) * (life - period + 1) * 2 / (life * (life + 1));
+    };
+    exports.TBILLEQ = function(settlement, maturity, discount) {
+      settlement = utils.parseDate(settlement);
+      maturity = utils.parseDate(maturity);
+      discount = utils.parseNumber(discount);
+      if (utils.anyIsError(settlement, maturity, discount)) {
+        return error62.value;
+      }
+      if (discount <= 0) {
+        return error62.num;
+      }
+      if (settlement > maturity) {
+        return error62.num;
+      }
+      if (maturity - settlement > 365 * 24 * 60 * 60 * 1e3) {
+        return error62.num;
+      }
+      return 365 * discount / (360 - discount * dateTime.DAYS360(settlement, maturity, false));
+    };
+    exports.TBILLPRICE = function(settlement, maturity, discount) {
+      settlement = utils.parseDate(settlement);
+      maturity = utils.parseDate(maturity);
+      discount = utils.parseNumber(discount);
+      if (utils.anyIsError(settlement, maturity, discount)) {
+        return error62.value;
+      }
+      if (discount <= 0) {
+        return error62.num;
+      }
+      if (settlement > maturity) {
+        return error62.num;
+      }
+      if (maturity - settlement > 365 * 24 * 60 * 60 * 1e3) {
+        return error62.num;
+      }
+      return 100 * (1 - discount * dateTime.DAYS360(settlement, maturity, false) / 360);
+    };
+    exports.TBILLYIELD = function(settlement, maturity, price) {
+      settlement = utils.parseDate(settlement);
+      maturity = utils.parseDate(maturity);
+      price = utils.parseNumber(price);
+      if (utils.anyIsError(settlement, maturity, price)) {
+        return error62.value;
+      }
+      if (price <= 0) {
+        return error62.num;
+      }
+      if (settlement > maturity) {
+        return error62.num;
+      }
+      if (maturity - settlement > 365 * 24 * 60 * 60 * 1e3) {
+        return error62.num;
+      }
+      return (100 - price) * 360 / (price * dateTime.DAYS360(settlement, maturity, false));
+    };
+    exports.VDB = function() {
+      throw new Error("VDB is not implemented");
+    };
+    exports.XIRR = function(values, dates, guess) {
+      values = utils.parseNumberArray(utils.flatten(values));
+      dates = utils.parseDateArray(utils.flatten(dates));
+      guess = utils.parseNumber(guess);
+      if (utils.anyIsError(values, dates, guess)) {
+        return error62.value;
+      }
+      var irrResult = function(values2, dates2, rate) {
+        var r = rate + 1;
+        var result = values2[0];
+        for (var i2 = 1; i2 < values2.length; i2++) {
+          result += values2[i2] / Math.pow(r, dateTime.DAYS(dates2[i2], dates2[0]) / 365);
+        }
+        return result;
+      };
+      var irrResultDeriv = function(values2, dates2, rate) {
+        var r = rate + 1;
+        var result = 0;
+        for (var i2 = 1; i2 < values2.length; i2++) {
+          var frac = dateTime.DAYS(dates2[i2], dates2[0]) / 365;
+          result -= frac * values2[i2] / Math.pow(r, frac + 1);
+        }
+        return result;
+      };
+      var positive = false;
+      var negative = false;
+      for (var i = 0; i < values.length; i++) {
+        if (values[i] > 0) {
+          positive = true;
+        }
+        if (values[i] < 0) {
+          negative = true;
+        }
+      }
+      if (!positive || !negative) {
+        return error62.num;
+      }
+      guess = guess || 0.1;
+      var resultRate = guess;
+      var epsMax = 1e-10;
+      var newRate, epsRate, resultValue;
+      var contLoop = true;
+      do {
+        resultValue = irrResult(values, dates, resultRate);
+        newRate = resultRate - resultValue / irrResultDeriv(values, dates, resultRate);
+        epsRate = Math.abs(newRate - resultRate);
+        resultRate = newRate;
+        contLoop = epsRate > epsMax && Math.abs(resultValue) > epsMax;
+      } while (contLoop);
+      return resultRate;
+    };
+    exports.XNPV = function(rate, values, dates) {
+      rate = utils.parseNumber(rate);
+      values = utils.parseNumberArray(utils.flatten(values));
+      dates = utils.parseDateArray(utils.flatten(dates));
+      if (utils.anyIsError(rate, values, dates)) {
+        return error62.value;
+      }
+      var result = 0;
+      for (var i = 0; i < values.length; i++) {
+        result += values[i] / Math.pow(1 + rate, dateTime.DAYS(dates[i], dates[0]) / 365);
+      }
+      return result;
+    };
+    exports.YIELD = function() {
+      throw new Error("YIELD is not implemented");
+    };
+    exports.YIELDDISC = function() {
+      throw new Error("YIELDDISC is not implemented");
+    };
+    exports.YIELDMAT = function() {
+      throw new Error("YIELDMAT is not implemented");
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/lookup-reference.js
+var require_lookup_reference = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/lib/lookup-reference.js"(exports) {
+    var error62 = require_error2();
+    var utils = require_common();
+    exports.MATCH = function(lookupValue, lookupArray, matchType) {
+      if (!lookupValue && !lookupArray) {
+        return error62.na;
+      }
+      if (arguments.length === 2) {
+        matchType = 1;
+      }
+      if (!(lookupArray instanceof Array)) {
+        return error62.na;
+      }
+      lookupArray = utils.flatten(lookupArray);
+      if (matchType !== -1 && matchType !== 0 && matchType !== 1) {
+        return error62.na;
+      }
+      var index;
+      var indexValue;
+      for (var idx = 0; idx < lookupArray.length; idx++) {
+        if (matchType === 1) {
+          if (lookupArray[idx] === lookupValue) {
+            return idx + 1;
+          } else if (lookupArray[idx] < lookupValue) {
+            if (!indexValue) {
+              index = idx + 1;
+              indexValue = lookupArray[idx];
+            } else if (lookupArray[idx] > indexValue) {
+              index = idx + 1;
+              indexValue = lookupArray[idx];
+            }
+          }
+        } else if (matchType === 0) {
+          if (typeof lookupValue === "string") {
+            lookupValue = lookupValue.replace(/\?/g, ".");
+            if (lookupArray[idx].toLowerCase().match(lookupValue.toLowerCase())) {
+              return idx + 1;
+            }
+          } else {
+            if (lookupArray[idx] === lookupValue) {
+              return idx + 1;
+            }
+          }
+        } else if (matchType === -1) {
+          if (lookupArray[idx] === lookupValue) {
+            return idx + 1;
+          } else if (lookupArray[idx] > lookupValue) {
+            if (!indexValue) {
+              index = idx + 1;
+              indexValue = lookupArray[idx];
+            } else if (lookupArray[idx] < indexValue) {
+              index = idx + 1;
+              indexValue = lookupArray[idx];
+            }
+          }
+        }
+      }
+      return index ? index : error62.na;
+    };
+    exports.VLOOKUP = function(needle, table, index, rangeLookup) {
+      if (!table || !index) {
+        return error62.na;
+      }
+      rangeLookup = !(rangeLookup === 0 || rangeLookup === false);
+      var result = error62.na;
+      var isNumberLookup = typeof needle === "number";
+      var exactMatchOnly = false;
+      for (var i = 0; i < table.length; i++) {
+        var row = table[i];
+        if (row[0] === needle) {
+          result = index < row.length + 1 ? row[index - 1] : error62.ref;
+          break;
+        } else if (!exactMatchOnly && (isNumberLookup && rangeLookup && row[0] <= needle || rangeLookup && typeof row[0] === "string" && row[0].localeCompare(needle) < 0)) {
+          result = index < row.length + 1 ? row[index - 1] : error62.ref;
+        }
+        if (isNumberLookup && row[0] > needle) {
+          exactMatchOnly = true;
+        }
+      }
+      return result;
+    };
+    exports.HLOOKUP = function(needle, table, index, rangeLookup) {
+      return exports.VLOOKUP(needle, utils.transpose(table), index, rangeLookup);
+    };
+    exports.LOOKUP = function(searchCriterion, array2, resultArray) {
+      array2 = utils.flatten(array2);
+      resultArray = utils.flatten(resultArray);
+      var isNumberLookup = typeof searchCriterion === "number";
+      var result = error62.na;
+      for (var i = 0; i < array2.length; i++) {
+        if (array2[i] === searchCriterion) {
+          return resultArray[i];
+        } else if (isNumberLookup && array2[i] <= searchCriterion || typeof array2[i] === "string" && array2[i].localeCompare(searchCriterion) < 0) {
+          result = resultArray[i];
+        } else if (isNumberLookup && array2[i] > searchCriterion) {
+          return result;
+        }
+      }
+      return result;
+    };
+    exports.INDEX = function(cellRange, rowNumber, columnNumber) {
+      var someError = utils.anyError(cellRange, rowNumber, columnNumber);
+      if (someError) {
+        return someError;
+      }
+      if (!Array.isArray(cellRange)) {
+        return error62.value;
+      }
+      var isOneDimensionRange = cellRange.length > 0 && !Array.isArray(cellRange[0]);
+      if (isOneDimensionRange && !columnNumber) {
+        columnNumber = rowNumber;
+        rowNumber = 1;
+      } else {
+        columnNumber = columnNumber ? columnNumber : 1;
+        rowNumber = rowNumber ? rowNumber : 1;
+      }
+      if (columnNumber < 0 || rowNumber < 0) {
+        return error62.value;
+      }
+      if (isOneDimensionRange && rowNumber === 1 && columnNumber <= cellRange.length) {
+        return cellRange[columnNumber - 1];
+      } else if (rowNumber <= cellRange.length && columnNumber <= cellRange[rowNumber - 1].length) {
+        return cellRange[rowNumber - 1][columnNumber - 1];
+      }
+      return error62.ref;
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/index.js
+var require_formulajs = __commonJS({
+  "../../../../node_modules/.pnpm/@formulajs+formulajs@2.9.3/node_modules/@formulajs/formulajs/index.js"(exports) {
+    var categories = [
+      require_compatibility(),
+      require_database(),
+      require_engineering(),
+      require_logical(),
+      require_math_trig(),
+      require_text(),
+      require_date_time(),
+      require_financial(),
+      require_information(),
+      require_lookup_reference(),
+      require_statistical(),
+      require_miscellaneous()
+    ];
+    for (c in categories) {
+      category = categories[c];
+      for (f in category) {
+        exports[f] = exports[f] || category[f];
+      }
+    }
+    var category;
+    var f;
+    var c;
+    exports.utils = {
+      errors: require_error2()
+    };
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/supported-formulas.js
+var require_supported_formulas = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/supported-formulas.js"(exports) {
+    "use strict";
+    function _typeof(obj) {
+      "@babel/helpers - typeof";
+      return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(obj2) {
+        return typeof obj2;
+      } : function(obj2) {
+        return obj2 && "function" == typeof Symbol && obj2.constructor === Symbol && obj2 !== Symbol.prototype ? "symbol" : typeof obj2;
+      }, _typeof(obj);
+    }
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports["default"] = void 0;
+    var formulajs = _interopRequireWildcard(require_formulajs());
+    function _getRequireWildcardCache(nodeInterop) {
+      if (typeof WeakMap !== "function") return null;
+      var cacheBabelInterop = /* @__PURE__ */ new WeakMap();
+      var cacheNodeInterop = /* @__PURE__ */ new WeakMap();
+      return (_getRequireWildcardCache = function _getRequireWildcardCache2(nodeInterop2) {
+        return nodeInterop2 ? cacheNodeInterop : cacheBabelInterop;
+      })(nodeInterop);
+    }
+    function _interopRequireWildcard(obj, nodeInterop) {
+      if (!nodeInterop && obj && obj.__esModule) {
+        return obj;
+      }
+      if (obj === null || _typeof(obj) !== "object" && typeof obj !== "function") {
+        return { "default": obj };
+      }
+      var cache = _getRequireWildcardCache(nodeInterop);
+      if (cache && cache.has(obj)) {
+        return cache.get(obj);
+      }
+      var newObj = {};
+      var hasPropertyDescriptor = Object.defineProperty && Object.getOwnPropertyDescriptor;
+      for (var key in obj) {
+        if (key !== "default" && Object.prototype.hasOwnProperty.call(obj, key)) {
+          var desc = hasPropertyDescriptor ? Object.getOwnPropertyDescriptor(obj, key) : null;
+          if (desc && (desc.get || desc.set)) {
+            Object.defineProperty(newObj, key, desc);
+          } else {
+            newObj[key] = obj[key];
+          }
+        }
+      }
+      newObj["default"] = obj;
+      if (cache) {
+        cache.set(obj, newObj);
+      }
+      return newObj;
+    }
+    var SUPPORTED_FORMULAS = Object.keys(formulajs);
+    var _default3 = SUPPORTED_FORMULAS;
+    exports["default"] = _default3;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/formula-function.js
+var require_formula_function = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/formula-function.js"(exports) {
+    "use strict";
+    function _typeof(obj) {
+      "@babel/helpers - typeof";
+      return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(obj2) {
+        return typeof obj2;
+      } : function(obj2) {
+        return obj2 && "function" == typeof Symbol && obj2.constructor === Symbol && obj2 !== Symbol.prototype ? "symbol" : typeof obj2;
+      }, _typeof(obj);
+    }
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var formulajs = _interopRequireWildcard(require_formulajs());
+    var _supportedFormulas = _interopRequireDefault(require_supported_formulas());
+    var _error = require_error();
+    function _interopRequireDefault(obj) {
+      return obj && obj.__esModule ? obj : { "default": obj };
+    }
+    function _getRequireWildcardCache(nodeInterop) {
+      if (typeof WeakMap !== "function") return null;
+      var cacheBabelInterop = /* @__PURE__ */ new WeakMap();
+      var cacheNodeInterop = /* @__PURE__ */ new WeakMap();
+      return (_getRequireWildcardCache = function _getRequireWildcardCache2(nodeInterop2) {
+        return nodeInterop2 ? cacheNodeInterop : cacheBabelInterop;
+      })(nodeInterop);
+    }
+    function _interopRequireWildcard(obj, nodeInterop) {
+      if (!nodeInterop && obj && obj.__esModule) {
+        return obj;
+      }
+      if (obj === null || _typeof(obj) !== "object" && typeof obj !== "function") {
+        return { "default": obj };
+      }
+      var cache = _getRequireWildcardCache(nodeInterop);
+      if (cache && cache.has(obj)) {
+        return cache.get(obj);
+      }
+      var newObj = {};
+      var hasPropertyDescriptor = Object.defineProperty && Object.getOwnPropertyDescriptor;
+      for (var key in obj) {
+        if (key !== "default" && Object.prototype.hasOwnProperty.call(obj, key)) {
+          var desc = hasPropertyDescriptor ? Object.getOwnPropertyDescriptor(obj, key) : null;
+          if (desc && (desc.get || desc.set)) {
+            Object.defineProperty(newObj, key, desc);
+          } else {
+            newObj[key] = obj[key];
+          }
+        }
+      }
+      newObj["default"] = obj;
+      if (cache) {
+        cache.set(obj, newObj);
+      }
+      return newObj;
+    }
+    var SYMBOL = _supportedFormulas["default"];
+    exports.SYMBOL = SYMBOL;
+    function func(symbol2) {
+      return function __formulaFunction() {
+        symbol2 = symbol2.toUpperCase();
+        var symbolParts = symbol2.split(".");
+        var foundFormula = false;
+        var result;
+        if (symbolParts.length === 1) {
+          if (formulajs[symbolParts[0]]) {
+            foundFormula = true;
+            result = formulajs[symbolParts[0]].apply(formulajs, arguments);
+          }
+        } else {
+          var length2 = symbolParts.length;
+          var index = 0;
+          var nestedFormula = formulajs;
+          while (index < length2) {
+            nestedFormula = nestedFormula[symbolParts[index]];
+            index++;
+            if (!nestedFormula) {
+              nestedFormula = null;
+              break;
+            }
+          }
+          if (nestedFormula) {
+            foundFormula = true;
+            result = nestedFormula.apply(void 0, arguments);
+          }
+        }
+        if (!foundFormula) {
+          throw Error(_error.ERROR_NAME);
+        }
+        return result;
+      };
+    }
+    func.isFactory = true;
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/greater-than.js
+var require_greater_than = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/greater-than.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var SYMBOL = ">";
+    exports.SYMBOL = SYMBOL;
+    function func(exp1, exp2) {
+      return exp1 > exp2;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/greater-than-or-equal.js
+var require_greater_than_or_equal = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/greater-than-or-equal.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var SYMBOL = ">=";
+    exports.SYMBOL = SYMBOL;
+    function func(exp1, exp2) {
+      return exp1 >= exp2;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/less-than.js
+var require_less_than = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/less-than.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var SYMBOL = "<";
+    exports.SYMBOL = SYMBOL;
+    function func(exp1, exp2) {
+      return exp1 < exp2;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/less-than-or-equal.js
+var require_less_than_or_equal = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/less-than-or-equal.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var SYMBOL = "<=";
+    exports.SYMBOL = SYMBOL;
+    function func(exp1, exp2) {
+      return exp1 <= exp2;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/minus.js
+var require_minus = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/minus.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var _number2 = require_number();
+    var _error = require_error();
+    var SYMBOL = "-";
+    exports.SYMBOL = SYMBOL;
+    function func(first) {
+      for (var _len = arguments.length, rest = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
+        rest[_key - 1] = arguments[_key];
+      }
+      var result = rest.reduce(function(acc, value) {
+        return acc - (0, _number2.toNumber)(value);
+      }, (0, _number2.toNumber)(first));
+      if (isNaN(result)) {
+        throw Error(_error.ERROR_VALUE);
+      }
+      return result;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/multiply.js
+var require_multiply = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/multiply.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var _number2 = require_number();
+    var _error = require_error();
+    var SYMBOL = "*";
+    exports.SYMBOL = SYMBOL;
+    function func(first) {
+      for (var _len = arguments.length, rest = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
+        rest[_key - 1] = arguments[_key];
+      }
+      var result = rest.reduce(function(acc, value) {
+        return acc * (0, _number2.toNumber)(value);
+      }, (0, _number2.toNumber)(first));
+      if (isNaN(result)) {
+        throw Error(_error.ERROR_VALUE);
+      }
+      return result;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/not-equal.js
+var require_not_equal = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/not-equal.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var SYMBOL = "<>";
+    exports.SYMBOL = SYMBOL;
+    function func(exp1, exp2) {
+      return exp1 !== exp2;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/power.js
+var require_power = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/operator/power.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.SYMBOL = void 0;
+    exports["default"] = func;
+    var _number2 = require_number();
+    var _error = require_error();
+    var SYMBOL = "^";
+    exports.SYMBOL = SYMBOL;
+    function func(exp1, exp2) {
+      var result = Math.pow((0, _number2.toNumber)(exp1), (0, _number2.toNumber)(exp2));
+      if (isNaN(result)) {
+        throw Error(_error.ERROR_VALUE);
+      }
+      return result;
+    }
+    func.SYMBOL = SYMBOL;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/evaluate-by-operator.js
+var require_evaluate_by_operator = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/evaluate-by-operator/evaluate-by-operator.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports["default"] = evaluateByOperator;
+    exports.registerOperation = registerOperation;
+    var _add = _interopRequireDefault(require_add());
+    var _ampersand = _interopRequireDefault(require_ampersand());
+    var _divide = _interopRequireDefault(require_divide());
+    var _equal = _interopRequireDefault(require_equal());
+    var _formulaFunction = _interopRequireDefault(require_formula_function());
+    var _greaterThan = _interopRequireDefault(require_greater_than());
+    var _greaterThanOrEqual = _interopRequireDefault(require_greater_than_or_equal());
+    var _lessThan = _interopRequireDefault(require_less_than());
+    var _lessThanOrEqual = _interopRequireDefault(require_less_than_or_equal());
+    var _minus = _interopRequireDefault(require_minus());
+    var _multiply = _interopRequireDefault(require_multiply());
+    var _notEqual = _interopRequireDefault(require_not_equal());
+    var _power = _interopRequireDefault(require_power());
+    var _error = require_error();
+    function _interopRequireDefault(obj) {
+      return obj && obj.__esModule ? obj : { "default": obj };
+    }
+    function _toConsumableArray(arr) {
+      return _arrayWithoutHoles(arr) || _iterableToArray(arr) || _unsupportedIterableToArray(arr) || _nonIterableSpread();
+    }
+    function _nonIterableSpread() {
+      throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+    }
+    function _unsupportedIterableToArray(o, minLen) {
+      if (!o) return;
+      if (typeof o === "string") return _arrayLikeToArray(o, minLen);
+      var n = Object.prototype.toString.call(o).slice(8, -1);
+      if (n === "Object" && o.constructor) n = o.constructor.name;
+      if (n === "Map" || n === "Set") return Array.from(o);
+      if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray(o, minLen);
+    }
+    function _iterableToArray(iter) {
+      if (typeof Symbol !== "undefined" && iter[Symbol.iterator] != null || iter["@@iterator"] != null) return Array.from(iter);
+    }
+    function _arrayWithoutHoles(arr) {
+      if (Array.isArray(arr)) return _arrayLikeToArray(arr);
+    }
+    function _arrayLikeToArray(arr, len) {
+      if (len == null || len > arr.length) len = arr.length;
+      for (var i = 0, arr2 = new Array(len); i < len; i++) {
+        arr2[i] = arr[i];
+      }
+      return arr2;
+    }
+    var availableOperators = /* @__PURE__ */ Object.create(null);
+    function evaluateByOperator(operator) {
+      var params = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : [];
+      operator = operator.toUpperCase();
+      if (!availableOperators[operator]) {
+        throw Error(_error.ERROR_NAME);
+      }
+      return availableOperators[operator].apply(availableOperators, _toConsumableArray(params));
+    }
+    function registerOperation(symbol2, func) {
+      if (!Array.isArray(symbol2)) {
+        symbol2 = [symbol2.toUpperCase()];
+      }
+      symbol2.forEach(function(s) {
+        if (func.isFactory) {
+          availableOperators[s] = func(s);
+        } else {
+          availableOperators[s] = func;
+        }
+      });
+    }
+    registerOperation(_add["default"].SYMBOL, _add["default"]);
+    registerOperation(_ampersand["default"].SYMBOL, _ampersand["default"]);
+    registerOperation(_divide["default"].SYMBOL, _divide["default"]);
+    registerOperation(_equal["default"].SYMBOL, _equal["default"]);
+    registerOperation(_power["default"].SYMBOL, _power["default"]);
+    registerOperation(_formulaFunction["default"].SYMBOL, _formulaFunction["default"]);
+    registerOperation(_greaterThan["default"].SYMBOL, _greaterThan["default"]);
+    registerOperation(_greaterThanOrEqual["default"].SYMBOL, _greaterThanOrEqual["default"]);
+    registerOperation(_lessThan["default"].SYMBOL, _lessThan["default"]);
+    registerOperation(_lessThanOrEqual["default"].SYMBOL, _lessThanOrEqual["default"]);
+    registerOperation(_multiply["default"].SYMBOL, _multiply["default"]);
+    registerOperation(_notEqual["default"].SYMBOL, _notEqual["default"]);
+    registerOperation(_minus["default"].SYMBOL, _minus["default"]);
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/grammar-parser/grammar-parser.js
+var require_grammar_parser = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/grammar-parser/grammar-parser.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.Parser = Parser3;
+    var simpleSheetName = "[\\p{L}\\p{N}\\p{M}_.]+";
+    var quotedSheetName = "'(?:(?!').|'')*'";
+    var sheetNameRegexp = "(?:".concat(simpleSheetName, "|").concat(quotedSheetName, ")!");
+    var ABSOLUTE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[$][0-9]+)"), "u");
+    var MIXED_CELL_COL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[0-9]*)"), "u");
+    var MIXED_CELL_ROW = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[A-Za-z]*[$][0-9]+)"), "u");
+    var RELATIVE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:(?:[A-Za-z]+[0-9]*)|(?:[A-Za-z]*[0-9]+))(?!\\d)(?!\\.)"), "u");
+    var NUMONLY = /^(?:[0-9]+$)/;
+    var stackCache;
+    var o = function o2(k, v, _o, l) {
+      for (_o = _o || {}, l = k.length; l--; _o[k[l]] = v) {
+        ;
+      }
+      return _o;
+    };
+    var $V0 = [1, 5];
+    var $V1 = [1, 8];
+    var $V2 = [1, 6];
+    var $V3 = [1, 7];
+    var $V4 = [1, 9];
+    var $V5 = [1, 14];
+    var $V6 = [1, 15];
+    var $V7 = [1, 16];
+    var $V8 = [1, 12];
+    var $V9 = [1, 13];
+    var $Va = [1, 17];
+    var $Vb = [1, 19];
+    var $Vc = [1, 20];
+    var $Vd = [1, 21];
+    var $Ve = [1, 22];
+    var $Vf = [1, 23];
+    var $Vg = [1, 24];
+    var $Vh = [1, 25];
+    var $Vi = [1, 26];
+    var $Vj = [1, 27];
+    var $Vk = [1, 28];
+    var $Vl = [5, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 29, 30];
+    var $Vm = [5, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 29, 30, 32];
+    var $Vn = [5, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 29, 30, 34];
+    var $Vo = [5, 10, 11, 13, 14, 15, 16, 17, 29, 30];
+    var $Vp = [5, 10, 13, 14, 15, 16, 29, 30];
+    var $Vq = [5, 10, 11, 13, 14, 15, 16, 17, 18, 19, 29, 30];
+    var $Vr = [13, 29, 30];
+    var parser = {
+      trace: function trace() {
+      },
+      yy: {},
+      symbols_: {
+        error: 2,
+        expressions: 3,
+        expression: 4,
+        EOF: 5,
+        variableSequence: 6,
+        number: 7,
+        STRING: 8,
+        "&": 9,
+        "=": 10,
+        "+": 11,
+        "(": 12,
+        ")": 13,
+        "<": 14,
+        ">": 15,
+        NOT: 16,
+        "-": 17,
+        "*": 18,
+        "/": 19,
+        "^": 20,
+        FUNCTION: 21,
+        expseq: 22,
+        cell: 23,
+        ABSOLUTE_CELL: 24,
+        RELATIVE_CELL: 25,
+        MIXED_CELL: 26,
+        ":": 27,
+        ARRAY: 28,
+        ";": 29,
+        ",": 30,
+        VARIABLE: 31,
+        DECIMAL: 32,
+        NUMBER: 33,
+        "%": 34,
+        ERROR: 35,
+        $accept: 0,
+        $end: 1
+      },
+      terminals_: {
+        5: "EOF",
+        8: "STRING",
+        9: "&",
+        10: "=",
+        11: "+",
+        12: "(",
+        13: ")",
+        14: "<",
+        15: ">",
+        16: "NOT",
+        17: "-",
+        18: "*",
+        19: "/",
+        20: "^",
+        21: "FUNCTION",
+        24: "ABSOLUTE_CELL",
+        25: "RELATIVE_CELL",
+        26: "MIXED_CELL",
+        27: ":",
+        28: "ARRAY",
+        29: ";",
+        30: ",",
+        31: "VARIABLE",
+        32: "DECIMAL",
+        33: "NUMBER",
+        34: "%",
+        35: "ERROR"
+      },
+      productions_: [0, [3, 2], [4, 1], [4, 1], [4, 1], [4, 3], [4, 3], [4, 3], [4, 3], [4, 4], [4, 4], [4, 4], [4, 3], [4, 3], [4, 3], [4, 3], [4, 3], [4, 3], [4, 3], [4, 2], [4, 2], [4, 3], [4, 4], [4, 1], [4, 1], [4, 2], [23, 1], [23, 1], [23, 1], [23, 3], [23, 3], [23, 3], [23, 3], [23, 3], [23, 3], [23, 3], [23, 3], [23, 3], [22, 1], [22, 1], [22, 3], [22, 3], [6, 1], [6, 3], [7, 1], [7, 3], [7, 2], [2, 1]],
+      performAction: function anonymous(yytext, yyleng, yylineno, yy, yystate, $$, _$) {
+        var $0 = $$.length - 1;
+        switch (yystate) {
+          case 1:
+            return $$[$0 - 1];
+            break;
+          case 2:
+            this.$ = yy.callVariable($$[$0][0]);
+            break;
+          case 3:
+            this.$ = yy.toNumber($$[$0]);
+            break;
+          case 4:
+            this.$ = yy.trimEdges($$[$0]);
+            break;
+          case 5:
+            this.$ = yy.evaluateByOperator("&", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 6:
+            this.$ = yy.evaluateByOperator("=", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 7:
+            this.$ = yy.evaluateByOperator("+", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 8:
+            this.$ = $$[$0 - 1];
+            break;
+          case 9:
+            this.$ = yy.evaluateByOperator("<=", [$$[$0 - 3], $$[$0]]);
+            break;
+          case 10:
+            this.$ = yy.evaluateByOperator(">=", [$$[$0 - 3], $$[$0]]);
+            break;
+          case 11:
+            this.$ = yy.evaluateByOperator("<>", [$$[$0 - 3], $$[$0]]);
+            break;
+          case 12:
+            this.$ = yy.evaluateByOperator("NOT", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 13:
+            this.$ = yy.evaluateByOperator(">", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 14:
+            this.$ = yy.evaluateByOperator("<", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 15:
+            this.$ = yy.evaluateByOperator("-", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 16:
+            this.$ = yy.evaluateByOperator("*", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 17:
+            this.$ = yy.evaluateByOperator("/", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 18:
+            this.$ = yy.evaluateByOperator("^", [$$[$0 - 2], $$[$0]]);
+            break;
+          case 19:
+            var n1 = yy.invertNumber($$[$0]);
+            this.$ = n1;
+            if (isNaN(this.$)) {
+              this.$ = 0;
+            }
+            break;
+          case 20:
+            var n1 = yy.toNumber($$[$0]);
+            this.$ = n1;
+            if (isNaN(this.$)) {
+              this.$ = 0;
+            }
+            break;
+          case 21:
+            this.$ = yy.callFunction($$[$0 - 2]);
+            break;
+          case 22:
+            this.$ = yy.callFunction($$[$0 - 3], $$[$0 - 1]);
+            break;
+          case 26:
+          case 27:
+          case 28:
+            this.$ = yy.cellValue($$[$0]);
+            break;
+          case 29:
+          case 30:
+          case 31:
+          case 32:
+          case 33:
+          case 34:
+          case 35:
+          case 36:
+          case 37:
+            this.$ = yy.rangeValue($$[$0 - 2], $$[$0]);
+            break;
+          case 38:
+          case 42:
+            this.$ = [$$[$0]];
+            break;
+          case 39:
+            this.$ = yy.trimEdges(yytext).split(",");
+            break;
+          case 40:
+          case 41:
+            $$[$0 - 2].push($$[$0]);
+            this.$ = $$[$0 - 2];
+            break;
+          case 43:
+            this.$ = Array.isArray($$[$0 - 2]) ? $$[$0 - 2] : [$$[$0 - 2]];
+            this.$.push($$[$0]);
+            break;
+          case 44:
+            this.$ = $$[$0];
+            break;
+          case 45:
+            this.$ = ($$[$0 - 2] + "." + $$[$0]) * 1;
+            break;
+          case 46:
+            this.$ = $$[$0 - 1] * 0.01;
+            break;
+          case 47:
+            this.$ = yy.throwError($$[$0]);
+            break;
+        }
+      },
+      table: [{
+        2: 11,
+        3: 1,
+        4: 2,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        1: [3]
+      }, {
+        5: [1, 18],
+        9: $Vb,
+        10: $Vc,
+        11: $Vd,
+        14: $Ve,
+        15: $Vf,
+        16: $Vg,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }, o($Vl, [2, 2], {
+        32: [1, 29]
+      }), o($Vl, [2, 3], {
+        34: [1, 30]
+      }), o($Vl, [2, 4]), {
+        2: 11,
+        4: 31,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 32,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 33,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        12: [1, 34]
+      }, o($Vl, [2, 23]), o($Vl, [2, 24], {
+        2: 35,
+        35: $Va
+      }), o($Vm, [2, 42]), o($Vn, [2, 44], {
+        32: [1, 36]
+      }), o($Vl, [2, 26], {
+        27: [1, 37]
+      }), o($Vl, [2, 27], {
+        27: [1, 38]
+      }), o($Vl, [2, 28], {
+        27: [1, 39]
+      }), o([5, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 29, 30, 35], [2, 47]), {
+        1: [2, 1]
+      }, {
+        2: 11,
+        4: 40,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 41,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 42,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 45,
+        6: 3,
+        7: 4,
+        8: $V0,
+        10: [1, 43],
+        11: $V1,
+        12: $V2,
+        15: [1, 44],
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 47,
+        6: 3,
+        7: 4,
+        8: $V0,
+        10: [1, 46],
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 48,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 49,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 50,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 51,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 52,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        31: [1, 53]
+      }, o($Vn, [2, 46]), {
+        9: $Vb,
+        10: $Vc,
+        11: $Vd,
+        13: [1, 54],
+        14: $Ve,
+        15: $Vf,
+        16: $Vg,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }, o($Vo, [2, 19], {
+        9: $Vb,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vo, [2, 20], {
+        9: $Vb,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), {
+        2: 11,
+        4: 57,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        13: [1, 55],
+        17: $V3,
+        21: $V4,
+        22: 56,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        28: [1, 58],
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, o($Vl, [2, 25]), {
+        33: [1, 59]
+      }, {
+        24: [1, 60],
+        25: [1, 61],
+        26: [1, 62]
+      }, {
+        24: [1, 63],
+        25: [1, 64],
+        26: [1, 65]
+      }, {
+        24: [1, 66],
+        25: [1, 67],
+        26: [1, 68]
+      }, o($Vl, [2, 5]), o([5, 10, 13, 29, 30], [2, 6], {
+        9: $Vb,
+        11: $Vd,
+        14: $Ve,
+        15: $Vf,
+        16: $Vg,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vo, [2, 7], {
+        9: $Vb,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), {
+        2: 11,
+        4: 69,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 70,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, o($Vp, [2, 14], {
+        9: $Vb,
+        11: $Vd,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), {
+        2: 11,
+        4: 71,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, o($Vp, [2, 13], {
+        9: $Vb,
+        11: $Vd,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o([5, 10, 13, 16, 29, 30], [2, 12], {
+        9: $Vb,
+        11: $Vd,
+        14: $Ve,
+        15: $Vf,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vo, [2, 15], {
+        9: $Vb,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vq, [2, 16], {
+        9: $Vb,
+        20: $Vk
+      }), o($Vq, [2, 17], {
+        9: $Vb,
+        20: $Vk
+      }), o([5, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 29, 30], [2, 18], {
+        9: $Vb
+      }), o($Vm, [2, 43]), o($Vl, [2, 8]), o($Vl, [2, 21]), {
+        13: [1, 72],
+        29: [1, 73],
+        30: [1, 74]
+      }, o($Vr, [2, 38], {
+        9: $Vb,
+        10: $Vc,
+        11: $Vd,
+        14: $Ve,
+        15: $Vf,
+        16: $Vg,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vr, [2, 39]), o($Vn, [2, 45]), o($Vl, [2, 29]), o($Vl, [2, 30]), o($Vl, [2, 31]), o($Vl, [2, 32]), o($Vl, [2, 33]), o($Vl, [2, 34]), o($Vl, [2, 35]), o($Vl, [2, 36]), o($Vl, [2, 37]), o($Vp, [2, 9], {
+        9: $Vb,
+        11: $Vd,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vp, [2, 11], {
+        9: $Vb,
+        11: $Vd,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vp, [2, 10], {
+        9: $Vb,
+        11: $Vd,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vl, [2, 22]), {
+        2: 11,
+        4: 75,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, {
+        2: 11,
+        4: 76,
+        6: 3,
+        7: 4,
+        8: $V0,
+        11: $V1,
+        12: $V2,
+        17: $V3,
+        21: $V4,
+        23: 10,
+        24: $V5,
+        25: $V6,
+        26: $V7,
+        31: $V8,
+        33: $V9,
+        35: $Va
+      }, o($Vr, [2, 40], {
+        9: $Vb,
+        10: $Vc,
+        11: $Vd,
+        14: $Ve,
+        15: $Vf,
+        16: $Vg,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      }), o($Vr, [2, 41], {
+        9: $Vb,
+        10: $Vc,
+        11: $Vd,
+        14: $Ve,
+        15: $Vf,
+        16: $Vg,
+        17: $Vh,
+        18: $Vi,
+        19: $Vj,
+        20: $Vk
+      })],
+      defaultActions: {
+        18: [2, 1]
+      },
+      parseError: function parseError(str, hash2) {
+        if (hash2.recoverable) {
+          this.trace(str);
+        } else {
+          var error62 = new Error(str);
+          error62.hash = hash2;
+          throw error62;
+        }
+      },
+      parse: function parse4(input2) {
+        var self = this, stack = [0], tstack = [], vstack = [null], lstack = [], table = this.table, yytext = "", yylineno = 0, yyleng = 0, recovering = 0, TERROR = 2, EOF = 1;
+        var args = lstack.slice.call(arguments, 1);
+        var lexer2 = Object.create(this.lexer);
+        var sharedState = {
+          yy: {}
+        };
+        for (var k in this.yy) {
+          if (Object.prototype.hasOwnProperty.call(this.yy, k)) {
+            sharedState.yy[k] = this.yy[k];
+          }
+        }
+        lexer2.setInput(input2, sharedState.yy);
+        sharedState.yy.lexer = lexer2;
+        sharedState.yy.parser = this;
+        if (typeof lexer2.yylloc == "undefined") {
+          lexer2.yylloc = {};
+        }
+        var yyloc = lexer2.yylloc;
+        lstack.push(yyloc);
+        var ranges = lexer2.options && lexer2.options.ranges;
+        if (typeof sharedState.yy.parseError === "function") {
+          this.parseError = sharedState.yy.parseError;
+        } else {
+          this.parseError = Object.getPrototypeOf(this).parseError;
+        }
+        function popStack(n) {
+          stack.length = stack.length - 2 * n;
+          vstack.length = vstack.length - n;
+          lstack.length = lstack.length - n;
+        }
+        var lex = function lex2() {
+          var token;
+          token = lexer2.lex() || EOF;
+          if (typeof token !== "number") {
+            token = self.symbols_[token] || token;
+          }
+          return token;
+        };
+        var symbol2, preErrorSymbol, state, action, a, r, yyval = {}, p, len, newState, expected;
+        while (true) {
+          stackCache = stack;
+          state = stack[stack.length - 1];
+          if (this.defaultActions[state]) {
+            action = this.defaultActions[state];
+          } else {
+            if (symbol2 === null || typeof symbol2 == "undefined") {
+              symbol2 = lex();
+            }
+            action = table[state] && table[state][symbol2];
+          }
+          if (typeof action === "undefined" || !action.length || !action[0]) {
+            var locateNearestErrorRecoveryRule = function locateNearestErrorRecoveryRule2(state2) {
+              var stack_probe = stack.length - 1;
+              var depth = 0;
+              for (; ; ) {
+                if (TERROR.toString() in table[state2]) {
+                  return depth;
+                }
+                if (state2 === 0 || stack_probe < 2) {
+                  return false;
+                }
+                stack_probe -= 2;
+                state2 = stack[stack_probe];
+                ++depth;
+              }
+            };
+            var error_rule_depth;
+            var errStr = "";
+            if (!recovering) {
+              error_rule_depth = locateNearestErrorRecoveryRule(state);
+              expected = [];
+              for (p in table[state]) {
+                if (this.terminals_[p] && p > TERROR) {
+                  expected.push("'" + this.terminals_[p] + "'");
+                }
+              }
+              if (lexer2.showPosition) {
+                errStr = "Parse error on line " + (yylineno + 1) + ":\n" + lexer2.showPosition() + "\nExpecting " + expected.join(", ") + ", got '" + (this.terminals_[symbol2] || symbol2) + "'";
+              } else {
+                errStr = "Parse error on line " + (yylineno + 1) + ": Unexpected " + (symbol2 == EOF ? "end of input" : "'" + (this.terminals_[symbol2] || symbol2) + "'");
+              }
+              this.parseError(errStr, {
+                text: lexer2.match,
+                token: this.terminals_[symbol2] || symbol2,
+                line: lexer2.yylineno,
+                loc: yyloc,
+                expected,
+                recoverable: error_rule_depth !== false
+              });
+            } else if (preErrorSymbol !== EOF) {
+              error_rule_depth = locateNearestErrorRecoveryRule(state);
+            }
+            if (recovering == 3) {
+              if (symbol2 === EOF || preErrorSymbol === EOF) {
+                throw new Error(errStr || "Parsing halted while starting to recover from another error.");
+              }
+              yyleng = lexer2.yyleng;
+              yytext = lexer2.yytext;
+              yylineno = lexer2.yylineno;
+              yyloc = lexer2.yylloc;
+              symbol2 = lex();
+            }
+            if (error_rule_depth === false) {
+              throw new Error(errStr || "Parsing halted. No suitable error recovery rule available.");
+            }
+            popStack(error_rule_depth);
+            preErrorSymbol = symbol2 == TERROR ? null : symbol2;
+            symbol2 = TERROR;
+            state = stack[stack.length - 1];
+            action = table[state] && table[state][TERROR];
+            recovering = 3;
+          }
+          if (action[0] instanceof Array && action.length > 1) {
+            throw new Error("Parse Error: multiple actions possible at state: " + state + ", token: " + symbol2);
+          }
+          switch (action[0]) {
+            case 1:
+              stack.push(symbol2);
+              vstack.push(lexer2.yytext);
+              lstack.push(lexer2.yylloc);
+              stack.push(action[1]);
+              symbol2 = null;
+              if (!preErrorSymbol) {
+                yyleng = lexer2.yyleng;
+                yytext = lexer2.yytext;
+                yylineno = lexer2.yylineno;
+                yyloc = lexer2.yylloc;
+                if (recovering > 0) {
+                  recovering--;
+                }
+              } else {
+                symbol2 = preErrorSymbol;
+                preErrorSymbol = null;
+              }
+              break;
+            case 2:
+              len = this.productions_[action[1]][1];
+              yyval.$ = vstack[vstack.length - len];
+              yyval._$ = {
+                first_line: lstack[lstack.length - (len || 1)].first_line,
+                last_line: lstack[lstack.length - 1].last_line,
+                first_column: lstack[lstack.length - (len || 1)].first_column,
+                last_column: lstack[lstack.length - 1].last_column
+              };
+              if (ranges) {
+                yyval._$.range = [lstack[lstack.length - (len || 1)].range[0], lstack[lstack.length - 1].range[1]];
+              }
+              r = this.performAction.apply(yyval, [yytext, yyleng, yylineno, sharedState.yy, action[1], vstack, lstack].concat(args));
+              if (typeof r !== "undefined") {
+                return r;
+              }
+              if (len) {
+                stack = stack.slice(0, -1 * len * 2);
+                vstack = vstack.slice(0, -1 * len);
+                lstack = lstack.slice(0, -1 * len);
+              }
+              stack.push(this.productions_[action[1]][0]);
+              vstack.push(yyval.$);
+              lstack.push(yyval._$);
+              newState = table[stack[stack.length - 2]][stack[stack.length - 1]];
+              stack.push(newState);
+              break;
+            case 3:
+              return true;
+          }
+        }
+        return true;
+      }
+    };
+    var lexer = /* @__PURE__ */ (function() {
+      var lexer2 = {
+        EOF: 1,
+        parseError: function parseError(str, hash2) {
+          if (this.yy.parser) {
+            this.yy.parser.parseError(str, hash2);
+          } else {
+            throw new Error(str);
+          }
+        },
+        // resets the lexer, sets new input
+        setInput: function setInput(input2, yy) {
+          this.yy = yy || this.yy || {};
+          this._input = input2;
+          this._more = this._backtrack = this.done = false;
+          this.yylineno = this.yyleng = 0;
+          this.yytext = this.matched = this.match = "";
+          this.conditionStack = ["INITIAL"];
+          this.yylloc = {
+            first_line: 1,
+            first_column: 0,
+            last_line: 1,
+            last_column: 0
+          };
+          if (this.options.ranges) {
+            this.yylloc.range = [0, 0];
+          }
+          this.offset = 0;
+          return this;
+        },
+        // consumes and returns one char from the input
+        input: function input2() {
+          var ch = this._input[0];
+          this.yytext += ch;
+          this.yyleng++;
+          this.offset++;
+          this.match += ch;
+          this.matched += ch;
+          var lines2 = ch.match(/(?:\r\n?|\n).*/g);
+          if (lines2) {
+            this.yylineno++;
+            this.yylloc.last_line++;
+          } else {
+            this.yylloc.last_column++;
+          }
+          if (this.options.ranges) {
+            this.yylloc.range[1]++;
+          }
+          this._input = this._input.slice(1);
+          return ch;
+        },
+        // unshifts one char (or a string) into the input
+        unput: function unput(ch) {
+          var len = ch.length;
+          var lines2 = ch.split(/(?:\r\n?|\n)/g);
+          this._input = ch + this._input;
+          this.yytext = this.yytext.substr(0, this.yytext.length - len);
+          this.offset -= len;
+          var oldLines = this.match.split(/(?:\r\n?|\n)/g);
+          this.match = this.match.substr(0, this.match.length - 1);
+          this.matched = this.matched.substr(0, this.matched.length - 1);
+          if (lines2.length - 1) {
+            this.yylineno -= lines2.length - 1;
+          }
+          var r = this.yylloc.range;
+          this.yylloc = {
+            first_line: this.yylloc.first_line,
+            last_line: this.yylineno + 1,
+            first_column: this.yylloc.first_column,
+            last_column: lines2 ? (lines2.length === oldLines.length ? this.yylloc.first_column : 0) + oldLines[oldLines.length - lines2.length].length - lines2[0].length : this.yylloc.first_column - len
+          };
+          if (this.options.ranges) {
+            this.yylloc.range = [r[0], r[0] + this.yyleng - len];
+          }
+          this.yyleng = this.yytext.length;
+          return this;
+        },
+        // When called from action, caches matched text and appends it on next action
+        more: function more() {
+          this._more = true;
+          return this;
+        },
+        // When called from action, signals the lexer that this rule fails to match the input, so the next matching rule (regex) should be tested instead.
+        reject: function reject() {
+          if (this.options.backtrack_lexer) {
+            this._backtrack = true;
+          } else {
+            return this.parseError("Lexical error on line " + (this.yylineno + 1) + ". You can only invoke reject() in the lexer when the lexer is of the backtracking persuasion (options.backtrack_lexer = true).\n" + this.showPosition(), {
+              text: "",
+              token: null,
+              line: this.yylineno
+            });
+          }
+          return this;
+        },
+        // retain first n characters of the match
+        less: function less(n) {
+          this.unput(this.match.slice(n));
+        },
+        // displays already matched input, i.e. for error messages
+        pastInput: function pastInput() {
+          var past = this.matched.substr(0, this.matched.length - this.match.length);
+          return (past.length > 20 ? "..." : "") + past.substr(-20).replace(/\n/g, "");
+        },
+        // displays upcoming input, i.e. for error messages
+        upcomingInput: function upcomingInput() {
+          var next = this.match;
+          if (next.length < 20) {
+            next += this._input.substr(0, 20 - next.length);
+          }
+          return (next.substr(0, 20) + (next.length > 20 ? "..." : "")).replace(/\n/g, "");
+        },
+        // displays the character position where the lexing error occurred, i.e. for error messages
+        showPosition: function showPosition() {
+          var pre = this.pastInput();
+          var c = new Array(pre.length + 1).join("-");
+          return pre + this.upcomingInput() + "\n" + c + "^";
+        },
+        // test the lexed token: return FALSE when not a match, otherwise return token
+        test_match: function test_match(match, indexed_rule) {
+          var token, lines2, backup;
+          if (this.options.backtrack_lexer) {
+            backup = {
+              yylineno: this.yylineno,
+              yylloc: {
+                first_line: this.yylloc.first_line,
+                last_line: this.last_line,
+                first_column: this.yylloc.first_column,
+                last_column: this.yylloc.last_column
+              },
+              yytext: this.yytext,
+              match: this.match,
+              matches: this.matches,
+              matched: this.matched,
+              yyleng: this.yyleng,
+              offset: this.offset,
+              _more: this._more,
+              _input: this._input,
+              yy: this.yy,
+              conditionStack: this.conditionStack.slice(0),
+              done: this.done
+            };
+            if (this.options.ranges) {
+              backup.yylloc.range = this.yylloc.range.slice(0);
+            }
+          }
+          lines2 = match[0].match(/(?:\r\n?|\n).*/g);
+          if (lines2) {
+            this.yylineno += lines2.length;
+          }
+          this.yylloc = {
+            first_line: this.yylloc.last_line,
+            last_line: this.yylineno + 1,
+            first_column: this.yylloc.last_column,
+            last_column: lines2 ? lines2[lines2.length - 1].length - lines2[lines2.length - 1].match(/\r?\n?/)[0].length : this.yylloc.last_column + match[0].length
+          };
+          this.yytext += match[0];
+          this.match += match[0];
+          this.matches = match;
+          this.yyleng = this.yytext.length;
+          if (this.options.ranges) {
+            this.yylloc.range = [this.offset, this.offset += this.yyleng];
+          }
+          this._more = false;
+          this._backtrack = false;
+          this._input = this._input.slice(match[0].length);
+          this.matched += match[0];
+          token = this.performAction.call(this, this.yy, this, indexed_rule, this.conditionStack[this.conditionStack.length - 1]);
+          if (this.done && this._input) {
+            this.done = false;
+          }
+          if (token) {
+            return token;
+          } else if (this._backtrack) {
+            for (var k in backup) {
+              this[k] = backup[k];
+            }
+            return false;
+          }
+          return false;
+        },
+        // return next match in input
+        next: function next() {
+          if (this.done) {
+            return this.EOF;
+          }
+          if (!this._input) {
+            this.done = true;
+          }
+          var token, match, tempMatch, index;
+          if (!this._more) {
+            this.yytext = "";
+            this.match = "";
+          }
+          var rules = this._currentRules();
+          for (var i = 0; i < rules.length; i++) {
+            tempMatch = this._input.match(this.rules[rules[i]]);
+            if (tempMatch && (!match || tempMatch[0].length > match[0].length)) {
+              match = tempMatch;
+              index = i;
+              var stackLen = stackCache.length;
+              if (rules[i] === 8 && match[0].match(NUMONLY) && !(match.input.slice(match[0].length)[0] === ":" || stackLen > 3 && stackCache[stackLen - 4] === 25 && stackCache[stackLen - 2] === 27)) {
+                match = false;
+                continue;
+              }
+              if (this.options.backtrack_lexer) {
+                token = this.test_match(tempMatch, rules[i]);
+                if (token !== false) {
+                  return token;
+                } else if (this._backtrack) {
+                  match = false;
+                  continue;
+                } else {
+                  return false;
+                }
+              } else if (!this.options.flex) {
+                break;
+              }
+            }
+          }
+          if (match) {
+            token = this.test_match(match, rules[index]);
+            if (token !== false) {
+              return token;
+            }
+            return false;
+          }
+          if (this._input === "") {
+            return this.EOF;
+          } else {
+            return this.parseError("Lexical error on line " + (this.yylineno + 1) + ". Unrecognized text.\n" + this.showPosition(), {
+              text: "",
+              token: null,
+              line: this.yylineno
+            });
+          }
+        },
+        // return next match that has a token
+        lex: function lex() {
+          var r = this.next();
+          if (r) {
+            return r;
+          } else {
+            return this.lex();
+          }
+        },
+        // activates a new lexer condition state (pushes the new lexer condition state onto the condition stack)
+        begin: function begin2(condition) {
+          this.conditionStack.push(condition);
+        },
+        // pop the previously active lexer condition state off the condition stack
+        popState: function popState() {
+          var n = this.conditionStack.length - 1;
+          if (n > 0) {
+            return this.conditionStack.pop();
+          } else {
+            return this.conditionStack[0];
+          }
+        },
+        // produce the lexer rule set which is active for the currently active lexer condition state
+        _currentRules: function _currentRules() {
+          if (this.conditionStack.length && this.conditionStack[this.conditionStack.length - 1]) {
+            return this.conditions[this.conditionStack[this.conditionStack.length - 1]].rules;
+          } else {
+            return this.conditions["INITIAL"].rules;
+          }
+        },
+        // return the currently active lexer condition state; when an index argument is provided it produces the N-th previous condition state, if available
+        topState: function topState(n) {
+          n = this.conditionStack.length - 1 - Math.abs(n || 0);
+          if (n >= 0) {
+            return this.conditionStack[n];
+          } else {
+            return "INITIAL";
+          }
+        },
+        // alias for begin(condition)
+        pushState: function pushState(condition) {
+          this.begin(condition);
+        },
+        // return the number of states currently on the stack
+        stateStackSize: function stateStackSize() {
+          return this.conditionStack.length;
+        },
+        options: {},
+        performAction: function anonymous(yy, yy_, $avoiding_name_collisions, YY_START) {
+          var YYSTATE = YY_START;
+          switch ($avoiding_name_collisions) {
+            case 0:
+              break;
+            case 1:
+              return 8;
+              break;
+            case 2:
+              return 8;
+              break;
+            case 3:
+              return 21;
+              break;
+            case 4:
+              return 35;
+              break;
+            case 5:
+              return 24;
+              break;
+            case 6:
+              return 26;
+              break;
+            case 7:
+              return 26;
+              break;
+            case 8:
+              return 25;
+              break;
+            case 9:
+              return 21;
+              break;
+            case 10:
+              return 31;
+              break;
+            case 11:
+              return 31;
+              break;
+            case 12:
+              return 33;
+              break;
+            case 13:
+              return 28;
+              break;
+            case 14:
+              return 9;
+              break;
+            case 15:
+              return " ";
+              break;
+            case 16:
+              return 32;
+              break;
+            case 17:
+              return 27;
+              break;
+            case 18:
+              return 29;
+              break;
+            case 19:
+              return 30;
+              break;
+            case 20:
+              return 18;
+              break;
+            case 21:
+              return 19;
+              break;
+            case 22:
+              return 17;
+              break;
+            case 23:
+              return 11;
+              break;
+            case 24:
+              return 20;
+              break;
+            case 25:
+              return 12;
+              break;
+            case 26:
+              return 13;
+              break;
+            case 27:
+              return 15;
+              break;
+            case 28:
+              return 14;
+              break;
+            case 29:
+              return 16;
+              break;
+            case 30:
+              return '"';
+              break;
+            case 31:
+              return "'";
+              break;
+            case 32:
+              return "!";
+              break;
+            case 33:
+              return 10;
+              break;
+            case 34:
+              return 34;
+              break;
+            case 35:
+              return "#";
+              break;
+            case 36:
+              return 5;
+              break;
+          }
+        },
+        rules: [/^(?:\s+)/, /^(?:"(\\["]|[^"])*")/, /^(?:'(\\[']|[^'])*'[^'!])/, /^(?:[A-Za-z]{1,}[A-Za-z_0-9\.]+(?=[(]))/, /^(?:#[A-Z0-9\/]+(!|\?)?)/, ABSOLUTE_CELL, MIXED_CELL_COL, MIXED_CELL_ROW, RELATIVE_CELL, /^(?:[A-Za-z\.]+(?=[(]))/, /^(?:[A-Za-z]{1,}[A-Za-z_0-9]+)/, /^(?:[A-Za-z_]+)/, /^(?:[0-9]+)/, /^(?:\[(.*)?\])/, /^(?:&)/, /^(?: )/, /^(?:[.])/, /^(?::)/, /^(?:;)/, /^(?:,)/, /^(?:\*)/, /^(?:\/)/, /^(?:-)/, /^(?:\+)/, /^(?:\^)/, /^(?:\()/, /^(?:\))/, /^(?:>)/, /^(?:<)/, /^(?:NOT\b)/, /^(?:")/, /^(?:')/, /^(?:!)/, /^(?:=)/, /^(?:%)/, /^(?:[#])/, /^(?:$)/],
+        conditions: {
+          INITIAL: {
+            rules: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36],
+            inclusive: true
+          }
+        }
+      };
+      return lexer2;
+    })();
+    parser.lexer = lexer;
+    function Parser3() {
+      this.yy = {};
+    }
+    Parser3.prototype = parser;
+    parser.Parser = Parser3;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/helper/string.js
+var require_string = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/helper/string.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.trimEdges = trimEdges;
+    function trimEdges(string4) {
+      var margin = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 1;
+      string4 = string4.substring(margin, string4.length - margin);
+      return string4;
+    }
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/helper/cell.js
+var require_cell = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/helper/cell.js"(exports) {
+    "use strict";
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports.columnIndexToLabel = columnIndexToLabel;
+    exports.columnLabelToIndex = columnLabelToIndex;
+    exports.extractLabel = extractLabel;
+    exports.rowIndexToLabel = rowIndexToLabel;
+    exports.rowLabelToIndex = rowLabelToIndex;
+    exports.toLabel = toLabel;
+    function _slicedToArray(arr, i) {
+      return _arrayWithHoles(arr) || _iterableToArrayLimit(arr, i) || _unsupportedIterableToArray(arr, i) || _nonIterableRest();
+    }
+    function _nonIterableRest() {
+      throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+    }
+    function _unsupportedIterableToArray(o, minLen) {
+      if (!o) return;
+      if (typeof o === "string") return _arrayLikeToArray(o, minLen);
+      var n = Object.prototype.toString.call(o).slice(8, -1);
+      if (n === "Object" && o.constructor) n = o.constructor.name;
+      if (n === "Map" || n === "Set") return Array.from(o);
+      if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray(o, minLen);
+    }
+    function _arrayLikeToArray(arr, len) {
+      if (len == null || len > arr.length) len = arr.length;
+      for (var i = 0, arr2 = new Array(len); i < len; i++) {
+        arr2[i] = arr[i];
+      }
+      return arr2;
+    }
+    function _iterableToArrayLimit(arr, i) {
+      var _i = arr == null ? null : typeof Symbol !== "undefined" && arr[Symbol.iterator] || arr["@@iterator"];
+      if (_i == null) return;
+      var _arr = [];
+      var _n = true;
+      var _d = false;
+      var _s, _e;
+      try {
+        for (_i = _i.call(arr); !(_n = (_s = _i.next()).done); _n = true) {
+          _arr.push(_s.value);
+          if (i && _arr.length === i) break;
+        }
+      } catch (err) {
+        _d = true;
+        _e = err;
+      } finally {
+        try {
+          if (!_n && _i["return"] != null) _i["return"]();
+        } finally {
+          if (_d) throw _e;
+        }
+      }
+      return _arr;
+    }
+    function _arrayWithHoles(arr) {
+      if (Array.isArray(arr)) return arr;
+    }
+    function rowLabelToIndex(label) {
+      var result = parseInt(label, 10);
+      if (isNaN(result)) {
+        result = -1;
+      } else {
+        result = Math.max(result - 1, -1);
+      }
+      return result;
+    }
+    function rowIndexToLabel(row) {
+      var result = "";
+      if (row >= 0) {
+        result = "".concat(row + 1);
+      }
+      return result;
+    }
+    var COLUMN_LABEL_BASE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    var COLUMN_LABEL_BASE_LENGTH = COLUMN_LABEL_BASE.length;
+    function columnLabelToIndex(label) {
+      var result = 0;
+      if (typeof label === "string") {
+        label = label.toUpperCase();
+        for (var i = 0, j = label.length - 1; i < label.length; i += 1, j -= 1) {
+          result += Math.pow(COLUMN_LABEL_BASE_LENGTH, j) * (COLUMN_LABEL_BASE.indexOf(label[i]) + 1);
+        }
+      }
+      --result;
+      return result;
+    }
+    function columnIndexToLabel(column) {
+      var result = "";
+      while (column >= 0) {
+        result = String.fromCharCode(column % COLUMN_LABEL_BASE_LENGTH + 97) + result;
+        column = Math.floor(column / COLUMN_LABEL_BASE_LENGTH) - 1;
+      }
+      return result.toUpperCase();
+    }
+    var simpleSheetName = "[\\p{L}\\p{N}\\p{M}_.]+";
+    var quotedSheetName = "'(?:(?!').|'')*'";
+    var sheetNameRegexp = "(".concat(simpleSheetName, "|").concat(quotedSheetName, ")!");
+    var LABEL_EXTRACT_REGEXP = new RegExp("^(?:".concat(sheetNameRegexp, ")?([$])?([A-Za-z]*)([$])?([0-9]*)$"), "u");
+    function extractLabel(label) {
+      if (typeof label !== "string" || !LABEL_EXTRACT_REGEXP.test(label)) {
+        return [];
+      }
+      var _label$match = label.match(LABEL_EXTRACT_REGEXP), _label$match2 = _slicedToArray(_label$match, 6), sheetNameStr = _label$match2[1], columnAbs = _label$match2[2], column = _label$match2[3].toUpperCase(), rowAbs = _label$match2[4], row = _label$match2[5];
+      if (column == null && row == null) return [];
+      var sheetName2 = sheetNameStr == null ? null : sheetNameStr.replace(/^'|'$/g, "").replace(/''/g, "'");
+      return [{
+        index: rowLabelToIndex(row),
+        label: row,
+        isAbsolute: rowAbs === "$"
+      }, {
+        index: columnLabelToIndex(column),
+        label: column,
+        isAbsolute: columnAbs === "$"
+      }, sheetName2];
+    }
+    function toLabel(row, column) {
+      var rowLabel = (row.isAbsolute ? "$" : "") + rowIndexToLabel(row.index);
+      var columnLabel = (column.isAbsolute ? "$" : "") + columnIndexToLabel(column.index);
+      return columnLabel + rowLabel;
+    }
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/parser.js
+var require_parser = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/parser.js"(exports) {
+    "use strict";
+    function _typeof(obj) {
+      "@babel/helpers - typeof";
+      return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(obj2) {
+        return typeof obj2;
+      } : function(obj2) {
+        return obj2 && "function" == typeof Symbol && obj2.constructor === Symbol && obj2 !== Symbol.prototype ? "symbol" : typeof obj2;
+      }, _typeof(obj);
+    }
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    exports["default"] = void 0;
+    var _tinyEmitter = _interopRequireDefault(require_tiny_emitter());
+    var _evaluateByOperator = _interopRequireDefault(require_evaluate_by_operator());
+    var _grammarParser = require_grammar_parser();
+    var _string2 = require_string();
+    var _number2 = require_number();
+    var _error = _interopRequireWildcard(require_error());
+    var _cell = require_cell();
+    function _getRequireWildcardCache(nodeInterop) {
+      if (typeof WeakMap !== "function") return null;
+      var cacheBabelInterop = /* @__PURE__ */ new WeakMap();
+      var cacheNodeInterop = /* @__PURE__ */ new WeakMap();
+      return (_getRequireWildcardCache = function _getRequireWildcardCache2(nodeInterop2) {
+        return nodeInterop2 ? cacheNodeInterop : cacheBabelInterop;
+      })(nodeInterop);
+    }
+    function _interopRequireWildcard(obj, nodeInterop) {
+      if (!nodeInterop && obj && obj.__esModule) {
+        return obj;
+      }
+      if (obj === null || _typeof(obj) !== "object" && typeof obj !== "function") {
+        return { "default": obj };
+      }
+      var cache = _getRequireWildcardCache(nodeInterop);
+      if (cache && cache.has(obj)) {
+        return cache.get(obj);
+      }
+      var newObj = {};
+      var hasPropertyDescriptor = Object.defineProperty && Object.getOwnPropertyDescriptor;
+      for (var key in obj) {
+        if (key !== "default" && Object.prototype.hasOwnProperty.call(obj, key)) {
+          var desc = hasPropertyDescriptor ? Object.getOwnPropertyDescriptor(obj, key) : null;
+          if (desc && (desc.get || desc.set)) {
+            Object.defineProperty(newObj, key, desc);
+          } else {
+            newObj[key] = obj[key];
+          }
+        }
+      }
+      newObj["default"] = obj;
+      if (cache) {
+        cache.set(obj, newObj);
+      }
+      return newObj;
+    }
+    function _interopRequireDefault(obj) {
+      return obj && obj.__esModule ? obj : { "default": obj };
+    }
+    function _slicedToArray(arr, i) {
+      return _arrayWithHoles(arr) || _iterableToArrayLimit(arr, i) || _unsupportedIterableToArray(arr, i) || _nonIterableRest();
+    }
+    function _nonIterableRest() {
+      throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+    }
+    function _unsupportedIterableToArray(o, minLen) {
+      if (!o) return;
+      if (typeof o === "string") return _arrayLikeToArray(o, minLen);
+      var n = Object.prototype.toString.call(o).slice(8, -1);
+      if (n === "Object" && o.constructor) n = o.constructor.name;
+      if (n === "Map" || n === "Set") return Array.from(o);
+      if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray(o, minLen);
+    }
+    function _arrayLikeToArray(arr, len) {
+      if (len == null || len > arr.length) len = arr.length;
+      for (var i = 0, arr2 = new Array(len); i < len; i++) {
+        arr2[i] = arr[i];
+      }
+      return arr2;
+    }
+    function _iterableToArrayLimit(arr, i) {
+      var _i = arr == null ? null : typeof Symbol !== "undefined" && arr[Symbol.iterator] || arr["@@iterator"];
+      if (_i == null) return;
+      var _arr = [];
+      var _n = true;
+      var _d = false;
+      var _s, _e;
+      try {
+        for (_i = _i.call(arr); !(_n = (_s = _i.next()).done); _n = true) {
+          _arr.push(_s.value);
+          if (i && _arr.length === i) break;
+        }
+      } catch (err) {
+        _d = true;
+        _e = err;
+      } finally {
+        try {
+          if (!_n && _i["return"] != null) _i["return"]();
+        } finally {
+          if (_d) throw _e;
+        }
+      }
+      return _arr;
+    }
+    function _arrayWithHoles(arr) {
+      if (Array.isArray(arr)) return arr;
+    }
+    function _classCallCheck(instance, Constructor) {
+      if (!(instance instanceof Constructor)) {
+        throw new TypeError("Cannot call a class as a function");
+      }
+    }
+    function _defineProperties(target2, props) {
+      for (var i = 0; i < props.length; i++) {
+        var descriptor = props[i];
+        descriptor.enumerable = descriptor.enumerable || false;
+        descriptor.configurable = true;
+        if ("value" in descriptor) descriptor.writable = true;
+        Object.defineProperty(target2, descriptor.key, descriptor);
+      }
+    }
+    function _createClass(Constructor, protoProps, staticProps) {
+      if (protoProps) _defineProperties(Constructor.prototype, protoProps);
+      if (staticProps) _defineProperties(Constructor, staticProps);
+      Object.defineProperty(Constructor, "prototype", { writable: false });
+      return Constructor;
+    }
+    function _inherits(subClass, superClass) {
+      if (typeof superClass !== "function" && superClass !== null) {
+        throw new TypeError("Super expression must either be null or a function");
+      }
+      subClass.prototype = Object.create(superClass && superClass.prototype, { constructor: { value: subClass, writable: true, configurable: true } });
+      Object.defineProperty(subClass, "prototype", { writable: false });
+      if (superClass) _setPrototypeOf(subClass, superClass);
+    }
+    function _setPrototypeOf(o, p) {
+      _setPrototypeOf = Object.setPrototypeOf || function _setPrototypeOf2(o2, p2) {
+        o2.__proto__ = p2;
+        return o2;
+      };
+      return _setPrototypeOf(o, p);
+    }
+    function _createSuper(Derived) {
+      var hasNativeReflectConstruct = _isNativeReflectConstruct();
+      return function _createSuperInternal() {
+        var Super = _getPrototypeOf(Derived), result;
+        if (hasNativeReflectConstruct) {
+          var NewTarget = _getPrototypeOf(this).constructor;
+          result = Reflect.construct(Super, arguments, NewTarget);
+        } else {
+          result = Super.apply(this, arguments);
+        }
+        return _possibleConstructorReturn(this, result);
+      };
+    }
+    function _possibleConstructorReturn(self, call) {
+      if (call && (_typeof(call) === "object" || typeof call === "function")) {
+        return call;
+      } else if (call !== void 0) {
+        throw new TypeError("Derived constructors may only return object or undefined");
+      }
+      return _assertThisInitialized(self);
+    }
+    function _assertThisInitialized(self) {
+      if (self === void 0) {
+        throw new ReferenceError("this hasn't been initialised - super() hasn't been called");
+      }
+      return self;
+    }
+    function _isNativeReflectConstruct() {
+      if (typeof Reflect === "undefined" || !Reflect.construct) return false;
+      if (Reflect.construct.sham) return false;
+      if (typeof Proxy === "function") return true;
+      try {
+        Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {
+        }));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    function _getPrototypeOf(o) {
+      _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf : function _getPrototypeOf2(o2) {
+        return o2.__proto__ || Object.getPrototypeOf(o2);
+      };
+      return _getPrototypeOf(o);
+    }
+    var Parser3 = /* @__PURE__ */ (function(_Emitter) {
+      _inherits(Parser4, _Emitter);
+      var _super = _createSuper(Parser4);
+      function Parser4() {
+        var _this;
+        _classCallCheck(this, Parser4);
+        _this = _super.call(this);
+        _this.parser = new _grammarParser.Parser();
+        _this.parser.yy = {
+          toNumber: _number2.toNumber,
+          trimEdges: _string2.trimEdges,
+          invertNumber: _number2.invertNumber,
+          throwError: function throwError(errorName) {
+            return _this._throwError(errorName);
+          },
+          callVariable: function callVariable(variable) {
+            return _this._callVariable(variable);
+          },
+          evaluateByOperator: _evaluateByOperator["default"],
+          callFunction: function callFunction(name3, params) {
+            return _this._callFunction(name3, params);
+          },
+          cellValue: function cellValue2(value) {
+            return _this._callCellValue(value);
+          },
+          rangeValue: function rangeValue(start, end) {
+            return _this._callRangeValue(start, end);
+          }
+        };
+        _this.variables = /* @__PURE__ */ Object.create(null);
+        _this.functions = /* @__PURE__ */ Object.create(null);
+        _this.options = /* @__PURE__ */ Object.create(null);
+        _this.setVariable("TRUE", true).setVariable("FALSE", false).setVariable("NULL", null);
+        return _this;
+      }
+      _createClass(Parser4, [{
+        key: "parse",
+        value: function parse4(expression, options) {
+          var result = null;
+          var error62 = null;
+          this.options = options;
+          try {
+            if (expression === "") {
+              result = "";
+            } else {
+              result = this.parser.parse(expression);
+            }
+          } catch (ex) {
+            var message = (0, _error["default"])(ex.message);
+            if (message) {
+              error62 = message;
+            } else {
+              error62 = (0, _error["default"])(_error.ERROR);
+            }
+          }
+          if (result instanceof Error) {
+            error62 = (0, _error["default"])(result.message) || (0, _error["default"])(_error.ERROR);
+            result = null;
+          }
+          return {
+            error: error62,
+            result
+          };
+        }
+        /**
+         * Set predefined variable name which can be visible while parsing formula expression.
+         *
+         * @param {String} name Variable name.
+         * @param {*} value Variable value.
+         * @returns {Parser}
+         */
+      }, {
+        key: "setVariable",
+        value: function setVariable(name3, value) {
+          this.variables[name3] = value;
+          return this;
+        }
+        /**
+         * Get variable name.
+         *
+         * @param {String} name Variable name.
+         * @returns {*}
+         */
+      }, {
+        key: "getVariable",
+        value: function getVariable(name3) {
+          return this.variables[name3];
+        }
+        /**
+         * Retrieve variable value by its name.
+         *
+         * @param name Variable name.
+         * @returns {*}
+         * @private
+         */
+      }, {
+        key: "_callVariable",
+        value: function _callVariable(name3) {
+          var value = this.getVariable(name3);
+          this.emit("callVariable", name3, function(newValue) {
+            if (newValue !== void 0) {
+              value = newValue;
+            }
+          });
+          if (value === void 0) {
+            throw Error(_error.ERROR_NAME);
+          }
+          return value;
+        }
+        /**
+         * Set custom function which can be visible while parsing formula expression.
+         *
+         * @param {String} name Custom function name.
+         * @param {Function} fn Custom function.
+         * @returns {Parser}
+         */
+      }, {
+        key: "setFunction",
+        value: function setFunction(name3, fn) {
+          this.functions[name3] = fn;
+          return this;
+        }
+        /**
+         * Get custom function.
+         *
+         * @param {String} name Custom function name.
+         * @returns {*}
+         */
+      }, {
+        key: "getFunction",
+        value: function getFunction(name3) {
+          return this.functions[name3];
+        }
+        /**
+         * Call function with provided params.
+         *
+         * @param name Function name.
+         * @param params Function params.
+         * @returns {*}
+         * @private
+         */
+      }, {
+        key: "_callFunction",
+        value: function _callFunction(name3) {
+          var params = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : [];
+          var fn = this.getFunction(name3);
+          var value;
+          if (fn) {
+            value = fn(params);
+          }
+          this.emit("callFunction", name3, params, function(newValue) {
+            if (newValue !== void 0) {
+              value = newValue;
+            }
+          });
+          return value === void 0 ? (0, _evaluateByOperator["default"])(name3, params) : value;
+        }
+        /**
+         * Retrieve value by its label (`B3`, `B$3`, `B$3`, `$B$3`).
+         *
+         * @param {String} label Coordinates.
+         * @returns {*}
+         * @private
+         */
+      }, {
+        key: "_callCellValue",
+        value: function _callCellValue(label) {
+          var _extractLabel = (0, _cell.extractLabel)(label), _extractLabel2 = _slicedToArray(_extractLabel, 3), row = _extractLabel2[0], column = _extractLabel2[1], sheetName2 = _extractLabel2[2];
+          if ((column === null || column === void 0 ? void 0 : column.index) === -1) {
+            if (row.isAbsolute || column.isAbsolute) {
+              throw Error(_error.ERROR_NAME);
+            }
+            return row.index + 1;
+          } else if ((row === null || row === void 0 ? void 0 : row.index) === -1) {
+            throw Error(_error.ERROR_NAME);
+          }
+          var value = void 0;
+          this.emit("callCellValue", {
+            label,
+            row,
+            column,
+            sheetName: sheetName2
+          }, this.options, function(_value) {
+            value = _value;
+          });
+          return value;
+        }
+        /**
+         * Retrieve value by its label (`B3:A1`, `B$3:A1`, `B$3:$A1`, `$B$3:A$1`).
+         *
+         * @param {String} startLabel Coordinates of the first cell.
+         * @param {String} endLabel Coordinates of the last cell.
+         * @returns {Array} Returns an array of mixed values.
+         * @private
+         */
+      }, {
+        key: "_callRangeValue",
+        value: function _callRangeValue(startLabel, endLabel) {
+          var _extractLabel3 = (0, _cell.extractLabel)(startLabel), _extractLabel4 = _slicedToArray(_extractLabel3, 3), startRow = _extractLabel4[0], startColumn = _extractLabel4[1], startSheetName = _extractLabel4[2];
+          var _extractLabel5 = (0, _cell.extractLabel)(endLabel), _extractLabel6 = _slicedToArray(_extractLabel5, 3), endRow = _extractLabel6[0], endColumn = _extractLabel6[1], endSheetName = _extractLabel6[2];
+          if (endSheetName != null && startSheetName != endSheetName) {
+            throw Error(_error.ERROR_VALUE);
+          }
+          var startCell = {};
+          var endCell = {};
+          startCell.sheetName = startSheetName;
+          if (startRow.index <= endRow.index) {
+            startCell.row = startRow;
+            endCell.row = endRow;
+          } else {
+            startCell.row = endRow;
+            endCell.row = startRow;
+          }
+          if (startColumn.index <= endColumn.index) {
+            startCell.column = startColumn;
+            endCell.column = endColumn;
+          } else {
+            startCell.column = endColumn;
+            endCell.column = startColumn;
+          }
+          startCell.label = (0, _cell.toLabel)(startCell.row, startCell.column);
+          endCell.label = (0, _cell.toLabel)(endCell.row, endCell.column);
+          var value = [];
+          this.emit("callRangeValue", startCell, endCell, this.options, function() {
+            var _value = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : [];
+            value = _value;
+          });
+          return value;
+        }
+        /**
+         * Try to throw error by its name.
+         *
+         * @param {String} errorName Error name.
+         * @returns {String}
+         * @private
+         */
+      }, {
+        key: "_throwError",
+        value: function _throwError(errorName) {
+          if ((0, _error.isValidStrict)(errorName)) {
+            throw Error(errorName);
+          }
+          throw Error(_error.ERROR);
+        }
+      }]);
+      return Parser4;
+    })(_tinyEmitter["default"]);
+    var _default3 = Parser3;
+    exports["default"] = _default3;
+  }
+});
+
+// ../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/index.js
+var require_lib = __commonJS({
+  "../../../../node_modules/.pnpm/@fortune-sheet+formula-pars_ba9ef75e7f6e0a852be9c4ad800e383d/node_modules/@fortune-sheet/formula-parser/lib/index.js"(exports) {
+    "use strict";
+    function _typeof(obj) {
+      "@babel/helpers - typeof";
+      return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(obj2) {
+        return typeof obj2;
+      } : function(obj2) {
+        return obj2 && "function" == typeof Symbol && obj2.constructor === Symbol && obj2 !== Symbol.prototype ? "symbol" : typeof obj2;
+      }, _typeof(obj);
+    }
+    Object.defineProperty(exports, "__esModule", {
+      value: true
+    });
+    Object.defineProperty(exports, "ERROR", {
+      enumerable: true,
+      get: function get() {
+        return _error.ERROR;
+      }
+    });
+    Object.defineProperty(exports, "ERROR_DIV_ZERO", {
+      enumerable: true,
+      get: function get() {
+        return _error.ERROR_DIV_ZERO;
+      }
+    });
+    Object.defineProperty(exports, "ERROR_NAME", {
+      enumerable: true,
+      get: function get() {
+        return _error.ERROR_NAME;
+      }
+    });
+    Object.defineProperty(exports, "ERROR_NOT_AVAILABLE", {
+      enumerable: true,
+      get: function get() {
+        return _error.ERROR_NOT_AVAILABLE;
+      }
+    });
+    Object.defineProperty(exports, "ERROR_NULL", {
+      enumerable: true,
+      get: function get() {
+        return _error.ERROR_NULL;
+      }
+    });
+    Object.defineProperty(exports, "ERROR_NUM", {
+      enumerable: true,
+      get: function get() {
+        return _error.ERROR_NUM;
+      }
+    });
+    Object.defineProperty(exports, "ERROR_REF", {
+      enumerable: true,
+      get: function get() {
+        return _error.ERROR_REF;
+      }
+    });
+    Object.defineProperty(exports, "ERROR_VALUE", {
+      enumerable: true,
+      get: function get() {
+        return _error.ERROR_VALUE;
+      }
+    });
+    Object.defineProperty(exports, "Parser", {
+      enumerable: true,
+      get: function get() {
+        return _parser["default"];
+      }
+    });
+    Object.defineProperty(exports, "SUPPORTED_FORMULAS", {
+      enumerable: true,
+      get: function get() {
+        return _supportedFormulas["default"];
+      }
+    });
+    Object.defineProperty(exports, "columnIndexToLabel", {
+      enumerable: true,
+      get: function get() {
+        return _cell.columnIndexToLabel;
+      }
+    });
+    Object.defineProperty(exports, "columnLabelToIndex", {
+      enumerable: true,
+      get: function get() {
+        return _cell.columnLabelToIndex;
+      }
+    });
+    Object.defineProperty(exports, "error", {
+      enumerable: true,
+      get: function get() {
+        return _error["default"];
+      }
+    });
+    Object.defineProperty(exports, "extractLabel", {
+      enumerable: true,
+      get: function get() {
+        return _cell.extractLabel;
+      }
+    });
+    Object.defineProperty(exports, "rowIndexToLabel", {
+      enumerable: true,
+      get: function get() {
+        return _cell.rowIndexToLabel;
+      }
+    });
+    Object.defineProperty(exports, "rowLabelToIndex", {
+      enumerable: true,
+      get: function get() {
+        return _cell.rowLabelToIndex;
+      }
+    });
+    Object.defineProperty(exports, "toLabel", {
+      enumerable: true,
+      get: function get() {
+        return _cell.toLabel;
+      }
+    });
+    var _parser = _interopRequireDefault(require_parser());
+    var _supportedFormulas = _interopRequireDefault(require_supported_formulas());
+    var _error = _interopRequireWildcard(require_error());
+    var _cell = require_cell();
+    function _getRequireWildcardCache(nodeInterop) {
+      if (typeof WeakMap !== "function") return null;
+      var cacheBabelInterop = /* @__PURE__ */ new WeakMap();
+      var cacheNodeInterop = /* @__PURE__ */ new WeakMap();
+      return (_getRequireWildcardCache = function _getRequireWildcardCache2(nodeInterop2) {
+        return nodeInterop2 ? cacheNodeInterop : cacheBabelInterop;
+      })(nodeInterop);
+    }
+    function _interopRequireWildcard(obj, nodeInterop) {
+      if (!nodeInterop && obj && obj.__esModule) {
+        return obj;
+      }
+      if (obj === null || _typeof(obj) !== "object" && typeof obj !== "function") {
+        return { "default": obj };
+      }
+      var cache = _getRequireWildcardCache(nodeInterop);
+      if (cache && cache.has(obj)) {
+        return cache.get(obj);
+      }
+      var newObj = {};
+      var hasPropertyDescriptor = Object.defineProperty && Object.getOwnPropertyDescriptor;
+      for (var key in obj) {
+        if (key !== "default" && Object.prototype.hasOwnProperty.call(obj, key)) {
+          var desc = hasPropertyDescriptor ? Object.getOwnPropertyDescriptor(obj, key) : null;
+          if (desc && (desc.get || desc.set)) {
+            Object.defineProperty(newObj, key, desc);
+          } else {
+            newObj[key] = obj[key];
+          }
+        }
+      }
+      newObj["default"] = obj;
+      if (cache) {
+        cache.set(obj, newObj);
+      }
+      return newObj;
+    }
+    function _interopRequireDefault(obj) {
+      return obj && obj.__esModule ? obj : { "default": obj };
+    }
+  }
+});
+
 // ../../../../node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
   "../../../../node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
@@ -2903,9 +16568,9 @@ var require_compile = __commonJS({
       if (_sch)
         return _sch;
       const rootId = (0, resolve_1.getFullPath)(this.opts.uriResolver, sch.root.baseId);
-      const { es5, lines } = this.opts.code;
+      const { es5, lines: lines2 } = this.opts.code;
       const { ownProperties } = this.opts;
-      const gen = new codegen_1.CodeGen(this.scope, { es5, lines, ownProperties });
+      const gen = new codegen_1.CodeGen(this.scope, { es5, lines: lines2, ownProperties });
       let _ValidationError;
       if (sch.$async) {
         _ValidationError = gen.scopeValue("Error", {
@@ -4412,8 +18077,8 @@ var require_core = __commonJS({
         this._loading = {};
         this._cache = /* @__PURE__ */ new Map();
         opts = this.opts = { ...opts, ...requiredOptions(opts) };
-        const { es5, lines } = this.opts.code;
-        this.scope = new codegen_2.ValueScope({ scope: {}, prefixes: EXT_SCOPE_NAMES, es5, lines });
+        const { es5, lines: lines2 } = this.opts.code;
+        this.scope = new codegen_2.ValueScope({ scope: {}, prefixes: EXT_SCOPE_NAMES, es5, lines: lines2 });
         this.logger = getLogger(opts.logger);
         const formatOpt = opts.validateFormats;
         opts.validateFormats = false;
@@ -4678,10 +18343,10 @@ var require_core = __commonJS({
         return this;
       }
       // Add format
-      addFormat(name3, format) {
-        if (typeof format == "string")
-          format = new RegExp(format);
-        this.formats[name3] = format;
+      addFormat(name3, format2) {
+        if (typeof format2 == "string")
+          format2 = new RegExp(format2);
+        this.formats[name3] = format2;
         return this;
       }
       errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
@@ -4799,9 +18464,9 @@ var require_core = __commonJS({
     }
     function addInitialFormats() {
       for (const name3 in this.opts.formats) {
-        const format = this.opts.formats[name3];
-        if (format)
-          this.addFormat(name3, format);
+        const format2 = this.opts.formats[name3];
+        if (format2)
+          this.addFormat(name3, format2);
       }
     }
     function addInitialKeywords(defs) {
@@ -5360,7 +19025,7 @@ var require_limitItems = __commonJS({
 });
 
 // ../../../../node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js
-var require_equal = __commonJS({
+var require_equal2 = __commonJS({
   "../../../../node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -5378,7 +19043,7 @@ var require_uniqueItems = __commonJS({
     var dataType_1 = require_dataType();
     var codegen_1 = require_codegen();
     var util_1 = require_util();
-    var equal_1 = require_equal();
+    var equal_1 = require_equal2();
     var error62 = {
       message: ({ params: { i, j } }) => (0, codegen_1.str)`must NOT have duplicate items (items ## ${j} and ${i} are identical)`,
       params: ({ params: { i, j } }) => (0, codegen_1._)`{i: ${i}, j: ${j}}`
@@ -5444,7 +19109,7 @@ var require_const = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
     var util_1 = require_util();
-    var equal_1 = require_equal();
+    var equal_1 = require_equal2();
     var error62 = {
       message: "must be equal to constant",
       params: ({ schemaCode }) => (0, codegen_1._)`{allowedValue: ${schemaCode}}`
@@ -5473,7 +19138,7 @@ var require_enum = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
     var util_1 = require_util();
-    var equal_1 = require_equal();
+    var equal_1 = require_equal2();
     var error62 = {
       message: "must be equal to one of the allowed values",
       params: ({ schemaCode }) => (0, codegen_1._)`{allowedValues: ${schemaCode}}`
@@ -5530,7 +19195,7 @@ var require_validation = __commonJS({
     var uniqueItems_1 = require_uniqueItems();
     var const_1 = require_const();
     var enum_1 = require_enum();
-    var validation = [
+    var validation2 = [
       // number
       limitNumber_1.default,
       multipleOf_1.default,
@@ -5549,7 +19214,7 @@ var require_validation = __commonJS({
       const_1.default,
       enum_1.default
     ];
-    exports.default = validation;
+    exports.default = validation2;
   }
 });
 
@@ -6484,18 +20149,18 @@ var require_format = __commonJS({
           });
           const fDef = gen.const("fDef", (0, codegen_1._)`${fmts}[${schemaCode}]`);
           const fType = gen.let("fType");
-          const format = gen.let("format");
-          gen.if((0, codegen_1._)`typeof ${fDef} == "object" && !(${fDef} instanceof RegExp)`, () => gen.assign(fType, (0, codegen_1._)`${fDef}.type || "string"`).assign(format, (0, codegen_1._)`${fDef}.validate`), () => gen.assign(fType, (0, codegen_1._)`"string"`).assign(format, fDef));
+          const format2 = gen.let("format");
+          gen.if((0, codegen_1._)`typeof ${fDef} == "object" && !(${fDef} instanceof RegExp)`, () => gen.assign(fType, (0, codegen_1._)`${fDef}.type || "string"`).assign(format2, (0, codegen_1._)`${fDef}.validate`), () => gen.assign(fType, (0, codegen_1._)`"string"`).assign(format2, fDef));
           cxt.fail$data((0, codegen_1.or)(unknownFmt(), invalidFmt()));
           function unknownFmt() {
             if (opts.strictSchema === false)
               return codegen_1.nil;
-            return (0, codegen_1._)`${schemaCode} && !${format}`;
+            return (0, codegen_1._)`${schemaCode} && !${format2}`;
           }
           function invalidFmt() {
-            const callFormat = schemaEnv.$async ? (0, codegen_1._)`(${fDef}.async ? await ${format}(${data}) : ${format}(${data}))` : (0, codegen_1._)`${format}(${data})`;
-            const validData = (0, codegen_1._)`(typeof ${format} == "function" ? ${callFormat} : ${format}.test(${data}))`;
-            return (0, codegen_1._)`${format} && ${format} !== true && ${fType} === ${ruleType} && !${validData}`;
+            const callFormat = schemaEnv.$async ? (0, codegen_1._)`(${fDef}.async ? await ${format2}(${data}) : ${format2}(${data}))` : (0, codegen_1._)`${format2}(${data})`;
+            const validData = (0, codegen_1._)`(typeof ${format2} == "function" ? ${callFormat} : ${format2}.test(${data}))`;
+            return (0, codegen_1._)`${format2} && ${format2} !== true && ${fType} === ${ruleType} && !${validData}`;
           }
         }
         function validateFormat() {
@@ -6506,7 +20171,7 @@ var require_format = __commonJS({
           }
           if (formatDef === true)
             return;
-          const [fmtType, format, fmtRef] = getFormat(formatDef);
+          const [fmtType, format2, fmtRef] = getFormat(formatDef);
           if (fmtType === ruleType)
             cxt.pass(validCondition());
           function unknownFormat() {
@@ -6533,7 +20198,7 @@ var require_format = __commonJS({
                 throw new Error("async format in sync schema");
               return (0, codegen_1._)`await ${fmtRef}(${data})`;
             }
-            return typeof format == "function" ? (0, codegen_1._)`${fmtRef}(${data})` : (0, codegen_1._)`${fmtRef}.test(${data})`;
+            return typeof format2 == "function" ? (0, codegen_1._)`${fmtRef}(${data})` : (0, codegen_1._)`${fmtRef}.test(${data})`;
           }
         }
       }
@@ -6548,8 +20213,8 @@ var require_format2 = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
-    var format = [format_1.default];
-    exports.default = format;
+    var format2 = [format_1.default];
+    exports.default = format2;
   }
 });
 
@@ -7191,17 +20856,17 @@ var require_limit = __commonJS({
           cxt.fail$data((0, codegen_1.or)((0, codegen_1._)`typeof ${fmt} != "object"`, (0, codegen_1._)`${fmt} instanceof RegExp`, (0, codegen_1._)`typeof ${fmt}.compare != "function"`, compareCode(fmt)));
         }
         function validateFormat() {
-          const format = fCxt.schema;
-          const fmtDef = self.formats[format];
+          const format2 = fCxt.schema;
+          const fmtDef = self.formats[format2];
           if (!fmtDef || fmtDef === true)
             return;
           if (typeof fmtDef != "object" || fmtDef instanceof RegExp || typeof fmtDef.compare != "function") {
-            throw new Error(`"${keyword}": format "${format}" does not define "compare" function`);
+            throw new Error(`"${keyword}": format "${format2}" does not define "compare" function`);
           }
           const fmt = gen.scopeValue("formats", {
-            key: format,
+            key: format2,
             ref: fmtDef,
-            code: opts.code.formats ? (0, codegen_1._)`${opts.code.formats}${(0, codegen_1.getProperty)(format)}` : void 0
+            code: opts.code.formats ? (0, codegen_1._)`${opts.code.formats}${(0, codegen_1.getProperty)(format2)}` : void 0
           });
           cxt.fail$data(compareCode(fmt));
         }
@@ -7353,29 +21018,29 @@ var require_polyfills = __commonJS({
         })(fs.rename);
       }
       fs.read = typeof fs.read !== "function" ? fs.read : (function(fs$read) {
-        function read(fd, buffer, offset2, length2, position, callback_) {
+        function read(fd, buffer, offset2, length2, position3, callback_) {
           var callback;
           if (callback_ && typeof callback_ === "function") {
             var eagCounter = 0;
             callback = function(er, _, __) {
               if (er && er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
-                return fs$read.call(fs, fd, buffer, offset2, length2, position, callback);
+                return fs$read.call(fs, fd, buffer, offset2, length2, position3, callback);
               }
               callback_.apply(this, arguments);
             };
           }
-          return fs$read.call(fs, fd, buffer, offset2, length2, position, callback);
+          return fs$read.call(fs, fd, buffer, offset2, length2, position3, callback);
         }
         if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
         return read;
       })(fs.read);
       fs.readSync = typeof fs.readSync !== "function" ? fs.readSync : /* @__PURE__ */ (function(fs$readSync) {
-        return function(fd, buffer, offset2, length2, position) {
+        return function(fd, buffer, offset2, length2, position3) {
           var eagCounter = 0;
           while (true) {
             try {
-              return fs$readSync.call(fs, fd, buffer, offset2, length2, position);
+              return fs$readSync.call(fs, fd, buffer, offset2, length2, position3);
             } catch (er) {
               if (er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
@@ -8216,21 +21881,21 @@ var require_retry = __commonJS({
       timeout = Math.min(timeout, opts.maxTimeout);
       return timeout;
     };
-    exports.wrap = function(obj, options, methods3) {
+    exports.wrap = function(obj, options, methods4) {
       if (options instanceof Array) {
-        methods3 = options;
+        methods4 = options;
         options = null;
       }
-      if (!methods3) {
-        methods3 = [];
+      if (!methods4) {
+        methods4 = [];
         for (var key in obj) {
           if (typeof obj[key] === "function") {
-            methods3.push(key);
+            methods4.push(key);
           }
         }
       }
-      for (var i = 0; i < methods3.length; i++) {
-        var method5 = methods3[i];
+      for (var i = 0; i < methods4.length; i++) {
+        var method5 = methods4[i];
         var original = obj[method5];
         obj[method5] = function retryWrapper(original2) {
           var op = exports.operation(options);
@@ -8743,9 +22408,9 @@ var require_adapter = __commonJS({
     "use strict";
     var fs = require_graceful_fs();
     function createSyncFs(fs2) {
-      const methods3 = ["mkdir", "realpath", "stat", "rmdir", "utimes"];
+      const methods4 = ["mkdir", "realpath", "stat", "rmdir", "utimes"];
       const newFs = { ...fs2 };
-      methods3.forEach((method5) => {
+      methods4.forEach((method5) => {
         newFs[method5] = (...args) => {
           const callback = args.pop();
           let ret;
@@ -9221,17 +22886,17 @@ function safeHttpLink(href) {
     throw error62;
   }
 }
-function segmentType(style, code) {
-  if (style.href) {
+function segmentType(style2, code) {
+  if (style2.href) {
     return "link";
   }
   if (code) {
     return "code";
   }
-  if (style.bold) {
+  if (style2.bold) {
     return "bold";
   }
-  return style.italic ? "italic" : "text";
+  return style2.italic ? "italic" : "text";
 }
 function sameSegmentFormat(previous, next) {
   return previous.type === next.type && previous.href === next.href && previous.bold === next.bold && previous.italic === next.italic && previous.code === next.code;
@@ -10282,8 +23947,8 @@ var BinaryWriter = class {
     this.viewCache = EMPTY_VIEW;
     this.pos = 0;
   }
-  ensureCapacity(size) {
-    const required4 = this.pos + size;
+  ensureCapacity(size2) {
+    const required4 = this.pos + size2;
     if (required4 > this.buffer.length) {
       let newLen = this.buffer.length || INITIAL_SIZE;
       while (newLen < required4)
@@ -11540,11 +25205,11 @@ function longToLocal(field, value) {
 var nativeSetFromBase64 = Uint8Array.prototype.setFromBase64;
 function base64Decode(base64Str) {
   const len = base64Str.length;
-  let size = len - (len + 3 >> 2);
+  let size2 = len - (len + 3 >> 2);
   if ((len & 3) == 0 && base64Str[len - 1] == "=") {
-    size -= base64Str[len - 2] == "=" ? 2 : 1;
+    size2 -= base64Str[len - 2] == "=" ? 2 : 1;
   }
-  const bytes = new Uint8Array(size);
+  const bytes = new Uint8Array(size2);
   let written = -1;
   if (nativeSetFromBase64) {
     try {
@@ -11558,7 +25223,7 @@ function base64Decode(base64Str) {
   if (written < 0) {
     written = setFromBase64(bytes, base64Str);
   }
-  return written == size ? bytes : bytes.subarray(0, written);
+  return written == size2 ? bytes : bytes.subarray(0, written);
 }
 function setFromBase64(bytes, base64Str) {
   const table = getDecodeTable();
@@ -15222,7 +28887,7 @@ var assetRejectionCodes = {
 };
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJYCg1DYXRhbG9nRm9sZGVyEhEKCWZvbGRlcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhcKCnByb2plY3RfaWQYAyABKAlIAIgBAUINCgtfcHJvamVjdF9pZCL0AQoRQ2F0YWxvZ0ZvbGRlckl0ZW0SMQoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVySAASLwoFYm9hcmQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgDIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMisAEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBQgwKCl9mb2xkZXJfaWRCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZCKhAQoSTGlzdEZvbGRlclJlc3BvbnNlEi0KBHBhdGgYASADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISMgoFaXRlbXMYAiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJJdGVtEhgKC25leHRfb2Zmc2V0GAMgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IpIBChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCRIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQFCEwoRX3BhcmVudF9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIrUBChhNb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQESFwoKcHJvamVjdF9pZBgDIAEoCUgBiAEBEjkKCGhvc3RfcmVmGAQgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWZCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJ7ChlNb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYAyABKAlIAYgBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIvkBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgHIAEoDUgCiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrIoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiyQMKEExpc3RXb3Jrc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIPCgd0cmFzaGVkGAcgASgIEhcKCnByb2plY3RfaWQYCCABKAlIAogBARITCgtwdXJwb3NlX2lkcxgJIAMoCRIwCgVraW5kcxgKIAMoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEhcKD3VuYXNzaWduZWRfb25seRgLIAEoCBI2Cgp0YWdfZmlsdGVyGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnRmlsdGVyEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgNIAEoDUgDiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrImgKEENhdGFsb2dUYWdGaWx0ZXISCwoDaWRzGAEgAygJEjAKBW1hdGNoGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnTWF0Y2gSFQoNdW50YWdnZWRfb25seRgDIAEoCCK/AQoPQ2F0YWxvZ1dvcmtJdGVtEi8KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI9CglodG1sX3BhZ2UYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnlIABIeChF0cmFzaGVkX2F0X21pbGxpcxgDIAEoBEgBiAEBQgYKBGl0ZW1CFAoSX3RyYXNoZWRfYXRfbWlsbGlzIocBChFMaXN0V29ya3NSZXNwb25zZRIwCgVpdGVtcxgBIAMoCzIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtJdGVtEhgKC25leHRfY3Vyc29yGAIgASgJSACIAQESFgoOY2F0YWxvZ19jdXJzb3IYAyABKAlCDgoMX25leHRfY3Vyc29yIqMBChNMaXN0V29ya1RhZ3NSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSNAoJd29ya19raW5kGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSDwoHd29ya19pZBgDIAEoCRIRCglwYWdlX3NpemUYBCABKA0SEwoGb2Zmc2V0GAUgASgNSACIAQFCCQoHX29mZnNldCJwChRMaXN0V29ya1RhZ3NSZXNwb25zZRIuCgR0YWdzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCI4CiBXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVxdWVzdBIUCgxhZnRlcl9jdXJzb3IYASABKAkiOwohV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlc3BvbnNlEhYKDmNhdGFsb2dfY3Vyc29yGAEgASgJIl8KE1RyYXNoZWRCb2FyZFN1bW1hcnkSLQoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIZChF0cmFzaGVkX2F0X21pbGxpcxgCIAEoBCKAAgoYTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGAcgASgNSAKIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0QhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsifAoZTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRI1CgZib2FyZHMYASADKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLlRyYXNoZWRCb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiYQoYR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0EhAKCGJvYXJkX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDwoHdHJhc2hlZBgDIAEoCEILCglfcmV2aXNpb24iUAoZR2V0Qm9hcmRUaHVtYm5haWxSZXNwb25zZRIzCgl0aHVtYm5haWwYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkVGh1bWJuYWlsIlgKDkJvYXJkVGh1bWJuYWlsEhUKCHJldmlzaW9uGAEgASgESACIAQESEQoJbWltZV90eXBlGAIgASgJEg8KB2NvbnRlbnQYAyABKAxCCwoJX3JldmlzaW9uIugBChJDcmVhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIWCglmb2xkZXJfaWQYAyABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQESOQoIaG9zdF9yZWYYBSABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIVCg1wdXJwb3NlX25hbWVzGAYgAygJEg8KB3RhZ19pZHMYByADKAlCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJPChNDcmVhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJEChVEdXBsaWNhdGVCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIXCg9zb3VyY2VfYm9hcmRfaWQYAiABKAkiUgoWRHVwbGljYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQi5wEKEk1hbmFnZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhAKCGJvYXJkX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEjsKCWxpZmVjeWNsZRgGIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQm9hcmRMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iTwoTTWFuYWdlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiZAoQUHVyZ2VCb2FyZFRhcmdldBIQCghib2FyZF9pZBgBIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAIgASgESACIAQFCGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iXQoSUHVyZ2VCb2FyZHNSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSMwoHdGFyZ2V0cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZFRhcmdldCJPChNQdXJnZUJvYXJkc1Jlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCKAAQoWQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdBIQCghib2FyZF9pZBgBIAEoCRIRCgdkZWxldGVkGAIgASgISAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IAEIJCgdvdXRjb21lIk0KEkNhdGFsb2dQdXJnZVJlc3VsdBI3CgVpdGVtcxgBIAMoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlSXRlbVJlc3VsdCKyAgoVQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0EhIKCmNvbW1hbmRfaWQYASABKAkSMQoHY3JlYXRlZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoIcmVqZWN0ZWQYAyABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25IABIxCgdjaGFuZ2VkGAQgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CgZwdXJnZWQYBSABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZVJlc3VsdEgAEhYKCWZvbGRlcl9pZBgGIAEoCUgBiAEBQgkKB291dGNvbWVCDAoKX2ZvbGRlcl9pZCJMChBDYXRhbG9nUmVqZWN0aW9uEjgKBnJlYXNvbhgBIAEoDjIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvblJlYXNvbiI1Ch9HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkiLwoZQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZBISCgpjb21tYW5kX2lkGAEgASgJIq0BCiBHZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRI6CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHRIABJDCgxub3RfcmVjb3JkZWQYAiABKAsyKy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWRIAEIICgZyZXN1bHQiZwoVQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEg8KB2hvc3RfaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRINCgVsYWJlbBgDIAEoCRIRCgRwYXRoGAQgASgJSACIAQFCBwoFX3BhdGgifwoOQ2F0YWxvZ1Byb2plY3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjkKCGhvc3RfcmVmGAMgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYSEAoIYXJjaGl2ZWQYBCABKAgikwEKDkNhdGFsb2dQdXJwb3NlEhIKCnB1cnBvc2VfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdyZXRpcmVkGAMgASgIEg8KB3ZlcnNpb24YBCABKAQSDQoFY29sb3IYBSABKAkSGwoOYWZmZWN0ZWRfd29ya3MYBiABKA1IAIgBAUIRCg9fYWZmZWN0ZWRfd29ya3MiYgoTTGlzdFByb2plY3RzUmVxdWVzdBIYChBpbmNsdWRlX2FyY2hpdmVkGAEgASgIEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAIgBAUIJCgdfb2Zmc2V0InQKFExpc3RQcm9qZWN0c1Jlc3BvbnNlEjIKCHByb2plY3RzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCJ6ChVSZXNvbHZlUHJvamVjdFJlcXVlc3QSFwoKcHJvamVjdF9pZBgBIAEoCUgAiAEBEjkKCGhvc3RfcmVmGAIgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWZCDQoLX3Byb2plY3RfaWQivQEKFlJlc29sdmVQcm9qZWN0UmVzcG9uc2USMQoHcHJvamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1Byb2plY3QSMgoIcHVycG9zZXMYAiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEiIKFWhvc3RfbWV0YWRhdGFfY2hhbmdlZBgDIAEoCEgAiAEBQhgKFl9ob3N0X21ldGFkYXRhX2NoYW5nZWQiTwoSU3luY1Byb2plY3RSZXF1ZXN0EjkKCGhvc3RfcmVmGAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYiSAoTU3luY1Byb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdCL4AgoUTWFuYWdlUHVycG9zZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI2CgZhY3Rpb24YAiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlQWN0aW9uEhcKCnB1cnBvc2VfaWQYAyABKAlIAIgBARIRCgRuYW1lGAQgASgJSAGIAQESFAoHd29ya19pZBgFIAEoCUgCiAEBEjQKCXdvcmtfa2luZBgGIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEh0KEGV4cGVjdGVkX3ZlcnNpb24YByABKARIA4gBARIXCgpjb21tYW5kX2lkGAggASgJSASIAQESEgoFY29sb3IYCSABKAlIBYgBAUINCgtfcHVycG9zZV9pZEIHCgVfbmFtZUIKCghfd29ya19pZEITChFfZXhwZWN0ZWRfdmVyc2lvbkINCgtfY29tbWFuZF9pZEIICgZfY29sb3Ii6AEKFU1hbmFnZVB1cnBvc2VSZXNwb25zZRIyCghwdXJwb3NlcxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USMQoHcHVycG9zZRgCIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USFgoOYWZmZWN0ZWRfd29ya3MYAyABKA0SFAoHY3JlYXRlZBgEIAEoCEgAiAEBEhsKDmNhdGFsb2dfY3Vyc29yGAUgASgJSAGIAQFCCgoIX2NyZWF0ZWRCEQoPX2NhdGFsb2dfY3Vyc29yIkoKE0ZvbGRlckNvbnRlbnRDb3VudHMSDwoHZm9sZGVycxgBIAEoDRIOCgZib2FyZHMYAiABKA0SEgoKaHRtbF9wYWdlcxgDIAEoDSIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJ/ChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISHAoPcHVyZ2VkX2JhdGNoX2lkGAIgASgJSACIAQFCEgoQX3B1cmdlZF9iYXRjaF9pZCI8ChRSZXN0b3JlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIkgKFVJlc3RvcmVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiLQoZUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCSJuChJGb2xkZXJQdXJnZVByZXZpZXcSEAoIYmF0Y2hfaWQYASABKAkSNQoGY291bnRzGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YAyABKAkiUwoaUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USNQoHcHJldmlldxgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyUHVyZ2VQcmV2aWV3IlQKElB1cmdlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRIYChBleHBlY3RlZF92ZXJzaW9uGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiXQoSRm9sZGVyUHVyZ2VSZWNlaXB0EhAKCGJhdGNoX2lkGAEgASgJEjUKBmNvdW50cxgCIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyQ29udGVudENvdW50cyJMChNQdXJnZUZvbGRlclJlc3BvbnNlEjUKB3JlY2VpcHQYASABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlclB1cmdlUmVjZWlwdCKWAQoZTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhMKBmN1cnNvchgEIAEoCUgCiAEBQg0KC19wcm9qZWN0X2lkQgkKB19vZmZzZXRCCQoHX2N1cnNvciKpAQoaTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USNwoHYmF0Y2hlcxgBIAMoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARIYCgtuZXh0X2N1cnNvchgDIAEoCUgBiAEBQg4KDF9uZXh0X29mZnNldEIOCgxfbmV4dF9jdXJzb3IqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKmoKD0NhdGFsb2dUYWdNYXRjaBIhCh1DQVRBTE9HX1RBR19NQVRDSF9VTlNQRUNJRklFRBAAEhkKFUNBVEFMT0dfVEFHX01BVENIX0FMTBABEhkKFUNBVEFMT0dfVEFHX01BVENIX0FOWRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcqdwoPQ2F0YWxvZ1dvcmtLaW5kEiEKHUNBVEFMT0dfV09SS19LSU5EX1VOU1BFQ0lGSUVEEAASIAocQ0FUQUxPR19XT1JLX0tJTkRfV0hJVEVCT0FSRBABEh8KG0NBVEFMT0dfV09SS19LSU5EX0hUTUxfUEFHRRACKoQDChRDYXRhbG9nUHVycG9zZUFjdGlvbhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VOU1BFQ0lGSUVEEAASHwobQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9MSVNUEAESIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9FTkFCTEUQAhIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0FUVEFDSBADEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fREVUQUNIEAQSKQolQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9QUkVWSUVXX1JFVElSRRAFEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fUkVUSVJFEAYSJgoiQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9VTkRPX1JFVElSRRAHEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQ1JFQVRFEAgSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9VUERBVEUQCTKHFgoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElQKCUxpc3RXb3JrcxIiLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVxdWVzdBojLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVzcG9uc2USXQoMTGlzdFdvcmtUYWdzEiUubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya1RhZ3NSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya1RhZ3NSZXNwb25zZRJdCgxMaXN0UHJvamVjdHMSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RQcm9qZWN0c1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RQcm9qZWN0c1Jlc3BvbnNlEmMKDlJlc29sdmVQcm9qZWN0EicubHVtaW5nLnN0dWRpby52MS5SZXNvbHZlUHJvamVjdFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVzcG9uc2USWgoLU3luY1Byb2plY3QSJC5sdW1pbmcuc3R1ZGlvLnYxLlN5bmNQcm9qZWN0UmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXNwb25zZRJgCg1NYW5hZ2VQdXJwb3NlEiYubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlUHVycG9zZVJlc3BvbnNlEnIKE1ByZXZpZXdGb2xkZXJEZWxldGUSLC5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyRGVsZXRlUmVzcG9uc2USXQoMRGVsZXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5EZWxldGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5EZWxldGVGb2xkZXJSZXNwb25zZRJgCg1SZXN0b3JlRm9sZGVyEiYubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuUmVzdG9yZUZvbGRlclJlc3BvbnNlEm8KElByZXZpZXdGb2xkZXJQdXJnZRIrLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USWgoLUHVyZ2VGb2xkZXISJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlRm9sZGVyUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VGb2xkZXJSZXNwb25zZRJvChJMaXN0RGVsZXRlZEZvbGRlcnMSKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REZWxldGVkRm9sZGVyc1JlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REZWxldGVkRm9sZGVyc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLSAwoWQ2F0YWxvZ1dvcmtib29rU3VtbWFyeRITCgt3b3JrYm9va19pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgEiAEBEhkKDHByb2plY3RfbmFtZRgKIAEoCUgFiAEBEjIKCHB1cnBvc2VzGAsgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIcCg9uZXh0X3RhZ19vZmZzZXQYDCABKA1IBogBAUIUChJfdXBkYXRlZF9hdF9taWxsaXNCEAoOX2VudHJ5X3ZlcnNpb25CDAoKX2ZvbGRlcl9pZEIQCg5faGVhZF9yZXZpc2lvbkINCgtfcHJvamVjdF9pZEIPCg1fcHJvamVjdF9uYW1lQhIKEF9uZXh0X3RhZ19vZmZzZXQiWAoNQ2F0YWxvZ0ZvbGRlchIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIXCgpwcm9qZWN0X2lkGAMgASgJSACIAQFCDQoLX3Byb2plY3RfaWQisgIKEUNhdGFsb2dGb2xkZXJJdGVtEjEKBmZvbGRlchgBIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckgAEi8KBWJvYXJkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI9CglodG1sX3BhZ2UYAyABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnlIABI8Cgh3b3JrYm9vaxgFIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtib29rU3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMiywEKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBEhkKEWluY2x1ZGVfd29ya2Jvb2tzGAYgASgIQgwKCl9mb2xkZXJfaWRCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZCKhAQoSTGlzdEZvbGRlclJlc3BvbnNlEi0KBHBhdGgYASADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISMgoFaXRlbXMYAiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJJdGVtEhgKC25leHRfb2Zmc2V0GAMgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IpIBChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCRIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQFCEwoRX3BhcmVudF9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIrUBChhNb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQESFwoKcHJvamVjdF9pZBgDIAEoCUgBiAEBEjkKCGhvc3RfcmVmGAQgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWZCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJ7ChlNb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYAyABKAlIAYgBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIvkBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgHIAEoDUgCiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrIoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3Ii5AMKEExpc3RXb3Jrc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIPCgd0cmFzaGVkGAcgASgIEhcKCnByb2plY3RfaWQYCCABKAlIAogBARITCgtwdXJwb3NlX2lkcxgJIAMoCRIwCgVraW5kcxgKIAMoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEhcKD3VuYXNzaWduZWRfb25seRgLIAEoCBI2Cgp0YWdfZmlsdGVyGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnRmlsdGVyEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgNIAEoDUgDiAEBEhkKEWluY2x1ZGVfd29ya2Jvb2tzGA4gASgIQgkKB19jdXJzb3JCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrImgKEENhdGFsb2dUYWdGaWx0ZXISCwoDaWRzGAEgAygJEjAKBW1hdGNoGAIgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnTWF0Y2gSFQoNdW50YWdnZWRfb25seRgDIAEoCCL9AQoPQ2F0YWxvZ1dvcmtJdGVtEi8KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI9CglodG1sX3BhZ2UYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnlIABI8Cgh3b3JrYm9vaxgEIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtib29rU3VtbWFyeUgAEh4KEXRyYXNoZWRfYXRfbWlsbGlzGAMgASgESAGIAQFCBgoEaXRlbUIUChJfdHJhc2hlZF9hdF9taWxsaXMihwEKEUxpc3RXb3Jrc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0l0ZW0SGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiowEKE0xpc3RXb3JrVGFnc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI0Cgl3b3JrX2tpbmQYAiABKA4yIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrS2luZBIPCgd3b3JrX2lkGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoDRITCgZvZmZzZXQYBSABKA1IAIgBAUIJCgdfb2Zmc2V0InAKFExpc3RXb3JrVGFnc1Jlc3BvbnNlEi4KBHRhZ3MYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IjgKIFdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0EhQKDGFmdGVyX2N1cnNvchgBIAEoCSI7CiFXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USFgoOY2F0YWxvZ19jdXJzb3IYASABKAkiXwoTVHJhc2hlZEJvYXJkU3VtbWFyeRItCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5EhkKEXRyYXNoZWRfYXRfbWlsbGlzGAIgASgEIoACChhMaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIiChVtYXhfcHVycG9zZXNfcGVyX3dvcmsYByABKA1IAogBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXRCGAoWX21heF9wdXJwb3Nlc19wZXJfd29yayJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24i6AEKEkNyZWF0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhYKCWZvbGRlcl9pZBgDIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYBCABKAlIAYgBARI5Cghob3N0X3JlZhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhUKDXB1cnBvc2VfbmFtZXMYBiADKAkSDwoHdGFnX2lkcxgHIAMoCUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCJnChVDYXRhbG9nSG9zdFByb2plY3RSZWYSDwoHaG9zdF9pZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEg0KBWxhYmVsGAMgASgJEhEKBHBhdGgYBCABKAlIAIgBAUIHCgVfcGF0aCJ/Cg5DYXRhbG9nUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSOQoIaG9zdF9yZWYYAyABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIQCghhcmNoaXZlZBgEIAEoCCKTAQoOQ2F0YWxvZ1B1cnBvc2USEgoKcHVycG9zZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3JldGlyZWQYAyABKAgSDwoHdmVyc2lvbhgEIAEoBBINCgVjb2xvchgFIAEoCRIbCg5hZmZlY3RlZF93b3JrcxgGIAEoDUgAiAEBQhEKD19hZmZlY3RlZF93b3JrcyJiChNMaXN0UHJvamVjdHNSZXF1ZXN0EhgKEGluY2x1ZGVfYXJjaGl2ZWQYASABKAgSEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgAiAEBQgkKB19vZmZzZXQidAoUTGlzdFByb2plY3RzUmVzcG9uc2USMgoIcHJvamVjdHMYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0EhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0InoKFVJlc29sdmVQcm9qZWN0UmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESOQoIaG9zdF9yZWYYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZkINCgtfcHJvamVjdF9pZCK9AQoWUmVzb2x2ZVByb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIyCghwdXJwb3NlcxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USIgoVaG9zdF9tZXRhZGF0YV9jaGFuZ2VkGAMgASgISACIAQFCGAoWX2hvc3RfbWV0YWRhdGFfY2hhbmdlZCJPChJTeW5jUHJvamVjdFJlcXVlc3QSOQoIaG9zdF9yZWYYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZiJIChNTeW5jUHJvamVjdFJlc3BvbnNlEjEKB3Byb2plY3QYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0IvgCChRNYW5hZ2VQdXJwb3NlUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEjYKBmFjdGlvbhgCIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2VBY3Rpb24SFwoKcHVycG9zZV9pZBgDIAEoCUgAiAEBEhEKBG5hbWUYBCABKAlIAYgBARIUCgd3b3JrX2lkGAUgASgJSAKIAQESNAoJd29ya19raW5kGAYgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSHQoQZXhwZWN0ZWRfdmVyc2lvbhgHIAEoBEgDiAEBEhcKCmNvbW1hbmRfaWQYCCABKAlIBIgBARISCgVjb2xvchgJIAEoCUgFiAEBQg0KC19wdXJwb3NlX2lkQgcKBV9uYW1lQgoKCF93b3JrX2lkQhMKEV9leHBlY3RlZF92ZXJzaW9uQg0KC19jb21tYW5kX2lkQggKBl9jb2xvciLoAQoVTWFuYWdlUHVycG9zZVJlc3BvbnNlEjIKCHB1cnBvc2VzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIxCgdwdXJwb3NlGAIgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIWCg5hZmZlY3RlZF93b3JrcxgDIAEoDRIUCgdjcmVhdGVkGAQgASgISACIAQESGwoOY2F0YWxvZ19jdXJzb3IYBSABKAlIAYgBAUIKCghfY3JlYXRlZEIRCg9fY2F0YWxvZ19jdXJzb3IiXQoTRm9sZGVyQ29udGVudENvdW50cxIPCgdmb2xkZXJzGAEgASgNEg4KBmJvYXJkcxgCIAEoDRISCgpodG1sX3BhZ2VzGAMgASgNEhEKCXdvcmtib29rcxgEIAEoDSIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJ/ChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISHAoPcHVyZ2VkX2JhdGNoX2lkGAIgASgJSACIAQFCEgoQX3B1cmdlZF9iYXRjaF9pZCI8ChRSZXN0b3JlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIkgKFVJlc3RvcmVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiLQoZUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCSJuChJGb2xkZXJQdXJnZVByZXZpZXcSEAoIYmF0Y2hfaWQYASABKAkSNQoGY291bnRzGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YAyABKAkiUwoaUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USNQoHcHJldmlldxgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyUHVyZ2VQcmV2aWV3IlQKElB1cmdlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRIYChBleHBlY3RlZF92ZXJzaW9uGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiXQoSRm9sZGVyUHVyZ2VSZWNlaXB0EhAKCGJhdGNoX2lkGAEgASgJEjUKBmNvdW50cxgCIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyQ29udGVudENvdW50cyJMChNQdXJnZUZvbGRlclJlc3BvbnNlEjUKB3JlY2VpcHQYASABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlclB1cmdlUmVjZWlwdCKWAQoZTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhMKBmN1cnNvchgEIAEoCUgCiAEBQg0KC19wcm9qZWN0X2lkQgkKB19vZmZzZXRCCQoHX2N1cnNvciKpAQoaTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USNwoHYmF0Y2hlcxgBIAMoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARIYCgtuZXh0X2N1cnNvchgDIAEoCUgBiAEBQg4KDF9uZXh0X29mZnNldEIOCgxfbmV4dF9jdXJzb3IqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKmoKD0NhdGFsb2dUYWdNYXRjaBIhCh1DQVRBTE9HX1RBR19NQVRDSF9VTlNQRUNJRklFRBAAEhkKFUNBVEFMT0dfVEFHX01BVENIX0FMTBABEhkKFUNBVEFMT0dfVEFHX01BVENIX0FOWRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcqlwEKD0NhdGFsb2dXb3JrS2luZBIhCh1DQVRBTE9HX1dPUktfS0lORF9VTlNQRUNJRklFRBAAEiAKHENBVEFMT0dfV09SS19LSU5EX1dISVRFQk9BUkQQARIfChtDQVRBTE9HX1dPUktfS0lORF9IVE1MX1BBR0UQAhIeChpDQVRBTE9HX1dPUktfS0lORF9XT1JLQk9PSxADKoQDChRDYXRhbG9nUHVycG9zZUFjdGlvbhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VOU1BFQ0lGSUVEEAASHwobQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9MSVNUEAESIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9FTkFCTEUQAhIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0FUVEFDSBADEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fREVUQUNIEAQSKQolQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9QUkVWSUVXX1JFVElSRRAFEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fUkVUSVJFEAYSJgoiQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9VTkRPX1JFVElSRRAHEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQ1JFQVRFEAgSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9VUERBVEUQCTKHFgoTQm9hcmRDYXRhbG9nU2VydmljZRJXCgpMaXN0Qm9hcmRzEiMubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVxdWVzdBokLmx1bWluZy5zdHVkaW8udjEuTGlzdEJvYXJkc1Jlc3BvbnNlElQKCUxpc3RXb3JrcxIiLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVxdWVzdBojLmx1bWluZy5zdHVkaW8udjEuTGlzdFdvcmtzUmVzcG9uc2USXQoMTGlzdFdvcmtUYWdzEiUubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya1RhZ3NSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya1RhZ3NSZXNwb25zZRJdCgxMaXN0UHJvamVjdHMSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RQcm9qZWN0c1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RQcm9qZWN0c1Jlc3BvbnNlEmMKDlJlc29sdmVQcm9qZWN0EicubHVtaW5nLnN0dWRpby52MS5SZXNvbHZlUHJvamVjdFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVzcG9uc2USWgoLU3luY1Byb2plY3QSJC5sdW1pbmcuc3R1ZGlvLnYxLlN5bmNQcm9qZWN0UmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXNwb25zZRJgCg1NYW5hZ2VQdXJwb3NlEiYubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlUHVycG9zZVJlc3BvbnNlEnIKE1ByZXZpZXdGb2xkZXJEZWxldGUSLC5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXF1ZXN0Gi0ubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyRGVsZXRlUmVzcG9uc2USXQoMRGVsZXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5EZWxldGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5EZWxldGVGb2xkZXJSZXNwb25zZRJgCg1SZXN0b3JlRm9sZGVyEiYubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVxdWVzdBonLmx1bWluZy5zdHVkaW8udjEuUmVzdG9yZUZvbGRlclJlc3BvbnNlEm8KElByZXZpZXdGb2xkZXJQdXJnZRIrLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USWgoLUHVyZ2VGb2xkZXISJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlRm9sZGVyUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VGb2xkZXJSZXNwb25zZRJvChJMaXN0RGVsZXRlZEZvbGRlcnMSKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REZWxldGVkRm9sZGVyc1JlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REZWxldGVkRm9sZGVyc1Jlc3BvbnNlElcKCkxpc3RGb2xkZXISIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Rm9sZGVyUmVzcG9uc2USXQoMQ3JlYXRlRm9sZGVyEiUubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0GiYubHVtaW5nLnN0dWRpby52MS5DcmVhdGVGb2xkZXJSZXNwb25zZRJdCgxSZW5hbWVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlbmFtZUZvbGRlclJlc3BvbnNlEmwKEU1vdmVCb2FyZFRvRm9sZGVyEioubHVtaW5nLnN0dWRpby52MS5Nb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2UShAEKGVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2USMi5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0GjMubHVtaW5nLnN0dWRpby52MS5XYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USbAoRTGlzdFRyYXNoZWRCb2FyZHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXNwb25zZRJsChFHZXRCb2FyZFRodW1ibmFpbBIqLmx1bWluZy5zdHVkaW8udjEuR2V0Qm9hcmRUaHVtYm5haWxSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEloKC0NyZWF0ZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5DcmVhdGVCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVzcG9uc2USYwoORHVwbGljYXRlQm9hcmQSJy5sdW1pbmcuc3R1ZGlvLnYxLkR1cGxpY2F0ZUJvYXJkUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXNwb25zZRJaCgtNYW5hZ2VCb2FyZBIkLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlQm9hcmRSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlc3BvbnNlEloKC1B1cmdlQm9hcmRzEiQubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkc1JlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVzcG9uc2USgQEKGEdldENhdGFsb2dDb21tYW5kUmVjZWlwdBIxLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBoyLmx1bWluZy5zdHVkaW8udjEuR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USfgoXR2V0V29ya2JlbmNoUHJlZmVyZW5jZXMSMC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBoxLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZRKHAQoaVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXMSMy5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZVdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdBo0Lmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZWIGcHJvdG8z");
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
 var CatalogTagMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
@@ -15500,6 +29165,82 @@ var { inspectBoardInvitation, joinBoardInvitation } = BoardSharingService.method
 var inspectPath = path2(inspectBoardInvitation);
 var joinPath = path2(joinBoardInvitation);
 
+// ../../packages/contracts/dist/proto/luming/studio/v1/workbook_service_pb.js
+var file_luming_studio_v1_workbook_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3dvcmtib29rX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEibwoNV29ya2Jvb2tWYWx1ZRIOCgR0ZXh0GAEgASgJSAASEAoGbnVtYmVyGAIgASgBSAASEQoHYm9vbGVhbhgDIAEoCEgAEhQKB2Zvcm11bGEYBCABKAlIAYgBAUIHCgV2YWx1ZUIKCghfZm9ybXVsYSIxCg5Xb3JrYm9va0NvbHVtbhIRCgljb2x1bW5faWQYASABKAkSDAoEbmFtZRgCIAEoCSJOCgtXb3JrYm9va1JvdxIOCgZyb3dfaWQYASABKAkSLwoGdmFsdWVzGAIgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZhbHVlItcBChRXb3JrYm9va1NoZWV0U3VtbWFyeRIQCghzaGVldF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjEKB2NvbHVtbnMYAyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ29sdW1uEhEKCXJvd19jb3VudBgEIAEoDRIYCgtuYXRpdmVfanNvbhgFIAEoCUgAiAEBEi8KBmNoYXJ0cxgGIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydEIOCgxfbmF0aXZlX2pzb24iYgoSV29ya2Jvb2tDaGFydFJhbmdlEhEKCXN0YXJ0X3JvdxgBIAEoDRIPCgdlbmRfcm93GAIgASgNEhQKDHN0YXJ0X2NvbHVtbhgDIAEoDRISCgplbmRfY29sdW1uGAQgASgNInwKFVdvcmtib29rQ2hhcnRQb3NpdGlvbhILCgNyb3cYASABKA0SDgoGY29sdW1uGAIgASgNEhUKCG9mZnNldF94GAMgASgBSACIAQESFQoIb2Zmc2V0X3kYBCABKAFIAYgBAUILCglfb2Zmc2V0X3hCCwoJX29mZnNldF95Is4BCg1Xb3JrYm9va0NoYXJ0EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEjEKBHR5cGUYAyABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRUeXBlEjQKBnNvdXJjZRgEIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFJhbmdlEjkKCHBvc2l0aW9uGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0UG9zaXRpb24i8gEKFVdvcmtib29rU2hlZXRTbmFwc2hvdBIQCghzaGVldF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjEKB2NvbHVtbnMYAyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ29sdW1uEisKBHJvd3MYBCADKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rUm93EhgKC25hdGl2ZV9qc29uGAUgASgJSACIAQESLwoGY2hhcnRzGAYgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0Qg4KDF9uYXRpdmVfanNvbiLPAgoIV29ya2Jvb2sSEwoLd29ya2Jvb2tfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSNgoGc2hlZXRzGAQgAygLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1NoZWV0U3VtbWFyeRIOCgZwaW5uZWQYBSABKAgSFQoNZW50cnlfdmVyc2lvbhgGIAEoBBIZChF1cGRhdGVkX2F0X21pbGxpcxgHIAEoBBIWCglmb2xkZXJfaWQYCCABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAkgASgJSAGIAQESDwoHdGFnX2lkcxgKIAMoCRIeChF0cmFzaGVkX2F0X21pbGxpcxgLIAEoBEgCiAEBQgwKCl9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWRCFAoSX3RyYXNoZWRfYXRfbWlsbGlzIkMKEFdvcmtib29rSW5wdXRSb3cSLwoGdmFsdWVzGAEgAygLMh8ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZhbHVlImoKEldvcmtib29rSW5wdXRTaGVldBIMCgRuYW1lGAEgASgJEhQKDGNvbHVtbl9uYW1lcxgCIAMoCRIwCgRyb3dzGAMgAygLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0lucHV0Um93Is8BChVDcmVhdGVXb3JrYm9va1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIXCgpwcm9qZWN0X2lkGAMgASgJSACIAQESFgoJZm9sZGVyX2lkGAQgASgJSAGIAQESDwoHdGFnX2lkcxgFIAMoCRI0CgZzaGVldHMYBiADKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rSW5wdXRTaGVldEINCgtfcHJvamVjdF9pZEIMCgpfZm9sZGVyX2lkIkYKFkNyZWF0ZVdvcmtib29rUmVzcG9uc2USLAoId29ya2Jvb2sYASABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rImsKEkdldFdvcmtib29rUmVxdWVzdBITCgt3b3JrYm9va19pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEhwKFGluY2x1ZGVfcHJlc2VudGF0aW9uGAMgASgIQgsKCV9yZXZpc2lvbiJDChNHZXRXb3JrYm9va1Jlc3BvbnNlEiwKCHdvcmtib29rGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9vayK5AQoYUmVhZFdvcmtib29rUmFuZ2VSZXF1ZXN0EhMKC3dvcmtib29rX2lkGAEgASgJEhAKCHNoZWV0X2lkGAIgASgJEhUKCHJldmlzaW9uGAMgASgESACIAQESEgoKcm93X29mZnNldBgEIAEoDRIRCglyb3dfbGltaXQYBSABKA0SFQoNY29sdW1uX29mZnNldBgGIAEoDRIUCgxjb2x1bW5fbGltaXQYByABKA1CCwoJX3JldmlzaW9uIpACChlSZWFkV29ya2Jvb2tSYW5nZVJlc3BvbnNlEhAKCHJldmlzaW9uGAEgASgEEhAKCHNoZWV0X2lkGAIgASgJEhIKCnJvd19vZmZzZXQYAyABKA0SFQoNY29sdW1uX29mZnNldBgEIAEoDRISCgp0b3RhbF9yb3dzGAUgASgNEjEKB2NvbHVtbnMYBiADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ29sdW1uEisKBHJvd3MYByADKAsyHS5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rUm93EhwKD25leHRfcm93X29mZnNldBgIIAEoDUgAiAEBQhIKEF9uZXh0X3Jvd19vZmZzZXQiuAIKGEZpbmRXb3JrYm9va0NlbGxzUmVxdWVzdBITCgt3b3JrYm9va19pZBgBIAEoCRIVCghzaGVldF9pZBgCIAEoCUgAiAEBEhUKCHJldmlzaW9uGAMgASgESAGIAQESOAoFcmFuZ2UYBCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRSYW5nZUgCiAEBEg0KBXF1ZXJ5GAUgASgJEjUKCG1hdGNoX2luGAYgASgOMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0ZpbmRNYXRjaBISCgptYXRjaF9jYXNlGAcgASgIEhEKCXBhZ2Vfc2l6ZRgIIAEoDRIOCgZjdXJzb3IYCSABKAlCCwoJX3NoZWV0X2lkQgsKCV9yZXZpc2lvbkIICgZfcmFuZ2UinAIKEVdvcmtib29rQ2VsbE1hdGNoEhAKCHNoZWV0X2lkGAEgASgJEhIKCnNoZWV0X25hbWUYAiABKAkSCwoDcm93GAMgASgNEg4KBmNvbHVtbhgEIAEoDRITCgZyb3dfaWQYBSABKAlIAIgBARIRCgljb2x1bW5faWQYBiABKAkSLQoEY2VsbBgHIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWYWx1ZRIVCg1tYXRjaGVkX3ZhbHVlGAggASgIEhcKD21hdGNoZWRfZm9ybXVsYRgJIAEoCBIXCg92YWx1ZV90cnVuY2F0ZWQYCiABKAgSGQoRZm9ybXVsYV90cnVuY2F0ZWQYCyABKAhCCQoHX3Jvd19pZCKNAQoZRmluZFdvcmtib29rQ2VsbHNSZXNwb25zZRIQCghyZXZpc2lvbhgBIAEoBBI0CgdtYXRjaGVzGAIgAygLMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NlbGxNYXRjaBIYCgtuZXh0X2N1cnNvchgDIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJlChBXb3JrYm9va0NlbGxFZGl0Eg4KBnJvd19pZBgBIAEoCRIRCgljb2x1bW5faWQYAiABKAkSLgoFdmFsdWUYAyABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rVmFsdWUiVwoQV29ya2Jvb2tTZXRDZWxscxIQCghzaGVldF9pZBgBIAEoCRIxCgVjZWxscxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDZWxsRWRpdCJYChJXb3JrYm9va0FwcGVuZFJvd3MSEAoIc2hlZXRfaWQYASABKAkSMAoEcm93cxgCIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tJbnB1dFJvdyI/ChVXb3JrYm9va0FwcGVuZENvbHVtbnMSEAoIc2hlZXRfaWQYASABKAkSFAoMY29sdW1uX25hbWVzGAIgAygJIkkKFFdvcmtib29rUmVuYW1lQ29sdW1uEhAKCHNoZWV0X2lkGAEgASgJEhEKCWNvbHVtbl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJIjUKE1dvcmtib29rUmVuYW1lU2hlZXQSEAoIc2hlZXRfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJQChVXb3JrYm9va1JlcGxhY2VTaGVldHMSNwoGc2hlZXRzGAEgAygLMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1NoZWV0U25hcHNob3QiSAoSV29ya2Jvb2tBcHBseUJhdGNoEjIKBWVkaXRzGAEgAygLMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0JhdGNoRWRpdCKXAwoRV29ya2Jvb2tCYXRjaEVkaXQSEAoIc2hlZXRfaWQYASABKAkSOwoLd3JpdGVfcmFuZ2UYAiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rV3JpdGVSYW5nZUgAEj0KDGZvcm1hdF9yYW5nZRgDIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tGb3JtYXRSYW5nZUgAEj8KCnZhbGlkYXRpb24YBCABKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rVmFsaWRhdGlvblJhbmdlSAASMgoGZnJlZXplGAUgASgLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0ZyZWV6ZUgAEjwKCWRpbWVuc2lvbhgGIAEoCzInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tEaW1lbnNpb25TaXplSAASNAoFY2hhcnQYByABKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRFZGl0SABCCwoJb3BlcmF0aW9uIlcKEldvcmtib29rV3JpdGVSYW5nZRIPCgdhZGRyZXNzGAEgASgJEjAKBHJvd3MYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rSW5wdXRSb3ciWwoTV29ya2Jvb2tGb3JtYXRSYW5nZRIPCgdhZGRyZXNzGAEgASgJEjMKBXN0eWxlGAIgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JhbmdlU3R5bGUisgEKFFdvcmtib29rTnVtYmVyRm9ybWF0EjgKBGtpbmQYASABKA4yKi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTnVtYmVyRm9ybWF0S2luZBIbCg5kZWNpbWFsX3BsYWNlcxgCIAEoDUgAiAEBEhwKD2N1cnJlbmN5X3N5bWJvbBgDIAEoCUgBiAEBQhEKD19kZWNpbWFsX3BsYWNlc0ISChBfY3VycmVuY3lfc3ltYm9sIrQBCg5Xb3JrYm9va0JvcmRlchI2CgZwcmVzZXQYASABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQm9yZGVyUHJlc2V0EhIKBWNvbG9yGAIgASgJSACIAQESPQoKbGluZV9zdHlsZRgDIAEoDjIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tCb3JkZXJMaW5lSAGIAQFCCAoGX2NvbG9yQg0KC19saW5lX3N0eWxlIvsEChJXb3JrYm9va1JhbmdlU3R5bGUSPQoNbnVtYmVyX2Zvcm1hdBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOdW1iZXJGb3JtYXQSGAoLZm9udF9mYW1pbHkYAiABKAlIAIgBARIWCglmb250X3NpemUYAyABKA1IAYgBARIRCgRib2xkGAQgASgISAKIAQESEwoGaXRhbGljGAUgASgISAOIAQESFgoJdW5kZXJsaW5lGAYgASgISASIAQESFwoKdGV4dF9jb2xvchgHIAEoCUgFiAEBEhcKCmZpbGxfY29sb3IYCCABKAlIBogBARJIChBob3Jpem9udGFsX2FsaWduGAkgASgOMikubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0hvcml6b250YWxBbGlnbkgHiAEBEkQKDnZlcnRpY2FsX2FsaWduGAogASgOMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZlcnRpY2FsQWxpZ25ICIgBARIxCgR3cmFwGAsgASgOMh4ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1dyYXBICYgBARIwCgZib3JkZXIYDCABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQm9yZGVyQg4KDF9mb250X2ZhbWlseUIMCgpfZm9udF9zaXplQgcKBV9ib2xkQgkKB19pdGFsaWNCDAoKX3VuZGVybGluZUINCgtfdGV4dF9jb2xvckINCgtfZmlsbF9jb2xvckITChFfaG9yaXpvbnRhbF9hbGlnbkIRCg9fdmVydGljYWxfYWxpZ25CBwoFX3dyYXAiggEKF1dvcmtib29rVmFsaWRhdGlvblJhbmdlEg8KB2FkZHJlc3MYASABKAkSOAoEbGlzdBgCIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWYWxpZGF0aW9uTGlzdEgAEg8KBWNsZWFyGAMgASgISABCCwoJb3BlcmF0aW9uIlgKFldvcmtib29rVmFsaWRhdGlvbkxpc3QSDgoGdmFsdWVzGAEgAygJEhsKDnJlamVjdF9pbnZhbGlkGAIgASgISACIAQFCEQoPX3JlamVjdF9pbnZhbGlkIi8KDldvcmtib29rRnJlZXplEgwKBHJvd3MYASABKA0SDwoHY29sdW1ucxgCIAEoDSKHAQoVV29ya2Jvb2tEaW1lbnNpb25TaXplEjUKBGF4aXMYASABKA4yJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRGltZW5zaW9uQXhpcxINCgVzdGFydBgCIAEoDRIQCgNlbmQYAyABKA1IAIgBARIOCgZwaXhlbHMYBCABKAFCBgoEX2VuZCLwAQoSV29ya2Jvb2tDaGFydFBhdGNoEgoKAmlkGAEgASgJEhIKBXRpdGxlGAIgASgJSACIAQESNgoEdHlwZRgDIAEoDjIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFR5cGVIAYgBARI0CgZzb3VyY2UYBCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRSYW5nZRI5Cghwb3NpdGlvbhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFBvc2l0aW9uQggKBl90aXRsZUIHCgVfdHlwZSKmAQoRV29ya2Jvb2tDaGFydEVkaXQSMQoGY3JlYXRlGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0SAASNgoGdXBkYXRlGAIgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0UGF0Y2hIABIZCg9kZWxldGVfY2hhcnRfaWQYAyABKAlIAEILCglvcGVyYXRpb24ilQUKFVVwZGF0ZVdvcmtib29rUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhMKC3dvcmtib29rX2lkGAIgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAMgASgESAGIAQESOQoJYWRkX3NoZWV0GAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0lucHV0U2hlZXRIABI3CglzZXRfY2VsbHMYBSABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rU2V0Q2VsbHNIABI7CgthcHBlbmRfcm93cxgGIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tBcHBlbmRSb3dzSAASQQoOYXBwZW5kX2NvbHVtbnMYByABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQXBwZW5kQ29sdW1uc0gAEj8KDXJlbmFtZV9jb2x1bW4YCCABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rUmVuYW1lQ29sdW1uSAASPQoMcmVuYW1lX3NoZWV0GAkgASgLMiUubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JlbmFtZVNoZWV0SAASQQoOcmVwbGFjZV9zaGVldHMYCiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rUmVwbGFjZVNoZWV0c0gAEjsKC2FwcGx5X2JhdGNoGAwgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0FwcGx5QmF0Y2hIABIcChRpbmNsdWRlX3ByZXNlbnRhdGlvbhgLIAEoCEILCglvcGVyYXRpb25CFAoSX2V4cGVjdGVkX3JldmlzaW9uIkYKFlVwZGF0ZVdvcmtib29rUmVzcG9uc2USLAoId29ya2Jvb2sYASABKAsyGi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rIlwKDE1vdmVXb3JrYm9vaxIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESFgoJZm9sZGVyX2lkGAIgASgJSAGIAQFCDQoLX3Byb2plY3RfaWRCDAoKX2ZvbGRlcl9pZCKgAgoVTWFuYWdlV29ya2Jvb2tSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEwoLd29ya2Jvb2tfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASLgoEbW92ZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZVdvcmtib29rSAASPgoJbGlmZWN5Y2xlGAcgASgOMikubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0xpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJGChZNYW5hZ2VXb3JrYm9va1Jlc3BvbnNlEiwKCHdvcmtib29rGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9vayJQChVFeHBvcnRXb3JrYm9va1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBAUILCglfcmV2aXNpb24iPAoWRXhwb3J0V29ya2Jvb2tSZXNwb25zZRIRCglmaWxlX25hbWUYASABKAkSDwoHY29udGVudBgCIAEoDCqwAQoRV29ya2Jvb2tDaGFydFR5cGUSIwofV09SS0JPT0tfQ0hBUlRfVFlQRV9VTlNQRUNJRklFRBAAEh4KGldPUktCT09LX0NIQVJUX1RZUEVfQ09MVU1OEAESGwoXV09SS0JPT0tfQ0hBUlRfVFlQRV9CQVIQAhIcChhXT1JLQk9PS19DSEFSVF9UWVBFX0xJTkUQAxIbChdXT1JLQk9PS19DSEFSVF9UWVBFX1BJRRAEKpYBChFXb3JrYm9va0ZpbmRNYXRjaBIjCh9XT1JLQk9PS19GSU5EX01BVENIX1VOU1BFQ0lGSUVEEAASHQoZV09SS0JPT0tfRklORF9NQVRDSF9WQUxVRRABEh8KG1dPUktCT09LX0ZJTkRfTUFUQ0hfRk9STVVMQRACEhwKGFdPUktCT09LX0ZJTkRfTUFUQ0hfQk9USBADKrcCChhXb3JrYm9va051bWJlckZvcm1hdEtpbmQSKwonV09SS0JPT0tfTlVNQkVSX0ZPUk1BVF9LSU5EX1VOU1BFQ0lGSUVEEAASJwojV09SS0JPT0tfTlVNQkVSX0ZPUk1BVF9LSU5EX0dFTkVSQUwQARIkCiBXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfVEVYVBACEiYKIldPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9OVU1CRVIQAxIoCiRXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfQ1VSUkVOQ1kQBBInCiNXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfUEVSQ0VOVBAFEiQKIFdPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9EQVRFEAYqswEKF1dvcmtib29rSG9yaXpvbnRhbEFsaWduEikKJVdPUktCT09LX0hPUklaT05UQUxfQUxJR05fVU5TUEVDSUZJRUQQABIiCh5XT1JLQk9PS19IT1JJWk9OVEFMX0FMSUdOX0xFRlQQARIkCiBXT1JLQk9PS19IT1JJWk9OVEFMX0FMSUdOX0NFTlRFUhACEiMKH1dPUktCT09LX0hPUklaT05UQUxfQUxJR05fUklHSFQQAyqpAQoVV29ya2Jvb2tWZXJ0aWNhbEFsaWduEicKI1dPUktCT09LX1ZFUlRJQ0FMX0FMSUdOX1VOU1BFQ0lGSUVEEAASHwobV09SS0JPT0tfVkVSVElDQUxfQUxJR05fVE9QEAESIgoeV09SS0JPT0tfVkVSVElDQUxfQUxJR05fQ0VOVEVSEAISIgoeV09SS0JPT0tfVkVSVElDQUxfQUxJR05fQk9UVE9NEAMqeQoMV29ya2Jvb2tXcmFwEh0KGVdPUktCT09LX1dSQVBfVU5TUEVDSUZJRUQQABIWChJXT1JLQk9PS19XUkFQX0NMSVAQARIaChZXT1JLQk9PS19XUkFQX09WRVJGTE9XEAISFgoSV09SS0JPT0tfV1JBUF9XUkFQEAMqvQMKFFdvcmtib29rQm9yZGVyUHJlc2V0EiYKIldPUktCT09LX0JPUkRFUl9QUkVTRVRfVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19CT1JERVJfUFJFU0VUX05PTkUQARIeChpXT1JLQk9PS19CT1JERVJfUFJFU0VUX0FMTBACEiIKHldPUktCT09LX0JPUkRFUl9QUkVTRVRfT1VUU0lERRADEiEKHVdPUktCT09LX0JPUkRFUl9QUkVTRVRfSU5TSURFEAQSHgoaV09SS0JPT0tfQk9SREVSX1BSRVNFVF9UT1AQBRIhCh1XT1JLQk9PS19CT1JERVJfUFJFU0VUX0JPVFRPTRAGEh8KG1dPUktCT09LX0JPUkRFUl9QUkVTRVRfTEVGVBAHEiAKHFdPUktCT09LX0JPUkRFUl9QUkVTRVRfUklHSFQQCBIlCiFXT1JLQk9PS19CT1JERVJfUFJFU0VUX0hPUklaT05UQUwQCRIjCh9XT1JLQk9PS19CT1JERVJfUFJFU0VUX1ZFUlRJQ0FMEAoSIwofV09SS0JPT0tfQk9SREVSX1BSRVNFVF9ESUFHT05BTBALKtwBChJXb3JrYm9va0JvcmRlckxpbmUSJAogV09SS0JPT0tfQk9SREVSX0xJTkVfVU5TUEVDSUZJRUQQABIdChlXT1JLQk9PS19CT1JERVJfTElORV9USElOEAESHwobV09SS0JPT0tfQk9SREVSX0xJTkVfRE9UVEVEEAISHwobV09SS0JPT0tfQk9SREVSX0xJTkVfREFTSEVEEAMSHwobV09SS0JPT0tfQk9SREVSX0xJTkVfTUVESVVNEAQSHgoaV09SS0JPT0tfQk9SREVSX0xJTkVfVEhJQ0sQBSqFAQoVV29ya2Jvb2tEaW1lbnNpb25BeGlzEicKI1dPUktCT09LX0RJTUVOU0lPTl9BWElTX1VOU1BFQ0lGSUVEEAASHwobV09SS0JPT0tfRElNRU5TSU9OX0FYSVNfUk9XEAESIgoeV09SS0JPT0tfRElNRU5TSU9OX0FYSVNfQ09MVU1OEAIqtQEKF1dvcmtib29rTGlmZWN5Y2xlQWN0aW9uEikKJVdPUktCT09LX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIjCh9XT1JLQk9PS19MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESJQohV09SS0JPT0tfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISIwofV09SS0JPT0tfTElGRUNZQ0xFX0FDVElPTl9QVVJHRRADMt0FCg9Xb3JrYm9va1NlcnZpY2USYwoOQ3JlYXRlV29ya2Jvb2sSJy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlV29ya2Jvb2tSZXNwb25zZRJaCgtHZXRXb3JrYm9vaxIkLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2Jvb2tSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYm9va1Jlc3BvbnNlEmwKEVJlYWRXb3JrYm9va1JhbmdlEioubHVtaW5nLnN0dWRpby52MS5SZWFkV29ya2Jvb2tSYW5nZVJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLlJlYWRXb3JrYm9va1JhbmdlUmVzcG9uc2USbAoRRmluZFdvcmtib29rQ2VsbHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkZpbmRXb3JrYm9va0NlbGxzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuRmluZFdvcmtib29rQ2VsbHNSZXNwb25zZRJjCg5VcGRhdGVXb3JrYm9vaxInLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2Jvb2tSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYm9va1Jlc3BvbnNlEmMKDk1hbmFnZVdvcmtib29rEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VXb3JrYm9va1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVdvcmtib29rUmVzcG9uc2USYwoORXhwb3J0V29ya2Jvb2sSJy5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydFdvcmtib29rUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V29ya2Jvb2tSZXNwb25zZWIGcHJvdG8z");
+var WorkbookChartTypeSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 0);
+var WorkbookChartType = /* @__PURE__ */ tsEnum(WorkbookChartTypeSchema);
+var WorkbookFindMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 1);
+var WorkbookFindMatch = /* @__PURE__ */ tsEnum(WorkbookFindMatchSchema);
+var WorkbookNumberFormatKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 2);
+var WorkbookNumberFormatKind = /* @__PURE__ */ tsEnum(WorkbookNumberFormatKindSchema);
+var WorkbookHorizontalAlignSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 3);
+var WorkbookHorizontalAlign = /* @__PURE__ */ tsEnum(WorkbookHorizontalAlignSchema);
+var WorkbookVerticalAlignSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 4);
+var WorkbookVerticalAlign = /* @__PURE__ */ tsEnum(WorkbookVerticalAlignSchema);
+var WorkbookWrapSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 5);
+var WorkbookWrap = /* @__PURE__ */ tsEnum(WorkbookWrapSchema);
+var WorkbookBorderPresetSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 6);
+var WorkbookBorderPreset = /* @__PURE__ */ tsEnum(WorkbookBorderPresetSchema);
+var WorkbookBorderLineSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 7);
+var WorkbookBorderLine = /* @__PURE__ */ tsEnum(WorkbookBorderLineSchema);
+var WorkbookDimensionAxisSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 8);
+var WorkbookDimensionAxis = /* @__PURE__ */ tsEnum(WorkbookDimensionAxisSchema);
+var WorkbookService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_workbook_service, 0);
+
+// src/modules/workbooks/domain/model.ts
+var maxWorkbookRows = 1e4;
+var maxWorkbookColumns = 128;
+
+// src/modules/workbooks/domain/layout.ts
+var structuredFields = ["config", "frozen", "dataVerification", "filter", "filter_select"];
+var listFields = [
+  "celldata",
+  "luckysheet_conditionformat_save",
+  "luckysheet_alternateformat_save"
+];
+var numberFields = ["defaultRowHeight", "defaultColWidth", "zoomRatio"];
+var fieldNames = /* @__PURE__ */ new Set([...structuredFields, ...listFields, ...numberFields, "showGridLines"]);
+
+// src/modules/workbooks/domain/batch.ts
+var maximumRow = maxWorkbookRows + 1;
+
+// src/modules/workbooks/domain/formula.ts
+var import_formula_parser = __toESM(require_lib(), 1);
+
+// src/modules/workbooks/domain/find.ts
+var rowSpan = maxWorkbookColumns;
+var sheetSpan = (maxWorkbookRows + 1) * rowSpan;
+var workbookFindDefaultRange = {
+  startRow: 0,
+  endRow: maxWorkbookRows,
+  startColumn: 0,
+  endColumn: maxWorkbookColumns - 1
+};
+
+// src/modules/workbooks/domain/index.ts
+var maximumSnapshotBytes = 8 * 1024 * 1024;
+
+// src/modules/workbooks/application/index.ts
+var maximumRangeBytes = 1024 * 1024;
+
+// src/entrypoints/http/workbook-routes.ts
+var methods = WorkbookService.method;
+var workbookCreatePath = "/" + WorkbookService.typeName + "/" + methods.createWorkbook.name;
+var workbookUpdatePath = "/" + WorkbookService.typeName + "/" + methods.updateWorkbook.name;
+var workbookWriteRequestLimit = 8 * 1024 * 1024 + 64 * 1024;
+var chartCodes = {
+  column: WorkbookChartType.COLUMN,
+  bar: WorkbookChartType.BAR,
+  line: WorkbookChartType.LINE,
+  pie: WorkbookChartType.PIE
+};
+var chartTypes = /* @__PURE__ */ new Map([
+  [WorkbookChartType.COLUMN, "column"],
+  [WorkbookChartType.BAR, "bar"],
+  [WorkbookChartType.LINE, "line"],
+  [WorkbookChartType.PIE, "pie"]
+]);
+
 // ../../packages/contracts/dist/proto/luming/studio/v1/html_page_service_pb.js
 var file_luming_studio_v1_html_page_service = /* @__PURE__ */ fileDesc("CihsdW1pbmcvc3R1ZGlvL3YxL2h0bWxfcGFnZV9zZXJ2aWNlLnByb3RvEhBsdW1pbmcuc3R1ZGlvLnYxIpABChBIdG1sUGFnZVNuYXBzaG90EjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5EhUKCHJldmlzaW9uGAIgASgESACIAQESDgoGc291cmNlGAMgASgJEg8KB3N0YXJ0ZXIYBCABKAhCCwoJX3JldmlzaW9uIp0CChVDcmVhdGVIdG1sUGFnZVJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSFgoJZm9sZGVyX2lkGAQgASgJSACIAQESFAoHc3RhcnRlchgFIAEoCEgBiAEBEhcKCnByb2plY3RfaWQYBiABKAlIAogBARI5Cghob3N0X3JlZhgHIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhUKDXB1cnBvc2VfbmFtZXMYCCADKAkSDwoHdGFnX2lkcxgJIAMoCUIMCgpfZm9sZGVyX2lkQgoKCF9zdGFydGVyQg0KC19wcm9qZWN0X2lkIkoKFkNyZWF0ZUh0bWxQYWdlUmVzcG9uc2USMAoEcGFnZRgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VTbmFwc2hvdCJJChJHZXRIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiJHChNHZXRIdG1sUGFnZVJlc3BvbnNlEjAKBHBhZ2UYASABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlU25hcHNob3QigAEKE1NhdmVIdG1sUGFnZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJEh4KEWV4cGVjdGVkX3JldmlzaW9uGAMgASgESACIAQESDgoGc291cmNlGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJIChRTYXZlSHRtbFBhZ2VSZXNwb25zZRIwCgRwYWdlGAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZVNuYXBzaG90IlwKDE1vdmVIdG1sUGFnZRIWCglmb2xkZXJfaWQYASABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAIgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCKcAgoVTWFuYWdlSHRtbFBhZ2VSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAMgASgESAGIAQESDwoFdGl0bGUYBCABKAlIABIQCgZwaW5uZWQYBSABKAhIABIuCgRtb3ZlGAYgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Nb3ZlSHRtbFBhZ2VIABI+CglsaWZlY3ljbGUYByABKA4yKS5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTGlmZWN5Y2xlQWN0aW9uSABCCwoJb3BlcmF0aW9uQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIlEKFk1hbmFnZUh0bWxQYWdlUmVzcG9uc2USNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIdG1sUGFnZVN1bW1hcnkidAocTGlzdEh0bWxQYWdlUmV2aXNpb25zUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEhwKD2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBEhEKCXBhZ2Vfc2l6ZRgDIAEoDUISChBfYmVmb3JlX3JldmlzaW9uIlgKF0h0bWxQYWdlUmV2aXNpb25TdW1tYXJ5EhUKCHJldmlzaW9uGAEgASgESACIAQESGQoRdXBkYXRlZF9hdF9taWxsaXMYAiABKARCCwoJX3JldmlzaW9uIpkBCh1MaXN0SHRtbFBhZ2VSZXZpc2lvbnNSZXNwb25zZRI8CglyZXZpc2lvbnMYASADKAsyKS5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlUmV2aXNpb25TdW1tYXJ5EiEKFG5leHRfYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQFCFwoVX25leHRfYmVmb3JlX3JldmlzaW9uIlUKEkh0bWxQYWdlTm90ZVRhcmdldBIPCgdub2RlX2lkGAEgASgJEhAKCHNlbGVjdG9yGAIgASgJEgsKA3RhZxgDIAEoCRIPCgdleGNlcnB0GAQgASgJIioKEkh0bWxQYWdlTm90ZVNjcm9sbBIJCgF4GAEgASgBEgkKAXkYAiABKAEi8QIKDEh0bWxQYWdlTm90ZRIPCgdwYWdlX2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQESDAoEdGV4dBgDIAEoCRINCgVzdGVwcxgEIAEoCRIWCg52aWV3cG9ydF93aWR0aBgFIAEoDRIXCg92aWV3cG9ydF9oZWlnaHQYBiABKA0SCQoBeBgHIAEoARIJCgF5GAggASgBEg0KBXdpZHRoGAkgASgBEg4KBmhlaWdodBgKIAEoARIPCgdub3RlX2lkGAsgASgJEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAwgASgEEhAKCHJlc29sdmVkGA0gASgIEjUKB3RhcmdldHMYDiADKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZVRhcmdldBI0CgZzY3JvbGwYDyABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZVNjcm9sbEILCglfcmV2aXNpb24i1AIKGUNyZWF0ZUh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEgwKBHRleHQYAyABKAkSDQoFc3RlcHMYBCABKAkSFgoOdmlld3BvcnRfd2lkdGgYBSABKA0SFwoPdmlld3BvcnRfaGVpZ2h0GAYgASgNEgkKAXgYByABKAESCQoBeRgIIAEoARINCgV3aWR0aBgJIAEoARIOCgZoZWlnaHQYCiABKAESEgoKY29tbWFuZF9pZBgLIAEoCRI1Cgd0YXJnZXRzGAwgAygLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVUYXJnZXQSNAoGc2Nyb2xsGA0gASgLMiQubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGVTY3JvbGxCCwoJX3JldmlzaW9uIkoKGkNyZWF0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkh0bWxQYWdlTm90ZSJSChpSZXNvbHZlSHRtbFBhZ2VOb3RlUmVxdWVzdBIPCgdwYWdlX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkSEgoKY29tbWFuZF9pZBgDIAEoCSJLChtSZXNvbHZlSHRtbFBhZ2VOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlIlEKGURlbGV0ZUh0bWxQYWdlTm90ZVJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIPCgdub3RlX2lkGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiLQoaRGVsZXRlSHRtbFBhZ2VOb3RlUmVzcG9uc2USDwoHbm90ZV9pZBgBIAEoCSI6ChZHZXRIdG1sUGFnZU5vdGVSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCSJHChdHZXRIdG1sUGFnZU5vdGVSZXNwb25zZRIsCgRub3RlGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUiQAoSSHRtbFBhZ2VOb3RlQ3Vyc29yEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAEgASgEEg8KB25vdGVfaWQYAiABKAkicQoYTGlzdEh0bWxQYWdlTm90ZXNSZXF1ZXN0Eg8KB3BhZ2VfaWQYASABKAkSDgoGb2Zmc2V0GAIgASgNEjQKBmN1cnNvchgDIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlQ3Vyc29yIq8BChlMaXN0SHRtbFBhZ2VOb3Rlc1Jlc3BvbnNlEi0KBW5vdGVzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5IdG1sUGFnZU5vdGUSGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARI5CgtuZXh0X2N1cnNvchgDIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuSHRtbFBhZ2VOb3RlQ3Vyc29yQg4KDF9uZXh0X29mZnNldCJSChtHZXRIdG1sUGFnZVRodW1ibmFpbFJlcXVlc3QSDwoHcGFnZV9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBQgsKCV9yZXZpc2lvbiIrChxHZXRIdG1sUGFnZVRodW1ibmFpbFJlc3BvbnNlEgsKA3BuZxgBIAEoDCq5AQoXSHRtbFBhZ2VMaWZlY3ljbGVBY3Rpb24SKgomSFRNTF9QQUdFX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIkCiBIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiYKIkhUTUxfUEFHRV9MSUZFQ1lDTEVfQUNUSU9OX1JFU1RPUkUQAhIkCiBIVE1MX1BBR0VfTElGRUNZQ0xFX0FDVElPTl9QVVJHRRADMrMJCg9IdG1sUGFnZVNlcnZpY2USYwoOQ3JlYXRlSHRtbFBhZ2USJy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUh0bWxQYWdlUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VSZXNwb25zZRJaCgtHZXRIdG1sUGFnZRIkLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZVJlc3BvbnNlEl0KDFNhdmVIdG1sUGFnZRIlLmx1bWluZy5zdHVkaW8udjEuU2F2ZUh0bWxQYWdlUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuU2F2ZUh0bWxQYWdlUmVzcG9uc2USYwoOTWFuYWdlSHRtbFBhZ2USJy5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUh0bWxQYWdlUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlSHRtbFBhZ2VSZXNwb25zZRJ4ChVMaXN0SHRtbFBhZ2VSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZVJldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZVJldmlzaW9uc1Jlc3BvbnNlEm8KEkNyZWF0ZUh0bWxQYWdlTm90ZRIrLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VOb3RlUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlSHRtbFBhZ2VOb3RlUmVzcG9uc2UScgoTUmVzb2x2ZUh0bWxQYWdlTm90ZRIsLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZUh0bWxQYWdlTm90ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVIdG1sUGFnZU5vdGVSZXNwb25zZRJvChJEZWxldGVIdG1sUGFnZU5vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUh0bWxQYWdlTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUh0bWxQYWdlTm90ZVJlc3BvbnNlEmYKD0dldEh0bWxQYWdlTm90ZRIoLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VOb3RlUmVxdWVzdBopLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VOb3RlUmVzcG9uc2USbAoRTGlzdEh0bWxQYWdlTm90ZXMSKi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RIdG1sUGFnZU5vdGVzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTGlzdEh0bWxQYWdlTm90ZXNSZXNwb25zZRJ1ChRHZXRIdG1sUGFnZVRodW1ibmFpbBItLmx1bWluZy5zdHVkaW8udjEuR2V0SHRtbFBhZ2VUaHVtYm5haWxSZXF1ZXN0Gi4ubHVtaW5nLnN0dWRpby52MS5HZXRIdG1sUGFnZVRodW1ibmFpbFJlc3BvbnNlYgZwcm90bzM", [file_luming_studio_v1_board_catalog_service]);
 var HtmlPageLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_html_page_service, 0);
@@ -15638,6 +29379,8 @@ function createModelSuggestionSubmitter(dispatch) {
 
 // src/entrypoints/http/index.ts
 var requestLimits = /* @__PURE__ */ new Map([
+  [workbookCreatePath, workbookWriteRequestLimit],
+  [workbookUpdatePath, workbookWriteRequestLimit],
   [boardImageRoutePath, boardImageRequestLimit],
   [boardDocumentImageRoutePath, boardImageRequestLimit],
   [boardVideoRoutePath, boardVideoRequestLimit],
@@ -16862,9 +30605,9 @@ var ZodString = class _ZodString2 extends ZodType {
     }
     return { status: status.value, value: input2.data };
   }
-  _regex(regex, validation, message) {
+  _regex(regex, validation2, message) {
     return this.refinement((data) => regex.test(data), {
-      validation,
+      validation: validation2,
       code: ZodIssueCode.invalid_string,
       ...errorUtil.errToObj(message)
     });
@@ -18796,8 +32539,8 @@ var ZodSet = class _ZodSet extends ZodType {
       maxSize: { value: maxSize, message: errorUtil.toString(message) }
     });
   }
-  size(size, message) {
-    return this.min(size, message).max(size, message);
+  size(size2, message) {
+    return this.min(size2, message).max(size2, message);
   }
   nonempty(message) {
     return this.min(1, message);
@@ -21019,14 +34762,14 @@ function toDotPath(_path) {
   return segs.join("");
 }
 function prettifyError(error62) {
-  const lines = [];
+  const lines2 = [];
   const issues = [...error62.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue3 of issues) {
-    lines.push(`\u2716 ${issue3.message}`);
+    lines2.push(`\u2716 ${issue3.message}`);
     if (issue3.path?.length)
-      lines.push(`  \u2192 at ${toDotPath(issue3.path)}`);
+      lines2.push(`  \u2192 at ${toDotPath(issue3.path)}`);
   }
-  return lines.join("\n");
+  return lines2.join("\n");
 }
 
 // ../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/parse.js
@@ -21544,8 +35287,8 @@ var $ZodCheckMaxSize = /* @__PURE__ */ $constructor("$ZodCheckMaxSize", (inst, d
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
-    const size = input2.size;
-    if (size <= def.maximum)
+    const size2 = input2.size;
+    if (size2 <= def.maximum)
       return;
     payload.issues.push({
       origin: getSizableOrigin(input2),
@@ -21564,8 +35307,8 @@ var $ZodCheckMinSize = /* @__PURE__ */ $constructor("$ZodCheckMinSize", (inst, d
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
-    const size = input2.size;
-    if (size >= def.minimum)
+    const size2 = input2.size;
+    if (size2 >= def.minimum)
       return;
     payload.issues.push({
       origin: getSizableOrigin(input2),
@@ -21584,10 +35327,10 @@ var $ZodCheckSizeEquals = /* @__PURE__ */ $constructor("$ZodCheckSizeEquals", (i
   (_a3 = inst._zod.def).when ?? (_a3.when = _whenHasSize);
   inst._zod.check = (payload) => {
     const input2 = payload.value;
-    const size = input2.size;
-    if (size === def.size)
+    const size2 = input2.size;
+    if (size2 === def.size)
       return;
-    const tooBig = size > def.size;
+    const tooBig = size2 > def.size;
     payload.issues.push({
       origin: getSizableOrigin(input2),
       ...tooBig ? { code: "too_big", maximum: def.size } : { code: "too_small", minimum: def.size },
@@ -21861,9 +35604,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
-    const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines2 = content.split("\n").filter((x) => x);
+    const minIndent = Math.min(...lines2.map((x) => x.length - x.trimStart().length));
+    const dedented = lines2.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -22638,14 +36381,14 @@ var $ZodDate = /* @__PURE__ */ $constructor("$ZodDate", (inst, def) => {
     return payload;
   };
 });
-function capSize(inst, size) {
+function capSize(inst, size2) {
   const caps = sizeCaps(inst._zod.def.checks);
   if (!caps.length)
     return;
   const cap = Math.min(...caps.map((c) => c[0]));
   const parse4 = inst._zod.parse;
   inst._zod.parse = (payload, ctx) => {
-    const n = size(payload.value);
+    const n = size2(payload.value);
     if (n > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
       for (const [max, ch] of sizeCaps(inst._zod.def.checks)) {
         if (n > max && ch._zod.def.when(payload)) {
@@ -32541,8 +46284,8 @@ function generateMultipleOfCheck(doc, ctx, def, accessor) {
   }
 }
 function generateNumberFormatCheck(doc, def, accessor) {
-  const format = def.format;
-  switch (format) {
+  const format2 = def.format;
+  switch (format2) {
     case "safeint":
       doc.write(`if (!Number.isSafeInteger(${accessor})) return INVALID;`);
       break;
@@ -32559,16 +46302,16 @@ function generateNumberFormatCheck(doc, def, accessor) {
       doc.write(`if (!Number.isFinite(${accessor})) return INVALID;`);
       break;
     default: {
-      void format;
-      throw new ZodCompileUnsupportedError(`number format ${format}`);
+      void format2;
+      throw new ZodCompileUnsupportedError(`number format ${format2}`);
     }
   }
 }
 function generateBigIntFormatCheck(doc, def, accessor) {
-  const format = def.format;
-  if (!format)
+  const format2 = def.format;
+  if (!format2)
     return;
-  switch (format) {
+  switch (format2) {
     case "int64":
       doc.write(`if (${accessor} < -9223372036854775808n || ${accessor} > 9223372036854775807n) return INVALID;`);
       break;
@@ -32576,8 +46319,8 @@ function generateBigIntFormatCheck(doc, def, accessor) {
       doc.write(`if (${accessor} < 0n || ${accessor} > 18446744073709551615n) return INVALID;`);
       break;
     default: {
-      void format;
-      throw new ZodCompileUnsupportedError(`bigint format ${format}`);
+      void format2;
+      throw new ZodCompileUnsupportedError(`bigint format ${format2}`);
     }
   }
 }
@@ -32758,8 +46501,8 @@ function generateStringFormatCheck(doc, ctx, def, accessor, needsValue = true) {
     doc.write(`if (!${patternConst}.test(${accessor})) return INVALID;`);
     return accessor;
   }
-  const format = def.format;
-  switch (format) {
+  const format2 = def.format;
+  switch (format2) {
     case "regex":
       throw new ZodCompileUnsupportedError("regex format without a pattern");
     case "lowercase":
@@ -32782,8 +46525,8 @@ function generateStringFormatCheck(doc, ctx, def, accessor, needsValue = true) {
       break;
     }
     default: {
-      void format;
-      throw new ZodCompileUnsupportedError(`string format ${format}`);
+      void format2;
+      throw new ZodCompileUnsupportedError(`string format ${format2}`);
     }
   }
   return accessor;
@@ -33261,9 +47004,9 @@ function generateNullableCheck(doc, ctx, schema, accessor, buildsValue = true) {
   doc.write(`}`);
   return outputVar;
 }
-function generateSizeGate(doc, schema, size) {
+function generateSizeGate(doc, schema, size2) {
   for (const [max, check2] of sizeCaps(schema._zod.def.checks)) {
-    doc.write(`if (${size} > ${numericOperand(max, check2._zod.def.check)}) return INVALID;`);
+    doc.write(`if (${size2} > ${numericOperand(max, check2._zod.def.check)}) return INVALID;`);
   }
 }
 function generateArrayCheck(doc, ctx, schema, accessor, buildsValue = true) {
@@ -34399,11 +48142,11 @@ function _minSize(minimum, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _size(size, params) {
+function _size(size2, params) {
   return new $ZodCheckSizeEquals({
     check: "size_equals",
     ...normalizeParams(params),
-    size
+    size: size2
   });
 }
 // @__NO_SIDE_EFFECTS__
@@ -34457,12 +48200,12 @@ function _uppercase(params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _includes(includes, params) {
+function _includes(includes2, params) {
   return new $ZodCheckIncludes({
     check: "string_format",
     format: "includes",
     ...normalizeParams(params),
-    includes
+    includes: includes2
   });
 }
 // @__NO_SIDE_EFFECTS__
@@ -34874,12 +48617,12 @@ function _stringbool(Classes, _params) {
   return codec2;
 }
 // @__NO_SIDE_EFFECTS__
-function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
+function _stringFormat(Class2, format2, fnOrRegex, _params = {}) {
   const params = normalizeParams(_params);
   const def = {
     check: "string_format",
     type: "string",
-    format,
+    format: format2,
     fn: typeof fnOrRegex === "function" ? fnOrRegex : (val) => fnOrRegex.test(val),
     ...params
   };
@@ -35445,9 +49188,9 @@ var addPattern = (agg, pattern) => {
 var intersectMime = (agg, mime) => {
   agg.mime = agg.mime ? agg.mime.filter((m) => mime.includes(m)) : [...mime];
 };
-var setFormat = (agg, format) => {
-  agg.format = format;
-  if (format.includes("int"))
+var setFormat = (agg, format2) => {
+  agg.format = format2;
+  if (format2.includes("int"))
     agg.isInt = true;
 };
 var minContributor = (agg, def) => narrowMin(agg, "minimum", def.minimum);
@@ -35525,16 +49268,16 @@ var exactPattern = (p) => exactPatterns.get(p) ?? p;
 var stringProcessor = (schema, ctx, _json, _params) => {
   const json2 = _json;
   json2.type = "string";
-  const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
+  const { minimum, maximum, format: format2, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
   if (typeof minimum === "number")
     json2.minLength = minimum;
   if (typeof maximum === "number")
     json2.maxLength = maximum;
-  if (format) {
-    json2.format = formatMap[format] ?? format;
+  if (format2) {
+    json2.format = formatMap[format2] ?? format2;
     if (json2.format === "")
       delete json2.format;
-    if (format === "time" || laxFormat) {
+    if (format2 === "time" || laxFormat) {
       delete json2.format;
     }
   }
@@ -35912,7 +49655,7 @@ function stringifyKeyNames(bySchema, json2, visited) {
   const values = json2.enum ?? (json2.const !== void 0 ? [json2.const] : void 0);
   if (!numericType && !values?.some((v) => typeof v === "number"))
     return json2;
-  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id: id5, ...rest } = json2;
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format: format2, id: id5, ...rest } = json2;
   if (rest.enum)
     rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
   else if (typeof rest.const === "number")
@@ -35958,13 +49701,13 @@ var recordProcessor = (schema, ctx, _json, params) => {
   const keyType = def.keyType;
   const patterns = aggregateChecks(keyType).patterns;
   if (def.mode === "loose" && patterns && patterns.size > 0) {
-    const valueSchema = processSchema(def.valueType, ctx, {
+    const valueSchema2 = processSchema(def.valueType, ctx, {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
     json2.patternProperties = {};
     for (const pattern of patterns) {
-      assignProp(json2.patternProperties, exactPattern(pattern).source, valueSchema);
+      assignProp(json2.patternProperties, exactPattern(pattern).source, valueSchema2);
     }
   } else {
     if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
@@ -37692,8 +51435,8 @@ var ZodCustomStringFormat = /* @__PURE__ */ $constructor("ZodCustomStringFormat"
   $ZodCustomStringFormat.init(inst, def);
   ZodStringFormat.init(inst, def);
 });
-function stringFormat(format, fnOrRegex, _params = {}) {
-  return _stringFormat(ZodCustomStringFormat, format, fnOrRegex, _params);
+function stringFormat(format2, fnOrRegex, _params = {}) {
+  return _stringFormat(ZodCustomStringFormat, format2, fnOrRegex, _params);
 }
 function hostname2(_params) {
   return _stringFormat(ZodCustomStringFormat, "hostname", hostname, _params);
@@ -37706,11 +51449,11 @@ function currencyCode2(_params) {
 }
 function hash(alg, params) {
   const enc = params?.enc ?? "hex";
-  const format = `${alg}_${enc}`;
-  const regex = regexes_exports[format];
+  const format2 = `${alg}_${enc}`;
+  const regex = regexes_exports[format2];
   if (!regex)
-    throw new Error(`Unrecognized hash format: ${format}`);
-  return _stringFormat(ZodCustomStringFormat, format, regex, params);
+    throw new Error(`Unrecognized hash format: ${format2}`);
+  return _stringFormat(ZodCustomStringFormat, format2, regex, params);
 }
 var ZodNumber2 = /* @__PURE__ */ $constructor(
   "ZodNumber",
@@ -38296,8 +52039,8 @@ var ZodFile = /* @__PURE__ */ $constructor("ZodFile", (inst, def) => {
   $ZodFile.init(inst, def);
   ZodType2.init(inst, def);
   inst._zod.processJSONSchema = (ctx, json2, params) => fileProcessor(inst, ctx, json2, params);
-  inst.min = (size, params) => inst.check(_minSize(size, params));
-  inst.max = (size, params) => inst.check(_maxSize(size, params));
+  inst.min = (size2, params) => inst.check(_minSize(size2, params));
+  inst.max = (size2, params) => inst.check(_maxSize(size2, params));
   inst.mime = (types, params) => inst.check(_mime(Array.isArray(types) ? types : [types], params));
 });
 function file(params) {
@@ -39075,58 +52818,58 @@ function convertBaseSchema(schema, ctx) {
     case "string": {
       let stringSchema = z.string();
       if (schema.format) {
-        const format = schema.format;
-        if (format === "email") {
+        const format2 = schema.format;
+        if (format2 === "email") {
           stringSchema = stringSchema.check(z.email());
-        } else if (format === "uri" || format === "uri-reference") {
+        } else if (format2 === "uri" || format2 === "uri-reference") {
           stringSchema = stringSchema.check(z.url());
-        } else if (format === "uuid" || format === "guid") {
+        } else if (format2 === "uuid" || format2 === "guid") {
           stringSchema = stringSchema.check(z.uuid());
-        } else if (format === "date-time") {
+        } else if (format2 === "date-time") {
           stringSchema = stringSchema.check(z.iso.datetime({ offset: true }));
-        } else if (format === "date") {
+        } else if (format2 === "date") {
           stringSchema = stringSchema.check(z.iso.date());
-        } else if (format === "time") {
+        } else if (format2 === "time") {
           stringSchema = stringSchema.check(z.regex(fullTime));
-        } else if (format === "duration") {
+        } else if (format2 === "duration") {
           stringSchema = stringSchema.check(z.iso.duration());
-        } else if (format === "hostname") {
+        } else if (format2 === "hostname") {
           stringSchema = stringSchema.check(z.hostname());
-        } else if (format === "ipv4") {
+        } else if (format2 === "ipv4") {
           stringSchema = stringSchema.check(z.ipv4());
-        } else if (format === "ipv6") {
+        } else if (format2 === "ipv6") {
           stringSchema = stringSchema.check(z.ipv6());
-        } else if (format === "mac") {
+        } else if (format2 === "mac") {
           stringSchema = stringSchema.check(z.mac());
-        } else if (format === "cidr") {
+        } else if (format2 === "cidr") {
           stringSchema = stringSchema.check(z.cidrv4());
-        } else if (format === "cidr-v6") {
+        } else if (format2 === "cidr-v6") {
           stringSchema = stringSchema.check(z.cidrv6());
-        } else if (format === "base64") {
+        } else if (format2 === "base64") {
           stringSchema = stringSchema.check(z.base64());
-        } else if (format === "base64url") {
+        } else if (format2 === "base64url") {
           stringSchema = stringSchema.check(z.base64url());
-        } else if (format === "e164") {
+        } else if (format2 === "e164") {
           stringSchema = stringSchema.check(z.e164());
-        } else if (format === "credit_card") {
+        } else if (format2 === "credit_card") {
           stringSchema = stringSchema.check(z.creditCard());
-        } else if (format === "iban") {
+        } else if (format2 === "iban") {
           stringSchema = stringSchema.check(z.iban());
-        } else if (format === "jwt") {
+        } else if (format2 === "jwt") {
           stringSchema = stringSchema.check(z.jwt());
-        } else if (format === "emoji") {
+        } else if (format2 === "emoji") {
           stringSchema = stringSchema.check(z.emoji());
-        } else if (format === "nanoid") {
+        } else if (format2 === "nanoid") {
           stringSchema = stringSchema.check(z.nanoid());
-        } else if (format === "cuid") {
+        } else if (format2 === "cuid") {
           stringSchema = stringSchema.check(z.cuid());
-        } else if (format === "cuid2") {
+        } else if (format2 === "cuid2") {
           stringSchema = stringSchema.check(z.cuid2());
-        } else if (format === "ulid") {
+        } else if (format2 === "ulid") {
           stringSchema = stringSchema.check(z.ulid());
-        } else if (format === "xid") {
+        } else if (format2 === "xid") {
           stringSchema = stringSchema.check(z.xid());
-        } else if (format === "ksuid") {
+        } else if (format2 === "ksuid") {
           stringSchema = stringSchema.check(z.ksuid());
         }
       }
@@ -42258,9 +56001,9 @@ var zodToJsonSchema = (schema, options) => {
     ...refs,
     currentPath: [...refs.basePath, refs.definitionPath, name3]
   }, false) ?? parseAnyDef(refs);
-  const title2 = typeof options === "object" && options.name !== void 0 && options.nameStrategy === "title" ? options.name : void 0;
-  if (title2 !== void 0) {
-    main.title = title2;
+  const title4 = typeof options === "object" && options.name !== void 0 && options.nameStrategy === "title" ? options.name : void 0;
+  if (title4 !== void 0) {
+    main.title = title4;
   }
   if (refs.flags.hasReferencedOpenAiAnyType) {
     if (!definitions2) {
@@ -44591,10 +58334,10 @@ var McpServer = class {
       return registeredResourceTemplate;
     }
   }
-  _createRegisteredResource(name3, title2, uri, metadata, readCallback) {
+  _createRegisteredResource(name3, title4, uri, metadata, readCallback) {
     const registeredResource = {
       name: name3,
-      title: title2,
+      title: title4,
       metadata,
       readCallback,
       enabled: true,
@@ -44623,10 +58366,10 @@ var McpServer = class {
     this._registeredResources[uri] = registeredResource;
     return registeredResource;
   }
-  _createRegisteredResourceTemplate(name3, title2, template, metadata, readCallback) {
+  _createRegisteredResourceTemplate(name3, title4, template, metadata, readCallback) {
     const registeredResourceTemplate = {
       resourceTemplate: template,
-      title: title2,
+      title: title4,
       metadata,
       readCallback,
       enabled: true,
@@ -44660,9 +58403,9 @@ var McpServer = class {
     }
     return registeredResourceTemplate;
   }
-  _createRegisteredPrompt(name3, title2, description, argsSchema, callback) {
+  _createRegisteredPrompt(name3, title4, description, argsSchema, callback) {
     const registeredPrompt = {
-      title: title2,
+      title: title4,
       description,
       argsSchema: argsSchema === void 0 ? void 0 : objectFromShape(argsSchema),
       callback,
@@ -44701,10 +58444,10 @@ var McpServer = class {
     }
     return registeredPrompt;
   }
-  _createRegisteredTool(name3, title2, description, inputSchema8, outputSchema, annotations, execution, _meta, handler) {
+  _createRegisteredTool(name3, title4, description, inputSchema8, outputSchema, annotations, execution, _meta, handler) {
     validateAndWarnToolName(name3);
     const registeredTool = {
-      title: title2,
+      title: title4,
       description,
       inputSchema: getZodSchemaObject(inputSchema8),
       outputSchema: getZodSchemaObject(outputSchema),
@@ -44787,8 +58530,8 @@ var McpServer = class {
     if (this._registeredTools[name3]) {
       throw new Error(`Tool ${name3} is already registered`);
     }
-    const { title: title2, description, inputSchema: inputSchema8, outputSchema, annotations, _meta } = config2;
-    return this._createRegisteredTool(name3, title2, description, inputSchema8, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
+    const { title: title4, description, inputSchema: inputSchema8, outputSchema, annotations, _meta } = config2;
+    return this._createRegisteredTool(name3, title4, description, inputSchema8, outputSchema, annotations, { taskSupport: "forbidden" }, _meta, cb);
   }
   prompt(name3, ...rest) {
     if (this._registeredPrompts[name3]) {
@@ -44815,8 +58558,8 @@ var McpServer = class {
     if (this._registeredPrompts[name3]) {
       throw new Error(`Prompt ${name3} is already registered`);
     }
-    const { title: title2, description, argsSchema } = config2;
-    const registeredPrompt = this._createRegisteredPrompt(name3, title2, description, argsSchema, cb);
+    const { title: title4, description, argsSchema } = config2;
+    const registeredPrompt = this._createRegisteredPrompt(name3, title4, description, argsSchema, cb);
     this.setPromptRequestHandlers();
     this.sendPromptListChanged();
     return registeredPrompt;
@@ -45182,20 +58925,20 @@ async function readActivityReply(response) {
     throw new BridgeError("UNAVAILABLE", "\u767D\u677F\u5DE5\u4F5C\u533A\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE\u7ED3\u679C\u3002");
   }
   const bytes = new Uint8Array(maximumBytes2);
-  let size = 0;
+  let size2 = 0;
   try {
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-      if (size + chunk.value.byteLength > maximumBytes2) {
+      if (size2 + chunk.value.byteLength > maximumBytes2) {
         await reader.cancel();
         throw tooLarge("\u5DE5\u4F5C\u533A\u7ED3\u679C\u8D85\u8FC7\u4F53\u79EF\u9650\u5236\u3002");
       }
-      bytes.set(chunk.value, size);
-      size += chunk.value.byteLength;
+      bytes.set(chunk.value, size2);
+      size2 += chunk.value.byteLength;
     }
   } finally {
     reader.releaseLock();
   }
-  return fromBinary(rpc.output, bytes.subarray(0, size), { readUnknownFields: false }).result;
+  return fromBinary(rpc.output, bytes.subarray(0, size2), { readUnknownFields: false }).result;
 }
 function registerAgentActivity(server2, options) {
   const { allocateId, dispatch, reportError } = options;
@@ -45390,11 +59133,11 @@ async function readModelBytes(response, maxBytes = modelResponseBytes) {
   }
   const reader = response.body.getReader();
   const chunks = [];
-  let size = 0;
+  let size2 = 0;
   try {
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
-      size += part.value.byteLength;
-      if (size > maxBytes) {
+      size2 += part.value.byteLength;
+      if (size2 > maxBytes) {
         await reader.cancel();
         throw tooLarge("\u767D\u677F\u8FD4\u56DE\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u6216\u5206\u9875\u3002");
       }
@@ -45403,7 +59146,7 @@ async function readModelBytes(response, maxBytes = modelResponseBytes) {
   } finally {
     reader.releaseLock();
   }
-  return Buffer2.concat(chunks, size);
+  return Buffer2.concat(chunks, size2);
 }
 async function callModelRpc(options, method5, input2, signal, maxBytes) {
   signal.throwIfAborted();
@@ -51263,7 +65006,7 @@ var defaultParserOptions = {
   treeAdapter: defaultTreeAdapter,
   onParseError: null
 };
-var Parser = class {
+var Parser2 = class {
   constructor(options, document, fragmentContext = null, scriptHandler = null) {
     this.fragmentContext = fragmentContext;
     this.scriptHandler = scriptHandler;
@@ -54293,7 +68036,7 @@ var VOID_ELEMENTS = /* @__PURE__ */ new Set([
 
 // ../../../../node_modules/.pnpm/parse5@8.1.1/node_modules/parse5/dist/index.js
 function parse3(html, options) {
-  return Parser.parse(html, options);
+  return Parser2.parse(html, options);
 }
 
 // src/entrypoints/mcp/artifact-context-content.ts
@@ -54414,8 +68157,8 @@ function savedMarkup(markup) {
   const pending = [];
   appendMarkupChildren(pending, parse3(input2));
   const parts = [];
-  let size = 0;
-  while (pending.length && size <= maximumText) {
+  let size2 = 0;
+  while (pending.length && size2 <= maximumText) {
     const node2 = pending.pop();
     if (!node2 || hiddenMarkup(node2)) {
       continue;
@@ -54424,7 +68167,7 @@ function savedMarkup(markup) {
       const fragment = node2.value.replace(/\s+/gu, " ").trim().slice(0, maximumText + 1);
       if (fragment) {
         parts.push(fragment);
-        size += fragment.length + 1;
+        size2 += fragment.length + 1;
       }
     }
     appendMarkupChildren(pending, node2);
@@ -54442,11 +68185,11 @@ function payloadContent(payload, focus, includeText) {
   const { body } = payload;
   switch (body.case) {
     case "text": {
-      const { text, color: color2, fontFamily, fontSize, bold, italic } = body.value;
+      const { text, color: color3, fontFamily, fontSize, bold, italic } = body.value;
       return {
         text,
         structure: {
-          color: color2,
+          color: color3,
           fontFamily: fontFamily && contextLabel(fontFamily),
           fontSize,
           bold,
@@ -54455,11 +68198,11 @@ function payloadContent(payload, focus, includeText) {
       };
     }
     case "document": {
-      const { title: title2, blocks } = body.value;
+      const { title: title4, blocks } = body.value;
       const outline = documentExcerpts(blocks, focus);
       return {
         text: documentText(outline),
-        structure: { title: contextLabel(title2), blocks: outline }
+        structure: { title: contextLabel(title4), blocks: outline }
       };
     }
     case "todo": {
@@ -54477,7 +68220,7 @@ function payloadContent(payload, focus, includeText) {
     }
     case "table": {
       const { text, grid } = body.value;
-      const rows = (grid?.rows ?? []).slice(0, maximumRows).map(({ cells }) => cells.slice(0, maximumColumns).map(cellValue));
+      const rows = (grid?.rows ?? []).slice(0, maximumRows).map(({ cells: cells2 }) => cells2.slice(0, maximumColumns).map(cellValue));
       return {
         text: rows.length ? tableText(rows) : text,
         structure: {
@@ -54611,8 +68354,8 @@ function imageType(content) {
 function imageBlock(content, mimeType) {
   return { type: "image", mimeType, data: content.toString("base64") };
 }
-function savedPreview(file2, revision3) {
-  if (file2.revision !== revision3 || file2.mimeType !== "image/png") {
+function savedPreview(file2, revision4) {
+  if (file2.revision !== revision4 || file2.mimeType !== "image/png") {
     return;
   }
   if (file2.content.byteLength > maximumImageBytes) {
@@ -54705,7 +68448,7 @@ function nextContextCursor(key, version4, offset2) {
     "base64url"
   );
 }
-function inRegion(geometry, bounds2) {
+function inRegion(geometry, bounds3) {
   if (!geometry) {
     return false;
   }
@@ -54717,8 +68460,8 @@ function inRegion(geometry, bounds2) {
   const halfHeight = (sine * width + cosine * height) / 2;
   const centerX = x + width / 2;
   const centerY = y + height / 2;
-  const overlappingX = centerX + halfWidth >= bounds2.x && centerX - halfWidth <= bounds2.x + bounds2.width;
-  const overlappingY = centerY + halfHeight >= bounds2.y && centerY - halfHeight <= bounds2.y + bounds2.height;
+  const overlappingX = centerX + halfWidth >= bounds3.x && centerX - halfWidth <= bounds3.x + bounds3.width;
+  const overlappingY = centerY + halfHeight >= bounds3.y && centerY - halfHeight <= bounds3.y + bounds3.height;
   return overlappingX && overlappingY;
 }
 function sectionObjects(objects, sectionId) {
@@ -54783,10 +68526,10 @@ function requestedScope(anchor2) {
   if (ids.length) {
     return { kind: "objects", objectIds: ids };
   }
-  const { bounds: bounds2 } = target2.value;
-  return bounds2 ? {
+  const { bounds: bounds3 } = target2.value;
+  return bounds3 ? {
     kind: "region",
-    bounds: { x: bounds2.x, y: bounds2.y, width: bounds2.width, height: bounds2.height }
+    bounds: { x: bounds3.x, y: bounds3.y, width: bounds3.width, height: bounds3.height }
   } : emptyScope;
 }
 function contentFocus(anchor2) {
@@ -54842,11 +68585,11 @@ async function locate(options, input2, signal) {
     excerpt: anchor2.frozenExcerpt?.slice(0, 2400)
   };
 }
-async function readScene(options, boardId3, revision3, signal) {
-  const result = revision3 === void 0 ? await callModelRpc(options, sceneMethods.getBoardScene, { boardId: boardId3 }, signal, maxSceneBytes) : await callModelRpc(
+async function readScene(options, boardId3, revision4, signal) {
+  const result = revision4 === void 0 ? await callModelRpc(options, sceneMethods.getBoardScene, { boardId: boardId3 }, signal, maxSceneBytes) : await callModelRpc(
     options,
     historyMethods.getBoardVersionScene,
-    { boardId: boardId3, revision: revision3 },
+    { boardId: boardId3, revision: revision4 },
     signal,
     maxSceneBytes
   );
@@ -54854,7 +68597,7 @@ async function readScene(options, boardId3, revision3, signal) {
   if (!scene || scene.boardRevision === void 0 || scene.boardId !== boardId3) {
     throw new BridgeError("NOT_FOUND", "\u8FD9\u5757\u767D\u677F\u6216\u6307\u5B9A\u7684\u4FDD\u5B58\u7248\u6B21\u5DF2\u4E0D\u53EF\u8BFB\u53D6\u3002");
   }
-  if (revision3 !== void 0 && revision3 !== scene.boardRevision) {
+  if (revision4 !== void 0 && revision4 !== scene.boardRevision) {
     throw new BridgeError("CONFLICT", "\u8FD4\u56DE\u7684\u4FDD\u5B58\u7248\u6B21\u4E0E\u8BF7\u6C42\u4E0D\u4E00\u81F4\u3002");
   }
   return { scene, revision: scene.boardRevision };
@@ -54869,14 +68612,14 @@ async function readPayloads(options, location, page, signal) {
     return { payloads, missing: [] };
   }
   const objectIds2 = [...versions.keys()];
-  const revision3 = location.revision;
-  const reply2 = revision3 === void 0 ? await callModelRpc(options, sceneMethods.getObjectPayloads, { boardId: boardId3, objectIds: objectIds2 }, signal) : await callModelRpc(
+  const revision4 = location.revision;
+  const reply2 = revision4 === void 0 ? await callModelRpc(options, sceneMethods.getObjectPayloads, { boardId: boardId3, objectIds: objectIds2 }, signal) : await callModelRpc(
     options,
     historyMethods.getBoardVersionPayloads,
-    { boardId: boardId3, objectIds: objectIds2, revision: revision3 },
+    { boardId: boardId3, objectIds: objectIds2, revision: revision4 },
     signal
   );
-  if (reply2.boardId !== boardId3 || "revision" in reply2 && reply2.revision !== revision3) {
+  if (reply2.boardId !== boardId3 || "revision" in reply2 && reply2.revision !== revision4) {
     throw new BridgeError("CONFLICT", "\u6B63\u6587\u8FD4\u56DE\u7684\u767D\u677F\u6216\u4FDD\u5B58\u7248\u6B21\u4E0E\u8BF7\u6C42\u4E0D\u4E00\u81F4\u3002");
   }
   for (const { objectId, result } of reply2.results) {
@@ -54907,7 +68650,7 @@ function previewScope(location, objects) {
   };
   return { case: "selection", value: selection };
 }
-async function preview(options, location, revision3, objects, signal) {
+async function preview(options, location, revision4, objects, signal) {
   if (location.focus) {
     return {
       missing: {
@@ -54927,24 +68670,24 @@ async function preview(options, location, revision3, objects, signal) {
     };
   }
   const boardId3 = location.boardId;
-  const format = BoardExportFormat.PNG;
+  const format2 = BoardExportFormat.PNG;
   const scope3 = previewScope(location, objects);
   const reply2 = location.revision === void 0 ? await callModelRpc(
     options,
     sceneMethods.exportBoard,
-    { boardId: boardId3, expectedRevision: revision3, scope: scope3, format },
+    { boardId: boardId3, expectedRevision: revision4, scope: scope3, format: format2 },
     signal,
     maxPreviewBytes
   ) : await callModelRpc(
     options,
     historyMethods.exportBoardVersion,
-    { boardId: boardId3, revision: revision3, scope: scope3, format },
+    { boardId: boardId3, revision: revision4, scope: scope3, format: format2 },
     signal,
     maxPreviewBytes
   );
   const { result } = reply2;
   if (result.case === "file") {
-    const image = savedPreview(result.value, revision3);
+    const image = savedPreview(result.value, revision4);
     if (image) {
       return {
         representation: "preview",
@@ -55029,7 +68772,7 @@ async function contextImage(options, boardId3, payloads, signal) {
     }
   };
 }
-async function addVisual(options, location, revision3, objects, payloads, signal, requested) {
+async function addVisual(options, location, revision4, objects, payloads, signal, requested) {
   const content = [];
   const provided = [];
   const missing = [];
@@ -55046,7 +68789,7 @@ async function addVisual(options, location, revision3, objects, payloads, signal
   }
   if (requested.includes("preview")) {
     try {
-      add(await preview(options, location, revision3, objects, signal));
+      add(await preview(options, location, revision4, objects, signal));
     } catch (error62) {
       missing.push(contentError(error62, "preview"));
     }
@@ -55077,11 +68820,11 @@ function readPage(input2, location) {
     throw invalidArgument("\u7EED\u8BFB\u65F6\u8BF7\u6CBF\u7528\u76F8\u540C\u767D\u677F\u3001\u8303\u56F4\u548C\u8868\u793A\u7C7B\u578B\u3002");
   }
   const expected = location.revision;
-  const revision3 = cursor2 ? BigInt(cursor2.revision) : expected;
-  if (expected !== void 0 && expected !== revision3) {
+  const revision4 = cursor2 ? BigInt(cursor2.revision) : expected;
+  if (expected !== void 0 && expected !== revision4) {
     throw invalidArgument("\u7EED\u8BFB\u6E38\u6807\u4E0E\u8BF7\u6C42\u7248\u6B21\u4E0D\u4E00\u81F4\u3002");
   }
-  return { requested, key, revision: revision3, offset: cursor2?.offset ?? 0, pageSize: input2.pageSize ?? 8 };
+  return { requested, key, revision: revision4, offset: cursor2?.offset ?? 0, pageSize: input2.pageSize ?? 8 };
 }
 async function artifactContext(options, input2, signal) {
   const location = await locate(options, input2, signal);
@@ -55091,7 +68834,7 @@ async function artifactContext(options, input2, signal) {
   if (!snapshot) {
     return archivedContext(source2, requested);
   }
-  const { scene, revision: revision3 } = snapshot;
+  const { scene, revision: revision4 } = snapshot;
   const selected = selectContextObjects(scene.objects, source2.scope);
   const page = selected.objects.slice(offset2, offset2 + pageSize3);
   const nextOffset = offset2 + page.length;
@@ -55112,7 +68855,7 @@ async function artifactContext(options, input2, signal) {
   const visual = await addVisual(
     options,
     source2,
-    revision3,
+    revision4,
     selected.objects,
     payloads,
     signal,
@@ -55131,7 +68874,7 @@ async function artifactContext(options, input2, signal) {
   const data = {
     boardId: source2.boardId,
     title: contextLabel(scene.title),
-    revision: revision3.toString(),
+    revision: revision4.toString(),
     scope: source2.scope,
     sourceRef: source2.sourceRef,
     point: source2.point,
@@ -55153,7 +68896,7 @@ async function artifactContext(options, input2, signal) {
     missingObjectIds: selected.missing,
     missingPayloadIds,
     media: visual.media,
-    nextCursor: nextOffset < selected.objects.length ? nextContextCursor(key, revision3, nextOffset) : void 0
+    nextCursor: nextOffset < selected.objects.length ? nextContextCursor(key, revision4, nextOffset) : void 0
   };
   return {
     content: [...rendered.content, ...visual.content],
@@ -55171,12 +68914,12 @@ async function retainedScene(options, location, signal) {
   }
 }
 function archivedContext(location, requested) {
-  const { boardId: boardId3, revision: revision3, sourceRef: sourceRef2, excerpt, scope: scope3, point } = location;
+  const { boardId: boardId3, revision: revision4, sourceRef: sourceRef2, excerpt, scope: scope3, point } = location;
   const text = requested.includes("text") ? excerpt : void 0;
   const returned = text ? ["text"] : [];
   const data = {
     boardId: boardId3,
-    revision: revision3?.toString(),
+    revision: revision4?.toString(),
     sourceRef: sourceRef2,
     scope: scope3,
     point,
@@ -55272,10 +69015,11 @@ var projectCreateFields = {
   purposeNames: external_exports.array(purposeName).optional(),
   tagIds: external_exports.array(artifactIdentifier).optional().describe("\u5DF2\u6709\u9879\u76EE\u5185\u5DF2\u542F\u7528\u7684\u6807\u7B7E ID\u3002")
 };
-var workKindSchema = external_exports.enum(["whiteboard", "html-page"]);
+var workKindSchema = external_exports.enum(["whiteboard", "html-page", "workbook"]);
 var workKinds = {
   whiteboard: CatalogWorkKind.WHITEBOARD,
-  "html-page": CatalogWorkKind.HTML_PAGE
+  "html-page": CatalogWorkKind.HTML_PAGE,
+  workbook: CatalogWorkKind.WORKBOOK
 };
 function describePurpose({ purposeId, name: name3, retired, version: version4 }) {
   return { purposeId, name: name3, retired, version: version4.toString() };
@@ -55285,7 +69029,7 @@ function describeTag({
   name: name3,
   retired,
   version: version4,
-  color: color2,
+  color: color3,
   affectedWorks
 }) {
   return {
@@ -55293,7 +69037,7 @@ function describeTag({
     name: name3,
     retired,
     version: version4.toString(),
-    color: color2,
+    color: color3,
     ...affectedWorks !== void 0 && { affectedWorks }
   };
 }
@@ -55449,7 +69193,7 @@ function describeArtifact(board, trashedAtMillis) {
   if (!board) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u767D\u677F\u6458\u8981\u3002");
   }
-  const { boardId: boardId3, title: title2, pinned, canManage, entryVersion, previewRevision, updatedAtMillis } = board;
+  const { boardId: boardId3, title: title4, pinned, canManage, entryVersion, previewRevision, updatedAtMillis } = board;
   return {
     id: boardId3,
     folderId: board.folderId,
@@ -55461,7 +69205,7 @@ function describeArtifact(board, trashedAtMillis) {
       nextTagOffset: board.nextTagOffset
     },
     type: "whiteboard",
-    title: title2,
+    title: title4,
     pinned,
     canManage,
     entryVersion: entryVersion?.toString(),
@@ -55470,19 +69214,17 @@ function describeArtifact(board, trashedAtMillis) {
     trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
   };
 }
-function describeHtmlPage(page, trashedAtMillis) {
-  const { pageId, title: title2, pinned, canManage, entryVersion, updatedAtMillis, folderId: folderId2 } = page;
+function describeStandalone(work2, trashedAtMillis) {
+  const { title: title4, pinned, canManage, entryVersion, updatedAtMillis, folderId: folderId2 } = work2;
   return {
-    id: pageId,
-    projectId: page.projectId,
-    projectName: page.projectName,
-    ...page.projectId && {
-      purposes: page.purposes.map(describePurpose),
-      tags: page.purposes.map(describeTag),
-      nextTagOffset: page.nextTagOffset
+    projectId: work2.projectId,
+    projectName: work2.projectName,
+    ...work2.projectId && {
+      purposes: work2.purposes.map(describePurpose),
+      tags: work2.purposes.map(describeTag),
+      nextTagOffset: work2.nextTagOffset
     },
-    type: "html-page",
-    title: title2,
+    title: title4,
     pinned,
     canManage,
     entryVersion: entryVersion?.toString(),
@@ -55491,12 +69233,25 @@ function describeHtmlPage(page, trashedAtMillis) {
     trashedAt: trashedAtMillis === void 0 ? void 0 : new Date(Number(trashedAtMillis)).toISOString()
   };
 }
+function describeHtmlPage(page, trashedAtMillis) {
+  return { id: page.pageId, type: "html-page", ...describeStandalone(page, trashedAtMillis) };
+}
+function describeWorkbook(workbook, trashedAtMillis) {
+  return {
+    id: workbook.workbookId,
+    type: "workbook",
+    revision: workbook.headRevision?.toString(),
+    ...describeStandalone(workbook, trashedAtMillis)
+  };
+}
 function describeWork({ item, trashedAtMillis }) {
   switch (item.case) {
     case "board":
       return describeArtifact(item.value, trashedAtMillis);
     case "htmlPage":
       return describeHtmlPage(item.value, trashedAtMillis);
+    case "workbook":
+      return describeWorkbook(item.value, trashedAtMillis);
     case void 0:
       throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u4F5C\u54C1\u6458\u8981\u3002");
   }
@@ -55523,12 +69278,13 @@ async function fetchArtifacts(options, input2, pageSize3, purposeLimit, signal) 
         trashed: input2.trashed ?? false,
         projectId: input2.projectId,
         unassignedOnly: input2.unassignedOnly,
+        includeWorkbooks: Boolean(scoped),
         purposeIds: input2.purposeIds,
         tagFilter: tagFilter && "ids" in tagFilter ? {
           ids: tagFilter.ids,
           match: tagFilter.match === "all" ? CatalogTagMatch.ALL : CatalogTagMatch.ANY
         } : tagFilter,
-        kinds: input2.kinds?.map((kind) => workKinds[kind]) ?? (input2.includeHtmlPages === false ? [workKinds.whiteboard] : [])
+        kinds: catalogKinds(input2, Boolean(scoped))
       },
       signal,
       maxResponseBytes2
@@ -55559,15 +69315,24 @@ async function fetchArtifacts(options, input2, pageSize3, purposeLimit, signal) 
   );
   return { artifacts: boards.map((board) => describeArtifact(board)), nextCursor };
 }
+function catalogKinds({ kinds, includeHtmlPages }, scoped) {
+  if (kinds) {
+    return kinds.map((kind) => workKinds[kind]);
+  }
+  if (includeHtmlPages === false) {
+    return [workKinds.whiteboard];
+  }
+  return scoped ? [] : [workKinds.whiteboard, workKinds["html-page"]];
+}
 async function fetchFittingPage(options, input2, signal) {
-  for (let size = input2.pageSize ?? input2.limit ?? defaultPageSize; ; size = Math.ceil(size / 2)) {
+  for (let size2 = input2.pageSize ?? input2.limit ?? defaultPageSize; ; size2 = Math.ceil(size2 / 2)) {
     try {
-      return await fetchArtifacts(options, input2, size, maxPurposesPerWork, signal);
+      return await fetchArtifacts(options, input2, size2, maxPurposesPerWork, signal);
     } catch (error62) {
       if (!(error62 instanceof BridgeError) || error62.code !== "TOO_LARGE") {
         throw error62;
       }
-      if (size === 1) {
+      if (size2 === 1) {
         return fetchArtifacts(options, input2, 1, previewPurposesPerWork, signal);
       }
     }
@@ -55651,14 +69416,15 @@ var folderListSchema = external_exports.strictObject({
   offset: external_exports.number().int().min(0).max(4294967295).optional(),
   cursor: external_exports.string().min(1).max(4096).optional(),
   includeHtmlPages: external_exports.boolean().optional(),
+  includeWorkbooks: external_exports.boolean().optional(),
   projectId: artifactIdentifier.optional(),
   trashed: external_exports.boolean().optional()
 });
 function describeFolder({ folderId: folderId2, name: name3, projectId }) {
   return { type: "folder", id: folderId2, name: name3, projectId };
 }
-function describeCounts({ folders, boards, htmlPages }) {
-  return { folders, boards, htmlPages };
+function describeCounts({ folders, boards, htmlPages, workbooks }) {
+  return { folders, boards, htmlPages, workbooks };
 }
 function describeBatch({
   batchId: batchId2,
@@ -55691,6 +69457,8 @@ function describeItem({ item }) {
       return { type: "whiteboard", id: item.value.boardId, name: item.value.title };
     case "htmlPage":
       return { type: "html-page", id: item.value.pageId, name: item.value.title };
+    case "workbook":
+      return { type: "workbook", id: item.value.workbookId, name: item.value.title };
     case void 0:
       throw new Error("\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u76EE\u5F55\u9879\u3002");
   }
@@ -55700,17 +69468,24 @@ function registerFolderList(server2, options) {
     "folder_list",
     {
       title: "\u6D4F\u89C8\u4F5C\u54C1\u6587\u4EF6\u5939",
-      description: "\u67E5\u770B\u4E00\u5C42\u6587\u4EF6\u5939\u3002projectId \u9650\u5B9A\u9879\u76EE\uFF0C\u5E76\u9ED8\u8BA4\u5305\u542B\u4E24\u79CD\u4F5C\u54C1\u3002includeHtmlPages=true \u65F6\u4E5F\u8FD4\u56DE\u72EC\u7ACB HTML \u9875\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\uFF0C\u4F7F\u7528 nextOffset \u7EED\u9875\u3002trashed=true \u5217\u51FA\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\uFF0C\u8FD4\u56DE\u539F\u9879\u76EE\u3001\u539F\u8DEF\u5F84\u548C\u79FB\u5165\u56DE\u6536\u7AD9\u7684\u65F6\u95F4\uFF0C\u4F7F\u7528 nextCursor \u7EED\u9875\uFF0C\u7EED\u9875\u65F6\u4FDD\u7559 projectId\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u767D\u677F\u7528 artifact_read \u8BFB\u53D6\uFF0CHTML \u9875\u7528 html_page_read \u8BFB\u53D6\u3002",
+      description: "\u67E5\u770B\u4E00\u5C42\u6587\u4EF6\u5939\u3002\u6307\u5B9A projectId \u4F1A\u5217\u51FA\u9879\u76EE\u5185\u7684\u767D\u677F\u3001HTML \u9875\u9762\u548C\u5DE5\u4F5C\u7C3F\u3002\u6D4F\u89C8\u672A\u5F52\u5C5E\u9879\u76EE\u7684\u76EE\u5F55\u65F6\uFF0C\u53EF\u7528 includeHtmlPages \u6216 includeWorkbooks \u52A0\u5165\u5BF9\u5E94\u4F5C\u54C1\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\uFF0C\u4F7F\u7528 nextOffset \u7EED\u9875\u3002trashed=true \u65F6\u6309\u9879\u76EE\u5217\u51FA\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\uFF0C\u4F7F\u7528 nextCursor \u7EED\u9875\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002",
       inputSchema: folderListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async ({ folderId: folderId2, pageSize: pageSize3 = 10, offset: offset2, cursor: cursor2, includeHtmlPages, projectId, trashed }, { signal }) => {
+    async ({
+      folderId: folderId2,
+      pageSize: pageSize3 = 10,
+      offset: offset2,
+      cursor: cursor2,
+      includeHtmlPages,
+      includeWorkbooks,
+      projectId,
+      trashed
+    }, { signal }) => {
       try {
         if (trashed) {
-          if (folderId2 || includeHtmlPages !== void 0) {
-            throw invalidArgument(
-              "\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\u6309\u9879\u76EE\u5217\u51FA\uFF0C\u8BF7\u7701\u7565 folderId \u548C includeHtmlPages\u3002"
-            );
+          if (folderId2 || includeHtmlPages !== void 0 || includeWorkbooks !== void 0) {
+            throw invalidArgument("\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\u6309\u9879\u76EE\u5217\u51FA\uFF0C\u8BF7\u7701\u7565\u76EE\u5F55 ID \u548C\u5355\u9879\u4F5C\u54C1\u7B5B\u9009\u53C2\u6570\u3002");
           }
           if (cursor2 !== void 0 && offset2 !== void 0) {
             throw invalidArgument("\u6E38\u6807 cursor \u548C\u504F\u79FB offset \u53EA\u80FD\u4F7F\u7528\u5176\u4E2D\u4E00\u4E2A\u3002");
@@ -55740,7 +69515,8 @@ function registerFolderList(server2, options) {
             projectId,
             pageSize: pageSize3,
             offset: offset2,
-            includeHtmlPages: includeHtmlPages ?? Boolean(projectId)
+            includeHtmlPages: includeHtmlPages ?? Boolean(projectId),
+            includeWorkbooks: includeWorkbooks ?? Boolean(projectId)
           },
           signal
         );
@@ -55804,11 +69580,11 @@ var operations3 = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({ action: external_exports.literal("purge_preview"), batchId }),
   external_exports.strictObject({ action: external_exports.literal("purge"), batchId, expectedVersion, commandId })
 ]);
-var methods = BoardCatalogService.method;
+var methods2 = BoardCatalogService.method;
 async function deletePreview(options, folderId2, signal) {
   const { preview: preview2 } = await callModelRpc(
     options,
-    methods.previewFolderDelete,
+    methods2.previewFolderDelete,
     { folderId: folderId2 },
     signal
   );
@@ -55830,7 +69606,7 @@ async function deletePreview(options, folderId2, signal) {
   };
 }
 async function purgePreview(options, batchId2, signal) {
-  const { preview: preview2 } = await callModelRpc(options, methods.previewFolderPurge, { batchId: batchId2 }, signal);
+  const { preview: preview2 } = await callModelRpc(options, methods2.previewFolderPurge, { batchId: batchId2 }, signal);
   if (preview2?.batchId !== batchId2 || !preview2.counts || !preview2.version) {
     throw new BridgeError("UNAVAILABLE", "\u7F3A\u5C11\u8BE5\u6587\u4EF6\u5939\u7684\u6C38\u4E45\u5220\u9664\u8303\u56F4\u3002");
   }
@@ -55845,7 +69621,7 @@ async function purgePreview(options, batchId2, signal) {
 async function recycleFolder(options, input2, signal) {
   const { batch, purgedBatchId } = await callModelRpc(
     options,
-    methods.deleteFolder,
+    methods2.deleteFolder,
     {
       folderId: input2.folderId,
       recursive: input2.recursive,
@@ -55875,7 +69651,7 @@ async function manage(options, input2, signal) {
   if (input2.action === "restore") {
     const { folder: folder2 } = await callModelRpc(
       options,
-      methods.restoreFolder,
+      methods2.restoreFolder,
       { batchId: input2.batchId, commandId: input2.commandId },
       signal
     );
@@ -55890,7 +69666,7 @@ async function manage(options, input2, signal) {
   if (input2.action === "purge") {
     const { receipt } = await callModelRpc(
       options,
-      methods.purgeFolder,
+      methods2.purgeFolder,
       {
         batchId: input2.batchId,
         expectedVersion: input2.expectedVersion,
@@ -55905,7 +69681,7 @@ async function manage(options, input2, signal) {
   }
   const { folder } = input2.action === "create" ? await callModelRpc(
     options,
-    methods.createFolder,
+    methods2.createFolder,
     {
       folderId: input2.folderId,
       parentFolderId: input2.parentFolderId,
@@ -55915,7 +69691,7 @@ async function manage(options, input2, signal) {
     signal
   ) : await callModelRpc(
     options,
-    methods.renameFolder,
+    methods2.renameFolder,
     { folderId: input2.folderId, name: input2.name },
     signal
   );
@@ -56090,7 +69866,7 @@ var operations5 = external_exports.discriminatedUnion("action", [
     ...tag,
     ...versionedMutation,
     ...optionalEdits
-  }).refine(({ name: name3, color: color2 }) => name3 !== void 0 || color2 !== void 0),
+  }).refine(({ name: name3, color: color3 }) => name3 !== void 0 || color3 !== void 0),
   external_exports.strictObject({ action: external_exports.enum(["attach", "detach"]), ...tag, ...work, ...mutation2 }),
   external_exports.strictObject({ action: external_exports.literal("preview_retire"), ...tag }),
   external_exports.strictObject({ action: external_exports.enum(["retire", "undo_retire"]), ...tag, ...versionedMutation })
@@ -56345,23 +70121,23 @@ function decodeCursor(cursor2) {
     throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u65E0\u6548\u3002", { cause: error62 });
   }
 }
-function readPage2(args, revision3, bytes) {
-  return readPageForScope(cursorFields(args), revision3, bytes, args.limit, args.cursor);
+function readPage2(args, revision4, bytes) {
+  return readPageForScope(cursorFields(args), revision4, bytes, args.limit, args.cursor);
 }
-function readPageForScope(scope3, revision3, bytes, limit, cursor2) {
-  const encode3 = (offset2, inner = 0) => Buffer6.from(JSON.stringify([scope3, revision3, offset2, inner]), "utf8").toString("base64url");
-  let position = { offset: 0 };
+function readPageForScope(scope3, revision4, bytes, limit, cursor2) {
+  const encode3 = (offset2, inner = 0) => Buffer6.from(JSON.stringify([scope3, revision4, offset2, inner]), "utf8").toString("base64url");
+  let position3 = { offset: 0 };
   if (cursor2) {
     const [previousScope, previousRevision, offset2, inner] = decodeCursor(cursor2);
     if (scope3 !== previousScope) {
       throw new ArtifactReadFailure("INVALID_CURSOR", "\u8BFB\u53D6\u6E38\u6807\u5C5E\u4E8E\u4E0D\u540C\u7684\u76EE\u6807\u6216\u67E5\u8BE2\u8303\u56F4\u3002");
     }
-    if (revision3 !== previousRevision) {
+    if (revision4 !== previousRevision) {
       throw new ArtifactReadFailure("CURSOR_STALE", "\u4F5C\u54C1\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u7B2C\u4E00\u9875\u3002");
     }
-    position = { offset: offset2, inner };
+    position3 = { offset: offset2, inner };
   }
-  return { position, limit, bytes, next: encode3 };
+  return { position: position3, limit, bytes, next: encode3 };
 }
 function readBytes(value) {
   return Buffer6.byteLength(JSON.stringify(value), "utf8");
@@ -56431,9 +70207,9 @@ function sourcePage(input2, key, metadata, page) {
   }
   return requireReadBudget(response(best), bytes);
 }
-function splitSurrogate(text, position) {
-  const high = text.charCodeAt(position - 1);
-  const low = text.charCodeAt(position);
+function splitSurrogate(text, position3) {
+  const high = text.charCodeAt(position3 - 1);
+  const low = text.charCodeAt(position3);
   const lead = high >= 55296 && high <= 56319;
   return lead && low >= 56320 && low <= 57343;
 }
@@ -56456,26 +70232,26 @@ var ArtifactReadData = class {
   options;
   boardId;
   signal;
-  async scene(revision3) {
+  async scene(revision4) {
     const { boardId: boardId3, options, signal } = this;
-    const response = revision3 === void 0 ? await callModelRpc(options, getBoardScene, { boardId: boardId3 }, signal, sceneBytes) : await callModelRpc(
+    const response = revision4 === void 0 ? await callModelRpc(options, getBoardScene, { boardId: boardId3 }, signal, sceneBytes) : await callModelRpc(
       options,
       getBoardVersionScene,
-      { boardId: boardId3, revision: revision3 },
+      { boardId: boardId3, revision: revision4 },
       signal,
       sceneBytes
     );
     const { scene } = response;
     if (!scene) {
       throw new ArtifactReadFailure(
-        revision3 === void 0 ? "NOT_FOUND" : "VERSION_NOT_FOUND",
-        revision3 === void 0 ? "\u767D\u677F\u4E0D\u53EF\u8BFB\u53D6\u3002" : "\u6B64\u767D\u677F\u4FEE\u8BA2\u5DF2\u4E0D\u53EF\u8BFB\u53D6\uFF0C\u8BF7\u786E\u8BA4\u4FDD\u7559\u7248\u672C\u3002"
+        revision4 === void 0 ? "NOT_FOUND" : "VERSION_NOT_FOUND",
+        revision4 === void 0 ? "\u767D\u677F\u4E0D\u53EF\u8BFB\u53D6\u3002" : "\u6B64\u767D\u677F\u4FEE\u8BA2\u5DF2\u4E0D\u53EF\u8BFB\u53D6\uFF0C\u8BF7\u786E\u8BA4\u4FDD\u7559\u7248\u672C\u3002"
       );
     }
     if (scene.boardId !== boardId3 || scene.boardRevision === void 0) {
       throw unusableReply();
     }
-    if (revision3 !== void 0 && scene.boardRevision !== revision3) {
+    if (revision4 !== void 0 && scene.boardRevision !== revision4) {
       throw unusableReply();
     }
     const objects = new Map(scene.objects.map((object3) => [object3.objectId, object3]));
@@ -56487,15 +70263,15 @@ var ArtifactReadData = class {
       return /* @__PURE__ */ new Map();
     }
     const { boardId: boardId3, options, signal } = this;
-    const { revision: revision3 } = snapshot;
+    const { revision: revision4 } = snapshot;
     const result = await callModelRpc(
       options,
       getBoardVersionPayloads,
-      { boardId: boardId3, revision: revision3, objectIds: requested },
+      { boardId: boardId3, revision: revision4, objectIds: requested },
       signal,
       payloadBytes
     );
-    if (result.boardId !== boardId3 || result.revision !== revision3) {
+    if (result.boardId !== boardId3 || result.revision !== revision4) {
       throw unusableReply();
     }
     if (result.unavailable) {
@@ -56567,11 +70343,11 @@ var ArtifactReadData = class {
 function unusableReply() {
   return new BridgeError("UNAVAILABLE", "\u670D\u52A1\u8FD4\u56DE\u7684\u767D\u677F\u3001\u5BF9\u8C61\u6216\u7248\u672C\u65E0\u6CD5\u6838\u5BF9\u3002");
 }
-function snapshotSummary({ boardId: boardId3, revision: revision3, scene }) {
+function snapshotSummary({ boardId: boardId3, revision: revision4, scene }) {
   return {
     id: boardId3,
     title: scene.title,
-    revision: revision3.toString(),
+    revision: revision4.toString(),
     canEdit: scene.access?.canEdit === true,
     trashed: scene.access?.trashed === true
   };
@@ -56584,8 +70360,8 @@ function payloadJson(payload) {
 }
 function versionJson(version4) {
   const {
-    revision: revision3,
-    title: title2,
+    revision: revision4,
+    title: title4,
     savedAtMillis,
     actorId,
     actorKind,
@@ -56595,9 +70371,9 @@ function versionJson(version4) {
     sourceRevision
   } = version4;
   return {
-    id: "revision-" + String(revision3),
-    revision: revision3?.toString(),
-    title: title2,
+    id: "revision-" + String(revision4),
+    revision: revision4?.toString(),
+    title: title4,
     savedAtMillis: savedAtMillis?.toString(),
     actorId,
     actorKind: actorKind === BoardVersionActorKind.AGENT ? "agent" : void 0,
@@ -56615,12 +70391,12 @@ function frozenContext(frozen) {
   };
 }
 function sourceBoardRevision(args, frozen) {
-  const revision3 = parseRevision(args.atRevision);
+  const revision4 = parseRevision(args.atRevision);
   if (!frozen) {
-    return revision3;
+    return revision4;
   }
   const source2 = frozen.anchor.sourceBoardRevision;
-  if (revision3 !== void 0 && revision3 !== source2) {
+  if (revision4 !== void 0 && revision4 !== source2) {
     throw invalidArgument("\u8BF7\u6C42\u4FEE\u8BA2\u4E0E\u53CD\u9988\u51BB\u7ED3\u4FEE\u8BA2\u4E0D\u540C\u3002");
   }
   return source2;
@@ -56628,11 +70404,11 @@ function sourceBoardRevision(args, frozen) {
 function requireFrozenTarget(frozen, object3) {
   const target2 = frozen.anchor.target?.target;
   if (target2?.case === "selection") {
-    const reference = target2.value.objects.find(({ objectId: objectId2 }) => objectId2 === object3.objectId);
-    if (!reference) {
+    const reference2 = target2.value.objects.find(({ objectId: objectId2 }) => objectId2 === object3.objectId);
+    if (!reference2) {
       throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
     }
-    verifyFrozenVersions(object3, reference.geometryVersion, reference.payloadVersion);
+    verifyFrozenVersions(object3, reference2.geometryVersion, reference2.payloadVersion);
     return;
   }
   if (target2?.case !== "objectPoint" && target2?.case !== "contentPoint") {
@@ -56756,8 +70532,8 @@ function readSource(snapshot, target2, args, frozen) {
   const page = readPage2(args, snapshot.revision.toString(), contentBytes);
   const expected = parseRevision(args.sourceRevision);
   if (payload?.body.case === "svg") {
-    const revision3 = payload.payloadVersion ?? object3.payloadVersion ?? 0n;
-    if (expected !== void 0 && revision3 !== expected) {
+    const revision4 = payload.payloadVersion ?? object3.payloadVersion ?? 0n;
+    if (expected !== void 0 && revision4 !== expected) {
       throw new ArtifactReadFailure("VERSION_NOT_FOUND", "\u5F53\u524D\u5FEB\u7167\u7684 SVG \u6E90\u7801\u7248\u672C\u4E0D\u5339\u914D\u3002");
     }
     return sourcePage(
@@ -56766,7 +70542,7 @@ function readSource(snapshot, target2, args, frozen) {
       {
         ...base,
         regionId: object3.objectId,
-        sourceRevision: revision3.toString()
+        sourceRevision: revision4.toString()
       },
       page
     );
@@ -56894,8 +70670,8 @@ function* tableSources(grid) {
   if (!grid) {
     return;
   }
-  for (const [row, { cells }] of grid.rows.entries()) {
-    for (const [column, { value }] of cells.entries()) {
+  for (const [row, { cells: cells2 }] of grid.rows.entries()) {
+    for (const [column, { value }] of cells2.entries()) {
       if (value.case !== void 0 && value.case !== "nullValue") {
         const text = value.case === "text" ? visibleRichText(value.value) : String(value.value);
         yield { text, rowId: grid.rowIds[row], columnId: grid.columnIds[column] };
@@ -57025,11 +70801,11 @@ function* matches(object3, payload, query) {
     }
   }
 }
-function candidatesInPage(objects, position) {
-  if (position.offset > objects.length || position.offset === objects.length && position.inner) {
+function candidatesInPage(objects, position3) {
+  if (position3.offset > objects.length || position3.offset === objects.length && position3.inner) {
     throw new ArtifactReadFailure("INVALID_CURSOR", "\u641C\u7D22\u6E38\u6807\u8D85\u8FC7\u5F53\u524D\u7ED3\u679C\u8303\u56F4\u3002");
   }
-  return objects.slice(position.offset, position.offset + scanLimit);
+  return objects.slice(position3.offset, position3.offset + scanLimit);
 }
 async function* searchRows(data, snapshot, objects, query) {
   for (let start = 0; start < objects.length; start += scanBatchSize) {
@@ -57201,16 +70977,16 @@ async function readHistory(data, args) {
   }
   const before = match ? parseRevision(match[2]) : void 0;
   const result = await data.versions(before, args.limit);
-  const revision3 = result.currentRevision?.toString();
-  if (match && match[1] !== revision3) {
+  const revision4 = result.currentRevision?.toString();
+  if (match && match[1] !== revision4) {
     throw new ArtifactReadFailure("CURSOR_STALE", "\u767D\u677F\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u5386\u53F2\u7B2C\u4E00\u9875\u3002");
   }
   const { nextBeforeRevision } = result;
-  const nextCursor = nextBeforeRevision === void 0 ? void 0 : [revision3, nextBeforeRevision, board, args.limit].join(".");
+  const nextCursor = nextBeforeRevision === void 0 ? void 0 : [revision4, nextBeforeRevision, board, args.limit].join(".");
   return requireReadBudget(
     {
       boardId: args.boardId,
-      revision: revision3,
+      revision: revision4,
       history: result.versions.map(versionJson),
       nextCursor
     },
@@ -57219,12 +70995,12 @@ async function readHistory(data, args) {
 }
 async function diffRevisions(data, args) {
   if (args.adjacent) {
-    const revision3 = parseRevision(args.versionId);
-    if (revision3 === void 0 || args.fromVersionId !== void 0 || args.toVersionId !== void 0) {
+    const revision4 = parseRevision(args.versionId);
+    if (revision4 === void 0 || args.fromVersionId !== void 0 || args.toVersionId !== void 0) {
       throw invalidArgument("\u76F8\u90BB\u5DEE\u5F02\u9700\u8981\u552F\u4E00\u7684 versionId\u3002");
     }
-    const previous = await data.versions(revision3, 1);
-    return { after: revision3, before: previous.versions[0]?.revision };
+    const previous = await data.versions(revision4, 1);
+    return { after: revision4, before: previous.versions[0]?.revision };
   }
   const before = parseRevision(args.fromVersionId);
   if (before === void 0 || args.versionId !== void 0) {
@@ -57297,12 +71073,12 @@ async function readArtifact(options, args, signal, lookupReceipt) {
     return readResource(options, data, args, signal);
   }
   const frozen = args.feedbackId ? await data.frozen(args.feedbackId) : void 0;
-  const revision3 = sourceBoardRevision(args, frozen);
+  const revision4 = sourceBoardRevision(args, frozen);
   if (args.mode === "context") {
     if (frozen) {
       return requireReadBudget({ boardId: args.boardId, ...frozenContext(frozen) }, overviewBytes2);
     }
-    const live = args.viewId && revision3 === void 0 ? await readActivePanelView(options, args.boardId, args.viewId, signal) : void 0;
+    const live = args.viewId && revision4 === void 0 ? await readActivePanelView(options, args.boardId, args.viewId, signal) : void 0;
     if (!live) {
       throw new ArtifactReadFailure(
         "LIVE_CONTEXT_REQUIRED",
@@ -57311,7 +71087,7 @@ async function readArtifact(options, args, signal, lookupReceipt) {
     }
     return live;
   }
-  const snapshot = await data.scene(revision3);
+  const snapshot = await data.scene(revision4);
   switch (args.mode) {
     case "objects":
     case "units":
@@ -57379,6 +71155,7 @@ var panelProtocolVersion = 1;
 var normalRequestBytes = 1024 * 1024;
 var activityRequestBytes = 32 * 1024;
 var mediaRequestBytes = 20 * 1024 * 1024 + 32 * 1024;
+var workbookWriteRequestBytes = 8 * 1024 * 1024 + 64 * 1024;
 function protobufOperation(descriptor, maximumBytes3 = normalRequestBytes) {
   const service = descriptor.parent.typeName;
   const method5 = descriptor.name;
@@ -57470,6 +71247,12 @@ var allowedPanelOperations = [
   protobufOperation(HtmlPageService.method.saveHtmlPage),
   protobufOperation(HtmlPageService.method.manageHtmlPage),
   protobufOperation(HtmlPageService.method.listHtmlPageRevisions),
+  protobufOperation(WorkbookService.method.createWorkbook, workbookWriteRequestBytes),
+  protobufOperation(WorkbookService.method.getWorkbook),
+  protobufOperation(WorkbookService.method.readWorkbookRange),
+  protobufOperation(WorkbookService.method.updateWorkbook, workbookWriteRequestBytes),
+  protobufOperation(WorkbookService.method.manageWorkbook),
+  protobufOperation(WorkbookService.method.exportWorkbook),
   protobufOperation(BoardArchiveService.method.getArchiveImportReceipt),
   {
     service: archiveService,
@@ -57512,19 +71295,19 @@ var imageReplyLimit = 768 * 1024;
 var invalidFilename = /[\\/:*?"<>|\p{Cc}]/u;
 var pngSignature2 = Buffer8.from([137, 80, 78, 71, 13, 10, 26, 10]);
 function exportScope(input2) {
-  const { ids, regionId, rect: rect3, format, atRevision } = input2;
+  const { ids, regionId, rect: rect3, format: format2, atRevision } = input2;
   if (Number(ids !== void 0) + Number(regionId !== void 0) + Number(rect3 !== void 0) > 1) {
     throw invalidArgument("\u5BFC\u51FA\u8303\u56F4\u53EA\u63A5\u53D7 ids\u3001regionId \u6216 rect \u4E2D\u7684\u4E00\u9879\u3002");
   }
   const customScale = input2.scale !== void 0 && input2.scale !== 1;
-  if (format !== "png" && (rect3 || customScale)) {
+  if (format2 !== "png" && (rect3 || customScale)) {
     throw invalidArgument("\u77E9\u5F62\u88C1\u5207\u548C\u81EA\u5B9A\u50CF\u7D20\u500D\u7387\u4EC5\u7528\u4E8E PNG \u5BFC\u51FA\u3002");
   }
   const objectIds2 = ids ?? (regionId ? [regionId] : []);
   if (objectIds2.length !== new Set(objectIds2).size) {
     throw invalidArgument("\u9009\u533A\u4E0D\u80FD\u5305\u542B\u91CD\u590D\u7684\u5BF9\u8C61 ID\u3002");
   }
-  if (format === "zip" && (objectIds2.length || atRevision !== void 0)) {
+  if (format2 === "zip" && (objectIds2.length || atRevision !== void 0)) {
     throw invalidArgument("\u5B8C\u6574 ZIP \u5907\u4EFD\u9002\u7528\u4E8E\u5F53\u524D\u6574\u677F\uFF0C\u53EF\u4EE5\u53E6\u884C\u5BFC\u51FA\u67D0\u4E2A\u5386\u53F2\u7248\u3002");
   }
   return objectIds2.length ? { case: "selection", value: { objectIds: objectIds2 } } : { case: "whole", value: {} };
@@ -57560,16 +71343,16 @@ async function getRevision(options, boardId3, signal) {
   }
   return scene.boardRevision;
 }
-async function requestExport(options, input2, boardId3, scope3, revision3, signal) {
-  const format = formats[input2.format].wire;
+async function requestExport(options, input2, boardId3, scope3, revision4, signal) {
+  const format2 = formats[input2.format].wire;
   const { rect: rect3, scale } = input2;
   const rectangle = rect3 && { x: rect3.x, y: rect3.y, width: rect3.w, height: rect3.h };
-  const request = { boardId: boardId3, scope: scope3, format, rectangle, scale };
+  const request = { boardId: boardId3, scope: scope3, format: format2, rectangle, scale };
   if (input2.atRevision !== void 0) {
     const result2 = await callModelRpc(
       options,
       BoardHistoryService.method.exportBoardVersion,
-      { ...request, revision: revision3 },
+      { ...request, revision: revision4 },
       signal,
       panelMaximumResponseBytes
     );
@@ -57578,7 +71361,7 @@ async function requestExport(options, input2, boardId3, scope3, revision3, signa
   const result = await callModelRpc(
     options,
     WhiteboardService.method.exportBoard,
-    { ...request, expectedRevision: revision3 },
+    { ...request, expectedRevision: revision4 },
     signal,
     panelMaximumResponseBytes
   );
@@ -57596,13 +71379,13 @@ var exportRejections = /* @__PURE__ */ new Map([
   ],
   [BoardExportRejectionReason.TOO_LARGE, ["TOO_LARGE", "\u5BFC\u51FA\u8D85\u51FA\u5927\u5C0F\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u3002"]]
 ]);
-function exportError(code, message, revision3) {
+function exportError(code, message, revision4) {
   return {
     content: [],
     isError: true,
     structuredContent: {
       ok: false,
-      error: { code, message, currentRevision: revision3?.toString() }
+      error: { code, message, currentRevision: revision4?.toString() }
     }
   };
 }
@@ -57613,12 +71396,12 @@ function pngMetadata(content) {
   }
   return { width: png2.readUInt32BE(16), height: png2.readUInt32BE(20) };
 }
-async function deliver(options, { boardId: boardId3, input: input2, revision: revision3, file: file2 }, signal) {
+async function deliver(options, { boardId: boardId3, input: input2, revision: revision4, file: file2 }, signal) {
   const { filename, mimeType, content } = file2;
-  const format = formats[input2.format];
-  const validFilename = filename.endsWith(format.suffix) && !invalidFilename.test(filename);
-  const validContent = mimeType === format.mime && content.byteLength > 0;
-  if (file2.revision !== revision3 || !validFilename || !validContent) {
+  const format2 = formats[input2.format];
+  const validFilename = filename.endsWith(format2.suffix) && !invalidFilename.test(filename);
+  const validContent = mimeType === format2.mime && content.byteLength > 0;
+  if (file2.revision !== revision4 || !validFilename || !validContent) {
     throw new BridgeError("UNAVAILABLE", "\u5BFC\u51FA\u56DE\u6267\u7684\u6587\u4EF6\u6216\u7248\u6B21\u4E0D\u5339\u914D\u3002");
   }
   if (!options.writeExportFile) {
@@ -57636,7 +71419,7 @@ async function deliver(options, { boardId: boardId3, input: input2, revision: re
       data: {
         kind: "file",
         artifactId: boardId3,
-        revision: revision3.toString(),
+        revision: revision4.toString(),
         filename,
         mimeType,
         size: content.byteLength,
@@ -57656,11 +71439,11 @@ async function exportArtifact(options, input2, signal) {
   if (input2.atRevision !== void 0 && input2.expectedRevision !== void 0) {
     throw invalidArgument("\u5386\u53F2\u7248\u6B21\u4E0E\u5F53\u524D\u7248\u6B21\u68C0\u67E5\u4E0D\u80FD\u540C\u65F6\u6307\u5B9A\u3002");
   }
-  const revision3 = modelVersion(input2.atRevision ?? input2.expectedRevision) ?? await getRevision(options, boardId3, signal);
-  const result = await requestExport(options, input2, boardId3, scope3, revision3, signal);
+  const revision4 = modelVersion(input2.atRevision ?? input2.expectedRevision) ?? await getRevision(options, boardId3, signal);
+  const result = await requestExport(options, input2, boardId3, scope3, revision4, signal);
   switch (result.case) {
     case "file":
-      return deliver(options, { boardId: boardId3, input: input2, revision: revision3, file: result.value }, signal);
+      return deliver(options, { boardId: boardId3, input: input2, revision: revision4, file: result.value }, signal);
     case "browserPng":
       return browserResult(boardId3, input2, result.value);
     case "stale":
@@ -57779,12 +71562,12 @@ function groupPoint(anchor2, primary) {
     throw invalidArgument("\u7F3A\u5C11\u5206\u7EC4\u9996\u4E2A\u5BF9\u8C61\u7684\u4F4D\u7F6E\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9009\u533A\u3002");
   }
   const { u, v } = normalizedPoint(anchor2);
-  const horizontal = (u - 0.5) * geometry.width;
-  const vertical = (v - 0.5) * geometry.height;
+  const horizontal3 = (u - 0.5) * geometry.width;
+  const vertical3 = (v - 0.5) * geometry.height;
   const rotation = geometry.rotation * Math.PI / 180;
   return {
-    x: geometry.x + geometry.width / 2 + horizontal * Math.cos(rotation) - vertical * Math.sin(rotation),
-    y: geometry.y + geometry.height / 2 + horizontal * Math.sin(rotation) + vertical * Math.cos(rotation)
+    x: geometry.x + geometry.width / 2 + horizontal3 * Math.cos(rotation) - vertical3 * Math.sin(rotation),
+    y: geometry.y + geometry.height / 2 + horizontal3 * Math.sin(rotation) + vertical3 * Math.cos(rotation)
   };
 }
 async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal) {
@@ -57813,14 +71596,14 @@ async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal)
     };
   });
   const point = groupPoint(anchor2, metadata.get(objectIds2[0] ?? ""));
-  const bounds2 = anchor2.width && anchor2.height ? {
+  const bounds3 = anchor2.width && anchor2.height ? {
     x: anchor2.x ?? point.x,
     y: anchor2.y ?? point.y,
     width: anchor2.width,
     height: anchor2.height
   } : void 0;
   return {
-    target: { case: "selection", value: { bounds: bounds2, point, objects, expectedBoardRevision } }
+    target: { case: "selection", value: { bounds: bounds3, point, objects, expectedBoardRevision } }
   };
 }
 function needsObservation(geometryVersion, payloadVersion, content) {
@@ -58988,7 +72771,7 @@ var inputSchema7 = external_exports.object({
   operationId: id3.optional(),
   expectedVersion: artifactVersion.optional().describe("\u5206\u4EAB\u914D\u7F6E\u7248\u672C\u3002\u8C03\u7528\u65B9\u63D0\u4F9B commandId \u65F6\u540C\u65F6\u586B\u5199\uFF0C\u91CD\u8BD5\u6CBF\u7528\u539F\u503C\u3002")
 }).strict();
-var methods2 = BoardSharingService.method;
+var methods3 = BoardSharingService.method;
 var wireRole = {
   editor: SharingRole.EDITOR,
   commenter: SharingRole.COMMENTER,
@@ -59101,7 +72884,7 @@ function change(input2) {
   }
 }
 async function readState(options, boardId3, signal) {
-  const { sharing } = await callModelRpc(options, methods2.getBoardSharing, { boardId: boardId3 }, signal);
+  const { sharing } = await callModelRpc(options, methods3.getBoardSharing, { boardId: boardId3 }, signal);
   if (sharing?.boardId !== boardId3 || sharing.version === void 0) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u5206\u4EAB\u670D\u52A1\u8FD4\u56DE\u7684\u72B6\u6001\u4E0D\u5B8C\u6574\u3002");
   }
@@ -59143,7 +72926,7 @@ function presentState(sharing, invitationRole) {
 async function readReceipt2(options, boardId3, commandId2, signal) {
   const { receipt } = await callModelRpc(
     options,
-    methods2.getBoardSharingReceipt,
+    methods3.getBoardSharingReceipt,
     { boardId: boardId3, commandId: commandId2 },
     signal
   );
@@ -59168,10 +72951,10 @@ function missingConfirmation(options, error62) {
   }
   return void 0;
 }
-async function submit(options, command, signal) {
+async function submit(options, command2, signal) {
   try {
-    const { receipt } = await callModelRpc(options, methods2.updateBoardSharing, command, signal);
-    assertReceipt(receipt, command.boardId, command.commandId);
+    const { receipt } = await callModelRpc(options, methods3.updateBoardSharing, command2, signal);
+    assertReceipt(receipt, command2.boardId, command2.commandId);
     if (receipt) {
       return receipt;
     }
@@ -59181,7 +72964,7 @@ async function submit(options, command, signal) {
     }
   }
   signal.throwIfAborted();
-  return readReceipt2(options, command.boardId, command.commandId, signal).catch(
+  return readReceipt2(options, command2.boardId, command2.commandId, signal).catch(
     (error62) => missingConfirmation(options, error62)
   );
 }
@@ -59231,8 +73014,8 @@ async function share(input2, options, signal) {
   }
   const commandId2 = supplied ?? options.allocateId();
   const expectedVersion2 = requestedVersion ?? (await readState(options, boardId3, signal)).version;
-  const command = { boardId: boardId3, commandId: commandId2, expectedVersion: expectedVersion2, operation: operation4 };
-  const receipt = await submit(options, command, signal);
+  const command2 = { boardId: boardId3, commandId: commandId2, expectedVersion: expectedVersion2, operation: operation4 };
+  const receipt = await submit(options, command2, signal);
   const details = { boardId: boardId3, commandId: commandId2, expectedVersion: expectedVersion2.toString() };
   if (!receipt) {
     return fail(
@@ -59404,8 +73187,8 @@ async function readHtmlPage(input2, options, signal) {
       signal
     );
     return {
-      revisions: revisions.map(({ revision: revision3, updatedAtMillis }) => ({
-        revision: revision3?.toString(),
+      revisions: revisions.map(({ revision: revision4, updatedAtMillis }) => ({
+        revision: revision4?.toString(),
         updatedAt: new Date(Number(updatedAtMillis)).toISOString()
       })),
       nextBeforeRevision: nextBeforeRevision?.toString()
@@ -59431,11 +73214,11 @@ async function readHtmlPage(input2, options, signal) {
 async function writeHtmlPage(input2, options, signal) {
   const { createHtmlPage, saveHtmlPage, manageHtmlPage } = HtmlPageService.method;
   if (input2.action === "create") {
-    const { commandId: commandId2, title: title2, source: source2, folderId: folderId2, projectId, hostRef, purposeNames, tagIds } = input2;
+    const { commandId: commandId2, title: title4, source: source2, folderId: folderId2, projectId, hostRef, purposeNames, tagIds } = input2;
     const { page } = await callModelRpc(
       options,
       createHtmlPage,
-      { commandId: commandId2, title: title2, source: source2, folderId: folderId2, projectId, hostRef, purposeNames, tagIds },
+      { commandId: commandId2, title: title4, source: source2, folderId: folderId2, projectId, hostRef, purposeNames, tagIds },
       signal
     );
     const record2 = pageRecord(page);
@@ -59585,6 +73368,967 @@ function registerHtmlPageTools(server2, options) {
   );
 }
 
+// src/entrypoints/mcp/workbook-tool-address.ts
+var reference = /^\$?([A-Za-z]{1,3})\$?([1-9]\d{0,4})$/u;
+var maxRow = 10001;
+var maxColumn = 128;
+function indexOfColumn(text) {
+  let index = 0;
+  for (const letter of text.toUpperCase()) {
+    index = index * 26 + letter.charCodeAt(0) - 64;
+  }
+  return index - 1;
+}
+function coordinate5(text) {
+  const parts = text?.match(reference);
+  if (!parts?.[1] || !parts[2]) {
+    return void 0;
+  }
+  const row = Number(parts[2]) - 1;
+  const column = indexOfColumn(parts[1]);
+  return row < maxRow && column < maxColumn ? { row, column } : void 0;
+}
+function addressBounds(address) {
+  const [left, right, extra] = address.split(":");
+  if (extra !== void 0) {
+    return void 0;
+  }
+  const first = coordinate5(left);
+  const last = coordinate5(right ?? left);
+  if (!first || !last) {
+    return void 0;
+  }
+  if (first.row > last.row || first.column > last.column) {
+    return void 0;
+  }
+  return {
+    startRow: first.row,
+    endRow: last.row,
+    startColumn: first.column,
+    endColumn: last.column
+  };
+}
+function bounds2(address) {
+  const result = addressBounds(address);
+  if (!result) {
+    throw invalidArgument("\u8BF7\u8F93\u5165\u6709\u6548\u7684\u5355\u5143\u683C\u5730\u5740\u6216\u8303\u56F4\uFF0C\u4F8B\u5982 E8 \u6216 A1:E8\u3002");
+  }
+  return result;
+}
+function cellAddress(row, column) {
+  let letters = "";
+  for (let remaining = column + 1; remaining > 0; remaining = Math.floor((remaining - 1) / 26)) {
+    letters = String.fromCharCode(65 + (remaining - 1) % 26) + letters;
+  }
+  return letters + String(row + 1);
+}
+function rangeAddress(bounds3) {
+  const first = cellAddress(bounds3.startRow, bounds3.startColumn);
+  const last = cellAddress(bounds3.endRow, bounds3.endColumn);
+  return first === last ? first : first + ":" + last;
+}
+var workbookAddress = external_exports.string().trim().max(30).refine((value) => Boolean(addressBounds(value))).describe("A1 \u5730\u5740\u6216\u77E9\u5F62\u8303\u56F4\uFF0C\u4F8B\u5982 E8\u3001A1:E8\u3002\u7B2C 1 \u884C\u662F\u8868\u5934\u3002");
+var workbookSingleCell = workbookAddress.refine((value) => !value.includes(":"));
+
+// src/entrypoints/mcp/workbook-tool-values.ts
+var formulaSchema = external_exports.strictObject({ formula: external_exports.string().min(2).max(8192).startsWith("=") });
+var valueSchema = external_exports.union([external_exports.string().max(32767), external_exports.number(), external_exports.boolean(), external_exports.null(), formulaSchema]).describe('\u5B57\u7B26\u4E32\u6309\u5B57\u9762\u4FDD\u5B58\uFF0C\u6570\u5B57\u7528 JSON number\u3002\u516C\u5F0F\u7528 {formula:"=SUM(A2:A8)"}\uFF0C\u6E05\u7A7A\u7528 null\u3002');
+var workbookInputRows = external_exports.array(external_exports.strictObject({ values: external_exports.array(valueSchema).max(128) })).max(1e4);
+function valueToMessage(input2) {
+  if (input2 === null) {
+    return {};
+  }
+  if (typeof input2 === "object") {
+    return { formula: input2.formula };
+  }
+  if (typeof input2 === "string") {
+    return { value: { case: "text", value: input2 } };
+  }
+  if (typeof input2 === "number") {
+    return { value: { case: "number", value: input2 } };
+  }
+  return { value: { case: "boolean", value: input2 } };
+}
+function inputRow({ values }) {
+  return { values: values.map(valueToMessage) };
+}
+
+// src/entrypoints/mcp/workbook-tool-batch.ts
+var sheet = { sheetId: artifactIdentifier };
+var range = { ...sheet, address: workbookAddress };
+var chart = { ...sheet, chartId: artifactIdentifier };
+var color2 = external_exports.string().regex(/^(?:#[0-9a-fA-F]{6})?$/u).describe("\u516D\u4F4D\u5341\u516D\u8FDB\u5236 RGB \u989C\u8272\uFF0C\u4F8B\u5982 #1F4D43\u3002");
+var title2 = external_exports.string().trim().min(1).max(200);
+var numberKinds = {
+  general: WorkbookNumberFormatKind.GENERAL,
+  text: WorkbookNumberFormatKind.TEXT,
+  number: WorkbookNumberFormatKind.NUMBER,
+  currency: WorkbookNumberFormatKind.CURRENCY,
+  percent: WorkbookNumberFormatKind.PERCENT,
+  date: WorkbookNumberFormatKind.DATE
+};
+var horizontal = {
+  left: WorkbookHorizontalAlign.LEFT,
+  center: WorkbookHorizontalAlign.CENTER,
+  right: WorkbookHorizontalAlign.RIGHT
+};
+var vertical = {
+  top: WorkbookVerticalAlign.TOP,
+  center: WorkbookVerticalAlign.CENTER,
+  bottom: WorkbookVerticalAlign.BOTTOM
+};
+var wrapping = {
+  clip: WorkbookWrap.CLIP,
+  overflow: WorkbookWrap.OVERFLOW,
+  wrap: WorkbookWrap.WRAP
+};
+var borders = {
+  none: WorkbookBorderPreset.NONE,
+  all: WorkbookBorderPreset.ALL,
+  outside: WorkbookBorderPreset.OUTSIDE,
+  inside: WorkbookBorderPreset.INSIDE,
+  top: WorkbookBorderPreset.TOP,
+  bottom: WorkbookBorderPreset.BOTTOM,
+  left: WorkbookBorderPreset.LEFT,
+  right: WorkbookBorderPreset.RIGHT,
+  horizontal: WorkbookBorderPreset.HORIZONTAL,
+  vertical: WorkbookBorderPreset.VERTICAL,
+  diagonal: WorkbookBorderPreset.DIAGONAL
+};
+var lines = {
+  thin: WorkbookBorderLine.THIN,
+  dotted: WorkbookBorderLine.DOTTED,
+  dashed: WorkbookBorderLine.DASHED,
+  medium: WorkbookBorderLine.MEDIUM,
+  thick: WorkbookBorderLine.THICK
+};
+var chartTypes2 = {
+  column: WorkbookChartType.COLUMN,
+  bar: WorkbookChartType.BAR,
+  line: WorkbookChartType.LINE,
+  pie: WorkbookChartType.PIE
+};
+var chartTypeNames = new Map(Object.entries(chartTypes2).map(([kind, code]) => [code, kind]));
+function workbookChartTypeName(type) {
+  return chartTypeNames.get(type);
+}
+var style = external_exports.strictObject({
+  numberFormat: external_exports.strictObject({
+    kind: external_exports.enum(["general", "text", "number", "currency", "percent", "date"]),
+    decimalPlaces: external_exports.number().int().min(0).max(10).optional(),
+    currencySymbol: external_exports.enum(["\xA5", "$", "\u20AC", "\xA3"]).optional()
+  }).optional(),
+  fontFamily: external_exports.string().max(64).regex(/^[\p{L}\p{N} _-]*$/u).optional(),
+  fontSize: external_exports.number().int().min(8).max(72).optional(),
+  bold: external_exports.boolean().optional(),
+  italic: external_exports.boolean().optional(),
+  underline: external_exports.boolean().optional(),
+  textColor: color2.optional(),
+  fillColor: color2.optional(),
+  horizontalAlign: external_exports.enum(["left", "center", "right"]).optional(),
+  verticalAlign: external_exports.enum(["top", "center", "bottom"]).optional(),
+  wrap: external_exports.enum(["clip", "overflow", "wrap"]).optional(),
+  border: external_exports.strictObject({
+    preset: external_exports.enum([
+      "none",
+      "all",
+      "outside",
+      "inside",
+      "top",
+      "bottom",
+      "left",
+      "right",
+      "horizontal",
+      "vertical",
+      "diagonal"
+    ]),
+    color: external_exports.string().regex(/^#[0-9a-fA-F]{6}$/u).optional(),
+    lineStyle: external_exports.enum(["thin", "dotted", "dashed", "medium", "thick"]).optional()
+  }).optional()
+}).refine((value) => Object.keys(value).length > 0).describe(
+  '\u4EC5\u66F4\u65B0\u4F20\u5165\u7684\u6837\u5F0F\u3002\u4EBA\u6C11\u5E01\u4E24\u4F4D\u5C0F\u6570\u7528 {numberFormat:{kind:"currency",currencySymbol:"\xA5",decimalPlaces:2}}\u3002'
+);
+var chartType = external_exports.enum(["column", "bar", "line", "pie"]);
+var chartRange = workbookAddress.describe("\u56FE\u8868\u6570\u636E\u77E9\u5F62\uFF0C\u9996\u884C\u4E3A\u6807\u9898\uFF0C\u9996\u5217\u4E3A\u5206\u7C7B\u3002");
+var position = workbookSingleCell.describe("\u56FE\u8868\u5DE6\u4E0A\u89D2\u7684\u5DE5\u4F5C\u8868\u5730\u5740\uFF0C\u4F8B\u5982 F2\u3002");
+var size = external_exports.number().int().min(1).max(10001);
+var batchEdit = external_exports.discriminatedUnion("kind", [
+  external_exports.strictObject({
+    kind: external_exports.literal("write_range"),
+    ...range,
+    rows: workbookInputRows.min(1)
+  }),
+  external_exports.strictObject({ kind: external_exports.literal("format_range"), ...range, style }),
+  external_exports.strictObject({
+    kind: external_exports.literal("set_validation"),
+    ...range,
+    values: external_exports.array(external_exports.string().trim().min(1).max(250)).min(1).max(64),
+    rejectInvalid: external_exports.boolean().optional()
+  }),
+  external_exports.strictObject({ kind: external_exports.literal("clear_validation"), ...range }),
+  external_exports.strictObject({
+    kind: external_exports.literal("freeze"),
+    ...sheet,
+    rows: external_exports.number().int().min(0).max(10001),
+    columns: external_exports.number().int().min(0).max(128)
+  }),
+  external_exports.strictObject({
+    kind: external_exports.literal("resize"),
+    ...sheet,
+    axis: external_exports.enum(["row", "column"]),
+    start: size,
+    end: size.optional(),
+    pixels: external_exports.number().min(8).max(1800)
+  }).describe("\u884C\u53F7\u4E0E\u5217\u5E8F\u53F7\u5747\u4ECE 1 \u5F00\u59CB\u3002"),
+  external_exports.strictObject({
+    kind: external_exports.literal("create_chart"),
+    ...chart,
+    title: title2,
+    type: chartType,
+    source: chartRange,
+    position
+  }),
+  external_exports.strictObject({
+    kind: external_exports.literal("update_chart"),
+    ...chart,
+    title: title2.optional(),
+    type: chartType.optional(),
+    source: chartRange.optional(),
+    position: position.optional()
+  }),
+  external_exports.strictObject({ kind: external_exports.literal("delete_chart"), ...chart })
+]);
+var workbookBatchEdits = external_exports.array(batchEdit).min(1).max(128).describe("\u4F9D\u6B21\u6267\u884C\u5E76\u4E00\u6B21\u63D0\u4EA4\u3002\u6BCF\u9879\u7528 sheetId \u5B9A\u4F4D\uFF1B\u56FE\u8868\u521B\u5EFA\u7528\u552F\u4E00 chartId\uFF0C\u540E\u7EED\u7F16\u8F91\u6CBF\u7528\u3002");
+function rangeStyle(input2) {
+  const { numberFormat, horizontalAlign, verticalAlign, wrap, border, ...other } = input2;
+  return {
+    ...other,
+    numberFormat: numberFormat && { ...numberFormat, kind: numberKinds[numberFormat.kind] },
+    horizontalAlign: horizontalAlign && horizontal[horizontalAlign],
+    verticalAlign: verticalAlign && vertical[verticalAlign],
+    wrap: wrap && wrapping[wrap],
+    border: border && {
+      preset: borders[border.preset],
+      color: border.color,
+      lineStyle: border.lineStyle && lines[border.lineStyle]
+    }
+  };
+}
+function chartPosition(address) {
+  const { startRow, startColumn } = bounds2(address);
+  return { row: startRow, column: startColumn };
+}
+function chartPatch(input2) {
+  return {
+    id: input2.chartId,
+    title: input2.title,
+    type: input2.type && chartTypes2[input2.type],
+    source: input2.source ? bounds2(input2.source) : void 0,
+    position: input2.position ? chartPosition(input2.position) : void 0
+  };
+}
+function editOperation(input2) {
+  switch (input2.kind) {
+    case "write_range":
+      return {
+        case: "writeRange",
+        value: { address: input2.address, rows: input2.rows.map(inputRow) }
+      };
+    case "format_range":
+      return {
+        case: "formatRange",
+        value: { address: input2.address, style: rangeStyle(input2.style) }
+      };
+    case "set_validation":
+      return {
+        case: "validation",
+        value: {
+          address: input2.address,
+          operation: {
+            case: "list",
+            value: { values: input2.values, rejectInvalid: input2.rejectInvalid }
+          }
+        }
+      };
+    case "clear_validation":
+      return {
+        case: "validation",
+        value: { address: input2.address, operation: { case: "clear", value: true } }
+      };
+    case "freeze":
+      return { case: "freeze", value: { rows: input2.rows, columns: input2.columns } };
+    case "resize":
+      return {
+        case: "dimension",
+        value: {
+          axis: input2.axis === "row" ? WorkbookDimensionAxis.ROW : WorkbookDimensionAxis.COLUMN,
+          start: input2.start,
+          end: input2.end,
+          pixels: input2.pixels
+        }
+      };
+    case "create_chart":
+      return {
+        case: "chart",
+        value: {
+          operation: {
+            case: "create",
+            value: {
+              id: input2.chartId,
+              title: input2.title,
+              type: chartTypes2[input2.type],
+              source: bounds2(input2.source),
+              position: chartPosition(input2.position)
+            }
+          }
+        }
+      };
+    case "update_chart":
+      return { case: "chart", value: { operation: { case: "update", value: chartPatch(input2) } } };
+    case "delete_chart":
+      return {
+        case: "chart",
+        value: { operation: { case: "deleteChartId", value: input2.chartId } }
+      };
+  }
+}
+function batchMessage(edits) {
+  return {
+    edits: edits.map((edit) => ({ sheetId: edit.sheetId, operation: editOperation(edit) }))
+  };
+}
+
+// src/entrypoints/mcp/workbook-tool-presentation.ts
+var nativeNumber = external_exports.union([external_exports.number(), external_exports.string().regex(/^\d+$/u)]).transform(Number);
+var nativeStyle = external_exports.object({
+  bl: nativeNumber.optional(),
+  it: nativeNumber.optional(),
+  un: external_exports.union([external_exports.number(), external_exports.string()]).optional(),
+  fs: nativeNumber.optional(),
+  ff: external_exports.union([external_exports.string(), external_exports.number()]).optional(),
+  fc: external_exports.string().max(100).optional(),
+  bg: external_exports.string().max(100).optional(),
+  ht: nativeNumber.optional(),
+  vt: nativeNumber.optional(),
+  tb: nativeNumber.optional(),
+  ct: external_exports.object({ fa: external_exports.string().max(250).optional() }).optional()
+});
+var position2 = external_exports.number().int().nonnegative();
+var nativeCell = external_exports.object({ r: position2, c: position2, v: nativeStyle });
+var cellEntries = external_exports.array(external_exports.unknown());
+var validationRule = external_exports.object({
+  type: external_exports.string(),
+  value1: external_exports.string().max(1e3).optional(),
+  prohibitInput: external_exports.boolean().optional()
+});
+var paneSchema = external_exports.object({
+  type: external_exports.string(),
+  range: external_exports.object({ row_focus: position2.optional(), column_focus: position2.optional() }).optional()
+});
+var dimensionsSchema = external_exports.record(external_exports.string(), external_exports.number());
+var axisRange = external_exports.tuple([position2, position2]);
+var borderRange = external_exports.object({ row: axisRange, column: axisRange });
+var borderSchema = external_exports.object({
+  rangeType: external_exports.literal("range"),
+  borderType: external_exports.string().max(48),
+  style: nativeNumber.optional(),
+  color: external_exports.string().max(100).optional(),
+  range: external_exports.array(borderRange)
+});
+var nativeConfig = external_exports.object({
+  rowlen: dimensionsSchema.optional(),
+  columnlen: dimensionsSchema.optional(),
+  borderInfo: external_exports.array(external_exports.unknown()).optional()
+});
+var presentationSchema = external_exports.object({
+  celldata: cellEntries.optional(),
+  dataVerification: external_exports.record(external_exports.string(), external_exports.unknown()).optional(),
+  frozen: paneSchema.optional(),
+  config: nativeConfig.optional()
+});
+var horizontal2 = ["center", "left", "right"];
+var vertical2 = ["center", "top", "bottom"];
+var wrapping2 = ["clip", "overflow", "wrap"];
+var borderLines = /* @__PURE__ */ new Map([
+  [1, "thin"],
+  [3, "dotted"],
+  [4, "dashed"],
+  [8, "medium"],
+  [13, "thick"]
+]);
+var maxPresentationBytes = 128 * 1024;
+function includes(rect3, row, column) {
+  return row >= rect3.startRow && row <= rect3.endRow && column >= rect3.startColumn && column <= rect3.endColumn;
+}
+function format(rect3, input2) {
+  const parsed = nativeCell.safeParse(input2);
+  if (!parsed.success || !includes(rect3, parsed.data.r, parsed.data.c)) {
+    return [];
+  }
+  const { r, c, v } = parsed.data;
+  return [
+    {
+      address: cellAddress(r, c),
+      numberFormat: v.ct?.fa,
+      fontFamily: typeof v.ff === "string" ? v.ff : void 0,
+      fontSize: v.fs,
+      bold: v.bl === void 0 ? void 0 : v.bl === 1,
+      italic: v.it === void 0 ? void 0 : v.it === 1,
+      underline: v.un === void 0 ? void 0 : v.un === "1" || v.un === 1,
+      textColor: v.fc,
+      fillColor: v.bg,
+      horizontalAlign: horizontal2[v.ht ?? -1],
+      verticalAlign: vertical2[v.vt ?? -1],
+      wrap: wrapping2[v.tb ?? -1]
+    }
+  ];
+}
+function validation(rect3, address, input2) {
+  const match = /^(\d+)_(\d+)$/u.exec(address);
+  if (!match) {
+    return [];
+  }
+  const [, row, column] = match;
+  const r = Number(row);
+  const c = Number(column);
+  const parsed = validationRule.safeParse(input2);
+  if (!parsed.success || !includes(rect3, r, c)) {
+    return [];
+  }
+  const { type, value1, prohibitInput } = parsed.data;
+  const choices = type === "dropdown" && value1 ? value1.split(",") : void 0;
+  return [{ address: cellAddress(r, c), type, choices, rejectInvalid: prohibitInput }];
+}
+function chartEntry({ id: id5, title: title4, type, source: source2, position: position3 }) {
+  if (!source2 || !position3) {
+    return [];
+  }
+  return [
+    {
+      chartId: id5,
+      title: title4,
+      type: workbookChartTypeName(type),
+      source: rangeAddress(source2),
+      position: cellAddress(position3.row, position3.column),
+      offsetX: position3.offsetX,
+      offsetY: position3.offsetY
+    }
+  ];
+}
+function frozenCounts(value) {
+  const { type, range: range2 } = value ?? {};
+  const rowCount = type === "row" || type === "both" ? 1 : 0;
+  const columnCount = type === "column" || type === "both" ? 1 : 0;
+  return {
+    rows: type === "rangeRow" || type === "rangeBoth" ? (range2?.row_focus ?? 0) + 1 : rowCount,
+    columns: type === "rangeColumn" || type === "rangeBoth" ? (range2?.column_focus ?? 0) + 1 : columnCount
+  };
+}
+function sizes(data, first, last) {
+  return Object.entries(data ?? {}).flatMap(([offset2, pixels]) => {
+    const index = Number(offset2);
+    return index >= first && index <= last ? [{ index: index + 1, pixels }] : [];
+  });
+}
+function borderRanges(rect3, input2) {
+  const parsed = borderSchema.safeParse(input2);
+  if (!parsed.success) {
+    return [];
+  }
+  const { range: range2, borderType, color: color3, style: style2 } = parsed.data;
+  const addresses = range2.flatMap(({ row, column }) => {
+    const overlap = {
+      startRow: Math.max(row[0], rect3.startRow),
+      endRow: Math.min(row[1], rect3.endRow),
+      startColumn: Math.max(column[0], rect3.startColumn),
+      endColumn: Math.min(column[1], rect3.endColumn)
+    };
+    const empty = overlap.startRow > overlap.endRow || overlap.startColumn > overlap.endColumn;
+    return empty ? [] : [rangeAddress(overlap)];
+  });
+  const preset = borderType === "border-slash" ? "diagonal" : borderType.replace(/^border-/u, "");
+  const lineStyle = style2 === void 0 ? void 0 : borderLines.get(style2);
+  return addresses.length ? [{ addresses, preset, color: color3, lineStyle }] : [];
+}
+function sheetPresentation({ nativeJson, charts }, rect3) {
+  const parsed = presentationSchema.safeParse(nativeJson ? JSON.parse(nativeJson) : {});
+  const { celldata, dataVerification, config: config2, frozen } = parsed.data ?? {};
+  const output2 = {
+    styles: (celldata ?? []).flatMap((entry) => format(rect3, entry)),
+    validations: Object.entries(dataVerification ?? {}).flatMap(
+      ([position3, entry]) => validation(rect3, position3, entry)
+    ),
+    charts: charts.flatMap(chartEntry),
+    frozen: nativeJson === void 0 ? { rows: 1, columns: 0 } : frozenCounts(frozen),
+    borders: (config2?.borderInfo ?? []).flatMap((entry) => borderRanges(rect3, entry)),
+    rowHeights: sizes(config2?.rowlen, rect3.startRow, rect3.endRow),
+    columnWidths: sizes(config2?.columnlen, rect3.startColumn, rect3.endColumn)
+  };
+  if (new TextEncoder().encode(JSON.stringify(output2)).byteLength > maxPresentationBytes) {
+    throw tooLarge("\u5DE5\u4F5C\u8868\u5916\u89C2\u6570\u636E\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u5730\u5740\u8303\u56F4\u3002");
+  }
+  return output2;
+}
+
+// src/entrypoints/mcp/workbook-tool.ts
+var workbookIdentity = { workbookId: artifactIdentifier };
+var revision3 = artifactVersion.optional();
+var rangeFields = {
+  sheetId: artifactIdentifier,
+  rowOffset: external_exports.number().int().min(0).max(1e4).optional(),
+  rowLimit: external_exports.number().int().min(1).max(100).optional(),
+  columnOffset: external_exports.number().int().min(0).max(128).optional(),
+  columnLimit: external_exports.number().int().min(1).max(32).optional()
+};
+var addressRead = {
+  address: workbookAddress.optional(),
+  includePresentation: external_exports.boolean().optional().describe("\u6309\u5730\u5740\u540C\u65F6\u8BFB\u53D6\u5355\u5143\u683C\u6837\u5F0F\u3001\u9A8C\u8BC1\u548C\u56FE\u8868\u6E05\u5355\u3002")
+};
+var findFields = {
+  query: external_exports.string().trim().min(1).max(256).describe("\u6309\u5B57\u9762\u5B50\u4E32\u67E5\u627E\uFF0C\u4F8B\u5982\u300C\u5C3E\u6B3E\u300D\u3002"),
+  matchIn: external_exports.enum(["value", "formula", "both"]).optional(),
+  matchCase: external_exports.boolean().optional(),
+  pageSize: external_exports.number().int().min(1).max(100).optional(),
+  cursor: external_exports.string().max(120).optional()
+};
+var readSchema2 = external_exports.strictObject({
+  action: external_exports.enum(["info", "range", "find"]),
+  ...workbookIdentity,
+  revision: revision3,
+  ...rangeFields,
+  ...addressRead,
+  ...external_exports.object(findFields).partial().shape,
+  sheetId: rangeFields.sheetId.optional()
+});
+var readOperations2 = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({ action: external_exports.literal("info"), ...workbookIdentity, revision: revision3 }),
+  external_exports.strictObject({
+    action: external_exports.literal("find"),
+    ...workbookIdentity,
+    revision: revision3,
+    sheetId: artifactIdentifier.optional(),
+    address: workbookAddress.optional(),
+    ...findFields
+  }),
+  external_exports.strictObject({
+    action: external_exports.literal("range"),
+    ...workbookIdentity,
+    revision: revision3,
+    ...rangeFields,
+    ...addressRead
+  })
+]);
+var title3 = external_exports.string().trim().min(1).max(200);
+var sheetName = external_exports.string().trim().min(1).max(31);
+var columnNames = external_exports.array(title3).max(128);
+var sheet2 = external_exports.strictObject({ name: sheetName, columnNames, rows: workbookInputRows.optional() });
+var sheets = external_exports.array(sheet2).max(64).optional();
+var cells = external_exports.array(
+  external_exports.strictObject({ rowId: artifactIdentifier, columnId: artifactIdentifier, value: valueSchema })
+).min(1).max(1e3);
+var createFields = {
+  title: title3,
+  projectId: artifactIdentifier.optional(),
+  folderId: folderIdSchema.optional(),
+  tagIds: external_exports.array(artifactIdentifier).optional(),
+  sheets
+};
+var command = { commandId: artifactIdentifier };
+var update2 = { ...command, ...workbookIdentity, expectedRevision: artifactVersion };
+var updateSheet = { ...update2, sheetId: artifactIdentifier };
+var writeSchema2 = external_exports.strictObject({
+  action: external_exports.enum([
+    "create",
+    "set_cells",
+    "apply_batch",
+    "add_sheet",
+    "append_rows",
+    "append_columns",
+    "rename_column",
+    "rename_sheet"
+  ]),
+  ...command,
+  ...createFields,
+  title: title3.optional(),
+  workbookId: artifactIdentifier.optional(),
+  expectedRevision: artifactVersion.optional(),
+  sheetId: artifactIdentifier.optional(),
+  columnId: artifactIdentifier.optional(),
+  name: title3.optional(),
+  sheet: sheet2.optional(),
+  cells: cells.optional(),
+  edits: workbookBatchEdits.optional(),
+  rows: workbookInputRows.optional(),
+  columnNames: columnNames.optional()
+});
+var writeOperations2 = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({ action: external_exports.literal("create"), ...command, ...createFields }),
+  external_exports.strictObject({ action: external_exports.literal("set_cells"), ...updateSheet, cells }),
+  external_exports.strictObject({ action: external_exports.literal("apply_batch"), ...update2, edits: workbookBatchEdits }),
+  external_exports.strictObject({ action: external_exports.literal("add_sheet"), ...update2, sheet: sheet2 }),
+  external_exports.strictObject({ action: external_exports.literal("append_rows"), ...updateSheet, rows: workbookInputRows.min(1) }),
+  external_exports.strictObject({
+    action: external_exports.literal("append_columns"),
+    ...updateSheet,
+    columnNames: columnNames.min(1)
+  }),
+  external_exports.strictObject({
+    action: external_exports.literal("rename_column"),
+    ...updateSheet,
+    columnId: artifactIdentifier,
+    name: title3
+  }),
+  external_exports.strictObject({ action: external_exports.literal("rename_sheet"), ...updateSheet, name: sheetName })
+]);
+function describeRow({ rowId, values }, columns) {
+  const formulas = values.flatMap(({ formula }, index) => {
+    const columnId = columns[index]?.columnId;
+    return formula && columnId ? [{ columnId, formula }] : [];
+  });
+  return {
+    rowId,
+    values: values.map(({ value }) => value.value ?? null),
+    ...formulas.length > 0 && { formulas }
+  };
+}
+function inputSheet({ name: name3, columnNames: columnNames2, rows }) {
+  return { name: name3, columnNames: columnNames2, rows: rows?.map(inputRow) };
+}
+function publicColumns(columns) {
+  return columns.map(({ columnId, name: name3 }) => ({ columnId, name: name3 }));
+}
+function describeWorkbook2(workbook) {
+  if (!workbook) {
+    throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u5DE5\u4F5C\u7C3F\u6458\u8981\u3002");
+  }
+  const { workbookId, title: title4, revision: revision4, sheets: sheets2, folderId: folderId2, projectId, tagIds, entryVersion } = workbook;
+  return {
+    workbookId,
+    title: title4,
+    revision: revision4.toString(),
+    sheets: sheets2.map(({ sheetId, name: name3, columns, rowCount }) => ({
+      sheetId,
+      name: name3,
+      columns: publicColumns(columns),
+      rowCount
+    })),
+    folderId: folderId2,
+    projectId,
+    tagIds,
+    entryVersion: entryVersion.toString()
+  };
+}
+var rangeResponseBytes = 128 * 1024;
+var workbookPresentationBytes = 12 * 1024 * 1024;
+var findResponseBytes = 512 * 1024;
+var findScopes = {
+  value: WorkbookFindMatch.VALUE,
+  formula: WorkbookFindMatch.FORMULA,
+  both: WorkbookFindMatch.BOTH
+};
+async function findWorkbook(input2, options, signal) {
+  const { address, revision: revision4, matchIn, ...query } = input2;
+  const result = await callModelRpc(
+    options,
+    WorkbookService.method.findWorkbookCells,
+    {
+      ...query,
+      revision: modelVersion(revision4),
+      range: address === void 0 ? void 0 : bounds2(address),
+      matchIn: findScopes[matchIn ?? "value"]
+    },
+    signal,
+    findResponseBytes
+  );
+  return {
+    revision: result.revision.toString(),
+    matches: result.matches.map(({ cell, row, column, ...metadata }) => ({
+      ...metadata,
+      address: cellAddress(row, column),
+      rowNumber: row + 1,
+      columnNumber: column + 1,
+      value: cell?.value.value ?? null,
+      formula: cell?.formula
+    })),
+    nextCursor: result.nextCursor
+  };
+}
+async function readAddress(input2, address, options, signal) {
+  checkAddressInput(input2);
+  const rect3 = bounds2(address);
+  const { workbookId, sheetId, revision: revision4, includePresentation } = input2;
+  const { getWorkbook, readWorkbookRange } = WorkbookService.method;
+  const { workbook } = await callModelRpc(
+    options,
+    getWorkbook,
+    { workbookId, revision: modelVersion(revision4), includePresentation },
+    signal,
+    workbookPresentationBytes
+  );
+  const sheet3 = workbook?.sheets.find((item) => item.sheetId === sheetId);
+  if (!workbook || !sheet3) {
+    throw new BridgeError("NOT_FOUND", "\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u5DE5\u4F5C\u8868\u3002");
+  }
+  const columns = sheet3.columns.slice(rect3.startColumn, rect3.endColumn + 1);
+  const rowOffset = Math.max(0, rect3.startRow - 1);
+  const rowEnd = Math.min(rect3.endRow, sheet3.rowCount);
+  const rowLimit = rowEnd - rowOffset;
+  const data = rowLimit > 0 && columns.length > 0 ? await callModelRpc(
+    options,
+    readWorkbookRange,
+    {
+      workbookId,
+      sheetId,
+      revision: workbook.revision,
+      rowOffset,
+      rowLimit,
+      columnOffset: rect3.startColumn,
+      columnLimit: columns.length
+    },
+    signal,
+    rangeResponseBytes
+  ) : void 0;
+  const next = data?.nextRowOffset;
+  return {
+    revision: workbook.revision.toString(),
+    sheetId,
+    address: rangeAddress(rect3),
+    totalRows: sheet3.rowCount,
+    columns: publicColumns(columns),
+    ...rect3.startRow === 0 && {
+      header: { rowNumber: 1, values: columns.map((column) => column.name) }
+    },
+    rows: data?.rows.map((row, index) => ({
+      rowNumber: rowOffset + index + 2,
+      ...describeRow(row, columns)
+    })) ?? [],
+    ...next !== void 0 && next < rowEnd && {
+      nextAddress: rangeAddress({ ...rect3, startRow: next + 1 })
+    },
+    ...includePresentation && { presentation: sheetPresentation(sheet3, rect3) }
+  };
+}
+function checkAddressInput(input2) {
+  const legacy = [input2.rowOffset, input2.rowLimit, input2.columnOffset, input2.columnLimit];
+  if (legacy.some((value) => value !== void 0)) {
+    throw invalidArgument("A1 \u5730\u5740\u548C\u884C\u5217\u504F\u79FB\u8BF7\u4EFB\u9009\u4E00\u79CD\u65B9\u5F0F\u3002");
+  }
+  const { startRow, endRow, startColumn, endColumn } = bounds2(input2.address ?? "");
+  if (endRow - startRow >= 100 || endColumn - startColumn >= 32) {
+    throw invalidArgument("\u5355\u6B21 A1 \u8BFB\u53D6\u6700\u591A 100 \u884C\u300132 \u5217\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u3002");
+  }
+}
+async function readWorkbook(input2, options, signal) {
+  const { getWorkbook, readWorkbookRange } = WorkbookService.method;
+  const { workbookId, revision: revision4 } = input2;
+  if (input2.action === "info") {
+    const { workbook } = await callModelRpc(
+      options,
+      getWorkbook,
+      { workbookId, revision: modelVersion(revision4) },
+      signal
+    );
+    return { workbook: describeWorkbook2(workbook) };
+  }
+  if (input2.action === "find") {
+    return findWorkbook(input2, options, signal);
+  }
+  if (input2.address !== void 0) {
+    return readAddress(input2, input2.address, options, signal);
+  }
+  if (input2.includePresentation) {
+    throw invalidArgument("\u8BFB\u53D6\u6837\u5F0F\u3001\u9A8C\u8BC1\u548C\u56FE\u8868\u65F6\u5FC5\u987B\u63D0\u4F9B A1 \u5730\u5740\u3002");
+  }
+  const data = await callModelRpc(
+    options,
+    readWorkbookRange,
+    {
+      workbookId,
+      revision: modelVersion(revision4),
+      sheetId: input2.sheetId,
+      rowOffset: input2.rowOffset ?? 0,
+      rowLimit: input2.rowLimit ?? 20,
+      columnOffset: input2.columnOffset ?? 0,
+      columnLimit: input2.columnLimit ?? 16
+    },
+    signal,
+    rangeResponseBytes
+  );
+  const { sheetId, rowOffset, columnOffset, totalRows, columns, rows, nextRowOffset } = data;
+  return {
+    revision: data.revision.toString(),
+    sheetId,
+    rowOffset,
+    columnOffset,
+    totalRows,
+    columns: publicColumns(columns),
+    rows: rows.map((row) => describeRow(row, columns)),
+    nextRowOffset
+  };
+}
+function updateOperation(input2) {
+  switch (input2.action) {
+    case "apply_batch":
+      return { case: "applyBatch", value: batchMessage(input2.edits) };
+    case "add_sheet":
+      return { case: "addSheet", value: inputSheet(input2.sheet) };
+    case "set_cells":
+      return {
+        case: "setCells",
+        value: {
+          sheetId: input2.sheetId,
+          cells: input2.cells.map(({ rowId, columnId, value }) => ({
+            rowId,
+            columnId,
+            value: valueToMessage(value)
+          }))
+        }
+      };
+    case "append_rows":
+      return {
+        case: "appendRows",
+        value: { sheetId: input2.sheetId, rows: input2.rows.map(inputRow) }
+      };
+    case "append_columns":
+      return {
+        case: "appendColumns",
+        value: { sheetId: input2.sheetId, columnNames: input2.columnNames }
+      };
+    case "rename_column":
+      return {
+        case: "renameColumn",
+        value: { sheetId: input2.sheetId, columnId: input2.columnId, name: input2.name }
+      };
+    case "rename_sheet":
+      return { case: "renameSheet", value: { sheetId: input2.sheetId, name: input2.name } };
+  }
+}
+async function writeWorkbook(input2, options, signal) {
+  const { createWorkbook, updateWorkbook } = WorkbookService.method;
+  if (input2.action === "create") {
+    const { commandId: commandId3, title: title4, projectId, folderId: folderId2, tagIds, sheets: sheets2 } = input2;
+    const { workbook: workbook2 } = await callModelRpc(
+      options,
+      createWorkbook,
+      { commandId: commandId3, title: title4, projectId, folderId: folderId2, tagIds, sheets: sheets2?.map(inputSheet) },
+      signal
+    );
+    return { workbook: describeWorkbook2(workbook2) };
+  }
+  const { commandId: commandId2, workbookId, expectedRevision } = input2;
+  const { workbook } = await callModelRpc(
+    options,
+    updateWorkbook,
+    {
+      commandId: commandId2,
+      workbookId,
+      expectedRevision: modelVersion(expectedRevision),
+      operation: updateOperation(input2)
+    },
+    signal
+  );
+  return { workbook: describeWorkbook2(workbook) };
+}
+function registerWorkbookExport(server2, options) {
+  server2.registerTool(
+    "workbook_export",
+    {
+      title: "\u5BFC\u51FA\u6307\u5B9A\u4FDD\u5B58\u7248\u672C\u7684 Excel \u5DE5\u4F5C\u7C3F",
+      description: "\u4F20 workbookId \u548C\u5DF2\u8BFB\u53D6\u7684 revision\u3002\u672C\u673A\u751F\u6210\u5305\u542B\u5168\u90E8\u5DE5\u4F5C\u8868\u3001\u516C\u5F0F\u3001\u683C\u5F0F\u3001\u4E0B\u62C9\u548C\u56FE\u8868\u7684 .xlsx\uFF0C\u8FD4\u56DE\u6587\u4EF6\u540D\u3001\u7248\u6B21\u3001\u5927\u5C0F\u4E0E\u4E0B\u8F7D\u8DEF\u5F84\u3002",
+      inputSchema: external_exports.strictObject({ ...workbookIdentity, revision: artifactVersion }),
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+    },
+    async ({ workbookId, revision: revision4 }, { signal }) => {
+      try {
+        if (!options.writeExportFile) {
+          throw new BridgeError(
+            "UNAVAILABLE",
+            "\u5F53\u524D\u5BBF\u4E3B\u65E0\u6CD5\u5199\u51FA\u4E0B\u8F7D\u6587\u4EF6\uFF0C\u8BF7\u4ECE\u5DE5\u4F5C\u7C3F\u5206\u4EAB\u83DC\u5355\u4E0B\u8F7D\u3002"
+          );
+        }
+        const savedRevision = modelVersion(revision4);
+        const file2 = await callModelRpc(
+          options,
+          WorkbookService.method.exportWorkbook,
+          { workbookId, revision: savedRevision },
+          signal,
+          panelMaximumResponseBytes
+        );
+        if (!file2.content.length || !file2.fileName.endsWith(".xlsx")) {
+          throw new BridgeError("UNAVAILABLE", "\u5BFC\u51FA\u670D\u52A1\u6CA1\u6709\u8FD4\u56DE Excel \u5DE5\u4F5C\u7C3F\u3002");
+        }
+        const downloadPath = await options.writeExportFile(file2.fileName, file2.content, signal);
+        return {
+          content: [],
+          structuredContent: {
+            ok: true,
+            data: {
+              kind: "file",
+              workbookId,
+              revision: String(savedRevision),
+              filename: file2.fileName,
+              mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              size: file2.content.byteLength,
+              downloadPath
+            }
+          }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+function registerWorkbookTools(server2, options) {
+  registerWorkbookExport(server2, options);
+  server2.registerTool(
+    "workbook_read",
+    {
+      title: "\u8BFB\u53D6\u8868\u683C\u5DE5\u4F5C\u7C3F",
+      description: "info \u5217\u51FA\u5DE5\u4F5C\u8868\u3001\u5217 ID \u548C\u884C\u6570\u3002find \u6309 query \u67E5\u627E\u503C\u3001\u516C\u5F0F\u6216\u4E24\u8005\uFF08matchIn\uFF09\uFF0C\u53EF\u6307\u5B9A sheetId\uFF0C\u9650\u5236 A1 \u5730\u5740\u65F6\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u3002\u53EA\u8FD4\u56DE\u547D\u4E2D\u5730\u5740\u548C\u7A33\u5B9A\u884C\u5217 ID\uFF0C\u6309 nextCursor \u5728\u76F8\u540C\u67E5\u627E\u6761\u4EF6\u548C\u4FDD\u5B58\u7248\u4E0A\u7EED\u8BFB\u3002\u957F\u6587\u672C\u6309\u6807\u8BB0\u622A\u53D6\u3002range \u7CBE\u786E\u8BFB\u53D6 A1 \u8303\u56F4\u6216\u4ECE 0 \u5F00\u59CB\u7684\u504F\u79FB\uFF0CA1 \u7684\u7B2C 1 \u884C\u662F\u8868\u5934\u3002\u6BCF\u884C values \u4E0E columns \u5BF9\u9F50\uFF0C\u516C\u5F0F\u683C\u4E5F\u8FD4\u56DE formulas \u539F\u6587\u3002A1 \u4E0E includePresentation:true \u53EF\u68C0\u67E5\u8303\u56F4\u683C\u5F0F\u3001\u9A8C\u8BC1\u4E0E\u5DE5\u4F5C\u8868\u56FE\u8868\u3002",
+      inputSchema: readSchema2,
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async (args, { signal }) => {
+      try {
+        const parsed = readOperations2.safeParse(args);
+        if (!parsed.success) {
+          throw invalidArgument("\u8BF7\u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3002\u8BFB\u53D6\u8303\u56F4\u65F6\u8FD8\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u53CA\u6709\u6548\u7684\u884C\u5217\u8303\u56F4\u3002");
+        }
+        return {
+          content: [],
+          structuredContent: { ok: true, data: await readWorkbook(parsed.data, options, signal) }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+  server2.registerTool(
+    "workbook_manage",
+    {
+      title: "\u521B\u5EFA\u548C\u7F16\u8F91\u8868\u683C\u5DE5\u4F5C\u7C3F",
+      description: 'create \u7528 title \u521B\u5EFA\u5DE5\u4F5C\u7C3F\uFF0C\u53EF\u4F20 projectId\u3001folderId\u3001tagIds \u548C\u521D\u59CB sheets\u3002set_cells \u53EA\u66F4\u65B0 cells \u6307\u5B9A\u7684\u7A33\u5B9A rowId\u3001columnId \u5BF9\u3002\u503C\u53EF\u4EE5\u662F\u5B57\u7B26\u4E32\u3001\u6570\u503C\u3001\u5E03\u5C14\u503C\u3001\u6E05\u7A7A\u7528\u7684 null \u6216\u663E\u5F0F\u516C\u5F0F\u5BF9\u8C61 {formula:"=SUM(A2:A8)"}\u3002\u4EE5 "=" \u5F00\u5934\u7684\u5B57\u7B26\u4E32\u4ECD\u6309\u6587\u5B57\u4FDD\u5B58\u3002apply_batch \u7528 edits \u4E00\u6B21\u63D0\u4EA4 A1 \u5199\u503C\u3001\u683C\u5F0F\u3001\u7C7B\u522B\u4E0B\u62C9\u3001\u51BB\u7ED3\u3001\u884C\u5217\u5C3A\u5BF8\u548C\u56FE\u8868\u589E\u5220\u6539\u3002add_sheet\u3001append_rows\u3001append_columns\u3001rename_column\u3001rename_sheet \u7F16\u8F91\u7ED3\u6784\u3002\u4F7F\u7528\u8BFB\u53D6\u5230\u7684 expectedRevision \u548C\u7A33\u5B9A commandId\u3002\u51B2\u7A81\u65F6\u91CD\u65B0\u8BFB\u56DE\u6838\u5BF9\u3002\u4FDD\u5B58\u540E\u6309\u8FD4\u56DE\u7684 revision \u6838\u5BF9\u7F16\u8F91\u683C\u548C\u4F9D\u8D56\u5B83\u7684\u8BA1\u7B97\u683C\u3002',
+      inputSchema: writeSchema2,
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async (args, { signal }) => {
+      try {
+        const parsed = writeOperations2.safeParse(args);
+        if (!parsed.success) {
+          throw invalidArgument("\u8BF7\u6309\u5DE5\u4F5C\u7C3F\u64CD\u4F5C\u63D0\u4F9B\u540D\u79F0\u3001\u76EE\u6807\u3001\u7A33\u5B9A\u547D\u4EE4 ID \u548C\u4FDD\u5B58\u7248\u672C\u3002");
+        }
+        return {
+          content: [],
+          structuredContent: { ok: true, data: await writeWorkbook(parsed.data, options, signal) }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
 // src/entrypoints/mcp/branding.ts
 var studioMcpIcon = {
   src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAZy0lEQVR4nI3babBlV3Uf8H3f0OqWnEBCRZUPxMaVqgQwUr9uTWho9WtABCOZSBG2ZtSC2CQmRC6TVEEVIaLswpVKUsAHf4gpW5LVQoMHiIldsYVRd6s1dasnCTE45ZJwSKpQYiMZNPSbrn//tc95ryWB7XXO2Wut//qvtffZZ59zz72ve9L+FvLdZ769sOvdu2+crq4sTGYmr11bmy60qUBEhclEQ6bTgOwJPZ3AuUw5bW261m1YaMmJDj1G+bbsZdPxE+4+Ozo+uzQ/Up6dd4z77HQyd+zLv3fb7ae//vXx/1qR88Pln/zEhTdunp+/Re03pC9D0Ky1yWRGNCISjEzY8boEC3tGG77oRrAEtIHVhFHMwkxYbB5fHf0FLjGxGkdk0CA70YKmVY/d1p5eWp3e8o3H99/O+YEycbxKnvn2UwvvuOymW/W8YAgbJEWNpQa1kTrY9kjvWw4uk/QK8ZKWE0dgcKCRaquJwMXXkGdMRPrqEwgfSNVqgr06ph9tLBPgqL6P3felPTf9oBUR1svkP/2XT19+554v3qrya1N3Jh3Au0zB/ARKNtInwwmth3Aj6DCDiOZzsAwtGN0bknzYhvDXgxv22D81aEZi7GKVX5aDzh5zbe3ZSxYvuOm/fuZXvshbl4TW5eMf/6XL//v/+OMvpIZ668LVVDtIDwbKyWlrt+K77hnaDKrbCWQpR6+5MC4uK6Jl9xWDY4PgamK75aIjmeSMq5/kyRJfgB7bkcfiiwLsbetb/vEVe/b8+vokJFbyzLe/bdlffz/ztTIFJGhTRHptGSRIoSnsZMGGhWvHhOA61Vg2IhBOouGVmQBj9KmanGh7NYUzFUzjGET9jkX0wfVwZpH1ZoyzUshOnt33R3t2/b3T++0QVsnWhZ1HPa4WOqBVXEsMzpYO2jQPI5ti8XULdEzWYEx2v0qwkvBiw7Q16G5hErHUYjgisUlULZEYnVN1aC5JE9tj1hEzz4yYo3BLCtNvH4HDPpmdHDt++P5tgKrUFrZfsnttunIrs4BpjulGwfjpqIooxqx4Fw4cqh2xSPBXSuIjcyOeenUCo72GYyJ5jlfKBl6thIyFKkm0mvjDWCPhjJLbavPmLTcdeuR/3lbhMxcWnxJ+Q9gTfl19yTVM2FQwwiTQ8oNbM4VVo+1P71F6rDJEulP1ssxd4QyKS/P1Gek2ED/1I/Gmwfjjc2RcZYGDhZvcDUmAgvXaclIOxjLL7eknju/78cnvf+H3Fz76yf98NIUqStJmcIbnowg391aBmplpW11ZaadsmnMSveOZGoA73jGLGFuGBHQqeGS2+K2tygknq6qEnQ6yZc/H3/LKasWVbtNVnBhOJP3NzsyJd3t+bq5tcgtmjKrQzlKNF9dm2hw/dVWoPU0fV5xJ++Qn/u22yZnbFz/jxG7uoQSJ+FTR8jM4A/rUJz7c3vWO84egHd6v1KulYtkMWAOwB2PWiRg4jw+AC/OYmvWVF18MqduOdQFs33Fd7uX24Pt/tPMC5kif9NSEzMzOtIs+95QLABHS1lF8h2n77OTMbbv2qr4TTgSiDSKEnjVtR/bfyeyJox6FS2DaauKLv5IHHDDmILFBJT0GGKTDWntwSgWC19ZW29m7bmwvAR77l/8I5NZLyBFSJjB7/KyIi37jf7NMZIA0ZkRJK226b+L+PwpdEN8Q0WzwduzAHjpLNz7B6/dfDrajJIbiE7yYPVwNGGaEpQeM5ygmfDh5e7eLzHfI6RKbwptM5tq2i97bprOz7ZEPvB5sfOFJ42QPjeDOzLYLPvc0LGikAibGCnF6kzMWFj1fBIMrMiZy2uH9dyCJsfVKT9vWC65us3PzzHCiaKGNDmAOASlOhpmzz4MqnDUIWJscEgNXRzSbVE0SntYxCrzvYp4TQoc+0FeApvIq5ohwTcCkXfBr3+KNYhQnnWdWgHbChkSBYzPbkQc+X7owJ7B9x7UMHlt3aHjsYEw2i+ZVHHLSEZ/FDCeunR+mCXIVcwFGMUy8DZ8rgW+XpDFn8/PtwO5/OEBWgavaH8xBCB3//P/2lLgcx4w+wLUCuCZg2yJEd/ofE6NuuPrS9osfyglHJm37zutoIhYxPK3OtJnRSLVJrihtVznNIABO+LmNAlOaDMYASLnZBDpvyNGCzFFqW+tGvzZZbQ+9/w1GQfhhppFVWHInq0vtgtue4RUFxigRA5iAXW6B8klKC9ge3Xdvm58sw1pb8QZ47s4+Gb147ywFUjFjt8oL2xCeHUlThpZ2AjkxDSSxLv2+V1k9Ru3ArjWVG5Gv6Yfl/WuXnd7e/Lq5NuPjcLrquQ4HV+raieW2804nz89H8YxNB3IT7xUnW01ATA0e5kA4ss/DzyBR2xvPubKduuVUNgFNDEKGsAx+ll5llVMWiXZChhR8XHIcOoacUMjgDgbFifuy+EkSPCeQ+7uIZL2m7rTdHzn84LFBg8DY9QwImQtELjQTcCc/9qRt9ZnrI5cYvDZNaFoH5xWSwbn1aHXZxbHngZp+mIIO1uij0vGNNA4r44qMJUCF9Zo9s1YTfrZcfVEbXo7i9n7rFykos7DUSK5PgZ1co5XWiUCk/tkPFd164bVtNjPA7lR2SQC2QlkFdR+zAycv+ZF0fuzhL7Uzz7vMm9u8mCBSH2BIBkcZHj8R3aROiTGpTWUvkYaniVBVR4lITiqy6vP/+IP3trWVpbY8+3fb+TuuUDckvcjJeLPVCkhKwBKFcx5H9t2RcOFnXHCN188sZw60wGh7tyPY7BQuGklhUHvPu3e0T370g211/jXtrLf+lIgTtBwjmYyauDoD+douhpexdNogiU7a6upK27Rpc+lIUaohKPY2v2mmHfzy7ayZtuS1+K27rq2JHOtVv/Rk6/bF2BVIh7GdqwnY48ohCWy96No257WSO8ho9AGu44zcZ+lolMQP7b+3zU1W2l987/vtHZd+MLRB8BHiZw642VMV1idkRLom1JGHfsc38Jfae676hfZn/+f/VY1wxqufehZaO/jHd3BaW26b2nk7rxIpV6OVMqE9BN82nfiCY8WQzHomwEvQXslV2LfFC69uc96o6uQQglKlw4k9OzcjZ0+74Wc/1r76jW8JhIM7ae3oA3e6wNN204d+qT3+1T+RkxhChF1SwLrjGGXEoDipt+ppf+yR3zUJS237RdcVJXikMjVeEdojX74D7oVpba6dt3gV2CQJj5JJtgJ2pa6AE8nGqQnYZ9AhyMgtMOe1M3aXGMoFwHdu7q7V9viBu6EupbwFq2bGUso3xcP7fzO0duE7b2ovvLgsT/ogsROrWrLTv50fz6jYaToGhOY2zYU4/sDtbTr/I237BT8Nz1hn8GShrfm+cPSBu+AmYDrXzr34Z9j94uZigFMpD8FdykkaAiyDnhr0ncIIiG/JBDiZ2CVlGJw2MnZ69MA9Ol4G9Kgvzu0Pv/JYe9fbz2XrfH5L23b+lQbPcSQnB5P0jNSKXai9TKSoSIUFok6cWGpfP/jb7azFGzzsMgEixq6pcRx74J46r6W1+T4BYi6PXD2h5TxPegjqRIFRHtubTwEfLIK5BeZn55DsZjklWI4u+cYVSY2jvj8ozemDrALx41kZZ+3anYR4xe8n3IXLH7XB6Stagis3Ky32hkynK07y823bxTfgJsmu3+jVFRPw4D3yZtwCs17k8gzAwdPiICHWBBQIDZSW1x7bl+8Bq3iT9hPn/0zbvGmTWPI3Bl02DWAb5io9o3M/aR32KTI3b9WIZeD5iK2gK7N1x/U+Vr25mRCgQyteU2aPnLZ5Uztw360skBoI7bO/eme7/e4/gHQ5sfxS+9rD99akrq2uoqSWKugnTrzYnnzUcwK27FPgnIuvNhn6EAORzjtpAgpthmvQVoAJaLHBb37rVW2LCQhHSGK1DkEYgJ0jLg7Tzm7t+RdOtG8e+i1eugHIYbXv/MX320/+85/jdwl/xoo7vP8elo83E198AaZGll+Ctu24ptuwI/t9Ulld22HYfZupcHvhhefb1w99gZ2nk2fAzqvTNQnBHpKYT4HFXq1HKxDr0P67UHOFpu1N577Xq/DmiqVAPm6sYpo7SAZrx7aJVZE0ldNM4Fx7sD6XdWrDUmpTO3vHe9uhfZaqmr0+UWhCQehwQY482M7a+T5WlzkTIrGtWO69fxnIWbUvvPRC++bB363cVd9lzjEBVS08VipOnYQvQ4vwgADZ0T5fDOpup9pvgTedc0XbsmULmlgLx2DU6K4MHdfUJwbMvbvid8PcfwpAheErlunxh+61wvIjX0L4ONGRKld2LBIVXy6Dm2+lN9TAgWAxOrHS/OS7RO35F19q3zj0O/BpW6lbwMpBSVPlSLg+Bt9GMwZwlEP77lLPUoS/8awr22mnbZHgE6KfU2/M/kvPf689efD35LsHXZGqpVPR4kxnt7R//Qu3tEcPPVm5a2srPi3uFiTiJdU52x678vUVIBPHMxYT2PIwu0aMnzDmhlQyFe1H0RMn2tce/S1I8kzAjtwCvIHCchHHFcABC0Z3OWgFzEpNZ28651+0U0/t3wZDAa3L9X43+Mj4u4FBGqlKlC2yzpU4mZ1v0+UX2LOALr3P5NDr5Ai+tiNp3esXXxeYy08eHcWh1QB3yS1won390XvZJt24zvZ1Pisz55Oc6Eg9A0AFNlaMBHMLzLmqWWxvOjsTsIWFp43ojtu5x73p1S0RPE0seJS9JH1oBhkM+aOZievJdOGVMUBZ+tdZ+j2UQ7g0y84oh92z2tLScnvi4XvAPsvk9QkwfuHxDy9VI2+C+BsyieMHkb13+0FkVcgKONsz4NTT4CIKJHE0MgG5j496IkfKt61TbCzbhqDwhwhSchgV2PAFc2LsbRdfD8cPLG4ntLa4EU7MxHL7rCwvtcdNAMRFtALqGZBgVPowKxLqFgAH1USipybgrloB8d583pX+ELK5QknOayhzQ/gBju7/vEwmzjiw2BHdWcTBhhjcOZU4NW2XkV8oOCfvUVMC0cgrTsagVrbCxPhZJslb9k3xqx64eTFK/OydVlAx5IQT27J1C+zCByMGxdXhpD18f1bAMrLvAuf/tK+fw3sAvwQvTrBMSHLz4nPoK7fDZoUAneTw9DMFqOV1mdgGARomCCKvlJy658Fpij2MseIOe+i0cWUDjm+v+cvSEw+5BXD03N8VzGR84cwTETkzP4gYcIr2Mkg6evh+vwnOLGHmB5GrvLnNS8BBHE8uMyktlLjGV42OZtv7rrusHf/qn7Zjx76us6nVcYfckTsauOxej4ClQ5u3z6vapnl/frNtSOd3iebrM6MuX3LVsi/5GH7SLYBRR54BYBZhdJpIVoCqgFIlUQ/vvcct4AWDfe7bbnBPmTIXMj5mmldJz++1ItWB7cijvr8vvVRILp29OJ2fDBi/gGh+rn5NsCd3yQTfxoCzY0bY5rf8HNySFU++Jx66m59RzLSzLr4WSnDs8NRxi+dX4UC56ri0KP9hb2eb2onCLrjkJu/Wy+DwhIkhpNGamAEsTJsrPkA++2d8sfrN4uRqVVw7Sq5oBhmJzWnbdl5fOhIlM826ZKz5twoK0gHUVHtIR/XyYwKOP3i3oFgmwApAI5pMKmI2E7AYRHKyxanIIz4FNk2WzO6k7XjX+73T5wom2F+GRknHWvlpFRj8UY74iIxbaBoSJSNN5SlihyjM8r5/HdCY2NWKeTDhFVxmPsoCVH4JJnt8Hq36Ynb8wXyjdYl0fJZPAaYQHnasUN0Ci1F2RwSah8XD99/VNs2sACZt509+oD33vRdRcMQzAyzCjg+XxfYAgtZMww77aMwDtSigdeEUVsQIjq1WiMnddlEmALqem7piaWEluPklK/FMUG6VrhNzC/jecPxAfhCJmwlwCwgmf4K36kj3tQJcU1aYCtpC6ivAmyB48dKfbc/95fM444kzcSTYaHnl8ph1HH1Q5/XOPkoRSvLRZBgGgM9PxCDIpL3z8p9v///Pn2MFw3HywfsR9klSSWpQdqIdLsKq2/D4AasvmCN/TqeMU4Oha2Ic/UdRJ2ZQJ8v6ixD+29/zwfbd734PmpQU0STwMulFE/sHf/817Q+/+KswTo7UtkeiclrdYjOTFyi0My68xk/n/VXZwLRh04ja4gDEqOjuasSdfMbFqgk4losQIiQPVZRyKQya4RbYFWwd7OJFyENwPisA691Xfqh955lnoeH1NpwNPYqoJ2t+pclaNiXVScdLocfoqv9AwagAod7otfs0r92Be27n5gLV8yY73w7TMAaYwQGmZj6KD3v4cvneKYb3ACGi6YFMwKKWo4QPFMuW6Y44WB+DngFiN/+7T7UDj36tx4k8g0eCpDO7I9qT18sHI2lRJVl2sam6K2bcu1KHgYvZYkU+8vFPt6/cfxCX77BXbhp3IAWwjyn2MtN0G0/Ssq/eT9S3ziBtWAEK5BwAfgrX+JjNx2BPVGDdsHwe8VeVJROg46XllXbe23e3SDj9ZD052Om1+60dfvC328za+GlBkGMlHrtqazLA/EwWPfrRqbm6utzO3bWblxSTIzdHPUxhVZCkcia8LBgKScMh9/3Br7fX/cgpXN8L6jfBq6FxezwnnxzPgF16AKwH4hZQPzlFkrTdD4/5/lwnTdDgNDvOGf/0R9vtn/sVTpfkCDiiWThABofa0H0C0me5lsj2nTfGcMXdRokHd0RQB5FTYI+nKSt5rm7+ssXgt/bQY0+2D/3ip5A6FCz9Za8JIFBLU6J56QHbYZ/hrpWIp+pkczv7wisNSgX7NJ/D9gw4V8e6VtyqoPNnaqUMUCGktOHkowdcNnLF8ze82ZBB+XU5VxWcMAlHLQ6IVyDpnuCg6BjwfA95dO/n6/ZNXqS/VxCuPTQXk/a9oW4BpoHrJJYmKrn1w6iHWmaUYSr8uLh4nYHCbJ2ZTp20vHS4rkWUYGNwimtPLBJVXHYc5x5VUnhst0QI4yT0fhAjalXQHjNvn07BbWjMLkAkOTHPWbxeXmoilBhNkoiHoAkYAlEhRtJONEce2NNtWzQCPdP+/PvPt5deeJFbqCsuOWIgnLqX82+JatB+BuuSGrorix1jyEdMwzW5chLPiqCIlUUXU1O3or9UuSKu3LSdcsrm9rq/8xoraSVhnPQhgWzzNThWjrwRCqqvNc5wawWE3F9OALYEIjm53Bb5x1JdJCVYFWKMIku+mvgJaXAz452mYZceYi8T0ARuL4kqhmRVpPLskR4bWjVzIpl8VMFqSqVWnvxoJeGuS8hxo7YuLB7zWb9VGhKsgkNBDFDJQQ/EWboDuOJZjv1BBcLNlj2dUVhEYy88kkdHrm/6QVvHu9Ml0EQ87/VVi+6SlcCvzrmDGA1uxhJLHzoZfwAZJZGML/HgGbtxHM8K2AvZmYjajhBJdSoNlo8sLXumfeTmG9t7L39Xf01OECfc5EXHz+y7NJoYDjFDVJcNT506KboEVoKHRNvFe31AFcQJH65xBMsRO9/+pu3xP3m6ffDnP6HcOAY9qhFG3PgaRzDbtO2bnHXeP/vM0omlm/GKPBIiGWR/OBa5w5kMvGCZ8aKXMPouDLfHkcns/Fw9pxFP2yOjJIZCNOxE4qcW1R177zO5HHsJjr0uVDTA0UUEbcRJcrKCgq9NPzvJ/wjb+c7rj4aRziIZ7GCSboxY1zEcCnFJmp6fpcWCaMWDBwtPuBodU5wCYSS+alwaHh/qgKKNdqQ42QTC24ho+V1yu/RJid3HMkpyW7vrNz69DSX/X2DxaffNj+FlF04Cg4So5Q9ApINFHqxu8PMw0zhAUfEFB0XSpL7VkKc8P7aG6chns43joGGyKzxK2XDFqw8Gf1B0P1l5cUh0Vo6wydeIuw2/dfzIV94QrH34wx/dve/AI7eK8CLISNFSbF36Mo3X8UhccPc0OZnkmtAO4Mqq8SY/J52c8daqOH4RxDHZZYqHF80h4ff6cRw0iC+vziwCHIOltUjhxO0PVn+0/f7zN/3p/zp0G7PLW3waGODWBtEFJERakp3wbRlgDSi7gB0vBzxjYAesJ3Wesxx9VlzLI5rkdGHwo7qMTtfhZRnXWAqLxB5adc0p6dwaRB6WJ3H75Ay6x44/cXTvAgM6SP7T1CXved9ewdc0kpPss6+QPQNw7SSkUHwkfsRy0uZE+Y6wIpg2usg5EhYts0fLJMGECAPeBcM4EmPSxuAkoiOgdcHSjpJI/ORTJQy71Ofu+9Kti6e//sePAYu1Lt/5v392+SWX3vgFpHAzuSbMQFPFQAqQYs61ri4/AxS0JdLtWEmJ3Wtx8DLw1GKhwH6ACOMxKic7x97zASdJ6tWSBgvXLWZ+BACVBLelqL2Qa666dNfHPvbv97ZBgr1MnvrmNy+//Op/dRt+rYQQ2DrTkCpUDmMj2vG+EEg6NDA8ig5CjLKfBNzGY3e/OCGzu2YVlhjfzuAnj2iYZIjTEDaOW0ZaR5DsXpPbc5dd+vbLf/mX/8PedpKE8yqp2+GnbrhN+la5g4zUoRNWJC8sAFaUb5NuyMTDixheXaVIsurlpny6dg3JQCtvCEXWsZIeUEGfzIgQSknqVAw/eSVRyPbj9/3Rnt2nD/9X8GRR4ofLG8/YsXvz3OwtVtWP9Q6SUN2wtE5Yb7HYzObkp2HgxWd7hHHcLlBUmlQjHiNgWewksYPE6hIriBY3lF53EGenCUhFc/mm3THzrflTZm859Mh9t7UfIjL+Zjl68OjCjT938+6ZmdkF99hr3f5bq6N0SNJmcPEHVVKnYs9w+hNYwFFjrgBfAguDbe/2yfIDEDm50hVKE5uocZz/LP/Yf/z4v7ntiiuueNUVf6X8Fc+RQj8kYu4pAAAAAElFTkSuQmCC",
@@ -59608,16 +74352,16 @@ async function declaredLength(response, body) {
   if (claimed === null) {
     return void 0;
   }
-  const size = Number(claimed);
-  if (!Number.isSafeInteger(size) || size < 0) {
+  const size2 = Number(claimed);
+  if (!Number.isSafeInteger(size2) || size2 < 0) {
     await body.cancel();
     throw invalidArgument("\u672C\u673A\u670D\u52A1\u8FD4\u56DE\u7684\u6587\u4EF6\u957F\u5EA6\u65E0\u6548\u3002");
   }
-  if (size > panelMaximumResponseBytes) {
+  if (size2 > panelMaximumResponseBytes) {
     await body.cancel();
     throw tooLarge("\u672C\u673A\u670D\u52A1\u54CD\u5E94\u8D85\u8FC7\u9762\u677F\u4F20\u8F93\u9650\u5236\u3002");
   }
-  return size;
+  return size2;
 }
 function createTransfers(allocateId, createFile) {
   const records = /* @__PURE__ */ new Map();
@@ -59686,16 +74430,16 @@ function createTransfers(allocateId, createFile) {
     return transfer;
   }
   async function upload2(input2) {
-    const { sessionId: sessionId2, transferId, offset: offset2, size, data } = input2;
+    const { sessionId: sessionId2, transferId, offset: offset2, size: size2, data } = input2;
     const bytes = decodeChunk(data);
-    if (!bytes.byteLength || offset2 + bytes.byteLength > size) {
+    if (!bytes.byteLength || offset2 + bytes.byteLength > size2) {
       throw invalidArgument("\u4E0A\u4F20\u5206\u5757\u8D85\u51FA\u6587\u4EF6\u957F\u5EA6\u3002");
     }
     if (!transferId && offset2 !== 0) {
       throw invalidArgument("\u9996\u4E2A\u4E0A\u4F20\u5206\u5757\u5FC5\u987B\u4ECE\u96F6\u5F00\u59CB\u3002");
     }
-    const transfer = transferId ? lookup(sessionId2, transferId, "upload") : reserve(sessionId2, "upload", size);
-    if (transfer.capacity !== size || transfer.offset !== offset2) {
+    const transfer = transferId ? lookup(sessionId2, transferId, "upload") : reserve(sessionId2, "upload", size2);
+    if (transfer.capacity !== size2 || transfer.offset !== offset2) {
       throw invalidArgument("\u4E0A\u4F20\u5206\u5757\u7684\u4F4D\u7F6E\u4E0E\u6587\u4EF6\u4E0D\u5339\u914D\u3002");
     }
     if (transfer.active) {
@@ -59749,7 +74493,7 @@ function createTransfers(allocateId, createFile) {
     const declared = await declaredLength(response, body);
     const reader = body.getReader();
     const inline = new Uint8Array(panelChunkBytes);
-    let size = 0;
+    let size2 = 0;
     let transfer;
     try {
       for (; ; ) {
@@ -59758,7 +74502,7 @@ function createTransfers(allocateId, createFile) {
         if (done) {
           break;
         }
-        const next = size + value.byteLength;
+        const next = size2 + value.byteLength;
         if (next > panelMaximumResponseBytes) {
           throw tooLarge("\u672C\u673A\u670D\u52A1\u54CD\u5E94\u8D85\u8FC7\u9762\u677F\u4F20\u8F93\u9650\u5236\u3002");
         }
@@ -59769,33 +74513,33 @@ function createTransfers(allocateId, createFile) {
           await use(transfer, (file2) => file2.append(value));
         } else if (next > panelChunkBytes) {
           transfer = reserve(sessionId2, "download", declared || panelMaximumResponseBytes);
-          const prefix = inline.subarray(0, size);
+          const prefix = inline.subarray(0, size2);
           await use(transfer, async (file2) => {
             await file2.append(prefix);
             await file2.append(value);
           });
         } else {
-          inline.set(value, size);
+          inline.set(value, size2);
         }
-        size = next;
+        size2 = next;
       }
-      if (declared !== void 0 && size !== declared) {
+      if (declared !== void 0 && size2 !== declared) {
         throw invalidArgument("\u672C\u673A\u670D\u52A1\u5B9E\u9645\u8FD4\u56DE\u7684\u6587\u4EF6\u957F\u5EA6\u4E0E\u58F0\u660E\u4E0D\u4E00\u81F4\u3002");
       }
       if (transfer) {
         if (transfer.removed) {
           throw invalidArgument("\u6587\u4EF6\u4F20\u8F93\u5DF2\u5173\u95ED\u3002");
         }
-        reserved -= transfer.capacity - size;
-        transfer.capacity = size;
-        transfer.offset = size;
-        return { status, contentType, size, downloadId: transfer.id };
+        reserved -= transfer.capacity - size2;
+        transfer.capacity = size2;
+        transfer.offset = size2;
+        return { status, contentType, size: size2, downloadId: transfer.id };
       }
       return {
         status,
         contentType,
-        size,
-        body: Buffer9.from(inline.subarray(0, size)).toString("base64")
+        size: size2,
+        body: Buffer9.from(inline.subarray(0, size2)).toString("base64")
       };
     } catch (error62) {
       try {
@@ -59961,10 +74705,10 @@ var base64Chunk = external_exports.string().max(Math.ceil(panelChunkBytes / 3) *
 var offset = external_exports.number().int().min(0);
 var version3 = external_exports.literal(panelProtocolVersion);
 var sessionId = external_exports.uuid();
-var coordinate5 = external_exports.number().min(-1e9).max(1e9);
+var coordinate6 = external_exports.number().min(-1e9).max(1e9);
 var panelCamera = external_exports.strictObject({
-  x: coordinate5,
-  y: coordinate5,
+  x: coordinate6,
+  y: coordinate6,
   zoom: external_exports.number().min(0.05).max(8)
 });
 var panelState = external_exports.strictObject({
@@ -60177,7 +74921,7 @@ function createStudioMcpServer(options) {
     "artifact_list",
     {
       title: "\u67E5\u627E\u4F5C\u54C1",
-      description: "\u6309\u6807\u9898\u67E5\u627E\u4F5C\u54C1\u3002projectId \u9650\u5B9A\u9879\u76EE\u5185\u6240\u6709\u5B50\u76EE\u5F55\uFF0C\u9ED8\u8BA4\u5305\u542B\u767D\u677F\u548C HTML\u3002tagFilter \u5728\u9879\u76EE\u5185\u6309\u6807\u7B7E\u5168\u90E8\u5339\u914D\u3001\u4EFB\u4E00\u5339\u914D\u6216\u627E\u65E0\u6807\u7B7E\u4F5C\u54C1\uFF0C\u4E0D\u80FD\u4E0E\u65E7 purposeIds \u540C\u4F20\u3002kinds \u7B5B\u9009\u4F5C\u54C1\u5F62\u5F0F\u3002\u672A\u4F20\u8303\u56F4\u65F6\u9ED8\u8BA4\u67E5\u767D\u677F\uFF0CincludeHtmlPages=true \u65F6\u4E5F\u67E5 HTML\u3002trashed:true \u67E5\u627E\u5DF2\u56DE\u6536\u7684\u4F5C\u54C1\uFF0Cpinned:true \u67E5\u627E\u7F6E\u9876\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u4F7F\u7528 nextCursor \u7EED\u9875\u5E76\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u3002\u4F5C\u54C1\u5E26 nextTagOffset \u65F6\uFF0C\u7528 artifact_tag_list \u7EE7\u7EED\u8BFB\u6807\u7B7E\u3002",
+      description: "\u6309\u6807\u9898\u67E5\u627E\u4F5C\u54C1\u3002projectId \u9650\u5B9A\u9879\u76EE\u5185\u6240\u6709\u5B50\u76EE\u5F55\uFF0C\u9ED8\u8BA4\u67E5\u8BE2\u767D\u677F\u3001HTML \u9875\u9762\u548C\u8868\u683C\u5DE5\u4F5C\u7C3F\u3002tagFilter \u53EF\u5728\u9879\u76EE\u5185\u5339\u914D\u6807\u7B7E\u6216\u67E5\u8BE2\u65E0\u6807\u7B7E\u4F5C\u54C1\u3002kinds \u53EF\u6307\u5B9A whiteboard\u3001html-page \u6216 workbook\u3002\u672A\u6307\u5B9A\u76EE\u5F55\u8303\u56F4\u6216\u4F5C\u54C1\u5F62\u5F0F\u65F6\u9ED8\u8BA4\u67E5\u767D\u677F\uFF0C\u517C\u5BB9 includeHtmlPages=true \u4E00\u5E76\u67E5\u8BE2 HTML\u3002trashed:true \u67E5\u56DE\u6536\u7AD9\uFF0Cpinned:true \u67E5\u7F6E\u9876\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u4F7F\u7528 nextCursor \u7EED\u9875\u5E76\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u3002",
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
@@ -60199,6 +74943,7 @@ function createStudioMcpServer(options) {
   registerFolderList(server2, options);
   registerFolderManage(server2, options);
   registerHtmlPageTools(server2, options);
+  registerWorkbookTools(server2, options);
   registerSuggestions(server2, options);
   const readOptions = { ...options, observeRead: agentActivity?.startRead };
   registerArtifactContext(server2, readOptions);
@@ -60940,7 +75685,7 @@ async function createMcpSpool() {
     }
     throw error62;
   });
-  let size = 0;
+  let size2 = 0;
   let disposal;
   async function dispose() {
     try {
@@ -60954,12 +75699,12 @@ async function createMcpSpool() {
     async append(bytes) {
       let offset2 = 0;
       while (offset2 < bytes.byteLength) {
-        const { bytesWritten } = await file2.write(bytes, offset2, bytes.byteLength - offset2, size);
+        const { bytesWritten } = await file2.write(bytes, offset2, bytes.byteLength - offset2, size2);
         if (!bytesWritten) {
           throw new Error("Could not write Studio transfer file.");
         }
         offset2 += bytesWritten;
-        size += bytesWritten;
+        size2 += bytesWritten;
       }
     },
     async read(start, length2) {
@@ -61021,21 +75766,21 @@ async function readLocalFile(path3, maximumBytes3, signal) {
       throw new Error("\u6587\u4EF6\u5728\u8BFB\u53D6\u524D\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u5BFC\u5165\u3002");
     }
     const bytes = new Uint8Array(stat.size + 1);
-    let position = 0;
-    while (position < bytes.length) {
+    let position3 = 0;
+    while (position3 < bytes.length) {
       signal.throwIfAborted();
-      const { bytesRead } = await file2.read(bytes, position, bytes.length - position, position);
+      const { bytesRead } = await file2.read(bytes, position3, bytes.length - position3, position3);
       if (!bytesRead) {
         break;
       }
-      position += bytesRead;
+      position3 += bytesRead;
     }
     signal.throwIfAborted();
     const after = await file2.stat();
-    if (position !== stat.size || !sameFileVersion(after, stat)) {
+    if (position3 !== stat.size || !sameFileVersion(after, stat)) {
       throw new Error("\u6587\u4EF6\u5728\u8BFB\u53D6\u65F6\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u5BFC\u5165\u3002");
     }
-    return bytes.subarray(0, position);
+    return bytes.subarray(0, position3);
   } finally {
     await file2.close();
   }

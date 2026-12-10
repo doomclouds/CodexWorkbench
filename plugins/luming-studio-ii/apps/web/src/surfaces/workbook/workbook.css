@@ -1,0 +1,366 @@
+.workbook-surface {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  color: var(--studio-ui-text, CanvasText);
+  background: var(--studio-ui-surface, Canvas);
+}
+
+.workbook-surface__status {
+  color: var(--studio-ui-muted, GrayText);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.workbook-surface__notice {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  color: var(--studio-ui-danger, currentColor);
+}
+
+.workbook-surface__name {
+  display: grid;
+  justify-items: stretch;
+  gap: 0.75rem;
+}
+
+.workbook-editor {
+  --workbook-toolbar-size: 40px;
+  --workbook-formula-size: 34px;
+  --workbook-footer-size: 37px;
+  --workbook-address-size: 99px;
+  --workbook-chart-control-size: 122px;
+  --workbook-chrome-text: var(--studio-ui-text, CanvasText);
+  --workbook-chrome-surface: var(--board-chrome, Canvas);
+  position: relative;
+  grid-row: 3;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.workbook-editor__engine {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  z-index: 1;
+  color: var(--workbook-chrome-text);
+}
+
+.workbook-editor__engine:has(
+  .fortune-toolbar-combo-popup,
+  .fortune-toolbar-more-container,
+  .fortune-context-menu,
+  .fortune-modal-container,
+  #luckysheet-dataVerification-dropdown-List,
+  #luckysheet-search-formula,
+  #range-dialog
+) {
+  z-index: 7;
+}
+
+.workbook-editor__engine
+  :is(.luckysheet-cell-input, .fortune-fx-input, .workbook-editor__address input) {
+  caret-color: currentcolor;
+}
+
+.workbook-editor__engine
+  :is(
+    .luckysheet-cell-input,
+    .luckysheet-cell-input span,
+    .fortune-fx-input,
+    .workbook-editor__address input
+  )::selection {
+  color: #30291d;
+  background-color: #ffe2ae;
+}
+
+.workbook-editor__engine .luckysheet-input-box-inner {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  contain: size;
+  box-shadow: none;
+}
+
+.workbook-editor__engine .luckysheet-input-box-inner:focus-within {
+  border-color: #c77b17;
+  outline: 1px solid #c77b17;
+}
+
+.workbook-editor__engine .luckysheet-input-box-inner .luckysheet-cell-input {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 0;
+  align-self: start;
+  justify-self: start;
+  align-content: safe center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.workbook-editor__engine .luckysheet-input-box-inner .luckysheet-cell-input:focus-visible {
+  outline: none;
+}
+
+.workbook-editor__engine
+  .luckysheet-input-box-inner[style*='align-items: flex-end']
+  .luckysheet-cell-input {
+  align-content: safe end;
+}
+
+.workbook-editor__engine
+  .luckysheet-input-box-inner[style*='align-items: flex-start']
+  .luckysheet-cell-input {
+  align-content: start;
+}
+
+.workbook-editor__engine
+  .fortune-sheet-overlay:has(
+    .luckysheet-input-box[style*='z-index: 19'] .luckysheet-cell-input:focus
+  )
+  :is(.luckysheet-cell-selected, .luckysheet-cell-selected-focus) {
+  visibility: hidden;
+}
+
+.workbook-editor .fortune-container {
+  font-family: inherit;
+}
+
+.workbook-editor .fortune-workarea > header {
+  background: var(--workbook-chrome-surface);
+}
+
+.workbook-editor .fortune-toolbar {
+  box-sizing: border-box;
+  block-size: var(--workbook-toolbar-size);
+  inline-size: calc(100% - var(--workbook-chart-control-size));
+  padding: 3px 6px;
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-chrome-surface);
+}
+
+.workbook-editor .fortune-fx-editor {
+  box-sizing: border-box;
+  block-size: var(--workbook-formula-size);
+}
+
+.workbook-editor .fortune-name-box-container {
+  visibility: hidden;
+  inline-size: var(--workbook-address-size);
+}
+
+.workbook-editor__address {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(var(--workbook-toolbar-size) + 4px);
+  inset-inline-start: 5px;
+  inline-size: calc(var(--workbook-address-size) - 11px);
+}
+
+.workbook-editor__address input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 26px;
+  padding: 0 5px;
+  border: 1px solid var(--workbook-control-border);
+  border-radius: 4px;
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-control-surface);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.workbook-editor__address input:focus-visible {
+  border-color: var(--studio-ui-focus, Highlight);
+  outline: 1px solid var(--studio-ui-focus, Highlight);
+}
+
+.workbook-editor .luckysheet-sheet-area {
+  box-sizing: border-box;
+  block-size: var(--workbook-footer-size);
+}
+
+.workbook-editor #luckysheet-sheet-content {
+  visibility: hidden;
+}
+
+.workbook-editor__tabs {
+  position: absolute;
+  inset-block-end: 22px;
+  inset-inline: 0 145px;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: var(--workbook-footer-size);
+  z-index: 5;
+  gap: 2px;
+  padding-inline-start: 3px;
+  color: var(--workbook-chrome-text);
+}
+
+.workbook-editor__tabs .studio-ui-button,
+.workbook-editor__tabs .studio-ui-tabs {
+  color: var(--workbook-chrome-text);
+}
+
+.workbook-editor__tabs > .studio-ui-tabs {
+  min-inline-size: 0;
+}
+
+.workbook-editor__tabs .studio-ui-button {
+  flex: 0 0 auto;
+}
+
+.workbook-editor__tabs .studio-ui-tabs__list {
+  border: 0;
+  padding: 0;
+}
+
+.workbook-editor__tabs .studio-ui-tabs__panel {
+  display: none;
+}
+
+.workbook-editor__tabs .studio-ui-tabs__tab[aria-selected='true'] {
+  border-color: color-mix(in srgb, #bf7d22 35%, transparent);
+  color: #8a500e;
+  background: #fbecd9;
+}
+
+.workbook-editor__chart-toolbar {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 8px;
+  z-index: 6;
+  inline-size: calc(var(--workbook-chart-control-size) - 14px);
+}
+
+.workbook-editor__chart-toolbar .workbook-chart-trigger {
+  inline-size: 100%;
+  white-space: nowrap;
+  color: var(--workbook-chrome-text);
+  background: var(--workbook-chrome-surface);
+}
+
+.workbook-editor__chart-toolbar .workbook-chart-trigger[aria-expanded='true'] {
+  color: #864d0c;
+  background: #fbecd9;
+}
+
+.workbook-editor__chart-toolbar .workbook-chart-trigger:disabled {
+  color: #706a61;
+}
+
+.workbook-editor__problem {
+  position: absolute;
+  inset-block-start: calc(var(--workbook-toolbar-size) + var(--workbook-formula-size));
+  inset-inline-start: 5px;
+  z-index: 6;
+  padding: 6px;
+  border-radius: 4px;
+  color: var(--studio-ui-danger, currentColor);
+  background: var(--studio-ui-surface, Canvas);
+  font-size: 0.8rem;
+}
+
+.workbook-editor .luckysheet-cell-selected,
+.workbook-editor .fortune-cell-selected-move {
+  border-color: #c77b17;
+}
+
+.workbook-editor .luckysheet-cell-selected {
+  outline: 1px solid #c77b17;
+  background-color: #c77b1715;
+}
+
+.workbook-editor .luckysheet-cell-selected-focus {
+  background-color: #c77b1718;
+}
+
+.workbook-editor .luckysheet-cs-fillhandle {
+  border-color: #fff;
+  background: #c77b17;
+}
+
+.workbook-editor .fortune-column-header-selected,
+.workbook-editor .fortune-row-header-selected {
+  border-color: #c77b17;
+}
+
+.workbook-surface__brand {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding-inline-end: 13px;
+  border-inline-end: 1px solid var(--board-chrome-border, ButtonBorder);
+  white-space: nowrap;
+}
+
+.workbook-surface__brand .studio-ui-button {
+  color: #b77720;
+}
+
+.workbook-surface__brand strong {
+  padding-inline: 3px 4px;
+  font-size: 1.06rem;
+  font-weight: 650;
+}
+
+.workbook-surface .work-header__heading {
+  inline-size: auto;
+  max-inline-size: clamp(116px, 28vw, 370px);
+  flex: 0 1 auto;
+}
+
+.workbook-surface .work-header__name {
+  field-sizing: content;
+  max-inline-size: 100%;
+  font-size: 1.12rem;
+}
+
+.workbook-surface__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.workbook-surface .work-export__trigger {
+  gap: 7px;
+  border-color: transparent;
+  color: #fff;
+  background: #a66412;
+}
+
+.workbook-surface .work-export__trigger:hover {
+  border-color: #8c540f;
+  background: #8c540f;
+}
+
+@media (max-width: 530px) {
+  .workbook-surface__brand {
+    padding-inline-end: 3px;
+  }
+
+  .workbook-surface__brand strong {
+    display: none;
+  }
+
+  .workbook-surface .work-header__name {
+    font-size: 0.86rem;
+  }
+}
+
+@media (max-width: 530px) {
+  .workbook-editor {
+    --workbook-chart-control-size: 102px;
+  }
+
+  .workbook-editor__tabs {
+    inset-inline-end: 132px;
+  }
+}

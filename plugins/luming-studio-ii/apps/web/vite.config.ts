@@ -11,6 +11,7 @@ const archiveRpcPrefix = '/luming.studio.v1.BoardArchiveService/';
 const sharingRpcPrefix = '/luming.studio.v1.BoardSharingService/';
 const suggestionRpcPrefix = '/luming.studio.v1.BoardSuggestionService/';
 const roomRpcPrefix = '/luming.studio.v1.BoardRoomService/';
+const workbookRpcPrefix = '/luming.studio.v1.WorkbookService/';
 const roomEventPath = '/studio-room-events';
 const archiveAssetsPrefix = '/studio-archive-assets/';
 
@@ -68,6 +69,7 @@ function whiteboardProxy(): Record<string, ProxyOptions> {
     [sharingRpcPrefix]: proxy,
     [suggestionRpcPrefix]: proxy,
     [roomRpcPrefix]: proxy,
+    [workbookRpcPrefix]: proxy,
     [roomEventPath]: proxy,
     [archiveAssetsPrefix]: proxy,
   };

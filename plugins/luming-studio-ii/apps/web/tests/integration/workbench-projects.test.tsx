@@ -1,3 +1,4 @@
+import { catalogWorkSummary } from '../../src/data/catalog/index.js';
 import { act } from 'react';
 import { expect, it } from 'vitest';
 import { StudioApp } from '../../src/app/index.js';
@@ -95,7 +96,7 @@ function library(
     async listWorks(input) {
       reads.push(input);
       const items = [sketch, html, untagged, other].filter((work) => {
-        const entry = work.kind === 'board' ? work.board : work.page;
+        const entry = catalogWorkSummary(work);
         const projectMatches = !input.projectId || input.projectId === entry.projectId;
         const kindMatches = !input.workKind || input.workKind === work.kind;
         const tags = catalog.retired

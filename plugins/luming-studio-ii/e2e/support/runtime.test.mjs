@@ -25,3 +25,20 @@ test("the Studio II browser proxy only adds the published HTML page POST operati
 
   assert.equal(allowedRoute(new URL(base + "PrivateRead"), "POST"), false);
 });
+
+test("the workbook proxy only forwards declared POST operations", () => {
+  const workbook = "http://127.0.0.1:18000/luming.studio.v1.WorkbookService/";
+  for (const method of [
+    "CreateWorkbook",
+    "GetWorkbook",
+    "ReadWorkbookRange",
+    "UpdateWorkbook",
+    "ManageWorkbook",
+    "ExportWorkbook",
+  ]) {
+    const url = new URL(workbook + method);
+    assert.equal(allowedRoute(url, "POST"), true);
+    assert.equal(allowedRoute(url, "GET"), false);
+  }
+  assert.equal(allowedRoute(new URL(workbook + "PrivateRead"), "POST"), false);
+});

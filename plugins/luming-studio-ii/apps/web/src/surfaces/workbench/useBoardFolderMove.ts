@@ -1,3 +1,4 @@
+import { catalogWorkSummary } from '../../data/catalog/index.js';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { CatalogFolderService, CatalogWork } from '../../data/catalog/index.js';
 import { workKey } from './work.js';
@@ -78,7 +79,7 @@ export function useWorkFolderDrag(
   }
 
   function start(event: DragEvent<HTMLButtonElement>, work: CatalogWork, folderId: FolderId) {
-    const entry = work.kind === 'board' ? work.board : work.page;
+    const entry = catalogWorkSummary(work);
     if (blocked || entry.canManage !== true) {
       event.preventDefault();
       return;

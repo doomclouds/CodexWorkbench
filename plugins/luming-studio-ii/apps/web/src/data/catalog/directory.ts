@@ -1,3 +1,4 @@
+import { catalogWorkKey as workKey, catalogWorkSummary as workSummary } from './work-identities.js';
 import type {
   BoardCatalogService,
   CatalogListRequest,
@@ -80,14 +81,6 @@ function loading(
   return { kind: 'loading', query, order, pinnedOnly, works: [], loadingMore: false };
 }
 
-function workKey(work: CatalogWorkItem) {
-  return work.kind === 'board' ? 'board:' + work.board.boardId : 'htmlPage:' + work.page.pageId;
-}
-
-function workSummary(work: CatalogWorkItem) {
-  return work.kind === 'board' ? work.board : work.page;
-}
-
 function mergeWorks(prior: readonly CatalogWorkItem[], page: readonly CatalogWorkItem[]) {
   const byId = new Map(prior.map((work) => [workKey(work), work]));
   for (const work of page) {
@@ -109,7 +102,11 @@ function sameDetails(previous: CatalogWorkItem, next: CatalogWorkItem) {
     return previous.page.headRevision === next.page.headRevision;
   }
 
-  return false;
+  return (
+    previous.kind === 'workbook' &&
+    next.kind === 'workbook' &&
+    previous.workbook.headRevision === next.workbook.headRevision
+  );
 }
 
 function equalWork(previous: CatalogWorkItem, next: CatalogWorkItem) {
@@ -183,6 +180,7 @@ export function createCatalogDirectory(
   service: BoardCatalogService,
   initialPinnedOnly = false,
   includeHtmlPages = false,
+  includeWorkbooks = false,
 ): CatalogDirectory {
   const listeners = new Set<() => void>();
   const changeListeners = new Set<() => void>();
@@ -314,8 +312,8 @@ export function createCatalogDirectory(
     input: CatalogListRequest,
     signal: AbortSignal,
   ): Promise<CatalogWorkPage> {
-    if (includeHtmlPages && service.listWorks) {
-      return service.listWorks(input, signal);
+    if ((includeHtmlPages || includeWorkbooks) && service.listWorks) {
+      return service.listWorks({ ...input, ...(includeWorkbooks && { includeWorkbooks }) }, signal);
     }
 
     const { boards, ...page } = await service.listBoards(input, signal);

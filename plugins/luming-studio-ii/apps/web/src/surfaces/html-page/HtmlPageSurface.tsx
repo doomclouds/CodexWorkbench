@@ -1,12 +1,27 @@
 import { usePreviewDismiss } from './use-preview-dismiss.js';
-import { ArrowLeft, ChevronDown, Clock3, MessageSquare, Monitor, Smartphone } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  Clock3,
+  MessageSquare,
+  Monitor,
+  Share,
+  Smartphone,
+} from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   HtmlPageNote,
   HtmlPageService,
   HtmlPageSnapshot,
 } from '../../data/html-pages/index.js';
-import { AnchoredPopover, Button, WorkHeader, WorkNoteTools } from '../../ui/base/index.js';
+import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';
+import {
+  AnchoredPopover,
+  Button,
+  WorkExport,
+  WorkHeader,
+  WorkNoteTools,
+} from '../../ui/base/index.js';
 import {
   HtmlPagePreview,
   locateHtmlTargets,
@@ -32,6 +47,7 @@ export interface HtmlPageSurfaceProps {
     note?: HtmlPageNote,
   ) => Promise<void>;
   readonly draftMode?: 'copy' | 'attach';
+  readonly download?: RequestWorkDownload | undefined;
 }
 
 function Back({ onBack }: Pick<HtmlPageSurfaceProps, 'onBack'>) {
@@ -65,6 +81,7 @@ function HtmlPageViewer({
   createCommandId,
   onDraft,
   draftMode,
+  download,
   select,
   cancelSelection,
   updateEntry,
@@ -156,6 +173,20 @@ function HtmlPageViewer({
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '准备指令失败，请重试。');
     }
+  }
+
+  async function handleDownload(signal: AbortSignal) {
+    if (!download || !service.exportHtml) {
+      return;
+    }
+
+    const file = await service.exportHtml({ pageId, revision }, signal);
+    return downloadWork(download, file, signal);
+  }
+
+  function handleOpenExport() {
+    handleCloseNotes();
+    setMenu(undefined);
   }
 
   function locateTargets(selection: Parameters<typeof locateHtmlTargets>[1]) {
@@ -271,6 +302,18 @@ function HtmlPageViewer({
             hideList={!service.listNotes}
             onAnnotate={(anchor) => handleNotes('select', anchor)}
             onList={(anchor) => handleNotes('list', anchor)}
+          />
+        )}
+        {!page.starter && download && service.exportHtml && (
+          <WorkExport
+            key={String(revision)}
+            title={entry.title}
+            format="HTML 页面 (.html)"
+            description={'下载 r' + String(revision) + ' 的保存内容，可离线打开。'}
+            downloadLabel="下载 HTML"
+            icon={<Share size={16} aria-hidden="true" />}
+            onOpen={handleOpenExport}
+            onDownload={handleDownload}
           />
         )}
       </>

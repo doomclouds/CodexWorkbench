@@ -79,7 +79,7 @@ export function workPurposes(
   db: SqliteConnection,
   actor: string,
   projectId: string,
-  kind: 'board' | 'htmlPage',
+  kind: 'board' | 'htmlPage' | 'workbook',
   workId: string,
   page?: { readonly limit: number; readonly offset: number },
 ) {
@@ -99,7 +99,7 @@ export function workPurposes(
 export function readWorkPurposesPage(
   db: SqliteConnection,
   actor: string,
-  works: readonly (readonly [string, 'board' | 'htmlPage', string])[],
+  works: readonly (readonly [string, 'board' | 'htmlPage' | 'workbook', string])[],
   maxPurposes?: number,
 ) {
   const purposes = new Map<string, CatalogPurpose[]>();
@@ -147,7 +147,7 @@ export function writeWorkTagLinks(
   db: SqliteConnection,
   actor: string,
   projectId: string,
-  kind: 'board' | 'htmlPage',
+  kind: 'board' | 'htmlPage' | 'workbook',
   workId: string,
   purposeIds: readonly string[],
   attach: boolean,

@@ -17,8 +17,8 @@ import {
   removeWorkPurposes,
   workPurposes,
 } from '../library-placement/index.js';
-import { createFolderLifecycleRepository, type ChangeFolderHtmlPage } from './folder-lifecycle.js';
-import type { ReadTrashedFolderHtmlPages } from './folder-purge.js';
+import { createFolderLifecycleRepository, type ChangeFolderDocument } from './folder-lifecycle.js';
+import type { ReadTrashedFolderDocuments } from './folder-purge.js';
 import { CatalogLibraryError } from '../../../modules/catalog/domain/index.js';
 import type {
   CatalogBoardSummary,
@@ -54,7 +54,7 @@ import {
 } from './folder-storage.js';
 import { getManagementReceipt, saveManagementReceipt } from './management-receipts.js';
 import { catalogSchema } from './schema.js';
-import { migrateFolderPurgeReceipts } from './folder-lifecycle-schema.js';
+import { migrateFolderLifecycleCounts } from './folder-lifecycle-schema.js';
 import { readCatalogThumbnail } from './thumbnail.js';
 import { readWorkbenchPreferences, updateWorkbenchPreferences } from './workbench-preferences.js';
 
@@ -121,6 +121,16 @@ const ownedPinnedTrash = ownedTrash + ' AND c.pinned = 1';
 const individualHtmlTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
     WHERE bw.actor_id=p.owner_actor_id AND bw.kind='htmlPage' AND bw.work_id=p.page_id AND bw.inherited=1)`;
 
+const individualWorkbookTrash = `NOT EXISTS (SELECT 1 FROM catalog_folder_batch_works bw
+    WHERE bw.actor_id=p.owner_actor_id AND bw.kind='workbook' AND bw.work_id=p.workbook_id AND bw.inherited=1)`;
+
+const workKindNumbers = { board: 1, htmlPage: 2, workbook: 3 } as const;
+const workKindNames = new Map<bigint, keyof typeof workKindNumbers>([
+  [1n, 'board'],
+  [2n, 'htmlPage'],
+  [3n, 'workbook'],
+] as const);
+
 const htmlPageColumns = `
   NULL AS board_id, p.title, p.updated_at_millis, p.pinned, p.entry_version,
   1 AS can_manage, p.trashed_at_millis
@@ -175,10 +185,10 @@ function readListSummary(row: SqliteRow): CatalogBoardSummary {
 function readHtmlPageSummary(row: SqliteRow): CatalogHtmlPageSummary {
   const { page_id: pageId, title, page_folder_id: folderId, pinned } = row;
   if (typeof pageId !== 'string' || typeof title !== 'string') {
-    throw new Error('Invalid catalogue HTML page identity.');
+    throw new Error('Invalid catalogue work identity.');
   }
   if (pinned !== 0n && pinned !== 1n) {
-    throw new Error('Invalid catalogue HTML page pin state.');
+    throw new Error('Invalid catalogue work pin state.');
   }
 
   return {
@@ -204,6 +214,11 @@ function readWorkItem(row: SqliteRow): CatalogWorkItem {
   }
   if (row.item_kind === 2n) {
     return { kind: 'htmlPage', htmlPage: readHtmlPageSummary(row), trashedAtMillis };
+  }
+
+  if (row.item_kind === 3n) {
+    const { pageId, ...summary } = readHtmlPageSummary(row);
+    return { kind: 'workbook', workbook: { ...summary, workbookId: pageId }, trashedAtMillis };
   }
 
   throw new Error('Invalid catalogue work type.');
@@ -275,7 +290,7 @@ function readPagePlacements(
       (row) =>
         [
           String(row.project_id),
-          row.item_kind === 1n ? 'board' : 'htmlPage',
+          workKindNames.get(row.item_kind as bigint) ?? 'board',
           String(row.item_kind === 1n ? row.board_id : row.page_id),
         ] as const,
     );
@@ -315,9 +330,14 @@ function readWorkPage(
   return rows.map((row, index): CatalogWorkItem => {
     const work = readWorkItem(row);
     const placement = placements[index];
-    return work.kind === 'board'
-      ? { ...work, board: { ...work.board, ...placement } }
-      : { ...work, htmlPage: { ...work.htmlPage, ...placement } };
+    if (work.kind === 'board') {
+      return { ...work, board: { ...work.board, ...placement } };
+    }
+    if (work.kind === 'workbook') {
+      return { ...work, workbook: { ...work.workbook, ...placement } };
+    }
+
+    return { ...work, htmlPage: { ...work.htmlPage, ...placement } };
   });
 }
 
@@ -336,7 +356,7 @@ function workTagCondition(tags: NonNullable<CatalogLookup['workFilters']>['tagFi
     ${activeWorkTagJoin}
     WHERE links.actor_id=places.actor_id AND links.project_id=places.project_id
       AND links.work_id=COALESCE(visible.board_id, visible.page_id)
-      AND links.kind=CASE visible.item_kind WHEN 1 THEN 'board' ELSE 'htmlPage' END`;
+      AND links.kind=CASE visible.item_kind WHEN 1 THEN 'board' WHEN 2 THEN 'htmlPage' ELSE 'workbook' END`;
 
   if ('untaggedOnly' in tags) {
     return { sql: `NOT EXISTS (SELECT 1 ${activeTagLinks})`, values: [] };
@@ -347,6 +367,10 @@ function workTagCondition(tags: NonNullable<CatalogLookup['workFilters']>['tagFi
   return tags.match === 'all'
     ? { sql: `(SELECT COUNT(*) ${selectedLinks}) = ?`, values: [ids, tags.ids.length] }
     : { sql: `EXISTS (SELECT 1 ${selectedLinks})`, values: [ids] };
+}
+
+function documentTrashFilter(trashed: boolean, individualTrash: string) {
+  return trashed ? 'NOT NULL AND ' + individualTrash : 'NULL';
 }
 
 function listWorks(
@@ -374,9 +398,12 @@ function listWorks(
   if (scope?.unassignedOnly) {
     filters.push('places.project_id IS NULL');
   }
+  if (!scope?.includeWorkbooks) {
+    filters.push('item_kind <> 3');
+  }
   if (scope?.kinds?.length) {
     filters.push('item_kind IN (SELECT value FROM json_each(?))');
-    values.push(JSON.stringify(scope.kinds.map((kind) => (kind === 'board' ? 1 : 2))));
+    values.push(JSON.stringify(scope.kinds.map((kind) => workKindNumbers[kind])));
   }
   const tagCondition = workTagCondition(scope?.tagFilter);
   if (tagCondition) {
@@ -398,7 +425,11 @@ function listWorks(
       UNION ALL
       SELECT 2, ${htmlPageColumns}, p.head_revision, p.page_id, p.folder_id, 'htmlPage:' || p.page_id
       FROM html_pages AS p
-      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${trashed ? 'NOT NULL AND ' + individualHtmlTrash : 'NULL'}
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${documentTrashFilter(trashed, individualHtmlTrash)}
+      UNION ALL
+      SELECT 3, ${htmlPageColumns}, p.head_revision, p.workbook_id, p.folder_id, 'workbook:' || p.workbook_id
+      FROM workbooks AS p
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS ${documentTrashFilter(trashed, individualWorkbookTrash)}
     )
     SELECT visible.*, places.project_id, project.name AS project_name FROM visible
     ${workProjectJoin}
@@ -407,22 +438,22 @@ function listWorks(
     LIMIT ? OFFSET ?
   `);
   statement.setReadBigInts(true);
-  const rows = statement.all(actorId, actorId, actorId, ...values, limit, offset);
+  const rows = statement.all(actorId, actorId, actorId, actorId, ...values, limit, offset);
 
   return readWorkPage(connection, actorId, rows, lookup.maxPurposesPerWork);
 }
 
 function listWorkTags(connection: SqliteConnection, lookup: CatalogWorkTagsLookup) {
   const { actorId, workId, workKind, projectId, limit, offset } = lookup;
-  const placement = connection
-    .prepare(
-      workKind === 'board'
-        ? `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
-          WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))`
-        : `SELECT p.folder_id FROM html_pages AS p WHERE p.owner_actor_id=? AND p.page_id=?
-          AND (p.trashed_at_millis IS NULL OR ${individualHtmlTrash})`,
-    )
-    .get(actorId, workId);
+  const statements = {
+    board: `SELECT placement.folder_id ${catalogTables} ${boardPlacementJoin}
+      WHERE m.actor_id=? AND b.board_id=? AND (${activeBoards} OR (${ownedTrash}))`,
+    htmlPage: `SELECT p.folder_id FROM html_pages AS p WHERE p.owner_actor_id=? AND p.page_id=?
+      AND (p.trashed_at_millis IS NULL OR ${individualHtmlTrash})`,
+    workbook: `SELECT p.folder_id FROM workbooks AS p WHERE p.owner_actor_id=? AND p.workbook_id=?
+      AND (p.trashed_at_millis IS NULL OR ${individualWorkbookTrash})`,
+  };
+  const placement = connection.prepare(statements[workKind]).get(actorId, workId);
   const folderId = placement?.folder_id;
   if (
     typeof folderId !== 'string' ||
@@ -441,6 +472,7 @@ function listFolder(
     folderId: selectedFolderId,
     projectId,
     includeHtmlPages,
+    includeWorkbooks,
     limit,
     offset,
   }: CatalogFolderLookup,
@@ -477,6 +509,15 @@ function listFolder(
       WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS NULL AND p.folder_id IS ?
     `
     : '';
+  const workbooks = includeWorkbooks
+    ? `
+      UNION ALL
+      SELECT 3, NULL, NULL, ${htmlPageColumns}, p.head_revision,
+        p.workbook_id, p.folder_id, 'workbook:' || p.workbook_id, NULL
+      FROM workbooks AS p
+      WHERE p.owner_actor_id = ? AND p.trashed_at_millis IS NULL AND p.folder_id IS ?
+    `
+    : '';
   const statement = connection.prepare(`
     WITH members AS (
       SELECT 0 AS item_kind, folder.folder_id, folder.name, NULL AS board_id, NULL AS title,
@@ -499,6 +540,7 @@ function listFolder(
         ON placement.actor_id = m.actor_id AND placement.board_id = b.board_id
       WHERE m.actor_id = ? AND ${activeBoards} AND placement.folder_id IS ?
       ${pages}
+      ${workbooks}
     )
     SELECT members.*, roots.project_id AS root_id FROM members
     LEFT JOIN catalog_projects AS roots ON roots.actor_id=? AND roots.project_id=members.folder_id
@@ -514,6 +556,7 @@ function listFolder(
     actorId,
     parent,
     ...pageArguments,
+    ...(includeWorkbooks ? [actorId, parent] : []),
     actorId,
     limit,
     offset,
@@ -748,7 +791,7 @@ function boardFolder(connection: SqliteConnection, actorId: string, boardId: str
   return typeof row?.folder_id === 'string' ? row.folder_id : undefined;
 }
 
-type PurgeHtmlPage = (
+type PurgeDocument = (
   connection: SqliteConnection,
   actorId: string,
   pageId: string,
@@ -824,15 +867,18 @@ export function createCatalogRepository(
   fingerprint: (input: string) => string,
   recordLifecycleVersion: RecordLifecycleVersion,
   recordCreationVersion: RecordCreationVersion,
-  changeHtmlPageInFolder: ChangeFolderHtmlPage,
-  purgeHtmlPage: PurgeHtmlPage,
-  readHtmlPages: ReadTrashedFolderHtmlPages,
+  changeHtmlPageInFolder: ChangeFolderDocument,
+  purgeHtmlPage: PurgeDocument,
+  readHtmlPages: ReadTrashedFolderDocuments,
+  changeFolderWorkbook: ChangeFolderDocument,
+  purgeWorkbook: PurgeDocument,
+  readTrashedFolderWorkbooks: ReadTrashedFolderDocuments,
   onChanged?: () => void,
   onBoardDuplicated?: (boardId: string) => void,
 ): CatalogRepository {
   database.write((connection) => {
     connection.exec(catalogSchema);
-    migrateFolderPurgeReceipts(connection);
+    migrateFolderLifecycleCounts(connection);
     migrateLibraryPlacement(connection);
   });
 
@@ -861,15 +907,18 @@ export function createCatalogRepository(
           { actorId, action },
         );
       },
-      changeHtmlPageInFolder,
+      { htmlPage: changeHtmlPageInFolder, workbook: changeFolderWorkbook },
       (connection, actorId, { kind, id, entryVersion }) => {
+        if (kind === 'workbook') {
+          return purgeWorkbook(connection, actorId, id, entryVersion);
+        }
         if (kind === 'htmlPage') {
           return purgeHtmlPage(connection, actorId, id, entryVersion);
         }
 
         return deleteBoard(connection, id, { actorId, entryVersion });
       },
-      readHtmlPages,
+      { htmlPage: readHtmlPages, workbook: readTrashedFolderWorkbooks },
       onChanged,
     ),
     listProjects: (actor, request) => database.read((db) => listProjects(db, actor, request)),

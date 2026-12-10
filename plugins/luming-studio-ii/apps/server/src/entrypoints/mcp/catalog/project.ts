@@ -28,10 +28,11 @@ export const projectCreateFields = {
   tagIds: z.array(artifactIdentifier).optional().describe('已有项目内已启用的标签 ID。'),
 };
 
-export const workKindSchema = z.enum(['whiteboard', 'html-page']);
+export const workKindSchema = z.enum(['whiteboard', 'html-page', 'workbook']);
 export const workKinds = {
   whiteboard: CatalogWorkKind.WHITEBOARD,
   'html-page': CatalogWorkKind.HTML_PAGE,
+  workbook: CatalogWorkKind.WORKBOOK,
 } as const;
 
 export function describePurpose({ purposeId, name, retired, version }: CatalogPurpose) {

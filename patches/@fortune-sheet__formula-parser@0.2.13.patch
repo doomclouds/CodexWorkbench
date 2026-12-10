@@ -1,0 +1,162 @@
+diff --git a/es/grammar-parser/grammar-parser.js b/es/grammar-parser/grammar-parser.js
+index 9f9823742f269831ecc429842a191dde16d7aac2..7e9f7cf5ca6e6f1e850712c538ecee67c4e59438 100644
+--- a/es/grammar-parser/grammar-parser.js
++++ b/es/grammar-parser/grammar-parser.js
+@@ -74,13 +74,13 @@
+ */
+ 
+ /* addresses */
+-var simpleSheetName = "[A-Za-z0-9_\xC0-\u02AF]+";
++var simpleSheetName = "[\\p{L}\\p{N}\\p{M}_.]+";
+ var quotedSheetName = "'(?:(?!').|'')*'";
+ var sheetNameRegexp = "(?:".concat(simpleSheetName, "|").concat(quotedSheetName, ")!");
+-var ABSOLUTE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[$][0-9]+)"));
+-var MIXED_CELL_COL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[0-9]*)"));
+-var MIXED_CELL_ROW = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[A-Za-z]*[$][0-9]+)"));
+-var RELATIVE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:(?:[A-Za-z]+[0-9]*)|(?:[A-Za-z]*[0-9]+))(?!\\d)(?!\\.)"));
++var ABSOLUTE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[$][0-9]+)"), "u");
++var MIXED_CELL_COL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[0-9]*)"), "u");
++var MIXED_CELL_ROW = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[A-Za-z]*[$][0-9]+)"), "u");
++var RELATIVE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:(?:[A-Za-z]+[0-9]*)|(?:[A-Za-z]*[0-9]+))(?!\\d)(?!\\.)"), "u");
+ var NUMONLY = /^(?:[0-9]+$)/;
+ var stackCache;
+ 
+diff --git a/es/helper/cell.js b/es/helper/cell.js
+index cf6c632cedc6ac6eb5c515e2e115ee9ae45c701b..9dfe37a464a31770f76da3cb63b6fe45d6ceb068 100644
+--- a/es/helper/cell.js
++++ b/es/helper/cell.js
+@@ -83,10 +83,10 @@ export function columnIndexToLabel(column) {
+ 
+   return result.toUpperCase();
+ }
+-var simpleSheetName = "[A-Za-z0-9_\xC0-\u02AF]+";
++var simpleSheetName = "[\\p{L}\\p{N}\\p{M}_.]+";
+ var quotedSheetName = "'(?:(?!').|'')*'";
+ var sheetNameRegexp = "(".concat(simpleSheetName, "|").concat(quotedSheetName, ")!");
+-var LABEL_EXTRACT_REGEXP = new RegExp("^(?:".concat(sheetNameRegexp, ")?([$])?([A-Za-z]*)([$])?([0-9]*)$"));
++var LABEL_EXTRACT_REGEXP = new RegExp("^(?:".concat(sheetNameRegexp, ")?([$])?([A-Za-z]*)([$])?([0-9]*)$"), "u");
+ /**
+  * Extract cell coordinates.
+  *
+@@ -99,16 +99,16 @@ export function extractLabel(label) {
+     return [];
+   }
+ 
+-  var _label$toUpperCase$ma = label.toUpperCase().match(LABEL_EXTRACT_REGEXP),
+-      _label$toUpperCase$ma2 = _slicedToArray(_label$toUpperCase$ma, 6),
+-      sheetNameStr = _label$toUpperCase$ma2[1],
+-      columnAbs = _label$toUpperCase$ma2[2],
+-      column = _label$toUpperCase$ma2[3],
+-      rowAbs = _label$toUpperCase$ma2[4],
+-      row = _label$toUpperCase$ma2[5];
++  var _label$match = label.match(LABEL_EXTRACT_REGEXP),
++      _label$match2 = _slicedToArray(_label$match, 6),
++      sheetNameStr = _label$match2[1],
++      columnAbs = _label$match2[2],
++      column = _label$match2[3].toUpperCase(),
++      rowAbs = _label$match2[4],
++      row = _label$match2[5];
+ 
+   if (column == null && row == null) return [];
+-  var sheetName = sheetNameStr == null ? null : label.slice(0, sheetNameStr.length).replace(/^'|'$/g, "").replace(/''/g, "'");
++  var sheetName = sheetNameStr == null ? null : sheetNameStr.replace(/^'|'$/g, "").replace(/''/g, "'");
+   return [{
+     index: rowLabelToIndex(row),
+     label: row,
+diff --git a/es/helper/number.js b/es/helper/number.js
+index 6595e5d74cfb71759c3043a1ff1e2d0494df11a7..80ac6ccab2cc7c076dd9e9b80f3037a796061df3 100644
+--- a/es/helper/number.js
++++ b/es/helper/number.js
+@@ -5,6 +5,11 @@
+  * @returns {*}
+  */
+ export function toNumber(number) {
++  // A blank reference participates in arithmetic as zero. Function arguments remain untouched.
++  if (number === undefined || number === null) {
++    return 0;
++  }
++
+   var result;
+ 
+   if (typeof number === "number") {
+diff --git a/lib/grammar-parser/grammar-parser.js b/lib/grammar-parser/grammar-parser.js
+index 3b3c22047f6babf6d4306daa6710e9977088e71e..493f92fae699ff63bfd9f3d994021c72c77fc19e 100644
+--- a/lib/grammar-parser/grammar-parser.js
++++ b/lib/grammar-parser/grammar-parser.js
+@@ -81,13 +81,13 @@ exports.Parser = Parser;
+ */
+ 
+ /* addresses */
+-var simpleSheetName = "[A-Za-z0-9_\xC0-\u02AF]+";
++var simpleSheetName = "[\\p{L}\\p{N}\\p{M}_.]+";
+ var quotedSheetName = "'(?:(?!').|'')*'";
+ var sheetNameRegexp = "(?:".concat(simpleSheetName, "|").concat(quotedSheetName, ")!");
+-var ABSOLUTE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[$][0-9]+)"));
+-var MIXED_CELL_COL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[0-9]*)"));
+-var MIXED_CELL_ROW = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[A-Za-z]*[$][0-9]+)"));
+-var RELATIVE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:(?:[A-Za-z]+[0-9]*)|(?:[A-Za-z]*[0-9]+))(?!\\d)(?!\\.)"));
++var ABSOLUTE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[$][0-9]+)"), "u");
++var MIXED_CELL_COL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[$][A-Za-z]+[0-9]*)"), "u");
++var MIXED_CELL_ROW = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:[A-Za-z]*[$][0-9]+)"), "u");
++var RELATIVE_CELL = new RegExp("^(?:".concat(sheetNameRegexp, ")?(?:(?:[A-Za-z]+[0-9]*)|(?:[A-Za-z]*[0-9]+))(?!\\d)(?!\\.)"), "u");
+ var NUMONLY = /^(?:[0-9]+$)/;
+ var stackCache;
+ 
+diff --git a/lib/helper/cell.js b/lib/helper/cell.js
+index a36ebdc608bfa74bdbdacbc17a0601bd4dab9b80..6edcd7d21b83ea80ee4a241d60d63c0974860203 100644
+--- a/lib/helper/cell.js
++++ b/lib/helper/cell.js
+@@ -99,10 +99,10 @@ function columnIndexToLabel(column) {
+   return result.toUpperCase();
+ }
+ 
+-var simpleSheetName = "[A-Za-z0-9_\xC0-\u02AF]+";
++var simpleSheetName = "[\\p{L}\\p{N}\\p{M}_.]+";
+ var quotedSheetName = "'(?:(?!').|'')*'";
+ var sheetNameRegexp = "(".concat(simpleSheetName, "|").concat(quotedSheetName, ")!");
+-var LABEL_EXTRACT_REGEXP = new RegExp("^(?:".concat(sheetNameRegexp, ")?([$])?([A-Za-z]*)([$])?([0-9]*)$"));
++var LABEL_EXTRACT_REGEXP = new RegExp("^(?:".concat(sheetNameRegexp, ")?([$])?([A-Za-z]*)([$])?([0-9]*)$"), "u");
+ /**
+  * Extract cell coordinates.
+  *
+@@ -115,16 +115,16 @@ function extractLabel(label) {
+     return [];
+   }
+ 
+-  var _label$toUpperCase$ma = label.toUpperCase().match(LABEL_EXTRACT_REGEXP),
+-      _label$toUpperCase$ma2 = _slicedToArray(_label$toUpperCase$ma, 6),
+-      sheetNameStr = _label$toUpperCase$ma2[1],
+-      columnAbs = _label$toUpperCase$ma2[2],
+-      column = _label$toUpperCase$ma2[3],
+-      rowAbs = _label$toUpperCase$ma2[4],
+-      row = _label$toUpperCase$ma2[5];
++  var _label$match = label.match(LABEL_EXTRACT_REGEXP),
++      _label$match2 = _slicedToArray(_label$match, 6),
++      sheetNameStr = _label$match2[1],
++      columnAbs = _label$match2[2],
++      column = _label$match2[3].toUpperCase(),
++      rowAbs = _label$match2[4],
++      row = _label$match2[5];
+ 
+   if (column == null && row == null) return [];
+-  var sheetName = sheetNameStr == null ? null : label.slice(0, sheetNameStr.length).replace(/^'|'$/g, "").replace(/''/g, "'");
++  var sheetName = sheetNameStr == null ? null : sheetNameStr.replace(/^'|'$/g, "").replace(/''/g, "'");
+   return [{
+     index: rowLabelToIndex(row),
+     label: row,
+diff --git a/lib/helper/number.js b/lib/helper/number.js
+index bbd256dd80efd30af5b39aadffdd8de8fa096475..de1824fde6bcaab8d32638dc5957dab379440203 100644
+--- a/lib/helper/number.js
++++ b/lib/helper/number.js
+@@ -13,6 +13,11 @@ exports.toNumber = toNumber;
+  * @returns {*}
+  */
+ function toNumber(number) {
++  // A blank reference participates in arithmetic as zero. Function arguments remain untouched.
++  if (number === undefined || number === null) {
++    return 0;
++  }
++
+   var result;
+ 
+   if (typeof number === "number") {

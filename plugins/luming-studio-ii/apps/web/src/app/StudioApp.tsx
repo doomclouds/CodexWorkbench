@@ -12,13 +12,11 @@ import type { ArchiveImportService } from '../data/archive-import/index.js';
 import type { BoardCatalogService, CatalogManagementService } from '../data/catalog/index.js';
 import { createCatalogBoardRename, createCatalogDirectory } from '../data/catalog/index.js';
 import type { HtmlPageService } from '../data/html-pages/index.js';
+import type { WorkbookService } from '../data/workbooks/index.js';
+import type { RequestWorkDownload } from '../data/work-download/index.js';
 import type { BoardRoomSession } from '../data/rooms/index.js';
 import type { BoardSharingService } from '../data/sharing/index.js';
-import type {
-  ExportBoard,
-  RequestBoardDownload,
-  WhiteboardService,
-} from '../data/whiteboard/index.js';
+import type { ExportBoard, WhiteboardService } from '../data/whiteboard/index.js';
 import type { StudioLocation } from '../platform/navigation/index.js';
 import './app.css';
 import {
@@ -75,6 +73,7 @@ export interface StudioAppProps {
   readonly catalog: BoardCatalogService;
   readonly catalogManagement?: CatalogManagementService;
   readonly htmlPages?: HtmlPageService;
+  readonly workbooks?: WorkbookService;
   readonly attachHtmlDraft?: (pageId: string, title: string, text: string) => Promise<void>;
   readonly service: WhiteboardService;
   readonly navigation: StudioNavigation;
@@ -84,7 +83,7 @@ export interface StudioAppProps {
   readonly onViewContext?: BoardPageProps['onViewContext'];
   readonly archiveImport?: ArchiveImportService;
   readonly exportBoard?: ExportBoard;
-  readonly downloadExport?: RequestBoardDownload;
+  readonly downloadExport?: RequestWorkDownload;
   readonly downloadObjectFile?: BoardPageProps['downloadObjectFile'];
   readonly prepareSvgPreview?: BoardPageProps['prepareSvgPreview'];
   readonly clipboard?: BoardPageProps['clipboard'];
@@ -107,6 +106,7 @@ const {
   whiteboard: WhiteboardPage,
   workbench: WorkbenchPage,
   'html-page': HtmlPage,
+  workbook: WorkbookPage,
   'recycle-bin': RecycleBinPage,
 } = studioPages;
 
@@ -200,6 +200,7 @@ export function StudioApp({
   catalog,
   catalogManagement,
   htmlPages,
+  workbooks,
   attachHtmlDraft,
   service,
   navigation,
@@ -244,9 +245,10 @@ export function StudioApp({
   const subscribeTheme = preferences.subscribeTheme;
   const initialPinnedOnly = catalog.folders ? false : preferences.pinnedOnly;
   const includeHtmlPages = Boolean(htmlPages);
+  const includeWorkbooks = Boolean(workbooks);
   const directory = useMemo(
-    () => createCatalogDirectory(catalog, initialPinnedOnly, includeHtmlPages),
-    [catalog, initialPinnedOnly, includeHtmlPages],
+    () => createCatalogDirectory(catalog, initialPinnedOnly, includeHtmlPages, includeWorkbooks),
+    [catalog, initialPinnedOnly, includeHtmlPages, includeWorkbooks],
   );
   const watchHtmlPageChanges = useCallback(
     (onChange: () => void, signal: AbortSignal) => catalog.watchChanges?.('', onChange, signal),
@@ -299,7 +301,11 @@ export function StudioApp({
 
   const handleHistoryNavigation = useEffectEvent(() => {
     const next = navigation.read();
-    const leavingWork = location.kind === 'whiteboard' || location.kind === 'html-page';
+    const leavingWork =
+      location.kind === 'whiteboard' ||
+      location.kind === 'html-page' ||
+      location.kind === 'workbook';
+
     if (leavingWork && next.kind === 'workbench') {
       directory.setPinnedOnly(false);
     }
@@ -336,6 +342,24 @@ export function StudioApp({
 
   function handleOpenHtmlPage(pageId: string) {
     navigate({ kind: 'html-page', pageId });
+  }
+
+  function handleOpenWorkbook(workbookId: string) {
+    navigate({ kind: 'workbook', workbookId });
+  }
+
+  async function createWorkbenchWorkbook(
+    commandId: string,
+    folderId: string | undefined,
+    title: string,
+    signal: AbortSignal,
+  ) {
+    if (!workbooks) {
+      throw new Error('当前不能创建表格工作簿。');
+    }
+
+    const { workbookId } = await workbooks.create({ commandId, title, folderId }, signal);
+    return workbookId;
   }
 
   async function createWorkbenchHtmlPage(
@@ -476,12 +500,25 @@ export function StudioApp({
         />
       );
     }
+    if (location.kind === 'workbook' && workbooks) {
+      return (
+        <WorkbookPage
+          key={location.workbookId}
+          workbookId={location.workbookId}
+          service={workbooks}
+          createCommandId={createCommandId}
+          onBack={handleReturnFromBoard}
+          download={downloadExport}
+        />
+      );
+    }
     if (location.kind === 'html-page') {
       return (
         <HtmlPage
           key={location.pageId}
           pageId={location.pageId}
           service={htmlPages}
+          download={downloadExport}
           watchChanges={watchHtmlPageChanges}
           createCommandId={createCommandId}
           draftMode={attachHtmlDraft ? 'attach' : 'copy'}
@@ -503,6 +540,7 @@ export function StudioApp({
           folderLifecycle={catalog.folderLifecycle}
           management={catalogManagement}
           htmlPages={htmlPages}
+          workbooks={workbooks}
           renderThumbnail={renderThumbnail}
           createCommandId={createCommandId}
           onBack={handleReturnFromRecycleBin}
@@ -527,6 +565,9 @@ export function StudioApp({
         renderHtmlThumbnail={renderHtmlThumbnail}
         onOpenHtmlPage={htmlPages ? handleOpenHtmlPage : undefined}
         createHtmlPage={htmlPages ? createWorkbenchHtmlPage : undefined}
+        workbooks={workbooks}
+        onOpenWorkbook={workbooks ? handleOpenWorkbook : undefined}
+        createWorkbook={workbooks ? createWorkbenchWorkbook : undefined}
         copyBoardLink={copyBoardLink}
         onOpenSharing={handleOpenBoardSharing}
         creation={creation}

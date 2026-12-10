@@ -1,18 +1,19 @@
 # 对象与协作操作
 
-处理原生对象、资源、独立 HTML 页面、协作工作区或历史恢复时阅读。工具按已保存的作品、当前授权和可核对的操作回执工作。
+处理白板对象、HTML 页面、工作簿、资源或协作时阅读。工具按已保存的作品、当前授权和可核对的操作回执工作。
 
 ## 从旧操作迁到 Studio
 
 | 需要完成的事 | Studio II 入口 |
 | --- | --- |
 | 找板、找目标、取得可写版本 | `artifact_list`，再用 `artifact_read` 有界读取 |
-| 按工作台目录找作品 | 项目根用 `folder_list({projectId})`，查子目录和翻页时继续传原项目 ID；全库目录加 `includeHtmlPages: true` |
+| 按工作台目录找作品 | 项目根用 `folder_list({projectId})`，查子目录和翻页时继续传原项目 ID。未归属目录可用 `includeHtmlPages` 和 `includeWorkbooks` 加入对应作品 |
 | 整理项目、标签及工作台目录 | [项目归属、标签和文件夹](project-library.md)，含普通文件夹删除和恢复 |
 | 了解分区、正文结构或保存态画面 | `artifact_context`，见[按任务读取上下文](context-reading.md) |
 | 实际几何和正文写入 | `artifact_activity` 声明范围，`artifact_apply` 提交有序操作 |
 | 提议几个版本供用户审阅 | 用已确认冻结 `sourceId` 调 `artifact_suggest`，在备注列表预览或接受 |
 | 管理目录与处理回收站 | 白板用 `artifact_manage`，独立 HTML 页面用 `html_page_manage`，也可从工作台或回收站操作 |
+| 新建和编辑工作簿 | [读取范围并修改单元格](#表格工作簿) |
 | 讨论、署名、回复、编辑与解决 | `artifact_feedback` 或白板备注 |
 | 分享范围、角色、链接和成员 | `artifact_share` 或白板分享 |
 | 历史、差异、预览与恢复 | `artifact_read` 查历史与差异，在白板历史窗口预览和恢复 |
@@ -79,6 +80,36 @@
 - 生成可交互原型时，给需要评审的关键区域和控件设置唯一、稳定的 `data-studio-id`，修改时保留身份。避免把用户输入或动态序号用作节点 ID。
 - `html_page_manage action: "save"` 校验 `expectedRevision`。重命名、固定、移动、回收、恢复和永久删除校验 `expectedEntryVersion`。每次写入使用稳定 `commandId`，结果未知时用原请求重试。
 - 工作台可新建和打开 HTML 页面。打开作品即可运行已保存的页面。已有的 HTML 源码由 Agent 使用上述工具创建或保存，也可读取修订。网页沙箱支持本机自包含代码及素材，限制外部网络和宿主能力。
+
+## 表格工作簿
+
+- 用 `workbook_manage({action: "create", commandId, title, projectId, folderId, sheets})` 新建。每张表提供 `name`、`columnNames` 和可选的 `rows: [{values}]`，行值按列顺序填写。协议编号 `0012` 和十六进制码用字符串，真正参与数值处理的数据用数字。公式用对象 `{formula: "=SUM(D2:D8)"}` 表达。字符串 `"=SUM(D2:D8)"` 会按原文保存。
+- 用 `workbook_read({action: "info", workbookId})` 取得保存版和工作表列表。用 `workbook_read({action: "range", workbookId, sheetId, revision, rowOffset, rowLimit, columnOffset, columnLimit})` 读取指定范围。行列偏移从 0 开始。按 `nextRowOffset` 续页时保留该版和列范围。
+- 先从读取结果核对字段所在的 `rowId`、`columnId` 和所用的 `revision`。再用 `workbook_manage({action: "set_cells", commandId, workbookId, sheetId, expectedRevision, cells: [{rowId, columnId, value}]})` 改授权范围内的格子。用于清空单元格的值是 `null`。工具返回冲突时先重读并核对，结果未知时用同一命令 ID 和原参数重试。
+- 读取范围时，`rows[].values` 按返回的 `columns` 对齐，其中公式格的值是该保存版的计算结果。有公式的行用 `formulas: [{columnId, formula}]` 提供原文。公式中的工作表第 1 行是表头，首条数据是第 2 行。将公式换成普通值时，在 `set_cells` 中传新的值。
+- 修改后按回执的保存版读取相关范围，核对写入格和依赖它的公式格。例如验收尾款从 2,000 改为 2,500 后，同时核对余额与收入合计。用户可以从工作簿的「分享 → 导出」下载保存版的整本 Excel 文件。
+
+已知格子位置时，直接用 `workbook_read({action: "range", workbookId, sheetId, address: "D8:E9", includePresentation: true})`。第 1 行是表头，读入范围包含第 1 行时用 `header` 返回。结果中的 `presentation` 提供范围内的单元格样式、数据验证、行列尺寸，以及本张工作表的冻结和图表清单。续读时沿用 `revision` 和返回的 `nextAddress`。
+
+只知道关键词时，可以用 `workbook_read({action: "find", workbookId, sheetId, address: "A2:A9", query: "尾款"})`。省略工作表即可查整本，传 A1 地址时须指定工作表。默认查原始值，可以用 `matchIn: "formula"` 查公式原文，或用 `"both"` 同时查找。按 `nextCursor` 续页时沿用原条件与保存版本。
+
+命中会给出工作表、地址、行列序号和稳定的行列 ID。表头在第 1 行，只有列 ID；改表头可用地址批量写入或按列 ID 改名。命中长值或长公式会标记截取，需要原文时再按同一版本读取该格。比如从「验收尾款」取 `rowId`，接着用「收入金额」列的 `columnId` 修改这一行的收入。写入须提供查找回执的 `revision`，版本冲突时先重查。
+
+需要一起修改数据和外观时，用 `workbook_manage` 的 `apply_batch`。按顺序填写操作，每项传同一或不同的 `sheetId`。整批只提交一次，失败时重读原版核对。下面的 `edits` 把尾款写入 D8，设置人民币格式和类别下拉，再插入并移动一个折线图。
+
+```json
+[
+  {"kind":"write_range","sheetId":"已读取的工作表 ID","address":"D8","rows":[{"values":[2500]}]},
+  {"kind":"format_range","sheetId":"已读取的工作表 ID","address":"C2:E9","style":{"numberFormat":{"kind":"currency","currencySymbol":"¥","decimalPlaces":2},"horizontalAlign":"right"}},
+  {"kind":"set_validation","sheetId":"已读取的工作表 ID","address":"B2:B8","values":["收入","支出"],"rejectInvalid":true},
+  {"kind":"create_chart","sheetId":"已读取的工作表 ID","chartId":"income-line","type":"line","title":"收支与余额","source":"A1:E8","position":"F2"},
+  {"kind":"update_chart","sheetId":"已读取的工作表 ID","chartId":"income-line","position":"H5"}
+]
+```
+
+请求还需提供 `workbookId`、`expectedRevision` 和稳定的 `commandId`。格式编辑只更新传入的属性；图表编辑和删除沿用读回的 `chartId`。读回时核对实际写入的金额、E8 余额、D9 收入合计、B 列下拉和图表位置。
+
+需要交付文件时，使用 `workbook_export({workbookId, revision})` 导出已核对的保存版本。回执包含整本 Excel 文件的名称、大小和本机下载路径，可用该路径交付。
 
 ## 视图上下文与工作范围
 

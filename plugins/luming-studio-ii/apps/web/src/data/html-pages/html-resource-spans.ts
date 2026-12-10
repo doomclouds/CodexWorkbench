@@ -1,4 +1,3 @@
-const assetPath = /^\/studio-archive-assets\/([A-Za-z0-9_-]{1,128})\/[A-Za-z0-9_-]{1,128}$/u;
 const mediaAttributes = new Map([
   ['img', ['src']],
   ['image', ['src', 'href', 'xlink:href']],
@@ -6,6 +5,12 @@ const mediaAttributes = new Map([
   ['audio', ['src']],
   ['source', ['src']],
   ['track', ['src']],
+  ['script', ['src']],
+  ['iframe', ['src']],
+  ['input', ['src']],
+  ['embed', ['src']],
+  ['object', ['data']],
+  ['use', ['href', 'xlink:href']],
 ]);
 const rawTextElements = new Set([
   'script',
@@ -21,59 +26,41 @@ const rawTextElements = new Set([
 ]);
 const attributes = /[^\s"'<>/=]+(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'\x60=<>]+)))?/dgu;
 const cssTokens =
-  /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?<![\w-])url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"'()<>]+))\s*\)/dgiu;
+  /\/\*[\s\S]*?(?:\*\/|$)|@import\s+(?:"([^"]*)"|'([^']*)')|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(?<![\w-])url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"'()<>]+))\s*\)/dgiu;
 
-export interface LegacyResourceSpan {
+export interface HtmlResourceSpan {
   readonly start: number;
   readonly end: number;
   readonly source: string;
 }
 
-function addLiteral(
-  spans: LegacyResourceSpan[],
-  document: string,
-  boardId: string,
-  start: number,
-  end: number,
-) {
+function addLiteral(spans: HtmlResourceSpan[], document: string, start: number, end: number) {
   const source = document.slice(start, end);
-  if (assetPath.exec(source)?.[1] === boardId) {
+  if (source.trim()) {
     spans.push({ start, end, source });
   }
 }
 
 function capturedValue(token: RegExpMatchArray) {
-  return token.indices?.[1] ?? token.indices?.[2] ?? token.indices?.[3];
+  return token.indices?.slice(1).find((range) => range !== undefined);
 }
 
-function addStyle(
-  spans: LegacyResourceSpan[],
-  document: string,
-  boardId: string,
-  start: number,
-  end: number,
-) {
+function addStyle(spans: HtmlResourceSpan[], document: string, start: number, end: number) {
   for (const token of document.slice(start, end).matchAll(cssTokens)) {
     const range = capturedValue(token);
     if (range) {
-      addLiteral(spans, document, boardId, start + range[0], start + range[1]);
+      addLiteral(spans, document, start + range[0], start + range[1]);
     }
   }
 }
 
-function addSourceSet(
-  spans: LegacyResourceSpan[],
-  document: string,
-  boardId: string,
-  start: number,
-  end: number,
-) {
+function addSourceSet(spans: HtmlResourceSpan[], document: string, start: number, end: number) {
   const tokens = /[^\s,][^\s]*/gu;
   const value = document.slice(start, end);
   for (let token = tokens.exec(value); token; token = tokens.exec(value)) {
     const url = token[0].replace(/,+$/u, '');
     const position = start + token.index;
-    addLiteral(spans, document, boardId, position, position + url.length);
+    addLiteral(spans, document, position, position + url.length);
     if (url.length === token[0].length) {
       const separator = value.indexOf(',', tokens.lastIndex);
       tokens.lastIndex = separator < 0 ? value.length : separator + 1;
@@ -82,14 +69,18 @@ function addSourceSet(
 }
 
 function addAttributes(
-  spans: LegacyResourceSpan[],
+  spans: HtmlResourceSpan[],
   document: string,
-  boardId: string,
   tag: string,
   offset: number,
   source: string,
 ) {
-  for (const token of source.matchAll(attributes)) {
+  const tokens = [...source.matchAll(attributes)];
+  const linkResource =
+    tag === 'link' &&
+    tokens.some((token) => /^rel\s*=\s*(['"]?)\s*(stylesheet|icon)(?=\1$|\s)/iu.test(token[0]));
+
+  for (const token of tokens) {
     const range = capturedValue(token);
     const name = /^[^\s=]+/u.exec(token[0])?.[0].toLowerCase();
     if (!range || !name) {
@@ -99,11 +90,11 @@ function addAttributes(
     const start = offset + range[0];
     const end = offset + range[1];
     if (name === 'style') {
-      addStyle(spans, document, boardId, start, end);
+      addStyle(spans, document, start, end);
     } else if (name === 'srcset' && (tag === 'img' || tag === 'source')) {
-      addSourceSet(spans, document, boardId, start, end);
-    } else if (mediaAttributes.get(tag)?.includes(name)) {
-      addLiteral(spans, document, boardId, start, end);
+      addSourceSet(spans, document, start, end);
+    } else if (mediaAttributes.get(tag)?.includes(name) || (linkResource && name === 'href')) {
+      addLiteral(spans, document, start, end);
     }
   }
 }
@@ -119,8 +110,8 @@ function textEnd(source: string, tag: string, start: number) {
   return closing.exec(source)?.index ?? source.length;
 }
 
-export function legacyResourceSpans(source: string, boardId: string): LegacyResourceSpan[] {
-  const spans: LegacyResourceSpan[] = [];
+export function htmlResourceSpans(source: string): HtmlResourceSpan[] {
+  const spans: HtmlResourceSpan[] = [];
   const tags =
     /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<![^<>]*>|<([A-Za-z][\w:-]*)(?=\s|\/?>)((?:"[^"]*"|'[^']*'|[^"'<>])*)>/dgu;
 
@@ -131,11 +122,11 @@ export function legacyResourceSpans(source: string, boardId: string): LegacyReso
       continue;
     }
 
-    addAttributes(spans, source, boardId, tag, start, token[2] ?? '');
+    addAttributes(spans, source, tag, start, token[2] ?? '');
     if (rawTextElements.has(tag)) {
       const end = textEnd(source, tag, tags.lastIndex);
       if (tag === 'style') {
-        addStyle(spans, source, boardId, tags.lastIndex, end);
+        addStyle(spans, source, tags.lastIndex, end);
       }
       tags.lastIndex = end;
     }

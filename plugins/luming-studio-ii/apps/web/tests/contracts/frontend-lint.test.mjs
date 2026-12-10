@@ -35,6 +35,14 @@ const htmlSurface = 'src/surfaces/html-page/HtmlPageSurface.tsx';
 const htmlPreview = 'src/surfaces/html-page/HtmlPagePreview.tsx';
 const htmlData = 'src/data/html-pages/client.ts';
 const htmlProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
+const workbook = 'src/surfaces/workbook/WorkbookSurface.tsx';
+const workbookEditor = 'src/surfaces/workbook/WorkbookEditor.tsx';
+const workbookChartPlot = 'src/surfaces/workbook/WorkbookChartPlot.tsx';
+const workbookNative = 'src/data/workbooks/native.ts';
+const workbookProtocol = '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
+const workbookData = 'src/data/workbooks/protocol.ts';
+const downloadData = 'src/data/html-pages/download.ts';
+const previewProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';
 const embeddedMarkup = 'frontend/embedded-markup';
 const appShell = 'src/app/shell/AppShell.tsx';
 const operationNotice = 'src/app/shell/operation-notice/OperationNoticeSlot.tsx';
@@ -117,6 +125,52 @@ const accepted = [
     "import { buildPreview } from '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';",
   ],
   [htmlData, `import { HtmlPageService } from '${htmlProtocol}';`],
+  [
+    routes,
+    "import { WorkbookPage } from '../pages/workbook/index.js';\n" +
+      actualPages.replace(
+        'workbench: WorkbenchPage',
+        'workbench: WorkbenchPage, workbook: WorkbookPage',
+      ),
+  ],
+  [workbook, "import type { WorkbookService } from '../../data/workbooks/index.js';"],
+  [workbook, "import { readNativeWorkbook } from '../../data/workbooks/editor.js';"],
+  [
+    'src/surfaces/workbook/use-workbook-save.ts',
+    "import { replaceFromNativeWorkbook } from '../../data/workbooks/editor.js';",
+  ],
+  [workbookEditor, "import { Workbook } from '@fortune-sheet/react';"],
+  [workbookEditor, "import '@fortune-sheet/react/dist/index.css';"],
+  [workbookEditor, "import type { Sheet } from '@fortune-sheet/core';"],
+  [
+    workbookEditor,
+    "import { readNativeCellValue, renameFormulaSheetReferences } from '../../data/workbooks/editor.js';",
+  ],
+  [
+    'src/data/workbooks/editor.ts',
+    "import { renameFormulaSheetReferences } from '@codexworkbench/luming-studio-ii-contracts/workbooks/formula-references';",
+  ],
+  [workbookNative, "import { update, type Sheet } from '@fortune-sheet/core';"],
+  [
+    'src/data/workbooks/native-metadata.ts',
+    "import type { SheetConfig } from '@fortune-sheet/core';",
+  ],
+  [workbookChartPlot, "import { BarChart } from 'echarts/charts';"],
+  [workbookData, `import { WorkbookService } from '${workbookProtocol}';`],
+  [
+    workbook,
+    "import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';",
+  ],
+  [
+    htmlSurface,
+    "import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';",
+  ],
+  [downloadData, `import { buildHtmlDownload } from '${previewProtocol}';`],
+  [
+    workbenchTags,
+    "import { catalogWorkSummary, catalogWorkId } from '../../data/catalog/index.js';",
+  ],
+  [recycleBin, "import { catalogWorkSummary, catalogWorkKey } from '../../data/catalog/index.js';"],
   ['src/app/main.tsx', "import { createHtmlPageService } from '../data/html-pages/index.js';"],
   [htmlPreview, 'frame.contentWindow.postMessage(area, origin, [port]);'],
   ['src/platform/browser/vector-region.ts', 'const view = frame.contentWindow;'],
@@ -420,6 +474,137 @@ const rejected = [
     htmlSurface,
     'fetch(path);',
     'no-restricted-globals',
+  ],
+  [
+    'the workbook Surface using a private data module',
+    workbook,
+    "import type { WorkbookService } from '../../data/workbooks/contracts.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook Surface constructing its data adapter',
+    workbook,
+    "import { createWorkbookService } from '../../data/workbooks/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the application eagerly loading the workbook editor data entry',
+    'src/app/StudioApp.tsx',
+    "import { buildNativeWorkbook } from '../data/workbooks/editor.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook editor bypassing the dedicated save hook',
+    workbookEditor,
+    "import { replaceFromNativeWorkbook } from '../../data/workbooks/editor.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook editor importing a shared formula helper outside its data adapter',
+    workbookEditor,
+    "import { renameFormulaSheetReferences } from '@codexworkbench/luming-studio-ii-contracts/workbooks/formula-references';",
+    boundary,
+    'protocol',
+  ],
+  [
+    'the workbook Surface using catalog identity helpers',
+    workbook,
+    "import { catalogWorkKey } from '../../data/catalog/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook Surface importing generated Protobuf',
+    workbook,
+    `import { WorkbookService } from '${workbookProtocol}';`,
+    boundary,
+    'protocol',
+  ],
+  [
+    'the workbook Surface loading the sheet library directly',
+    workbook,
+    "import { Workbook } from '@fortune-sheet/react';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the sheet editor using workbook engine internals',
+    workbookEditor,
+    "import { update } from '@fortune-sheet/core';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook data adapter bypassing its named format entry',
+    workbookNative,
+    "import * as fortune from '@fortune-sheet/core';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook metadata mapper loading the sheet engine',
+    'src/data/workbooks/native-metadata.ts',
+    "import { update } from '@fortune-sheet/core';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the sheet editor importing the chart library',
+    workbookEditor,
+    "import { BarChart } from 'echarts/charts';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the chart plot importing the unrestricted chart bundle',
+    workbookChartPlot,
+    "import * as echarts from 'echarts';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'a second workbook module importing generated Protobuf',
+    'src/data/workbooks/contracts.ts',
+    `import { WorkbookService } from '${workbookProtocol}';`,
+    boundary,
+    'protocol',
+  ],
+  [
+    'the HTML export adapter importing the preview builder',
+    downloadData,
+    `import { buildPreview } from '${previewProtocol}';`,
+    boundary,
+    'protocol',
+  ],
+  [
+    'the workbook Surface making a network request',
+    workbook,
+    'fetch(path);',
+    'no-restricted-globals',
+  ],
+  [
+    'the workbook Surface opening a browser download itself',
+    workbook,
+    'URL.createObjectURL(blob);',
+    'base/no-browser-io',
+  ],
+  [
+    'a workbook child bypassing the owner of the download action',
+    'src/surfaces/workbook/WorkbookGrid.tsx',
+    "import { downloadWork } from '../../data/work-download/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'the workbook Surface reusing the HTML source builder',
+    workbook,
+    `import { buildHtmlDownload } from '${previewProtocol}';`,
+    boundary,
+    'protocol',
   ],
   [
     'the HTML page Surface reading a file directly',

@@ -25,7 +25,7 @@ export function RecycleFolderPurge({
   const description =
     counts &&
     (batch.recursive
-      ? `将永久删除此文件夹，以及 ${counts.folders} 个子文件夹、${counts.boards} 幅白板和 ${counts.htmlPages} 个 HTML 页面。`
+      ? `将永久删除此文件夹，以及 ${counts.folders} 个子文件夹、${counts.boards} 幅白板和 ${counts.htmlPages} 个 HTML 页面${counts.workbooks ? `、${counts.workbooks} 本工作簿` : ''}。`
       : '该文件夹已解散。仅删除恢复记录，已移出的作品会保留。');
 
   function handleDismiss(reason: DialogCloseReason) {

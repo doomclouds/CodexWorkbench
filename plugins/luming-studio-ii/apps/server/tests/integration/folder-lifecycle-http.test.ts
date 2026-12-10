@@ -8,6 +8,10 @@ import {
   HtmlPageService,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
 import { expect, test } from 'vitest';
+import {
+  WorkbookLifecycleAction,
+  WorkbookService,
+} from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { callWhiteboard, sendWhiteboardRequest } from '../support/whiteboard-client.js';
 import {
   emulateFolderBatchesBeforeOrigins,
@@ -111,11 +115,48 @@ async function listFolder(folderId: string) {
   const { items, path } = await callWhiteboard(server.address, actor, catalog.listFolder, {
     folderId,
     includeHtmlPages: true,
+    includeWorkbooks: true,
     pageSize: 20,
   });
 
   return { items: items.map(({ item }) => item), path: path.map((folder) => folder.folderId) };
 }
+
+test('工作簿随文件夹提升、恢复和回收，永久删除仅影响该批作品', async () => {
+  const projectId = await createProject();
+  const folderId = 'protocol-handbook';
+  await createFolder(folderId, projectId);
+  const methods = WorkbookService.method;
+  const { workbook } = await callWhiteboard(server.address, actor, methods.createWorkbook, {
+    commandId: 'create-protocol-workbook',
+    title: 'Protocol',
+    projectId,
+    folderId,
+  });
+  assert.ok(workbook);
+  const target = { workbookId: workbook.workbookId };
+  const load = () => callWhiteboard(server.address, actor, methods.getWorkbook, target);
+  expect((await previewFolder(folderId)).direct?.workbooks).toBe(1);
+  const lifted = await deleteFolder(folderId, false);
+  expect((await load()).workbook?.folderId).toBe(projectId);
+  await restoreFolder(lifted.batch.batchId);
+  expect((await load()).workbook?.folderId).toBe(folderId);
+
+  const { version } = await previewFolder(folderId);
+  const { batch } = await callWhiteboard(server.address, actor, catalog.deleteFolder, {
+    folderId,
+    recursive: true,
+    expectedVersion: version,
+    commandId: 'recycle-protocol-workbook',
+  });
+  assert.ok(batch);
+  expect(batch.counts?.workbooks).toBe(1);
+  expect((await previewFolderPurge(batch.batchId)).counts?.workbooks).toBe(1);
+  expect((await purgeFolder(batch.batchId)).receipt?.counts?.workbooks).toBe(1);
+  expect(
+    (await sendWhiteboardRequest(server.address, actor, methods.getWorkbook, target)).status,
+  ).toBe(404);
+});
 
 async function trashIds(projectId: string) {
   const { items } = await callWhiteboard(server.address, actor, catalog.listWorks, {
@@ -131,6 +172,8 @@ async function trashIds(projectId: string) {
           return [item.value.boardId];
         case 'htmlPage':
           return [item.value.pageId];
+        case 'workbook':
+          return [item.value.workbookId];
         case undefined:
           return [];
       }
@@ -891,13 +934,25 @@ test.each([
   ['board', true],
   ['htmlPage', false],
   ['htmlPage', true],
+  ['workbook', false],
+  ['workbook', true],
 ] as const)(
   'restores a dissolved folder after its lifted %s independently returns from a purged parent (recursive: %s)',
   async (kind, recursive) => {
     const projectId = await createProject();
     await createFolder('parent', projectId);
     await createFolder('leaf', 'parent');
-    const createMember = { folder: createFolder, board: createBoard, htmlPage: createPage }[kind];
+    const createMember = {
+      folder: createFolder,
+      board: createBoard,
+      htmlPage: createPage,
+      workbook: (id: string, folderId: string) =>
+        callWhiteboard(server.address, actor, WorkbookService.method.createWorkbook, {
+          commandId: id,
+          title: id,
+          folderId,
+        }),
+    }[kind];
     await createMember('lifted', 'leaf');
 
     const leaf = (await deleteFolder('leaf', false)).batch;
@@ -931,6 +986,8 @@ function itemIdentity(item: ListedFolderItem) {
       return { boardId: item.value.boardId };
     case 'htmlPage':
       return { pageId: item.value.pageId };
+    case 'workbook':
+      return { workbookId: item.value.workbookId };
   }
 }
 
@@ -959,6 +1016,24 @@ async function recycleLiftedMember(lifted: ListedFolderItem) {
         });
         expect(result.receipt?.outcome.case).toBe('changed');
       };
+    }
+    case 'workbook': {
+      const { workbookId, entryVersion } = lifted.value;
+      const { manageWorkbook } = WorkbookService.method;
+      const { workbook } = await callWhiteboard(server.address, actor, manageWorkbook, {
+        workbookId,
+        expectedEntryVersion: entryVersion,
+        commandId: 'trash-lifted-workbook',
+        operation: { case: 'lifecycle', value: WorkbookLifecycleAction.TRASH },
+      });
+      assert.ok(workbook);
+      return () =>
+        callWhiteboard(server.address, actor, manageWorkbook, {
+          workbookId,
+          expectedEntryVersion: workbook.entryVersion,
+          commandId: 'restore-lifted-workbook',
+          operation: { case: 'lifecycle', value: WorkbookLifecycleAction.RESTORE },
+        });
     }
     case 'htmlPage': {
       const { pageId, entryVersion } = lifted.value;

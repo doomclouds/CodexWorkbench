@@ -308,7 +308,7 @@ export function MoveWorkDialog({
   restoreFocus,
 }: Omit<FolderDialogProps, 'onSaved'> & {
   readonly title: string;
-  readonly workType: '白板' | 'HTML 页面';
+  readonly workType: '白板' | 'HTML 页面' | '表格工作簿';
   readonly initialFolderId?: string;
   readonly projectId?: string;
   readonly busy: boolean;
@@ -338,7 +338,7 @@ export function MoveWorkDialog({
     <div className="studio-workbench-rename-dialog">
       <Dialog
         open
-        title={workType === '白板' ? '移动白板' : '移动 HTML 页面'}
+        title={workType === 'HTML 页面' ? '移动 HTML 页面' : '移动' + workType}
         description={'选择「' + title + '」的目标文件夹。'}
         closeLabel="关闭弹窗"
         restoreFocus={restoreFocus}

@@ -59,7 +59,7 @@
 .html-document {
   transform-origin: top left;
 }
-.html-controls button:not(:where(.work-note-tools button)),
+.html-controls button:not(:where(.work-note-tools button, .work-export button)),
 .html-menu button {
   display: inline-flex;
   align-items: center;
@@ -77,14 +77,16 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.html-controls button:not(:where(.work-note-tools button)):hover,
-.html-controls button:not(:where(.work-note-tools button))[aria-expanded='true'],
-.html-controls button:not(:where(.work-note-tools button))[aria-pressed='true'],
+.html-controls button:not(:where(.work-note-tools button, .work-export button)):hover,
+.html-controls
+  button:not(:where(.work-note-tools button, .work-export button))[aria-expanded='true'],
+.html-controls
+  button:not(:where(.work-note-tools button, .work-export button))[aria-pressed='true'],
 .html-menu button:hover,
 .html-menu button[aria-pressed='true'] {
   background: var(--board-chrome-hover, #f1f3f4);
 }
-.html-controls button:not(:where(.work-note-tools button)):focus-visible,
+.html-controls button:not(:where(.work-note-tools button, .work-export button)):focus-visible,
 .html-menu button:focus-visible {
   outline: 2px solid var(--studio-ui-focus, Highlight);
 }
@@ -119,7 +121,7 @@
   .html-controls .html-wide {
     display: none;
   }
-  .html-controls button:not(:where(.work-note-tools button)) {
+  .html-controls button:not(:where(.work-note-tools button, .work-export button)) {
     min-width: 32px;
     padding: 0 4px;
     height: 34px;

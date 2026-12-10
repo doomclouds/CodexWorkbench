@@ -1,5 +1,7 @@
+import { catalogWorkId, catalogWorkKey, catalogWorkSummary } from '../../data/catalog/index.js';
 import type {
   CatalogHtmlPageActions,
+  CatalogWorkbookActions,
   CatalogListRequest,
   CatalogManagementReceipt,
   CatalogManagementService,
@@ -44,12 +46,12 @@ const rejectionCopy = new Map<string, string>([
 
 export function toRecycleTarget(work: CatalogWorkItem): RecycleTarget {
   const { kind } = work;
-  const entry = kind === 'board' ? work.board : work.page;
-  const id = kind === 'board' ? work.board.boardId : work.page.pageId;
+  const entry = catalogWorkSummary(work);
+  const id = catalogWorkId(work);
   return {
     kind,
     id,
-    key: kind + ':' + id,
+    key: catalogWorkKey(work),
     expectedEntryVersion: entry.entryVersion,
     title: entry.title,
     projectName: entry.projectName,
@@ -64,7 +66,7 @@ export async function readRecycleWorks(
   request: CatalogListRequest,
   signal: AbortSignal,
 ): Promise<CatalogWorkPage> {
-  if (includeHtmlPages && management.listTrashedWorks) {
+  if ((includeHtmlPages || request.includeWorkbooks) && management.listTrashedWorks) {
     return management.listTrashedWorks(request, signal);
   }
 
@@ -110,6 +112,7 @@ export async function collectPurgeScope(
   management: CatalogManagementService,
   includeHtmlPages: boolean,
   signal: AbortSignal,
+  includeWorkbooks = false,
 ) {
   const targets = new Map<string, RecycleTarget>();
   const cursors = new Set<string>();
@@ -120,7 +123,13 @@ export async function collectPurgeScope(
     const page = await readRecycleWorks(
       management,
       includeHtmlPages,
-      { query: '', order: 'recent', pageSize: batchSize, cursor },
+      {
+        query: '',
+        order: 'recent',
+        pageSize: batchSize,
+        cursor,
+        ...(includeWorkbooks && { includeWorkbooks }),
+      },
       signal,
     );
 
@@ -203,13 +212,28 @@ async function purgeWhiteboards(
   }
 }
 
-export async function manageRecycledHtmlPage(
+export async function manageRecycledDocument(
   htmlPages: CatalogHtmlPageActions | undefined,
   target: RecycleTarget,
   commandId: string,
   kind: 'restore' | 'purge',
   signal: AbortSignal,
+  workbooks?: CatalogWorkbookActions,
 ) {
+  const { expectedEntryVersion } = target;
+  const operation = { kind };
+  if (target.kind === 'workbook') {
+    if (!workbooks) {
+      throw new Error('表格工作簿操作不可用。');
+    }
+
+    await workbooks.manage(
+      { workbookId: target.id, commandId, expectedEntryVersion, operation },
+      signal,
+    );
+
+    return;
+  }
   if (!htmlPages) {
     throw new Error('HTML 页面操作不可用。');
   }
@@ -218,8 +242,8 @@ export async function manageRecycledHtmlPage(
     {
       pageId: target.id,
       commandId,
-      expectedEntryVersion: target.expectedEntryVersion,
-      operation: { kind },
+      expectedEntryVersion,
+      operation,
     },
     signal,
   );
@@ -231,15 +255,23 @@ export async function purgeRecycleTargets(
   targets: readonly RecycleTarget[],
   createCommandId: () => string,
   signal: AbortSignal,
+  workbooks?: CatalogWorkbookActions,
 ) {
   const feedback: PurgeFeedback = { deleted: [], failures: [] };
   const boards = targets.filter(({ kind }) => kind === 'board');
   await purgeWhiteboards(feedback, management, boards, createCommandId, signal);
   for (const target of targets) {
-    if (target.kind === 'htmlPage') {
+    if (target.kind !== 'board') {
       signal.throwIfAborted();
       try {
-        await manageRecycledHtmlPage(htmlPages, target, createCommandId(), 'purge', signal);
+        await manageRecycledDocument(
+          htmlPages,
+          target,
+          createCommandId(),
+          'purge',
+          signal,
+          workbooks,
+        );
         feedback.deleted.push(target.key);
       } catch (cause) {
         signal.throwIfAborted();

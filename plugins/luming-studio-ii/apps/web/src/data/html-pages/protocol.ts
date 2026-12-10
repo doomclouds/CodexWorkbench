@@ -15,6 +15,7 @@ import type {
   HtmlPageService,
   HtmlPageSnapshot,
 } from './contracts.js';
+import { createHtmlPageDownload, type ReadHtmlPageAsset } from './download.js';
 
 function readEntry(entry: WireSnapshot['entry']): HtmlPageEntry {
   if (!entry?.pageId || entry.entryVersion === undefined || entry.updatedAtMillis === undefined) {
@@ -117,7 +118,10 @@ function operationInput(
   }
 }
 
-export function createHtmlPageService(post: HtmlPagePost): HtmlPageService {
+export function createHtmlPageService(
+  post: HtmlPagePost,
+  readAsset?: ReadHtmlPageAsset,
+): HtmlPageService {
   const method = wireService.method;
 
   async function request<Input extends DescMessage, Output extends DescMessage>(
@@ -132,6 +136,18 @@ export function createHtmlPageService(post: HtmlPagePost): HtmlPageService {
   }
 
   return {
+    async exportHtml(input, signal) {
+      const { page } = await request(method.getHtmlPage, input, signal);
+      const snapshot = readSnapshot(page);
+      if (snapshot.entry.pageId !== input.pageId || snapshot.revision !== input.revision) {
+        throw new Error('读取的 HTML 页面版本与下载请求不符。');
+      }
+      if (snapshot.starter) {
+        throw new Error('请先保存 HTML 页面，再下载。');
+      }
+
+      return createHtmlPageDownload(snapshot, readAsset, signal);
+    },
     async getThumbnail(input, signal) {
       const { png } = await request(method.getHtmlPageThumbnail, input, signal);
       if (!png.length) {

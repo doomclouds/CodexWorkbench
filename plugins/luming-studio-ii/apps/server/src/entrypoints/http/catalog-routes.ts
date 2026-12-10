@@ -225,6 +225,7 @@ export function createCatalogRoutes(
         projectId: request.projectId,
         unassignedOnly: request.unassignedOnly,
         kinds: request.kinds.map(catalogWorkKind),
+        includeWorkbooks: request.includeWorkbooks,
         purposeIds: request.purposeIds.length ? request.purposeIds : undefined,
         tagFilter: readTagFilter(request.tagFilter),
       });

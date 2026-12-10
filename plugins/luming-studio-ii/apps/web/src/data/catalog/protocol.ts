@@ -1,3 +1,4 @@
+import { catalogWorkKey } from './work-identities.js';
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import type { DescMessage, DescMethodUnary, MessageInitShape } from '@bufbuild/protobuf';
 import {
@@ -12,6 +13,7 @@ import {
   type DeletedCatalogFolder as WireDeletedFolder,
   type CatalogFolderItem as WireFolderItem,
   type CatalogHtmlPageSummary as WireHtmlPageSummary,
+  type CatalogWorkbookSummary as WireWorkbookSummary,
   type CatalogPurpose as WirePurpose,
   type CatalogWorkItem as WireWorkItem,
   type CatalogCommandReceipt,
@@ -139,7 +141,7 @@ function readHtmlPage({
   projectId,
   projectName,
   purposes,
-}: WireHtmlPageSummary): CatalogHtmlPageSummary {
+}: Omit<WireHtmlPageSummary, '$typeName'>): CatalogHtmlPageSummary {
   if (!pageId.trim() || entryVersion === undefined) {
     throw new Error('目录响应缺少 HTML 页面资料。');
   }
@@ -157,12 +159,19 @@ function readHtmlPage({
   };
 }
 
+function readWorkbook({ workbookId, ...value }: WireWorkbookSummary) {
+  const { pageId, ...summary } = readHtmlPage({ ...value, pageId: workbookId });
+  return { ...summary, workbookId: pageId };
+}
+
 function readWorkItem({ item, trashedAtMillis }: WireWorkItem): CatalogWorkItem {
   switch (item.case) {
     case 'board':
       return { kind: 'board', board: readBoard(item.value), trashedAtMillis };
     case 'htmlPage':
       return { kind: 'htmlPage', page: readHtmlPage(item.value), trashedAtMillis };
+    case 'workbook':
+      return { kind: 'workbook', workbook: readWorkbook(item.value), trashedAtMillis };
     case undefined:
       throw new Error('目录响应缺少作品资料。');
   }
@@ -197,8 +206,7 @@ export async function listCatalogWorks(
   const seen = new Set<string>();
   const works = items.map((record) => {
     const work = readWorkItem(record);
-    const id = work.kind === 'board' ? work.board.boardId : work.page.pageId;
-    const key = work.kind + ':' + id;
+    const key = catalogWorkKey(work);
     if (seen.has(key) || (work.trashedAtMillis !== undefined) !== trashed) {
       throw new Error('目录响应包含重复或状态不符的作品。');
     }
@@ -333,6 +341,8 @@ function readFolderItem({ item, hasChildFolders }: WireFolderItem): CatalogFolde
       return { kind: 'board', board: readBoard(item.value) };
     case 'htmlPage':
       return { kind: 'htmlPage', page: readHtmlPage(item.value) };
+    case 'workbook':
+      return { kind: 'workbook', workbook: readWorkbook(item.value) };
     case undefined:
       throw new Error('目录响应缺少目录项。');
   }
@@ -470,7 +480,11 @@ const purposeActions = {
   retire: CatalogPurposeAction.RETIRE,
   undoRetire: CatalogPurposeAction.UNDO_RETIRE,
 } satisfies Record<CatalogPurposeInput['action'], CatalogPurposeAction>;
-const workKinds = { board: CatalogWorkKind.WHITEBOARD, htmlPage: CatalogWorkKind.HTML_PAGE };
+const workKinds = {
+  board: CatalogWorkKind.WHITEBOARD,
+  htmlPage: CatalogWorkKind.HTML_PAGE,
+  workbook: CatalogWorkKind.WORKBOOK,
+};
 
 function createProjectService(post: CatalogPost): CatalogProjectService {
   return {

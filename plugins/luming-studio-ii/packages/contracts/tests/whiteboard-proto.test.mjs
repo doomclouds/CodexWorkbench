@@ -327,6 +327,10 @@ test('declares the request, response and streaming direction of every Studio RPC
         'GetSvgPreviews',
       ],
     ],
+    [
+      'WorkbookService',
+      ['CreateWorkbook', 'GetWorkbook', 'ReadWorkbookRange', 'FindWorkbookCells', 'UpdateWorkbook', 'ManageWorkbook', 'ExportWorkbook'],
+    ],
   ]);
   assert.deepEqual(services.map(({ name }) => name).sort(), [...methodsByService.keys()]);
   const whiteboard = services.find(({ name }) => name === 'WhiteboardService');
