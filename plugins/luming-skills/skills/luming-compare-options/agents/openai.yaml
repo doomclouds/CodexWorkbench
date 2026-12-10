@@ -1,6 +1,6 @@
 interface:
   display_name: "Luming · 多方案比较"
-  short_description: "用同一场景比较几种可行做法，说明操作结果、实现代价和推荐理由"
-  default_prompt: "请用 $luming-compare-options 比较这个问题的几种可行做法，给出适合我们现状的推荐和理由。"
+  short_description: "对照竞品或跨领域的相似功能，比较可行方案的结果与代价并给出推荐"
+  default_prompt: "请用 $luming-compare-options 查查同类竞品或其他领域的软件怎样解决这个问题，用同一个场景对照我们的选项，说明推荐哪一种和理由。"
 policy:
   allow_implicit_invocation: false
