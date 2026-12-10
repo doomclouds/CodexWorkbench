@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 像架构大师一样思考"
+  short_description: "从真实场景找到关键约束，推演不同模块边界的代价，给出能验证的设计判断"
+  default_prompt: "请用 $luming-think-like-an-architect 像架构大师一样思考这个问题：哪条约束决定了设计？你建议怎样划分职责，付出什么代价，怎么验证？"
+policy:
+  allow_implicit_invocation: false
