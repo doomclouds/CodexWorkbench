@@ -119,7 +119,7 @@ export async function startManagedWorkbook(runtimeDirectory, directory) {
     await callTool("artifact_list", { query: "workbook-fixture-probe" });
     const service = await managedService(directory);
     assert.ok(service, "The MCP server must start the fixture's isolated backend.");
-    return { ...service, callTool, panel, close };
+    return { ...service, callTool, rawTool, panel, close };
   } catch (error) {
     await close();
     const detail = Buffer.concat(diagnostics).toString("utf8").slice(-3000);

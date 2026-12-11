@@ -6,14 +6,17 @@ import type {
 import type { SqliteConnection } from '../../platform/index.js';
 import { readFolder, readFolderPath } from './folder-storage.js';
 
-export type FolderWorkKind = 'board' | 'htmlPage' | 'workbook';
+const workKinds = ['board', 'htmlPage', 'workbook', 'document'] as const;
+
+export type FolderWorkKind = (typeof workKinds)[number];
 
 export function folderWorkKind(value: unknown): FolderWorkKind {
-  if (value !== 'board' && value !== 'htmlPage' && value !== 'workbook') {
+  const kind = workKinds.find((candidate) => candidate === value);
+  if (!kind) {
     throw new TypeError('Invalid work kind in folder.');
   }
 
-  return value;
+  return kind;
 }
 
 export function storedString(value: unknown): string {
@@ -43,7 +46,9 @@ interface WorkPlacement {
 }
 
 function counts(folderCount: number, works: readonly WorkPlacement[]): FolderContentCounts {
+  const documents = works.filter((work) => work.kind === 'document').length;
   return {
+    ...(documents > 0 && { documents }),
     folders: folderCount,
     boards: works.filter((w) => w.kind === 'board').length,
     htmlPages: works.filter((w) => w.kind === 'htmlPage').length,
@@ -95,6 +100,10 @@ export function folderImpact(
     SELECT 'workbook',w.workbook_id,w.folder_id,1
     FROM workbooks w JOIN tree USING(folder_id)
     WHERE w.owner_actor_id=$actor AND w.trashed_at_millis IS NULL
+    UNION ALL
+    SELECT 'document',d.document_id,d.folder_id,1
+    FROM documents d JOIN tree USING(folder_id)
+    WHERE d.owner_actor_id=$actor AND d.trashed_at_millis IS NULL
     ORDER BY kind,work_id`,
     )
     .all(args);

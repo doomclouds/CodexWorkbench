@@ -1,6 +1,7 @@
 import { expect, test as base } from "@playwright/test";
 import { createBoardFixtures } from "./board-fixtures.mjs";
 import { seedBoards } from "./boards.mjs";
+import { createDocumentWorkFixtures } from "./document-work.mjs";
 import { recordVersionMoves } from "./history-topbar.mjs";
 import { createHtmlPageFixtures } from "./html-page.mjs";
 import { createWorkbookFixtures } from "./managed-workbook.mjs";
@@ -17,6 +18,11 @@ import { registerTopbarOverlayRuntime } from "./topbar-overlays.mjs";
 import { registerWorkbenchLinkRuntime } from "./workbench-link.mjs";
 import { registerWorkbenchMcpHost } from "./workbench-mcp-host.mjs";
 
+export {
+  readCreateWorkState,
+  readPressedWorkKind,
+  readWorkKindPalette,
+} from "./work-kind-colors.mjs";
 export { workbenchLinkProbe } from "./workbench-link.mjs";
 export { openWorkbenchMcpHost } from "./workbench-mcp-host.mjs";
 export { observeWorkbenchCatalog, trackWorkbenchCard } from "./workbench-live.mjs";
@@ -43,6 +49,14 @@ export { htmlPageFrame } from "./html-page.mjs";
 export { handbookHtml, protocolHandbook } from "./protocol-handbook.mjs";
 export { openOfflineHtml, readWorkbookDownload } from "./work-download.mjs";
 export {
+  dragDocumentSource,
+  hoverDocumentContextBlock,
+  readDocumentCover,
+  readDocumentContextFeedback,
+  readDocumentWorkDownload,
+  writeAndSelectDocumentParagraph,
+} from "./document-work.mjs";
+export {
   dragWorkbookCellScrollbar,
   readWorkbookCellScroll,
   wheelWorkbookCell,
@@ -57,6 +71,8 @@ export {
   clickWorkbookOptionTrailingEdge,
   copyWorkbookSelection,
   dragLedgerCells,
+  hoverLedgerCell,
+  hoverSelectedWorkbookCell,
   dragWorkbookChart,
   filterWorkbookColumn,
   findWorkbookCell,
@@ -73,6 +89,7 @@ export {
   readWorkbookControlPaint,
   readWorkbookInlineEditor,
   readWorkbookContextFocus,
+  readWorkbookContextFeedback,
   readWorkbookContextPlacement,
   readWorkbookChartLayout,
   readSelectedCellWidth,
@@ -118,7 +135,7 @@ export const test = base.extend({
     const runtime = await launchStudio(edition, {
       agentSuggestions: spec.endsWith("/whiteboard-topbar/overlays.spec.mjs"),
       managed:
-        /\/workbench\/(?:workbook(?:-title|-wrap|-cell-scroll|-context|-history|-html-export)?|html-context)\.spec\.mjs$/u.test(
+        /\/workbench\/(?:document-work|kind-colors|workbook(?:-title|-wrap|-cell-scroll|-context|-history|-html-export)?|html-context)\.spec\.mjs$/u.test(
           spec,
         ),
     });
@@ -131,6 +148,7 @@ export const test = base.extend({
           workbenchTitle,
           workbenchBackLabel: "返回 " + workbenchTitle,
           ...createBoardFixtures(edition, runtime),
+          ...createDocumentWorkFixtures(runtime),
           ...createHtmlPageFixtures(runtime),
           ...createWorkbookFixtures(runtime),
           seedBoards: (descriptors) => seedBoards(edition, runtime, descriptors),

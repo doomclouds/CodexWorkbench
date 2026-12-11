@@ -9,6 +9,7 @@ export interface CatalogFolderListRequest {
   readonly folderId?: string;
   readonly includeHtmlPages?: boolean;
   readonly includeWorkbooks?: boolean;
+  readonly includeDocuments?: boolean;
   readonly pageSize: number;
   readonly offset?: number;
 }
@@ -81,6 +82,7 @@ export function listFolder(
     ...(request.projectId !== undefined && { projectId: requireFolderId(request.projectId) }),
     ...(request.includeHtmlPages && { includeHtmlPages: true }),
     ...(request.includeWorkbooks && { includeWorkbooks: true }),
+    ...(request.includeDocuments && { includeDocuments: true }),
     limit: pageSize + 1,
     offset,
   });

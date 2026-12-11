@@ -42,6 +42,31 @@
   transform: translateX(-50%);
 }
 
-.workbook-editor[data-context-selecting='true'] .fortune-cell-area {
-  cursor: crosshair;
+.workbook-editor[data-context-selecting='true'] :is(.fortune-cell-area, .fortune-sheet-canvas),
+.workbook-editor[data-context-selecting='true'] .fortune-cell-area * {
+  cursor: var(--studio-comment-cursor, pointer) !important;
+}
+
+.workbook-context-target {
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  border: 2px solid var(--studio-pick-border);
+  background: var(--studio-pick-fill);
+  box-shadow: var(--studio-pick-ring);
+  pointer-events: none;
+}
+
+.workbook-context-target__label {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.3rem;
+  background: var(--studio-pick-label-bg);
+  color: var(--studio-pick-label-ink);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  transform: translateY(-100%);
 }

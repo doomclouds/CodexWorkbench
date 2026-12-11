@@ -256,7 +256,22 @@ describe('Workbench management through the public Surface', () => {
 
       await chooseAction(host, managedBoard.title, '重命名');
       await enterTitle(host, ' 交付计划 ');
-      await click(host, '保存');
+      const name = host.querySelector('dialog[open] input');
+      expect(name).not.toBeNull();
+      expect(host.querySelector('dialog[open] form')).toBeNull();
+      await act(async () => {
+        name?.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            isComposing: true,
+          }),
+        );
+      });
+      expect(fixture.commands).toHaveLength(0);
+      await act(async () => {
+        name?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      });
       expect(fixture.commands[0]).toMatchObject({
         boardId: managedBoard.boardId,
         expectedEntryVersion: 4n,

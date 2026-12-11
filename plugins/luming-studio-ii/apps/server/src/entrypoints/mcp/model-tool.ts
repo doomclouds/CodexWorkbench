@@ -49,17 +49,17 @@ function responseError(status: number): BridgeError {
     case 400:
     case 415:
     case 422:
-      return new BridgeError('INVALID_ARGUMENT', '白板服务无法处理这组参数。');
+      return new BridgeError('INVALID_ARGUMENT', 'Studio II 服务无法处理这组参数。');
     case 403:
-      return new BridgeError('FORBIDDEN', '当前身份无权访问白板或执行此操作。');
+      return new BridgeError('FORBIDDEN', '当前身份无权访问该作品或执行此操作。');
     case 404:
-      return new BridgeError('NOT_FOUND', '未找到指定的白板、对象或资源。');
+      return new BridgeError('NOT_FOUND', '未找到指定的作品、对象或资源。');
     case 409:
-      return new BridgeError('CONFLICT', '白板状态已变化，请读取当前版本并核对请求。');
+      return new BridgeError('CONFLICT', '作品状态已变化，请读取当前版本并核对请求。');
     case 413:
-      return tooLarge('发送给白板服务的请求超过限制。');
+      return tooLarge('发送给 Studio II 服务的请求超过限制。');
     default:
-      return new BridgeError('UNAVAILABLE', '当前无法从本机白板服务取得结果。');
+      return new BridgeError('UNAVAILABLE', '当前无法从本机 Studio II 服务取得结果。');
   }
 }
 
@@ -73,7 +73,7 @@ export async function readModelBytes(
   }
   if (Number(response.headers.get('content-length')) > maxBytes) {
     await response.body?.cancel();
-    throw tooLarge('白板返回超过单次读取限制，请缩小范围或分页。');
+    throw tooLarge('作品数据超过单次读取限制，请缩小范围或分页。');
   }
   if (!response.body) {
     return new Uint8Array();
@@ -87,7 +87,7 @@ export async function readModelBytes(
       size += part.value.byteLength;
       if (size > maxBytes) {
         await reader.cancel();
-        throw tooLarge('白板返回超过单次读取限制，请缩小范围或分页。');
+        throw tooLarge('作品数据超过单次读取限制，请缩小范围或分页。');
       }
 
       chunks.push(part.value);
@@ -133,7 +133,7 @@ export function modelToolFailure(error: unknown, report: ModelToolOptions['onErr
 
   report(error);
 
-  const message = '本机白板服务暂时不可用，请重新连接。';
+  const message = '本机 Studio II 服务暂时不可用，请重新连接。';
   return {
     isError: true,
     content: [{ type: 'text' as const, text: message }],

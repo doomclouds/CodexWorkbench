@@ -18,9 +18,9 @@ var __commonJS = (cb, mod) => function __require2() {
     throw mod = 0, e;
   }
 };
-var __export = (target2, all) => {
+var __export = (target3, all) => {
   for (var name3 in all)
-    __defProp(target2, name3, { get: all[name3], enumerable: true });
+    __defProp(target3, name3, { get: all[name3], enumerable: true });
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
@@ -30,12 +30,12 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
-var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+var __toESM = (mod, isNodeMode, target3) => (target3 = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
   // If the importer is in node compatibility mode or this is not an ESM
   // file that has been converted to a CommonJS file using a Babel-
   // compatible transform (i.e. "__esModule" has not been set), then set
   // "default" to the CommonJS "module.exports" for node compatibility.
-  isNodeMode || !mod || !mod.__esModule ? __defProp(target2, "default", { value: mod, enumerable: true }) : target2,
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target3, "default", { value: mod, enumerable: true }) : target3,
   mod
 ));
 
@@ -995,7 +995,7 @@ var require_jstat = __commonJS({
         jStat2.cols = function cols(arr) {
           return arr[0].length || 1;
         };
-        jStat2.dimensions = function dimensions(arr) {
+        jStat2.dimensions = function dimensions2(arr) {
           return {
             rows: jStat2.rows(arr),
             cols: jStat2.cols(arr)
@@ -13213,13 +13213,13 @@ var require_parser = __commonJS({
         throw new TypeError("Cannot call a class as a function");
       }
     }
-    function _defineProperties(target2, props) {
+    function _defineProperties(target3, props) {
       for (var i = 0; i < props.length; i++) {
         var descriptor = props[i];
         descriptor.enumerable = descriptor.enumerable || false;
         descriptor.configurable = true;
         if ("value" in descriptor) descriptor.writable = true;
-        Object.defineProperty(target2, descriptor.key, descriptor);
+        Object.defineProperty(target3, descriptor.key, descriptor);
       }
     }
     function _createClass(Constructor, protoProps, staticProps) {
@@ -14676,14 +14676,14 @@ var require_codegen = __commonJS({
         return replaceName(expr);
       if (!canOptimize(expr))
         return expr;
-      return new code_1._Code(expr._items.reduce((items, c) => {
+      return new code_1._Code(expr._items.reduce((items2, c) => {
         if (c instanceof code_1.Name)
           c = replaceName(c);
         if (c instanceof code_1._Code)
-          items.push(...c._items);
+          items2.push(...c._items);
         else
-          items.push(c);
-        return items;
+          items2.push(c);
+        return items2;
       }, []));
       function replaceName(n) {
         const c = constants2[n.str];
@@ -14841,7 +14841,7 @@ var require_util = __commonJS({
         mergeNames: (gen, from, to) => gen.if((0, codegen_1._)`${to} !== true && ${from} !== undefined`, () => gen.assign(to, (0, codegen_1._)`${from} === true ? true : ${to} > ${from} ? ${to} : ${from}`)),
         mergeToName: (gen, from, to) => gen.if((0, codegen_1._)`${to} !== true`, () => gen.assign(to, from === true ? true : (0, codegen_1._)`${to} > ${from} ? ${to} : ${from}`)),
         mergeValues: (from, to) => from === true ? true : Math.max(from, to),
-        resultToName: (gen, items) => gen.var("items", items)
+        resultToName: (gen, items2) => gen.var("items", items2)
       })
     };
     function evaluatedPropsToName(gen, ps) {
@@ -15349,13 +15349,13 @@ var require_defaults = __commonJS({
     var codegen_1 = require_codegen();
     var util_1 = require_util();
     function assignDefaults(it, ty) {
-      const { properties, items } = it.schema;
+      const { properties, items: items2 } = it.schema;
       if (ty === "object" && properties) {
         for (const key in properties) {
           assignDefault(it, key, properties[key].default);
         }
-      } else if (ty === "array" && Array.isArray(items)) {
-        items.forEach((sch, i) => assignDefault(it, i, sch.default));
+      } else if (ty === "array" && Array.isArray(items2)) {
+        items2.forEach((sch, i) => assignDefault(it, i, sch.default));
       }
     }
     exports.assignDefaults = assignDefaults;
@@ -16159,11 +16159,11 @@ var require_validate = __commonJS({
         gen.return((0, codegen_1._)`${names_1.default.errors} === 0`);
       }
     }
-    function assignEvaluated({ gen, evaluated, props, items }) {
+    function assignEvaluated({ gen, evaluated, props, items: items2 }) {
       if (props instanceof codegen_1.Name)
         gen.assign((0, codegen_1._)`${evaluated}.props`, props);
-      if (items instanceof codegen_1.Name)
-        gen.assign((0, codegen_1._)`${evaluated}.items`, items);
+      if (items2 instanceof codegen_1.Name)
+        gen.assign((0, codegen_1._)`${evaluated}.items`, items2);
     }
     function schemaKeywords(it, types, typeErrors, errsCount) {
       const { gen, schema, data, allErrors, opts, self } = it;
@@ -16626,12 +16626,12 @@ var require_compile = __commonJS({
           validate2.source = { validateName, validateCode, scopeValues: gen._values };
         }
         if (this.opts.unevaluated) {
-          const { props, items } = schemaCxt;
+          const { props, items: items2 } = schemaCxt;
           validate2.evaluated = {
             props: props instanceof codegen_1.Name ? void 0 : props,
-            items: items instanceof codegen_1.Name ? void 0 : items,
+            items: items2 instanceof codegen_1.Name ? void 0 : items2,
             dynamicProps: props instanceof codegen_1.Name,
-            dynamicItems: items instanceof codegen_1.Name
+            dynamicItems: items2 instanceof codegen_1.Name
           };
           if (validate2.source)
             validate2.source.evaluated = (0, codegen_1.stringify)(validate2.evaluated);
@@ -17583,58 +17583,58 @@ var require_fast_uri = __commonJS({
       return serialize2(resolved, schemelessOptions);
     }
     function resolveComponent(base, relative2, options, skipNormalization) {
-      const target2 = {};
+      const target3 = {};
       if (!skipNormalization) {
         base = parse4(serialize2(base, options), options);
         relative2 = parse4(serialize2(relative2, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative2.scheme) {
-        target2.scheme = relative2.scheme;
-        target2.userinfo = relative2.userinfo;
-        target2.host = relative2.host;
-        target2.port = relative2.port;
-        target2.path = removeDotSegments(relative2.path || "");
-        target2.query = relative2.query;
+        target3.scheme = relative2.scheme;
+        target3.userinfo = relative2.userinfo;
+        target3.host = relative2.host;
+        target3.port = relative2.port;
+        target3.path = removeDotSegments(relative2.path || "");
+        target3.query = relative2.query;
       } else {
         if (relative2.userinfo !== void 0 || relative2.host !== void 0 || relative2.port !== void 0) {
-          target2.userinfo = relative2.userinfo;
-          target2.host = relative2.host;
-          target2.port = relative2.port;
-          target2.path = removeDotSegments(relative2.path || "");
-          target2.query = relative2.query;
+          target3.userinfo = relative2.userinfo;
+          target3.host = relative2.host;
+          target3.port = relative2.port;
+          target3.path = removeDotSegments(relative2.path || "");
+          target3.query = relative2.query;
         } else {
           if (!relative2.path) {
-            target2.path = base.path;
+            target3.path = base.path;
             if (relative2.query !== void 0) {
-              target2.query = relative2.query;
+              target3.query = relative2.query;
             } else {
-              target2.query = base.query;
+              target3.query = base.query;
             }
           } else {
             if (relative2.path[0] === "/") {
-              target2.path = removeDotSegments(relative2.path);
+              target3.path = removeDotSegments(relative2.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target2.path = "/" + relative2.path;
+                target3.path = "/" + relative2.path;
               } else if (!base.path) {
-                target2.path = relative2.path;
+                target3.path = relative2.path;
               } else {
-                target2.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
+                target3.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
               }
-              target2.path = base.scheme === void 0 && !baseHasAuthority && target2.path[0] !== "/" ? removeDotSegmentsRelative(target2.path) : removeDotSegments(target2.path);
+              target3.path = base.scheme === void 0 && !baseHasAuthority && target3.path[0] !== "/" ? removeDotSegmentsRelative(target3.path) : removeDotSegments(target3.path);
             }
-            target2.query = relative2.query;
+            target3.query = relative2.query;
           }
-          target2.userinfo = base.userinfo;
-          target2.host = base.host;
-          target2.port = base.port;
+          target3.userinfo = base.userinfo;
+          target3.host = base.host;
+          target3.port = base.port;
         }
-        target2.scheme = base.scheme;
+        target3.scheme = base.scheme;
       }
-      target2.fragment = relative2.fragment;
-      return target2;
+      target3.fragment = relative2.fragment;
+      return target3;
     }
     function equal(uriA, uriB, options) {
       const normalizedA = normalizeComparableURI(uriA, options);
@@ -18697,8 +18697,8 @@ var require_ref = __commonJS({
               it.items = util_1.mergeEvaluated.items(gen, schEvaluated.items, it.items);
             }
           } else {
-            const items = gen.var("items", (0, codegen_1._)`${source2}.evaluated.items`);
-            it.items = util_1.mergeEvaluated.items(gen, items, it.items, codegen_1.Name);
+            const items2 = gen.var("items", (0, codegen_1._)`${source2}.evaluated.items`);
+            it.items = util_1.mergeEvaluated.items(gen, items2, it.items, codegen_1.Name);
           }
         }
       }
@@ -19238,28 +19238,28 @@ var require_additionalItems = __commonJS({
       error: error62,
       code(cxt) {
         const { parentSchema, it } = cxt;
-        const { items } = parentSchema;
-        if (!Array.isArray(items)) {
+        const { items: items2 } = parentSchema;
+        if (!Array.isArray(items2)) {
           (0, util_1.checkStrictMode)(it, '"additionalItems" is ignored when "items" is not an array of schemas');
           return;
         }
-        validateAdditionalItems(cxt, items);
+        validateAdditionalItems(cxt, items2);
       }
     };
-    function validateAdditionalItems(cxt, items) {
+    function validateAdditionalItems(cxt, items2) {
       const { gen, schema, data, keyword, it } = cxt;
       it.items = true;
       const len = gen.const("len", (0, codegen_1._)`${data}.length`);
       if (schema === false) {
-        cxt.setParams({ len: items.length });
-        cxt.pass((0, codegen_1._)`${len} <= ${items.length}`);
+        cxt.setParams({ len: items2.length });
+        cxt.pass((0, codegen_1._)`${len} <= ${items2.length}`);
       } else if (typeof schema == "object" && !(0, util_1.alwaysValidSchema)(it, schema)) {
-        const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items.length}`);
+        const valid = gen.var("valid", (0, codegen_1._)`${len} <= ${items2.length}`);
         gen.if((0, codegen_1.not)(valid), () => validateItems(valid));
         cxt.ok(valid);
       }
       function validateItems(valid) {
-        gen.forRange("i", items.length, len, (i) => {
+        gen.forRange("i", items2.length, len, (i) => {
           cxt.subschema({ keyword, dataProp: i, dataPropType: util_1.Type.Num }, valid);
           if (!it.allErrors)
             gen.if((0, codegen_1.not)(valid), () => gen.break());
@@ -20899,16 +20899,16 @@ var require_dist = __commonJS({
         addFormats(ajv, opts, formats_1.fullFormats, fullName);
         return ajv;
       }
-      const [formats2, exportName] = opts.mode === "fast" ? [formats_1.fastFormats, fastName] : [formats_1.fullFormats, fullName];
+      const [formats3, exportName] = opts.mode === "fast" ? [formats_1.fastFormats, fastName] : [formats_1.fullFormats, fullName];
       const list = opts.formats || formats_1.formatNames;
-      addFormats(ajv, list, formats2, exportName);
+      addFormats(ajv, list, formats3, exportName);
       if (opts.keywords)
         (0, limit_1.default)(ajv);
       return ajv;
     };
     formatsPlugin.get = (name3, mode = "full") => {
-      const formats2 = mode === "fast" ? formats_1.fastFormats : formats_1.fullFormats;
-      const f = formats2[name3];
+      const formats3 = mode === "fast" ? formats_1.fastFormats : formats_1.fullFormats;
+      const f = formats3[name3];
       if (!f)
         throw new Error(`Unknown format "${name3}"`);
       return f;
@@ -21134,8 +21134,8 @@ var require_polyfills = __commonJS({
       }
       function chmodFix(orig) {
         if (!orig) return orig;
-        return function(target2, mode, cb) {
-          return orig.call(fs, target2, mode, function(er) {
+        return function(target3, mode, cb) {
+          return orig.call(fs, target3, mode, function(er) {
             if (chownErOk(er)) er = null;
             if (cb) cb.apply(this, arguments);
           });
@@ -21143,9 +21143,9 @@ var require_polyfills = __commonJS({
       }
       function chmodFixSync(orig) {
         if (!orig) return orig;
-        return function(target2, mode) {
+        return function(target3, mode) {
           try {
-            return orig.call(fs, target2, mode);
+            return orig.call(fs, target3, mode);
           } catch (er) {
             if (!chownErOk(er)) throw er;
           }
@@ -21153,8 +21153,8 @@ var require_polyfills = __commonJS({
       }
       function chownFix(orig) {
         if (!orig) return orig;
-        return function(target2, uid, gid, cb) {
-          return orig.call(fs, target2, uid, gid, function(er) {
+        return function(target3, uid, gid, cb) {
+          return orig.call(fs, target3, uid, gid, function(er) {
             if (chownErOk(er)) er = null;
             if (cb) cb.apply(this, arguments);
           });
@@ -21162,9 +21162,9 @@ var require_polyfills = __commonJS({
       }
       function chownFixSync(orig) {
         if (!orig) return orig;
-        return function(target2, uid, gid) {
+        return function(target3, uid, gid) {
           try {
-            return orig.call(fs, target2, uid, gid);
+            return orig.call(fs, target3, uid, gid);
           } catch (er) {
             if (!chownErOk(er)) throw er;
           }
@@ -21172,7 +21172,7 @@ var require_polyfills = __commonJS({
       }
       function statFix(orig) {
         if (!orig) return orig;
-        return function(target2, options, cb) {
+        return function(target3, options, cb) {
           if (typeof options === "function") {
             cb = options;
             options = null;
@@ -21184,13 +21184,13 @@ var require_polyfills = __commonJS({
             }
             if (cb) cb.apply(this, arguments);
           }
-          return options ? orig.call(fs, target2, options, callback) : orig.call(fs, target2, callback);
+          return options ? orig.call(fs, target3, options, callback) : orig.call(fs, target3, callback);
         };
       }
       function statFixSync(orig) {
         if (!orig) return orig;
-        return function(target2, options) {
-          var stats = options ? orig.call(fs, target2, options) : orig.call(fs, target2);
+        return function(target3, options) {
+          var stats = options ? orig.call(fs, target3, options) : orig.call(fs, target3);
           if (stats) {
             if (stats.uid < 0) stats.uid += 4294967296;
             if (stats.gid < 0) stats.gid += 4294967296;
@@ -21881,21 +21881,21 @@ var require_retry = __commonJS({
       timeout = Math.min(timeout, opts.maxTimeout);
       return timeout;
     };
-    exports.wrap = function(obj, options, methods4) {
+    exports.wrap = function(obj, options, methods6) {
       if (options instanceof Array) {
-        methods4 = options;
+        methods6 = options;
         options = null;
       }
-      if (!methods4) {
-        methods4 = [];
+      if (!methods6) {
+        methods6 = [];
         for (var key in obj) {
           if (typeof obj[key] === "function") {
-            methods4.push(key);
+            methods6.push(key);
           }
         }
       }
-      for (var i = 0; i < methods4.length; i++) {
-        var method5 = methods4[i];
+      for (var i = 0; i < methods6.length; i++) {
+        var method5 = methods6[i];
         var original = obj[method5];
         obj[method5] = function retryWrapper(original2) {
           var op = exports.operation(options);
@@ -22408,9 +22408,9 @@ var require_adapter = __commonJS({
     "use strict";
     var fs = require_graceful_fs();
     function createSyncFs(fs2) {
-      const methods4 = ["mkdir", "realpath", "stat", "rmdir", "utimes"];
+      const methods6 = ["mkdir", "realpath", "stat", "rmdir", "utimes"];
       const newFs = { ...fs2 };
-      methods4.forEach((method5) => {
+      methods6.forEach((method5) => {
         newFs[method5] = (...args) => {
           const callback = args.pop();
           let ret;
@@ -23035,8 +23035,215 @@ function parseRichText(text) {
   });
 }
 
-// src/modules/whiteboard/domain/svg-image.ts
+// ../../packages/contracts/src/svg-image.ts
+var maximumElements = 4096;
+var maximumAttributes = 256;
+var maximumDepth = 128;
+var maximumSide = 16384;
+var maximumPixels = 32e6;
+var namespace = "http://www.w3.org/2000/svg";
+var xlinkNamespace = "http://www.w3.org/1999/xlink";
+var xmlDeclaration = /^\s*<\?xml\s+version\s*=\s*(['"])1\.0\1(?:\s+encoding\s*=\s*(['"])UTF-8\2)?(?:\s+standalone\s*=\s*(['"])(?:yes|no)\3)?\s*\?>/iu;
+var localReference = /^#[A-Za-z_][\w.:-]*$/u;
+var localPaint = /url\(\s*(?:"#[A-Za-z_][\w.:-]*"|'#[A-Za-z_][\w.:-]*'|#[A-Za-z_][\w.:-]*)\s*\)/giu;
+var unsafeReference = /[\\@&]|\b(?:https?|file|data|javascript|blob|ftp):|\/\/|\burl\s*\(/iu;
+var textEntity = /&(?:amp|lt|gt|quot|apos|#(\d{1,7})|#x([\da-fA-F]{1,6}));/gu;
 var invalidXmlCharacters = new RegExp("(?:(?![\\t\\n\\r])\\p{Cc}|[\\ufffe\\uffff])", "u");
+var xmlWhitespace = /[\t\n\r ]*/uy;
+var absoluteDimension = /^(\d+(?:\.\d+)?|\.\d+)(?:px)?$/u;
+var svgElements = /* @__PURE__ */ new Set([
+  "svg",
+  "g",
+  "defs",
+  "path",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "circle",
+  "ellipse",
+  "text",
+  "tspan",
+  "textPath",
+  "title",
+  "desc",
+  "style",
+  "symbol",
+  "use",
+  "marker",
+  "mask",
+  "clipPath",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "filter",
+  "feGaussianBlur",
+  "feColorMatrix",
+  "feOffset",
+  "feMerge",
+  "feMergeNode",
+  "feBlend",
+  "feComposite",
+  "feFlood",
+  "feDropShadow"
+]);
+function safeReferences(value) {
+  return !unsafeReference.test(value.replace(localPaint, ""));
+}
+function safeAttribute(name3, value) {
+  if (name3 === "xmlns") {
+    return value === namespace;
+  }
+  if (name3 === "xmlns:xlink") {
+    return value === xlinkNamespace;
+  }
+  if (name3 === "xml:space") {
+    return value === "default" || value === "preserve";
+  }
+  if (name3 === "href" || name3 === "xlink:href") {
+    return localReference.test(value);
+  }
+  const asksForResource = /^(?:on|src|background|xmlns|xml)/iu.test(name3) || name3.includes(":");
+  return !asksForResource && safeReferences(value);
+}
+function readAttributes(tail) {
+  const attributes = /* @__PURE__ */ new Map();
+  const assignment = /[\t\n\r ]+([A-Za-z_][\w:-]*)[\t\n\r ]*=[\t\n\r ]*(?:"([^"]*)"|'([^']*)')/uy;
+  let offset2 = 0;
+  while (offset2 < tail.length) {
+    assignment.lastIndex = offset2;
+    const match = assignment.exec(tail);
+    if (!match) {
+      xmlWhitespace.lastIndex = offset2;
+      return xmlWhitespace.test(tail) && xmlWhitespace.lastIndex === tail.length ? attributes : void 0;
+    }
+    const name3 = match[1];
+    const value = match[2] ?? match[3];
+    if (name3 === void 0 || value === void 0) {
+      return void 0;
+    }
+    if (attributes.has(name3) || attributes.size >= maximumAttributes) {
+      return void 0;
+    }
+    if (!safeAttribute(name3, value)) {
+      return void 0;
+    }
+    attributes.set(name3, value);
+    offset2 = assignment.lastIndex;
+  }
+  return attributes;
+}
+function safeText(text, parent) {
+  if (parent === "style") {
+    const css = text.trim().replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/u, "$1");
+    return !css.includes("<") && !css.includes("]]>") && safeReferences(css);
+  }
+  if (!parent) {
+    return /^[\t\n\r ]*$/u.test(text);
+  }
+  if (text.includes("<") || text.includes("]]>")) {
+    return false;
+  }
+  return !text.replace(textEntity, (_entity, decimal, hex3) => {
+    if (decimal === void 0 && hex3 === void 0) {
+      return "";
+    }
+    const point = decimal === void 0 ? Number.parseInt(hex3 ?? "", 16) : Number(decimal);
+    const whitespace = point === 9 || point === 10 || point === 13;
+    const basic = point >= 32 && point <= 55295 || point >= 57344 && point <= 65533;
+    const supplementary = point >= 65536 && point <= 1114111;
+    return whitespace || basic || supplementary ? "" : "&";
+  }).includes("&");
+}
+function readSvgRoot(source2) {
+  const stack = [];
+  const token = /<(\/?)([A-Za-z][\w:-]*)([^<>]*)>/gu;
+  let offset2 = 0;
+  let elements = 0;
+  let root2;
+  for (const match of source2.matchAll(token)) {
+    const [markup, closing, name3, tail] = match;
+    if (!name3 || tail === void 0 || !svgElements.has(name3)) {
+      return void 0;
+    }
+    if (!safeText(source2.slice(offset2, match.index), stack.at(-1))) {
+      return void 0;
+    }
+    offset2 = match.index + markup.length;
+    if (closing) {
+      if (!/^[\t\n\r ]*$/u.test(tail) || stack.pop() !== name3) {
+        return void 0;
+      }
+      continue;
+    }
+    const empty = tail.endsWith("/");
+    const parameters = readAttributes(empty ? tail.slice(0, -1) : tail);
+    elements += 1;
+    if (!parameters || elements > maximumElements || stack.length >= maximumDepth) {
+      return void 0;
+    }
+    if (stack.length === 0) {
+      if (root2 || name3 !== "svg") {
+        return void 0;
+      }
+      root2 = { attributes: parameters, end: offset2, empty };
+    }
+    if (!empty) {
+      stack.push(name3);
+    }
+  }
+  return stack.length === 0 && safeText(source2.slice(offset2), void 0) ? root2 : void 0;
+}
+function dimensions(attributes) {
+  const viewBox = attributes.get("viewBox")?.trim().split(/[\s,]+/u).map(Number);
+  const viewWidth = viewBox?.length === 4 ? viewBox[2] : void 0;
+  const viewHeight = viewBox?.length === 4 ? viewBox[3] : void 0;
+  const rawWidth = attributes.get("width")?.trim().match(absoluteDimension)?.[1];
+  const rawHeight = attributes.get("height")?.trim().match(absoluteDimension)?.[1];
+  const width = Math.ceil(rawWidth === void 0 ? viewWidth ?? 300 : Number(rawWidth));
+  const height = Math.ceil(rawHeight === void 0 ? viewHeight ?? 150 : Number(rawHeight));
+  const validWidth = width > 0 && width <= maximumSide;
+  const validHeight = height > 0 && height <= maximumSide;
+  return validWidth && validHeight && width * height <= maximumPixels ? { width, height } : void 0;
+}
+function readSafeSvgImage(bytes) {
+  let decoded;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch (error62) {
+    if (!(error62 instanceof TypeError)) {
+      throw error62;
+    }
+    return void 0;
+  }
+  const source2 = decoded.replace(xmlDeclaration, "").replace(/<!--[\s\S]*?-->/gu, "");
+  if (invalidXmlCharacters.test(source2)) {
+    return void 0;
+  }
+  const root2 = readSvgRoot(source2);
+  const size2 = root2 ? dimensions(root2.attributes) : void 0;
+  if (!root2 || !size2) {
+    return void 0;
+  }
+  const extra = [...root2.attributes].filter(([name3]) => !["width", "height", "xmlns"].includes(name3)).map(([name3, value]) => {
+    const quote = value.includes('"') ? "'" : '"';
+    return ` ${name3}=${quote}${value}${quote}`;
+  }).join("");
+  const xlink = !root2.attributes.has("xmlns:xlink") && source2.includes("xlink:href") ? ` xmlns:xlink="${xlinkNamespace}"` : "";
+  const start = `<svg xmlns="${namespace}" width="${size2.width}" height="${size2.height}"${xlink}${extra}`;
+  const markup = start + (root2.empty ? "/>" : ">") + source2.slice(root2.end);
+  const validDimensions2 = ["width", "height"].every((name3) => {
+    const value = root2.attributes.get(name3)?.trim();
+    return value === void 0 || absoluteDimension.test(value);
+  });
+  const canKeepOriginalDimensions = root2.attributes.has("xmlns") && !xlink && validDimensions2;
+  return {
+    markup,
+    size: size2,
+    originalDimensionsMarkup: canKeepOriginalDimensions ? source2.trim() : void 0
+  };
+}
 
 // src/modules/whiteboard/domain/export-svg-content.ts
 var svgEncoder = new TextEncoder();
@@ -23096,13 +23303,199 @@ var encoder3 = new TextEncoder();
 // src/modules/whiteboard/domain/object-content-edits-media.ts
 var maxStickerFallbackLength = 64 * 1024;
 
+// ../../packages/contracts/src/raster-image.ts
+var maximumDimension = 16384;
+var maximumPixels2 = 32 * 1024 * 1024;
+var pngSignatureStart = 2303741511;
+var pngSignatureEnd = 218765834;
+var pngHeaderSize = 13;
+var pngHeaderOffset = 8;
+var pngFirstDataOffset = 33;
+var pngChunkOverhead = 12;
+var pngBitDepths = /* @__PURE__ */ new Map([
+  [0, [1, 2, 4, 8, 16]],
+  [2, [8, 16]],
+  [3, [1, 2, 4, 8]],
+  [4, [8, 16]],
+  [6, [8, 16]]
+]);
+var jpegStart = 65496;
+var jpegMarkerPrefix = 255;
+var jpegEnd = 217;
+var jpegScan = 218;
+var jpegFrameMarkers = /* @__PURE__ */ new Set([192, 193, 194]);
+function fourCc(view, offset2) {
+  return String.fromCharCode(
+    view.getUint8(offset2),
+    view.getUint8(offset2 + 1),
+    view.getUint8(offset2 + 2),
+    view.getUint8(offset2 + 3)
+  );
+}
+function validDimensions({ width, height }) {
+  const withinDimensions = [width, height].every(
+    (dimension3) => dimension3 > 0 && dimension3 <= maximumDimension
+  );
+  return withinDimensions && width * height <= maximumPixels2;
+}
+function hasPngSignature(view) {
+  return view.byteLength >= pngFirstDataOffset && view.getUint32(0) === pngSignatureStart && view.getUint32(4) === pngSignatureEnd;
+}
+function hasValidPngHeader(view) {
+  if (view.getUint32(pngHeaderOffset) !== pngHeaderSize || fourCc(view, 12) !== "IHDR") {
+    return false;
+  }
+  const depths = pngBitDepths.get(view.getUint8(25));
+  const validMethods = view.getUint8(26) === 0 && view.getUint8(27) === 0;
+  return Boolean(depths?.includes(view.getUint8(24)) && validMethods && view.getUint8(28) <= 1);
+}
+function hasCompletePngData(view) {
+  let hasImageData = false;
+  const needsPalette = view.getUint8(25) === 3;
+  let hasPalette = false;
+  let imageDataClosed = false;
+  for (let offset2 = pngFirstDataOffset; offset2 + pngChunkOverhead <= view.byteLength; ) {
+    const length2 = view.getUint32(offset2);
+    const type = fourCc(view, offset2 + 4);
+    const end = offset2 + pngChunkOverhead + length2;
+    if (end > view.byteLength || type === "IHDR" || type === "acTL") {
+      return false;
+    }
+    if (type === "IEND") {
+      return hasImageData && length2 === 0 && end === view.byteLength;
+    }
+    if (type === "PLTE") {
+      if (hasPalette || hasImageData || length2 === 0) {
+        return false;
+      }
+      hasPalette = length2 <= 768 && length2 % 3 === 0;
+      if (!hasPalette) {
+        return false;
+      }
+    }
+    if (type === "IDAT") {
+      const paletteMissing = needsPalette && !hasPalette;
+      if (imageDataClosed || paletteMissing) {
+        return false;
+      }
+      hasImageData ||= length2 > 0;
+    } else {
+      imageDataClosed ||= hasImageData;
+    }
+    offset2 = end;
+  }
+  return false;
+}
+function readPngSize(view) {
+  if (!hasValidPngHeader(view)) {
+    return void 0;
+  }
+  const size2 = { width: view.getUint32(16), height: view.getUint32(20) };
+  return validDimensions(size2) && hasCompletePngData(view) ? size2 : void 0;
+}
+function jpegMarkerOffset(bytes, prefix) {
+  let offset2 = prefix + 1;
+  while (bytes[offset2] === jpegMarkerPrefix) {
+    offset2 += 1;
+  }
+  return offset2;
+}
+function isRestartMarker(marker) {
+  return marker >= 208 && marker <= 215;
+}
+function findJpegScanEnd(bytes, start) {
+  let prefix = bytes.indexOf(jpegMarkerPrefix, start);
+  while (prefix !== -1) {
+    const offset2 = jpegMarkerOffset(bytes, prefix);
+    const marker = bytes[offset2];
+    if (marker === void 0) {
+      return -1;
+    }
+    if (marker !== 0 && !isRestartMarker(marker)) {
+      return prefix;
+    }
+    prefix = bytes.indexOf(jpegMarkerPrefix, offset2 + 1);
+  }
+  return -1;
+}
+function readJpegFrame(view, segment, length2) {
+  if (length2 < 8 || view.getUint8(segment + 2) !== 8) {
+    return void 0;
+  }
+  const components = view.getUint8(segment + 7);
+  if (![1, 3, 4].includes(components) || length2 !== 8 + 3 * components) {
+    return void 0;
+  }
+  const size2 = { width: view.getUint16(segment + 5), height: view.getUint16(segment + 3) };
+  return validDimensions(size2) ? size2 : void 0;
+}
+function validJpegScanHeader(view, segment, length2) {
+  if (length2 < 6) {
+    return false;
+  }
+  const components = view.getUint8(segment + 2);
+  return components > 0 && components <= 4 && length2 === 6 + 2 * components;
+}
+function readJpegSize(view, bytes) {
+  let size2;
+  let hasScan = false;
+  for (let offset2 = 2; bytes[offset2] === jpegMarkerPrefix; ) {
+    const markerOffset = jpegMarkerOffset(bytes, offset2);
+    const marker = bytes[markerOffset];
+    const segment = markerOffset + 1;
+    if (marker === jpegEnd) {
+      return hasScan && segment === view.byteLength ? size2 : void 0;
+    }
+    const markerOutOfRange = marker === void 0 || marker < 192 || marker === 216;
+    if (markerOutOfRange || isRestartMarker(marker) || segment + 2 > view.byteLength) {
+      return void 0;
+    }
+    const length2 = view.getUint16(segment);
+    const end = segment + length2;
+    if (length2 < 2 || end > view.byteLength) {
+      return void 0;
+    }
+    if (jpegFrameMarkers.has(marker)) {
+      if (size2) {
+        return void 0;
+      }
+      size2 = readJpegFrame(view, segment, length2);
+      if (!size2) {
+        return void 0;
+      }
+    }
+    if (marker !== jpegScan) {
+      offset2 = end;
+      continue;
+    }
+    if (!size2 || !validJpegScanHeader(view, segment, length2)) {
+      return void 0;
+    }
+    offset2 = findJpegScanEnd(bytes, end);
+    if (offset2 <= end) {
+      return void 0;
+    }
+    hasScan = true;
+  }
+  return void 0;
+}
+function inspectRasterImage(content) {
+  const view = new DataView(content.buffer, content.byteOffset, content.byteLength);
+  if (hasPngSignature(view)) {
+    return { mimeType: "image/png", size: readPngSize(view) };
+  }
+  if (view.byteLength >= 2 && view.getUint16(0) === jpegStart) {
+    return { mimeType: "image/jpeg", size: readJpegSize(view, content) };
+  }
+  return void 0;
+}
+
 // src/modules/whiteboard/domain/gif-image.ts
 var maximumFramePixels = 256 * 1024 * 1024;
 
 // src/modules/whiteboard/domain/image-edits.ts
 var unsafeName = new RegExp("[/\\\\]|\\p{Cc}|^[A-Za-z]:", "u");
 var maximumBoardImageBytes = 20 * 1024 * 1024;
-var maximumPixels = 32 * 1024 * 1024;
 
 // src/modules/whiteboard/domain/video-webm.ts
 var decoder = new TextDecoder();
@@ -23490,54 +23883,54 @@ function isScalarZeroValue(type, value) {
 // ../../../../node_modules/.pnpm/@bufbuild+protobuf@2.17.0/node_modules/@bufbuild/protobuf/dist/esm/reflect/unsafe.js
 var IMPLICIT = 2;
 var unsafeLocal = /* @__PURE__ */ Symbol.for("reflect unsafe local");
-function unsafeOneofCase(target2, oneof) {
-  const c = target2[oneof.localName].case;
+function unsafeOneofCase(target3, oneof) {
+  const c = target3[oneof.localName].case;
   if (c === void 0) {
     return c;
   }
   return oneof.fields.find((f) => f.localName === c);
 }
-function unsafeIsSet(target2, field) {
+function unsafeIsSet(target3, field) {
   const name3 = field.localName;
   if (field.oneof) {
-    return target2[field.oneof.localName].case === name3;
+    return target3[field.oneof.localName].case === name3;
   }
   if (field.presence != IMPLICIT) {
-    return target2[name3] !== void 0 && Object.prototype.hasOwnProperty.call(target2, name3);
+    return target3[name3] !== void 0 && Object.prototype.hasOwnProperty.call(target3, name3);
   }
   switch (field.fieldKind) {
     case "list":
-      return target2[name3].length > 0;
+      return target3[name3].length > 0;
     case "map":
-      return Object.keys(target2[name3]).length > 0;
+      return Object.keys(target3[name3]).length > 0;
     case "scalar":
-      return !isScalarZeroValue(field.scalar, target2[name3]);
+      return !isScalarZeroValue(field.scalar, target3[name3]);
     case "enum":
-      return target2[name3] !== field.enum.values[0].number;
+      return target3[name3] !== field.enum.values[0].number;
   }
   throw new Error("message field with implicit presence");
 }
-function unsafeIsSetExplicit(target2, localName) {
-  return Object.prototype.hasOwnProperty.call(target2, localName) && target2[localName] !== void 0;
+function unsafeIsSetExplicit(target3, localName) {
+  return Object.prototype.hasOwnProperty.call(target3, localName) && target3[localName] !== void 0;
 }
-function unsafeGet(target2, field) {
+function unsafeGet(target3, field) {
   if (field.oneof) {
-    const oneof = target2[field.oneof.localName];
+    const oneof = target3[field.oneof.localName];
     if (oneof.case === field.localName) {
       return oneof.value;
     }
     return void 0;
   }
-  return target2[field.localName];
+  return target3[field.localName];
 }
-function unsafeSet(target2, field, value) {
+function unsafeSet(target3, field, value) {
   if (field.oneof) {
-    target2[field.oneof.localName] = {
+    target3[field.oneof.localName] = {
       case: field.localName,
       value
     };
   } else {
-    target2[field.localName] = value;
+    target3[field.localName] = value;
   }
 }
 function setOwn(obj, key, value) {
@@ -23555,28 +23948,28 @@ function setOwn(obj, key, value) {
 function getOwn(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : void 0;
 }
-function unsafeClear(target2, field) {
+function unsafeClear(target3, field) {
   const name3 = field.localName;
   if (field.oneof) {
     const oneofLocalName = field.oneof.localName;
-    if (target2[oneofLocalName].case === name3) {
-      target2[oneofLocalName] = { case: void 0 };
+    if (target3[oneofLocalName].case === name3) {
+      target3[oneofLocalName] = { case: void 0 };
     }
   } else if (field.presence != IMPLICIT) {
-    delete target2[name3];
+    delete target3[name3];
   } else {
     switch (field.fieldKind) {
       case "map":
-        target2[name3] = {};
+        target3[name3] = {};
         break;
       case "list":
-        target2[name3] = [];
+        target3[name3] = [];
         break;
       case "enum":
-        target2[name3] = field.enum.values[0].number;
+        target3[name3] = field.enum.values[0].number;
         break;
       case "scalar":
-        target2[name3] = scalarZeroValue(field.scalar, field.longAsString);
+        target3[name3] = scalarZeroValue(field.scalar, field.longAsString);
         break;
     }
   }
@@ -26851,14 +27244,14 @@ function compileListFieldReader(field) {
   const readScalar = compileScalarReader(scalarType, field.utf8Validation, longAsString);
   const packedPossible = scalarType != ScalarType.STRING && scalarType != ScalarType.BYTES;
   return (message, reader, ctx, wireType) => {
-    const items = message[localName];
+    const items2 = message[localName];
     if (wireType == WireType.LengthDelimited && packedPossible) {
       const end = reader.uint32() + reader.pos;
       while (reader.pos < end) {
-        items.push(readScalar(reader));
+        items2.push(readScalar(reader));
       }
     } else {
-      items.push(readScalar(reader));
+      items2.push(readScalar(reader));
     }
   };
 }
@@ -27152,9 +27545,9 @@ function compileListField(field) {
       const { toMessage } = localMessageMapper(field);
       const writeChild = compileChildWriter(field);
       return (writer, opts, message) => {
-        const items = message[localName];
-        for (let i = 0; i < items.length; i++) {
-          writeChild(writer, opts, toMessage(items[i]));
+        const items2 = message[localName];
+        for (let i = 0; i < items2.length; i++) {
+          writeChild(writer, opts, toMessage(items2[i]));
         }
       };
     }
@@ -27164,23 +27557,23 @@ function compileListField(field) {
       const writeScalar = compileScalarValue(scalarType, field.parent.typeName, field.name);
       if (field.packed) {
         return (writer, opts, message) => {
-          const items = message[localName];
-          if (items.length == 0) {
+          const items2 = message[localName];
+          if (items2.length == 0) {
             return;
           }
           writer.tag(fieldNo, WireType.LengthDelimited).fork();
-          for (let i = 0; i < items.length; i++) {
-            writeScalar(writer, items[i]);
+          for (let i = 0; i < items2.length; i++) {
+            writeScalar(writer, items2[i]);
           }
           writer.join();
         };
       }
       const wireType = writeTypeOfScalar(scalarType);
       return (writer, opts, message) => {
-        const items = message[localName];
-        for (let i = 0; i < items.length; i++) {
+        const items2 = message[localName];
+        for (let i = 0; i < items2.length; i++) {
           writer.tag(fieldNo, wireType);
-          writeScalar(writer, items[i]);
+          writeScalar(writer, items2[i]);
         }
       };
     }
@@ -27696,13 +28089,13 @@ function compileMessageValue(field) {
 function compileListValue(field) {
   const writeItem = compileListItemValue(field);
   return (opts, value) => {
-    const items = value;
-    if (items.length == 0 && !opts.alwaysEmitImplicit) {
+    const items2 = value;
+    if (items2.length == 0 && !opts.alwaysEmitImplicit) {
       return void 0;
     }
     const jsonArray = [];
-    for (let i = 0; i < items.length; i++) {
-      jsonArray.push(writeItem(opts, items[i]));
+    for (let i = 0; i < items2.length; i++) {
+      jsonArray.push(writeItem(opts, items2[i]));
     }
     return jsonArray;
   };
@@ -28255,11 +28648,11 @@ function compileListFieldReader2(field) {
     if (!Array.isArray(json2)) {
       throw new FieldError(field, "expected Array, got " + formatVal(json2));
     }
-    const items = message[localName];
+    const items2 = message[localName];
     for (let i = 0; i < json2.length; i++) {
-      const value = readItem2(json2[i], ctx, items.length);
+      const value = readItem2(json2[i], ctx, items2.length);
       if (value !== tokenIgnoredUnknownEnum) {
-        items.push(value);
+        items2.push(value);
       }
     }
   };
@@ -28887,24 +29280,34 @@ var assetRejectionCodes = {
 };
 
 // ../../packages/contracts/dist/proto/luming/studio/v1/board_catalog_service_pb.js
-var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCKNBAoWQ2F0YWxvZ1dvcmtib29rU3VtbWFyeRITCgt3b3JrYm9va19pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgEiAEBEhkKDHByb2plY3RfbmFtZRgKIAEoCUgFiAEBEjIKCHB1cnBvc2VzGAsgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIcCg9uZXh0X3RhZ19vZmZzZXQYDCABKA1IBogBARI5CgdwcmV2aWV3GA0gASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tQcmV2aWV3QhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJ4ChZDYXRhbG9nV29ya2Jvb2tQcmV2aWV3EhIKCnNoZWV0X25hbWUYASABKAkSDwoHY29sdW1ucxgCIAMoCRI5CgRyb3dzGAMgAygLMisubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tQcmV2aWV3Um93IisKGUNhdGFsb2dXb3JrYm9va1ByZXZpZXdSb3cSDgoGdmFsdWVzGAEgAygJIlgKDUNhdGFsb2dGb2xkZXISEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFwoKcHJvamVjdF9pZBgDIAEoCUgAiAEBQg0KC19wcm9qZWN0X2lkIrICChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAMgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASPAoId29ya2Jvb2sYBSABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrYm9va1N1bW1hcnlIABIeChFoYXNfY2hpbGRfZm9sZGVycxgEIAEoCEgBiAEBQgYKBGl0ZW1CFAoSX2hhc19jaGlsZF9mb2xkZXJzIu4BChFMaXN0Rm9sZGVyUmVxdWVzdBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQESGgoSaW5jbHVkZV9odG1sX3BhZ2VzGAQgASgIEhcKCnByb2plY3RfaWQYBSABKAlIAogBARIZChFpbmNsdWRlX3dvcmtib29rcxgGIAEoCBIhChlpbmNsdWRlX3dvcmtib29rX3ByZXZpZXdzGAcgASgIQgwKCl9mb2xkZXJfaWRCCQoHX29mZnNldEINCgtfcHJvamVjdF9pZCKhAQoSTGlzdEZvbGRlclJlc3BvbnNlEi0KBHBhdGgYASADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISMgoFaXRlbXMYAiADKAsyIy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJJdGVtEhgKC25leHRfb2Zmc2V0GAMgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IpIBChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIdChBwYXJlbnRfZm9sZGVyX2lkGAIgASgJSACIAQESDAoEbmFtZRgDIAEoCRIXCgpwcm9qZWN0X2lkGAQgASgJSAGIAQFCEwoRX3BhcmVudF9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQiRwoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIjYKE1JlbmFtZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiRwoUUmVuYW1lRm9sZGVyUmVzcG9uc2USLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyIrUBChhNb3ZlQm9hcmRUb0ZvbGRlclJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQESFwoKcHJvamVjdF9pZBgDIAEoCUgBiAEBEjkKCGhvc3RfcmVmGAQgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWZCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJ7ChlNb3ZlQm9hcmRUb0ZvbGRlclJlc3BvbnNlEhAKCGJvYXJkX2lkGAEgASgJEhYKCWZvbGRlcl9pZBgCIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYAyABKAlIAYgBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIvkBChFMaXN0Qm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgHIAEoDUgCiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrIoYBChJMaXN0Qm9hcmRzUmVzcG9uc2USLgoGYm9hcmRzGAEgAygLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IihwQKEExpc3RXb3Jrc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIPCgd0cmFzaGVkGAcgASgIEhcKCnByb2plY3RfaWQYCCABKAlIAogBARITCgtwdXJwb3NlX2lkcxgJIAMoCRIwCgVraW5kcxgKIAMoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEhcKD3VuYXNzaWduZWRfb25seRgLIAEoCBI2Cgp0YWdfZmlsdGVyGAwgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nVGFnRmlsdGVyEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgNIAEoDUgDiAEBEhkKEWluY2x1ZGVfd29ya2Jvb2tzGA4gASgIEiEKGWluY2x1ZGVfd29ya2Jvb2tfcHJldmlld3MYDyABKAhCCQoHX2N1cnNvckIJCgdfb2Zmc2V0Qg0KC19wcm9qZWN0X2lkQhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsiaAoQQ2F0YWxvZ1RhZ0ZpbHRlchILCgNpZHMYASADKAkSMAoFbWF0Y2gYAiABKA4yIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dUYWdNYXRjaBIVCg11bnRhZ2dlZF9vbmx5GAMgASgIIv0BCg9DYXRhbG9nV29ya0l0ZW0SLwoFYm9hcmQYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEj0KCWh0bWxfcGFnZRgCIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeUgAEjwKCHdvcmtib29rGAQgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tTdW1tYXJ5SAASHgoRdHJhc2hlZF9hdF9taWxsaXMYAyABKARIAYgBAUIGCgRpdGVtQhQKEl90cmFzaGVkX2F0X21pbGxpcyKHAQoRTGlzdFdvcmtzUmVzcG9uc2USMAoFaXRlbXMYASADKAsyIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrSXRlbRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciKjAQoTTGlzdFdvcmtUYWdzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEjQKCXdvcmtfa2luZBgCIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1dvcmtLaW5kEg8KB3dvcmtfaWQYAyABKAkSEQoJcGFnZV9zaXplGAQgASgNEhMKBm9mZnNldBgFIAEoDUgAiAEBQgkKB19vZmZzZXQicAoUTGlzdFdvcmtUYWdzUmVzcG9uc2USLgoEdGFncxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiOAogV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QSFAoMYWZ0ZXJfY3Vyc29yGAEgASgJIjsKIVdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRIWCg5jYXRhbG9nX2N1cnNvchgBIAEoCSJfChNUcmFzaGVkQm9hcmRTdW1tYXJ5Ei0KBWJvYXJkGAEgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnkSGQoRdHJhc2hlZF9hdF9taWxsaXMYAiABKAQigAIKGExpc3RUcmFzaGVkQm9hcmRzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEiIKFW1heF9wdXJwb3Nlc19wZXJfd29yaxgHIAEoDUgCiAEBQgkKB19jdXJzb3JCCQoHX29mZnNldEIYChZfbWF4X3B1cnBvc2VzX3Blcl93b3JrInwKGUxpc3RUcmFzaGVkQm9hcmRzUmVzcG9uc2USNQoGYm9hcmRzGAEgAygLMiUubHVtaW5nLnN0dWRpby52MS5UcmFzaGVkQm9hcmRTdW1tYXJ5EhgKC25leHRfY3Vyc29yGAIgASgJSACIAQFCDgoMX25leHRfY3Vyc29yImEKGEdldEJvYXJkVGh1bWJuYWlsUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEg8KB3RyYXNoZWQYAyABKAhCCwoJX3JldmlzaW9uIlAKGUdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USMwoJdGh1bWJuYWlsGAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFRodW1ibmFpbCJYCg5Cb2FyZFRodW1ibmFpbBIVCghyZXZpc2lvbhgBIAEoBEgAiAEBEhEKCW1pbWVfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMQgsKCV9yZXZpc2lvbiLoAQoSQ3JlYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFgoJZm9sZGVyX2lkGAMgASgJSACIAQESFwoKcHJvamVjdF9pZBgEIAEoCUgBiAEBEjkKCGhvc3RfcmVmGAUgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSG9zdFByb2plY3RSZWYSFQoNcHVycG9zZV9uYW1lcxgGIAMoCRIPCgd0YWdfaWRzGAcgAygJQgwKCl9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQiTwoTQ3JlYXRlQm9hcmRSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQiRAoVRHVwbGljYXRlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSFwoPc291cmNlX2JvYXJkX2lkGAIgASgJIlIKFkR1cGxpY2F0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IucBChJNYW5hZ2VCb2FyZFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIQCghib2FyZF9pZBgCIAEoCRIjChZleHBlY3RlZF9lbnRyeV92ZXJzaW9uGAMgASgESAGIAQESDwoFdGl0bGUYBCABKAlIABIQCgZwaW5uZWQYBSABKAhIABI7CglsaWZlY3ljbGUYBiABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkTGlmZWN5Y2xlQWN0aW9uSABCCwoJb3BlcmF0aW9uQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIk8KE01hbmFnZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0ImQKEFB1cmdlQm9hcmRUYXJnZXQSEAoIYm9hcmRfaWQYASABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgCIAEoBEgAiAEBQhkKF19leHBlY3RlZF9lbnRyeV92ZXJzaW9uIl0KElB1cmdlQm9hcmRzUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEjMKB3RhcmdldHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRUYXJnZXQiTwoTUHVyZ2VCb2FyZHNSZXNwb25zZRI4CgdyZWNlaXB0GAEgASgLMicubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nQ29tbWFuZFJlY2VpcHQigAEKFkNhdGFsb2dQdXJnZUl0ZW1SZXN1bHQSEAoIYm9hcmRfaWQYASABKAkSEQoHZGVsZXRlZBgCIAEoCEgAEjYKCHJlamVjdGVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uSABCCQoHb3V0Y29tZSJNChJDYXRhbG9nUHVyZ2VSZXN1bHQSNwoFaXRlbXMYASADKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJnZUl0ZW1SZXN1bHQisgIKFUNhdGFsb2dDb21tYW5kUmVjZWlwdBISCgpjb21tYW5kX2lkGAEgASgJEjEKB2NyZWF0ZWQYAiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKCHJlamVjdGVkGAMgASgLMiIubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uSAASMQoHY2hhbmdlZBgEIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASNgoGcHVyZ2VkGAUgASgLMiQubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VSZXN1bHRIABIWCglmb2xkZXJfaWQYBiABKAlIAYgBAUIJCgdvdXRjb21lQgwKCl9mb2xkZXJfaWQiTAoQQ2F0YWxvZ1JlamVjdGlvbhI4CgZyZWFzb24YASABKA4yKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dSZWplY3Rpb25SZWFzb24iNQofR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJIi8KGUNhdGFsb2dSZWNlaXB0Tm90UmVjb3JkZWQSEgoKY29tbWFuZF9pZBgBIAEoCSKtAQogR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0UmVzcG9uc2USOgoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0SAASQwoMbm90X3JlY29yZGVkGAIgASgLMisubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkSABCCAoGcmVzdWx0ImcKFUNhdGFsb2dIb3N0UHJvamVjdFJlZhIPCgdob3N0X2lkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDQoFbGFiZWwYAyABKAkSEQoEcGF0aBgEIAEoCUgAiAEBQgcKBV9wYXRoIn8KDkNhdGFsb2dQcm9qZWN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRI5Cghob3N0X3JlZhgDIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhAKCGFyY2hpdmVkGAQgASgIIpMBCg5DYXRhbG9nUHVycG9zZRISCgpwdXJwb3NlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHcmV0aXJlZBgDIAEoCBIPCgd2ZXJzaW9uGAQgASgEEg0KBWNvbG9yGAUgASgJEhsKDmFmZmVjdGVkX3dvcmtzGAYgASgNSACIAQFCEQoPX2FmZmVjdGVkX3dvcmtzImIKE0xpc3RQcm9qZWN0c1JlcXVlc3QSGAoQaW5jbHVkZV9hcmNoaXZlZBgBIAEoCBIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSACIAQFCCQoHX29mZnNldCJ0ChRMaXN0UHJvamVjdHNSZXNwb25zZRIyCghwcm9qZWN0cxgBIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1Byb2plY3QSGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQiegoVUmVzb2x2ZVByb2plY3RSZXF1ZXN0EhcKCnByb2plY3RfaWQYASABKAlIAIgBARI5Cghob3N0X3JlZhgCIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmQg0KC19wcm9qZWN0X2lkIr0BChZSZXNvbHZlUHJvamVjdFJlc3BvbnNlEjEKB3Byb2plY3QYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0EjIKCHB1cnBvc2VzGAIgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIiChVob3N0X21ldGFkYXRhX2NoYW5nZWQYAyABKAhIAIgBAUIYChZfaG9zdF9tZXRhZGF0YV9jaGFuZ2VkIk8KElN5bmNQcm9qZWN0UmVxdWVzdBI5Cghob3N0X3JlZhgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmIkgKE1N5bmNQcm9qZWN0UmVzcG9uc2USMQoHcHJvamVjdBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1Byb2plY3Qi+AIKFE1hbmFnZVB1cnBvc2VSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSNgoGYWN0aW9uGAIgASgOMiYubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZUFjdGlvbhIXCgpwdXJwb3NlX2lkGAMgASgJSACIAQESEQoEbmFtZRgEIAEoCUgBiAEBEhQKB3dvcmtfaWQYBSABKAlIAogBARI0Cgl3b3JrX2tpbmQYBiABKA4yIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrS2luZBIdChBleHBlY3RlZF92ZXJzaW9uGAcgASgESAOIAQESFwoKY29tbWFuZF9pZBgIIAEoCUgEiAEBEhIKBWNvbG9yGAkgASgJSAWIAQFCDQoLX3B1cnBvc2VfaWRCBwoFX25hbWVCCgoIX3dvcmtfaWRCEwoRX2V4cGVjdGVkX3ZlcnNpb25CDQoLX2NvbW1hbmRfaWRCCAoGX2NvbG9yIugBChVNYW5hZ2VQdXJwb3NlUmVzcG9uc2USMgoIcHVycG9zZXMYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEjEKB3B1cnBvc2UYAiABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhYKDmFmZmVjdGVkX3dvcmtzGAMgASgNEhQKB2NyZWF0ZWQYBCABKAhIAIgBARIbCg5jYXRhbG9nX2N1cnNvchgFIAEoCUgBiAEBQgoKCF9jcmVhdGVkQhEKD19jYXRhbG9nX2N1cnNvciJdChNGb2xkZXJDb250ZW50Q291bnRzEg8KB2ZvbGRlcnMYASABKA0SDgoGYm9hcmRzGAIgASgNEhIKCmh0bWxfcGFnZXMYAyABKA0SEQoJd29ya2Jvb2tzGAQgASgNIi8KGlByZXZpZXdGb2xkZXJEZWxldGVSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCSKPAgoTRm9sZGVyRGVsZXRlUHJldmlldxIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgCIAEoCUgAiAEBEjUKBmRpcmVjdBgDIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyQ29udGVudENvdW50cxI4CglyZWN1cnNpdmUYBCABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSDwoHdmVyc2lvbhgFIAEoCRIRCgljb25mbGljdHMYBiADKAlCEwoRX3BhcmVudF9mb2xkZXJfaWQiVQobUHJldmlld0ZvbGRlckRlbGV0ZVJlc3BvbnNlEjYKB3ByZXZpZXcYASABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckRlbGV0ZVByZXZpZXcifAoTRGVsZXRlRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSFgoJcmVjdXJzaXZlGAIgASgISACIAQESGAoQZXhwZWN0ZWRfdmVyc2lvbhgDIAEoCRISCgpjb21tYW5kX2lkGAQgASgJQgwKCl9yZWN1cnNpdmUiogMKFERlbGV0ZWRDYXRhbG9nRm9sZGVyEhAKCGJhdGNoX2lkGAEgASgJEi8KBmZvbGRlchgCIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIdChBwYXJlbnRfZm9sZGVyX2lkGAMgASgJSACIAQESEQoJcmVjdXJzaXZlGAQgASgIEjUKBmNvdW50cxgFIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyQ29udGVudENvdW50cxIZChF0cmFzaGVkX2F0X21pbGxpcxgGIAEoBBIgChNvcmlnaW5hbF9wcm9qZWN0X2lkGAcgASgJSAGIAQESIgoVb3JpZ2luYWxfcHJvamVjdF9uYW1lGAggASgJSAKIAQESNgoNb3JpZ2luYWxfcGF0aBgJIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckITChFfcGFyZW50X2ZvbGRlcl9pZEIWChRfb3JpZ2luYWxfcHJvamVjdF9pZEIYChZfb3JpZ2luYWxfcHJvamVjdF9uYW1lIn8KFERlbGV0ZUZvbGRlclJlc3BvbnNlEjUKBWJhdGNoGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5EZWxldGVkQ2F0YWxvZ0ZvbGRlchIcCg9wdXJnZWRfYmF0Y2hfaWQYAiABKAlIAIgBAUISChBfcHVyZ2VkX2JhdGNoX2lkIjwKFFJlc3RvcmVGb2xkZXJSZXF1ZXN0EhAKCGJhdGNoX2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkiSAoVUmVzdG9yZUZvbGRlclJlc3BvbnNlEi8KBmZvbGRlchgBIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlciItChlQcmV2aWV3Rm9sZGVyUHVyZ2VSZXF1ZXN0EhAKCGJhdGNoX2lkGAEgASgJIm4KEkZvbGRlclB1cmdlUHJldmlldxIQCghiYXRjaF9pZBgBIAEoCRI1CgZjb3VudHMYAiABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSDwoHdmVyc2lvbhgDIAEoCSJTChpQcmV2aWV3Rm9sZGVyUHVyZ2VSZXNwb25zZRI1CgdwcmV2aWV3GAEgASgLMiQubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJQdXJnZVByZXZpZXciVAoSUHVyZ2VGb2xkZXJSZXF1ZXN0EhAKCGJhdGNoX2lkGAEgASgJEhgKEGV4cGVjdGVkX3ZlcnNpb24YAiABKAkSEgoKY29tbWFuZF9pZBgDIAEoCSJdChJGb2xkZXJQdXJnZVJlY2VpcHQSEAoIYmF0Y2hfaWQYASABKAkSNQoGY291bnRzGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzIkwKE1B1cmdlRm9sZGVyUmVzcG9uc2USNQoHcmVjZWlwdBgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyUHVyZ2VSZWNlaXB0IpYBChlMaXN0RGVsZXRlZEZvbGRlcnNSZXF1ZXN0EhcKCnByb2plY3RfaWQYASABKAlIAIgBARIRCglwYWdlX3NpemUYAiABKA0SEwoGb2Zmc2V0GAMgASgNSAGIAQESEwoGY3Vyc29yGAQgASgJSAKIAQFCDQoLX3Byb2plY3RfaWRCCQoHX29mZnNldEIJCgdfY3Vyc29yIqkBChpMaXN0RGVsZXRlZEZvbGRlcnNSZXNwb25zZRI3CgdiYXRjaGVzGAEgAygLMiYubHVtaW5nLnN0dWRpby52MS5EZWxldGVkQ2F0YWxvZ0ZvbGRlchIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBEhgKC25leHRfY3Vyc29yGAMgASgJSAGIAQFCDgoMX25leHRfb2Zmc2V0Qg4KDF9uZXh0X2N1cnNvciprCg5Cb2FyZFNvcnRPcmRlchIgChxCT0FSRF9TT1JUX09SREVSX1VOU1BFQ0lGSUVEEAASGwoXQk9BUkRfU09SVF9PUkRFUl9SRUNFTlQQARIaChZCT0FSRF9TT1JUX09SREVSX1RJVExFEAIqagoPQ2F0YWxvZ1RhZ01hdGNoEiEKHUNBVEFMT0dfVEFHX01BVENIX1VOU1BFQ0lGSUVEEAASGQoVQ0FUQUxPR19UQUdfTUFUQ0hfQUxMEAESGQoVQ0FUQUxPR19UQUdfTUFUQ0hfQU5ZEAIqhAEKFEJvYXJkTGlmZWN5Y2xlQWN0aW9uEiYKIkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIgChxCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESIgoeQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAIqggMKFkNhdGFsb2dSZWplY3Rpb25SZWFzb24SKAokQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1VOU1BFQ0lGSUVEEAASKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfVElUTEUQARItCilDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fQ09NTUFORF9JRF9SRVVTRRACEiYKIkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT1JCSURERU4QAxIyCi5DQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRU5UUllfVkVSU0lPTl9DSEFOR0VEEAQSKgomQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX1NUQVRFX0NIQU5HRUQQBRIsCihDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fSU5WQUxJRF9DT01NQU5EEAYSLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0ZPTERFUl9OT1RfRk9VTkQQByqXAQoPQ2F0YWxvZ1dvcmtLaW5kEiEKHUNBVEFMT0dfV09SS19LSU5EX1VOU1BFQ0lGSUVEEAASIAocQ0FUQUxPR19XT1JLX0tJTkRfV0hJVEVCT0FSRBABEh8KG0NBVEFMT0dfV09SS19LSU5EX0hUTUxfUEFHRRACEh4KGkNBVEFMT0dfV09SS19LSU5EX1dPUktCT09LEAMqhAMKFENhdGFsb2dQdXJwb3NlQWN0aW9uEiYKIkNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIfChtDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0xJU1QQARIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0VOQUJMRRACEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQVRUQUNIEAMSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9ERVRBQ0gQBBIpCiVDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1BSRVZJRVdfUkVUSVJFEAUSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9SRVRJUkUQBhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VORE9fUkVUSVJFEAcSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9DUkVBVEUQCBIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VQREFURRAJMocWChNCb2FyZENhdGFsb2dTZXJ2aWNlElcKCkxpc3RCb2FyZHMSIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVzcG9uc2USVAoJTGlzdFdvcmtzEiIubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXF1ZXN0GiMubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXNwb25zZRJdCgxMaXN0V29ya1RhZ3MSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1Jlc3BvbnNlEl0KDExpc3RQcm9qZWN0cxIlLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVzcG9uc2USYwoOUmVzb2x2ZVByb2plY3QSJy5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZVByb2plY3RSZXNwb25zZRJaCgtTeW5jUHJvamVjdBIkLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5TeW5jUHJvamVjdFJlc3BvbnNlEmAKDU1hbmFnZVB1cnBvc2USJi5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVB1cnBvc2VSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVzcG9uc2UScgoTUHJldmlld0ZvbGRlckRlbGV0ZRIsLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlckRlbGV0ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRJdCgxEZWxldGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlEmAKDVJlc3RvcmVGb2xkZXISJi5sdW1pbmcuc3R1ZGlvLnYxLlJlc3RvcmVGb2xkZXJSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVzcG9uc2USbwoSUHJldmlld0ZvbGRlclB1cmdlEisubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyUHVyZ2VSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyUHVyZ2VSZXNwb25zZRJaCgtQdXJnZUZvbGRlchIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VGb2xkZXJSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUZvbGRlclJlc3BvbnNlEm8KEkxpc3REZWxldGVkRm9sZGVycxIrLmx1bWluZy5zdHVkaW8udjEuTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USVwoKTGlzdEZvbGRlchIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXNwb25zZRJdCgxDcmVhdGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEl0KDFJlbmFtZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVzcG9uc2USbAoRTW92ZUJvYXJkVG9Gb2xkZXISKi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRKEAQoZV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZRIyLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QaMy5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRJsChFMaXN0VHJhc2hlZEJvYXJkcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEmwKEUdldEJvYXJkVGh1bWJuYWlsEioubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USWgoLQ3JlYXRlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXNwb25zZRJjCg5EdXBsaWNhdGVCb2FyZBInLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlc3BvbnNlEloKC01hbmFnZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVzcG9uc2USWgoLUHVyZ2VCb2FyZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXNwb25zZRKBAQoYR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRJ+ChdHZXRXb3JrYmVuY2hQcmVmZXJlbmNlcxIwLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEocBChpVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlcxIzLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlYgZwcm90bzM");
+var file_luming_studio_v1_board_catalog_service = /* @__PURE__ */ fileDesc("CixsdW1pbmcvc3R1ZGlvL3YxL2JvYXJkX2NhdGFsb2dfc2VydmljZS5wcm90bxIQbHVtaW5nLnN0dWRpby52MSJ+ChRXb3JrYmVuY2hQcmVmZXJlbmNlcxITCgZsYXlvdXQYASABKAlIAIgBARISCgV0aGVtZRgCIAEoCUgBiAEBEhgKC3Bpbm5lZF9vbmx5GAMgASgISAKIAQFCCQoHX2xheW91dEIICgZfdGhlbWVCDgoMX3Bpbm5lZF9vbmx5IiAKHkdldFdvcmtiZW5jaFByZWZlcmVuY2VzUmVxdWVzdCJeCh9HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEjsKC3ByZWZlcmVuY2VzGAEgASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYmVuY2hQcmVmZXJlbmNlcyJcCiFVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1JlcXVlc3QSNwoHY2hhbmdlcxgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2JlbmNoUHJlZmVyZW5jZXMiJAoiVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXNwb25zZSLLAwoMQm9hcmRTdW1tYXJ5EhAKCGJvYXJkX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEh0KEHByZXZpZXdfcmV2aXNpb24YByABKARIAogBARIWCglmb2xkZXJfaWQYCCABKAlIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkITChFfcHJldmlld19yZXZpc2lvbkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCLOAwoWQ2F0YWxvZ0h0bWxQYWdlU3VtbWFyeRIPCgdwYWdlX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEh4KEXVwZGF0ZWRfYXRfbWlsbGlzGAMgASgESACIAQESDgoGcGlubmVkGAQgASgIEhoKDWVudHJ5X3ZlcnNpb24YBSABKARIAYgBARISCgpjYW5fbWFuYWdlGAYgASgIEhYKCWZvbGRlcl9pZBgHIAEoCUgCiAEBEhoKDWhlYWRfcmV2aXNpb24YCCABKARIA4gBARIXCgpwcm9qZWN0X2lkGAkgASgJSASIAQESGQoMcHJvamVjdF9uYW1lGAogASgJSAWIAQESMgoIcHVycG9zZXMYCyADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhwKD25leHRfdGFnX29mZnNldBgMIAEoDUgGiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCKNBAoWQ2F0YWxvZ1dvcmtib29rU3VtbWFyeRITCgt3b3JrYm9va19pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgEiAEBEhkKDHByb2plY3RfbmFtZRgKIAEoCUgFiAEBEjIKCHB1cnBvc2VzGAsgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIcCg9uZXh0X3RhZ19vZmZzZXQYDCABKA1IBogBARI5CgdwcmV2aWV3GA0gASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tQcmV2aWV3QhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCKNBAoWQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeRITCgtkb2N1bWVudF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIeChF1cGRhdGVkX2F0X21pbGxpcxgDIAEoBEgAiAEBEg4KBnBpbm5lZBgEIAEoCBIaCg1lbnRyeV92ZXJzaW9uGAUgASgESAGIAQESEgoKY2FuX21hbmFnZRgGIAEoCBIWCglmb2xkZXJfaWQYByABKAlIAogBARIaCg1oZWFkX3JldmlzaW9uGAggASgESAOIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgEiAEBEhkKDHByb2plY3RfbmFtZRgKIAEoCUgFiAEBEjIKCHB1cnBvc2VzGAsgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIcCg9uZXh0X3RhZ19vZmZzZXQYDCABKA1IBogBARI5CgdwcmV2aWV3GA0gASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3QhQKEl91cGRhdGVkX2F0X21pbGxpc0IQCg5fZW50cnlfdmVyc2lvbkIMCgpfZm9sZGVyX2lkQhAKDl9oZWFkX3JldmlzaW9uQg0KC19wcm9qZWN0X2lkQg8KDV9wcm9qZWN0X25hbWVCEgoQX25leHRfdGFnX29mZnNldCJVChZDYXRhbG9nRG9jdW1lbnRQcmV2aWV3EjsKBWxpbmVzGAEgAygLMiwubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZSJqChpDYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZRI+CgRraW5kGAEgASgOMjAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZUtpbmQSDAoEdGV4dBgCIAEoCSJ4ChZDYXRhbG9nV29ya2Jvb2tQcmV2aWV3EhIKCnNoZWV0X25hbWUYASABKAkSDwoHY29sdW1ucxgCIAMoCRI5CgRyb3dzGAMgAygLMisubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya2Jvb2tQcmV2aWV3Um93IisKGUNhdGFsb2dXb3JrYm9va1ByZXZpZXdSb3cSDgoGdmFsdWVzGAEgAygJIlgKDUNhdGFsb2dGb2xkZXISEQoJZm9sZGVyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFwoKcHJvamVjdF9pZBgDIAEoCUgAiAEBQg0KC19wcm9qZWN0X2lkIvACChFDYXRhbG9nRm9sZGVySXRlbRIxCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJIABIvCgVib2FyZBgCIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAMgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASPAoId29ya2Jvb2sYBSABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrYm9va1N1bW1hcnlIABI8Cghkb2N1bWVudBgGIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeUgAEh4KEWhhc19jaGlsZF9mb2xkZXJzGAQgASgISAGIAQFCBgoEaXRlbUIUChJfaGFzX2NoaWxkX2ZvbGRlcnMiiQIKEUxpc3RGb2xkZXJSZXF1ZXN0EhYKCWZvbGRlcl9pZBgBIAEoCUgAiAEBEhEKCXBhZ2Vfc2l6ZRgCIAEoDRITCgZvZmZzZXQYAyABKA1IAYgBARIaChJpbmNsdWRlX2h0bWxfcGFnZXMYBCABKAgSFwoKcHJvamVjdF9pZBgFIAEoCUgCiAEBEhkKEWluY2x1ZGVfd29ya2Jvb2tzGAYgASgIEiEKGWluY2x1ZGVfd29ya2Jvb2tfcHJldmlld3MYByABKAgSGQoRaW5jbHVkZV9kb2N1bWVudHMYCCABKAhCDAoKX2ZvbGRlcl9pZEIJCgdfb2Zmc2V0Qg0KC19wcm9qZWN0X2lkIqEBChJMaXN0Rm9sZGVyUmVzcG9uc2USLQoEcGF0aBgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlchIyCgVpdGVtcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0ZvbGRlckl0ZW0SGAoLbmV4dF9vZmZzZXQYAyABKA1IAIgBAUIOCgxfbmV4dF9vZmZzZXQikgEKE0NyZWF0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARIMCgRuYW1lGAMgASgJEhcKCnByb2plY3RfaWQYBCABKAlIAYgBAUITChFfcGFyZW50X2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCJHChRDcmVhdGVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiNgoTUmVuYW1lRm9sZGVyUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCSJHChRSZW5hbWVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIitQEKGE1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBIQCghib2FyZF9pZBgBIAEoCRIWCglmb2xkZXJfaWQYAiABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAMgASgJSAGIAQESOQoIaG9zdF9yZWYYBCABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZkIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkInsKGU1vdmVCb2FyZFRvRm9sZGVyUmVzcG9uc2USEAoIYm9hcmRfaWQYASABKAkSFgoJZm9sZGVyX2lkGAIgASgJSACIAQESFwoKcHJvamVjdF9pZBgDIAEoCUgBiAEBQgwKCl9mb2xkZXJfaWRCDQoLX3Byb2plY3RfaWQi+QEKEUxpc3RCb2FyZHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEi8KBW9yZGVyGAIgASgOMiAubHVtaW5nLnN0dWRpby52MS5Cb2FyZFNvcnRPcmRlchIRCglwYWdlX3NpemUYAyABKA0SEwoGY3Vyc29yGAQgASgJSACIAQESEwoLcGlubmVkX29ubHkYBSABKAgSEwoGb2Zmc2V0GAYgASgNSAGIAQESIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGAcgASgNSAKIAQFCCQoHX2N1cnNvckIJCgdfb2Zmc2V0QhgKFl9tYXhfcHVycG9zZXNfcGVyX3dvcmsihgEKEkxpc3RCb2FyZHNSZXNwb25zZRIuCgZib2FyZHMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBEhYKDmNhdGFsb2dfY3Vyc29yGAMgASgJQg4KDF9uZXh0X2N1cnNvciKiBAoQTGlzdFdvcmtzUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIvCgVvcmRlchgCIAEoDjIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTb3J0T3JkZXISEQoJcGFnZV9zaXplGAMgASgNEhMKBmN1cnNvchgEIAEoCUgAiAEBEhMKC3Bpbm5lZF9vbmx5GAUgASgIEhMKBm9mZnNldBgGIAEoDUgBiAEBEg8KB3RyYXNoZWQYByABKAgSFwoKcHJvamVjdF9pZBgIIAEoCUgCiAEBEhMKC3B1cnBvc2VfaWRzGAkgAygJEjAKBWtpbmRzGAogAygOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSFwoPdW5hc3NpZ25lZF9vbmx5GAsgASgIEjYKCnRhZ19maWx0ZXIYDCABKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dUYWdGaWx0ZXISIgoVbWF4X3B1cnBvc2VzX3Blcl93b3JrGA0gASgNSAOIAQESGQoRaW5jbHVkZV93b3JrYm9va3MYDiABKAgSIQoZaW5jbHVkZV93b3JrYm9va19wcmV2aWV3cxgPIAEoCBIZChFpbmNsdWRlX2RvY3VtZW50cxgQIAEoCEIJCgdfY3Vyc29yQgkKB19vZmZzZXRCDQoLX3Byb2plY3RfaWRCGAoWX21heF9wdXJwb3Nlc19wZXJfd29yayJoChBDYXRhbG9nVGFnRmlsdGVyEgsKA2lkcxgBIAMoCRIwCgVtYXRjaBgCIAEoDjIhLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1RhZ01hdGNoEhUKDXVudGFnZ2VkX29ubHkYAyABKAgiuwIKD0NhdGFsb2dXb3JrSXRlbRIvCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5SAASPQoJaHRtbF9wYWdlGAIgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nSHRtbFBhZ2VTdW1tYXJ5SAASPAoId29ya2Jvb2sYBCABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrYm9va1N1bW1hcnlIABI8Cghkb2N1bWVudBgFIAEoCzIoLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0RvY3VtZW50U3VtbWFyeUgAEh4KEXRyYXNoZWRfYXRfbWlsbGlzGAMgASgESAGIAQFCBgoEaXRlbUIUChJfdHJhc2hlZF9hdF9taWxsaXMihwEKEUxpc3RXb3Jrc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0l0ZW0SGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBARIWCg5jYXRhbG9nX2N1cnNvchgDIAEoCUIOCgxfbmV4dF9jdXJzb3IiowEKE0xpc3RXb3JrVGFnc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRI0Cgl3b3JrX2tpbmQYAiABKA4yIS5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dXb3JrS2luZBIPCgd3b3JrX2lkGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoDRITCgZvZmZzZXQYBSABKA1IAIgBAUIJCgdfb2Zmc2V0InAKFExpc3RXb3JrVGFnc1Jlc3BvbnNlEi4KBHRhZ3MYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQdXJwb3NlEhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0IjgKIFdhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXF1ZXN0EhQKDGFmdGVyX2N1cnNvchgBIAEoCSI7CiFXYWl0Rm9yQm9hcmRDYXRhbG9nQ2hhbmdlUmVzcG9uc2USFgoOY2F0YWxvZ19jdXJzb3IYASABKAkiXwoTVHJhc2hlZEJvYXJkU3VtbWFyeRItCgVib2FyZBgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuQm9hcmRTdW1tYXJ5EhkKEXRyYXNoZWRfYXRfbWlsbGlzGAIgASgEIoACChhMaXN0VHJhc2hlZEJvYXJkc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSLwoFb3JkZXIYAiABKA4yIC5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU29ydE9yZGVyEhEKCXBhZ2Vfc2l6ZRgDIAEoDRITCgZjdXJzb3IYBCABKAlIAIgBARITCgtwaW5uZWRfb25seRgFIAEoCBITCgZvZmZzZXQYBiABKA1IAYgBARIiChVtYXhfcHVycG9zZXNfcGVyX3dvcmsYByABKA1IAogBAUIJCgdfY3Vyc29yQgkKB19vZmZzZXRCGAoWX21heF9wdXJwb3Nlc19wZXJfd29yayJ8ChlMaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEjUKBmJvYXJkcxgBIAMoCzIlLmx1bWluZy5zdHVkaW8udjEuVHJhc2hlZEJvYXJkU3VtbWFyeRIYCgtuZXh0X2N1cnNvchgCIAEoCUgAiAEBQg4KDF9uZXh0X2N1cnNvciJhChhHZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QSEAoIYm9hcmRfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIPCgd0cmFzaGVkGAMgASgIQgsKCV9yZXZpc2lvbiJQChlHZXRCb2FyZFRodW1ibmFpbFJlc3BvbnNlEjMKCXRodW1ibmFpbBgBIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuQm9hcmRUaHVtYm5haWwiWAoOQm9hcmRUaHVtYm5haWwSFQoIcmV2aXNpb24YASABKARIAIgBARIRCgltaW1lX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDEILCglfcmV2aXNpb24i6AEKEkNyZWF0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhYKCWZvbGRlcl9pZBgDIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYBCABKAlIAYgBARI5Cghob3N0X3JlZhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhUKDXB1cnBvc2VfbmFtZXMYBiADKAkSDwoHdGFnX2lkcxgHIAMoCUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkIk8KE0NyZWF0ZUJvYXJkUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IkQKFUR1cGxpY2F0ZUJvYXJkUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhcKD3NvdXJjZV9ib2FyZF9pZBgCIAEoCSJSChZEdXBsaWNhdGVCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCLnAQoSTWFuYWdlQm9hcmRSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSEAoIYm9hcmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASOwoJbGlmZWN5Y2xlGAYgASgOMiYubHVtaW5nLnN0dWRpby52MS5Cb2FyZExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJPChNNYW5hZ2VCb2FyZFJlc3BvbnNlEjgKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdCJkChBQdXJnZUJvYXJkVGFyZ2V0EhAKCGJvYXJkX2lkGAEgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAiABKARIAIgBAUIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJdChJQdXJnZUJvYXJkc1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRIzCgd0YXJnZXRzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5QdXJnZUJvYXJkVGFyZ2V0Ik8KE1B1cmdlQm9hcmRzUmVzcG9uc2USOAoHcmVjZWlwdBgBIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0NvbW1hbmRSZWNlaXB0IoABChZDYXRhbG9nUHVyZ2VJdGVtUmVzdWx0EhAKCGJvYXJkX2lkGAEgASgJEhEKB2RlbGV0ZWQYAiABKAhIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAQgkKB291dGNvbWUiTQoSQ2F0YWxvZ1B1cmdlUmVzdWx0EjcKBWl0ZW1zGAEgAygLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVyZ2VJdGVtUmVzdWx0IrICChVDYXRhbG9nQ29tbWFuZFJlY2VpcHQSEgoKY29tbWFuZF9pZBgBIAEoCRIxCgdjcmVhdGVkGAIgASgLMh4ubHVtaW5nLnN0dWRpby52MS5Cb2FyZFN1bW1hcnlIABI2CghyZWplY3RlZBgDIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlamVjdGlvbkgAEjEKB2NoYW5nZWQYBCABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLkJvYXJkU3VtbWFyeUgAEjYKBnB1cmdlZBgFIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cmdlUmVzdWx0SAASFgoJZm9sZGVyX2lkGAYgASgJSAGIAQFCCQoHb3V0Y29tZUIMCgpfZm9sZGVyX2lkIkwKEENhdGFsb2dSZWplY3Rpb24SOAoGcmVhc29uGAEgASgOMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUmVqZWN0aW9uUmVhc29uIjUKH0dldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCSIvChlDYXRhbG9nUmVjZWlwdE5vdFJlY29yZGVkEhIKCmNvbW1hbmRfaWQYASABKAkirQEKIEdldENhdGFsb2dDb21tYW5kUmVjZWlwdFJlc3BvbnNlEjoKB3JlY2VpcHQYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dDb21tYW5kUmVjZWlwdEgAEkMKDG5vdF9yZWNvcmRlZBgCIAEoCzIrLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1JlY2VpcHROb3RSZWNvcmRlZEgAQggKBnJlc3VsdCJnChVDYXRhbG9nSG9zdFByb2plY3RSZWYSDwoHaG9zdF9pZBgBIAEoCRISCgpwcm9qZWN0X2lkGAIgASgJEg0KBWxhYmVsGAMgASgJEhEKBHBhdGgYBCABKAlIAIgBAUIHCgVfcGF0aCJ/Cg5DYXRhbG9nUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSOQoIaG9zdF9yZWYYAyABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZhIQCghhcmNoaXZlZBgEIAEoCCKTAQoOQ2F0YWxvZ1B1cnBvc2USEgoKcHVycG9zZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3JldGlyZWQYAyABKAgSDwoHdmVyc2lvbhgEIAEoBBINCgVjb2xvchgFIAEoCRIbCg5hZmZlY3RlZF93b3JrcxgGIAEoDUgAiAEBQhEKD19hZmZlY3RlZF93b3JrcyJiChNMaXN0UHJvamVjdHNSZXF1ZXN0EhgKEGluY2x1ZGVfYXJjaGl2ZWQYASABKAgSEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgAiAEBQgkKB19vZmZzZXQidAoUTGlzdFByb2plY3RzUmVzcG9uc2USMgoIcHJvamVjdHMYASADKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0EhgKC25leHRfb2Zmc2V0GAIgASgNSACIAQFCDgoMX25leHRfb2Zmc2V0InoKFVJlc29sdmVQcm9qZWN0UmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESOQoIaG9zdF9yZWYYAiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZkINCgtfcHJvamVjdF9pZCK9AQoWUmVzb2x2ZVByb2plY3RSZXNwb25zZRIxCgdwcm9qZWN0GAEgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHJvamVjdBIyCghwdXJwb3NlcxgCIAMoCzIgLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2USIgoVaG9zdF9tZXRhZGF0YV9jaGFuZ2VkGAMgASgISACIAQFCGAoWX2hvc3RfbWV0YWRhdGFfY2hhbmdlZCJPChJTeW5jUHJvamVjdFJlcXVlc3QSOQoIaG9zdF9yZWYYASABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dIb3N0UHJvamVjdFJlZiJIChNTeW5jUHJvamVjdFJlc3BvbnNlEjEKB3Byb2plY3QYASABKAsyIC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dQcm9qZWN0IvgCChRNYW5hZ2VQdXJwb3NlUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEjYKBmFjdGlvbhgCIAEoDjImLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ1B1cnBvc2VBY3Rpb24SFwoKcHVycG9zZV9pZBgDIAEoCUgAiAEBEhEKBG5hbWUYBCABKAlIAYgBARIUCgd3b3JrX2lkGAUgASgJSAKIAQESNAoJd29ya19raW5kGAYgASgOMiEubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nV29ya0tpbmQSHQoQZXhwZWN0ZWRfdmVyc2lvbhgHIAEoBEgDiAEBEhcKCmNvbW1hbmRfaWQYCCABKAlIBIgBARISCgVjb2xvchgJIAEoCUgFiAEBQg0KC19wdXJwb3NlX2lkQgcKBV9uYW1lQgoKCF93b3JrX2lkQhMKEV9leHBlY3RlZF92ZXJzaW9uQg0KC19jb21tYW5kX2lkQggKBl9jb2xvciLoAQoVTWFuYWdlUHVycG9zZVJlc3BvbnNlEjIKCHB1cnBvc2VzGAEgAygLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIxCgdwdXJwb3NlGAIgASgLMiAubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nUHVycG9zZRIWCg5hZmZlY3RlZF93b3JrcxgDIAEoDRIUCgdjcmVhdGVkGAQgASgISACIAQESGwoOY2F0YWxvZ19jdXJzb3IYBSABKAlIAYgBAUIKCghfY3JlYXRlZEIRCg9fY2F0YWxvZ19jdXJzb3IigwEKE0ZvbGRlckNvbnRlbnRDb3VudHMSDwoHZm9sZGVycxgBIAEoDRIOCgZib2FyZHMYAiABKA0SEgoKaHRtbF9wYWdlcxgDIAEoDRIRCgl3b3JrYm9va3MYBCABKA0SFgoJZG9jdW1lbnRzGAUgASgNSACIAQFCDAoKX2RvY3VtZW50cyIvChpQcmV2aWV3Rm9sZGVyRGVsZXRlUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkijwIKE0ZvbGRlckRlbGV0ZVByZXZpZXcSLwoGZm9sZGVyGAEgASgLMh8ubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRm9sZGVyEh0KEHBhcmVudF9mb2xkZXJfaWQYAiABKAlIAIgBARI1CgZkaXJlY3QYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSOAoJcmVjdXJzaXZlGAQgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YBSABKAkSEQoJY29uZmxpY3RzGAYgAygJQhMKEV9wYXJlbnRfZm9sZGVyX2lkIlUKG1ByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRI2CgdwcmV2aWV3GAEgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJEZWxldGVQcmV2aWV3InwKE0RlbGV0ZUZvbGRlclJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKCXJlY3Vyc2l2ZRgCIAEoCEgAiAEBEhgKEGV4cGVjdGVkX3ZlcnNpb24YAyABKAkSEgoKY29tbWFuZF9pZBgEIAEoCUIMCgpfcmVjdXJzaXZlIqIDChREZWxldGVkQ2F0YWxvZ0ZvbGRlchIQCghiYXRjaF9pZBgBIAEoCRIvCgZmb2xkZXIYAiABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXISHQoQcGFyZW50X2ZvbGRlcl9pZBgDIAEoCUgAiAEBEhEKCXJlY3Vyc2l2ZRgEIAEoCBI1CgZjb3VudHMYBSABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlckNvbnRlbnRDb3VudHMSGQoRdHJhc2hlZF9hdF9taWxsaXMYBiABKAQSIAoTb3JpZ2luYWxfcHJvamVjdF9pZBgHIAEoCUgBiAEBEiIKFW9yaWdpbmFsX3Byb2plY3RfbmFtZRgIIAEoCUgCiAEBEjYKDW9yaWdpbmFsX3BhdGgYCSADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXJCEwoRX3BhcmVudF9mb2xkZXJfaWRCFgoUX29yaWdpbmFsX3Byb2plY3RfaWRCGAoWX29yaWdpbmFsX3Byb2plY3RfbmFtZSJ/ChREZWxldGVGb2xkZXJSZXNwb25zZRI1CgViYXRjaBgBIAEoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISHAoPcHVyZ2VkX2JhdGNoX2lkGAIgASgJSACIAQFCEgoQX3B1cmdlZF9iYXRjaF9pZCI8ChRSZXN0b3JlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRISCgpjb21tYW5kX2lkGAIgASgJIkgKFVJlc3RvcmVGb2xkZXJSZXNwb25zZRIvCgZmb2xkZXIYASABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dGb2xkZXIiLQoZUHJldmlld0ZvbGRlclB1cmdlUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCSJuChJGb2xkZXJQdXJnZVByZXZpZXcSEAoIYmF0Y2hfaWQYASABKAkSNQoGY291bnRzGAIgASgLMiUubHVtaW5nLnN0dWRpby52MS5Gb2xkZXJDb250ZW50Q291bnRzEg8KB3ZlcnNpb24YAyABKAkiUwoaUHJldmlld0ZvbGRlclB1cmdlUmVzcG9uc2USNQoHcHJldmlldxgBIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyUHVyZ2VQcmV2aWV3IlQKElB1cmdlRm9sZGVyUmVxdWVzdBIQCghiYXRjaF9pZBgBIAEoCRIYChBleHBlY3RlZF92ZXJzaW9uGAIgASgJEhIKCmNvbW1hbmRfaWQYAyABKAkiXQoSRm9sZGVyUHVyZ2VSZWNlaXB0EhAKCGJhdGNoX2lkGAEgASgJEjUKBmNvdW50cxgCIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuRm9sZGVyQ29udGVudENvdW50cyJMChNQdXJnZUZvbGRlclJlc3BvbnNlEjUKB3JlY2VpcHQYASABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLkZvbGRlclB1cmdlUmVjZWlwdCKWAQoZTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBIXCgpwcm9qZWN0X2lkGAEgASgJSACIAQESEQoJcGFnZV9zaXplGAIgASgNEhMKBm9mZnNldBgDIAEoDUgBiAEBEhMKBmN1cnNvchgEIAEoCUgCiAEBQg0KC19wcm9qZWN0X2lkQgkKB19vZmZzZXRCCQoHX2N1cnNvciKpAQoaTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USNwoHYmF0Y2hlcxgBIAMoCzImLmx1bWluZy5zdHVkaW8udjEuRGVsZXRlZENhdGFsb2dGb2xkZXISGAoLbmV4dF9vZmZzZXQYAiABKA1IAIgBARIYCgtuZXh0X2N1cnNvchgDIAEoCUgBiAEBQg4KDF9uZXh0X29mZnNldEIOCgxfbmV4dF9jdXJzb3IqawoOQm9hcmRTb3J0T3JkZXISIAocQk9BUkRfU09SVF9PUkRFUl9VTlNQRUNJRklFRBAAEhsKF0JPQVJEX1NPUlRfT1JERVJfUkVDRU5UEAESGgoWQk9BUkRfU09SVF9PUkRFUl9USVRMRRACKo4CCh5DYXRhbG9nRG9jdW1lbnRQcmV2aWV3TGluZUtpbmQSMgouQ0FUQUxPR19ET0NVTUVOVF9QUkVWSUVXX0xJTkVfS0lORF9VTlNQRUNJRklFRBAAEi4KKkNBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfSEVBRElORxABEisKJ0NBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfVEVYVBACEiwKKENBVEFMT0dfRE9DVU1FTlRfUFJFVklFV19MSU5FX0tJTkRfVEFCTEUQAxItCilDQVRBTE9HX0RPQ1VNRU5UX1BSRVZJRVdfTElORV9LSU5EX0ZJR1VSRRAEKmoKD0NhdGFsb2dUYWdNYXRjaBIhCh1DQVRBTE9HX1RBR19NQVRDSF9VTlNQRUNJRklFRBAAEhkKFUNBVEFMT0dfVEFHX01BVENIX0FMTBABEhkKFUNBVEFMT0dfVEFHX01BVENIX0FOWRACKoQBChRCb2FyZExpZmVjeWNsZUFjdGlvbhImCiJCT0FSRF9MSUZFQ1lDTEVfQUNUSU9OX1VOU1BFQ0lGSUVEEAASIAocQk9BUkRfTElGRUNZQ0xFX0FDVElPTl9UUkFTSBABEiIKHkJPQVJEX0xJRkVDWUNMRV9BQ1RJT05fUkVTVE9SRRACKoIDChZDYXRhbG9nUmVqZWN0aW9uUmVhc29uEigKJENBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9JTlZBTElEX1RJVExFEAESLQopQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0NPTU1BTkRfSURfUkVVU0UQAhImCiJDQVRBTE9HX1JFSkVDVElPTl9SRUFTT05fRk9SQklEREVOEAMSMgouQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0VOVFJZX1ZFUlNJT05fQ0hBTkdFRBAEEioKJkNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9TVEFURV9DSEFOR0VEEAUSLAooQ0FUQUxPR19SRUpFQ1RJT05fUkVBU09OX0lOVkFMSURfQ09NTUFORBAGEi0KKUNBVEFMT0dfUkVKRUNUSU9OX1JFQVNPTl9GT0xERVJfTk9UX0ZPVU5EEAcqtwEKD0NhdGFsb2dXb3JrS2luZBIhCh1DQVRBTE9HX1dPUktfS0lORF9VTlNQRUNJRklFRBAAEiAKHENBVEFMT0dfV09SS19LSU5EX1dISVRFQk9BUkQQARIfChtDQVRBTE9HX1dPUktfS0lORF9IVE1MX1BBR0UQAhIeChpDQVRBTE9HX1dPUktfS0lORF9XT1JLQk9PSxADEh4KGkNBVEFMT0dfV09SS19LSU5EX0RPQ1VNRU5UEAQqhAMKFENhdGFsb2dQdXJwb3NlQWN0aW9uEiYKIkNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIfChtDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0xJU1QQARIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX0VOQUJMRRACEiEKHUNBVEFMT0dfUFVSUE9TRV9BQ1RJT05fQVRUQUNIEAMSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9ERVRBQ0gQBBIpCiVDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1BSRVZJRVdfUkVUSVJFEAUSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9SRVRJUkUQBhImCiJDQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VORE9fUkVUSVJFEAcSIQodQ0FUQUxPR19QVVJQT1NFX0FDVElPTl9DUkVBVEUQCBIhCh1DQVRBTE9HX1BVUlBPU0VfQUNUSU9OX1VQREFURRAJMocWChNCb2FyZENhdGFsb2dTZXJ2aWNlElcKCkxpc3RCb2FyZHMSIy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RCb2FyZHNSZXF1ZXN0GiQubHVtaW5nLnN0dWRpby52MS5MaXN0Qm9hcmRzUmVzcG9uc2USVAoJTGlzdFdvcmtzEiIubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXF1ZXN0GiMubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya3NSZXNwb25zZRJdCgxMaXN0V29ya1RhZ3MSJS5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1JlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrVGFnc1Jlc3BvbnNlEl0KDExpc3RQcm9qZWN0cxIlLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuTGlzdFByb2plY3RzUmVzcG9uc2USYwoOUmVzb2x2ZVByb2plY3QSJy5sdW1pbmcuc3R1ZGlvLnYxLlJlc29sdmVQcm9qZWN0UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuUmVzb2x2ZVByb2plY3RSZXNwb25zZRJaCgtTeW5jUHJvamVjdBIkLmx1bWluZy5zdHVkaW8udjEuU3luY1Byb2plY3RSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5TeW5jUHJvamVjdFJlc3BvbnNlEmAKDU1hbmFnZVB1cnBvc2USJi5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVB1cnBvc2VSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VQdXJwb3NlUmVzcG9uc2UScgoTUHJldmlld0ZvbGRlckRlbGV0ZRIsLmx1bWluZy5zdHVkaW8udjEuUHJldmlld0ZvbGRlckRlbGV0ZVJlcXVlc3QaLS5sdW1pbmcuc3R1ZGlvLnYxLlByZXZpZXdGb2xkZXJEZWxldGVSZXNwb25zZRJdCgxEZWxldGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlEmAKDVJlc3RvcmVGb2xkZXISJi5sdW1pbmcuc3R1ZGlvLnYxLlJlc3RvcmVGb2xkZXJSZXF1ZXN0GicubHVtaW5nLnN0dWRpby52MS5SZXN0b3JlRm9sZGVyUmVzcG9uc2USbwoSUHJldmlld0ZvbGRlclB1cmdlEisubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyUHVyZ2VSZXF1ZXN0GiwubHVtaW5nLnN0dWRpby52MS5QcmV2aWV3Rm9sZGVyUHVyZ2VSZXNwb25zZRJaCgtQdXJnZUZvbGRlchIkLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VGb2xkZXJSZXF1ZXN0GiUubHVtaW5nLnN0dWRpby52MS5QdXJnZUZvbGRlclJlc3BvbnNlEm8KEkxpc3REZWxldGVkRm9sZGVycxIrLmx1bWluZy5zdHVkaW8udjEuTGlzdERlbGV0ZWRGb2xkZXJzUmVxdWVzdBosLmx1bWluZy5zdHVkaW8udjEuTGlzdERlbGV0ZWRGb2xkZXJzUmVzcG9uc2USVwoKTGlzdEZvbGRlchIjLmx1bWluZy5zdHVkaW8udjEuTGlzdEZvbGRlclJlcXVlc3QaJC5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RGb2xkZXJSZXNwb25zZRJdCgxDcmVhdGVGb2xkZXISJS5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEl0KDFJlbmFtZUZvbGRlchIlLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVxdWVzdBomLmx1bWluZy5zdHVkaW8udjEuUmVuYW1lRm9sZGVyUmVzcG9uc2USbAoRTW92ZUJvYXJkVG9Gb2xkZXISKi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVCb2FyZFRvRm9sZGVyUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuTW92ZUJvYXJkVG9Gb2xkZXJSZXNwb25zZRKEAQoZV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZRIyLmx1bWluZy5zdHVkaW8udjEuV2FpdEZvckJvYXJkQ2F0YWxvZ0NoYW5nZVJlcXVlc3QaMy5sdW1pbmcuc3R1ZGlvLnYxLldhaXRGb3JCb2FyZENhdGFsb2dDaGFuZ2VSZXNwb25zZRJsChFMaXN0VHJhc2hlZEJvYXJkcxIqLmx1bWluZy5zdHVkaW8udjEuTGlzdFRyYXNoZWRCb2FyZHNSZXF1ZXN0GisubHVtaW5nLnN0dWRpby52MS5MaXN0VHJhc2hlZEJvYXJkc1Jlc3BvbnNlEmwKEUdldEJvYXJkVGh1bWJuYWlsEioubHVtaW5nLnN0dWRpby52MS5HZXRCb2FyZFRodW1ibmFpbFJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkdldEJvYXJkVGh1bWJuYWlsUmVzcG9uc2USWgoLQ3JlYXRlQm9hcmQSJC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZUJvYXJkUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlQm9hcmRSZXNwb25zZRJjCg5EdXBsaWNhdGVCb2FyZBInLmx1bWluZy5zdHVkaW8udjEuRHVwbGljYXRlQm9hcmRSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5EdXBsaWNhdGVCb2FyZFJlc3BvbnNlEloKC01hbmFnZUJvYXJkEiQubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VCb2FyZFJlcXVlc3QaJS5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZUJvYXJkUmVzcG9uc2USWgoLUHVyZ2VCb2FyZHMSJC5sdW1pbmcuc3R1ZGlvLnYxLlB1cmdlQm9hcmRzUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuUHVyZ2VCb2FyZHNSZXNwb25zZRKBAQoYR2V0Q2F0YWxvZ0NvbW1hbmRSZWNlaXB0EjEubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXF1ZXN0GjIubHVtaW5nLnN0dWRpby52MS5HZXRDYXRhbG9nQ29tbWFuZFJlY2VpcHRSZXNwb25zZRJ+ChdHZXRXb3JrYmVuY2hQcmVmZXJlbmNlcxIwLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjEubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlEocBChpVcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlcxIzLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2JlbmNoUHJlZmVyZW5jZXNSZXF1ZXN0GjQubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYmVuY2hQcmVmZXJlbmNlc1Jlc3BvbnNlYgZwcm90bzM");
 var BoardSortOrderSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 0);
 var BoardSortOrder = /* @__PURE__ */ tsEnum(BoardSortOrderSchema);
-var CatalogTagMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
+var CatalogDocumentPreviewLineKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 1);
+var CatalogDocumentPreviewLineKind = /* @__PURE__ */ tsEnum(CatalogDocumentPreviewLineKindSchema);
+var CatalogTagMatchSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 2);
 var CatalogTagMatch = /* @__PURE__ */ tsEnum(CatalogTagMatchSchema);
-var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 2);
+var BoardLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 3);
 var BoardLifecycleAction = /* @__PURE__ */ tsEnum(BoardLifecycleActionSchema);
-var CatalogRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 3);
+var CatalogRejectionReasonSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 4);
 var CatalogRejectionReason = /* @__PURE__ */ tsEnum(CatalogRejectionReasonSchema);
-var CatalogWorkKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 4);
+var CatalogWorkKindSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 5);
 var CatalogWorkKind = /* @__PURE__ */ tsEnum(CatalogWorkKindSchema);
-var CatalogPurposeActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 5);
+var CatalogPurposeActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_board_catalog_service, 6);
 var CatalogPurposeAction = /* @__PURE__ */ tsEnum(CatalogPurposeActionSchema);
 var BoardCatalogService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_board_catalog_service, 0);
 
 // src/entrypoints/http/catalog-change-wait.ts
 var method = BoardCatalogService.method.waitForBoardCatalogChange;
 var catalogChangeWaitPath = `/${method.parent.typeName}/${method.name}`;
+
+// src/entrypoints/http/catalog-folder-routes.ts
+var documentPreviewKind = {
+  heading: CatalogDocumentPreviewLineKind.HEADING,
+  text: CatalogDocumentPreviewLineKind.TEXT,
+  table: CatalogDocumentPreviewLineKind.TABLE,
+  figure: CatalogDocumentPreviewLineKind.FIGURE
+};
 
 // src/entrypoints/http/catalog-library-routes.ts
 var actions = {
@@ -29165,6 +29568,429 @@ var { inspectBoardInvitation, joinBoardInvitation } = BoardSharingService.method
 var inspectPath = path2(inspectBoardInvitation);
 var joinPath = path2(joinBoardInvitation);
 
+// ../../packages/contracts/dist/proto/luming/studio/v1/document_service_pb.js
+var file_luming_studio_v1_document_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL2RvY3VtZW50X3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEihAEKEERvY3VtZW50U25hcHNob3QSNwoFZW50cnkYASABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLkNhdGFsb2dEb2N1bWVudFN1bW1hcnkSFQoIcmV2aXNpb24YAiABKARIAIgBARITCgtibG9ja3NfanNvbhgDIAEoCUILCglfcmV2aXNpb24i7QEKFUNyZWF0ZURvY3VtZW50UmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhYKCWZvbGRlcl9pZBgDIAEoCUgAiAEBEhcKCnByb2plY3RfaWQYBCABKAlIAYgBARI5Cghob3N0X3JlZhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuQ2F0YWxvZ0hvc3RQcm9qZWN0UmVmEhgKC2Jsb2Nrc19qc29uGAYgASgJSAKIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZEIOCgxfYmxvY2tzX2pzb24iTgoWQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRI0Cghkb2N1bWVudBgBIAEoCzIiLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRTbmFwc2hvdCJOChNSZWFkRG9jdW1lbnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhUKCHJldmlzaW9uGAIgASgESACIAQFCCwoJX3JldmlzaW9uIkwKFFJlYWREb2N1bWVudFJlc3BvbnNlEjQKCGRvY3VtZW50GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFNuYXBzaG90IosBChVVcGRhdGVEb2N1bWVudFJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEgoKY29tbWFuZF9pZBgCIAEoCRIeChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoBEgAiAEBEhMKC2Jsb2Nrc19qc29uGAQgASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJOChZVcGRhdGVEb2N1bWVudFJlc3BvbnNlEjQKCGRvY3VtZW50GAEgASgLMiIubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudFNuYXBzaG90IlwKDE1vdmVEb2N1bWVudBIWCglmb2xkZXJfaWQYASABKAlIAIgBARIXCgpwcm9qZWN0X2lkGAIgASgJSAGIAQFCDAoKX2ZvbGRlcl9pZEINCgtfcHJvamVjdF9pZCKgAgoVTWFuYWdlRG9jdW1lbnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhIKCmNvbW1hbmRfaWQYAiABKAkSIwoWZXhwZWN0ZWRfZW50cnlfdmVyc2lvbhgDIAEoBEgBiAEBEg8KBXRpdGxlGAQgASgJSAASEAoGcGlubmVkGAUgASgISAASLgoEbW92ZRgGIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuTW92ZURvY3VtZW50SAASPgoJbGlmZWN5Y2xlGAcgASgOMikubHVtaW5nLnN0dWRpby52MS5Eb2N1bWVudExpZmVjeWNsZUFjdGlvbkgAQgsKCW9wZXJhdGlvbkIZChdfZXhwZWN0ZWRfZW50cnlfdmVyc2lvbiJRChZNYW5hZ2VEb2N1bWVudFJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigubHVtaW5nLnN0dWRpby52MS5DYXRhbG9nRG9jdW1lbnRTdW1tYXJ5IngKHExpc3REb2N1bWVudFJldmlzaW9uc1JlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSHAoPYmVmb3JlX3JldmlzaW9uGAIgASgESACIAQESEQoJcGFnZV9zaXplGAMgASgNQhIKEF9iZWZvcmVfcmV2aXNpb24iWAoXRG9jdW1lbnRSZXZpc2lvblN1bW1hcnkSFQoIcmV2aXNpb24YASABKARIAIgBARIZChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEILCglfcmV2aXNpb24imQEKHUxpc3REb2N1bWVudFJldmlzaW9uc1Jlc3BvbnNlEjwKCXJldmlzaW9ucxgBIAMoCzIpLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRSZXZpc2lvblN1bW1hcnkSIQoUbmV4dF9iZWZvcmVfcmV2aXNpb24YAiABKARIAIgBAUIXChVfbmV4dF9iZWZvcmVfcmV2aXNpb24iiAEKFUV4cG9ydERvY3VtZW50UmVxdWVzdBITCgtkb2N1bWVudF9pZBgBIAEoCRIVCghyZXZpc2lvbhgCIAEoBEgAiAEBEjYKBmZvcm1hdBgDIAEoDjImLmx1bWluZy5zdHVkaW8udjEuRG9jdW1lbnRFeHBvcnRGb3JtYXRCCwoJX3JldmlzaW9uIlEKFkV4cG9ydERvY3VtZW50UmVzcG9uc2USEAoIZmlsZW5hbWUYASABKAkSDwoHY29udGVudBgCIAEoDBIUCgxjb250ZW50X3R5cGUYAyABKAkqtQEKF0RvY3VtZW50TGlmZWN5Y2xlQWN0aW9uEikKJURPQ1VNRU5UX0xJRkVDWUNMRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIjCh9ET0NVTUVOVF9MSUZFQ1lDTEVfQUNUSU9OX1RSQVNIEAESJQohRE9DVU1FTlRfTElGRUNZQ0xFX0FDVElPTl9SRVNUT1JFEAISIwofRE9DVU1FTlRfTElGRUNZQ0xFX0FDVElPTl9QVVJHRRADKqUBChREb2N1bWVudEV4cG9ydEZvcm1hdBImCiJET0NVTUVOVF9FWFBPUlRfRk9STUFUX1VOU1BFQ0lGSUVEEAASHwobRE9DVU1FTlRfRVhQT1JUX0ZPUk1BVF9ET0NYEAESIwofRE9DVU1FTlRfRVhQT1JUX0ZPUk1BVF9NQVJLRE9XThACEh8KG0RPQ1VNRU5UX0VYUE9SVF9GT1JNQVRfSFRNTBADMv4ECg9Eb2N1bWVudFNlcnZpY2USYwoOQ3JlYXRlRG9jdW1lbnQSJy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZURvY3VtZW50UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRJdCgxSZWFkRG9jdW1lbnQSJS5sdW1pbmcuc3R1ZGlvLnYxLlJlYWREb2N1bWVudFJlcXVlc3QaJi5sdW1pbmcuc3R1ZGlvLnYxLlJlYWREb2N1bWVudFJlc3BvbnNlEmMKDlVwZGF0ZURvY3VtZW50EicubHVtaW5nLnN0dWRpby52MS5VcGRhdGVEb2N1bWVudFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLlVwZGF0ZURvY3VtZW50UmVzcG9uc2USYwoOTWFuYWdlRG9jdW1lbnQSJy5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZURvY3VtZW50UmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuTWFuYWdlRG9jdW1lbnRSZXNwb25zZRJ4ChVMaXN0RG9jdW1lbnRSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REb2N1bWVudFJldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3REb2N1bWVudFJldmlzaW9uc1Jlc3BvbnNlEmMKDkV4cG9ydERvY3VtZW50EicubHVtaW5nLnN0dWRpby52MS5FeHBvcnREb2N1bWVudFJlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydERvY3VtZW50UmVzcG9uc2ViBnByb3RvMw", [file_luming_studio_v1_board_catalog_service]);
+var DocumentLifecycleActionSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_document_service, 0);
+var DocumentLifecycleAction = /* @__PURE__ */ tsEnum(DocumentLifecycleActionSchema);
+var DocumentExportFormatSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_document_service, 1);
+var DocumentExportFormat = /* @__PURE__ */ tsEnum(DocumentExportFormatSchema);
+var DocumentService = /* @__PURE__ */ serviceDesc(file_luming_studio_v1_document_service, 0);
+
+// ../../packages/contracts/src/workbook-address.ts
+var reference = /^\$?([A-Za-z]{1,3})\$?([1-9]\d{0,4})$/u;
+var maxRow = 10001;
+var maxColumn = 128;
+function indexOfColumn(text) {
+  let index = 0;
+  for (const letter of text.toUpperCase()) {
+    index = index * 26 + letter.charCodeAt(0) - 64;
+  }
+  return index - 1;
+}
+function coordinate(text) {
+  const parts = text?.match(reference);
+  if (!parts?.[1] || !parts[2]) {
+    return void 0;
+  }
+  const row = Number(parts[2]) - 1;
+  const column = indexOfColumn(parts[1]);
+  return row < maxRow && column < maxColumn ? { row, column } : void 0;
+}
+function addressBounds(address) {
+  const [left, right, extra] = address.split(":");
+  if (extra !== void 0) {
+    return void 0;
+  }
+  const first = coordinate(left);
+  const last = coordinate(right ?? left);
+  if (!first || !last) {
+    return void 0;
+  }
+  if (first.row > last.row || first.column > last.column) {
+    return void 0;
+  }
+  return {
+    startRow: first.row,
+    endRow: last.row,
+    startColumn: first.column,
+    endColumn: last.column
+  };
+}
+function cellAddress(row, column) {
+  let letters = "";
+  for (let remaining = column + 1; remaining > 0; remaining = Math.floor((remaining - 1) / 26)) {
+    letters = String.fromCharCode(65 + (remaining - 1) % 26) + letters;
+  }
+  return letters + String(row + 1);
+}
+function rangeAddress(bounds3) {
+  const first = cellAddress(bounds3.startRow, bounds3.startColumn);
+  const last = cellAddress(bounds3.endRow, bounds3.endColumn);
+  return first === last ? first : first + ":" + last;
+}
+
+// ../../packages/contracts/src/document-model.ts
+var identifierPattern = /^[\p{L}\p{N}_-]{1,128}$/u;
+var revisionPattern = /^(?:0|[1-9][0-9]{0,19})$/u;
+var maxRevision = 18446744073709551615n;
+var encoder5 = new TextEncoder();
+var maxDocumentImageBytes = 768 * 1024;
+var maxDocumentImageBase64 = Math.ceil(maxDocumentImageBytes / 3) * 4;
+function fields(value, label) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`Invalid document ${label}`);
+  }
+  return value;
+}
+function items(value, label) {
+  if (!Array.isArray(value)) {
+    throw new Error(`Invalid document ${label}`);
+  }
+  return value;
+}
+function stringValue(value, label) {
+  if (typeof value !== "string" || value.includes("\0")) {
+    throw new Error(`Invalid document ${label}`);
+  }
+  return value;
+}
+function matchingString(value, label, pattern) {
+  const result = stringValue(value, label);
+  if (!pattern.test(result)) {
+    throw new Error(`Invalid document ${label}`);
+  }
+  return result;
+}
+function identifier(value) {
+  return matchingString(value, "identifier", identifierPattern);
+}
+function sourceRevision(value) {
+  const revision4 = matchingString(value, "revision", revisionPattern);
+  if (BigInt(revision4) > maxRevision) {
+    throw new Error("Invalid document source revision");
+  }
+  return revision4;
+}
+function workbookAddress(value) {
+  const bounds3 = addressBounds(stringValue(value, "workbook address").trim());
+  if (!bounds3) {
+    throw new Error("Invalid document workbook address");
+  }
+  return rangeAddress(bounds3);
+}
+function parseSource(input2) {
+  const value = fields(input2, "reference source");
+  const revision4 = sourceRevision(value.revision);
+  switch (value.kind) {
+    case "workbook":
+      return {
+        kind: value.kind,
+        revision: revision4,
+        workbookId: identifier(value.workbookId),
+        sheetId: identifier(value.sheetId),
+        address: workbookAddress(value.address)
+      };
+    case "whiteboard":
+      return {
+        kind: value.kind,
+        revision: revision4,
+        boardId: identifier(value.boardId),
+        regionId: identifier(value.regionId)
+      };
+    case "html":
+      return {
+        kind: value.kind,
+        revision: revision4,
+        pageId: identifier(value.pageId),
+        selector: matchingString(value.selector, "HTML element selector", /\S/u),
+        ...value.reproduction !== void 0 ? { reproduction: stringValue(value.reproduction, "reproduction steps") } : {}
+      };
+    default:
+      throw new Error("Invalid document reference source kind");
+  }
+}
+function parseHeading(id5, value) {
+  const level = value.level;
+  if (level !== 1 && level !== 2 && level !== 3) {
+    throw new Error("Invalid document heading level");
+  }
+  return { id: id5, kind: "heading", level, text: stringValue(value.text, "heading text") };
+}
+function parseTable(id5, value) {
+  const headers = items(value.headers, "table headers").map((cell) => stringValue(cell, "table header"));
+  const rows = items(value.rows, "table rows").map(
+    (row) => items(row, "table row").map((cell) => stringValue(cell, "table cell"))
+  );
+  if (!headers.length || rows.some((row) => row.length !== headers.length)) {
+    throw new Error("Document table data must match its columns");
+  }
+  return { id: id5, kind: "table", headers, rows };
+}
+function parseFigure(id5, value) {
+  const svg = stringValue(value.svg, "figure SVG");
+  if (!readSafeSvgImage(encoder5.encode(svg))) {
+    throw new Error("Invalid document SVG figure");
+  }
+  return { id: id5, kind: "figure", svg, caption: stringValue(value.caption, "figure caption") };
+}
+function decodeDocumentImage(image) {
+  if (image.base64.length > maxDocumentImageBase64 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(image.base64)) {
+    throw new Error("Invalid or oversized document image");
+  }
+  const binary = atob(image.base64);
+  if (binary.length > maxDocumentImageBytes || btoa(binary) !== image.base64) {
+    throw new Error("Invalid or oversized document image");
+  }
+  const data = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const raster = inspectRasterImage(data);
+  if (raster?.mimeType !== image.mimeType || !raster.size) {
+    throw new Error("Invalid PNG or JPEG document image");
+  }
+  return { data, ...raster.size };
+}
+function parseImage(id5, value) {
+  const mimeType = value.mimeType;
+  if (mimeType !== "image/png" && mimeType !== "image/jpeg") {
+    throw new Error("Invalid document image format");
+  }
+  const image = {
+    id: id5,
+    kind: "image",
+    mimeType,
+    caption: stringValue(value.caption, "image caption"),
+    base64: stringValue(value.base64, "image data")
+  };
+  decodeDocumentImage(image);
+  return image;
+}
+function parseTask(id5, value) {
+  const relatedBlockIds = value.relatedBlockIds;
+  return {
+    id: id5,
+    kind: "task",
+    title: stringValue(value.title, "task title"),
+    markdown: stringValue(value.markdown, "task Markdown"),
+    ...relatedBlockIds === void 0 ? {} : { relatedBlockIds: items(relatedBlockIds, "related blocks").map(identifier) }
+  };
+}
+function parseBlock(input2) {
+  const value = fields(input2, "block");
+  const id5 = identifier(value.id);
+  switch (value.kind) {
+    case "heading":
+      return parseHeading(id5, value);
+    case "text":
+      return { id: id5, kind: value.kind, markdown: stringValue(value.markdown, "Markdown") };
+    case "table":
+      return parseTable(id5, value);
+    case "figure":
+      return parseFigure(id5, value);
+    case "image":
+      return parseImage(id5, value);
+    case "reference":
+      return { id: id5, kind: value.kind, label: stringValue(value.label, "reference label"), source: parseSource(value.source) };
+    case "task":
+      return parseTask(id5, value);
+    default:
+      throw new Error("Invalid document block kind");
+  }
+}
+function validateBlockLinks(blocks) {
+  const blockIds = new Set(blocks.map((block) => block.id));
+  if (blockIds.size !== blocks.length) {
+    throw new Error("Document block identifiers must be unique");
+  }
+  for (const block of blocks) {
+    if (block.kind !== "task" || !block.relatedBlockIds) {
+      continue;
+    }
+    const relatedIds = new Set(block.relatedBlockIds);
+    if (relatedIds.size !== block.relatedBlockIds.length || relatedIds.has(block.id)) {
+      throw new Error(`Invalid related block identifiers for task ${block.id}`);
+    }
+    if (block.relatedBlockIds.some((id5) => !blockIds.has(id5))) {
+      throw new Error(`Missing related block for task ${block.id}`);
+    }
+  }
+}
+function parseDocumentContent(input2) {
+  const content = fields(input2, "content");
+  const blocks = items(content.blocks, "blocks").map(parseBlock);
+  validateBlockLinks(blocks);
+  return { blocks };
+}
+var DocumentSelectionError = class extends Error {
+};
+function blockIndex(blocks, id5) {
+  const index = blocks.findIndex((block) => block.id === id5);
+  if (index < 0) {
+    throw new DocumentSelectionError(`Document block ${id5} was not found`);
+  }
+  return index;
+}
+function sectionBlocks(blocks, id5) {
+  const index = blockIndex(blocks, id5);
+  const heading = blocks[index];
+  if (heading?.kind !== "heading") {
+    throw new DocumentSelectionError(`Document block ${id5} is not a heading`);
+  }
+  const nextHeading = blocks.findIndex(
+    (block, position3) => position3 > index && block.kind === "heading" && block.level <= heading.level
+  );
+  return blocks.slice(index, nextHeading < 0 ? void 0 : nextHeading);
+}
+function blockText(block) {
+  if (block.kind === "heading") {
+    return block.text;
+  }
+  if (block.kind === "text") {
+    return block.markdown;
+  }
+  throw new DocumentSelectionError(`Document block ${block.id} does not support character offsets`);
+}
+function validOffset(source2, offset2) {
+  if (!Number.isSafeInteger(offset2) || offset2 < 0 || offset2 > source2.length) {
+    return false;
+  }
+  const previous = source2.charCodeAt(offset2 - 1);
+  const next = source2.charCodeAt(offset2);
+  return !(previous >= 55296 && previous <= 56319 && next >= 56320 && next <= 57343);
+}
+function sliceBlock(block, start, end) {
+  if (start === void 0 && end === void 0) {
+    return [block];
+  }
+  const source2 = blockText(block);
+  const first = start ?? 0;
+  const last = end ?? source2.length;
+  if (!validOffset(source2, first) || !validOffset(source2, last) || first > last) {
+    throw new DocumentSelectionError(`Invalid selection offset in document block ${block.id}`);
+  }
+  if (first === last) {
+    return [];
+  }
+  const selected = source2.slice(first, last);
+  return block.kind === "heading" ? [{ ...block, text: selected }] : [{ id: block.id, kind: "text", markdown: selected }];
+}
+function rangeBlocks(blocks, range2) {
+  const start = blockIndex(blocks, range2.startBlockId);
+  const end = blockIndex(blocks, range2.endBlockId);
+  if (end < start) {
+    throw new DocumentSelectionError("Document selection end precedes its start");
+  }
+  const selected = blocks.slice(start, end + 1).flatMap(
+    (block, index) => sliceBlock(block, index === 0 ? range2.startOffset : void 0, index === end - start ? range2.endOffset : void 0)
+  );
+  if (selected.length === 0) {
+    throw new DocumentSelectionError("Document selection is empty");
+  }
+  return selected;
+}
+function selectDocumentBlocks(content, selection) {
+  const blocks = content.blocks;
+  if (selection === void 0) {
+    return blocks;
+  }
+  if ("sectionId" in selection) {
+    return sectionBlocks(blocks, selection.sectionId);
+  }
+  if ("taskId" in selection) {
+    return selectDocumentTaskBlocks(content, selection.taskId);
+  }
+  if ("range" in selection) {
+    return rangeBlocks(blocks, selection.range);
+  }
+  const ids = new Set(selection.blockIds);
+  if (ids.size === 0 || ids.size !== selection.blockIds.length) {
+    throw new DocumentSelectionError("Invalid document block selection");
+  }
+  const selected = blocks.filter((block) => ids.has(block.id));
+  if (selected.length !== ids.size) {
+    throw new DocumentSelectionError("One or more selected document blocks were not found");
+  }
+  return selected;
+}
+function selectDocumentTaskBlocks(content, taskId) {
+  const task2 = content.blocks.find((block) => block.id === taskId);
+  if (task2?.kind !== "task") {
+    throw new DocumentSelectionError(`Document task ${taskId} was not found`);
+  }
+  return selectDocumentBlocks(content, { blockIds: [...task2.relatedBlockIds ?? [], taskId] });
+}
+function documentOutline(blocks) {
+  return blocks.filter((block) => block.kind === "heading");
+}
+function markdownText(text) {
+  return text.replace(/[<>]/gu, (character) => character === "<" ? "&lt;" : "&gt;").replace(/([\\`*_\[\]~|])/gu, "\\$1").replace(/\r?\n|\r/gu, " ");
+}
+function markdownTable(table) {
+  const row = (cells2) => "| " + cells2.map(markdownText).join(" | ") + " |";
+  return [row(table.headers), row(table.headers.map(() => "---")), ...table.rows.map(row)].join("\n");
+}
+function markdownReference(reference2) {
+  const source2 = reference2.source;
+  const label = markdownText(reference2.label);
+  switch (source2.kind) {
+    case "workbook":
+      return `\u5F15\u7528\u300C${label}\u300D \xB7 \u5DE5\u4F5C\u7C3F \`${source2.workbookId}\` \xB7 \u5DE5\u4F5C\u8868 \`${source2.sheetId}\` \xB7 \`${source2.address}\` \xB7 r${source2.revision}`;
+    case "whiteboard":
+      return `\u5F15\u7528\u300C${label}\u300D \xB7 \u767D\u677F \`${source2.boardId}\` \xB7 \u5206\u533A \`${source2.regionId}\` \xB7 r${source2.revision}`;
+    case "html": {
+      const locator = markdownText(source2.selector);
+      const steps = source2.reproduction ? "\n\n" + source2.reproduction : "";
+      return `\u5F15\u7528\u300C${label}\u300D \xB7 HTML \u539F\u578B \`${source2.pageId}\` \xB7 \u5143\u7D20 ${locator} \xB7 r${source2.revision}${steps}`;
+    }
+  }
+}
+function blockMarkdown(block, options) {
+  switch (block.kind) {
+    case "heading":
+      return "#".repeat(block.level) + " " + markdownText(block.text);
+    case "text":
+      return block.markdown.trimEnd();
+    case "table":
+      return markdownTable(block);
+    case "figure": {
+      const caption = markdownText(block.caption || "\u63D2\u56FE");
+      return options.figurePath ? `![${caption}](${options.figurePath(block)})` : `${caption} \xB7 SVG \`${block.id}\``;
+    }
+    case "image": {
+      const caption = markdownText(block.caption || "\u63D2\u56FE");
+      return options.imagePath ? `![${caption}](${options.imagePath(block)})` : `${caption} \xB7 \u56FE\u7247 \`${block.id}\``;
+    }
+    case "reference":
+      return markdownReference(block);
+    case "task":
+      return `**${markdownText(block.id)} ${markdownText(block.title)}**
+
+${block.markdown.trimEnd()}`.trimEnd();
+  }
+}
+function documentMarkdown(blocks, options = {}) {
+  return blocks.map((block) => blockMarkdown(block, options)).filter((markdown) => markdown.length > 0).join("\n\n");
+}
+
+// src/modules/documents/application/index.ts
+var maxDocumentBytes = 2 * 1024 * 1024;
+var maxInt64 = (1n << 63n) - 1n;
+var invalidCharacters = new RegExp("\\p{Cc}", "u");
+
+// src/entrypoints/http/document-routes.ts
+var methods = DocumentService.method;
+var documentCreatePath = "/" + DocumentService.typeName + "/" + methods.createDocument.name;
+var documentUpdatePath = "/" + DocumentService.typeName + "/" + methods.updateDocument.name;
+var documentWriteRequestLimit = maxDocumentBytes + 64 * 1024;
+var lifecycle = /* @__PURE__ */ new Map([
+  [DocumentLifecycleAction.TRASH, "trash"],
+  [DocumentLifecycleAction.RESTORE, "restore"],
+  [DocumentLifecycleAction.PURGE, "purge"]
+]);
+var formats = /* @__PURE__ */ new Map([
+  [DocumentExportFormat.DOCX, "docx"],
+  [DocumentExportFormat.MARKDOWN, "markdown"],
+  [DocumentExportFormat.HTML, "html"]
+]);
+
 // ../../packages/contracts/dist/proto/luming/studio/v1/workbook_service_pb.js
 var file_luming_studio_v1_workbook_service = /* @__PURE__ */ fileDesc("CidsdW1pbmcvc3R1ZGlvL3YxL3dvcmtib29rX3NlcnZpY2UucHJvdG8SEGx1bWluZy5zdHVkaW8udjEiYQoRV29ya2Jvb2tOb3RlUmFuZ2USEQoJc3RhcnRfcm93GAEgASgNEg8KB2VuZF9yb3cYAiABKA0SFAoMc3RhcnRfY29sdW1uGAMgASgNEhIKCmVuZF9jb2x1bW4YBCABKA0i6gEKDFdvcmtib29rTm90ZRIPCgdub3RlX2lkGAEgASgJEhMKC3dvcmtib29rX2lkGAIgASgJEhAKCHNoZWV0X2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEjIKBXJhbmdlGAUgASgLMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va05vdGVSYW5nZRIMCgR0ZXh0GAYgASgJEhkKEWNyZWF0ZWRfYXRfbWlsbGlzGAcgASgEEjMKBnJhbmdlcxgIIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2Ui8QEKGUNyZWF0ZVdvcmtib29rTm90ZVJlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSEAoIc2hlZXRfaWQYAiABKAkSFQoIcmV2aXNpb24YAyABKARIAIgBARIyCgVyYW5nZRgEIAEoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2USDAoEdGV4dBgFIAEoCRISCgpjb21tYW5kX2lkGAYgASgJEjMKBnJhbmdlcxgHIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlUmFuZ2VCCwoJX3JldmlzaW9uIkoKGkNyZWF0ZVdvcmtib29rTm90ZVJlc3BvbnNlEiwKBG5vdGUYASABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTm90ZSJjChhMaXN0V29ya2Jvb2tOb3Rlc1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIc2hlZXRfaWQYAiABKAlIAIgBARIOCgZvZmZzZXQYAyABKA1CCwoJX3NoZWV0X2lkInQKGUxpc3RXb3JrYm9va05vdGVzUmVzcG9uc2USLQoFbm90ZXMYASADKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTm90ZRIYCgtuZXh0X29mZnNldBgCIAEoDUgAiAEBQg4KDF9uZXh0X29mZnNldCI+ChZHZXRXb3JrYm9va05vdGVSZXF1ZXN0EhMKC3dvcmtib29rX2lkGAEgASgJEg8KB25vdGVfaWQYAiABKAkiRwoXR2V0V29ya2Jvb2tOb3RlUmVzcG9uc2USLAoEbm90ZRgBIAEoCzIeLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tOb3RlIkEKGURlbGV0ZVdvcmtib29rTm90ZVJlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSDwoHbm90ZV9pZBgCIAEoCSItChpEZWxldGVXb3JrYm9va05vdGVSZXNwb25zZRIPCgdub3RlX2lkGAEgASgJIm8KDVdvcmtib29rVmFsdWUSDgoEdGV4dBgBIAEoCUgAEhAKBm51bWJlchgCIAEoAUgAEhEKB2Jvb2xlYW4YAyABKAhIABIUCgdmb3JtdWxhGAQgASgJSAGIAQFCBwoFdmFsdWVCCgoIX2Zvcm11bGEiMQoOV29ya2Jvb2tDb2x1bW4SEQoJY29sdW1uX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiTgoLV29ya2Jvb2tSb3cSDgoGcm93X2lkGAEgASgJEi8KBnZhbHVlcxgCIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWYWx1ZSLXAQoUV29ya2Jvb2tTaGVldFN1bW1hcnkSEAoIc2hlZXRfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIxCgdjb2x1bW5zGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIRCglyb3dfY291bnQYBCABKA0SGAoLbmF0aXZlX2pzb24YBSABKAlIAIgBARIvCgZjaGFydHMYBiADKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRCDgoMX25hdGl2ZV9qc29uImIKEldvcmtib29rQ2hhcnRSYW5nZRIRCglzdGFydF9yb3cYASABKA0SDwoHZW5kX3JvdxgCIAEoDRIUCgxzdGFydF9jb2x1bW4YAyABKA0SEgoKZW5kX2NvbHVtbhgEIAEoDSJ8ChVXb3JrYm9va0NoYXJ0UG9zaXRpb24SCwoDcm93GAEgASgNEg4KBmNvbHVtbhgCIAEoDRIVCghvZmZzZXRfeBgDIAEoAUgAiAEBEhUKCG9mZnNldF95GAQgASgBSAGIAQFCCwoJX29mZnNldF94QgsKCV9vZmZzZXRfeSLOAQoNV29ya2Jvb2tDaGFydBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIxCgR0eXBlGAMgASgOMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0VHlwZRI0CgZzb3VyY2UYBCABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRSYW5nZRI5Cghwb3NpdGlvbhgFIAEoCzInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFBvc2l0aW9uIvIBChVXb3JrYm9va1NoZWV0U25hcHNob3QSEAoIc2hlZXRfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIxCgdjb2x1bW5zGAMgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIrCgRyb3dzGAQgAygLMh0ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JvdxIYCgtuYXRpdmVfanNvbhgFIAEoCUgAiAEBEi8KBmNoYXJ0cxgGIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydEIOCgxfbmF0aXZlX2pzb24izwIKCFdvcmtib29rEhMKC3dvcmtib29rX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEjYKBnNoZWV0cxgEIAMoCzImLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tTaGVldFN1bW1hcnkSDgoGcGlubmVkGAUgASgIEhUKDWVudHJ5X3ZlcnNpb24YBiABKAQSGQoRdXBkYXRlZF9hdF9taWxsaXMYByABKAQSFgoJZm9sZGVyX2lkGAggASgJSACIAQESFwoKcHJvamVjdF9pZBgJIAEoCUgBiAEBEg8KB3RhZ19pZHMYCiADKAkSHgoRdHJhc2hlZF9hdF9taWxsaXMYCyABKARIAogBAUIMCgpfZm9sZGVyX2lkQg0KC19wcm9qZWN0X2lkQhQKEl90cmFzaGVkX2F0X21pbGxpcyJDChBXb3JrYm9va0lucHV0Um93Ei8KBnZhbHVlcxgBIAMoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWYWx1ZSJqChJXb3JrYm9va0lucHV0U2hlZXQSDAoEbmFtZRgBIAEoCRIUCgxjb2x1bW5fbmFtZXMYAiADKAkSMAoEcm93cxgDIAMoCzIiLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tJbnB1dFJvdyLPAQoVQ3JlYXRlV29ya2Jvb2tSZXF1ZXN0EhIKCmNvbW1hbmRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkSFwoKcHJvamVjdF9pZBgDIAEoCUgAiAEBEhYKCWZvbGRlcl9pZBgEIAEoCUgBiAEBEg8KB3RhZ19pZHMYBSADKAkSNAoGc2hlZXRzGAYgAygLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0lucHV0U2hlZXRCDQoLX3Byb2plY3RfaWRCDAoKX2ZvbGRlcl9pZCJGChZDcmVhdGVXb3JrYm9va1Jlc3BvbnNlEiwKCHdvcmtib29rGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9vayJrChJHZXRXb3JrYm9va1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARIcChRpbmNsdWRlX3ByZXNlbnRhdGlvbhgDIAEoCEILCglfcmV2aXNpb24iQwoTR2V0V29ya2Jvb2tSZXNwb25zZRIsCgh3b3JrYm9vaxgBIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2siuQEKGFJlYWRXb3JrYm9va1JhbmdlUmVxdWVzdBITCgt3b3JrYm9va19pZBgBIAEoCRIQCghzaGVldF9pZBgCIAEoCRIVCghyZXZpc2lvbhgDIAEoBEgAiAEBEhIKCnJvd19vZmZzZXQYBCABKA0SEQoJcm93X2xpbWl0GAUgASgNEhUKDWNvbHVtbl9vZmZzZXQYBiABKA0SFAoMY29sdW1uX2xpbWl0GAcgASgNQgsKCV9yZXZpc2lvbiKQAgoZUmVhZFdvcmtib29rUmFuZ2VSZXNwb25zZRIQCghyZXZpc2lvbhgBIAEoBBIQCghzaGVldF9pZBgCIAEoCRISCgpyb3dfb2Zmc2V0GAMgASgNEhUKDWNvbHVtbl9vZmZzZXQYBCABKA0SEgoKdG90YWxfcm93cxgFIAEoDRIxCgdjb2x1bW5zGAYgAygLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NvbHVtbhIrCgRyb3dzGAcgAygLMh0ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JvdxIcCg9uZXh0X3Jvd19vZmZzZXQYCCABKA1IAIgBAUISChBfbmV4dF9yb3dfb2Zmc2V0IrgCChhGaW5kV29ya2Jvb2tDZWxsc1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIc2hlZXRfaWQYAiABKAlIAIgBARIVCghyZXZpc2lvbhgDIAEoBEgBiAEBEjgKBXJhbmdlGAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0UmFuZ2VIAogBARINCgVxdWVyeRgFIAEoCRI1CghtYXRjaF9pbhgGIAEoDjIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tGaW5kTWF0Y2gSEgoKbWF0Y2hfY2FzZRgHIAEoCBIRCglwYWdlX3NpemUYCCABKA0SDgoGY3Vyc29yGAkgASgJQgsKCV9zaGVldF9pZEILCglfcmV2aXNpb25CCAoGX3JhbmdlIpwCChFXb3JrYm9va0NlbGxNYXRjaBIQCghzaGVldF9pZBgBIAEoCRISCgpzaGVldF9uYW1lGAIgASgJEgsKA3JvdxgDIAEoDRIOCgZjb2x1bW4YBCABKA0SEwoGcm93X2lkGAUgASgJSACIAQESEQoJY29sdW1uX2lkGAYgASgJEi0KBGNlbGwYByABKAsyHy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rVmFsdWUSFQoNbWF0Y2hlZF92YWx1ZRgIIAEoCBIXCg9tYXRjaGVkX2Zvcm11bGEYCSABKAgSFwoPdmFsdWVfdHJ1bmNhdGVkGAogASgIEhkKEWZvcm11bGFfdHJ1bmNhdGVkGAsgASgIQgkKB19yb3dfaWQijQEKGUZpbmRXb3JrYm9va0NlbGxzUmVzcG9uc2USEAoIcmV2aXNpb24YASABKAQSNAoHbWF0Y2hlcxgCIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDZWxsTWF0Y2gSGAoLbmV4dF9jdXJzb3IYAyABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiZQoQV29ya2Jvb2tDZWxsRWRpdBIOCgZyb3dfaWQYASABKAkSEQoJY29sdW1uX2lkGAIgASgJEi4KBXZhbHVlGAMgASgLMh8ubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZhbHVlIlcKEFdvcmtib29rU2V0Q2VsbHMSEAoIc2hlZXRfaWQYASABKAkSMQoFY2VsbHMYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2VsbEVkaXQiWAoSV29ya2Jvb2tBcHBlbmRSb3dzEhAKCHNoZWV0X2lkGAEgASgJEjAKBHJvd3MYAiADKAsyIi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rSW5wdXRSb3ciPwoVV29ya2Jvb2tBcHBlbmRDb2x1bW5zEhAKCHNoZWV0X2lkGAEgASgJEhQKDGNvbHVtbl9uYW1lcxgCIAMoCSJJChRXb3JrYm9va1JlbmFtZUNvbHVtbhIQCghzaGVldF9pZBgBIAEoCRIRCgljb2x1bW5faWQYAiABKAkSDAoEbmFtZRgDIAEoCSI1ChNXb3JrYm9va1JlbmFtZVNoZWV0EhAKCHNoZWV0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkiUAoVV29ya2Jvb2tSZXBsYWNlU2hlZXRzEjcKBnNoZWV0cxgBIAMoCzInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tTaGVldFNuYXBzaG90IkgKEldvcmtib29rQXBwbHlCYXRjaBIyCgVlZGl0cxgBIAMoCzIjLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tCYXRjaEVkaXQilwMKEVdvcmtib29rQmF0Y2hFZGl0EhAKCHNoZWV0X2lkGAEgASgJEjsKC3dyaXRlX3JhbmdlGAIgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1dyaXRlUmFuZ2VIABI9Cgxmb3JtYXRfcmFuZ2UYAyABKAsyJS5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRm9ybWF0UmFuZ2VIABI/Cgp2YWxpZGF0aW9uGAQgASgLMikubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1ZhbGlkYXRpb25SYW5nZUgAEjIKBmZyZWV6ZRgFIAEoCzIgLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tGcmVlemVIABI8CglkaW1lbnNpb24YBiABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRGltZW5zaW9uU2l6ZUgAEjQKBWNoYXJ0GAcgASgLMiMubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0RWRpdEgAQgsKCW9wZXJhdGlvbiJXChJXb3JrYm9va1dyaXRlUmFuZ2USDwoHYWRkcmVzcxgBIAEoCRIwCgRyb3dzGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0lucHV0Um93IlsKE1dvcmtib29rRm9ybWF0UmFuZ2USDwoHYWRkcmVzcxgBIAEoCRIzCgVzdHlsZRgCIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tSYW5nZVN0eWxlIrIBChRXb3JrYm9va051bWJlckZvcm1hdBI4CgRraW5kGAEgASgOMioubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va051bWJlckZvcm1hdEtpbmQSGwoOZGVjaW1hbF9wbGFjZXMYAiABKA1IAIgBARIcCg9jdXJyZW5jeV9zeW1ib2wYAyABKAlIAYgBAUIRCg9fZGVjaW1hbF9wbGFjZXNCEgoQX2N1cnJlbmN5X3N5bWJvbCK0AQoOV29ya2Jvb2tCb3JkZXISNgoGcHJlc2V0GAEgASgOMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0JvcmRlclByZXNldBISCgVjb2xvchgCIAEoCUgAiAEBEj0KCmxpbmVfc3R5bGUYAyABKA4yJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQm9yZGVyTGluZUgBiAEBQggKBl9jb2xvckINCgtfbGluZV9zdHlsZSL7BAoSV29ya2Jvb2tSYW5nZVN0eWxlEj0KDW51bWJlcl9mb3JtYXQYASABKAsyJi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rTnVtYmVyRm9ybWF0EhgKC2ZvbnRfZmFtaWx5GAIgASgJSACIAQESFgoJZm9udF9zaXplGAMgASgNSAGIAQESEQoEYm9sZBgEIAEoCEgCiAEBEhMKBml0YWxpYxgFIAEoCEgDiAEBEhYKCXVuZGVybGluZRgGIAEoCEgEiAEBEhcKCnRleHRfY29sb3IYByABKAlIBYgBARIXCgpmaWxsX2NvbG9yGAggASgJSAaIAQESSAoQaG9yaXpvbnRhbF9hbGlnbhgJIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tIb3Jpem9udGFsQWxpZ25IB4gBARJECg52ZXJ0aWNhbF9hbGlnbhgKIAEoDjInLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tWZXJ0aWNhbEFsaWduSAiIAQESMQoEd3JhcBgLIAEoDjIeLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tXcmFwSAmIAQESMAoGYm9yZGVyGAwgASgLMiAubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0JvcmRlckIOCgxfZm9udF9mYW1pbHlCDAoKX2ZvbnRfc2l6ZUIHCgVfYm9sZEIJCgdfaXRhbGljQgwKCl91bmRlcmxpbmVCDQoLX3RleHRfY29sb3JCDQoLX2ZpbGxfY29sb3JCEwoRX2hvcml6b250YWxfYWxpZ25CEQoPX3ZlcnRpY2FsX2FsaWduQgcKBV93cmFwIoIBChdXb3JrYm9va1ZhbGlkYXRpb25SYW5nZRIPCgdhZGRyZXNzGAEgASgJEjgKBGxpc3QYAiABKAsyKC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rVmFsaWRhdGlvbkxpc3RIABIPCgVjbGVhchgDIAEoCEgAQgsKCW9wZXJhdGlvbiJYChZXb3JrYm9va1ZhbGlkYXRpb25MaXN0Eg4KBnZhbHVlcxgBIAMoCRIbCg5yZWplY3RfaW52YWxpZBgCIAEoCEgAiAEBQhEKD19yZWplY3RfaW52YWxpZCIvCg5Xb3JrYm9va0ZyZWV6ZRIMCgRyb3dzGAEgASgNEg8KB2NvbHVtbnMYAiABKA0ihwEKFVdvcmtib29rRGltZW5zaW9uU2l6ZRI1CgRheGlzGAEgASgOMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0RpbWVuc2lvbkF4aXMSDQoFc3RhcnQYAiABKA0SEAoDZW5kGAMgASgNSACIAQESDgoGcGl4ZWxzGAQgASgBQgYKBF9lbmQi8AEKEldvcmtib29rQ2hhcnRQYXRjaBIKCgJpZBgBIAEoCRISCgV0aXRsZRgCIAEoCUgAiAEBEjYKBHR5cGUYAyABKA4yIy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRUeXBlSAGIAQESNAoGc291cmNlGAQgASgLMiQubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0NoYXJ0UmFuZ2USOQoIcG9zaXRpb24YBSABKAsyJy5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQ2hhcnRQb3NpdGlvbkIICgZfdGl0bGVCBwoFX3R5cGUipgEKEVdvcmtib29rQ2hhcnRFZGl0EjEKBmNyZWF0ZRgBIAEoCzIfLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydEgAEjYKBnVwZGF0ZRgCIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tDaGFydFBhdGNoSAASGQoPZGVsZXRlX2NoYXJ0X2lkGAMgASgJSABCCwoJb3BlcmF0aW9uIpUFChVVcGRhdGVXb3JrYm9va1JlcXVlc3QSEgoKY29tbWFuZF9pZBgBIAEoCRITCgt3b3JrYm9va19pZBgCIAEoCRIeChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoBEgBiAEBEjkKCWFkZF9zaGVldBgEIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tJbnB1dFNoZWV0SAASNwoJc2V0X2NlbGxzGAUgASgLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1NldENlbGxzSAASOwoLYXBwZW5kX3Jvd3MYBiABKAsyJC5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rQXBwZW5kUm93c0gAEkEKDmFwcGVuZF9jb2x1bW5zGAcgASgLMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va0FwcGVuZENvbHVtbnNIABI/Cg1yZW5hbWVfY29sdW1uGAggASgLMiYubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JlbmFtZUNvbHVtbkgAEj0KDHJlbmFtZV9zaGVldBgJIAEoCzIlLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tSZW5hbWVTaGVldEgAEkEKDnJlcGxhY2Vfc2hlZXRzGAogASgLMicubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JlcGxhY2VTaGVldHNIABI7CgthcHBseV9iYXRjaBgMIAEoCzIkLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tBcHBseUJhdGNoSAASHAoUaW5jbHVkZV9wcmVzZW50YXRpb24YCyABKAhCCwoJb3BlcmF0aW9uQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJGChZVcGRhdGVXb3JrYm9va1Jlc3BvbnNlEiwKCHdvcmtib29rGAEgASgLMhoubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9vayJcCgxNb3ZlV29ya2Jvb2sSFwoKcHJvamVjdF9pZBgBIAEoCUgAiAEBEhYKCWZvbGRlcl9pZBgCIAEoCUgBiAEBQg0KC19wcm9qZWN0X2lkQgwKCl9mb2xkZXJfaWQioAIKFU1hbmFnZVdvcmtib29rUmVxdWVzdBISCgpjb21tYW5kX2lkGAEgASgJEhMKC3dvcmtib29rX2lkGAIgASgJEiMKFmV4cGVjdGVkX2VudHJ5X3ZlcnNpb24YAyABKARIAYgBARIPCgV0aXRsZRgEIAEoCUgAEhAKBnBpbm5lZBgFIAEoCEgAEi4KBG1vdmUYBiABKAsyHi5sdW1pbmcuc3R1ZGlvLnYxLk1vdmVXb3JrYm9va0gAEj4KCWxpZmVjeWNsZRgHIAEoDjIpLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2tMaWZlY3ljbGVBY3Rpb25IAEILCglvcGVyYXRpb25CGQoXX2V4cGVjdGVkX2VudHJ5X3ZlcnNpb24iRgoWTWFuYWdlV29ya2Jvb2tSZXNwb25zZRIsCgh3b3JrYm9vaxgBIAEoCzIaLmx1bWluZy5zdHVkaW8udjEuV29ya2Jvb2siWgoQV29ya2Jvb2tSZXZpc2lvbhIQCghyZXZpc2lvbhgBIAEoBBIeChF1cGRhdGVkX2F0X21pbGxpcxgCIAEoBEgAiAEBQhQKEl91cGRhdGVkX2F0X21pbGxpcyJ4ChxMaXN0V29ya2Jvb2tSZXZpc2lvbnNSZXF1ZXN0EhMKC3dvcmtib29rX2lkGAEgASgJEhwKD2JlZm9yZV9yZXZpc2lvbhgCIAEoBEgAiAEBEhEKCXBhZ2Vfc2l6ZRgDIAEoDUISChBfYmVmb3JlX3JldmlzaW9uIqsBCh1MaXN0V29ya2Jvb2tSZXZpc2lvbnNSZXNwb25zZRIXCg9sYXRlc3RfcmV2aXNpb24YASABKAQSNQoJcmV2aXNpb25zGAIgAygLMiIubHVtaW5nLnN0dWRpby52MS5Xb3JrYm9va1JldmlzaW9uEiEKFG5leHRfYmVmb3JlX3JldmlzaW9uGAMgASgESACIAQFCFwoVX25leHRfYmVmb3JlX3JldmlzaW9uIogBChVFeHBvcnRXb3JrYm9va1JlcXVlc3QSEwoLd29ya2Jvb2tfaWQYASABKAkSFQoIcmV2aXNpb24YAiABKARIAIgBARI2CgZmb3JtYXQYAyABKA4yJi5sdW1pbmcuc3R1ZGlvLnYxLldvcmtib29rRXhwb3J0Rm9ybWF0QgsKCV9yZXZpc2lvbiI8ChZFeHBvcnRXb3JrYm9va1Jlc3BvbnNlEhEKCWZpbGVfbmFtZRgBIAEoCRIPCgdjb250ZW50GAIgASgMKrABChFXb3JrYm9va0NoYXJ0VHlwZRIjCh9XT1JLQk9PS19DSEFSVF9UWVBFX1VOU1BFQ0lGSUVEEAASHgoaV09SS0JPT0tfQ0hBUlRfVFlQRV9DT0xVTU4QARIbChdXT1JLQk9PS19DSEFSVF9UWVBFX0JBUhACEhwKGFdPUktCT09LX0NIQVJUX1RZUEVfTElORRADEhsKF1dPUktCT09LX0NIQVJUX1RZUEVfUElFEAQqlgEKEVdvcmtib29rRmluZE1hdGNoEiMKH1dPUktCT09LX0ZJTkRfTUFUQ0hfVU5TUEVDSUZJRUQQABIdChlXT1JLQk9PS19GSU5EX01BVENIX1ZBTFVFEAESHwobV09SS0JPT0tfRklORF9NQVRDSF9GT1JNVUxBEAISHAoYV09SS0JPT0tfRklORF9NQVRDSF9CT1RIEAMqtwIKGFdvcmtib29rTnVtYmVyRm9ybWF0S2luZBIrCidXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfVU5TUEVDSUZJRUQQABInCiNXT1JLQk9PS19OVU1CRVJfRk9STUFUX0tJTkRfR0VORVJBTBABEiQKIFdPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9URVhUEAISJgoiV09SS0JPT0tfTlVNQkVSX0ZPUk1BVF9LSU5EX05VTUJFUhADEigKJFdPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9DVVJSRU5DWRAEEicKI1dPUktCT09LX05VTUJFUl9GT1JNQVRfS0lORF9QRVJDRU5UEAUSJAogV09SS0JPT0tfTlVNQkVSX0ZPUk1BVF9LSU5EX0RBVEUQBiqzAQoXV29ya2Jvb2tIb3Jpem9udGFsQWxpZ24SKQolV09SS0JPT0tfSE9SSVpPTlRBTF9BTElHTl9VTlNQRUNJRklFRBAAEiIKHldPUktCT09LX0hPUklaT05UQUxfQUxJR05fTEVGVBABEiQKIFdPUktCT09LX0hPUklaT05UQUxfQUxJR05fQ0VOVEVSEAISIwofV09SS0JPT0tfSE9SSVpPTlRBTF9BTElHTl9SSUdIVBADKqkBChVXb3JrYm9va1ZlcnRpY2FsQWxpZ24SJwojV09SS0JPT0tfVkVSVElDQUxfQUxJR05fVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19WRVJUSUNBTF9BTElHTl9UT1AQARIiCh5XT1JLQk9PS19WRVJUSUNBTF9BTElHTl9DRU5URVIQAhIiCh5XT1JLQk9PS19WRVJUSUNBTF9BTElHTl9CT1RUT00QAyp5CgxXb3JrYm9va1dyYXASHQoZV09SS0JPT0tfV1JBUF9VTlNQRUNJRklFRBAAEhYKEldPUktCT09LX1dSQVBfQ0xJUBABEhoKFldPUktCT09LX1dSQVBfT1ZFUkZMT1cQAhIWChJXT1JLQk9PS19XUkFQX1dSQVAQAyq9AwoUV29ya2Jvb2tCb3JkZXJQcmVzZXQSJgoiV09SS0JPT0tfQk9SREVSX1BSRVNFVF9VTlNQRUNJRklFRBAAEh8KG1dPUktCT09LX0JPUkRFUl9QUkVTRVRfTk9ORRABEh4KGldPUktCT09LX0JPUkRFUl9QUkVTRVRfQUxMEAISIgoeV09SS0JPT0tfQk9SREVSX1BSRVNFVF9PVVRTSURFEAMSIQodV09SS0JPT0tfQk9SREVSX1BSRVNFVF9JTlNJREUQBBIeChpXT1JLQk9PS19CT1JERVJfUFJFU0VUX1RPUBAFEiEKHVdPUktCT09LX0JPUkRFUl9QUkVTRVRfQk9UVE9NEAYSHwobV09SS0JPT0tfQk9SREVSX1BSRVNFVF9MRUZUEAcSIAocV09SS0JPT0tfQk9SREVSX1BSRVNFVF9SSUdIVBAIEiUKIVdPUktCT09LX0JPUkRFUl9QUkVTRVRfSE9SSVpPTlRBTBAJEiMKH1dPUktCT09LX0JPUkRFUl9QUkVTRVRfVkVSVElDQUwQChIjCh9XT1JLQk9PS19CT1JERVJfUFJFU0VUX0RJQUdPTkFMEAsq3AEKEldvcmtib29rQm9yZGVyTGluZRIkCiBXT1JLQk9PS19CT1JERVJfTElORV9VTlNQRUNJRklFRBAAEh0KGVdPUktCT09LX0JPUkRFUl9MSU5FX1RISU4QARIfChtXT1JLQk9PS19CT1JERVJfTElORV9ET1RURUQQAhIfChtXT1JLQk9PS19CT1JERVJfTElORV9EQVNIRUQQAxIfChtXT1JLQk9PS19CT1JERVJfTElORV9NRURJVU0QBBIeChpXT1JLQk9PS19CT1JERVJfTElORV9USElDSxAFKoUBChVXb3JrYm9va0RpbWVuc2lvbkF4aXMSJwojV09SS0JPT0tfRElNRU5TSU9OX0FYSVNfVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19ESU1FTlNJT05fQVhJU19ST1cQARIiCh5XT1JLQk9PS19ESU1FTlNJT05fQVhJU19DT0xVTU4QAiq1AQoXV29ya2Jvb2tMaWZlY3ljbGVBY3Rpb24SKQolV09SS0JPT0tfTElGRUNZQ0xFX0FDVElPTl9VTlNQRUNJRklFRBAAEiMKH1dPUktCT09LX0xJRkVDWUNMRV9BQ1RJT05fVFJBU0gQARIlCiFXT1JLQk9PS19MSUZFQ1lDTEVfQUNUSU9OX1JFU1RPUkUQAhIjCh9XT1JLQk9PS19MSUZFQ1lDTEVfQUNUSU9OX1BVUkdFEAMqgAEKFFdvcmtib29rRXhwb3J0Rm9ybWF0EiYKIldPUktCT09LX0VYUE9SVF9GT1JNQVRfVU5TUEVDSUZJRUQQABIfChtXT1JLQk9PS19FWFBPUlRfRk9STUFUX1hMU1gQARIfChtXT1JLQk9PS19FWFBPUlRfRk9STUFUX0hUTUwQAjKPCgoPV29ya2Jvb2tTZXJ2aWNlEmMKDkNyZWF0ZVdvcmtib29rEicubHVtaW5nLnN0dWRpby52MS5DcmVhdGVXb3JrYm9va1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rUmVzcG9uc2USWgoLR2V0V29ya2Jvb2sSJC5sdW1pbmcuc3R1ZGlvLnYxLkdldFdvcmtib29rUmVxdWVzdBolLmx1bWluZy5zdHVkaW8udjEuR2V0V29ya2Jvb2tSZXNwb25zZRJvChJDcmVhdGVXb3JrYm9va05vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkNyZWF0ZVdvcmtib29rTm90ZVJlc3BvbnNlEmwKEUxpc3RXb3JrYm9va05vdGVzEioubHVtaW5nLnN0dWRpby52MS5MaXN0V29ya2Jvb2tOb3Rlc1JlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va05vdGVzUmVzcG9uc2USZgoPR2V0V29ya2Jvb2tOb3RlEigubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYm9va05vdGVSZXF1ZXN0GikubHVtaW5nLnN0dWRpby52MS5HZXRXb3JrYm9va05vdGVSZXNwb25zZRJvChJEZWxldGVXb3JrYm9va05vdGUSKy5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZVdvcmtib29rTm90ZVJlcXVlc3QaLC5sdW1pbmcuc3R1ZGlvLnYxLkRlbGV0ZVdvcmtib29rTm90ZVJlc3BvbnNlEmwKEVJlYWRXb3JrYm9va1JhbmdlEioubHVtaW5nLnN0dWRpby52MS5SZWFkV29ya2Jvb2tSYW5nZVJlcXVlc3QaKy5sdW1pbmcuc3R1ZGlvLnYxLlJlYWRXb3JrYm9va1JhbmdlUmVzcG9uc2USbAoRRmluZFdvcmtib29rQ2VsbHMSKi5sdW1pbmcuc3R1ZGlvLnYxLkZpbmRXb3JrYm9va0NlbGxzUmVxdWVzdBorLmx1bWluZy5zdHVkaW8udjEuRmluZFdvcmtib29rQ2VsbHNSZXNwb25zZRJjCg5VcGRhdGVXb3JrYm9vaxInLmx1bWluZy5zdHVkaW8udjEuVXBkYXRlV29ya2Jvb2tSZXF1ZXN0GigubHVtaW5nLnN0dWRpby52MS5VcGRhdGVXb3JrYm9va1Jlc3BvbnNlEmMKDk1hbmFnZVdvcmtib29rEicubHVtaW5nLnN0dWRpby52MS5NYW5hZ2VXb3JrYm9va1JlcXVlc3QaKC5sdW1pbmcuc3R1ZGlvLnYxLk1hbmFnZVdvcmtib29rUmVzcG9uc2USYwoORXhwb3J0V29ya2Jvb2sSJy5sdW1pbmcuc3R1ZGlvLnYxLkV4cG9ydFdvcmtib29rUmVxdWVzdBooLmx1bWluZy5zdHVkaW8udjEuRXhwb3J0V29ya2Jvb2tSZXNwb25zZRJ4ChVMaXN0V29ya2Jvb2tSZXZpc2lvbnMSLi5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va1JldmlzaW9uc1JlcXVlc3QaLy5sdW1pbmcuc3R1ZGlvLnYxLkxpc3RXb3JrYm9va1JldmlzaW9uc1Jlc3BvbnNlYgZwcm90bzM");
 var WorkbookChartTypeSchema = /* @__PURE__ */ enumDesc(file_luming_studio_v1_workbook_service, 0);
@@ -29226,9 +30052,9 @@ var maximumSnapshotBytes = 8 * 1024 * 1024;
 var maximumRangeBytes = 1024 * 1024;
 
 // src/entrypoints/http/workbook-routes.ts
-var methods = WorkbookService.method;
-var workbookCreatePath = "/" + WorkbookService.typeName + "/" + methods.createWorkbook.name;
-var workbookUpdatePath = "/" + WorkbookService.typeName + "/" + methods.updateWorkbook.name;
+var methods2 = WorkbookService.method;
+var workbookCreatePath = "/" + WorkbookService.typeName + "/" + methods2.createWorkbook.name;
+var workbookUpdatePath = "/" + WorkbookService.typeName + "/" + methods2.updateWorkbook.name;
 var workbookWriteRequestLimit = 8 * 1024 * 1024 + 64 * 1024;
 var chartCodes = {
   column: WorkbookChartType.COLUMN,
@@ -29325,12 +30151,12 @@ function responseFailure(status) {
 }
 function modelOption(option2) {
   const { optionId, label, description, edit, operations: operations7 } = option2;
-  const metadata = { optionId, label, ...description === void 0 ? {} : { description } };
+  const metadata2 = { optionId, label, ...description === void 0 ? {} : { description } };
   if (edit && operations7 === void 0) {
-    return { ...metadata, ...edit };
+    return { ...metadata2, ...edit };
   }
   if (!edit && operations7?.length && operations7.length <= 60) {
-    return { ...metadata, operations: operations7.map((item) => ({ ...item })) };
+    return { ...metadata2, operations: operations7.map((item) => ({ ...item })) };
   }
   throw new TypeError("A model suggestion option requires one edit or a bounded list of edits.");
 }
@@ -29383,6 +30209,8 @@ function createModelSuggestionSubmitter(dispatch) {
 var requestLimits = /* @__PURE__ */ new Map([
   [workbookCreatePath, workbookWriteRequestLimit],
   [workbookUpdatePath, workbookWriteRequestLimit],
+  [documentCreatePath, documentWriteRequestLimit],
+  [documentUpdatePath, documentWriteRequestLimit],
   [boardImageRoutePath, boardImageRequestLimit],
   [boardDocumentImageRoutePath, boardImageRequestLimit],
   [boardVideoRoutePath, boardVideoRequestLimit],
@@ -29404,9 +30232,9 @@ var util;
     throw new Error();
   }
   util2.assertNever = assertNever2;
-  util2.arrayToEnum = (items) => {
+  util2.arrayToEnum = (items2) => {
     const obj = {};
-    for (const item of items) {
+    for (const item of items2) {
       obj[item] = item;
     }
     return obj;
@@ -30212,8 +31040,8 @@ var ZodType = class {
       description
     });
   }
-  pipe(target2) {
-    return ZodPipeline.create(this, target2);
+  pipe(target3) {
+    return ZodPipeline.create(this, target3);
   }
   readonly() {
     return ZodReadonly.create(this);
@@ -32318,18 +33146,18 @@ var ZodTuple = class _ZodTuple extends ZodType {
       });
       status.dirty();
     }
-    const items = [...ctx.data].map((item, itemIndex) => {
+    const items2 = [...ctx.data].map((item, itemIndex) => {
       const schema = this._def.items[itemIndex] || this._def.rest;
       if (!schema)
         return null;
       return schema._parse(new ParseInputLazyPath(ctx, item, ctx.path, itemIndex));
     }).filter((x) => !!x);
     if (ctx.common.async) {
-      return Promise.all(items).then((results) => {
+      return Promise.all(items2).then((results) => {
         return ParseStatus.mergeArray(status, results);
       });
     } else {
-      return ParseStatus.mergeArray(status, items);
+      return ParseStatus.mergeArray(status, items2);
     }
   }
   get items() {
@@ -32633,10 +33461,10 @@ var ZodFunction = class _ZodFunction extends ZodType {
   returnType() {
     return this._def.returns;
   }
-  args(...items) {
+  args(...items2) {
     return new _ZodFunction({
       ...this._def,
-      args: ZodTuple.create(items).rest(ZodUnknown.create())
+      args: ZodTuple.create(items2).rest(ZodUnknown.create())
     });
   }
   returns(returnType) {
@@ -33772,8 +34600,8 @@ function defineLazy(object3, key, getter) {
 function objectClone(obj) {
   return Object.create(Object.getPrototypeOf(obj), Object.getOwnPropertyDescriptors(obj));
 }
-function assignProp(target2, prop, value) {
-  Object.defineProperty(target2, prop, {
+function assignProp(target3, prop, value) {
+  Object.defineProperty(target3, prop, {
     value,
     writable: true,
     enumerable: true,
@@ -33787,8 +34615,8 @@ function rawShape(def) {
 function sourceShape(schema) {
   return rawShape(schema._zod.def) ?? schema._zod.def.shape;
 }
-function deferProp(target2, key, getter) {
-  Object.defineProperty(target2, key, {
+function deferProp(target3, key, getter) {
+  Object.defineProperty(target3, key, {
     get() {
       const value = getter();
       assignProp(this, key, value);
@@ -33798,36 +34626,36 @@ function deferProp(target2, key, getter) {
     configurable: true
   });
 }
-function putProp(target2, key, value) {
-  if (key in target2)
-    assignProp(target2, key, value);
+function putProp(target3, key, value) {
+  if (key in target3)
+    assignProp(target3, key, value);
   else
-    target2[key] = value;
+    target3[key] = value;
 }
-function mirrorShape(target2, source2, keys, wrap) {
+function mirrorShape(target3, source2, keys, wrap) {
   const raw = sourceShape(source2);
   for (const key of keys) {
     const desc = Object.getOwnPropertyDescriptor(raw, key);
     if (!desc.enumerable)
       continue;
     if (desc.get) {
-      deferProp(target2, key, () => {
+      deferProp(target3, key, () => {
         const value = source2._zod.def.shape[key];
         return wrap ? wrap(value, key) : value;
       });
     } else
-      putProp(target2, key, wrap ? wrap(desc.value, key) : desc.value);
+      putProp(target3, key, wrap ? wrap(desc.value, key) : desc.value);
   }
 }
-function mirrorProps(target2, source2) {
+function mirrorProps(target3, source2) {
   for (const key of Reflect.ownKeys(source2)) {
     const desc = Object.getOwnPropertyDescriptor(source2, key);
     if (!desc.enumerable)
       continue;
     if (desc.get)
-      deferProp(target2, key, () => source2[key]);
+      deferProp(target3, key, () => source2[key]);
     else
-      putProp(target2, key, desc.value);
+      putProp(target3, key, desc.value);
   }
 }
 function mergeDefs(...defs) {
@@ -34006,35 +34834,35 @@ function normalizeParams(_params) {
   return params;
 }
 function createTransparentProxy(getter) {
-  let target2;
+  let target3;
   return new Proxy({}, {
     get(_, prop, receiver) {
-      target2 ?? (target2 = getter());
-      return Reflect.get(target2, prop, receiver);
+      target3 ?? (target3 = getter());
+      return Reflect.get(target3, prop, receiver);
     },
     set(_, prop, value, receiver) {
-      target2 ?? (target2 = getter());
-      return Reflect.set(target2, prop, value, receiver);
+      target3 ?? (target3 = getter());
+      return Reflect.set(target3, prop, value, receiver);
     },
     has(_, prop) {
-      target2 ?? (target2 = getter());
-      return Reflect.has(target2, prop);
+      target3 ?? (target3 = getter());
+      return Reflect.has(target3, prop);
     },
     deleteProperty(_, prop) {
-      target2 ?? (target2 = getter());
-      return Reflect.deleteProperty(target2, prop);
+      target3 ?? (target3 = getter());
+      return Reflect.deleteProperty(target3, prop);
     },
     ownKeys(_) {
-      target2 ?? (target2 = getter());
-      return Reflect.ownKeys(target2);
+      target3 ?? (target3 = getter());
+      return Reflect.ownKeys(target3);
     },
     getOwnPropertyDescriptor(_, prop) {
-      target2 ?? (target2 = getter());
-      return Reflect.getOwnPropertyDescriptor(target2, prop);
+      target3 ?? (target3 = getter());
+      return Reflect.getOwnPropertyDescriptor(target3, prop);
     },
     defineProperty(_, prop, descriptor) {
-      target2 ?? (target2 = getter());
-      return Reflect.defineProperty(target2, prop, descriptor);
+      target3 ?? (target3 = getter());
+      return Reflect.defineProperty(target3, prop, descriptor);
     }
   });
 }
@@ -34517,10 +35345,10 @@ function $constructor(name3, initializer3, proto, params) {
       let up = own2;
       while (up && up !== ctorProto)
         up = Object.getPrototypeOf(up);
-      const target2 = up ?? own2;
-      if (!initialized.has(target2)) {
-        initialized.add(target2);
-        members(target2, protoMembers);
+      const target3 = up ?? own2;
+      if (!initialized.has(target3)) {
+        initialized.add(target3);
+        members(target3, protoMembers);
       }
     }
     const proto2 = _.prototype;
@@ -37093,7 +37921,7 @@ function handleIntersectionResults(result, left, right) {
 }
 var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
   $ZodType.init(inst, def);
-  const items = def.items;
+  const items2 = def.items;
   const memo2 = globalConfig.memoizer;
   memo2?.attach(inst);
   inst._zod.parse = (payload, ctx) => {
@@ -37109,8 +37937,8 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
     }
     payload.value = memo2 ? memo2.alloc(inst, payload, [], ctx) : [];
     const proms = [];
-    const optinStart = getTupleOptStart(items, "optin");
-    const optoutStart = getTupleOptStart(items, "optout");
+    const optinStart = getTupleOptStart(items2, "optin");
+    const optoutStart = getTupleOptStart(items2, "optout");
     if (!def.rest) {
       if (input2.length < optinStart) {
         payload.issues.push({
@@ -37123,10 +37951,10 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
         });
         return payload;
       }
-      if (input2.length > items.length) {
+      if (input2.length > items2.length) {
         payload.issues.push({
           code: "too_big",
-          maximum: items.length,
+          maximum: items2.length,
           inclusive: true,
           input: input2,
           inst,
@@ -37134,11 +37962,11 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
         });
       }
     }
-    const itemResults = new Array(items.length);
+    const itemResults = new Array(items2.length);
     const abortEarly = def.rest ? ctx?.abortEarly : void 0;
     let itemAborted = false;
-    for (let i = 0; i < items.length; i++) {
-      const r = items[i]._zod.run({ value: input2[i], issues: [] }, ctx);
+    for (let i = 0; i < items2.length; i++) {
+      const r = items2[i]._zod.run({ value: input2[i], issues: [] }, ctx);
       if (r instanceof Promise) {
         proms.push(r.then((rr) => {
           itemResults[i] = rr;
@@ -37150,8 +37978,8 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
       }
     }
     if (def.rest && !itemAborted) {
-      let i = items.length - 1;
-      const rest = input2.slice(items.length);
+      let i = items2.length - 1;
+      const rest = input2.slice(items2.length);
       let seen = payload.issues.length;
       for (const el of rest) {
         if (abortEarly && payload.issues.length !== seen) {
@@ -37169,14 +37997,14 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
       }
     }
     if (proms.length) {
-      return Promise.all(proms).then(() => handleTupleResults(itemResults, payload, items, input2, optoutStart));
+      return Promise.all(proms).then(() => handleTupleResults(itemResults, payload, items2, input2, optoutStart));
     }
-    return handleTupleResults(itemResults, payload, items, input2, optoutStart);
+    return handleTupleResults(itemResults, payload, items2, input2, optoutStart);
   };
 });
-function getTupleOptStart(items, key) {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+function getTupleOptStart(items2, key) {
+  for (let i = items2.length - 1; i >= 0; i--) {
+    const omittable = key === "optin" ? items2[i]._zod.optin !== void 0 : items2[i]._zod.optout === "optional";
     if (!omittable)
       return i + 1;
   }
@@ -37188,11 +38016,11 @@ function handleTupleResult(result, final, index) {
   }
   final.value[index] = result.value;
 }
-function handleTupleResults(itemResults, final, items, input2, optoutStart) {
-  for (let i = 0; i < items.length; i++) {
+function handleTupleResults(itemResults, final, items2, input2, optoutStart) {
+  for (let i = 0; i < items2.length; i++) {
     const r = itemResults[i];
     const isPresent = i < input2.length;
-    if (!isPresent && i >= optoutStart && items[i]._zod.optin === "optional") {
+    if (!isPresent && i >= optoutStart && items2[i]._zod.optin === "optional") {
       final.value.length = i;
       break;
     }
@@ -37206,7 +38034,7 @@ function handleTupleResults(itemResults, final, items, input2, optoutStart) {
     final.value[i] = r.value;
   }
   for (let i = final.value.length - 1; i >= input2.length; i--) {
-    if (items[i]._zod.optout === "optional" && final.value[i] === void 0) {
+    if (items2[i]._zod.optout === "optional" && final.value[i] === void 0) {
       final.value.length = i;
     } else {
       break;
@@ -46032,8 +46860,8 @@ function withParser(schema, parser) {
     installCompiledUserMethods(clone2, schema, parser);
   return clone2;
 }
-function installCompiledUserMethods(target2, source2, parser) {
-  const targetAny = target2;
+function installCompiledUserMethods(target3, source2, parser) {
+  const targetAny = target3;
   const sourceAny = source2;
   if (typeof sourceAny.safeParse === "function") {
     const originalSafeParse = sourceAny.safeParse;
@@ -47122,20 +47950,20 @@ function generateNonOptionalCheck(doc, ctx, schema, accessor) {
 }
 function generateTupleCheck(doc, ctx, schema, accessor) {
   const def = schema._zod.def;
-  const items = def.items;
+  const items2 = def.items;
   const rest = def.rest;
   doc.write(`if (!Array.isArray(${accessor})) return INVALID;`);
-  const optinStart = getTupleOptStart2(items, "optin");
-  const optoutStart = getTupleOptStart2(items, "optout");
+  const optinStart = getTupleOptStart2(items2, "optin");
+  const optoutStart = getTupleOptStart2(items2, "optout");
   if (rest) {
     doc.write(`if (${accessor}.length < ${optinStart}) return INVALID;`);
   } else {
-    doc.write(`if (${accessor}.length < ${optinStart} || ${accessor}.length > ${items.length}) return INVALID;`);
+    doc.write(`if (${accessor}.length < ${optinStart} || ${accessor}.length > ${items2.length}) return INVALID;`);
   }
   const outputVar = newVar(ctx);
   doc.write(`const ${outputVar} = [];`);
-  for (let i = 0; i < items.length; i++) {
-    const itemSchema = items[i];
+  for (let i = 0; i < items2.length; i++) {
+    const itemSchema = items2[i];
     if (i >= optoutStart) {
       doc.write(`if (${outputVar}.length === ${i}) {`);
       doc.indented((d) => {
@@ -47177,7 +48005,7 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
   if (rest) {
     const iVar = newVar(ctx);
     const elemVar = newVar(ctx);
-    doc.write(`for (let ${iVar} = ${items.length}; ${iVar} < ${accessor}.length; ${iVar}++) {`);
+    doc.write(`for (let ${iVar} = ${items2.length}; ${iVar} < ${accessor}.length; ${iVar}++) {`);
     doc.indented((d) => {
       d.write(`const ${elemVar} = ${accessor}[${iVar}];`);
       const elemOutput = compileChild(d, ctx, rest, elemVar);
@@ -47187,9 +48015,9 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
   }
   return outputVar;
 }
-function getTupleOptStart2(items, key) {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+function getTupleOptStart2(items2, key) {
+  for (let i = items2.length - 1; i >= 0; i--) {
+    const omittable = key === "optin" ? items2[i]._zod.optin !== void 0 : items2[i]._zod.optout === "optional";
     if (!omittable)
       return i + 1;
   }
@@ -48325,13 +49153,13 @@ function _intersection(Class2, left, right) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _tuple(Class2, items, _paramsOrRest, _params) {
+function _tuple(Class2, items2, _paramsOrRest, _params) {
   const hasRest = _paramsOrRest instanceof $ZodType;
   const params = hasRest ? _params : _paramsOrRest;
   const rest = hasRest ? _paramsOrRest : null;
   return new Class2({
     type: "tuple",
-    items,
+    items: items2,
     rest,
     ...normalizeParams(params)
   });
@@ -48552,12 +49380,12 @@ function describe(description) {
   return ch;
 }
 // @__NO_SIDE_EFFECTS__
-function meta(metadata) {
+function meta(metadata2) {
   const ch = new $ZodCheck({ check: "meta" });
   ch._zod.onattach = [
     (inst) => {
       const existing = globalRegistry.get(inst) ?? {};
-      globalRegistry.add(inst, { ...existing, ...metadata });
+      globalRegistry.add(inst, { ...existing, ...metadata2 });
     }
   ];
   ch._zod.check = () => {
@@ -48636,26 +49464,26 @@ function _stringFormat(Class2, format2, fnOrRegex, _params = {}) {
 }
 
 // ../../../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/to-json-schema.js
-function assignProps(target2, ...sources) {
+function assignProps(target3, ...sources) {
   for (const source2 of sources) {
     for (const key of Reflect.ownKeys(source2)) {
       if (Object.prototype.propertyIsEnumerable.call(source2, key)) {
-        assignProp(target2, key, source2[key]);
+        assignProp(target3, key, source2[key]);
       }
     }
   }
-  return target2;
+  return target3;
 }
 function initializeContext(params) {
-  let target2 = params?.target ?? "draft-2020-12";
-  if (target2 === "draft-4")
-    target2 = "draft-04";
-  if (target2 === "draft-7")
-    target2 = "draft-07";
+  let target3 = params?.target ?? "draft-2020-12";
+  if (target3 === "draft-4")
+    target3 = "draft-04";
+  if (target3 === "draft-7")
+    target3 = "draft-07";
   return {
     processors: params.processors ?? {},
     metadataRegistry: params?.metadata ?? globalRegistry,
-    target: target2,
+    target: target3,
     unrepresentable: params?.unrepresentable ?? "throw",
     override: params?.override ?? (() => {
     }),
@@ -49158,8 +49986,8 @@ var createToJSONSchemaMethod = (schema, processors = {}) => (params) => {
   return finalize(ctx, schema);
 };
 var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) => {
-  const { libraryOptions, target: target2 } = params ?? {};
-  const ctx = initializeContext({ ...libraryOptions ?? {}, target: target2, io, processors });
+  const { libraryOptions, target: target3 } = params ?? {};
+  const ctx = initializeContext({ ...libraryOptions ?? {}, target: target3, io, processors });
   processSchema(schema, ctx);
   extractDefs(ctx, schema);
   return finalize(ctx, schema);
@@ -50997,8 +51825,8 @@ var ZodType2 = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   catch(params) {
     return _catch2(this, params);
   },
-  pipe(target2) {
-    return pipe(this, target2);
+  pipe(target3) {
+    return pipe(this, target3);
   },
   readonly() {
     return readonly(this);
@@ -51873,13 +52701,13 @@ var ZodTuple2 = /* @__PURE__ */ $constructor("ZodTuple", (inst, def) => {
     });
   }
 });
-function tuple(items, _paramsOrRest, _params) {
+function tuple(items2, _paramsOrRest, _params) {
   const hasRest = _paramsOrRest instanceof $ZodType;
   const params = hasRest ? _params : _paramsOrRest;
   const rest = hasRest ? _paramsOrRest : null;
   return new ZodTuple2({
     type: "tuple",
-    items,
+    items: items2,
     rest,
     ...util_exports.normalizeParams(params)
   });
@@ -52520,8 +53348,8 @@ function detectVersion(schema, defaultTarget) {
   }
   return defaultTarget ?? "draft-2020-12";
 }
-function applyMinItems(items, minItems) {
-  return items.map((item, index) => index < minItems ? item : item.optional());
+function applyMinItems(items2, minItems) {
+  return items2.map((item, index) => index < minItems ? item : item.optional());
 }
 function decodeJSONPointerSegment(segment) {
   return segment.replace(/~1/g, "/").replace(/~0/g, "~");
@@ -52675,13 +53503,13 @@ function plural(n) {
 }
 function checkArrayGuards(arraySchema, guards) {
   const guard = z.transform((value) => value).check((payload) => {
-    const items = payload.value;
-    if (!Array.isArray(items))
+    const items2 = payload.value;
+    if (!Array.isArray(items2))
       return;
     if (guards.uniqueItems === true) {
       const firstSeen = /* @__PURE__ */ new Map();
-      for (let i = 0; i < items.length; i++) {
-        const key = canonicalKey(items[i], /* @__PURE__ */ new Set());
+      for (let i = 0; i < items2.length; i++) {
+        const key = canonicalKey(items2[i], /* @__PURE__ */ new Set());
         if (key === null)
           continue;
         const first = firstSeen.get(key);
@@ -52692,7 +53520,7 @@ function checkArrayGuards(arraySchema, guards) {
         payload.issues.push({
           code: "custom",
           message: `Array items must be unique: element at index ${i} duplicates the one at index ${first}`,
-          input: items,
+          input: items2,
           path: [i],
           continue: true
         });
@@ -52702,7 +53530,7 @@ function checkArrayGuards(arraySchema, guards) {
       const minContains = guards.minContains ?? 1;
       const ceiling = guards.maxContains !== void 0 ? guards.maxContains + 1 : Number.POSITIVE_INFINITY;
       let matches2 = 0;
-      for (const item of items) {
+      for (const item of items2) {
         if (guards.containsSchema.safeParse(item).success && ++matches2 >= ceiling)
           break;
       }
@@ -52710,7 +53538,7 @@ function checkArrayGuards(arraySchema, guards) {
         payload.issues.push({
           code: "custom",
           message: `Array must contain at least ${minContains} matching ${plural(minContains)}; found ${matches2}`,
-          input: items,
+          input: items2,
           continue: true
         });
       }
@@ -52718,7 +53546,7 @@ function checkArrayGuards(arraySchema, guards) {
         payload.issues.push({
           code: "custom",
           message: `Array must contain at most ${guards.maxContains} matching ${plural(guards.maxContains)}`,
-          input: items,
+          input: items2,
           continue: true
         });
       }
@@ -53004,12 +53832,12 @@ function convertBaseSchema(schema, ctx) {
     }
     case "array": {
       const prefixItems = schema.prefixItems;
-      const items = schema.items;
+      const items2 = schema.items;
       if (prefixItems && Array.isArray(prefixItems)) {
         const minItems = typeof schema.minItems === "number" ? schema.minItems : 0;
         const tupleItems = prefixItems.map((item) => convertSchema(item, ctx));
         const positionalItems = applyMinItems(tupleItems, minItems);
-        const rest = !Array.isArray(items) ? getTupleRest(items, ctx) : void 0;
+        const rest = !Array.isArray(items2) ? getTupleRest(items2, ctx) : void 0;
         const tupleSchema = z.tuple(positionalItems);
         zodSchema = rest ? tupleSchema.rest(rest) : tupleSchema;
         if (typeof schema.minItems === "number") {
@@ -53018,9 +53846,9 @@ function convertBaseSchema(schema, ctx) {
         if (typeof schema.maxItems === "number") {
           zodSchema = zodSchema.check(z.maxLength(schema.maxItems));
         }
-      } else if (Array.isArray(items)) {
+      } else if (Array.isArray(items2)) {
         const minItems = typeof schema.minItems === "number" ? schema.minItems : 0;
-        const tupleItems = items.map((item) => convertSchema(item, ctx));
+        const tupleItems = items2.map((item) => convertSchema(item, ctx));
         const positionalItems = applyMinItems(tupleItems, minItems);
         const rest = getTupleRest(schema.additionalItems, ctx);
         const tupleSchema = z.tuple(positionalItems);
@@ -53031,8 +53859,8 @@ function convertBaseSchema(schema, ctx) {
         if (typeof schema.maxItems === "number") {
           zodSchema = zodSchema.check(z.maxLength(schema.maxItems));
         }
-      } else if (items !== void 0) {
-        const element = convertSchema(items, ctx);
+      } else if (items2 !== void 0) {
+        const element = convertSchema(items2, ctx);
         let arraySchema = z.array(element);
         if (typeof schema.minItems === "number") {
           arraySchema = arraySchema.min(schema.minItems);
@@ -55793,14 +56621,14 @@ function parsePromiseDef(def, refs) {
 
 // ../../../../node_modules/.pnpm/zod-to-json-schema@3.25.2_zod@4.6.7/node_modules/zod-to-json-schema/dist/esm/parsers/set.js
 function parseSetDef(def, refs) {
-  const items = parseDef(def.valueType._def, {
+  const items2 = parseDef(def.valueType._def, {
     ...refs,
     currentPath: [...refs.currentPath, "items"]
   });
   const schema = {
     type: "array",
     uniqueItems: true,
-    items
+    items: items2
   };
   if (def.minSize) {
     setResponseValueAndErrors(schema, "minItems", def.minSize.value, def.minSize.message, refs);
@@ -57770,6 +58598,228 @@ var McpZodTypeKind;
   McpZodTypeKind2["Completable"] = "McpCompletable";
 })(McpZodTypeKind || (McpZodTypeKind = {}));
 
+// ../../../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_ce399f1e4e31d6809a54d35f78d374fe/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/uriTemplate.js
+var MAX_TEMPLATE_LENGTH = 1e6;
+var MAX_VARIABLE_LENGTH = 1e6;
+var MAX_TEMPLATE_EXPRESSIONS = 1e4;
+var MAX_REGEX_LENGTH = 1e6;
+var UriTemplate = class _UriTemplate {
+  /**
+   * Returns true if the given string contains any URI template expressions.
+   * A template expression is a sequence of characters enclosed in curly braces,
+   * like {foo} or {?bar}.
+   */
+  static isTemplate(str) {
+    return /\{[^}\s]+\}/.test(str);
+  }
+  static validateLength(str, max, context) {
+    if (str.length > max) {
+      throw new Error(`${context} exceeds maximum length of ${max} characters (got ${str.length})`);
+    }
+  }
+  get variableNames() {
+    return this.parts.flatMap((part) => typeof part === "string" ? [] : part.names);
+  }
+  constructor(template) {
+    _UriTemplate.validateLength(template, MAX_TEMPLATE_LENGTH, "Template");
+    this.template = template;
+    this.parts = this.parse(template);
+  }
+  toString() {
+    return this.template;
+  }
+  parse(template) {
+    const parts = [];
+    let currentText = "";
+    let i = 0;
+    let expressionCount = 0;
+    while (i < template.length) {
+      if (template[i] === "{") {
+        if (currentText) {
+          parts.push(currentText);
+          currentText = "";
+        }
+        const end = template.indexOf("}", i);
+        if (end === -1)
+          throw new Error("Unclosed template expression");
+        expressionCount++;
+        if (expressionCount > MAX_TEMPLATE_EXPRESSIONS) {
+          throw new Error(`Template contains too many expressions (max ${MAX_TEMPLATE_EXPRESSIONS})`);
+        }
+        const expr = template.slice(i + 1, end);
+        const operator = this.getOperator(expr);
+        const exploded = expr.includes("*");
+        const names = this.getNames(expr);
+        const name3 = names[0];
+        for (const name4 of names) {
+          _UriTemplate.validateLength(name4, MAX_VARIABLE_LENGTH, "Variable name");
+        }
+        parts.push({ name: name3, operator, names, exploded });
+        i = end + 1;
+      } else {
+        currentText += template[i];
+        i++;
+      }
+    }
+    if (currentText) {
+      parts.push(currentText);
+    }
+    return parts;
+  }
+  getOperator(expr) {
+    const operators = ["+", "#", ".", "/", "?", "&"];
+    return operators.find((op) => expr.startsWith(op)) || "";
+  }
+  getNames(expr) {
+    const operator = this.getOperator(expr);
+    return expr.slice(operator.length).split(",").map((name3) => name3.replace("*", "").trim()).filter((name3) => name3.length > 0);
+  }
+  encodeValue(value, operator) {
+    _UriTemplate.validateLength(value, MAX_VARIABLE_LENGTH, "Variable value");
+    if (operator === "+" || operator === "#") {
+      return encodeURI(value);
+    }
+    return encodeURIComponent(value);
+  }
+  expandPart(part, variables) {
+    if (part.operator === "?" || part.operator === "&") {
+      const pairs = part.names.map((name3) => {
+        const value2 = variables[name3];
+        if (value2 === void 0)
+          return "";
+        const encoded2 = Array.isArray(value2) ? value2.map((v) => this.encodeValue(v, part.operator)).join(",") : this.encodeValue(value2.toString(), part.operator);
+        return `${name3}=${encoded2}`;
+      }).filter((pair) => pair.length > 0);
+      if (pairs.length === 0)
+        return "";
+      const separator = part.operator === "?" ? "?" : "&";
+      return separator + pairs.join("&");
+    }
+    if (part.names.length > 1) {
+      const values2 = part.names.map((name3) => variables[name3]).filter((v) => v !== void 0);
+      if (values2.length === 0)
+        return "";
+      return values2.map((v) => Array.isArray(v) ? v[0] : v).join(",");
+    }
+    const value = variables[part.name];
+    if (value === void 0)
+      return "";
+    const values = Array.isArray(value) ? value : [value];
+    const encoded = values.map((v) => this.encodeValue(v, part.operator));
+    switch (part.operator) {
+      case "":
+        return encoded.join(",");
+      case "+":
+        return encoded.join(",");
+      case "#":
+        return "#" + encoded.join(",");
+      case ".":
+        return "." + encoded.join(".");
+      case "/":
+        return "/" + encoded.join("/");
+      default:
+        return encoded.join(",");
+    }
+  }
+  expand(variables) {
+    let result = "";
+    let hasQueryParam = false;
+    for (const part of this.parts) {
+      if (typeof part === "string") {
+        result += part;
+        continue;
+      }
+      const expanded = this.expandPart(part, variables);
+      if (!expanded)
+        continue;
+      if ((part.operator === "?" || part.operator === "&") && hasQueryParam) {
+        result += expanded.replace("?", "&");
+      } else {
+        result += expanded;
+      }
+      if (part.operator === "?" || part.operator === "&") {
+        hasQueryParam = true;
+      }
+    }
+    return result;
+  }
+  escapeRegExp(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  partToRegExp(part) {
+    const patterns = [];
+    for (const name4 of part.names) {
+      _UriTemplate.validateLength(name4, MAX_VARIABLE_LENGTH, "Variable name");
+    }
+    if (part.operator === "?" || part.operator === "&") {
+      for (let i = 0; i < part.names.length; i++) {
+        const name4 = part.names[i];
+        const prefix = i === 0 ? "\\" + part.operator : "&";
+        patterns.push({
+          pattern: prefix + this.escapeRegExp(name4) + "=([^&]+)",
+          name: name4
+        });
+      }
+      return patterns;
+    }
+    let pattern;
+    const name3 = part.name;
+    switch (part.operator) {
+      case "":
+        pattern = part.exploded ? "([^/,]+(?:,[^/,]+)*)" : "([^/,]+)";
+        break;
+      case "+":
+      case "#":
+        pattern = "(.+)";
+        break;
+      case ".":
+        pattern = "\\.([^/,]+)";
+        break;
+      case "/":
+        pattern = "/" + (part.exploded ? "([^/,]+(?:,[^/,]+)*)" : "([^/,]+)");
+        break;
+      default:
+        pattern = "([^/]+)";
+    }
+    patterns.push({ pattern, name: name3 });
+    return patterns;
+  }
+  match(uri) {
+    _UriTemplate.validateLength(uri, MAX_TEMPLATE_LENGTH, "URI");
+    let pattern = "^";
+    const names = [];
+    for (const part of this.parts) {
+      if (typeof part === "string") {
+        pattern += this.escapeRegExp(part);
+      } else {
+        const patterns = this.partToRegExp(part);
+        for (const { pattern: partPattern2, name: name3 } of patterns) {
+          pattern += partPattern2;
+          names.push({ name: name3, exploded: part.exploded });
+        }
+      }
+    }
+    pattern += "$";
+    _UriTemplate.validateLength(pattern, MAX_REGEX_LENGTH, "Generated regex pattern");
+    const regex = new RegExp(pattern);
+    const match = uri.match(regex);
+    if (!match)
+      return null;
+    const result = {};
+    for (let i = 0; i < names.length; i++) {
+      const { name: name3, exploded } = names[i];
+      const value = match[i + 1];
+      const cleanName = name3.replace("*", "");
+      if (exploded && value.includes(",")) {
+        result[cleanName] = value.split(",");
+      } else {
+        result[cleanName] = value;
+      }
+    }
+    return result;
+  }
+};
+
 // ../../../../node_modules/.pnpm/@modelcontextprotocol+sdk@1_ce399f1e4e31d6809a54d35f78d374fe/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/toolNameValidation.js
 var TOOL_NAME_REGEX = /^[A-Za-z0-9._-]{1,128}$/;
 function validateToolName(name3) {
@@ -58294,16 +59344,16 @@ var McpServer = class {
     this._promptHandlersInitialized = true;
   }
   resource(name3, uriOrTemplate, ...rest) {
-    let metadata;
+    let metadata2;
     if (typeof rest[0] === "object") {
-      metadata = rest.shift();
+      metadata2 = rest.shift();
     }
     const readCallback = rest[0];
     if (typeof uriOrTemplate === "string") {
       if (this._registeredResources[uriOrTemplate]) {
         throw new Error(`Resource ${uriOrTemplate} is already registered`);
       }
-      const registeredResource = this._createRegisteredResource(name3, void 0, uriOrTemplate, metadata, readCallback);
+      const registeredResource = this._createRegisteredResource(name3, void 0, uriOrTemplate, metadata2, readCallback);
       this.setResourceRequestHandlers();
       this.sendResourceListChanged();
       return registeredResource;
@@ -58311,7 +59361,7 @@ var McpServer = class {
       if (this._registeredResourceTemplates[name3]) {
         throw new Error(`Resource template ${name3} is already registered`);
       }
-      const registeredResourceTemplate = this._createRegisteredResourceTemplate(name3, void 0, uriOrTemplate, metadata, readCallback);
+      const registeredResourceTemplate = this._createRegisteredResourceTemplate(name3, void 0, uriOrTemplate, metadata2, readCallback);
       this.setResourceRequestHandlers();
       this.sendResourceListChanged();
       return registeredResourceTemplate;
@@ -58336,11 +59386,11 @@ var McpServer = class {
       return registeredResourceTemplate;
     }
   }
-  _createRegisteredResource(name3, title4, uri, metadata, readCallback) {
+  _createRegisteredResource(name3, title4, uri, metadata2, readCallback) {
     const registeredResource = {
       name: name3,
       title: title4,
-      metadata,
+      metadata: metadata2,
       readCallback,
       enabled: true,
       disable: () => registeredResource.update({ enabled: false }),
@@ -58368,11 +59418,11 @@ var McpServer = class {
     this._registeredResources[uri] = registeredResource;
     return registeredResource;
   }
-  _createRegisteredResourceTemplate(name3, title4, template, metadata, readCallback) {
+  _createRegisteredResourceTemplate(name3, title4, template, metadata2, readCallback) {
     const registeredResourceTemplate = {
       resourceTemplate: template,
       title: title4,
-      metadata,
+      metadata: metadata2,
       readCallback,
       enabled: true,
       disable: () => registeredResourceTemplate.update({ enabled: false }),
@@ -58608,6 +59658,30 @@ var McpServer = class {
     }
   }
 };
+var ResourceTemplate = class {
+  constructor(uriTemplate, _callbacks) {
+    this._callbacks = _callbacks;
+    this._uriTemplate = typeof uriTemplate === "string" ? new UriTemplate(uriTemplate) : uriTemplate;
+  }
+  /**
+   * Gets the URI template pattern.
+   */
+  get uriTemplate() {
+    return this._uriTemplate;
+  }
+  /**
+   * Gets the list callback, if one was provided.
+   */
+  get listCallback() {
+    return this._callbacks.list;
+  }
+  /**
+   * Gets the callback for completing a specific URI template variable, if one was provided.
+   */
+  completeCallback(variable) {
+    return this._callbacks.complete?.[variable];
+  }
+};
 var EMPTY_OBJECT_JSON_SCHEMA = {
   type: "object",
   properties: {}
@@ -58815,37 +59889,37 @@ var maximumBytes2 = 32 * 1024;
 var cleanupMillis = 2e3;
 var coordinateLimit = 1e7;
 var boardId = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var identifier = external_exports.string().regex(/^[A-Za-z0-9_.:-]{1,160}$/u);
+var identifier2 = external_exports.string().regex(/^[A-Za-z0-9_.:-]{1,160}$/u);
 var coordinates = external_exports.number().min(-coordinateLimit).max(coordinateLimit);
 var length = external_exports.number().positive().max(coordinateLimit);
-var objectIds = external_exports.array(identifier).max(32);
+var objectIds = external_exports.array(identifier2).max(32);
 var bounds = external_exports.strictObject({ x: coordinates, y: coordinates, width: length, height: length });
 var scope = external_exports.union([
   external_exports.strictObject({ objectIds: objectIds.min(1) }),
   external_exports.strictObject({ bounds })
 ]);
 var phase = external_exports.enum(["preparing", "writing", "verifying"]);
-var task = { boardId, taskId: identifier };
+var task = { boardId, taskId: identifier2 };
 var begin = {
   scope,
   label: external_exports.string().trim().min(1).max(80).optional(),
-  previousGeneration: identifier.optional()
+  previousGeneration: identifier2.optional()
 };
-var update = { generation: identifier, phase, activeObjectIds: objectIds };
+var update = { generation: identifier2, phase, activeObjectIds: objectIds };
 var operations = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({ ...task, action: external_exports.literal("begin"), ...begin }),
   external_exports.strictObject({ ...task, action: external_exports.literal("update"), ...update }),
-  external_exports.strictObject({ ...task, action: external_exports.literal("end"), generation: identifier }),
+  external_exports.strictObject({ ...task, action: external_exports.literal("end"), generation: identifier2 }),
   external_exports.strictObject({ ...task, action: external_exports.literal("status") })
 ]);
 var inputSchema = external_exports.strictObject({
   boardId: boardId.describe("\u76EE\u6807\u767D\u677F ID"),
-  taskId: identifier.describe("\u5F53\u524D Agent \u5185\u7A33\u5B9A\u7684\u4EFB\u52A1 ID"),
+  taskId: identifier2.describe("\u5F53\u524D Agent \u5185\u7A33\u5B9A\u7684\u4EFB\u52A1 ID"),
   action: external_exports.enum(["begin", "update", "end", "status"]),
   scope: scope.optional().describe("begin \u5FC5\u586B\u3002\u5BF9\u8C61 ID \u4E0E\u4E16\u754C\u5750\u6807\u77E9\u5F62\u4E8C\u9009\u4E00"),
   label: begin.label.describe("begin \u7684\u4EFB\u52A1\u540D\u79F0"),
   previousGeneration: begin.previousGeneration.describe("\u540C\u4E00\u4EFB\u52A1\u91CD\u5F00\u65F6\u643A\u5E26\u4E0A\u4E00\u4EE3"),
-  generation: identifier.optional().describe("\u4EC5 update \u548C end \u4F7F\u7528\uFF0C\u4E14\u5FC5\u987B\u643A\u5E26\u5F53\u524D\u5DE5\u4F5C\u533A\u4EE3\u6B21"),
+  generation: identifier2.optional().describe("\u4EC5 update \u548C end \u4F7F\u7528\uFF0C\u4E14\u5FC5\u987B\u643A\u5E26\u5F53\u524D\u5DE5\u4F5C\u533A\u4EE3\u6B21"),
   phase: phase.optional().describe("update \u5FC5\u586B\u3002\u51C6\u5907\u3001\u5904\u7406\u6216\u9A8C\u8BC1\u9636\u6BB5"),
   activeObjectIds: objectIds.optional().describe("update \u5FC5\u586B\u3002\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u6B63\u5728\u5904\u7406\u7684\u5BF9\u8C61\uFF0C\u53EF\u4E3A\u7A7A")
 });
@@ -58882,10 +59956,10 @@ function toWireAction(operation4) {
   switch (operation4.action) {
     case "begin": {
       const { scope: scopeValue, label, previousGeneration } = operation4;
-      const target2 = "objectIds" in scopeValue ? { case: "objects", value: scopeValue } : { case: "area", value: scopeValue.bounds };
+      const target3 = "objectIds" in scopeValue ? { case: "objects", value: scopeValue } : { case: "area", value: scopeValue.bounds };
       return {
         case: "begin",
-        value: { scope: { target: target2 }, label: label ?? "\u767D\u677F\u5DE5\u4F5C\u533A", previousGeneration }
+        value: { scope: { target: target3 }, label: label ?? "\u767D\u677F\u5DE5\u4F5C\u533A", previousGeneration }
       };
     }
     case "update":
@@ -58953,7 +60027,7 @@ function registerAgentActivity(server2, options) {
     const expiresAtUnixMs = Number(value.expiresAtUnixMs);
     const matches2 = value.agentId === agentId && value.taskId === identity.taskId;
     const validTime = Number.isSafeInteger(expiresAtUnixMs) && expiresAtUnixMs > 0;
-    const valid = identifier.safeParse(value.generation).success && validTime;
+    const valid = identifier2.safeParse(value.generation).success && validTime;
     if (!matches2 || !currentPhase || !valid) {
       throw new BridgeError("UNAVAILABLE", "\u767D\u677F\u5DE5\u4F5C\u533A\u7ED3\u679C\u65E0\u6CD5\u6838\u5BF9\u3002");
     }
@@ -58967,7 +60041,7 @@ function registerAgentActivity(server2, options) {
     if (result.case === "ended") {
       const { generation } = result.value;
       const reason = endedReasons.get(result.value.reason);
-      if (reason && identifier.safeParse(generation).success) {
+      if (reason && identifier2.safeParse(generation).success) {
         return activitySuccess({ ...identity, generation, status: "ended", reason });
       }
     }
@@ -59108,17 +60182,17 @@ function responseError(status) {
     case 400:
     case 415:
     case 422:
-      return new BridgeError("INVALID_ARGUMENT", "\u767D\u677F\u670D\u52A1\u65E0\u6CD5\u5904\u7406\u8FD9\u7EC4\u53C2\u6570\u3002");
+      return new BridgeError("INVALID_ARGUMENT", "Studio II \u670D\u52A1\u65E0\u6CD5\u5904\u7406\u8FD9\u7EC4\u53C2\u6570\u3002");
     case 403:
-      return new BridgeError("FORBIDDEN", "\u5F53\u524D\u8EAB\u4EFD\u65E0\u6743\u8BBF\u95EE\u767D\u677F\u6216\u6267\u884C\u6B64\u64CD\u4F5C\u3002");
+      return new BridgeError("FORBIDDEN", "\u5F53\u524D\u8EAB\u4EFD\u65E0\u6743\u8BBF\u95EE\u8BE5\u4F5C\u54C1\u6216\u6267\u884C\u6B64\u64CD\u4F5C\u3002");
     case 404:
-      return new BridgeError("NOT_FOUND", "\u672A\u627E\u5230\u6307\u5B9A\u7684\u767D\u677F\u3001\u5BF9\u8C61\u6216\u8D44\u6E90\u3002");
+      return new BridgeError("NOT_FOUND", "\u672A\u627E\u5230\u6307\u5B9A\u7684\u4F5C\u54C1\u3001\u5BF9\u8C61\u6216\u8D44\u6E90\u3002");
     case 409:
-      return new BridgeError("CONFLICT", "\u767D\u677F\u72B6\u6001\u5DF2\u53D8\u5316\uFF0C\u8BF7\u8BFB\u53D6\u5F53\u524D\u7248\u672C\u5E76\u6838\u5BF9\u8BF7\u6C42\u3002");
+      return new BridgeError("CONFLICT", "\u4F5C\u54C1\u72B6\u6001\u5DF2\u53D8\u5316\uFF0C\u8BF7\u8BFB\u53D6\u5F53\u524D\u7248\u672C\u5E76\u6838\u5BF9\u8BF7\u6C42\u3002");
     case 413:
-      return tooLarge("\u53D1\u9001\u7ED9\u767D\u677F\u670D\u52A1\u7684\u8BF7\u6C42\u8D85\u8FC7\u9650\u5236\u3002");
+      return tooLarge("\u53D1\u9001\u7ED9 Studio II \u670D\u52A1\u7684\u8BF7\u6C42\u8D85\u8FC7\u9650\u5236\u3002");
     default:
-      return new BridgeError("UNAVAILABLE", "\u5F53\u524D\u65E0\u6CD5\u4ECE\u672C\u673A\u767D\u677F\u670D\u52A1\u53D6\u5F97\u7ED3\u679C\u3002");
+      return new BridgeError("UNAVAILABLE", "\u5F53\u524D\u65E0\u6CD5\u4ECE\u672C\u673A Studio II \u670D\u52A1\u53D6\u5F97\u7ED3\u679C\u3002");
   }
 }
 async function readModelBytes(response, maxBytes = modelResponseBytes) {
@@ -59128,7 +60202,7 @@ async function readModelBytes(response, maxBytes = modelResponseBytes) {
   }
   if (Number(response.headers.get("content-length")) > maxBytes) {
     await response.body?.cancel();
-    throw tooLarge("\u767D\u677F\u8FD4\u56DE\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u6216\u5206\u9875\u3002");
+    throw tooLarge("\u4F5C\u54C1\u6570\u636E\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u6216\u5206\u9875\u3002");
   }
   if (!response.body) {
     return new Uint8Array();
@@ -59141,7 +60215,7 @@ async function readModelBytes(response, maxBytes = modelResponseBytes) {
       size2 += part.value.byteLength;
       if (size2 > maxBytes) {
         await reader.cancel();
-        throw tooLarge("\u767D\u677F\u8FD4\u56DE\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u6216\u5206\u9875\u3002");
+        throw tooLarge("\u4F5C\u54C1\u6570\u636E\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u8303\u56F4\u6216\u5206\u9875\u3002");
       }
       chunks.push(part.value);
     }
@@ -59174,7 +60248,7 @@ function modelToolFailure(error62, report) {
     };
   }
   report(error62);
-  const message = "\u672C\u673A\u767D\u677F\u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002";
+  const message = "\u672C\u673A Studio II \u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002";
   return {
     isError: true,
     content: [{ type: "text", text: message }],
@@ -59186,16 +60260,16 @@ function modelToolFailure(error62, report) {
 var { applyAgentBoardEdit: applyAgentBoardEdit2, getAgentBoardEditReceipt: getAgentBoardEditReceipt2 } = BoardAgentWriteService.method;
 var maximumRequestBytes = 256 * 1024;
 var maximumReceiptBytes = 2 * 1024 * 1024;
-var identifier2 = external_exports.string().regex(/^[A-Za-z0-9_.:-]{1,160}$/u);
+var identifier3 = external_exports.string().regex(/^[A-Za-z0-9_.:-]{1,160}$/u);
 var operation = external_exports.union([
   external_exports.strictObject({ geometry: external_exports.record(external_exports.string(), external_exports.unknown()) }),
   external_exports.strictObject({ content: external_exports.record(external_exports.string(), external_exports.unknown()) })
 ]);
 var artifactApplySchema = external_exports.strictObject({
-  boardId: identifier2,
-  taskId: identifier2,
-  generation: identifier2,
-  commandId: identifier2,
+  boardId: identifier3,
+  taskId: identifier3,
+  generation: identifier3,
+  commandId: identifier3,
   operations: external_exports.array(operation).min(1).max(60)
 });
 function editRequest(input2, agentId) {
@@ -64138,7 +65212,7 @@ var OpenElementStack = class {
    * On an indexed stack: whether no element of the `scope` class is open above the slot `target`. A target that is not
    * open is in scope only on a stack without such an element, as a scan from the top would end there.
    */
-  _isInScope(target2, scope3) {
+  _isInScope(target3, scope3) {
     let boundary = -1;
     switch (scope3) {
       case LIST_ITEM_SCOPE: {
@@ -64151,11 +65225,11 @@ var OpenElementStack = class {
       }
       case TABLE_SCOPE: {
         boundary = Math.max(this.keyTops[TAG_ID.TABLE], this.keyTops[TAG_ID.HTML]);
-        return target2 === -1 ? boundary === -1 : target2 >= boundary;
+        return target3 === -1 ? boundary === -1 : target3 >= boundary;
       }
       default:
     }
-    return target2 === -1 ? boundary === -1 && (this.stackTop === -1 || this.scopeBoundaries[this.stackTop] === 0) : target2 >= boundary && this.scopeBoundaries[this.stackTop] === this.scopeBoundaries[target2];
+    return target3 === -1 ? boundary === -1 && (this.stackTop === -1 || this.scopeBoundaries[this.stackTop] === 0) : target3 >= boundary && this.scopeBoundaries[this.stackTop] === this.scopeBoundaries[target3];
   }
   /**
    * On a stack that is not indexed: whether an HTML element with the tag, or one of the tags, and if passed the element
@@ -66225,8 +67299,8 @@ function appendCommentToDocument(p, token) {
 function stopParsing(p, token) {
   p.stopped = true;
   if (token.location) {
-    const target2 = p.fragmentContext ? 0 : 2;
-    for (let i = p.openElements.stackTop; i >= target2; i = p.openElements.slotBelow(i)) {
+    const target3 = p.fragmentContext ? 0 : 2;
+    for (let i = p.openElements.stackTop; i >= target3; i = p.openElements.slotBelow(i)) {
       p._setEndLocation(p.openElements.items[i], token);
     }
     if (!p.fragmentContext && p.openElements.stackTop >= 0) {
@@ -68053,7 +69127,7 @@ var contextRepresentations = [
 var maximumText = 2400;
 var maximumSource = 6e3;
 var maximumBlocks = 24;
-var maximumDepth = 12;
+var maximumDepth2 = 12;
 var maximumRows = 12;
 var maximumColumns = 12;
 var maximumItems = 24;
@@ -68068,7 +69142,7 @@ function contextLabel(text) {
   return text.slice(0, 160);
 }
 function richText(value, depth = 0) {
-  if (!value || depth >= maximumDepth) {
+  if (!value || depth >= maximumDepth2) {
     return "";
   }
   const { kind } = value;
@@ -68079,8 +69153,8 @@ function richText(value, depth = 0) {
     return kind.value.values.slice(0, maximumBlocks).map((child) => richText(child, depth + 1)).join("").slice(0, maximumText);
   }
   if (kind.case === "structValue") {
-    const { fields: fields2 } = kind.value;
-    return richText(fields2.text ?? fields2.content, depth + 1);
+    const { fields: fields3 } = kind.value;
+    return richText(fields3.text ?? fields3.content, depth + 1);
   }
   return "";
 }
@@ -68091,7 +69165,7 @@ function documentExcerpts(blocks, focus) {
   function visit2(children, depth) {
     for (const block of children) {
       visited += 1;
-      if (excerpts.length >= maximumBlocks || depth >= maximumDepth || visited > 2e3) {
+      if (excerpts.length >= maximumBlocks || depth >= maximumDepth2 || visited > 2e3) {
         return;
       }
       if (!selected || selected.has(block.blockId)) {
@@ -68210,14 +69284,14 @@ function payloadContent(payload, focus, includeText) {
     case "todo": {
       const source2 = body.value.items;
       const scoped = focus?.kind === "todo" ? source2.filter(({ itemId }) => itemId === focus.id) : source2;
-      const items = scoped.slice(0, maximumItems).map(({ itemId, text, checked }) => ({
+      const items2 = scoped.slice(0, maximumItems).map(({ itemId, text, checked }) => ({
         id: itemId,
         text: contextLabel(text),
         checked
       }));
       return {
-        text: items.map(({ checked, text }) => `- [${checked ? "x" : " "}] ${text}`).join("\n"),
-        structure: { title: contextLabel(body.value.title), items, count: scoped.length }
+        text: items2.map(({ checked, text }) => `- [${checked ? "x" : " "}] ${text}`).join("\n"),
+        structure: { title: contextLabel(body.value.title), items: items2, count: scoped.length }
       };
     }
     case "table": {
@@ -68287,10 +69361,10 @@ function contextObject(object3, labels) {
   const connector = geometryDetail.case === "connector" ? geometryDetail.value : void 0;
   const relation = (endpoint) => {
     const { attachment, point } = endpoint ?? {};
-    const target2 = attachment?.objectId;
+    const target3 = attachment?.objectId;
     return {
-      target: target2,
-      label: target2 && labels.get(target2),
+      target: target3,
+      label: target3 && labels.get(target3),
       port: attachment?.port,
       point: point && { x: point.x, y: point.y }
     };
@@ -68402,45 +69476,6 @@ async function readContextImage(options, boardId3, payload, signal) {
 import { Buffer as Buffer5 } from "node:buffer";
 
 // src/entrypoints/mcp/workbook-tool-address.ts
-var reference = /^\$?([A-Za-z]{1,3})\$?([1-9]\d{0,4})$/u;
-var maxRow = 10001;
-var maxColumn = 128;
-function indexOfColumn(text) {
-  let index = 0;
-  for (const letter of text.toUpperCase()) {
-    index = index * 26 + letter.charCodeAt(0) - 64;
-  }
-  return index - 1;
-}
-function coordinate(text) {
-  const parts = text?.match(reference);
-  if (!parts?.[1] || !parts[2]) {
-    return void 0;
-  }
-  const row = Number(parts[2]) - 1;
-  const column = indexOfColumn(parts[1]);
-  return row < maxRow && column < maxColumn ? { row, column } : void 0;
-}
-function addressBounds(address) {
-  const [left, right, extra] = address.split(":");
-  if (extra !== void 0) {
-    return void 0;
-  }
-  const first = coordinate(left);
-  const last = coordinate(right ?? left);
-  if (!first || !last) {
-    return void 0;
-  }
-  if (first.row > last.row || first.column > last.column) {
-    return void 0;
-  }
-  return {
-    startRow: first.row,
-    endRow: last.row,
-    startColumn: first.column,
-    endColumn: last.column
-  };
-}
 function bounds2(address) {
   const result = addressBounds(address);
   if (!result) {
@@ -68448,139 +69483,8 @@ function bounds2(address) {
   }
   return result;
 }
-function cellAddress(row, column) {
-  let letters = "";
-  for (let remaining = column + 1; remaining > 0; remaining = Math.floor((remaining - 1) / 26)) {
-    letters = String.fromCharCode(65 + (remaining - 1) % 26) + letters;
-  }
-  return letters + String(row + 1);
-}
-function rangeAddress(bounds3) {
-  const first = cellAddress(bounds3.startRow, bounds3.startColumn);
-  const last = cellAddress(bounds3.endRow, bounds3.endColumn);
-  return first === last ? first : first + ":" + last;
-}
-var workbookAddress = external_exports.string().trim().max(30).refine((value) => Boolean(addressBounds(value))).describe("A1 \u5730\u5740\u6216\u77E9\u5F62\u8303\u56F4\uFF0C\u4F8B\u5982 E8\u3001A1:E8\u3002\u7B2C 1 \u884C\u662F\u8868\u5934\u3002");
-var workbookSingleCell = workbookAddress.refine((value) => !value.includes(":"));
-
-// src/entrypoints/mcp/artifact-context-scope.ts
-var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
-var uint642 = /^(?:0|[1-9]\d{0,19})$/u;
-var maximumRevision = 18446744073709551615n;
-var contextPageSizeHint = "\u8BF7\u5C06 pageSize \u6539\u4E3A 1\u201312 \u7684\u6574\u6570\uFF0C\u6216\u7701\u7565\u4EE5\u4F7F\u7528\u9ED8\u8BA4\u503C 8\u3002";
-var revision = external_exports.string().refine((value) => uint642.test(value) && BigInt(value) <= maximumRevision);
-var coordinate2 = external_exports.number().min(-1e6).max(1e6);
-var dimension = external_exports.number().positive().max(1e6);
-var region = external_exports.object({ x: coordinate2, y: coordinate2, width: dimension, height: dimension }).strict();
-var scope2 = external_exports.discriminatedUnion("kind", [
-  external_exports.object({ kind: external_exports.literal("board") }).strict(),
-  external_exports.object({ kind: external_exports.literal("objects"), objectIds: external_exports.array(id).min(1).max(50) }).strict(),
-  external_exports.object({ kind: external_exports.literal("section"), sectionId: id }).strict(),
-  external_exports.object({ kind: external_exports.literal("region"), bounds: region }).strict()
-]);
-var sourceRef = external_exports.object({
-  kind: external_exports.literal("feedback"),
-  boardId: id,
-  feedbackThreadId: id
-}).strict();
-var cursorSchema = external_exports.object({
-  key: external_exports.string().max(12e3),
-  revision,
-  offset: external_exports.number().int().positive().max(1e5)
-}).strict();
-var contextSchema = external_exports.object({
-  boardId: id.optional().describe("\u767D\u677F ID\u3002\u4F7F\u7528\u5907\u6CE8 sourceRef \u65F6\u53EF\u4EE5\u7701\u7565\u3002"),
-  scope: scope2.optional().describe("\u8303\u56F4\u9ED8\u8BA4\u4E3A\u6574\u677F\uFF0C\u6240\u9009\u5BF9\u8C61\u53EA\u53D6\u6307\u5B9A ID\u3002"),
-  sourceRef: sourceRef.optional().describe("\u5907\u6CE8\u9644\u4EF6\u63D0\u4F9B\u7684\u6765\u6E90\u5F15\u7528\uFF0C\u6309\u5907\u6CE8\u8BB0\u5F55\u7684\u4FDD\u5B58\u7248\u6B21\u548C\u76EE\u6807\u8BFB\u53D6\u3002"),
-  revision: revision.optional().describe("\u6307\u5B9A\u5DF2\u4FDD\u5B58\u7248\u6B21\uFF0C\u4F7F\u7528\u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u3002"),
-  include: external_exports.array(external_exports.enum(contextRepresentations)).min(1).max(6).optional().describe("\u9996\u6B21\u5EFA\u8BAE\u53EA\u53D6 overview\uFF0C\u6309\u4EFB\u52A1\u52A0\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002"),
-  pageSize: external_exports.number({ error: contextPageSizeHint }).int({ error: contextPageSizeHint }).min(1, { error: contextPageSizeHint }).max(12, { error: contextPageSizeHint }).optional().describe("\u6BCF\u9875 1\u201312 \u9879\uFF0C\u7701\u7565\u65F6\u9ED8\u8BA4 8 \u9879\u3002"),
-  cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_-]+$/u).optional().describe("\u7EED\u8BFB\u65F6\u4F20\u4E0A\u6B21\u8FD4\u56DE\u7684 nextCursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002")
-}).strict();
-var workbookContextSchema = external_exports.strictObject({
-  workbookId: id.describe("\u72EC\u7ACB\u5DE5\u4F5C\u7C3F ID\u3002\u53EF\u901A\u8FC7 artifact_list \u67E5\u627E\u3002"),
-  sheetId: id.optional().describe("\u6307\u5B9A\u5DE5\u4F5C\u8868\uFF0C\u4E0D\u4F20\u65F6\u8BFB\u53D6\u5168\u7C3F\u7684\u7D27\u51D1\u9884\u89C8\u3002"),
-  address: workbookAddress.optional().describe("\u5DE5\u4F5C\u8868\u7684 A1 \u8303\u56F4\uFF0C\u5982 A1:E9\u3002\u6307\u5B9A\u8303\u56F4\u65F6\u4F20 sheetId\u3002"),
-  revision: revision.optional()
-});
-var artifactContextSchema = contextSchema.extend({
-  workbookId: workbookContextSchema.shape.workbookId.optional(),
-  sheetId: workbookContextSchema.shape.sheetId,
-  address: workbookContextSchema.shape.address
-});
-function contextCursor(input2) {
-  if (!input2) {
-    return;
-  }
-  try {
-    return cursorSchema.parse(JSON.parse(Buffer5.from(input2, "base64url").toString("utf8")));
-  } catch (error62) {
-    throw new BridgeError("INVALID_ARGUMENT", "\u7EED\u8BFB\u6E38\u6807\u65E0\u6548\uFF0C\u8BF7\u4ECE\u7B2C\u4E00\u9875\u91CD\u65B0\u8BFB\u53D6\u3002", {
-      cause: error62
-    });
-  }
-}
-function nextContextCursor(key, version4, offset2) {
-  return Buffer5.from(JSON.stringify({ key, revision: version4.toString(), offset: offset2 })).toString(
-    "base64url"
-  );
-}
-function inRegion(geometry, bounds3) {
-  if (!geometry) {
-    return false;
-  }
-  const { x, y, width, height, rotation } = geometry;
-  const radians = rotation * Math.PI / 180;
-  const sine = Math.abs(Math.sin(radians));
-  const cosine = Math.abs(Math.cos(radians));
-  const halfWidth = (cosine * width + sine * height) / 2;
-  const halfHeight = (sine * width + cosine * height) / 2;
-  const centerX = x + width / 2;
-  const centerY = y + height / 2;
-  const overlappingX = centerX + halfWidth >= bounds3.x && centerX - halfWidth <= bounds3.x + bounds3.width;
-  const overlappingY = centerY + halfHeight >= bounds3.y && centerY - halfHeight <= bounds3.y + bounds3.height;
-  return overlappingX && overlappingY;
-}
-function sectionObjects(objects, sectionId) {
-  const children = /* @__PURE__ */ new Map();
-  for (const { objectId, parentId } of objects) {
-    if (parentId) {
-      const siblings = children.get(parentId) ?? [];
-      siblings.push(objectId);
-      children.set(parentId, siblings);
-    }
-  }
-  const selected = /* @__PURE__ */ new Set([sectionId]);
-  for (const parent of selected) {
-    for (const child of children.get(parent) ?? []) {
-      selected.add(child);
-    }
-  }
-  return objects.filter(({ objectId }) => selected.has(objectId));
-}
-function selectContextObjects(objects, scope3) {
-  switch (scope3.kind) {
-    case "board":
-      return { objects, missing: [] };
-    case "region":
-      return {
-        objects: objects.filter(({ geometry }) => inRegion(geometry, scope3.bounds)),
-        missing: []
-      };
-    case "objects": {
-      const ids = new Set(scope3.objectIds);
-      const selected = objects.filter(({ objectId }) => ids.delete(objectId));
-      return { objects: selected, missing: [...ids] };
-    }
-    case "section": {
-      const found = objects.find(({ objectId }) => objectId === scope3.sectionId);
-      if (!found || found.kind !== "section") {
-        return { objects: [], missing: [scope3.sectionId] };
-      }
-      return { objects: sectionObjects(objects, scope3.sectionId), missing: [] };
-    }
-  }
-}
+var workbookAddress2 = external_exports.string().trim().max(30).refine((value) => Boolean(addressBounds(value))).describe("A1 \u5730\u5740\u6216\u77E9\u5F62\u8303\u56F4\uFF0C\u4F8B\u5982 E8\u3001A1:E8\u3002\u7B2C 1 \u884C\u662F\u8868\u5934\u3002");
+var workbookSingleCell = workbookAddress2.refine((value) => !value.includes(":"));
 
 // src/entrypoints/mcp/artifact-tool-input.ts
 var artifactIdentifier = external_exports.string().trim().min(1).max(200).regex(/^[^\p{Cc}]+$/u);
@@ -68620,6 +69524,409 @@ function modelCommandId(value) {
   return commandId2;
 }
 
+// src/entrypoints/mcp/catalog/project.ts
+var withoutControlCharacters = /^[^\p{Cc}]*$/u;
+var hostIdentity = external_exports.string().min(1).max(256).regex(withoutControlCharacters).regex(/\S/u);
+var purposeName = external_exports.string().trim().min(1).max(200).regex(withoutControlCharacters);
+var hostReference = external_exports.strictObject({
+  hostId: hostIdentity,
+  projectId: hostIdentity,
+  label: hostIdentity,
+  path: external_exports.string().max(4096).regex(withoutControlCharacters).optional()
+});
+var projectCreateFields = {
+  projectId: artifactIdentifier.optional(),
+  hostRef: hostReference.optional(),
+  purposeNames: external_exports.array(purposeName).optional(),
+  tagIds: external_exports.array(artifactIdentifier).optional().describe("\u5DF2\u6709\u9879\u76EE\u5185\u5DF2\u542F\u7528\u7684\u6807\u7B7E ID\u3002")
+};
+var workKindSchema = external_exports.enum(["whiteboard", "html-page", "workbook", "document"]);
+var workKinds = {
+  whiteboard: CatalogWorkKind.WHITEBOARD,
+  "html-page": CatalogWorkKind.HTML_PAGE,
+  workbook: CatalogWorkKind.WORKBOOK,
+  document: CatalogWorkKind.DOCUMENT
+};
+function describePurpose({ purposeId, name: name3, retired, version: version4 }) {
+  return { purposeId, name: name3, retired, version: version4.toString() };
+}
+function describeTag({
+  purposeId,
+  name: name3,
+  retired,
+  version: version4,
+  color: color3,
+  affectedWorks
+}) {
+  return {
+    tagId: purposeId,
+    name: name3,
+    retired,
+    version: version4.toString(),
+    color: color3,
+    ...affectedWorks !== void 0 && { affectedWorks }
+  };
+}
+function describeHost({ hostId, projectId, label, path: path3 }) {
+  return { hostId, projectId, label, path: path3 };
+}
+function describeProject({ projectId, name: name3, hostRef, archived }) {
+  return { projectId, name: name3, archived, hostRef: hostRef && describeHost(hostRef) };
+}
+var projectPage = {
+  includeArchived: external_exports.boolean().optional(),
+  pageSize: external_exports.number().int().min(1).max(20).optional(),
+  offset: external_exports.number().int().min(0).max(4294967295).optional()
+};
+var projectIdentity = {
+  projectId: artifactIdentifier.optional(),
+  hostRef: hostReference.optional()
+};
+var inputSchema2 = external_exports.strictObject({
+  action: external_exports.enum(["list", "resolve"]),
+  ...projectPage,
+  ...projectIdentity
+});
+var operations2 = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({
+    action: external_exports.literal("list"),
+    ...projectPage
+  }),
+  external_exports.strictObject({
+    action: external_exports.literal("resolve"),
+    ...projectIdentity
+  }).refine((input2) => Boolean(input2.projectId) !== Boolean(input2.hostRef), {
+    message: "\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002"
+  })
+]);
+function registerProjectCatalog(server2, options) {
+  server2.registerTool(
+    "project_catalog",
+    {
+      title: "\u67E5\u627E\u4F5C\u54C1\u5E93\u9879\u76EE",
+      description: "list \u6D4F\u89C8\u5DF2\u5EFA\u6863\u9879\u76EE\uFF0C\u53EF\u7528 includeArchived \u67E5\u770B\u5F52\u6863\u9879\u3002resolve \u6309 Studio \u9879\u76EE ID \u6216\u5F53\u524D\u804A\u5929\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u5F15\u7528\u67E5\u9879\u76EE\u548C\u7528\u9014\u3002\u672A\u5EFA\u6863\u65F6\u8FD4\u56DE unbound\u3002hostMetadataChanged \u4E3A true \u65F6\uFF0C\u53EF\u7528 project_sync \u66F4\u65B0\u5DF2\u5EFA\u6863\u9879\u76EE\u7684\u540D\u79F0\u548C\u8DEF\u5F84\u3002",
+      inputSchema: inputSchema2,
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        const operation4 = operations2.safeParse(input2);
+        if (!operation4.success) {
+          throw invalidArgument("\u67E5\u8BE2\u9879\u76EE\u65F6\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002");
+        }
+        const request = operation4.data;
+        if (request.action === "list") {
+          const { projects, nextOffset } = await callModelRpc(
+            options,
+            BoardCatalogService.method.listProjects,
+            {
+              includeArchived: request.includeArchived,
+              pageSize: request.pageSize ?? 10,
+              offset: request.offset
+            },
+            signal
+          );
+          return {
+            content: [],
+            structuredContent: {
+              ok: true,
+              data: { projects: projects.map(describeProject), nextOffset }
+            }
+          };
+        }
+        const { project: project3, purposes, hostMetadataChanged } = await callModelRpc(
+          options,
+          BoardCatalogService.method.resolveProject,
+          { projectId: request.projectId, hostRef: request.hostRef },
+          signal
+        );
+        const binding = project3?.archived ? "archived" : "bound";
+        return {
+          content: [],
+          structuredContent: {
+            ok: true,
+            data: {
+              status: project3 ? binding : "unbound",
+              project: project3 && describeProject(project3),
+              purposes: purposes.map(describePurpose),
+              ...hostMetadataChanged !== void 0 && { hostMetadataChanged }
+            }
+          }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+  server2.registerTool(
+    "project_sync",
+    {
+      title: "\u540C\u6B65\u5DF2\u5EFA\u6863\u7684\u5BBF\u4E3B\u9879\u76EE",
+      description: "\u4F7F\u7528\u5F53\u524D\u5DF2\u6838\u5BF9\u7684\u5BBF\u4E3B\u9879\u76EE\u5F15\u7528\uFF0C\u540C\u6B65\u5DF2\u7ED1\u5B9A Studio \u9879\u76EE\u7684\u540D\u79F0\u548C\u8DEF\u5F84\u3002\u4FDD\u7559 Studio \u9879\u76EE ID \u53CA\u4F5C\u54C1\u5F52\u5C5E\u3002\u672A\u63D0\u4F9B path \u65F6\u4FDD\u7559\u5DF2\u6709\u8DEF\u5F84\u3002",
+      inputSchema: external_exports.strictObject({ hostRef: hostReference }),
+      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    },
+    async ({ hostRef }, { signal }) => {
+      try {
+        const { project: project3 } = await callModelRpc(
+          options,
+          BoardCatalogService.method.syncProject,
+          { hostRef },
+          signal
+        );
+        return {
+          content: [],
+          structuredContent: { ok: true, data: { project: project3 && describeProject(project3) } }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
+// src/entrypoints/mcp/document-tool.ts
+var methods3 = DocumentService.method;
+var inputBlock = external_exports.looseObject({ id: artifactIdentifier });
+var parsedBlocks = external_exports.array(inputBlock);
+var titleInput = external_exports.string().trim().min(1).max(200);
+var pageSize = external_exports.number().int().min(1).max(30).optional();
+var revisionInput = artifactVersion.optional();
+var target = { documentId: artifactIdentifier, revision: revisionInput };
+var blockIdsInput = external_exports.array(artifactIdentifier).min(1).max(50);
+var readSchema = external_exports.strictObject({
+  action: external_exports.enum(["info", "versions", "blocks", "svg"]),
+  ...target,
+  beforeRevision: revisionInput,
+  pageSize,
+  blockIds: blockIdsInput.optional(),
+  blockId: artifactIdentifier.optional()
+});
+var readOperations = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({ action: external_exports.literal("info"), ...target }),
+  external_exports.strictObject({
+    action: external_exports.literal("versions"),
+    documentId: artifactIdentifier,
+    beforeRevision: revisionInput,
+    pageSize
+  }),
+  external_exports.strictObject({ action: external_exports.literal("blocks"), ...target, blockIds: blockIdsInput }),
+  external_exports.strictObject({ action: external_exports.literal("svg"), ...target, blockId: artifactIdentifier })
+]);
+var writeTarget = { commandId: artifactIdentifier };
+var placement = {
+  folderId: artifactIdentifier.optional(),
+  projectId: artifactIdentifier.optional(),
+  hostRef: hostReference.optional()
+};
+var writeSchema = external_exports.strictObject({
+  action: external_exports.enum(["create", "save", "replace_blocks"]),
+  ...writeTarget,
+  ...placement,
+  title: titleInput.optional(),
+  documentId: artifactIdentifier.optional(),
+  expectedRevision: revisionInput,
+  blocks: parsedBlocks.optional()
+});
+var replaceTarget = {
+  ...writeTarget,
+  documentId: artifactIdentifier,
+  expectedRevision: artifactVersion,
+  blocks: parsedBlocks
+};
+var writeOperations = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({
+    action: external_exports.literal("create"),
+    ...writeTarget,
+    ...placement,
+    title: titleInput,
+    blocks: parsedBlocks.optional()
+  }),
+  external_exports.strictObject({ action: external_exports.literal("save"), ...replaceTarget }),
+  external_exports.strictObject({ action: external_exports.literal("replace_blocks"), ...replaceTarget })
+]);
+var maximumToolBytes = 32 * 1024;
+var encoder6 = new TextEncoder();
+function metadata(document) {
+  if (document?.entry === void 0 || document.revision === void 0) {
+    throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u670D\u52A1\u672A\u8FD4\u56DE\u6587\u6863\u53CA\u5176\u4FDD\u5B58\u7248\u6B21\u3002");
+  }
+  const { documentId, title: title4, headRevision, folderId: folderId2, projectId, entryVersion } = document.entry;
+  return {
+    documentId,
+    title: title4,
+    revision: document.revision.toString(),
+    headRevision: headRevision?.toString(),
+    entryVersion: entryVersion?.toString(),
+    ...folderId2 && { folderId: folderId2 },
+    ...projectId && { projectId }
+  };
+}
+function parseSavedContent(json2) {
+  try {
+    return parseDocumentContent(JSON.parse(json2));
+  } catch (error62) {
+    throw new BridgeError("UNAVAILABLE", "\u65E0\u6CD5\u89E3\u6790\u4FDD\u5B58\u7684\u6587\u6863\u6B63\u6587\u3002", { cause: error62 });
+  }
+}
+async function readDocumentSnapshot(input2, options, signal) {
+  const revision4 = modelVersion(input2.revision);
+  const { document } = await callModelRpc(
+    options,
+    methods3.readDocument,
+    { documentId: input2.documentId, revision: revision4 },
+    signal
+  );
+  if (!document) {
+    throw new BridgeError("NOT_FOUND", "\u627E\u4E0D\u5230\u6307\u5B9A\u6587\u6863\u6216\u4FDD\u5B58\u7248\u6B21\u3002");
+  }
+  if (document.entry?.documentId !== input2.documentId) {
+    throw new BridgeError("CONFLICT", "\u8FD4\u56DE\u6587\u6863 ID \u4E0E\u8BF7\u6C42\u4E0D\u5339\u914D\u3002");
+  }
+  if (revision4 !== void 0 && document.revision !== revision4) {
+    throw new BridgeError("CONFLICT", "\u8FD4\u56DE\u4FDD\u5B58\u7248\u6B21\u4E0E\u8BF7\u6C42\u4E0D\u5339\u914D\u3002");
+  }
+  return { metadata: metadata(document), content: parseSavedContent(document.blocksJson) };
+}
+function getBlocks(content, blockIds) {
+  try {
+    return selectDocumentBlocks(content, { blockIds });
+  } catch (error62) {
+    if (error62 instanceof DocumentSelectionError) {
+      throw new BridgeError("INVALID_ARGUMENT", error62.message, { cause: error62 });
+    }
+    throw error62;
+  }
+}
+async function readDocument(input2, options, signal) {
+  if (input2.action === "versions") {
+    const { revisions, nextBeforeRevision } = await callModelRpc(
+      options,
+      methods3.listDocumentRevisions,
+      {
+        documentId: input2.documentId,
+        beforeRevision: modelVersion(input2.beforeRevision),
+        pageSize: input2.pageSize ?? 10
+      },
+      signal
+    );
+    return {
+      documentId: input2.documentId,
+      revisions: revisions.map(({ revision: revision4, updatedAtMillis }) => ({
+        revision: revision4?.toString(),
+        updatedAtMillis: updatedAtMillis.toString()
+      })),
+      nextBeforeRevision: nextBeforeRevision?.toString()
+    };
+  }
+  const { metadata: entry, content } = await readDocumentSnapshot(input2, options, signal);
+  if (input2.action === "blocks") {
+    return { ...entry, blocks: getBlocks(content, input2.blockIds) };
+  }
+  if (input2.action === "svg") {
+    const [figure] = getBlocks(content, [input2.blockId]);
+    if (figure?.kind !== "figure") {
+      throw invalidArgument("\u8BF7\u63D0\u4F9B SVG \u63D2\u56FE\u5757\u7684 ID\u3002");
+    }
+    return { ...entry, blockId: figure.id, caption: figure.caption, svg: figure.svg };
+  }
+  const outline = documentOutline(content.blocks);
+  const blockIndex2 = content.blocks.map(({ id: id5, kind }) => ({ id: id5, kind }));
+  return { ...entry, outline, blockIndex: blockIndex2 };
+}
+function inputContent(blocks) {
+  try {
+    return parseDocumentContent({ blocks });
+  } catch (error62) {
+    const detail = error62 instanceof Error ? error62.message : String(error62);
+    throw new BridgeError("INVALID_ARGUMENT", "\u6587\u6863\u6B63\u6587\u65E0\u6548\u3002" + detail, { cause: error62 });
+  }
+}
+async function writeDocument(input2, options, signal) {
+  if (input2.action === "create") {
+    const { commandId: commandId3, title: title4, folderId: folderId2, projectId, hostRef } = input2;
+    const content2 = inputContent(input2.blocks ?? []);
+    const { document: document2 } = await callModelRpc(
+      options,
+      methods3.createDocument,
+      { commandId: commandId3, title: title4, folderId: folderId2, projectId, hostRef, blocksJson: JSON.stringify(content2) },
+      signal
+    );
+    return metadata(document2);
+  }
+  const { documentId, commandId: commandId2, expectedRevision } = input2;
+  const content = input2.action === "replace_blocks" ? await replaceBlocks(documentId, expectedRevision, input2.blocks, options, signal) : inputContent(input2.blocks);
+  const { document } = await callModelRpc(
+    options,
+    methods3.updateDocument,
+    {
+      documentId,
+      commandId: commandId2,
+      expectedRevision: modelVersion(expectedRevision),
+      blocksJson: JSON.stringify(content)
+    },
+    signal
+  );
+  return metadata(document);
+}
+async function replaceBlocks(documentId, revision4, replacement, options, signal) {
+  const { content } = await readDocumentSnapshot({ documentId, revision: revision4 }, options, signal);
+  const entries = new Map(replacement.map((block) => [block.id, block]));
+  if (entries.size !== replacement.length) {
+    throw invalidArgument("\u540C\u4E00\u6B63\u6587\u5757 ID \u53EA\u53EF\u66FF\u6362\u4E00\u6B21\u3002");
+  }
+  getBlocks(content, [...entries.keys()]);
+  return inputContent(content.blocks.map((block) => entries.get(block.id) ?? block));
+}
+function registerDocumentTools(server2, options) {
+  server2.registerTool(
+    "document_read",
+    {
+      title: "\u5B9A\u4F4D\u6216\u7CBE\u8BFB\u6587\u6863",
+      description: "info \u67E5\u770B\u7AE0\u8282\u548C\u6B63\u6587\u5757 ID\uFF0Cversions \u67E5\u770B\u4FDD\u5B58\u7248\u6B21\uFF0Cblocks \u6309 blockIds \u8FD4\u56DE\u539F\u59CB\u5757\uFF0Csvg \u8BFB\u53D6\u5355\u5F20\u56FE\u3002\u4EFB\u52A1\u4E0A\u4E0B\u6587\u7684 Markdown \u4F7F\u7528 artifact_context\u3002",
+      inputSchema: readSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        const request = readOperations.safeParse(input2);
+        if (!request.success) {
+          throw invalidArgument("\u8BF7\u6309\u6587\u6863\u8BFB\u53D6\u65B9\u5F0F\u63D0\u4F9B ID\u3001\u4FDD\u5B58\u7248\u6B21\u6216\u6B63\u6587\u5757\u3002");
+        }
+        const data = await readDocument(request.data, options, signal);
+        const structuredContent = { ok: true, data };
+        if (request.data.action !== "svg" && encoder6.encode(JSON.stringify(structuredContent)).byteLength > maximumToolBytes) {
+          throw tooLarge("\u6587\u6863\u8FD4\u56DE\u5185\u5BB9\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u51CF\u5C11\u6B63\u6587\u5757\u6570\u91CF\u3002");
+        }
+        return { content: [], structuredContent };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+  server2.registerTool(
+    "document_write",
+    {
+      title: "\u521B\u5EFA\u6216\u4FDD\u5B58\u6587\u6863",
+      description: "create \u521B\u5EFA\u6587\u6863\uFF0Creplace_blocks \u6309\u73B0\u6709 ID \u66FF\u6362\u6307\u5B9A\u6B63\u6587\u5757\uFF0Csave \u7528 blocks \u4FDD\u5B58\u6574\u4EFD\u6B63\u6587\u3002\u66F4\u65B0\u9700\u8981 expectedRevision\uFF0C\u91CD\u8BD5\u6CBF\u7528 commandId\u3002\u7528 document_read \u67E5\u770B\u539F\u59CB\u5757\u3002",
+      inputSchema: writeSchema,
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async (input2, { signal }) => {
+      try {
+        const request = writeOperations.safeParse(input2);
+        if (!request.success) {
+          throw invalidArgument("\u8BF7\u6309\u6587\u6863\u5199\u5165\u65B9\u5F0F\u63D0\u4F9B\u53C2\u6570\uFF1B\u4FDD\u5B58\u9700\u8981\u6B63\u6587\u5757\u548C\u9884\u671F\u4FDD\u5B58\u7248\u6B21\u3002");
+        }
+        const data = await writeDocument(request.data, options, signal);
+        return { content: [], structuredContent: { ok: true, data } };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+}
+
 // src/entrypoints/mcp/workbook-tool-context.ts
 var contextBytes = 8 * 1024;
 var overviewBytes = 4 * 1024;
@@ -68628,9 +69935,9 @@ var maxPreviewSheets = 4;
 var maxPreviewRows = 16;
 var maxPreviewColumns = 16;
 var moreContext = "\u7528 workbook_read \u7684 info \u67E5\u770B\u5168\u90E8\u5DE5\u4F5C\u8868\u3002\u6309\u8FD4\u56DE\u7684 workbookId\u3001sheetId\u3001revision \u548C\u6240\u9700 A1 \u5730\u5740\u7CBE\u8BFB\uFF0C\u8D85\u9650\u65F6\u7F29\u5C0F\u8303\u56F4\u5E76\u5206\u9875\u3002";
-var encoder5 = new TextEncoder();
+var encoder7 = new TextEncoder();
 function responseBytes(data) {
-  return encoder5.encode(JSON.stringify({ content: [], structuredContent: { ok: true, data } })).byteLength;
+  return encoder7.encode(JSON.stringify({ content: [], structuredContent: { ok: true, data } })).byteLength;
 }
 function csvField(value) {
   if (value == null) {
@@ -68783,6 +70090,295 @@ async function readWorkbookContext(input2, options, signal) {
   return complete;
 }
 
+// src/entrypoints/mcp/document-tool-context.ts
+var documentIdInput = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var documentRevision = external_exports.string().regex(/^(?:0|[1-9][0-9]{0,19})$/u);
+var blockId = external_exports.string().regex(/^[\p{L}\p{N}_-]{1,128}$/u);
+var characterOffset = external_exports.number().int().min(0);
+var markdownBytes = 32 * 1024;
+var encoder8 = new TextEncoder();
+var documentContextSchema = external_exports.strictObject({
+  documentId: documentIdInput.describe("\u72EC\u7ACB\u6587\u6863 ID\u3002\u53EF\u7528 artifact_list \u67E5\u627E\u3002"),
+  revision: documentRevision.optional().describe("\u6587\u6863\u4FDD\u5B58\u7248\u6B21\uFF0C\u4F7F\u7528\u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u3002"),
+  blockIds: external_exports.array(blockId).min(1).max(50).optional().describe("\u6307\u5B9A\u4E00\u4E2A\u6216\u591A\u4E2A\u5B8C\u6574\u6B63\u6587\u5757\u3002"),
+  sectionId: blockId.optional().describe("\u8BFB\u53D6\u6307\u5B9A\u6807\u9898\u53CA\u5176\u4E0B\u5C5E\u5185\u5BB9\uFF0C\u81F3\u4E0B\u4E00\u4E2A\u540C\u7EA7\u6216\u4E0A\u7EA7\u6807\u9898\u524D\u3002"),
+  taskId: blockId.optional().describe("\u8BFB\u53D6\u6307\u5B9A\u4EFB\u52A1\u53CA\u8BE5\u4EFB\u52A1\u5F15\u7528\u7684\u6B63\u6587\u5757\u3002"),
+  startBlockId: blockId.optional().describe("\u8FDE\u7EED\u9009\u533A\u7684\u8D77\u59CB\u5757\u3002\u5FC5\u987B\u540C\u65F6\u63D0\u4F9B endBlockId\u3002"),
+  endBlockId: blockId.optional().describe("\u8FDE\u7EED\u9009\u533A\u7684\u7ED3\u675F\u5757\u3002\u5FC5\u987B\u540C\u65F6\u63D0\u4F9B startBlockId\u3002"),
+  startOffset: characterOffset.optional().describe("\u8D77\u59CB\u5757\u539F\u6587\u7684 UTF-16 \u504F\u79FB\uFF0C\u5305\u542B\u8BE5\u4F4D\u7F6E\u3002"),
+  endOffset: characterOffset.optional().describe("\u7ED3\u675F\u5757\u539F\u6587\u7684 UTF-16 \u504F\u79FB\uFF0C\u4E0D\u542B\u8BE5\u4F4D\u7F6E\u3002")
+});
+function selectBlocks(content, input2) {
+  const { blockIds, sectionId, taskId, startBlockId, endBlockId, startOffset, endOffset } = input2;
+  const hasRange = [startBlockId, endBlockId, startOffset, endOffset].some(
+    (part) => part !== void 0
+  );
+  const selections = [blockIds, sectionId, taskId, hasRange || void 0].filter(Boolean);
+  if (selections.length > 1) {
+    throw invalidArgument("\u6BCF\u6B21\u53EA\u6307\u5B9A\u4E00\u79CD\u6587\u6863\u9009\u533A\u3002");
+  }
+  if (blockIds) {
+    return selectDocumentBlocks(content, { blockIds });
+  }
+  if (sectionId) {
+    return selectDocumentBlocks(content, { sectionId });
+  }
+  if (taskId) {
+    return selectDocumentTaskBlocks(content, taskId);
+  }
+  if (!hasRange) {
+    return;
+  }
+  if (!startBlockId || !endBlockId) {
+    throw invalidArgument("\u8FDE\u7EED\u9009\u533A\u9700\u8981\u540C\u65F6\u63D0\u4F9B\u8D77\u59CB\u5757\u548C\u7ED3\u675F\u5757 ID\u3002");
+  }
+  return selectDocumentBlocks(content, {
+    range: {
+      startBlockId,
+      endBlockId,
+      ...startOffset !== void 0 && { startOffset },
+      ...endOffset !== void 0 && { endOffset }
+    }
+  });
+}
+function contextBlocks(content, input2) {
+  try {
+    return selectBlocks(content, input2);
+  } catch (error62) {
+    if (error62 instanceof DocumentSelectionError) {
+      throw new BridgeError("INVALID_ARGUMENT", error62.message, { cause: error62 });
+    }
+    throw error62;
+  }
+}
+function escapeMarkdown(text) {
+  return text.replace(/[\\`*_{}[\]()<>#.!|~]/gu, "\\$&").replace(/\s+/gu, " ");
+}
+function outlineMarkdown(title4, blocks) {
+  const outline = documentOutline(blocks).map(
+    ({ id: id5, level, text }) => "  ".repeat(level - 1) + "- " + escapeMarkdown(text) + " (`" + id5 + "`)"
+  );
+  const tasks = blocks.flatMap(
+    (block) => block.kind === "task" ? ["- " + escapeMarkdown(block.title) + " (`" + block.id + "`)"] : []
+  );
+  const preface = "# " + escapeMarkdown(title4);
+  return [
+    preface,
+    "## \u76EE\u5F55",
+    ...outline,
+    ...tasks.length ? ["## \u4EFB\u52A1", ...tasks] : [],
+    "\u7528 sectionId\u3001taskId \u6216 blockIds \u8BFB\u53D6\u6B63\u6587\u3002\u7528 document_read \u7684 info \u67E5\u770B\u6B63\u6587\u5757 ID\u3002"
+  ].join("\n");
+}
+function fencedCsv(csv) {
+  const fence = "~".repeat(
+    Math.max(2, ...[...csv.matchAll(/~+/gu)].map(([run]) => run.length)) + 1
+  );
+  return fence + "csv\n" + csv + "\n" + fence;
+}
+async function workbookExcerpt(block, options, signal) {
+  if (block.source.kind !== "workbook") {
+    return "";
+  }
+  const { workbookId, sheetId, address, revision: revision4 } = block.source;
+  const heading = "**" + escapeMarkdown(block.label) + "** \xB7 " + address + " \xB7 r" + revision4;
+  try {
+    const context = await readWorkbookContext(
+      { workbookId, sheetId, address, revision: revision4 },
+      options,
+      signal
+    );
+    if (context.revision !== revision4 || context.workbookId !== workbookId) {
+      throw new BridgeError("CONFLICT", "\u5DE5\u4F5C\u7C3F\u4FDD\u5B58\u7248\u6B21\u6216 ID \u4E0E\u6587\u6863\u5F15\u7528\u4E0D\u5339\u914D\u3002");
+    }
+    const sheet3 = context.sheets[0];
+    const csv = sheet3?.csv !== void 0 ? fencedCsv(sheet3.csv) : "\u8BE5\u8303\u56F4\u65E0\u53EF\u8FD4\u56DE\u7684\u5355\u5143\u683C\u3002";
+    const limit = context.truncated ? "\n\n\u6B64\u6458\u5F55\u8D85\u51FA\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u6309\u5DE5\u4F5C\u7C3F\u7248\u6B21\u7F29\u5C0F\u8303\u56F4\u3002" : "";
+    return heading + "\n\n" + csv + limit;
+  } catch (error62) {
+    signal.throwIfAborted();
+    if (error62 instanceof BridgeError) {
+      return heading + "\n\n\u65E0\u6CD5\u8BFB\u53D6\u5DE5\u4F5C\u7C3F\u5F15\u7528\uFF08" + error62.code + "\uFF09\u3002";
+    }
+    throw error62;
+  }
+}
+function requireMarkdownBudget(markdown) {
+  if (encoder8.encode(markdown).byteLength > markdownBytes) {
+    throw tooLarge("\u6587\u6863\u9009\u533A\u548C\u5F15\u7528\u8D85\u8FC7\u5355\u6B21\u8BFB\u53D6\u9650\u5236\uFF0C\u8BF7\u7F29\u5C0F\u6240\u9009\u8303\u56F4\u3002");
+  }
+}
+async function selectedMarkdown(blocks, options, signal) {
+  let markdown = documentMarkdown(blocks);
+  requireMarkdownBudget(markdown);
+  for (const block of blocks) {
+    if (block.kind !== "reference") {
+      continue;
+    }
+    const excerpt = await workbookExcerpt(block, options, signal);
+    if (excerpt) {
+      markdown += "\n\n" + excerpt;
+      requireMarkdownBudget(markdown);
+    }
+  }
+  return markdown;
+}
+function hasDocumentSelection(input2) {
+  return [
+    input2.blockIds,
+    input2.sectionId,
+    input2.taskId,
+    input2.startBlockId,
+    input2.endBlockId,
+    input2.startOffset,
+    input2.endOffset
+  ].some((part) => part !== void 0);
+}
+async function readDocumentContext(input2, options, signal) {
+  const { documentId, revision: revision4 } = input2;
+  const { metadata: metadata2, content } = await readDocumentSnapshot(
+    { documentId, revision: revision4 },
+    options,
+    signal
+  );
+  const blocks = contextBlocks(content, input2);
+  const markdown = blocks ? await selectedMarkdown(blocks, options, signal) : outlineMarkdown(metadata2.title, content.blocks);
+  requireMarkdownBudget(markdown);
+  return {
+    content: [{ type: "text", text: markdown }],
+    structuredContent: {
+      ok: true,
+      data: {
+        kind: "document",
+        format: "markdown",
+        ...metadata2,
+        ...blocks && { blockIds: blocks.map(({ id: id5 }) => id5) }
+      }
+    }
+  };
+}
+
+// src/entrypoints/mcp/artifact-context-scope.ts
+var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
+var uint642 = /^(?:0|[1-9]\d{0,19})$/u;
+var maximumRevision = 18446744073709551615n;
+var contextPageSizeHint = "\u8BF7\u5C06 pageSize \u6539\u4E3A 1\u201312 \u7684\u6574\u6570\uFF0C\u6216\u7701\u7565\u4EE5\u4F7F\u7528\u9ED8\u8BA4\u503C 8\u3002";
+var revision = external_exports.string().refine((value) => uint642.test(value) && BigInt(value) <= maximumRevision);
+var coordinate2 = external_exports.number().min(-1e6).max(1e6);
+var dimension = external_exports.number().positive().max(1e6);
+var region = external_exports.object({ x: coordinate2, y: coordinate2, width: dimension, height: dimension }).strict();
+var scope2 = external_exports.discriminatedUnion("kind", [
+  external_exports.object({ kind: external_exports.literal("board") }).strict(),
+  external_exports.object({ kind: external_exports.literal("objects"), objectIds: external_exports.array(id).min(1).max(50) }).strict(),
+  external_exports.object({ kind: external_exports.literal("section"), sectionId: id }).strict(),
+  external_exports.object({ kind: external_exports.literal("region"), bounds: region }).strict()
+]);
+var sourceRef = external_exports.object({
+  kind: external_exports.literal("feedback"),
+  boardId: id,
+  feedbackThreadId: id
+}).strict();
+var cursorSchema = external_exports.object({
+  key: external_exports.string().max(12e3),
+  revision,
+  offset: external_exports.number().int().positive().max(1e5)
+}).strict();
+var contextSchema = external_exports.object({
+  boardId: id.optional().describe("\u767D\u677F ID\u3002\u4F7F\u7528\u5907\u6CE8 sourceRef \u65F6\u53EF\u4EE5\u7701\u7565\u3002"),
+  scope: scope2.optional().describe("\u8303\u56F4\u9ED8\u8BA4\u4E3A\u6574\u677F\uFF0C\u6240\u9009\u5BF9\u8C61\u53EA\u53D6\u6307\u5B9A ID\u3002"),
+  sourceRef: sourceRef.optional().describe("\u5907\u6CE8\u9644\u4EF6\u63D0\u4F9B\u7684\u6765\u6E90\u5F15\u7528\uFF0C\u6309\u5907\u6CE8\u8BB0\u5F55\u7684\u4FDD\u5B58\u7248\u6B21\u548C\u76EE\u6807\u8BFB\u53D6\u3002"),
+  revision: revision.optional().describe("\u6307\u5B9A\u5DF2\u4FDD\u5B58\u7248\u6B21\uFF0C\u4F7F\u7528\u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u3002"),
+  include: external_exports.array(external_exports.enum(contextRepresentations)).min(1).max(6).optional().describe("\u9996\u6B21\u5EFA\u8BAE\u53EA\u53D6 overview\uFF0C\u6309\u4EFB\u52A1\u52A0\u6B63\u6587\u3001\u7ED3\u6784\u3001\u4FDD\u5B58\u6001\u56FE\u3001\u539F\u56FE\u6216\u6E90\u7801\u3002"),
+  pageSize: external_exports.number({ error: contextPageSizeHint }).int({ error: contextPageSizeHint }).min(1, { error: contextPageSizeHint }).max(12, { error: contextPageSizeHint }).optional().describe("\u6BCF\u9875 1\u201312 \u9879\uFF0C\u7701\u7565\u65F6\u9ED8\u8BA4 8 \u9879\u3002"),
+  cursor: external_exports.string().max(16384).regex(/^[A-Za-z0-9_-]+$/u).optional().describe("\u7EED\u8BFB\u65F6\u4F20\u4E0A\u6B21\u8FD4\u56DE\u7684 nextCursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002")
+}).strict();
+var workbookContextSchema = external_exports.strictObject({
+  workbookId: id.describe("\u72EC\u7ACB\u5DE5\u4F5C\u7C3F ID\u3002\u53EF\u901A\u8FC7 artifact_list \u67E5\u627E\u3002"),
+  sheetId: id.optional().describe("\u6307\u5B9A\u5DE5\u4F5C\u8868\uFF0C\u4E0D\u4F20\u65F6\u8BFB\u53D6\u5168\u7C3F\u7684\u7D27\u51D1\u9884\u89C8\u3002"),
+  address: workbookAddress2.optional().describe("\u5DE5\u4F5C\u8868\u7684 A1 \u8303\u56F4\uFF0C\u5982 A1:E9\u3002\u6307\u5B9A\u8303\u56F4\u65F6\u4F20 sheetId\u3002"),
+  revision: revision.optional()
+});
+var artifactContextSchema = contextSchema.extend({
+  ...documentContextSchema.omit({ revision: true, documentId: true }).shape,
+  documentId: documentContextSchema.shape.documentId.optional(),
+  workbookId: workbookContextSchema.shape.workbookId.optional(),
+  sheetId: workbookContextSchema.shape.sheetId,
+  address: workbookContextSchema.shape.address
+});
+function contextCursor(input2) {
+  if (!input2) {
+    return;
+  }
+  try {
+    return cursorSchema.parse(JSON.parse(Buffer5.from(input2, "base64url").toString("utf8")));
+  } catch (error62) {
+    throw new BridgeError("INVALID_ARGUMENT", "\u7EED\u8BFB\u6E38\u6807\u65E0\u6548\uFF0C\u8BF7\u4ECE\u7B2C\u4E00\u9875\u91CD\u65B0\u8BFB\u53D6\u3002", {
+      cause: error62
+    });
+  }
+}
+function nextContextCursor(key, version4, offset2) {
+  return Buffer5.from(JSON.stringify({ key, revision: version4.toString(), offset: offset2 })).toString(
+    "base64url"
+  );
+}
+function inRegion(geometry, bounds3) {
+  if (!geometry) {
+    return false;
+  }
+  const { x, y, width, height, rotation } = geometry;
+  const radians = rotation * Math.PI / 180;
+  const sine = Math.abs(Math.sin(radians));
+  const cosine = Math.abs(Math.cos(radians));
+  const halfWidth = (cosine * width + sine * height) / 2;
+  const halfHeight = (sine * width + cosine * height) / 2;
+  const centerX = x + width / 2;
+  const centerY = y + height / 2;
+  const overlappingX = centerX + halfWidth >= bounds3.x && centerX - halfWidth <= bounds3.x + bounds3.width;
+  const overlappingY = centerY + halfHeight >= bounds3.y && centerY - halfHeight <= bounds3.y + bounds3.height;
+  return overlappingX && overlappingY;
+}
+function sectionObjects(objects, sectionId) {
+  const children = /* @__PURE__ */ new Map();
+  for (const { objectId, parentId } of objects) {
+    if (parentId) {
+      const siblings = children.get(parentId) ?? [];
+      siblings.push(objectId);
+      children.set(parentId, siblings);
+    }
+  }
+  const selected = /* @__PURE__ */ new Set([sectionId]);
+  for (const parent of selected) {
+    for (const child of children.get(parent) ?? []) {
+      selected.add(child);
+    }
+  }
+  return objects.filter(({ objectId }) => selected.has(objectId));
+}
+function selectContextObjects(objects, scope3) {
+  switch (scope3.kind) {
+    case "board":
+      return { objects, missing: [] };
+    case "region":
+      return {
+        objects: objects.filter(({ geometry }) => inRegion(geometry, scope3.bounds)),
+        missing: []
+      };
+    case "objects": {
+      const ids = new Set(scope3.objectIds);
+      const selected = objects.filter(({ objectId }) => ids.delete(objectId));
+      return { objects: selected, missing: [...ids] };
+    }
+    case "section": {
+      const found = objects.find(({ objectId }) => objectId === scope3.sectionId);
+      if (!found || found.kind !== "section") {
+        return { objects: [], missing: [scope3.sectionId] };
+      }
+      return { objects: sectionObjects(objects, scope3.sectionId), missing: [] };
+    }
+  }
+}
+
 // src/entrypoints/mcp/artifact-context.ts
 var sceneMethods = WhiteboardService.method;
 var historyMethods = BoardHistoryService.method;
@@ -68793,29 +70389,29 @@ var emptyScope = { kind: "objects", objectIds: [] };
 var browserPreviewNext = "\u5728\u540C\u4E00\u767D\u677F\u7684\u5BF9\u5E94\u4FDD\u5B58\u7248\u672C\u4E2D\u9009\u4E2D\u76EE\u6807\u540E\u5BFC\u51FA PNG\u3002";
 var narrowerPreviewNext = "\u7528\u66F4\u5C0F\u7684\u5BF9\u8C61\u6216\u5206\u533A\u8303\u56F4\u91CD\u65B0\u8BF7\u6C42 preview\u3002";
 function requestedScope(anchor2) {
-  const target2 = anchor2.target?.target;
-  if (target2?.case === "objectPoint" || target2?.case === "contentPoint") {
-    return { kind: "objects", objectIds: [target2.value.objectId] };
+  const target3 = anchor2.target?.target;
+  if (target3?.case === "objectPoint" || target3?.case === "contentPoint") {
+    return { kind: "objects", objectIds: [target3.value.objectId] };
   }
-  if (target2?.case !== "selection") {
+  if (target3?.case !== "selection") {
     return emptyScope;
   }
-  const ids = target2.value.objects.map(({ objectId }) => objectId);
+  const ids = target3.value.objects.map(({ objectId }) => objectId);
   if (ids.length) {
     return { kind: "objects", objectIds: ids };
   }
-  const { bounds: bounds3 } = target2.value;
+  const { bounds: bounds3 } = target3.value;
   return bounds3 ? {
     kind: "region",
     bounds: { x: bounds3.x, y: bounds3.y, width: bounds3.width, height: bounds3.height }
   } : emptyScope;
 }
 function contentFocus(anchor2) {
-  const target2 = anchor2.target?.target;
-  if (target2?.case !== "contentPoint") {
+  const target3 = anchor2.target?.target;
+  if (target3?.case !== "contentPoint") {
     return;
   }
-  const { content } = target2.value;
+  const { content } = target3.value;
   switch (content.case) {
     case "document":
       return { kind: "document", ids: content.value.blockIds };
@@ -69106,7 +70702,7 @@ function readPage(input2, location) {
 }
 async function artifactContext(options, input2, signal) {
   const location = await locate(options, input2, signal);
-  const { requested, key, revision: pinned, offset: offset2, pageSize: pageSize3 } = readPage(input2, location);
+  const { requested, key, revision: pinned, offset: offset2, pageSize: pageSize4 } = readPage(input2, location);
   const source2 = { ...location, revision: pinned };
   const snapshot = await retainedScene(options, source2, signal);
   if (!snapshot) {
@@ -69114,7 +70710,7 @@ async function artifactContext(options, input2, signal) {
   }
   const { scene, revision: revision4 } = snapshot;
   const selected = selectContextObjects(scene.objects, source2.scope);
-  const page = selected.objects.slice(offset2, offset2 + pageSize3);
+  const page = selected.objects.slice(offset2, offset2 + pageSize4);
   const nextOffset = offset2 + page.length;
   let payloads = /* @__PURE__ */ new Map();
   let missingPayloadIds = [];
@@ -69218,13 +70814,23 @@ function registerArtifactContext(server2, options) {
     "artifact_context",
     {
       title: "\u8BFB\u53D6\u4F5C\u54C1\u4EFB\u52A1\u4E0A\u4E0B\u6587",
-      description: "\u83B7\u53D6\u4EFB\u52A1\u6240\u9700\u7684\u4FDD\u5B58\u5185\u5BB9\u3002\u4F20 workbookId \u53EF\u8BFB\u53D6\u5DE5\u4F5C\u7C3F\u7684\u7CBE\u7B80\u5143\u4FE1\u606F\u548C CSV \u6570\u636E\uFF1B\u53EF\u7528 sheetId\u3001address\u3001revision \u7F29\u5C0F\u8303\u56F4\u3002\u7CBE\u8BFB\u6216\u67E5\u627E\u5355\u5143\u683C\u7528 workbook_read\u3002\u767D\u677F\u4F20 boardId \u6216\u5907\u6CE8 sourceRef\uFF0C\u6309\u9700\u52A0 scope\u3001include\u3002\u9700\u8981\u6D4F\u89C8\u5668\u6392\u7248\u65F6\u8FD4\u56DE browserRequired\u3002\u767D\u677F pageSize \u9ED8\u8BA4 8\uFF0C\u53EF\u4F20 1\u201312\uFF1B\u7EED\u8BFB\u65F6\u628A nextCursor \u4F20\u4E3A cursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002",
+      description: "\u83B7\u53D6\u4EFB\u52A1\u6240\u9700\u7684\u4FDD\u5B58\u5185\u5BB9\u3002\u4F20 documentId \u8FD4\u56DE Markdown \u76EE\u5F55\uFF1B\u6309 blockIds\u3001sectionId\u3001taskId \u6216 startBlockId \u548C endBlockId \u8BFB\u53D6\u9009\u533A Markdown\u3002\u53EF\u9644 startOffset\u3001endOffset \u9009\u62E9\u5757\u5185\u539F\u6587\u3002\u4F20 workbookId \u53EF\u8BFB\u53D6\u7CBE\u7B80\u5143\u4FE1\u606F\u548C CSV \u6570\u636E\uFF1B\u53EF\u7528 sheetId\u3001address\u3001revision \u7F29\u5C0F\u8303\u56F4\u3002\u767D\u677F\u4F20 boardId \u6216\u5907\u6CE8 sourceRef\uFF0C\u6309\u9700\u52A0 scope\u3001include\u3002\u767D\u677F pageSize \u9ED8\u8BA4 8\uFF0C\u53EF\u4F20 1\u201312\uFF1B\u7EED\u8BFB\u65F6\u628A nextCursor \u4F20\u4E3A cursor\uFF0C\u6CBF\u7528\u767D\u677F\u3001\u8303\u56F4\u548C include\u3002",
       inputSchema: artifactContextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
     },
     async (input2, { signal }) => {
       try {
+        if (input2.documentId !== void 0) {
+          const request = documentContextSchema.safeParse(input2);
+          if (!request.success) {
+            throw invalidArgument("\u6587\u6863\u4E0A\u4E0B\u6587\u53EA\u63A5\u53D7 documentId\u3001revision \u548C\u6587\u6863\u9009\u533A\u53C2\u6570\u3002");
+          }
+          return await readDocumentContext(request.data, options, signal);
+        }
+        if (hasDocumentSelection(input2)) {
+          throw invalidArgument("\u8BFB\u53D6\u6B63\u6587\u5757\u3001\u7AE0\u8282\u6216\u4EFB\u52A1\u65F6\u8BF7\u63D0\u4F9B documentId\u3002");
+        }
         if (input2.workbookId !== void 0) {
           const request = workbookContextSchema.safeParse(input2);
           if (!request.success) {
@@ -69253,173 +70859,13 @@ function registerArtifactContext(server2, options) {
   );
 }
 
-// src/entrypoints/mcp/catalog/project.ts
-var withoutControlCharacters = /^[^\p{Cc}]*$/u;
-var hostIdentity = external_exports.string().min(1).max(256).regex(withoutControlCharacters).regex(/\S/u);
-var purposeName = external_exports.string().trim().min(1).max(200).regex(withoutControlCharacters);
-var hostReference = external_exports.strictObject({
-  hostId: hostIdentity,
-  projectId: hostIdentity,
-  label: hostIdentity,
-  path: external_exports.string().max(4096).regex(withoutControlCharacters).optional()
-});
-var projectCreateFields = {
-  projectId: artifactIdentifier.optional(),
-  hostRef: hostReference.optional(),
-  purposeNames: external_exports.array(purposeName).optional(),
-  tagIds: external_exports.array(artifactIdentifier).optional().describe("\u5DF2\u6709\u9879\u76EE\u5185\u5DF2\u542F\u7528\u7684\u6807\u7B7E ID\u3002")
-};
-var workKindSchema = external_exports.enum(["whiteboard", "html-page", "workbook"]);
-var workKinds = {
-  whiteboard: CatalogWorkKind.WHITEBOARD,
-  "html-page": CatalogWorkKind.HTML_PAGE,
-  workbook: CatalogWorkKind.WORKBOOK
-};
-function describePurpose({ purposeId, name: name3, retired, version: version4 }) {
-  return { purposeId, name: name3, retired, version: version4.toString() };
-}
-function describeTag({
-  purposeId,
-  name: name3,
-  retired,
-  version: version4,
-  color: color3,
-  affectedWorks
-}) {
-  return {
-    tagId: purposeId,
-    name: name3,
-    retired,
-    version: version4.toString(),
-    color: color3,
-    ...affectedWorks !== void 0 && { affectedWorks }
-  };
-}
-function describeHost({ hostId, projectId, label, path: path3 }) {
-  return { hostId, projectId, label, path: path3 };
-}
-function describeProject({ projectId, name: name3, hostRef, archived }) {
-  return { projectId, name: name3, archived, hostRef: hostRef && describeHost(hostRef) };
-}
-var projectPage = {
-  includeArchived: external_exports.boolean().optional(),
-  pageSize: external_exports.number().int().min(1).max(20).optional(),
-  offset: external_exports.number().int().min(0).max(4294967295).optional()
-};
-var projectIdentity = {
-  projectId: artifactIdentifier.optional(),
-  hostRef: hostReference.optional()
-};
-var inputSchema2 = external_exports.strictObject({
-  action: external_exports.enum(["list", "resolve"]),
-  ...projectPage,
-  ...projectIdentity
-});
-var operations2 = external_exports.discriminatedUnion("action", [
-  external_exports.strictObject({
-    action: external_exports.literal("list"),
-    ...projectPage
-  }),
-  external_exports.strictObject({
-    action: external_exports.literal("resolve"),
-    ...projectIdentity
-  }).refine((input2) => Boolean(input2.projectId) !== Boolean(input2.hostRef), {
-    message: "\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002"
-  })
-]);
-function registerProjectCatalog(server2, options) {
-  server2.registerTool(
-    "project_catalog",
-    {
-      title: "\u67E5\u627E\u4F5C\u54C1\u5E93\u9879\u76EE",
-      description: "list \u6D4F\u89C8\u5DF2\u5EFA\u6863\u9879\u76EE\uFF0C\u53EF\u7528 includeArchived \u67E5\u770B\u5F52\u6863\u9879\u3002resolve \u6309 Studio \u9879\u76EE ID \u6216\u5F53\u524D\u804A\u5929\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u5F15\u7528\u67E5\u9879\u76EE\u548C\u7528\u9014\u3002\u672A\u5EFA\u6863\u65F6\u8FD4\u56DE unbound\u3002hostMetadataChanged \u4E3A true \u65F6\uFF0C\u53EF\u7528 project_sync \u66F4\u65B0\u5DF2\u5EFA\u6863\u9879\u76EE\u7684\u540D\u79F0\u548C\u8DEF\u5F84\u3002",
-      inputSchema: inputSchema2,
-      annotations: { readOnlyHint: true, openWorldHint: false }
-    },
-    async (input2, { signal }) => {
-      try {
-        const operation4 = operations2.safeParse(input2);
-        if (!operation4.success) {
-          throw invalidArgument("\u67E5\u8BE2\u9879\u76EE\u65F6\u8BF7\u6307\u5B9A Studio \u9879\u76EE ID \u6216\u5DF2\u786E\u8BA4\u7684\u5BBF\u4E3B\u9879\u76EE\u3002");
-        }
-        const request = operation4.data;
-        if (request.action === "list") {
-          const { projects, nextOffset } = await callModelRpc(
-            options,
-            BoardCatalogService.method.listProjects,
-            {
-              includeArchived: request.includeArchived,
-              pageSize: request.pageSize ?? 10,
-              offset: request.offset
-            },
-            signal
-          );
-          return {
-            content: [],
-            structuredContent: {
-              ok: true,
-              data: { projects: projects.map(describeProject), nextOffset }
-            }
-          };
-        }
-        const { project: project3, purposes, hostMetadataChanged } = await callModelRpc(
-          options,
-          BoardCatalogService.method.resolveProject,
-          { projectId: request.projectId, hostRef: request.hostRef },
-          signal
-        );
-        const binding = project3?.archived ? "archived" : "bound";
-        return {
-          content: [],
-          structuredContent: {
-            ok: true,
-            data: {
-              status: project3 ? binding : "unbound",
-              project: project3 && describeProject(project3),
-              purposes: purposes.map(describePurpose),
-              ...hostMetadataChanged !== void 0 && { hostMetadataChanged }
-            }
-          }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
-  );
-  server2.registerTool(
-    "project_sync",
-    {
-      title: "\u540C\u6B65\u5DF2\u5EFA\u6863\u7684\u5BBF\u4E3B\u9879\u76EE",
-      description: "\u4F7F\u7528\u5F53\u524D\u5DF2\u6838\u5BF9\u7684\u5BBF\u4E3B\u9879\u76EE\u5F15\u7528\uFF0C\u540C\u6B65\u5DF2\u7ED1\u5B9A Studio \u9879\u76EE\u7684\u540D\u79F0\u548C\u8DEF\u5F84\u3002\u4FDD\u7559 Studio \u9879\u76EE ID \u53CA\u4F5C\u54C1\u5F52\u5C5E\u3002\u672A\u63D0\u4F9B path \u65F6\u4FDD\u7559\u5DF2\u6709\u8DEF\u5F84\u3002",
-      inputSchema: external_exports.strictObject({ hostRef: hostReference }),
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false }
-    },
-    async ({ hostRef }, { signal }) => {
-      try {
-        const { project: project3 } = await callModelRpc(
-          options,
-          BoardCatalogService.method.syncProject,
-          { hostRef },
-          signal
-        );
-        return {
-          content: [],
-          structuredContent: { ok: true, data: { project: project3 && describeProject(project3) } }
-        };
-      } catch (error62) {
-        return modelToolFailure(error62, options.onError);
-      }
-    }
-  );
-}
-
 // src/entrypoints/mcp/catalog/artifact-list.ts
 var maxResponseBytes2 = 16 * 1024;
 var defaultPageSize = 10;
 var generatedTagIdBytes = 32;
 var maxPurposesPerWork = Math.floor(maxResponseBytes2 / generatedTagIdBytes);
 var previewPurposesPerWork = 5;
-var pageSize = external_exports.number().int().min(1).max(20).optional();
+var pageSize2 = external_exports.number().int().min(1).max(20).optional();
 var tagFilterSchema = external_exports.union([
   external_exports.strictObject({
     ids: external_exports.array(artifactIdentifier).min(1),
@@ -69432,6 +70878,7 @@ var artifactListSchema = external_exports.strictObject({
   trashed: external_exports.boolean().optional(),
   pinned: external_exports.boolean().optional(),
   includeHtmlPages: external_exports.boolean().optional(),
+  includeDocuments: external_exports.boolean().optional(),
   projectId: artifactIdentifier.optional(),
   unassignedOnly: external_exports.boolean().optional(),
   purposeIds: external_exports.array(artifactIdentifier).min(1).optional(),
@@ -69440,8 +70887,8 @@ var artifactListSchema = external_exports.strictObject({
   sort: external_exports.enum(["recent", "title"]).optional(),
   cursor: external_exports.string().min(1).max(4096).optional(),
   offset: external_exports.number().int().min(0).max(4294967295).optional(),
-  limit: pageSize,
-  pageSize
+  limit: pageSize2,
+  pageSize: pageSize2
 });
 function describeArtifact(board, trashedAtMillis) {
   if (!board) {
@@ -69498,6 +70945,14 @@ function describeWorkbook(workbook, trashedAtMillis) {
     ...describeStandalone(workbook, trashedAtMillis)
   };
 }
+function describeDocument(document, trashedAtMillis) {
+  return {
+    id: document.documentId,
+    type: "document",
+    revision: document.headRevision?.toString(),
+    ...describeStandalone(document, trashedAtMillis)
+  };
+}
 function describeWork({ item, trashedAtMillis }) {
   switch (item.case) {
     case "board":
@@ -69506,16 +70961,18 @@ function describeWork({ item, trashedAtMillis }) {
       return describeHtmlPage(item.value, trashedAtMillis);
     case "workbook":
       return describeWorkbook(item.value, trashedAtMillis);
+    case "document":
+      return describeDocument(item.value, trashedAtMillis);
     case void 0:
       throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u4F5C\u54C1\u6458\u8981\u3002");
   }
 }
-async function fetchArtifacts(options, input2, pageSize3, purposeLimit, signal) {
+async function fetchArtifacts(options, input2, pageSize4, purposeLimit, signal) {
   const request = {
     query: input2.query ?? "",
     pinnedOnly: input2.pinned ?? false,
     order: input2.sort === "title" ? BoardSortOrder.TITLE : BoardSortOrder.RECENT,
-    pageSize: pageSize3,
+    pageSize: pageSize4,
     cursor: input2.cursor,
     offset: input2.offset,
     maxPurposesPerWork: purposeLimit
@@ -69523,8 +70980,9 @@ async function fetchArtifacts(options, input2, pageSize3, purposeLimit, signal) 
   const { listBoards, listTrashedBoards, listWorks } = BoardCatalogService.method;
   const scoped = input2.projectId || input2.unassignedOnly;
   const { tagFilter } = input2;
-  if (input2.includeHtmlPages || scoped || input2.kinds) {
-    const { items, nextCursor: nextCursor2 } = await callModelRpc(
+  const includeExtraKinds = input2.includeHtmlPages || input2.includeDocuments;
+  if (includeExtraKinds || scoped || input2.kinds) {
+    const { items: items2, nextCursor: nextCursor2 } = await callModelRpc(
       options,
       listWorks,
       {
@@ -69533,6 +70991,7 @@ async function fetchArtifacts(options, input2, pageSize3, purposeLimit, signal) 
         projectId: input2.projectId,
         unassignedOnly: input2.unassignedOnly,
         includeWorkbooks: Boolean(scoped),
+        includeDocuments: input2.includeDocuments ?? false,
         purposeIds: input2.purposeIds,
         tagFilter: tagFilter && "ids" in tagFilter ? {
           ids: tagFilter.ids,
@@ -69543,7 +71002,7 @@ async function fetchArtifacts(options, input2, pageSize3, purposeLimit, signal) 
       signal,
       maxResponseBytes2
     );
-    return { artifacts: items.map(describeWork), nextCursor: nextCursor2 };
+    return { artifacts: items2.map(describeWork), nextCursor: nextCursor2 };
   }
   if (input2.trashed) {
     const { boards: boards2, nextCursor: nextCursor2 } = await callModelRpc(
@@ -69569,14 +71028,18 @@ async function fetchArtifacts(options, input2, pageSize3, purposeLimit, signal) 
   );
   return { artifacts: boards.map((board) => describeArtifact(board)), nextCursor };
 }
-function catalogKinds({ kinds, includeHtmlPages }, scoped) {
+function catalogKinds({ kinds, includeHtmlPages, includeDocuments }, scoped) {
   if (kinds) {
     return kinds.map((kind) => workKinds[kind]);
   }
-  if (includeHtmlPages === false) {
-    return [workKinds.whiteboard];
+  if (scoped && includeHtmlPages !== false) {
+    return [];
   }
-  return scoped ? [] : [workKinds.whiteboard, workKinds["html-page"]];
+  return [
+    workKinds.whiteboard,
+    ...includeHtmlPages !== false ? [workKinds["html-page"]] : [],
+    ...includeDocuments ? [workKinds.document] : []
+  ];
 }
 async function fetchFittingPage(options, input2, signal) {
   for (let size2 = input2.pageSize ?? input2.limit ?? defaultPageSize; ; size2 = Math.ceil(size2 / 2)) {
@@ -69593,7 +71056,7 @@ async function fetchFittingPage(options, input2, signal) {
   }
 }
 async function listArtifacts(options, input2, signal) {
-  const { cursor: cursor2, offset: offset2, pageSize: pageSize3, limit } = input2;
+  const { cursor: cursor2, offset: offset2, pageSize: pageSize4, limit } = input2;
   if (input2.purposeIds && !input2.projectId) {
     throw invalidArgument("\u6309\u7528\u9014\u7B5B\u9009\u65F6\u8BF7\u6307\u5B9A\u7528\u9014\u6240\u5C5E\u7684\u9879\u76EE\u3002");
   }
@@ -69609,7 +71072,7 @@ async function listArtifacts(options, input2, signal) {
   if (cursor2 !== void 0 && offset2 !== void 0) {
     throw invalidArgument("\u6E38\u6807 cursor \u548C\u504F\u79FB offset \u53EA\u80FD\u4F7F\u7528\u5176\u4E2D\u4E00\u4E2A\u3002");
   }
-  if (pageSize3 !== void 0 && limit !== void 0 && pageSize3 !== limit) {
+  if (pageSize4 !== void 0 && limit !== void 0 && pageSize4 !== limit) {
     throw invalidArgument("pageSize \u4E0E limit \u540C\u65F6\u63D0\u4F9B\u65F6\u5FC5\u987B\u76F8\u7B49\u3002");
   }
   const result = await fetchFittingPage(options, input2, signal);
@@ -69627,7 +71090,7 @@ var artifactTagListSchema = external_exports.strictObject({
   projectId: artifactIdentifier,
   workKind: workKindSchema,
   workId: artifactIdentifier,
-  pageSize,
+  pageSize: pageSize2,
   offset: external_exports.number().int().min(0).max(4294967295).optional()
 });
 function registerArtifactTagList(server2, options) {
@@ -69639,12 +71102,12 @@ function registerArtifactTagList(server2, options) {
       inputSchema: artifactTagListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
-    async ({ projectId, workKind, workId, pageSize: pageSize3 = defaultPageSize, offset: offset2 }, { signal }) => {
+    async ({ projectId, workKind, workId, pageSize: pageSize4 = defaultPageSize, offset: offset2 }, { signal }) => {
       try {
         const { tags, nextOffset } = await callModelRpc(
           options,
           BoardCatalogService.method.listWorkTags,
-          { projectId, workKind: workKinds[workKind], workId, pageSize: pageSize3, offset: offset2 },
+          { projectId, workKind: workKinds[workKind], workId, pageSize: pageSize4, offset: offset2 },
           signal,
           maxResponseBytes2
         );
@@ -69662,6 +71125,213 @@ function registerArtifactTagList(server2, options) {
   );
 }
 
+// src/entrypoints/mcp/catalog/composer-mentions.ts
+var searchTool = "studio_mentions";
+var workUri = "studio://works/";
+var resourceType = "text/plain";
+var resourceNotFound = -32002;
+var mentionKind = external_exports.enum(["document", "workbook"]);
+var querySchema = external_exports.strictObject({ query: external_exports.string().trim().max(512) });
+var referenceSchema = external_exports.object({
+  kind: mentionKind,
+  id: artifactIdentifier,
+  revision: artifactVersion
+});
+var composerMentions = { searchTool };
+function readInstructions(kind, id5, revision4) {
+  const identity = { [kind === "document" ? "documentId" : "workbookId"]: id5, revision: revision4 };
+  const locator = JSON.stringify(identity);
+  if (kind === "document") {
+    return `Studio II \u6587\u6863\u3002\u7528 artifact_context(${locator}) \u83B7\u53D6\u7AE0\u8282\u548C\u4EFB\u52A1\u76EE\u5F55\uFF0C\u518D\u6309\u7528\u6237\u6307\u5B9A\u7684\u6BB5\u843D\u3001\u7AE0\u8282\u6216\u4EFB\u52A1\u8BFB\u53D6 Markdown\u3002`;
+  }
+  return `Studio II \u5DE5\u4F5C\u7C3F\u3002\u7528 workbook_read(${JSON.stringify({ action: "info", ...identity })}) \u786E\u8BA4\u5DE5\u4F5C\u8868 ID\uFF0C\u518D\u7528 artifact_context \u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3001\u7248\u6B21\u3001\u5DE5\u4F5C\u8868\u53CA A1 \u8303\u56F4\u8BFB\u53D6\u7528\u6237\u8981\u6C42\u7684\u6570\u636E\u3002`;
+}
+async function referenceExists(kind, id5, revision4, options, signal) {
+  if (kind === "document") {
+    const { document } = await callModelRpc(
+      options,
+      DocumentService.method.readDocument,
+      { documentId: id5, revision: revision4 },
+      signal
+    );
+    return document?.revision === revision4;
+  }
+  const { workbook } = await callModelRpc(
+    options,
+    WorkbookService.method.getWorkbook,
+    { workbookId: id5, revision: revision4 },
+    signal
+  );
+  return workbook?.revision === revision4;
+}
+async function readReference(uri, variables, options, signal) {
+  const { kind, id: id5, revision: revision4 } = readReferenceIdentity(variables);
+  try {
+    if (!await referenceExists(kind, id5, revision4, options, signal)) {
+      throw new McpError(resourceNotFound, "\u627E\u4E0D\u5230\u6240\u5F15\u7528\u7684\u4F5C\u54C1\u6216\u4FDD\u5B58\u7248\u6B21\u3002");
+    }
+  } catch (error62) {
+    if (error62 instanceof BridgeError && error62.code === "NOT_FOUND") {
+      throw new McpError(resourceNotFound, "\u627E\u4E0D\u5230\u6240\u5F15\u7528\u7684\u4F5C\u54C1\u6216\u4FDD\u5B58\u7248\u6B21\u3002");
+    }
+    if (error62 instanceof BridgeError && error62.code === "FORBIDDEN") {
+      throw new Error("\u5F53\u524D\u8EAB\u4EFD\u65E0\u6743\u8BFB\u53D6\u6240\u5F15\u7528\u7684\u4F5C\u54C1\u3002", { cause: error62 });
+    }
+    throw error62;
+  }
+  return {
+    contents: [
+      {
+        uri: uri.toString(),
+        mimeType: resourceType,
+        text: readInstructions(kind, id5, String(revision4))
+      }
+    ]
+  };
+}
+function readReferenceIdentity(variables) {
+  try {
+    const reference2 = referenceSchema.parse({
+      ...variables,
+      id: typeof variables.id === "string" ? decodeURIComponent(variables.id) : variables.id
+    });
+    const revision4 = modelVersion(reference2.revision);
+    if (revision4 !== void 0) {
+      return { ...reference2, revision: revision4 };
+    }
+  } catch (error62) {
+    if (error62 instanceof external_exports.ZodError || error62 instanceof URIError || error62 instanceof BridgeError) {
+      throw new McpError(ErrorCode.InvalidParams, "\u4F5C\u54C1\u5F15\u7528\u4E2D\u7684\u7C7B\u578B\u3001\u6807\u8BC6\u6216\u7248\u6B21\u65E0\u6548\u3002");
+    }
+    throw error62;
+  }
+  throw new McpError(ErrorCode.InvalidParams, "\u4F5C\u54C1\u5F15\u7528\u7F3A\u5C11\u4FDD\u5B58\u7248\u6B21\u3002");
+}
+async function findProject(project3, options, signal) {
+  const matches2 = /* @__PURE__ */ new Set();
+  let offset2;
+  do {
+    const page = await callModelRpc(
+      options,
+      BoardCatalogService.method.listProjects,
+      { pageSize: 100, offset: offset2 },
+      signal
+    );
+    for (const item of page.projects) {
+      if (item.projectId === project3) {
+        return item.projectId;
+      }
+      if (item.name === project3) {
+        matches2.add(item.projectId);
+      }
+    }
+    offset2 = page.nextOffset;
+  } while (offset2 !== void 0);
+  if (matches2.size > 1) {
+    throw invalidArgument("\u6709\u591A\u4E2A\u540C\u540D\u9879\u76EE\uFF0C\u8BF7\u7528\u9879\u76EE ID \u6307\u5B9A\u8303\u56F4\u3002");
+  }
+  return matches2.values().next().value;
+}
+function scopeQuery(query) {
+  const separator = " / ";
+  const split = query.indexOf(separator);
+  if (split < 0) {
+    return { title: query };
+  }
+  return {
+    project: query.slice(0, split).trim(),
+    title: query.slice(split + separator.length).trim()
+  };
+}
+async function folderPath(item, options, signal) {
+  if (!item.folderId || item.folderId === item.projectId) {
+    return [];
+  }
+  const { path: path3 } = await callModelRpc(
+    options,
+    BoardCatalogService.method.listFolder,
+    { folderId: item.folderId, projectId: item.projectId, pageSize: 1 },
+    signal
+  );
+  return path3.filter((folder) => folder.folderId !== item.projectId).map((folder) => folder.name);
+}
+async function mentionCandidate(item, options, signal) {
+  const checked = referenceSchema.safeParse({ ...item, kind: item.type });
+  if (!checked.success) {
+    return void 0;
+  }
+  const { kind, id: id5, revision: revision4 } = checked.data;
+  const location = [
+    item.projectName ?? item.projectId ?? "\u672A\u5F52\u5C5E",
+    ...await folderPath(item, options, signal)
+  ];
+  const kindLabel = kind === "document" ? "\u6587\u6863" : "\u5DE5\u4F5C\u7C3F";
+  return {
+    type: "resource_link",
+    name: `${item.title} \xB7 ${kindLabel} \xB7 ${location.join(" / ")}`,
+    uri: `${workUri}${kind}/${encodeURIComponent(id5)}/${revision4}`,
+    mimeType: resourceType,
+    description: readInstructions(kind, id5, String(revision4))
+  };
+}
+function distinguishTitles(candidates) {
+  const labels = /* @__PURE__ */ new Map();
+  for (const { name: name3 } of candidates) {
+    labels.set(name3, (labels.get(name3) ?? 0) + 1);
+  }
+  return candidates.map((candidate) => {
+    if (labels.get(candidate.name) === 1) {
+      return candidate;
+    }
+    const id5 = new URL(candidate.uri).pathname.split("/")[2];
+    return { ...candidate, name: `${candidate.name} \xB7 ${id5}` };
+  });
+}
+async function searchMentions(query, options, signal) {
+  const target3 = scopeQuery(query);
+  const projectId = target3.project ? await findProject(target3.project, options, signal) : void 0;
+  if (target3.project && !projectId) {
+    return [];
+  }
+  const { artifacts } = await listArtifacts(
+    options,
+    { query: target3.title, projectId, kinds: ["document", "workbook"], pageSize: 10 },
+    signal
+  );
+  const candidates = await Promise.all(
+    artifacts.filter((item) => item !== void 0).map((item) => mentionCandidate(item, options, signal))
+  );
+  return distinguishTitles(candidates.filter((candidate) => candidate !== void 0));
+}
+function registerComposerMentions(server2, options) {
+  server2.registerTool(
+    searchTool,
+    {
+      title: "\u641C\u7D22\u8981\u9644\u52A0\u7684 Studio II \u4F5C\u54C1",
+      description: "\u6309\u6807\u9898\u67E5\u627E\u6587\u6863\u548C\u5DE5\u4F5C\u7C3F\u3002\u53EF\u8F93\u5165\u300C\u9879\u76EE\u540D / \u4F5C\u54C1\u540D\u300D\u6307\u5B9A\u9879\u76EE\u3002",
+      inputSchema: querySchema,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: { ui: { visibility: ["app"] } }
+    },
+    async ({ query }, { signal }) => {
+      try {
+        return {
+          content: [],
+          structuredContent: { items: await searchMentions(query, options, signal) }
+        };
+      } catch (error62) {
+        return modelToolFailure(error62, options.onError);
+      }
+    }
+  );
+  server2.registerResource(
+    "studio_work_reference",
+    new ResourceTemplate(workUri + "{kind}/{id}/{revision}", { list: void 0 }),
+    { mimeType: resourceType, description: "\u6587\u6863\u6216\u5DE5\u4F5C\u7C3F\u7684\u4FDD\u5B58\u7248\u672C\uFF0C\u4EE5\u53CA\u6309\u9700\u8BFB\u53D6\u7684\u65B9\u6CD5\u3002" },
+    (uri, variables, { signal }) => readReference(uri, variables, options, signal)
+  );
+}
+
 // src/entrypoints/mcp/catalog/folder-list.ts
 var folderIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 var folderListSchema = external_exports.strictObject({
@@ -69671,14 +71341,21 @@ var folderListSchema = external_exports.strictObject({
   cursor: external_exports.string().min(1).max(4096).optional(),
   includeHtmlPages: external_exports.boolean().optional(),
   includeWorkbooks: external_exports.boolean().optional(),
+  includeDocuments: external_exports.boolean().optional(),
   projectId: artifactIdentifier.optional(),
   trashed: external_exports.boolean().optional()
 });
 function describeFolder({ folderId: folderId2, name: name3, projectId }) {
   return { type: "folder", id: folderId2, name: name3, projectId };
 }
-function describeCounts({ folders, boards, htmlPages, workbooks }) {
-  return { folders, boards, htmlPages, workbooks };
+function describeCounts({
+  folders,
+  boards,
+  htmlPages,
+  workbooks,
+  documents
+}) {
+  return { folders, boards, htmlPages, workbooks, ...documents !== void 0 && { documents } };
 }
 function describeBatch({
   batchId: batchId2,
@@ -69713,6 +71390,8 @@ function describeItem({ item }) {
       return { type: "html-page", id: item.value.pageId, name: item.value.title };
     case "workbook":
       return { type: "workbook", id: item.value.workbookId, name: item.value.title };
+    case "document":
+      return { type: "document", id: item.value.documentId, name: item.value.title };
     case void 0:
       throw new Error("\u672C\u673A\u76EE\u5F55\u672A\u8FD4\u56DE\u76EE\u5F55\u9879\u3002");
   }
@@ -69722,23 +71401,25 @@ function registerFolderList(server2, options) {
     "folder_list",
     {
       title: "\u6D4F\u89C8\u4F5C\u54C1\u6587\u4EF6\u5939",
-      description: "\u67E5\u770B\u4E00\u5C42\u6587\u4EF6\u5939\u3002\u6307\u5B9A projectId \u4F1A\u5217\u51FA\u9879\u76EE\u5185\u7684\u767D\u677F\u3001HTML \u9875\u9762\u548C\u5DE5\u4F5C\u7C3F\u3002\u6D4F\u89C8\u672A\u5F52\u5C5E\u9879\u76EE\u7684\u76EE\u5F55\u65F6\uFF0C\u53EF\u7528 includeHtmlPages \u6216 includeWorkbooks \u52A0\u5165\u5BF9\u5E94\u4F5C\u54C1\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\uFF0C\u4F7F\u7528 nextOffset \u7EED\u9875\u3002trashed=true \u65F6\u6309\u9879\u76EE\u5217\u51FA\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\uFF0C\u4F7F\u7528 nextCursor \u7EED\u9875\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002",
+      description: "\u67E5\u770B\u4E00\u5C42\u6587\u4EF6\u5939\u3002\u6307\u5B9A projectId \u4F1A\u5217\u51FA\u9879\u76EE\u5185\u7684\u767D\u677F\u3001HTML \u9875\u9762\u3001\u5DE5\u4F5C\u7C3F\u548C\u6587\u6863\u3002\u6D4F\u89C8\u672A\u5F52\u5C5E\u9879\u76EE\u7684\u76EE\u5F55\u65F6\uFF0C\u53EF\u7528 includeHtmlPages\u3001includeWorkbooks \u6216 includeDocuments \u52A0\u5165\u5BF9\u5E94\u4F5C\u54C1\u3002\u7701\u7565 folderId \u4ECE\u6839\u76EE\u5F55\u5F00\u59CB\uFF0C\u4F7F\u7528 nextOffset \u7EED\u9875\u3002trashed=true \u65F6\u6309\u9879\u76EE\u5217\u51FA\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\uFF0C\u4F7F\u7528 nextCursor \u7EED\u9875\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002",
       inputSchema: folderListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     async ({
       folderId: folderId2,
-      pageSize: pageSize3 = 10,
+      pageSize: pageSize4 = 10,
       offset: offset2,
       cursor: cursor2,
       includeHtmlPages,
       includeWorkbooks,
+      includeDocuments,
       projectId,
       trashed
     }, { signal }) => {
       try {
         if (trashed) {
-          if (folderId2 || includeHtmlPages !== void 0 || includeWorkbooks !== void 0) {
+          const filters = [includeHtmlPages, includeWorkbooks, includeDocuments];
+          if (folderId2 || filters.some((value) => value !== void 0)) {
             throw invalidArgument("\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\u6309\u9879\u76EE\u5217\u51FA\uFF0C\u8BF7\u7701\u7565\u76EE\u5F55 ID \u548C\u5355\u9879\u4F5C\u54C1\u7B5B\u9009\u53C2\u6570\u3002");
           }
           if (cursor2 !== void 0 && offset2 !== void 0) {
@@ -69747,7 +71428,7 @@ function registerFolderList(server2, options) {
           const { batches, nextOffset: nextOffset2, nextCursor } = await callModelRpc(
             options,
             BoardCatalogService.method.listDeletedFolders,
-            { projectId, pageSize: pageSize3, offset: offset2, cursor: cursor2 },
+            { projectId, pageSize: pageSize4, offset: offset2, cursor: cursor2 },
             signal
           );
           return {
@@ -69761,16 +71442,17 @@ function registerFolderList(server2, options) {
         if (cursor2 !== void 0) {
           throw invalidArgument("cursor \u7528\u4E8E\u8BFB\u53D6\u6587\u4EF6\u5939\u56DE\u6536\u6279\u6B21\u3002\u666E\u901A\u6587\u4EF6\u5939\u5217\u8868\u4F7F\u7528 offset\u3002");
         }
-        const { path: path3, items, nextOffset } = await callModelRpc(
+        const { path: path3, items: items2, nextOffset } = await callModelRpc(
           options,
           BoardCatalogService.method.listFolder,
           {
             folderId: folderId2,
             projectId,
-            pageSize: pageSize3,
+            pageSize: pageSize4,
             offset: offset2,
             includeHtmlPages: includeHtmlPages ?? Boolean(projectId),
-            includeWorkbooks: includeWorkbooks ?? Boolean(projectId)
+            includeWorkbooks: includeWorkbooks ?? Boolean(projectId),
+            includeDocuments: includeDocuments ?? Boolean(projectId)
           },
           signal
         );
@@ -69778,7 +71460,7 @@ function registerFolderList(server2, options) {
           content: [],
           structuredContent: {
             ok: true,
-            data: { path: path3.map(describeFolder), items: items.map(describeItem), nextOffset }
+            data: { path: path3.map(describeFolder), items: items2.map(describeItem), nextOffset }
           }
         };
       } catch (error62) {
@@ -69834,11 +71516,11 @@ var operations3 = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({ action: external_exports.literal("purge_preview"), batchId }),
   external_exports.strictObject({ action: external_exports.literal("purge"), batchId, expectedVersion, commandId })
 ]);
-var methods2 = BoardCatalogService.method;
+var methods4 = BoardCatalogService.method;
 async function deletePreview(options, folderId2, signal) {
   const { preview: preview2 } = await callModelRpc(
     options,
-    methods2.previewFolderDelete,
+    methods4.previewFolderDelete,
     { folderId: folderId2 },
     signal
   );
@@ -69860,7 +71542,7 @@ async function deletePreview(options, folderId2, signal) {
   };
 }
 async function purgePreview(options, batchId2, signal) {
-  const { preview: preview2 } = await callModelRpc(options, methods2.previewFolderPurge, { batchId: batchId2 }, signal);
+  const { preview: preview2 } = await callModelRpc(options, methods4.previewFolderPurge, { batchId: batchId2 }, signal);
   if (preview2?.batchId !== batchId2 || !preview2.counts || !preview2.version) {
     throw new BridgeError("UNAVAILABLE", "\u7F3A\u5C11\u8BE5\u6587\u4EF6\u5939\u7684\u6C38\u4E45\u5220\u9664\u8303\u56F4\u3002");
   }
@@ -69875,7 +71557,7 @@ async function purgePreview(options, batchId2, signal) {
 async function recycleFolder(options, input2, signal) {
   const { batch, purgedBatchId } = await callModelRpc(
     options,
-    methods2.deleteFolder,
+    methods4.deleteFolder,
     {
       folderId: input2.folderId,
       recursive: input2.recursive,
@@ -69905,7 +71587,7 @@ async function manage(options, input2, signal) {
   if (input2.action === "restore") {
     const { folder: folder2 } = await callModelRpc(
       options,
-      methods2.restoreFolder,
+      methods4.restoreFolder,
       { batchId: input2.batchId, commandId: input2.commandId },
       signal
     );
@@ -69920,7 +71602,7 @@ async function manage(options, input2, signal) {
   if (input2.action === "purge") {
     const { receipt } = await callModelRpc(
       options,
-      methods2.purgeFolder,
+      methods4.purgeFolder,
       {
         batchId: input2.batchId,
         expectedVersion: input2.expectedVersion,
@@ -69935,7 +71617,7 @@ async function manage(options, input2, signal) {
   }
   const { folder } = input2.action === "create" ? await callModelRpc(
     options,
-    methods2.createFolder,
+    methods4.createFolder,
     {
       folderId: input2.folderId,
       parentFolderId: input2.parentFolderId,
@@ -69945,7 +71627,7 @@ async function manage(options, input2, signal) {
     signal
   ) : await callModelRpc(
     options,
-    methods2.renameFolder,
+    methods4.renameFolder,
     { folderId: input2.folderId, name: input2.name },
     signal
   );
@@ -70188,8 +71870,8 @@ var defaultRows = 10;
 var maxSourceChars = 16384;
 var scopeLimit = 1e7;
 var boardId2 = artifactIdentifier;
-var identifier3 = artifactIdentifier;
-var identifiers = external_exports.array(identifier3).min(1).max(maxIds);
+var identifier4 = artifactIdentifier;
+var identifiers = external_exports.array(identifier4).min(1).max(maxIds);
 var revision2 = artifactVersion;
 var versionId = external_exports.union([revision2, external_exports.string().regex(/^revision-(0|[1-9]\d{0,19})$/u)]);
 var coordinate3 = external_exports.number().min(-scopeLimit).max(scopeLimit);
@@ -70221,20 +71903,20 @@ var artifactReadSchema = external_exports.strictObject({
   ids: identifiers.optional().describe(
     "\u6279\u91CF\u8BFB\u53D6\u7528 mode: objects\uFF0C\u6700\u591A 10 \u4E2A\u7A33\u5B9A\u5BF9\u8C61 ID\u3002source \u4F7F\u7528 elementId \u6216 regionId\u3002"
   ),
-  elementId: identifier3.optional().describe("source\u3001blocks \u6216 tasks \u7684\u7A33\u5B9A\u5BF9\u8C61 ID\uFF0C\u7B49\u540C\u4E8E regionId\u3002"),
-  regionId: identifier3.optional().describe("elementId \u7684\u540C\u503C\u522B\u540D\u3002source \u81F3\u5C11\u4F20\u4E24\u8005\u4E4B\u4E00\u3002"),
+  elementId: identifier4.optional().describe("source\u3001blocks \u6216 tasks \u7684\u7A33\u5B9A\u5BF9\u8C61 ID\uFF0C\u7B49\u540C\u4E8E regionId\u3002"),
+  regionId: identifier4.optional().describe("elementId \u7684\u540C\u503C\u522B\u540D\u3002source \u81F3\u5C11\u4F20\u4E24\u8005\u4E4B\u4E00\u3002"),
   blockIds: identifiers.optional(),
   itemIds: identifiers.optional(),
   checked: external_exports.boolean().optional(),
   query: external_exports.string().trim().min(1).max(200).optional(),
   rect: rect2.optional().describe("\u767D\u677F\u4E16\u754C\u5750\u6807\u4E0E\u5C3A\u5BF8\uFF0C\u4E0D\u662F\u5C4F\u5E55\u50CF\u7D20"),
-  type: identifier3.optional(),
-  parentId: identifier3.optional(),
+  type: identifier4.optional(),
+  parentId: identifier4.optional(),
   atRevision: revision2.optional().describe("\u4FDD\u7559\u7684\u767D\u677F\u4FEE\u8BA2\uFF0Cuint64 \u5341\u8FDB\u5236\u5B57\u7B26\u4E32\u6216\u5B89\u5168\u6574\u6570"),
   sourceRevision: revision2.optional(),
-  feedbackId: identifier3.optional(),
-  contextId: identifier3.optional(),
-  viewId: identifier3.optional(),
+  feedbackId: identifier4.optional(),
+  contextId: identifier4.optional(),
+  viewId: identifier4.optional(),
   fromVersionId: versionId.optional(),
   toVersionId: versionId.optional(),
   versionId: versionId.optional(),
@@ -70287,7 +71969,7 @@ function validateTargets(args) {
 }
 function rejectExtra(args) {
   const { mode } = args;
-  const fields2 = [
+  const fields3 = [
     [elementModes.has(mode), ["elementId"]],
     [explicitModes.has(mode) || discoveryModes.has(mode), ["ids"]],
     [mode === "blocks", ["blockIds"]],
@@ -70306,7 +71988,7 @@ function rejectExtra(args) {
       ["atRevision"]
     ]
   ];
-  for (const [allowed, group] of fields2) {
+  for (const [allowed, group] of fields3) {
     if (!allowed && group.some((key) => args[key] !== void 0)) {
       throw invalidArgument("\u6240\u9009\u6A21\u5F0F\u4E0D\u652F\u6301\u6B64\u76EE\u6807\u7EA6\u675F\u3002");
     }
@@ -70322,10 +72004,10 @@ function readArguments(input2) {
     contextId,
     mode = "summary",
     limit = defaultRows,
-    ...fields2
+    ...fields3
   } = input2;
   const args = {
-    ...fields2,
+    ...fields3,
     boardId: modelBoardId(input2),
     elementId: agreed(object3, regionId, "\u5BF9\u8C61 ID"),
     feedbackId: agreed(feedback, contextId, "\u53CD\u9988 ID"),
@@ -70365,8 +72047,8 @@ var cursorSchema2 = external_exports.tuple([
   external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   external_exports.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 ]);
-function cursorFields({ cursor: _cursor, ...fields2 }) {
-  return JSON.stringify(Object.entries(fields2).sort(([a], [b]) => a.localeCompare(b)));
+function cursorFields({ cursor: _cursor, ...fields3 }) {
+  return JSON.stringify(Object.entries(fields3).sort(([a], [b]) => a.localeCompare(b)));
 }
 function decodeCursor(cursor2) {
   try {
@@ -70421,7 +72103,7 @@ function rowPage(rows, key, base, page) {
   }
   throw tooLarge("\u5355\u9879\u5185\u5BB9\u8D85\u8FC7\u8FD4\u56DE\u9650\u5236\uFF0C\u8BF7\u901A\u8FC7 source \u6309\u539F\u6587\u5206\u9875\u8BFB\u53D6\u3002");
 }
-function sourcePage(input2, key, metadata, page) {
+function sourcePage(input2, key, metadata2, page) {
   const {
     position: { offset: offset2 },
     bytes,
@@ -70435,7 +72117,7 @@ function sourcePage(input2, key, metadata, page) {
   let high = Math.min(input2.length, offset2 + maxSourceChars);
   let best = offset2;
   const response = (end) => ({
-    ...metadata,
+    ...metadata2,
     [key]: input2.slice(offset2, end),
     offset: offset2,
     length: input2.length,
@@ -70622,7 +72304,7 @@ function versionJson(version4) {
     actorName,
     kind,
     changedObjectCount,
-    sourceRevision
+    sourceRevision: sourceRevision2
   } = version4;
   return {
     id: "revision-" + String(revision4),
@@ -70634,7 +72316,7 @@ function versionJson(version4) {
     actorName: actorName || void 0,
     kind: BoardVersionKind[kind],
     changedObjectCount,
-    sourceRevision: sourceRevision?.toString()
+    sourceRevision: sourceRevision2?.toString()
   };
 }
 function frozenContext(frozen) {
@@ -70656,25 +72338,25 @@ function sourceBoardRevision(args, frozen) {
   return source2;
 }
 function requireFrozenTarget(frozen, object3) {
-  const target2 = frozen.anchor.target?.target;
-  if (target2?.case === "selection") {
-    const reference2 = target2.value.objects.find(({ objectId: objectId2 }) => objectId2 === object3.objectId);
+  const target3 = frozen.anchor.target?.target;
+  if (target3?.case === "selection") {
+    const reference2 = target3.value.objects.find(({ objectId: objectId2 }) => objectId2 === object3.objectId);
     if (!reference2) {
       throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
     }
     verifyFrozenVersions(object3, reference2.geometryVersion, reference2.payloadVersion);
     return;
   }
-  if (target2?.case !== "objectPoint" && target2?.case !== "contentPoint") {
+  if (target3?.case !== "objectPoint" && target3?.case !== "contentPoint") {
     throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u8BE5\u53CD\u9988\u672A\u7ED1\u5B9A\u53EF\u8BFB\u53D6\u7684\u5BF9\u8C61\u3002");
   }
-  const { objectId, geometryVersion } = target2.value;
+  const { objectId, geometryVersion } = target3.value;
   if (objectId !== object3.objectId) {
     throw new ArtifactReadFailure("OUT_OF_SCOPE", "\u5BF9\u8C61\u4E0D\u5C5E\u4E8E\u8BE5\u53CD\u9988\u7684\u51BB\u7ED3\u8303\u56F4\u3002");
   }
-  const payloadVersion = target2.case === "contentPoint" ? target2.value.payloadVersion : void 0;
+  const payloadVersion = target3.case === "contentPoint" ? target3.value.payloadVersion : void 0;
   verifyFrozenVersions(object3, geometryVersion, payloadVersion);
-  return target2.case === "contentPoint" ? target2.value.content : void 0;
+  return target3.case === "contentPoint" ? target3.value.content : void 0;
 }
 function verifyFrozenVersions(object3, geometryVersion, payloadVersion) {
   const geometryMismatch = geometryVersion !== void 0 && geometryVersion !== object3.geometryVersion;
@@ -70718,9 +72400,9 @@ async function readObjects(data, snapshot, args) {
   if (args.mode === "units") {
     return rowPage(units, "units", base, page);
   }
-  const items = units.flatMap(({ after }) => after ? [after] : []);
+  const items2 = units.flatMap(({ after }) => after ? [after] : []);
   const missingIds = units.filter(({ after }) => !after).map(({ id: id5 }) => id5);
-  return rowPage(items, "items", { ...base, missingIds }, page);
+  return rowPage(items2, "items", { ...base, missingIds }, page);
 }
 function* flattenBlocks(blocks) {
   for (const block of blocks) {
@@ -70734,23 +72416,23 @@ function scopedIds(requested, allowed) {
   }
   return requested ?? allowed;
 }
-function documentRows(target2, args) {
-  const { anchor: anchor2, payload } = target2;
+function documentRows(target3, args) {
+  const { anchor: anchor2, payload } = target3;
   const body = payload?.body;
   if (body?.case !== "document" || anchor2 && anchor2.case !== "document") {
     throw invalidArgument("\u76EE\u6807\u6CA1\u6709\u53EF\u8BFB\u53D6\u7684\u6587\u6863\u5757\u3002");
   }
   const ids = scopedIds(args.blockIds, anchor2?.value.blockIds);
   const requested = ids && new Set(ids);
-  const blocks = requested ? [...flattenBlocks(body.value.blocks)].filter(({ blockId }) => requested.has(blockId)) : body.value.blocks;
+  const blocks = requested ? [...flattenBlocks(body.value.blocks)].filter(({ blockId: blockId2 }) => requested.has(blockId2)) : body.value.blocks;
   return {
     blocks: blocks.map((block) => toJson(DocumentBlockSchema, block, jsonOptions2)),
     schemaVersion: body.value.schemaVersion,
-    missingBlockIds: ids?.filter((id5) => blocks.every(({ blockId }) => blockId !== id5))
+    missingBlockIds: ids?.filter((id5) => blocks.every(({ blockId: blockId2 }) => blockId2 !== id5))
   };
 }
-function taskRows(target2, args) {
-  const { anchor: anchor2, payload } = target2;
+function taskRows(target3, args) {
+  const { anchor: anchor2, payload } = target3;
   const body = payload?.body;
   if (body?.case !== "todo" || anchor2 && anchor2.case !== "todoItemId") {
     throw invalidArgument("\u76EE\u6807\u6CA1\u6709\u53EF\u8BFB\u53D6\u7684 Todo \u4EFB\u52A1\u3002");
@@ -70770,8 +72452,8 @@ function taskRows(target2, args) {
 function todoJson(item) {
   return toJson(TodoItemSchema, item, jsonOptions2);
 }
-function targetBase(snapshot, target2, frozen) {
-  const { object: object3 } = target2;
+function targetBase(snapshot, target3, frozen) {
+  const { object: object3 } = target3;
   return {
     artifact: snapshotSummary(snapshot),
     elementId: object3.objectId,
@@ -70780,9 +72462,9 @@ function targetBase(snapshot, target2, frozen) {
     ...frozen && { feedbackId: frozen.id }
   };
 }
-function readSource(snapshot, target2, args, frozen) {
-  const { anchor: anchor2, object: object3, payload } = target2;
-  const base = targetBase(snapshot, target2, frozen);
+function readSource(snapshot, target3, args, frozen) {
+  const { anchor: anchor2, object: object3, payload } = target3;
+  const base = targetBase(snapshot, target3, frozen);
   const page = readPage2(args, snapshot.revision.toString(), contentBytes);
   const expected = parseRevision(args.sourceRevision);
   if (payload?.body.case === "svg") {
@@ -70804,28 +72486,28 @@ function readSource(snapshot, target2, args, frozen) {
   if (expected !== void 0) {
     throw invalidArgument("\u8BE5\u5BF9\u8C61\u6CA1\u6709\u5BF9\u5E94\u7684\u56FE\u89E3\u6E90\u7801\u7248\u672C\u3002");
   }
-  let value = readItem(object3, target2.payload);
+  let value = readItem(object3, target3.payload);
   if (anchor2?.case === "document") {
-    value = documentRows(target2, args);
+    value = documentRows(target3, args);
   }
   if (anchor2?.case === "todoItemId") {
-    value = taskRows(target2, args);
+    value = taskRows(target3, args);
   }
   return sourcePage(JSON.stringify(value), "json", base, page);
 }
 async function readContent(data, snapshot, args, frozen) {
-  const target2 = await targetContent(data, snapshot, args.elementId, frozen);
+  const target3 = await targetContent(data, snapshot, args.elementId, frozen);
   if (args.mode === "source") {
-    return readSource(snapshot, target2, args, frozen);
+    return readSource(snapshot, target3, args, frozen);
   }
-  const base = targetBase(snapshot, target2, frozen);
+  const base = targetBase(snapshot, target3, frozen);
   const page = readPage2(args, snapshot.revision.toString(), contentBytes);
   if (args.mode === "blocks") {
-    const { blocks, ...structure2 } = documentRows(target2, args);
+    const { blocks, ...structure2 } = documentRows(target3, args);
     return rowPage(blocks, "blocks", { ...base, ...structure2 }, page);
   }
-  const { items, ...structure } = taskRows(target2, args);
-  return rowPage(items, "items", { ...base, ...structure }, page);
+  const { items: items2, ...structure } = taskRows(target3, args);
+  return rowPage(items2, "items", { ...base, ...structure }, page);
 }
 
 // src/entrypoints/mcp/artifact-read-search.ts
@@ -71044,14 +72726,14 @@ function* matches(object3, payload, query) {
   if (label) {
     yield { ...header, snippet: label };
   }
-  for (const { text, blockId, itemId, rowId, columnId } of payloadSources(payload)) {
-    const unit = blockId ?? itemId ?? rowId ?? columnId;
+  for (const { text, blockId: blockId2, itemId, rowId, columnId } of payloadSources(payload)) {
+    const unit = blockId2 ?? itemId ?? rowId ?? columnId;
     if (label && !unit) {
       continue;
     }
     const snippet = matched(text, query);
     if (snippet) {
-      yield { ...header, blockId, itemId, rowId, columnId, snippet };
+      yield { ...header, blockId: blockId2, itemId, rowId, columnId, snippet };
     }
   }
 }
@@ -71084,10 +72766,10 @@ async function search(data, snapshot, objects, args) {
   const page = readPage2(args, snapshot.revision.toString(), searchBytes);
   const scoped = candidatesInPage(objects, page.position);
   const artifact2 = snapshotSummary(snapshot);
-  const items = [];
+  const items2 = [];
   const nextPage = (index, inner = 0) => ({
     artifact: artifact2,
-    items,
+    items: items2,
     nextCursor: page.next(page.position.offset + index, inner)
   });
   for await (const { row, index, inner } of searchRows(data, snapshot, scoped, query)) {
@@ -71095,15 +72777,15 @@ async function search(data, snapshot, objects, args) {
       continue;
     }
     const continuation = nextPage(index, inner);
-    if (items.length >= page.limit || readBytes({ ...continuation, items: [...items, row] }) > page.bytes) {
-      if (!items.length) {
+    if (items2.length >= page.limit || readBytes({ ...continuation, items: [...items2, row] }) > page.bytes) {
+      if (!items2.length) {
         throw tooLarge("\u5355\u6761\u641C\u7D22\u7ED3\u679C\u8D85\u8FC7\u8FD4\u56DE\u9650\u5236\u3002");
       }
       return continuation;
     }
-    items.push(row);
+    items2.push(row);
   }
-  return page.position.offset + scoped.length < objects.length ? nextPage(scoped.length) : { artifact: artifact2, items };
+  return page.position.offset + scoped.length < objects.length ? nextPage(scoped.length) : { artifact: artifact2, items: items2 };
 }
 function readDiscovery(data, snapshot, args) {
   const objects = boardCandidates(snapshot, args);
@@ -71409,6 +73091,7 @@ var panelProtocolVersion = 1;
 var normalRequestBytes = 1024 * 1024;
 var activityRequestBytes = 32 * 1024;
 var mediaRequestBytes = 20 * 1024 * 1024 + 32 * 1024;
+var documentWriteRequestBytes = 2 * 1024 * 1024 + 64 * 1024;
 var workbookWriteRequestBytes = 8 * 1024 * 1024 + 64 * 1024;
 function protobufOperation(descriptor, maximumBytes3 = normalRequestBytes) {
   const service = descriptor.parent.typeName;
@@ -71503,6 +73186,12 @@ var allowedPanelOperations = [
   protobufOperation(WorkbookService.method.updateWorkbook, workbookWriteRequestBytes),
   protobufOperation(WorkbookService.method.manageWorkbook),
   protobufOperation(WorkbookService.method.exportWorkbook),
+  protobufOperation(DocumentService.method.createDocument, documentWriteRequestBytes),
+  protobufOperation(DocumentService.method.readDocument),
+  protobufOperation(DocumentService.method.updateDocument, documentWriteRequestBytes),
+  protobufOperation(DocumentService.method.manageDocument),
+  protobufOperation(DocumentService.method.listDocumentRevisions),
+  protobufOperation(DocumentService.method.exportDocument),
   protobufOperation(BoardArchiveService.method.getArchiveImportReceipt),
   {
     service: archiveService,
@@ -71534,7 +73223,7 @@ var exportSchema = external_exports.object({
   includeImage: external_exports.boolean().optional(),
   scale: external_exports.number().min(0.1).max(4).optional()
 }).strict();
-var formats = {
+var formats2 = {
   html: { wire: BoardExportFormat.HTML, mime: "text/html", suffix: ".html" },
   json: { wire: BoardExportFormat.JSON, mime: "application/json", suffix: ".json" },
   svg: { wire: BoardExportFormat.SVG, mime: "image/svg+xml", suffix: ".svg" },
@@ -71594,7 +73283,7 @@ async function getRevision(options, boardId3, signal) {
   return scene.boardRevision;
 }
 async function requestExport(options, input2, boardId3, scope3, revision4, signal) {
-  const format2 = formats[input2.format].wire;
+  const format2 = formats2[input2.format].wire;
   const { rect: rect3, scale } = input2;
   const rectangle = rect3 && { x: rect3.x, y: rect3.y, width: rect3.w, height: rect3.h };
   const request = { boardId: boardId3, scope: scope3, format: format2, rectangle, scale };
@@ -71648,7 +73337,7 @@ function pngMetadata(content) {
 }
 async function deliver(options, { boardId: boardId3, input: input2, revision: revision4, file: file2 }, signal) {
   const { filename, mimeType, content } = file2;
-  const format2 = formats[input2.format];
+  const format2 = formats2[input2.format];
   const validFilename = filename.endsWith(format2.suffix) && !invalidFilename.test(filename);
   const validContent = mimeType === format2.mime && content.byteLength > 0;
   if (file2.revision !== revision4 || !validFilename || !validContent) {
@@ -71657,7 +73346,7 @@ async function deliver(options, { boardId: boardId3, input: input2, revision: re
   if (!options.writeExportFile) {
     throw new BridgeError("UNAVAILABLE", "\u5F53\u524D\u5BBF\u4E3B\u65E0\u6CD5\u5199\u51FA\u4E0B\u8F7D\u6587\u4EF6\uFF0C\u8BF7\u4ECE Studio \u767D\u677F\u5BFC\u51FA\u3002");
   }
-  const dimensions = input2.format === "png" && pngMetadata(content);
+  const dimensions2 = input2.format === "png" && pngMetadata(content);
   const downloadPath = await options.writeExportFile(filename, content, signal);
   const selected = input2.ids || input2.regionId || input2.rect;
   const inline = input2.format === "png" && input2.includeImage !== false && Boolean(selected) && content.byteLength <= imageReplyLimit;
@@ -71674,7 +73363,7 @@ async function deliver(options, { boardId: boardId3, input: input2, revision: re
         mimeType,
         size: content.byteLength,
         downloadPath,
-        ...dimensions,
+        ...dimensions2,
         ...input2.rect && { bounds: input2.rect }
       }
     }
@@ -71830,12 +73519,12 @@ async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal)
   );
   const expectedBoardRevision = modelVersion(anchor2.expectedBoardRevision) ?? scene?.boardRevision;
   const objectIds2 = anchor2.elementIds ?? [];
-  const metadata = new Map(scene?.objects.map((object3) => [object3.objectId, object3]));
+  const metadata2 = new Map(scene?.objects.map((object3) => [object3.objectId, object3]));
   if (expectedBoardRevision === void 0 || objectIds2.length !== new Set(objectIds2).size) {
     throw invalidArgument("\u65E0\u6CD5\u6838\u5BF9\u9009\u533A\u7248\u6B21\uFF0C\u6216\u9009\u533A\u5B58\u5728\u91CD\u590D\u5BF9\u8C61\u3002");
   }
   const objects = objectIds2.map((objectId) => {
-    const source2 = metadata.get(objectId);
+    const source2 = metadata2.get(objectId);
     if (source2?.geometryVersion === void 0) {
       throw invalidArgument("\u9009\u533A\u5305\u542B\u65E0\u6CD5\u8BFB\u53D6\u7684\u5BF9\u8C61\u3002");
     }
@@ -71845,7 +73534,7 @@ async function groupFeedbackTarget(options, boardId3, anchor2, versions, signal)
       payloadVersion: source2.payloadVersion
     };
   });
-  const point = groupPoint(anchor2, metadata.get(objectIds2[0] ?? ""));
+  const point = groupPoint(anchor2, metadata2.get(objectIds2[0] ?? ""));
   const bounds3 = anchor2.width && anchor2.height ? {
     x: anchor2.x ?? point.x,
     y: anchor2.y ?? point.y,
@@ -73021,7 +74710,7 @@ var inputSchema7 = external_exports.object({
   operationId: id3.optional(),
   expectedVersion: artifactVersion.optional().describe("\u5206\u4EAB\u914D\u7F6E\u7248\u672C\u3002\u8C03\u7528\u65B9\u63D0\u4F9B commandId \u65F6\u540C\u65F6\u586B\u5199\uFF0C\u91CD\u8BD5\u6CBF\u7528\u539F\u503C\u3002")
 }).strict();
-var methods3 = BoardSharingService.method;
+var methods5 = BoardSharingService.method;
 var wireRole = {
   editor: SharingRole.EDITOR,
   commenter: SharingRole.COMMENTER,
@@ -73058,7 +74747,7 @@ var rejection2 = /* @__PURE__ */ new Map([
   [SharingRejectionReason.ROLE_DISABLED, ["ROLE_DISABLED", "\u8BF7\u5148\u542F\u7528\u76EE\u6807\u89D2\u8272\u7684\u9080\u8BF7\u94FE\u63A5\u3002"]]
 ]);
 var definitive = /* @__PURE__ */ new Set(["INVALID_ARGUMENT", "FORBIDDEN", "NOT_FOUND", "CONFLICT"]);
-var fields = ["access", "role", "on", "memberId"];
+var fields2 = ["access", "role", "on", "memberId"];
 var fieldsByAction = {
   status: ["role"],
   start: ["access", "role"],
@@ -73073,7 +74762,7 @@ var fieldsByAction = {
 };
 function validateAction(input2) {
   const { action, role } = input2;
-  for (const field of fields) {
+  for (const field of fields2) {
     if (input2[field] !== void 0 && !fieldsByAction[action].includes(field)) {
       throw invalidArgument("\u6240\u9009\u52A8\u4F5C\u4E0D\u63A5\u53D7\u53C2\u6570 " + field + "\u3002");
     }
@@ -73134,7 +74823,7 @@ function change(input2) {
   }
 }
 async function readState(options, boardId3, signal) {
-  const { sharing } = await callModelRpc(options, methods3.getBoardSharing, { boardId: boardId3 }, signal);
+  const { sharing } = await callModelRpc(options, methods5.getBoardSharing, { boardId: boardId3 }, signal);
   if (sharing?.boardId !== boardId3 || sharing.version === void 0) {
     throw new BridgeError("UNAVAILABLE", "\u672C\u673A\u5206\u4EAB\u670D\u52A1\u8FD4\u56DE\u7684\u72B6\u6001\u4E0D\u5B8C\u6574\u3002");
   }
@@ -73176,7 +74865,7 @@ function presentState(sharing, invitationRole) {
 async function readReceipt2(options, boardId3, commandId2, signal) {
   const { receipt } = await callModelRpc(
     options,
-    methods3.getBoardSharingReceipt,
+    methods5.getBoardSharingReceipt,
     { boardId: boardId3, commandId: commandId2 },
     signal
   );
@@ -73203,7 +74892,7 @@ function missingConfirmation(options, error62) {
 }
 async function submit(options, command2, signal) {
   try {
-    const { receipt } = await callModelRpc(options, methods3.updateBoardSharing, command2, signal);
+    const { receipt } = await callModelRpc(options, methods5.updateBoardSharing, command2, signal);
     assertReceipt(receipt, command2.boardId, command2.commandId);
     if (receipt) {
       return receipt;
@@ -73324,17 +75013,17 @@ function registerArtifactTools(server2, options) {
 
 // src/entrypoints/mcp/html-page-tool.ts
 var cursor = external_exports.string().min(1).max(4096).optional();
-var pageSize2 = external_exports.number().int().min(1).max(20).optional();
-var readSchema = external_exports.strictObject({
+var pageSize3 = external_exports.number().int().min(1).max(20).optional();
+var readSchema2 = external_exports.strictObject({
   action: external_exports.enum(["note", "source", "versions"]),
   pageId: artifactIdentifier,
   noteId: artifactIdentifier.optional(),
   revision: artifactVersion.optional(),
   cursor,
   beforeRevision: artifactVersion.optional(),
-  pageSize: pageSize2
+  pageSize: pageSize3
 });
-var readOperations = external_exports.discriminatedUnion("action", [
+var readOperations2 = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({
     action: external_exports.literal("note"),
     pageId: artifactIdentifier,
@@ -73350,14 +75039,14 @@ var readOperations = external_exports.discriminatedUnion("action", [
     action: external_exports.literal("versions"),
     pageId: artifactIdentifier,
     beforeRevision: artifactVersion.optional(),
-    pageSize: pageSize2
+    pageSize: pageSize3
   })
 ]);
-var target = { pageId: artifactIdentifier, commandId: artifactIdentifier };
-var entryTarget = { ...target, expectedEntryVersion: artifactVersion };
+var target2 = { pageId: artifactIdentifier, commandId: artifactIdentifier };
+var entryTarget = { ...target2, expectedEntryVersion: artifactVersion };
 var title = external_exports.string().trim().min(1).max(200);
 var source = external_exports.string().min(1).max(900 * 1024);
-var writeSchema = external_exports.strictObject({
+var writeSchema2 = external_exports.strictObject({
   action: external_exports.enum(["create", "save", "rename", "pin", "move", "trash", "restore", "purge"]),
   commandId: artifactIdentifier,
   pageId: artifactIdentifier.optional(),
@@ -73369,7 +75058,7 @@ var writeSchema = external_exports.strictObject({
   expectedEntryVersion: artifactVersion.optional(),
   pinned: external_exports.boolean().optional()
 });
-var writeOperations = external_exports.discriminatedUnion("action", [
+var writeOperations2 = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({
     action: external_exports.literal("create"),
     commandId: artifactIdentifier,
@@ -73380,7 +75069,7 @@ var writeOperations = external_exports.discriminatedUnion("action", [
   }),
   external_exports.strictObject({
     action: external_exports.literal("save"),
-    ...target,
+    ...target2,
     expectedRevision: artifactVersion,
     source
   }),
@@ -73394,7 +75083,7 @@ var writeOperations = external_exports.discriminatedUnion("action", [
   }),
   external_exports.strictObject({ action: external_exports.enum(["trash", "restore", "purge"]), ...entryTarget })
 ]);
-var lifecycle = {
+var lifecycle2 = {
   trash: HtmlPageLifecycleAction.TRASH,
   restore: HtmlPageLifecycleAction.RESTORE,
   purge: HtmlPageLifecycleAction.PURGE
@@ -73420,7 +75109,7 @@ function operation3(input2) {
     case "trash":
     case "restore":
     case "purge":
-      return { case: "lifecycle", value: lifecycle[input2.action] };
+      return { case: "lifecycle", value: lifecycle2[input2.action] };
   }
 }
 async function readHtmlPage(input2, options, signal) {
@@ -73512,12 +75201,12 @@ function registerHtmlPageTools(server2, options) {
     {
       title: "\u8BFB\u53D6 HTML \u9875\u9762",
       description: "\u8BFB\u53D6\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002source \u6309\u4FEE\u8BA2\u8FD4\u56DE\u6E90\u7801\uFF0C\u7EED\u9875\u7528\u76F8\u540C pageId \u548C\u4FEE\u8BA2\u5E76\u4F20 nextCursor\u3002versions \u6309 beforeRevision \u5206\u9875\u8FD4\u56DE\u4FEE\u8BA2\u3002\u65E7\u9644\u4EF6\u5E26\u6709 noteId \u65F6\uFF0C\u7528 note \u6309 pageId\u3001noteId \u8BFB\u53D6\u539F\u7248\u6B21\u3001\u9009\u533A\u548C\u9875\u9762\u5143\u7D20\u6458\u5F55\u3002",
-      inputSchema: readSchema,
+      inputSchema: readSchema2,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     async (args, { signal }) => {
       try {
-        const operation4 = readOperations.safeParse(args);
+        const operation4 = readOperations2.safeParse(args);
         if (!operation4.success) {
           throw invalidArgument("\u8BF7\u6309 HTML \u8BFB\u53D6\u65B9\u5F0F\u586B\u5199\u9875 ID\u3001\u5907\u6CE8\u6216\u7248\u672C\u53C2\u6570\u3002");
         }
@@ -73595,12 +75284,12 @@ function registerHtmlPageTools(server2, options) {
     {
       title: "\u7BA1\u7406 HTML \u9875\u9762",
       description: "\u521B\u5EFA\u3001\u4FDD\u5B58\u548C\u6574\u7406\u5F53\u524D\u8D26\u53F7\u7684\u72EC\u7ACB HTML \u4F5C\u54C1\u3002create \u6309 projectId \u6216\u5DF2\u786E\u8BA4\u7684 hostRef \u5F52\u5165\u9879\u76EE\uFF0C\u53EF\u4F20 folderId \u548C\u9879\u76EE\u5DF2\u6709\u7684 tagIds\uFF0C\u517C\u5BB9\u65E7 purposeNames\u3002\u521B\u5EFA\u548C\u4FDD\u5B58\u63A5\u6536 HTML \u6E90\u7801\u3002\u4FDD\u5B58\u6821\u9A8C expectedRevision\uFF0C\u76EE\u5F55\u64CD\u4F5C\u6821\u9A8C expectedEntryVersion\u3002\u6BCF\u6B21\u5199\u5165\u4F7F\u7528\u7A33\u5B9A commandId\uFF0C\u91CD\u8BD5\u4F20\u76F8\u540C\u8BF7\u6C42\u3002\u6C38\u4E45\u5220\u9664\u53EA\u7528\u4E8E\u5DF2\u79FB\u5165\u56DE\u6536\u7AD9\u4E14\u7528\u6237\u786E\u8BA4\u7684\u9875\u9762\u3002",
-      inputSchema: writeSchema,
+      inputSchema: writeSchema2,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
     async (input2, { signal }) => {
       try {
-        const operation4 = writeOperations.safeParse(input2);
+        const operation4 = writeOperations2.safeParse(input2);
         if (!operation4.success) {
           throw invalidArgument("\u8BF7\u6309 HTML \u5199\u5165\u52A8\u4F5C\u586B\u5199\u5185\u5BB9\u3001\u76EE\u6807\u6216\u7248\u672C\u53C2\u6570\u3002");
         }
@@ -73643,7 +75332,7 @@ function inputRow({ values }) {
 
 // src/entrypoints/mcp/workbook-tool-batch.ts
 var sheet = { sheetId: artifactIdentifier };
-var range = { ...sheet, address: workbookAddress };
+var range = { ...sheet, address: workbookAddress2 };
 var chart = { ...sheet, chartId: artifactIdentifier };
 var color2 = external_exports.string().regex(/^(?:#[0-9a-fA-F]{6})?$/u).describe("\u516D\u4F4D\u5341\u516D\u8FDB\u5236 RGB \u989C\u8272\uFF0C\u4F8B\u5982 #1F4D43\u3002");
 var title2 = external_exports.string().trim().min(1).max(200);
@@ -73737,7 +75426,7 @@ var style = external_exports.strictObject({
   '\u4EC5\u66F4\u65B0\u4F20\u5165\u7684\u6837\u5F0F\u3002\u4EBA\u6C11\u5E01\u4E24\u4F4D\u5C0F\u6570\u7528 {numberFormat:{kind:"currency",currencySymbol:"\xA5",decimalPlaces:2}}\u3002'
 );
 var chartType = external_exports.enum(["column", "bar", "line", "pie"]);
-var chartRange = workbookAddress.describe("\u56FE\u8868\u6570\u636E\u77E9\u5F62\uFF0C\u9996\u884C\u4E3A\u6807\u9898\uFF0C\u9996\u5217\u4E3A\u5206\u7C7B\u3002");
+var chartRange = workbookAddress2.describe("\u56FE\u8868\u6570\u636E\u77E9\u5F62\uFF0C\u9996\u884C\u4E3A\u6807\u9898\uFF0C\u9996\u5217\u4E3A\u5206\u7C7B\u3002");
 var position = workbookSingleCell.describe("\u56FE\u8868\u5DE6\u4E0A\u89D2\u7684\u5DE5\u4F5C\u8868\u5730\u5740\uFF0C\u4F8B\u5982 F2\u3002");
 var size = external_exports.number().int().min(1).max(10001);
 var batchEdit = external_exports.discriminatedUnion("kind", [
@@ -74069,7 +75758,7 @@ var rangeFields = {
   columnLimit: external_exports.number().int().min(1).max(32).optional()
 };
 var addressRead = {
-  address: workbookAddress.optional(),
+  address: workbookAddress2.optional(),
   includePresentation: external_exports.boolean().optional().describe("\u6309\u5730\u5740\u540C\u65F6\u8BFB\u53D6\u5355\u5143\u683C\u6837\u5F0F\u3001\u9A8C\u8BC1\u548C\u56FE\u8868\u6E05\u5355\u3002")
 };
 var findFields = {
@@ -74079,7 +75768,7 @@ var findFields = {
   pageSize: external_exports.number().int().min(1).max(100).optional(),
   cursor: external_exports.string().max(120).optional()
 };
-var readSchema2 = external_exports.strictObject({
+var readSchema3 = external_exports.strictObject({
   action: external_exports.enum(["info", "range", "find", "note"]),
   ...workbookIdentity,
   noteId: artifactIdentifier.optional(),
@@ -74089,7 +75778,7 @@ var readSchema2 = external_exports.strictObject({
   ...external_exports.object(findFields).partial().shape,
   sheetId: rangeFields.sheetId.optional()
 });
-var readOperations2 = external_exports.discriminatedUnion("action", [
+var readOperations3 = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({ action: external_exports.literal("info"), ...workbookIdentity, revision: revision3 }),
   external_exports.strictObject({ action: external_exports.literal("note"), ...workbookIdentity, noteId: artifactIdentifier }),
   external_exports.strictObject({
@@ -74097,7 +75786,7 @@ var readOperations2 = external_exports.discriminatedUnion("action", [
     ...workbookIdentity,
     revision: revision3,
     sheetId: artifactIdentifier.optional(),
-    address: workbookAddress.optional(),
+    address: workbookAddress2.optional(),
     ...findFields
   }),
   external_exports.strictObject({
@@ -74126,7 +75815,7 @@ var createFields = {
 var command = { commandId: artifactIdentifier };
 var update2 = { ...command, ...workbookIdentity, expectedRevision: artifactVersion };
 var updateSheet = { ...update2, sheetId: artifactIdentifier };
-var writeSchema2 = external_exports.strictObject({
+var writeSchema3 = external_exports.strictObject({
   action: external_exports.enum([
     "create",
     "set_cells",
@@ -74151,7 +75840,7 @@ var writeSchema2 = external_exports.strictObject({
   rows: workbookInputRows.optional(),
   columnNames: columnNames.optional()
 });
-var writeOperations2 = external_exports.discriminatedUnion("action", [
+var writeOperations3 = external_exports.discriminatedUnion("action", [
   external_exports.strictObject({ action: external_exports.literal("create"), ...command, ...createFields }),
   external_exports.strictObject({ action: external_exports.literal("set_cells"), ...updateSheet, cells }),
   external_exports.strictObject({ action: external_exports.literal("apply_batch"), ...update2, edits: workbookBatchEdits }),
@@ -74232,8 +75921,8 @@ async function findWorkbook(input2, options, signal) {
   );
   return {
     revision: result.revision.toString(),
-    matches: result.matches.map(({ cell, row, column, ...metadata }) => ({
-      ...metadata,
+    matches: result.matches.map(({ cell, row, column, ...metadata2 }) => ({
+      ...metadata2,
       address: cellAddress(row, column),
       rowNumber: row + 1,
       columnNumber: column + 1,
@@ -74508,12 +76197,12 @@ function registerWorkbookTools(server2, options) {
     {
       title: "\u8BFB\u53D6\u8868\u683C\u5DE5\u4F5C\u7C3F",
       description: "info \u5217\u51FA\u5DE5\u4F5C\u8868\u3001\u5217 ID \u548C\u884C\u6570\u3002find \u6309 query \u67E5\u627E\u503C\u3001\u516C\u5F0F\u6216\u4E24\u8005\uFF08matchIn\uFF09\uFF0C\u53EF\u6307\u5B9A sheetId\uFF0C\u9650\u5236 A1 \u5730\u5740\u65F6\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u3002\u53EA\u8FD4\u56DE\u547D\u4E2D\u5730\u5740\u548C\u7A33\u5B9A\u884C\u5217 ID\uFF0C\u6309 nextCursor \u5728\u76F8\u540C\u67E5\u627E\u6761\u4EF6\u548C\u4FDD\u5B58\u7248\u4E0A\u7EED\u8BFB\u3002\u957F\u6587\u672C\u6309\u6807\u8BB0\u622A\u53D6\u3002range \u7CBE\u786E\u8BFB\u53D6 A1 \u8303\u56F4\u6216\u4ECE 0 \u5F00\u59CB\u7684\u504F\u79FB\uFF0CA1 \u7684\u7B2C 1 \u884C\u662F\u8868\u5934\u3002\u6BCF\u884C values \u4E0E columns \u5BF9\u9F50\uFF0C\u516C\u5F0F\u683C\u4E5F\u8FD4\u56DE formulas \u539F\u6587\u3002A1 \u4E0E includePresentation:true \u53EF\u68C0\u67E5\u8303\u56F4\u683C\u5F0F\u3001\u9A8C\u8BC1\u4E0E\u5DE5\u4F5C\u8868\u56FE\u8868\u3002\u65E7\u9644\u4EF6\u5E26\u6709 noteId \u65F6\uFF0C\u7528 note \u6309 workbookId \u548C noteId \u8BFB\u53D6\u539F\u4FDD\u5B58\u7248\u672C\u3001\u5DE5\u4F5C\u8868\u548C\u9009\u533A\u3002\u4EC5\u5728\u7528\u6237\u660E\u786E\u8981\u6C42\u4FEE\u6539\u540E\u5199\u5165\u3002",
-      inputSchema: readSchema2,
+      inputSchema: readSchema3,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
     async (args, { signal }) => {
       try {
-        const parsed = readOperations2.safeParse(args);
+        const parsed = readOperations3.safeParse(args);
         if (!parsed.success) {
           throw invalidArgument(
             "\u8BF7\u6307\u5B9A\u5DE5\u4F5C\u7C3F\u3002\u8BFB\u53D6\u8303\u56F4\u65F6\u8FD8\u987B\u6307\u5B9A\u5DE5\u4F5C\u8868\u53CA\u6709\u6548\u7684\u884C\u5217\u8303\u56F4\u3002\u8BFB\u53D6\u5907\u6CE8\u65F6\u8BF7\u63D0\u4F9B noteId\u3002"
@@ -74533,12 +76222,12 @@ function registerWorkbookTools(server2, options) {
     {
       title: "\u521B\u5EFA\u548C\u7F16\u8F91\u8868\u683C\u5DE5\u4F5C\u7C3F",
       description: 'create \u7528 title \u521B\u5EFA\u5DE5\u4F5C\u7C3F\uFF0C\u53EF\u4F20 projectId\u3001folderId\u3001tagIds \u548C\u521D\u59CB sheets\u3002set_cells \u53EA\u66F4\u65B0 cells \u6307\u5B9A\u7684\u7A33\u5B9A rowId\u3001columnId \u5BF9\u3002\u503C\u53EF\u4EE5\u662F\u5B57\u7B26\u4E32\u3001\u6570\u503C\u3001\u5E03\u5C14\u503C\u3001\u6E05\u7A7A\u7528\u7684 null \u6216\u663E\u5F0F\u516C\u5F0F\u5BF9\u8C61 {formula:"=SUM(A2:A8)"}\u3002\u4EE5 "=" \u5F00\u5934\u7684\u5B57\u7B26\u4E32\u4ECD\u6309\u6587\u5B57\u4FDD\u5B58\u3002apply_batch \u7528 edits \u4E00\u6B21\u63D0\u4EA4 A1 \u5199\u503C\u3001\u683C\u5F0F\u3001\u7C7B\u522B\u4E0B\u62C9\u3001\u51BB\u7ED3\u3001\u884C\u5217\u5C3A\u5BF8\u548C\u56FE\u8868\u589E\u5220\u6539\u3002add_sheet\u3001append_rows\u3001append_columns\u3001rename_column\u3001rename_sheet \u7F16\u8F91\u7ED3\u6784\u3002\u4F7F\u7528\u8BFB\u53D6\u5230\u7684 expectedRevision \u548C\u7A33\u5B9A commandId\u3002\u51B2\u7A81\u65F6\u91CD\u65B0\u8BFB\u56DE\u6838\u5BF9\u3002\u4FDD\u5B58\u540E\u6309\u8FD4\u56DE\u7684 revision \u6838\u5BF9\u7F16\u8F91\u683C\u548C\u4F9D\u8D56\u5B83\u7684\u8BA1\u7B97\u683C\u3002',
-      inputSchema: writeSchema2,
+      inputSchema: writeSchema3,
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false }
     },
     async (args, { signal }) => {
       try {
-        const parsed = writeOperations2.safeParse(args);
+        const parsed = writeOperations3.safeParse(args);
         if (!parsed.success) {
           throw invalidArgument("\u8BF7\u6309\u5DE5\u4F5C\u7C3F\u64CD\u4F5C\u63D0\u4F9B\u540D\u79F0\u3001\u76EE\u6807\u3001\u7A33\u5B9A\u547D\u4EE4 ID \u548C\u4FDD\u5B58\u7248\u672C\u3002");
         }
@@ -75069,12 +76758,11 @@ function registerSuggestions(server2, options) {
   );
 }
 function createStudioMcpServer(options) {
-  const server2 = new McpServer({
-    name: name2,
-    title: appTitle,
-    version: options.pluginVersion,
-    icons: [studioMcpIcon]
-  });
+  const server2 = new McpServer(
+    { name: name2, title: appTitle, version: options.pluginVersion, icons: [studioMcpIcon] },
+    { capabilities: { extensions: { "openai/mentions": composerMentions } } }
+  );
+  registerComposerMentions(server2, options);
   const bridge = createAppBridge(options);
   const {
     allocateId,
@@ -75145,7 +76833,7 @@ function createStudioMcpServer(options) {
     "artifact_list",
     {
       title: "\u67E5\u627E\u4F5C\u54C1",
-      description: "\u6309\u6807\u9898\u67E5\u627E\u4F5C\u54C1\u3002projectId \u9650\u5B9A\u9879\u76EE\u5185\u6240\u6709\u5B50\u76EE\u5F55\uFF0C\u9ED8\u8BA4\u67E5\u8BE2\u767D\u677F\u3001HTML \u9875\u9762\u548C\u8868\u683C\u5DE5\u4F5C\u7C3F\u3002tagFilter \u53EF\u5728\u9879\u76EE\u5185\u5339\u914D\u6807\u7B7E\u6216\u67E5\u8BE2\u65E0\u6807\u7B7E\u4F5C\u54C1\u3002kinds \u53EF\u6307\u5B9A whiteboard\u3001html-page \u6216 workbook\u3002\u672A\u6307\u5B9A\u76EE\u5F55\u8303\u56F4\u6216\u4F5C\u54C1\u5F62\u5F0F\u65F6\u9ED8\u8BA4\u67E5\u767D\u677F\uFF0C\u517C\u5BB9 includeHtmlPages=true \u4E00\u5E76\u67E5\u8BE2 HTML\u3002trashed:true \u67E5\u56DE\u6536\u7AD9\uFF0Cpinned:true \u67E5\u7F6E\u9876\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u4F7F\u7528 nextCursor \u7EED\u9875\u5E76\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u3002",
+      description: "\u6309\u6807\u9898\u67E5\u627E\u4F5C\u54C1\u3002projectId \u9650\u5B9A\u9879\u76EE\u5185\u6240\u6709\u5B50\u76EE\u5F55\uFF0C\u9ED8\u8BA4\u67E5\u8BE2\u767D\u677F\u3001HTML \u9875\u9762\u548C\u8868\u683C\u5DE5\u4F5C\u7C3F\u3002tagFilter \u53EF\u5728\u9879\u76EE\u5185\u5339\u914D\u6807\u7B7E\u6216\u67E5\u8BE2\u65E0\u6807\u7B7E\u4F5C\u54C1\u3002kinds \u53EF\u6307\u5B9A whiteboard\u3001html-page\u3001workbook \u6216 document\u3002\u7528 includeDocuments:true \u5C06\u6587\u6863\u52A0\u5165\u5E38\u89C4\u67E5\u8BE2\u3002\u672A\u6307\u5B9A\u76EE\u5F55\u8303\u56F4\u6216\u4F5C\u54C1\u5F62\u5F0F\u65F6\u9ED8\u8BA4\u67E5\u767D\u677F\uFF0C\u517C\u5BB9 includeHtmlPages=true \u4E00\u5E76\u67E5\u8BE2 HTML\u3002trashed:true \u67E5\u56DE\u6536\u7AD9\uFF0Cpinned:true \u67E5\u7F6E\u9876\u3002\u9ED8\u8BA4\u6BCF\u9875 10 \u6761\uFF0C\u6700\u591A 20 \u6761\u3002\u4F7F\u7528 nextCursor \u7EED\u9875\u5E76\u4FDD\u7559\u67E5\u8BE2\u6761\u4EF6\u3002",
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false }
     },
@@ -75168,6 +76856,7 @@ function createStudioMcpServer(options) {
   registerFolderManage(server2, options);
   registerHtmlPageTools(server2, options);
   registerWorkbookTools(server2, options);
+  registerDocumentTools(server2, options);
   registerSuggestions(server2, options);
   const readOptions = { ...options, observeRead: agentActivity?.startRead };
   registerArtifactContext(server2, readOptions);
@@ -75932,16 +77621,16 @@ async function createMcpSpool() {
       }
     },
     async read(start, length2) {
-      const target2 = new Uint8Array(length2);
+      const target3 = new Uint8Array(length2);
       let offset2 = 0;
       while (offset2 < length2) {
-        const { bytesRead } = await file2.read(target2, offset2, length2 - offset2, start + offset2);
+        const { bytesRead } = await file2.read(target3, offset2, length2 - offset2, start + offset2);
         if (!bytesRead) {
           throw new Error("Studio transfer file ended earlier than expected.");
         }
         offset2 += bytesRead;
       }
-      return target2;
+      return target3;
     },
     body: () => openAsBlob(path3),
     dispose: () => disposal ??= dispose()
@@ -76058,7 +77747,7 @@ var maximumPngBytes = 512 * 1024;
 var maximumCacheBytes = 256 * 1024 * 1024;
 
 // src/infrastructure/platform/svg-preview/index.ts
-var namespace = JSON.stringify(["svg-preview-1", platform2(), release()]);
+var namespace2 = JSON.stringify(["svg-preview-1", platform2(), release()]);
 
 // src/bootstrap/mcp-main.ts
 var dataRootVariable = "LUMING_STUDIO_II_DATA_ROOT";

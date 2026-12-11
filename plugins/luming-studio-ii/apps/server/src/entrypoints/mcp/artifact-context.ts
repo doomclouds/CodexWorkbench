@@ -35,6 +35,11 @@ import {
   type ContextScope,
 } from './artifact-context-scope.js';
 import { readWorkbookContext } from './workbook-tool-context.js';
+import {
+  documentContextSchema,
+  hasDocumentSelection,
+  readDocumentContext,
+} from './document-tool-context.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import {
   callModelRpc,
@@ -644,13 +649,25 @@ export function registerArtifactContext(server: McpServer, options: ModelToolOpt
     {
       title: '读取作品任务上下文',
       description:
-        '获取任务所需的保存内容。传 workbookId 可读取工作簿的精简元信息和 CSV 数据；可用 sheetId、address、revision 缩小范围。精读或查找单元格用 workbook_read。白板传 boardId 或备注 sourceRef，按需加 scope、include。需要浏览器排版时返回 browserRequired。白板 pageSize 默认 8，可传 1–12；续读时把 nextCursor 传为 cursor，沿用白板、范围和 include。',
+        '获取任务所需的保存内容。传 documentId 返回 Markdown 目录；按 blockIds、sectionId、taskId 或 startBlockId 和 endBlockId 读取选区 Markdown。可附 startOffset、endOffset 选择块内原文。传 workbookId 可读取精简元信息和 CSV 数据；可用 sheetId、address、revision 缩小范围。白板传 boardId 或备注 sourceRef，按需加 scope、include。白板 pageSize 默认 8，可传 1–12；续读时把 nextCursor 传为 cursor，沿用白板、范围和 include。',
       inputSchema: artifactContextSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: { ui: { visibility: ['model'] } },
     },
     async (input, { signal }) => {
       try {
+        if (input.documentId !== undefined) {
+          const request = documentContextSchema.safeParse(input);
+          if (!request.success) {
+            throw invalidArgument('文档上下文只接受 documentId、revision 和文档选区参数。');
+          }
+
+          return await readDocumentContext(request.data, options, signal);
+        }
+        if (hasDocumentSelection(input)) {
+          throw invalidArgument('读取正文块、章节或任务时请提供 documentId。');
+        }
+
         if (input.workbookId !== undefined) {
           const request = workbookContextSchema.safeParse(input);
           if (!request.success) {

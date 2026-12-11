@@ -59,6 +59,7 @@ function readBatch(row: SqliteRow): DeletedCatalogFolder {
       boards: Number(row.board_count),
       htmlPages: Number(row.html_count),
       workbooks: Number(row.workbook_count),
+      ...(Number(row.document_count) > 0 && { documents: Number(row.document_count) }),
     },
     trashedAtMillis: BigInt(Number(row.at_millis)),
     originalProjectId: optionalString(row.project_id),
@@ -80,8 +81,8 @@ function recordBatch(
   db.prepare(
     `INSERT INTO catalog_folder_batches(
       actor_id,batch_id,signature,folder_id,project_id,parent_folder_id,name,
-      recursive,folder_count,board_count,html_count,workbook_count,at_millis
-    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      recursive,folder_count,board_count,html_count,workbook_count,document_count,at_millis
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).run(
     actor,
     batch.batchId,
@@ -95,6 +96,7 @@ function recordBatch(
     batch.counts.boards,
     batch.counts.htmlPages,
     batch.counts.workbooks,
+    batch.counts.documents ?? 0,
     batch.trashedAtMillis,
   );
   const sameNameSiblings = db
@@ -157,6 +159,11 @@ function changeState(
 }
 
 function currentPlacement(db: SqliteConnection, actor: string, kind: FolderWorkKind, id: string) {
+  if (kind === 'document') {
+    return db
+      .prepare('SELECT folder_id FROM documents WHERE owner_actor_id=? AND document_id=?')
+      .get(actor, id);
+  }
   if (kind === 'workbook') {
     return db
       .prepare('SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=?')

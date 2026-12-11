@@ -33,3 +33,7 @@ Studio II 使用 `write-excel-file@4.1.8` 生成 XLSX，以及 `fflate@0.8.3` �
 ## Studio II 的工作簿编辑器
 
 工作簿使用 FortuneSheet React/Core 1.0.4 和 Formula Parser 0.2.13（MIT），图表使用 Apache ECharts 6.1.0（Apache 2.0）。本仓库补丁让 FortuneSheet 在禁止动态代码生成的宿主内插入行，保留单元格文本并解析剪贴板表格，让公式中的空白引用参与数值运算。固定版本及传递依赖的许可和公告随插件分发。[第三方许可证](plugins/luming-studio-ii/assets/licenses/workbook-editor/README.md)
+
+## Studio II 的文档导出
+
+Studio II 使用 docx 9.16.2 生成 Word 文件，使用 Marked 15.0.12 解析文档中的 Markdown。docx 使用 nanoid 6.0.2。这些组件的版权和许可随插件分发。[文档导出组件许可](plugins/luming-studio-ii/assets/document-export-notices.txt)

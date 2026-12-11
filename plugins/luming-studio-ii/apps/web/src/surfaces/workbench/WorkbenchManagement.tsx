@@ -4,8 +4,8 @@ import {
   useId,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
-  type SubmitEvent,
 } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Button, Dialog, OperationNotice } from '../../ui/base/index.js';
@@ -84,6 +84,7 @@ export function ManagementStatus({ management }: { readonly management: BoardMan
 
 interface RenameWorkDialogProps {
   readonly dialogTitle?: string;
+  readonly fields?: ReactNode;
   readonly submitLabel?: string;
   readonly initialTitle: string;
   readonly blocked: boolean;
@@ -98,6 +99,7 @@ interface RenameWorkDialogProps {
 export function RenameWorkDialog({
   initialTitle,
   dialogTitle = '重命名作品',
+  fields,
   submitLabel = '保存',
   blocked,
   busy,
@@ -110,12 +112,24 @@ export function RenameWorkDialog({
   const [title, setTitle] = useState(initialTitle);
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
-  const canSave = !blocked && title.trim().length > 0;
+  const canSave = !blocked && !busy && title.trim().length > 0;
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function handleSave() {
     if (canSave) {
       onSave(title.trim());
+    }
+  }
+
+  function handleTitleKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      handleSave();
+    }
+  }
+
+  function handleClose() {
+    if (!busy) {
+      onClose();
     }
   }
 
@@ -127,10 +141,10 @@ export function RenameWorkDialog({
         closeLabel="关闭弹窗"
         initialFocus={() => input.current?.focus()}
         restoreFocus={restoreFocus}
-        dismissPolicy={{ backdrop: true }}
-        onRequestClose={onClose}
+        dismissPolicy={{ backdrop: !busy, escape: !busy }}
+        onRequestClose={handleClose}
       >
-        <form onSubmit={handleSubmit}>
+        <div>
           {status}
           <label className="studio-workbench-rename-label" htmlFor={inputId}>
             作品名称
@@ -142,16 +156,24 @@ export function RenameWorkDialog({
             maxLength={maxTitleLength}
             value={title}
             readOnly={busy}
+            onKeyDown={handleTitleKey}
             onChange={(event) => {
               setTitle(event.currentTarget.value);
               dismissStatus();
             }}
           />
+          {fields}
           <div className="studio-workbench-rename-actions">
-            <Button label="取消" onActivate={onClose} />
-            <Button label={submitLabel} type="submit" variant="primary" disabled={!canSave} />
+            <Button label="取消" disabled={busy} onActivate={handleClose} />
+            <Button
+              label={submitLabel}
+              variant="primary"
+              disabled={!canSave}
+              busy={busy}
+              onActivate={handleSave}
+            />
           </div>
-        </form>
+        </div>
       </Dialog>
     </div>
   );

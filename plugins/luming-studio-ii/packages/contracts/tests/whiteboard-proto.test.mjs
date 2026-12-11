@@ -143,6 +143,26 @@ test('round trips separate HTML page source and typed workspace entries', () => 
   assertRoundTrip('ListFolderRequest', { folderId: 'folder-one', includeHtmlPages: true });
 });
 
+test('round trips document revisions, catalog opt-in and export bytes', () => {
+  const documentId = 'protocol-handbook';
+  const entry = { documentId, title: '通讯协议手册', headRevision: '1' };
+  const blocksJson = '{"blocks":[]}';
+  assertRoundTrip('CreateDocumentRequest', { commandId, title: entry.title, blocksJson });
+  assertRoundTrip('ReadDocumentRequest', { documentId, revision: '0' });
+  assertRoundTrip('ReadDocumentResponse', { document: { entry, revision: '0', blocksJson } });
+  assertRoundTrip('ListWorksRequest', {
+    kinds: ['CATALOG_WORK_KIND_DOCUMENT'],
+    includeDocuments: true,
+  });
+  assertRoundTrip('ListFolderRequest', { includeDocuments: true });
+  assertRoundTrip('ListWorksResponse', { items: [{ document: entry }] });
+  assertRoundTrip('ExportDocumentResponse', {
+    filename: '协议.docx',
+    content: 'UEsDBA==',
+    contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  });
+});
+
 test('preserves the host identity and project scope on both kinds of works', () => {
   const hostRef = { hostId: 'local', projectId: 'codex-id', label: '商户端' };
   const placement = { hostRef, purposeNames: ['设计原型', '需求梳理'] };
@@ -295,6 +315,17 @@ test('declares the request, response and streaming direction of every Studio RPC
         'AcceptBoardSuggestion',
         'ChooseAgentBoardSuggestion',
         'RejectBoardSuggestion',
+      ],
+    ],
+    [
+      'DocumentService',
+      [
+        'CreateDocument',
+        'ReadDocument',
+        'UpdateDocument',
+        'ManageDocument',
+        'ListDocumentRevisions',
+        'ExportDocument',
       ],
     ],
     ['FeedbackService', ['ListThreads', 'GetThread', 'ApplyFeedback', 'GetFeedbackReceipt']],

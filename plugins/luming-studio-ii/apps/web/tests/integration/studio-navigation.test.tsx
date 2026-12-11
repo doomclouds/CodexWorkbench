@@ -46,6 +46,10 @@ test('switches between registered destinations and preserves other URL parameter
   expect(window.location.search).toBe('?locale=zh-CN&page=prototype');
   expect(readStudioLocation()).toEqual({ kind: 'html-page', pageId: 'prototype' });
 
+  writeStudioLocation({ kind: 'document', documentId: 'protocol-guide' });
+  expect(window.location.search).toBe('?locale=zh-CN&document=protocol-guide');
+  expect(readStudioLocation()).toEqual({ kind: 'document', documentId: 'protocol-guide' });
+
   writeStudioLocation({ kind: 'workbench' });
   expect(window.location.search).toBe('?locale=zh-CN');
   expect(window.location.hash).toBe('#preview');

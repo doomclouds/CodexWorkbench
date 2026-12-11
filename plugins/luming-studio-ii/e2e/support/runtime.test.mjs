@@ -40,3 +40,21 @@ test("the workbook proxy only forwards declared POST operations", () => {
   assert.equal(allowedRoute(new URL(workbook + "CreateWorkbookNote"), "POST"), false);
   assert.equal(allowedRoute(new URL(workbook + "PrivateRead"), "POST"), false);
 });
+
+test("the document proxy only forwards declared POST operations", () => {
+  const document = "http://127.0.0.1:18000/luming.studio.v1.DocumentService/";
+  for (const method of [
+    "CreateDocument",
+    "ReadDocument",
+    "UpdateDocument",
+    "ManageDocument",
+    "ListDocumentRevisions",
+    "ExportDocument",
+  ]) {
+    const url = new URL(document + method);
+    assert.equal(allowedRoute(url, "POST"), true);
+    assert.equal(allowedRoute(url, "GET"), false);
+  }
+
+  assert.equal(allowedRoute(new URL(document + "PrivateRead"), "POST"), false);
+});

@@ -1,6 +1,7 @@
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   BoardCatalogService,
+  CatalogDocumentPreviewLineKind,
   type CatalogWorkbookPreviewSchema,
 } from '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 import type {
@@ -24,6 +25,13 @@ export function toBoardSummary(board: CatalogBoardSummary) {
 
 type WorkbookPreview = MessageInitShape<typeof CatalogWorkbookPreviewSchema>;
 type WorkbookTarget = Extract<CatalogWork, { kind: 'workbook' }>['workbook'];
+
+const documentPreviewKind = {
+  heading: CatalogDocumentPreviewLineKind.HEADING,
+  text: CatalogDocumentPreviewLineKind.TEXT,
+  table: CatalogDocumentPreviewLineKind.TABLE,
+  figure: CatalogDocumentPreviewLineKind.FIGURE,
+} as const;
 
 export type CatalogWorkbookPreviewReader = (
   actorId: string,
@@ -53,6 +61,20 @@ export function toCatalogWorkCase(
         ...work.workbook,
         purposes: [...(work.workbook.purposes ?? [])],
         preview: previews?.get(work.workbook.workbookId),
+      },
+    };
+  }
+
+  if (work.kind === 'document') {
+    const { preview, ...document } = work.document;
+    return {
+      case: 'document' as const,
+      value: {
+        ...document,
+        purposes: [...(document.purposes ?? [])],
+        preview: preview && {
+          lines: preview.map(({ kind, text }) => ({ kind: documentPreviewKind[kind], text })),
+        },
       },
     };
   }

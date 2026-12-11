@@ -25,6 +25,8 @@ export type {
   CatalogHtmlPageSummary,
   CatalogWorkbookSummary,
   CatalogWorkbookActions,
+  CatalogDocumentActions,
+  CatalogDocumentSummary,
   CatalogListRequest,
   CatalogManagementReceipt,
   CatalogManagementRejectionReason,

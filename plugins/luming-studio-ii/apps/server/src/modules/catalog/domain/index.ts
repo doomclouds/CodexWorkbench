@@ -59,12 +59,23 @@ export interface CatalogWorkbookSummary extends Omit<CatalogHtmlPageSummary, 'pa
   readonly workbookId: string;
 }
 
-export type CatalogWorkKind = 'board' | 'htmlPage' | 'workbook';
+export interface CatalogDocumentSummary extends Omit<CatalogHtmlPageSummary, 'pageId'> {
+  readonly documentId: string;
+  readonly preview?: readonly CatalogDocumentPreviewLine[] | undefined;
+}
+
+export interface CatalogDocumentPreviewLine {
+  readonly kind: 'heading' | 'text' | 'table' | 'figure';
+  readonly text: string;
+}
+
+export type CatalogWorkKind = 'board' | 'htmlPage' | 'workbook' | 'document';
 
 export type CatalogWork =
   | { readonly kind: 'board'; readonly board: CatalogBoardSummary }
   | { readonly kind: 'htmlPage'; readonly htmlPage: CatalogHtmlPageSummary }
-  | { readonly kind: 'workbook'; readonly workbook: CatalogWorkbookSummary };
+  | { readonly kind: 'workbook'; readonly workbook: CatalogWorkbookSummary }
+  | { readonly kind: 'document'; readonly document: CatalogDocumentSummary };
 
 export type CatalogWorkItem = CatalogWork & { readonly trashedAtMillis?: bigint };
 

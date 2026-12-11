@@ -70,6 +70,13 @@
 
 `artifact_read mode: "assets"` 或 `artifact_manage action: "asset-list"` 有界读取资源目录。已授权的单项可以使用 `artifact_read mode: "resource", assetId`。`asset-delete` 给稳定 `assetId`，引用检查与结果以服务为准。不能确认结果时查资源列表，再按原 ID 重试。编辑页面、历史或备注仍引用素材时先处理实际引用。示意素材的构图与绘制方法见[图片与素描](pictures.md)，SVG 图解直接提交源码，按实际画面与离线导出检查。
 
+## 独立文档
+
+- 用户附加的选区带有已保存的版次。将附件指定的参数传给 `artifact_context`，直接使用返回的 Markdown。章节用 `sectionId`，任务用 `taskId`，指定块用 `blockIds`。精确文字范围要保留起止块、`startOffset`、`endOffset`，沿用附件给出的 UTF-16 偏移。
+- `@` 作品引用中的文档 ID、工作簿 ID 和保存版次可以分别用于定位两份材料。例如取「异常处理」任务的规则，再取「测试向量」中 V07 和 V08 的预期值。需要核对 SVG 源码时，用 `document_read({action:"svg",documentId,revision,blockId})`。源版读取失败时，报告缺少的依据。
+- 完整撰写新文档用 `document_write` 的 `create`。已有文档的局部修改先用 `document_read` 的 `blocks` 取得目标块，再用 `replace_blocks` 更新这些 ID。写入带上读到的 `expectedRevision` 和命令 ID；版本冲突时重读相应块。只有用户要求替换全篇时才传完整正文调用 `save`。保存后按同一位置回读。
+- 新文档放在用户指定的项目或文件夹。编辑器「分享」提供 Word、Markdown 和离线 HTML。Markdown 含插图时与图片资源一起下载。导出使用用户选择的保存版次。
+
 ## 独立 HTML 页面
 
 白板和 HTML 页面共用作品目录。项目内用 `artifact_list` 传 `projectId` 查两类作品。按目录或从全库旧入口查找时，加 `includeHtmlPages: true`。

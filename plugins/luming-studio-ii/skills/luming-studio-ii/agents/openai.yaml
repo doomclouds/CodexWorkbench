@@ -1,6 +1,6 @@
 interface:
   display_name: "鹿鸣 · Luming Studio II"
-  short_description: "按项目和标签整理白板、HTML 页面和工作簿，编辑图解与表格，读取用户附加的选区"
+  short_description: "用白板和 HTML 讨论设计，按文档章节、任务和工作簿选区读取执行依据"
   icon_small: "./assets/icon64.png"
   icon_large: "./assets/icon.png"
   default_prompt: "请用 $luming-studio-ii 找出当前项目里同时带有「设计原型」和「待评审」标签的作品。"

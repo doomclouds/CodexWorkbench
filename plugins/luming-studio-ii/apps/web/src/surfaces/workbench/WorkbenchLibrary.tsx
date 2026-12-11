@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   FileCode2,
+  FileText,
   Table2,
   Folder,
   FolderOpen,
@@ -60,6 +61,7 @@ interface FolderActions {
   readonly createBoard: (folderId?: string) => void;
   readonly createHtmlPage?: (folderId?: string) => void;
   readonly createWorkbook?: (folderId?: string) => void;
+  readonly createDocument?: (folderId?: string) => void;
   readonly createFolder: (folderId: string | undefined, trigger: HTMLButtonElement) => void;
   readonly manageTags?: (projectId: string, trigger: HTMLButtonElement) => void;
   readonly deleteFolder?: (folder: CatalogFolder, trigger: HTMLButtonElement) => void;
@@ -136,20 +138,22 @@ function FolderMenu({
           <button
             type="button"
             role="menuitem"
+            data-work-kind="board"
             disabled={blocked}
             onClick={() => activate(() => actions.createBoard(folder?.folderId))}
           >
-            <Share2 size={16} />
+            <Share2 className="studio-work-type-icon" size={16} aria-hidden="true" />
             新建白板
           </button>
           {actions.createHtmlPage && (
             <button
               type="button"
               role="menuitem"
+              data-work-kind="htmlPage"
               disabled={blocked}
               onClick={() => activate(() => actions.createHtmlPage?.(folder?.folderId))}
             >
-              <FileCode2 size={16} />
+              <FileCode2 className="studio-work-type-icon" size={16} aria-hidden="true" />
               新建 HTML 页面
             </button>
           )}
@@ -157,11 +161,24 @@ function FolderMenu({
             <button
               type="button"
               role="menuitem"
+              data-work-kind="workbook"
               disabled={blocked}
               onClick={() => activate(() => actions.createWorkbook?.(folder?.folderId))}
             >
-              <Table2 size={16} />
+              <Table2 className="studio-work-type-icon" size={16} aria-hidden="true" />
               新建表格工作簿
+            </button>
+          )}
+          {actions.createDocument && (
+            <button
+              type="button"
+              role="menuitem"
+              data-work-kind="document"
+              disabled={blocked}
+              onClick={() => activate(() => actions.createDocument?.(folder?.folderId))}
+            >
+              <FileText className="studio-work-type-icon" size={16} aria-hidden="true" />
+              新建文档
             </button>
           )}
           <button
@@ -511,7 +528,7 @@ function FolderCreateCards({
   readonly blocked: boolean;
   readonly folderId?: string;
 }) {
-  const { createBoard, createHtmlPage, createWorkbook } = actions;
+  const { createBoard, createHtmlPage, createWorkbook, createDocument } = actions;
 
   return (
     <NewWorkCards
@@ -520,6 +537,7 @@ function FolderCreateCards({
       onCreateBoard={() => createBoard(folderId)}
       onCreateHtml={createHtmlPage && (() => createHtmlPage(folderId))}
       onCreateBook={createWorkbook && (() => createWorkbook(folderId))}
+      onCreateDoc={createDocument && (() => createDocument(folderId))}
     />
   );
 }

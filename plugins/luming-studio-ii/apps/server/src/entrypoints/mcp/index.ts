@@ -10,6 +10,7 @@ import {
   listArtifacts,
   registerArtifactTagList,
 } from './catalog/artifact-list.js';
+import { composerMentions, registerComposerMentions } from './catalog/composer-mentions.js';
 import { registerFolderList } from './catalog/folder-list.js';
 import { registerFolderManage } from './catalog/folder-manage.js';
 import { registerProjectCatalog } from './catalog/project.js';
@@ -17,6 +18,7 @@ import { registerPurposeManage } from './catalog/purpose-manage.js';
 import { registerTagManage } from './catalog/tag-manage.js';
 import { registerArtifactRead } from './artifact-read.js';
 import { registerArtifactTools } from './artifact-tools.js';
+import { registerDocumentTools } from './document-tool.js';
 import { registerHtmlPageTools } from './html-page-tool.js';
 import { registerWorkbookTools } from './workbook-tool.js';
 import { studioMcpIcon } from './branding.js';
@@ -141,12 +143,11 @@ function registerSuggestions(server: McpServer, options: StudioMcpOptions): void
 }
 
 export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
-  const server = new McpServer({
-    name,
-    title: appTitle,
-    version: options.pluginVersion,
-    icons: [studioMcpIcon],
-  });
+  const server = new McpServer(
+    { name, title: appTitle, version: options.pluginVersion, icons: [studioMcpIcon] },
+    { capabilities: { extensions: { 'openai/mentions': composerMentions } } },
+  );
+  registerComposerMentions(server, options);
   const bridge = createAppBridge(options);
   const {
     allocateId,
@@ -230,7 +231,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
     {
       title: '查找作品',
       description:
-        '按标题查找作品。projectId 限定项目内所有子目录，默认查询白板、HTML 页面和表格工作簿。tagFilter 可在项目内匹配标签或查询无标签作品。kinds 可指定 whiteboard、html-page 或 workbook。未指定目录范围或作品形式时默认查白板，兼容 includeHtmlPages=true 一并查询 HTML。trashed:true 查回收站，pinned:true 查置顶。默认每页 10 条，最多 20 条。使用 nextCursor 续页并保留查询条件。',
+        '按标题查找作品。projectId 限定项目内所有子目录，默认查询白板、HTML 页面和表格工作簿。tagFilter 可在项目内匹配标签或查询无标签作品。kinds 可指定 whiteboard、html-page、workbook 或 document。用 includeDocuments:true 将文档加入常规查询。未指定目录范围或作品形式时默认查白板，兼容 includeHtmlPages=true 一并查询 HTML。trashed:true 查回收站，pinned:true 查置顶。默认每页 10 条，最多 20 条。使用 nextCursor 续页并保留查询条件。',
       inputSchema: artifactListSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -253,6 +254,7 @@ export function createStudioMcpServer(options: StudioMcpOptions): McpServer {
   registerFolderManage(server, options);
   registerHtmlPageTools(server, options);
   registerWorkbookTools(server, options);
+  registerDocumentTools(server, options);
   registerSuggestions(server, options);
   const readOptions = { ...options, observeRead: agentActivity?.startRead };
   registerArtifactContext(server, readOptions);

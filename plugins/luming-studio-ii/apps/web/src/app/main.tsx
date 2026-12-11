@@ -5,6 +5,7 @@ import {
   createCatalogManagementService,
 } from '../data/catalog/index.js';
 import { createBoardFeedbackService } from '../data/feedback/index.js';
+import { createDocumentService } from '../data/documents/index.js';
 import { createHtmlPageService } from '../data/html-pages/index.js';
 import { createWorkbookService } from '../data/workbooks/index.js';
 import {
@@ -40,6 +41,7 @@ import {
   readArchivedHtmlAsset,
   prepareSvgPreview,
   readDocumentImageFile,
+  readDocumentRasterImage,
   readPreferences,
   readStudioGuestEntry,
   readStudioLocation,
@@ -117,6 +119,8 @@ createRoot(container).render(
     catalogManagement={catalogManagement}
     htmlPages={createHtmlPageService(postProtobuf, readArchivedHtmlAsset)}
     workbooks={createWorkbookService(postProtobuf)}
+    documents={createDocumentService(postProtobuf)}
+    readDocumentRasterImage={readDocumentRasterImage}
     service={service}
     exportBoard={exportBoard}
     downloadExport={downloadBoardFile}

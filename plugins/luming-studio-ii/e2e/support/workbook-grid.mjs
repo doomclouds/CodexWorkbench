@@ -192,6 +192,55 @@ export async function clickLedgerCell(page, row, column, surface = page) {
   await page.mouse.click(point.x, point.y);
 }
 
+export async function hoverLedgerCell(page, row, column, surface = page) {
+  const point = await ledgerPointerPoint(surface, row, column);
+  await page.mouse.move(point.x, point.y);
+  return point;
+}
+
+export async function hoverSelectedWorkbookCell(page) {
+  const point = await workbookSelectionPoint(page);
+  await page.mouse.move(point.x, point.y);
+  return point;
+}
+
+export async function readWorkbookContextFeedback(surface, pointer) {
+  const grid = surface.locator(".fortune-cell-area");
+  const bounds = await grid.boundingBox();
+  assert.ok(bounds, "The worksheet grid must be visible.");
+
+  return grid.evaluate(
+    (element, offset) => {
+      const { left, top } = element.getBoundingClientRect();
+      const x = left + offset.x;
+      const y = top + offset.y;
+      const target = element.ownerDocument.elementFromPoint(x, y);
+      const canvas = element.closest(".fortune-sheet-container")?.querySelector("canvas");
+      const marker = element.ownerDocument.querySelector(".workbook-context-target");
+      const label = marker?.querySelector(".workbook-context-target__label");
+      const frame = marker?.getBoundingClientRect();
+      const style = marker ? getComputedStyle(marker) : undefined;
+      const visible = marker?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+
+      return {
+        cursor: target ? getComputedStyle(target).cursor : "",
+        canvasCursor: canvas ? getComputedStyle(canvas).cursor : "",
+        hitsCanvas: target instanceof HTMLCanvasElement,
+        label: visible ? (label?.textContent ?? "") : "",
+        locked: marker?.getAttribute("data-locked") === "true",
+        outlined:
+          !!visible &&
+          (parseFloat(style.outlineWidth) > 0 || parseFloat(style.borderTopWidth) > 0) &&
+          frame.width > 0 &&
+          frame.height > 0,
+        coversPointer:
+          !!visible && x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom,
+      };
+    },
+    { x: pointer.x - bounds.x, y: pointer.y - bounds.y },
+  );
+}
+
 export async function dragLedgerCells(page, from, to, surface = page) {
   const start = await ledgerPointerPoint(surface, from.row, from.column);
   const end = await ledgerPointerPoint(surface, to.row, to.column);

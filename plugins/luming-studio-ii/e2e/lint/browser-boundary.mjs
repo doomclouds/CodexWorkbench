@@ -44,6 +44,8 @@ const whiteboardFixtureSpecs = new Set(
 );
 const scopedFixtureMethods = new Map(
   [
+    ["seedDocumentWork", ["workbench/document-work", "workbench/kind-colors"]],
+    ["readDocumentContext", ["workbench/document-work"]],
     ["seedSvgBoard", ["whiteboard-editing/svg"]],
     ["readPreparedSvgPreviews", ["whiteboard-editing/svg"]],
     ["seedVersionMoves", ["whiteboard-topbar/history"]],
@@ -51,6 +53,7 @@ const scopedFixtureMethods = new Map(
       "seedHtmlPage",
       [
         "workbench/html-pages",
+        "workbench/kind-colors",
         "workbench/html-export",
         "workbench/html-context",
         "workbench/workbook-history",
@@ -60,6 +63,8 @@ const scopedFixtureMethods = new Map(
     [
       "seedWorkbook",
       [
+        "workbench/document-work",
+        "workbench/kind-colors",
         "workbench/workbook",
         "workbench/workbook-title",
         "workbench/workbook-wrap",
@@ -113,6 +118,24 @@ const scopedFixtureImports = new Map(
     ["recycle-bin/retry", ["failNextRecycleBinRead"]],
     ["workbench/browse", ["failNextWorkbenchRead"]],
     ["workbench/create", ["interceptNextBoardCreation"]],
+    [
+      "workbench/document-work",
+      [
+        "dragDocumentSource",
+        "hoverDocumentContextBlock",
+        "imageLoaded",
+        "openOfflineHtml",
+        "openWorkbenchMcpHost",
+        "readDocumentCover",
+        "readDocumentWorkDownload",
+        "readDocumentContextFeedback",
+        "writeAndSelectDocumentParagraph",
+      ],
+    ],
+    [
+      "workbench/kind-colors",
+      ["readCreateWorkState", "readPressedWorkKind", "readWorkKindPalette"],
+    ],
     ["workbench/display", ["controlNextThumbnail", "readCardCover", "readControlPresentation"]],
     ["workbench/folders", ["failNextFolderMove"]],
     ["workbench/html-pages", ["enableCanvasClipboard", "htmlPageFrame", "readCardCover"]],
@@ -132,12 +155,15 @@ const scopedFixtureImports = new Map(
       [
         "clickLedgerCell",
         "dragLedgerCells",
+        "hoverLedgerCell",
+        "hoverSelectedWorkbookCell",
         "ledgerSheetPresentation",
         "ledgerSheets",
         "openLedgerContextMenu",
         "openWorkbenchMcpHost",
         "prepareWorkbookContextClipboard",
         "readWorkbookContextFocus",
+        "readWorkbookContextFeedback",
         "readWorkbookContextPlacement",
       ],
     ],

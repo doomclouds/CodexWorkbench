@@ -24,7 +24,7 @@ type PurposeChange = { readonly result: PurposeResult; readonly changed: boolean
 
 export function removeWorkPurposes(
   db: SqliteConnection,
-  kind: 'board' | 'htmlPage' | 'workbook',
+  kind: 'board' | 'htmlPage' | 'workbook' | 'document',
   workId: string,
 ) {
   db.prepare(`UPDATE catalog_purposes AS purpose SET version=version+1 WHERE EXISTS (
@@ -42,20 +42,18 @@ function requireWork(db: SqliteConnection, actor: string, request: PurposeReques
     throw new CatalogLibraryError(400, 'Supply a work kind and work ID.');
   }
 
-  const row =
-    workKind === 'board'
-      ? db
-          .prepare(`SELECT p.folder_id FROM catalog_board_placements p
-        JOIN board_lifecycle l ON l.board_id=p.board_id
-        WHERE p.actor_id=? AND p.board_id=? AND l.owner_actor_id=p.actor_id AND l.trashed_at_millis IS NULL`)
-          .get(actor, workId)
-      : db
-          .prepare(
-            workKind === 'workbook'
-              ? 'SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=? AND trashed_at_millis IS NULL'
-              : 'SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=? AND trashed_at_millis IS NULL',
-          )
-          .get(actor, workId);
+  const queries = {
+    board: `SELECT p.folder_id FROM catalog_board_placements p
+      JOIN board_lifecycle l ON l.board_id=p.board_id
+      WHERE p.actor_id=? AND p.board_id=? AND l.owner_actor_id=p.actor_id AND l.trashed_at_millis IS NULL`,
+    workbook:
+      'SELECT folder_id FROM workbooks WHERE owner_actor_id=? AND workbook_id=? AND trashed_at_millis IS NULL',
+    htmlPage:
+      'SELECT folder_id FROM html_pages WHERE owner_actor_id=? AND page_id=? AND trashed_at_millis IS NULL',
+    document:
+      'SELECT folder_id FROM documents WHERE owner_actor_id=? AND document_id=? AND trashed_at_millis IS NULL',
+  } as const;
+  const row = db.prepare(queries[workKind]).get(actor, workId);
 
   if (
     !row ||

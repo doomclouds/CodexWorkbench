@@ -1,11 +1,15 @@
 import {
+  rangeAddress,
+  type AddressBounds,
+} from '@codexworkbench/luming-studio-ii-contracts/workbooks/address';
+import {
   WorkbookService,
   type Workbook,
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { modelVersion } from './artifact-tool-input.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import { callModelRpc, type ModelToolOptions } from './model-tool.js';
-import { bounds, rangeAddress, type AddressBounds } from './workbook-tool-address.js';
+import { bounds } from './workbook-tool-address.js';
 
 export interface WorkbookContextInput {
   readonly workbookId: string;

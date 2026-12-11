@@ -17,6 +17,7 @@ import {
   type CatalogBoardSummary,
   type CatalogDirectory,
   type CatalogDirectorySnapshot,
+  type CatalogDocumentActions,
   type CatalogFolder,
   type CatalogFolderService,
   type CatalogHtmlPageActions,
@@ -58,6 +59,7 @@ import { useCopyBoardLink, type BoardLinkNotice, type CopyBoardLink } from './us
 import {
   useWorkbenchWorkActions,
   type CreateWorkbenchHtmlPage,
+  type CreateWorkbenchDocument,
   type CreateWorkbenchWorkbook,
 } from './useWorkbenchWorkActions.js';
 import {
@@ -86,6 +88,9 @@ export interface WorkbenchSurfaceProps {
   readonly createWorkbook?: CreateWorkbenchWorkbook;
   readonly onOpenWorkbook?: (workbookId: string) => void;
   readonly workbooks?: CatalogWorkbookActions;
+  readonly documents?: CatalogDocumentActions;
+  readonly createDocument?: CreateWorkbenchDocument;
+  readonly onOpenDocument?: (documentId: string) => void;
   readonly creation: BoardCreation;
   readonly preferences: WorkbenchPreferences;
   readonly searchExpansion?: WorkbenchSearchExpansion;
@@ -153,6 +158,7 @@ function useFolderBrowser(
   pinnedOnly: boolean,
   includeHtmlPages: boolean,
   includeWorkbooks: boolean,
+  includeDocuments: boolean,
   currentProjectId?: string,
 ) {
   const [localScope, setScope] = useState<WorkbenchScope>('all');
@@ -167,8 +173,11 @@ function useFolderBrowser(
   const navigation = providedNavigation ?? localNavigation ?? defaultNavigation;
   const update = onNavigationChange ?? setLocalNavigation;
   const library = useMemo(
-    () => (service ? createFolderLibrary(service, includeHtmlPages, includeWorkbooks) : undefined),
-    [service, includeHtmlPages, includeWorkbooks],
+    () =>
+      service
+        ? createFolderLibrary(service, includeHtmlPages, includeWorkbooks, includeDocuments)
+        : undefined,
+    [service, includeHtmlPages, includeWorkbooks, includeDocuments],
   );
   const legacyScope = pinnedOnly ? 'pinned' : 'recent';
   const scope = library ? localScope : legacyScope;
@@ -512,6 +521,9 @@ export function WorkbenchSurface({
   createWorkbook,
   onOpenWorkbook,
   workbooks,
+  documents,
+  createDocument,
+  onOpenDocument,
   creation,
   preferences,
   searchExpansion,
@@ -527,16 +539,21 @@ export function WorkbenchSurface({
 }: WorkbenchSurfaceProps) {
   const includeHtmlPages = Boolean(htmlPages || createPage);
   const includeWorkbooks = Boolean(workbooks || createWorkbook);
+  const includeDocuments = Boolean(documents);
   const directory = useMemo(
     () =>
       providedDirectory ??
-      createCatalogDirectory(catalog, false, includeHtmlPages, includeWorkbooks),
-    [catalog, providedDirectory, includeHtmlPages, includeWorkbooks],
+      createCatalogDirectory(catalog, false, includeHtmlPages, includeWorkbooks, includeDocuments),
+    [catalog, providedDirectory, includeHtmlPages, includeWorkbooks, includeDocuments],
   );
   const snapshot = useSyncExternalStore(directory.subscribe, directory.getSnapshot);
   const archiveInput = useRef<HTMLInputElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const duplicateTrigger = useRef<HTMLButtonElement | undefined>(undefined);
+  const [documentTarget, setDocumentTarget] = useState<{
+    folderId?: string;
+    template: 'blank' | 'plan';
+  }>();
   const [workbookTarget, setWorkbookTarget] = useState<{ folderId?: string }>();
   const [rename, setRename] = useState<RenameTarget>();
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -554,6 +571,7 @@ export function WorkbenchSurface({
     snapshot.pinnedOnly,
     includeHtmlPages,
     includeWorkbooks,
+    includeDocuments,
     currentProjectId,
   );
   const { projectId, selectedFolderId, unassignedOnly } = browser.navigation;
@@ -582,6 +600,8 @@ export function WorkbenchSurface({
     createPage,
     createWorkbook,
     workbooks,
+    documents,
+    createDocument,
     createCommandId,
     onChanged: refreshResults,
   });
@@ -590,6 +610,7 @@ export function WorkbenchSurface({
   const createBlocked = catalogBusy || moves.busy;
   const createHereBlocked = !canCreateInFolder(selectedFolderId);
   const onCreateHtml = createPage && onOpenHtmlPage ? handleCreateHtmlPage : undefined;
+  const onCreateDocument = documents ? handleCreateDocument : undefined;
   const onCreateBook = createWorkbook && onOpenWorkbook ? handleCreateWorkbook : undefined;
   const drag = useWorkFolderDrag(createBlocked, moveWork, (folderId) =>
     browser.library?.projectFor(folderId),
@@ -810,7 +831,30 @@ export function WorkbenchSurface({
     }
   }
 
+  function handleCreateDocument(folderId?: string) {
+    if (canCreateInFolder(folderId)) {
+      pageActions.dismiss();
+      setDocumentTarget({ folderId, template: 'blank' });
+    }
+  }
+
+  function handleSaveDocument(title: string) {
+    if (documentTarget && onOpenDocument) {
+      const { folderId, template } = documentTarget;
+      pageActions.createDoc(folderId, title, template, (id) => {
+        browser.select(folderId, [folderId]);
+        setDocumentTarget(undefined);
+        onOpenDocument(id);
+      });
+    }
+  }
+
   function openWork(work: CatalogWork) {
+    if (work.kind === 'document') {
+      onOpenDocument?.(work.documentEntry.documentId);
+      return;
+    }
+
     if (work.kind === 'board') {
       onOpenBoard(work.board.boardId);
       return;
@@ -837,6 +881,7 @@ export function WorkbenchSurface({
       board: Boolean(management),
       workbook: Boolean(workbooks),
       htmlPage: Boolean(htmlPages),
+      document: Boolean(documents),
     };
     const canManage = services[work.kind];
     const key = workKey(work);
@@ -888,6 +933,7 @@ export function WorkbenchSurface({
         onCreateBoard={handleCreateHere}
         onCreateHtml={createHtmlHere}
         onCreateBook={onCreateBook && (() => onCreateBook(selectedFolderId))}
+        onCreateDoc={onCreateDocument && (() => onCreateDocument(selectedFolderId))}
       />
     );
 
@@ -916,6 +962,7 @@ export function WorkbenchSurface({
               createBoard: handleCreateInFolder,
               createHtmlPage: onCreateHtml,
               createWorkbook: onCreateBook,
+              createDocument: onCreateDocument,
               manageTags: catalog.projects
                 ? (rowProjectId, trigger) => setTagTarget({ projectId: rowProjectId, trigger })
                 : undefined,
@@ -1046,6 +1093,45 @@ export function WorkbenchSurface({
         onChanged={handleTagsChanged}
         observeChanges={directory.subscribeChanges}
         createCommandId={createCommandId}
+      />
+    );
+  }
+
+  function renderDocumentCreateDialog() {
+    if (!documentTarget) {
+      return null;
+    }
+
+    return (
+      <RenameWorkDialog
+        dialogTitle="新建文档"
+        submitLabel="创建"
+        initialTitle=""
+        blocked={createBlocked}
+        busy={pageActions.busy}
+        status={htmlPageError()}
+        dismissStatus={pageActions.dismiss}
+        onClose={() => setDocumentTarget(undefined)}
+        onSave={handleSaveDocument}
+        restoreFocus={() => filterButton.current?.focus()}
+        fields={
+          <label className="studio-workbench-rename-label">
+            模板
+            <select
+              className="studio-workbench-rename-field"
+              disabled={pageActions.busy}
+              value={documentTarget.template}
+              onChange={(event) => {
+                const template = event.currentTarget.value === 'plan' ? 'plan' : 'blank';
+                setDocumentTarget({ ...documentTarget, template });
+                pageActions.dismiss();
+              }}
+            >
+              <option value="blank">空白文档</option>
+              <option value="plan">实施方案</option>
+            </select>
+          </label>
+        }
       />
     );
   }
@@ -1285,6 +1371,7 @@ export function WorkbenchSurface({
   }
 
   function renderHeader() {
+    const includesNonBoardWorks = includeHtmlPages || includeWorkbooks || includeDocuments;
     const pinnedOnly = browser.scope === 'pinned';
     const foldersAvailable = browser.library !== undefined;
     const showBack = pinnedOnly || (foldersAvailable && browser.scope !== 'all');
@@ -1309,7 +1396,7 @@ export function WorkbenchSurface({
           onQueryChange={directory.setQuery}
           unassignedOnly={unassignedOnly}
           workFormat={
-            catalog.projects && (includeHtmlPages || includeWorkbooks)
+            catalog.projects && includesNonBoardWorks
               ? { kind: workKind, onChange: filters.setWorkKind }
               : undefined
           }
@@ -1350,6 +1437,7 @@ export function WorkbenchSurface({
           onCreate={handleCreateHere}
           onCreateHtml={onCreateHtml && (() => onCreateHtml(selectedFolderId))}
           onCreateBook={onCreateBook && (() => onCreateBook(selectedFolderId))}
+          onCreateDoc={onCreateDocument && (() => onCreateDocument(selectedFolderId))}
           onImport={archiveImport ? openArchivePicker : undefined}
           onOpenTrash={onOpenTrash}
           filterButton={filterButton}
@@ -1382,6 +1470,7 @@ export function WorkbenchSurface({
         </main>
       </WorkbenchScrollArea>
       {renderWorkbookCreateDialog()}
+      {renderDocumentCreateDialog()}
       {renderTagPanel()}
       {rename && renderWorkRename(rename)}
       {renderFolderDeleteNotice()}

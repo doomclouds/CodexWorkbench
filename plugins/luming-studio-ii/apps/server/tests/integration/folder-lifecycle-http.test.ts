@@ -7,6 +7,10 @@ import {
   HtmlPageLifecycleAction,
   HtmlPageService,
 } from '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
+import {
+  DocumentLifecycleAction,
+  DocumentService,
+} from '@codexworkbench/luming-studio-ii-contracts/documents/service';
 import { expect, test } from 'vitest';
 import {
   WorkbookLifecycleAction,
@@ -116,6 +120,7 @@ async function listFolder(folderId: string) {
     folderId,
     includeHtmlPages: true,
     includeWorkbooks: true,
+    includeDocuments: true,
     pageSize: 20,
   });
 
@@ -174,11 +179,13 @@ async function trashIds(projectId: string) {
           return [item.value.pageId];
         case 'workbook':
           return [item.value.workbookId];
+        case 'document':
+          return [item.value.documentId];
         case undefined:
           return [];
       }
     })
-    .sort();
+    .sort((left, right) => left.localeCompare(right));
 }
 
 test('a refreshed, mixed subtree round-trips without restoring either kind of earlier trash', async () => {
@@ -936,6 +943,8 @@ test.each([
   ['htmlPage', true],
   ['workbook', false],
   ['workbook', true],
+  ['document', false],
+  ['document', true],
 ] as const)(
   'restores a dissolved folder after its lifted %s independently returns from a purged parent (recursive: %s)',
   async (kind, recursive) => {
@@ -946,6 +955,12 @@ test.each([
       folder: createFolder,
       board: createBoard,
       htmlPage: createPage,
+      document: (id: string, folderId: string) =>
+        callWhiteboard(server.address, actor, DocumentService.method.createDocument, {
+          commandId: id,
+          title: id,
+          folderId,
+        }),
       workbook: (id: string, folderId: string) =>
         callWhiteboard(server.address, actor, WorkbookService.method.createWorkbook, {
           commandId: id,
@@ -988,6 +1003,8 @@ function itemIdentity(item: ListedFolderItem) {
       return { pageId: item.value.pageId };
     case 'workbook':
       return { workbookId: item.value.workbookId };
+    case 'document':
+      return { documentId: item.value.documentId };
   }
 }
 
@@ -1033,6 +1050,24 @@ async function recycleLiftedMember(lifted: ListedFolderItem) {
           expectedEntryVersion: workbook.entryVersion,
           commandId: 'restore-lifted-workbook',
           operation: { case: 'lifecycle', value: WorkbookLifecycleAction.RESTORE },
+        });
+    }
+    case 'document': {
+      const { documentId, entryVersion } = lifted.value;
+      const { manageDocument } = DocumentService.method;
+      const { entry } = await callWhiteboard(server.address, actor, manageDocument, {
+        documentId,
+        expectedEntryVersion: entryVersion,
+        commandId: 'trash-lifted-document',
+        operation: { case: 'lifecycle', value: DocumentLifecycleAction.TRASH },
+      });
+      assert.ok(entry);
+      return () =>
+        callWhiteboard(server.address, actor, manageDocument, {
+          documentId,
+          expectedEntryVersion: entry.entryVersion,
+          commandId: 'restore-lifted-document',
+          operation: { case: 'lifecycle', value: DocumentLifecycleAction.RESTORE },
         });
     }
     case 'htmlPage': {

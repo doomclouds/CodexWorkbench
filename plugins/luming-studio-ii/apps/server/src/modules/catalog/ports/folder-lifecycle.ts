@@ -5,6 +5,7 @@ export interface FolderContentCounts {
   readonly boards: number;
   readonly htmlPages: number;
   readonly workbooks: number;
+  readonly documents?: number;
 }
 
 export interface FolderDeletePreview {

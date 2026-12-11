@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type {
+  CatalogDocumentActions,
   CatalogHtmlPageActions,
   CatalogHtmlPageOperation,
   CatalogWork,
@@ -19,11 +20,21 @@ export type CreateWorkbenchWorkbook = (
   signal: AbortSignal,
 ) => Promise<string>;
 
+export type CreateWorkbenchDocument = (
+  commandId: string,
+  folderId: string | undefined,
+  title: string,
+  template: 'blank' | 'plan',
+  signal: AbortSignal,
+) => Promise<string>;
+
 interface WorkActionsOptions {
   readonly service?: CatalogHtmlPageActions;
   readonly createPage?: CreateWorkbenchHtmlPage;
   readonly createWorkbook?: CreateWorkbenchWorkbook;
   readonly workbooks?: CatalogWorkbookActions;
+  readonly documents?: CatalogDocumentActions;
+  readonly createDocument?: CreateWorkbenchDocument;
   readonly createCommandId: () => string;
   readonly onChanged: () => void;
 }
@@ -33,6 +44,8 @@ export function useWorkbenchWorkActions({
   createPage,
   createWorkbook,
   workbooks,
+  documents,
+  createDocument,
   createCommandId,
   onChanged,
 }: WorkActionsOptions) {
@@ -48,7 +61,7 @@ export function useWorkbenchWorkActions({
       pending.current = undefined;
       commands.clear();
     };
-  }, [service, workbooks]);
+  }, [service, workbooks, documents]);
 
   function commandFor(key: string) {
     const existing = attempted.current.get(key);
@@ -124,6 +137,22 @@ export function useWorkbenchWorkActions({
     }
   }
 
+  function createDoc(
+    folderId: string | undefined,
+    title: string,
+    template: 'blank' | 'plan',
+    onSaved: (id: string) => void,
+  ) {
+    if (createDocument) {
+      run(
+        JSON.stringify(['createDocument', folderId, title, template]),
+        (commandId, signal) => createDocument(commandId, folderId, title, template, signal),
+        onSaved,
+        '新建文档失败。',
+      );
+    }
+  }
+
   function manage(
     work: Exclude<CatalogWork, { kind: 'board' }>,
     operation: CatalogHtmlPageOperation,
@@ -147,6 +176,24 @@ export function useWorkbenchWorkActions({
       return;
     }
 
+    if (work.kind === 'document') {
+      const { documentId, entryVersion, canManage } = work.documentEntry;
+      if (documents && canManage) {
+        run(
+          JSON.stringify(['manageDocument', documentId, entryVersion.toString(), operation]),
+          (commandId, signal) =>
+            documents.manage(
+              { documentId, commandId, expectedEntryVersion: entryVersion, operation },
+              signal,
+            ),
+          () => onSaved?.(),
+          '文档操作失败。',
+        );
+      }
+
+      return;
+    }
+
     if (service && work.page.canManage) {
       const { pageId, entryVersion } = work.page;
       run(
@@ -162,5 +209,13 @@ export function useWorkbenchWorkActions({
     }
   }
 
-  return { busy, error, createHtml, createBook, manage, dismiss: () => setError(undefined) };
+  return {
+    busy,
+    error,
+    createHtml,
+    createBook,
+    createDoc,
+    manage,
+    dismiss: () => setError(undefined),
+  };
 }

@@ -3,6 +3,7 @@ import {
   BoardSortOrder,
   CatalogTagMatch,
   type BoardSummary,
+  type CatalogDocumentSummary,
   type CatalogHtmlPageSummary,
   type CatalogWorkbookSummary,
   type CatalogWorkItem,
@@ -36,6 +37,7 @@ export const artifactListSchema = z.strictObject({
   trashed: z.boolean().optional(),
   pinned: z.boolean().optional(),
   includeHtmlPages: z.boolean().optional(),
+  includeDocuments: z.boolean().optional(),
   projectId: artifactIdentifier.optional(),
   unassignedOnly: z.boolean().optional(),
   purposeIds: z.array(artifactIdentifier).min(1).optional(),
@@ -82,7 +84,7 @@ function describeArtifact(board: BoardSummary | undefined, trashedAtMillis?: big
 }
 
 function describeStandalone(
-  work: CatalogHtmlPageSummary | CatalogWorkbookSummary,
+  work: CatalogHtmlPageSummary | CatalogWorkbookSummary | CatalogDocumentSummary,
   trashedAtMillis?: bigint,
 ) {
   const { title, pinned, canManage, entryVersion, updatedAtMillis, folderId } = work;
@@ -119,6 +121,15 @@ function describeWorkbook(workbook: CatalogWorkbookSummary, trashedAtMillis?: bi
   };
 }
 
+export function describeDocument(document: CatalogDocumentSummary, trashedAtMillis?: bigint) {
+  return {
+    id: document.documentId,
+    type: 'document',
+    revision: document.headRevision?.toString(),
+    ...describeStandalone(document, trashedAtMillis),
+  };
+}
+
 function describeWork({ item, trashedAtMillis }: CatalogWorkItem) {
   switch (item.case) {
     case 'board':
@@ -127,6 +138,8 @@ function describeWork({ item, trashedAtMillis }: CatalogWorkItem) {
       return describeHtmlPage(item.value, trashedAtMillis);
     case 'workbook':
       return describeWorkbook(item.value, trashedAtMillis);
+    case 'document':
+      return describeDocument(item.value, trashedAtMillis);
     case undefined:
       throw new BridgeError('UNAVAILABLE', '本机目录未返回作品摘要。');
   }
@@ -151,7 +164,8 @@ async function fetchArtifacts(
   const { listBoards, listTrashedBoards, listWorks } = BoardCatalogService.method;
   const scoped = input.projectId || input.unassignedOnly;
   const { tagFilter } = input;
-  if (input.includeHtmlPages || scoped || input.kinds) {
+  const includeExtraKinds = input.includeHtmlPages || input.includeDocuments;
+  if (includeExtraKinds || scoped || input.kinds) {
     const { items, nextCursor } = await callModelRpc(
       options,
       listWorks,
@@ -161,6 +175,7 @@ async function fetchArtifacts(
         projectId: input.projectId,
         unassignedOnly: input.unassignedOnly,
         includeWorkbooks: Boolean(scoped),
+        includeDocuments: input.includeDocuments ?? false,
         purposeIds: input.purposeIds,
         tagFilter:
           tagFilter && 'ids' in tagFilter
@@ -205,15 +220,22 @@ async function fetchArtifacts(
   return { artifacts: boards.map((board) => describeArtifact(board)), nextCursor };
 }
 
-function catalogKinds({ kinds, includeHtmlPages }: ArtifactListInput, scoped: boolean) {
+function catalogKinds(
+  { kinds, includeHtmlPages, includeDocuments }: ArtifactListInput,
+  scoped: boolean,
+) {
   if (kinds) {
     return kinds.map((kind) => workKinds[kind]);
   }
-  if (includeHtmlPages === false) {
-    return [workKinds.whiteboard];
+  if (scoped && includeHtmlPages !== false) {
+    return [];
   }
 
-  return scoped ? [] : [workKinds.whiteboard, workKinds['html-page']];
+  return [
+    workKinds.whiteboard,
+    ...(includeHtmlPages !== false ? [workKinds['html-page']] : []),
+    ...(includeDocuments ? [workKinds.document] : []),
+  ];
 }
 
 async function fetchFittingPage(

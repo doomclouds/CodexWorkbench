@@ -183,6 +183,7 @@ export default defineConfig([
       'pages/html-page',
       'surfaces/html-page',
       'data/html-pages',
+      'surfaces/document',
     ].map((path) => 'src/' + path + '/' + scripts),
     rules: { 'frontend/embedded-markup': 'error' },
   },

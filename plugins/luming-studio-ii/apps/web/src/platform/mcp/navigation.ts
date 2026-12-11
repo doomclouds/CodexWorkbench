@@ -10,6 +10,9 @@ function sameLocation(first: StudioLocation, second: StudioLocation) {
   if (first.kind === 'workbook' && second.kind === 'workbook') {
     return first.workbookId === second.workbookId;
   }
+  if (first.kind === 'document' && second.kind === 'document') {
+    return first.documentId === second.documentId;
+  }
   if (first.kind === 'html-page' && second.kind === 'html-page') {
     return first.pageId === second.pageId;
   }

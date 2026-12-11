@@ -102,6 +102,39 @@ message CatalogWorkbookSummary {
   CatalogWorkbookPreview preview = 13;
 }
 
+message CatalogDocumentSummary {
+  string document_id = 1;
+  string title = 2;
+  optional uint64 updated_at_millis = 3;
+  bool pinned = 4;
+  optional uint64 entry_version = 5;
+  bool can_manage = 6;
+  optional string folder_id = 7;
+  optional uint64 head_revision = 8;
+  optional string project_id = 9;
+  optional string project_name = 10;
+  repeated CatalogPurpose purposes = 11;
+  optional uint32 next_tag_offset = 12;
+  CatalogDocumentPreview preview = 13;
+}
+
+message CatalogDocumentPreview {
+  repeated CatalogDocumentPreviewLine lines = 1;
+}
+
+message CatalogDocumentPreviewLine {
+  CatalogDocumentPreviewLineKind kind = 1;
+  string text = 2;
+}
+
+enum CatalogDocumentPreviewLineKind {
+  CATALOG_DOCUMENT_PREVIEW_LINE_KIND_UNSPECIFIED = 0;
+  CATALOG_DOCUMENT_PREVIEW_LINE_KIND_HEADING = 1;
+  CATALOG_DOCUMENT_PREVIEW_LINE_KIND_TEXT = 2;
+  CATALOG_DOCUMENT_PREVIEW_LINE_KIND_TABLE = 3;
+  CATALOG_DOCUMENT_PREVIEW_LINE_KIND_FIGURE = 4;
+}
+
 message CatalogWorkbookPreview {
   string sheet_name = 1;
   repeated string columns = 2;
@@ -124,6 +157,7 @@ message CatalogFolderItem {
     BoardSummary board = 2;
     CatalogHtmlPageSummary html_page = 3;
     CatalogWorkbookSummary workbook = 5;
+    CatalogDocumentSummary document = 6;
   }
   optional bool has_child_folders = 4;
 }
@@ -136,6 +170,7 @@ message ListFolderRequest {
   optional string project_id = 5;
   bool include_workbooks = 6;
   bool include_workbook_previews = 7;
+  bool include_documents = 8;
 }
 
 message ListFolderResponse {
@@ -209,6 +244,7 @@ message ListWorksRequest {
   optional uint32 max_purposes_per_work = 13;
   bool include_workbooks = 14;
   bool include_workbook_previews = 15;
+  bool include_documents = 16;
 }
 
 enum CatalogTagMatch {
@@ -229,6 +265,7 @@ message CatalogWorkItem {
     BoardSummary board = 1;
     CatalogHtmlPageSummary html_page = 2;
     CatalogWorkbookSummary workbook = 4;
+    CatalogDocumentSummary document = 5;
   }
   optional uint64 trashed_at_millis = 3;
 }
@@ -435,6 +472,7 @@ enum CatalogWorkKind {
   CATALOG_WORK_KIND_WHITEBOARD = 1;
   CATALOG_WORK_KIND_HTML_PAGE = 2;
   CATALOG_WORK_KIND_WORKBOOK = 3;
+  CATALOG_WORK_KIND_DOCUMENT = 4;
 }
 
 message ListProjectsRequest {
@@ -505,6 +543,7 @@ message FolderContentCounts {
   uint32 boards = 2;
   uint32 html_pages = 3;
   uint32 workbooks = 4;
+  optional uint32 documents = 5;
 }
 
 message PreviewFolderDeleteRequest {

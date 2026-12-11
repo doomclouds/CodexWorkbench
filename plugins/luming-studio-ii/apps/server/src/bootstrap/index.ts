@@ -25,6 +25,13 @@ import {
   purgeWorkbook,
   readTrashedFolderWorkbooks,
 } from '../infrastructure/adapters/workbooks/index.js';
+import {
+  changeFolderDocument,
+  createDocumentRepository,
+  exportDocument,
+  purgeDocument,
+  readTrashedFolderDocuments,
+} from '../infrastructure/adapters/documents/index.js';
 import { createFeedbackRepository } from '../infrastructure/adapters/feedback/index.js';
 import {
   changeHtmlPageInFolder,
@@ -60,6 +67,7 @@ import {
   createFeedbackApplication,
   FeedbackThreadNotFoundError,
 } from '../modules/feedback/application/index.js';
+import { createDocumentApplication } from '../modules/documents/application/index.js';
 import { createWorkbookApplication } from '../modules/workbooks/application/index.js';
 import { createHtmlPageApplication } from '../modules/html-pages/application/index.js';
 import {
@@ -83,6 +91,7 @@ import {
   prepareBoardAsset,
   type BoardContentChange,
 } from '../modules/whiteboard/application/index.js';
+import { readDocumentWorkbookReference } from './document-workbook-reference.js';
 import { createRoomWorkspaceScope } from './room-workspace-scope.js';
 import { createBoardSvgPreviewCache, type SvgPreviewRuntime } from './svg-preview-cache.js';
 
@@ -232,6 +241,11 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       changeFolderWorkbook,
       purgeWorkbook,
       readTrashedFolderWorkbooks,
+      {
+        change: changeFolderDocument,
+        purge: purgeDocument,
+        readTrashed: readTrashedFolderDocuments,
+      },
       catalogChanges.publish,
       enqueueBoard,
     );
@@ -281,6 +295,29 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
         fingerprint: digest,
         exportXlsx: exportWorkbookXlsx,
         exportHtml: exportWorkbookHtml,
+      },
+    );
+    const documentApplication = createDocumentApplication(
+      createDocumentRepository(
+        database,
+        (connection, actorId, documentId, original, destination) =>
+          rememberRestoredLiftDestination(
+            connection,
+            actorId,
+            'document',
+            documentId,
+            original,
+            destination,
+          ),
+        catalogChanges.publish,
+      ),
+      {
+        now: Date.now,
+        newId: randomUUID,
+        fingerprint: digest,
+        exportDocument,
+        readWorkbookReference: (actorId, source) =>
+          readDocumentWorkbookReference(workbookApplication, actorId, source),
       },
     );
     const archiveApplication = createArchiveImportApplication(archives, {
@@ -359,6 +396,7 @@ export function createWhiteboardServer(options: WhiteboardServerOptions): Whiteb
       catalogChanges,
       htmlPageApplication,
       workbookApplication,
+      documentApplication,
       readWorkbookCardPreviews: createWorkbookCardPreviewReader(database),
       archiveApplication,
       features: {

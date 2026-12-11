@@ -9,6 +9,8 @@ import type {
   CatalogTagFilter,
   CatalogWork,
 } from '../../src/data/catalog/index.js';
+import { createDocumentService } from '../../src/data/documents/index.js';
+import { createWorkbookService } from '../../src/data/workbooks/index.js';
 import { createControlFixture } from '../support/render-control.js';
 
 const origin = { folderId: '11111111-origin', projectId: '11111111-origin', name: '结算' };
@@ -230,6 +232,8 @@ it('combines tags, titles and formats while keeping the selected directory and p
             save: unexpected,
             listRevisions: unexpected,
           }}
+          workbooks={createWorkbookService(unexpected)}
+          documents={createDocumentService(unexpected)}
           createCommandId={() => 'fixture-command'}
           navigation={{
             readCurrentProjectId: () => currentProjectId,
@@ -323,6 +327,22 @@ it('combines tags, titles and formats while keeping the selected directory and p
 
     await click(host, '移除作品形式');
     expect(buttons(host, '打开 HTML 页面：结算交互页面')).toHaveLength(1);
+    await click(host, '筛选作品');
+    const workbookFilter = button(host, '仅表格工作簿');
+    expect(workbookFilter.getAttribute('data-work-kind')).toBe('workbook');
+    expect(workbookFilter.querySelector('svg.studio-work-type-icon')).not.toBeNull();
+    await click(host, '仅表格工作簿');
+    expect(reads.at(-1)?.workKind).toBe('workbook');
+    const workKindCondition = button(host, '移除作品形式');
+    expect(workKindCondition.textContent).toBe('表格工作簿');
+    expect(workKindCondition.getAttribute('data-work-kind')).toBe('workbook');
+    await click(host, '筛选作品');
+    expect(button(host, '仅表格工作簿').getAttribute('aria-checked')).toBe('true');
+    await click(host, '仅文档');
+    expect(reads.at(-1)?.workKind).toBe('document');
+    expect(button(host, '移除作品形式').textContent).toBe('文档');
+    expect(button(host, '移除作品形式').getAttribute('data-work-kind')).toBe('document');
+    await click(host, '移除作品形式');
     await click(workCard(host, '打开白板：结算运营白板'), '按标签筛选：设计原型');
     expect(reads.at(-1)).toMatchObject({
       projectId: peer.projectId,

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, MessageSquare, X } from 'lucide-react';
 import type {
   Workbook,
@@ -61,6 +61,18 @@ function ContextComposer({
 }: ComposerProps) {
   const panel = useRef<HTMLDivElement>(null);
 
+  useLayoutEffect(() => {
+    const workbook = anchor.closest('.workbook-surface');
+    function handleNativeFocus(event: Event) {
+      if (event.target instanceof Element && event.target.matches('.luckysheet-cell-input')) {
+        panel.current?.querySelector('textarea')?.focus({ preventScroll: true });
+      }
+    }
+
+    workbook?.addEventListener('focusin', handleNativeFocus);
+    return () => workbook?.removeEventListener('focusin', handleNativeFocus);
+  }, [anchor]);
+
   function handleDismiss(reason: AnchoredPopoverCloseReason) {
     if (!busy && reason === 'escape') {
       onDismiss();
@@ -84,7 +96,13 @@ function ContextComposer({
       label="附加表格上下文"
       placement={nearCell ? 'top' : 'bottom'}
       arrow
-      initialFocus={() => panel.current?.querySelector('textarea')?.focus({ preventScroll: true })}
+      initialFocus={() => {
+        const input = panel.current?.querySelector('textarea');
+        input?.focus({ preventScroll: true });
+        if (input && input.ownerDocument.activeElement !== input) {
+          requestAnimationFrame(() => input.focus({ preventScroll: true }));
+        }
+      }}
       restoreFocus={handleFocusRestore}
       onRequestClose={handleDismiss}
     >

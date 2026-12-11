@@ -25,7 +25,9 @@ import {
   worksheetGrid,
   type WorksheetPoint,
   type WorksheetRowLayout,
+  type WorksheetViewport,
 } from './worksheet-geometry.js';
+import { contextRangeAddress } from './workbook-context.js';
 import { buildDecimalEdits, type DecimalShift } from './workbook-decimal.js';
 import '@fortune-sheet/react/dist/index.css';
 
@@ -190,21 +192,124 @@ function contextMenu(select: EditorProps['onContextSelected'], disabled: boolean
   };
 }
 
-function visibleContextPoint(
-  target: WorkbookSelectionTarget | undefined,
-  sheetId: string,
-  locate: ((range: Area) => WorksheetPoint | undefined) | undefined,
-) {
-  if (target?.sheetId !== sheetId || !locate) {
-    return;
-  }
+type WorksheetCell = { readonly row: number; readonly column: number };
 
-  for (const range of target.ranges.toReversed()) {
-    const point = locate(range);
-    if (point) {
-      return point;
+function contextRangeForCell(sheet: Sheet | undefined, { row, column }: WorksheetCell): Area {
+  const merge = sheet?.data?.[row]?.[column]?.mc;
+  const startRow = merge?.r ?? row;
+  const startColumn = merge?.c ?? column;
+  const origin = sheet?.data?.[startRow]?.[startColumn]?.mc;
+  return {
+    startRow,
+    endRow: startRow + (origin?.rs ?? 1) - 1,
+    startColumn,
+    endColumn: startColumn + (origin?.cs ?? 1) - 1,
+  };
+}
+
+type ContextLocation = {
+  readonly address: string;
+  readonly bounds: WorksheetViewport;
+};
+
+function labelContextRanges(
+  ranges: readonly Area[],
+  locate: ((range: Area) => WorksheetViewport | undefined) | undefined,
+): ContextLocation[] {
+  return ranges.flatMap((range) => {
+    const bounds = locate?.(range);
+    return bounds ? [{ address: contextRangeAddress(range), bounds }] : [];
+  });
+}
+
+function ContextTargets({
+  locations,
+  locked,
+  anchor,
+}: {
+  readonly locations: readonly ContextLocation[];
+  readonly locked: boolean;
+  readonly anchor?: Ref<HTMLSpanElement> | undefined;
+}) {
+  const reference = locations.at(-1);
+  const point = reference?.bounds;
+  return (
+    <>
+      {locations.map(({ address, bounds }) => (
+        <div
+          key={address}
+          className="workbook-context-target"
+          data-locked={locked}
+          aria-hidden="true"
+          style={bounds}
+        >
+          {address === reference?.address && (
+            <span className="workbook-context-target__label">{address}</span>
+          )}
+        </div>
+      ))}
+      {locked && point && (
+        <span
+          ref={anchor}
+          className="workbook-context-anchor"
+          style={{ left: point.left + point.width - 1, top: point.top }}
+          aria-hidden="true"
+        />
+      )}
+    </>
+  );
+}
+
+function useContextHover(enabled: boolean) {
+  const [point, setPoint] = useState<WorksheetPoint>();
+  const [keyboard, setKeyboard] = useState(false);
+
+  function move(event: PointerEvent<HTMLDivElement>) {
+    if (!enabled) {
+      return;
+    }
+
+    setKeyboard(false);
+    if (event.target instanceof Element && event.target.closest('.fortune-cell-area')) {
+      const { left, top } = event.currentTarget.getBoundingClientRect();
+      setPoint({ x: event.clientX - left, y: event.clientY - top });
+    } else {
+      setPoint(undefined);
     }
   }
+
+  function showKeyboardSelection() {
+    setPoint(undefined);
+    setKeyboard(true);
+  }
+
+  return { point, keyboard, move, clear: () => setPoint(undefined), showKeyboardSelection };
+}
+
+function contextRanges(
+  target: WorkbookSelectionTarget | undefined,
+  sheetId: string,
+  preview: Area | undefined,
+) {
+  if (target) {
+    return target.sheetId === sheetId ? target.ranges : [];
+  }
+
+  return preview ? [preview] : [];
+}
+
+function contextPreview(
+  sheet: Sheet | undefined,
+  locate: ((point: WorksheetPoint) => WorksheetCell | undefined) | undefined,
+  hover: ReturnType<typeof useContextHover>,
+  selection: Area | undefined,
+) {
+  if (hover.keyboard) {
+    return selection;
+  }
+
+  const cell = hover.point && locate?.(hover.point);
+  return cell ? contextRangeForCell(sheet, cell) : undefined;
 }
 
 function editorInput(target: EventTarget) {
@@ -340,10 +445,17 @@ export function WorkbookEditor({
     minimumPosition,
     getCellPosition,
     getPositionAt,
-    getContextPoint,
+    getContextBounds,
+    getContextCell,
     handleScroll,
   } = useWorksheetCharts(engine, selectedId, active, rowLayout);
-  const contextPoint = visibleContextPoint(contextTarget, selectedId, getContextPoint);
+  const locked = contextTarget?.sheetId === selectedId;
+  const hover = useContextHover(selectingContext && !locked);
+  const preview = contextPreview(active, getContextCell, hover, selection);
+  const contextLocations = labelContextRanges(
+    contextRanges(contextTarget, selectedId, preview),
+    getContextBounds,
+  );
   const [deferredSheet, setDeferredSheet] = useState<string>();
 
   useImperativeHandle(contextSelection, () => ({ focus: focusWorksheet }));
@@ -670,6 +782,13 @@ export function WorkbookEditor({
       pickSelectedContext();
       return true;
     }
+    if (
+      event.key.startsWith('Arrow') &&
+      event.target instanceof HTMLElement &&
+      event.target.matches('.fortune-sheet-overlay')
+    ) {
+      hover.showKeyboardSelection();
+    }
     return false;
   }
 
@@ -686,6 +805,8 @@ export function WorkbookEditor({
         }}
         onKeyDownCapture={handleEditorKey}
         onPointerDownCapture={handleContextPointerDown}
+        onPointerMove={hover.move}
+        onPointerLeave={hover.clear}
         onScrollCapture={handleScroll}
         onWheelCapture={handleCellWheel}
       >
@@ -765,15 +886,11 @@ export function WorkbookEditor({
           onChange={handleChartChange}
         />
       </div>
-      {contextPoint && (
-        <span
-          ref={contextAnchor}
-          key={String(contextPoint.x) + ':' + String(contextPoint.y)}
-          className="workbook-context-anchor"
-          style={{ left: contextPoint.x, top: contextPoint.y }}
-          aria-hidden="true"
-        />
-      )}
+      <ContextTargets
+        locations={selectingContext ? contextLocations : []}
+        locked={locked}
+        anchor={contextAnchor}
+      />
       <WorkbookChartLayer
         charts={activeCharts}
         disabled={disabled}

@@ -101,6 +101,9 @@ function sameDetails(previous: CatalogWorkItem, next: CatalogWorkItem) {
   if (previous.kind === 'htmlPage' && next.kind === 'htmlPage') {
     return previous.page.headRevision === next.page.headRevision;
   }
+  if (previous.kind === 'document' && next.kind === 'document') {
+    return previous.documentEntry.headRevision === next.documentEntry.headRevision;
+  }
 
   return (
     previous.kind === 'workbook' &&
@@ -181,6 +184,7 @@ export function createCatalogDirectory(
   initialPinnedOnly = false,
   includeHtmlPages = false,
   includeWorkbooks = false,
+  includeDocuments = false,
 ): CatalogDirectory {
   const listeners = new Set<() => void>();
   const changeListeners = new Set<() => void>();
@@ -312,8 +316,16 @@ export function createCatalogDirectory(
     input: CatalogListRequest,
     signal: AbortSignal,
   ): Promise<CatalogWorkPage> {
-    if ((includeHtmlPages || includeWorkbooks) && service.listWorks) {
-      return service.listWorks({ ...input, ...(includeWorkbooks && { includeWorkbooks }) }, signal);
+    const includesNonBoardWorks = includeHtmlPages || includeWorkbooks || includeDocuments;
+    if (includesNonBoardWorks && service.listWorks) {
+      return service.listWorks(
+        {
+          ...input,
+          ...(includeWorkbooks && { includeWorkbooks }),
+          ...(includeDocuments && { includeDocuments }),
+        },
+        signal,
+      );
     }
 
     const { boards, ...page } = await service.listBoards(input, signal);

@@ -6,6 +6,7 @@ import type {
 import { z } from 'zod';
 import { workbookAddress } from './workbook-tool-address.js';
 import { contextRepresentations } from './artifact-context-content.js';
+import { documentContextSchema } from './document-tool-context.js';
 import { BridgeError } from './errors.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
@@ -82,6 +83,8 @@ export const workbookContextSchema = z.strictObject({
   revision: revision.optional(),
 });
 export const artifactContextSchema = contextSchema.extend({
+  ...documentContextSchema.omit({ revision: true, documentId: true }).shape,
+  documentId: documentContextSchema.shape.documentId.optional(),
   workbookId: workbookContextSchema.shape.workbookId.optional(),
   sheetId: workbookContextSchema.shape.sheetId,
   address: workbookContextSchema.shape.address,

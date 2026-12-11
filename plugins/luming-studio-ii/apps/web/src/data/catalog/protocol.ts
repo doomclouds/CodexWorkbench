@@ -5,6 +5,7 @@ import {
   BoardCatalogService as wireService,
   BoardSortOrder,
   CatalogPurposeAction,
+  CatalogDocumentPreviewLineKind,
   CatalogTagMatch,
   CatalogWorkKind,
   CatalogRejectionReason,
@@ -14,6 +15,7 @@ import {
   type CatalogFolderItem as WireFolderItem,
   type CatalogHtmlPageSummary as WireHtmlPageSummary,
   type CatalogWorkbookSummary as WireWorkbookSummary,
+  type CatalogDocumentSummary as WireDocumentSummary,
   type CatalogPurpose as WirePurpose,
   type CatalogWorkItem as WireWorkItem,
   type CatalogCommandReceipt,
@@ -23,6 +25,8 @@ import {
 import type {
   BoardCatalogService,
   CatalogBoardSummary,
+  CatalogDocumentPreviewLine,
+  CatalogDocumentSummary,
   CatalogFolder,
   CatalogFolderItem,
   CatalogFolderLifecycle,
@@ -164,6 +168,28 @@ function readWorkbook({ workbookId, preview, ...value }: WireWorkbookSummary) {
   return { ...summary, workbookId: pageId, ...(preview && { preview }) };
 }
 
+const documentCoverKinds = new Map<number, CatalogDocumentPreviewLine['kind']>([
+  [CatalogDocumentPreviewLineKind.HEADING, 'heading'],
+  [CatalogDocumentPreviewLineKind.TEXT, 'text'],
+  [CatalogDocumentPreviewLineKind.TABLE, 'table'],
+  [CatalogDocumentPreviewLineKind.FIGURE, 'figure'],
+]);
+
+function readDocument({
+  documentId,
+  preview,
+  ...value
+}: WireDocumentSummary): CatalogDocumentSummary {
+  const { pageId, ...summary } = readHtmlPage({ ...value, pageId: documentId });
+  const lines = preview?.lines.flatMap(({ kind, text }) => {
+    const lineKind = documentCoverKinds.get(kind);
+
+    return lineKind && text.trim() ? [{ kind: lineKind, text }] : [];
+  });
+
+  return { ...summary, documentId: pageId, ...(lines?.length ? { preview: { lines } } : {}) };
+}
+
 function readWorkItem({ item, trashedAtMillis }: WireWorkItem): CatalogWorkItem {
   switch (item.case) {
     case 'board':
@@ -172,6 +198,8 @@ function readWorkItem({ item, trashedAtMillis }: WireWorkItem): CatalogWorkItem 
       return { kind: 'htmlPage', page: readHtmlPage(item.value), trashedAtMillis };
     case 'workbook':
       return { kind: 'workbook', workbook: readWorkbook(item.value), trashedAtMillis };
+    case 'document':
+      return { kind: 'document', documentEntry: readDocument(item.value), trashedAtMillis };
     case undefined:
       throw new Error('目录响应缺少作品资料。');
   }
@@ -344,6 +372,8 @@ function readFolderItem({ item, hasChildFolders }: WireFolderItem): CatalogFolde
       return { kind: 'htmlPage', page: readHtmlPage(item.value) };
     case 'workbook':
       return { kind: 'workbook', workbook: readWorkbook(item.value) };
+    case 'document':
+      return { kind: 'document', documentEntry: readDocument(item.value) };
     case undefined:
       throw new Error('目录响应缺少目录项。');
   }
@@ -490,6 +520,7 @@ const workKinds = {
   board: CatalogWorkKind.WHITEBOARD,
   htmlPage: CatalogWorkKind.HTML_PAGE,
   workbook: CatalogWorkKind.WORKBOOK,
+  document: CatalogWorkKind.DOCUMENT,
 };
 
 function createProjectService(post: CatalogPost): CatalogProjectService {

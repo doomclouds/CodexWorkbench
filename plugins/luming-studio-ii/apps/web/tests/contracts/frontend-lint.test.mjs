@@ -41,8 +41,13 @@ const workbookChartPlot = 'src/surfaces/workbook/WorkbookChartPlot.tsx';
 const workbookNative = 'src/data/workbooks/native.ts';
 const workbookProtocol = '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 const workbookData = 'src/data/workbooks/protocol.ts';
+const documentSurface = 'src/surfaces/document/DocumentSurface.tsx';
+const documentMarkdownEditor = 'src/surfaces/document/DocumentMarkdownEditor.tsx';
+const documentProtocol = '@codexworkbench/luming-studio-ii-contracts/documents/service';
 const downloadData = 'src/data/html-pages/download.ts';
 const previewProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/preview';
+const savedHtmlPreview = 'src/data/html-pages/preview.ts';
+const workbookAddress = '@codexworkbench/luming-studio-ii-contracts/workbooks/address';
 const embeddedMarkup = 'frontend/embedded-markup';
 const appShell = 'src/app/shell/AppShell.tsx';
 const operationNotice = 'src/app/shell/operation-notice/OperationNoticeSlot.tsx';
@@ -97,6 +102,34 @@ const actualPages = [
 ].join('\n');
 
 const accepted = [
+  [
+    routes,
+    "import { DocumentPage } from '../pages/document/index.js';\n" +
+      actualPages.replace(
+        'workbench: WorkbenchPage',
+        'workbench: WorkbenchPage, document: DocumentPage',
+      ),
+  ],
+  [
+    'src/pages/document/DocumentPage.tsx',
+    "import { DocumentSurface } from '../../surfaces/document/index.js';",
+  ],
+  [documentSurface, "import type { DocumentService } from '../../data/documents/index.js';"],
+  [documentSurface, "import { downloadWork } from '../../data/work-download/index.js';"],
+  [documentSurface, "import { Share } from 'lucide-react';"],
+  [
+    'src/surfaces/document/DocumentReferencePreview.tsx',
+    'const frame = <iframe sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={sandboxedMarkup} />;',
+  ],
+  [
+    'src/surfaces/document/DocumentInsert.tsx',
+    "import { parseDocumentContent } from '../../data/documents/index.js';",
+  ],
+  [documentMarkdownEditor, "import { useCreateBlockNote } from '@blocknote/react';"],
+  [
+    'src/data/documents/protocol.ts',
+    `import { StudioDocumentService } from '${documentProtocol}';`,
+  ],
   [sectionNameDialog, "import { normalizeSectionTitle } from '" + sectionTitle + "';"],
   [
     'src/data/whiteboard/protocol/svg-previews.ts',
@@ -156,6 +189,10 @@ const accepted = [
     "import type { SheetConfig } from '@fortune-sheet/core';",
   ],
   [workbookChartPlot, "import { BarChart } from 'echarts/charts';"],
+  [
+    'src/data/documents/contracts.ts',
+    "import type { WorkDownload } from '../work-download/index.js';",
+  ],
   [workbookData, `import { WorkbookService } from '${workbookProtocol}';`],
   [
     workbook,
@@ -166,6 +203,11 @@ const accepted = [
     "import { downloadWork, type RequestWorkDownload } from '../../data/work-download/index.js';",
   ],
   [downloadData, `import { buildHtmlDownload } from '${previewProtocol}';`],
+  [savedHtmlPreview, `import { buildPreview } from '${previewProtocol}';`],
+  [
+    'src/data/workbooks/source-address.ts',
+    `import { addressBounds, cellAddress } from '${workbookAddress}';`,
+  ],
   [
     workbenchTags,
     "import { catalogWorkSummary, catalogWorkId } from '../../data/catalog/index.js';",
@@ -397,6 +439,49 @@ const accepted = [
 
 const rejected = [
   [
+    'document adapter cannot pull in other download operations',
+    'src/data/documents/contracts.ts',
+    "import { downloadWork } from '../work-download/index.js';",
+    boundary,
+    'dependency',
+  ],
+
+  [
+    'keeps document transport in its data module',
+    documentSurface,
+    `import { StudioDocumentService } from '${documentProtocol}';`,
+    boundary,
+    'protocol',
+  ],
+  [
+    'keeps private document data out of the document surface',
+    documentSurface,
+    "import type { DocumentService } from '../../data/documents/protocol.js';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'keeps the rich text library in the document editor',
+    documentSurface,
+    "import { useCreateBlockNote } from '@blocknote/react';",
+    boundary,
+    'dependency',
+  ],
+  [
+    'keeps document preview markup inert',
+    documentSurface,
+    'const editor = <section dangerouslySetInnerHTML={value} />;',
+    embeddedMarkup,
+    'injection',
+  ],
+  [
+    'keeps the document surface behind the document page',
+    'src/pages/workbench/WorkbenchPage.tsx',
+    "import { DocumentSurface } from '../../surfaces/document/index.js';",
+    boundary,
+    'dependency',
+  ],
+  [
     'keeps SVG preview transport out of the editor surface',
     'src/surfaces/whiteboard-editor/use-svg-previews.ts',
     `import { WhiteboardService } from '${protocol}';`,
@@ -577,6 +662,20 @@ const rejected = [
     'the HTML export adapter importing the preview builder',
     downloadData,
     `import { buildPreview } from '${previewProtocol}';`,
+    boundary,
+    'protocol',
+  ],
+  [
+    'the saved HTML preview adapter importing the export builder',
+    savedHtmlPreview,
+    `import { buildHtmlDownload } from '${previewProtocol}';`,
+    boundary,
+    'protocol',
+  ],
+  [
+    'the document surface importing workbook address implementation directly',
+    documentSurface,
+    `import { addressBounds } from '${workbookAddress}';`,
     boundary,
     'protocol',
   ],

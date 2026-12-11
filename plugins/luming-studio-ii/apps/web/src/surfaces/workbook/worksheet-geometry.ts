@@ -234,11 +234,43 @@ function visibleAxisEdges(
   return { start: frozen?.start ?? scrolling?.start, end: scrolling?.end ?? frozen?.end };
 }
 
+function contextCell(axis: WorksheetAxis, point: number, scroll: number) {
+  return findCell(axis.offsets, point + (point < axis.frozenSize ? 0 : scroll));
+}
+
+function contextBounds(
+  { columns, rows }: WorksheetAxes,
+  bounds: WorksheetViewport,
+  scroll: WorksheetPoint,
+  range: WorkbookSelectionRange,
+): WorksheetViewport | undefined {
+  const horizontal = visibleAxisEdges(
+    columns,
+    range.startColumn,
+    range.endColumn,
+    scroll.x,
+    bounds.width,
+  );
+  const vertical = visibleAxisEdges(rows, range.startRow, range.endRow, scroll.y, bounds.height);
+  if (horizontal.start === undefined || horizontal.end === undefined) {
+    return;
+  }
+  if (vertical.start !== undefined && vertical.end !== undefined) {
+    return {
+      left: bounds.left + horizontal.start,
+      top: bounds.top + vertical.start,
+      width: horizontal.end - horizontal.start,
+      height: vertical.end - vertical.start,
+    };
+  }
+}
+
 export function worksheetChartGeometry(
-  { columns, rows, scale }: WorksheetAxes,
+  axes: WorksheetAxes,
   bounds: WorksheetViewport,
   scroll: WorksheetPoint,
 ) {
+  const { columns, rows, scale } = axes;
   const viewport = {
     left: bounds.left + columns.frozenSize,
     top: bounds.top + rows.frozenSize,
@@ -250,14 +282,22 @@ export function worksheetChartGeometry(
   return {
     viewport,
     minimumPosition: { row: rows.frozenCount, column: columns.frozenCount },
-    getContextPoint(
-      this: void,
-      { startRow, endRow, startColumn, endColumn }: WorkbookSelectionRange,
-    ) {
-      const { end } = visibleAxisEdges(columns, startColumn, endColumn, scroll.x, bounds.width);
-      const { start } = visibleAxisEdges(rows, startRow, endRow, scroll.y, bounds.height);
-      if (end !== undefined && start !== undefined) {
-        return { x: bounds.left + Math.max(0, end - 1), y: bounds.top + start };
+    getContextBounds(this: void, range: WorkbookSelectionRange) {
+      return contextBounds(axes, bounds, scroll, range);
+    },
+    getContextCell(this: void, point: WorksheetPoint) {
+      const x = point.x - bounds.left;
+      const y = point.y - bounds.top;
+      const withinWidth = x >= 0 && x < bounds.width;
+      const withinHeight = y >= 0 && y < bounds.height;
+      if (!withinWidth || !withinHeight) {
+        return;
+      }
+
+      const column = contextCell(columns, x, scroll.x);
+      const row = contextCell(rows, y, scroll.y);
+      if (row !== undefined && column !== undefined) {
+        return { row, column };
       }
     },
     getCellPosition(this: void, { row, column, offsetX = 0, offsetY = 0 }: ChartPosition) {

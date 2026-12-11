@@ -17,6 +17,7 @@ function countContents(counts: FolderContentCounts) {
     counts.htmlPages +
     ' 件 HTML 页面' +
     (counts.workbooks ? '、' + counts.workbooks + ' 本工作簿' : '') +
+    (counts.documents ? '、' + counts.documents + ' 篇文档' : '') +
     '和 ' +
     counts.folders +
     ' 个子文件夹'
@@ -33,8 +34,14 @@ interface DeleteProps {
   readonly restoreFocus: () => void;
 }
 
-function hasContents({ boards, htmlPages, workbooks, folders }: FolderContentCounts) {
-  return boards + htmlPages + workbooks + folders > 0;
+function hasContents({
+  boards,
+  htmlPages,
+  workbooks,
+  folders,
+  documents = 0,
+}: FolderContentCounts) {
+  return boards + htmlPages + workbooks + folders + documents > 0;
 }
 
 function DeleteImpact({

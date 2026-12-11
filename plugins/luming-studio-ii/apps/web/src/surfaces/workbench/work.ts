@@ -1,4 +1,12 @@
+import { FileCode2, FileText, Share2, Table2 } from 'lucide-react';
 import { catalogWorkKey, type CatalogWork } from '../../data/catalog/index.js';
+
+export const workKindIcons = {
+  board: Share2,
+  htmlPage: FileCode2,
+  workbook: Table2,
+  document: FileText,
+};
 
 export function workKey(work: CatalogWork) {
   return catalogWorkKey(work);

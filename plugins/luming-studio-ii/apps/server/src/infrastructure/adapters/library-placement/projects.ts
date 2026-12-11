@@ -271,7 +271,7 @@ export function preparePlacement(
 export function assignInitialPurposes(
   db: SqliteConnection,
   actor: string,
-  kind: 'board' | 'htmlPage' | 'workbook',
+  kind: 'board' | 'htmlPage' | 'workbook' | 'document',
   id: string,
   placement: WorkPlacement,
 ): WorkPlacement {
@@ -329,7 +329,7 @@ export function moveTarget(
 export function readPlacement(
   db: SqliteConnection,
   actor: string,
-  kind: 'board' | 'htmlPage' | 'workbook',
+  kind: 'board' | 'htmlPage' | 'workbook' | 'document',
   id: string,
   folderId: string | undefined,
 ): WorkPlacement {

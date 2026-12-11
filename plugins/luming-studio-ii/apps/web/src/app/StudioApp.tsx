@@ -10,7 +10,13 @@ import {
 } from 'react';
 import type { ArchiveImportService } from '../data/archive-import/index.js';
 import type { BoardCatalogService, CatalogManagementService } from '../data/catalog/index.js';
+import { createDocumentSourceReader } from './document-source-reader.js';
 import { createCatalogBoardRename, createCatalogDirectory } from '../data/catalog/index.js';
+import {
+  documentTemplateBlocks,
+  maxDocumentImageBytes,
+  type DocumentService,
+} from '../data/documents/index.js';
 import type { HtmlPageService } from '../data/html-pages/index.js';
 import type { WorkbookService } from '../data/workbooks/index.js';
 import type { RequestWorkDownload } from '../data/work-download/index.js';
@@ -69,11 +75,26 @@ interface StudioPreferences {
   readonly subscribeTheme?: (listener: (theme: StudioTheme) => void) => () => void;
 }
 
+interface DocumentRasterImage {
+  readonly mimeType: 'image/png' | 'image/jpeg';
+  readonly base64: string;
+}
+
 export interface StudioAppProps {
   readonly catalog: BoardCatalogService;
   readonly catalogManagement?: CatalogManagementService;
   readonly htmlPages?: HtmlPageService;
   readonly workbooks?: WorkbookService;
+  readonly documents?: DocumentService;
+  readonly readDocumentRasterImage?: (
+    file: File,
+    maximumBytes: number,
+  ) => Promise<DocumentRasterImage>;
+  readonly attachDocumentContext?: (
+    documentId: string,
+    title: string,
+    text: string,
+  ) => Promise<void>;
   readonly attachHtmlDraft?: (pageId: string, title: string, text: string) => Promise<void>;
   readonly attachWorkbookContext?:
     | ((workbookId: string, title: string, text: string) => Promise<void>)
@@ -110,6 +131,7 @@ const {
   workbench: WorkbenchPage,
   'html-page': HtmlPage,
   workbook: WorkbookPage,
+  document: DocumentPage,
   'recycle-bin': RecycleBinPage,
 } = studioPages;
 
@@ -204,6 +226,9 @@ export function StudioApp({
   catalogManagement,
   htmlPages,
   workbooks,
+  documents,
+  attachDocumentContext,
+  readDocumentRasterImage,
   attachHtmlDraft,
   attachWorkbookContext,
   service,
@@ -250,9 +275,21 @@ export function StudioApp({
   const initialPinnedOnly = catalog.folders ? false : preferences.pinnedOnly;
   const includeHtmlPages = Boolean(htmlPages);
   const includeWorkbooks = Boolean(workbooks);
+  const includeDocuments = Boolean(documents);
+  const readDocumentSource = useMemo(
+    () => createDocumentSourceReader({ workbooks, htmlPages, historyService }),
+    [workbooks, htmlPages, historyService],
+  );
   const directory = useMemo(
-    () => createCatalogDirectory(catalog, initialPinnedOnly, includeHtmlPages, includeWorkbooks),
-    [catalog, initialPinnedOnly, includeHtmlPages, includeWorkbooks],
+    () =>
+      createCatalogDirectory(
+        catalog,
+        initialPinnedOnly,
+        includeHtmlPages,
+        includeWorkbooks,
+        includeDocuments,
+      ),
+    [catalog, initialPinnedOnly, includeHtmlPages, includeWorkbooks, includeDocuments],
   );
   const watchHtmlPageChanges = useCallback(
     (onChange: () => void, signal: AbortSignal) => catalog.watchChanges?.('', onChange, signal),
@@ -308,7 +345,8 @@ export function StudioApp({
     const leavingWork =
       location.kind === 'whiteboard' ||
       location.kind === 'html-page' ||
-      location.kind === 'workbook';
+      location.kind === 'workbook' ||
+      location.kind === 'document';
 
     if (leavingWork && next.kind === 'workbench') {
       directory.setPinnedOnly(false);
@@ -350,6 +388,26 @@ export function StudioApp({
 
   function handleOpenWorkbook(workbookId: string) {
     navigate({ kind: 'workbook', workbookId });
+  }
+
+  function handleOpenDocument(documentId: string) {
+    navigate({ kind: 'document', documentId });
+  }
+
+  async function createWorkbenchDocument(
+    commandId: string,
+    folderId: string | undefined,
+    title: string,
+    template: 'blank' | 'plan',
+    signal: AbortSignal,
+  ) {
+    if (!documents) {
+      throw new Error('当前不能创建文档。');
+    }
+
+    const blocks = documentTemplateBlocks(template);
+    const { documentId } = await documents.create({ commandId, title, folderId, blocks }, signal);
+    return documentId;
   }
 
   async function createWorkbenchWorkbook(
@@ -469,6 +527,25 @@ export function StudioApp({
       return attachWorkbookContext(workbookId, '工作簿选区 · ' + sheetName, content);
     });
 
+  const prepareDocumentContext: ComponentProps<typeof DocumentPage>['onAttachContext'] =
+    attachDocumentContext &&
+    ((draft) => {
+      const { documentId, documentTitle, excerpt, selection, text } = draft;
+      const revision = String(draft.revision);
+      const read = {
+        documentId,
+        revision,
+        ...('range' in selection ? selection.range : selection),
+      };
+      const content = [
+        '鹿鸣文档选区',
+        JSON.stringify({ title: documentTitle, excerpt, text, read }),
+        '请用 artifact_context 和 read 参数读取选区的 Markdown，再按用户的说明处理。',
+      ].join('\n');
+
+      return attachDocumentContext(documentId, '文档选区 · ' + documentTitle, content);
+    });
+
   function handleOpenBoardSharing(boardId: string) {
     navigate({ kind: 'whiteboard', boardId }, boardId);
   }
@@ -548,6 +625,25 @@ export function StudioApp({
         />
       );
     }
+    if (location.kind === 'document' && documents) {
+      return (
+        <DocumentPage
+          key={location.documentId}
+          documentId={location.documentId}
+          service={documents}
+          theme={theme.resolvedTheme}
+          createCommandId={createCommandId}
+          onBack={handleReturnFromBoard}
+          download={downloadExport}
+          onAttachContext={prepareDocumentContext}
+          readSource={readDocumentSource}
+          readImage={
+            readDocumentRasterImage &&
+            ((file) => readDocumentRasterImage(file, maxDocumentImageBytes))
+          }
+        />
+      );
+    }
     if (location.kind === 'workbook' && workbooks) {
       return (
         <WorkbookPage
@@ -591,6 +687,7 @@ export function StudioApp({
           management={catalogManagement}
           htmlPages={htmlPages}
           workbooks={workbooks}
+          documents={documents}
           renderThumbnail={renderThumbnail}
           createCommandId={createCommandId}
           onBack={handleReturnFromRecycleBin}
@@ -617,6 +714,9 @@ export function StudioApp({
         createHtmlPage={htmlPages ? createWorkbenchHtmlPage : undefined}
         workbooks={workbooks}
         onOpenWorkbook={workbooks ? handleOpenWorkbook : undefined}
+        documents={documents}
+        onOpenDocument={documents ? handleOpenDocument : undefined}
+        createDocument={documents ? createWorkbenchDocument : undefined}
         createWorkbook={workbooks ? createWorkbenchWorkbook : undefined}
         copyBoardLink={copyBoardLink}
         onOpenSharing={handleOpenBoardSharing}

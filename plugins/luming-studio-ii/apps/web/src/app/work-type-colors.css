@@ -1,0 +1,27 @@
+[data-work-kind='board'] {
+  --work-type-solid: light-dark(#9d6229, #965e29);
+  --work-type-ink: light-dark(#80501e, #edbb7b);
+  --work-type-soft: light-dark(#f6e8d4, #493625);
+}
+
+[data-work-kind='htmlPage'] {
+  --work-type-solid: light-dark(#78558e, #78568f);
+  --work-type-ink: light-dark(#684381, #d8b8ed);
+  --work-type-soft: light-dark(#f0e6f6, #403047);
+}
+
+[data-work-kind='workbook'] {
+  --work-type-solid: light-dark(#30745b, #346e56);
+  --work-type-ink: light-dark(#235f49, #a6d6b9);
+  --work-type-soft: light-dark(#deeee4, #263e32);
+}
+
+[data-work-kind='document'] {
+  --work-type-solid: light-dark(#436c99, #446b91);
+  --work-type-ink: light-dark(#345d86, #afceec);
+  --work-type-soft: light-dark(#e1ecf6, #2c3949);
+}
+
+.studio-work-type-icon {
+  color: var(--work-type-ink);
+}

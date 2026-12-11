@@ -1,0 +1,58 @@
+.studio-ui-dialog:has(.studio-document-reference) {
+  inline-size: min(56rem, calc(100% - 2rem));
+}
+
+.studio-document-reference {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.studio-document-reference :is(p, h3, figure) {
+  margin: 0;
+}
+
+.studio-document-reference__location {
+  color: var(--studio-ui-muted, CanvasText);
+  overflow-wrap: anywhere;
+}
+
+.studio-document-reference__steps {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.studio-document-reference__scroller {
+  max-block-size: 55vh;
+  overflow: auto;
+}
+
+.studio-document-reference__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  line-height: 1.35;
+}
+
+.studio-document-reference__table :is(th, td) {
+  min-inline-size: 2.5rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--studio-ui-border, GrayText);
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.studio-document-reference__frame {
+  inline-size: 100%;
+  block-size: min(36rem, 58vh);
+  border: 1px solid var(--studio-ui-border, GrayText);
+  background: white;
+}
+
+.studio-document-reference__image {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 60vh;
+  margin-inline: auto;
+  object-fit: contain;
+}

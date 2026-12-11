@@ -359,7 +359,7 @@ export function createWorkbookApplication(
     listRevisions(
       actor: WorkbookActor,
       input: { workbookId: string; beforeRevision?: bigint | undefined; pageSize: number },
-    ) {
+    ): ReturnType<WorkbookRepository['listRevisions']> {
       const { workbookId, beforeRevision, pageSize } = input;
       if (!Number.isInteger(pageSize) || pageSize < 0 || pageSize > 100) {
         throw new WorkbookError('invalid', '每页最多可读取 100 个工作簿版本。');

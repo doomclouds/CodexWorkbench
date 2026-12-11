@@ -11,8 +11,7 @@
   --recycle-danger: #ae4038;
   --recycle-focus: #a65940;
   --recycle-grid: #eae0d6;
-  --recycle-html: #3f6351;
-  --recycle-html-soft: #e5eee6;
+  --recycle-restore-ink: #3f6351;
   --recycle-shadow: 0 10px 36px #171a2020;
   --studio-ui-border: var(--recycle-border);
   --studio-ui-control-radius: 8px;
@@ -57,8 +56,7 @@
   --recycle-danger: #ffa39e;
   --recycle-focus: #efb79c;
   --recycle-grid: #493930;
-  --recycle-html: #a9cdb4;
-  --recycle-html-soft: #34463a;
+  --recycle-restore-ink: #a9cdb4;
   --recycle-shadow: 0 12px 40px #0006;
   color-scheme: dark;
 }
@@ -159,7 +157,7 @@
 
 .studio-recycle-icon.studio-recycle-restore,
 .studio-recycle-icon.studio-recycle-restore:hover:not(:disabled) {
-  color: var(--recycle-html);
+  color: var(--recycle-restore-ink);
 }
 
 .studio-recycle-icon:disabled {
@@ -302,18 +300,11 @@
 }
 
 .studio-recycle-card {
-  --recycle-work-accent: var(--recycle-accent);
-  --recycle-work-soft: var(--recycle-accent-soft);
   position: relative;
   display: flex;
   align-items: center;
   min-width: 0;
   background: var(--recycle-surface);
-}
-
-.studio-recycle-card[data-work-kind='htmlPage'] {
-  --recycle-work-accent: var(--recycle-html);
-  --recycle-work-soft: var(--recycle-html-soft);
 }
 
 .studio-recycle-cards[data-layout='grid'] .studio-recycle-card {
@@ -390,6 +381,10 @@
   font-size: 12px;
 }
 
+.studio-recycle-preview > svg {
+  color: var(--work-type-ink);
+}
+
 .studio-recycle-preview:has(.studio-recycle-preview-paper) {
   background-image: radial-gradient(var(--recycle-grid) 1px, transparent 1px);
   background-size: 16px 16px;
@@ -445,8 +440,8 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: var(--recycle-work-soft);
-  color: var(--recycle-work-accent);
+  background: var(--work-type-soft);
+  color: var(--work-type-ink);
 }
 
 .studio-recycle-cards[data-layout='list'] .studio-recycle-card-icon {

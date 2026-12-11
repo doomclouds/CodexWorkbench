@@ -58,6 +58,10 @@ const mcpTestTransport = '@modelcontextprotocol/sdk/inMemory.js';
 const boundaryRule = 'server/contract-boundary';
 
 const fixtureFiles = [
+  'src/modules/documents/application/index.ts',
+  'src/modules/documents/ports/index.ts',
+  'src/infrastructure/adapters/documents/index.ts',
+
   'src/bootstrap/index.ts',
   'src/entrypoints/http/index.ts',
   'src/entrypoints/http/guest-sharing.ts',
@@ -412,6 +416,18 @@ const permitted = [
   [
     'src/entrypoints/mcp/catalog/artifact-list.ts',
     `import { BoardCatalogService, BoardSortOrder } from '${catalogProtocol}';`,
+  ],
+  [
+    'src/entrypoints/mcp/catalog/composer-mentions.ts',
+    `import { BoardCatalogService } from '${catalogProtocol}';\nimport { ResourceTemplate } from '${mcpServerSdk}';`,
+  ],
+  [
+    'src/entrypoints/mcp/catalog/composer-mentions.ts',
+    `import { DocumentService } from '@codexworkbench/luming-studio-ii-contracts/documents/service';\nimport { WorkbookService } from '${workbookProtocol}';\nimport { McpError } from '@modelcontextprotocol/sdk/types.js';`,
+  ],
+  [
+    'tests/integration/mcp-composer-mentions.test.ts',
+    `import { Client } from '${mcpClientSdk}';\nimport { InMemoryTransport } from '${mcpTestTransport}';`,
   ],
   ['src/entrypoints/mcp/agent-activity.ts', `import { BoardRoomService } from '${roomsProtocol}';`],
   ['src/entrypoints/mcp/panel-view.ts', `import { McpPanelViewService } from '${roomsProtocol}';`],
@@ -2319,4 +2335,35 @@ db.prepare(statement()).run(id);`,
   for (const sql of negative) {
     deepEqual(await inspect(file, sql), [{ ruleId: sqliteWriteOwner, messageId: 'owner' }]);
   }
+});
+
+test('keeps document revisions and RPCs within their declared owners', async () => {
+  const documentAdapter = 'src/infrastructure/adapters/documents/index.ts';
+  const documentRpc =
+    "import { DocumentService } from '@codexworkbench/luming-studio-ii-contracts/documents/service';";
+  const documentStorage =
+    "import { createDocumentRepository } from '../../infrastructure/adapters/documents/index.js';";
+  const write = 'db.prepare("INSERT INTO document_revisions VALUES (?, ?)").run(id, revision);';
+  const read = 'db.prepare("SELECT content FROM document_revisions").all();';
+
+  deepEqual(await inspect(documentAdapter, write), []);
+  deepEqual(await inspect(documentAdapter, read), []);
+  deepEqual(
+    await inspect(catalogAdapter + 'index.ts', 'db.prepare("SELECT title FROM documents").all();'),
+    [],
+  );
+  deepEqual(await inspect(catalogAdapter + 'index.ts', write), [
+    { ruleId: sqliteWriteOwner, messageId: 'owner' },
+  ]);
+  deepEqual(await inspect(catalogAdapter + 'index.ts', read), [
+    { ruleId: sqliteWriteOwner, messageId: 'documentRead' },
+  ]);
+  deepEqual(await inspect('src/entrypoints/http/document-routes.ts', documentRpc), []);
+  deepEqual(await inspect('src/entrypoints/mcp/document-tool.ts', documentRpc), []);
+  deepEqual(await inspect('src/entrypoints/mcp/private.ts', documentRpc), [
+    { ruleId: boundaryRule, messageId: 'dependency' },
+  ]);
+  deepEqual(await inspect('src/entrypoints/mcp/document-tool.ts', documentStorage), [
+    { ruleId: boundaryRule, messageId: 'dependency' },
+  ]);
 });

@@ -10,8 +10,6 @@
   --workbench-border: #e1d7cf;
   --workbench-accent: #96482f;
   --workbench-accent-soft: #f3e1d6;
-  --workbench-html: #3f6351;
-  --workbench-html-soft: #e5eee6;
   --workbench-danger: #ae4038;
   --workbench-focus: #a65940;
   --workbench-grid: #eae0d6;
@@ -19,8 +17,6 @@
   --workbench-folder-clay: #b8755d;
   --workbench-folder-sage: #6d8a76;
   --workbench-folder-taupe: #918274;
-  --workbench-create-board: #a96148;
-  --workbench-create-html: #607d6b;
   --workbench-create-ink: #fff9f4;
   --studio-ui-accent: var(--workbench-accent);
   --studio-ui-border: var(--workbench-border);
@@ -62,8 +58,6 @@
   --workbench-border: #524039;
   --workbench-accent: #ebaa92;
   --workbench-accent-soft: #493129;
-  --workbench-html: #a9cdb4;
-  --workbench-html-soft: #34463a;
   --workbench-danger: #ffa39e;
   --workbench-focus: #efb79c;
   --workbench-grid: #493930;
@@ -71,8 +65,6 @@
   --workbench-folder-clay: #d28d73;
   --workbench-folder-sage: #98b59e;
   --workbench-folder-taupe: #b7a38f;
-  --workbench-create-board: #9c573e;
-  --workbench-create-html: #506b59;
   color-scheme: dark;
 }
 
@@ -731,7 +723,7 @@
 .studio-workbench-html-preview {
   display: grid;
   place-items: center;
-  color: var(--workbench-html);
+  color: var(--work-type-ink);
 }
 
 .studio-workbench-create h2 {
@@ -765,12 +757,8 @@
   height: 70px;
   border: 1px solid color-mix(in srgb, var(--workbench-text) 12%, transparent);
   border-radius: 11px;
-  background: var(--workbench-create-board);
+  background: var(--work-type-solid);
   color: var(--workbench-create-ink);
-}
-
-.studio-workbench-create-card[data-work-kind='htmlPage'] .studio-workbench-create-art {
-  background: var(--workbench-create-html);
 }
 
 .studio-workbench-create-label {
@@ -783,6 +771,10 @@
 
 .studio-workbench-create-card:hover:not(:disabled) .studio-workbench-create-art {
   border-color: var(--workbench-text);
+}
+
+.studio-workbench-create-card:active:not(:disabled) .studio-workbench-create-art {
+  background: color-mix(in srgb, var(--work-type-solid) 88%, black);
 }
 
 .studio-workbench-cards-grid {
@@ -858,6 +850,10 @@
   background: var(--workbench-soft);
 }
 
+.studio-workbench-preview > svg {
+  color: var(--work-type-ink);
+}
+
 .studio-workbench-preview:has(> [data-preview-failed]) .studio-workbench-preview-placeholder {
   display: none;
 }
@@ -912,13 +908,8 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: var(--workbench-accent-soft);
-  color: var(--workbench-accent);
-}
-
-.studio-workbench-card[data-work-kind='htmlPage'] .studio-workbench-card-icon {
-  background: var(--workbench-html-soft);
-  color: var(--workbench-html);
+  background: var(--work-type-soft);
+  color: var(--work-type-ink);
 }
 
 .studio-workbench-card-copy {
@@ -1295,8 +1286,8 @@
 }
 
 .studio-workbench-workbook-row[data-sheet-header] {
-  color: var(--workbench-html);
-  background: var(--workbench-html-soft);
+  color: var(--work-type-ink);
+  background: var(--work-type-soft);
   font-weight: 600;
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "@codexworkbench/luming-studio-ii-contracts",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "private": true,
   "type": "module",
   "description": "Luming Studio II cross-language protocol contracts",
@@ -56,10 +56,18 @@
       "types": "./dist/proto/luming/studio/v1/html_page_service_pb.d.ts",
       "default": "./dist/proto/luming/studio/v1/html_page_service_pb.js"
     },
+    "./workbooks/address": "./src/workbook-address.ts",
     "./workbooks/formula-references": "./src/workbook-formula-references.ts",
     "./workbooks/service": {
       "types": "./dist/proto/luming/studio/v1/workbook_service_pb.d.ts",
       "default": "./dist/proto/luming/studio/v1/workbook_service_pb.js"
+    },
+    "./documents/model": "./src/document-model.ts",
+    "./raster-image": "./src/raster-image.ts",
+    "./svg-image": "./src/svg-image.ts",
+    "./documents/service": {
+      "types": "./dist/proto/luming/studio/v1/document_service_pb.d.ts",
+      "default": "./dist/proto/luming/studio/v1/document_service_pb.js"
     },
     "./archives/service": {
       "types": "./dist/proto/luming/studio/v1/board_archive_service_pb.d.ts",
@@ -70,7 +78,7 @@
     "lint": "eslint --max-warnings 0 .",
     "check": "pnpm lint && buf format --diff --exit-code && buf lint && buf build && pnpm check:compatibility",
     "check:compatibility": "node check-compatibility.mjs",
-    "test": "node --test tests/whiteboard-proto.test.mjs tests/compatibility.test.mjs",
+    "test": "node --test tests/whiteboard-proto.test.mjs tests/compatibility.test.mjs tests/document-model.test.mjs",
     "generate": "buf generate",
     "build": "pnpm check && pnpm test && pnpm generate"
   },

@@ -308,7 +308,7 @@ export function MoveWorkDialog({
   restoreFocus,
 }: Omit<FolderDialogProps, 'onSaved'> & {
   readonly title: string;
-  readonly workType: '白板' | 'HTML 页面' | '表格工作簿';
+  readonly workType: '白板' | 'HTML 页面' | '表格工作簿' | '文档';
   readonly initialFolderId?: string;
   readonly projectId?: string;
   readonly busy: boolean;

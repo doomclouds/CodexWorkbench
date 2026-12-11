@@ -53,11 +53,24 @@ const workbookEditorData = resolve(workbookData, 'editor');
 const workDownloadData = resolve(sourceRoot, 'data/work-download');
 const htmlSurfaceFile = resolve(sourceRoot, 'surfaces/html-page/HtmlPageSurface.tsx');
 const workbookSurfaceFile = resolve(sourceRoot, 'surfaces/workbook/WorkbookSurface.tsx');
+const documentSurface = resolve(sourceRoot, 'surfaces/document');
+const documentSurfaceFile = resolve(documentSurface, 'DocumentSurface.tsx');
+const documentMarkdownEditor = resolve(documentSurface, 'DocumentMarkdownEditor.tsx');
+const documentPage = resolve(sourceRoot, 'pages/document');
+const documentData = resolve(sourceRoot, 'data/documents');
+const documentEditorLibraries = new Set([
+  '@blocknote/core',
+  '@blocknote/core/locales',
+  '@blocknote/react',
+  '@blocknote/ariakit',
+  '@blocknote/ariakit/style.css',
+]);
 const downloadImports = {
   types: new Set(['RequestWorkDownload']),
   values: new Set(['downloadWork']),
 };
 const htmlDownloadBuilder = { values: new Set(['buildHtmlDownload']) };
+const savedHtmlPreviewBuilder = { values: new Set(['buildPreview']) };
 const workbookFormulaReferences = { values: new Set(['renameFormulaSheetReferences']) };
 const archiveImportData = resolve(sourceRoot, 'data/archive-import');
 const feedbackData = resolve(sourceRoot, 'data/feedback');
@@ -136,6 +149,7 @@ const iconSurfaces = new Set([
   recycleBinSurface,
   htmlPageSurface,
   workbookSurface,
+  documentSurface,
 ]);
 const surfaceDataValues = new Map([
   [resolve(editorSurface, 'suggestion-preview.tsx'), ['projectBoardChanges']],
@@ -143,6 +157,7 @@ const surfaceDataValues = new Map([
   [workbookSurfaceFile, ['readNativeWorkbook']],
   [workbookSave, ['replaceFromNativeWorkbook']],
   [workbookEditor, ['readNativeCellValue', 'renameFormulaSheetReferences']],
+  [resolve(documentSurface, 'DocumentInsert.tsx'), ['parseDocumentContent']],
 ]);
 const catalogIdentityValues = new Set([
   'catalogWorkId',
@@ -166,6 +181,7 @@ const injectedSurfacePorts = new Map([
   [workbenchSurface, catalogData],
   [htmlPageSurface, htmlPageData],
   [workbookSurface, workbookData],
+  [documentSurface, documentData],
   [recycleBinSurface, catalogData],
   [editorSurface, whiteboardData],
   [exportSurface, whiteboardData],
@@ -191,6 +207,9 @@ const protocolOwners = new Map([
   [contractPackage + '/rooms/service', roomsData],
   [contractPackage + '/catalog/service', catalogData],
   [contractPackage + '/html-pages/service', htmlPageData],
+  [contractPackage + '/workbooks/address', workbookData],
+  [contractPackage + '/documents/service', documentData],
+  [contractPackage + '/documents/model', documentData],
   [contractPackage + '/archives/service', archiveImportData],
 ]);
 const protocolTestSuites = new Set(['contracts', 'fixtures', 'integration', 'support']);
@@ -243,7 +262,9 @@ function allowedProtocol(specifier, owner, suite, file, node) {
     return (
       file === resolve(htmlPageSurface, 'HtmlPagePreview.tsx') ||
       (file === resolve(htmlPageData, 'download.ts') &&
-        isNamedImportAllowed(node, htmlDownloadBuilder))
+        isNamedImportAllowed(node, htmlDownloadBuilder)) ||
+      (file === resolve(htmlPageData, 'preview.ts') &&
+        isNamedImportAllowed(node, savedHtmlPreviewBuilder))
     );
   }
 
@@ -386,13 +407,24 @@ function allowsWorkbookDependency(owner, targetOwner) {
   return targetOwner.root !== workbookData || owner.layer === applicationLayer;
 }
 
+function allowsDocumentDependency(owner, targetOwner) {
+  if (targetOwner.root === documentSurface) {
+    return owner.root === documentPage;
+  }
+  if (owner.root === documentPage || owner.root === documentSurface) {
+    return targetOwner.layer === 'base' || targetOwner.root === documentData;
+  }
+
+  return targetOwner.root !== documentData || owner.layer === applicationLayer;
+}
+
 function allowsLayerDependency(owner, target, targetOwner, file, node) {
   if (!dependencies.get(owner.layer)?.includes(targetOwner.layer)) {
     return false;
   }
   if (targetOwner.root === workDownloadData && owner.layer === 'surfaces') {
     return (
-      (file === htmlSurfaceFile || file === workbookSurfaceFile) &&
+      (file === htmlSurfaceFile || file === workbookSurfaceFile || file === documentSurfaceFile) &&
       publicEntry(target, targetOwner) &&
       isNamedImportAllowed(node, downloadImports)
     );
@@ -402,7 +434,9 @@ function allowsLayerDependency(owner, target, targetOwner, file, node) {
   }
 
   return (
-    allowsHtmlPageDependency(owner, targetOwner) && allowsWorkbookDependency(owner, targetOwner)
+    allowsHtmlPageDependency(owner, targetOwner) &&
+    allowsWorkbookDependency(owner, targetOwner) &&
+    allowsDocumentDependency(owner, targetOwner)
   );
 }
 
@@ -437,6 +471,15 @@ function allowedLocal(owner, target, targetOwner, file, node) {
   }
 
   const typeOnly = isErasedModuleReference(node);
+  if (file === resolve(documentData, 'contracts.ts') && targetOwner.root === workDownloadData) {
+    return (
+      publicEntry(target, targetOwner) &&
+      typeOnly &&
+      isNamedImportAllowed(node, {
+        types: new Set(['WorkDownload']),
+      })
+    );
+  }
   if (targetOwner.root === navigationContract) {
     return allowedNavigationImport(owner, target, targetOwner, typeOnly);
   }
@@ -484,6 +527,9 @@ function allowedLibrary(owner, specifier, node, file) {
   }
   if (specifier === 'lucide-react') {
     return iconSurfaces.has(owner.root);
+  }
+  if (documentEditorLibraries.has(specifier)) {
+    return file === documentMarkdownEditor;
   }
   if (specifier === '@fortune-sheet/react' || specifier === '@fortune-sheet/react/dist/index.css') {
     return file === workbookEditor;

@@ -1,7 +1,10 @@
 import { resolve } from 'node:path';
 import { sourceRoot } from './project-paths.mjs';
 
-const previewFile = resolve(sourceRoot, 'surfaces/html-page/HtmlPagePreview.tsx');
+const previewFiles = new Set([
+  resolve(sourceRoot, 'surfaces/html-page/HtmlPagePreview.tsx'),
+  resolve(sourceRoot, 'surfaces/document/DocumentReferencePreview.tsx'),
+]);
 const activeElements = new Set(['iframe', 'script', 'object', 'embed', 'foreignobject']);
 const markupSinks = new Set([
   'dangerouslySetInnerHTML',
@@ -47,7 +50,7 @@ export default {
   },
 
   create(context) {
-    const preview = context.physicalFilename === previewFile;
+    const preview = previewFiles.has(context.physicalFilename);
 
     function approvedFrame(element) {
       if (!preview || element.name.name !== 'iframe') {

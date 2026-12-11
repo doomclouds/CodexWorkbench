@@ -325,6 +325,20 @@ export async function connectMcpApp(onClosed: () => void) {
 
         await sendDraft(title.slice(0, 64), text, signal);
       }),
+    attachDocumentContext:
+      sendDraft &&
+      (async (documentId: string, title: string, text: string) => {
+        const location = navigation.read();
+        if (
+          location.kind !== 'document' ||
+          location.documentId !== documentId ||
+          !isIdentifier(documentId)
+        ) {
+          throw new Error('请从当前文档附加选区上下文。');
+        }
+
+        await sendDraft(title.slice(0, 64), text, signal);
+      }),
     handleBoardLoadFailure(boardId: string, error: unknown) {
       const unavailable =
         error instanceof StudioMcpRequestError && (error.status === 403 || error.status === 404);

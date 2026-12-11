@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type {
   CatalogHtmlPageActions,
+  CatalogDocumentActions,
   CatalogWorkbookActions,
   CatalogManagementService,
   CatalogWorkItem,
@@ -30,6 +31,7 @@ interface RecycleActionsOptions {
   readonly management: CatalogManagementService;
   readonly htmlPages?: CatalogHtmlPageActions;
   readonly workbooks?: CatalogWorkbookActions;
+  readonly documents?: CatalogDocumentActions;
   readonly createCommandId: () => string;
   readonly refresh: (removedIds?: readonly string[]) => void;
 }
@@ -50,6 +52,7 @@ export function useRecycleBinActions({
   management,
   htmlPages,
   workbooks,
+  documents,
   createCommandId,
   refresh,
 }: RecycleActionsOptions) {
@@ -71,7 +74,7 @@ export function useRecycleBinActions({
       pending.current?.abort();
       pending.current = undefined;
     },
-    [management, htmlPages, workbooks],
+    [management, htmlPages, workbooks, documents],
   );
 
   function run(nextActivity: RecycleActivity, execute: (signal: AbortSignal) => Promise<void>) {
@@ -140,6 +143,7 @@ export function useRecycleBinActions({
         Boolean(htmlPages),
         signal,
         Boolean(workbooks),
+        Boolean(documents),
       );
       signal.throwIfAborted();
 
@@ -165,6 +169,7 @@ export function useRecycleBinActions({
         createCommandId,
         signal,
         workbooks,
+        documents,
       );
       signal.throwIfAborted();
 
@@ -191,7 +196,16 @@ export function useRecycleBinActions({
 
   async function restoreWork(target: RecycleTarget, commandId: string, signal: AbortSignal) {
     if (target.kind !== 'board') {
-      await manageRecycledDocument(htmlPages, target, commandId, 'restore', signal, workbooks);
+      await manageRecycledDocument(
+        htmlPages,
+        target,
+        commandId,
+        'restore',
+        signal,
+        workbooks,
+        documents,
+      );
+
       return;
     }
 

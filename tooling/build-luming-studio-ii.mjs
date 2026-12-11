@@ -131,6 +131,8 @@ async function verifyAppTools(client) {
     'artifact_share',
     'artifact_suggest',
     'artifact_tag_list',
+    'document_read',
+    'document_write',
     'folder_list',
     'folder_manage',
     'html_page_manage',
@@ -139,6 +141,7 @@ async function verifyAppTools(client) {
     'project_sync',
     'purpose_manage',
     'studio_app_request',
+    'studio_mentions',
     'studio_open',
     'tag_manage',
     'workbook_export',
@@ -147,10 +150,22 @@ async function verifyAppTools(client) {
   ];
   assert.deepEqual(tools.map(({ name }) => name).sort(), expectedTools);
   const projectInputs = {
-    artifact_context: ['boardId', 'workbookId', 'sheetId', 'address', 'revision'],
+    artifact_context: [
+      'boardId',
+      'workbookId',
+      'sheetId',
+      'address',
+      'documentId',
+      'sectionId',
+      'blockIds',
+      'revision',
+    ],
     artifact_list: ['projectId', 'purposeIds', 'tagFilter', 'kinds'],
     artifact_tag_list: ['projectId', 'workKind', 'workId', 'pageSize', 'offset'],
     artifact_manage: ['projectId', 'hostRef', 'purposeNames', 'tagIds'],
+    document_read: ['action', 'documentId', 'revision'],
+    document_write: ['action', 'title', 'blocks', 'expectedRevision', 'commandId'],
+    studio_mentions: ['query'],
     folder_list: ['projectId', 'trashed', 'cursor', 'includeWorkbooks'],
     folder_manage: ['action', 'projectId', 'recursive', 'expectedVersion', 'batchId'],
     html_page_manage: ['action', 'projectId', 'hostRef', 'purposeNames', 'tagIds'],
@@ -1008,7 +1023,9 @@ async function protocolSmoke(client, dataRoot, install) {
   const rpc = createAppRpc(client, sessionId);
   await verifyWorkbenchWorks(rpc, closed, pageId, pageSource);
   await verifyFolderPurge(client, rpc, closed.folderId);
+  const document = await verifyDocumentModelTools(client);
   const workbook = await verifyWorkbookModelTools(client);
+  await verifyComposerMentions(client, document, workbook);
   await verifyWorkbookPanel(rpc, workbook);
   const boardId = await verifyBoardRoundtrip(client, sessionId, rpc);
   await verifyFolderRoundtrip(client, rpc, boardId);
@@ -1023,6 +1040,67 @@ async function protocolSmoke(client, dataRoot, install) {
   });
 
   return boardId;
+}
+
+async function verifyDocumentModelTools(client) {
+  const created = await client.callTool({
+    name: 'document_write',
+    arguments: {
+      action: 'create',
+      title: '通讯协议手册（打包验证）',
+      commandId: 'packaged-document-create',
+      blocks: [
+        { kind: 'heading', id: 'retry', level: 1, text: '重试' },
+        { kind: 'text', id: 'retain-input', markdown: '失败后保留输入。' },
+        { kind: 'heading', id: 'reset', level: 1, text: '重置' },
+      ],
+    },
+  });
+  assert.equal(created.structuredContent?.ok, true);
+  const { documentId, revision } = created.structuredContent.data;
+  assert.ok(documentId);
+  const read = await client.callTool({
+    name: 'artifact_context',
+    arguments: { documentId, revision, sectionId: 'retry' },
+  });
+  assert.equal(read.isError, undefined);
+  assert.equal(read.content[0]?.type, 'text');
+  assert.match(read.content[0].text, /失败后保留输入/u);
+  assert.doesNotMatch(read.content[0].text, /重置/u);
+  return { documentId, revision };
+}
+
+async function verifyComposerMentions(client, document, workbook) {
+  assert.equal(
+    client.getServerCapabilities()?.extensions?.['openai/mentions']?.searchTool,
+    'studio_mentions',
+  );
+  const result = await client.callTool({
+    name: 'studio_mentions',
+    arguments: { query: '通讯协议' },
+  });
+  const documentUri = `studio://works/document/${document.documentId}/${document.revision}`;
+  const workbookUri = `studio://works/workbook/${workbook.workbookId}/${workbook.revision}`;
+  assert.deepEqual(result.content, []);
+  assert.deepEqual(
+    result.structuredContent?.items.map(({ uri }) => uri).sort(),
+    [documentUri, workbookUri].sort(),
+  );
+  assert.doesNotMatch(JSON.stringify(result.structuredContent), /失败后保留输入|新说明/u);
+  const [documentReference, workbookReference] = await Promise.all([
+    client.readResource({ uri: documentUri }),
+    client.readResource({ uri: workbookUri }),
+  ]);
+  assert.deepEqual(
+    documentReference.contents.map(({ uri }) => uri),
+    [documentUri],
+  );
+  assert.deepEqual(
+    workbookReference.contents.map(({ uri }) => uri),
+    [workbookUri],
+  );
+  assert.ok(documentReference.contents[0]?.text.includes(JSON.stringify(document)));
+  assert.ok(workbookReference.contents[0]?.text.includes(JSON.stringify(workbook.workbookId)));
 }
 
 async function verifyWorkbookModelTools(client) {
@@ -1128,7 +1206,6 @@ async function verifyWorkbookPanel(rpc, { workbookId, revision, sheets }) {
     history.revisions.map((entry) => entry.revision),
     [saved.revision, 0n],
   );
-
 }
 
 async function verifyClosedWorkbenchHtmlPage(client, folderId) {

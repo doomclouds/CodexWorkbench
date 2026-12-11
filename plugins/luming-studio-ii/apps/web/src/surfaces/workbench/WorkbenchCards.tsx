@@ -3,6 +3,7 @@ import { useId, useState, type DragEvent, type KeyboardEvent, type ReactNode } f
 import {
   Copy,
   FileCode2,
+  FileText,
   Table2,
   FolderInput,
   MoreHorizontal,
@@ -18,6 +19,7 @@ import type {
   CatalogWork,
   CatalogWorkbookSummary,
 } from '../../data/catalog/index.js';
+import { DocumentCover } from '../../ui/base/index.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import { TagDot } from './WorkbenchTags.js';
 import type { WorkbenchLayout } from './preferences.js';
@@ -123,12 +125,14 @@ export function NewWorkCards({
   onCreateBoard,
   onCreateHtml,
   onCreateBook,
+  onCreateDoc,
 }: {
   readonly disabled: boolean;
   readonly inFolder?: boolean;
   readonly onCreateBoard: () => void;
   readonly onCreateHtml?: () => void;
   readonly onCreateBook?: () => void;
+  readonly onCreateDoc?: () => void;
 }) {
   const location = inFolder ? '在当前文件夹' : '';
 
@@ -162,6 +166,16 @@ export function NewWorkCards({
             kind="workbook"
             icon={<Table2 size={31} strokeWidth={1.55} />}
             onCreate={onCreateBook}
+          />
+        )}
+        {onCreateDoc && (
+          <NewWorkCard
+            disabled={disabled}
+            label={location + '新建文档'}
+            title="文档"
+            kind="document"
+            icon={<FileText size={31} strokeWidth={1.55} />}
+            onCreate={onCreateDoc}
           />
         )}
       </div>
@@ -356,7 +370,7 @@ function WorkCardMenu({
 
 function WorkbookPreview({ preview }: { readonly preview: CatalogWorkbookSummary['preview'] }) {
   return (
-    <div className="studio-workbench-preview studio-workbench-workbook-preview" aria-hidden="true">
+    <div className="studio-workbench-preview" aria-hidden="true">
       {preview ? (
         <div className="studio-workbench-workbook-sample">
           <div className="studio-workbench-workbook-sheet">{preview.sheetName}</div>
@@ -394,6 +408,13 @@ function WorkPreview({
   }
   if (work.kind === 'workbook') {
     return <WorkbookPreview preview={work.workbook.preview} />;
+  }
+  if (work.kind === 'document') {
+    return (
+      <div className="studio-workbench-preview" aria-hidden="true">
+        <DocumentCover title={work.documentEntry.title} lines={work.documentEntry.preview?.lines} />
+      </div>
+    );
   }
 
   return (
@@ -472,8 +493,9 @@ const workOpenLabels = {
   board: '打开白板：',
   htmlPage: '打开 HTML 页面：',
   workbook: '打开表格工作簿：',
+  document: '打开文档：',
 };
-const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2 };
+const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2, document: FileText };
 
 function WorkCardOpen({
   work,

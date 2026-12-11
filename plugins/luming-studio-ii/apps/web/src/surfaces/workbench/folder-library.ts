@@ -56,6 +56,7 @@ async function readPages(
   signal: AbortSignal,
   includeHtmlPages: boolean,
   includeWorkbooks: boolean,
+  includeDocuments: boolean,
 ) {
   let offset = mode === 'append' ? previous?.nextOffset : undefined;
   const minimum = mode === 'refresh' ? (previous?.items.length ?? 0) : 0;
@@ -69,6 +70,7 @@ async function readPages(
         offset,
         ...(includeHtmlPages && { includeHtmlPages }),
         ...(includeWorkbooks && { includeWorkbooks }),
+        ...(includeDocuments && { includeDocuments }),
       },
       signal,
     );
@@ -88,6 +90,7 @@ export function createFolderLibrary(
   service: CatalogFolderService,
   includeHtmlPages = false,
   includeWorkbooks = false,
+  includeDocuments = false,
 ) {
   const branches = new Map<FolderId, Branch>();
   const listeners = new Set<() => void>();
@@ -133,7 +136,16 @@ export function createFolderLibrary(
       removed: branch.contents.removed,
     });
 
-    readPages(service, folderId, previous, mode, signal, includeHtmlPages, includeWorkbooks)
+    readPages(
+      service,
+      folderId,
+      previous,
+      mode,
+      signal,
+      includeHtmlPages,
+      includeWorkbooks,
+      includeDocuments,
+    )
       .then((page) => {
         if (!signal.aborted) {
           branch.path = page.path;

@@ -6,7 +6,7 @@ const tagColorColumn = "color TEXT NOT NULL DEFAULT '" + defaultTagColor + "'";
 const workPurposesSchema = `
   CREATE TABLE IF NOT EXISTS catalog_work_purposes (
     actor_id TEXT NOT NULL, project_id TEXT NOT NULL, purpose_id TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK(kind IN ('board','htmlPage','workbook')), work_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('board','htmlPage','workbook','document')), work_id TEXT NOT NULL,
     PRIMARY KEY(actor_id,project_id,purpose_id,kind,work_id),
     FOREIGN KEY(actor_id,project_id,purpose_id) REFERENCES catalog_purposes(actor_id,project_id,purpose_id)
   ) STRICT;
@@ -50,7 +50,7 @@ export function migrateLibraryPlacement(db: SqliteConnection): void {
     .prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name='catalog_work_purposes'")
     .get()?.sql;
 
-  if (typeof schema === 'string' && !schema.includes("'workbook'")) {
+  if (typeof schema === 'string' && !schema.includes("'document'")) {
     db.exec(`
       ALTER TABLE catalog_work_purposes RENAME TO catalog_work_purposes_previous;
       DROP INDEX IF EXISTS work_purposes_by_project_work;

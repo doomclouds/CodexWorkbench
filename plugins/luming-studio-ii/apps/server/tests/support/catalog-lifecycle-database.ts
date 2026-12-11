@@ -188,3 +188,14 @@ export function removeWorkbookCardPreviewTable(path: string): void {
     database.close();
   }
 }
+
+export function removeDocumentPreviewColumn(path: string): void {
+  const database = openSqliteDatabase(path);
+  try {
+    database.write((connection) =>
+      connection.exec('ALTER TABLE documents DROP COLUMN preview_json'),
+    );
+  } finally {
+    database.close();
+  }
+}

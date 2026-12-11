@@ -5,7 +5,14 @@ import { sourceRoot } from './project-paths.mjs';
 
 export const pageRegistryFile = resolve(sourceRoot, 'app/routes.ts');
 const pageImport = /^\.\.\/pages\/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\/index\.js$/u;
-const pageModules = new Set(['workbench', 'whiteboard', 'html-page', 'workbook', 'recycle-bin']);
+const pageModules = new Set([
+  'workbench',
+  'whiteboard',
+  'html-page',
+  'workbook',
+  'document',
+  'recycle-bin',
+]);
 let previousSource;
 let previousEntries;
 

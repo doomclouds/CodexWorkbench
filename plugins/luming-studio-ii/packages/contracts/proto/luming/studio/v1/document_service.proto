@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package luming.studio.v1;
+
+import "luming/studio/v1/board_catalog_service.proto";
+
+service DocumentService {
+  rpc CreateDocument(CreateDocumentRequest) returns (CreateDocumentResponse);
+  rpc ReadDocument(ReadDocumentRequest) returns (ReadDocumentResponse);
+  rpc UpdateDocument(UpdateDocumentRequest) returns (UpdateDocumentResponse);
+  rpc ManageDocument(ManageDocumentRequest) returns (ManageDocumentResponse);
+  rpc ListDocumentRevisions(ListDocumentRevisionsRequest) returns (ListDocumentRevisionsResponse);
+  rpc ExportDocument(ExportDocumentRequest) returns (ExportDocumentResponse);
+}
+
+message DocumentSnapshot {
+  CatalogDocumentSummary entry = 1;
+  optional uint64 revision = 2;
+  string blocks_json = 3;
+}
+
+message CreateDocumentRequest {
+  string command_id = 1;
+  string title = 2;
+  optional string folder_id = 3;
+  optional string project_id = 4;
+  CatalogHostProjectRef host_ref = 5;
+  optional string blocks_json = 6;
+}
+
+message CreateDocumentResponse {
+  DocumentSnapshot document = 1;
+}
+
+message ReadDocumentRequest {
+  string document_id = 1;
+  optional uint64 revision = 2;
+}
+
+message ReadDocumentResponse {
+  DocumentSnapshot document = 1;
+}
+
+message UpdateDocumentRequest {
+  string document_id = 1;
+  string command_id = 2;
+  optional uint64 expected_revision = 3;
+  string blocks_json = 4;
+}
+
+message UpdateDocumentResponse {
+  DocumentSnapshot document = 1;
+}
+
+enum DocumentLifecycleAction {
+  DOCUMENT_LIFECYCLE_ACTION_UNSPECIFIED = 0;
+  DOCUMENT_LIFECYCLE_ACTION_TRASH = 1;
+  DOCUMENT_LIFECYCLE_ACTION_RESTORE = 2;
+  DOCUMENT_LIFECYCLE_ACTION_PURGE = 3;
+}
+
+message MoveDocument {
+  optional string folder_id = 1;
+  optional string project_id = 2;
+}
+
+message ManageDocumentRequest {
+  string document_id = 1;
+  string command_id = 2;
+  optional uint64 expected_entry_version = 3;
+  oneof operation {
+    string title = 4;
+    bool pinned = 5;
+    MoveDocument move = 6;
+    DocumentLifecycleAction lifecycle = 7;
+  }
+}
+
+message ManageDocumentResponse {
+  CatalogDocumentSummary entry = 1;
+}
+
+message ListDocumentRevisionsRequest {
+  string document_id = 1;
+  optional uint64 before_revision = 2;
+  uint32 page_size = 3;
+}
+
+message DocumentRevisionSummary {
+  optional uint64 revision = 1;
+  uint64 updated_at_millis = 2;
+}
+
+message ListDocumentRevisionsResponse {
+  repeated DocumentRevisionSummary revisions = 1;
+  optional uint64 next_before_revision = 2;
+}
+
+enum DocumentExportFormat {
+  DOCUMENT_EXPORT_FORMAT_UNSPECIFIED = 0;
+  DOCUMENT_EXPORT_FORMAT_DOCX = 1;
+  DOCUMENT_EXPORT_FORMAT_MARKDOWN = 2;
+  DOCUMENT_EXPORT_FORMAT_HTML = 3;
+}
+
+message ExportDocumentRequest {
+  string document_id = 1;
+  optional uint64 revision = 2;
+  DocumentExportFormat format = 3;
+}
+
+message ExportDocumentResponse {
+  string filename = 1;
+  bytes content = 2;
+  string content_type = 3;
+}

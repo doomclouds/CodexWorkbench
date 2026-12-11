@@ -5,6 +5,7 @@ export type { StudioLocation } from '../navigation/index.js';
 
 const boardParameter = 'board';
 const workbookParameter = 'workbook';
+const documentParameter = 'document';
 const htmlPageParameter = 'page';
 const invitationParameter = 'invite';
 const viewParameter = 'view';
@@ -59,6 +60,7 @@ export function replaceStudioGuestLocation(boardId?: string): void {
   url.searchParams.delete(boardParameter);
   url.searchParams.delete(htmlPageParameter);
   url.searchParams.delete(workbookParameter);
+  url.searchParams.delete(documentParameter);
   url.searchParams.delete(viewParameter);
   url.hash = '';
   if (boardId) {
@@ -84,7 +86,12 @@ export function readStudioLocation(): StudioLocation {
   }
 
   const workbookId = query.get(workbookParameter)?.trim();
-  return workbookId ? { kind: 'workbook', workbookId } : { kind: 'workbench' };
+  if (workbookId) {
+    return { kind: 'workbook', workbookId };
+  }
+
+  const documentId = query.get(documentParameter)?.trim();
+  return documentId ? { kind: 'document', documentId } : { kind: 'workbench' };
 }
 
 export function createCommandId(): string {
@@ -103,6 +110,25 @@ export async function readDocumentImageFile(file: File): Promise<Uint8Array> {
   }
 
   return new Uint8Array(await file.arrayBuffer());
+}
+
+export async function readDocumentRasterImage(file: File, maximumBytes: number) {
+  const { type: mimeType } = file;
+  if (mimeType !== 'image/png' && mimeType !== 'image/jpeg') {
+    throw new Error('文档图片格式需为 PNG 或 JPEG。');
+  }
+  if (!file.size || file.size > maximumBytes) {
+    throw new Error('文档图片大小不得超过 ' + Math.floor(maximumBytes / 1024) + ' KiB。');
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const chunkSize = 8192;
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+
+  return { mimeType, base64: btoa(binary) } as const;
 }
 
 async function readArchivedAsset(
@@ -152,12 +178,16 @@ export function writeStudioLocation(location: StudioLocation) {
   url.searchParams.delete(boardParameter);
   url.searchParams.delete(htmlPageParameter);
   url.searchParams.delete(workbookParameter);
+  url.searchParams.delete(documentParameter);
   url.searchParams.delete(viewParameter);
   if (location.kind === 'whiteboard') {
     url.searchParams.set(boardParameter, location.boardId);
   }
   if (location.kind === 'workbook') {
     url.searchParams.set(workbookParameter, location.workbookId);
+  }
+  if (location.kind === 'document') {
+    url.searchParams.set(documentParameter, location.documentId);
   }
   if (location.kind === 'html-page') {
     url.searchParams.set(htmlPageParameter, location.pageId);

@@ -11,6 +11,7 @@ import {
   Check,
   Clock3,
   FileCode2,
+  FileText,
   Folder,
   Import,
   LayoutGrid,
@@ -31,6 +32,7 @@ import type { CatalogWork } from '../../data/catalog/index.js';
 import { WorkbenchTagMenu, type WorkbenchTagOptions } from './WorkbenchFilters.js';
 import { WorkbenchMenu } from './WorkbenchMenu.js';
 import type { WorkbenchPreferences } from './preferences.js';
+import { workKindIcons } from './work.js';
 
 export type WorkbenchScope = 'all' | 'recent' | 'pinned';
 
@@ -60,6 +62,7 @@ interface WorkbenchToolbarProps {
   readonly onCreate: () => void;
   readonly onCreateHtml?: () => void;
   readonly onCreateBook?: () => void;
+  readonly onCreateDoc?: () => void;
   readonly onImport?: () => void;
   readonly onUnassigned?: () => void;
   readonly onGlobal?: () => void;
@@ -79,10 +82,11 @@ const scopeOptions = [
   { scope: 'pinned', label: '已固定', icon: Pin },
 ] as const;
 const formatOptions = [
-  { kind: undefined, label: '全部形式', icon: Folder },
-  { kind: 'board', label: '仅白板', icon: Share2 },
-  { kind: 'htmlPage', label: '仅 HTML 页面', icon: FileCode2 },
-  { kind: 'workbook', label: '仅表格工作簿', icon: Table2 },
+  { kind: undefined, label: '全部形式' },
+  { kind: 'board', label: '仅白板' },
+  { kind: 'htmlPage', label: '仅 HTML 页面' },
+  { kind: 'workbook', label: '仅表格工作簿' },
+  { kind: 'document', label: '仅文档' },
 ] as const;
 const unsupported = '当前阶段暂不支持';
 
@@ -121,6 +125,7 @@ export function WorkbenchToolbar({
   onCreate,
   onCreateHtml,
   onCreateBook,
+  onCreateDoc,
   onImport,
   onOpenTrash,
   onUnassigned,
@@ -223,6 +228,11 @@ export function WorkbenchToolbar({
     onCreateBook?.();
   }
 
+  function handleCreateDocument() {
+    closeMenu();
+    onCreateDoc?.();
+  }
+
   function handleImport() {
     onImport?.();
     finishMenuAction();
@@ -279,18 +289,25 @@ export function WorkbenchToolbar({
         <div className="studio-workbench-menu-rule" role="separator" />
         {formatOptions
           .filter((option) => option.kind !== 'workbook' || onCreateBook)
-          .map(({ kind, label, icon: Icon }) => {
+          .filter((option) => option.kind !== 'document' || onCreateDoc)
+          .map(({ kind, label }) => {
             const checked = format.kind === kind;
+            const Icon = kind ? workKindIcons[kind] : Folder;
 
             return (
               <button
                 type="button"
                 role="menuitemradio"
+                data-work-kind={kind}
                 aria-checked={checked}
                 key={label}
                 onClick={() => chooseFormat(kind)}
               >
-                <Icon size={16} />
+                <Icon
+                  className={kind ? 'studio-work-type-icon' : undefined}
+                  size={16}
+                  aria-hidden="true"
+                />
                 <span>{label}</span>
                 {checked && <Check size={14} />}
               </button>
@@ -447,20 +464,22 @@ export function WorkbenchToolbar({
           <button
             type="button"
             role="menuitem"
+            data-work-kind="board"
             disabled={createBlocked}
             onClick={handleCreateBoard}
           >
-            <Share2 size={16} />
+            <Share2 className="studio-work-type-icon" size={16} aria-hidden="true" />
             <span>白板</span>
           </button>
           {onCreateHtml && (
             <button
               type="button"
               role="menuitem"
+              data-work-kind="htmlPage"
               disabled={createBlocked}
               onClick={handleCreateHtmlPage}
             >
-              <FileCode2 size={16} />
+              <FileCode2 className="studio-work-type-icon" size={16} aria-hidden="true" />
               <span>HTML 页面</span>
             </button>
           )}
@@ -468,11 +487,24 @@ export function WorkbenchToolbar({
             <button
               type="button"
               role="menuitem"
+              data-work-kind="workbook"
               disabled={createBlocked}
               onClick={handleCreateWorkbook}
             >
-              <Table2 size={16} />
+              <Table2 className="studio-work-type-icon" size={16} aria-hidden="true" />
               <span>表格工作簿</span>
+            </button>
+          )}
+          {onCreateDoc && (
+            <button
+              type="button"
+              role="menuitem"
+              data-work-kind="document"
+              disabled={createBlocked}
+              onClick={handleCreateDocument}
+            >
+              <FileText className="studio-work-type-icon" size={16} aria-hidden="true" />
+              <span>文档</span>
             </button>
           )}
           <div className="studio-workbench-menu-rule" role="separator" />

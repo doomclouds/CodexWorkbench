@@ -30,6 +30,8 @@ const htmlPageRpc =
   /^\/luming\.studio\.v1\.HtmlPageService\/(?:CreateHtmlPage|GetHtmlPage|SaveHtmlPage|ManageHtmlPage|ListHtmlPageRevisions|GetHtmlPageThumbnail)$/u;
 const workbookRpc =
   /^\/luming\.studio\.v1\.WorkbookService\/(?:CreateWorkbook|GetWorkbook|ListWorkbookRevisions|ReadWorkbookRange|UpdateWorkbook|ManageWorkbook|ExportWorkbook)$/u;
+const documentRpc =
+  /^\/luming\.studio\.v1\.DocumentService\/(?:CreateDocument|ReadDocument|UpdateDocument|ManageDocument|ListDocumentRevisions|ExportDocument)$/u;
 const hopHeaders = [
   "connection",
   "keep-alive",
@@ -277,7 +279,8 @@ export function allowedRoute({ pathname }, method) {
   }
 
   return (
-    method === "POST" && [studioRpc, htmlPageRpc, workbookRpc].some((route) => route.test(pathname))
+    method === "POST" &&
+    [studioRpc, htmlPageRpc, workbookRpc, documentRpc].some((route) => route.test(pathname))
   );
 }
 
@@ -569,6 +572,13 @@ export async function launchStudio(edition, { agentSuggestions = false, managed 
       }
 
       return service.callTool(name, input);
+    },
+    callRawTool(name, input) {
+      if (!service?.rawTool || closing || restarting) {
+        throw new Error("The isolated Studio MCP fixture is unavailable.");
+      }
+
+      return service.rawTool(name, input);
     },
     mcpPanel() {
       if (!service?.panel || closing || restarting) {

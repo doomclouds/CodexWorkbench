@@ -9,6 +9,7 @@ import { localResolver, projectPath, serverRoot } from './project-paths.mjs';
 const whiteboard = 'src/modules/whiteboard/';
 const catalog = 'src/modules/catalog/';
 const htmlPages = 'src/modules/html-pages/';
+const documents = 'src/modules/documents/';
 const workbooks = 'src/modules/workbooks/';
 const archives = 'src/modules/archives/';
 const feedback = 'src/modules/feedback/';
@@ -20,6 +21,7 @@ const adapterLayers = [
   ['catalog', 'catalog-adapters'],
   ['html-pages', 'html-pages-adapters'],
   ['workbooks', 'workbooks-adapters'],
+  ['documents', 'documents-adapters'],
   ['archives', 'archives-adapters'],
   ['feedback', 'feedback-adapters'],
   ['sharing', 'sharing-adapters'],
@@ -56,6 +58,9 @@ const layers = new Map([
   [workbooks + 'application/', 'workbooks-application'],
   [workbooks + 'domain/', 'workbooks-domain'],
   [workbooks + 'ports/', 'workbooks-ports'],
+  [documents + 'domain/', 'documents-domain'],
+  [documents + 'application/', 'documents-application'],
+  [documents + 'ports/', 'documents-ports'],
   [archives + 'application/', 'archives-application'],
   [archives + 'domain/', 'archives-domain'],
   [archives + 'ports/', 'archives-ports'],
@@ -94,6 +99,9 @@ const entries = new Map([
   ['workbooks-application', workbooks + 'application/index'],
   ['workbooks-domain', workbooks + 'domain/index'],
   ['workbooks-ports', workbooks + 'ports/index'],
+  ['documents-domain', documents + 'domain/index'],
+  ['documents-application', documents + 'application/index'],
+  ['documents-ports', documents + 'ports/index'],
   ['archives-application', archives + 'application/index'],
   ['archives-domain', archives + 'domain/index'],
   ['archives-ports', archives + 'ports/index'],
@@ -120,6 +128,7 @@ const dependencies = new Map([
       'catalog-application',
       'html-pages-application',
       'workbooks-application',
+      'documents-application',
       'archives-application',
       'feedback-application',
       'sharing-application',
@@ -128,6 +137,7 @@ const dependencies = new Map([
       'catalog-adapters',
       'html-pages-adapters',
       'workbooks-adapters',
+      'documents-adapters',
       'archives-adapters',
       'feedback-adapters',
       'sharing-adapters',
@@ -143,6 +153,7 @@ const dependencies = new Map([
       'catalog-application',
       'html-pages-application',
       'workbooks-application',
+      'documents-application',
       'archives-application',
       'feedback-application',
       'sharing-application',
@@ -165,6 +176,9 @@ const dependencies = new Map([
   ['html-pages-adapters', ['html-pages-ports', 'platform', 'library-placement']],
   ['workbooks-application', ['workbooks-domain', 'workbooks-ports']],
   ['workbooks-ports', ['workbooks-domain']],
+  ['documents-application', ['documents-domain', 'documents-ports']],
+  ['documents-ports', ['documents-domain']],
+  ['documents-adapters', ['documents-domain', 'documents-ports', 'platform', 'library-placement']],
   ['workbooks-adapters', ['workbooks-domain', 'workbooks-ports', 'platform', 'library-placement']],
   ['archives-application', ['archives-domain', 'archives-ports']],
   ['archives-ports', ['archives-domain']],
@@ -203,8 +217,11 @@ const dependencies = new Map([
       'html-pages-domain',
       'html-pages-ports',
       'workbooks-application',
+      'documents-application',
       'workbooks-domain',
       'workbooks-ports',
+      'documents-ports',
+      'documents-domain',
       'archives-application',
       'archives-domain',
       'archives-ports',
@@ -241,6 +258,7 @@ const portLayers = new Set([
   'catalog-ports',
   'html-pages-ports',
   'workbooks-ports',
+  'documents-ports',
   'archives-ports',
   'feedback-ports',
   'sharing-ports',
@@ -263,12 +281,29 @@ const ownerLibraries = new Map([
     '@codexworkbench/luming-studio-ii-contracts/html-pages/preview',
     (_layer, from) => from === thumbnailRenderer,
   ],
+  [
+    '@codexworkbench/luming-studio-ii-contracts/svg-image',
+    (_, from) =>
+      from === whiteboard + 'domain/svg-image' || from === adapterRoot + 'documents/export-figure',
+  ],
+  [
+    '@codexworkbench/luming-studio-ii-contracts/raster-image',
+    (_, from) => from === whiteboard + 'domain/image-edits',
+  ],
+  [
+    '@codexworkbench/luming-studio-ii-contracts/documents/model',
+    (layer, from) =>
+      layer.startsWith('documents-') ||
+      testLayers.has(layer) ||
+      (layer === 'mcp' && mcpOperationProtocols.get(from)?.has(documentProtocol)),
+  ],
   [assetReferences, (layer) => assetReferenceOwners.has(layer)],
   ['@resvg/resvg-wasm', (_, from) => from.startsWith(pngRendererRoot)],
   ['zod', (layer, from) => layer === 'mcp' || from === adapterRoot + 'workbooks/storage'],
 ]);
 const catalogProtocol = '@codexworkbench/luming-studio-ii-contracts/catalog/service';
 const htmlPagesProtocol = '@codexworkbench/luming-studio-ii-contracts/html-pages/service';
+const documentProtocol = '@codexworkbench/luming-studio-ii-contracts/documents/service';
 const workbookProtocol = '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 const roomsProtocol = '@codexworkbench/luming-studio-ii-contracts/rooms/service';
 const roomStreamRoute = 'src/entrypoints/http/room-event-stream';
@@ -283,11 +318,13 @@ const mcpIntegrationTests = new Set([
   mcpContextTest,
   'tests/integration/mcp-artifact-tools.test',
   'tests/integration/mcp-artifact-list.test',
+  'tests/integration/mcp-composer-mentions.test',
   'tests/integration/mcp-artifact-manage.test',
   'tests/integration/mcp-artifact-share.test',
   'tests/integration/mcp-artifact-read.test',
   'tests/integration/mcp-html-page.test',
   'tests/integration/mcp-workbook.test',
+  'tests/integration/mcp-document.test',
 ]);
 const mcpTestLibraries = new Set([
   '@modelcontextprotocol/sdk/client/index.js',
@@ -317,6 +354,7 @@ const suggestionProtocol = '@codexworkbench/luming-studio-ii-contracts/suggestio
 const agentWriteProtocol = '@codexworkbench/luming-studio-ii-contracts/agent-write/service';
 const mcpCatalog = 'src/entrypoints/mcp/catalog/';
 const mcpOperationProtocols = new Map([
+  ['src/entrypoints/mcp/catalog/composer-mentions', new Set([documentProtocol, workbookProtocol])],
   [mcpActivity, new Set([roomsProtocol])],
   ['src/entrypoints/mcp/panel-view', new Set([roomsProtocol])],
   [mcpContext, new Set([historyProtocol, feedbackProtocol])],
@@ -327,6 +365,8 @@ const mcpOperationProtocols = new Map([
   ['src/entrypoints/mcp/artifact-feedback-tool', new Set([feedbackProtocol, suggestionProtocol])],
   ['src/entrypoints/mcp/artifact-export-tool', new Set([historyProtocol])],
   ['src/entrypoints/mcp/html-page-tool', new Set([htmlPagesProtocol])],
+  ['src/entrypoints/mcp/document-tool', new Set([documentProtocol])],
+  ['src/entrypoints/mcp/document-tool-context', new Set([documentProtocol])],
   ['src/entrypoints/mcp/workbook-tool', new Set([workbookProtocol])],
   ['src/entrypoints/mcp/workbook-tool-context', new Set([workbookProtocol])],
   ['src/entrypoints/mcp/workbook-tool-batch', new Set([workbookProtocol])],
@@ -343,6 +383,7 @@ const httpProtocols = new Set([
   catalogProtocol,
   htmlPagesProtocol,
   workbookProtocol,
+  documentProtocol,
   archiveProtocol,
   feedbackProtocol,
   sharingProtocol,
@@ -353,6 +394,7 @@ const httpProtocols = new Set([
 const mcpLibraries = new Set([
   '@modelcontextprotocol/sdk/server/mcp.js',
   '@modelcontextprotocol/sdk/server/stdio.js',
+  '@modelcontextprotocol/sdk/types.js',
   '@modelcontextprotocol/ext-apps/server',
   '@openai/mcp-extensions/server',
 ]);
@@ -412,7 +454,26 @@ const privateLibraries = new Map([
   ['proper-lockfile', new Set([mcpRuntime])],
   ['@fortune-sheet/formula-parser', new Set([workbooks + 'domain/formula'])],
   ['write-excel-file/universal-single-thread', new Set([adapterRoot + 'workbooks/xlsx'])],
-  ['fflate', new Set(['tests/integration/workbook-xlsx.test'])],
+  [
+    'fflate',
+    new Set([
+      'tests/integration/workbook-xlsx.test',
+      'tests/integration/document-export.test',
+      adapterRoot + 'documents/export',
+    ]),
+  ],
+  [
+    '@codexworkbench/luming-studio-ii-contracts/workbooks/address',
+    new Set([
+      'src/entrypoints/mcp/workbook-tool-address',
+      'src/entrypoints/mcp/workbook-tool',
+      'src/entrypoints/mcp/workbook-tool-context',
+      'src/entrypoints/mcp/workbook-tool-presentation',
+      'src/bootstrap/document-workbook-reference',
+    ]),
+  ],
+  ['docx', new Set([adapterRoot + 'documents/export-docx'])],
+  ['marked', new Set([adapterRoot + 'documents/export-content'])],
   [
     'parse5',
     new Set([
@@ -456,7 +517,10 @@ function allowsLocal(sourceLayer, targetPath, typeOnly, from) {
   if (sourceLayer === targetLayer) {
     return true;
   }
-  if (sourceLayer === 'html-pages-domain' && targetLayer === 'catalog-domain') {
+  if (
+    ['html-pages-domain', 'documents-domain'].includes(sourceLayer) &&
+    targetLayer === 'catalog-domain'
+  ) {
     return typeOnly && targetPath === entries.get(targetLayer);
   }
   if (targetLayer === 'scene-codec') {

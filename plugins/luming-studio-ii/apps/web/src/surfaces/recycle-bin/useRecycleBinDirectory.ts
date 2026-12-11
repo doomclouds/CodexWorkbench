@@ -32,6 +32,7 @@ export function useRecycleBinDirectory(
   initialQuery = '',
   includeHtmlPages = false,
   includeWorkbooks = false,
+  includeDocuments = false,
 ) {
   const [request, setRequest] = useState<DirectoryRequest>(() => ({ query: initialQuery }));
   const [snapshot, setSnapshot] = useState<DirectorySnapshot>({ works: [], status: 'loading' });
@@ -54,6 +55,7 @@ export function useRecycleBinDirectory(
               pageSize,
               cursor,
               ...(includeWorkbooks && { includeWorkbooks }),
+              ...(includeDocuments && { includeDocuments }),
             },
             signal,
           );
@@ -91,7 +93,7 @@ export function useRecycleBinDirectory(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [management, request, includeHtmlPages, includeWorkbooks]);
+  }, [management, request, includeHtmlPages, includeWorkbooks, includeDocuments]);
 
   function changeQuery(query: string) {
     if (query === request.query) {

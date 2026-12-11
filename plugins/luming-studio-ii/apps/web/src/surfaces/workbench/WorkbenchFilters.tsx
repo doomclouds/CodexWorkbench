@@ -1,5 +1,10 @@
 import { Check, Circle, CircleDot, Tag, X } from 'lucide-react';
-import type { CatalogPurpose, CatalogWork } from '../../data/catalog/index.js';
+import {
+  catalogWorkLabels,
+  type CatalogPurpose,
+  type CatalogWork,
+} from '../../data/catalog/index.js';
+import { workKindIcons } from './work.js';
 
 export interface WorkbenchTagOptions {
   readonly scopeName: string;
@@ -129,11 +134,19 @@ export function WorkbenchFilterConditions({
     return null;
   }
 
-  function condition(label: string, value: string, remove: () => void, key?: string) {
+  function condition(
+    label: string,
+    value: string,
+    remove: () => void,
+    options?: { readonly key?: string; readonly kind?: CatalogWork['kind'] },
+  ) {
+    const Icon = options?.kind ? workKindIcons[options.kind] : undefined;
+
     return (
       <button
-        key={key}
+        key={options?.key}
         type="button"
+        data-work-kind={options?.kind}
         aria-label={label}
         title={label}
         onClick={() => {
@@ -141,6 +154,7 @@ export function WorkbenchFilterConditions({
           restoreFocus();
         }}
       >
+        {Icon && <Icon className="studio-work-type-icon" size={14} aria-hidden="true" />}
         <span>{value}</span>
         <X size={12} />
       </button>
@@ -152,15 +166,12 @@ export function WorkbenchFilterConditions({
       {scopeName && <span className="studio-workbench-filter-scope">范围：{scopeName}</span>}
       {keyword && condition('清除关键词', keyword, clearQuery)}
       {workKind &&
-        condition('移除作品形式', workKind === 'board' ? '白板' : 'HTML 页面', clearWorkKind)}
+        condition('移除作品形式', catalogWorkLabels[workKind], clearWorkKind, { kind: workKind })}
       {tags.map((tag) => {
         const label = tagLabel(tag);
-        return condition(
-          '移除标签：' + label,
-          label,
-          () => removeTag(tag.purposeId),
-          tag.purposeId,
-        );
+        return condition('移除标签：' + label, label, () => removeTag(tag.purposeId), {
+          key: tag.purposeId,
+        });
       })}
       {tags.length > 1 && (
         <span className="studio-workbench-filter-scope">

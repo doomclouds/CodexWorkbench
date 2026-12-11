@@ -15,11 +15,9 @@
   box-sizing: border-box;
   min-width: 4px;
   min-height: 4px;
-  border: 2px solid #39785e;
-  background: rgb(61 163 124 / 12%);
-  box-shadow:
-    0 0 0 1px white,
-    inset 0 0 0 1px white;
+  border: 2px solid var(--studio-pick-border);
+  background: var(--studio-pick-fill);
+  box-shadow: var(--studio-pick-ring);
   pointer-events: none;
 }
 .html-context-hint,
@@ -28,8 +26,8 @@
   z-index: 2;
   pointer-events: none;
   border-radius: 0.5rem;
-  color: #fff;
-  background: #26352e;
+  color: var(--studio-pick-label-ink);
+  background: var(--studio-pick-label-bg);
   padding: 0.4rem 0.65rem;
   max-width: min(240px, 90vw);
   box-sizing: border-box;

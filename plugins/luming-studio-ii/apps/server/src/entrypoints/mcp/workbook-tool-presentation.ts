@@ -1,10 +1,14 @@
+import {
+  cellAddress,
+  rangeAddress,
+  type AddressBounds,
+} from '@codexworkbench/luming-studio-ii-contracts/workbooks/address';
 import type {
   WorkbookChart,
   WorkbookSheetSummary,
 } from '@codexworkbench/luming-studio-ii-contracts/workbooks/service';
 import { z } from 'zod';
 import { tooLarge } from './errors.js';
-import { cellAddress, rangeAddress, type AddressBounds } from './workbook-tool-address.js';
 import { workbookChartTypeName } from './workbook-tool-batch.js';
 
 const nativeNumber = z.union([z.number(), z.string().regex(/^\d+$/u)]).transform(Number);

@@ -2669,7 +2669,7 @@ var stickerCatalog = definitions.map(
   })
 );
 
-// src/modules/whiteboard/domain/svg-image.ts
+// ../../packages/contracts/src/svg-image.ts
 var maximumElements = 4096;
 var maximumAttributes = 256;
 var maximumDepth = 128;
@@ -2867,16 +2867,21 @@ function readSafeSvgImage(bytes) {
   const xlink = !root.attributes.has("xmlns:xlink") && source.includes("xlink:href") ? ` xmlns:xlink="${xlinkNamespace}"` : "";
   const start = `<svg xmlns="${namespace2}" width="${size.width}" height="${size.height}"${xlink}${extra}`;
   const markup = start + (root.empty ? "/>" : ">") + source.slice(root.end);
-  const validDimensions = ["width", "height"].every((name) => {
+  const validDimensions2 = ["width", "height"].every((name) => {
     const value = root.attributes.get(name)?.trim();
     return value === void 0 || absoluteDimension.test(value);
   });
-  const canKeepOriginalDimensions = root.attributes.has("xmlns") && !xlink && validDimensions;
+  const canKeepOriginalDimensions = root.attributes.has("xmlns") && !xlink && validDimensions2;
   return {
     markup,
     size,
     originalDimensionsMarkup: canKeepOriginalDimensions ? source.trim() : void 0
   };
+}
+
+// src/modules/whiteboard/domain/svg-image.ts
+function readSafeSvgImage2(bytes) {
+  return readSafeSvgImage(bytes);
 }
 
 // src/modules/whiteboard/domain/export-svg-content.ts
@@ -2937,13 +2942,15 @@ var encoder3 = new TextEncoder();
 // src/modules/whiteboard/domain/object-content-edits-media.ts
 var maxStickerFallbackLength = 64 * 1024;
 
+// ../../packages/contracts/src/raster-image.ts
+var maximumPixels2 = 32 * 1024 * 1024;
+
 // src/modules/whiteboard/domain/gif-image.ts
 var maximumFramePixels = 256 * 1024 * 1024;
 
 // src/modules/whiteboard/domain/image-edits.ts
 var unsafeName = new RegExp("[/\\\\]|\\p{Cc}|^[A-Za-z]:", "u");
 var maximumBoardImageBytes = 20 * 1024 * 1024;
-var maximumPixels2 = 32 * 1024 * 1024;
 
 // src/modules/whiteboard/domain/video-webm.ts
 var decoder = new TextDecoder();
@@ -2981,7 +2988,7 @@ var maxRestorePayloadBytes = 32n * 1024n * 1024n;
 
 // src/modules/whiteboard/application/index.ts
 function readWhiteboardSvgImage(source) {
-  return readSafeSvgImage(new TextEncoder().encode(source));
+  return readSafeSvgImage2(new TextEncoder().encode(source));
 }
 var maxPayloadPageBytes = 512 * 1024;
 

@@ -1,0 +1,57 @@
+.studio-ui-document-cover {
+  position: absolute;
+  inset-block: 13px;
+  inset-inline: 10%;
+  display: block;
+  box-sizing: border-box;
+  max-inline-size: 230px;
+  margin-inline: auto;
+  overflow: hidden;
+  padding: 12px 14px;
+  border: 1px solid #d8dce3;
+  border-radius: 6px;
+  background: #f5f5f5;
+  box-shadow: 0 2px 8px #1118271a;
+  color: #2d3142;
+  font:
+    11px/1.45 system-ui,
+    sans-serif;
+  text-align: start;
+}
+
+.studio-ui-document-cover__title {
+  display: block;
+  overflow: hidden;
+  padding-block-end: 5px;
+  margin-block-end: 5px;
+  border-block-end: 1px solid #d8dce3;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-ui-document-cover__line {
+  display: block;
+  overflow: hidden;
+  margin-block-end: 3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-ui-document-cover__line[data-kind='heading'] {
+  font-weight: 700;
+}
+
+.studio-ui-document-cover__line[data-kind='table'] {
+  padding-inline: 4px;
+  border: 1px solid #dbe4ee;
+  background: #e9eef4;
+  color: #345d86;
+}
+
+.studio-ui-document-cover__line[data-kind='figure'],
+.studio-ui-document-cover__empty {
+  color: #4f5d75;
+}

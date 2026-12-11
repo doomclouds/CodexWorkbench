@@ -5,7 +5,14 @@ export function catalogWorkSummary(work: CatalogWork) {
     return work.board;
   }
 
-  return work.kind === 'htmlPage' ? work.page : work.workbook;
+  switch (work.kind) {
+    case 'htmlPage':
+      return work.page;
+    case 'workbook':
+      return work.workbook;
+    case 'document':
+      return work.documentEntry;
+  }
 }
 
 export function catalogWorkId(work: CatalogWork) {
@@ -14,8 +21,14 @@ export function catalogWorkId(work: CatalogWork) {
   if ('boardId' in entry) {
     return entry.boardId;
   }
+  if ('pageId' in entry) {
+    return entry.pageId;
+  }
+  if ('workbookId' in entry) {
+    return entry.workbookId;
+  }
 
-  return 'pageId' in entry ? entry.pageId : entry.workbookId;
+  return entry.documentId;
 }
 
 export function catalogWorkKey(work: CatalogWork) {
@@ -26,4 +39,5 @@ export const catalogWorkLabels = {
   board: '白板',
   htmlPage: 'HTML 页面',
   workbook: '表格工作簿',
+  document: '文档',
 } as const satisfies Record<CatalogWork['kind'], string>;

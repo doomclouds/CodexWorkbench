@@ -291,11 +291,18 @@ function workSummary(work: CatalogWorkItem) {
   if (work.kind === 'board') {
     return work.board;
   }
+  if (work.kind === 'document') {
+    return work.document;
+  }
 
   return work.kind === 'htmlPage' ? work.htmlPage : work.workbook;
 }
 
 function contentWorkId(work: Exclude<ReturnType<typeof workSummary>, CatalogBoardSummary>) {
+  if ('documentId' in work) {
+    return work.documentId;
+  }
+
   return 'pageId' in work ? work.pageId : work.workbookId;
 }
 
@@ -351,7 +358,9 @@ function catalogWorkFilters(request: CatalogWorksRequest): ProjectScope | undefi
   const tags = catalogTagFilter(request);
   const kinds = [...new Set(request.kinds)].sort();
   const includeWorkbooks = request.includeWorkbooks || kinds.includes('workbook');
-  const hasWorkFilters = tags || kinds.length || includeWorkbooks;
+  const includeDocuments = request.includeDocuments || kinds.includes('document');
+  const includeExtraKinds = includeWorkbooks || includeDocuments;
+  const hasWorkFilters = tags || kinds.length || includeExtraKinds;
   if (!projectId && !unassignedOnly && !hasWorkFilters) {
     return undefined;
   }
@@ -362,6 +371,7 @@ function catalogWorkFilters(request: CatalogWorksRequest): ProjectScope | undefi
     ...(tags && { tagFilter: tags }),
     ...(kinds.length && { kinds }),
     ...(includeWorkbooks && { includeWorkbooks }),
+    ...(includeDocuments && { includeDocuments }),
   };
 }
 
@@ -371,13 +381,21 @@ function compatibleWorkFilterKey({
   tagFilter,
   kinds,
   includeWorkbooks,
+  includeDocuments,
 }: ProjectScope): string {
   const filter =
     tagFilter && 'match' in tagFilter && tagFilter.match === 'any'
       ? { purposeIds: tagFilter.ids }
       : { tagFilter };
 
-  return JSON.stringify({ projectId, unassignedOnly, ...filter, kinds, includeWorkbooks });
+  return JSON.stringify({
+    projectId,
+    unassignedOnly,
+    ...filter,
+    kinds,
+    includeWorkbooks,
+    includeDocuments,
+  });
 }
 
 function listWorks(

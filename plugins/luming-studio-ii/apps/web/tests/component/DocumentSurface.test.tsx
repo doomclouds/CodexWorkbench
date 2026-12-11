@@ -1,0 +1,258 @@
+import { act } from 'react';
+import { expect, test, vi } from 'vitest';
+import type { DocumentService, DocumentSnapshot } from '../../src/data/documents/index.js';
+import { DocumentSurface, type DocumentContextDraft } from '../../src/surfaces/document/index.js';
+import { createControlFixture } from '../support/render-control.js';
+
+const initial: DocumentSnapshot = {
+  documentId: 'protocol',
+  title: '通讯协议手册',
+  entryVersion: 1n,
+  revision: 3n,
+  updatedAtMillis: 0n,
+  blocks: [
+    { id: 'receive', kind: 'heading', level: 1, text: '接收流程' },
+    { id: 'errors', kind: 'heading', level: 2, text: '异常处理' },
+    { id: 'check', kind: 'heading', level: 3, text: '校验失败之后' },
+    { id: 'timeout', kind: 'heading', level: 3, text: '超时处理' },
+    { id: 'T-07', kind: 'task', title: '实现校验失败处理', markdown: '只输出后一帧。' },
+  ],
+};
+
+function showModal(this: HTMLDialogElement) {
+  this.open = true;
+}
+
+function close(this: HTMLDialogElement) {
+  this.open = false;
+}
+
+if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { value: showModal, configurable: true },
+    close: { value: close, configurable: true },
+  });
+}
+
+function serviceStub(save?: DocumentService['save']): DocumentService {
+  const unavailable = () => Promise.reject(new Error('该用例不应调用此操作。'));
+
+  return {
+    get: async () => initial,
+    save: save ?? unavailable,
+    rename: unavailable,
+    create: unavailable,
+    manage: unavailable,
+    listRevisions: unavailable,
+    export: unavailable,
+  };
+}
+
+function click(root: ParentNode, name: string) {
+  const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+    (item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === name,
+  );
+  expect(button).toBeDefined();
+  act(() => button?.click());
+
+  return button!;
+}
+
+function setInput(field: HTMLInputElement, value: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, value);
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, data: value }));
+  });
+}
+
+test('the outline remembers its active section and collapsed branches when reopened', async () => {
+  const { host, render, dispose } = createControlFixture();
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={initial.documentId}
+          createCommandId={() => 'command'}
+          onBack={() => undefined}
+          service={serviceStub()}
+        />,
+      ),
+    );
+    const outline = host.querySelector('nav[aria-label="文档目录"]')!;
+    const check = host.querySelector<HTMLElement>('[data-document-block-id="check"]')!;
+    const scroll = vi.fn();
+    check.scrollIntoView = scroll;
+    expect(click(outline, '校验失败之后').getAttribute('aria-current')).toBe('location');
+    expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    click(outline, '收起 异常处理');
+    click(outline, '收起目录');
+    expect(outline.getAttribute('data-collapsed')).toBe('true');
+    expect(outline.querySelector('ul')).toBeNull();
+
+    click(outline, '展开目录');
+    expect(
+      outline.querySelector('[aria-label="展开 异常处理"]')?.getAttribute('aria-expanded'),
+    ).toBe('false');
+    click(outline, '展开 异常处理');
+    expect(outline.querySelector('[aria-current="location"]')?.textContent).toBe('校验失败之后');
+  } finally {
+    dispose();
+  }
+});
+
+test('the bubble anchors a draft to the exact chosen heading substring', async () => {
+  const { host, render, dispose } = createControlFixture();
+  const attachments: DocumentContextDraft[] = [];
+
+  function handleAttach(draft: DocumentContextDraft) {
+    attachments.push(draft);
+
+    return Promise.resolve();
+  }
+
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={initial.documentId}
+          createCommandId={() => 'command'}
+          onBack={() => undefined}
+          onAttachContext={handleAttach}
+          service={serviceStub()}
+        />,
+      ),
+    );
+    click(host, '附加到 Codex');
+    const source = host.querySelector('[data-document-block-id="check"] [data-document-source]')!;
+    const text = source.firstChild!;
+    const selection = document.getSelection()!;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 4);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    act(() => {
+      source.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    expect(source.closest('[data-document-block-id]')?.getAttribute('data-chosen')).toBe('true');
+    const composer = document.querySelector('[aria-label="附加文档上下文"]')!;
+    const instruction = composer.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="修改指令"]',
+    )!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+        instruction,
+        '补充复跑步骤',
+      );
+      instruction.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    });
+    await act(async () => click(composer, '附加所选内容'));
+
+    expect(attachments).toEqual([
+      {
+        documentId: initial.documentId,
+        documentTitle: initial.title,
+        revision: 3n,
+        selection: {
+          range: { startBlockId: 'check', startOffset: 0, endBlockId: 'check', endOffset: 4 },
+        },
+        excerpt: '校验失败',
+        text: '补充复跑步骤',
+      },
+    ]);
+    expect(document.querySelector('[aria-label="附加文档上下文"]')).toBeNull();
+  } finally {
+    dispose();
+  }
+});
+
+test('clicking a task in selection mode chooses the whole numbered task', async () => {
+  const { host, render, dispose } = createControlFixture();
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={initial.documentId}
+          createCommandId={() => 'command'}
+          onBack={() => undefined}
+          service={serviceStub()}
+        />,
+      ),
+    );
+    const trigger = click(host, '附加到 Codex');
+    expect(document.activeElement).toBe(trigger);
+    act(() => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(trigger.getAttribute('aria-pressed')).toBe('false');
+    click(host, '附加到 Codex');
+    const task = host.querySelector<HTMLElement>('[data-document-block-id="T-07"]')!;
+    const heading = task.querySelector<HTMLElement>('strong')!;
+    expect(task.querySelector('.document-block__pick-label')?.textContent).toContain(
+      '任务 · T-07 实现校验失败处理',
+    );
+    act(() => heading.click());
+    expect(task.getAttribute('data-chosen')).toBe('true');
+    const composer = document.querySelector('[aria-label="附加文档上下文"]')!;
+    expect(composer?.textContent).toContain('T-07 实现校验失败处理');
+    const other = host.querySelector<HTMLElement>('[data-document-block-id="check"]')!;
+    act(() => other.click());
+    expect(other.getAttribute('data-chosen')).toBe('false');
+    expect(composer.textContent).toContain('T-07 实现校验失败处理');
+    click(composer, '取消');
+    expect(task.getAttribute('data-chosen')).toBe('false');
+    expect(trigger.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    dispose();
+  }
+});
+
+type SaveCommand = Parameters<DocumentService['save']>[0];
+
+test('leaving waits for save and a lost reply retries the same write command', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const { host, render, dispose } = createControlFixture();
+  const requests: SaveCommand[] = [];
+  const onBack = vi.fn();
+  let nextId = 0;
+
+  async function save(input: SaveCommand) {
+    requests.push(input);
+    if (requests.length === 1) {
+      throw new Error('连接中断。');
+    }
+
+    return { ...initial, revision: 4n, blocks: input.blocks };
+  }
+
+  try {
+    await act(async () =>
+      render(
+        <DocumentSurface
+          documentId={initial.documentId}
+          createCommandId={() => 'command-' + ++nextId}
+          onBack={onBack}
+          service={serviceStub(save)}
+        />,
+      ),
+    );
+    const field = host.querySelector<HTMLInputElement>('[data-document-block-id="check"] input')!;
+    setInput(field, '校验失败处理');
+    click(host, '返回工作台');
+    expect(onBack).not.toHaveBeenCalled();
+
+    await act(async () => vi.advanceTimersByTimeAsync(650));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('连接中断。');
+    expect(onBack).not.toHaveBeenCalled();
+    await act(async () => click(host, '重试保存'));
+
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toEqual(requests[1]);
+    expect(requests[1]?.blocks[2]).toMatchObject({ text: '校验失败处理' });
+    expect(onBack).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+    vi.useRealTimers();
+  }
+});

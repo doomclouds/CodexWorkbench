@@ -1,8 +1,8 @@
 import { catalogWorkLabels } from '../../data/catalog/index.js';
-import { FileCode2, Share2, Table2, Trash2, X } from 'lucide-react';
+import { FileCode2, FileText, Share2, Table2, Trash2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CatalogThumbnailRequest, CatalogWorkItem } from '../../data/catalog/index.js';
-import { Checkbox } from '../../ui/base/index.js';
+import { Checkbox, DocumentCover } from '../../ui/base/index.js';
 import type { RecycleTarget } from './recycle-bin-commands.js';
 import { toRecycleTarget } from './recycle-bin-commands.js';
 import type { RecycleBinPreferences } from './RecycleBinToolbar.js';
@@ -103,13 +103,22 @@ const workOpenLabels = {
   board: '打开白板：',
   htmlPage: '打开 HTML 页面：',
   workbook: '打开表格工作簿：',
+  document: '打开文档：',
 };
-const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2 };
+const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2, document: FileText };
 
 function RecyclePreview({
   item,
   renderThumbnail,
 }: Pick<RecycleCardProps, 'item' | 'renderThumbnail'>) {
+  if (item.kind === 'document') {
+    return (
+      <div className="studio-recycle-preview" aria-hidden="true">
+        <DocumentCover title={item.documentEntry.title} lines={item.documentEntry.preview?.lines} />
+      </div>
+    );
+  }
+
   if (item.kind !== 'board') {
     const Icon = workIcons[item.kind];
     return (

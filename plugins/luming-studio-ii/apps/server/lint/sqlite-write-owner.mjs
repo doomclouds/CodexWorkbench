@@ -13,9 +13,16 @@ const catalogFolderLifecycleTables = new Set([
   'catalog_folder_lift_destinations',
   'catalog_purged_folders',
 ]);
+const documentMetadataReaders = new Set(['catalog', 'library-placement']);
 const workbookMetadataReaders = new Set(['catalog', 'library-placement']);
 const tableOperations = new Set(['alter', 'drop', 'create']);
-const staticTargets = new Set(['catalog', 'html-pages', 'library-placement', 'workbooks']);
+const staticTargets = new Set([
+  'catalog',
+  'html-pages',
+  'library-placement',
+  'workbooks',
+  'documents',
+]);
 const sqlToken =
   /--[^\r\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[\w$\ufffd]+|[^\s]/gu;
 const unknown = '\ufffd';
@@ -150,7 +157,7 @@ function* writeTargets(tokens) {
   }
 }
 
-function* workbookReads(tokens) {
+function* standaloneReads(tokens, tableNamePattern) {
   for (const [index, token] of tokens.entries()) {
     const keyword = token.toLowerCase();
     if (keyword !== 'from' && keyword !== 'join') {
@@ -161,7 +168,7 @@ function* workbookReads(tokens) {
     }
 
     const target = tableName(tokens, index + 1);
-    if (target === 'workbooks' || target?.startsWith('workbook_')) {
+    if (target && tableNamePattern.test(target)) {
       yield target;
     }
   }
@@ -173,6 +180,9 @@ function ownsTable(adapter, table) {
   }
   if (table === 'workbooks' || table.startsWith('workbook_')) {
     return adapter === 'workbooks';
+  }
+  if (table === 'documents' || table.startsWith('document_')) {
+    return adapter === 'documents';
   }
   if (catalogFolderLifecycleTables.has(table)) {
     return adapter === 'catalog';
@@ -188,6 +198,7 @@ export default {
     messages: {
       owner: 'Write to {{table}} through its owning SQLite adapter.',
       target: 'Keep the SQLite write target statically identifiable.',
+      documentRead: 'Read {{table}} through the owning document SQLite adapter.',
       workbookRead: 'Read {{table}} through the owning workbook SQLite adapter.',
     },
   },
@@ -224,18 +235,23 @@ export default {
             context.report({ node: node.arguments[0], messageId: 'owner', data: { table } });
           }
         }
-        if (adapter !== 'workbooks') {
+        const readers = [
+          ['workbooks', /^(?:workbooks$|workbook_)/u, workbookMetadataReaders, 'workbookRead'],
+          ['documents', /^(?:documents$|document_)/u, documentMetadataReaders, 'documentRead'],
+        ];
+
+        for (const [owner, pattern, metadataReaders, messageId] of readers) {
+          if (adapter === owner) {
+            continue;
+          }
+
           const privateReads = new Set(
-            statements.flatMap((statement) => [...workbookReads(statement)]),
+            statements.flatMap((statement) => [...standaloneReads(statement, pattern)]),
           );
 
           for (const table of privateReads) {
-            if (table !== 'workbooks' || !workbookMetadataReaders.has(adapter)) {
-              context.report({
-                node: node.arguments[0],
-                messageId: 'workbookRead',
-                data: { table },
-              });
+            if (table !== owner || !metadataReaders.has(adapter)) {
+              context.report({ node: node.arguments[0], messageId, data: { table } });
             }
           }
         }

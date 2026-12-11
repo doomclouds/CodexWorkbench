@@ -1,6 +1,7 @@
 import { catalogWorkId, catalogWorkKey, catalogWorkSummary } from '../../data/catalog/index.js';
 import type {
   CatalogHtmlPageActions,
+  CatalogDocumentActions,
   CatalogWorkbookActions,
   CatalogListRequest,
   CatalogManagementReceipt,
@@ -66,7 +67,10 @@ export async function readRecycleWorks(
   request: CatalogListRequest,
   signal: AbortSignal,
 ): Promise<CatalogWorkPage> {
-  if ((includeHtmlPages || request.includeWorkbooks) && management.listTrashedWorks) {
+  const includesNonBoardWorks =
+    includeHtmlPages || request.includeWorkbooks || request.includeDocuments;
+
+  if (includesNonBoardWorks && management.listTrashedWorks) {
     return management.listTrashedWorks(request, signal);
   }
 
@@ -113,6 +117,7 @@ export async function collectPurgeScope(
   includeHtmlPages: boolean,
   signal: AbortSignal,
   includeWorkbooks = false,
+  includeDocuments = false,
 ) {
   const targets = new Map<string, RecycleTarget>();
   const cursors = new Set<string>();
@@ -129,6 +134,7 @@ export async function collectPurgeScope(
         pageSize: batchSize,
         cursor,
         ...(includeWorkbooks && { includeWorkbooks }),
+        ...(includeDocuments && { includeDocuments }),
       },
       signal,
     );
@@ -219,9 +225,22 @@ export async function manageRecycledDocument(
   kind: 'restore' | 'purge',
   signal: AbortSignal,
   workbooks?: CatalogWorkbookActions,
+  documents?: CatalogDocumentActions,
 ) {
   const { expectedEntryVersion } = target;
   const operation = { kind };
+  if (target.kind === 'document') {
+    if (!documents) {
+      throw new Error('文档操作不可用。');
+    }
+
+    await documents.manage(
+      { documentId: target.id, commandId, expectedEntryVersion, operation },
+      signal,
+    );
+
+    return;
+  }
   if (target.kind === 'workbook') {
     if (!workbooks) {
       throw new Error('表格工作簿操作不可用。');
@@ -256,6 +275,7 @@ export async function purgeRecycleTargets(
   createCommandId: () => string,
   signal: AbortSignal,
   workbooks?: CatalogWorkbookActions,
+  documents?: CatalogDocumentActions,
 ) {
   const feedback: PurgeFeedback = { deleted: [], failures: [] };
   const boards = targets.filter(({ kind }) => kind === 'board');
@@ -271,6 +291,7 @@ export async function purgeRecycleTargets(
           'purge',
           signal,
           workbooks,
+          documents,
         );
         feedback.deleted.push(target.key);
       } catch (cause) {

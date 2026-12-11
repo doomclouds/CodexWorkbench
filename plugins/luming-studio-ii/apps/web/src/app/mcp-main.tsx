@@ -6,6 +6,7 @@ import {
   createWorkbenchPreferencesService,
 } from '../data/catalog/index.js';
 import { createBoardFeedbackService } from '../data/feedback/index.js';
+import { createDocumentService } from '../data/documents/index.js';
 import { createHtmlPageService } from '../data/html-pages/index.js';
 import { createWorkbookService } from '../data/workbooks/index.js';
 import { createBoardRoomService, createBoardRoomSession } from '../data/rooms/index.js';
@@ -33,6 +34,7 @@ import {
   prepareBoardVideo,
   readCanvasClipboard,
   readDocumentImageFile,
+  readDocumentRasterImage,
   renderBrowserVectorExport,
 } from '../platform/browser/index.js';
 import { connectMcpApp, createMcpCommandId, observeMcpRoomEvents } from '../platform/mcp/index.js';
@@ -189,6 +191,8 @@ async function mount(bridge: Bridge) {
       catalogManagement={createCatalogManagementService(postProtobuf)}
       htmlPages={createHtmlPageService(postProtobuf, bridge.assets.readBoardAsset)}
       workbooks={createWorkbookService(postProtobuf)}
+      documents={createDocumentService(postProtobuf)}
+      readDocumentRasterImage={readDocumentRasterImage}
       feedbackService={createBoardFeedbackService(postProtobuf)}
       createRoomSession={createRoomSession}
       archiveImport={createArchiveImportService(bridge.postArchive, postProtobuf)}
@@ -212,6 +216,7 @@ async function mount(bridge: Bridge) {
       onAttachReviewSource={bridge.attachReviewSource}
       attachHtmlDraft={bridge.attachHtmlDraft}
       attachWorkbookContext={bridge.attachWorkbookContext}
+      attachDocumentContext={bridge.attachDocumentContext}
     />,
   );
 }

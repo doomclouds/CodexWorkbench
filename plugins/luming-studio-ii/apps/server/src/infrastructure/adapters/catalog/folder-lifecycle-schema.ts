@@ -5,7 +5,7 @@ export const folderLifecycleSchema = `
     actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, signature TEXT NOT NULL,
     folder_id TEXT NOT NULL, project_id TEXT, parent_folder_id TEXT, name TEXT NOT NULL,
     recursive INTEGER NOT NULL, folder_count INTEGER NOT NULL, board_count INTEGER NOT NULL,
-    html_count INTEGER NOT NULL, workbook_count INTEGER NOT NULL DEFAULT 0, at_millis INTEGER NOT NULL, restore_command TEXT,
+    html_count INTEGER NOT NULL, workbook_count INTEGER NOT NULL DEFAULT 0, document_count INTEGER NOT NULL DEFAULT 0, at_millis INTEGER NOT NULL, restore_command TEXT,
     PRIMARY KEY (actor_id, batch_id), UNIQUE (actor_id, restore_command)
   ) STRICT;
   CREATE INDEX IF NOT EXISTS folder_batches_actor_time
@@ -62,7 +62,7 @@ export const folderLifecycleSchema = `
   CREATE TABLE IF NOT EXISTS catalog_folder_purge_receipts (
     actor_id TEXT NOT NULL, batch_id TEXT NOT NULL, command_id TEXT NOT NULL,
     version TEXT NOT NULL, folder_count INTEGER NOT NULL, board_count INTEGER NOT NULL,
-    html_count INTEGER NOT NULL, workbook_count INTEGER NOT NULL DEFAULT 0, delete_signature_hash TEXT,
+    html_count INTEGER NOT NULL, workbook_count INTEGER NOT NULL DEFAULT 0, document_count INTEGER NOT NULL DEFAULT 0, delete_signature_hash TEXT,
     PRIMARY KEY (actor_id,batch_id), UNIQUE (actor_id,command_id)
   ) STRICT;
 
@@ -85,6 +85,16 @@ export function migrateFolderLifecycleCounts(db: SqliteConnection): void {
   if (!batches.some((column) => column.name === 'workbook_count')) {
     db.exec(
       'ALTER TABLE catalog_folder_batches ADD COLUMN workbook_count INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+  if (!columns.some((column) => column.name === 'document_count')) {
+    db.exec(
+      'ALTER TABLE catalog_folder_purge_receipts ADD COLUMN document_count INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+  if (!batches.some((column) => column.name === 'document_count')) {
+    db.exec(
+      'ALTER TABLE catalog_folder_batches ADD COLUMN document_count INTEGER NOT NULL DEFAULT 0',
     );
   }
   if (!columns.some((column) => column.name === 'delete_signature_hash')) {

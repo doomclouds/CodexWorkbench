@@ -92,7 +92,7 @@ export interface CatalogLookup extends CatalogScope {
 export interface CatalogWorkTagsLookup {
   readonly actorId: string;
   readonly projectId: string;
-  readonly workKind: 'board' | 'htmlPage' | 'workbook';
+  readonly workKind: 'board' | 'htmlPage' | 'workbook' | 'document';
   readonly workId: string;
   readonly limit: number;
   readonly offset: number;
@@ -104,6 +104,7 @@ export interface CatalogFolderLookup {
   readonly folderId?: string;
   readonly includeHtmlPages?: boolean;
   readonly includeWorkbooks?: boolean;
+  readonly includeDocuments?: boolean;
   readonly limit: number;
   readonly offset: number;
 }

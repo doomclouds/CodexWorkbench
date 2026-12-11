@@ -1,3 +1,4 @@
+import { DocumentPage } from '../pages/document/index.js';
 import { HtmlPage } from '../pages/html-page/index.js';
 import { RecycleBinPage } from '../pages/recycle-bin/index.js';
 import { WhiteboardPage } from '../pages/whiteboard/index.js';
@@ -10,5 +11,6 @@ export const studioPages = {
   whiteboard: WhiteboardPage,
   'html-page': HtmlPage,
   workbook: WorkbookPage,
+  document: DocumentPage,
   'recycle-bin': RecycleBinPage,
 };

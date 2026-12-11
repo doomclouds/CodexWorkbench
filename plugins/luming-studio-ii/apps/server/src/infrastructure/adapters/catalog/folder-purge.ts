@@ -152,9 +152,12 @@ export function folderPurgeImpact(
           ...eligibleBoards(db, actor, batchId, at),
           ...eligibleDocuments(db, actor, batchId, at, folders, 'htmlPage', readers.htmlPage),
           ...eligibleDocuments(db, actor, batchId, at, folders, 'workbook', readers.workbook),
+          ...eligibleDocuments(db, actor, batchId, at, folders, 'document', readers.document),
         ]
       : [];
+  const documents = works.filter((work) => work.kind === 'document').length;
   const counts = {
+    ...(documents > 0 && { documents }),
     folders: folders.filter((id) => id !== batch.folder_id).length,
     boards: works.filter((work) => work.kind === 'board').length,
     htmlPages: works.filter((work) => work.kind === 'htmlPage').length,
@@ -192,6 +195,7 @@ function receipt(row: SqliteRow): FolderPurgeReceipt {
       boards: Number(row.board_count),
       htmlPages: Number(row.html_count),
       workbooks: Number(row.workbook_count),
+      ...(Number(row.document_count) > 0 && { documents: Number(row.document_count) }),
     },
   };
 }
@@ -302,8 +306,8 @@ export function purgeFolderBatch(
 
   const { counts } = preview;
   db.prepare(`INSERT INTO catalog_folder_purge_receipts
-    (actor_id,batch_id,command_id,version,folder_count,board_count,html_count,workbook_count,delete_signature_hash)
-    VALUES(?,?,?,?,?,?,?,?,?)`).run(
+    (actor_id,batch_id,command_id,version,folder_count,board_count,html_count,workbook_count,document_count,delete_signature_hash)
+    VALUES(?,?,?,?,?,?,?,?,?,?)`).run(
     actor,
     batchId,
     commandId,
@@ -312,6 +316,7 @@ export function purgeFolderBatch(
     counts.boards,
     counts.htmlPages,
     counts.workbooks,
+    counts.documents ?? 0,
     fingerprint(deleteSignature),
   );
 

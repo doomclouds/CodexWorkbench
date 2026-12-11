@@ -165,7 +165,8 @@ export function useWorksheetCharts(
     viewport: geometry?.viewport,
     minimumPosition: geometry?.minimumPosition,
     getCellPosition: geometry?.getCellPosition,
-    getContextPoint: geometry?.getContextPoint,
+    getContextBounds: geometry?.getContextBounds,
+    getContextCell: geometry?.getContextCell,
     getPositionAt: geometry?.getPositionAt,
     handleScroll,
   };

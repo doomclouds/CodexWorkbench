@@ -1,3 +1,7 @@
+import {
+  cellAddress,
+  rangeAddress,
+} from '@codexworkbench/luming-studio-ii-contracts/workbooks/address';
 import type { MessageInitShape } from '@bufbuild/protobuf';
 import {
   WorkbookExportFormat,
@@ -14,7 +18,7 @@ import { artifactIdentifier, artifactVersion, modelVersion } from './artifact-to
 import { folderIdSchema } from './catalog/folder-list.js';
 import { BridgeError, invalidArgument } from './errors.js';
 import { callModelRpc, modelToolFailure, type ModelToolOptions } from './model-tool.js';
-import { bounds, cellAddress, rangeAddress, workbookAddress } from './workbook-tool-address.js';
+import { bounds, workbookAddress } from './workbook-tool-address.js';
 import { batchMessage, workbookBatchEdits } from './workbook-tool-batch.js';
 import { sheetPresentation } from './workbook-tool-presentation.js';
 import {
