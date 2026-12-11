@@ -34,8 +34,8 @@ test("[WB-DISPLAY-07] 溢出列表的滚动条贴齐作品区域，拖动时不�
   await studio.seedBoards(titles.map((title) => ({ title })));
   await page.goto(studio.url);
   await expect(page.getByRole("button", { name: "切换为卡片视图", exact: true })).toBeVisible();
-  const viewport = page.getByRole("region", { name: "作品区域", exact: true });
-  const thumb = viewport.getByRole("scrollbar", { name: "作品滚动条", exact: true });
+  const viewport = page.getByRole("region", { name: "当前文件夹作品", exact: true });
+  const thumb = viewport.getByRole("scrollbar", { name: "当前文件夹滚动条", exact: true });
   const firstBoard = viewport.getByRole("button", { name: /^打开白板：/u }).first();
   const outside = page.getByRole("heading", { name: studio.workbenchTitle, exact: true });
   await expect(firstBoard).toBeVisible();
@@ -167,6 +167,9 @@ test("[WB-DISPLAY-08] 作品单侧溢出时，滚动后项目入口和工具栏�
   studio,
 }, testInfo) => {
   const panes = await openProjectCards(page, studio, 0);
+  await panes.directory
+    .getByRole("button", { name: "折叠项目：滚动验收项目", exact: true })
+    .click();
   await scrollCards(page, panes, testInfo, "workbench-right-scroll-short-directory");
   await expect(rail(page, "目录滚动条")).toHaveCount(0);
   await expect(rail(page, "当前文件夹滚动条")).toHaveCount(1);

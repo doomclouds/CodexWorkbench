@@ -113,12 +113,13 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   const design = openFolderButton(page, "设计");
   await design.click();
   await expect(design).toHaveAttribute("aria-current", "page");
-  await expect(design).toHaveAttribute("aria-expanded", "true");
-  await design.click();
-  await expect(design).toHaveAttribute("aria-expanded", "false");
-  await expect(openBoardButton(page, moved.title)).toHaveCount(0);
-  await design.press("Enter");
-  await expect(design).toHaveAttribute("aria-expanded", "true");
+  const directoryBoard = button(page, "打开目录中的白板：" + moved.title);
+  await expect(directoryBoard).toBeVisible();
+  await button(page, "折叠文件夹：设计").click();
+  await expect(directoryBoard).toHaveCount(0);
+  await expect(openBoardButton(page, moved.title)).toBeVisible();
+  await button(page, "展开文件夹：设计").press("Enter");
+  await expect(directoryBoard).toBeVisible();
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await screenshot(page, testInfo, "workbench-nested-folder-list");
 
@@ -143,15 +144,15 @@ test("[WB-FOLDERS-01] 嵌套文件夹中的白板可跨布局查找并保留原�
   await expect(openBoardButton(page, moved.title)).toBeVisible();
   await design.press("Enter");
   await expect(design).toHaveAttribute("aria-current", "page");
-  await expect(button(page, "展开文件夹：设计")).toHaveCount(0);
-  await expect(button(page, "折叠文件夹：设计")).toHaveCount(0);
+  await expect(button(page, "折叠文件夹：设计")).toBeVisible();
+  await expect(directoryBoard).toBeVisible();
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
   await button(page, "切换为列表视图").click();
   await runFolderAction(page, "设计", "重命名");
   await saveFolder(page, "重命名文件夹", "设计资料", "保存");
   await expect(openFolderButton(page, "设计")).toHaveCount(0);
-  await expect(openFolderButton(page, "设计资料")).toHaveAttribute("aria-expanded", "true");
+  await expect(button(page, "折叠文件夹：设计资料")).toBeVisible();
   await expect(openBoardButton(page, moved.title)).toBeVisible();
 
   await page.goto(moved.url);
@@ -238,13 +239,13 @@ test("[WB-FOLDERS-02] 作品库展开目录并原地建板，可从卡片拖入�
   await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   const target = openFolderButton(page, "验收");
   await expect(target).toBeVisible();
-  await expect(button(page, "展开文件夹：验收")).toHaveCount(0);
+  await expect(button(page, "展开文件夹：验收")).toBeVisible();
   await newBoard.dragTo(target);
   await expect(currentFolder(page, "设计")).toHaveAttribute("aria-current", "page");
   await expect(newBoard).toHaveCount(0);
   await target.click();
   await expect(currentFolder(page, "验收")).toHaveAttribute("aria-current", "page");
-  await expect(button(page, "折叠文件夹：验收")).toHaveCount(0);
+  await expect(button(page, "折叠文件夹：验收")).toBeVisible();
   await expect(newBoard).toBeVisible();
   await target.click();
   await expect(target).toHaveAttribute("aria-current", "page");
@@ -262,13 +263,13 @@ test("[WB-FOLDERS-02] 作品库展开目录并原地建板，可从卡片拖入�
   await expect(button(page, "折叠文件夹：项目")).toBeVisible();
   await expect(button(page, "折叠文件夹：设计")).toBeVisible();
   await expect(target).toHaveAttribute("aria-current", "page");
-  await expect(target).toHaveAttribute("aria-expanded", "false");
-  await expect(newBoard).toHaveCount(0);
-  await target.click();
+  const directoryBoard = button(page, "打开目录中的白板：" + newTitle);
+  await expect(directoryBoard).toBeVisible();
+  await button(page, "折叠文件夹：验收").press("Enter");
+  await expect(directoryBoard).toHaveCount(0);
   await expect(newBoard).toBeVisible();
-  await target.press("Enter");
-  await expect(newBoard).toHaveCount(0);
-  await target.click();
+  await button(page, "展开文件夹：验收").click();
+  await expect(directoryBoard).toBeVisible();
   await expect(newBoard).toBeVisible();
   await newBoard.dragTo(openFolderButton(page, library));
   await button(page, "切换为卡片视图").click();
@@ -324,7 +325,7 @@ test("[WB-FOLDERS-03] 取消或写入失败的拖动保留白板并移除目标�
   await expect(source).toHaveCount(0);
 });
 
-test("[WB-FOLDERS-04] 卡片视图只在有子文件夹的目录显示展开按钮，目录名切换右栏", async ({
+test("[WB-FOLDERS-04] 卡片视图展开文件夹显示直属作品，目录名切换右栏", async ({
   page,
   studio,
 }, testInfo) => {
@@ -336,6 +337,7 @@ test("[WB-FOLDERS-04] 卡片视图只在有子文件夹的目录显示展开按�
   const expandProject = button(sidebar, "展开文件夹：项目管理");
   const collapseProject = button(sidebar, "折叠文件夹：项目管理");
   const board = openBoardButton(page, newTitle);
+  const directoryBoard = button(sidebar, "打开目录中的白板：" + newTitle);
 
   await page.goto(studio.url);
   await createFolder(page, library, "BMS HIL");
@@ -365,9 +367,9 @@ test("[WB-FOLDERS-04] 卡片视图只在有子文件夹的目录显示展开按�
     await expect(project).toHaveAttribute("aria-current", "page");
     await expect(currentFolder(page, "项目管理")).toHaveAttribute("aria-current", "page");
     await expect(board).toBeVisible();
+    await expect(directoryBoard).toBeVisible();
     await screenshot(page, testInfo, "workbench-project-folder-leaf");
-    await expect(expandProject).toHaveCount(0);
-    await expect(collapseProject).toHaveCount(0);
+    await expect(collapseProject).toBeVisible();
     await project.click();
     await expect(project).toHaveAttribute("aria-current", "page");
     await expect(board).toBeVisible();
@@ -397,15 +399,15 @@ test("[WB-FOLDERS-04] 卡片视图只在有子文件夹的目录显示展开按�
     await expect(board).toBeVisible();
   });
 
-  await test.step("在隔离数据中移走最后一个子文件夹，刷新后隐藏原目录箭头", async () => {
+  await test.step("移走最后一个子文件夹后，仍可通过原目录访问直属作品", async () => {
     await expandProject.click();
     await expect(openFolderButton(sidebar, "交付资料")).toBeVisible();
     await studio.moveFixtureChildFolderToRoot("项目管理", "交付资料");
     await createFolder(page, library, "刷新目录");
     await expect(button(page, "进入文件夹：交付资料")).toHaveCount(0);
     await expect(openFolderButton(sidebar, "交付资料")).toHaveCount(1);
-    await expect(expandProject).toHaveCount(0);
-    await expect(collapseProject).toHaveCount(0);
+    await expect(collapseProject).toBeVisible();
+    await expect(directoryBoard).toBeVisible();
     await expect(currentFolder(page, "项目管理")).toHaveAttribute("aria-current", "page");
     await expect(board).toBeVisible();
     await screenshot(page, testInfo, "workbench-project-folder-after-child-relocation");

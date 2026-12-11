@@ -242,7 +242,6 @@ describe('legacy Workbench creation through the Studio app', () => {
       await act(async () => fixture.render(<StudioApp {...props} catalog={catalog} />));
       expect(currentFolder()?.textContent).toBe('作品库');
       await click(host, '打开文件夹：项目');
-      await click(host, '展开文件夹：项目');
       expect(host.querySelector('[aria-label="折叠文件夹：项目"]')).not.toBeNull();
       await click(host, '折叠文件夹：项目');
       expect(host.querySelector('[aria-label="展开文件夹：项目"]')).not.toBeNull();

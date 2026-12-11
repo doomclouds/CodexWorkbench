@@ -849,7 +849,7 @@ export function WorkbenchSurface({
     }
   }
 
-  function openWork(work: CatalogWork) {
+  function handleOpenWork(work: CatalogWork) {
     if (work.kind === 'document') {
       onOpenDocument?.(work.documentEntry.documentId);
       return;
@@ -891,7 +891,7 @@ export function WorkbenchSurface({
         key={key}
         work={work}
         layout={preferences.layout}
-        onOpen={() => openWork(work)}
+        onOpen={() => handleOpenWork(work)}
         managementBlocked={createBlocked}
         onAction={canManage ? (action, trigger) => handleManage(work, action, trigger) : undefined}
         onDuplicate={
@@ -944,41 +944,39 @@ export function WorkbenchSurface({
     const hasDirectoryView = !filterActive || projectId;
     if (browser.library && inLibraryScope && hasDirectoryView) {
       return (
-        <>
-          {preferences.layout === 'list' && newWorks}
-          <WorkbenchLibrary
-            currentProjectId={currentProjectId}
-            selectedProject={project.info?.project}
-            projectWorks={projectId ? results : undefined}
-            filterActive={filterActive}
-            library={browser.library}
-            navigation={browser.navigation}
-            layout={preferences.layout}
-            blocked={createBlocked}
-            drag={drag}
-            actions={{
-              select: handleFolderSelection,
-              toggle: browser.toggle,
-              createBoard: handleCreateInFolder,
-              createHtmlPage: onCreateHtml,
-              createWorkbook: onCreateBook,
-              createDocument: onCreateDocument,
-              manageTags: catalog.projects
-                ? (rowProjectId, trigger) => setTagTarget({ projectId: rowProjectId, trigger })
-                : undefined,
-              createFolder: (parentFolderId, trigger) => {
-                if (canCreateInFolder(parentFolderId)) {
-                  setFolderNameTarget({ parentFolderId, trigger });
-                }
-              },
-              deleteFolder: catalog.folderLifecycle
-                ? (folder, trigger) => setDeleteTarget({ folder, trigger })
-                : undefined,
-              rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
-            }}
-            renderWork={(work, folderId) => renderWork(work, { folderId })}
-          />
-        </>
+        <WorkbenchLibrary
+          currentProjectId={currentProjectId}
+          selectedProject={project.info?.project}
+          projectWorks={projectId ? results : undefined}
+          filterActive={filterActive}
+          library={browser.library}
+          navigation={browser.navigation}
+          layout={preferences.layout}
+          blocked={createBlocked}
+          drag={drag}
+          onOpenWork={handleOpenWork}
+          actions={{
+            select: handleFolderSelection,
+            toggle: browser.toggle,
+            createBoard: handleCreateInFolder,
+            createHtmlPage: onCreateHtml,
+            createWorkbook: onCreateBook,
+            createDocument: onCreateDocument,
+            manageTags: catalog.projects
+              ? (rowProjectId, trigger) => setTagTarget({ projectId: rowProjectId, trigger })
+              : undefined,
+            createFolder: (parentFolderId, trigger) => {
+              if (canCreateInFolder(parentFolderId)) {
+                setFolderNameTarget({ parentFolderId, trigger });
+              }
+            },
+            deleteFolder: catalog.folderLifecycle
+              ? (folder, trigger) => setDeleteTarget({ folder, trigger })
+              : undefined,
+            rename: (folder, trigger) => setFolderNameTarget({ folder, trigger }),
+          }}
+          renderWork={(work, folderId) => renderWork(work, { folderId })}
+        />
       );
     }
 

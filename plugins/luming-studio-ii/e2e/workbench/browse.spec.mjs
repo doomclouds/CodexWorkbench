@@ -51,7 +51,8 @@ async function expectHome(page, studio) {
 
 async function expectEmptyHome(page, studio) {
   const library = page.getByRole("region", { name: "全部作品", exact: true });
-  await expect(library.getByText("此文件夹为空", { exact: true })).toBeVisible();
+  const results = library.getByRole("region", { name: "当前文件夹作品", exact: true });
+  await expect(results.getByText("此文件夹为空", { exact: true })).toBeVisible();
   await expect(button(library, "打开文件夹：作品库")).toHaveAttribute("aria-current", "page");
 }
 

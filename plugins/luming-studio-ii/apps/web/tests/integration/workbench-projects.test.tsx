@@ -255,7 +255,7 @@ it('combines tags, titles and formats while keeping the selected directory and p
       ),
     );
     await click(host, '打开项目：结算 · 11111111');
-    expect(button(host, '打开项目：结算 · 11111111').textContent).toContain('所选项目');
+    expect(button(host, '打开项目：结算 · 11111111').textContent).toBe('结算 · 11111111');
     expect(button(host, '打开文件夹：走查记录').textContent).toBe('走查记录');
     expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
 
@@ -355,7 +355,9 @@ it('combines tags, titles and formats while keeping the selected directory and p
       currentProjectId = origin.projectId;
       listeners.forEach((listener) => listener());
     });
-    expect(button(host, '打开项目：结算 · 11111111').textContent).toContain('当前项目');
+    const currentProject = button(host, '打开项目：结算 · 11111111');
+    expect(currentProject.textContent).toBe('结算 · 11111111');
+    expect(currentProject.title).toContain('当前项目');
     expect(reads.at(-1)).toMatchObject({
       projectId: origin.projectId,
       tagFilter: undefined,

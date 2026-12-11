@@ -495,7 +495,12 @@ const workOpenLabels = {
   workbook: '打开表格工作簿：',
   document: '打开文档：',
 };
-const workIcons = { board: Share2, htmlPage: FileCode2, workbook: Table2, document: FileText };
+export const workIcons = {
+  board: Share2,
+  htmlPage: FileCode2,
+  workbook: Table2,
+  document: FileText,
+};
 
 function WorkCardOpen({
   work,

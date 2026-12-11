@@ -212,13 +212,13 @@
   padding-inline: 4px;
 }
 
-.studio-workbench-library[data-layout='grid'] {
+.studio-workbench-library {
   display: grid;
   flex: 1;
-  grid-template-columns: clamp(172px, 20%, 250px) minmax(0, 1fr);
+  grid-template-columns: clamp(260px, 20%, 280px) minmax(0, 1fr);
 }
 
-.studio-workbench-library[data-layout='grid'] .studio-workbench-directory {
+.studio-workbench-directory {
   min-width: 0;
   padding: 22px 14px;
 }
@@ -230,20 +230,16 @@
 
 .studio-workbench-directory-row {
   display: flex;
-  min-height: 46px;
+  min-height: 40px;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px;
+  padding: 2px 3px;
   border: 1px solid transparent;
   border-radius: 8px;
 }
 
-.studio-workbench-library[data-layout='grid'] .studio-workbench-directory-row {
-  min-height: 40px;
-  padding: 2px 3px;
-}
-
-.studio-workbench-directory-row:hover {
+.studio-workbench-directory-row:hover,
+.studio-workbench-directory-work:hover {
   background: var(--workbench-soft);
 }
 
@@ -274,10 +270,21 @@
   text-align: start;
 }
 
-.studio-workbench-directory-open span {
+.studio-workbench-directory-open span,
+.studio-workbench-directory-work span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.studio-workbench-directory-open .studio-workbench-directory-project-name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.studio-workbench-directory-open svg,
+.studio-workbench-directory-work svg {
+  flex: none;
 }
 
 .studio-workbench-directory-open svg,
@@ -291,22 +298,21 @@
   padding: 3px;
 }
 
-.studio-workbench-directory-toggle-placeholder {
-  flex: 0 0 24px;
-}
-
 .studio-workbench-directory-children {
-  margin-inline-start: clamp(5px, 1.1vw, 13px);
-  padding-inline-start: clamp(5px, 0.78vw, 9px);
-}
-
-.studio-workbench-library[data-layout='grid'] .studio-workbench-directory-children {
   margin-inline-start: 8px;
   padding-inline-start: 7px;
 }
 
-.studio-workbench-directory-board {
-  padding-inline-start: 9px;
+.studio-workbench-directory-work {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 7px 2px 35px;
+  border-radius: 5px;
+  background: transparent;
+  text-align: start;
 }
 
 .studio-workbench-directory-drop-label {
@@ -473,13 +479,13 @@
   overflow: visible;
 }
 
-.studio-workbench-scroll-content:has(.studio-workbench-library[data-layout='grid']) {
+.studio-workbench-scroll-content:has(.studio-workbench-library) {
   display: flex;
   flex-direction: column;
   min-block-size: 100%;
 }
 
-.studio-workbench-main:has(> .studio-workbench-library[data-layout='grid']) {
+.studio-workbench-main:has(> .studio-workbench-library) {
   display: flex;
   flex-direction: column;
   max-width: none;
@@ -488,20 +494,16 @@
 
 @media (width > 690px) {
   .studio-workbench-scroll-viewport:has(
-    > .studio-workbench-scroll-content
-      > .studio-workbench-main
-      > .studio-workbench-library[data-layout='grid']
+    > .studio-workbench-scroll-content > .studio-workbench-main > .studio-workbench-library
   ) {
     overflow: clip;
   }
 
-  .studio-workbench-scroll-content:has(
-    > .studio-workbench-main > .studio-workbench-library[data-layout='grid']
-  ) {
+  .studio-workbench-scroll-content:has(> .studio-workbench-main > .studio-workbench-library) {
     block-size: 100%;
   }
 
-  .studio-workbench-library[data-layout='grid'] {
+  .studio-workbench-library {
     min-block-size: 0;
     grid-template-rows: minmax(0, 1fr);
   }
@@ -1157,12 +1159,12 @@
     gap: 14px;
   }
 
-  .studio-workbench-library[data-layout='grid'] {
+  .studio-workbench-library {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
   }
 
-  .studio-workbench-library[data-layout='grid'] .studio-workbench-directory {
+  .studio-workbench-directory {
     padding: 14px 16px;
   }
 
@@ -1171,9 +1173,7 @@
     border-block-end: 1px solid var(--workbench-border);
   }
 
-  .studio-workbench-library[data-layout='grid']
-    > .studio-workbench-scroll-area
-    > .studio-workbench-scroll-viewport {
+  .studio-workbench-library > .studio-workbench-scroll-area > .studio-workbench-scroll-viewport {
     overflow: visible;
   }
 
@@ -1330,12 +1330,6 @@
   border-top: 1px solid var(--workbench-border);
   background: var(--workbench-surface);
   color: var(--workbench-text);
-}
-
-.studio-workbench-project-mark {
-  flex: none;
-  color: var(--workbench-muted);
-  font-size: 11px;
 }
 
 .studio-workbench-filter-conditions {

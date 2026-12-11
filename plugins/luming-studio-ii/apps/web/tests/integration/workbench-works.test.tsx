@@ -5,6 +5,7 @@ import type {
   CatalogFolderService,
   CatalogHtmlPageActions,
   CatalogManagementService,
+  CatalogWork,
   CatalogWorkItem,
 } from '../../src/data/catalog/index.js';
 import { RecycleBinSurface } from '../../src/surfaces/recycle-bin/index.js';
@@ -68,6 +69,123 @@ function click(host: HTMLElement, label: string) {
 function menuItems(host: HTMLElement) {
   return [...host.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim());
 }
+
+it.each(['grid', 'list'] as const)(
+  'opens direct works from the project tree in %s layout',
+  async (layout) => {
+    const fixture = createControlFixture();
+    const { host } = fixture;
+    const project = { folderId: 'project', projectId: 'project', name: 'CodexWorkbench' };
+    const child = { folderId: 'studio', projectId: project.projectId, name: 'Studio II' };
+    const location = { folderId: project.folderId, projectId: project.projectId };
+    const workEntry = {
+      ...location,
+      pinned: false,
+      entryVersion: 1n,
+      canManage: true,
+    };
+    const works: CatalogWork[] = [
+      { kind: 'board', board: { ...board, ...location, previewRevision: 1n } },
+      { kind: 'htmlPage', page: { ...page, ...location } },
+      {
+        kind: 'workbook',
+        workbook: { ...workEntry, workbookId: 'feature-map', title: '功能地图' },
+      },
+      {
+        kind: 'document',
+        documentEntry: { ...workEntry, documentId: 'manual', title: '项目手册' },
+      },
+    ];
+    const nestedWork = { ...board, boardId: 'nested', title: '内部走查', folderId: child.folderId };
+    const catalog: BoardCatalogService = {
+      listBoards: async () => ({ boards: [] }),
+      listWorks: async () => ({ items: [...works, { kind: 'board', board: nestedWork }] }),
+      createBoard: unexpected,
+      getReceipt: unexpected,
+      folders: {
+        async listFolder({ folderId }) {
+          if (folderId === child.folderId) {
+            return { path: [project, child], items: [{ kind: 'board', board: nestedWork }] };
+          }
+          if (folderId === project.folderId) {
+            return {
+              path: [project],
+              items: [{ kind: 'folder', folder: child, hasChildFolders: false }, ...works],
+            };
+          }
+
+          return {
+            path: [],
+            items: [{ kind: 'folder', folder: project, hasChildFolders: true }],
+          };
+        },
+        createFolder: unexpected,
+        renameFolder: unexpected,
+        moveBoardToFolder: unexpected,
+      },
+    };
+    const opened: string[] = [];
+    const openNestedWork = '打开目录中的白板：内部走查';
+
+    try {
+      await act(async () =>
+        fixture.render(
+          <WorkbenchSurface
+            catalog={catalog}
+            creation={creation}
+            createCommandId={() => 'workbench-tree'}
+            preferences={{ ...preferences, layout }}
+            onOpenBoard={(id) => opened.push('board/' + id)}
+            onOpenHtmlPage={(id) => opened.push('page/' + id)}
+            onOpenWorkbook={(id) => opened.push('workbook/' + id)}
+            onOpenDocument={(id) => opened.push('document/' + id)}
+            htmlPages={{ manage: unexpected }}
+            workbooks={{ manage: unexpected }}
+            documents={{ manage: unexpected }}
+            renderThumbnail={() => <img alt="" src="/thumbnail.svg" />}
+          />,
+        ),
+      );
+      const tree = host.querySelector<HTMLElement>('nav[aria-label="作品库目录"]');
+      if (!tree) {
+        throw new Error('缺少作品库目录');
+      }
+
+      await click(tree, '打开项目：CodexWorkbench');
+      expect(button(tree, '打开文件夹：Studio II').textContent).toBe('Studio II');
+      expect(tree.querySelector('[aria-label="' + openNestedWork + '"]')).toBeNull();
+      await click(tree, '打开目录中的白板：工作白板');
+      await click(tree, '打开目录中的HTML 页面：交互清单');
+      await click(tree, '打开目录中的表格工作簿：功能地图');
+      await click(tree, '打开目录中的文档：项目手册');
+      expect(opened).toEqual([
+        'board/shared-id',
+        'page/shared-id',
+        'workbook/feature-map',
+        'document/manual',
+      ]);
+      expect(button(tree, '打开项目：CodexWorkbench').textContent).toBe('CodexWorkbench');
+
+      const boardCard = button(host, '打开白板：工作白板').closest('article');
+      expect(boardCard?.closest('.studio-workbench-cards-' + layout)).toBeTruthy();
+      expect(tree.contains(boardCard)).toBe(false);
+      if (layout === 'grid') {
+        expect(boardCard?.querySelector('img[src="/thumbnail.svg"]')).toBeTruthy();
+      }
+
+      await click(tree, '展开文件夹：Studio II');
+      await click(tree, openNestedWork);
+      expect(opened.at(-1)).toBe('board/nested');
+      await click(tree, '折叠文件夹：Studio II');
+      expect(tree.querySelector('[aria-label="' + openNestedWork + '"]')).toBeNull();
+      await click(tree, '折叠项目：CodexWorkbench');
+      expect(tree.querySelector('[aria-label="打开目录中的白板：工作白板"]')).toBeNull();
+      expect(button(host, '打开白板：工作白板')).toBeDefined();
+    } finally {
+      fixture.dispose();
+    }
+  },
+);
 
 it('opens parallel works and lets the workbench organize existing pages without authoring them', async () => {
   const fixture = createControlFixture();

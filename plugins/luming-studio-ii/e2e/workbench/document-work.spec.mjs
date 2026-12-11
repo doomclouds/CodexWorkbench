@@ -126,6 +126,10 @@ test("[WB-DOCUMENT-01] 从新建作品创建独立文档并从目录重开", asy
   await button(page, "打开文档：" + name).click();
   await expect(page).toHaveURL(url);
   await expect(button(outline(page), "接收端验收")).toBeVisible();
+  await button(page, "返回工作台").click();
+  await button(page, "打开目录中的文档：" + name).click();
+  await expect(page).toHaveURL(url);
+  await expect(button(outline(page), "接收端验收")).toBeVisible();
   const share = page.getByRole("dialog", { name: "分享与导出", exact: true });
   const download = await exportDocument(page, share, "下载 Markdown");
   const plain = await readDocumentWorkDownload(download, info, name + ".md");

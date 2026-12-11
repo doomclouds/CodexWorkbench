@@ -296,11 +296,13 @@ test("[WB-PROJECT-06] 400 像素卡片视图从项目切到全库并区分同名
     await button(page, "进入项目：" + merchant).click();
     const selected = project(page, merchant);
     await expect(selected).toHaveAttribute("aria-current", "page");
-    await expect(selected.getByText("所选项目", { exact: true })).toBeVisible();
+    await expect(selected.getByText("所选项目", { exact: true })).toHaveCount(0);
+    await expect
+      .poll(() => workTitleFits(selected.getByText(merchant, { exact: true })))
+      .toBe(true);
     await button(page, "展开项目：" + merchant).click();
     const ordinaryFolder = folder(page, records);
     await expect(ordinaryFolder).toBeVisible();
-    await expect(ordinaryFolder.getByText("所选项目", { exact: true })).toHaveCount(0);
     const manage = button(page, "管理项目：" + merchant);
     const bounds = await manage.boundingBox();
     expect(bounds?.x).toBeGreaterThanOrEqual(0);
@@ -333,6 +335,76 @@ test("[WB-PROJECT-06] 400 像素卡片视图从项目切到全库并区分同名
     await screenshot(page, testInfo, "project-narrow-global-search");
   });
 });
+
+for (const [id, layout, mode] of [
+  ["WB-PROJECT-10", "卡片", "cards"],
+  ["WB-PROJECT-11", "列表", "list"],
+]) {
+  test(`[${id}] ${layout}模式从项目树打开直属文件夹及作品`, async ({ page, studio }, testInfo) => {
+    const name = "CodexWorkbench";
+    const fixture = await studio.seedProjectLibrary({ name });
+    await page.goto(studio.url);
+    if (mode === "cards") {
+      await button(page, "切换为卡片视图").click();
+    }
+
+    const tree = page.getByRole("navigation", { name: "作品库目录", exact: true });
+    const current = page.getByRole("region", { name: "当前文件夹", exact: true });
+    const projectEntry = project(tree, name);
+    const htmlInTree = button(tree, "打开目录中的HTML 页面：结算页");
+    const childHtml = button(tree, "打开目录中的HTML 页面：交付清单");
+    const nestedBoard = button(tree, "打开目录中的白板：结算页草图");
+    const rootHtml = button(current, checkoutPage);
+
+    await test.step("展开项目，核对项目名、直属节点和右侧展示", async () => {
+      await expect(htmlInTree).toHaveCount(0);
+      await projectEntry.click();
+      await expect(projectEntry).toHaveAttribute("aria-current", "page");
+      await expect(tree.getByText("所选项目", { exact: true })).toHaveCount(0);
+      const projectTitle = projectEntry.getByText(name, { exact: true });
+      await expect.poll(() => workTitleFits(projectTitle, { singleLine: true })).toBe(true);
+      await expect(folder(tree, records)).toBeVisible();
+      await expect(htmlInTree).toBeVisible();
+      await expect(button(tree, "打开目录中的白板：付款需求")).toBeVisible();
+      await expect(childHtml).toHaveCount(0);
+      await expect(nestedBoard).toHaveCount(0);
+      await expect(rootHtml).toBeVisible();
+      await expect
+        .poll(() => readCardCover(rootHtml))
+        .toMatchObject({
+          state: mode === "cards" ? "ready" : "empty",
+        });
+      await screenshot(page, testInfo, "project-tree-" + mode);
+    });
+
+    await test.step("用箭头展开和折叠子文件夹，右侧继续显示所选项目", async () => {
+      await button(tree, "展开文件夹：" + records).click();
+      await expect(childHtml).toBeVisible();
+      await expect(folder(tree, nested)).toBeVisible();
+      await expect(nestedBoard).toHaveCount(0);
+      await expect(rootHtml).toBeVisible();
+      await button(tree, "折叠文件夹：" + records).click();
+      await expect(childHtml).toHaveCount(0);
+      await expect(folder(tree, nested)).toHaveCount(0);
+      await expect(htmlInTree).toBeVisible();
+    });
+
+    await test.step("鼠标打开 HTML，返回后从子目录用键盘打开原白板", async () => {
+      await htmlInTree.click();
+      await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe(fixture.pageId);
+      await button(page, "返回工作台").click();
+      await expect(projectEntry).toHaveAttribute("aria-current", "page");
+      await folder(tree, records).click();
+      await expect(rootHtml).toHaveCount(0);
+      await expect(button(current, "打开 HTML 页面：交付清单")).toBeVisible();
+      await folder(tree, nested).click();
+      await expect(nestedBoard).toBeVisible();
+      await expect(sketch(current)).toBeVisible();
+      await nestedBoard.press("Enter");
+      await expect.poll(() => new URL(page.url()).searchParams.get("board")).toBe(fixture.sketchId);
+    });
+  });
+}
 
 test("[WB-TAG-01] 单件作品可添加已有标签及原地新建，失败后保留选择并可重试", async ({
   page,
@@ -586,9 +658,6 @@ for (const [id, layout, cards] of [
     await studio.seedProjectLibrary();
     await enterMerchant(page, studio, 1366, cards);
     await folder(page, records).click();
-    if (cards) {
-      await button(page, "展开文件夹：" + records).click();
-    }
     await expect(folder(page, nested)).toBeVisible();
     const workTitle = "交付清单";
     const work = button(page, "打开 HTML 页面：" + workTitle);

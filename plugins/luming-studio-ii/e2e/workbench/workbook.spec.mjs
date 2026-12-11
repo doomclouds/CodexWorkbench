@@ -185,6 +185,11 @@ test("[WB-WORKBOOK-01] 在文件夹中创建工作簿并从原处重新打开", 
     await expect(card).toBeVisible();
     await card.click();
     await expect(tab(page, "联调事项")).toBeVisible();
+    const url = page.url();
+    await back.click();
+    await button(page, "打开目录中的表格工作簿：" + title).click();
+    await expect(page).toHaveURL(url);
+    await expect(tab(page, "联调事项")).toBeVisible();
     await observe(testInfo, "workbook-stays-in-folder", { title, sheet: "联调事项" });
   });
 

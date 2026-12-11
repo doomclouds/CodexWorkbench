@@ -6,8 +6,17 @@ import { createIiFixtureProtocol } from "./boards.mjs";
 
 const requireServer = createRequire(new URL("../../apps/server/package.json", import.meta.url));
 
-export function workTitleFits(heading) {
-  return heading.evaluate((element) => element.scrollWidth <= element.clientWidth);
+export function workTitleFits(heading, { singleLine = false } = {}) {
+  return heading.evaluate((element, singleLine) => {
+    const fits = element.scrollWidth <= element.clientWidth;
+    if (!fits || !singleLine) {
+      return fits;
+    }
+
+    const range = element.ownerDocument.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length === 1;
+  }, singleLine);
 }
 
 export function readTagChipColor(chip) {
@@ -164,11 +173,11 @@ function libraryFixture(runtime) {
   return { board, call, catalog, folder, html, outcome, BoardLifecycleAction, HtmlPageService };
 }
 
-export async function seedProjectLibrary(runtime, { unassigned = false } = {}) {
+export async function seedProjectLibrary(runtime, { unassigned = false, name = "商户端" } = {}) {
   const { board, call, catalog, folder, html, outcome, BoardLifecycleAction } =
     libraryFixture(runtime);
 
-  const hostRef = { hostId: "local", projectId: randomUUID(), label: "商户端" };
+  const hostRef = { hostId: "local", projectId: randomUUID(), label: name };
   const merchantPage = await html("结算页", { hostRef, purposeNames: ["设计原型"] }, "商户结算");
   const { project } = await call(catalog.resolveProject, { hostRef });
   assert.ok(project?.projectId);
