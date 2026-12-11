@@ -947,8 +947,8 @@ export function WorkbenchSurface({
         <WorkbenchLibrary
           currentProjectId={currentProjectId}
           selectedProject={project.info?.project}
-          projectWorks={projectId ? results : undefined}
           filterActive={filterActive}
+          filteredWorks={filterActive ? results : null}
           library={browser.library}
           navigation={browser.navigation}
           layout={preferences.layout}

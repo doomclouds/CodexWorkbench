@@ -258,6 +258,13 @@ it('combines tags, titles and formats while keeping the selected directory and p
     expect(button(host, '打开项目：结算 · 11111111').textContent).toBe('结算 · 11111111');
     expect(button(host, '打开文件夹：走查记录').textContent).toBe('走查记录');
     expect(buttons(host, '打开白板：结算运营白板')).toHaveLength(0);
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
+
+    await search(host, '结算草图');
+    expect(reads.at(-1)).toMatchObject({ query: '结算草图', projectId: origin.projectId });
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);
+    await click(host, '清除关键词');
+    expect(buttons(host, '打开白板：结算草图')).toHaveLength(0);
 
     await click(host, '打开文件夹：走查记录');
     expect(buttons(host, '打开白板：结算草图')).toHaveLength(1);

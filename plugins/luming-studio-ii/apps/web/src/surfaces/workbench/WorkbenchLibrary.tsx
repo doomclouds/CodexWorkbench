@@ -46,8 +46,8 @@ export const initialFolderNavigation: WorkbenchFolderNavigation = {
 interface FolderTreeProps {
   readonly currentProjectId?: string;
   readonly selectedProject?: CatalogProject;
-  readonly projectWorks?: ReactNode;
-  readonly filterActive?: boolean;
+  readonly filterActive: boolean;
+  readonly filteredWorks: ReactNode;
   readonly library: FolderLibrary;
   readonly navigation: WorkbenchFolderNavigation;
   readonly actions: FolderActions;
@@ -502,7 +502,7 @@ function FolderCreateCards({
 }
 
 function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
-  const { library, navigation, actions, blocked, drag, layout, renderWork } = tree;
+  const { library, navigation, actions, blocked, drag, layout, renderWork, filteredWorks } = tree;
   const { selectedFolderId } = navigation;
   const contents = useLibraryPage(library, selectedFolderId);
   const { page } = contents;
@@ -514,9 +514,7 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
   const works = items.filter((item) => item.kind !== 'folder');
   const empty = page !== undefined && items.length === 0 && page.nextOffset === undefined;
   const inFolder = selectedFolderId !== undefined;
-  const projectOverview =
-    navigation.projectId !== undefined &&
-    (selectedFolderId === navigation.projectId || tree.filterActive);
+  const browsingFolder = !tree.filterActive;
 
   function handleOpenFolder(folderId?: string) {
     const target = path.findIndex((folder) => folder.folderId === folderId);
@@ -548,7 +546,7 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
           inFolder={layout === 'grid' && inFolder}
         />
       </div>
-      {folders.length > 0 && !tree.filterActive && (
+      {folders.length > 0 && browsingFolder && (
         <ul className="studio-workbench-child-folders" aria-label="子文件夹">
           {folders.map(({ folder }) => {
             const name = projectDisplayName(folder.name, folder.projectId, names);
@@ -578,18 +576,20 @@ function FolderCards({ tree }: { readonly tree: FolderTreeProps }) {
           })}
         </ul>
       )}
-      {!contents.removed && projectOverview && tree.projectWorks}
-      {!projectOverview && works.length > 0 && (
+      {!contents.removed && filteredWorks}
+      {browsingFolder && works.length > 0 && (
         <div className={'studio-workbench-cards studio-workbench-cards-' + layout}>
           {works.map((work) => renderWork(work, selectedFolderId))}
         </div>
       )}
-      {empty && !projectOverview && <p className="studio-workbench-folder-message">此文件夹为空</p>}
-      <FolderPageStatus
-        contents={contents}
-        onLoadMore={() => library.loadMore(selectedFolderId)}
-        onRetry={() => library.retry(selectedFolderId)}
-      />
+      {empty && browsingFolder && <p className="studio-workbench-folder-message">此文件夹为空</p>}
+      {(browsingFolder || contents.error) && (
+        <FolderPageStatus
+          contents={contents}
+          onLoadMore={() => library.loadMore(selectedFolderId)}
+          onRetry={() => library.retry(selectedFolderId)}
+        />
+      )}
     </section>
   );
 }

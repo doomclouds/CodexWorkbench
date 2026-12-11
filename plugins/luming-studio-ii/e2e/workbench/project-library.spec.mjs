@@ -355,6 +355,8 @@ for (const [id, layout, mode] of [
     const childHtml = button(tree, "打开目录中的HTML 页面：交付清单");
     const nestedBoard = button(tree, "打开目录中的白板：结算页草图");
     const rootHtml = button(current, checkoutPage);
+    const childHtmlInPane = button(current, "打开 HTML 页面：交付清单");
+    const rootFolder = button(current, "进入文件夹：" + records);
 
     await test.step("展开项目，核对项目名、直属节点和右侧展示", async () => {
       await expect(htmlInTree).toHaveCount(0);
@@ -375,6 +377,11 @@ for (const [id, layout, mode] of [
           state: mode === "cards" ? "ready" : "empty",
         });
       await screenshot(page, testInfo, "project-tree-" + mode);
+      await expect(rootFolder).toBeVisible();
+      await expect(button(current, "打开白板：付款需求")).toBeVisible();
+      await expect(childHtmlInPane).toHaveCount(0);
+      await expect(sketch(current)).toHaveCount(0);
+      await expect(current.getByRole("article")).toHaveCount(2);
     });
 
     await test.step("用箭头展开和折叠子文件夹，右侧继续显示所选项目", async () => {
@@ -383,10 +390,29 @@ for (const [id, layout, mode] of [
       await expect(folder(tree, nested)).toBeVisible();
       await expect(nestedBoard).toHaveCount(0);
       await expect(rootHtml).toBeVisible();
+      await expect(rootFolder).toBeVisible();
+      await expect(childHtmlInPane).toHaveCount(0);
+      await expect(sketch(current)).toHaveCount(0);
       await button(tree, "折叠文件夹：" + records).click();
       await expect(childHtml).toHaveCount(0);
       await expect(folder(tree, nested)).toHaveCount(0);
       await expect(htmlInTree).toBeVisible();
+      await expect(projectEntry).toHaveAttribute("aria-current", "page");
+      await expect(current.getByRole("article")).toHaveCount(2);
+    });
+
+    await test.step("筛选和搜索跨目录，清除条件后恢复当前目录", async () => {
+      await applyFilterTag(page, prototype);
+      await expect(sketch(current)).toBeVisible();
+      await button(page, "搜索作品").click();
+      await textbox(page, "搜索作品名称").fill("结算页草图");
+      await expect(sketch(current)).toBeVisible();
+      await expect(rootHtml).toHaveCount(0);
+      await button(conditions(page), "清除关键词").click();
+      await button(conditions(page), "移除标签：" + prototype).click();
+      await expect(rootHtml).toBeVisible();
+      await expect(rootFolder).toBeVisible();
+      await expect(sketch(current)).toHaveCount(0);
     });
 
     await test.step("鼠标打开 HTML，返回后从子目录用键盘打开原白板", async () => {
@@ -394,9 +420,14 @@ for (const [id, layout, mode] of [
       await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe(fixture.pageId);
       await button(page, "返回工作台").click();
       await expect(projectEntry).toHaveAttribute("aria-current", "page");
-      await folder(tree, records).click();
+      const recordsFolder = folder(tree, records);
+      await recordsFolder.click();
+      await expect(recordsFolder).toHaveAttribute("aria-current", "page");
       await expect(rootHtml).toHaveCount(0);
-      await expect(button(current, "打开 HTML 页面：交付清单")).toBeVisible();
+      await expect(childHtmlInPane).toBeVisible();
+      await expect(button(current, "进入文件夹：" + nested)).toBeVisible();
+      await expect(sketch(current)).toHaveCount(0);
+      await screenshot(page, testInfo, "project-child-" + mode);
       await folder(tree, nested).click();
       await expect(nestedBoard).toBeVisible();
       await expect(sketch(current)).toBeVisible();
@@ -634,6 +665,8 @@ test("[WB-TAG-04] 400 像素列表标签可用键盘编辑及筛选，并打开�
   await expect(menu).toBeFocused();
   const row = workRow(page, work);
   const overflow = button(row, "查看另外 1 个标签");
+  await page.keyboard.press("Shift+Tab");
+  await expect(overflow).toBeFocused();
   await expect(overflow).toBeInViewport();
   await overflow.press("Enter");
   await expect(button(row, "收起另外 1 个标签")).toBeFocused();

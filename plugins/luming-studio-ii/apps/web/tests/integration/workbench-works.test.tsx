@@ -71,7 +71,7 @@ function menuItems(host: HTMLElement) {
 }
 
 it.each(['grid', 'list'] as const)(
-  'opens direct works from the project tree in %s layout',
+  'shows direct works when browsing folders in %s layout',
   async (layout) => {
     const fixture = createControlFixture();
     const { host } = fixture;
@@ -96,7 +96,13 @@ it.each(['grid', 'list'] as const)(
         documentEntry: { ...workEntry, documentId: 'manual', title: '项目手册' },
       },
     ];
-    const nestedWork = { ...board, boardId: 'nested', title: '内部走查', folderId: child.folderId };
+    const nestedWork = {
+      ...board,
+      projectId: project.projectId,
+      boardId: 'nested',
+      title: '内部走查',
+      folderId: child.folderId,
+    };
     const catalog: BoardCatalogService = {
       listBoards: async () => ({ boards: [] }),
       listWorks: async () => ({ items: [...works, { kind: 'board', board: nestedWork }] }),
@@ -126,6 +132,7 @@ it.each(['grid', 'list'] as const)(
     };
     const opened: string[] = [];
     const openNestedWork = '打开目录中的白板：内部走查';
+    const nestedCard = '[aria-label="打开白板：内部走查"]';
 
     try {
       await act(async () =>
@@ -153,7 +160,9 @@ it.each(['grid', 'list'] as const)(
 
       await click(tree, '打开项目：CodexWorkbench');
       expect(button(tree, '打开文件夹：Studio II').textContent).toBe('Studio II');
+      expect(button(host, '进入文件夹：Studio II')).toBeDefined();
       expect(tree.querySelector('[aria-label="' + openNestedWork + '"]')).toBeNull();
+      expect(host.querySelector(nestedCard)).toBeNull();
       await click(tree, '打开目录中的白板：工作白板');
       await click(tree, '打开目录中的HTML 页面：交互清单');
       await click(tree, '打开目录中的表格工作簿：功能地图');
@@ -174,6 +183,7 @@ it.each(['grid', 'list'] as const)(
       }
 
       await click(tree, '展开文件夹：Studio II');
+      expect(host.querySelector(nestedCard)).toBeNull();
       await click(tree, openNestedWork);
       expect(opened.at(-1)).toBe('board/nested');
       await click(tree, '折叠文件夹：Studio II');
@@ -181,6 +191,12 @@ it.each(['grid', 'list'] as const)(
       await click(tree, '折叠项目：CodexWorkbench');
       expect(tree.querySelector('[aria-label="打开目录中的白板：工作白板"]')).toBeNull();
       expect(button(host, '打开白板：工作白板')).toBeDefined();
+
+      await click(tree, '展开项目：CodexWorkbench');
+      await click(tree, '打开文件夹：Studio II');
+      expect(button(tree, '打开文件夹：Studio II').getAttribute('aria-current')).toBe('page');
+      expect(button(host, '打开白板：内部走查')).toBeDefined();
+      expect(host.querySelector('[aria-label="打开白板：工作白板"]')).toBeNull();
     } finally {
       fixture.dispose();
     }
