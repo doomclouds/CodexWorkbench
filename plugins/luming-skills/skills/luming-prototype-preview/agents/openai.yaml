@@ -1,0 +1,6 @@
+interface:
+  display_name: "Luming · 画出方案原型"
+  short_description: "对照已有界面和风格，用 ImageGen 画出推荐方案的实际操作画面"
+  default_prompt: "请用 $luming-prototype-preview 按你的推荐使用 ImageGen 绘制清楚原型的真实样子。"
+policy:
+  allow_implicit_invocation: true

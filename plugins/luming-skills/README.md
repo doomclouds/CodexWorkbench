@@ -1,6 +1,6 @@
 # Luming Skills
 
-Luming Skills 为 Codex 提供十八项技能，涵盖需求沟通、任务执行、协作习惯、文稿和技能说明的写作、方案比较、架构设计、代码讲解、工程审查与护栏设计。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
+Luming Skills 为 Codex 提供十九项技能，涵盖需求沟通、任务执行、协作习惯、文稿和技能说明的写作、方案比较、界面原型、架构设计、代码讲解、工程审查与护栏设计。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
 
 ## 安装
 
@@ -35,6 +35,7 @@ codex plugin add luming-skills@codex-workbench
 | [整理我的协作习惯](skills/luming-capture-preferences/SKILL.md) | 手动 | 改编自 pstack 的 [automate-me](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/automate-me/SKILL.md)。从用户指定的材料提炼长期约定，按适用范围归入已有规则或专项技能。 |
 | [讲清代码怎么运行](skills/luming-how/SKILL.md) | 可自动 | 改编自 pstack 的 [how](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/how/SKILL.md)。沿实际入口讲清一次操作调用哪些代码、谁更新数据，并附上源码位置。 |
 | [多方案比较](skills/luming-compare-options/SKILL.md) | 手动 | 本地编写。对照同类竞品或跨领域软件的相似功能，用同一任务比较各方案的结果与代价，给出推荐及改选条件。参考 pstack 的[设计空间原则](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/principle-exhaust-the-design-space/SKILL.md)与 [Arena](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/arena/SKILL.md)，以及 Piebald 收录的 [Claude Code 选项预览提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/system-prompt-option-previewer.md)。 |
+| [画出方案原型](skills/luming-prototype-preview/SKILL.md) | 可自动 | 本地编写。结合现有界面与风格，用 ImageGen 展示推荐方案的关键操作。 |
 | [像架构大师一样思考](skills/luming-think-like-an-architect/SKILL.md) | 手动 | 根据本仓库[原有工程设计技能](https://github.com/doomclouds/CodexWorkbench/blob/25c609f/plugins/luming-skills/skills/luming-architect/SKILL.md)重写。参考 pstack 的 [Architect](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/architect/SKILL.md) 和 Piebald 收录的 [Claude Code 规划提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/agent-prompt-plan-mode-enhanced.md)。 |
 | [架构与 Lint 审查](skills/luming-architecture-review/SKILL.md) | 手动 | 本地编写。对照目标架构审查职责、依赖和规范，用正反例验证 Lint 规则。 |
 | [代码审查](skills/luming-code-review/SKILL.md) | 手动 | 本地编写。参考 [Claude Code 提示词整理中的边界校验](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/system-prompt-doing-tasks-no-unnecessary-error-handling.md)、[pstack 的先删后加](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-subtract-before-you-add/SKILL.md)、[Anthropic Code Simplifier](https://claude.com/marketplace/plugins/code-simplifier) 和 [Lauren Tan 的原帖](https://x.com/poteto/status/2126754224843473374)。 |
