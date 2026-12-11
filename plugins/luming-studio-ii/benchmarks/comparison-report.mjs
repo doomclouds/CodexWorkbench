@@ -307,12 +307,9 @@ function summaryText({ rows, comparable }) {
 
 function section(title, explanation, rows, primary) {
   const passed = rows.every(({ deltaMs }) => deltaMs !== null);
-  const index = primary ? 0 : 1;
-
   return {
     title,
-    summary: [explanation, `BENCHMARK_MEASUREMENTS_${index}`],
-    status: passed ? "done" : "partial",
+    summary: explanation,
     statusText: passed ? "已核对" : "见逐项状态",
     data: table(rows, primary),
   };
@@ -413,11 +410,9 @@ export async function writeBenchmarkComparisonReport(previous, current, director
       false,
     ),
   ];
-  const allPictures = actualPictures.length === columns.length;
   sections.push({
     title: "同场景实测截图",
     summary: "使用各次运行计时结束后采集的整板截图。",
-    status: allPictures ? "done" : "partial",
     statusText: `${actualPictures.length}/${columns.length} 张`,
     images: actualPictures,
   });

@@ -12,7 +12,7 @@
 
 浏览器 E2E 报告按 [playwright-e2e-report](.agents/skills/playwright-e2e-report/SKILL.md) 生成 Playwright HTML，保留同次执行的真实截图、附件和测试结果。
 
-修复、改动及 PR 验收报告按 [delivery-report](.agents/skills/delivery-report/SKILL.md) 生成离线 HTML，使用仓库里的模板和生成脚本。报告给出简短结论、逐项状态、真实前后截图、必要验证与未验范围。
+交付修复、功能或 PR 验收报告时，使用 Luming Skills 的 [$luming-delivery-report](plugins/luming-skills/skills/luming-delivery-report/SKILL.md) 和随附的离线 HTML 模板。有对应的 Playwright 运行记录时，从验收项链接到该次运行。
 
 跨机接续时使用[移交说明](docs/development-handoff.md)。报告和验收附件留在 `artifacts/`，按需随移交资料复制。
 

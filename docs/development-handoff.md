@@ -10,7 +10,7 @@ macOS、两台物理设备的局域网共享和实际 Codex 桌面安装仍待�
 
 ## 新机复验
 
-检出包含 `1.0.4` 修复和本页的交接分支，核对两笔提交及工作区状态。用 Codex 打开仓库根，阅读 [AGENTS.md](../AGENTS.md) 和 [项目开发技能](../.agents/skills/workbench-plugin-development/SKILL.md)。[交付报告](../.agents/skills/delivery-report/SKILL.md) 与 [Playwright E2E 报告](../.agents/skills/playwright-e2e-report/SKILL.md) 可从仓库内直接使用。个人 Codex 配置和可选的 CodeGraph 索引按新机路径设置。
+检出包含 `1.0.4` 修复和本页的交接分支，核对两笔提交及工作区状态。用 Codex 打开仓库根，阅读 [AGENTS.md](../AGENTS.md) 和 [项目开发技能](../.agents/skills/workbench-plugin-development/SKILL.md)。[Luming 交付报告技能](../plugins/luming-skills/skills/luming-delivery-report/SKILL.md) 与 [Playwright E2E 报告](../.agents/skills/playwright-e2e-report/SKILL.md) 可从仓库内直接使用。个人 Codex 配置和可选的 CodeGraph 索引按新机路径设置。
 
 环境采用 Node.js 24 和 `package.json` 锁定的 pnpm 11.28.5。首次检查前先生成 Studio II 契约，E2E 夹具会直接读取生成文件。通用约定见 [贡献与开发流程](../CONTRIBUTING.md)。
 

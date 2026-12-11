@@ -1,14 +1,7 @@
-import { execFile } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
-import { access, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, realpath, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
-const runFile = promisify(execFile);
-const renderer = fileURLToPath(
-  new URL("../../../.agents/skills/delivery-report/scripts/render-report.mjs", import.meta.url),
-);
 const title = "白板性能基准";
 const format = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat("zh-CN", {
@@ -243,7 +236,6 @@ export async function readBenchmarkScreenshot(directory, { profile, view, file }
   const name = label ?? "Studio II";
 
   return {
-    path,
     label: `${name} · ${locationName(profile, view, fixtures)}`,
     caption: "同轮操作结束后采集。",
     uri: `data:image/png;base64,${bytes.toString("base64")}`,
@@ -252,7 +244,7 @@ export async function readBenchmarkScreenshot(directory, { profile, view, file }
 
 function prepareSections(results, pictures) {
   const stableRuntime = results.runtimeVerified !== false;
-  const sections = groups.map(([name, pattern, description], index) => {
+  const sections = groups.map(([name, pattern, description]) => {
     const rows = results.rows.filter((row) => pattern.test(row.metric));
     const allCompleted = rows.length > 0 && rows.every(({ ii }) => completed(ii));
     const observed = stableRuntime && allCompleted;
@@ -260,8 +252,7 @@ function prepareSections(results, pictures) {
 
     return {
       title: name,
-      summary: [description, `BENCHMARK_MEASUREMENTS_${index}`],
-      status: observed ? "done" : "partial",
+      summary: description,
       statusText: observed ? "已采集" : "样本需复核",
       data,
     };
@@ -271,7 +262,6 @@ function prepareSections(results, pictures) {
     sections.push({
       title: "实测截图",
       summary: "截图记录实际画面和测试场景，采集耗时不计入测量。",
-      status: "done",
       statusText: `${pictures.length} 张`,
       images: pictures,
     });
@@ -279,54 +269,7 @@ function prepareSections(results, pictures) {
   return sections;
 }
 
-async function rendererAvailable() {
-  try {
-    await access(renderer);
-    return true;
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      return false;
-    }
-
-    throw error;
-  }
-}
-
-async function useDeliveryTemplate(data, directory, output, css, links) {
-  const input = join(directory, `.benchmark-report-input-${randomUUID()}.json`);
-  const sections = data.sections.map(({ title: name, summary, status, statusText, images }) => ({
-    title: name,
-    summary,
-    status,
-    statusText,
-    images: images?.map(({ path, label, caption }) => ({ path, label, caption })),
-  }));
-
-  try {
-    await writeFile(input, JSON.stringify({ ...data, sections }), { flag: "wx" });
-    await runFile(process.execPath, [renderer, input, output]);
-    const template = await readFile(output, "utf8");
-    const withStyles = template.replace("</style>", () => `${css}</style>`);
-    const withLink = withStyles.replace("<nav ", () => `${links}<nav `);
-
-    return data.sections.reduce((html, section, index) => {
-      if (!section.data) {
-        return html;
-      }
-
-      const placeholder = `<p>BENCHMARK_MEASUREMENTS_${index}</p>`;
-      if (!html.includes(placeholder)) {
-        throw new Error("Delivery report template omitted a benchmark measurements placeholder.");
-      }
-
-      return html.replace(placeholder, () => section.data);
-    }, withLink);
-  } finally {
-    await rm(input, { force: true });
-  }
-}
-
-const fallbackStyles = `
+const pageStyles = `
 body{margin:0;background:#f5f5f3;color:var(--ink);font:15px/1.6 system-ui,sans-serif}
 main{max-width:1100px;margin:auto;padding:28px 18px}a,summary{color:var(--accent)}
 nav{display:flex;gap:12px;flex-wrap:wrap}section{padding:20px;margin:16px 0;background:#fff;border:1px solid var(--line);border-radius:10px}
@@ -336,7 +279,7 @@ figure{margin:0;min-width:0}.picture{display:block;width:100%;padding:0;border:1
 .picture img{display:block;width:100%;height:auto}dialog{max-width:94vw;max-height:94vh}dialog::backdrop{background:#000b}
 dialog img{display:block;max-width:90vw;height:auto}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 `;
-const fallbackScript = `
+const screenshotScript = `
 const viewer = document.querySelector('dialog');
 const image = viewer.querySelector('img');
 let opener;
@@ -351,7 +294,7 @@ viewer.querySelector('button').addEventListener('click', () => viewer.close());
 viewer.addEventListener('close', () => opener?.focus());
 `;
 
-function fallbackGallery(images) {
+function screenshotGallery(images) {
   const figures = images.map(({ label, caption, uri }) => {
     const name = escapeHtml(label);
 
@@ -367,25 +310,24 @@ function standaloneReport(data, css, links) {
   const navigation = data.sections.map(
     ({ title: name }, index) => `<a href="#item-${index + 1}">${escapeHtml(name)}</a>`,
   );
-  const sections = data.sections.map((section, index) => {
-    const description = Array.isArray(section.summary) ? section.summary[0] : section.summary;
-
-    return `<section id="item-${index + 1}"><header><h2>${escapeHtml(section.title)}</h2>
-      <small>${escapeHtml(section.statusText)}</small></header><p>${escapeHtml(description)}</p>
-      ${section.data ?? fallbackGallery(section.images ?? [])}</section>`;
-  });
+  const sections = data.sections.map(
+    (section, index) =>
+      `<section id="item-${index + 1}"><header><h2>${escapeHtml(section.title)}</h2>
+      <small>${escapeHtml(section.statusText)}</small></header><p>${escapeHtml(section.summary)}</p>
+      ${section.data ?? screenshotGallery(section.images ?? [])}</section>`,
+  );
   const details = data.verification.rows.map(
     ({ label, value }) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`,
   );
   const notes = data.verification.summary.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`);
-  const scriptHash = createHash("sha256").update(fallbackScript).digest("base64");
+  const scriptHash = createHash("sha256").update(screenshotScript).digest("base64");
   const heading = escapeHtml(data.title);
   const project = escapeHtml(data.project);
 
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-${scriptHash}'; base-uri 'none'">
-    <title>${heading} · ${project}</title><style>${fallbackStyles}${css}</style></head><body><main>
+    <title>${heading} · ${project}</title><style>${pageStyles}${css}</style></head><body><main>
     <h1>${heading}</h1><p>${escapeHtml(data.summary)}</p><p>${escapeHtml(data.delivery)}</p>
     ${links}<nav aria-label="报告导航">${navigation.join("")}</nav>
     ${sections.join("\n")}
@@ -393,7 +335,7 @@ function standaloneReport(data, css, links) {
     <details><summary>查看运行环境和指纹</summary><dl>${details.join("")}</dl></details></section>
     <footer>${escapeHtml(data.date)} · 本地离线报告</footer></main>
     <dialog aria-label="截图大图"><button type="button" autofocus>关闭</button><img alt=""></dialog>
-    <script>${fallbackScript}</script></body></html>`;
+    <script>${screenshotScript}</script></body></html>`;
 }
 
 function localLinks(sources) {
@@ -412,11 +354,7 @@ export async function writeBenchmarkPage(data, directory, sources, styles = "") 
   const output = join(directory, "report.html");
   const css = (await readFile(new URL("./report.css", import.meta.url), "utf8")) + styles;
   const links = localLinks(sources);
-  const html = (await rendererAvailable())
-    ? await useDeliveryTemplate(data, directory, output, css, links)
-    : standaloneReport(data, css, links);
-
-  await writeFile(output, html, "utf8");
+  await writeFile(output, standaloneReport(data, css, links), "utf8");
   return output;
 }
 
