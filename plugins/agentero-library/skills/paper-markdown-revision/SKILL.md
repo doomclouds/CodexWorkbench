@@ -1,6 +1,6 @@
 ---
 name: paper-markdown-revision
-description: "按用户明确要求根据 PDF 批注、备注或修订意见编辑文献库已有 PAPER.md。保留原始 PDF、来源、frontmatter 与资源，检查版本和备份并回读保存结果。"
+description: 用户明确要求按批注、备注或修订意见修改文献库已有的 PAPER.md 时使用。按版本保存并回读，保留原始 PDF 与来源。
 ---
 
 # 论文 Markdown 修订
@@ -22,6 +22,6 @@ description: "按用户明确要求根据 PDF 批注、备注或修订意见编�
 4. 发生版本变化时保留提议稿，重读并比较，不盲目覆盖。写入超时、断连或结果不明时不自动重放；先用 `paper_markdown_read` 与历史记录核实是否已经生效。
 5. 保存后用 `paper_markdown_read` 回读受影响内容和 revision；用返回的 `recoveryId` 作为 `paper_markdown_history` 的 `historyId` 可查看本次 before／提议稿，按 `offset`／`maxChars` 与 `nextOffset` 续读。报告实际目标、改动、来源和恢复记录引用，未确认保存时明确说明。
 
-历史状态 `prepared` 只表示已准备备份，`unconfirmed` 表示保存结果未确认，只有 `saved` 表示该次保存已回读核实；记录不提供自动恢复。插件恢复记录总量上限100条，满额时拒绝新保存并保留旧证据，不把这些快照说成无限期版本管理，也不擅自删除记录以腾出容量。
+恢复记录由 `paper_markdown_write` 保存流程生成。历史状态 `prepared` 只表示已准备备份，`unconfirmed` 表示保存结果未确认，只有 `saved` 表示该次保存已回读核实；记录不提供自动恢复。插件恢复记录总量上限100条，满额时拒绝新保存并保留旧证据，不把这些快照说成无限期版本管理，也不擅自删除记录以腾出容量。
 
 插件的队列与版本检查不是外部编辑器之间的严格原子 CAS，不承诺并发零丢失。解析与正文保存的互斥也不等于可以重跑强制解析来重建手工修订。

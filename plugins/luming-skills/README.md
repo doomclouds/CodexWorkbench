@@ -1,6 +1,6 @@
 # Luming Skills
 
-Luming Skills 为 Codex 提供二十项技能，涵盖需求沟通、任务执行、协作习惯、文稿和技能说明的写作、方案比较、界面原型、架构设计、代码讲解、工程审查、护栏设计与交付验收。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
+Luming Skills 为 Codex 提供二十一项技能，涵盖需求沟通、任务执行、协作习惯、文稿和技能说明的写作、方案比较、界面原型、架构设计、代码讲解、工程审查、护栏设计与交付验收。「用自己的话复述」帮你核对 Codex 对需求的理解，「用大白话重说」让它把刚才的答复说简单点。
 
 ## 安装
 
@@ -16,6 +16,8 @@ codex plugin add luming-skills@codex-workbench
 ## 技能与来源
 
 在 Codex 输入框输入 `$` 可以选取技能。标为「可自动」的技能也可以由 Codex 根据任务选用。
+
+手动调用 `$luming-sync-global-agents`，把[随包提供的约定](skills/luming-sync-global-agents/assets/AGENTS.md)更新到本机 Codex 全局 `AGENTS.md`。更新前备份原件，保留本机独有条款。只想看差异时，发送「`$luming-sync-global-agents` 只核对」。
 
 用 `$luming-sharpen` 整理任务，读过提示词后，在同一聊天发送 `$luming-run-brief` 即可开始执行。也可以直接指定另一份提示词，例如「用 `$luming-run-brief` 执行上面的只读审查」。
 
@@ -33,6 +35,7 @@ codex plugin add luming-skills@codex-workbench
 | [用自己的话复述](skills/luming-in-your-own-words/SKILL.md) | 手动 | 译自 pstack 的 [in-your-own-words](https://github.com/backnotprop/pstack/blob/2a5621683e2bbb274efea8b52dd69f5beef6c25f/skills/in-your-own-words/SKILL.md)。多轮委托的示例和复述后的交付边界来自 Luming 的本地实践。 |
 | [用大白话重说](skills/luming-simplify-reply/SKILL.md) | 手动 | 译自 pstack 的 [bro](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/bro/SKILL.md)。用日常语言重说上一条助手答复，保留结论和关键条件。 |
 | [整理我的协作习惯](skills/luming-capture-preferences/SKILL.md) | 手动 | 改编自 pstack 的 [automate-me](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/automate-me/SKILL.md)。从用户指定的材料提炼长期约定，按适用范围归入已有规则或专项技能。 |
+| [同步全局协作约定](skills/luming-sync-global-agents/SKILL.md) | 手动 | 本地编写。核对随附版本与本机全局 `AGENTS.md`，可只看差异或备份后更新。 |
 | [讲清代码怎么运行](skills/luming-how/SKILL.md) | 可自动 | 改编自 pstack 的 [how](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/how/SKILL.md)。沿实际入口讲清一次操作调用哪些代码、谁更新数据，并附上源码位置。 |
 | [多方案比较](skills/luming-compare-options/SKILL.md) | 手动 | 本地编写。对照同类竞品或跨领域软件的相似功能，用同一任务比较各方案的结果与代价，给出推荐及改选条件。参考 pstack 的[设计空间原则](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/principle-exhaust-the-design-space/SKILL.md)与 [Arena](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/skills/arena/SKILL.md)，以及 Piebald 收录的 [Claude Code 选项预览提示词](https://github.com/Piebald-AI/claude-code-system-prompts/blob/4d6fb3d5cf75a108799b25c8d33dff1d578afdb7/system-prompts/system-prompt-option-previewer.md)。 |
 | [用证据交付任务](skills/luming-delivery-report/SKILL.md) | 可自动 | 本地编写。沿用仓库交付报告的前后取证经验，参考 pstack 的[缺陷复现](https://github.com/backnotprop/pstack/blob/9fa04c93a927f6e2adf50803acd227bfb55d77af/automations/benny/skills/reproduce-and-fix-issues/SKILL.md)。附单项与多项共用的离线 HTML 模板。 |
@@ -46,7 +49,7 @@ codex plugin add luming-skills@codex-workbench
 | [设计工程护栏](skills/luming-guardrails/SKILL.md) | 可自动 | 本地编写。把新约定落实到代码结构、类型、Lint 或行为测试，并验证违规用法能被拦住、正常用法能通过。参考 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)、[将经验落实到结构](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-encode-lessons-in-structure/SKILL.md)和[测试行为](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/principle-test-behavior-not-implementation/SKILL.md)。 |
 | [防止同类错误再犯](skills/luming-prevent-repeat-errors/SKILL.md) | 手动 | 改编自 pstack 的 [correct](https://github.com/backnotprop/pstack/blob/0bd986baf1396abce4fdfbf9b9fad072c9ef1c5c/skills/correct/SKILL.md)。找到同类错误反复发生的原因，核对改法能拦住旧错，也允许正常用法。 |
 | [卡帕西编程准则](skills/luming-karpathy-guidelines/SKILL.md) | 可自动 | 译自 multica-ai 的 [karpathy-guidelines](https://github.com/multica-ai/andrej-karpathy-skills/blob/2c606141936f1eeef17fa3043a72095b4765b9c2/skills/karpathy-guidelines/SKILL.md)。上游根据 [Andrej Karpathy 的观察](https://x.com/karpathy/status/2015883857489522876)整理成四条编程准则。 |
-| [Luming · 回复与写作](skills/luming-writing-style/SKILL.md) | 可自动 | 本地编写，用于中文回复、文稿和 Codex 技能说明的撰写、润色与审阅。写作参考见[作者与作品来源](skills/luming-writing-style/references/author-sources.md)。 |
+| [Luming · 回复与写作](skills/luming-writing-style/SKILL.md) | 可自动 | 本地编写，用于撰写、润色和审阅中文文稿、技术说明、报告与 Codex 技能，也可按要求调整回复措辞。写作参考见[作者与作品来源](skills/luming-writing-style/references/author-sources.md)。 |
 
 ## 上游许可
 

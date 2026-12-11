@@ -1,6 +1,6 @@
 ---
 name: luming-studio-ii
-description: "在鹿鸣 · Luming Studio II 按项目、文件夹和标签查找、创建和整理作品。用白板讨论思路、用 HTML 演示交互，按用户选定的文档章节、任务及工作簿范围读取或修改执行材料。使用 Diagram Design 绘制图解并传入 SVG 源码。"
+description: 在鹿鸣 Studio II 查找、创建或整理作品，读写白板、HTML 页面、文档章节和工作簿选区，或在白板上绘制 SVG 图解时使用。
 ---
 
 # Luming Studio II
@@ -20,7 +20,7 @@ description: "在鹿鸣 · Luming Studio II 按项目、文件夹和标签查找
 
 ## 定位项目和作品
 
-已有作品 ID 或备注引用时，直接读取指定作品。按名称找作品时，先确定用户要查的项目。若用户说「当前项目」，用宿主提供的当前对话与项目的对应关系核对身份，再用 `project_catalog` 的 `resolve` 解析宿主项目。首次创建时可以传入已确认的宿主引用。已有项目返回 `hostMetadataChanged:true` 时，用同一引用执行 `project_sync`，继续使用原 Studio 项目 ID。工作目录、磁盘路径和项目名只用于辨认。身份不明确且会影响归属时，先请用户选项目。[项目归属、标签和文件夹](references/project-library.md)
+已有作品 ID 或备注引用时，直接读取指定作品。按名称找作品时，先确定用户要查的项目。若用户说「当前项目」，用宿主提供的当前对话与项目的对应关系核对身份，再用 `project_catalog` 的 `resolve` 解析宿主项目。查询时沿用已绑定的 Studio 项目 ID。即使返回 `hostMetadataChanged:true`，只读任务也跳过 `project_sync`。用户要求同步，或已授权的创建、迁入流程需要同步时，按项目归属指引处理。工作目录、磁盘路径和项目名只用于辨认。身份不明确且会影响归属时，先请用户选项目。[项目归属、标签和文件夹](references/project-library.md)
 
 在已知项目内，用 `artifact_list` 传 Studio 的 `projectId`、标题关键词和需要的 `tagFilter`。只找工作簿时传 `kinds: ["workbook"]`。指定文档时传 `kinds: ["document"]`。全库查找四类作品用 `kinds: ["whiteboard", "html-page", "document", "workbook"]`。按文件夹定位时，从 `folder_list({projectId})` 开始，每深入一层都同时传原 `projectId` 和子目录的 `folderId`。浏览未归属项目的目录时，使用 `includeHtmlPages`、`includeDocuments` 和 `includeWorkbooks` 加入对应作品。续页保留原查询条件。
 
@@ -74,6 +74,8 @@ description: "在鹿鸣 · Luming Studio II 按项目、文件夹和标签查找
 SVG 图解采用本机字体回退和局部引用。提交前检查脚本、事件属性、外部资源及 `data:` 资源，见[白板对象格式](references/whiteboard-format.md#svg-源码图解)。需运行脚本的作品通过 `html_page_manage` 创建。
 
 ## 提交可审阅的建议
+
+用户只想讨论改法时，读取当前白板，在聊天中给出[有依据的建议](references/ideas.md#从当前白板提出建议)。用户希望在白板中预览和应用候选方案时，再按以下步骤提交。
 
 1. 使用用户从具体白板备注附加的白板 ID 和用于编辑基线的 `sourceId`。只有板名或对象描述时，请用户在 Codex 中打开白板，从具体备注选择「附加到 Codex 对话」，然后发送任务。
 2. 根据已知目标和版本构造 2 至 4 个可比较的选项。单一步骤用 `edit`，同一选项的多步变更按执行顺序放在 `operations`。白板 ID 和命令 ID 使用外层字段，内层命令以实际 Protobuf JSON 字段为准。
