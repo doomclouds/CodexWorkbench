@@ -4,6 +4,8 @@
 
 规划、开发或评审工作台插件前，使用 [workbench-plugin-development](.agents/skills/workbench-plugin-development/SKILL.md)，按任务读取其参考。技术栈、扩展点与工程约定由该 Skill 维护；本文件只保留仓库执行规则。
 
+设计、修改或评审 Studio II 界面前，先读 [Studio II 设计规范](plugins/luming-studio-ii/DESIGN.md)。复用共享控件和语义 Token。调整皮肤、共享样式或交互规则时，同步更新规范中的对应值和使用说明，核对明暗模式与受影响的控件状态。
+
 编写、修改或评审本仓库的 Skill 时，先读取并使用 [luming-writing-style](plugins/luming-skills/skills/luming-writing-style/SKILL.md)。按它的写作约定处理技能名称、触发描述、正文、界面简介和默认提示词。
 
 当前用户的明确要求优先于项目指导性约定。尚未确定的业务细节在对应任务中澄清，不把建议或参考项目的做法直接升级为全仓库要求。
@@ -39,7 +41,7 @@
 - Studio II 基础控件开发时持续运行 Web 包的 Lint 和契约测试。发现导入、公开句柄、测试或 I/O 边界漏拦时，先加复现用例，再修规则并复测。提交涉及控件、公开接口、规则或契约测试的改动前，审查暂存差异中的越界行为，并通过 `pnpm --filter @codexworkbench/luming-studio-ii-web build`。
 - Studio II 新业务 Surface 的前后端均实行 Lint 先行。先按公开契约、依赖方向和 I/O 归属建立两端规则及正反例，确认越界能阻断对应包的 `build`，再实现业务。开发中发现漏拦时，先补反例和规则，复测通过后继续。
 - 纯文档或 Skill 修改检查文本、引用和规则一致性；修改 Skill 另检查 frontmatter 与 UI 元数据。未影响运行资源时，不因此重建或重装插件。
-- 有续接价值的决策和长任务状态按项目 Skill 及时落盘，优先更新已有记录；设计文档放在 `artifacts/<plugin-id>/<version>/`，按需且不提交，不为每次小修改新建设计文档。
+- 有续接价值的决策和长任务状态按项目 Skill 及时落盘，优先更新已有记录。长期维护的 `DESIGN.md` 随插件源码管理。阶段性方案、试样和验收材料按需放在 `artifacts/<plugin-id>/<version>/`，不提交。
 - 当前文献插件位于 `plugins/agentero-library/`；基础仓库检查不能代替插件测试、商城安装与宿主验收。
 
 ## Git 与发布

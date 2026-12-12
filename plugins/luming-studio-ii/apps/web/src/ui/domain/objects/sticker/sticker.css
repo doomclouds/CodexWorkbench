@@ -52,9 +52,9 @@
   align-items: center;
   gap: 7px;
   padding-inline: 8px;
-  border: 1px solid var(--board-float-border, GrayText);
+  border: 1px solid var(--studio-ui-border, GrayText);
   border-radius: 7px;
-  background: var(--board-float, Canvas);
+  background: var(--studio-ui-surface, Canvas);
 }
 
 .luming-sticker-palette__search > .studio-ui-search-field {
@@ -132,7 +132,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  color: var(--board-chrome-muted, GrayText);
+  color: var(--studio-ui-muted, GrayText);
 }
 
 .luming-sticker-palette__search:focus-within {

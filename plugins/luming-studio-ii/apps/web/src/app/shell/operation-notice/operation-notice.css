@@ -1,11 +1,3 @@
-.studio-shell-operation-notice {
-  --studio-ui-operation-notice-surface: var(--board-float, Canvas);
-  --studio-ui-operation-notice-text: var(--board-chrome-text, CanvasText);
-  --studio-ui-operation-notice-error: var(--studio-ui-danger, CanvasText);
-  --studio-ui-operation-notice-focus: var(--studio-ui-focus, Highlight);
-  --studio-ui-operation-notice-shadow: var(--board-shadow, 0 8px 26px #0002);
-}
-
 .studio-shell-operation-notice[data-placement='banner'] {
   z-index: 50;
   flex: 0 0 auto;

@@ -84,10 +84,10 @@
   box-sizing: border-box;
   inline-size: min(320px, calc(100vw - 30px));
   padding: 10px;
-  border-color: var(--board-float-border, GrayText);
+  border-color: var(--studio-ui-border, GrayText);
   border-radius: 9px;
-  background: var(--board-float, Canvas);
-  color: var(--board-chrome-text, CanvasText);
+  background: var(--studio-ui-surface, Canvas);
+  color: var(--studio-ui-text, CanvasText);
 }
 
 .studio-ui-text-object-link-fields {

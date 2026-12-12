@@ -4,21 +4,32 @@
   gap: 0.35rem;
   padding: 0.35rem 0.6rem;
   border: 0;
-  border-radius: 0.25rem;
-  background: transparent;
-  color: var(--studio-ui-text, CanvasText);
+  border-radius: var(--studio-ui-control-radius);
+  inline-size: 100%;
+  background: var(--studio-ui-chrome);
+  color: var(--studio-ui-text);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.workbook-chart-trigger:hover,
+.workbook-chart-trigger:hover:not(:disabled, [aria-expanded='true']) {
+  background: var(--studio-ui-hover);
+}
+
 .workbook-chart-trigger[aria-expanded='true'] {
-  background: light-dark(#faead3, #4e3a26);
+  color: var(--studio-ui-workbook-primary);
+  background: var(--studio-ui-workbook-tool-selected);
+}
+
+.workbook-chart-trigger:focus-visible {
+  outline: 2px solid var(--studio-ui-focus-ring);
+  outline-offset: -2px;
 }
 
 .workbook-chart-trigger:disabled {
-  opacity: 0.6;
+  color: var(--studio-ui-muted);
+  opacity: var(--studio-ui-disabled-opacity, 0.55);
   cursor: default;
 }
 
@@ -33,7 +44,7 @@
 
 .workbook-chart-picker h2 {
   margin: 0.35rem 0.45rem 0.65rem;
-  font-size: 1rem;
+  font-size: var(--studio-ui-text-lg);
 }
 
 .workbook-chart-picker__options {
@@ -51,7 +62,7 @@
   min-block-size: 5.8rem;
   padding: 0.35rem 0.55rem;
   border: 1px solid var(--studio-ui-border, ButtonBorder);
-  border-radius: 0.35rem;
+  border-radius: var(--studio-ui-control-radius);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
   font: inherit;
@@ -183,10 +194,10 @@
   block-size: min(15rem, 100%);
   overflow: hidden;
   border: 1px solid var(--studio-ui-border, ButtonBorder);
-  border-radius: 0.35rem;
+  border-radius: var(--studio-ui-control-radius);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
-  box-shadow: var(--board-shadow);
+  box-shadow: var(--studio-ui-elevation);
   pointer-events: auto;
   transform: scale(var(--workbook-chart-scale, 1));
   transform-origin: top left;
@@ -209,7 +220,7 @@
   flex: 1;
   min-inline-size: 0;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--studio-ui-text-md);
 }
 
 .workbook-chart__move {
@@ -241,7 +252,7 @@
   max-inline-size: 100%;
   overflow: hidden;
   color: var(--studio-ui-muted, GrayText);
-  font-size: 0.75rem;
+  font-size: var(--studio-ui-text-xs);
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -260,7 +271,7 @@
   min-inline-size: 1.85rem;
   min-block-size: 1.85rem;
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: var(--studio-ui-control-radius);
   background: transparent;
   color: var(--studio-ui-muted, GrayText);
   cursor: pointer;
@@ -295,5 +306,5 @@
 .workbook-chart-form__actions {
   display: flex;
   justify-content: end;
-  gap: 0.5rem;
+  gap: var(--studio-ui-space-2);
 }

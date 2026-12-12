@@ -62,8 +62,8 @@
 .studio-board-draft__comparison h3 {
   padding: 8px 10px;
   border-block-end: 1px solid var(--studio-ui-border, GrayText);
-  background: var(--board-soft, ButtonFace);
-  font-size: 13px;
+  background: var(--studio-ui-soft);
+  font-size: var(--studio-ui-text-sm);
   font-weight: 600;
 }
 

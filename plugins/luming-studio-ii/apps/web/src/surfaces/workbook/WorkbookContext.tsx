@@ -246,7 +246,8 @@ export function useWorkbookContext({ workbook, source, dirty, onAttach }: Contex
           maximumLength={4000}
           label="修改指令"
           placeholder="输入修改要求"
-          submitLabel="附加到 Codex 对话"
+          submitLabel="附加到草稿"
+          showSubmitLabel
           value={draft.text}
           onChange={handleChange}
           onSubmit={handleSubmit}

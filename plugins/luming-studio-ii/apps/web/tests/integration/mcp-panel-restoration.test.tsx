@@ -856,7 +856,7 @@ test.each([
         const bubble = dialog('附加表格上下文');
         expect(bubble.textContent).toContain(address);
         const field = exactTextarea(bubble, '修改指令');
-        const submit = '附加到 Codex 对话';
+        const submit = '附加到草稿';
         expect(exactButton(bubble, submit).disabled).toBe(true);
 
         if (!supported) {
@@ -1035,7 +1035,7 @@ test('HTML 选区直接附加指定保存版，宿主拒绝后可重试', async 
         const bubble = dialog('附加页面内容');
         expect(bubble.textContent).toContain(checkoutTarget.excerpt);
         const field = exactTextarea(bubble, '修改要求');
-        const submit = '附加到 Codex';
+        const submit = '附加到草稿';
         expect(exactButton(bubble, submit).disabled).toBe(true);
         await setFieldValue(field, '   ');
         expect(exactButton(bubble, submit).disabled).toBe(true);

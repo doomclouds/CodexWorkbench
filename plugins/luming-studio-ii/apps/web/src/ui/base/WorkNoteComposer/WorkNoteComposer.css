@@ -1,3 +1,8 @@
+.studio-ui-anchored-popover:has(> .work-note-composer-popover) {
+  padding: 0;
+  border-color: var(--studio-ui-accent);
+}
+
 .studio-ui-anchored-popover > .work-note-composer-popover {
   display: block;
   box-sizing: border-box;
@@ -5,7 +10,7 @@
   max-block-size: min(72dvh, 720px);
   overflow: auto;
   padding: 14px 16px 12px;
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm, 13px);
   line-height: 1.5;
 }
 
@@ -16,8 +21,8 @@
   min-height: 48px;
   resize: vertical;
   padding: 7px 9px;
-  border: 1px solid var(--studio-ui-border);
-  border-radius: 9px;
+  border: 1px solid var(--studio-ui-control-border, var(--studio-ui-border));
+  border-radius: var(--studio-ui-control-radius, 8px);
   background: var(--studio-ui-surface);
   color: inherit;
   font: inherit;
@@ -101,7 +106,7 @@
 }
 
 .work-note-composer-submit:not(:disabled):hover {
-  background: color-mix(in srgb, var(--studio-ui-accent) 87%, var(--studio-ui-text));
+  background: var(--studio-ui-accent-hover, var(--studio-ui-accent));
 }
 
 .work-note-composer {

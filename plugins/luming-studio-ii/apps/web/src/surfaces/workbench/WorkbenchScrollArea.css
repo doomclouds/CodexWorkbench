@@ -19,7 +19,7 @@
 }
 
 .studio-workbench-scroll-viewport:focus-visible {
-  outline: 2px solid var(--workbench-focus);
+  outline: 2px solid var(--studio-ui-focus);
   outline-offset: -2px;
 }
 
@@ -52,11 +52,11 @@
 }
 
 .studio-workbench-scroll-track::before {
-  background: color-mix(in srgb, var(--workbench-muted) 15%, transparent);
+  background: color-mix(in srgb, var(--studio-ui-muted) 15%, transparent);
 }
 
 .studio-workbench-scroll-thumb::before {
-  background: color-mix(in srgb, var(--workbench-muted) 80%, transparent);
+  background: color-mix(in srgb, var(--studio-ui-muted) 80%, transparent);
 }
 
 .studio-workbench-scroll-thumb {
@@ -67,7 +67,6 @@
 .studio-workbench-scroll-track::before,
 .studio-workbench-scroll-thumb {
   opacity: 0;
-  transition: opacity 160ms ease;
 }
 
 .studio-workbench-scroll-track[data-visible]::before,
@@ -83,19 +82,19 @@
 }
 
 .studio-workbench-scroll-thumb:focus-visible {
-  outline: 2px solid var(--workbench-focus);
+  outline: 2px solid var(--studio-ui-focus);
   outline-offset: -2px;
 }
 
 .studio-workbench-scroll-thumb:hover::before,
 .studio-workbench-scroll-track[data-dragging] .studio-workbench-scroll-thumb::before {
-  background: var(--workbench-muted);
+  background: var(--studio-ui-muted);
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .studio-workbench-scroll-track::before,
   .studio-workbench-scroll-thumb {
-    transition: none;
+    transition: opacity var(--studio-ui-motion-enter);
   }
 }
 

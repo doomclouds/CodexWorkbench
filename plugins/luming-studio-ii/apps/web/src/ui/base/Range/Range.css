@@ -9,7 +9,7 @@
 .studio-ui-range input {
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 2.25rem;
+  min-block-size: var(--studio-ui-control-height, 2.25rem);
   margin: 0;
   accent-color: var(--studio-ui-accent, Highlight);
 }

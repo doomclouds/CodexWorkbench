@@ -8,7 +8,7 @@
   color: var(--studio-ui-text, CanvasText);
   box-shadow: var(
     --studio-ui-dialog-shadow,
-    0 0.75rem 3rem var(--studio-ui-shadow, rgb(0 0 0 / 22%))
+    var(--studio-ui-elevation, 0 0.75rem 3rem var(--studio-ui-shadow, rgb(0 0 0 / 22%)))
   );
   overscroll-behavior: contain;
 }
@@ -61,4 +61,10 @@
 
 .studio-ui-dialog__description {
   color: var(--studio-ui-dialog-description-color, var(--studio-ui-muted, CanvasText));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio-ui-dialog[open] {
+    animation: studio-ui-enter var(--studio-ui-motion-dialog, 0s);
+  }
 }

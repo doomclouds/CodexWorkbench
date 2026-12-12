@@ -1,10 +1,6 @@
 .whiteboard-viewport-tools {
-  --viewport-padding-block: 4px;
-  --viewport-padding-inline: 8px;
-  --studio-ui-surface: var(--board-float, Canvas);
-  --studio-ui-border: var(--board-float-border, #d9d9d9);
-  --studio-ui-text: var(--board-chrome-text, CanvasText);
-  --studio-ui-radius: 12px;
+  --viewport-padding-block: var(--studio-ui-space-1);
+  --viewport-padding-inline: var(--studio-ui-space-2);
   position: absolute;
   z-index: 35;
   inset-block-start: 16px;
@@ -41,7 +37,7 @@
 }
 
 .whiteboard-viewport-tools__zoom :where(button):hover:not(:disabled) {
-  background: var(--board-chrome-hover, #f1f3f4);
+  background: var(--studio-ui-hover);
 }
 
 .whiteboard-viewport-tools__divider {
@@ -55,7 +51,7 @@
 .whiteboard-viewport-tools__zoom-value {
   inline-size: 75px;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -71,11 +67,10 @@
   inline-size: min(225px, calc(100vw - 16px));
   max-block-size: min(570px, max(4rem, calc(100dvh - 165px)));
   padding: 7px;
-  box-shadow: var(--board-shadow, 0 8px 26px #0002);
 }
 
 .whiteboard-viewport-tools__menu {
-  font-size: 12px;
+  font-size: var(--studio-ui-text-xs);
 }
 
 .whiteboard-viewport-tools__menu > button {
@@ -88,7 +83,7 @@
 
 .whiteboard-viewport-tools__menu button > span {
   margin-inline-start: auto;
-  color: var(--board-chrome-muted, #707784);
+  color: var(--studio-ui-muted);
   font-size: 10px;
 }
 
@@ -108,7 +103,7 @@
 
 .whiteboard-viewport-tools__menu summary {
   padding: 9px;
-  color: var(--board-chrome-muted, #707784);
+  color: var(--studio-ui-muted);
   cursor: pointer;
 }
 
@@ -120,13 +115,6 @@
 }
 
 .whiteboard-board-timer {
-  --timer-surface: var(--board-float, Canvas);
-  --timer-border: var(--board-float-border, GrayText);
-  --timer-text: var(--board-chrome-text, CanvasText);
-  --timer-muted: var(--board-chrome-muted, CanvasText);
-  --timer-hover: var(--board-chrome-hover, ButtonFace);
-  --timer-focus: var(--studio-ui-focus, Highlight);
-  --timer-shadow: var(--board-shadow, 0 8px 26px #0002);
   display: inline-flex;
   align-self: stretch;
   align-items: center;
@@ -137,33 +125,30 @@
   min-inline-size: 33px;
   block-size: 34px;
   gap: 5px;
-  border-radius: 7px;
-  color: var(--timer-muted);
+  border-radius: var(--studio-ui-control-radius);
+  color: var(--studio-ui-muted);
   background: transparent;
 }
 
-.whiteboard-board-timer__trigger:hover,
+.whiteboard-board-timer__trigger:hover {
+  color: var(--studio-ui-text);
+  background: var(--studio-ui-hover);
+}
+
 .whiteboard-board-timer__trigger[aria-expanded='true'] {
-  color: var(--timer-text);
-  background: var(--timer-hover);
+  color: var(--studio-ui-selected-text);
+  background: var(--studio-ui-selected);
 }
 
 .whiteboard-board-timer > .studio-ui-anchored-popover {
-  --studio-ui-surface: var(--timer-surface);
-  --studio-ui-border: var(--timer-border);
-  --studio-ui-text: var(--timer-text);
-  --studio-ui-muted: var(--timer-muted);
-  --studio-ui-focus: var(--timer-focus);
   box-sizing: border-box;
   z-index: 2;
   inline-size: min(268px, calc(100vw - 16px));
   max-block-size: min(72dvh, 720px);
   overflow: visible;
   padding: 0;
-  border-radius: 16px;
-  box-shadow: var(--timer-shadow);
   font-family: var(--studio-ui-font, system-ui, sans-serif);
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm);
   line-height: 1.5;
 }
 
@@ -182,9 +167,9 @@
   box-sizing: border-box;
   inline-size: 12px;
   block-size: 12px;
-  border-top: 1px solid var(--timer-border);
-  border-left: 1px solid var(--timer-border);
-  background: var(--timer-surface);
+  border-top: 1px solid var(--studio-ui-border);
+  border-left: 1px solid var(--studio-ui-border);
+  background: var(--studio-ui-surface);
   content: '';
   pointer-events: none;
   transform: translateX(-50%) rotate(45deg);
@@ -202,9 +187,9 @@
   max-block-size: inherit;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: var(--studio-ui-space-4);
   border-radius: inherit;
-  background: var(--timer-surface);
+  background: var(--studio-ui-surface);
 }
 
 .whiteboard-board-timer__layout {
@@ -227,11 +212,11 @@
 }
 
 .whiteboard-board-timer__play:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--studio-ui-accent, Highlight) 86%, var(--timer-text));
+  background: var(--studio-ui-accent-hover);
 }
 
 .whiteboard-board-timer__play:focus-visible {
-  outline: 2px solid var(--timer-focus);
+  outline: 2px solid var(--studio-ui-focus-ring);
   outline-offset: 3px;
 }
 
@@ -264,7 +249,7 @@
 }
 
 .whiteboard-board-timer__digits[data-ended] {
-  color: var(--timer-muted);
+  color: var(--studio-ui-muted);
 }
 
 .whiteboard-board-timer__duration {
@@ -291,7 +276,7 @@
 }
 
 .whiteboard-board-timer__duration > input:focus-visible {
-  outline: 2px solid var(--timer-focus);
+  outline: 2px solid var(--studio-ui-focus-ring);
   outline-offset: 3px;
   background: color-mix(in srgb, var(--studio-ui-text) 7%, transparent);
   box-shadow: inset 0 -2px var(--studio-ui-text);
@@ -320,7 +305,7 @@
 .whiteboard-board-timer__reset {
   inline-size: 32px;
   block-size: 40px;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-control-radius);
 }
 
 .whiteboard-board-timer__status {
@@ -371,19 +356,19 @@
 
 .whiteboard-board-timer__adjust > button,
 .whiteboard-board-timer__reset {
-  color: var(--timer-muted);
+  color: var(--studio-ui-muted);
   background: transparent;
 }
 
 .whiteboard-board-timer__adjust > button:hover:not(:disabled),
 .whiteboard-board-timer__reset:hover:not(:disabled) {
-  color: var(--timer-text);
-  background: var(--timer-hover);
+  color: var(--studio-ui-text);
+  background: var(--studio-ui-hover);
 }
 
 .whiteboard-board-timer__trigger:focus-visible,
 .whiteboard-board-timer__adjust > button:focus-visible,
 .whiteboard-board-timer__reset:focus-visible {
-  outline: 2px solid var(--timer-focus);
+  outline: 2px solid var(--studio-ui-focus-ring);
   outline-offset: 3px;
 }

@@ -1,0 +1,52 @@
+:root {
+  --studio-ui-canvas: light-dark(#f8f5f1, #221e1b);
+  --studio-ui-chrome: light-dark(#f5f0eb, #28221d);
+  --studio-ui-surface: light-dark(#fffdf9, #2d2621);
+  --studio-ui-soft: light-dark(#f2ece6, #342b25);
+  --studio-ui-hover: light-dark(#f2e7de, #45352d);
+  --studio-ui-text: light-dark(#2c2622, #f6eee8);
+  --studio-ui-muted: light-dark(#655a53, #c7b5a9);
+  --studio-ui-border: light-dark(#e1d7cf, #524039);
+  --studio-ui-control-border: light-dark(#897467, #ac9484);
+  --studio-ui-grid: light-dark(#eae0d6, #493930);
+  --studio-ui-accent: light-dark(#96482f, #ebaa92);
+  --studio-ui-accent-text: light-dark(#fffdf9, #2c2622);
+  --studio-ui-accent-hover: light-dark(#803922, #f6bea6);
+  --studio-ui-accent-pressed: light-dark(#692f1d, #d99376);
+  --studio-ui-focus: light-dark(#a65940, #efb79c);
+  --studio-ui-selected: light-dark(#f3e1d6, #493129);
+  --studio-ui-selected-text: light-dark(#813921, #f5bba3);
+  --studio-ui-success: light-dark(#3f6351, #a9cdb4);
+  --studio-ui-success-surface: light-dark(#e5eee6, #34463a);
+  --studio-ui-warning: light-dark(#81530e, #efc17e);
+  --studio-ui-danger: light-dark(#ae4038, #ffa39e);
+  --studio-ui-backdrop: light-dark(#38291e29, #17110e88);
+  --studio-ui-shadow: light-dark(#49302415, #0005);
+
+  --studio-ui-document-desk: light-dark(#f3f1ed, #332d27);
+  --studio-ui-canvas-grid: light-dark(#80695726, #d2bfa72c);
+  --studio-ui-canvas-rule: light-dark(#c9b7a9, #79675b);
+  --studio-ui-folder-clay: light-dark(#b8755d, #d28d73);
+  --studio-ui-folder-sage: light-dark(#6d8a76, #98b59e);
+  --studio-ui-folder-taupe: light-dark(#918274, #b7a38f);
+  --work-type-on-solid: #fff9f4;
+  --studio-ui-board-solid: light-dark(#9d6229, #965e29);
+  --studio-ui-board-ink: light-dark(#80501e, #edbb7b);
+  --studio-ui-board-soft: light-dark(#f6e8d4, #493625);
+  --studio-ui-html-solid: light-dark(#78558e, #78568f);
+  --studio-ui-html-ink: light-dark(#684381, #d8b8ed);
+  --studio-ui-html-soft: light-dark(#f0e6f6, #403047);
+  --studio-ui-workbook-solid: light-dark(#30745b, #346e56);
+  --studio-ui-workbook-ink: light-dark(#235f49, #a6d6b9);
+  --studio-ui-workbook-soft: light-dark(#deeee4, #263e32);
+  --studio-ui-document-solid: light-dark(#436c99, #446b91);
+  --studio-ui-document-ink: light-dark(#345d86, #afceec);
+  --studio-ui-document-soft: light-dark(#e1ecf6, #2c3949);
+
+  --studio-ui-workbook-primary: light-dark(#8a500e, #efb775);
+  --studio-ui-workbook-primary-text: light-dark(#fffdf9, #312216);
+  --studio-ui-workbook-primary-hover: light-dark(#713e06, #ffd39d);
+  --studio-ui-workbook-tool-selected: light-dark(#efdeca, #503b29);
+  --studio-ui-workbook-tool-selected-hover: light-dark(#e8ccaa, #654931);
+  --studio-ui-workbook-tool-selected-mark: light-dark(#985a19, #f0b576);
+}

@@ -2,7 +2,7 @@
   display: flex;
   min-height: 30px;
   align-items: center;
-  gap: 8px;
+  gap: var(--studio-ui-space-2, 8px);
 }
 .note-message-header__author {
   display: flex;
@@ -16,12 +16,12 @@
   justify-content: space-between;
 }
 .note-message-header__author strong {
-  font-size: 12px;
+  font-size: var(--studio-ui-text-xs, 12px);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .note-message-header__author time {
   font-size: 10px;
-  color: var(--board-chrome-muted);
+  color: var(--studio-ui-muted);
   white-space: nowrap;
 }

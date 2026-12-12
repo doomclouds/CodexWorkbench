@@ -25,13 +25,13 @@
   position: fixed;
   z-index: 2;
   pointer-events: none;
-  border-radius: 0.5rem;
+  border-radius: var(--studio-ui-control-radius);
   color: var(--studio-pick-label-ink);
   background: var(--studio-pick-label-bg);
   padding: 0.4rem 0.65rem;
   max-width: min(240px, 90vw);
   box-sizing: border-box;
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -54,10 +54,4 @@
 
 .studio-ui-anchored-popover:has(> .html-context-request) {
   z-index: 65;
-  padding: 0;
-  border-color: var(--studio-ui-accent);
-  border-radius: 14px;
-  background: var(--board-float, Canvas);
-  color: var(--board-chrome-text, CanvasText);
-  box-shadow: 0 10px 32px light-dark(#3c281b24, #10080580);
 }

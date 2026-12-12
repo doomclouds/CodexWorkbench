@@ -7,12 +7,6 @@
 
 .studio-ui-anchored-popover:has(> .workbook-context-popover) {
   z-index: 65;
-  padding: 0;
-  border-radius: 14px;
-  background: var(--board-float, Canvas);
-  border-color: var(--studio-ui-accent);
-  color: var(--board-chrome-text, CanvasText);
-  box-shadow: 0 10px 32px light-dark(#3c281b24, #10080580);
 }
 
 .workbook-context-popover p {
@@ -33,11 +27,11 @@
   max-inline-size: calc(100% - 1rem);
   margin: 0;
   padding: 0.4rem 0.7rem;
-  border: 1px solid var(--board-float-border, GrayText);
-  border-radius: 0.5rem;
-  background: var(--board-float, Canvas);
-  color: var(--board-chrome-text, CanvasText);
-  font-size: 13px;
+  border: 1px solid var(--studio-ui-border);
+  border-radius: var(--studio-ui-control-radius);
+  background: var(--studio-ui-surface);
+  color: var(--studio-ui-text);
+  font-size: var(--studio-ui-text-sm);
   pointer-events: none;
   transform: translateX(-50%);
 }
@@ -65,7 +59,7 @@
   border-radius: 0.3rem;
   background: var(--studio-pick-label-bg);
   color: var(--studio-pick-label-ink);
-  font-size: 12px;
+  font-size: var(--studio-ui-text-xs);
   line-height: 1.35;
   white-space: nowrap;
   transform: translateY(-100%);

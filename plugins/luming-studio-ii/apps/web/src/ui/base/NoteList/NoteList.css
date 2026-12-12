@@ -1,6 +1,6 @@
 .note-list__controls {
   margin: 0 0 6px;
-  border-bottom: 1px solid var(--board-float-border);
+  border-bottom: 1px solid var(--studio-ui-border);
 }
 .note-list__filters {
   display: flex;
@@ -14,7 +14,7 @@
   min-width: 0;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--studio-ui-text-xs, 12px);
   white-space: nowrap;
 }
 .note-list__filters input {
@@ -28,22 +28,22 @@
 }
 .note-list__item {
   min-width: 0;
-  border-bottom: 1px solid var(--board-float-border);
+  border-bottom: 1px solid var(--studio-ui-border);
 }
 .note-list__item[data-expanded] {
   margin: 6px 0;
   padding: 9px;
-  border: 1px solid var(--board-float-border);
+  border: 1px solid var(--studio-ui-border);
   border-inline-start: 2px solid var(--studio-ui-accent);
   border-radius: 10px;
-  background: var(--board-soft);
+  background: var(--studio-ui-soft);
 }
 .note-list__row {
   display: block;
   width: 100%;
   padding: 10px 7px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--studio-ui-control-radius, 8px);
   background: transparent;
   color: inherit;
   text-align: left;
@@ -51,16 +51,16 @@
 }
 .note-list__row:hover,
 .note-list__row:focus-visible {
-  background: var(--board-chrome-hover);
+  background: var(--studio-ui-hover);
 }
 .note-list__row[data-resolved] > .note-list__summary {
-  color: var(--board-chrome-muted);
+  color: var(--studio-ui-muted);
 }
 .note-list__summary {
   display: -webkit-box;
   margin: 7px 0 0 7px;
   padding-inline-start: 8px;
-  border-inline-start: 2px solid var(--board-float-border);
+  border-inline-start: 2px solid var(--studio-ui-border);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
@@ -70,9 +70,9 @@
 .note-list__empty {
   display: grid;
   place-items: center;
-  gap: 4px;
+  gap: var(--studio-ui-space-1, 4px);
   padding: 16px 8px;
-  color: var(--board-chrome-muted);
+  color: var(--studio-ui-muted);
 }
 .note-list__empty p {
   margin: 0;

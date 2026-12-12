@@ -1,0 +1,72 @@
+@import './skins/warm.css';
+
+:root {
+  --studio-ui-font: Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --studio-ui-text-xs: 12px;
+  --studio-ui-text-sm: 13px;
+  --studio-ui-text-md: 14px;
+  --studio-ui-text-lg: 16px;
+  --studio-ui-text-xl: 18px;
+  --studio-ui-space-1: 4px;
+  --studio-ui-space-2: 8px;
+  --studio-ui-space-3: 12px;
+  --studio-ui-space-4: 16px;
+  --studio-ui-space-6: 24px;
+  --studio-ui-radius: 12px;
+  --studio-ui-control-radius: 8px;
+  --studio-ui-control-height: 36px;
+  --studio-ui-icon-size: 18px;
+  --studio-ui-elevation: 0 8px 26px var(--studio-ui-shadow);
+  --studio-ui-status-width: 72px;
+  --studio-ui-focus-ring: var(--studio-ui-focus);
+  --studio-ui-disabled-surface: var(--studio-ui-soft);
+  --studio-ui-text-link: var(--studio-ui-success);
+  --studio-ui-dialog-title-weight: 650;
+  --studio-ui-dialog-title-size: var(--studio-ui-text-xl);
+  --studio-ui-operation-notice-surface: var(--studio-ui-surface);
+  --studio-ui-operation-notice-text: var(--studio-ui-text);
+  --studio-ui-operation-notice-error: var(--studio-ui-danger);
+  --studio-ui-operation-notice-focus: var(--studio-ui-focus);
+  --studio-ui-operation-notice-shadow: var(--studio-ui-elevation);
+
+  --studio-work-header-height: 56px;
+  --studio-work-header-padding: 8px 18px;
+  --studio-work-header-title-gap: var(--studio-ui-space-2);
+
+  --studio-ui-motion-state: 100ms ease-out;
+  --studio-ui-motion-tool: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --studio-ui-motion-enter: 160ms cubic-bezier(0.2, 0, 0, 1);
+  --studio-ui-motion-dialog: 180ms cubic-bezier(0.2, 0, 0, 1);
+  --studio-ui-motion-confirm: 120ms ease-out;
+  --studio-ui-motion-busy: 800ms;
+}
+
+@media (max-width: 690px) {
+  .studio-whiteboard-app {
+    --studio-work-header-height: 55px;
+    --studio-work-header-padding: 7px 9px;
+    --studio-work-header-title-gap: 6px;
+  }
+}
+
+@keyframes studio-ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes studio-ui-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--studio-ui-enter-y, 4px);
+  }
+}
+
+@keyframes studio-ui-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

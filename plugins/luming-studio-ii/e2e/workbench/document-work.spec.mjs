@@ -313,7 +313,7 @@ async function attachTask(page, studio, host, draft, work, info) {
   await expect(input).toBeFocused();
   await input.fill("实现这一项，并验证连续输入 V07 和 V08。");
   await screenshot(page, info, "document-context-task-composer");
-  await button(draft, "附加所选内容").click();
+  await button(draft, "附加到草稿").click();
   await expect(draft).toBeHidden();
   const { attempts } = await host.inspect();
   expect(attempts).toHaveLength(3);
@@ -347,7 +347,7 @@ async function attachAcrossBlocks(page, studio, host, draft, work, info) {
   await expect(draft).toContainText("跨段落选区");
   await draft.getByRole("textbox", { name: "修改指令", exact: true }).fill("核对这两段文字。");
   await screenshot(page, info, "document-context-cross-blocks");
-  await button(draft, "附加所选内容").click();
+  await button(draft, "附加到草稿").click();
   await expect(draft).toBeHidden();
   const { attempts } = await host.inspect();
   expect(attempts).toHaveLength(4);
@@ -367,7 +367,8 @@ async function attachAcrossBlocks(page, studio, host, draft, work, info) {
 }
 
 async function attachWithRetry(host, draft, input, info) {
-  const submit = button(draft, "附加所选内容");
+  const submit = button(draft, "附加到草稿");
+  await expect(submit).toHaveText("附加到草稿");
   await host.rejectNext();
   await submit.click();
   await expect(input).toHaveValue(request);
@@ -530,9 +531,9 @@ async function inspectOfficeAndMarkdown(page, share, info) {
   await observe(info, "document-export-native-parts", { images: docx.images, assets: zip.names });
 }
 
-for (const [colorScheme, selectedTextColor] of [
-  ["dark", "rgb(44, 38, 34)"],
-  ["light", "rgb(255, 253, 249)"],
+for (const [colorScheme, selectedTextColor, selectedBackground] of [
+  ["dark", "rgb(245, 187, 163)", "rgb(73, 49, 41)"],
+  ["light", "rgb(129, 57, 33)", "rgb(243, 225, 214)"],
 ]) {
   test(
     "[WB-DOCUMENT-06] 历史预览区分顶栏和正文 · " + colorScheme,
@@ -563,6 +564,8 @@ for (const [colorScheme, selectedTextColor] of [
       await expect(toolbar).toBeHidden();
       await expect(notice).toHaveCSS("border-block-end-width", "1px");
       await expect(selectedSection).toHaveCSS("color", selectedTextColor);
+      await expect(selectedSection).toHaveCSS("background-color", selectedBackground);
+      await expect(selectedSection).toHaveAttribute("aria-current", "location");
 
       await button(notice, "返回最新版").click();
       await expect(button(outline(page), changedHeading)).toBeVisible();

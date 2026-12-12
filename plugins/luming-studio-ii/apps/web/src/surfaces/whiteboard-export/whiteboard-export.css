@@ -13,15 +13,15 @@
 
 .whiteboard-export__title {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--studio-ui-text-md);
   font-weight: 600;
 }
 
 .whiteboard-export__revision {
   margin: 0;
   overflow-wrap: anywhere;
-  color: var(--board-chrome-muted, var(--studio-ui-muted, GrayText));
-  font-size: 12px;
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-xs);
 }
 
 .whiteboard-export__formats {
@@ -51,17 +51,17 @@
   width: 100%;
   padding: 11px 8px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--studio-ui-control-radius);
   background: transparent;
   color: inherit;
   text-align: left;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm);
 }
 
 .whiteboard-export__format:not(:disabled):hover {
-  border-color: var(--board-float-border, var(--studio-ui-border, ButtonBorder));
-  background: var(--board-chrome-hover, ButtonFace);
+  border-color: var(--studio-ui-border);
+  background: var(--studio-ui-hover);
 }
 
 .whiteboard-export__format:focus-visible {
@@ -76,7 +76,7 @@
 .whiteboard-export__format > svg,
 .whiteboard-export__format > small {
   flex-shrink: 0;
-  color: var(--board-chrome-muted, var(--studio-ui-muted, GrayText));
+  color: var(--studio-ui-muted);
 }
 
 .whiteboard-export__format > svg {
@@ -94,7 +94,7 @@
 
 .whiteboard-export__format[data-export-format='zip'] {
   margin-block-start: 4px;
-  border-top: 1px solid var(--board-float-border, var(--studio-ui-border, ButtonBorder));
+  border-top: 1px solid var(--studio-ui-border);
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }
@@ -102,7 +102,7 @@
 .whiteboard-export__description {
   display: block;
   margin-top: 4px;
-  color: var(--board-chrome-muted, var(--studio-ui-muted, GrayText));
+  color: var(--studio-ui-muted);
   font-size: 11px;
   line-height: 1.5;
 }

@@ -1,20 +1,20 @@
 .work-export__trigger.studio-ui-button {
   gap: 5px;
-  min-inline-size: 36px;
+  min-inline-size: var(--studio-ui-control-height, 36px);
   min-block-size: 0;
   block-size: 38px;
   padding: 0 7px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-control-radius, 7px);
   color: inherit;
   background: transparent;
-  font-size: 14px;
+  font-size: var(--studio-ui-text-md, 14px);
   white-space: nowrap;
 }
 
 .work-export__trigger.studio-ui-button:hover,
 .work-export__trigger.studio-ui-button[aria-expanded='true'] {
-  background: var(--board-chrome-hover, #f1f3f4);
+  background: var(--studio-ui-hover, ButtonFace);
 }
 
 .work-export__trigger.studio-ui-button:focus-visible {
@@ -22,8 +22,8 @@
 }
 
 .work-export__trigger svg {
-  inline-size: 19px;
-  block-size: 19px;
+  inline-size: var(--studio-ui-icon-size, 18px);
+  block-size: var(--studio-ui-icon-size, 18px);
 }
 
 @media (max-width: 850px) {
@@ -50,7 +50,7 @@
   overscroll-behavior: contain;
   border-radius: inherit;
   box-sizing: border-box;
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm, 13px);
 }
 
 .work-export header {

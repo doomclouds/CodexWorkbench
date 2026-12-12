@@ -277,7 +277,7 @@ async function attachPreview(rows: WorkbookRow[], address: string, columns: numb
       );
       instruction?.dispatchEvent(new InputEvent('input', { bubbles: true }));
     });
-    await click(fixture.host, '附加到 Codex 对话');
+    await click(fixture.host, '附加到草稿');
     expect(attached).toHaveLength(1);
     return attached[0];
   } finally {

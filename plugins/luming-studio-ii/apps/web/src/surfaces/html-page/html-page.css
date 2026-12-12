@@ -8,7 +8,7 @@
   min-block-size: 0;
   overflow: hidden;
   background: var(--studio-ui-canvas, Canvas);
-  color: var(--board-chrome-text, CanvasText);
+  color: var(--studio-ui-text);
 }
 
 .studio-html-page__preview {
@@ -27,10 +27,10 @@
   align-self: center;
   justify-self: center;
   justify-items: center;
-  gap: 14px;
+  gap: var(--studio-ui-space-3);
   margin: 0;
-  padding: 16px 24px;
-  font-size: 15px;
+  padding: var(--studio-ui-space-4) var(--studio-ui-space-6);
+  font-size: var(--studio-ui-text-md);
   line-height: 1.5;
   text-align: center;
 }
@@ -64,33 +64,43 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-width: 36px;
+  gap: var(--studio-ui-space-1);
+  min-width: var(--studio-ui-control-height);
   height: 38px;
   padding: 0 7px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--studio-ui-text-md);
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-control-radius);
   cursor: pointer;
   white-space: nowrap;
 }
 .html-control:hover,
+.html-menu button:hover {
+  background: var(--studio-ui-hover);
+}
 .html-control[aria-expanded='true'],
 .html-control[aria-pressed='true'],
-.html-menu button:hover,
 .html-menu button[aria-pressed='true'] {
-  background: var(--board-chrome-hover, #f1f3f4);
+  background: var(--studio-ui-selected);
+  color: var(--studio-ui-selected-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .html-control,
+  .html-menu button {
+    transition: background-color var(--studio-ui-motion-state);
+  }
 }
 .html-control:focus-visible,
 .html-menu button:focus-visible {
-  outline: 2px solid var(--studio-ui-focus, Highlight);
+  outline: 2px solid var(--studio-ui-focus-ring);
+  outline-offset: -2px;
 }
 .html-control svg {
-  width: 19px;
-  height: 19px;
+  width: var(--studio-ui-icon-size);
+  height: var(--studio-ui-icon-size);
 }
 .html-menu {
   display: grid;
@@ -103,8 +113,8 @@
   justify-content: flex-start;
 }
 .html-menu span {
-  padding: 8px;
-  font-size: 13px;
+  padding: var(--studio-ui-space-2);
+  font-size: var(--studio-ui-text-sm);
 }
 @media (max-width: 850px) {
   .html-controls .html-wide {

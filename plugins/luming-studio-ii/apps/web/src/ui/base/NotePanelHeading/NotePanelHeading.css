@@ -3,10 +3,10 @@
   display: flex;
   min-height: 28px;
   align-items: center;
-  gap: 8px;
+  gap: var(--studio-ui-space-2, 8px);
   margin: 0 0 9px;
   padding: 0 30px 6px 2px;
-  border-bottom: 1px solid var(--board-float-border);
+  border-bottom: 1px solid var(--studio-ui-border);
 }
 .note-panel-heading > svg {
   color: var(--studio-ui-accent);
@@ -34,5 +34,5 @@
 }
 .note-panel-heading button:hover,
 .note-panel-heading button:focus-visible {
-  background: var(--board-chrome-hover);
+  background: var(--studio-ui-hover);
 }

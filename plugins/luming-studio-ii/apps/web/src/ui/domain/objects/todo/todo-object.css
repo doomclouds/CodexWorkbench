@@ -1,5 +1,5 @@
 .studio-object-todo {
-  --todo-paper: var(--board-float, Canvas);
+  --todo-paper: var(--studio-ui-surface, Canvas);
   --todo-screen-unit: 1px;
   --todo-ui-scale: 1;
   --todo-body-size: clamp(
@@ -11,7 +11,7 @@
   --todo-checkbox-size: max(17px, calc(16 * var(--todo-screen-unit)));
   --todo-action-size: max(28px, calc(22 * var(--todo-screen-unit)));
   --todo-control-icon-size: max(16px, calc(13 * var(--todo-screen-unit)));
-  --todo-rule: var(--board-float-border, GrayText);
+  --todo-rule: var(--studio-ui-border, GrayText);
   --todo-link: var(--studio-ui-text-link, light-dark(#8a492e, #edaf98));
   --todo-success: var(--studio-ui-success, light-dark(#3f6351, #a9cdb4));
   --todo-highlight: color-mix(in srgb, var(--studio-ui-accent) 11%, var(--todo-paper));
@@ -580,9 +580,9 @@
   justify-content: space-between;
   gap: 0.5em;
   padding: 0.3em 0.5em;
-  border-block-end: 1px solid var(--board-float-border, GrayText);
-  background: var(--board-float, Canvas);
-  color: var(--board-chrome-text, CanvasText);
+  border-block-end: 1px solid var(--studio-ui-border, GrayText);
+  background: var(--studio-ui-surface, Canvas);
+  color: var(--studio-ui-text, CanvasText);
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;

@@ -11,7 +11,7 @@
   border-radius: var(--studio-ui-radius, 0.75rem);
   background: var(--studio-ui-surface, Canvas);
   color: var(--studio-ui-text, CanvasText);
-  box-shadow: 0 0.75rem 3rem var(--studio-ui-shadow, rgb(0 0 0 / 22%));
+  box-shadow: var(--studio-ui-elevation, 0 0.75rem 3rem var(--studio-ui-shadow, rgb(0 0 0 / 22%)));
 }
 
 .studio-ui-anchored-popover[data-arrow='true'] {
@@ -41,4 +41,10 @@
   top: auto;
   bottom: -7px;
   transform: translateX(-50%) rotate(225deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio-ui-anchored-popover[data-placement] {
+    animation: studio-ui-fade-in var(--studio-ui-motion-enter, 0s);
+  }
 }

@@ -20,7 +20,7 @@ import {
 const title = "项目收支明细";
 const request = "把验收尾款改成 2,500 元，并核对期末余额。";
 const workTitle = "选取上下文";
-const submit = "附加到 Codex 对话";
+const submit = "附加到草稿";
 
 const button = (scope, name) => scope.getByRole("button", { name, exact: true });
 const composer = (scope) => scope.getByRole("dialog", { name: "附加表格上下文", exact: true });
@@ -98,6 +98,7 @@ test("[WB-WORKBOOK-25] 点击或拖选工作簿后只附加当前 Codex 草稿�
     await input.fill(request);
     expect((await host.inspect()).attempts).toEqual([]);
     await screenshot(page, info, "workbook-context-single-host");
+    await expect(button(dialog, submit)).toHaveText(submit);
     await button(dialog, submit).click();
     await expect(dialog).toBeHidden();
     const { attempts } = await host.inspect();

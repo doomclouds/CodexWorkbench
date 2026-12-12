@@ -76,7 +76,7 @@
   align-items: center;
   padding: 5px 20px;
   border-radius: 14px 14px 14px 0;
-  background: var(--board-selected, ButtonFace);
+  background: var(--studio-ui-selected, ButtonFace);
   transform: translateY(-30%);
 }
 
@@ -92,7 +92,7 @@
   overflow: hidden;
   border-radius: calc(7 * var(--studio-ui-section-editor-unit))
     calc(7 * var(--studio-ui-section-editor-unit)) calc(7 * var(--studio-ui-section-editor-unit)) 0;
-  background: var(--board-selected, ButtonFace);
+  background: var(--studio-ui-selected, ButtonFace);
   font-size: var(--studio-ui-section-overview-font);
   line-height: var(--studio-ui-section-overview-line);
   text-overflow: ellipsis;

@@ -72,6 +72,7 @@ function WorkbookSession({
   const busy = saving || title.editor.saving;
   const dirty = draft || title.dirty || busy || Boolean(error);
   const status = savedStatus(busy, dirty);
+  const isSaved = status === '已保存';
   const context = useWorkbookContext({
     workbook: saved,
     source: savedSource,
@@ -162,8 +163,8 @@ function WorkbookSession({
         onBack={handleBack}
         revision={historical ? saved.revision : undefined}
         status={
-          <span className="workbook-surface__status" role="status">
-            {status === '已保存' && <Check size={15} aria-hidden="true" />}
+          <span role="status" data-saved={isSaved}>
+            {isSaved && <Check size={15} aria-hidden="true" />}
             {status}
           </span>
         }

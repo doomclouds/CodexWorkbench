@@ -182,6 +182,7 @@ function DocumentSession({
   const currentHeading = activeHeading ?? headings[0]?.id;
   const editable = !historical && !context.selecting;
   const status = savedStatus(busy, dirty);
+  const isSaved = status === '已保存';
 
   useEffect(() => {
     if (leaving && !dirty) {
@@ -359,8 +360,8 @@ function DocumentSession({
         revision={revision}
         onBack={handleBack}
         status={
-          <span className="document-status" role="status">
-            {status === '已保存' && <Check size={15} />}
+          <span role="status" data-saved={isSaved}>
+            {isSaved && <Check size={15} aria-hidden="true" />}
             {status}
           </span>
         }

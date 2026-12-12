@@ -16,8 +16,8 @@
   block-size: 43px;
   padding: 6px;
   border: 0;
-  border-radius: 9px;
-  color: var(--board-chrome-text, CanvasText);
+  border-radius: var(--studio-ui-control-radius, 9px);
+  color: var(--studio-ui-text, CanvasText);
   background: transparent;
   font: inherit;
   cursor: pointer;
@@ -36,13 +36,13 @@
 }
 
 .work-note-tools > button:not(:disabled):hover {
-  color: var(--board-chrome-text, CanvasText);
-  background: var(--board-chrome-hover, #f1f3f4);
+  color: var(--studio-ui-text, CanvasText);
+  background: var(--studio-ui-hover, ButtonFace);
 }
 
 .work-note-tools > button[aria-expanded='true'] {
   color: var(--studio-ui-accent, Highlight);
-  background: var(--board-selected, ButtonFace);
+  background: var(--studio-ui-selected, ButtonFace);
 }
 
 .work-note-tools > button:focus-visible {
@@ -51,15 +51,15 @@
 }
 
 .work-note-tools__annotation[aria-pressed='true'] {
-  color: var(--studio-ui-accent, #eb6c36);
-  background: color-mix(in srgb, var(--studio-ui-accent, #eb6c36) 16%, transparent);
+  color: var(--studio-ui-accent, Highlight);
+  background: color-mix(in srgb, var(--studio-ui-accent, Highlight) 16%, transparent);
 }
 
 .work-note-tools > .work-note-tools__list {
   inline-size: 23px;
   block-size: 33px;
   padding: 3px;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-control-radius, 7px);
 }
 
 .work-note-tools__dot {
@@ -69,7 +69,7 @@
   inline-size: 5px;
   block-size: 5px;
   border-radius: 50%;
-  background: var(--studio-ui-accent, #eb6c36);
+  background: var(--studio-ui-accent, Highlight);
 }
 
 @media (max-width: 690px) {

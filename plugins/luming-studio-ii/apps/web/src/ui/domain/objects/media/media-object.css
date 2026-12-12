@@ -40,10 +40,10 @@
   inline-size: 28px;
   block-size: 28px;
   place-items: center;
-  border: 1px solid var(--board-float-border, GrayText);
+  border: 1px solid var(--studio-ui-border, GrayText);
   border-radius: 5px;
-  background: var(--board-float, Canvas);
-  color: var(--board-chrome-text, CanvasText);
+  background: var(--studio-ui-surface, Canvas);
+  color: var(--studio-ui-text, CanvasText);
 }
 
 .luming-media-placeholder {
@@ -63,21 +63,9 @@
 }
 
 dialog:has(.luming-image-crop, .luming-link-dialog) {
-  --studio-ui-surface: var(--board-float, light-dark(#fffdf9, #2d2621));
-  --studio-ui-text: var(--board-chrome-text, light-dark(#2c2622, #f6eee8));
-  --studio-ui-muted: var(--board-chrome-muted, light-dark(#6e5d51, #c7b7a9));
-  --studio-ui-border: var(--board-float-border, light-dark(#e1d7cf, #524039));
-  --studio-ui-button-background: var(--studio-ui-surface);
-  --studio-ui-button-foreground: var(--studio-ui-text);
   --studio-ui-dialog-padding: 22px;
   --studio-ui-dialog-gap: 18px;
-  --studio-ui-dialog-shadow: 0 18px 60px rgb(28 19 14 / 24%);
-  --studio-ui-dialog-title-size: 17px;
-  --studio-ui-dialog-title-weight: 600;
   --studio-ui-dialog-close-color: var(--studio-ui-muted);
-  --studio-ui-radius: 12px;
-  --studio-ui-control-radius: 6px;
-  --studio-ui-backdrop: rgb(33 24 19 / 40%);
   inline-size: min(660px, calc(100% - 44px));
   max-block-size: calc(100dvh - 44px);
 }
@@ -121,9 +109,9 @@ dialog:has(.luming-link-dialog) {
 
 .luming-image-crop__actions,
 .luming-media-link {
-  --link-ink: var(--board-chrome-text, CanvasText);
-  --link-muted: var(--board-chrome-muted, GrayText);
-  --link-rule: var(--board-float-border, GrayText);
+  --link-ink: var(--studio-ui-text, CanvasText);
+  --link-muted: var(--studio-ui-muted, GrayText);
+  --link-rule: var(--studio-ui-border, GrayText);
   --link-accent: var(--studio-ui-accent, Highlight);
   --link-focus: var(--studio-ui-focus, Highlight);
   display: flex;
@@ -156,7 +144,7 @@ dialog:has(.luming-link-dialog) {
   gap: 14px;
   border: 1px solid var(--link-rule);
   border-radius: 7px;
-  background: var(--studio-ui-canvas-object-fill, var(--board-float, Canvas));
+  background: var(--studio-ui-canvas-object-fill, var(--studio-ui-surface, Canvas));
   color: var(--link-ink);
 }
 

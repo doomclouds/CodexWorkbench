@@ -9,7 +9,7 @@
   display: flex;
   box-sizing: border-box;
   align-items: center;
-  color: var(--board-chrome-text, CanvasText);
+  color: var(--studio-ui-text);
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
@@ -43,15 +43,15 @@
   place-items: center;
   inline-size: 22px;
   block-size: 22px;
-  color: var(--board-chrome-muted, #5f6368);
+  color: var(--studio-ui-muted);
 }
 
 .whiteboard-chrome__status[data-status='saved'] {
-  color: var(--studio-ui-success, light-dark(#257547, #7db596));
+  color: var(--studio-ui-success);
 }
 
 .whiteboard-chrome__status[data-status='save-issue'] {
-  color: var(--studio-ui-danger, light-dark(#be4247, #ff9397));
+  color: var(--studio-ui-danger);
 }
 
 .whiteboard-chrome__status-label {
@@ -68,8 +68,8 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    inline-size: 64px;
-    font-size: 13px;
+    inline-size: var(--studio-ui-status-width);
+    font-size: var(--studio-ui-text-sm);
   }
 
   .whiteboard-chrome__status[data-status='saved'] .whiteboard-chrome__status-label {
@@ -82,13 +82,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .whiteboard-chrome__status[aria-busy='true'] > svg {
-    animation: whiteboard-chrome-status-spin 0.9s linear infinite;
+    animation: studio-ui-spin var(--studio-ui-motion-busy) linear infinite;
   }
-}
 
-@keyframes whiteboard-chrome-status-spin {
-  to {
-    transform: rotate(1turn);
+  .whiteboard-chrome__status[data-status='saved'] > svg {
+    animation: studio-ui-fade-in var(--studio-ui-motion-confirm);
+  }
+
+  .whiteboard-chrome__action {
+    transition: background-color var(--studio-ui-motion-state);
   }
 }
 
@@ -108,8 +110,8 @@
   block-size: 43px;
   padding: 6px;
   border: 0;
-  border-radius: 9px;
-  color: var(--board-chrome-text, CanvasText);
+  border-radius: var(--studio-ui-control-radius);
+  color: var(--studio-ui-text);
   background: transparent;
   font: inherit;
   cursor: pointer;
@@ -127,14 +129,13 @@
   cursor: not-allowed;
 }
 
-.whiteboard-chrome__action:not(:disabled):hover {
-  color: var(--board-chrome-text, CanvasText);
-  background: var(--board-chrome-hover, #f1f3f4);
+.whiteboard-chrome__action:not(:disabled, [aria-expanded='true']):hover {
+  background: var(--studio-ui-hover);
 }
 
 .whiteboard-chrome__action[aria-expanded='true'] {
-  color: var(--studio-ui-accent, Highlight);
-  background: var(--board-selected, ButtonFace);
+  color: var(--studio-ui-selected-text);
+  background: var(--studio-ui-selected);
 }
 
 .whiteboard-chrome__action:focus-visible {
@@ -145,7 +146,7 @@
 .whiteboard-chrome__back {
   inline-size: 40px;
   block-size: 40px;
-  border-radius: 9px;
+  border-radius: var(--studio-ui-control-radius);
 }
 
 .whiteboard-chrome__share {
@@ -154,8 +155,8 @@
   min-inline-size: 36px;
   block-size: 41px;
   padding-inline: 10px;
-  color: var(--board-chrome-text, CanvasText);
-  font-size: 14px;
+  color: var(--studio-ui-text);
+  font-size: var(--studio-ui-text-md);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -168,7 +169,7 @@
   block-size: 7px;
   border-radius: 50%;
   background: var(--studio-ui-success, #3b9b64);
-  box-shadow: 0 0 0 2px var(--board-chrome, Canvas);
+  box-shadow: 0 0 0 2px var(--studio-ui-chrome);
 }
 
 .whiteboard-chrome__selection-viewing {

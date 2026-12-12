@@ -10,8 +10,7 @@
 }
 
 .whiteboard-editor__notices {
-  --studio-ui-operation-notice-surface: var(--board-chrome, Canvas);
-  --studio-ui-operation-notice-error: var(--studio-ui-danger, light-dark(#be4247, #ff9397));
+  --studio-ui-operation-notice-surface: var(--studio-ui-chrome);
 }
 
 .whiteboard-editor__state {
@@ -31,11 +30,11 @@
   gap: 5px;
   padding: 7px;
   overflow-x: auto;
-  border: 1px solid var(--board-float-border, #d9d9d9);
-  border-radius: 18px;
-  color: var(--board-chrome-text, CanvasText);
-  background: var(--board-float, Canvas);
-  box-shadow: 0 2px 10px light-dark(#4930240b, #0002);
+  border: 1px solid var(--studio-ui-border);
+  border-radius: calc(var(--studio-ui-radius) + 6px);
+  color: var(--studio-ui-text);
+  background: var(--studio-ui-surface);
+  box-shadow: var(--studio-ui-elevation);
   transform: translateX(-50%);
   scrollbar-width: thin;
 }
@@ -49,23 +48,20 @@
   block-size: 46px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--studio-ui-control-radius);
   color: inherit;
   background: transparent;
   line-height: 1;
 }
 
 .whiteboard-editor__toolbar button:is([aria-pressed='true'], [aria-expanded='true']) {
-  background: light-dark(var(--board-selected, ButtonFace), var(--studio-ui-accent, Highlight));
-  color: light-dark(
-    var(--studio-ui-accent, Highlight),
-    var(--studio-ui-accent-text, HighlightText)
-  );
+  background: light-dark(var(--studio-ui-selected), var(--studio-ui-accent, Highlight));
+  color: light-dark(var(--studio-ui-accent), var(--studio-ui-accent-text));
 }
 
 .whiteboard-editor__toolbar
   button:hover:not(:disabled, [aria-pressed='true'], [aria-expanded='true']) {
-  background: var(--board-chrome-hover, #f1f3f4);
+  background: var(--studio-ui-hover);
 }
 
 .whiteboard-editor__toolbar button:focus-visible {
@@ -76,7 +72,7 @@
 .whiteboard-editor__tool-divider {
   inline-size: 1px;
   block-size: 23px;
-  background: var(--board-float-border, #d9d9d9);
+  background: var(--studio-ui-border);
 }
 
 @media (max-width: 640px) {
@@ -85,13 +81,12 @@
     max-inline-size: calc(100% - 20px);
     padding: 4px;
     gap: 1px;
-    border-radius: 13px;
+    border-radius: var(--studio-ui-radius);
   }
 
   .whiteboard-editor__toolbar button {
     inline-size: 34px;
     block-size: 36px;
-    border-radius: 8px;
   }
 }
 
@@ -113,7 +108,7 @@
   inline-size: 32px;
   block-size: 32px;
   margin: 0 auto 14px;
-  border: 2px solid var(--board-float-border, GrayText);
+  border: 2px solid var(--studio-ui-border);
   border-inline-end-color: var(--studio-ui-accent, Highlight);
   border-radius: 50%;
   content: '';
@@ -121,13 +116,16 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .whiteboard-editor__state [data-kind='initial-loading'] .studio-ui-state-panel__message::before {
-    animation: whiteboard-chrome-status-spin 0.9s linear infinite;
+    animation: studio-ui-spin var(--studio-ui-motion-busy) linear infinite;
+  }
+
+  .whiteboard-editor__toolbar button:not([aria-pressed='true'], [aria-expanded='true']),
+  .whiteboard-editor__empty button {
+    transition: background-color var(--studio-ui-motion-state);
   }
 }
 
 .whiteboard-editor__canvas {
-  --studio-ui-canvas-selection-surface: var(--board-float);
-  --studio-ui-canvas-selection-border: var(--board-float-border);
   position: relative;
   flex: 1 1 auto;
   min-block-size: 0;
@@ -186,7 +184,7 @@
 
 .whiteboard-editor__empty p {
   margin: 7px 0 13px;
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm);
   line-height: 1.8;
 }
 
@@ -196,12 +194,12 @@
   gap: 8px;
   min-block-size: 40px;
   padding: 9px 13px;
-  border: 1px solid var(--board-float-border);
-  border-radius: 8px;
-  color: var(--board-chrome-text);
-  background: var(--board-float);
+  border: 1px solid var(--studio-ui-border);
+  border-radius: var(--studio-ui-control-radius);
+  color: var(--studio-ui-text);
+  background: var(--studio-ui-surface);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm);
   pointer-events: auto;
 }
 
@@ -213,11 +211,11 @@
 }
 
 .whiteboard-editor__empty button:hover:not(:disabled) {
-  background: var(--board-chrome-hover);
+  background: var(--studio-ui-hover);
 }
 
 .whiteboard-editor__empty button + button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--studio-ui-accent) 87%, var(--studio-ui-text));
+  background: var(--studio-ui-accent-hover);
 }
 
 .whiteboard-editor__empty button:focus-visible {

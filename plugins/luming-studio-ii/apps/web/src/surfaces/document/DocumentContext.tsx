@@ -261,7 +261,8 @@ export function useDocumentContext(
           maximumLength={4000}
           label="修改指令"
           placeholder="输入修改要求"
-          submitLabel="附加所选内容"
+          submitLabel="附加到草稿"
+          showSubmitLabel
           value={text}
           onChange={setText}
           onSubmit={() => void handleAttach()}

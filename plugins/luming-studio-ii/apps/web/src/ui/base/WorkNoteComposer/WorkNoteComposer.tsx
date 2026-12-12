@@ -20,6 +20,7 @@ export interface WorkNoteComposerProps {
   readonly label: string;
   readonly placeholder?: string;
   readonly submitLabel: string;
+  readonly showSubmitLabel?: boolean;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly onSubmit: () => void;
@@ -50,6 +51,7 @@ export function WorkNoteComposer({
   label,
   placeholder,
   submitLabel,
+  showSubmitLabel,
   value,
   onChange,
   onSubmit,
@@ -86,6 +88,34 @@ export function WorkNoteComposer({
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
     submit();
+  }
+
+  function renderSubmit() {
+    if (editing || showSubmitLabel) {
+      return (
+        <Button
+          label={submitLabel}
+          icon={editing ? undefined : submitIcon}
+          variant="primary"
+          type={submitType}
+          onActivate={activateSubmit}
+          disabled={!ready}
+        />
+      );
+    }
+
+    return (
+      <button
+        type={submitType}
+        className="work-note-composer-submit"
+        aria-label={submitLabel}
+        title={submitLabel}
+        disabled={!ready}
+        onClick={activateSubmit}
+      >
+        {submitIcon}
+      </button>
+    );
   }
 
   function handleSubmitKey(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -172,26 +202,7 @@ export function WorkNoteComposer({
           {onCancel && (
             <Button label="取消" variant="ghost" onActivate={onCancel} disabled={cancelDisabled} />
           )}
-          {editing ? (
-            <Button
-              label={submitLabel}
-              variant="primary"
-              type={submitType}
-              onActivate={activateSubmit}
-              disabled={!ready}
-            />
-          ) : (
-            <button
-              type={submitType}
-              className="work-note-composer-submit"
-              aria-label={submitLabel}
-              title={submitLabel}
-              disabled={!ready}
-              onClick={activateSubmit}
-            >
-              {submitIcon}
-            </button>
-          )}
+          {renderSubmit()}
         </div>
       </Container>
     </>

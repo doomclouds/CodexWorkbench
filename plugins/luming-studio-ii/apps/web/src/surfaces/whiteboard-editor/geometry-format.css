@@ -4,7 +4,7 @@
   padding: 3px;
   border: 0;
   border-radius: 4px;
-  background: var(--board-chrome-hover, #f1f3f4);
+  background: var(--studio-ui-soft);
   color: inherit;
   font: inherit;
   font-size: 11px;
@@ -34,8 +34,8 @@
   justify-content: center;
   gap: 3px;
   border-radius: 6px;
-  background: var(--board-selected, ButtonFace);
-  color: var(--studio-ui-accent, Highlight);
+  background: var(--studio-ui-selected);
+  color: var(--studio-ui-selected-text);
 }
 
 .geometry-format-shape-picker:focus-within {
@@ -62,19 +62,28 @@
   cursor: pointer;
 }
 
-.studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker) {
-  gap: 2px;
-  padding-inline: 5px;
+@media (width > 690px) {
+  .studio-ui-canvas-selection-actions .whiteboard-editor__selection-icon {
+    min-inline-size: 28px;
+    min-block-size: 30px;
+  }
 }
 
-.studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker)
-  .whiteboard-editor__selection-icon {
-  inline-size: 27px;
-}
+@media (width <= 690px) {
+  .studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker) {
+    gap: 2px;
+    padding-inline: 5px;
+  }
 
-.studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker)
-  .whiteboard-editor__geometry-actions {
-  gap: 2px;
+  .studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker)
+    .whiteboard-editor__selection-icon {
+    inline-size: 27px;
+  }
+
+  .studio-ui-canvas-selection-actions:has(> .geometry-format-shape-picker)
+    .whiteboard-editor__geometry-actions {
+    gap: 2px;
+  }
 }
 
 .geometry-format-font-size {
@@ -83,19 +92,20 @@
 
 .geometry-format-trigger[aria-pressed='true'],
 .geometry-format-trigger[aria-expanded='true'] {
-  background: var(--board-chrome-hover, #f1f3f4);
+  background: var(--studio-ui-selected);
+  color: var(--studio-ui-selected-text);
 }
 
 .geometry-format-trigger[aria-label='填充颜色'] {
-  inline-size: 23px;
-  block-size: 23px;
+  inline-size: 24px;
+  block-size: 24px;
   margin-inline: 3px;
-  border: 1px solid var(--board-float-border, #d9d9d9);
+  border: 1px solid var(--studio-ui-border);
   border-radius: 6px;
 }
 
 .geometry-format-trigger[aria-label='填充颜色']:hover:not(:disabled) {
-  outline: 1px solid var(--studio-ui-accent, #eb6c36);
+  outline: 1px solid var(--studio-ui-accent);
   outline-offset: 2px;
 }
 
@@ -104,12 +114,7 @@
   min-inline-size: min(220px, calc(100vw - 30px));
   max-inline-size: min(320px, calc(100vw - 30px));
   padding: 10px;
-  border-color: var(--board-float-border, GrayText);
-  border-radius: 9px;
-  background: var(--board-float, Canvas);
-  color: var(--board-chrome-text, CanvasText);
-  box-shadow: 0 8px 24px #0002;
-  font-size: 12px;
+  font-size: var(--studio-ui-text-xs);
 }
 
 .geometry-format-panel {
@@ -146,13 +151,14 @@
   white-space: nowrap;
 }
 
-.geometry-format-row button:hover:not(:disabled) {
-  background: var(--board-chrome-hover, #f1f3f4);
+.geometry-format-row button:hover:not(:disabled, [aria-pressed='true']) {
+  background: var(--studio-ui-hover);
 }
 
 .geometry-format-row button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--studio-ui-accent, #eb6c36) 16%, var(--board-float, Canvas));
-  box-shadow: inset 0 0 0 1px var(--studio-ui-accent, #eb6c36);
+  background: var(--studio-ui-selected);
+  color: var(--studio-ui-selected-text);
+  box-shadow: inset 0 0 0 1px var(--studio-ui-accent);
 }
 
 .geometry-format-palette {
@@ -172,13 +178,13 @@
   padding: 0;
   border: 1px solid #7775;
   border-radius: 50%;
-  background: var(--board-float, Canvas);
+  background: var(--studio-ui-surface);
   color: inherit;
   font: inherit;
 }
 
 .geometry-format-palette > button[aria-pressed='true'] {
-  outline: 2px solid var(--studio-ui-accent, #eb6c36);
+  outline: 2px solid var(--studio-ui-accent);
   outline-offset: 3px;
 }
 
@@ -200,7 +206,7 @@
   align-items: center;
   margin-top: 4px;
   padding-top: 10px;
-  border-top: 1px solid var(--board-float-border, GrayText);
+  border-top: 1px solid var(--studio-ui-border);
 }
 
 .geometry-format-panel input {
@@ -208,9 +214,9 @@
   min-inline-size: 0;
   inline-size: 100%;
   padding: 5px;
-  border: 1px solid var(--board-float-border, GrayText);
-  border-radius: 4px;
-  background: var(--board-float, Canvas);
+  border: 1px solid var(--studio-ui-control-border);
+  border-radius: var(--studio-ui-control-radius);
+  background: var(--studio-ui-surface);
   color: inherit;
   font: inherit;
 }

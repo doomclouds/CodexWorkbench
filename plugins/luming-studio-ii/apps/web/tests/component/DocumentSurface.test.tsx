@@ -146,7 +146,7 @@ test('the bubble anchors a draft to the exact chosen heading substring', async (
       );
       instruction.dispatchEvent(new InputEvent('input', { bubbles: true }));
     });
-    await act(async () => click(composer, '附加所选内容'));
+    await act(async () => click(composer, '附加到草稿'));
 
     expect(attachments).toEqual([
       {

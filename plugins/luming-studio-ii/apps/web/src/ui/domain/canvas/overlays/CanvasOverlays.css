@@ -35,15 +35,22 @@
   overflow: auto;
   scrollbar-width: thin;
   border: 1px solid var(--studio-ui-canvas-selection-border, var(--studio-ui-border, GrayText));
-  border-radius: 13px;
+  border-radius: var(--studio-ui-radius, 12px);
   background: var(--studio-ui-canvas-selection-surface, var(--studio-ui-surface, Canvas));
   color: var(--studio-ui-text, CanvasText);
-  box-shadow: var(--board-shadow, 0 5px 18px #0002);
+  box-shadow: var(--studio-ui-elevation, 0 5px 18px #0002);
   pointer-events: auto;
 }
 
 .studio-ui-canvas-selection-actions > * {
   flex-shrink: 0;
+}
+
+@media (width > 690px) and (height > 420px) {
+  .studio-ui-canvas-selection-actions {
+    gap: var(--studio-ui-space-1, 4px);
+    padding: 6px;
+  }
 }
 
 .studio-ui-canvas-selection-actions[data-canvas-toolbar-wrapped] {
@@ -291,7 +298,6 @@
   background: var(--studio-ui-canvas-selection, Highlight);
   content: '';
   pointer-events: none;
-  transition: scale 0.12s;
 }
 
 .studio-ui-canvas-port--interactive[data-canvas-port]:is(:hover, :focus-visible)::before {
@@ -311,8 +317,12 @@
   scale: 1.7;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
+  .studio-ui-canvas-selection-actions {
+    animation: studio-ui-fade-in var(--studio-ui-motion-tool);
+  }
+
   .studio-ui-canvas-port--interactive[data-canvas-port]::before {
-    transition: none;
+    transition: scale var(--studio-ui-motion-tool, 120ms ease);
   }
 }

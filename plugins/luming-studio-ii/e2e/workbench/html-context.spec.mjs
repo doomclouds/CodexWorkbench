@@ -61,7 +61,7 @@ test("[WB-HTML-WORK-14] HTML 点选与框选只附加 Codex 当前草稿，宿�
   const select = button(frame, "选择内容");
   const composer = frame.getByRole("dialog", { name: "附加页面内容", exact: true });
   const input = composer.getByRole("textbox", { name: "修改要求", exact: true });
-  const submit = button(composer, "附加到 Codex");
+  const submit = button(composer, "附加到草稿");
   const common = {
     pageId: work.id,
     title,
@@ -76,6 +76,7 @@ test("[WB-HTML-WORK-14] HTML 点选与框选只附加 Codex 当前草稿，宿�
     await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await expect(composer).toContainText("执行核对");
     await expect(input).toBeFocused();
+    await expect(submit).toHaveText("附加到草稿");
     await expect(submit).toBeDisabled();
     await expect(html.getByText("动态结果已生成", { exact: true })).toBeHidden();
     await input.fill("把按钮文案改成开始核对");

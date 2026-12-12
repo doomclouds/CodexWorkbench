@@ -1,3 +1,5 @@
+import { readWorkbookControlPaint as readControlPaint } from "./workbook-grid.mjs";
+
 export function readCardCover(boardButton) {
   return boardButton.evaluate((element) => {
     const image = element.querySelector("img");
@@ -21,7 +23,11 @@ export function readCardCover(boardButton) {
   });
 }
 
-export function readControlPresentation(locator) {
+export function readControlPresentation(locator, { textContrast = false } = {}) {
+  if (textContrast) {
+    return readControlPaint(locator);
+  }
+
   return locator.evaluate((element) => {
     let shown = true;
     let background = "rgba(0, 0, 0, 0)";

@@ -446,7 +446,7 @@ test("[WB-HTML-WORK-05] 缩放和滚动后框选动态内容，纯 Web 不会复
     await expect(attachment(page)).toContainText(
       "当前窗口不支持附加到 Codex，请在 Codex 中打开此作品。",
     );
-    await expect(button(attachment(page), "附加到 Codex")).toBeDisabled();
+    await expect(button(attachment(page), "附加到草稿")).toBeDisabled();
     await editRequest(page).press("Escape");
     await heading(page, workTitle).click();
     await expect(editRequest(page)).toHaveValue(request);
@@ -553,7 +553,7 @@ test("[WB-HTML-WORK-12] 选择模式可切换，取消后不会残留上次修�
   await select.click();
   await pointAt(page, save);
   await expect(editRequest(page)).toBeFocused();
-  await expect(button(attachment(page), "附加到 Codex")).toBeDisabled();
+  await expect(button(attachment(page), "附加到草稿")).toBeDisabled();
   await editRequest(page).fill("取消后不恢复这一条");
   await button(attachment(page), "取消").click();
   await expect(attachment(page)).toBeHidden();
@@ -617,7 +617,7 @@ test("[WB-HTML-WORK-13] 选择内容跟随实际预览版本，旧版动态元�
     await select.click();
     await pointAt(page, help);
     await expect(attachment(page)).toContainText("账号帮助内容");
-    await expect(button(attachment(page), "附加到 Codex")).toBeDisabled();
+    await expect(button(attachment(page), "附加到草稿")).toBeDisabled();
     await expectNoSavedNotes(page, studio, work);
     await screenshot(page, testInfo, "html-attach-original-preview");
   });

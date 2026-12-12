@@ -5,12 +5,18 @@
   flex: none;
   border-radius: 50%;
   background: var(--workbench-tag-color);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--studio-ui-text) 15%, transparent);
 }
 
 .studio-workbench-card-tag-footer {
   min-width: 0;
   padding: 0 12px 12px 58px;
+}
+
+@media (max-width: 690px) {
+  .studio-workbench-cards-grid .studio-workbench-card-tag-footer {
+    padding: 0 var(--studio-ui-space-2) var(--studio-ui-space-2);
+  }
 }
 
 .studio-workbench-card[data-has-tags] .studio-workbench-card-details {
@@ -19,10 +25,10 @@
 
 .studio-workbench-card-tag-footer > p {
   min-width: 0;
-  margin-top: 4px;
+  margin-top: var(--studio-ui-space-1);
   overflow: hidden;
-  color: var(--workbench-muted);
-  font-size: 12px;
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-xs);
   line-height: 17px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -37,12 +43,12 @@
 .studio-workbench-card-tags-extra:not([hidden]) {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--studio-ui-space-1);
 }
 
 .studio-workbench-card-tags-extra:not([hidden]) {
   flex-wrap: wrap;
-  margin-top: 4px;
+  margin-top: var(--studio-ui-space-1);
 }
 
 .studio-workbench-tag-pill {
@@ -54,8 +60,8 @@
   gap: 5px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--workbench-soft);
-  color: var(--workbench-text);
+  background: var(--studio-ui-soft);
+  color: var(--studio-ui-text);
 }
 
 .studio-workbench :is(button, span).studio-workbench-tag-pill {
@@ -71,7 +77,7 @@
 }
 
 .studio-workbench button.studio-workbench-tag-pill:hover {
-  background: var(--workbench-hover);
+  background: var(--studio-ui-hover);
 }
 
 .studio-workbench-tag-pill .studio-workbench-tag-dot {
@@ -127,9 +133,9 @@
 
 .studio-workbench > .studio-ui-anchored-popover:has(.studio-workbench-edit-tags) {
   z-index: 9;
-  padding: 12px;
-  border-color: var(--workbench-border);
-  box-shadow: var(--workbench-shadow);
+  padding: var(--studio-ui-space-3);
+  border-color: var(--studio-ui-border);
+  box-shadow: var(--studio-ui-elevation);
 }
 
 .studio-workbench-edit-tags {
@@ -137,7 +143,7 @@
 }
 
 .studio-workbench-edit-tags h2 {
-  font-size: 14px;
+  font-size: var(--studio-ui-text-md);
   font-weight: 650;
 }
 
@@ -146,7 +152,7 @@
 .studio-workbench-manage-tags,
 .studio-workbench-tag-form {
   display: grid;
-  gap: 8px;
+  gap: var(--studio-ui-space-2);
 }
 
 .studio-workbench-tag-search {
@@ -155,14 +161,14 @@
   align-items: center;
   gap: 7px;
   padding: 5px 7px;
-  border: 1px solid var(--workbench-border);
-  border-radius: 7px;
-  background: var(--workbench-soft);
-  color: var(--workbench-muted);
+  border: 1px solid var(--studio-ui-control-border);
+  border-radius: var(--studio-ui-control-radius);
+  background: var(--studio-ui-soft);
+  color: var(--studio-ui-muted);
 }
 
 .studio-workbench-tag-search:focus-within {
-  border-color: var(--workbench-focus);
+  border-color: var(--studio-ui-focus);
 }
 
 .studio-workbench-tag-search input {
@@ -171,7 +177,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--workbench-text);
+  color: var(--studio-ui-text);
 }
 
 .studio-workbench .studio-workbench-tag-search input:focus-visible {
@@ -195,7 +201,7 @@
 }
 
 .studio-workbench-tag-choice:hover {
-  background: var(--workbench-hover);
+  background: var(--studio-ui-hover);
 }
 
 .studio-workbench-tag-choice span {
@@ -204,7 +210,7 @@
 
 .studio-workbench-tag-choice input {
   margin: 2px;
-  accent-color: var(--workbench-accent);
+  accent-color: var(--studio-ui-accent);
 }
 
 .studio-workbench-manage-tags {
@@ -228,13 +234,13 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   min-height: 43px;
   align-items: center;
-  gap: 8px;
+  gap: var(--studio-ui-space-2);
   padding: 3px 4px;
-  border-block-start: 1px solid var(--workbench-border);
+  border-block-start: 1px solid var(--studio-ui-border);
 }
 
 .studio-workbench-tag-row:last-child {
-  border-block-end: 1px solid var(--workbench-border);
+  border-block-end: 1px solid var(--studio-ui-border);
 }
 
 .studio-workbench-tag-row > span:nth-child(2) {
@@ -243,7 +249,7 @@
 
 .studio-workbench-tag-row small {
   margin-inline-start: 6px;
-  color: var(--workbench-muted);
+  color: var(--studio-ui-muted);
 }
 
 .studio-workbench-tag-row .studio-workbench-tag-dot {
@@ -253,21 +259,21 @@
 
 .studio-workbench-tag-count,
 .studio-workbench-tag-hint {
-  color: var(--workbench-muted);
+  color: var(--studio-ui-muted);
 }
 
 .studio-workbench-tag-error {
-  color: var(--workbench-danger);
+  color: var(--studio-ui-danger);
   overflow-wrap: anywhere;
 }
 
 .studio-workbench-tag-form {
-  padding-block-start: 8px;
+  padding-block-start: var(--studio-ui-space-2);
 }
 
 .studio-workbench-tag-conflict {
   display: grid;
-  gap: 4px;
+  gap: var(--studio-ui-space-1);
   overflow-wrap: anywhere;
 }
 
@@ -276,13 +282,13 @@
 }
 
 .studio-workbench-tag-conflict .studio-workbench-tag-dot {
-  margin-inline: 4px;
+  margin-inline: var(--studio-ui-space-1);
 }
 
 .studio-workbench-tag-colors {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--studio-ui-space-1);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -290,7 +296,7 @@
 }
 
 .studio-workbench-tag-colors legend {
-  margin-bottom: 4px;
+  margin-bottom: var(--studio-ui-space-1);
 }
 
 .studio-workbench-tag-colors label {
@@ -300,7 +306,7 @@
   height: 30px;
   place-items: center;
   border-radius: 50%;
-  color: var(--workbench-text);
+  color: var(--studio-ui-text);
   cursor: pointer;
 }
 
@@ -324,16 +330,16 @@
 }
 
 .studio-workbench-tag-colors label:has(input:focus-visible) {
-  outline: 2px solid var(--workbench-focus);
+  outline: 2px solid var(--studio-ui-focus);
 }
 
 .studio-workbench-tag-undo {
-  padding: 4px;
+  padding: var(--studio-ui-space-1);
   border-radius: 6px;
   background: transparent;
-  color: var(--workbench-accent);
+  color: var(--studio-ui-accent);
 }
 
 .studio-workbench-tag-undo:hover {
-  background: var(--workbench-hover);
+  background: var(--studio-ui-hover);
 }

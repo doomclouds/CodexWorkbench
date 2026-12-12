@@ -31,12 +31,7 @@
   flex-wrap: nowrap;
   border: 0;
   color: var(--studio-ui-notice-foreground);
-  font:
-    12px/1.5 -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'Microsoft YaHei',
-    sans-serif;
+  font: var(--studio-ui-text-xs, 12px)/1.5 var(--studio-ui-font, system-ui, sans-serif);
 }
 
 .studio-ui-operation-notice[data-presentation] .studio-ui-operation-notice__message {

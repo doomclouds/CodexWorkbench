@@ -1,11 +1,4 @@
 .whiteboard-shared-timer {
-  --timer-surface: var(--board-float, Canvas);
-  --timer-border: var(--board-float-border, GrayText);
-  --timer-text: var(--board-chrome-text, CanvasText);
-  --timer-muted: var(--board-chrome-muted, CanvasText);
-  --timer-hover: var(--board-chrome-hover, ButtonFace);
-  --timer-focus: var(--studio-ui-focus, Highlight);
-  --timer-shadow: var(--board-shadow, 0 8px 26px #0002);
   display: inline-flex;
   align-self: stretch;
   align-items: center;
@@ -16,33 +9,30 @@
   min-inline-size: 33px;
   block-size: 34px;
   gap: 5px;
-  border-radius: 7px;
-  color: var(--timer-muted);
+  border-radius: var(--studio-ui-control-radius);
+  color: var(--studio-ui-muted);
   background: transparent;
 }
 
-.whiteboard-shared-timer__trigger:hover,
+.whiteboard-shared-timer__trigger:hover {
+  color: var(--studio-ui-text);
+  background: var(--studio-ui-hover);
+}
+
 .whiteboard-shared-timer__trigger[aria-expanded='true'] {
-  color: var(--timer-text);
-  background: var(--timer-hover);
+  color: var(--studio-ui-selected-text);
+  background: var(--studio-ui-selected);
 }
 
 .whiteboard-shared-timer > .studio-ui-anchored-popover {
-  --studio-ui-surface: var(--timer-surface);
-  --studio-ui-border: var(--timer-border);
-  --studio-ui-text: var(--timer-text);
-  --studio-ui-muted: var(--timer-muted);
-  --studio-ui-focus: var(--timer-focus);
   box-sizing: border-box;
   z-index: 2;
   inline-size: min(268px, calc(100vw - 16px));
   max-block-size: min(72dvh, 720px);
   overflow: visible;
   padding: 0;
-  border-radius: 16px;
-  box-shadow: var(--timer-shadow);
   font-family: var(--studio-ui-font, system-ui, sans-serif);
-  font-size: 13px;
+  font-size: var(--studio-ui-text-sm);
   line-height: 1.5;
 }
 
@@ -61,9 +51,9 @@
   box-sizing: border-box;
   inline-size: 12px;
   block-size: 12px;
-  border-top: 1px solid var(--timer-border);
-  border-left: 1px solid var(--timer-border);
-  background: var(--timer-surface);
+  border-top: 1px solid var(--studio-ui-border);
+  border-left: 1px solid var(--studio-ui-border);
+  background: var(--studio-ui-surface);
   content: '';
   pointer-events: none;
   transform: translateX(-50%) rotate(45deg);
@@ -81,9 +71,9 @@
   max-block-size: inherit;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: var(--studio-ui-space-4);
   border-radius: inherit;
-  background: var(--timer-surface);
+  background: var(--studio-ui-surface);
 }
 
 .whiteboard-shared-timer__layout {
@@ -106,11 +96,11 @@
 }
 
 .whiteboard-shared-timer__play:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--studio-ui-accent, Highlight) 86%, var(--timer-text));
+  background: var(--studio-ui-accent-hover);
 }
 
 .whiteboard-shared-timer__play:focus-visible {
-  outline: 2px solid var(--timer-focus);
+  outline: 2px solid var(--studio-ui-focus-ring);
   outline-offset: 3px;
 }
 
@@ -143,7 +133,7 @@
 }
 
 .whiteboard-shared-timer__digits[data-ended] {
-  color: var(--timer-muted);
+  color: var(--studio-ui-muted);
 }
 
 .whiteboard-shared-timer__duration {
@@ -170,7 +160,7 @@
 }
 
 .whiteboard-shared-timer__duration > input:focus-visible {
-  outline: 2px solid var(--timer-focus);
+  outline: 2px solid var(--studio-ui-focus-ring);
   outline-offset: 3px;
   background: color-mix(in srgb, var(--studio-ui-text) 7%, transparent);
   box-shadow: inset 0 -2px var(--studio-ui-text);
@@ -199,7 +189,7 @@
 .whiteboard-shared-timer__reset {
   inline-size: 32px;
   block-size: 40px;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-control-radius);
 }
 
 .whiteboard-shared-timer__status {
@@ -250,20 +240,20 @@
 
 .whiteboard-shared-timer__adjust > button,
 .whiteboard-shared-timer__reset {
-  color: var(--timer-muted);
+  color: var(--studio-ui-muted);
   background: transparent;
 }
 
 .whiteboard-shared-timer__adjust > button:hover:not(:disabled),
 .whiteboard-shared-timer__reset:hover:not(:disabled) {
-  color: var(--timer-text);
-  background: var(--timer-hover);
+  color: var(--studio-ui-text);
+  background: var(--studio-ui-hover);
 }
 
 .whiteboard-shared-timer__trigger:focus-visible,
 .whiteboard-shared-timer__adjust > button:focus-visible,
 .whiteboard-shared-timer__reset:focus-visible {
-  outline: 2px solid var(--timer-focus);
+  outline: 2px solid var(--studio-ui-focus-ring);
   outline-offset: 3px;
 }
 
@@ -278,5 +268,5 @@
   inline-size: auto;
   min-block-size: 28px;
   padding-inline: 6px;
-  font-size: 12px;
+  font-size: var(--studio-ui-text-xs);
 }

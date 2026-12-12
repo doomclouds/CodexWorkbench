@@ -2,9 +2,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--studio-ui-space-2, 8px);
   padding: 4px;
-  color: var(--board-chrome-text, CanvasText);
-  font-size: 13px;
-  background: var(--board-chrome, Canvas);
+  color: var(--studio-ui-text, CanvasText);
+  font-size: var(--studio-ui-text-sm, 13px);
+  background: var(--studio-ui-chrome, Canvas);
 }

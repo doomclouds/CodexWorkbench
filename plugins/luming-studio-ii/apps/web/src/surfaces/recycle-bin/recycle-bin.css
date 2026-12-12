@@ -1,29 +1,4 @@
 .studio-recycle-bin {
-  --recycle-bg: #f8f5f1;
-  --recycle-surface: #fffdf9;
-  --recycle-soft: #f2ece6;
-  --recycle-hover: #f2e7de;
-  --recycle-text: #2c2622;
-  --recycle-muted: #655a53;
-  --recycle-border: #e1d7cf;
-  --recycle-accent: #96482f;
-  --recycle-accent-soft: #f3e1d6;
-  --recycle-danger: #ae4038;
-  --recycle-focus: #a65940;
-  --recycle-grid: #eae0d6;
-  --recycle-restore-ink: #3f6351;
-  --recycle-shadow: 0 10px 36px #171a2020;
-  --studio-ui-border: var(--recycle-border);
-  --studio-ui-control-radius: 8px;
-  --studio-ui-button-background: var(--recycle-surface);
-  --studio-ui-button-foreground: var(--recycle-text);
-  --studio-ui-focus: var(--recycle-focus);
-  --studio-ui-focus-ring: var(--recycle-focus);
-  --studio-ui-accent: var(--recycle-accent);
-  --studio-ui-surface: var(--recycle-surface);
-  --studio-ui-text: var(--recycle-text);
-  --studio-ui-muted: var(--recycle-muted);
-  --studio-ui-danger: var(--recycle-danger);
   position: relative;
   container: recycle-bin / inline-size;
   display: flex;
@@ -32,33 +7,9 @@
   height: 100%;
   min-height: 400px;
   overflow: hidden;
-  color: var(--recycle-text);
-  background: var(--recycle-bg);
-  color-scheme: light;
-  font:
-    14px/1.5 -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'Microsoft YaHei',
-    sans-serif;
-}
-
-.studio-recycle-bin[data-studio-theme='dark'] {
-  --recycle-bg: #221e1b;
-  --recycle-surface: #2d2621;
-  --recycle-soft: #342b25;
-  --recycle-hover: #45352d;
-  --recycle-text: #f6eee8;
-  --recycle-muted: #c7b5a9;
-  --recycle-border: #524039;
-  --recycle-accent: #ebaa92;
-  --recycle-accent-soft: #493129;
-  --recycle-danger: #ffa39e;
-  --recycle-focus: #efb79c;
-  --recycle-grid: #493930;
-  --recycle-restore-ink: #a9cdb4;
-  --recycle-shadow: 0 12px 40px #0006;
-  color-scheme: dark;
+  color: var(--studio-ui-text);
+  background: var(--studio-ui-canvas);
+  font: var(--studio-ui-text-md)/1.5 var(--studio-ui-font);
 }
 
 .studio-recycle-bin,
@@ -70,14 +21,14 @@
   margin: 0;
 }
 
-.studio-recycle-bin :is(button, input) {
+:where(.studio-recycle-bin) :where(button, input) {
   color: inherit;
   font: inherit;
 }
 
-.studio-recycle-bin :is(button, input):focus-visible {
-  outline: 2px solid var(--recycle-focus);
-  outline-offset: 3px;
+:where(.studio-recycle-bin) :where(button, input):focus-visible {
+  outline: 2px solid var(--studio-ui-focus);
+  outline-offset: 2px;
 }
 
 .studio-recycle-bin svg {
@@ -102,7 +53,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px 20px;
-  margin-bottom: 24px;
+  margin-bottom: var(--studio-ui-space-6);
 }
 
 .studio-recycle-header h1 {
@@ -127,7 +78,7 @@
 .studio-recycle-controls {
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px;
+  gap: var(--studio-ui-space-1);
 }
 
 .studio-recycle-icon {
@@ -139,15 +90,15 @@
   height: 33px;
   padding: 6px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--studio-ui-control-radius);
   background: transparent;
-  color: var(--recycle-muted);
+  color: var(--studio-ui-muted);
   cursor: pointer;
 }
 
 .studio-recycle-icon:hover:not(:disabled) {
-  color: var(--recycle-text);
-  background: var(--recycle-hover);
+  color: var(--studio-ui-text);
+  background: var(--studio-ui-hover);
 }
 
 .studio-recycle-icon[data-tone='danger'],
@@ -157,11 +108,11 @@
 
 .studio-recycle-icon.studio-recycle-restore,
 .studio-recycle-icon.studio-recycle-restore:hover:not(:disabled) {
-  color: var(--recycle-restore-ink);
+  color: var(--studio-ui-success);
 }
 
 .studio-recycle-icon:disabled {
-  opacity: 0.48;
+  opacity: var(--studio-ui-disabled-opacity, 0.55);
   cursor: default;
 }
 
@@ -171,15 +122,15 @@
   width: 190px;
   height: 32px;
   min-width: 0;
-  gap: 4px;
+  gap: var(--studio-ui-space-1);
   padding: 3px 5px 3px 9px;
-  border: 1px solid var(--recycle-border);
-  border-radius: 8px;
-  background: var(--recycle-surface);
+  border: 1px solid var(--studio-ui-control-border);
+  border-radius: var(--studio-ui-control-radius);
+  background: var(--studio-ui-surface);
 }
 
 .studio-recycle-search:focus-within {
-  outline: 2px solid var(--recycle-focus);
+  outline: 2px solid var(--studio-ui-focus);
   outline-offset: 2px;
 }
 
@@ -190,7 +141,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  font-size: 12px;
+  font-size: var(--studio-ui-text-xs);
 }
 
 .studio-recycle-search input:focus-visible {
@@ -198,8 +149,8 @@
 }
 
 .studio-recycle-search .studio-recycle-icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 2px;
 }
 
@@ -210,8 +161,8 @@
   gap: 6px 14px;
   min-height: 32px;
   margin: -4px 0 16px;
-  color: var(--recycle-muted);
-  font-size: 12px;
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-xs);
 }
 
 .studio-recycle-selection input,
@@ -219,7 +170,7 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--recycle-accent);
+  accent-color: var(--studio-ui-accent);
   cursor: pointer;
 }
 
@@ -234,7 +185,7 @@
   grid-auto-rows: max-content;
   align-content: start;
   align-items: start;
-  gap: 18px;
+  gap: var(--studio-ui-space-4);
 }
 
 .studio-recycle-main {
@@ -243,9 +194,9 @@
 
 .studio-recycle-list {
   overflow: clip;
-  border: 1px solid var(--recycle-border);
-  border-radius: 10px;
-  background: var(--recycle-surface);
+  border: 1px solid var(--studio-ui-border);
+  border-radius: var(--studio-ui-radius);
+  background: var(--studio-ui-surface);
 }
 
 .studio-recycle-list-header,
@@ -259,11 +210,11 @@
 }
 
 .studio-recycle-list-header {
-  min-height: 36px;
-  border-bottom: 1px solid var(--recycle-border);
-  background: var(--recycle-soft);
-  color: var(--recycle-muted);
-  font-size: 12px;
+  min-height: var(--studio-ui-control-height);
+  border-bottom: 1px solid var(--studio-ui-border);
+  background: var(--studio-ui-soft);
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-xs);
   font-weight: 550;
 }
 
@@ -276,8 +227,8 @@
 .studio-recycle-list-time {
   min-width: 0;
   overflow: hidden;
-  color: var(--recycle-muted);
-  font-size: 13px;
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -288,7 +239,7 @@
 
 .studio-recycle-list .studio-recycle-list-row {
   min-height: 44px;
-  border-bottom: 1px solid var(--recycle-border);
+  border-bottom: 1px solid var(--studio-ui-border);
 }
 
 .studio-recycle-list :is(.studio-recycle-cards, .studio-recycle-folders):last-child {
@@ -304,30 +255,30 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  background: var(--recycle-surface);
+  background: var(--studio-ui-surface);
 }
 
 .studio-recycle-cards[data-layout='grid'] .studio-recycle-card {
   display: block;
   max-width: 320px;
-  border: 1px solid var(--recycle-border);
-  border-radius: 12px;
+  border: 1px solid var(--studio-ui-border);
+  border-radius: var(--studio-ui-radius);
 }
 
 .studio-recycle-cards[data-layout='grid'] .studio-recycle-card:is([data-selected], :focus-within) {
-  border-color: var(--recycle-accent);
+  border-color: var(--studio-ui-accent);
 }
 
 .studio-recycle-list-row:hover:not([data-selected]) {
-  background: var(--recycle-hover);
+  background: var(--studio-ui-hover);
 }
 
 .studio-recycle-card[data-selected] {
-  background: var(--recycle-accent-soft);
+  background: var(--studio-ui-selected);
 }
 
 .studio-recycle-cards[data-layout='list'] .studio-recycle-card[data-selected] {
-  box-shadow: inset 2px 0 var(--recycle-accent);
+  box-shadow: inset 2px 0 var(--studio-ui-accent);
 }
 
 .studio-recycle-row-select {
@@ -346,8 +297,8 @@
   z-index: 1;
   top: 9px;
   left: 9px;
-  border: 1px solid var(--recycle-border);
-  background: var(--recycle-surface);
+  border: 1px solid var(--studio-ui-border);
+  background: var(--studio-ui-surface);
 }
 
 .studio-recycle-card-open {
@@ -364,7 +315,7 @@
 }
 
 .studio-recycle-preview {
-  --catalog-thumbnail-background: var(--recycle-soft);
+  --catalog-thumbnail-background: var(--studio-ui-soft);
   --catalog-thumbnail-padding: 14px;
   position: relative;
   display: grid;
@@ -373,12 +324,14 @@
   min-height: 142px;
   aspect-ratio: 4 / 3;
   gap: 11px;
-  border-bottom: 1px solid var(--recycle-border);
-  border-radius: 11px 11px 0 0;
+  border-bottom: 1px solid var(--studio-ui-border);
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
   overflow: hidden;
-  background-color: var(--recycle-soft);
-  color: var(--recycle-muted);
-  font-size: 12px;
+  background-color: var(--studio-ui-soft);
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-xs);
 }
 
 .studio-recycle-preview > svg {
@@ -386,23 +339,23 @@
 }
 
 .studio-recycle-preview:has(.studio-recycle-preview-paper) {
-  background-image: radial-gradient(var(--recycle-grid) 1px, transparent 1px);
+  background-image: radial-gradient(var(--studio-ui-grid) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
 .studio-recycle-preview-paper {
   width: 86px;
   padding: 14px 13px;
-  border: 1px solid var(--recycle-border);
+  border: 1px solid var(--studio-ui-border);
   border-radius: 6px;
-  background: var(--recycle-surface);
+  background: var(--studio-ui-surface);
 }
 
 .studio-recycle-preview-paper span {
   display: block;
   height: 2px;
   margin: 4px 0;
-  background: var(--recycle-border);
+  background: var(--studio-ui-border);
 }
 
 .studio-recycle-preview-paper span:first-child {
@@ -422,7 +375,7 @@
 .studio-recycle-card-details {
   min-width: 0;
   gap: 10px;
-  padding: 12px;
+  padding: var(--studio-ui-space-3);
 }
 
 .studio-recycle-cards[data-layout='grid'] .studio-recycle-card-details {
@@ -437,9 +390,9 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: var(--studio-ui-control-height);
+  height: var(--studio-ui-control-height);
+  border-radius: var(--studio-ui-control-radius);
   background: var(--work-type-soft);
   color: var(--work-type-ink);
 }
@@ -456,8 +409,8 @@
 
 .studio-recycle-card-copy h3 {
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 550;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -466,8 +419,8 @@
 .studio-recycle-card-copy p {
   margin-top: 2px;
   overflow: hidden;
-  color: var(--recycle-muted);
-  font-size: 12px;
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-xs);
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -524,38 +477,34 @@
   gap: 10px;
   justify-content: center;
   min-height: 210px;
-  padding: 24px;
-  color: var(--recycle-muted);
+  padding: var(--studio-ui-space-6);
+  color: var(--studio-ui-muted);
   text-align: center;
 }
 
 .studio-recycle-empty h3 {
-  color: var(--recycle-text);
-  font-size: 16px;
+  color: var(--studio-ui-text);
+  font-size: var(--studio-ui-text-lg);
   font-weight: 550;
 }
 
 .studio-recycle-pagination {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: var(--studio-ui-space-2);
   padding: 18px 0;
 }
 
 .studio-recycle-failures {
-  margin-bottom: 16px;
+  margin-bottom: var(--studio-ui-space-4);
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--recycle-danger) 40%, var(--recycle-border));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--recycle-danger) 5%, var(--recycle-surface));
-  font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--studio-ui-danger) 40%, var(--studio-ui-border));
+  border-radius: var(--studio-ui-control-radius);
+  background: color-mix(in srgb, var(--studio-ui-danger) 5%, var(--studio-ui-surface));
+  font-size: var(--studio-ui-text-xs);
 }
 
 .studio-recycle-toast {
-  --studio-ui-operation-notice-surface: var(--recycle-surface);
-  --studio-ui-operation-notice-text: var(--recycle-text);
-  --studio-ui-operation-notice-focus: var(--recycle-focus);
-  --studio-ui-operation-notice-shadow: var(--recycle-shadow);
   position: absolute;
   z-index: 80;
   bottom: 23px;
@@ -572,25 +521,18 @@
 }
 
 .studio-recycle-failures li > span:first-child {
-  margin-right: 8px;
+  margin-right: var(--studio-ui-space-2);
 }
 
 .studio-recycle-failures li > span:last-child,
 .studio-recycle-purge-target {
-  color: var(--recycle-muted);
+  color: var(--studio-ui-muted);
 }
 
 .studio-recycle-bin dialog:has(.studio-recycle-purge-actions) {
-  --studio-ui-dialog-padding: 21px;
   --studio-ui-dialog-gap: 0;
-  --studio-ui-dialog-shadow: var(--recycle-shadow);
   --studio-ui-dialog-header-space: 20px;
-  --studio-ui-dialog-title-size: 16px;
-  --studio-ui-dialog-title-weight: 500;
   --studio-ui-dialog-description-color: currentColor;
-  --studio-ui-hover: var(--recycle-hover);
-  --studio-ui-radius: 13px;
-  --studio-ui-backdrop: #090d1566;
   inline-size: min(410px, calc(100% - 50px));
   max-block-size: calc(100dvh - 50px);
 }
@@ -609,19 +551,12 @@
 }
 
 .studio-recycle-purge-actions button {
-  padding: 7px 12px;
-  font-weight: 500;
+  min-inline-size: 72px;
   white-space: nowrap;
 }
 
 .studio-recycle-spin {
-  animation: studio-recycle-spin 0.85s linear infinite;
-}
-
-@keyframes studio-recycle-spin {
-  to {
-    transform: rotate(1turn);
-  }
+  animation: studio-ui-spin var(--studio-ui-motion-busy) linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -666,13 +601,13 @@
   }
 
   .studio-recycle-cards[data-layout='grid'] {
-    gap: 14px;
+    gap: var(--studio-ui-space-3);
   }
 }
 
 @media (max-width: 380px) {
   .studio-recycle-main {
-    padding-inline: 16px;
+    padding-inline: var(--studio-ui-space-4);
   }
 
   .studio-recycle-controls {
@@ -682,8 +617,8 @@
 
 .studio-recycle-folders {
   display: grid;
-  gap: 8px;
-  margin-block: 12px;
+  gap: var(--studio-ui-space-2);
+  margin-block: var(--studio-ui-space-3);
 }
 
 .studio-recycle-list .studio-recycle-folders {
@@ -693,9 +628,9 @@
 
 .studio-recycle-folder {
   min-height: 44px;
-  border: 1px solid var(--recycle-border);
-  border-radius: 8px;
-  background: var(--recycle-surface);
+  border: 1px solid var(--studio-ui-border);
+  border-radius: var(--studio-ui-control-radius);
+  background: var(--studio-ui-surface);
 }
 
 .studio-recycle-list .studio-recycle-folder {
@@ -717,7 +652,7 @@
 .studio-recycle-folder-disambiguation {
   display: none;
   overflow: hidden;
-  color: var(--recycle-muted);
+  color: var(--studio-ui-muted);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -726,7 +661,7 @@
 .studio-recycle-folder-name h3 {
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
+  font-size: var(--studio-ui-text-md);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -738,8 +673,8 @@
   padding: 1px 5px;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--recycle-soft);
-  color: var(--recycle-muted);
+  background: var(--studio-ui-soft);
+  color: var(--studio-ui-muted);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -747,12 +682,12 @@
 
 .studio-recycle-folder-feedback {
   padding: 7px 10px;
-  color: var(--recycle-muted);
-  font-size: 13px;
+  color: var(--studio-ui-muted);
+  font-size: var(--studio-ui-text-sm);
 }
 
 .studio-recycle-folder-feedback + .studio-recycle-folder {
-  border-top: 1px solid var(--recycle-border);
+  border-top: 1px solid var(--studio-ui-border);
 }
 
 .studio-recycle-folder-purge-retry {

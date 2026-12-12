@@ -171,7 +171,8 @@ export function HtmlContextRequest({
               maximumLength={maxLength}
               label="修改要求"
               placeholder="输入修改要求"
-              submitLabel="附加到 Codex"
+              submitLabel="附加到草稿"
+              showSubmitLabel
               value={text}
               onChange={handleChange}
               onCancel={onCancel}

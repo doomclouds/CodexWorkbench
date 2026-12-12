@@ -14,8 +14,8 @@
   padding: 14px;
   border: 1px dashed var(--studio-ui-focus, Highlight);
   border-radius: 9px;
-  background: var(--board-float, Canvas);
-  color: var(--board-chrome-text, CanvasText);
+  background: var(--studio-ui-surface, Canvas);
+  color: var(--studio-ui-text, CanvasText);
   line-height: 1.4;
 }
 
@@ -142,7 +142,7 @@
 .studio-document-focused-heading,
 .studio-document-focused-mobile-outline,
 .studio-document-focused-outline {
-  background-color: var(--board-chrome, Canvas);
+  background-color: var(--studio-ui-chrome, Canvas);
 }
 
 .studio-document-title {
@@ -537,12 +537,12 @@
 }
 
 .studio-document-surface[data-document-focused-reading] {
-  --document-focus-rule: var(--board-chrome-border, GrayText);
-  --document-focus-hover: var(--board-chrome-hover, ButtonFace);
+  --document-focus-rule: var(--studio-ui-border, GrayText);
+  --document-focus-hover: var(--studio-ui-hover, ButtonFace);
   --document-focus-current: color-mix(
     in srgb,
     var(--studio-ui-accent, Highlight) 15%,
-    var(--board-chrome, Canvas)
+    var(--studio-ui-chrome, Canvas)
   );
   --document-heading-size: 2em;
   --document-subheading-size: 1.5em;
@@ -679,7 +679,7 @@ input.studio-document-title {
   padding-inline: 8px 4px;
   border: 1px solid var(--document-focus-rule);
   border-radius: 8px;
-  background: var(--board-float, Canvas);
+  background: var(--studio-ui-surface, Canvas);
 }
 
 .studio-document-focused-find:focus-within {
@@ -699,12 +699,12 @@ input.studio-document-title {
 }
 
 .studio-document-focused-find input[type='search']::placeholder {
-  color: var(--board-chrome-muted, GrayText);
+  color: var(--studio-ui-muted, GrayText);
   opacity: 1;
 }
 
 .studio-document-focused-find .studio-ui-status-text {
-  color: var(--board-chrome-muted, GrayText);
+  color: var(--studio-ui-muted, GrayText);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -721,7 +721,7 @@ input.studio-document-title {
   display: block;
   margin-block-end: 10px;
   padding-inline: 8px;
-  color: var(--board-chrome-muted, GrayText);
+  color: var(--studio-ui-muted, GrayText);
   font-size: 12px;
 }
 
@@ -761,7 +761,7 @@ input.studio-document-title {
   padding: clamp(24px, 4.5vw, 54px) clamp(20px, 5vw, 66px);
   border: 1px solid var(--document-focus-rule);
   border-radius: 14px;
-  box-shadow: var(--board-shadow);
+  box-shadow: var(--studio-ui-elevation);
 }
 
 .studio-document-surface[data-document-focused-reading] .studio-document-paper .bn-editor {
@@ -956,15 +956,15 @@ input.studio-document-title:focus-visible {
 }
 
 body .bn-ariakit[data-color-scheme] {
-  --bn-colors-menu-background: var(--board-float, light-dark(#fffdf9, #2d2621));
-  --bn-colors-menu-text: var(--board-chrome-text, light-dark(#2c2622, #f6eee8));
-  --bn-colors-border: var(--board-float-border, light-dark(#e1d7cf, #524039));
-  --bn-colors-hovered-background: var(--board-chrome-hover, light-dark(#f2e7de, #45352d));
+  --bn-colors-menu-background: var(--studio-ui-surface, Canvas);
+  --bn-colors-menu-text: var(--studio-ui-text, CanvasText);
+  --bn-colors-border: var(--studio-ui-border, GrayText);
+  --bn-colors-hovered-background: var(--studio-ui-hover, ButtonFace);
   --bn-colors-hovered-text: var(--bn-colors-menu-text);
   --bn-colors-selected-background: color-mix(
     in srgb,
     var(--studio-ui-accent, Highlight) 15%,
-    var(--board-float, Canvas)
+    var(--studio-ui-surface, Canvas)
   );
   --bn-colors-selected-text: var(--bn-colors-menu-text);
 }
